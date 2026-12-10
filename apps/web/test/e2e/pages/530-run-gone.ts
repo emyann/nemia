@@ -4,7 +4,7 @@ import { fed, photograph, themeOf, trailLevel } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, watch } from '../checks.ts';
 import { LANDED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredRecord, OUT, storedRecordText, storeRecord } from '../world.ts';
+import { dropStoredRecord, OUT, storedAsks, storedRecordText, storeAsk, storeRecord } from '../world.ts';
 
 /** A second page, opened on `route` and watched, with no read of the run before it: an address typed, or a link kept. */
 async function visit(page: Page, route: string, opened: Page[]) {
@@ -29,9 +29,11 @@ export default {
   expect: async (page) => {
     const { id, ending } = LANDED;
     let away: string | undefined;
+    let awayAsks: Record<string, string> = {};
     const opened: Page[] = [];
     try {
       away = storedRecordText(id);
+      awayAsks = storedAsks(id);
       dropStoredRecord(id);
       fed(id, 'removed');
       const run = await visit(page, `/runs/${id}`, opened);
@@ -68,6 +70,7 @@ export default {
     } finally {
       if (away !== undefined) {
         storeRecord(id, away);
+        for (const [name, text] of Object.entries(awayAsks)) storeAsk(id, name, text);
         fed(id, 'finished');
       }
       for (const other of opened) await other.close();

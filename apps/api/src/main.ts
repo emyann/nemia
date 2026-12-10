@@ -39,7 +39,6 @@ import {
   claudeTokenStatus,
   loadClaudeToken,
   runMain,
-  statusCacheFilling,
   runningRelease,
   tokenWarningLine,
   trialRefusal,
@@ -108,7 +107,6 @@ const listening = Effect.acquireRelease(
   Effect.callback<{ server: ReturnType<typeof serve>; port: number }, Error>((resume) => {
     const server = serve({ fetch: app.fetch, port, hostname: host, serverOptions: SERVER_TIMEOUTS }, (info) => {
       console.log(`api listening on http://${host.includes(':') ? `[${host}]` : host}:${info.port}`);
-      void Effect.runPromise(Effect.provideContext(statusCacheFilling(), services)).catch(() => undefined);
       resume(Effect.succeed({ server, port: info.port }));
     });
     server.once('error', (err) => resume(Effect.fail(unserved(err))));

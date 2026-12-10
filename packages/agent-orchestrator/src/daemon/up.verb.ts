@@ -5,8 +5,8 @@
  *
  * Its loops wake on the writes of the process they run in (`StoreWrites`, which the keyspace and the chat publish to) and keep their timer
  * as backstop (`paced`): a write the api's handlers make wakes them at once, and a write another process makes is read at the backstop.
- * The retention and the recording wake when a run reaches finished, on a hub of their own that the run controller publishes to, and tell
- * the controller on another when they have settled a run's due, so a finished run leaves the working set.
+ * The retention wakes when a run reaches finished, on a hub of their own that the run controller publishes to, and tells
+ * the controller on another when it has settled a run's due, so a finished run leaves the working set.
  */
 import { Cause, Deferred, Effect, Exit, Fiber, Metric, PubSub, type Scope } from 'effect';
 import fs from 'node:fs';
@@ -41,8 +41,6 @@ import { outdatedNow } from '../nemia/her-state.verb.ts';
 import { programController } from '../controller/program.verb.ts';
 import { factoryController } from '../controller/factory.verb.ts';
 import { free } from '../forget/prune/free.verb.ts';
-import { recording, statsOwed } from '../stats/recording.verb.ts';
-import { statsMigrated } from '../stats/migrations.verb.ts';
 import { clones } from '../factory/clones/clones.verb.ts';
 import { compaction, definitionSweep } from '../keyspace/compact.verb.ts';
 import { proposalKeyspace } from '../proposal/proposal.store.ts';
@@ -51,6 +49,7 @@ import type { DiskReading } from '../disk/disk.ts';
 import { leaseRelease } from '../release/index.ts';
 import { runningRelease } from '../release/version.verb.ts';
 import { frozenSweep } from '../frozen/sweep.verb.ts';
+import { tokenSweep } from '../token/sweep.verb.ts';
 import { retain } from '../retention/retention.verb.ts';
 import { raiseStoreFloor } from '../release/archive.store.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
@@ -382,7 +381,9 @@ const limitRefusal = (config: Settings, scope: (parent?: string) => string | und
  * none. On another, once the first pass has answered and every `RETAIN_EVERY` after, it removes the installed releases no one needs
  * (`retain`), pinning the one this process runs: by then each session it adopted has recorded what it runs on. On another, once the
  * first pass has answered and every `FROZEN_SWEEP_EVERY` after, or when a run is deleted, it removes the frozen content no run names
- * (`frozenSweep`). On another, once the first pass has answered, an archive install asks for the newest release every six hours
+ * (`frozenSweep`). On another, once the first pass has answered, when a run finishes and every `TOKEN_SWEEP_EVERY` after,
+ * it deletes the records of the session tokens whose sessions ended (`tokenSweep`). On another, once the first pass has answered,
+ * an archive install asks for the newest release every six hours
  * (`releaseCheck`), unless `NEMIA_RELEASE_CHECK=off`. As it takes the store it raises the store's floor to the oldest release
  * that reads what this one writes, never lowering it (`raiseStoreFloor`), each factory's file an earlier release wrote moved
  * first into one list of volumes (`volumesMoved`), so `nemia upgrade` refuses to go back past it, and puts the person's
@@ -461,7 +462,6 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     yield* skillListsKept;
     yield* Effect.try({ try: () => raiseStoreFloor(home), catch: (err) => err });
     yield* usersMoved().pipe(Effect.andThen(credentialKept(home)), Effect.andThen(proposalKeyspace(home)));
-    yield* over(e)(statsMigrated());
     const declared = (yield* PlaceService).declared;
     yield* Effect.try({ try: () => toolsOnPath(home, process.env, declared), catch: (err) => err });
     yield* adoptedAtStart(home, runningRelease());
@@ -495,14 +495,13 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     const ws = freshWorkingSet({ finished, settled });
     workingSetGiven(e, ws);
     const held = () => [...ws.advanced.values()];
-    const owed = yield* over(e)(statsOwed());
-    for (const sweep of [free(held, finished, settled), recording(held, ws.statsTried, finished, settled, owed)])
-      yield* Effect.forkScoped(over(e)(sweep));
+    yield* Effect.forkScoped(over(e)(free(held, finished, settled)));
     const answered = yield* Deferred.make<void>();
     let measured: DiskReading | undefined;
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(disk(held, (read) => void (measured = read))), over(e)));
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(retain([leaseRelease(runningRelease())])), over(e)));
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(frozenSweep()), over(e)));
+    yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(tokenSweep(finished)), over(e)));
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(releaseCheck(runningRelease()))));
     let ready: Readiness | undefined;
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(readied(memo, (read) => void (ready = read))), over(e)));

@@ -7,7 +7,7 @@
  * nothing filed that no one called off is only kept: the step across runs judges it under the cap (`store-step.verb.ts`). Every other run
  * is advanced with a `PassRead` over the working set, then judged as the lists serve it and its observed status written
  * (`runStatusesObserved`), which this controller alone writes, in every process. A run finished and owed nothing more leaves the
- * working set there (`leavesWorkingSet`, in the store step), its open mark closed.
+ * working set there (`leavesWorkingSet`, in the store step), its row closed.
  */
 import { Cause, Data, Effect, Exit } from 'effect';
 import { over, unreadableJournal, type Engine } from '../runtime-client.ts';
@@ -116,10 +116,9 @@ export const kept = (ws: WorkingSet, judging: Judging) => {
  * @param e The engine the runs are judged through.
  * @param runs The runs the batch judged.
  * @param judged What was made of each of them.
- * @param gone The runs the store no longer has.
  */
-const recorded = (e: Engine, runs: readonly Run[], judged: ReadonlyMap<string, Judged>, gone: ReadonlySet<string>) =>
-  runStatusesObserved(e, runs, judged, Date.now(), gone).pipe(
+const recorded = (e: Engine, runs: readonly Run[], judged: ReadonlyMap<string, Judged>) =>
+  runStatusesObserved(e, runs, judged, Date.now()).pipe(
     Effect.catchCause((cause) =>
       Effect.as(Effect.logWarning(`the runs' observed status was not recorded on this pass: ${Cause.pretty(cause)}`), new Set<string>()),
     ),
@@ -209,15 +208,14 @@ const judgedAlone = Effect.fnUntraced(function* (e: Engine, ws: WorkingSet, runs
 
 /**
  * Each run of `runs` judged as the api serves it — through the informer where the process keeps one — and its observed status written
- * where it differs from the record (`runStatusesObserved`), the record of a run `gone` removed. This controller alone writes the record,
- * whatever the process: the lists are served from it. A run the batch left unjudged is recorded as so. Answers the runs whose status is
+ * where it differs from the run's row (`runStatusesObserved`). This controller alone writes the status, whatever the process: the lists
+ * are served from it. A run the batch left unjudged is recorded as so. Answers the runs whose status is
  * written as finished.
  * @param e The engine the runs are judged through.
  * @param ws The working set, whose open runs are the listing the judgements read.
  * @param runs The runs the batch judged.
  * @param judging What the batch judged and read.
  * @param verify Whether each run the informer answers is judged afresh too (`WF_VERIFY_REST`).
- * @param gone The runs the store no longer has.
  */
 export const observed = Effect.fn('observed')(function* (
   e: Engine,
@@ -225,11 +223,10 @@ export const observed = Effect.fn('observed')(function* (
   runs: readonly Run[],
   judging: Judging,
   verify: boolean,
-  gone: ReadonlySet<string>,
 ) {
   const informer = yield* Informer;
   const judged = informer ? yield* informedBy(e, informer, ws, runs, judging, verify) : yield* judgedAlone(e, ws, runs, judging);
-  return yield* recorded(e, runs, judged, gone);
+  return yield* recorded(e, runs, judged);
 });
 
 /**
@@ -361,7 +358,7 @@ export const reconciled = Effect.fn('reconciled')(function* (e: Engine, ws: Work
       ? yield* judgedEach(e, ws, judging, started)
       : { signal: false, wakes: new Map<string, number | null>(), waiters: [] };
   if (started.length > 0 || gone.size > 0) {
-    const finished = yield* observed(e, ws, started, judging, verify, gone);
+    const finished = yield* observed(e, ws, started, judging, verify);
     yield* finishing(ws, judging, started, (run) => finished.has(run.id));
   }
   for (const id of gone) moved.wakes.set(id, null);

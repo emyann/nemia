@@ -149,7 +149,8 @@ const givenCard = Effect.fnUntraced(function* (door: CardDoorShape, run: Run) {
 });
 
 /**
- * The run's labels as the store holds them now (`/registry/runmarks/<id>/labels`), else those on the run as the pass read it, else none.
+ * The run's labels as the store holds them now (the `labels` column of the run's row), else those on the run as the pass read it,
+ * else none.
  */
 const storedLabels = Effect.fnUntraced(function* (run: Run) {
   const stored = yield* Effect.result((yield* RunDoor).runs.find(RunId.read(run.id), () => {}));

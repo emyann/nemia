@@ -7,6 +7,7 @@
  * Walked through the runtime itself, `plainEngine` over an in-memory journal and a harness the test signs by hand. On a store of its
  * own at `ROOT`, given as `ENV`.
  */
+import { secretsStandIn } from '../../test/promised.ts';
 import { listRuns } from '../../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -122,6 +123,7 @@ const engine = () => {
   const journal = memoryJournal(starts);
   const e = plainEngine(
     Engine.layer({
+      secrets: secretsStandIn,
       root: fs.mkdtempSync(path.join(ROOT, 'engine-')),
       journal: asyncStore(journal),
       harnesses: { claude: asyncOps(runner), codex: asyncOps(runner), check: asyncOps(runner) },
@@ -149,8 +151,9 @@ const TWO = folder('plan', 'work');
 const inFlight: Run[] = [];
 
 /**
- * The working set every pass here keeps, as the daemon keeps its engine's: handed in, so a test can read what it holds. Its sweeps are
- * still to come, so a finished run waits on them, held and judged at rest, as it does between its ending and the sweeps.
+ * The working set every pass here keeps, as the daemon keeps its engine's: handed in, so a test can read what it holds. Its retention
+ * sweep is still to come, so a finished run works in a worktree it waits on, held and judged at rest, as it does between its ending and
+ * the sweep.
  */
 const MEMO = sweptWorkingSet();
 /** A pass that judges every run the memo answers again in full, and throws where the two differ. */
@@ -182,7 +185,7 @@ const steady = async () => {
   return measured();
 };
 
-const started = async (n: number, workflowDir = ONE, repo = REPO, isolate = false) => {
+const started = async (n: number, workflowDir = ONE, repo = REPO, isolate = true) => {
   const runs: Run[] = [];
   for (let k = 0; k < n; k++) runs.push(await runPlaced(startRun({ brief: `run ${k}`, repo, workflowDir, isolate })));
   return runs;

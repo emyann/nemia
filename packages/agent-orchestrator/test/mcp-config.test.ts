@@ -24,6 +24,7 @@
  *
  *   AE_LIVE=1 npx vitest run test/mcp-config.test.ts
  */
+import { secretsStandIn } from './promised.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -344,7 +345,12 @@ const sessionArgv = async (t: Parameters<typeof until>[0], agent: string, own = 
   );
   return withFakeClaude(async (args, claude) => {
     const e = plainEngine(
-      EngineService.layer({ root: scratch('wf-mcp-root-'), harnesses: { claude: 'claude' }, claudeExecutable: claude }),
+      EngineService.layer({
+        secrets: secretsStandIn,
+        root: scratch('wf-mcp-root-'),
+        harnesses: { claude: 'claude' },
+        claudeExecutable: claude,
+      }),
     );
     const id = await Effect.runPromise(e.file({ brief: 'b', cwd, harness: 'claude', config }));
     await until(
@@ -429,7 +435,7 @@ test.skipIf(live ? false : 'set AE_LIVE=1 to run against Claude Code (spends mon
   "a job filed in this repository has Playwright's browser_navigate and none of the operator's servers",
   { timeout: 12 * 60_000 },
   async (t) => {
-    const engine: Engine = plainEngine(EngineService.layer({ root: scratch('wf-live-mcp-') }));
+    const engine: Engine = plainEngine(EngineService.layer({ secrets: secretsStandIn, root: scratch('wf-live-mcp-') }));
     const id = await Effect.runPromise(
       engine.file({
         brief: BRIEF,
@@ -478,7 +484,7 @@ test.skipIf(live ? false : 'set AE_LIVE=1 to run against Claude Code (spends mon
       process.env.CLAUDE_CONFIG_DIR = config;
     });
     const files = scratch('wf-live-files-');
-    const engine: Engine = plainEngine(EngineService.layer({ root: scratch('wf-live-shot-') }));
+    const engine: Engine = plainEngine(EngineService.layer({ secrets: secretsStandIn, root: scratch('wf-live-shot-') }));
     const id = await Effect.runPromise(
       engine.file({
         brief: SHOT,

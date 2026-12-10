@@ -35,8 +35,8 @@ root.
    of the registry's item for its style, which writes nothing, and the one form of the CLI a step that designs or reviews may run.
 5. **The project they speak of is `apps/web`**, not the repository's root: their `DESIGN.md`, `theme/` and `components.json` are the
    ones there, and their `<kit>` is `apps/web/src/components/ui/ds`. From the root, `ds-spec`'s command is
-   `node apps/web/.claude/skills/ds-spec/md3.mjs <command>`, typed whole and alone, which a fenced step may run too. It is the
-   workspace's script in a run too: the copy of `ds-spec` a step is given is read, never run. A fenced step runs none of the commands
+   `node apps/web/.claude/skills/ds-spec/md3.mjs <command>`, typed whole and alone, which a fenced step may run too; the kit ships
+   `ds-spec`, and no step is given it. A fenced step runs none of the commands
    `ds-theme` and `ds-build` name: it reads what they say and the files they point at.
 6. **For a part the kit ships, the reference is `ds-build` and the part's own file** under `apps/web/src/components/ui/ds/components`,
    its doc comment first. `shadcn` stays the reference for the board's shadcn components (`apps/web/src/components/ui/*.tsx`) and for
@@ -45,7 +45,8 @@ root.
 ## The design system kit
 
 - `src/components/ui/ds` and `.claude/skills/ds-{theme,build,spec}` are another repository's files, as its registry ships them (`@ds`
-  in `components.json`).
+  in `components.json`). The kit's `RELEASE.json` pins the skills with the kit: its version, and the digests of each skill file under
+  `project`, which `test/kit-skills.test.ts` holds the folder to, file for file.
 - `node src/components/ui/ds/changed.mjs`, from `apps/web`, says whether a kit file differs from the release's record (`RELEASE.json`):
   exit 0 none does, 1 some do, 2 it cannot tell; run it before an update, since the update overwrites every file that differs. It
   prints the update's command, which covers every item the board holds (`npx shadcn add @ds/ds --overwrite -y` while it holds no
@@ -496,8 +497,8 @@ What no test of the board refuses, and the next author pays for again: what its 
 e2e page*.
 
 - The board's route files carry a `$` (`runs.$runId.tsx`), TanStack's mark of a parameter. A read-only step has `git diff` and
-  `git grep` refused for any spelling of one: the `git` skill, *Read what changed*, says which spelling passes
-  (`'apps/web/src/routes/runs.?runId.tsx'`).
+  `git grep` refused for any spelling of one: name the file by a pathspec with `?` where the `$` is, single-quoted
+  (`'apps/web/src/routes/runs.?runId.tsx'`), since git matches a pathspec as a glob.
 
 ### The kit, the look and the colours
 

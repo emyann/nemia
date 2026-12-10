@@ -39,7 +39,7 @@ import {
   runIn,
   runLines,
   runList,
-  statusRevisionOf,
+  runRevisionOf,
   runObject,
   runTable,
   runTimelineOf,
@@ -123,7 +123,7 @@ const one = (name: string, namespace?: string) =>
       if (namespace !== undefined) await Effect.runPromise(runIn(run, namespace));
       const object = await s.inRequest(informed(s, runObject(run, s)));
       if ('unjudged' in object) return object;
-      const at = await s.inRequest(statusRevisionOf(run.id));
+      const at = await s.inRequest(runRevisionOf(run.id));
       return at === undefined ? object : { ...object, metadata: { ...object.metadata, resourceVersion: String(at) } };
     }),
     (object) =>

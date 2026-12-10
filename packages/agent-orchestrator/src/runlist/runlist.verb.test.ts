@@ -125,8 +125,8 @@ const aWaiting = async () => {
 const cancelled = (id: string, at: number) => plantMarker(ROOT, id, 'cancelled', new Date(at).toISOString());
 
 /**
- * The RunList `query` asks, from the status cache of a process that runs no controller: the runs it has no record of, or finds not
- * finished, are judged and recorded first (`runStatusesPassed`), as the lists of such a process are.
+ * The RunList `query` asks, from the status columns of the runs' rows, in a process that runs no controller: the runs it has no record of,
+ * or finds not finished, are judged and recorded first (`runStatusesPassed`), as the lists of such a process are.
  */
 const list = async (query: RunQuery = {}) => await runWith(e(), Effect.andThen(runStatusesPassed(e()), runList(query)));
 

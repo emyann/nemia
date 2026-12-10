@@ -90,7 +90,10 @@ export type StoreMeasure = {
     unreadable: { runs: number; passLines: number };
     /** The records the Run model refuses (`invariantRefusals`). */
     invariantRefusals: number;
-    /** The stats records (`/registry/runstats/`) the keyspace holds after the reads: how many, their bytes in all, and the largest's. */
+    /**
+     * The finished runs' stats rows (`run_facts` and their tries) the keyspace holds after the reads: how many runs, their bytes in all,
+     * and the largest run's.
+     */
     statsRecords?: { count: number; bytes: number; largestBytes: number };
   };
   asked: {

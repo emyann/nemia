@@ -18,6 +18,7 @@ import { CAPABILITIES } from '../harness/declaration.ts';
 import { CLAUDE_DECLARATION } from '../harness/claude/vocabulary.ts';
 import { REMOTE_DECLARATION } from '../a2a/vocabulary.ts';
 import { tokened } from '../harness/mcp-token.ts';
+import { secreted, type Secrets } from '../harness/secret-env.ts';
 import { telemetered, telemetryRefusalOf, type Telemetry } from '../harness/telemetry.ts';
 import {
   holderRefusal,
@@ -163,6 +164,12 @@ export type EngineOptions = {
    * set, say. Absent, the refusal says to give `Engine.layer` a `credentials` that answers for the scheme.
    */
   missingCredential?: MissingCredential;
+  /**
+   * The value of each secret a task names in `config.secretEnv`, asked at every spawn (`secreted`): `name` is the secret's name and
+   * `task` the id of the task. `undefined` when there is none, and a spawn that names it is refused before anything runs. The
+   * value is laid in the session's process and written nowhere: not on the task, the journal, the feed or a run file.
+   */
+  secrets?: Secrets;
   /**
    * Where the sessions this engine starts export their telemetry: an OTLP/HTTP collector the process chose, handed to every spawn
    * (`telemetered`), tagged with the task's id and labels, and with the trace context of the span that filed the task. A harness that
@@ -375,6 +382,8 @@ type RunnersGiven = {
   /** A remote agent's secrets, and the words for one not given (`EngineOptions`). */
   credentials?: Credentials;
   missingCredential?: MissingCredential;
+  /** What a session's secret environment is given from (`secreted`). */
+  secrets?: Secrets;
   /** Where each spawn exports its telemetry (`telemetered`). */
   telemetry?: Telemetry;
   /** The sessions Claude Code holds attached, in this process. */
@@ -398,7 +407,7 @@ export const runnersOf = (harnesses: Record<string, HarnessConfig>, given: Runne
     Object.entries(harnesses).map(([name, h]) => {
       const ops = runnerOf(name, h, given);
       const telemetry = given.telemetry ? telemetered(ops, given.telemetry) : ops;
-      return [name, tokened(telemetry, given.root)] satisfies [string, RunnerOps];
+      return [name, tokened(secreted(telemetry, given.secrets), given.root)] satisfies [string, RunnerOps];
     }),
   ) satisfies Record<string, RunnerOps>;
 
@@ -611,6 +620,9 @@ export const optionsRefusalOf = (options: Omit<EngineOptions, 'root'>) => {
   }
   if (options.credentials !== undefined && typeof options.credentials !== 'function') {
     return '`credentials` is a function, `(scheme, agentUrl, harness) => secret | undefined`: give one, or leave it out.';
+  }
+  if (options.secrets !== undefined && typeof options.secrets !== 'function') {
+    return '`secrets` is a function, `(name, task) => value | undefined`: give one, or leave it out.';
   }
   if (options.missingCredential !== undefined && typeof options.missingCredential !== 'function') {
     return '`missingCredential` is a function, `(scheme, agentUrl, harness) => words`: give one, or leave it out.';

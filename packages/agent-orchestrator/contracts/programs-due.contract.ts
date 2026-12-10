@@ -3,8 +3,9 @@
  * factories' templates declare now and the tasks of programs the engine holds, which to file and which to stop. Level-triggered: it
  * reads both on every beat and carries nothing between beats, as a Deployment's controller reconciles its Pods.
  *
- * A declared task's id is derived from its factory, its program's name and a digest of what it runs (its line and the factory's
- * generation), so a program whose declaration or factory changed is a new id: the old one is stopped, the new one filed. Restarting a
+ * A declared task's id is derived from its factory, its program's name and a digest of everything it is filed with (its command,
+ * environment, secrets, folder, harness and ask), the conditions it writes and the factory's generation, so a program whose declaration,
+ * factory or filing changed is a new id: the old one is stopped, the new one filed. Restarting a
  * program whose process ended is the runtime's (`restartPolicy: 'Always'`), never this controller's: a task filed is never filed again
  * under its id, and one the runtime settled (its spawn refused, or stopped) is said down until its declaration changes.
  */

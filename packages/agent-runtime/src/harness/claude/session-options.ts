@@ -222,7 +222,7 @@ const askedOf = (r: SpawnRequest) =>
  * - the model, the effort, the context window as `Settings.autoCompactWindow` in those same settings (`sdk.d.ts:10223`), the closing
  *   statement's schema (`outputFormat`, handed on as it was given, unread), the session to resume, the worktree, and the spend cap;
  * - the environment: the engine's own, its telemetry taken out (`withoutTelemetry`), with the task's harness folder (`claudeFolderEnv`),
- *   its `env`, `CLAUDE_JOB_ENV` and the
+ *   its `env`, the values of its `secretEnv` (`SpawnRequest.secretEnv`), `CLAUDE_JOB_ENV` and the
  *   session's own telemetry laid over it, as a job's.
  *
  * Throws, in words that say what to do, for a flag of `config.claude` given more than one value, which `extraArgs` cannot repeat, and
@@ -266,6 +266,13 @@ export const attachedOptions = (r: SpawnRequest) => {
       ...(window !== undefined && !windowed ? { autocompact: String(window) } : {}),
       ...(c?.worktree ? { worktree: worktreeName(r) } : {}),
     },
-    env: { ...withoutTelemetry(process.env), ...claudeFolderEnv(c?.harnessFolder), ...c?.env, ...CLAUDE_JOB_ENV, ...claudeTelemetryEnv(r) },
+    env: {
+      ...withoutTelemetry(process.env),
+      ...claudeFolderEnv(c?.harnessFolder),
+      ...c?.env,
+      ...r.secretEnv,
+      ...CLAUDE_JOB_ENV,
+      ...claudeTelemetryEnv(r),
+    },
   } satisfies AttachedOptions as AttachedOptions;
 };

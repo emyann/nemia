@@ -2,15 +2,15 @@
  * What the run controller records of the runs it reconciled: each run's listed object built as the list builds it (`objectOf`, off the
  * judgement the controller made of the run from its own reads, with its disk parts read now), the frame's parts laid on its status at the
  * pass's instant (`framedPartsOf`), made the run's observed status record (`observedRecordOf`) with its metadata, and handed to the
- * keyspace's writer (`runStatusesWritten`), which writes only what moved. A run it could not judge, or whose object does not build, is
- * recorded as left unjudged, its words and its state, so the lists serve it from the record too. The record of a run the store no longer
- * has is deleted. The controller is the record's only writer, `runStatusesPassed` being its pass for a harness: the runs' lists are
- * served from the status cache (`status-cache.verb.ts`) that follows what it writes. A program over the engine and the store's root.
+ * writer of the run's row (`runStatusesWritten`), which writes only what moved. A run it could not judge, or whose object does not
+ * build, is
+ * recorded as left unjudged, its words and its state, so the lists serve it from the row too. The controller is the record's only
+ * writer, `runStatusesPassed` being its pass for a harness: the runs' lists are
+ * answered by queries of the `runs` table that holds what it writes. A program over the engine and the store's root.
  */
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
-import { runStatusKey } from '../runs/run-keys.ts';
 import type { Run } from '../run.ts';
 import type { Engine } from '../runtime-client.ts';
 import { diskPartsOf, runMetadataOf, runObjectCore, withDiskParts } from '../object/run.verb.ts';
@@ -22,7 +22,6 @@ import { summaryOf, unjudgedFields } from '../summary/summary.verb.ts';
 import type { Judgement, UnjudgedStep } from '../summary/judgement.verb.ts';
 import { observedRecordOf, stateOfRecord, type RecordMetadata, type StatusDoc } from './run-status.ts';
 import { runStatusesWritten } from './run-status.store.ts';
-import { caughtUp, RunStatusCache, statusSnapshot } from './status-cache.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { judgementsOf } from '../summary/judgement.verb.ts';
@@ -49,24 +48,16 @@ const metadataOf = (run: Run) => {
  * @param runs The runs reconciled, which the controller judged.
  * @param judged What the controller made of each of them: its judgement, or why it has none.
  * @param now The instant the frame is measured at, in epoch ms.
- * @param gone The runs the store no longer has, whose records are deleted.
  */
 export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
   e: Engine,
   runs: readonly Run[],
   judged: ReadonlyMap<string, Judged>,
   now: number,
-  gone: ReadonlySet<string>,
 ) {
   const home = yield* StoreRoot;
   const git = standingReader(yield* standingSnapshot());
   const folders = folderReader(home);
-  const keyspace = yield* keyspaceAt(keyspaceFile(home));
-  const read = new Map(
-    yield* Effect.forEach(runs, (run) =>
-      Effect.map(keyspace.get(runStatusKey(run.id)), (record) => [runStatusKey(run.id), record] as const),
-    ),
-  );
   const observed = new Map<string, StatusDoc>();
   const finished = new Set<string>();
   for (const run of runs) {
@@ -96,7 +87,7 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
     observed.set(run.id, record);
     if (stateOfRecord(record) === 'finished') finished.add(run.id);
   }
-  yield* runStatusesWritten(observed, gone, read);
+  yield* runStatusesWritten(observed);
   return finished;
 });
 
@@ -112,16 +103,18 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
 export const runStatusesPassed = Effect.fn('runStatusesPassed')(function* (e: Engine) {
   const home = yield* StoreRoot;
   const door = (yield* RunDoor).runs;
+  const keyspace = yield* keyspaceAt(keyspaceFile(home));
+  const statuses = () =>
+    Effect.map(
+      keyspace.rows.all<{ readonly name: string; readonly fingerprint: string | null }>('SELECT name, fingerprint FROM runs'),
+      (rows) => new Map(rows.map((row) => [row.name, row.fingerprint])),
+    );
   const ids = yield* door.ids();
-  const live = new Set(ids);
   const runs = (yield* Effect.forEach(ids, (id) => door.find(RunId.read(id)))).filter((run) => run !== undefined);
-  const was = new Map([...(yield* statusSnapshot()).entries].map(([id, entry]) => [id, entry.row.revision]));
-  const gone = new Set([...was.keys()].filter((id) => !live.has(id)));
+  const was = yield* statuses();
   const git = standingReader(yield* standingSnapshot());
   const judged = yield* judgementsOf(e, home, runs, git, () => runs);
-  yield* runStatusesObserved(e, runs, judged.runs, Date.now(), gone);
-  const cache = yield* RunStatusCache;
-  if (cache !== undefined) yield* caughtUp(cache);
-  const now = new Map([...(yield* statusSnapshot()).entries].map(([id, entry]) => [id, entry.row.revision]));
+  yield* runStatusesObserved(e, runs, judged.runs, Date.now());
+  const now = yield* statuses();
   return [...new Set([...was.keys(), ...now.keys()])].filter((id) => was.get(id) !== now.get(id)).sort() satisfies string[];
 });

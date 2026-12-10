@@ -43,7 +43,7 @@ import type { Provisioned } from '../workspace/workspace.ts';
 import { handedOf } from '../brief/handed.verb.ts';
 import { roundBriefed, roundFiled, roundFiledNote } from '../round/round.ts';
 import { closeoutsAfterMerge } from '../merge/merge.verb.ts';
-import { filedConfig, SESSION_TOKEN, tryModel } from '../filed/filed.ts';
+import { filedConfig, SESSION_SECRET, SESSION_TOKEN, tryModel } from '../filed/filed.ts';
 import { filedOn, resumeOn } from '../pinned/pinned.ts';
 import { heldLine, picturesFiled, type PicturesFiled } from '../filed/pictures/pictures.store.ts';
 import { closeoutSchemaOf, parseCloseout, type Closeout } from '../closeout/index.ts';
@@ -64,7 +64,7 @@ import { noteFiledCheck, withinEffect } from '../meter/tally.store.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { keysOf } from '../stats/index.ts';
 import type { WorkflowCosts } from '../costs/index.ts';
-import { costsRead } from '../costs/costs.verb.ts';
+import { costsRead } from '../stats/rows.store.ts';
 import { serversFiling, unsignedStep } from '../factory/servers/servers.verb.ts';
 import { trustRunHome } from '../trust/home.verb.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
@@ -312,7 +312,7 @@ const fileTry = Effect.fnUntraced(function* (f: Filing, r: Retry, out: Tried) {
  */
 const costsFor = Effect.fnUntraced(function* (f: Filing, step: StepSpec, resumed: boolean) {
   if (resumed || isRemoteHarness(step.harness) || !step.reads?.includes('costs')) return undefined;
-  return yield* costsRead(f.e, f.run);
+  return yield* costsRead(f.run);
 });
 
 /** What a try of a step on a remote agent is told of itself (`remoteBrief`): a new task, never a session continued. */
@@ -380,7 +380,7 @@ const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec
         checked,
         foldersTold(home, run, reads, told.step),
         yield* costsFor(f, step, Boolean(resumeFrom)),
-        { say: told.say, targets: told.targets, workspace: record.workspace ?? run.workspace },
+        { say: told.say, contract: told.contract, targets: told.targets, workspace: record.workspace ?? run.workspace },
         undefined,
         reads.answers,
       );
@@ -462,7 +462,7 @@ const trySpec = (
     budgetUsd: number | undefined;
     told: Told;
     pictured: PicturesFiled | undefined;
-    token: { readonly sessionToken?: string };
+    token: { readonly sessionToken?: true };
   },
 ) => ({
   id: t.taskId,
@@ -523,6 +523,7 @@ const fileRound = Effect.fnUntraced(function* (f: Filing, r: Round, looped: stri
   if (!(yield* asked('view', e.view(taskId))).state.brief) {
     const said = {
       say: landing.say,
+      contract: landing.contract,
       targets: landing.targets,
       costs: yield* costsFor(f, target, Boolean(record.taskId && sessionIn(f.reads.views, record.taskId))),
       deps: isRemoteHarness(target.harness) ? undefined : (yield* depsBefore(f, r.target, record.workspace ?? run.workspace))?.deps,
@@ -549,7 +550,7 @@ function roundSpec(
   taskId: string,
   told: StepTold,
   said: PlaceTold & { costs?: WorkflowCosts; deps?: Provisioned },
-  token: { readonly sessionToken?: string },
+  token: { readonly sessionToken?: true },
 ) {
   const { run, reads } = f;
   const record = recordNamed(run, r.target);
@@ -579,7 +580,7 @@ function roundSpec(
         undefined,
         foldersTold(home, run, reads, told.step),
         said.costs,
-        { say: said.say, workspace: record.workspace ?? run.workspace },
+        { say: said.say, contract: said.contract, workspace: record.workspace ?? run.workspace },
         undefined,
         reads.answers,
       ) + heldSaid(pictured),
@@ -701,8 +702,8 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
       ...(run.carriedFiles === undefined ? {} : { carriedFiles: frozenDir(home, run.carriedFiles) }),
     }),
     WF_CHECK: check.name,
-    [SESSION_TOKEN]: yield* sessionTokenFor(run, step, taskId, tryOf(run, name)),
   };
+  yield* sessionTokenFor(run, step, taskId, tryOf(run, name));
   yield* asked(
     'file',
     e.file({
@@ -713,7 +714,7 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
       cwd: workspace,
       deadlineSeconds: CHECK_DEADLINE_SECONDS,
       ...checkRequestOf(step),
-      config: { command: checkArgv(command, firstThing), env, niceness: CHECK_NICENESS },
+      config: { command: checkArgv(command, firstThing), env, secretEnv: { [SESSION_TOKEN]: SESSION_SECRET }, niceness: CHECK_NICENESS },
     }),
   );
   const { factory, workflow } = keysOf(run);
@@ -816,6 +817,7 @@ export const fileReady = Effect.fn('fileReady')(function* (f: Filing, due: Due, 
       closeoutOf: yield* closeoutsAfterMerge(e, run, step, f.reads.signedOff),
       costs: yield* costsFor(f, step, false),
       say: landing.say,
+      contract: landing.contract,
       targets: landing.targets,
     };
     const pictured = picturesFor(home, f, step);
@@ -894,7 +896,7 @@ function readySpec(
     closeoutOf: (step: string) => Closeout | undefined;
     costs: WorkflowCosts | undefined;
   },
-  token: { readonly sessionToken?: string },
+  token: { readonly sessionToken?: true },
   pictured?: PicturesFiled,
 ) {
   const { parents, closeoutOf } = said;
@@ -925,7 +927,7 @@ function readySpec(
           said.checked,
           foldersTold(home, run, reads, told.step),
           said.costs,
-          { say: said.say, targets: said.targets, workspace: place.workspace },
+          { say: said.say, contract: said.contract, targets: said.targets, workspace: place.workspace },
           place.merge,
           reads.answers,
         ) + heldSaid(pictured),

@@ -9,9 +9,10 @@
  * here is the runtime's own. What the run files held open is told on the stand-in in `retry.test.ts`, and what a held task reads of its
  * current turn is pure, in `assess-retries.test.ts`.
  *
- * The test's store is its own, at `ROOT`, given as `ENV`. `WF_VERIFY_REST` verifies the informer's answers and the open marks against
+ * The test's store is its own, at `ROOT`, given as `ENV`. `WF_VERIFY_REST` verifies the informer's answers and the open flags against
  * the records as well, and throws on a difference (`verifyRest` in tick.verb.ts).
  */
+import { secretsStandIn } from './promised.ts';
 import { readAsks, rewriteRun, runRecord, plantMarker } from '../testing.ts';
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
@@ -116,6 +117,7 @@ const engine = () => {
   };
   const e = plainEngine(
     EngineService.layer({
+      secrets: secretsStandIn,
       root: fs.mkdtempSync(path.join(ROOT, 'engine-')),
       journal: asyncStore(memoryJournal(starts)),
       harnesses: { claude: asyncOps(runner), codex: asyncOps(runner), check: asyncOps({ ...runner, output: async () => undefined }) },

@@ -895,14 +895,13 @@ test("the run folder's own bytes leave out its artifacts and inputs, and name wh
   assert.equal(rows[7]?.state, 'missed', 'a per-run copy of a workflow crosses bar 8');
 });
 
-test("a record's bytes are its latest value in the keyspace", () => {
+test("a record's bytes are the document of the run's row", () => {
   const file = path.join(scratch('store-measure-record-'), 'state.db');
   const db = new DatabaseSync(file);
-  db.exec('CREATE TABLE kine (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, value BLOB)');
-  const put = db.prepare('INSERT INTO kine (name, value) VALUES (?, ?)');
-  put.run('/registry/runs/r-1', Buffer.alloc(300));
-  put.run('/registry/runs/r-1', Buffer.alloc(1200));
-  put.run('/registry/runs/r-10', Buffer.alloc(9));
+  db.exec('CREATE TABLE runs (namespace TEXT NOT NULL, name TEXT NOT NULL, doc TEXT NOT NULL, PRIMARY KEY (namespace, name))');
+  const put = db.prepare("INSERT INTO runs (namespace, name, doc) VALUES ('', ?, ?)");
+  put.run('r-1', 'x'.repeat(1200));
+  put.run('r-10', 'x'.repeat(9));
   db.close();
   assert.equal(recordBytesOf(file, 'r-1'), 1200);
   assert.equal(recordBytesOf(file, 'r-2'), 0);
@@ -1010,7 +1009,7 @@ test("a small seed is read by the daemon's own code as its counts say, and nothi
   assert.deepEqual(record.finished, { first: 'measure-done-00001', last: 'measure-done-00012' });
   assert.deepEqual(record.open, ['measure-open-01', 'measure-open-02']);
   assert.ok(record.bytes.wf > 0 && record.bytes.engine > 0 && record.bytes.volume > 0);
-  assert.equal(record.statsRecords.count, 12, 'each finished run holds the stats record a daemon leaves');
+  assert.equal(record.statsRecords.count, 12, 'each finished run holds the run_facts row a daemon leaves');
   assert.ok(record.bytes.db > 0 && record.bytes.frozen > 0, 'the database and the frozen store are sized apart');
   assert.deepEqual(fs.readdirSync(out).sort(), ['ae', 'seed.json', 'volume', 'wf']);
   const tmp = scratch('store-measure-seeded-tmp-');

@@ -174,27 +174,26 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
 - `packages/agent-orchestrator/docs/features.md` — what is still to build, in order.
 - `packages/agent-runtime/docs/open-issues.md` — what is still wrong or half-verified.
 - `.claude/skills/` — the repository's skills. Ours: `look` and `see-a-dashboard` (a dashboard of the side Grafana, rendered and
-  read); `change-a-contract`, `change-the-board`, `code-review` and the Effect pointer are the nemia factory's home's. Vendored
+  read); `change-a-contract`, `change-the-board` and `code-review` are the nemia factory's home's. Vendored
   unchanged, pinned in `skills-lock.json`
   and credited in `THIRD_PARTY_NOTICES.md`: `shadcn` (it is loaded, and its CLI runs, from `apps/web`, where `components.json` is:
-  loaded from the root it refuses with `monorepo_root`), and `react-aria` (Adobe's
-  documentation of React Aria, for the board's own parts: taken from the root by `npx skills add https://react-aria.adobe.com -a
-  claude-code --copy -y`, refreshed by `npx skills update`, and it describes the library's latest release, which may be ahead of the
-  board's pin), and `tsverify` (the verifier's, for a contract under a package's `contracts/` and the function it proves: taken by `npx
+  loaded from the root it refuses with `monorepo_root`), and `tsverify` (the verifier's, for a contract under a package's `contracts/` and the function it proves: taken by `npx
   skills add emyann/tsverify -a claude-code --copy -y`, given to build's and quick's steps by the nemia factory's overlays).
 - `apps/web/src/components/ui/ds` — the design system kit (french-tech-homies/design-system, the `@ds` registry), vendored as shipped
-  and credited in `THIRD_PARTY_NOTICES.md`, with its skills `ds-theme`, `ds-build` and `ds-spec` in `apps/web/.claude/skills/`: a nested
-  folder, given to the build's design, implement and review steps as `apps/web:<name>` by the nemia factory's overlays, and said to a
+  and credited in `THIRD_PARTY_NOTICES.md`, with its skills `ds-theme`, `ds-build` and `ds-spec` in `apps/web/.claude/skills/`, pinned
+  with it: the kit's `RELEASE.json` records the kit's version and the digests of each skill file (`project`), held by
+  `apps/web/test/kit-skills.test.ts`. A nested folder, `ds-theme` and `ds-build` are given to the build's design, implement and review
+  steps as `apps/web:<name>` by the nemia factory's overlays; the kit ships `ds-spec`, and no step is given it. They are said to a
   session outside a run by `apps/web/CLAUDE.md`, *shadcn and the kit's skills*; a kit update that adds or renames one names it there; the board's look
   is `apps/web/DESIGN.md`, its generated theme `apps/web/theme/` (`apps/web/CLAUDE.md`, *The design system kit*).
 - `apps/web/src/components/look` — the look's own parts (the cut frame, tag and button, the plate, the sticker and stat tile, the
   breakdown and its preview, the rail, the scan lines, the pager, the text link, the copy id, the radio tile (the kit's block, copied in), the meaning tag (an at-work word in its own violet, at the kit Tag's metrics), the run at its five sizes, a conversation's trace and its marker) behind one door, each with its stories beside it; Nemia's Storybook
   (`npm run storybook`, from `apps/web`) shows them to a person, and `apps/web/CLAUDE.md`, *The look's parts*, says which to take.
-- What Nemia has built in: the git place `place/git` (`packages/agent-orchestrator/place/git`: its skill, and its code, given as
+- What Nemia has built in: the git place `place/git` (`packages/agent-orchestrator/place/git`: its code, given as
   `gitPlaceLayer`), the skills the api lists as builtin
   (`BUILTIN_SKILLS`, the package's own `skills/`: `create-an-agent`, `adapt-a-skill`, and `grilling` and `grill-me`, Iris's interview, vendored
   unchanged, pinned in the package's `skills-lock.json` and credited in its `THIRD_PARTY_NOTICES.md`), which a step that names one finds
-  last, after every place and the place's skills, the MCP servers it offers a factory (`BUILTIN_SERVERS`,
+  last, after every place, the MCP servers it offers a factory (`BUILTIN_SERVERS`,
   `packages/agent-orchestrator/servers/`), and Nemia's own agent once the Nemia slices build it. A person's
   factories get no workflow or agent from the package.
 - `packages/templates/` — the templates Nemia ships (npm name `templates`), each in the template layout: `sdlc`, the team that builds

@@ -3,7 +3,7 @@
  * counted, the harnesses' observes are moved out of the runtime's pass, and the cost is written for `nemia up --stats` and read back.
  *
  * A file of its own, since `tick` reads every run of its store: its own at `ROOT`, given as `ENV`. `WF_VERIFY_REST=1` verifies the
- * informer's answers and the open marks against the records, and a difference throws (`verifyRest` in tick.verb.ts).
+ * informer's answers and the open flags against the records, and a difference throws (`verifyRest` in tick.verb.ts).
  */
 import { emptyRuns, listRuns, recordText, runKey, runRecord } from '../../testing.ts';
 import { describe, test, vi, type TestContext } from 'vitest';

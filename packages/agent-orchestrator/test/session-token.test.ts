@@ -24,7 +24,7 @@ import { artifactsDir } from '../src/record/record.store.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { sessionCaller } from '../src/token/caller.verb.ts';
 import type { TokenNeed } from '../src/token/token.ts';
-import { tokenDigest, mintToken, mintStandingToken, revokeStandingToken } from '../src/token/token.store.ts';
+import { tokenDigest, mintToken, mintStandingToken, revokeStandingToken, sessionSecrets } from '../src/token/token.store.ts';
 import { TOKEN_ADD, TOKEN_LS, TOKEN_RM } from '../src/token/commands.verb.ts';
 import { main } from '../src/cli/main.ts';
 import type { Env } from '../src/config/config.store.ts';
@@ -68,8 +68,11 @@ const folder = () => {
 /** One pass over the run `id` on the stage's engine. */
 const pass = (id: string) => stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)));
 
-/** The token the engine's task `id` was filed in its environment. */
-const tokenOf = (id: string) => stage.board().tasks.get(id)?.spec.config?.env?.[SESSION_TOKEN];
+/** The token the engine gives the task `id` at its spawn: the secret it was filed naming, as the store answers it. */
+const tokenOf = (id: string) => {
+  const secret = stage.board().tasks.get(id)?.spec.config?.secretEnv?.[SESSION_TOKEN];
+  return secret === undefined ? undefined : sessionSecrets(ROOT)(secret, id);
+};
 
 /** Who a request presenting `token` is from, to a route that needs `need` of it, over the stage's engine and the store's root. */
 const callerBy = (token: string | undefined, need?: TokenNeed) => stage.runWith(stage.board().e, sessionCaller(token, need));

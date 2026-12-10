@@ -1,7 +1,7 @@
 /**
  * The keyspace's compaction, for as long as the daemon runs: every `KEYSPACE_COMPACT_EVERY`, the superseded rows and tombstones up to
  * the head the sweep of at least `KEYSPACE_WINDOW` ago saw removed (`compact`, as Kine compacts), so a watch can start from any revision
- * of the last 5 minutes at least and is refused `gone` before it. The sweeps' heads and times are rows of the file (`kine_sweeps`), so a
+ * of the last 5 minutes at least and is refused `gone` before it. The sweeps' heads and times are rows of the file (`sweeps`), so a
  * restart carries nothing.
  */
 import { Effect } from 'effect';
@@ -38,13 +38,13 @@ const compactOnce = (home: string) =>
  */
 export const shrunkOnce = (keyspace: Keyspace) =>
   Effect.gen(function* () {
-    const held = yield* keyspace.get(STEPS_CONVERTED_KEY);
+    const held = yield* keyspace.docGet(STEPS_CONVERTED_KEY);
     if (held === undefined) return false;
     const done = stepsConvertedOf(held.value);
     if (!shrinkDue({ convertedAt: done.head, compacted: yield* keyspace.compacted, shrunk: done.shrunk })) return false;
     if (!(yield* keyspace.shrink)) return false;
     yield* keyspace
-      .write(STEPS_CONVERTED_KEY, { verb: 'update', expected: held.revision, value: JSON.stringify({ ...done, shrunk: true }) })
+      .docWrite(STEPS_CONVERTED_KEY, { verb: 'update', expected: held.revision, value: JSON.stringify({ ...done, shrunk: true }) })
       .pipe(Effect.catchTag('KeyRefused', () => Effect.void));
     return true;
   });

@@ -12,7 +12,7 @@
  * repository is in `after-elsewhere.boundary.test.ts`, on real git.
  *
  * Every story starts its own runs and counts only its own: they share this file's store at `ROOT`, given as `ENV`.
- * `WF_VERIFY_REST=1` verifies the informer's answers and the open marks against the records.
+ * `WF_VERIFY_REST=1` verifies the informer's answers and the open flags against the records.
  */
 import { keysUnder, listRuns, plantRecord, runKey, runRecord, markCancelled } from '../testing.ts';
 import { beforeAll, describe, test, vi, type TestContext } from 'vitest';
@@ -709,7 +709,7 @@ describe('context without a wait: a run handed another with `--from` files at on
     await tick(child.id);
     const brief = briefOf(`${child.id}-implement`);
     const at = brief.indexOf(`\n## From run ${source.run.id}\n`);
-    const section = brief.slice(at, brief.indexOf('\n## Files for the steps after you\n', at));
+    const section = brief.slice(at, brief.indexOf('\n## Your workspace\n', at));
     assert.equal(printed.join('\n'), section.replace(/^\n+/, '').replace(/\n+$/, ''));
   });
   s.test('REFUSED: `nemia record --include concluded` of a run the store does not have', async () => {

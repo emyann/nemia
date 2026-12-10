@@ -19,6 +19,7 @@ import type { TryMemory } from '../out-of-memory/index.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { hasChecks, type StepSpec } from '../step/step.ts';
 import type { CheckEnding } from '../check/index.ts';
+import type { Consumed } from '../usage/usage.ts';
 import { askedAgain } from '../status/status.ts';
 import { answeredRoute } from '../route/routed/index.ts';
 import { conditionOf, nodeFate } from '../route/index.ts';
@@ -56,7 +57,7 @@ export type ByKey = (typeof BY_KEYS)[number];
 /**
  * What a person asks of the stats: the UTC days `from` and `to` (`YYYY-MM-DD`, both included; the first fact's day and today's by
  * default), the key the rows go by, a value per key the facts must have, and `selectors` (`-l`, parsed), which keep the facts of the
- * runs whose whole map of labels (`metadataLabels`, the labels read where they live, never from a stats record) one of them
+ * runs whose whole map of labels (`metadataLabels`, the labels read where they live, never from a run's rows) one of them
  * takes, every run's where none is given.
  */
 export type StatsQuery = { from?: string; to?: string; by?: ByKey; selectors?: Selectors } & Partial<Record<ByKey, string>>;
@@ -84,10 +85,19 @@ export type RunKeys = { run: string; factory: string; workflow: string; repo: st
 export type TryFact = RunKeys & {
   day: string;
   step: string;
+  /** Its number among the step's tries, from 1: the key of its row. */
+  try: number;
   agent: string | null;
   ranMs: number | null;
   checkMs: number | null;
   costUsd: number | null;
+  /** What its session consumed (`Consumed`), each null where nobody measured it. */
+  inputTokens: number | null;
+  outputTokens: number | null;
+  cacheReadTokens: number | null;
+  cacheWriteTokens: number | null;
+  uncachedTokens: number | null;
+  toolCalls: number | null;
   check: CheckEnding | null;
   gateWaitMs: number | null;
   denied: string[] | null;
@@ -323,6 +333,20 @@ function sessionFactsOf(r: RunRead, step: StepSpec, t: TimelineTry, denied: stri
   } satisfies Pick<TryFact, 'deniedCommands' | 'offered' | 'listingBudget' | 'skills' | 'due'>;
 }
 
+/**
+ * The tokens and tool calls a try's session consumed, each null where nobody measured it.
+ * @param used What its session consumed (`taskUsage`), absent on a try with no session of its own.
+ */
+const consumedFacts = (used: Consumed | undefined) =>
+  ({
+    inputTokens: used?.inputTokens ?? null,
+    outputTokens: used?.outputTokens ?? null,
+    cacheReadTokens: used?.cacheReadTokens ?? null,
+    cacheWriteTokens: used?.cacheWriteTokens ?? null,
+    uncachedTokens: used?.uncachedTokens ?? null,
+    toolCalls: used?.toolCalls ?? null,
+  }) satisfies Pick<TryFact, 'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheWriteTokens' | 'uncachedTokens' | 'toolCalls'>;
+
 /** A fact per try of `r`'s run that ended (`TryFact`). */
 function tryFactsOf(r: RunRead) {
   const keys = keysOf(r.run);
@@ -336,10 +360,12 @@ function tryFactsOf(r: RunRead) {
           ...keys,
           day: dayOf(end),
           step: step.name,
+          try: t.try,
           agent: step.agent?.name ?? null,
           ranMs: knownSum([t.session?.ranMs, t.check?.ranMs]),
           checkMs: t.check?.ranMs ?? null,
           costUsd: t.used?.costUsd ?? null,
+          ...consumedFacts(t.used),
           check: t.check ? r.verdictOf(t.check.taskId) : null,
           gateWaitMs: gateWaitOf(r.run, r.timeline, step, t),
           denied,

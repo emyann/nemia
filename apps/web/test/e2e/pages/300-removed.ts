@@ -4,7 +4,7 @@ import { fed, photograph, themeOf, trailLevel } from '../board.ts';
 import { expectCount, expectVisible, idle, literal, Refused, settled, watch } from '../checks.ts';
 import { LANDED } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredRecord, OUT, storedRecordText, storeRecord } from '../world.ts';
+import { dropStoredRecord, OUT, storedAsks, storedRecordText, storeAsk, storeRecord } from '../world.ts';
 
 /** A second page, open on `route` and watched: the one refusal it may see is the read of the run that finds none. */
 async function openOn(page: Page, route: string, opened: Page[]) {
@@ -28,6 +28,7 @@ export default {
   expect: async (page) => {
     const { id, ending } = LANDED;
     let away: string | undefined;
+    let awayAsks: Record<string, string> = {};
     const opened: Page[] = [];
     try {
       const run = await openOn(page, `/runs/${id}`, opened);
@@ -40,6 +41,7 @@ export default {
       }
 
       away = storedRecordText(id);
+      awayAsks = storedAsks(id);
       dropStoredRecord(id);
       fed(id, 'removed');
       const said = new RegExp(
@@ -85,6 +87,7 @@ export default {
     } finally {
       if (away !== undefined) {
         storeRecord(id, away);
+        for (const [name, text] of Object.entries(awayAsks)) storeAsk(id, name, text);
         fed(id, 'finished');
       }
       for (const other of opened) await other.close();

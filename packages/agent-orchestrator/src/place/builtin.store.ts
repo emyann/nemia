@@ -4,15 +4,10 @@
  * question is counted in the pass's `place` phase while a pass is metered: its time, and each process the place starts for it
  * (`countSpawn`).
  */
-import path from 'node:path';
 import { Effect } from 'effect';
 import { gitPlace } from '../../place/git/place.ts';
 import { PlaceService, type Place } from './place.store.ts';
-import { PLACE_SKILLS } from '../skills/read.store.ts';
 import { countSpawn, within, withinEffect } from '../meter/tally.store.ts';
-
-/** The folder of the skill a step's agent reads of the package's builtin place. */
-export const BUILTIN_PLACE = path.join(PLACE_SKILLS, 'git');
 
 /**
  * `place`, each question counted as the pass's `place` phase.

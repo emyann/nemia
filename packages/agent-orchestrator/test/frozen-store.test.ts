@@ -11,20 +11,27 @@ import { steeredClock } from './steered.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { StoreWrites } from '../src/pace/pace.store.ts';
 import { FrozenDoor, frozenRecords } from '../src/frozen/frozen.store.ts';
-import { FROZEN_KEPT_FOR } from '../src/frozen/frozen-keys.ts';
+import {
+  FROZEN_CONVERTED_KEY,
+  FROZEN_KEPT_FOR,
+  frozenKey as frozenKeyOf,
+  HOME_CONVERTED_KEY,
+  STEPS_CONVERTED_KEY,
+} from '../src/frozen/frozen-keys.ts';
+import { tableKeyOf } from '../src/keyspace/index.ts';
 import { frozenSweep, frozenSweepOnce } from '../src/frozen/sweep.verb.ts';
 import { trustRunHome } from '../src/trust/home.verb.ts';
 import { parseWorkflow } from '../src/workflow.ts';
 import { trustedFolder } from '../src/runtime-client.ts';
 import { harnessFolderOf } from '../src/factory/harness-folder/harness-folder.ts';
-import { FORGETTING_PREFIX, runKey } from '../src/runs/run-keys.ts';
+import { RUN_FORGETTING_PREFIX, runKey } from '../src/runs/run-keys.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged } from './story.ts';
-import { agentDirOf, attachWorkflowAt, plantFactory, runRecord } from '../testing.ts';
+import { agentDirOf, attachWorkflowAt, dropRecord, plantFactory, recordText, runRecord } from '../testing.ts';
 import { advanceRun, startRun, runWith as runEngine } from '../src/runner.ts';
 import { refreshRun } from '../src/revisions/pin.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
@@ -78,7 +85,10 @@ const started = (dir: string) => runPlaced(startRun({ brief: 'build a thing', re
 /** What the keyspace says of deleting `key`: the refusal's name, or `deleted` where it was. */
 const deleting = async (key: string) => {
   const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)));
-  const result = await Effect.runPromise(Effect.result(keyspace.write(key, { verb: 'delete', expected: null, value: '' })));
+  const gone = { verb: 'delete', expected: null, value: '' } as const;
+  const result = await Effect.runPromise(
+    Effect.result(key.startsWith('/registry/frozen/') ? keyspace.docWrite(key, gone) : keyspace.write(key, gone)),
+  );
   return result._tag === 'Success' ? 'deleted' : result.failure.refusal;
 };
 
@@ -90,8 +100,14 @@ const pruned = (now: number) =>
     }).pipe(Effect.provideService(StoreRoot, ROOT)),
   );
 
-/** Deletes a run's record as the last step of `nemia delete runs` does, through the keyspace. */
-const deletedRun = async (id: string) => assert.equal(await deleting(runKey(id)), 'deleted');
+/** Deletes a run's row as the last step of `nemia delete runs` does: the row and what hangs from it, its pointers with them. */
+const deletedRun = async (id: string) => {
+  dropRecord(ROOT, runKey(id));
+  assert.equal(runRecordExists(id), false);
+};
+
+/** Whether the store holds a record of the run `id`. */
+const runRecordExists = (id: string) => recordText(ROOT, runKey(id)) !== undefined;
 
 /** What the store's frozen folder holds now, by name. */
 const heldNames = () => fs.readdirSync(frozenDir(ROOT)).sort();
@@ -246,11 +262,11 @@ describe('the sweep removes frozen content no run names', () => {
       );
     const hex = await kept();
     const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)));
-    const old = await Effect.runPromise(keyspace.get(frozenKey(hex)));
+    const old = await Effect.runPromise(keyspace.docGet(frozenKey(hex)));
     assert.ok(old);
     const stale = new Date(Date.now() - 2 * FROZEN_KEPT_FOR).toISOString();
     await Effect.runPromise(
-      keyspace.write(frozenKey(hex), {
+      keyspace.docWrite(frozenKey(hex), {
         verb: 'update',
         expected: old.revision,
         value: JSON.stringify({ createdAt: stale, keptAt: stale }),
@@ -260,13 +276,13 @@ describe('the sweep removes frozen content no run names', () => {
     assert.deepEqual(await pruned(Date.now()), [], 'a keep stamped it: the sweep leaves it');
     assert.ok(fs.existsSync(frozenDir(ROOT, hex)));
     const aside = path.join(frozenDir(ROOT), `.gone-${hex}-x`);
-    const current = await Effect.runPromise(keyspace.get(frozenKey(hex)));
+    const current = await Effect.runPromise(keyspace.docGet(frozenKey(hex)));
     assert.ok(current);
-    await Effect.runPromise(keyspace.write(frozenKey(hex), { verb: 'delete', expected: current.revision, value: '' }));
+    await Effect.runPromise(keyspace.docWrite(frozenKey(hex), { verb: 'delete', expected: current.revision, value: '' }));
     fs.renameSync(frozenDir(ROOT, hex), aside);
     assert.equal(await kept(), hex);
     assert.ok(fs.existsSync(path.join(frozenDir(ROOT, hex), 'a.txt')), 'written again');
-    assert.ok(await Effect.runPromise(keyspace.get(frozenKey(hex))), 'and its record made');
+    assert.ok(await Effect.runPromise(keyspace.docGet(frozenKey(hex))), 'and its record made');
     await pruned(Date.now());
     assert.equal(fs.existsSync(aside), false, 'what was moved aside is removed');
   });
@@ -287,11 +303,11 @@ describe('the sweep removes frozen content no run names', () => {
     const door = frozenRecords(Effect.succeed(interleaved), ROOT);
     swept = true;
     const hex = await Effect.runPromise(door.frozen.keep(files));
-    const old = await Effect.runPromise(keyspace.get(frozenKey(hex)));
+    const old = await Effect.runPromise(keyspace.docGet(frozenKey(hex)));
     assert.ok(old);
     const stale = new Date(Date.now() - 2 * FROZEN_KEPT_FOR).toISOString();
     await Effect.runPromise(
-      keyspace.write(frozenKey(hex), {
+      keyspace.docWrite(frozenKey(hex), {
         verb: 'update',
         expected: old.revision,
         value: JSON.stringify({ createdAt: stale, keptAt: stale }),
@@ -300,7 +316,7 @@ describe('the sweep removes frozen content no run names', () => {
     swept = false;
     assert.equal(await Effect.runPromise(door.frozen.keep(files)), hex);
     assert.ok(fs.existsSync(path.join(frozenDir(ROOT, hex), 'b.txt')), 'the folder is there');
-    assert.ok(await Effect.runPromise(keyspace.get(frozenKey(hex))), 'and its record');
+    assert.ok(await Effect.runPromise(keyspace.docGet(frozenKey(hex))), 'and its record');
     assert.deepEqual(
       heldNames().filter((name) => name.startsWith('.gone-')),
       [],
@@ -317,9 +333,16 @@ describe('the sweep removes frozen content no run names', () => {
     Effect.runSync(PubSub.publish(hub, runKey('someone')));
     await clock.adjust(0);
     assert.equal(clock.asked.includes(1_000), false, 'a run written wakes no pass');
-    Effect.runSync(PubSub.publish(hub, `${FORGETTING_PREFIX}someone`));
+    Effect.runSync(PubSub.publish(hub, `${RUN_FORGETTING_PREFIX}someone`));
     await until(t, () => clock.asked.includes(1_000), 'the floor asked', { bell: clock.bell });
     await clock.adjust(1_000);
     await until(t, () => clock.asked.filter((ms) => ms === 600_000).length === 2, 'a second pass done', { bell: clock.bell });
   });
+});
+
+test('a frozen record and each conversion mark are the rows of their tables their keys name', () => {
+  assert.equal(frozenKeyOf('ab12'), tableKeyOf('frozen', '', 'ab12'));
+  assert.equal(FROZEN_CONVERTED_KEY, tableKeyOf('conversions', '', 'frozen'));
+  assert.equal(STEPS_CONVERTED_KEY, tableKeyOf('conversions', '', 'steps'));
+  assert.equal(HOME_CONVERTED_KEY, tableKeyOf('conversions', '', 'home'));
 });

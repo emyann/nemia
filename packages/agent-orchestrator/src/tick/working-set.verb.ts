@@ -17,8 +17,7 @@ import type { LeavesWorkingSet } from '../../contracts/working-set.contract.ts';
  * Whether a run leaves the working set after its reconcile: finished, and owed nothing more (`contracts/working-set.contract.ts`).
  * @param run What the reconcile read of the run.
  */
-export const leavesWorkingSet: LeavesWorkingSet = (run) =>
-  run.finished && run.statusSettled && run.statsSettled && run.worktreeSettled && run.feedSaid;
+export const leavesWorkingSet: LeavesWorkingSet = (run) => run.finished && run.statusSettled && run.worktreeSettled && run.feedSaid;
 
 /**
  * Why a run was left unjudged: its journal did not read (`journal`), or its steps do not read, its unfrozen workflow folder or the steps
@@ -30,7 +29,7 @@ export type UnjudgedWhy = { why: string; by: 'journal' | 'folder' };
 export type WorkingSet = {
   /** Each open run's record, as last read, by id. */
   readonly runs: Map<string, Run>;
-  /** The stamp each run's record was read at, by id: what closes its open mark only while it holds. */
+  /** The stamp each run's record was read at, by id: what closes its open flag only while it holds. */
   readonly stamps: Map<string, string>;
   /** What the last reconcile judged of each open run, by id. */
   readonly advanced: Map<string, Advanced>;
@@ -54,8 +53,6 @@ export type WorkingSet = {
   readonly standing: StandingMemo;
   /** Where the branches stood as the reconcile of this step read them, which the store step of the same step takes as its own. */
   stood: PassStanding | undefined;
-  /** The stamp each finished run's stats were last tried at, by id: what the recording sweep keeps, which a run leaves on. */
-  readonly statsTried: Map<string, string>;
   /** Where the daemon says a run reached finished; none where nothing sweeps. */
   finished: PubSub.PubSub<string> | undefined;
   /** Where a sweep says it settled a run's due, so the store step looks again whether the run leaves; none where nothing sweeps. */
@@ -81,7 +78,6 @@ export const freshWorkingSet = (hubs: { finished?: PubSub.PubSub<string>; settle
     cursor: undefined,
     standing: freshStandingMemo(),
     stood: undefined,
-    statsTried: new Map(),
     finished: hubs.finished,
     settled: hubs.settled,
   }) satisfies WorkingSet as WorkingSet;
@@ -133,7 +129,6 @@ export const dropped = (set: WorkingSet, id: string, gone: boolean) => {
   set.unjudged.delete(id);
   set.reconciled.delete(id);
   set.finishing.delete(id);
-  set.statsTried.delete(id);
   for (const [card, run] of set.cardRuns) if (run.id === id) set.cardRuns.delete(card);
   if (gone) set.gone.add(id);
 };

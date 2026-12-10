@@ -2,6 +2,7 @@
  * What the daemon's quota ask traces (`askedQuota`), over the runtime itself: every harness is asked, and one that reports no quota is
  * refused without a word on a trace — no span of the runtime's ends in error — while the ask of one that reports a quota is its span.
  */
+import { secretsStandIn } from '../../test/promised.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Engine } from 'agent-runtime';
@@ -27,6 +28,7 @@ const WINDOWS = { kind: 'windows' as const, limits: [{ key: 'week', usedPercenta
 test("a pass's quota ask makes no error span for a harness that reports no quota, and one span for the ask of one that does", async () => {
   const e = plainEngine(
     Engine.layer({
+      secrets: secretsStandIn,
       root: scratch('wf-quota-spans-engine-'),
       harnesses: { claude: { ...asyncOps(idle), quota: Effect.succeed(WINDOWS) }, codex: asyncOps(idle), check: asyncOps(idle) },
       defaultHarness: 'claude',

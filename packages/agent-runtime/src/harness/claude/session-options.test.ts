@@ -408,3 +408,10 @@ describe("attachedOptions: a task's harness folder is the session's config folde
     assert.equal(given.CLAUDE_SECURESTORAGE_CONFIG_DIR, process.env.CLAUDE_SECURESTORAGE_CONFIG_DIR);
   });
 });
+
+test("a spawn's secret environment is in the session's environment, and in no settings or flag", () => {
+  const options = attachedOptions({ ...RICH, secretEnv: { SECRET_VARIABLE: 'the-secret-value' } });
+  assert.equal(options.env?.SECRET_VARIABLE, 'the-secret-value');
+  const rest = { ...options, env: undefined };
+  assert.equal(JSON.stringify(rest).includes('the-secret-value'), false);
+});

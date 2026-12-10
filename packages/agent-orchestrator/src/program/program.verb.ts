@@ -2,7 +2,9 @@
  * The programs' controller (`controller/program.verb.ts` is its loop; this file is its beat): each beat, the factories' programs read
  * again (`declaredPrograms`: each factory whose template declares some, from its tree's wiring), the controller's record of the tasks
  * it filed (`<home>/programs.json`) read against the engine, and what is owed done (`programsDue`): a program declared and held by no
- * task is filed, a task whose declaration or factory is gone is asked to stop. A program's task is the program harness (the
+ * task is filed, a task whose declaration, factory or filing is gone is asked to stop: its id holds a digest of everything it is filed
+ * with (`programTaskId`), so a daemon that files a program another way (its environment, its secrets, its command) stops the old task
+ * and files it again. A program's task is the program harness (the
  * runtime's command harness
  * under a name of its own, in a pool no session ceiling bounds), long-lived (`restartPolicy: 'Always'`): its restart and its
  * back-off are the runtime's, never this controller's, and a task the
@@ -21,7 +23,7 @@ import { listedAt } from '../factory/door/factories.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { EngineService, asked, type Engine } from '../runtime-client.ts';
 import { TokenDoor } from '../token/token.store.ts';
-import { SESSION_TOKEN } from '../filed/filed.ts';
+import { SESSION_SECRET, SESSION_TOKEN } from '../filed/filed.ts';
 import { needsEnv } from '../needs/needs.verb.ts';
 import { ownBin } from '../nemia/nemia.store.ts';
 import { CARRIED_FOLDER } from '../step/step.ts';
@@ -32,6 +34,7 @@ import {
   programStatus,
   programTaskId,
   programsDue,
+  isProgramTaskOf,
   writerOfIn,
   type ConditionWriter,
   type ProgramHeld,
@@ -59,57 +62,64 @@ const recorded = (home: string, ids: readonly string[]) => {
   fs.writeFileSync(recordFile(home), `${JSON.stringify(ids, null, 2)}\n`);
 };
 
-/** A program a factory declares, with what its task is filed from. */
+/**
+ * A program's task as the engine is asked to file it: the program harness, long-lived, its line run by the shell in the factory's tree,
+ * its stdout and stderr one stream, the tools folder and the daemon's own bin first on its path, the factory's name and carried files
+ * and its session token named as a secret the engine gives it, and the memory a program asks (`PROGRAM_RESOURCES`) in place of a
+ * session's defaults.
+ * @param factory The factory's name.
+ * @param name The program's name.
+ * @param tree The folder the factory runs from.
+ * @param program The program as the template declares it.
+ * @param home The store's root folder.
+ */
+const programFiling = (factory: string, name: string, tree: string, program: Program, home: string) => {
+  const bin = ownBin();
+  const base = { PATH: bin === undefined ? process.env.PATH : `${bin}${path.delimiter}${process.env.PATH ?? ''}` };
+  return {
+    harness: PROGRAM_HARNESS,
+    restartPolicy: 'Always',
+    brief: `program ${name} of ${factory}: ${program.run}`,
+    cwd: tree,
+    resources: PROGRAM_RESOURCES,
+    config: {
+      command: ['sh', '-c', `exec 2>&1\n${program.run}`],
+      env: needsEnv(home, base, { factory, carriedFiles: path.join(tree, 'workflows', CARRIED_FOLDER) }),
+      secretEnv: { [SESSION_TOKEN]: SESSION_SECRET },
+    },
+  } satisfies Omit<Parameters<Engine['file']>[0], 'id'>;
+};
+
+/** A program a factory declares, with what its task is filed with and the id that filing is held under. */
 export type Declared = {
   readonly id: string;
   readonly name: string;
   readonly factory: string;
-  readonly tree: string;
   readonly program: Program;
+  readonly filing: ReturnType<typeof programFiling>;
 };
 
 /**
- * Every program the listed factories declare: a factory with no tree, or none declared, gives none, and a factory the listing could not
- * read gives none.
+ * Every program the listed factories declare, each with what its task is filed with and its id (`programTaskId`): a factory with no
+ * tree, or none declared, gives none, and a factory the listing could not read gives none.
  * @param listing The store's factories, as the Factory door lists them.
+ * @param home The store's root folder, whose tools folder and own variables a program's environment holds.
  */
-export const declaredPrograms = (listing: readonly FactoryListing[]) =>
+export const declaredPrograms = (listing: readonly FactoryListing[], home: string) =>
   listing.flatMap((f) => {
     if ('error' in f || f.tree === undefined || f.programs === undefined) return [];
     const { tree, programs, name, generation } = f;
-    return Object.entries(programs).map(
-      ([program, one]) =>
-        ({ id: programTaskId(name, program, one, generation, tree), name: program, factory: name, tree, program: one }) satisfies Declared,
-    );
+    return Object.entries(programs).map(([program, one]) => {
+      const filing = programFiling(name, program, tree, one, home);
+      return {
+        id: programTaskId(name, program, filing, one.writes, generation),
+        name: program,
+        factory: name,
+        program: one,
+        filing,
+      } satisfies Declared;
+    });
   });
-
-/**
- * A program's task as the engine is asked to file it: the program harness, long-lived, its line run by the shell in the factory's tree,
- * its stdout and stderr one stream, the tools folder and the daemon's own bin first on its path, the factory's name and carried files
- * and its session token in its environment, and the memory a program asks (`PROGRAM_RESOURCES`) in place of a session's defaults.
- * @param d The program, as `declaredPrograms` gives it.
- * @param token The program's session token, minted as it is filed.
- * @param home The store's root folder.
- */
-const programSpec = (d: Declared, token: string, home: string) => {
-  const bin = ownBin();
-  const base = { ...process.env, ...(bin === undefined ? {} : { PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}` }) };
-  return {
-    id: d.id,
-    harness: PROGRAM_HARNESS,
-    restartPolicy: 'Always',
-    brief: `program ${d.name} of ${d.factory}: ${d.program.run}`,
-    cwd: d.tree,
-    resources: PROGRAM_RESOURCES,
-    config: {
-      command: ['sh', '-c', `exec 2>&1\n${d.program.run}`],
-      env: {
-        ...needsEnv(home, base, { factory: d.factory, carriedFiles: path.join(d.tree, 'workflows', CARRIED_FOLDER) }),
-        [SESSION_TOKEN]: token,
-      },
-    },
-  } satisfies Parameters<Engine['file']>[0];
-};
 
 /** The program's token for its task `id`, minted through the token door: in its factory, no run's, live while its task is unsettled. */
 const programToken = (d: Declared) =>
@@ -172,7 +182,10 @@ export const programsBeat = Effect.fn('programsBeat')(function* (declared: reado
   ]);
   for (const id of due.file) {
     const d = declared.find((one) => one.id === id);
-    if (d !== undefined) yield* asked('file', e.file(programSpec(d, yield* programToken(d), home)));
+    if (d !== undefined) {
+      yield* programToken(d);
+      yield* asked('file', e.file({ id: d.id, ...d.filing }));
+    }
   }
   for (const h of held.filter((one) => one.settled && declared.some((d) => d.id === one.id)))
     yield* Effect.logWarning(programDownMessage(h.id));
@@ -182,24 +195,50 @@ export const programsBeat = Effect.fn('programsBeat')(function* (declared: reado
 
 /** One beat: the programs declared read, then `programsBeat` over them. */
 export const programsOnce = Effect.fn('programsOnce')(function* () {
-  return yield* programsBeat(declaredPrograms(yield* listedAt(yield* StoreRoot)));
+  const home = yield* StoreRoot;
+  return yield* programsBeat(declaredPrograms(yield* listedAt(home), home));
 });
 
 /**
- * Where every factory's programs stand, by the factory's name: each declared program with the phase of its task, read off the engine as the
- * controller reads it (`programStatus`). Read once for a listing of runs, only by a caller whose runs wait on a condition.
+ * The id a reader finds the task of a declared program under, off the controller's record (`programs.json`): the program's own id where
+ * the record holds it, otherwise the last id the record holds of the same factory and program (`isProgramTaskOf`), which the controller
+ * filed from its own process's environment where the reader's differs (an api started with `--no-tick` beside the daemon), and otherwise
+ * the program's own id, under which no task is filed yet.
+ * @param home The store's root folder, whose record is read once.
+ */
+export const filedIdOf = (home: string) => {
+  const ids = filedIds(home);
+  return (d: Declared) => (ids.includes(d.id) ? d.id : (ids.filter((id) => isProgramTaskOf(d.factory, d.name, id)).at(-1) ?? d.id));
+};
+
+/**
+ * Where each of the programs `declared` stands, by the factory's name: its phase, read off the engine's task under the id the controller
+ * filed it by (`filedIdOf`), as the controller reads it (`programStatus`).
  * @param e The engine the programs' tasks are read from.
  * @param home The store's root folder.
+ * @param declared The programs the factories declare (`declaredPrograms`).
  */
-export const programsStanding = Effect.fn('programsStanding')(function* (e: Engine, home: string) {
+export const standingOf = Effect.fn('standingOf')(function* (e: Engine, home: string, declared: readonly Declared[]) {
   const standing = new Map<string, ProgramStanding[]>();
-  for (const d of declaredPrograms(yield* listedAt(home))) {
-    const view = yield* asked('view', e.view(d.id));
-    const status = programStatus(heldOfView(view), d.id);
+  const idOf = filedIdOf(home);
+  for (const d of declared) {
+    const id = idOf(d);
+    const view = yield* asked('view', e.view(id));
+    const status = programStatus(heldOfView(view), id);
     const one = { name: d.name, writes: d.program.writes, phase: status.phase, message: status.message } satisfies ProgramStanding;
     standing.set(d.factory, [...(standing.get(d.factory) ?? []), one]);
   }
   return standing;
+});
+
+/**
+ * Where every factory's programs stand, by the factory's name (`standingOf` over what the store's factories declare). Read once for a
+ * listing of runs, only by a caller whose runs wait on a condition.
+ * @param e The engine the programs' tasks are read from.
+ * @param home The store's root folder.
+ */
+export const programsStanding = Effect.fn('programsStanding')(function* (e: Engine, home: string) {
+  return yield* standingOf(e, home, declaredPrograms(yield* listedAt(home), home));
 });
 
 /**

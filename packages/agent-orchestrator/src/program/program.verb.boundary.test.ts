@@ -6,6 +6,7 @@
  * runtime's `scopeFor` does on a host that makes no scope, the program starts bare. A boundary test: the engine's stand-in has no pass
  * that admits.
  */
+import { secretsStandIn } from '../../test/promised.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'vitest';
@@ -70,6 +71,7 @@ const engineAt = (root: string, env: Env, h: AsyncRunner) => {
   const runner = asyncOps(h);
   return engineOf(
     RuntimeEngine.layer({
+      secrets: secretsStandIn,
       root: path.join(root, 'engine'),
       harnesses: { command: runner, program: runner, claude: runner },
       defaultHarness: 'claude',
@@ -88,7 +90,7 @@ const engineAt = (root: string, env: Env, h: AsyncRunner) => {
  */
 const beatOn = (root: string, e: ReturnType<typeof engineAt>, factories: readonly FactoryListing[]) =>
   Effect.runPromise(
-    programsBeat(declaredPrograms(factories)).pipe(
+    programsBeat(declaredPrograms(factories, root)).pipe(
       Effect.provide(EngineService.layer(e)),
       Effect.provide(tokenDoorAt(root)),
       Effect.provide(StoreRoot.layer(root)),

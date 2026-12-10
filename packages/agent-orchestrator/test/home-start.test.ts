@@ -130,7 +130,7 @@ describe('a run of a factory with a home: frozen at start, its switches recorded
     );
     const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)));
     const deleted = await Effect.runPromise(
-      Effect.result(keyspace.write(frozenKey(run.frozenHome!), { verb: 'delete', expected: null, value: '' })),
+      Effect.result(keyspace.docWrite(frozenKey(run.frozenHome!), { verb: 'delete', expected: null, value: '' })),
     );
     assert.ok(deleted._tag === 'Failure' && deleted.failure.refusal === 'referenced', 'the keyspace refuses to delete a home a run names');
     home = runHomeAt(ROOT, run)!;

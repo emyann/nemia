@@ -607,6 +607,13 @@ const forgetRunOf = (spec: HarnessSpec, root: string) =>
       return forgetFiles(spec.name, keeps.files(session.name), () => keeps.records([session]).get(session.name) ?? [], dry);
     })) satisfies NonNullable<RunnerOps['forget']>;
 
+/** How a spawn's worker is started: its log, whether it starts bare where its scope is refused, and this spawn's secrets. */
+const workerFor = (r: SpawnRequest, log: string, unlimited: boolean) => ({
+  log,
+  bareIfRefused: unlimited,
+  ...(r.secretEnv ? { env: r.secretEnv } : {}),
+});
+
 /** The ends of the files a detached runner keeps a session's streams in: its log, and each stream kept whole (`streamFileOf`). */
 const OUTPUT_ENDS = ['.log', '.stdout', '.stderr'];
 
@@ -1008,7 +1015,7 @@ const runnerOf = (spec: HarnessSpec, root: string, bounds: ReturnType<typeof wor
             ...(input ? { input } : {}),
           };
           fs.writeFileSync(runFile(r.name), firstRunFile({ ...plan, ...askedOf(spec, r), ...bounds, ...limit, ranIn }));
-          const pid = startWorker(runFile(r.name), r.cwd, argv, { log: logFile(r.name), bareIfRefused: limit.memoryLimit === undefined });
+          const pid = startWorker(runFile(r.name), r.cwd, argv, workerFor(r, logFile(r.name), limit.memoryLimit === undefined));
           if (pid !== undefined) writeLaunched(launchedFile(r.name), pid);
         },
         catch: (cause) => new RunnerError({ verb: 'spawn', message: `${spec.name}: ${String(cause)}`, refused: true }),

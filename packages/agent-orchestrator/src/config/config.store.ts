@@ -205,7 +205,7 @@ export const keepsWorktrees = (env: Env) =>
   );
 
 /**
- * `WF_VERIFY_REST`, whether the informer's answers and the open marks are verified against the records: `1` on; `0`, unset or empty off.
+ * `WF_VERIFY_REST`, whether the informer's answers and the open runs are verified against the statuses: `1` on; `0`, unset or empty off.
  * @param env The environment the variable is read from, as `process.env` holds it.
  */
 export const verifiesRest = (env: Env) =>
@@ -214,7 +214,7 @@ export const verifiesRest = (env: Env) =>
     'WF_VERIFY_REST',
     env,
     (value) =>
-      `WF_VERIFY_REST=${value} is neither 1 nor 0. It verifies the informer's answers and the open marks against the records, which costs a read of every run: WF_VERIFY_REST=1 — or 0, or unset, for off.`,
+      `WF_VERIFY_REST=${value} is neither 1 nor 0. It verifies the informer's answers and the open runs against the statuses, which costs a read of every run: WF_VERIFY_REST=1 — or 0, or unset, for off.`,
   );
 
 /**

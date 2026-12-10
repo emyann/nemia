@@ -11,7 +11,7 @@
  *
  * The tests share the store, in order: a test that adds to it comes after those that only read it.
  *
- * The store is the file's own, at `ROOT`, given as `ENV`. `WF_VERIFY_REST=1` verifies the informer's answers and the open marks against
+ * The store is the file's own, at `ROOT`, given as `ENV`. `WF_VERIFY_REST=1` verifies the informer's answers and the open flags against
  * the records; each pass here is handed a fresh memo, so none is.
  */
 import {

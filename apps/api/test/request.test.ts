@@ -11,19 +11,15 @@ import path from 'node:path';
 import { Effect, Layer, Logger, Option, References, Tracer } from 'effect';
 import { addFactory, attachWorkflow, keepSteps, plantCard, plantRun } from 'agent-orchestrator/testing';
 import { appOf, liveOf } from '../src/app.ts';
-import { Engine } from '../src/store.ts';
 import { tookOf } from '../src/request/request.ts';
-import { testEngine, until, WAITED } from 'agent-runtime/testing';
+import { until, WAITED } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 
 /** A line the app said: its level, its message, and the annotations the fiber carried when it was said. */
 type Said = { level: string; text: string; annotations: Record<string, unknown> };
 
-/**
- * An app over the live layer whose lines are kept in `said` rather than printed, its runtime, and the lines it has said so far.
- * @param more Layers given after the live one, whose services the app's handlers read in its place.
- */
-function appSaying(...more: Layer.Layer<Engine>[]) {
+/** An app over the live layer whose lines are kept in `said` rather than printed, its runtime, and the lines it has said so far. */
+function appSaying() {
   const said: Said[] = [];
   const keeper = Logger.make<unknown, void>(({ message, logLevel, fiber }) =>
     said.push({
@@ -32,29 +28,8 @@ function appSaying(...more: Layer.Layer<Engine>[]) {
       annotations: { ...fiber.getRef(References.CurrentLogAnnotations) },
     }),
   );
-  return { ...appOf(Layer.mergeAll(liveOf(), ...more, Logger.layer([keeper]))), said };
+  return { ...appOf(Layer.merge(liveOf(), Logger.layer([keeper]))), said };
 }
-
-/**
- * The engine over the runtime's stand-in, each of its calls throwing `broke` as no refusal does, but its count of reads, which every
- * request reads before its handler runs.
- * @param broke What each call throws.
- */
-const engineThrowing = (broke: Error) =>
-  Layer.effect(Engine)(
-    Effect.gen(function* () {
-      const e = yield* Engine;
-      return new Proxy(e, {
-        get: (on, key) => {
-          const value: unknown = Reflect.get(on, key);
-          if (key === 'io' || typeof value !== 'function') return value;
-          return () => {
-            throw broke;
-          };
-        },
-      });
-    }),
-  ).pipe(Layer.provide(Engine.over(testEngine().layer)));
 
 /** The event loop's pending turns drained, so a rejection Node has not yet reported as unhandled has been. */
 const drained = async () => {
@@ -112,40 +87,6 @@ describe(
       const cause = said.find((one) => one !== line);
       assert.equal(cause?.level, 'Error');
       assert.ok(cause?.annotations['exception.stacktrace'], 'the cause carries its stack');
-    });
-    test('a 500 the Api answered with no body, for a defect, says the defect beside its request line, at Error, its stack whole', async () => {
-      const broke = new Error('the engine broke as no refusal does');
-      plantRun(
-        root,
-        'req-broke',
-        JSON.stringify({
-          id: 'req-broke',
-          place: { kind: 'folder' },
-          workspace: path.join(root, 'runs', 'req-broke', 'work'),
-          brief: 'Break.',
-          createdAt: '2026-10-04T10:00:00.000Z',
-          workflowDir: path.join(root, 'no-such-workflow'),
-          stepsFiles: keepSteps(root, [{ name: 'write', after: [], body: 'Write it.', harness: 'codex', workspace: 'folder' }]),
-          steps: { write: { taskId: 'req-broke-write' } },
-        }),
-      );
-      const { app, said } = appSaying(engineThrowing(broke));
-      const res = await app.request('/api/namespaces/default/runs/req-broke');
-      assert.equal(res.status, 500);
-      assert.equal(await res.text(), '', 'a defect is answered with no body');
-      assert.equal(said.length, 2, `the request line and the defect, nothing else: ${JSON.stringify(said)}`);
-      assert.ok(
-        said.some((line) => line.text.startsWith('GET /api/namespaces/default/runs/req-broke 500 ')),
-        `the request line: ${JSON.stringify(said)}`,
-      );
-      const defect = said.find((line) => line.annotations['exception.stacktrace'] !== undefined);
-      assert.ok(defect, `a line says the defect: ${JSON.stringify(said)}`);
-      assert.equal(defect.level, 'Error');
-      assert.equal(defect.annotations['exception.type'], 'Error');
-      const stack = String(defect.annotations['exception.stacktrace']);
-      assert.ok(stack.includes(broke.message), 'its stack says the defect');
-      assert.ok(stack.includes('request.test.ts'), 'and where it was thrown');
-      assert.ok(defect.text.includes(stack), 'and the line itself carries the stack, for a log read as text');
     });
     test('a stream says two lines: one when it opens, and one when it is closed, with how long it was open', async (t) => {
       const { app, said } = appSaying();

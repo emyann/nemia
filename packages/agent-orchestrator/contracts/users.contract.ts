@@ -23,10 +23,10 @@ export type UserBound = { readonly role: UserRole; readonly users: readonly stri
 export type UserFolded = { readonly name: string; readonly tokens: readonly UserTokenHeld[]; readonly roles: readonly UserRole[] };
 
 /** Whether two roles are the same role: the same kind, name and factory. */
-export const sameRole = (a: UserRole, b: UserRole) => a.kind === b.kind && a.name === b.name && a.namespace === b.namespace;
+const sameRole = (a: UserRole, b: UserRole) => a.kind === b.kind && a.name === b.name && a.namespace === b.namespace;
 
 /** Whether `token` is `held`: the same token, signing in the same user. */
-export const sameToken = (token: UserTokenHeld, held: UserTokenHeld) =>
+const sameToken = (token: UserTokenHeld, held: UserTokenHeld) =>
   token.name === held.name && token.user === held.user && token.expired === held.expired;
 
 const usersOfSpec = spec<(tokens: readonly UserTokenHeld[], bound: readonly UserBound[]) => readonly UserFolded[]>({

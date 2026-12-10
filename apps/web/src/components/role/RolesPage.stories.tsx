@@ -69,8 +69,8 @@ export const StoreNarrow: Story = {
     </div>
   ),
   play: async ({ canvasElement }) => {
-    await loaded(canvasElement);
-    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+    const page = await loaded(canvasElement);
+    await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth);
   },
 };
 

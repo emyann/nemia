@@ -71,8 +71,8 @@
  *   app's informer, as `runListAfterPass` is.
  *   `tokenList`: `GET /api/tokens`, the person's standing tokens, over apps as `runList` is: each call's own token read besides.
  *   `ungrantedList`, `userList`: `GET /api/ungrantedcalls` and `GET /api/users`, the Roles page's two reads, over apps as `runList` is; and
- *   `rolesBesideStats`, the two and `GET /api/stats` asked together, as the page asks them beside a stats tab, timed to the last of the
- *   three, which bounds the later of the two Roles reads. The bar: each answers within 1 s, alone or beside a stats read.
+ *   `rolesBesideStats`, the two asked together while `GET /api/stats` is asked beside them, as the page asks them
+ *   beside a stats tab, timed to the later of the two Roles reads (the stats read is not waited for). The bar: each answers within 1 s, alone or beside a stats read.
  *
  * Each read over apps carries the run records (`runs/<id>.json`) one call read, cold and warm (`records`), counted on a call of its own,
  * and the length of that call's answer as JSON (`bytes`). The runs the reads pick, the cards and the factories are listed at the most a
@@ -729,7 +729,12 @@ const rolesReads = async (fresh: () => Promise<Built>, get: (app: App, url: stri
   userList: await overApps(fresh, (app) => get(app, '/api/users?limit=500'), repeat),
   rolesBesideStats: await overApps(
     fresh,
-    (app) => Promise.all([get(app, '/api/ungrantedcalls?limit=500'), get(app, '/api/users?limit=500'), get(app, '/api/stats')]),
+    async (app) => {
+      const stats = get(app, '/api/stats').catch(() => undefined);
+      const roles = await Promise.all([get(app, '/api/ungrantedcalls?limit=500'), get(app, '/api/users?limit=500')]);
+      void stats;
+      return roles;
+    },
     repeat,
   ),
 });

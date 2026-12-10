@@ -192,7 +192,7 @@ export const placesOf = (roles: readonly HeldRole[], bindings: readonly HeldBind
   [...roles, ...bindings].map((held) => ({ kind: held.kind, name: held.name, namespace: held.namespace }) satisfies Place);
 
 /**
- * A stats row as the call the contract reads.
+ * An ungranted row as the call the contract reads.
  * @param row The row of an ungranted call.
  */
 export const ungrantedCallOf = (row: UngrantedRow) =>

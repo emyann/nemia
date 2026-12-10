@@ -300,10 +300,10 @@ export const paced = <A, E, R>(once: () => Effect.Effect<A, E, R>, pace: Pace<A>
 
 /**
  * The retention, for as long as the daemon runs: a sweep (`freeOnce`), then the clearing of resting runs' dependencies
- * (`clearIdleDeps`, which reaches besides the finished runs that left the working set), over what `answers` gives then — the runs the
- * working set holds, which a finished run stays among until its worktrees are freed — woken when a run reaches finished (`finished`, which the run
- * controller publishes to) and again after `FREE_EVERY` (`paced`), whichever comes first. Each run it freed is said to `settled`, which the
- * run controller reads to let the run leave the working set.
+ * (`clearIdleDeps`, which reaches besides the finished runs that left the working set), over what `answers` gives then — the runs
+ * the working set holds, which a finished run stays among until its worktrees are freed — woken when a run reaches finished
+ * (`finished`, which the run controller publishes to) and again after `FREE_EVERY` (`paced`), whichever comes first. Each run it
+ * freed is said to `settled`, which the run controller reads to let the run leave the working set.
  * @param answers What the working set holds of each run, read again at each sweep.
  * @param finished Where the daemon says a run reached finished; none where the sweep runs on its timer alone.
  * @param settled Where the sweep says it freed a run's worktrees; none where nothing reads it.

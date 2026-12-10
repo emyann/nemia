@@ -36,7 +36,7 @@ above it. Most of its rules are said in a comment at the code they hold: read th
 ## Processes and streams
 
 - **`attachedOptions` is one function for a held session and a job**: a flag added there reaches both.
-- **`config.env` is journalled with the task**: no secret there. Every child is spawned `withoutTelemetry` (`harness/telemetry.ts`).
+- **`config.env` is journalled with the task**: no secret there; a secret goes in `config.secretEnv` by name, which the engine's `secrets` answers at each spawn and nothing writes. Every child is spawned `withoutTelemetry` (`harness/telemetry.ts`).
 - **A test that reads an SDK-written argv reads it through `sdkArgValue`** (`test/sdk-argv.ts`); the argv we write is read as written.
 - **The Agent SDK is pinned exactly** (`test/sdk-pin.test.ts`), and an `sdk.d.ts:<line>` in our prose is checked against it
   (`test/sdk-citations.boundary.test.ts`): a bump moves every one.

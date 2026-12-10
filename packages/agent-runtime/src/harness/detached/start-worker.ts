@@ -55,6 +55,8 @@ export const startable = (r: SpawnRequest, at: ScopeAt) => {
  * `systemd-run` exit before it runs anything: a session with no limit never needed a scope to run, so it starts as it did before
  * scopes, never refused for it.
  *
+ * An `env` given is laid over that environment: what the engine gave this spawn (`SpawnRequest.secretEnv`), which the run file never holds.
+ *
  * Answers the pid of the process launched (the spawn records it, `.launched`, so a look tells a slow worker from a gone one), or
  * `undefined` where the launch failed at once.
  * @param file The run file the worker reads its plan from.
@@ -65,11 +67,11 @@ export const startWorker = (
   file: string,
   cwd: string,
   scope: readonly string[] = [],
-  { log, bareIfRefused = false }: { log?: string; bareIfRefused?: boolean } = {},
+  { log, bareIfRefused = false, env: given }: { log?: string; bareIfRefused?: boolean; env?: Readonly<Record<string, string>> } = {},
 ) => {
   const handed = bareIfRefused && scope.length > 0;
   const [program, ...prefix] = handed ? [process.execPath] : [...scope, process.execPath];
-  const env = withoutTelemetry(process.env);
+  const env = { ...withoutTelemetry(process.env), ...given };
   const err = scope.length > 0 && log !== undefined ? fs.openSync(log, 'a') : 'ignore';
   try {
     const child = spawn(program ?? process.execPath, [...prefix, WORKER, file, ...(handed ? ['--scope-by', ...scope] : [])], {

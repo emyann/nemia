@@ -68,6 +68,7 @@ const harnessArgs = {
   codex: Schema.optionalKey(Schema.StructWithRest(Schema.Struct({ trustFrom: Schema.optionalKey(Schema.String) }), Rest)),
   command: Schema.optionalKey(Strings),
   env: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+  secretEnv: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   niceness: Schema.optionalKey(Schema.Finite),
   terminationMessagePath: Schema.optionalKey(Schema.String),
   mounts: Schema.optionalKey(

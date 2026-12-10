@@ -55,6 +55,7 @@ import { Invalid, isRefusal, type Refusal } from './refusal/refusal.ts';
 import { exportIntervalRefusalOf, sessionTelemetryOf, toolDetailsRefusalOf } from './telemetry/telemetry.ts';
 import type { AttemptMemory, EnginePhase } from './views/views-words.ts';
 import { fromThrow } from './door/door.store.ts';
+import { sessionSecrets } from './token/token.store.ts';
 import type { SaidAfterKind } from './say/say.ts';
 import type { StepSessionState } from './following/following.ts';
 import type { AttemptReason } from './timeline/index.ts';
@@ -254,6 +255,9 @@ export const modelsHarnesses = () => Object.keys(HARNESSES).filter((name) => dec
  * words. A step already filed on it runs on no other harness: the runtime routes a task whose harness it does not have to none, so one at
  * work on the agent is held, neither there nor gone, and one not yet started is refused its start (`composite` in the runtime).
  *
+ * A session's token is given at each spawn (`sessionSecrets`), derived from the store's session key and the task's id, and never filed
+ * on the task.
+ *
  * Each task it files without resources of its own starts under `WF_MEMORY_LIMIT`'s (`defaultLimits`) as the daemon holds it then,
  * its scope made in `WF_CGROUP_PARENT`'s slice where one is set (`cgroupParent`): a value either variable refuses gives the engine
  * neither, and the tick refuses its pass on the same read (`ceilings`), so nothing starts without the limit it was set to hold. Each
@@ -288,6 +292,7 @@ export const engine = (env: Env) => {
       harnessBin: toolsBinDir(root),
       holder: holderOption(root),
       credentials: credentialsAt(root),
+      secrets: sessionSecrets(root),
       missingCredential,
       ...storeAdmission(root, config),
       ...storeLimits(config),

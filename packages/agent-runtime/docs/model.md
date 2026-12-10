@@ -111,6 +111,7 @@ erDiagram
     object codex "optional"
     list command "optional"
     object env "optional"
+    object secretEnv "optional"
     number niceness "optional"
     string terminationMessagePath "optional"
     object callAdmission "optional"

@@ -17,6 +17,7 @@ import { scratch } from 'test-kit/scratch';
 import { seamUses, sourcesUnder } from 'test-kit/debt';
 import { Effect } from 'effect';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { SESSION_SECRET } from '../filed/filed.ts';
 import { keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { acted } from '../../test/door-walks.ts';
 import { keysUnder, plantKey, recordText } from '../../testing.ts';
@@ -30,6 +31,9 @@ import {
   standingTokens,
   tokenDigest,
   TokenDoor,
+  mintToken,
+  readToken,
+  sessionSecrets,
   tokenDoorAt,
 } from './token.store.ts';
 
@@ -290,4 +294,42 @@ test('a record filed before users says no user, so it is listed by no one until 
   plantKey(home, `/registry/persontokens/${tokenDigest('old')}`, JSON.stringify({ name: 'old', createdAt: '2026-11-01T00:00:00.000Z' }));
   assert.deepEqual(standingTokens(home), []);
   assert.equal(standingTokenOf(home, tokenDigest('old')), null);
+});
+
+const filedFor = (task: string) => ({
+  agent: 'implement',
+  holds: 'step' as const,
+  factory: null,
+  run: null,
+  workflow: null,
+  step: null,
+  attempt: 1,
+  task,
+});
+
+test("a session's token is derived from the store's key and its task: minted twice it is one token and one record, and the key is 0600 and kept", () => {
+  const home = aStore();
+  const first = mintToken(home, filedFor('t-1'));
+  const again = mintToken(home, filedFor('t-1'));
+  assert.equal(again, first);
+  assert.equal(sessionSecrets(home)(SESSION_SECRET, 't-1'), first, 'the engine is given the token the store minted, at every spawn');
+  assert.notEqual(mintToken(home, filedFor('t-2')), first);
+  assert.equal(readToken(home, first)?.task, 't-1');
+  assert.equal(keysUnder(home, '/registry/tokens/').length, 2);
+  const key = path.join(home, 'session-key');
+  assert.equal(fs.statSync(key).mode & 0o777, 0o600);
+  const kept = fs.readFileSync(key);
+  mintToken(home, filedFor('t-3'));
+  assert.deepEqual(fs.readFileSync(key), kept, 'the key made once is the one read after');
+  assert.deepEqual(
+    fs.readdirSync(home).filter((name) => name.startsWith('.session-key')),
+    [],
+    'no hidden file is left',
+  );
+});
+
+test('the secrets of a store answer for the session token alone, and two stores derive different tokens for one task', () => {
+  const home = aStore();
+  assert.equal(sessionSecrets(home)('another-secret', 't-1'), undefined);
+  assert.notEqual(sessionSecrets(home)(SESSION_SECRET, 't-1'), sessionSecrets(aStore())(SESSION_SECRET, 't-1'));
 });

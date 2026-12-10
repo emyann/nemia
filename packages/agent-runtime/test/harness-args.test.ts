@@ -51,6 +51,7 @@ describe('argsRefusalOf: where a key is and whether it is one — the twenty-fou
       'pictures',
       'projectMcp',
       'projectMcpFrom',
+      'secretEnv',
       'terminationMessagePath',
       'tools',
       'worktree',
@@ -133,6 +134,7 @@ describe('argsRefusalOf: where a key is and whether it is one — the twenty-fou
       codex: { trustFrom: '/repo' },
       command: ['sh', '-c', 'npm test'],
       env: { CI: '1' },
+      secretEnv: { TOKEN: 'a-secret' },
       niceness: 10,
       terminationMessagePath: '/tmp/said',
       mounts: [{ path: '/repo', readOnly: true }],
@@ -275,6 +277,26 @@ describe("argsRefusalOf: what each argument's value is — a spend cap, Claude C
     }
     assert.equal(argsRefusalOf({ ...task, config: { env: { CI: '1', _X9: '' } } }), undefined);
     assert.equal(argsRefusalOf({ ...task, config: { env: {} } }), undefined, "an empty one is the worker's own");
+  });
+  test('a secretEnv is an object of variable names to secret names: a bad shape, name or secret, a variable env sets too, or a folder variable is refused', () => {
+    const nul = String.fromCharCode(0);
+    for (const bad of [['TOKEN'], 'TOKEN', null, 7]) {
+      assert.match(argsRefusalOf({ ...task, config: { secretEnv: bad } } as never) ?? '', /^`secretEnv` is not a map/, String(bad));
+    }
+    for (const name of ['1T', 'A-B', '']) {
+      assert.ok((argsRefusalOf({ ...task, config: { secretEnv: { [name]: 'a-secret' } } }) ?? '').includes(`secretEnv.${name}`), name);
+    }
+    for (const secret of ['', 1, null, `a${nul}b`]) {
+      assert.ok(
+        (argsRefusalOf({ ...task, config: { secretEnv: { TOKEN: secret } } } as never) ?? '').includes('secretEnv.TOKEN'),
+        String(secret),
+      );
+    }
+    assert.ok((argsRefusalOf({ ...task, config: { env: { TOKEN: '1' }, secretEnv: { TOKEN: 'a-secret' } } }) ?? '').includes('TOKEN'));
+    const folder =
+      argsRefusalOf({ ...task, config: { harnessFolder: '/store/harness/claude', secretEnv: { CLAUDE_CONFIG_DIR: 'a-secret' } } }) ?? '';
+    assert.ok(folder.startsWith('`harnessFolder`') && folder.includes('CLAUDE_CONFIG_DIR'), folder);
+    assert.equal(argsRefusalOf({ ...task, config: { env: { CI: '1' }, secretEnv: { TOKEN: 'a-secret' } } }), undefined);
   });
   test('a niceness is a whole number from 0 to 19: anything else is refused, and saying what one is', () => {
     for (const bad of [-1, 20, 1.5, Number.NaN, Infinity, '10', null]) {

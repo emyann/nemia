@@ -69,6 +69,7 @@ const ASKS: Record<string, Partial<TaskSpec>> = {
   niceness: { config: { niceness: 5 } },
   terminationMessagePath: { config: { terminationMessagePath: '/tmp/end' } },
   env: { config: { env: { A: '1' } } },
+  secretEnv: { config: { secretEnv: { A: 'a-secret' } } },
   'a read-only mount': { config: { mounts: [{ path: '/srv/a', readOnly: true }] } },
   'a writable mount': { config: { mounts: [{ path: '/srv/b', readOnly: false }] } },
   'a read-only mount, then a writable one': {
@@ -110,6 +111,7 @@ const ON_ALL: Record<keyof typeof ASKS, readonly [Check | '', Check | '', Check 
   niceness: ['commandArgs', 'commandArgs', 'commandOwn', 'commandArgs', ''],
   terminationMessagePath: ['commandArgs', 'commandArgs', 'commandOwn', 'commandArgs', ''],
   env: ['', '', 'commandOwn', 'env', ''],
+  secretEnv: ['', '', 'commandOwn', 'env', ''],
   'a read-only mount': ['', '', 'readOnlyMount', 'readOnlyMount', ''],
   'a writable mount': ['', 'writableMount', 'writableMount', 'writableMount', ''],
   'a read-only mount, then a writable one': ['', 'writableMount', 'readOnlyMount', 'readOnlyMount', ''],

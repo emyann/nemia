@@ -44,7 +44,7 @@ import {
 import { artifactsDir, inputsDir } from '../src/record/record.store.ts';
 import { SIGNOFF } from '../src/run.ts';
 import { lackedOf } from '../src/record/record.ts';
-import { RUN_LABELS, SESSION_TOKEN, STEP_FILES } from '../src/filed/filed.ts';
+import { RUN_LABELS, SESSION_SECRET, SESSION_TOKEN, STEP_FILES } from '../src/filed/filed.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { listedRow, stepRow, told, type StartedAnswer } from './typed.ts';
@@ -404,9 +404,13 @@ describe('files a closeout names', () => {
   s.test("implement is filed its files directory, made outside the workspace, in its session's env and in its brief", async () => {
     ({ id, files, task } = await filed());
     const frozen = frozenDir(ROOT, String(runRecord(ROOT, id).workflowFiles));
-    const { [SESSION_TOKEN]: token, ...env } = taskOf(task).spec.config?.env ?? {};
-    assert.deepEqual(env, { [STEP_FILES]: files, WF_WORKFLOW_FILES: frozen, [RUN_LABELS]: '{}' });
-    assert.match(token ?? '', /^[A-Za-z0-9_-]{43}$/, 'beside them its session token (session-token.test.ts)');
+    const config = taskOf(task).spec.config;
+    assert.deepEqual(config?.env, { [STEP_FILES]: files, WF_WORKFLOW_FILES: frozen, [RUN_LABELS]: '{}' });
+    assert.deepEqual(
+      config?.secretEnv,
+      { [SESSION_TOKEN]: SESSION_SECRET },
+      'beside them its session token, by name (session-token.test.ts)',
+    );
     assert.ok(fs.statSync(files).isDirectory(), 'made before the step was filed');
     assert.ok(
       !files.startsWith(runRecord(ROOT, id).steps.implement.workspace! + path.sep),

@@ -503,6 +503,7 @@ A check — `npm test`, a build — is a process, not an agent, and runs on the 
 |---|---|
 | `command` | the program and its arguments, a list of strings, the program first, no shell between: `["sh", "-c", "npm test"]` |
 | `env` | variables laid over the worker's own environment, names to strings: `{ "CI": "1" }`. Journalled with the task, so it carries no secret |
+| `secretEnv` | variables whose values are secrets, by the secret's name: `{ "API_TOKEN": "api-token" }`. Only names are journalled; the engine's `secrets` (`(name, task) => value or undefined`) gives each value at every spawn, and it reaches the process alone, never a journal, the feed or a run file. A name it gives no value for refuses the spawn |
 | `niceness` | 0 to 19: above 0 the process runs under `nice -n`, and in the idle IO class (`ionice -c3`) where the machine runs that — asked once a process, as the command would run it |
 | `terminationMessagePath` | an absolute path the process may write its last words to, read once when it exits (below) |
 
@@ -2293,6 +2294,7 @@ of pure code sits beside it.
 | `src/harness/settings.ts` | a harness's own project configuration in a directory, as a session started there gets it: `projectAllows`, the allow rules it grants, `[]` where the file is absent or names none and `undefined` for a harness that reads none |
 | `src/harness/user-agents.ts` | where each harness keeps its user's own agent files (`userAgentFolders`): Claude Code's `agents` in its config folder, which the store lists to copy into its library |
 | `src/harness/trust.ts` | a harness's trust of a folder, off the harness's own file: whether it is given (`trustedFolder`), what it is in a person's words (`folderTrust`), the act of giving it (`trustFolder`) and of taking it back from a folder Nemia made and every folder inside it (`untrustFolder`, refused for the home directory or a folder holding it), each `undefined` for a harness that keeps no trust |
+| `src/harness/secret-env.ts` | the secrets a task names in `config.secretEnv`: what the engine's `secrets` answered for each (`secretEnvOf`, proved by `contracts/secret-env.contract.ts`) and the runner that asks at every spawn and hands the values to the process alone (`secreted`) |
 | `src/harness/telemetry.ts` | where an engine's sessions export (`Telemetry`), the runner that tells each spawn (`telemetered`), the trace context of the span that filed a task (`traceparentOf`), and the variables no child inherits from the engine's process (`withoutTelemetry`) |
 | `src/harness/mcp.ts` | a task's MCP servers: what is refused, the configs written, and Claude Code's flags for them; for Codex, the server names its config already has and a task's servers as its `mcp_servers` table |
 | `src/harness/mcp-transports.ts` | the transports of an MCP server, a list and its word (`MCP_TRANSPORTS`, `McpTransport`), read by `mcp.ts` and its contract |
@@ -2435,6 +2437,7 @@ of pure code sits beside it.
 | `test/kept.boundary.test.ts` | `kept` on the files store and a real harness folder: a task's harness, and its journal, bodies, output, files and records in bytes on disk, a detached session's streams apart, a person's own transcript in the same folder never counted, a body counted once, no body read, the parts no more than a walk of the root, a harness with no `kept`, one that fails, and what a forgotten task leaves |
 | `test/feed-rotation.test.ts` | the feed rotated under its lock: readers parked before it read on, the forgotten counted; a feed with no header; a rotation stopped between its renames, and two racing; a stopped holder failing an append after `FEED_LOCK_WAIT_MS`, a dead one broken; a stopped writer keeping a rotation out; and what an append counts |
 | `test/admit.test.ts` | queued and admitted: the wait, the word, the pass after it, the pre-4c reading, `admit`'s refusals at shipped defaults, and a count proving the word asks no harness |
+| `test/secret-env.test.ts` | a task's `secretEnv` through the real worker: the process sees the value, no file the engine wrote holds it, and a secret the engine does not give refuses the spawn |
 | `test/telemetry.test.ts` | what a session is handed to export: the collector, the labels with the task's id and the filing's trace through the engine, Claude Code's variables in a job's environment, no child inheriting the engine's own, and each refusal — the real worker, a scratch collector and a stub `claude` on `PATH` |
 | `src/core/engine/counted.test.ts` | a long-lived attempt's counts journalled once a reading, none for a job, and how `fold` and the view read them |
 | `src/core/engine/journal.test.ts` | the store and the feed's cursor, and a journal written before the harness's arguments were one `config`, read in today's shape |

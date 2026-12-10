@@ -8,6 +8,7 @@
  *
  * The store is the file's own at `ROOT`, given as `ENV`; each test names its `WF_MAX_RUNS` on a copy of it, and no pass has written a cap.
  */
+import { secretsStandIn } from './promised.ts';
 import { plantRecord, runKey, runRecord, runsNow, keepSteps } from '../testing.ts';
 import { configGiven } from './config-given.ts';
 import { settingsOf, type Env } from '../src/config/config.store.ts';
@@ -80,6 +81,7 @@ const runner: AsyncRunner = {
 };
 const engine = plainEngine(
   Engine.layer({
+    secrets: secretsStandIn,
     root: scratch('wf-slots-engine-'),
     journal: asyncStore(journal),
     harnesses: { claude: asyncOps(runner), codex: asyncOps(runner), check: asyncOps(runner) },

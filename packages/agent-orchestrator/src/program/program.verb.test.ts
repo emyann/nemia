@@ -2,9 +2,9 @@
  * The programs' controller over the engine's stand-in and a token store of its own (`programsBeat`): one task filed for a declared program
  * — the command harness, long-lived, in the factory's tree, with a session token whose record is no run's —, none filed again by a second
  * beat or once the runtime settled it, a stop asked for the one whose factory went, and the old id stopped and the new one filed where
- * what a program runs changed. The record of the ids it filed is the store's `programs.json`. A program an older daemon filed under
- * another ask (none, or v1.55.0's fixed 1Gi limit) is stopped and filed again with its request alone (`PROGRAM_RESOURCES`); how
- * admission counts that ask and the limit it runs under are `program.verb.boundary.test.ts`.
+ * what a program runs or is filed with changed. The record of the ids it filed is the store's `programs.json`. A program an older
+ * daemon filed under another ask (none, or v1.55.0's fixed 1Gi limit) is stopped and filed again with its request alone
+ * (`PROGRAM_RESOURCES`); how admission counts that ask and the limit it runs under are `program.verb.boundary.test.ts`.
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -20,7 +20,7 @@ import { PROGRAM_RESOURCES } from './program.ts';
 import { SESSION_TOKEN } from '../filed/filed.ts';
 import { sessionSecrets, TokenDoor, tokenDoorAt } from '../token/token.store.ts';
 import type { FactoryListing } from '../factory/factory.ts';
-import { declaredPrograms, programsBeat } from './program.verb.ts';
+import { declaredPrograms, programsBeat, standingOf } from './program.verb.ts';
 
 const listed = (run: string, name = 'mill') =>
   ({
@@ -41,7 +41,7 @@ const world = () => {
   const layers = [EngineService.layer(engineOf(stand.layer)), tokenDoorAt(root), StoreRoot.layer(root)] as const;
   const beat = (...factories: FactoryListing[]) =>
     Effect.runPromise(
-      programsBeat(declaredPrograms(factories)).pipe(Effect.provide(layers[0]), Effect.provide(layers[1]), Effect.provide(layers[2])),
+      programsBeat(declaredPrograms(factories, root)).pipe(Effect.provide(layers[0]), Effect.provide(layers[1]), Effect.provide(layers[2])),
     );
   const record = () => JSON.parse(fs.readFileSync(path.join(root, 'programs.json'), 'utf8')) as string[];
   const tokenRecord = (token: string) =>
@@ -96,6 +96,51 @@ test('asks the stop of a program whose factory went, and files the new id and st
   assert.notEqual(stand.specs[1]?.id, first);
   await beat(listed('node other.ts'));
   assert.deepEqual(stand.stopped, [first], 'nothing else is stopped');
+});
+
+test('a program filed under one environment is stopped and filed again under the new one by one beat, and by no beat after it', async () => {
+  const { stand, beat, record } = world();
+  const daemonPath = process.env.PATH;
+  try {
+    process.env.PATH = '/planted/before';
+    await beat(listed('node writer.ts'));
+    const old = stand.specs[0]?.id;
+    assert.ok(old);
+    process.env.PATH = '/planted/after';
+    await beat(listed('node writer.ts'));
+    assert.deepEqual(stand.stopped, [old], 'the task filed under the old environment is stopped');
+    assert.equal(stand.specs.length, 2, 'the program is filed again');
+    const refiled = stand.specs[1];
+    assert.ok(refiled?.id);
+    assert.notEqual(refiled.id, old);
+    const { env } = refiled.config as { env: Record<string, string> };
+    assert.ok(env.PATH?.split(path.delimiter).includes('/planted/after'));
+    assert.ok(record().includes(refiled.id));
+    await beat(listed('node writer.ts'));
+    assert.deepEqual([stand.specs.length, stand.stopped], [2, [old]], 'a beat after it, or a daemon restarted, files and stops nothing');
+  } finally {
+    process.env.PATH = daemonPath;
+  }
+});
+
+test('a reader whose environment is not the controller’s finds the task the controller filed, not Pending', async () => {
+  const { root, stand, beat } = world();
+  const daemonPath = process.env.PATH;
+  try {
+    process.env.PATH = '/planted/daemon';
+    await beat(listed('node writer.ts'));
+    assert.equal(stand.specs.length, 1);
+    process.env.PATH = '/planted/reader';
+    const read = await Effect.runPromise(standingOf(engineOf(stand.layer), root, declaredPrograms([listed('node writer.ts')], root)));
+    const phase = read.get('mill')?.[0]?.phase;
+    assert.ok(phase === 'Running' || phase === 'Waiting', `the program reads ${String(phase)}`);
+    const unfiled = await Effect.runPromise(
+      standingOf(engineOf(stand.layer), root, declaredPrograms([listed('node writer.ts', 'forge')], root)),
+    );
+    assert.equal(unfiled.get('forge')?.[0]?.phase, 'Pending', 'a program the controller filed nothing of is Pending');
+  } finally {
+    process.env.PATH = daemonPath;
+  }
 });
 
 test('does not file again a program whose task the runtime settled, and forgets a settled one no factory declares', async () => {

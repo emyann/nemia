@@ -90,7 +90,7 @@ const engineAt = (root: string, env: Env, h: AsyncRunner) => {
  */
 const beatOn = (root: string, e: ReturnType<typeof engineAt>, factories: readonly FactoryListing[]) =>
   Effect.runPromise(
-    programsBeat(declaredPrograms(factories)).pipe(
+    programsBeat(declaredPrograms(factories, root)).pipe(
       Effect.provide(EngineService.layer(e)),
       Effect.provide(tokenDoorAt(root)),
       Effect.provide(StoreRoot.layer(root)),

@@ -1,6 +1,8 @@
+import type { CursorWord } from '../../contracts/feed-cursor.contract.ts';
+
 /**
  * The two spellings a cursor of the feed has, one of the table's and one of the file's before it: what the cursor's laws take as given.
- * Written in what tsverify reads (no regular expression, no recursion): `contracts/feed-cursor.contract.ts` declares each pure. Pure.
+ * `cursorWordOf` makes of them the word `contracts/feed-cursor.contract.ts`'s laws read; `src/feed/cursor.test.ts` tests them. Pure.
  */
 
 /** The decimal digits, in order: a digit's value is its place here. */
@@ -42,4 +44,14 @@ export const idSpelled = (text: string) => {
   if (!spelled) return undefined;
   const id = valueOf(digits);
   return Number.isSafeInteger(id) ? id : undefined;
+};
+
+/**
+ * The word a cursor's spelling makes: a byte offset of the feed of before, the id of a row of the table, or no cursor.
+ * @param text The cursor as the reader gave it.
+ */
+export const cursorWordOf = (text: string) => {
+  const id = idSpelled(text);
+  const word: CursorWord = bytesOfBefore(text) ? { kind: 'bytes' } : id === undefined ? { kind: 'none' } : { kind: 'id', id };
+  return word;
 };

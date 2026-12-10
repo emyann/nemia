@@ -4,21 +4,26 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { changesOf, revisionTable, sourceId, WATCHED_KINDS, WATCHED_KIND_NAMES, type RowFrom, type RowSeen } from './kind-watch.ts';
+import type { TableName } from '../keyspace/index.ts';
+import { changesOf, revisionTable, sourceId, WATCHED_KINDS, WATCHED_KIND_NAMES, type RowFrom } from './kind-watch.ts';
+
+/**
+ * A change of the log of a table of a cluster-scoped kind: the row, its revision, the revision its life began at, whether it deletes,
+ * and the doc the write found.
+ */
+const change = (table: TableName, name: string, revision: number, createRevision = revision, deleted = false, was: string | null = null) =>
+  ({ table, namespace: '', name, revision, createRevision, deleted, was }) satisfies RowFrom;
+
+const card = (name: string, revision: number, createRevision = revision, deleted = false, was: string | null = null) =>
+  change('cards', name, revision, createRevision, deleted, was);
+const tried = (name: string, revision: number, createRevision = revision) => change('card_tries', name, revision, createRevision);
 
 /** A change of a cluster-scoped table's row: its name, its revision and the revision its life began at. */
 const tableRow = (table: 'factories' | 'definitions', name: string, revision: number, createRevision = revision) =>
-  ({ table, namespace: '', name, revision, createRevision, deleted: false }) satisfies RowFrom;
-
-const CARDS = '/registry/cards/';
-const TRIES = '/registry/cardtries/';
-
-/** A row of a prefix: the key under it, its revision, the revision its life began at, and whether it deletes. */
-const row = (prefix: string, name: string, revision: number, createRevision = revision, deleted = false) =>
-  ({ prefix, key: `${prefix}${name}`, revision, createRevision, deleted }) satisfies RowSeen & { prefix: string };
+  ({ table, namespace: '', name, revision, createRevision, deleted: false, was: null }) satisfies RowFrom;
 
 test('a card edited and its try written after the revision give one MODIFIED each, at the latest revision, in revision order', () => {
-  const changes = changesOf('Card', 4, [row(CARDS, 'a', 6, 1), row(CARDS, 'b', 7, 2), row(TRIES, 'a', 9, 8)]);
+  const changes = changesOf('Card', 4, [card('a', 6, 1), card('b', 7, 2), tried('a', 9, 8)]);
   assert.deepEqual(
     changes.map((c) => [c.name, c.change, c.revision]),
     [
@@ -29,12 +34,7 @@ test('a card edited and its try written after the revision give one MODIFIED eac
 });
 
 test('a card made after the revision is ADDED, one made and removed after it is sent nothing, one removed is DELETED', () => {
-  const changes = changesOf('Card', 4, [
-    row(CARDS, 'new', 6, 6),
-    row(CARDS, 'blink', 7, 7),
-    row(CARDS, 'blink', 8, 7, true),
-    row(CARDS, 'held', 9, 1, true),
-  ]);
+  const changes = changesOf('Card', 4, [card('new', 6, 6), card('blink', 7, 7), card('blink', 8, 7, true), card('held', 9, 1, true)]);
   assert.deepEqual(
     changes.map((c) => [c.name, c.change]),
     [
@@ -45,7 +45,7 @@ test('a card made after the revision is ADDED, one made and removed after it is 
 });
 
 test('only a record beside an object moved: the object is MODIFIED, and its own record does not stand in the change', () => {
-  const changes = changesOf('Card', 4, [row(TRIES, 'a', 6, 6)]);
+  const changes = changesOf('Card', 4, [tried('a', 6, 6)]);
   assert.deepEqual(
     changes.map((c) => [c.name, c.change, c.standing]),
     [['a', 'MODIFIED', false]],
@@ -61,9 +61,9 @@ test('a factory record names every object of its namespace; a library definition
 });
 
 test("a catalog's record moves every skill, which carries the catalog's label, and no other kind", () => {
-  const [skills] = changesOf('Skill', 2, [row('/registry/catalogs/', 'skillbox', 5, 1)]);
+  const [skills] = changesOf('Skill', 2, [change('catalogs', 'skillbox', 5, 1)]);
   assert.deepEqual([skills?.namespace, skills?.name, skills?.change], [null, null, 'MODIFIED']);
-  assert.deepEqual(changesOf('Agent', 2, [row('/registry/catalogs/', 'skillbox', 5, 1)]), []);
+  assert.deepEqual(changesOf('Agent', 2, [change('catalogs', 'skillbox', 5, 1)]), []);
 });
 
 test('an object is at the highest revision of the records that name it, none of another, and none where none does', () => {
@@ -134,7 +134,7 @@ test('a run is at the revision of its row, whatever namespace asks', () => {
 
 /** A change of the log of the `runs` table: the row, its revision, the revision its life began at, and whether it deletes. */
 const loggedRun = (name: string, revision: number, createRevision = revision, deleted = false) =>
-  ({ table: 'runs', namespace: '', name, revision, createRevision, deleted }) satisfies RowFrom;
+  ({ table: 'runs', namespace: '', name, revision, createRevision, deleted, was: null }) satisfies RowFrom;
 
 test('a row of the runs table names the run: its row made is ADDED, moved MODIFIED, removed DELETED', () => {
   const changes = changesOf('Run', 4, [loggedRun('r1', 6, 1), loggedRun('r2', 7), loggedRun('r3', 8, 1, true)]);
@@ -150,7 +150,7 @@ test('a row of the runs table names the run: its row made is ADDED, moved MODIFI
 
 /** A change of the log of the `proposals` table: the row, its revision, the revision its life began at, and whether it deletes. */
 const logged = (name: string, revision: number, createRevision = revision, deleted = false) =>
-  ({ table: 'proposals', namespace: 'acme', name, revision, createRevision, deleted }) satisfies RowFrom;
+  ({ table: 'proposals', namespace: 'acme', name, revision, createRevision, deleted, was: null }) satisfies RowFrom;
 
 test('a proposal changed after the revision is MODIFIED with a value held, one made after it ADDED with none, one made and removed nothing', () => {
   const changes = changesOf('Proposal', 4, [
@@ -183,4 +183,41 @@ test('a proposal is at the highest revision of its row, the rows of a table name
   ]);
   const at = revisionTable('Proposal', held);
   assert.deepEqual([at('acme', 'a'), at('acme', 'b'), at('acme', 'c'), at('other', 'a')], [5, 9, 0, 0]);
+});
+
+test('a delivery changed after the revision moves its subscription, which stays made of its own row', () => {
+  const changes = changesOf('Subscription', 4, [change('deliveries', 'mill', 6, 6)]);
+  assert.deepEqual(
+    changes.map((c) => [c.name, c.change, c.standing]),
+    [['mill', 'MODIFIED', false]],
+  );
+});
+
+test('a card changed twice after the revision carries what the first change found, and one removed what the write removed', () => {
+  const changes = changesOf('Card', 4, [card('a', 6, 1, false, 'first'), card('a', 8, 1, false, 'second'), card('b', 9, 2, true, 'gone')]);
+  assert.deepEqual(
+    changes.map((c) => [c.name, c.change, c.was]),
+    [
+      ['a', 'MODIFIED', 'first'],
+      ['b', 'DELETED', 'gone'],
+    ],
+  );
+});
+
+test('a card made after the revision has no value held, and a change that logged none holds the empty text', () => {
+  const changes = changesOf('Card', 4, [card('new', 6, 6), card('old', 7, 1)]);
+  assert.deepEqual(
+    changes.map((c) => [c.name, c.was]),
+    [
+      ['new', null],
+      ['old', ''],
+    ],
+  );
+});
+
+test('each source of the kinds that moved into tables is a table of the keyspace', () => {
+  assert.deepEqual(
+    WATCHED_KINDS.Card.map((s) => s.table),
+    ['cards', 'card_tries', 'card_claims'],
+  );
 });

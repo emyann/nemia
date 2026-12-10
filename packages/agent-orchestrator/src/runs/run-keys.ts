@@ -23,9 +23,6 @@ export const ASKS_PREFIX = '/registry/asks/';
  */
 export const RUNSTATUS_PREFIX = '/registry/runstatus/';
 
-/** Where the writes the api took are recorded, a day's under its date (`audit.store.ts`): no loop is woken by one. */
-export const AUDITEVENTS_PREFIX = '/registry/auditevents/';
-
 /** Where every finished run's stats record was, before its tries were rows: read by the move (`tries-moved.store.ts`) alone. */
 export const RUNSTATS_PREFIX = '/registry/runstats/';
 

@@ -30,7 +30,7 @@ function store() {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), text);
   }
-  keyspaceWith(root, [['/registry/cards/c1', cardRecord('a card\n'), false]]);
+  cardsWith(root, [['c1', cardRecord('a card\n'), false]]);
   return root;
 }
 
@@ -40,14 +40,14 @@ test('a store whose pages took back what they wrote passes, the same bytes writt
   const root = store();
   const before = fingerprint(root);
   fs.writeFileSync(path.join(root, 'runs', 'r1.json'), '{"id":"r1","held":true}\n');
-  keyspaceWith(root, [
-    ['/registry/cards/c2', cardRecord('another\n'), false],
-    ['/registry/cards/c1', '', true],
+  cardsWith(root, [
+    ['c2', cardRecord('another\n'), false],
+    ['c1', '', true],
   ]);
   fs.writeFileSync(path.join(root, 'runs', 'r1.json'), '{"id":"r1"}\n');
-  keyspaceWith(root, [
-    ['/registry/cards/c2', '', true],
-    ['/registry/cards/c1', cardRecord('a card\n'), false],
+  cardsWith(root, [
+    ['c2', '', true],
+    ['c1', cardRecord('a card\n'), false],
   ]);
   assert.equal(leftOver(before, fingerprint(root), PAGES), null);
 });
@@ -56,7 +56,7 @@ test('REFUSED: a file a page changed, added or removed and left so, each named, 
   const root = store();
   const before = fingerprint(root);
   fs.writeFileSync(path.join(root, 'runs', 'r1.json'), '{"id":"r1","held":true}\n');
-  keyspaceWith(root, [['/registry/cards/c2', cardRecord('another\n'), false]]);
+  cardsWith(root, [['c2', cardRecord('another\n'), false]]);
   fs.rmSync(path.join(root, 'checkout', 'README.md'));
   const after = fingerprint(root);
   assert.deepEqual(drift(before, after), ['removed checkout/README.md', 'changed db/state.db', 'changed runs/r1.json']);
@@ -84,6 +84,26 @@ test('REFUSED: a link a page pointed elsewhere', () => {
   fs.symlinkSync('r2.json', path.join(root, 'runs', 'latest'));
   assert.deepEqual(drift(before, fingerprint(root)), ['changed runs/latest']);
 });
+
+/**
+ * The `cards` table of the keyspace of `root`, laid out as the orchestrator lays it, with `rows` applied: each a card's name, its record,
+ * and if the card is removed (its row deleted).
+ */
+function cardsWith(root: string, rows: readonly (readonly [string, string, boolean])[]) {
+  keyspaceWith(root, []);
+  const db = new DatabaseSync(path.join(root, 'db', 'state.db'));
+  try {
+    db.exec(
+      'CREATE TABLE IF NOT EXISTS cards (namespace TEXT NOT NULL, name TEXT NOT NULL, doc TEXT NOT NULL, PRIMARY KEY (namespace, name))',
+    );
+    for (const [name, doc, removed] of rows) {
+      if (removed) db.prepare("DELETE FROM cards WHERE namespace = '' AND name = ?").run(name);
+      else db.prepare("INSERT OR REPLACE INTO cards (namespace, name, doc) VALUES ('', ?, ?)").run(name, doc);
+    }
+  } finally {
+    db.close();
+  }
+}
 
 /** The keyspace of `root`, laid out as the orchestrator lays it, with `rows` appended: each a key, its value, and if a tombstone. */
 function keyspaceWith(root: string, rows: readonly (readonly [string, string, boolean])[]) {

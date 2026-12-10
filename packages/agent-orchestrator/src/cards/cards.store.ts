@@ -2,8 +2,9 @@
  * The Card door: the one way a program reads and writes a card of the inbox and the tick's tries of a queued one — an Effect service,
  * `CardDoor`, whose methods take a card's name as `CardName` and answer an Effect failing with a refusal.
  *
- * A card is a record of the keyspace, `/registry/cards/<name>`, holding the very text a person wrote and when it was filed (`filedAt`,
- * kept across a write back), and the tick's try of a queued one is a record of its own, `/registry/cardtries/<name>`. The rooted door
+ * A card is a row of the keyspace's `cards` table, holding the very text a person wrote and when it was filed (`filedAt`,
+ * kept across a write back), and the tick's try of a queued one is a row of its own, in `card_tries`; the Files a card's text names are
+ * rows of `card_files`, written in the card's transaction, so the keyspace refuses their delete while the card stands. The rooted door
  * and the memory stand-in (`cardDoorMemory`, `memory.store.ts`, over a keyspace in memory) are both `cardRecords` under `cardDoorOver`,
  * so each write is checked the one way on both: a new card's name as `CardName.OnCreate` checks it, and its text read as a card
  * (`parseInboxCard`, the reader the model's `Card` says holds its invariants — a queued card names its workflow, `from:` names each run
@@ -28,6 +29,8 @@ import { Conflict, Missing, type Refusal } from '../refusal/refusal.ts';
 import { cardLabels, inboxNameOf, parseInboxCard, type MissedStart } from '../inbox/index.ts';
 import { CardName, MissedStart as MissedStartModel } from '../inbox/inbox.model.ts';
 import { asideOf, entriesIn, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from '../keyspace/import.store.ts';
+import { dropDocRow, docRow, docRows, putDocRow, type DocRow } from '../keyspace/rows.store.ts';
+import { labelled, labelsDrop, labelsWritten, type LabelSelectors } from '../keyspace/labels.store.ts';
 import type { KeyRefused, Keyspace, KeyTxn } from '../keyspace/keyspace.store.ts';
 import { DEFAULT_NAMESPACE, FILE_ID_PREFIX } from 'objects';
 import { claimKey } from '../runs/run-keys.ts';
@@ -67,6 +70,12 @@ export type CardDoorShape = {
     readonly rewrite: (name: CardName, text: string) => Effect.Effect<void, Refusal>;
     /** Remove the card `name`: false when it is not there. */
     readonly drop: (name: CardName) => Effect.Effect<boolean, Refusal>;
+    /**
+     * The names of the cards that `selectors` select (the clauses of one all hold, one selector of them does) and that are in `namespace`
+     * (a card's factory, `default` for one that names none; any where none is given), answered by a query over their rows of `labels`:
+     * every card where neither is given. A card whose labels are not indexed yet, one a store of before the table holds, is indexed first.
+     */
+    readonly selected: (selectors: LabelSelectors, namespace: string | undefined) => Effect.Effect<ReadonlySet<string>, Refusal>;
     /** How a message names the card `name`: the command that shows it (`nemia get card <name>`). */
     readonly where: (name: CardName) => Effect.Effect<string, Refusal>;
   };
@@ -150,22 +159,6 @@ const inboxAt = (home: string) => path.join(home, 'inbox');
 /** The tick's tries of the store `home` before the keyspace: outside the inbox, which is a person's. */
 const queueAt = (home: string) => path.join(home, 'queue');
 
-/** The keyspace's prefix of every card, and of every try of one. */
-const CARDS = '/registry/cards/';
-const TRIES = '/registry/cardtries/';
-
-/**
- * The key of the card `name`.
- * @param name The card's name.
- */
-export const cardKey = (name: string) => `${CARDS}${name}`;
-
-/**
- * The key of the tick's try of the card `name`.
- * @param name The card's name.
- */
-export const cardTryKey = (name: string) => `${TRIES}${name}`;
-
 /** A card's record: the text a person wrote, and when it was filed. */
 const CardRecord = Schema.Struct({ text: Schema.String, filedAt: Schema.String });
 
@@ -176,7 +169,7 @@ const cardIn = Schema.decodeUnknownOption(Schema.fromJsonString(CardRecord));
  * The namespace and the labels a selector reads of the card `name` as a card record's value held it, or null where the value is no card
  * that reads: what a watch resumed from a revision asks of a card removed or relabelled since, to know whether the watcher held it.
  * @param name The card's name.
- * @param value The value of the card's record (`/registry/cards/<name>`) as of the revision asked.
+ * @param value The value of the card's record (the `cards` row) as of the revision asked.
  */
 export const cardHeld = (name: string, value: string) => {
   const record = cardIn(value);
@@ -220,21 +213,57 @@ const raced = (err: KeyRefused) =>
 /** Every File id written in a card's text, as the File door's prune finds a card's. */
 const FILE_IDS = new RegExp(`${FILE_ID_PREFIX}[0-9a-f]{32}`, 'g');
 
-/** The keyspace's prefix of every File (`src/start/files.store.ts`). */
-const FILES = '/registry/files/';
-
-/** The live Files of `tx` whose id `text` names: what a card's record points to, so the keyspace refuses their delete while it stands. */
+/** The live Files of `tx` whose id `text` names, by namespace and name: what the card's `card_files` rows hold. */
 const filesNamed = (tx: KeyTxn, text: string) => {
   const ids = [...new Set(text.match(FILE_IDS) ?? [])];
-  if (ids.length === 0) return Effect.succeed([] satisfies string[]);
-  return Effect.map(
-    tx.rows.all<{ readonly namespace: string; readonly name: string }>(
-      `SELECT namespace, name FROM files WHERE name IN (${ids.map(() => '?').join(', ')}) ORDER BY namespace, name`,
-      ids,
-    ),
-    (rows) => rows.map((row) => `${FILES}${row.namespace}/${row.name}`),
+  if (ids.length === 0) return Effect.succeed([] as readonly { readonly namespace: string; readonly name: string }[]);
+  return tx.rows.all<{ readonly namespace: string; readonly name: string }>(
+    `SELECT namespace, name FROM files WHERE name IN (${ids.map(() => '?').join(', ')}) ORDER BY namespace, name`,
+    ids,
   );
 };
+
+/**
+ * The labels a selector reads of the card `name` with `text`, as the listing reads them (`cardLabels`): its own, its workflow and its
+ * factory, `default` where it names none; those of a text that does not read as a card are the default factory alone.
+ * @param name The card's name.
+ * @param text The card's text.
+ */
+const labelsOfText = (name: string, text: string) => {
+  try {
+    const card = parseInboxCard(`${name}.md`, text);
+    return cardLabels({ labels: card.labels ?? {}, workflow: card.workflow ?? null, factory: card.factory ?? null });
+  } catch {
+    return { factory: DEFAULT_NAMESPACE };
+  }
+};
+
+/**
+ * The card `name` unindexed: its labels deleted (its `card_files` rows go with the card's row), in the transaction `tx` is.
+ * @param tx The transaction.
+ * @param name The card's name.
+ */
+export const cardUnindexed = (tx: KeyTxn, name: string) => labelsDrop(tx, 'Card', '', name);
+
+/**
+ * The card `name`'s `card_files` rows made again from `text`, the Files its text names that are live, and its rows of `labels`, as its
+ * text says them, in the transaction `tx` is.
+ * @param tx The transaction.
+ * @param name The card's name.
+ * @param text The card's text.
+ */
+export const cardIndexed = (tx: KeyTxn, name: string, text: string) =>
+  Effect.gen(function* () {
+    yield* labelsWritten(tx, 'Card', '', name, labelsOfText(name, text));
+    yield* tx.rows.run('DELETE FROM card_files WHERE card_namespace = ? AND card = ?', ['', name]);
+    for (const file of yield* filesNamed(tx, text))
+      yield* tx.rows.run('INSERT INTO card_files (card_namespace, card, namespace, file) VALUES (?, ?, ?, ?)', [
+        '',
+        name,
+        file.namespace,
+        file.name,
+      ]);
+  });
 
 /** How a message names the card `name`: the command that shows it. */
 const shownBy = (name: string) => `nemia get card ${name}`;
@@ -250,44 +279,30 @@ const triesOf = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effect<Key
         const tries = new Map<string, MissedStart>();
         const keyspace = yield* held;
         if (keyspace === undefined) return tries;
-        for (const record of (yield* keyspace.list(TRIES)).records) {
-          const r = missedStartIn(record.value);
+        for (const row of yield* docRows(keyspace, 'card_tries')) {
+          const r = missedStartIn(row.doc);
           if (Option.isNone(r)) continue;
           const { at, text, repo, why, refused } = r.value;
-          tries.set(record.key.slice(TRIES.length), { at, text, repo, why, refused });
+          tries.set(row.name, { at, text, repo, why, refused });
         }
         return tries;
       }),
     put: (name, tried) =>
       Effect.gen(function* () {
         const keyspace = yield* open;
-        const key = cardTryKey(name);
-        yield* keyspace
-          .within((tx) =>
-            Effect.flatMap(tx.get(key), (there) =>
-              tx.write(key, { verb: there === undefined ? 'create' : 'update', expected: null, value: JSON.stringify(tried) }),
-            ),
-          )
-          .pipe(Effect.mapError(raced));
+        yield* keyspace.within((tx) => putDocRow(tx, 'card_tries', name, { doc: JSON.stringify(tried) })).pipe(Effect.mapError(raced));
       }),
     drop: (name) =>
       Effect.gen(function* () {
         const keyspace = yield* held;
         if (keyspace === undefined) return;
-        const key = cardTryKey(name);
-        yield* keyspace
-          .within((tx) =>
-            Effect.flatMap(tx.get(key), (there) =>
-              there === undefined ? Effect.void : Effect.asVoid(tx.write(key, { verb: 'delete', expected: null, value: '' })),
-            ),
-          )
-          .pipe(Effect.mapError(raced));
+        yield* keyspace.within((tx) => dropDocRow(tx, 'card_tries', name)).pipe(Effect.mapError(raced));
       }),
   }) satisfies CardDoorShape['tries'];
 
 /**
- * The door's write back of a card over the keyspace `open` opens: its text replaced and its filing time kept, the Files it names pointed
- * to, read and written in one transaction; `Missing` where there is no card.
+ * The door's write back of a card over the keyspace `open` opens: its text replaced and its filing time kept, the Files it names written
+ * as `card_files` rows, read and written in one transaction; `Missing` where there is no card.
  * @param open Opens the keyspace the cards are held in.
  * @param now When a card is filed, as an ISO time, for a record that held none.
  */
@@ -295,19 +310,22 @@ const rewriteOf = (open: Effect.Effect<Keyspace, Refusal>, now: () => string) =>
   ((name: CardName, text: string) =>
     Effect.gen(function* () {
       const keyspace = yield* open;
-      const key = cardKey(name);
       const done = yield* keyspace
         .within((tx) =>
           Effect.gen(function* () {
-            const there = yield* tx.get(key);
-            const was = there === undefined ? undefined : Option.getOrUndefined(cardIn(there.value));
+            const there = yield* docRow(tx, 'cards', name);
             if (there === undefined) return false;
-            yield* tx.write(key, {
+            const was = Option.getOrUndefined(cardIn(there.doc));
+            const filedAt = was?.filedAt ?? now();
+            yield* tx.put('cards', {
               verb: 'update',
+              namespace: '',
+              name,
               expected: there.revision,
-              value: JSON.stringify({ text, filedAt: was?.filedAt ?? now() }),
-              points: yield* filesNamed(tx, text),
+              columns: { filed_at: filedAt, doc: JSON.stringify({ text, filedAt }) },
+              files: [],
             });
+            yield* cardIndexed(tx, name, text);
             return true;
           }),
         )
@@ -316,15 +334,60 @@ const rewriteOf = (open: Effect.Effect<Keyspace, Refusal>, now: () => string) =>
     })) satisfies CardDoorShape['cards']['rewrite'];
 
 /**
- * A card's record as the door's entry: its file, text, filing time and revision; none for a record that does not read as a card.
- * @param record The keyspace's record: its key under the cards, its value and its revision.
+ * A card's row as the door's entry: its file, text, filing time and revision; none for a row that does not read as a card.
+ * @param row The row of `cards`.
  */
-const entryOf = (record: { readonly key: string; readonly value: string; readonly revision: number }) => {
-  const card = cardIn(record.value);
+const entryOf = (row: DocRow) => {
+  const card = cardIn(row.doc);
   return Option.isNone(card)
     ? []
-    : [{ file: `${record.key.slice(CARDS.length)}.md`, text: card.value.text, filedAt: card.value.filedAt, revision: record.revision }];
+    : [{ file: `${row.name}.md`, text: card.value.text, filedAt: card.value.filedAt, revision: row.revision }];
 };
+
+/**
+ * The cards the keyspace `keyspace` holds that have no row of `labels` indexed, as a store of before the table holds them: each is
+ * indexed from its text, once. Derived rows only: no revision moves.
+ * @param keyspace The keyspace the cards are held in.
+ */
+const indexed = (keyspace: Keyspace) =>
+  Effect.gen(function* () {
+    const lacking = yield* keyspace.rows.all<{ readonly name: string; readonly doc: string }>(
+      "SELECT c.name, c.doc FROM cards AS c WHERE NOT EXISTS (SELECT 1 FROM labels AS l WHERE l.kind = 'Card' AND l.namespace = '' AND l.name = c.name AND l.key = 'factory')",
+      [],
+    );
+    if (lacking.length === 0) return;
+    yield* keyspace
+      .within((tx) =>
+        Effect.forEach(
+          lacking,
+          (row) =>
+            labelsWritten(
+              tx,
+              'Card',
+              '',
+              row.name,
+              labelsOfText(row.name, Option.match(cardIn(row.doc), { onNone: () => '', onSome: (r) => r.text })),
+            ),
+          { discard: true },
+        ),
+      )
+      .pipe(Effect.mapError(raced));
+  });
+
+/**
+ * The door's `selected` over the keyspace `held` holds: the cards' names the selectors and the namespace keep, as the rows of `labels` say.
+ * @param held The keyspace a read reads, or undefined where the store holds none yet.
+ */
+const selectedOf = (held: Effect.Effect<Keyspace | undefined, Refusal>) =>
+  ((selectors, namespace) =>
+    Effect.gen(function* () {
+      const keyspace = yield* held;
+      if (keyspace === undefined) return new Set<string>();
+      yield* indexed(keyspace);
+      const inNamespace = namespace === undefined ? [] : [{ key: 'factory', op: '=' as const, value: namespace }];
+      const asked = selectors.length === 0 ? [inNamespace] : selectors.map((clauses) => [...clauses, ...inNamespace]);
+      return yield* labelled(keyspace, 'cards', 'Card', namespace === undefined && selectors.length === 0 ? [] : asked);
+    })) satisfies CardDoorShape['cards']['selected'];
 
 /**
  * The cards and tries of the keyspace `open` opens when a method runs, as the door's shape. A read asks `held`, and answers none where it
@@ -341,9 +404,8 @@ export function cardRecords(
   const recordOf = (name: string) =>
     Effect.gen(function* () {
       const keyspace = yield* held;
-      const record = keyspace === undefined ? undefined : yield* keyspace.get(cardKey(name));
-      if (record === undefined) return undefined;
-      return Option.getOrUndefined(cardIn(record.value));
+      const row = keyspace === undefined ? undefined : yield* docRow(keyspace, 'cards', name);
+      return row === undefined ? undefined : Option.getOrUndefined(cardIn(row.doc));
     });
   return {
     cards: {
@@ -351,7 +413,7 @@ export function cardRecords(
         Effect.gen(function* () {
           const keyspace = yield* held;
           if (keyspace === undefined) return [];
-          return (yield* keyspace.list(CARDS)).records.flatMap(entryOf);
+          return (yield* docRows(keyspace, 'cards')).flatMap(entryOf);
         }),
       head: () =>
         Effect.gen(function* () {
@@ -363,12 +425,11 @@ export function cardRecords(
       revision: (name) =>
         Effect.gen(function* () {
           const keyspace = yield* held;
-          const own = keyspace === undefined ? undefined : yield* keyspace.get(cardKey(name));
+          const own = keyspace === undefined ? undefined : yield* docRow(keyspace, 'cards', name);
           if (keyspace === undefined || own === undefined) return null;
-          const beside = yield* Effect.all(
-            [cardTryKey(name), claimKey(name)].map((key) => Effect.map(keyspace.touched(key), (m) => m.get(key) ?? 0)),
-          );
-          return Math.max(own.revision, ...beside);
+          const tried = yield* keyspace.tableRevision('card_tries', '', name);
+          const claimed = (yield* keyspace.touched(claimKey(name))).get(claimKey(name)) ?? 0;
+          return Math.max(own.revision, tried, claimed);
         }),
       entryAt: ({ file }) => {
         const name = nameOfEntry(file);
@@ -381,10 +442,20 @@ export function cardRecords(
       add: (name, text) =>
         Effect.gen(function* () {
           const keyspace = yield* open;
-          const value = JSON.stringify({ text, filedAt: now() });
+          const filedAt = now();
           yield* keyspace
             .within((tx) =>
-              Effect.flatMap(filesNamed(tx, text), (points) => tx.write(cardKey(name), { verb: 'create', expected: null, value, points })),
+              Effect.gen(function* () {
+                yield* tx.put('cards', {
+                  verb: 'create',
+                  namespace: '',
+                  name,
+                  expected: null,
+                  columns: { filed_at: filedAt, doc: JSON.stringify({ text, filedAt }) },
+                  files: [],
+                });
+                yield* cardIndexed(tx, name, text);
+              }),
             )
             .pipe(Effect.mapError((err) => (err.refusal === 'exists' ? cardTaken(name, shownBy(name)) : raced(err))));
           return shownBy(name);
@@ -394,28 +465,16 @@ export function cardRecords(
         Effect.gen(function* () {
           const keyspace = yield* held;
           if (keyspace === undefined) return false;
-          return yield* keyspace.write(cardKey(name), { verb: 'delete', expected: null, value: '' }).pipe(
-            Effect.as(true),
-            Effect.catchTag('KeyRefused', (err) => (err.refusal === 'missing' ? Effect.succeed(false) : Effect.fail(raced(err)))),
-          );
+          return yield* keyspace
+            .within((tx) => Effect.tap(dropDocRow(tx, 'cards', name), () => cardUnindexed(tx, name)))
+            .pipe(Effect.mapError(raced));
         }),
+      selected: selectedOf(held),
       where: (name) => Effect.succeed(shownBy(name)),
     },
     tries: triesOf(open, held),
   } satisfies CardDoorShape;
 }
-
-/**
- * The keys a card file's text may point to, in the store `home`: each File id it names, in each namespace the store keeps Files in; the
- * import keeps those that are live.
- */
-const filesOf = (home: string, text: string) => {
-  const ids = [...new Set(text.match(FILE_IDS) ?? [])];
-  const kept = path.join(home, 'files');
-  if (ids.length === 0 || !fs.existsSync(kept)) return [];
-  const namespaces = fs.readdirSync(kept, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? [e.name] : []));
-  return namespaces.flatMap((namespace) => ids.map((id) => `${FILES}${namespace}/${id}`));
-};
 
 /**
  * The card files of a store from before the keyspace — and a card a person drops into the inbox by hand — `inbox/<name>.md`, filed at
@@ -433,11 +492,14 @@ export const CARD_FILES: ImportKind = {
         const file = path.join(inboxAt(home), `${name}.md`);
         return {
           file,
-          key: cardKey(name),
+          row: { table: 'cards' as const, namespace: '', name },
           aside: asideOf(home, file),
           read: (text: string) => {
             const at = fs.statSync(file, { throwIfNoEntry: false })?.mtime.toISOString() ?? new Date().toISOString();
-            return { value: JSON.stringify({ text, filedAt: at }), points: filesOf(home, text) };
+            return {
+              columns: { filed_at: at, doc: JSON.stringify({ text, filedAt: at }) },
+              then: (tx: KeyTxn) => cardIndexed(tx, name, text),
+            };
           },
         };
       }),
@@ -447,9 +509,10 @@ export const CARD_FILES: ImportKind = {
         const file = path.join(queueAt(home), `${name}.json`);
         return {
           file,
-          key: cardTryKey(name),
+          row: { table: 'card_tries' as const, namespace: '', name },
           aside: asideOf(home, file),
-          read: (text: string) => (Option.isSome(missedStartIn(text)) ? { value: text.trim() } : { unreadable: 'it is no try of a card' }),
+          read: (text: string) =>
+            Option.isSome(missedStartIn(text)) ? { columns: { doc: text.trim() } } : { unreadable: 'it is no try of a card' },
         };
       }),
   ],

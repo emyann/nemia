@@ -19,19 +19,30 @@ import { Effect, Semaphore } from 'effect';
 import { fromThrow } from '../door/door.store.ts';
 import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
 import { importAct, type FileRead } from './import.ts';
-import { keyspaceAt, keyspaceFile, RECORD_CEILING, type Keyspace, type KeyTxn } from './keyspace.store.ts';
-import { tableOfKey, tableRowOf } from './keyspace.ts';
+import { keyspaceAt, keyspaceFile, RECORD_CEILING, type Cell, type Keyspace, type KeyTxn } from './keyspace.store.ts';
+import { isDocTable, tableOfKey, tableRowOf, type TableName } from './keyspace.ts';
 
-/** How one file of a kind reads: its record's value and the keys it points to, or why it is no record of its kind. */
-type KindRead = { readonly value: string; readonly points?: readonly string[] } | { readonly unreadable: string };
+/**
+ * How one file of a kind reads: its record's value and the keys it points to (a record of Kine's table), or the columns of its row
+ * and what writes the rows that hang from it, in the same transaction (a row of a table), or why it is no record of its kind.
+ */
+type KindRead =
+  | { readonly value: string; readonly points?: readonly string[] }
+  | { readonly columns: Readonly<Record<string, Cell>>; readonly then?: (tx: KeyTxn) => Effect.Effect<void> }
+  | { readonly unreadable: string };
 
-/** One file of a kind: where it is, the key its record goes to, where it is moved once imported, and how its text reads. */
+/** The row of a table a file's record goes to. */
+type KindRow = { readonly table: TableName; readonly namespace: string; readonly name: string };
+
+/**
+ * One file of a kind: where it is, where its record goes (the key of Kine's table, or the row of a table), where it is moved once
+ * imported, and how its text reads.
+ */
 type KindFile = {
   readonly file: string;
-  readonly key: string;
   readonly aside: string;
   readonly read: (text: string) => KindRead;
-};
+} & ({ readonly key: string; readonly row?: undefined } | { readonly row: KindRow; readonly key?: undefined });
 
 /**
  * A kind of record whose files a store kept before the keyspace: its name (one import per kind and store), the folders its files are in
@@ -111,11 +122,17 @@ const looked = (one: KindFile) => {
   const text = textOf(one.file);
   if (text === undefined) return { one, read: 'gone', size: 0 } satisfies Looked;
   const record = one.read(text);
-  return { one, read: 'value' in record ? 'reads' : 'unreadable', size: Buffer.byteLength(text, 'utf8'), record } satisfies Looked;
+  return { one, read: 'unreadable' in record ? 'unreadable' : 'reads', size: Buffer.byteLength(text, 'utf8'), record } satisfies Looked;
 };
 
-/** The record held at `key`: a row where the key is under a table's prefix, a record of Kine's otherwise. */
-const heldAt = (tx: KeyTxn, key: string) => (tableOfKey(key) === undefined ? tx.get(key) : tx.docGet(key));
+/** Whether `key` is under a doc table's prefix, its record a row of that table. */
+const inDocTable = (key: string) => {
+  const table = tableOfKey(key);
+  return table !== undefined && isDocTable(table);
+};
+
+/** The record held at `key`: a row where the key is under a doc table's prefix, a record of Kine's otherwise. */
+const heldAt = (tx: KeyTxn, key: string) => (inDocTable(key) ? tx.docGet(key) : tx.get(key));
 
 /** Whether a record is live at `key`: a row of the table the key is under, a record of Kine's otherwise. */
 const liveAt = (tx: KeyTxn, key: string) =>
@@ -131,9 +148,35 @@ const liveAt = (tx: KeyTxn, key: string) =>
  * prefix.
  */
 const madeAt = (tx: KeyTxn, key: string, value: string, points: readonly string[]) =>
-  tableOfKey(key) === undefined
-    ? tx.write(key, { verb: 'create', expected: null, value, points })
-    : tx.docWrite(key, { verb: 'create', expected: null, value });
+  inDocTable(key)
+    ? tx.docWrite(key, { verb: 'create', expected: null, value })
+    : tx.write(key, { verb: 'create', expected: null, value, points });
+
+/**
+ * The record `record` of the file `one` made, at its key of Kine's table or in its table's row with the rows that hang from it, in the
+ * transaction `tx` is.
+ */
+const recordMade = (tx: KeyTxn, one: KindFile, record: Exclude<KindRead, { readonly unreadable: string }>) =>
+  Effect.gen(function* () {
+    if ('columns' in record && one.row !== undefined) {
+      const { table, namespace, name } = one.row;
+      yield* tx.put(table, { verb: 'create', namespace, name, expected: null, columns: record.columns, files: [] });
+      if (record.then !== undefined) yield* record.then(tx);
+    } else if ('value' in record && one.key !== undefined) {
+      const points: string[] = [];
+      for (const target of record.points ?? []) if (yield* liveAt(tx, target)) points.push(target);
+      yield* madeAt(tx, one.key, record.value, points);
+    }
+  });
+
+/** Whether the record of `one` is held already: its key is live, or its row is there. */
+const isHeld = (tx: KeyTxn, one: KindFile) =>
+  one.row === undefined
+    ? Effect.map(heldAt(tx, one.key), (record) => record !== undefined)
+    : Effect.map(
+        tx.rows.all(`SELECT 1 AS one FROM ${one.row.table} WHERE namespace = ? AND name = ?`, [one.row.namespace, one.row.name]),
+        (rows) => rows.length > 0,
+      );
 
 /**
  * Import the store `home`'s files of `kind` into `keyspace`, once: every file asked first, the import stopped `Invalid` naming one over
@@ -159,15 +202,13 @@ const kindImported = Effect.fnUntraced(function* (home: string, kind: ImportKind
         const moved: KindFile[] = [];
         let wrote = 0;
         for (const f of files) {
-          const held = f.read === 'reads' && (yield* heldAt(tx, f.one.key)) !== undefined;
+          const held = f.read === 'reads' && (yield* isHeld(tx, f.one));
           const doing = importAct({ read: f.read, size: f.size, held }, RECORD_CEILING);
           if (doing === 'leave' && f.record !== undefined && 'unreadable' in f.record)
             yield* Effect.logWarning(`${f.one.file} was not imported: ${f.record.unreadable}; move it aside, or remove it`);
           if (doing === 'aside') moved.push(f.one);
-          if (doing !== 'write' || f.record === undefined || !('value' in f.record)) continue;
-          const points: string[] = [];
-          for (const target of f.record.points ?? []) if (yield* liveAt(tx, target)) points.push(target);
-          yield* madeAt(tx, f.one.key, f.record.value, points);
+          if (doing !== 'write' || f.record === undefined || 'unreadable' in f.record) continue;
+          yield* recordMade(tx, f.one, f.record);
           moved.push(f.one);
           wrote++;
         }

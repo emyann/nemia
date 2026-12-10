@@ -203,12 +203,15 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * `agent-orchestrator/run` and `agent-orchestrator/workflow` are one more for `frontmatter/frontmatter.ts`, which `folder/folder.ts` reads
  * a workflow page's parts by: pure, importing nothing but types, and touching no disk.
  *
+ * `agent-orchestrator/run` and `agent-orchestrator/workflow` are one more for `check/check-unblock.ts`, the pure judgement of the move that
+ * unblocks a failed check, which `check/index.ts` exports: it imports nothing but its contract's type, and touches no disk.
+ *
  * `agent-orchestrator/run` and `agent-orchestrator/workflow` are one more for `wait-point/wait-point.ts`, where a gate, a hold and a
  * release are read: pure, importing nothing but types and `record/record.ts`, and touching no disk.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 233, effect: 15 },
-  'agent-orchestrator/workflow': { all: 171, effect: 15 },
+  'agent-orchestrator/run': { all: 234, effect: 15 },
+  'agent-orchestrator/workflow': { all: 172, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

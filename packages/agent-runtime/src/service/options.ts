@@ -499,7 +499,7 @@ const poolCeilingsRefusalOf = (options: Omit<EngineOptions, 'root'>) => {
   const given: unknown = options.poolCeilings;
   if (given === undefined) return undefined;
   if (typeof given !== 'object' || given === null || Array.isArray(given)) {
-    return `\`poolCeilings\` is ${JSON.stringify(given) ?? String(given)}, which is no record. Give each pool's name and its ceiling, a whole number from 1 or null for none, or leave it out.`;
+    return `\`poolCeilings\` is ${JSON.stringify(given)}, which is no record. Give each pool's name and its ceiling, a whole number from 1 or null for none, or leave it out.`;
   }
   if (options.maxConcurrent === undefined) {
     return '`poolCeilings` is given with no `maxConcurrent`, and an engine with no ceiling admits nothing by itself. Give `maxConcurrent`, or leave `poolCeilings` out.';
@@ -507,7 +507,7 @@ const poolCeilingsRefusalOf = (options: Omit<EngineOptions, 'root'>) => {
   for (const [pool, ceiling] of Object.entries(given)) {
     if (!pool.trim()) return '`poolCeilings` names a pool with no name. Name each pool as its harness is, or by its `pool`.';
     if (ceiling !== null && !(Number.isInteger(ceiling) && (ceiling as number) >= 1)) {
-      return `\`poolCeilings\` gives the \`${pool}\` pool ${JSON.stringify(ceiling) ?? String(ceiling)}, which is not a ceiling. Give the sessions it may have at work at once, a whole number from 1, or null for none.`;
+      return `\`poolCeilings\` gives the \`${pool}\` pool ${JSON.stringify(ceiling) ?? typeof ceiling}, which is not a ceiling. Give the sessions it may have at work at once, a whole number from 1, or null for none.`;
     }
   }
   return undefined;

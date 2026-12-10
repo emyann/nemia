@@ -24,7 +24,16 @@ export type DocTable = (typeof DOC_TABLES)[number];
 export const isDocTable = (table: TableName): table is DocTable => DOC_TABLES.some((doc) => doc === table);
 
 /** The tables the keyspace holds besides Kine's, each a kind's rows written by one shared write (`tables.store.ts`). */
-export type TableName = 'files' | 'proposals' | DocTable | RunTable;
+export type TableName = 'files' | 'proposals' | DocTable | RunTable | RowTable;
+
+/**
+ * The cluster-scoped tables whose rows are a record's `doc` beside the columns its door reads, each written by its door's rows
+ * (`rows.store.ts`): the inbox's cards, the tick's tries of them, subscriptions and their deliveries, and catalogs.
+ */
+export const ROW_TABLES = ['cards', 'card_tries', 'subscriptions', 'deliveries', 'catalogs'] as const;
+
+/** A table of `ROW_TABLES`. */
+export type RowTable = (typeof ROW_TABLES)[number];
 
 /** The tables of a run's row and what hangs from it, whose rows are written by `runPut` and the rows beside it (`runs/rows.store.ts`). */
 export type RunTable = 'runs' | 'card_claims' | 'run_forgetting';
@@ -33,7 +42,7 @@ export type RunTable = 'runs' | 'card_claims' | 'run_forgetting';
 const NAMESPACED_TABLES: readonly TableName[] = ['files', 'proposals'];
 
 /** Every table's name: a key names a table by a whole segment. */
-const TABLE_NAMES: readonly TableName[] = ['files', 'proposals', ...DOC_TABLES];
+const TABLE_NAMES: readonly TableName[] = ['files', 'proposals', ...DOC_TABLES, ...ROW_TABLES];
 
 /**
  * The table a key or a prefix of keys belongs to, where it is under `/registry/<table>/` of a table that has moved out of Kine's.

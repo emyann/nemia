@@ -48,8 +48,8 @@ export const auditRead = (asked: AuditAsked) =>
         message: `since ${asked.since} is no time: pass an ISO 8601 time, as since=2026-12-06T08:00:00Z, or leave since out for every entry kept.`,
       });
     const day = since === null ? null : new Date(since).toISOString().slice(0, 10);
-    const found = yield* (yield* AuditDoor).events.since(day);
     const user = asked.user ?? null;
+    const found = yield* (yield* AuditDoor).events.since(day, user);
     const kept = found
       .filter((e) => auditKept({ at: Date.parse(e.requestReceivedTimestamp), username: e.user.username }, { user, since }))
       .sort((a, b) => keyOf(b).localeCompare(keyOf(a)));
@@ -67,7 +67,7 @@ export const auditRead = (asked: AuditAsked) =>
 const keyOf = (e: { readonly requestReceivedTimestamp: string; readonly auditID: string }) => `${e.requestReceivedTimestamp}-${e.auditID}`;
 
 /**
- * The days before the last `AUDIT_KEPT_DAYS` removed. Level-triggered: it reads the keys and takes what is old.
+ * The days before the last `AUDIT_KEPT_DAYS` removed. Level-triggered: it reads the rows and takes what is old.
  * @param now The pass's clock.
  */
 export const auditSwept = (now: Date) =>

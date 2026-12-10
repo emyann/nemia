@@ -5,7 +5,6 @@
  */
 import { root } from '../../test/harness.ts';
 import {
-  cardKey,
   cardText,
   dropMarker,
   dropFactory,
@@ -15,6 +14,7 @@ import {
   plantRecord,
   runKey,
   keepSteps,
+  dropCard,
 } from 'agent-orchestrator/testing';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -137,7 +137,7 @@ test('a stray file of the same name as a card is passed over: the card is read a
   fs.writeFileSync(path.join(inbox, 'z-notes'), 'a stray file, no card\n');
   t.onTestFinished(() => {
     fs.rmSync(path.join(inbox, 'z-notes'), { force: true });
-    dropRecord(root, cardKey('z-notes'));
+    dropCard(root, 'z-notes');
   });
   const at = '/api/namespaces/default/cards/z-notes';
   const read = await app.request(at);
@@ -192,7 +192,7 @@ test('PUT a card whole: spec.from set and answered; REFUSED: a stale resourceVer
   run('ctx-a1');
   run('started-b2', 'w-started');
   t.onTestFinished(() => {
-    for (const name of ['w-1', 'w-started']) dropRecord(root, cardKey(name));
+    for (const name of ['w-1', 'w-started']) dropCard(root, name);
     for (const id of ['ctx-a1', 'started-b2']) dropRecord(root, runKey(id));
   });
   const at = '/api/namespaces/default/cards/w-1';
@@ -247,7 +247,7 @@ test("a card filed from runs that disagree on a label says the key it left out, 
   run('left-b2', 'infra');
   const filedAs: string[] = [];
   t.onTestFinished(() => {
-    for (const name of filedAs) dropRecord(root, cardKey(name));
+    for (const name of filedAs) dropCard(root, name);
     for (const id of ['left-a1', 'left-b2'])
       for (const end of ['json', 'labels']) fs.rmSync(path.join(runs, `${id}.${end}`), { force: true });
   });
@@ -278,7 +278,7 @@ test("a card filed from runs that disagree on a label says the key it left out, 
 test('a card file that does not parse is listed all the same, its status saying why, and read alone with that why', async (t) => {
   fs.mkdirSync(inbox, { recursive: true });
   fs.writeFileSync(path.join(inbox, 'y-broken.md'), '---\nnot-a-key: 1\n---\nDo it.\n');
-  t.onTestFinished(() => dropRecord(root, cardKey('y-broken')));
+  t.onTestFinished(() => dropCard(root, 'y-broken'));
   const listed = (await list('/api/cards')).body.items.find((c) => c.metadata.name === 'y-broken');
   assert.ok(listed, 'listed, never hidden');
   assert.equal('body' in listed.spec, false, 'a list carries no body');
@@ -337,7 +337,7 @@ test('POST a started card to resend: filed as <run>-resent in its namespace, han
   plantMarker(root, 'ended-c3', 'cancelled', '2026-11-05T01:00:00.000Z');
   run('working-d4', 'r-working');
   t.onTestFinished(() => {
-    for (const name of ['r-ended', 'r-working', 'ended-c3-resent']) dropRecord(root, cardKey(name));
+    for (const name of ['r-ended', 'r-working', 'ended-c3-resent']) dropCard(root, name);
     for (const file of ['ended-c3.json', 'working-d4.json']) fs.rmSync(path.join(runs, file), { force: true });
     dropMarker(root, 'ended-c3', 'cancelled');
   });
@@ -389,7 +389,7 @@ test('POST a run no card started to resend: filed as <run>-resent from its brief
   run('working-f6');
   run('carded-g7', { from: { inbox: 'some-card' } });
   t.onTestFinished(() => {
-    dropRecord(root, cardKey('loose-e5-resent'));
+    dropCard(root, 'loose-e5-resent');
     for (const file of ['loose-e5.json', 'working-f6.json', 'carded-g7.json']) fs.rmSync(path.join(runs, file), { force: true });
     dropMarker(root, 'loose-e5', 'cancelled');
   });
@@ -418,7 +418,7 @@ test('a card filed into a factory that requires a label key it lacks is filed, a
   plantFactory(root, 'needy', JSON.stringify({ volumes: [], requiredLabels: ['team'], labelValues: { team: ['core', 'web'] } }));
   plantFactory(root, 'easy', JSON.stringify({ volumes: [] }));
   t.onTestFinished(() => {
-    for (const name of filedAs) dropRecord(root, cardKey(name));
+    for (const name of filedAs) dropCard(root, name);
     for (const name of ['needy', 'easy']) dropFactory(root, name);
   });
   const file = async (namespace: string, payload: object) => {

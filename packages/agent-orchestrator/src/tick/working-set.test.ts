@@ -442,7 +442,7 @@ describe('a run forgotten leaves the working set, and a quiet store says nothing
     assert.notEqual(s.ws.cursor, undefined, 'the next step reads the feed from its end');
   });
 
-  test("a run's stamp moves with any record of its markers, said words included, and not with its own directory", async () => {
+  test("a run's stamp moves with any write to its row, a marker among them, and not with its own directory", async () => {
     const s = await small();
     const [id] = restingIds(s);
     assert.ok(id);
@@ -452,13 +452,13 @@ describe('a run forgotten leaves the working set, and a quiet store says nothing
         Effect.flatMap(RunDoor, (d) => d.runs.stamp(RunId.read(id))),
       );
     const was = await stamp();
-    assert.ok(was?.includes('record='), 'the record is stamped');
+    assert.ok(was !== undefined && Number(was) > 0, 'the row is stamped with the revision it was last written at');
     fs.mkdirSync(path.join(runsDir(ROOT), id, 'inputs'), { recursive: true });
     fs.writeFileSync(path.join(runsDir(ROOT), id, 'inputs', 'brief.md'), 'what the run was given\n');
     assert.equal(await stamp(), was, 'its directory — its files and inputs — is no input of a step');
     plantMarker(ROOT, id, 'refresh', '{}');
     const marked = await stamp();
-    assert.notEqual(marked, was, 'a marker of the run is stamped');
+    assert.ok(Number(marked) > Number(was), 'a marker of the run moves the stamp');
   });
 });
 

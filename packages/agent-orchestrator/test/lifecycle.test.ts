@@ -8,7 +8,7 @@
  * The test's store is its own, at `ROOT`, given as `ENV`, with `WF_DEFAULT_FACTORY_STARTS` in it: its runs start
  * in repositories no factory holds.
  */
-import { plantRecord, recordText, runKey, runRecord, keepSteps, stepsRecorded, stepsOfRecord } from '../testing.ts';
+import { plantRecord, recordText, runKey, runRecord, keepSteps, stepsRecorded, stepsOfRecord, writeRun } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -24,8 +24,6 @@ import { namesFor } from './assessed.ts';
 import { placeOver, unreadBy } from './place-over.ts';
 import { advanceRun, cancelRun, decideRun, list, startRun, runWith } from '../src/runner.ts';
 import { stepsNow } from './steps-now.ts';
-import { RunDoor } from '../src/runs/runs.store.ts';
-import { runDoorMemory } from '../src/runs/memory.store.ts';
 import { LINE_NAME } from '../src/run.ts';
 import { PlaceService } from '../src/place/place.store.ts';
 import { engineOf } from '../src/runtime-client.ts';
@@ -476,14 +474,8 @@ describe('a failed step, then a cancelled run', () => {
       id: `${failed}-amnesia`,
       steps: { implement: { taskId: `${failed}-amnesia-implement` }, review: { taskId: null } },
     };
-    const door = runDoorMemory();
-    await Effect.runPromise(
-      Effect.provide(
-        Effect.flatMap(RunDoor, (d) => d.runs.create(amnesia)),
-        door,
-      ),
-    );
-    const { plan } = await stage.runWith(stage.board().e, Effect.provide(cancelRun(amnesia.id), door));
+    writeRun(ROOT, amnesia);
+    const { plan } = await stage.runWith(stage.board().e, cancelRun(amnesia.id));
     assert.ok(plan.kind === 'finished' || plan.stop.length === 0, 'nothing reported as stopped');
     assert.deepEqual(stage.board().stopped, [check, `${id}-b`]);
   });

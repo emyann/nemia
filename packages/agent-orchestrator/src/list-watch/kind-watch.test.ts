@@ -111,13 +111,14 @@ test('a factory is at its status records too, but the revision a write of its sp
   assert.equal(revisionTable('Factory', held, true)(undefined, 'acme'), 4);
 });
 
-test('a run is at the revision of its status record, whatever namespace asks', () => {
+test('a run is at the revision of its row, whatever namespace asks', () => {
+  const [source] = WATCHED_KINDS.Run;
   const held = new Map([
     [
-      '/registry/runstatus/',
+      sourceId(source),
       new Map([
-        ['/registry/runstatus/r1', 9],
-        ['/registry/runstatus/r2', 2],
+        ['/r1', 9],
+        ['/r2', 2],
       ]),
     ],
   ]);
@@ -127,12 +128,12 @@ test('a run is at the revision of its status record, whatever namespace asks', (
   assert.equal(of('acme', 'r3'), 0);
 });
 
-test('a row under the status prefix names the run: its record made is ADDED, moved MODIFIED, removed DELETED', () => {
-  const changes = changesOf('Run', 4, [
-    row('/registry/runstatus/', 'r1', 6, 1),
-    row('/registry/runstatus/', 'r2', 7, 7),
-    row('/registry/runstatus/', 'r3', 8, 1, true),
-  ]);
+/** A change of the log of the `runs` table: the row, its revision, the revision its life began at, and whether it deletes. */
+const loggedRun = (name: string, revision: number, createRevision = revision, deleted = false) =>
+  ({ table: 'runs', namespace: '', name, revision, createRevision, deleted }) satisfies RowFrom;
+
+test('a row of the runs table names the run: its row made is ADDED, moved MODIFIED, removed DELETED', () => {
+  const changes = changesOf('Run', 4, [loggedRun('r1', 6, 1), loggedRun('r2', 7), loggedRun('r3', 8, 1, true)]);
   assert.deepEqual(
     changes.map((c) => [c.name, c.change]),
     [

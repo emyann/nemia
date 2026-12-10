@@ -42,10 +42,7 @@ const aRepo = () => {
 
 const started = () => runPlaced(startRun({ brief: 'build a thing', repo: aRepo(), workflowDir: team(), isolate: false }));
 
-const rawOf = async (id: string) => {
-  const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)));
-  return (await Effect.runPromise(keyspace.get(runKey(id))))?.value ?? assert.fail('the record is in the keyspace');
-};
+const rawOf = async (id: string) => recordText(ROOT, runKey(id)) ?? assert.fail('the record is in the keyspace');
 
 describe('a run record holds its steps by digest, never their text', () => {
   test('the record names the steps by digest and holds no step and no agent text; the store holds them', async () => {
@@ -89,7 +86,8 @@ describe('a store kept before steps were named by digest is converted when it is
   };
 
   const rawIn = async (root: string, key: string) => {
-    const keyspace = await Effect.runPromise(keyspaceAt(root.endsWith('.before-steps') ? root : keyspaceFile(root)));
+    if (!root.endsWith('.before-steps')) return recordText(root, key);
+    const keyspace = await Effect.runPromise(keyspaceAt(root));
     return (await Effect.runPromise(keyspace.get(key)))?.value;
   };
 

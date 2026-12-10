@@ -18,7 +18,7 @@ import { formerFactsStamp } from '../stats/run-stats.ts';
 import { runNamespace } from '../run-list/run-list.ts';
 import { claimedBy, claimOf } from './claims.store.ts';
 import { asksPrefix, CLAIMS_PREFIX, FORGETTING_PREFIX, RUN_MARKERS, runKey, runMarksPrefix, runStatsKey, RUNS_PREFIX, RUNSTATUS_PREFIX, ASKS_PREFIX, RUNMARKS_PREFIX, runStatusKey } from './run-keys.ts';
-import { runRow } from './rows.store.ts';
+import { runPutIfThere, runRow } from './rows.store.ts';
 import { statusColumns } from './run-row.ts';
 
 /** Where every unfinished run's open mark was: its key is the run's id beneath it. */
@@ -224,6 +224,63 @@ const moving = Effect.fnUntraced(function* (keyspace: Keyspace) {
             marker.value,
           ]);
         yield* tx.rows.run('DELETE FROM kine WHERE name = ?', [marker.key]);
+      }),
+    );
+  }
+  for (const mark of (yield* keyspace.list(RUNMARKS_PREFIX)).records) {
+    const rest = mark.key.slice(RUNMARKS_PREFIX.length);
+    const slash = rest.indexOf('/');
+    if (slash < 0) continue;
+    const id = rest.slice(0, slash);
+    const name = rest.slice(slash + 1);
+    yield* keyspace.within((tx) =>
+      Effect.gen(function* () {
+        if ((yield* runRow(tx, id)) === undefined) return;
+        const said = /^said\/(\d+)$/.exec(name);
+        if (said?.[1] !== undefined) {
+          yield* tx.rows.run('INSERT OR IGNORE INTO run_said (run, n, text) VALUES (?, ?, ?)', [id, Number(said[1]), mark.value]);
+          yield* runPutIfThere(tx, id, 'said');
+        } else if (name.startsWith('started/')) {
+          const [node = '', ...part] = name.slice('started/'.length).split('/');
+          const child = claimedBy(mark.value);
+          if (child !== undefined) {
+            yield* tx.rows.run('INSERT OR IGNORE INTO run_children (parent, node, part, child) VALUES (?, ?, ?, ?)', [id, node, part.join('/'), child]);
+            yield* runPutIfThere(tx, id, 'child');
+          }
+        } else {
+          const marker = RUN_MARKERS.find((m) => m === name);
+          if (marker === undefined) return;
+          const [held] = yield* tx.rows.all<{ readonly value: string | null }>(`SELECT ${marker} AS value FROM runs WHERE namespace = '' AND name = ?`, [id]);
+          if (held?.value === null) yield* runPutIfThere(tx, id, marker, { [marker]: mark.value });
+        }
+        yield* tx.rows.run('DELETE FROM kine WHERE name = ?', [mark.key]);
+      }),
+    );
+  }
+  for (const ask of (yield* keyspace.list(ASKS_PREFIX)).records) {
+    const rest = ask.key.slice(ASKS_PREFIX.length);
+    const slash = rest.indexOf('/');
+    if (slash < 0) continue;
+    const id = rest.slice(0, slash);
+    const named = rest.slice(slash + 1);
+    const spent = named.startsWith('done/');
+    const name = spent ? named.slice('done/'.length) : named;
+    yield* keyspace.within((tx) =>
+      Effect.gen(function* () {
+        if ((yield* runRow(tx, id)) === undefined) return;
+        const place = spent ? { of: null, step: null, n: null } : placeOf(name);
+        yield* tx.rows.run('INSERT OR IGNORE INTO run_asks (run, name, spent, of, step, n, at, doc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
+          id,
+          name,
+          spent ? 1 : 0,
+          place.of,
+          place.step,
+          place.n,
+          spent ? null : atOf(ask.value),
+          ask.value,
+        ]);
+        yield* runPutIfThere(tx, id, 'ask');
+        yield* tx.rows.run('DELETE FROM kine WHERE name = ?', [ask.key]);
       }),
     );
   }

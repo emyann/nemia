@@ -39,7 +39,7 @@ const stored = () => {
       Effect.flatMap(keyspaceAt(keyspaceFile(home)), (k) =>
         k.rows.all<{ readonly key: string; readonly value: string }>("SELECT key, value FROM labels WHERE kind = 'runs' AND name = ? ORDER BY key", [id]),
       ),
-    );
+    ).then((rows) => rows.map((row) => ({ key: row.key, value: row.value })));
   return { run, head, keyspace, text, planted, columns, labels };
 };
 

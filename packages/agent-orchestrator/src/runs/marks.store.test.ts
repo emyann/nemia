@@ -157,15 +157,13 @@ describe("a run's stamp and the ids it takes", () => {
     act(door.labels.put(idOf('m-stamp-a'), {}));
     assert.notEqual(stamps().get('m-stamp-a'), written.get('m-stamp-a'));
   });
-  test('a new run is refused an id only a marker, only a forgetting marker or only a directory holds', () => {
+  test('a new run is refused an id only a forgetting marker or only a directory holds', () => {
     const root = scratch('wf-marks-taken-');
     const door = doorFrom(RunDoor, runDoorKeyspace(root));
-    plantMarker(root, 't-marker', 'refresh', '{}');
     plantRecord(root, forgettingKey('t-forgetting'), JSON.stringify({ run: 't-forgetting', taskIds: [] }));
     fs.mkdirSync(path.join(root, 'runs', 't-dir'), { recursive: true });
-    for (const id of ['t-marker', 't-forgetting', 't-dir']) assert.equal(act(door.runs.taken(idOf(id))), true, id);
+    for (const id of ['t-forgetting', 't-dir']) assert.equal(act(door.runs.taken(idOf(id))), true, id);
     assert.equal(act(door.runs.taken(idOf('t-free'))), false);
-    assert.equal(markerText(root, 't-marker', 'refresh'), '{}');
     assert.equal(runKey('t-free').endsWith('t-free'), true);
   });
 });

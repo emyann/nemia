@@ -375,6 +375,7 @@ function unmigrated(file: string, first: number) {
     4: ['store_revision', 'changes', 'kind_moves'],
     5: ['files'],
     6: ['proposal_objects', 'proposals'],
+    7: ['runs', 'run_asks', 'run_said', 'run_children', 'card_claims', 'run_forgetting', 'labels'],
   };
   for (const [id, tables] of Object.entries(made).reverse())
     if (Number(id) > first) for (const table of tables) raw(file, `DROP TABLE IF EXISTS ${table}`);
@@ -470,7 +471,7 @@ describe("the keyspace's table, migrated by Effect's Migrator", () => {
     );
     assert.deepEqual(
       raw(file, 'SELECT kind FROM kind_moves ORDER BY kind').map((r) => r.kind),
-      ['files', 'proposals'],
+      ['card_claims', 'files', 'proposals', 'run_forgetting', 'runs'],
     );
     await Effect.runPromise(Scope.close(again, Exit.void));
   });

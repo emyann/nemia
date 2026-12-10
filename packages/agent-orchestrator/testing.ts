@@ -58,7 +58,7 @@ import { programsOnce } from './src/program/program.verb.ts';
 import { indexSweep } from './src/definition-index/definition-index.store.ts';
 import { keyspaceAt, keyspaceFile, type Cell, type Keyspace, type KeyTxn } from './src/keyspace/keyspace.store.ts';
 import { labelsWritten } from './src/keyspace/labels.store.ts';
-import { markedKeyspaceHeld, runsImported } from './src/runs/records.store.ts';
+import { markedKeyspace, markedKeyspaceHeld } from './src/runs/records.store.ts';
 import { askWritten, runPut, runPutIfThere, runRemoved, runRow, type RowReads } from './src/runs/rows.store.ts';
 import { claimedBy, claimOf, claimPut, claimRowOf } from './src/runs/claims.store.ts';
 import { runRowColumns, statusColumns } from './src/runs/run-row.ts';
@@ -230,6 +230,7 @@ const factoriesTakenUp = (home: string) => void Effect.runSync(kindKeyspaceHeld(
  * @param text The record's text.
  */
 export const plantKey = (home: string, key: string, text: string) => {
+  if (placeOfKey(key) !== undefined) return planted(home, key, text, undefined);
   const keyspace = keyspaceNow(home);
   const held = Effect.runSync(keyspace.get(key));
   void Effect.runSync(
@@ -515,20 +516,18 @@ export const setSchedule = atRoot(setScheduleAt);
 export const clearSchedule = atRoot(clearScheduleAt);
 
 /**
- * Import the run files a test planted under the store `root` into its keyspace (`runsImported`): what a test runs after it wrote a run's
- * record, ask or claim as a file once its process had opened the store, which imports only the first time. Answers how many records it
- * made.
+ * Open the store `root` as the Run door does, taking up the run files a test planted under it: what a test runs after it wrote a run's
+ * record, ask or claim as a file once its process had opened the store. The records are imported, their steps converted and then moved
+ * into the run's tables, as the door's open does them.
  * @param root The store's root folder.
  */
 export const runFilesImported = (root: string) => Effect.runPromise(importedAt(root));
 
-/** The run files planted under the store `root` imported into its keyspace: none to import opens no keyspace, so makes no file. */
+/** The run files planted under the store `root` taken up by the door's open: none to take up opens no keyspace, so makes no file. */
 const importedAt = (root: string) =>
   Effect.suspend(() => {
     const { runs, claims } = runFilesOf(root);
-    return runs.length === 0 && claims.length === 0
-      ? Effect.succeed(0)
-      : Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) => runsImported(root, keyspace));
+    return runs.length === 0 && claims.length === 0 ? Effect.void : Effect.asVoid(markedKeyspace(root));
   });
 
 /**
@@ -550,13 +549,12 @@ export const runDoorAt = <A, E>(root: string, use: (door: RunDoorShape) => Effec
 
 /**
  * The Run door over the keyspace of the store `root`, each method run at once: a test's synchronous reading and writing of what a program
- * reads through the door, the run files planted there imported before each call. A test's alone: no program of the package reads a run
+ * reads through the door, the run files planted there taken up by its open. A test's alone: no program of the package reads a run
  * but through the Effect it yields.
  * @param root The store's root folder.
  */
 export const runsNow = (root: string) => {
   const door = Effect.runSync(Effect.provideService(RunDoor, StoreRoot, root));
-  const imported = importedAt(root);
   return Object.fromEntries(
     Object.entries(door as Record<string, Record<string, (...args: never[]) => Effect.Effect<unknown, unknown, StoreRoot>>>).map(
       ([group, methods]) => [
@@ -564,7 +562,7 @@ export const runsNow = (root: string) => {
         Object.fromEntries(
           Object.entries(methods).map(([name, method]) => [
             name,
-            (...args: never[]) => Effect.runSync(Effect.provideService(Effect.andThen(imported, method(...args)), StoreRoot, root)),
+            (...args: never[]) => Effect.runSync(Effect.provideService(method(...args), StoreRoot, root)),
           ]),
         ),
       ],
@@ -573,8 +571,7 @@ export const runsNow = (root: string) => {
 };
 
 /** The keyspace of the store `root`, opened at once, its planted run files imported first: what a test's raw writes write through. */
-const keyspaceNow = (root: string) =>
-  Effect.runSync(Effect.tap(keyspaceAt(keyspaceFile(root)), (keyspace) => runsImported(root, keyspace)));
+const keyspaceNow = (root: string) => Effect.runSync(markedKeyspace(root));
 
 /** The keyspace of the store `root` a read reads, its planted files imported: undefined where it has no keyspace and none planted. */
 const keyspaceRead = (root: string) => {
@@ -625,8 +622,8 @@ const compactedThrough = (keyspace: Keyspace) =>
   });
 
 /**
- * The store `root`, a store of this release, written back as a store of the release before it: each record holds its steps inline
- * (`workflow`) and names no digest of them, the frozen folders of the steps and the key that says the store was converted are gone,
+ * The store `root`, a store of this release, written back as a store of the release before it: each run is a record at its key of the
+ * layout before the run's tables (its asks and markers left behind), holding its steps inline (`workflow`) and naming no digest of them, the frozen folders of the steps and the key that says the store was converted are gone,
  * and the file is compacted and rebuilt so it is the size such a store was. What a measure of the conversion at open starts from.
  * @param root The store's root folder.
  */
@@ -645,20 +642,22 @@ export const formerStore = (root: string) =>
         const named = (field: string) => (typeof rest[field] === 'string' ? String(rest[field]) : undefined);
         const agents = rest.agentFiles;
         yield* keyspace.within((tx) =>
-          runPut(
-            tx,
-            row.name,
-            'record',
-            { doc: JSON.stringify({ ...rest, workflow }) },
-            frozenKeysOf({
-              workflow: named('workflowFiles'),
-              carried: named('carriedFiles'),
-              dependencies: named('dependencyFiles'),
-              steps: undefined,
-              home: named('frozenHome'),
-              agents: typeof agents === 'object' && agents !== null ? Object.values(agents).map(String) : undefined,
-            }),
-          ),
+          Effect.gen(function* () {
+            yield* runRemoved(tx, row.name);
+            yield* tx.write(runKey(row.name), {
+              verb: 'create',
+              expected: null,
+              value: JSON.stringify({ ...rest, workflow }),
+              points: frozenKeysOf({
+                workflow: named('workflowFiles'),
+                carried: named('carriedFiles'),
+                dependencies: named('dependencyFiles'),
+                steps: undefined,
+                home: named('frozenHome'),
+                agents: typeof agents === 'object' && agents !== null ? Object.values(agents).map(String) : undefined,
+              }),
+            });
+          }),
         );
         written += 1;
       }
@@ -730,7 +729,7 @@ export const writeRun = (root: string, run: Run) =>
     keyspaceNow(root).within((tx) =>
       Effect.gen(function* () {
         if ((yield* runRow(tx, run.id)) !== undefined) throw new Error(`writeRun: a record is at ${run.id} already`);
-        yield* runPut(tx, run.id, 'record', runRowColumns(run, recordValue(run)));
+        yield* runPut(tx, run.id, 'record', runRowColumns(run, recordValue(run)), []);
       }),
     ),
   );
@@ -745,7 +744,7 @@ export const rewriteRun = (root: string, run: Run) =>
     keyspaceNow(root).within((tx) =>
       Effect.gen(function* () {
         if ((yield* runRow(tx, run.id)) === undefined) return false;
-        yield* runPut(tx, run.id, 'record', runRowColumns(run, recordValue(run)));
+        yield* runPut(tx, run.id, 'record', runRowColumns(run, recordValue(run)), []);
         return true;
       }),
     ),
@@ -978,13 +977,20 @@ const unsteppedRecord = (key: string, text: string) => {
 };
 
 /**
- * Text planted at a key as it is, whatever it holds: a record as an older version wrote it, with the steps inline in `workflow`, which
- * the store converts when it opens.
+ * Text planted at a key of the keyspace's own table as it is, whatever it holds: a record as an older version wrote it, at the run's
+ * key of the layout before the run's tables, with the steps inline in `workflow`, which the store converts when it opens and then moves.
  * @param root The store's root folder.
  * @param key The key (`askKey`, `runKey`).
  * @param text What it holds.
  */
-export const plantRawRecord = (root: string, key: string, text: string) => planted(root, key, text, undefined);
+export const plantRawRecord = (root: string, key: string, text: string) =>
+  void Effect.runSync(
+    Effect.gen(function* () {
+      const keyspace = yield* keyspaceAt(keyspaceFile(root));
+      const there = yield* keyspace.get(key);
+      yield* keyspace.write(key, { verb: there === undefined ? 'create' : 'update', expected: null, value: text });
+    }),
+  );
 
 /**
  * Text written at a key of the store `root` with its run's open mark, pointing to each of `points` the keyspace holds: a digest a fixture
@@ -1022,11 +1028,15 @@ const readJson = (text: string): unknown => {
   }
 };
 
-/** The run's row that `key` hangs from, refused with what to plant first where the run has none. */
-const rowOf = (tx: KeyTxn, key: string, id: string) =>
+/**
+ * The run's row that a marker, ask, word or claim hangs from, made with an empty record where the run has none: a store of this test's
+ * plants the part before the run's record (`plantRecord` at `runKey` writes over it), as a person's file once stood before it, and the
+ * door reads such a row as a record that does not read.
+ */
+const rowOf = (tx: KeyTxn, _key: string, id: string) =>
   Effect.gen(function* () {
     if ((yield* runRow(tx, id)) === undefined)
-      throw new Error(`plantRecord: the run ${id} has no record, so ${key} has no row to hang from: plant its record first (writeRun, plantRecord at runKey)`);
+      yield* runPut(tx, id, 'record', { doc: '{}', factory: null, run_namespace: runNamespace(undefined), card: null, parent: null, created_at: null });
   });
 
 /** `text` planted as the row `place` names, in `tx`: what the Run door writes of that part of a run, its row moved as it moves it. */

@@ -223,14 +223,17 @@ const FILE_IDS = new RegExp(`${FILE_ID_PREFIX}[0-9a-f]{32}`, 'g');
 /** The keyspace's prefix of every File (`src/start/files.store.ts`). */
 const FILES = '/registry/files/';
 
-/** The id of the File a key under `FILES` names, its last piece. */
-const idOfFile = (key: string) => key.slice(key.lastIndexOf('/') + 1);
-
 /** The live Files of `tx` whose id `text` names: what a card's record points to, so the keyspace refuses their delete while it stands. */
 const filesNamed = (tx: KeyTxn, text: string) => {
-  const ids = new Set(text.match(FILE_IDS) ?? []);
-  if (ids.size === 0) return Effect.succeed([] satisfies string[]);
-  return Effect.map(tx.list(FILES), (records) => records.map((r) => r.key).filter((key) => ids.has(idOfFile(key))));
+  const ids = [...new Set(text.match(FILE_IDS) ?? [])];
+  if (ids.length === 0) return Effect.succeed([] satisfies string[]);
+  return Effect.map(
+    tx.rows.all<{ readonly namespace: string; readonly name: string }>(
+      `SELECT namespace, name FROM files WHERE name IN (${ids.map(() => '?').join(', ')}) ORDER BY namespace, name`,
+      ids,
+    ),
+    (rows) => rows.map((row) => `${FILES}${row.namespace}/${row.name}`),
+  );
 };
 
 /** How a message names the card `name`: the command that shows it. */

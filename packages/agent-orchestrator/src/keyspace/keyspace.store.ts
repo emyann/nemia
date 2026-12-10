@@ -13,6 +13,12 @@
  * `pointersHold` once `keyspaceWrite` wrote it, in the same transaction, so a record never points to a key that is not live, and a key a
  * live record points to is never deleted (`KeyRefused`, `dangling` and `referenced`, naming the key at fault in `pointer`).
  *
+ * Beside Kine's table the file holds the tables of the kinds that have moved out of it (`tables.store.ts`: `files`, `proposals`, each row
+ * written by one shared write in the transaction of the keyspace), on the one revision counter of the store (`store_revision`: the head,
+ * which every write of both layouts moves, and the revision compacted up to). A write of a table adds a row to the change log
+ * (`changes`), which a watch of the kind replays beside Kine's rows; the revision a kind moved at is in `kind_moves`, and a watch from
+ * before it is refused `gone`. The heads of the sweeps are in `sweeps`.
+ *
  * The table changes over releases by Effect's Migrator, its migrations `KEYSPACE_MIGRATIONS`: a change of the table is a migration
  * appended there. The Migrator applies what a file lacks and skips a file a newer release wrote; the loader refuses that file
  * (`schemaDue`), inside the Migrator's own transaction, and the open is refused `Invalid`, naming `nemia upgrade`, the file untouched.
@@ -27,6 +33,10 @@ import { SqliteClient, SqliteMigrator } from '@effect/sql-sqlite-node';
 import { Context, Data, Duration, Effect, Layer, Scope, Semaphore } from 'effect';
 import { SqlClient, SqlError } from 'effect/sql';
 import { Invalid } from '../refusal/refusal.ts';
+import { tableKeyOf, tableWrite, type Cell, type TableRefused, type TableRowAt, type TableWriteOf } from './tables.store.ts';
+import type { TableName } from './keyspace.ts';
+
+export type { Cell } from './tables.store.ts';
 import { writesPublished } from '../pace/pace.store.ts';
 import {
   compactTo,
@@ -42,9 +52,6 @@ import {
 
 /** The largest record the keyspace holds, in bytes: 1.5 MiB, etcd's limit. */
 export const RECORD_CEILING = 1_572_864;
-
-/** Kine's name of the row that holds the revision the store has compacted up to, in its `prev_revision`. */
-const COMPACT_KEY = 'compact_rev_key';
 
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
@@ -87,6 +94,88 @@ export const KEYSPACE_MIGRATIONS = {
 	at INTEGER NOT NULL
 )`;
   }),
+  '0004_tables': Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`CREATE TABLE store_revision (head INTEGER NOT NULL, compacted INTEGER NOT NULL)`;
+    yield* sql`INSERT INTO store_revision (head, compacted) VALUES (
+      COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'kine'), 0),
+      COALESCE((SELECT prev_revision FROM kine WHERE name = 'compact_rev_key'), 0))`;
+    yield* sql`DELETE FROM kine WHERE name = 'compact_rev_key'`;
+    yield* sql`CREATE TABLE changes
+(
+	revision INTEGER PRIMARY KEY,
+	kind TEXT NOT NULL,
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	created_revision INTEGER NOT NULL,
+	deleted INTEGER NOT NULL
+)`;
+    yield* sql`CREATE INDEX changes_kind_revision_index ON changes (kind, revision)`;
+    yield* sql`CREATE TABLE kind_moves (kind TEXT PRIMARY KEY, revision INTEGER NOT NULL)`;
+    yield* sql`ALTER TABLE kine_sweeps RENAME TO sweeps`;
+  }),
+  '0005_files': Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`CREATE TABLE files
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	digest TEXT NOT NULL,
+	size INTEGER NOT NULL,
+	created_at TEXT NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`;
+    yield* sql`INSERT INTO files (namespace, name, revision, created_revision, digest, size, created_at, doc)
+      SELECT substr(kv.name, 17, instr(substr(kv.name, 17), '/') - 1), substr(kv.name, 17 + instr(substr(kv.name, 17), '/')),
+        kv.id, kv.create_revision, COALESCE(json_extract(kv.value, '$.digest'), ''), COALESCE(json_extract(kv.value, '$.size'), 0),
+        COALESCE(json_extract(kv.value, '$.createdAt'), ''), CAST(kv.value AS TEXT)
+      FROM kine AS kv
+      JOIN (SELECT MAX(mkv.id) AS id FROM kine AS mkv WHERE mkv.name >= '/registry/files/' AND mkv.name < '/registry/files0' GROUP BY mkv.name) AS maxkv
+      ON maxkv.id = kv.id
+      WHERE kv.deleted = 0`;
+    yield* sql`DELETE FROM kine WHERE name >= '/registry/files/' AND name < '/registry/files0'`;
+    yield* sql`INSERT INTO kind_moves (kind, revision) VALUES ('files', (SELECT head FROM store_revision))`;
+  }),
+  '0006_proposals': Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`CREATE TABLE proposals
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	phase TEXT NOT NULL,
+	title TEXT NOT NULL,
+	proposed_by TEXT NOT NULL,
+	created_at TEXT NOT NULL,
+	objects_file TEXT NOT NULL,
+	result_file TEXT,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name),
+	FOREIGN KEY (namespace, objects_file) REFERENCES files (namespace, name),
+	FOREIGN KEY (namespace, result_file) REFERENCES files (namespace, name)
+)`;
+    yield* sql`CREATE INDEX proposals_phase_index ON proposals (namespace, phase)`;
+    yield* sql`CREATE TABLE proposal_objects
+(
+	namespace TEXT NOT NULL,
+	proposal TEXT NOT NULL,
+	side TEXT NOT NULL,
+	ord INTEGER NOT NULL,
+	kind TEXT NOT NULL,
+	name TEXT NOT NULL,
+	verb TEXT,
+	doc TEXT NOT NULL,
+	added INTEGER,
+	removed INTEGER,
+	PRIMARY KEY (namespace, proposal, side, ord),
+	FOREIGN KEY (namespace, proposal) REFERENCES proposals (namespace, name) ON DELETE CASCADE
+)`;
+    yield* sql`INSERT INTO kind_moves (kind, revision) VALUES ('proposals', (SELECT head FROM store_revision))`;
+  }),
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */
@@ -124,12 +213,46 @@ export class KeyRefused extends Data.TaggedError('KeyRefused')<{
 /** A watch's answer: the changes after the revision it asked from, or why it cannot start there. */
 type Since = { readonly changes: readonly KeyChange[]; readonly head: number } | { readonly refused: 'gone' | 'ahead' };
 
+/**
+ * Reads, and where a transaction allows it writes, the rows of a kind's own table (`files`, `proposals` and the rows beside them) as SQL
+ * text with `?` parameters; a table's rows are written through `KeyTxn.put`, `run` being for the rows that hang from them
+ * (`proposal_objects`), which no revision names.
+ */
+type KeyRows = {
+  readonly all: <A extends object>(text: string, params?: readonly Cell[]) => Effect.Effect<readonly A[]>;
+  readonly run: (text: string, params?: readonly Cell[]) => Effect.Effect<void>;
+};
+
 /** The reads and writes of one transaction (`Keyspace.within`): the store's own, opening no transaction of their own. */
 export type KeyTxn = {
   readonly get: (key: string) => Effect.Effect<KeyRecord | undefined>;
   readonly list: (prefix: string) => Effect.Effect<readonly KeyRecord[]>;
   readonly write: (key: string, write: KeyWriteOf) => Effect.Effect<KeyRecord, KeyRefused>;
+  /** A row of a table written (`tableWrite`): the revision it is at, its change logged, refused `KeyRefused` naming the row's key. */
+  readonly put: (table: TableName, write: TableWriteOf) => Effect.Effect<TableRowAt, KeyRefused>;
+  readonly rows: KeyRows;
+  /** The store's head as this transaction reads it. */
+  readonly head: Effect.Effect<number>;
 };
+
+/** A change of the log a watch replays: the row it names and the revision it was written at. */
+type TableChange = {
+  readonly table: TableName;
+  readonly namespace: string;
+  readonly name: string;
+  readonly revision: number;
+  readonly createRevision: number;
+  readonly deleted: boolean;
+};
+
+/** A kind's watch answer: the rows of its prefixes (each tagged by it) and the change log's rows after the revision, or why not. */
+type SinceKind =
+  | {
+      readonly changes: readonly (KeyChange & { readonly prefix: string })[];
+      readonly tableChanges: readonly TableChange[];
+      readonly head: number;
+    }
+  | { readonly refused: 'gone' | 'ahead' };
 
 /** The keyspace of one file, each method an Effect; `settings` its connection's journal mode and synchronous level, as SQLite says. */
 export type Keyspace = {
@@ -143,6 +266,25 @@ export type Keyspace = {
   readonly txn: (writes: readonly (readonly [key: string, write: KeyWriteOf])[]) => Effect.Effect<readonly KeyRecord[], KeyRefused>;
   readonly within: <A, E>(body: (tx: KeyTxn) => Effect.Effect<A, E>) => Effect.Effect<A, E | KeyRefused>;
   readonly since: (revision: number, prefix: string) => Effect.Effect<Since>;
+  /**
+   * What a watch of a kind from `revision` replays, read in one transaction at one head: the rows under each of `prefixes` and the change
+   * log's rows of `tables`, where `startOf` (given the revision, the compacted one, the revision the tables moved at and the head) says it
+   * starts.
+   */
+  readonly sinceKind: (
+    revision: number,
+    sources: { readonly prefixes: readonly string[]; readonly tables: readonly TableName[] },
+    startOf: (
+      from: number,
+      compacted: number,
+      movedAt: number,
+      head: number,
+    ) => { readonly replayAfter: number } | { readonly refused: 'gone' | 'ahead' },
+  ) => Effect.Effect<SinceKind>;
+  /** The revision of each row of `table`, by `<namespace>/<name>`: the live rows, and the deleted ones the change log still holds. */
+  readonly tableRevisions: (table: TableName) => Effect.Effect<ReadonlyMap<string, number>>;
+  /** Reads of the rows of the tables, outside a transaction. */
+  readonly rows: Pick<KeyRows, 'all'>;
   readonly before: (revision: number, prefix: string) => Effect.Effect<ReadonlyMap<string, string>>;
   readonly compact: (windowMs: number, now: number) => Effect.Effect<number>;
   /** The revision the store has compacted up to, 0 for a store that never was. */
@@ -176,19 +318,30 @@ const recordOf = (row: Row) =>
 /** The first string after every string `prefix` begins: its last character moved one up, the upper end of a range of names. */
 const pastPrefix = (prefix: string) => `${prefix.slice(0, -1)}${String.fromCharCode(prefix.charCodeAt(prefix.length - 1) + 1)}`;
 
-/** The highest revision the store has given, deleted rows included: AUTOINCREMENT's sequence, 0 for a new file. */
+/** The highest revision the store has given, by a write of Kine's table or of another: `store_revision`'s head, 0 for a new file. */
 const headNow = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const rows = yield* sql<{ seq: number }>`SELECT seq FROM sqlite_sequence WHERE name = 'kine'`;
-  return rows[0]?.seq ?? 0;
+  const rows = yield* sql<{ head: number }>`SELECT head FROM store_revision`;
+  return rows[0]?.head ?? 0;
 });
 
-/** The revision the store has compacted up to: the `prev_revision` of Kine's compact row, 0 where none was written. */
+/** The revision the store has compacted up to: `store_revision`'s compacted, 0 where none was. */
 const compactedNow = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const rows = yield* sql<{ prev_revision: number }>`SELECT prev_revision FROM kine WHERE name = ${COMPACT_KEY}`;
-  return rows[0]?.prev_revision ?? 0;
+  const rows = yield* sql<{ compacted: number }>`SELECT compacted FROM store_revision`;
+  return rows[0]?.compacted ?? 0;
 });
+
+/** The prefix of the keys of the Files, which the `files` table holds: a key under it is live where a row names it. */
+const FILES_PREFIX = '/registry/files/';
+
+/** The File a key under `FILES_PREFIX` names, as its namespace and id; undefined for another key. */
+const fileOfKey = (key: string) => {
+  if (!key.startsWith(FILES_PREFIX)) return undefined;
+  const rest = key.slice(FILES_PREFIX.length);
+  const at = rest.indexOf('/');
+  return at < 0 ? undefined : { namespace: rest.slice(0, at), name: rest.slice(at + 1) };
+};
 
 /** The latest row of `key`, its tombstone included, or undefined where the store holds none. */
 const latestRow = (key: string) =>
@@ -202,7 +355,14 @@ const latestRow = (key: string) =>
 const notLive = (targets: readonly string[]) =>
   Effect.gen(function* () {
     const missing: string[] = [];
+    const sql = yield* SqlClient.SqlClient;
     for (const target of new Set(targets)) {
+      const file = fileOfKey(target);
+      if (file !== undefined) {
+        const rows = yield* sql`SELECT 1 AS one FROM files WHERE namespace = ${file.namespace} AND name = ${file.name}`;
+        if (rows.length === 0) missing.push(target);
+        continue;
+      }
       const row = yield* latestRow(target);
       if (row === undefined || row.deleted !== 0) missing.push(target);
     }
@@ -250,6 +410,7 @@ const writeOne = (key: string, write: KeyWriteOf) =>
     const w = decided.written;
     yield* sql`INSERT INTO kine (id, name, created, deleted, create_revision, prev_revision, lease, value, old_value)
       VALUES (${w.revision}, ${key}, ${w.created ? 1 : 0}, ${w.deleted ? 1 : 0}, ${w.createRevision}, ${w.prevRevision}, 0, ${value}, ${was})`;
+    yield* sql`UPDATE store_revision SET head = ${w.revision}`;
     yield* sql`DELETE FROM kine_pointers WHERE name = ${key}`;
     for (const target of targets) yield* sql`INSERT INTO kine_pointers (name, target) VALUES (${key}, ${target})`;
     return { key, value, revision: w.revision, createRevision: w.createRevision } satisfies KeyRecord;
@@ -329,9 +490,9 @@ const liveUnder = (prefix: string) =>
   });
 
 /**
- * Kine's compaction of the rows in `(from, to]`: each row they supersede and each tombstone among them deleted, and the text each row
+ * The compaction of the rows in `(from, to]`: Kine's rows they supersede and each tombstone among them deleted, and the text each row
  * that is left kept of the value it replaced (`old_value`, which nothing reads) emptied, so a record rewritten smaller gives back what
- * its first version took.
+ * its first version took; the change log's rows up to `to` deleted; and `to` kept as the revision compacted up to.
  */
 const compactRange = (from: number, to: number) =>
   Effect.gen(function* () {
@@ -341,7 +502,6 @@ WHERE kv.id IN (
 	SELECT kp.prev_revision AS id
 	FROM kine AS kp
 	WHERE
-		kp.name != 'compact_rev_key' AND
 		kp.prev_revision != 0 AND
 		kp.id > ${from} AND
 		kp.id <= ${to}
@@ -354,11 +514,8 @@ WHERE kv.id IN (
 		kd.id <= ${to}
 )`;
     yield* sql`UPDATE kine SET old_value = '' WHERE id > ${from} AND id <= ${to} AND old_value != ''`;
-    const held = yield* sql`SELECT 1 FROM kine WHERE name = ${COMPACT_KEY}`;
-    if (held.length === 0)
-      yield* sql`INSERT INTO kine (id, name, created, deleted, create_revision, prev_revision, lease, value, old_value)
-        VALUES (0, ${COMPACT_KEY}, 0, 0, 0, ${to}, 0, '', '')`;
-    else yield* sql`UPDATE kine SET prev_revision = ${to} WHERE name = ${COMPACT_KEY}`;
+    yield* sql`DELETE FROM changes WHERE revision <= ${to}`;
+    yield* sql`UPDATE store_revision SET compacted = ${to}`;
   });
 
 /**
@@ -377,6 +534,102 @@ const loader = Effect.gen(function* () {
   return yield* SqliteMigrator.fromRecord(KEYSPACE_MIGRATIONS);
 });
 
+/** Where a kind's watch starts and what it replays, read in the transaction the caller is in: see `Keyspace.sinceKind`. */
+const kindSince = (
+  revision: number,
+  sources: { readonly prefixes: readonly string[]; readonly tables: readonly TableName[] },
+  startOf: (
+    from: number,
+    compacted: number,
+    movedAt: number,
+    head: number,
+  ) => { readonly replayAfter: number } | { readonly refused: 'gone' | 'ahead' },
+) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const head = yield* headNow;
+    const moved = yield* sql.unsafe<{ revision: number }>(
+      `SELECT MAX(revision) AS revision FROM kind_moves WHERE kind IN (${['', ...sources.tables].map(() => '?').join(', ')})`,
+      ['', ...sources.tables],
+    );
+    const start = startOf(revision, yield* compactedNow, moved[0]?.revision ?? 0, head);
+    if ('refused' in start) return { refused: start.refused } satisfies SinceKind;
+    const changes: (KeyChange & { readonly prefix: string })[] = [];
+    for (const prefix of sources.prefixes) {
+      const rows = yield* sql<Row>`SELECT id, name, deleted, create_revision, value FROM kine
+                WHERE id > ${start.replayAfter} AND name >= ${prefix} AND name < ${pastPrefix(prefix)} ORDER BY id`;
+      for (const row of rows) changes.push({ ...recordOf(row), deleted: row.deleted !== 0, prefix });
+    }
+    const tableChanges: TableChange[] = [];
+    if (sources.tables.length > 0) {
+      const logged = yield* sql.unsafe<{
+        kind: TableName;
+        namespace: string;
+        name: string;
+        revision: number;
+        created_revision: number;
+        deleted: number;
+      }>(
+        `SELECT kind, namespace, name, revision, created_revision, deleted FROM changes
+                  WHERE revision > ? AND kind IN (${sources.tables.map(() => '?').join(', ')}) ORDER BY revision`,
+        [start.replayAfter, ...sources.tables],
+      );
+      for (const row of logged)
+        tableChanges.push({
+          table: row.kind,
+          namespace: row.namespace,
+          name: row.name,
+          revision: row.revision,
+          createRevision: row.created_revision,
+          deleted: row.deleted !== 0,
+        });
+    }
+    return { changes, tableChanges, head } satisfies SinceKind;
+  });
+
+/** The revision of each row of `table`, by `<namespace>/<name>`: the live rows, and the deleted ones the change log still holds. */
+const revisionsOfTable = (table: TableName) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const live = yield* sql.unsafe<{ namespace: string; name: string; revision: number }>(`SELECT namespace, name, revision FROM ${table}`);
+    const logged = yield* sql<{ namespace: string; name: string; revision: number }>`SELECT namespace, name, MAX(revision) AS revision
+            FROM changes WHERE kind = ${table} GROUP BY namespace, name`;
+    const held = new Map<string, number>();
+    for (const row of [...logged, ...live]) {
+      const id = `${row.namespace}/${row.name}`;
+      held.set(id, Math.max(held.get(id) ?? 0, row.revision));
+    }
+    return held;
+  });
+
+/** A table write's refusal as the keyspace's. */
+const keyRefusedOf = (table: TableName, refused: TableRefused) =>
+  new KeyRefused({
+    refusal: refused.refusal,
+    key: tableKeyOf(table, refused.namespace, refused.name),
+    at: refused.at,
+    pointer: refused.pointer,
+  });
+
+/** The rows' reads and writes of a client: SQL text with `?` parameters, a `SqlError` a defect. */
+const rowsOver = (client: Context.Context<SqlClient.SqlClient>) =>
+  ({
+    all: (text, params = []) =>
+      Effect.orDie(
+        Effect.provide(
+          Effect.flatMap(SqlClient.SqlClient, (sql) => sql.unsafe(text, params)),
+          client,
+        ),
+      ),
+    run: (text, params = []) =>
+      Effect.orDie(
+        Effect.provide(
+          Effect.flatMap(SqlClient.SqlClient, (sql) => Effect.asVoid(sql.unsafe(text, params))),
+          client,
+        ),
+      ),
+  }) satisfies KeyRows;
+
 /** An effect whose `SqlError` is a defect: what a write may fail with is its refusal alone. */
 const refusing = <A>(effect: Effect.Effect<A, KeyRefused | SqlError.SqlError>) =>
   Effect.catchTag(effect, 'SqlError', (err) => Effect.die(err));
@@ -388,6 +641,18 @@ const refusing = <A>(effect: Effect.Effect<A, KeyRefused | SqlError.SqlError>) =
  */
 const txnOf = (client: Context.Context<SqlClient.SqlClient>, wrote: string[]) =>
   ({
+    rows: rowsOver(client),
+    head: Effect.orDie(Effect.provide(headNow, client)),
+    put: (table, write) =>
+      refusing(
+        Effect.provide(
+          tableWrite(table, write, RECORD_CEILING).pipe(
+            Effect.catchTag('TableRefused', (refused) => Effect.fail(keyRefusedOf(table, refused))),
+            Effect.tap(() => Effect.sync(() => void wrote.push(tableKeyOf(table, write.namespace, write.name)))),
+          ),
+          client,
+        ),
+      ),
     get: (key) =>
       Effect.orDie(Effect.map(latestRow(key), (row) => (row === undefined || row.deleted !== 0 ? undefined : recordOf(row)))).pipe(
         Effect.provide(client),
@@ -484,6 +749,9 @@ function keyspaceOver(client: Context.Context<SqlClient.SqlClient>) {
           }),
         ),
       ),
+    sinceKind: (revision, sources, startOf) => Effect.orDie(inTxn(kindSince(revision, sources, startOf))),
+    tableRevisions: (table) => read(revisionsOfTable(table)),
+    rows: { all: (text, params) => Effect.withTracerEnabled(rowsOver(client).all(text, params), false) },
     before: (revision, prefix) => read(valuesBefore(revision, prefix)),
     compact: (windowMs, now) =>
       Effect.orDie(
@@ -495,11 +763,11 @@ function keyspaceOver(client: Context.Context<SqlClient.SqlClient>) {
             const [seen] = yield* sql<{
               head: number;
               at: number;
-            }>`SELECT head, at FROM kine_sweeps WHERE at <= ${now - windowMs} ORDER BY at DESC, head DESC LIMIT 1`;
+            }>`SELECT head, at FROM sweeps WHERE at <= ${now - windowMs} ORDER BY at DESC, head DESC LIMIT 1`;
             const to = compactTo(head, compacted, seen?.head ?? 0);
             if (to > compacted) yield* compactRange(compacted, to);
-            yield* sql`INSERT INTO kine_sweeps (head, at) VALUES (${head}, ${now})`;
-            if (seen !== undefined) yield* sql`DELETE FROM kine_sweeps WHERE at < ${seen.at}`;
+            yield* sql`INSERT INTO sweeps (head, at) VALUES (${head}, ${now})`;
+            if (seen !== undefined) yield* sql`DELETE FROM sweeps WHERE at < ${seen.at}`;
             return to;
           }),
         ),
@@ -531,6 +799,7 @@ const opened = (file: string, scope: Scope.Scope) =>
     yield* Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* sql`PRAGMA synchronous = FULL`;
+      yield* sql`PRAGMA foreign_keys = ON`;
       yield* SqliteMigrator.run({ loader });
     }).pipe(Effect.provide(client));
     return client;

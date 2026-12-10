@@ -207,17 +207,27 @@ of its kind, never from an older file that looks alike:
   `<root>/imported/`: a test that plants a file of before reads it back only after the import (`kindsTakenUp`, the testing entry), and
   one that plants a record writes it (`plantRecord`, `plantCard`). A run's markers and the factory's record stay files until a card of their own moves them.
 - **A proposal is read and written through the Proposal door (`ProposalDoor`, `src/proposal/proposal.store.ts`), over the keyspace**
-  (`src/keyspace/keyspace.store.ts`, `<root>/db/state.db`, one SQLite file laid out as Kine's), rooted as the Factory door is. Its
+  (`src/keyspace/keyspace.store.ts`, `<root>/db/state.db`, one SQLite file), rooted as the Factory door is. A proposal is a row of the
+  `proposals` table (the first kind to leave Kine's table, with Files), its objects (`spec.objects`) and what it replaced
+  (`status.before`) Files of its factory named by the columns `objects_file` and `result_file` (foreign keys to `files`), and the rows
+  of `proposal_objects` listing each object without its spec with the lines an applied proposal added and removed, stored when it
+  applied. A list reads rows alone and `inPhases` filters on the `phase` column, so only a read of one proposal (`read`, `inPhases`'s
+  matches) opens its Files. A row is written by the shared table write (`tableWrite`, `src/keyspace/tables.store.ts`, reached as
+  `KeyTxn.put`): decided by `keyspaceWrite` against the row's revision, its Files judged by `pointersHold`, one row added to `changes`
+  (the log a watch of the kind replays), `store_revision`'s head moved, all in the caller's transaction; one counter serves Kine's table
+  and the tables. A kind that moved has its revision in `kind_moves`, and a watch of it from before is refused `gone` (410): a watch is
+  asked by `Keyspace.sinceKind` with `kindWatchStart`. Kine's proposal records are moved into the tables at each open of the door until
+  none is left (`proposalsMoved`); its Files' records by migration `0005_files`. Its
   methods answer Effects that may suspend, with no synchronous layer: a test runs a program that reaches it with `runPromise`
   (`walkedOn`, `acted` and `settled` in `test/door-walks.ts`; `reconciled` in `test/templated.ts`), given a root or
-  `proposalDoorMemory()`, a keyspace in memory. A write back's `resourceVersion` is the revision it read, refused `Conflict` where the
+  `proposalDoorMemory(root)`, a keyspace in memory, its Files' bytes under the root. A write back's `resourceVersion` is the revision it read, refused `Conflict` where the
   proposal moved since; an empty one overwrites. A change of the keyspace's table is a migration appended to `KEYSPACE_MIGRATIONS`, never
   an edit of one there. A test that opens a second client of one file, or closes one, uses `keyspaceIn` with a scope of its own, and
   never races two clients of one process on a file: `node:sqlite` waits for a lock on the event loop.
 - **A File is read and written through the File door (`FileDoor`, `src/start/files.store.ts`), over the keyspace**, rooted as the
   Proposal door is: a test gives a program `fileDoorMemory(root, keyspace?)` (`src/start/memory.store.ts`), its bytes under the root it
-  is given, and walks it with `test/file-walks.ts`. A record that names a File says its key in its write's `points` (`fileKey`); the
-  keyspace refuses a write whose points name no live key (`KeyRefused`, `dangling`) and the delete of a key a live record points to
+  is given, and walks it with `test/file-walks.ts`. A File is a row of `files`. A card that names a File says its key in its write's `points` (`fileKey`), judged
+  against the `files` table; a proposal names one by a column; the keyspace refuses a write whose points name no live key (`KeyRefused`, `dangling`) and the delete of a key a live record points to
   (`referenced`), each naming the key at fault in `pointer`. Cards keep their Files through the prune's inbox scan until they are records.
 - **A file written back is decoded by a `StructWithRest`**: a `Struct` strips the keys it does not name, and a record written by a newer
   tick keeps them. `Struct({})` accepts an array; a struct with a key refuses one. A frozen step is decoded by `FrozenStepSchema`
@@ -276,8 +286,8 @@ of its kind, never from an older file that looks alike:
   starts as the process serves (`statusCacheFilling`), reads the keys of the prefix and then each record a page of `FILL_PAGE` at a time, and keeps each as its text.
 - **A warm pass reads what moved, and judges a run once.** The Run door's stamps are kept by the process (`StampIndex`, `stampIndexLayer`, in
   `runs/stamps.store.ts`) and brought up by the keyspace's changes since their head (`since`), one catch-up at a time; a process given none, a
-  first read or a refused watch reads the three prefixes whole. The proposals' phases are kept the same way (`ProposalPhases`,
-  `proposalPhasesLayer`): `proposals.inPhases` decodes only the records whose revision moved. A run the pass advanced without acting is
+  first read or a refused watch reads the three prefixes whole. The proposals' phases are a column
+  (`proposals.inPhases` filters on it and opens only the Files of the proposals it answers). A run the pass advanced without acting is
   judged once, off the views its advance read (`judgementOfRead`, handed to `informedJudgements` as `made`), where those views are every
   task it has and it waits on no run; any other is judged off a listing. `WF_VERIFY_REST=1` compares the stamp index with a whole read and
   each judgement the pass made with one made afresh.

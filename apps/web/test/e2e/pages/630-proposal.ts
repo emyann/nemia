@@ -64,42 +64,83 @@ function mountReads(asked: readonly Request[]) {
 type Held = { metadata: { name: string }; status: Record<string, unknown> & { changes: { access: string }[] } };
 
 /**
- * The record `name` of FACTORY in the store's keyspace (`<store>/db/state.db`, one table laid out as Kine's), written as `next` makes it
- * from the proposal `from` holds: one transaction that reads the latest row of each and appends the record's next row at the store's next
- * revision, as the store writes one; `next` answering undefined writes its tombstone. What the page sets that no caller of the api can
- * (who proposed it, that it widens), and a proposal planted beside another and taken back.
+ * The row `name` of FACTORY in the store's keyspace (`<store>/db/state.db`, its `proposals` table), written as `next` makes it from
+ * the proposal `from` holds: one transaction that reads the row of each and writes the row of `name` at the store's next revision with a
+ * row of the change log, as the store writes one, naming the same Files; `next` answering undefined deletes it. What the page sets that no
+ * caller of the api can (who proposed it, that it widens), and a proposal planted beside another and taken back.
  * @param from The proposal read.
  * @param name The proposal written.
  * @param next The proposal to write, from the one read; undefined deletes it.
  */
 function keyspaceWritten(from: string, name: string, next: (read: Held) => Held | undefined) {
-  const key = (n: string) => `/registry/proposals/${FACTORY}/${n}`;
   const db = new DatabaseSync(path.join(store!, 'db', 'state.db'), { timeout: 30_000 });
+  type Row = { created_revision: number; objects_file: string; result_file: string | null; doc: string };
   try {
     db.exec('BEGIN IMMEDIATE');
     const latest = (n: string) =>
-      db.prepare('SELECT id, create_revision, deleted, value FROM kine WHERE name = ? ORDER BY id DESC LIMIT 1').get(key(n)) as
-        | { id: number; create_revision: number; deleted: number; value: string | Uint8Array }
-        | undefined;
-    const text = (v: string | Uint8Array) => (typeof v === 'string' ? v : Buffer.from(v).toString('utf8'));
+      db
+        .prepare('SELECT created_revision, objects_file, result_file, doc FROM proposals WHERE namespace = ? AND name = ?')
+        .get(FACTORY, n) as Row | undefined;
     const read = latest(from);
-    if (read === undefined || read.deleted) throw new Refused(`the keyspace holds no proposal ${from} to write ${name} from`);
+    if (read === undefined) throw new Refused(`the keyspace holds no proposal ${from} to write ${name} from`);
     const was = latest(name);
-    const written = next(JSON.parse(text(read.value)) as Held);
-    const head = (db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'kine'").get() as { seq: number }).seq;
-    const live = was !== undefined && !was.deleted;
-    db.prepare(
-      'INSERT INTO kine (id, name, created, deleted, create_revision, prev_revision, lease, value, old_value) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)',
-    ).run(
-      head + 1,
-      key(name),
-      live ? 0 : 1,
+    const written = next(JSON.parse(read.doc) as Held);
+    const kids = db
+      .prepare('SELECT side, ord, kind, name, verb, doc, added, removed FROM proposal_objects WHERE namespace = ? AND proposal = ?')
+      .all(FACTORY, from) as {
+      side: string;
+      ord: number;
+      kind: string;
+      name: string;
+      verb: string | null;
+      doc: string;
+      added: number | null;
+      removed: number | null;
+    }[];
+    const head = (db.prepare('SELECT head FROM store_revision').get() as { head: number }).head + 1;
+    const created = was?.created_revision ?? head;
+    if (written === undefined) {
+      db.prepare('DELETE FROM proposals WHERE namespace = ? AND name = ?').run(FACTORY, name);
+      for (const file of [read.objects_file, read.result_file]) {
+        if (file === null) continue;
+        const kept = db
+          .prepare('SELECT 1 AS held FROM proposals WHERE namespace = ? AND (objects_file = ? OR result_file = ?)')
+          .get(FACTORY, file, file);
+        if (kept !== undefined) continue;
+        db.prepare('DELETE FROM files WHERE namespace = ? AND name = ?').run(FACTORY, file);
+        fs.rmSync(path.join(store!, 'files', FACTORY, file), { force: true });
+      }
+    } else {
+      const status = written.status as { phase?: string; proposedBy?: { agent?: string; user?: string } };
+      db.prepare('DELETE FROM proposals WHERE namespace = ? AND name = ?').run(FACTORY, name);
+      db.prepare(
+        'INSERT INTO proposals (namespace, name, revision, created_revision, phase, title, proposed_by, created_at, objects_file, result_file, doc) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ).run(
+        FACTORY,
+        name,
+        head,
+        created,
+        status.phase ?? 'waiting',
+        '',
+        status.proposedBy?.agent ?? status.proposedBy?.user ?? '',
+        '',
+        read.objects_file,
+        read.result_file,
+        JSON.stringify(written),
+      );
+      for (const kid of kids)
+        db.prepare(
+          'INSERT INTO proposal_objects (namespace, proposal, side, ord, kind, name, verb, doc, added, removed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        ).run(FACTORY, name, kid.side, kid.ord, kid.kind, kid.name, kid.verb, kid.doc, kid.added, kid.removed);
+    }
+    db.prepare("INSERT INTO changes (revision, kind, namespace, name, created_revision, deleted) VALUES (?, 'proposals', ?, ?, ?, ?)").run(
+      head,
+      FACTORY,
+      name,
+      created,
       written === undefined ? 1 : 0,
-      live ? was.create_revision : head + 1,
-      was?.id ?? 0,
-      written === undefined ? text(was?.value ?? '') : JSON.stringify(written),
-      text(was?.value ?? ''),
     );
+    db.prepare('UPDATE store_revision SET head = ?').run(head);
     db.exec('COMMIT');
   } catch (err) {
     if (db.isTransaction) db.exec('ROLLBACK');

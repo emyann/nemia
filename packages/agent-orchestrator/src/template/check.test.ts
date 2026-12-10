@@ -110,7 +110,7 @@ const OTHER_FILES = [
 function refusalsOf(
   edit: (docs: Record<string, any>) => void = () => {},
   files: (others: string[]) => string[] = (others) => others,
-  packageSkills: readonly string[] = ['git'],
+  packageSkills: readonly string[] = [],
   texts: Readonly<Record<string, string>> = {},
   placeNeeds: readonly string[] = [],
 ) {

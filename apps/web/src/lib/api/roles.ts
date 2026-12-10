@@ -7,7 +7,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { RoleRule } from 'objects';
 import { clusterRoleBindings, clusterRoles, roleBindings, roles, ungrantedCalls } from './objects.ts';
-import { ungrantedOrder, type GrantOffer, type HeldRole, type RoleAt, type UngrantedCall } from '../roles.ts';
+import type { GrantOffer, HeldRole, RoleAt, UngrantedCall } from '../roles.ts';
 
 /** The key every read of a role or a binding is under, which a write invalidates. */
 export const ACCESS_KEY = ['access'] as const;
@@ -49,7 +49,7 @@ export const clusterRoleBindingsQuery = queryOptions({
 });
 
 /**
- * The calls no role granted, counted by caller, place and call, most first: those whose request reached the factory `factory`, or every
+ * The calls no role granted, counted by caller, place and call (the page orders them), those whose request reached the factory `factory`, or every
  * one where none is named.
  * @param factory The factory's name, or undefined for the store.
  */
@@ -58,9 +58,7 @@ export const ungrantedQuery = (factory?: string) =>
     retry: false,
     queryKey: [...ACCESS_KEY, 'ungrantedcalls', factory ?? null],
     queryFn: async () =>
-      (await (factory === undefined ? ungrantedCalls.listAll() : ungrantedCalls.list(factory))).items
-        .map((item) => item.status)
-        .sort(ungrantedOrder),
+      (await (factory === undefined ? ungrantedCalls.listAll() : ungrantedCalls.list(factory))).items.map((item) => item.status),
   });
 
 /**

@@ -4,7 +4,7 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Reading, ReadingLines, SectionHead } from '@/components/look';
 import { Body, Title } from '@/components/ui/ds';
 import { factoryLevel, Trail } from '@/components/nav/Trail';
-import { heldBindingOf, heldRoleOf } from '@/lib/roles';
+import { heldBindingOf, heldRoleOf, ungrantedOrder } from '@/lib/roles';
 import { clusterRoleBindingsQuery, clusterRolesQuery, roleBindingsQuery, rolesQuery, ungrantedQuery } from '@/lib/api/roles';
 import { RoleBindings } from './RoleBindings';
 import { RoleRules } from './RoleRules';
@@ -89,7 +89,7 @@ function useRolesRead(factory: string | undefined) {
   const roles = useRolesOf(factory);
   const bindings = useBindingsOf(factory);
   const ungranted = useQuery(ungrantedQuery(factory));
-  const rows = ungranted.data ?? [];
+  const rows = [...(ungranted.data ?? [])].sort(ungrantedOrder);
   const callsError = ungranted.error ?? roles.error ?? bindings.error;
   const callsWaiting = roles.waiting || bindings.waiting || ungranted.data === undefined;
   return {

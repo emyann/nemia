@@ -8,7 +8,7 @@
  * The test's store is its own, at `ROOT`, given as `ENV`, with `WF_DEFAULT_FACTORY_STARTS` in it: its runs start
  * in repositories no factory holds.
  */
-import { plantRecord, recordText, runKey, runRecord, keepSteps, stepsRecorded, stepsOfRecord, writeRun } from '../testing.ts';
+import { keepSteps, plantRun, runRecord, runText, stepsOfRecord, stepsRecorded, writeRun } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -190,9 +190,9 @@ describe('a chain runs to success: plan → implement → review, on one line of
       const legacyId = `${id}-legacy`;
       const { stepsFiles: _stepsFiles, steps, ...rest } = run;
       const kept = stepsOfRecord(ROOT, id);
-      plantRecord(
+      plantRun(
         ROOT,
-        runKey(legacyId),
+        legacyId,
         JSON.stringify({
           ...rest,
           id: legacyId,
@@ -435,8 +435,7 @@ describe('a failed step, then a cancelled run', () => {
     stage.board().settle(check, 'working');
   });
   s.test("`nemia cancel` stops both — the running check and the queued step — and the mark outlives the pass's write", async () => {
-    const file = runKey(id);
-    const before = recordText(ROOT, file) ?? '';
+    const before = runText(ROOT, id) ?? '';
     const { plan } = await stage.runWith(stage.board().e, cancelRun(id));
     assert.deepEqual(plan, {
       kind: 'cancel',
@@ -446,7 +445,7 @@ describe('a failed step, then a cancelled run', () => {
       ],
     });
     assert.deepEqual(stage.board().stopped, [check, `${id}-b`]);
-    plantRecord(ROOT, file, before);
+    plantRun(ROOT, id, before);
     assert.ok(runRecord(ROOT, id).cancelledAt, 'the daemon wrote back the copy it read before the cancel, and the mark is in its own file');
   });
   s.test('the next pass files nothing, and asks the engine to stop nothing it was asked to stop already', async () => {

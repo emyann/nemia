@@ -5,7 +5,7 @@
  * A file of its own, since `tick` reads every run of its store: its own at `ROOT`, given as `ENV`. `WF_VERIFY_REST=1` verifies the
  * informer's answers and the open flags against the records, and a difference throws (`verifyRest` in tick.verb.ts).
  */
-import { emptyRuns, listRuns, recordText, runKey, runRecord } from '../../testing.ts';
+import { emptyRuns, listRuns, runRecord, runText } from '../../testing.ts';
 import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -254,7 +254,7 @@ counts('a pass on a fixture store counts the run records it read: twice as many 
   assert.equal(perRun, Math.round(perRun), `a whole number of reads a run (${two.records} for two)`);
 
   await started(2);
-  const recordBytes = listRuns(ROOT).reduce((n, r) => n + Buffer.byteLength(recordText(ROOT, runKey(r.id)) ?? ''), 0);
+  const recordBytes = listRuns(ROOT).reduce((n, r) => n + Buffer.byteLength(runText(ROOT, r.id) ?? ''), 0);
   const four = (await runWith(e, tickRun())).cost!;
   assert.equal(four.records, perRun * 4, `four runs are read ${perRun} times each, as two were`);
   assert.ok(

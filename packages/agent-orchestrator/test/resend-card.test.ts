@@ -8,7 +8,7 @@
  *
  * The store is the file's own, at `ROOT`, given as `ENV`, with `WF_DEFAULT_FACTORY_STARTS` in it: its cards name no factory.
  */
-import { cardNames, plantCard, plantRecord, runKey, runRecord, plantMarker, keepSteps } from '../testing.ts';
+import { cardNames, keepSteps, plantCard, plantMarker, plantRun, runRecord } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -224,9 +224,9 @@ describe('a card of a factory sent on to a workflow its factory does not offer i
     b = stage.board();
     addFactoryAt(ROOT, { name: 'acme', volumes: [`${aRepo()}:rw`] });
     plantCard(ROOT, 'tidy-the-docs-m3n8', '---\nfactory: acme\n---\nTidy the docs.\n');
-    plantRecord(
+    plantRun(
       ROOT,
-      runKey('tidy-the-docs-m3n8-r1'),
+      'tidy-the-docs-m3n8-r1',
       JSON.stringify({
         id: 'tidy-the-docs-m3n8-r1',
         repo: '/code/app',

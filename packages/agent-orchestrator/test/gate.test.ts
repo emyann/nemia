@@ -10,18 +10,19 @@
  * in scratch repositories no factory holds.
  */
 import {
-  askKeyOf,
   askNames,
+  askText,
+  askWhere,
   cardText,
-  dropRecord,
-  keysUnder,
+  dropAsk,
   listRuns,
-  plantRecord,
-  recordText,
-  runKey,
-  runRecord,
-  stepsOfRecord,
   markCancelled,
+  plantAsk,
+  plantRun,
+  runIds,
+  runRecord,
+  runText,
+  stepsOfRecord,
 } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
@@ -122,7 +123,7 @@ const SIGNED = { outcome: 'done', summary: 'the plan: parse the flag, then store
 
 /** An approval, written as a person's file beside the retry asks — what `nemia approve` writes. */
 const approveByHand = (id: string, step: string, n: number, held: unknown = { step, try: n, at: '2026-09-16T23:10:00.000Z' }) => {
-  plantRecord(ROOT, askKeyOf(id, `approve-${step}-${n}`), typeof held === 'string' ? held : `${JSON.stringify(held, null, 2)}\n`);
+  plantAsk(ROOT, id, `approve-${step}-${n}`, typeof held === 'string' ? held : `${JSON.stringify(held, null, 2)}\n`);
 };
 /** The asks of a run, by name: those waiting, or with `dir` `done`, those spent. */
 const asksOf = (id: string, dir = '') =>
@@ -131,7 +132,7 @@ const asksOf = (id: string, dir = '') =>
     .map((n) => (dir === 'done' ? n.slice('done/'.length) : n))
     .sort();
 /** The record as the tick wrote it, unread by `runRecord`. */
-const recordOf = (id: string) => recordText(ROOT, runKey(id)) ?? '';
+const recordOf = (id: string) => runText(ROOT, id) ?? '';
 
 /** `nemia start --gate plan` on `plan → implement → review`, the steps in the checkout, run until plan has signed off and waits there. */
 const atItsGate = async (keys: Parameters<typeof planned>[0] = {}) => {
@@ -153,7 +154,7 @@ const refusedAs =
     for (const fact of facts) assert.ok(err.message.includes(fact), `${err.message} does not name ${fact}`);
     return true;
   };
-const runsWritten = () => keysUnder(ROOT, '/registry/runs/').length;
+const runsWritten = () => runIds(ROOT).length;
 
 /** `nemia start --gate plan` on `plan → implement → review`, run until plan has signed off and waits at its gate (or as `phase` says). */
 const heldAtGate = async (phase: EnginePhase = 'succeeded') => {
@@ -235,15 +236,15 @@ describe('a gated run, from `nemia start --gate` to its approval', () => {
     approveByHand(id, 'plan', 3, '{}');
     const others = await tick(b.e, id);
     assert.deepEqual(others.filed, []);
-    const note = others.notes.find((n) => n.startsWith(askKeyOf(id, 'approve-plan-3')));
+    const note = others.notes.find((n) => n.startsWith(askWhere(ROOT, id, { of: 'gate', step: 'plan', n: 3 })));
     assert.ok(note?.includes('no time') && note.includes('nemia approve'), others.notes.join('\n'));
-    for (const f of ['approve-plan-2', 'approve-implement-1', 'approve-plan-3']) dropRecord(ROOT, askKeyOf(id, f));
+    for (const f of ['approve-plan-2', 'approve-implement-1', 'approve-plan-3']) dropAsk(ROOT, id, f);
   });
   s.test("`nemia approve --message` writes the person's approval beside the retry asks, and no record", async () => {
     const record = recordOf(id);
     const approved = (await stage.main(['approve', id, 'plan', '--message', 'Ship the second reading.'], b.e)) as Approved;
-    const file = askKeyOf(id, 'approve-plan-1');
-    const held = JSON.parse(recordText(ROOT, file) ?? '');
+    const file = askWhere(ROOT, id, { of: 'gate', step: 'plan', n: 1 });
+    const held = JSON.parse(askText(ROOT, id, 'approve-plan-1') ?? '');
     assert.deepEqual(held, { step: 'plan', try: 1, at: held.at, message: 'Ship the second reading.' });
     assert.ok(!Number.isNaN(Date.parse(held.at)), 'with the time');
     assert.deepEqual(
@@ -343,7 +344,7 @@ describe("a gate's step proposes the caps of the steps after it, and its approva
   });
   s.test('`nemia approve --budget review=4` writes the caps into the approval, the proposal with the amount given over it', async () => {
     const approved = (await stage.main(['approve', id, 'plan', '--budget', 'review=4'], b.e)) as Approved;
-    const held = JSON.parse(recordText(ROOT, askKeyOf(id, 'approve-plan-1')) ?? '');
+    const held = JSON.parse(askText(ROOT, id, 'approve-plan-1') ?? '');
     assert.deepEqual(held.budgets, { review: 4, implement: 7 });
     assert.deepEqual(
       approved.caps.map((c) => [c.step, c.usd]).sort(([a], [b]) => String(a).localeCompare(String(b))),
@@ -411,8 +412,7 @@ describe("a gate whose caps pass the run's cost line says so in the decision; on
   const s = story(test);
   const atTheGate = async (costLine: number) => {
     const run = await runPlaced(startRun({ brief: 'plan the flag', repo: aRepo(), workflowDir: budgeted(), isolate: false }));
-    const file = runKey(run.id);
-    plantRecord(ROOT, file, JSON.stringify({ ...JSON.parse(recordText(ROOT, file) ?? ''), costLine }));
+    plantRun(ROOT, run.id, JSON.stringify({ ...JSON.parse(runText(ROOT, run.id) ?? ''), costLine }));
     await tick(b.e, run.id);
     b.settle(`${run.id}-plan`, 'succeeded', proposing(['implement', 60]));
     await tick(b.e, run.id);
@@ -442,7 +442,7 @@ describe('a send-back from a gate spends the approval given before it', () => {
       assert.ok(err.message.startsWith('try 1 of plan is already approved') && err.message.includes('on the next tick'), err.message);
       return true;
     });
-    assert.equal(JSON.parse(recordText(ROOT, askKeyOf(id, 'approve-plan-1')) ?? '').message, 'go ahead');
+    assert.equal(JSON.parse(askText(ROOT, id, 'approve-plan-1') ?? '').message, 'go ahead');
   });
   s.test('`nemia retry --message` before the tick: the session continues with the objection, nothing after it filed', async () => {
     await runWith(gate.e, retryRun(id, 'plan', { mode: 'continue', message: 'Store the flag before you parse it.' }));
@@ -465,7 +465,7 @@ describe('a send-back from a gate spends the approval given before it', () => {
     assert.ok(l.steps[0].note?.startsWith('try 2, continued on your word, answered · approve it: nemia approve '), l.steps[0].note);
   });
   s.test('the spent approval, put back by hand, opens nothing: it names try 1', async () => {
-    plantRecord(ROOT, askKeyOf(id, 'approve-plan-1'), recordText(ROOT, askKeyOf(id, 'done/approve-plan-1')) ?? '');
+    plantAsk(ROOT, id, 'approve-plan-1', askText(ROOT, id, 'done/approve-plan-1') ?? '');
     assert.deepEqual((await tick(gate.e, id)).filed, []);
   });
   s.test('approved anew, the next tick files implement, once', async () => {
@@ -476,7 +476,7 @@ describe('a send-back from a gate spends the approval given before it', () => {
   });
   s.test("implement, after plan, is handed plan's answer under `## Answered`, read off the ask consumed into done/", () => {
     const told = gate.tasks.get(`${id}-implement`)!.spec.brief;
-    const at = JSON.parse(recordText(ROOT, askKeyOf(id, 'done/retry-plan-2')) ?? '').at;
+    const at = JSON.parse(askText(ROOT, id, 'done/retry-plan-2') ?? '').at;
     assert.ok(
       told.includes('\n## Answered\n\n') &&
         told.includes(`plan, try 2, answered at ${at}:\n\n\`\`\`text\nStore the flag before you parse it.\n\`\`\``),
@@ -497,7 +497,7 @@ describe('`nemia cancel` and `nemia delete runs` at a gate', () => {
     const said = refusal.kind === 'refused' ? (refusal.refusal ?? '') : '';
     for (const fact of ['plan waits at its gate', `nemia approve ${id} plan`, `nemia cancel ${id}`, `nemia delete runs/${id}`])
       assert.ok(said.includes(fact), said);
-    assert.ok(recordText(ROOT, runKey(id)) !== undefined, 'nothing of it removed');
+    assert.ok(runText(ROOT, id) !== undefined, 'nothing of it removed');
     const typedRm = await runWith(gate.e, RM.handler({ runId: id }));
     assert.equal(typedRm.removed, false, 'nemia delete runs left it, its line naming why');
   });
@@ -618,7 +618,7 @@ describe('a parent whose last step waits at its gate has not landed, though a pe
         return true;
       },
     );
-    assert.ok(recordText(ROOT, askKeyOf(parent, 'retry-implement-2')) === undefined, 'no ask written');
+    assert.ok(askText(ROOT, parent, 'retry-implement-2') === undefined, 'no ask written');
     const [first, second] = [await tick(b.e, parent), await tick(b.e, parent)];
     assert.deepEqual(first.filed.concat(second.tried), []);
     assert.equal(await runWith(b.e, releasedNow(parent)), true, 'still succeeded');
@@ -629,13 +629,11 @@ describe("a wordless `nemia retry` asked while a gated step's harness blocked it
   let run!: import('../src/start/start.verb.ts').StartedRun;
   let id!: string;
   let b!: import('./story.ts').Board;
-  let file!: string;
   beforeAll(async () => {
     const t = teardowns();
     run = await runPlaced(startRun({ brief: 'plan the flag', repo: aRepo(), workflowDir: planned(), isolate: false, gates: ['plan'] }));
     id = run.id;
     b = stage.board();
-    file = askKeyOf(id, 'retry-plan-2');
     return t.end;
   });
   const s = story(test);
@@ -670,7 +668,7 @@ describe("a wordless `nemia retry` asked while a gated step's harness blocked it
       };
     await assert.rejects(runWith(b.e, approveRun(id, 'plan')), naming('at its gate', `nemia retry ${id} plan --off`, 'then approve it'));
     await assert.rejects(runWith(b.e, retryRun(id, 'plan', { mode: 'continue', message: 'store it first' })), naming('awaiting approval'));
-    assert.ok(recordText(ROOT, file) !== undefined, 'left where it is, for a person to take back');
+    assert.ok(askText(ROOT, id, 'retry-plan-2') !== undefined, 'left where it is, for a person to take back');
   });
   s.test('`nemia retry --off` takes the ask back, set aside with who and when, and the approval files what follows', async () => {
     const back = await handled(
@@ -679,8 +677,8 @@ describe("a wordless `nemia retry` asked while a gated step's harness blocked it
       { e: b.e, env: ENV },
     );
     assert.deepEqual([back.try, back.takenBack?.actor?.token, back.stray], [2, 'laptop', undefined]);
-    assert.equal(recordText(ROOT, file), undefined, 'nothing waits at its key');
-    const kept = JSON.parse(recordText(ROOT, back.file) ?? '{}') as { mode?: string; takenBack?: { at?: string } };
+    assert.equal(askText(ROOT, id, 'retry-plan-2'), undefined, 'nothing waits at its key');
+    const kept = JSON.parse(askText(ROOT, id, 'done/retry-plan-2') ?? '{}') as { mode?: string; takenBack?: { at?: string } };
     assert.deepEqual([kept.mode, typeof kept.takenBack?.at], ['continue', 'string'], 'never deleted: what it said is kept beside when');
     await assert.rejects(
       handled(RETRY, { runId: id, step: 'plan', off: true }, { e: b.e, env: ENV }),
@@ -855,7 +853,7 @@ describe('`nemia approve`, REFUSED with nothing written', () => {
       runWith(gate.e, approveRun(gate.id, 'plan', 'yes, again')),
       refusedAs('Conflict', 'try 1 of plan is already approved', 'with words', 'on the next tick'),
     );
-    assert.equal(JSON.parse(recordText(ROOT, askKeyOf(gate.id, 'approve-plan-1')) ?? '').message, 'yes');
+    assert.equal(JSON.parse(askText(ROOT, gate.id, 'approve-plan-1') ?? '').message, 'yes');
   });
   test('REFUSED while a send-back is asked for', async () => {
     const sentBack = await heldAtGate();
@@ -877,7 +875,7 @@ describe('`nemia approve`, REFUSED with nothing written', () => {
   });
   test("REFUSED a file at the approval's name that is not one: named, with how to clear it, never read as approved", async () => {
     const stray = await heldAtGate();
-    plantRecord(ROOT, askKeyOf(stray.id, 'approve-plan-1'), 'yes please');
+    plantAsk(ROOT, stray.id, 'approve-plan-1', 'yes please');
     await assert.rejects(
       runWith(stray.e, approveRun(stray.id, 'plan')),
       refusedAs(
@@ -894,7 +892,11 @@ describe('`nemia approve`, REFUSED with nothing written', () => {
       [true, false, 'string'],
       '`nemia approve --off` sets the stray aside',
     );
-    assert.deepEqual(JSON.parse(recordText(ROOT, back.file) ?? '{}').stray, 'yes please', 'kept as it was, never deleted');
+    assert.deepEqual(
+      JSON.parse(askText(ROOT, stray.id, 'done/approve-plan-1') ?? '{}').stray,
+      'yes please',
+      'kept as it was, never deleted',
+    );
     await runWith(stray.e, approveRun(stray.id, 'plan'));
     assert.deepEqual(asksOf(stray.id), ['approve-plan-1'], 'and the approval is written where the stray stood');
   });

@@ -25,13 +25,12 @@ import {
   addFactory,
   attachWorkflow,
   cardNames,
-  dropRecord,
+  dropRun,
   hireAgent,
-  plantCard,
-  plantRecord,
-  runKey,
-  testPlace,
   keepSteps,
+  plantCard,
+  plantRun,
+  testPlace,
 } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor } from './placed.ts';
 import { linesOf, listedOf, listedRuns, objectOf, specOf, stepOf } from './run-reads.ts';
@@ -74,9 +73,9 @@ fs.mkdirSync(path.join(work, 'write'), { recursive: true });
 beforeEachTest(() => {
   signedOff('t-write', path.join(work, 'write'));
 });
-plantRecord(
+plantRun(
   root,
-  runKey('f-notes'),
+  'f-notes',
   JSON.stringify({
     id: 'f-notes',
     /** A folder run whose one step signed off: its record as `nemia start` writes one, with `place`, none of a repository run's fields. */
@@ -126,10 +125,9 @@ describe("a folder run read on the board: listed by its kind and place, its page
   s.test(
     "the runs list says each run's place in the store's words: a folder run's, and a repository's for a record with no place",
     async () => {
-      const record = runKey('r-repo');
-      plantRecord(
+      plantRun(
         root,
-        record,
+        'r-repo',
         JSON.stringify({
           id: 'r-repo',
           repo: notARepo,
@@ -155,7 +153,7 @@ describe("a folder run read on the board: listed by its kind and place, its page
         );
         assert.equal((await objectOf(app(), 'r-repo')).spec.place, 'git');
       } finally {
-        dropRecord(root, record);
+        dropRun(root, 'r-repo');
       }
     },
   );
@@ -247,9 +245,9 @@ describe("a folder run read on the board: listed by its kind and place, its page
     const notAFolder = path.join(root, 'runs', 'f-gone', 'not-a-folder');
     fs.mkdirSync(path.dirname(notAFolder), { recursive: true });
     fs.writeFileSync(notAFolder, 'a file where a folder should be');
-    plantRecord(
+    plantRun(
       root,
-      runKey('f-gone'),
+      'f-gone',
       JSON.stringify({
         id: 'f-gone',
         place: { kind: 'folder' },
@@ -335,9 +333,9 @@ describe("a folder run read on the board: listed by its kind and place, its page
       fs.writeFileSync(path.join(folder, 'given'), 'what I was given, in my own words');
       fs.writeFileSync(path.join(folder, 'note.md'), 'The tides.\n');
       signedOff('t-given-write', folder);
-      plantRecord(
+      plantRun(
         root,
-        runKey('f-given'),
+        'f-given',
         JSON.stringify({
           id: 'f-given',
           place: { kind: 'folder' },

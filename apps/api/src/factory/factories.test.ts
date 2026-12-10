@@ -28,19 +28,18 @@ import {
   attachWorkflow,
   clearSchedule,
   dropFactory,
-  dropRecord,
+  dropRun,
   factoryText,
   hireAgent,
-  keysUnder,
+  keepSteps,
   plantFactory,
-  plantRecord,
+  plantRun,
   removeFactory,
   runFolderNames,
-  runKey,
+  runIds,
   runsNow,
   setSchedule,
   writeStatus,
-  keepSteps,
 } from 'agent-orchestrator/testing';
 import { Effect } from 'effect';
 import { TABLE_ACCEPT, tableLines } from 'objects';
@@ -104,7 +103,7 @@ const get = async <T>(url: string) => {
 };
 const said = (body: unknown) => (body as { error: string }).error;
 const names = (listings: WorkflowListing[]) => listings.map((w) => w.name);
-const runFiles = () => [...runFolderNames(root), ...keysUnder(root, '/registry/runs/')].sort();
+const runFiles = () => [...runFolderNames(root), ...runIds(root)].sort();
 
 const post = (url: string, body: unknown) =>
   app.request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -668,10 +667,9 @@ describe('a person schedules a workflow in a factory: listed with its next fire 
     async () => {
       vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-10-08T12:00:00Z') });
       setSchedule({ factory: 'solo', workflow: 'alpha', cron: '0 9 * * 1', tz: 'America/Montreal', brief: 'Read the stats' });
-      const record = runKey('r-scheduled');
-      plantRecord(
+      plantRun(
         root,
-        record,
+        'r-scheduled',
         JSON.stringify({
           id: 'r-scheduled',
           repo: repoR,
@@ -708,7 +706,7 @@ describe('a person schedules a workflow in a factory: listed with its next fire 
         for (const name of ['default', 'hired', 'pair']) assert.deepEqual(await schedulesOf(name), [], `${name} answers no schedule`);
       } finally {
         clearSchedule({ factory: 'solo', workflow: 'alpha' });
-        dropRecord(root, record);
+        dropRun(root, 'r-scheduled');
         vi.useRealTimers();
       }
     },

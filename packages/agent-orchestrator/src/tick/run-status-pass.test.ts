@@ -6,7 +6,7 @@
  *
  * On a store of its own at `ROOT`, given as `ENV`.
  */
-import { emptyRuns, plantRecord, recordText, runKey, runRecord } from '../../testing.ts';
+import { emptyRuns, plantRun, runRecord, runText } from '../../testing.ts';
 import { beforeEach, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -174,7 +174,7 @@ test('a finished run is written once: the passes after build and write nothing o
   assert.ok(neighbour !== undefined, 'the informer holds a finished neighbour');
   dropInformed(memo, done[0].id);
   assert.equal(memo.runs.has(done[0].id), false);
-  plantRecord(ROOT, runKey(done[0].id), recordText(ROOT, runKey(done[0].id)) ?? '');
+  plantRun(ROOT, done[0].id, runText(ROOT, done[0].id) ?? '');
   await passOver(memo, rest);
   assert.ok(memo.runs.has(done[0].id), 'a run a write names comes back, is judged again and observed again');
   assert.equal(memo.runs.get(done[1].id), neighbour, 'its neighbours stay out of the working set');

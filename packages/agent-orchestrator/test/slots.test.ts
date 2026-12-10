@@ -9,7 +9,7 @@
  * The store is the file's own at `ROOT`, given as `ENV`; each test names its `WF_MAX_RUNS` on a copy of it, and no pass has written a cap.
  */
 import { secretsStandIn } from './promised.ts';
-import { plantRecord, runKey, runRecord, runsNow, keepSteps } from '../testing.ts';
+import { keepSteps, plantRun, runRecord, runsNow } from '../testing.ts';
 import { configGiven } from './config-given.ts';
 import { settingsOf, type Env } from '../src/config/config.store.ts';
 import { describe, test } from 'vitest';
@@ -103,9 +103,9 @@ const WORKFLOW = [
 ];
 function writeRun(id: string, minute: number, steps: Record<string, object>) {
   fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
-  plantRecord(
+  plantRun(
     ROOT,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       workspace: ROOT,

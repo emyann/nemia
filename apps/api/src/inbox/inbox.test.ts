@@ -23,14 +23,13 @@ import {
   emptyCards,
   emptyRuns,
   hireAgent,
-  keysUnder,
   markerText,
   plantCard,
   plantFactory,
-  plantRecord,
+  plantRun,
   removeFactory,
   runFolderNames,
-  runKey,
+  runIds,
   runsNow,
   dropCard,
 } from 'agent-orchestrator/testing';
@@ -93,7 +92,7 @@ hireAgent({ factory: 'desk', agent: 'implementer', step: 'dev/implement' });
 
 const inbox = path.join(root, 'inbox');
 const cards = () => cardNames(root).map((n) => `${n}.md`);
-const runFiles = () => [...runFolderNames(root), ...keysUnder(root, '/registry/runs/')].sort();
+const runFiles = () => [...runFolderNames(root), ...runIds(root)].sort();
 const JSON_TYPE = { 'content-type': 'application/json' };
 
 /** The factory a card's namespace names: none for `default`. */
@@ -357,7 +356,7 @@ describe('POST /api/runs with `card`: what a start of a card refuses, writing no
   test('a card started already is a 409, a blank brief, a card that does not read and a run it cannot wait on are 422s — and nothing is written or removed', async () => {
     clear();
     const { card: started } = onStore(addToInbox({ text: 'Started once' }));
-    plantRecord(root, runKey('started-once-k2q9'), startedFrom('started-once-k2q9', started.name));
+    plantRun(root, 'started-once-k2q9', startedFrom('started-once-k2q9', started.name));
     const { card } = onStore(addToInbox({ text: 'Not started' }));
     plantCard(root, 'broken', '---\nafer: dev\n---\nMisspelt.\n');
     const before = runFiles();
@@ -596,7 +595,7 @@ describe("a person files cards, in a factory and out of one, lists them, opens a
       clear();
       plantCard(root, 'broken', '---\nafter: broken\n---\nWait for it.\n');
       const { card } = onStore(addToInbox({ text: 'Started at the command line' }));
-      plantRecord(root, runKey('started-run-k2q9'), startedFrom('started-run-k2q9', card.name));
+      plantRun(root, 'started-run-k2q9', startedFrom('started-run-k2q9', card.name));
 
       const entries = await listed();
       const broken = entries.find((e) => e.name === 'broken')!;
@@ -728,7 +727,7 @@ describe("what a filing, a card's page or a drop refuses, writing nothing", () =
   test("a card read by a name that is not a card's is a 422, and one that is not there a 404 — and nothing is read outside the inbox or written", async () => {
     clear();
     const { card } = onStore(addToInbox({ text: 'Keep this one' }));
-    plantRecord(root, runKey('r-1'), '{"id":"r-1"}');
+    plantRun(root, 'r-1', '{"id":"r-1"}');
     const before = inboxFiles();
 
     for (const sent of ['.hidden', '..%2Fruns%2Fr-1', 'a%2Fb', 'a%5Cb']) {

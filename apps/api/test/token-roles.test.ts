@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { keysUnder, plantRecord, retryAskKey, recordText, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
+import { askText, keepSteps, keysUnder, plantRun, retryAsk, testPlace } from 'agent-orchestrator/testing';
 import { RoleDoor, StoreRoot, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { appOver, beforeEachTest, eachTest, engineFor } from './placed.ts';
 
@@ -31,9 +31,9 @@ beforeEachTest(() => {
   Effect.runSync(engineFor(standIn()).file({ id: 't-implement', brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));
   standIn().settle('t-implement', 'working');
 });
-plantRecord(
+plantRun(
   root,
-  runKey(R),
+  R,
   JSON.stringify({
     id: R,
     repo: '/code/app',
@@ -145,9 +145,9 @@ const gatedRunIn = (id: string, factory: string) => {
   const task = `${id}-plan`;
   Effect.runSync(engineFor(standIn()).file({ id: task, brief: 'Plan it.', cwd: '/code/app', harness: 'claude' }));
   standIn().settle(task, 'succeeded', { exitCode: 0, closeout: { outcome: 'done', summary: 'Done.', needs: null, artifacts: [] } });
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo: '/code/app',
@@ -179,7 +179,7 @@ test('a user bound to admin retries a step waiting at its gate in a factory wher
   gatedRunIn('r-admin-retry', 'a');
   const res = await post('/api/namespaces/a/runs/r-admin-retry/steps/plan/retry', CHIEF, { mode: 'continue', message: 'Go again.' });
   assert.equal(res.status, 202, await res.clone().text());
-  const written = JSON.parse(recordText(root, retryAskKey('r-admin-retry', 'plan', 2)) ?? '{}') as { actor?: unknown };
+  const written = JSON.parse(askText(root, 'r-admin-retry', retryAsk('plan', 2)) ?? '{}') as { actor?: unknown };
   assert.ok(JSON.stringify(written.actor).includes('roles-chief'), 'the ask names the user who answered');
   const editor = await post('/api/namespaces/a/runs/r-admin-retry/steps/plan/retry', EDITOR, { mode: 'continue', message: 'Go again.' });
   assert.deepEqual([editor.status, await reasonOf(editor)], [403, 'ungranted'], 'edit does not answer');

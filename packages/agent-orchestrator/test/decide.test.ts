@@ -9,7 +9,7 @@
  *
  * The test's store is its own, at `ROOT`, given as `ENV`.
  */
-import { listRuns, plantAsk, recordText, runKey, runRecord } from '../testing.ts';
+import { listRuns, plantAsk, runRecord, runText } from '../testing.ts';
 import { createFactoryAt, rewriteRun } from '../testing.ts';
 import { inRadiusFactory, RADIUS } from './radius.fixture.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
@@ -635,7 +635,7 @@ describe('a step retried, answered, over its budget and nudged: what `nemia deci
       ['blocked', 'And the README, too?'],
       'and what the try made of them',
     );
-    assert.ok(!(recordText(ROOT, runKey(id)) ?? '').includes('The flag is public'), 'composed on read: the record keeps no message');
+    assert.ok(!(runText(ROOT, id) ?? '').includes('The flag is public'), 'composed on read: the record keeps no message');
   });
   s.test('what a step consumed is summed over its attempts — one that never started left out, the one in flight read off the view', () => {
     const views: Record<string, unknown> = {

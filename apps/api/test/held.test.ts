@@ -19,7 +19,7 @@ import path from 'node:path';
 import { listedOf, objectOf, triesOf } from './run-reads.ts';
 import { list } from 'agent-orchestrator';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, recordText, runKey, runsNow, testPlace, keepSteps } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun, runsNow, runText, testPlace } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from './placed.ts';
 
 const stand = eachTest(testPlace);
@@ -41,9 +41,9 @@ const BLOCKED = { outcome: 'blocked', summary: 'Two ways to go.', needs: 'Warm c
 
 /** `plan → implement`, plan's task waiting; gated at plan when `gates` says so. */
 function writeRun(id: string, gates?: string[]) {
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo: '/code/app',
@@ -78,8 +78,7 @@ beforeEachTest(() => {
   Effect.runSync(engine().file({ id: 'h-rechecked-plan-try3', brief: 'Do it again.', cwd: '/code/app', harness: 'codex' }));
 });
 {
-  const file = runKey('h-rechecked');
-  const run = JSON.parse(recordText(root, file) ?? '');
+  const run = JSON.parse(runText(root, 'h-rechecked') ?? '');
   run.steps.plan = {
     ...run.steps.plan,
     taskId: 'h-rechecked-plan-try3',
@@ -88,7 +87,7 @@ beforeEachTest(() => {
       { taskId: 'h-rechecked-plan', cause: 'continue' },
     ],
   };
-  plantRecord(root, file, JSON.stringify(run));
+  plantRun(root, 'h-rechecked', JSON.stringify(run));
 }
 
 /** What the run object of `id` says of it and its steps (`GET /api/runs/:id`, `status`). */

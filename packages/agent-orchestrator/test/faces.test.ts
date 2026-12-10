@@ -13,18 +13,7 @@
  * The test's store is its own, at `ROOT`, given as `ENV`. `WF_VERIFY_REST=1` judges in full every run a pass
  * answers from its memo, and no cap is set on runs or sessions.
  */
-import {
-  asksPrefix,
-  dropMarker,
-  dropRecord,
-  keysUnder,
-  markerText,
-  plantRecord,
-  runFolderNames,
-  runKey,
-  runRecord,
-  runsNow,
-} from '../testing.ts';
+import { askNames, dropAsk, dropMarker, dropRun, markerText, plantRun, runFolderNames, runIds, runRecord, runsNow } from '../testing.ts';
 import { frozenDir } from '../src/record/places.store.ts';
 import { takeBackAsk } from '../src/take-back/take-back.verb.ts';
 import { describe, test, vi, type TestContext } from 'vitest';
@@ -323,8 +312,9 @@ describe("each verb's program, given its services, answers what its plain face a
     const same = async <A extends object>(what: string, program: () => Promise<A>, face: () => Promise<A>) => {
       vi.useFakeTimers({ toFake: ['Date'], now: at });
       try {
+        const before = new Set(runIds(ROOT).flatMap((id) => askNames(ROOT, id).map((name) => `${id} ${name}`)));
         const ran = await program();
-        if ('file' in ran) dropRecord(ROOT, String(ran.file));
+        for (const id of runIds(ROOT)) for (const name of askNames(ROOT, id)) if (!before.has(`${id} ${name}`)) dropAsk(ROOT, id, name);
         assert.deepStrictEqual(ran, await face(), what);
       } finally {
         vi.useRealTimers();
@@ -414,11 +404,11 @@ describe("each verb's program, given its services, answers what its plain face a
       assert.equal(err.exitCode, 2, what);
       assert.equal(await recovered(b.e, program, 'Conflict'), err.message, what);
     }
-    assert.ok(!(keysUnder(ROOT, asksPrefix(run.id)).length > 0), 'nothing written');
+    assert.ok(!(askNames(ROOT, run.id).length > 0), 'nothing written');
   });
   test("REFUSED as a typed failure: a record the store refuses to read is each program's `Invalid`, not a defect", async () => {
     const e = stage.board().e;
-    plantRecord(ROOT, runKey('garbled'), '{ not json');
+    plantRun(ROOT, 'garbled', '{ not json');
     try {
       const programs: Array<[string, EffectOf<unknown, Refusal, EngineService | PlaceService | StoreRoot>]> = [
         ['nemia retry --round', roundRun('garbled')],
@@ -429,12 +419,9 @@ describe("each verb's program, given its services, answers what its plain face a
         ['nemia cancel', cancelRun('garbled')],
       ];
       for (const [what, program] of programs) assert.match(await recovered(e, program, 'Invalid'), /is not JSON/, what);
-      assert.ok(
-        !(keysUnder(ROOT, asksPrefix('garbled')).length > 0) && markerText(ROOT, 'garbled', 'cancelled') === undefined,
-        'nothing written',
-      );
+      assert.ok(!(askNames(ROOT, 'garbled').length > 0) && markerText(ROOT, 'garbled', 'cancelled') === undefined, 'nothing written');
     } finally {
-      dropRecord(ROOT, runKey('garbled'));
+      dropRun(ROOT, 'garbled');
     }
   });
   test('a journal that does not read is a defect of each program, which no `Effect.catch` recovers, and its plain face rejects with it; nothing written', async () => {
@@ -464,7 +451,7 @@ describe("each verb's program, given its services, answers what its plain face a
       assert.equal(uncaught, boom, `${what}: a defect, which no \`Effect.catch\` recovers`);
       assert.equal(await rejection(face(), what), boom, `${what}: its face rejects with the error itself`);
     }
-    assert.ok(!(keysUnder(ROOT, asksPrefix(run.id)).length > 0) && !runRecord(ROOT, run.id).cancelledAt, 'nothing written');
+    assert.ok(!(askNames(ROOT, run.id).length > 0) && !runRecord(ROOT, run.id).cancelledAt, 'nothing written');
   });
   test("REFUSED as a typed failure: `nemia say`'s engine refusing is its program's `Conflict`; words not delivered are a defect its face rejects with", async () => {
     const b = stage.board();

@@ -26,7 +26,7 @@ import { scratch } from 'test-kit/scratch';
 import { startRun, tryFolder } from 'agent-orchestrator';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { addFactory, dropRecord, plantRecord, recordText, runKey, testPlace, stepsOfRecord } from 'agent-orchestrator/testing';
+import { addFactory, dropRun, plantRun, runText, stepsOfRecord, testPlace } from 'agent-orchestrator/testing';
 import { appOver, eachTest, engineFor, runOver } from '../../test/placed.ts';
 import { story } from 'test-kit/checkpoints';
 import { listedRuns, objectOf } from '../../test/run-reads.ts';
@@ -152,13 +152,12 @@ let first = '';
 
 /** A try ended, as a tick and the engine leave it: its step filed, and signed off. */
 function ended(id: string) {
-  const file = runKey(id);
-  const run = JSON.parse(recordText(root, file) ?? '');
+  const run = JSON.parse(runText(root, id) ?? '');
   const cwd = path.join(run.workspace, 'try');
   fs.mkdirSync(cwd, { recursive: true });
   signedOff(`t-${id}`, cwd);
   run.steps = { try: { taskId: `t-${id}`, workspace: cwd } };
-  plantRecord(root, file, JSON.stringify(run));
+  plantRun(root, id, JSON.stringify(run));
 }
 
 const idOf = async (res: Response) => {
@@ -190,7 +189,7 @@ describe('a person tries an agent of theirs: a folder run fenced with a dollar, 
     }
     assert.match(text, /^# version [0-9a-f]{16}$/m, "and records the agent's version it was written at");
 
-    const run = JSON.parse(recordText(root, runKey(first)) ?? '');
+    const run = JSON.parse(runText(root, first) ?? '');
     assert.deepEqual(run.place, { kind: 'folder' }, 'a folder run');
     assert.equal(run.repo, undefined, 'with no repository');
     assert.equal(run.workflowDir, path.join(TRIES, 'scribe'));
@@ -245,12 +244,12 @@ describe('a person tries an agent of theirs: a folder run fenced with a dollar, 
     const body = (await res.json()) as { error: string };
     assert.equal(res.status, 409);
     assert.match(body.error, new RegExp(`nemia cancel ${id}`));
-    assert.ok(recordText(root, runKey(id)) !== undefined, 'and it is still there');
+    assert.ok(runText(root, id) !== undefined, 'and it is still there');
     ended(id);
     assert.equal((await remove(id)).status, 200);
   });
   s.test('the board removes a try: its record and the folders it worked in', async () => {
-    const workspace = JSON.parse(recordText(root, runKey(first)) ?? '').workspace;
+    const workspace = JSON.parse(runText(root, first) ?? '').workspace;
     assert.ok(fs.existsSync(workspace));
     const res = await remove(first);
     assert.equal(res.status, 200, JSON.stringify(await res.clone().json()));
@@ -261,7 +260,7 @@ describe('a person tries an agent of theirs: a folder run fenced with a dollar, 
       [[`t-${first}`], []],
       "and the engine's records of its task, forgotten and named",
     );
-    assert.ok(recordText(root, runKey(first)) === undefined, 'the record is gone');
+    assert.ok(runText(root, first) === undefined, 'the record is gone');
     assert.ok(!fs.existsSync(workspace), 'and its folders');
     assert.ok(!(await listed()).some((r) => r.id === first), 'and the list has it no more');
     const gone = await remove(first);
@@ -281,7 +280,7 @@ describe('what a try refuses, and what it is fenced to: the default factory, rul
     });
     fs.writeFileSync(path.join(YOURS, 'shipped.md'), '---\nmodel: sonnet\n---\nSay what you see.\n');
     const id = await idOf(await tryIt('shipped', { brief: 'Say what is in the folder.' }));
-    const run = JSON.parse(recordText(root, runKey(id)) ?? '');
+    const run = JSON.parse(runText(root, id) ?? '');
     assert.deepEqual([run.factory, run.repo, run.place], [undefined, undefined, { kind: 'folder' }]);
   });
   test("REFUSED: a try never runs with its agent's rules outside its folder — an agent whose mode asks first keeps only those inside it", async () => {
@@ -329,9 +328,9 @@ describe('what a try refuses, and what it is fenced to: the default factory, rul
       assert.equal(res.status, 409, "the board removes only a try: another run is `nemia delete runs`'s, which says what it leaves");
       assert.match(body.error, /only a try/);
       assert.match(body.error, new RegExp(`nemia delete runs/${run.id}`));
-      assert.ok(recordText(root, runKey(run.id)) !== undefined, 'and it is still there');
+      assert.ok(runText(root, run.id) !== undefined, 'and it is still there');
     } finally {
-      dropRecord(root, runKey(run.id));
+      dropRun(root, run.id);
       fs.rmSync(path.join(RUNS, run.id), { recursive: true, force: true });
     }
   });

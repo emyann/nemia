@@ -14,7 +14,7 @@
  * counts only its own runs' lines. The store is the file's own, at `ROOT`, given as `ENV`; `WF_VERIFY_REST=1` verifies the informer's
  * answers and the open flags against the records.
  */
-import { dropRecord, emptyRuns, rewriteRun, runKey, runRecord, runsNow, dropMarker, plantMarker } from '../testing.ts';
+import { dropMarker, dropRun, emptyRuns, plantMarker, rewriteRun, runRecord, runsNow } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -496,7 +496,7 @@ describe("a person's acts and the runtime's faults on a run, each said once off 
     );
   });
   s.test('a run gone from the store writes one `removed`, with no line for its steps, then nothing, a restart included', async () => {
-    dropRecord(ROOT, runKey(other.id));
+    dropRun(ROOT, other.id);
     dropMarker(ROOT, other.id, 'pruned');
     const before = lines().length;
     await ticks(3);

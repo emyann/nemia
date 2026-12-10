@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { keysUnder, plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
+import { keepSteps, keysUnder, plantRecord, plantRun, testPlace } from 'agent-orchestrator/testing';
 import { RoleDoor, StoreRoot, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { appOver, beforeEachTest, eachTest, engineFor } from './placed.ts';
 
@@ -27,9 +27,9 @@ beforeEachTest(() => {
   Effect.runSync(engineFor(standIn()).file({ id: 't-implement', brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));
   standIn().settle('t-implement', 'working');
 });
-plantRecord(
+plantRun(
   root,
-  runKey(R),
+  R,
   JSON.stringify({
     id: R,
     repo: '/code/app',

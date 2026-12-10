@@ -17,7 +17,7 @@ import { kindHead, kindReplay } from '../src/list-watch/kind-watch.verb.ts';
 import { runList } from '../src/run-list/run-list.verb.ts';
 import { recordIn, runStatusesWritten } from '../src/run-status/run-status.store.ts';
 import type { StatusDoc } from '../src/run-status/run-status.ts';
-import { plantRecord, runKey } from '../testing.ts';
+import { plantRun } from '../testing.ts';
 import { steeredClock } from './steered.ts';
 
 const home = scratch('nemia-list-reads-');
@@ -49,7 +49,7 @@ const namesOf = (list: { readonly items: readonly { readonly metadata: { readonl
   list.items.map((item) => item.metadata.name);
 
 /** The run `name` of the factory `factory` planted with its row. */
-const planted = (name: string, factory: string) => plantRecord(home, runKey(name), JSON.stringify({ id: name, factory }));
+const planted = (name: string, factory: string) => plantRun(home, name, JSON.stringify({ id: name, factory }));
 
 test('a runs list is answered by queries of the runs table, and the page alone is decoded', async () => {
   for (const [name, factory] of [

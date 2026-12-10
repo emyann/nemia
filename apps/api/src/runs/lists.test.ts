@@ -12,7 +12,7 @@ import path from 'node:path';
 import type { RunList } from 'objects';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor } from '../../test/placed.ts';
 
 const stand = eachTest(testPlace);
@@ -43,9 +43,9 @@ function journalled(taskId: string, from: string, end?: { to: string; closeout: 
 /** A folder run of one step, created at `created`, of `factory` where one is named. */
 function aRun(id: string, created: string, factory?: string) {
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       place: { kind: 'folder' },

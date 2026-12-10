@@ -12,7 +12,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged } from './story.ts';
-import { plantRecord, rewriteRun, runRecord } from '../testing.ts';
+import { plantRunStatus, rewriteRun, runRecord } from '../testing.ts';
 import { startRun, runWith as runEngine } from '../src/runner.ts';
 import { engineOf, trustedFolder } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
@@ -21,7 +21,6 @@ import { frozenKey, HOME_CONVERTED_KEY } from '../src/frozen/frozen-keys.ts';
 import { formerHomeOf } from '../src/frozen/former.store.ts';
 import { runHomeAt } from '../src/frozen/frozen.store.ts';
 import { workflowFilesDigest, workflowFilesOf } from '../src/frozen/files.store.ts';
-import { runStatusKey } from '../src/runs/run-keys.ts';
 import { harnessFolderOf } from '../src/factory/harness-folder/harness-folder.ts';
 import { trustRunHome } from '../src/trust/home.verb.ts';
 import { parseWorkflow } from '../src/workflow.ts';
@@ -74,9 +73,9 @@ async function oldRun(storeConverted = true) {
   const pass = (views: readonly { id: string; phase: string }[] = []) =>
     Effect.runPromise(converting(views as never).pipe(Effect.provide(StoreRoot.layer(ROOT))));
   const observed = async (status: string) =>
-    plantRecord(
+    plantRunStatus(
       ROOT,
-      runStatusKey(run.id),
+      run.id,
       JSON.stringify({
         metadata: { name: run.id, namespace: 'default', creationTimestamp: '2026-10-14T09:30:00.000Z', labels: {} },
         spec: {},

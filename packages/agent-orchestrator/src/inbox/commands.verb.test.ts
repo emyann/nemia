@@ -17,8 +17,7 @@ import { runWith as runEngine } from '../runtime-client.ts';
 import { runStatusesPassed } from '../run-status/run-status.verb.ts';
 import { engineOf } from '../runtime-client.ts';
 import type { Env } from '../config/config.store.ts';
-import { dropCard, dropRecord, plantCard, plantRecord, recordText, runKey, keepSteps } from '../../testing.ts';
-import { runStatusKey } from '../runs/run-keys.ts';
+import { dropRun, dropRunStatus, keepSteps, plantCard, plantRun, plantRunStatus, runStatusText, runText, dropCard } from '../../testing.ts';
 
 const ROOT = scratch('wf-inbox-card-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT };
@@ -33,9 +32,9 @@ plantCard(ROOT, 'notes', CARD);
 
 /** A run's record of one step, `implement`, its task `t-<id>`, started from the card `card`. */
 const runFrom = (id: string, card: string) =>
-  plantRecord(
+  plantRun(
     ROOT,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo: '/code/app',
@@ -86,7 +85,7 @@ test("the cards in play by default — a card whose run ended left out and count
     ]);
   } finally {
     for (const name of ['at-work-a1b2', 'ended-c3d4']) dropCard(ROOT, name);
-    for (const id of ['r-at-work', 'r-ended']) dropRecord(ROOT, runKey(id));
+    for (const id of ['r-at-work', 'r-ended']) dropRun(ROOT, id);
   }
 });
 
@@ -96,9 +95,9 @@ test("a card's run the controller left unjudged keeps its card and reads running
   plantCard(ROOT, 'old-g7h8', '---\nworkflow: dev\n---\nOld.\n');
   runFrom('r-bad', 'bad-e5f6');
   runFrom('r-old', 'old-g7h8');
-  const bad = JSON.parse(recordText(ROOT, runKey('r-bad')) ?? '') as Record<string, unknown>;
+  const bad = JSON.parse(runText(ROOT, 'r-bad') ?? '') as Record<string, unknown>;
   delete bad.stepsFiles;
-  plantRecord(ROOT, runKey('r-bad'), JSON.stringify(bad));
+  plantRun(ROOT, 'r-bad', JSON.stringify(bad));
   const own = testEngine();
   const e = engineOf(own.layer);
   await Effect.runPromise(e.file({ id: 't-r-old', brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));
@@ -112,7 +111,7 @@ test("a card's run the controller left unjudged keeps its card and reads running
       ['bad-e5f6', 'running'],
       ['old-g7h8', 'failed'],
     ]);
-    const left = JSON.parse(recordText(ROOT, runStatusKey('r-bad')) ?? '') as { from?: unknown; phase?: unknown; unjudged?: unknown };
+    const left = JSON.parse(runStatusText(ROOT, 'r-bad') ?? '') as { from?: unknown; phase?: unknown; unjudged?: unknown };
     assert.deepEqual(
       [left.from, left.phase, left.unjudged !== undefined],
       [{ inbox: 'bad-e5f6' }, 'running', true],
@@ -122,7 +121,7 @@ test("a card's run the controller left unjudged keeps its card and reads running
       metadata: { name: 'r-old', namespace: 'default', creationTimestamp: '2026-11-04T06:00:00.000Z', labels: {} },
       unjudged: { error: 'a journal does not read', steps: [], state: 'inFlight' },
     };
-    plantRecord(ROOT, runStatusKey('r-old'), JSON.stringify(old));
+    plantRunStatus(ROOT, 'r-old', JSON.stringify(old));
     assert.deepEqual(
       await states(false),
       [
@@ -134,8 +133,8 @@ test("a card's run the controller left unjudged keeps its card and reads running
   } finally {
     for (const name of ['bad-e5f6', 'old-g7h8']) dropCard(ROOT, name);
     for (const id of ['r-bad', 'r-old']) {
-      dropRecord(ROOT, runKey(id));
-      dropRecord(ROOT, runStatusKey(id));
+      dropRun(ROOT, id);
+      dropRunStatus(ROOT, id);
     }
   }
 });

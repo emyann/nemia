@@ -22,7 +22,7 @@ import { engine } from 'agent-orchestrator';
 import { app, appOf, liveOf } from '../src/app.ts';
 import { Engine } from '../src/store.ts';
 import type { PauseNowRead } from 'objects';
-import { askNames, dropAsk, dropRecord, plantRecord, runKey, runsNow, keepSteps } from 'agent-orchestrator/testing';
+import { askNames, dropAsk, dropRun, keepSteps, plantRun, runsNow } from 'agent-orchestrator/testing';
 
 const BOARD = { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' };
 
@@ -160,9 +160,9 @@ describe('the board pauses the store and lifts it, refused a second of each; the
     async () => {
       const id = 'r-pause-now';
       fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-      plantRecord(
+      plantRun(
         root,
-        runKey(id),
+        id,
         JSON.stringify({
           id,
           workspace: root,
@@ -201,7 +201,7 @@ describe('the board pauses the store and lifts it, refused a second of each; the
       assert.deepEqual(JSON.parse(fs.readFileSync(FILE, 'utf8')), pause);
       assert.deepEqual(await asked('DELETE', undefined, BOARD, on), { status: 200, body: { pause } });
       askNames(root, id).forEach((name) => dropAsk(root, id, name));
-      dropRecord(root, runKey(id));
+      dropRun(root, id);
     },
   );
 });

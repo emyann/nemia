@@ -4,6 +4,9 @@
 # holds this file.
 name: release-label
 
+# A merge group is a required check's too, and names no pull request: its run reports success without reading labels, since a pull
+# request joins the merge queue only after this check passed on it.
+#
 # The check runs on every event that can change the labels, and reads them live by the pull request's number, so a run reads the
 # labels the pull request has then, not its event's payload. The release workflow dispatches it on the release pull request's head,
 # whose pull_request runs wait for approval since its own token pushed it, giving the number as pr; a dispatched run checks only a
@@ -12,6 +15,9 @@ name: release-label
 on:
   pull_request:
     types: [opened, reopened, synchronize, labeled, unlabeled]
+    branches: [main]
+  merge_group:
+    types: [checks_requested]
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -62,6 +68,7 @@ jobs:
           node-version: '24.16.0'
       - name: Check the pull request's release label
         id: check
+        if: github.event_name != 'merge_group'
         timeout-minutes: 3
         # The number comes through env, never interpolated into the command line, and the labels are read from the API with it.
         # HEAD_SHA is the commit a dispatched run reports on, and empty on a pull_request event.
@@ -71,6 +78,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: node tools/release/release.ts check
+      - name: The label was checked before the pull request joined the queue
+        if: github.event_name == 'merge_group'
+        run: echo "A merge group names no pull request. Each pull request's release label was checked on it before it could join the queue."
       - name: Post the release-label status's result
         if: always() && github.event_name == 'workflow_dispatch'
         timeout-minutes: 2

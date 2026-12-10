@@ -9,6 +9,7 @@ import type { ConditionOverdue } from '../../contracts/condition-overdue.contrac
 import type { ConditionStanding } from '../../contracts/condition-standing.contract.ts';
 import type { ConditionWriter } from '../program/program.ts';
 import type { ConditionWriteRefusalOf } from '../../contracts/condition-write.contract.ts';
+import type { CheckUnblock } from 'objects';
 import type { ConditionWritten, Run, StepRecord } from '../record/record.ts';
 
 /**
@@ -48,6 +49,9 @@ export type WrittenFor = ConditionWritten;
 /** The statuses a condition is written with, as the record keeps them, spelt here so this pure file loads nothing of `objects`' value. */
 const STATUSES = ['True', 'False', 'Unknown'] as const satisfies readonly ConditionWritten['status'][];
 
+/** The words a writer unblocks a False with, as the record keeps them, spelt here so this pure file loads nothing of `objects`' value. */
+const UNBLOCKS = ['recheck', 'retry', 'person'] as const satisfies readonly CheckUnblock[];
+
 /**
  * The name of a condition's file in a run's asks folder: `condition-<step>~<n>~<name>`, which `~` no step's or condition's name holds.
  * @param step The step the condition is written for.
@@ -67,7 +71,7 @@ export function personConditions(names: readonly string[], read: (name: string) 
     if (!name.startsWith('condition-')) return [];
     const held = read(name);
     const said = 'read' in held && typeof held.read === 'object' && held.read !== null ? (held.read as Record<string, unknown>) : {};
-    const { step, name: condition, status, message, at, transitionedAt, by } = said;
+    const { step, name: condition, status, message, at, transitionedAt, by, unblock } = said;
     const [wrote, tried] = [said.try, typeof said.try === 'number' && Number.isInteger(said.try) && said.try >= 1];
     if (typeof step !== 'string' || typeof condition !== 'string' || typeof wrote !== 'number' || !tried) return [];
     if (!STATUSES.some((s) => s === status) || typeof message !== 'string' || typeof at !== 'string') return [];
@@ -81,6 +85,7 @@ export function personConditions(names: readonly string[], read: (name: string) 
         at,
         transitionedAt: typeof transitionedAt === 'string' ? transitionedAt : at,
         by: typeof by === 'string' ? by : null,
+        ...(UNBLOCKS.some((u) => u === unblock) ? { unblock: unblock as CheckUnblock } : {}),
       } satisfies WrittenFor,
     ];
   });

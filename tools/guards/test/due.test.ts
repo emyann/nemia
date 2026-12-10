@@ -19,6 +19,7 @@ import {
   LINT_READS,
   LINT_SKIPS,
   patternOf,
+  rangeOf,
   TASK,
   WRITTEN,
 } from '../due.ts';
@@ -255,4 +256,28 @@ test("the repository's own guards#test inputs, which turbo caches by, are the on
   ])
     assert.equal(dueOf([file], inputs, folders).due, true, `${file}: the glossary guard reads it`);
   assert.equal(dueOf(['apps/web/public/x.svg'], inputs, folders).due, false);
+});
+
+const A = 'a'.repeat(40);
+const B = 'b'.repeat(40);
+
+test("a merge group's range is its base to its head, and none where either sha is missing or malformed", () => {
+  assert.deepEqual(rangeOf({ GITHUB_EVENT_NAME: 'merge_group', GROUP_BASE: A, GROUP_HEAD: B }), { range: `${A}..${B}` });
+  for (const env of [
+    { GROUP_BASE: A },
+    { GROUP_HEAD: B },
+    { GROUP_BASE: '', GROUP_HEAD: B },
+    { GROUP_BASE: A, GROUP_HEAD: 'not-a-sha' },
+    { BASE: A, HEAD_SHA: B },
+  ]) {
+    const range = rangeOf({ GITHUB_EVENT_NAME: 'merge_group', ...env });
+    assert.ok('none' in range, 'a merge group without both group shas has no range, so every job runs');
+  }
+});
+
+test("a pull request's, a push's and a dispatch's ranges are as they were", () => {
+  assert.deepEqual(rangeOf({ GITHUB_EVENT_NAME: 'pull_request', BASE: A, HEAD_SHA: B }), { range: `${A}...${B}` });
+  assert.deepEqual(rangeOf({ GITHUB_EVENT_NAME: 'push', BEFORE: A, GITHUB_SHA: B }), { range: `${A}..${B}` });
+  assert.ok('none' in rangeOf({ GITHUB_EVENT_NAME: 'push', BEFORE: '0'.repeat(40), GITHUB_SHA: B }));
+  assert.ok('none' in rangeOf({ GITHUB_EVENT_NAME: 'workflow_dispatch' }));
 });

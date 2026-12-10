@@ -89,7 +89,7 @@ the old URL and remote keep redirecting to the new name unless a new repository 
 Being public, standard Actions runners cost nothing (a private repository would get 2,000 minutes a month, which about twenty
 runs a day at several checks each would exhaust).
 
-One workflow, `.github/workflows/ci.yml`, on three events: `push` to `main`, `pull_request`, and `workflow_dispatch` so the owner can
+One workflow, `.github/workflows/ci.yml`, on four events: `push` to `main`, `pull_request`, `merge_group`, and `workflow_dispatch` so the owner can
 fire it by hand. Never the trigger that runs a fork's code against a writable token; `permissions: contents: read`; `concurrency` per
 ref, cancelling a superseded run of a branch but never one of `main`, since a cancelled job is read as a failure and a landing's verdict
 must be its own. GitHub's own actions by major tag, and a third party's taken as a pinned download in a `run` step instead. No tag
@@ -227,11 +227,13 @@ pull requests end to end: a run pushes only its own branch, opens the pull reque
 pull request with `--merge` at the sha the review read, then fast-forwarding the checkout. The frozen scripts carry both acts, and every
 agent's fence refuses `gh` and `git push` whole.
 
-**The next follow-on: a merge queue.** Not a card, and not scheduled. The landing's check is a receipt now, so nothing re-runs the suite
-on the merged tree; a base that moves between `ci` and the merge is covered by GitHub's own `mergeable` and the required-context rule on
-a linear fast-forward, and by this factory landing one run at a time with a person at the gate. A merge queue (`merge_group`) would
-cover it properly, and would be the moment to add Nemia reading CI's verdict through a place's `checks` verb with `checks:` and several
-named checks. What was planned here, for the record:
+**The next follow-on: a merge queue.** Done so far: `ci` and `release-label` report on `merge_group` (`ci.yml` judges a merge group
+by `GROUP_BASE..GROUP_HEAD`). Still to do: the landing through the queue, which is the sdlc `queue` part's, and the person turning the
+queue on in branch protection after it runs, keeping "Only merge non-failing pull requests" on. The landing's check is a receipt now,
+so nothing re-runs the suite on the merged tree; a base that moves between `ci` and the merge is covered by GitHub's own `mergeable`
+and the required-context rule on a linear fast-forward, and by this factory landing one run at a time with a person at the gate. The
+queue will cover it properly, and is the moment to add Nemia reading CI's verdict through a place's `checks` verb with `checks:` and
+several named checks. What was planned here, for the record:
 
 - ~~**Pushing.**~~ Done: a run pushes its own result branch (`wf/<run>/…`), never main, through the frozen script; the agents' fences
   refuse `git push` whole, and branch protection refuses a push to main.

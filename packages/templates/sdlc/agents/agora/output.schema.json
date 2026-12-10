@@ -34,6 +34,19 @@
       "required": ["head", "first", "files", "rules"],
       "additionalProperties": false
     },
+    "approved": {
+      "type": "array",
+      "description": "Each candidate you approve: a file implement drew beside a file the repository's own checks compare against, which the approve-candidates step moves over that file after your pass. Name every one you approve and none you do not; empty when the change holds no candidate.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "candidate": { "type": "string", "description": "The candidate, by path from the workspace root." },
+          "replaces": { "type": "string", "description": "The file the candidate takes the place of, by path from the workspace root." }
+        },
+        "required": ["candidate", "replaces"],
+        "additionalProperties": false
+      }
+    },
     "again": { "type": "boolean", "description": "true when a finding is worth another round: the engineer is handed your findings and the change comes back to you. false when it is done as far as a review can tell." },
     "workedOut": {
       "type": "array",
@@ -58,6 +71,6 @@
       }
     }
   },
-  "required": ["findings", "read", "again", "workedOut"],
+  "required": ["findings", "read", "approved", "again", "workedOut"],
   "additionalProperties": false
 }

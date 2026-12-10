@@ -13,6 +13,7 @@ import type { RunDetail, StepView } from './runView';
 import { STEP_FACTS, stepState } from './status.ts';
 import type { Frozen } from './frozen.ts';
 import type { StepStatusWord } from 'objects';
+import { failedCheckOf, failedInputOf, type FailedCheck } from './failedCheck.ts';
 
 /** Whether a step's own word is a question put to a person: only `blocked`, a step that signed off asking. */
 const OWN_ASKS: Readonly<Record<StepStatusWord, boolean>> = {
@@ -190,7 +191,14 @@ export const askedIn = (closeout: Frozen<Pick<StepCloseout, 'questions'>> | null
  */
 export type Offer =
   | { step: string; case: 'answer'; kind: 'retry'; needs: string | null; questions: readonly Frozen<Question>[] }
-  | { step: string; case: 'try-again'; kind: 'retry'; recheck: boolean; unfinished: boolean }
+  | {
+      step: string;
+      case: 'try-again';
+      kind: 'retry';
+      recheck: boolean;
+      unfinished: boolean;
+      failed: FailedCheck | null;
+    }
   | { step: string; case: 'denied'; kind: 'retry'; calls: string | null }
   | ({
       step: string;
@@ -209,6 +217,28 @@ export type OfferCase = Offer['case'];
 
 /** What a step's part answers with a row (`AnswerRow`): every offer but `continue`, which its part makes with `Continue`. */
 export type Answer = Exclude<Offer, { case: 'continue' }>;
+
+/** The answers a row of the Decide section asks with: every one but a raise, which has its own row (`RaiseRow`). */
+export type RowAnswer = Extract<Answer, { case: 'answer' | 'try-again' | 'denied' }>;
+
+/**
+ * The way an answer's box starts on: its check run again where it did not finish or the store says the machine's or a person's move
+ * unblocks it, a new session where denied, else the session continued (`retries:`'s own way).
+ * @param offer The row's answer.
+ */
+export const modeAt = (offer: RowAnswer) => {
+  if (offer.case === 'denied') return 'fresh';
+  const again = offer.case === 'try-again' && (offer.unfinished || offer.failed?.move === 'recheck' || offer.failed?.move === 'person');
+  return again ? 'recheck' : 'continue';
+};
+
+/**
+ * The one check a recheck names where only a person can mend it: the person's fix was of that check, and the rest are run as before.
+ * @param offer The row's answer.
+ * @param rechecking Whether the recheck is the mode chosen.
+ */
+export const checkNamed = (offer: RowAnswer, rechecking: boolean) =>
+  rechecking && offer.case === 'try-again' && offer.failed?.move === 'person' ? { check: offer.failed.check } : {};
 
 /** A run that can be offered anything: called off or held by a person, it is offered nothing. */
 type Offerable = Pick<RunDetail, 'cancelledAt' | 'waitingOnYou' | 'steps'> & { holding?: RunDetail['holding'] };
@@ -243,8 +273,12 @@ export function offersOf(run: Offerable) {
     if (answers === 'answer') {
       return [{ step: step.name, case: 'answer', kind: 'retry', needs: step.needs, questions: askedIn(step.closeout) }];
     }
-    if (answers === 'recheck') return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: true, unfinished }];
-    if (answers === 'retry') return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: false, unfinished: false }];
+    if (answers === 'recheck') {
+      const failed = failedCheckOf(failedInputOf(step.check));
+      return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: true, unfinished, failed }];
+    }
+    if (answers === 'retry')
+      return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: false, unfinished: false, failed: null }];
     if (answers === 'denied') return [{ step: step.name, case: 'denied', kind: 'retry', calls: step.denied?.words ?? null }];
     if (answers === 'enough') return [{ step: step.name, case: 'enough', kind: 'approve' }];
     return [];

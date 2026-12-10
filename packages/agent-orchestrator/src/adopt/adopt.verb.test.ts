@@ -7,7 +7,7 @@
  * takeover stopped between its writes is finished by the next. Then what `nemia factory adopt` refuses, each with nothing written.
  * The test's own store is at `ROOT`, its settings given as `ENV`.
  */
-import { cardKey, dropRecord, factoryText, plantCard, plantFactory, plantRun, runRecord, runText } from '../../testing.ts';
+import { factoryText, plantCard, plantFactory, plantRun, runRecord, runText, dropCard } from '../../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -241,7 +241,7 @@ describe('what nemia factory adopt refuses, each with nothing written', () => {
     card('lost', 'carded', 'gone');
     const plan = await planOf(t, 'carded');
     await nothingWritten(['factory', 'adopt', 'carded', '--template', dir, '--plan', plan], refusedWith('Conflict', /lost/, /gone/));
-    dropRecord(ROOT, cardKey('lost'));
+    dropCard(ROOT, 'lost');
   });
   test('a schedule of a workflow the template does not offer: Conflict, naming the unschedule', async (t) => {
     await madeByHand('timed', repo);

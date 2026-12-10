@@ -46,6 +46,7 @@ const stuckTries = () => {
       add: () => Effect.succeed('/registry/cards/never'),
       rewrite: () => Effect.void,
       drop: () => Effect.succeed(false),
+      selected: () => Effect.succeed(new Set<string>()),
       where: (name) => Effect.succeed(`/registry/cards/${name}`),
     },
     tries: {

@@ -13,21 +13,20 @@
  * one that reports nothing, so a pass reads each task off the stand-in as a person settled it.
  */
 import {
-  cardKey,
   cardNames,
   cardText,
-  dropRecord,
   dropRun,
   emptyCards,
   emptyRuns,
-  keysUnder,
   listRuns,
   plantCard,
   plantRun,
-  recordText,
   runIds,
   runRecord,
   runText,
+  dropCard,
+  rowDoc,
+  rowNames,
 } from '../testing.ts';
 import { clearFactories } from '../testing.ts';
 import { settingsOf } from '../src/config/config.store.ts';
@@ -101,7 +100,7 @@ const addToInbox = (opts: Parameters<typeof addToInboxVerb>[0]) => {
 const cardAt = (file: string) => cardText(ROOT, path.basename(file, '.md')) ?? '';
 
 /** When the card `name` was filed, as its record says. */
-const filedAtOf = (name: string) => (JSON.parse(recordText(ROOT, cardKey(name)) ?? '{}') as { filedAt?: string }).filedAt;
+const filedAtOf = (name: string) => (JSON.parse(rowDoc(ROOT, 'cards', name) ?? '{}') as { filedAt?: string }).filedAt;
 
 /** Whether the store holds the card a path in the inbox names. */
 const held = (file: string) => cardText(ROOT, path.basename(file, '.md')) !== null;
@@ -810,7 +809,7 @@ describe('a card becomes a run: filed with its factory and its gate, queued, it 
         new Date(filedAtOf(fresh.card.name) ?? 0) > filed,
         'nemia inbox add writes a card at the time it is filed: it is the queue that keeps the time',
       );
-      dropRecord(ROOT, cardKey(fresh.card.name));
+      dropCard(ROOT, fresh.card.name);
     },
   );
   s.test('at a cap of 1, with a run in flight, the queued cards wait, pass after pass', async () => {
@@ -992,7 +991,7 @@ describe("the queue's failures: a card whose start is refused — its workflow g
       const retried = await runWith(b.e, tickRun({ repo }));
       const [back] = fromCard('gone-a1b2');
       assert.deepEqual(retried.queue, { card: 'gone-a1b2', run: back.id });
-      assert.deepEqual(keysUnder(ROOT, '/registry/cardtries/'), [], 'its refusal removed once the card no longer read as refused');
+      assert.deepEqual(rowNames(ROOT, 'card_tries'), [], 'its refusal removed once the card no longer read as refused');
     },
   );
   s.test(

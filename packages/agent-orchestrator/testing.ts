@@ -57,7 +57,7 @@ import { tokenDoorAt } from './src/token/token.store.ts';
 import { programsOnce } from './src/program/program.verb.ts';
 import { indexSweep } from './src/definition-index/definition-index.store.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace, type KeyTxn } from './src/keyspace/keyspace.store.ts';
-import { isDocTable, tableOfKey } from './src/keyspace/keyspace.ts';
+import { isDocTable, tableOfKey, type TableName } from './src/keyspace/keyspace.ts';
 import { markedKeyspace, markedKeyspaceHeld } from './src/runs/records.store.ts';
 import {
   askNamesHeld,
@@ -85,7 +85,8 @@ import { frozenDir } from './src/record/places.store.ts';
 import type { AskKey, Run } from './src/record/record.ts';
 import { RunDoor, type RunDoorShape, type RunsLayer } from './src/runs/runs.store.ts';
 import type { Actor } from 'objects';
-import { CARD_FILES, CardDoor, cardDoorAt, cardKey, cardTryKey } from './src/cards/cards.store.ts';
+import { CARD_FILES, CardDoor, cardDoorAt, cardIndexed, cardUnindexed } from './src/cards/cards.store.ts';
+import { docRow, docRows, dropDocRow, putDocRow } from './src/keyspace/rows.store.ts';
 import { kindKeyspaceHeld } from './src/keyspace/import.store.ts';
 import { SUBSCRIPTION_FILES } from './src/subscription/subscription.store.ts';
 import { TOKEN_FILES } from './src/token/token.store.ts';
@@ -766,7 +767,7 @@ export const rewriteRun = (root: string, run: Run) =>
  * The text a record holds at its key in the store `root`, raw: undefined where none is there. A run's parts are read by their rows
  * (`runText`, `askText`, `markerText`, `claimText`), never by a key.
  * @param root The store's root folder.
- * @param key The record's key (`cardKey`, `appliedKey`).
+ * @param key The record's key (`appliedKey`, say).
  */
 export const recordText = (root: string, key: string) => heldAtKey(root, key)?.value;
 
@@ -830,7 +831,7 @@ export const keysUnder = (root: string, prefix: string) => {
  * Text planted at a key of the store `root`, over what is there: a test's raw record, written as no verb would write it. A run's parts are
  * planted by their rows (`plantRun`, `plantAsk`, `plantMarker`, `plantClaim`), never at a key.
  * @param root The store's root folder.
- * @param key The key (`cardKey`, `subscriptionKey`).
+ * @param key The key (`appliedKey`, say).
  * @param text What it holds.
  */
 export const plantRecord = (root: string, key: string, text: string) => {
@@ -1277,8 +1278,6 @@ export const readAsks = (root: string, id: string) => runsNow(root).asks.read(id
  */
 export const readAnswers = (root: string, id: string) => runsNow(root).asks.answers(id);
 export { RECORD_CEILING } from './src/keyspace/keyspace.store.ts';
-export { deliveryKey, subscriptionKey } from './src/subscription/subscription.store.ts';
-export { cardKey, cardTryKey };
 export { runKey } from './src/runs/run-keys.ts';
 
 /**
@@ -1307,7 +1306,75 @@ export const cardNames = (root: string) =>
  * @param filedAt When it was filed, as an ISO time.
  */
 export const plantCard = (root: string, name: string, text: string, filedAt = new Date().toISOString()) =>
-  plantRecord(root, cardKey(name), JSON.stringify({ text, filedAt }));
+  Effect.runSync(
+    keyspaceNow(root).within((tx) =>
+      Effect.andThen(
+        putDocRow(tx, 'cards', name, { filed_at: filedAt, doc: JSON.stringify({ text, filedAt }) }),
+        cardIndexed(tx, name, text),
+      ),
+    ),
+  );
+
+/**
+ * The row `name` of `table` in the store `root` planted with `doc`, over what is there: a record written as no door would write it.
+ * @param root The store's root folder.
+ * @param table The table of the kind (`cards`, `card_tries`, `subscriptions`, `deliveries`, `catalogs`).
+ * @param name The row's name.
+ * @param doc What its record holds.
+ * @param columns The row's other columns, where the table has some.
+ */
+export const plantRow = (
+  root: string,
+  table: TableName,
+  name: string,
+  doc: string,
+  columns: Readonly<Record<string, string | number | null>> = {},
+) => void Effect.runSync(keyspaceNow(root).within((tx) => putDocRow(tx, table, name, { ...columns, doc })));
+
+/**
+ * The row `name` of `table` in the store `root` deleted, there or not.
+ * @param root The store's root folder.
+ * @param table The table of the kind.
+ * @param name The row's name.
+ */
+export const dropRow = (root: string, table: TableName, name: string) =>
+  void Effect.runSync(keyspaceNow(root).within((tx) => dropDocRow(tx, table, name)));
+
+/**
+ * What the row `name` of `table` in the store `root` holds as its record, raw: undefined where there is none.
+ * @param root The store's root folder.
+ * @param table The table of the kind.
+ * @param name The row's name.
+ */
+export const rowDoc = (root: string, table: TableName, name: string) => {
+  const keyspace = keyspaceRead(root);
+  return keyspace === undefined ? undefined : Effect.runSync(docRow(keyspace, table, name))?.doc;
+};
+
+/**
+ * The names of the rows of `table` in the store `root`, sorted.
+ * @param root The store's root folder.
+ * @param table The table of the kind.
+ */
+export const rowNames = (root: string, table: TableName) => {
+  const keyspace = keyspaceRead(root);
+  return keyspace === undefined ? [] : Effect.runSync(docRows(keyspace, table)).map((row) => row.name);
+};
+
+/**
+ * The card `name` of the store `root` deleted, with its Files' rows, there or not.
+ * @param root The store's root folder.
+ * @param name The card's name.
+ */
+export const dropCard = (root: string, name: string) =>
+  Effect.runSync(keyspaceNow(root).within((tx) => Effect.andThen(dropDocRow(tx, 'cards', name), cardUnindexed(tx, name))));
+
+/**
+ * The tick's try of the card `name` of the store `root`, as the Card door holds it: raw, or undefined where there is none.
+ * @param root The store's root folder.
+ * @param name The card's name.
+ */
+export const cardTryDoc = (root: string, name: string) => rowDoc(root, 'card_tries', name);
 
 /**
  * Every card and every try of one of the store `root` deleted: what a test that empties its store between stories runs beside removing
@@ -1315,7 +1382,8 @@ export const plantCard = (root: string, name: string, text: string, filedAt = ne
  * @param root The store's root folder.
  */
 export const emptyCards = (root: string) => {
-  for (const key of [...keysUnder(root, '/registry/cards/'), ...keysUnder(root, '/registry/cardtries/')]) dropRecord(root, key);
+  for (const name of rowNames(root, 'cards')) dropCard(root, name);
+  for (const name of rowNames(root, 'card_tries')) dropRow(root, 'card_tries', name);
 };
 
 /**

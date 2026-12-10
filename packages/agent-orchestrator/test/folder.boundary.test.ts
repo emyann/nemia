@@ -26,7 +26,7 @@
  * - `<folder>/given` is the run's to empty and write each time the step is filed: a link there is never followed, or the filing would
  *   remove and write wherever it points.
  */
-import { cardKey, cardNames, cardText, dropRecord, plantRun, runFolderNames, runIds, runRecord, runText } from '../testing.ts';
+import { cardNames, cardText, plantRun, runFolderNames, runIds, runRecord, runText, dropCard } from '../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -421,7 +421,7 @@ test('REFUSED: a card filed with a repository, whatever its team — repo: is re
     assert.deepEqual(cardNames(ROOT), [], 'refused before the card is written');
     const filed = addToInbox({ text: 'a note on tides', workflow: 'note' }).card;
     assert.deepEqual([filed.workflow, filed.repo], ['note', undefined], 'a folder team by its name, with no repository, is filed');
-    dropRecord(ROOT, cardKey(filed.name));
+    dropCard(ROOT, filed.name);
   } finally {
     process.chdir(cwd);
   }
@@ -638,7 +638,7 @@ test('an old card with a repository queued onto a folder team is queued: its ret
     const queued = cardText(ROOT, 'a-card-with-a-repo') ?? '';
     assert.ok(queued.includes('workflow: note') && queued.includes(`repo: ${NOT_A_REPO}`), queued);
     assert.equal(queueInInbox('a-card-with-a-repo', { off: true }).was, 'taken back');
-    dropRecord(ROOT, cardKey('a-card-with-a-repo'));
+    dropCard(ROOT, 'a-card-with-a-repo');
   } finally {
     process.chdir(cwd);
   }

@@ -17,11 +17,9 @@ import { addToInbox, fromNote, inboxDir, startFromInbox, engine, StoreRoot } fro
 import {
   addFactory,
   attachWorkflow,
-  cardKey,
   cardNames,
   cardText,
   dropFactory,
-  dropRecord,
   emptyCards,
   emptyRuns,
   hireAgent,
@@ -33,6 +31,7 @@ import {
   runFolderNames,
   runIds,
   runsNow,
+  dropCard,
 } from 'agent-orchestrator/testing';
 import { runWith } from '../../test/builtin-place.ts';
 import { TEAM } from '../../test/team.ts';
@@ -610,7 +609,7 @@ describe("a person files cards, in a factory and out of one, lists them, opens a
       );
       assert.equal(broken.state, 'filed', 'every card has its state, one that does not read filed');
 
-      dropRecord(root, cardKey('broken'));
+      dropCard(root, 'broken');
       assert.equal(
         (await listed()).some((e) => e.name === 'broken'),
         false,
@@ -656,7 +655,7 @@ describe("a person files cards, in a factory and out of one, lists them, opens a
         'an entry that does not read as a card: its refusal and its file',
       );
 
-      dropRecord(root, cardKey('broken'));
+      dropCard(root, 'broken');
       assert.deepEqual(inboxFiles(), before, 'read, and nothing written');
     },
   );

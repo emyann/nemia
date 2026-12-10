@@ -203,6 +203,50 @@ export const CARD_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: [true, false, null],
     },
   ],
+  'cards.selected': [
+    {
+      name: 'every card where no selector and no namespace is given, none in an empty inbox',
+      walk: ({ door }) => {
+        const none = [...done(door.cards.selected([], undefined))];
+        filed(door, 'a-1');
+        return [none, [...done(door.cards.selected([], undefined))]];
+      },
+      says: [[], ['a-1']],
+    },
+    {
+      name: 'each form of a selector keeps the cards its labels say, selectors OR, and a factory is a namespace',
+      walk: ({ door }) => {
+        filed(door, 'a-1', aCard('A', { labels: '{ team: core }' }));
+        filed(door, 'b-2', aCard('B', { labels: '{ team: web }' }));
+        filed(door, 'c-3', aCard('C', { labels: '{ team: core, tier: one }', factory: 'acme' }));
+        const names = (selectors: Parameters<Door['cards']['selected']>[0], namespace?: string) =>
+          [...done(door.cards.selected(selectors, namespace))].sort();
+        return [
+          names([[{ key: 'team', op: '=', value: 'core' }]]),
+          names([[{ key: 'team', op: '!=', value: 'core' }]]),
+          names([[{ key: 'team', op: 'in', values: ['web', 'core'] }]]),
+          names([[{ key: 'team', op: 'notin', values: ['web'] }]]),
+          names([[{ key: 'tier', op: 'exists' }]]),
+          names([[{ key: 'team', op: '=', value: 'web' }], [{ key: 'tier', op: 'exists' }]]),
+          names([], 'acme'),
+          names([[{ key: 'team', op: '=', value: 'core' }]], 'default'),
+        ];
+      },
+      says: [['a-1', 'c-3'], ['b-2'], ['a-1', 'b-2', 'c-3'], ['a-1', 'c-3'], ['c-3'], ['b-2', 'c-3'], ['c-3'], ['a-1']],
+    },
+    {
+      name: 'a card dropped takes its labels with it, and a card written back is selected by its new ones',
+      walk: ({ door }) => {
+        filed(door, 'a-1', aCard('A', { labels: '{ team: core }' }));
+        filed(door, 'b-2', aCard('B', { labels: '{ team: core }' }));
+        done(door.cards.rewrite(nameOf('b-2'), aCard('B', { labels: '{ team: web }' })));
+        done(door.cards.drop(nameOf('a-1')));
+        const of = (value: string) => [...done(door.cards.selected([[{ key: 'team', op: '=', value }]], undefined))];
+        return [of('core'), of('web')];
+      },
+      says: [[], ['b-2']],
+    },
+  ],
   'cards.where': [
     { name: 'the command that shows it', walk: ({ door }) => done(door.cards.where(nameOf('an-idea'))), says: 'nemia get card an-idea' },
   ],

@@ -37,7 +37,21 @@ const KEYSPACE = 'db/state.db';
  * The tables of the kinds that moved out of Kine's whose rows a page's take-back is judged by: not `definitions`, the index a pass keeps
  * and writes whatever a page does.
  */
-const HELD_TABLES = ['files', 'proposals', 'factories', 'access', 'servers', 'applied', 'frozen', 'conversions'] as const;
+const HELD_TABLES = [
+  'files',
+  'proposals',
+  'factories',
+  'access',
+  'servers',
+  'applied',
+  'frozen',
+  'conversions',
+  'cards',
+  'card_tries',
+  'subscriptions',
+  'deliveries',
+  'catalogs',
+] as const;
 
 /** The rows of the keyspace's tables of the kinds that moved out of Kine's (`HELD_TABLES`), none of a table a file of before them lacks. */
 function tablesHeld(db: DatabaseSync) {

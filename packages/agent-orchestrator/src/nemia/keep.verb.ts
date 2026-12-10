@@ -66,8 +66,8 @@ import {
 import { nemiaFence, widened } from '../admission/index.ts';
 import { TABLE } from '../command/commands.verb.ts';
 import { CLI_VERBS } from '../command/command.ts';
-import { SESSION_TOKEN, mountOf } from '../filed/filed.ts';
-import { SESSION_SECRET, TokenDoor } from '../token/token.store.ts';
+import { SESSION_SECRET, SESSION_TOKEN, mountOf } from '../filed/filed.ts';
+import { TokenDoor } from '../token/token.store.ts';
 import {
   NEMIA_DIGEST_EVERY,
   NEMIA_AGENT,

@@ -44,8 +44,7 @@ import {
 import { artifactsDir, inputsDir } from '../src/record/record.store.ts';
 import { SIGNOFF } from '../src/run.ts';
 import { lackedOf } from '../src/record/record.ts';
-import { RUN_LABELS, SESSION_TOKEN, STEP_FILES } from '../src/filed/filed.ts';
-import { SESSION_SECRET } from '../src/token/token.store.ts';
+import { RUN_LABELS, SESSION_SECRET, SESSION_TOKEN, STEP_FILES } from '../src/filed/filed.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { listedRow, stepRow, told, type StartedAnswer } from './typed.ts';

@@ -20,8 +20,8 @@ import { runWith as runEngine } from '../src/runtime-client.ts';
 import { startRun } from '../src/runner.ts';
 import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { tickRun } from '../src/tick/tick.verb.ts';
-import { SESSION_TOKEN } from '../src/filed/filed.ts';
-import { readToken, SESSION_SECRET, sessionSecrets } from '../src/token/token.store.ts';
+import { SESSION_SECRET, SESSION_TOKEN } from '../src/filed/filed.ts';
+import { readToken, sessionSecrets } from '../src/token/token.store.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = scratch('wf-token-journal-');

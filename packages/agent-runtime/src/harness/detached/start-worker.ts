@@ -55,12 +55,13 @@ export const startable = (r: SpawnRequest, at: ScopeAt) => {
  * `systemd-run` exit before it runs anything: a session with no limit never needed a scope to run, so it starts as it did before
  * scopes, never refused for it.
  *
+ * An `env` given is laid over that environment: what the engine gave this spawn (`SpawnRequest.secretEnv`), which the run file never holds.
+ *
  * Answers the pid of the process launched (the spawn records it, `.launched`, so a look tells a slow worker from a gone one), or
  * `undefined` where the launch failed at once.
  * @param file The run file the worker reads its plan from.
  * @param cwd The folder the worker is started in.
  * @param scope The argv that makes a scope (`scopeArgv`), or none for a worker started bare.
- * @param options `log` and `bareIfRefused` as above, and `env`: the variables laid over the worker's own, which the run file never holds.
  */
 export const startWorker = (
   file: string,

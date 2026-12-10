@@ -33,6 +33,7 @@ import path from 'node:path';
 import { Context, Effect, Layer, Option, Result, Schema } from 'effect';
 import { fromThrow, rootedDoor } from '../door/door.store.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
+import { SESSION_SECRET } from '../filed/filed.ts';
 import { asideOf, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from '../keyspace/import.store.ts';
 import { OWNER_USER } from 'objects';
 import type { KeyRefused, Keyspace } from '../keyspace/keyspace.store.ts';
@@ -114,12 +115,6 @@ const PERSONS = '/registry/persontokens/';
 
 /** A new token, 32 random bytes in base64url: written nowhere but where the caller hands it. */
 const freshToken = () => crypto.randomBytes(32).toString('base64url');
-
-/**
- * The name the engine knows a session's token by: what a task's `secretEnv` names for `SESSION_TOKEN`, and what `sessionSecrets`
- * answers for.
- */
-export const SESSION_SECRET = 'session-token';
 
 /** The file under the store that holds the key session tokens are derived from. Deleting it ends every live token at its next spawn. */
 const SESSION_KEY_FILE = 'session-key';

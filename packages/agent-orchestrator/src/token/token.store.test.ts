@@ -17,6 +17,7 @@ import { scratch } from 'test-kit/scratch';
 import { seamUses, sourcesUnder } from 'test-kit/debt';
 import { Effect } from 'effect';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { SESSION_SECRET } from '../filed/filed.ts';
 import { keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { acted } from '../../test/door-walks.ts';
 import { keysUnder, plantKey, recordText } from '../../testing.ts';
@@ -32,7 +33,6 @@ import {
   TokenDoor,
   mintToken,
   readToken,
-  SESSION_SECRET,
   sessionSecrets,
   tokenDoorAt,
 } from './token.store.ts';

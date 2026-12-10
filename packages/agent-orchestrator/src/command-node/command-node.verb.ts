@@ -18,8 +18,8 @@ import type { Closeout } from '../closeout/index.ts';
 import { artifactsDir } from '../record/record.store.ts';
 import { frozenDir } from '../record/places.store.ts';
 import { checkCloseout, writeCheckCloseout } from '../check/check.store.ts';
-import { SESSION_TOKEN } from '../filed/filed.ts';
-import { SESSION_SECRET, sessionTokenFor } from '../token/token.store.ts';
+import { SESSION_SECRET, SESSION_TOKEN } from '../filed/filed.ts';
+import { sessionTokenFor } from '../token/token.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { COMMAND_ANSWER_FILE, isCommandNode } from './command-node.ts';
 

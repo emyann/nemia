@@ -72,7 +72,9 @@ test("files a program's environment as the store's own variables alone, never th
   try {
     const { stand, beat } = world();
     await beat(listed('node writer.ts'));
-    const { env } = stand.specs[0]?.config as { env: Record<string, string> };
+    const spec = stand.specs[0];
+    assert.ok(spec);
+    const { env } = spec.config as { env: Record<string, string> };
     assert.equal('NEMIA_PROBE_SECRET' in env, false);
     assert.deepEqual(
       Object.keys(env).filter((name) => !['PATH', 'NEMIA_TOOLS', 'WF_FACTORY', 'WF_CARRIED_FILES'].includes(name)),

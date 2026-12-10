@@ -7,7 +7,6 @@ import { fenceRules } from '../ending/ending.ts';
 import { sessionModel, type RetryHow } from '../retry/index.ts';
 import type { Mount, Run, StepRecord } from '../record/record.ts';
 import { stepMounts } from '../factory/factory.ts';
-import { SESSION_SECRET } from '../token/token.store.ts';
 import { volumeMounts } from '../factory/volume/index.ts';
 import { handedMounts, type HandedFiles } from '../artifacts/artifacts.ts';
 import { DEFAULT_HARNESS, declarationOf, isRemoteHarness } from '../harness/harness.ts';
@@ -446,6 +445,12 @@ export const RUN_LABELS = 'WF_LABELS';
  * mounted into its Pod.
  */
 export const SESSION_TOKEN = 'WF_SESSION_TOKEN';
+
+/**
+ * The name the engine knows a session's token by: what a task's `secretEnv` names for `SESSION_TOKEN`, which the store answers
+ * (`sessionSecrets`).
+ */
+export const SESSION_SECRET = 'session-token';
 
 /**
  * A step's session's own environment: its files directory under `runArtifacts` as `STEP_FILES`, the run's copy of its workflow folder

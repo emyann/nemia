@@ -12,8 +12,16 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { parseWorkflow, type StepSpec } from '../workflow.ts';
-import { SESSION_SECRET } from '../token/token.store.ts';
-import { CARRIED_FILES, filedConfig, RUN_LABELS, SESSION_TOKEN, STEP_FILES, WORKFLOW_FILES, workflowMounts } from './filed.ts';
+import {
+  CARRIED_FILES,
+  filedConfig,
+  RUN_LABELS,
+  SESSION_SECRET,
+  SESSION_TOKEN,
+  STEP_FILES,
+  WORKFLOW_FILES,
+  workflowMounts,
+} from './filed.ts';
 import type { Run } from '../record/record.ts';
 import type { FactoryServers } from '../factory/servers/servers.ts';
 import { configRefusal } from '../runtime-client.ts';

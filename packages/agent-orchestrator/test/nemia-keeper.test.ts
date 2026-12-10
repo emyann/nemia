@@ -69,8 +69,8 @@ import { nemiaFence } from '../src/admission/index.ts';
 import { TABLE } from '../src/command/commands.verb.ts';
 import { CLI_VERBS } from '../src/command/command.ts';
 import { engineOf, over, runWith } from '../src/runtime-client.ts';
-import { SESSION_TOKEN } from '../src/filed/filed.ts';
-import { readToken, SESSION_SECRET, sessionSecrets } from '../src/token/token.store.ts';
+import { SESSION_SECRET, SESSION_TOKEN } from '../src/filed/filed.ts';
+import { readToken, sessionSecrets } from '../src/token/token.store.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = scratch('wf-nemia-keeper-');

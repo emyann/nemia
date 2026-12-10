@@ -53,7 +53,7 @@ orchestrator counts; it imports nothing, as the rest does.
 - **One entry.** Every name another layer needs is listed by name in the door file of its concept (`src/door-runs.ts` and its neighbours), which `src/index.ts` re-exports whole and alone (`test/layout.test.ts`); a name is added to its concept's door, never to `index.ts`; `objects/src/...` is refused by the
   `exports` map, by the web's and the client's lint blocks, and by `agent-orchestrator/test/contract.test.ts`.
 - **Plain Schemas of JSON**: strings, numbers, booleans, literals, records, arrays and structs, with no brand, no check and no
-  transformation (the one exception is `ConditionReason`, `run-step.ts`: a `u`-flagged `isPattern`, which the document writes as `pattern`, and a brand, since its words are the writer's and the closed-state rule refuses a `string`; Effect's brand leaves the document as it is), so that `OpenApi.fromApi` writes each into the api's document as it is and a client decodes what the api encoded.
+  transformation (the one exception is `ConditionReason`, `run-step.ts`: an `isPattern` without the `u` flag (with it, Effect writes a `pattern` that a client importing the document back refuses), and a brand, since its words are the writer's and the closed-state rule refuses a `string`; Effect's brand leaves the document as it is), so that `OpenApi.fromApi` writes each into the api's document as it is and a client decodes what the api encoded.
 - **`effect/http-api` and `effect/http` are marked `@stability unstable`** (the paths effect 4.1.5 exports them by): their names may
   move in a minor release of effect, which is why `effect` is pinned exactly (`4.1.5`) here as in every package, and moved in every
   package at once.

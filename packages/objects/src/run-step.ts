@@ -218,10 +218,11 @@ export const StepLog = Schema.Struct({
 export type StepLog = typeof StepLog.Type;
 
 /**
- * The form of a condition's reason, one statement of it: CamelCase from a capital, letters and digits, 1 to 1024 characters. The `u`
- * flag lets the document carry it as a pattern.
+ * The form of a condition's reason, one statement of it: CamelCase from a capital, letters and digits, 1 to 1024 characters. It has no
+ * `u` flag on purpose: Effect writes a pattern into the document only for one that has it, and a client importing the document back
+ * refuses a pattern.
  */
-export const CONDITION_REASON_FORM = /^[A-Z][A-Za-z0-9]{0,1023}$/u;
+export const CONDITION_REASON_FORM = /^[A-Z][A-Za-z0-9]{0,1023}$/;
 
 /**
  * A condition's reason: a short CamelCase code, the writer's own, as a Kubernetes condition's is. Nemia checks its form and never its

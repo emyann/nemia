@@ -53,7 +53,7 @@ const STATUSES = ['True', 'False', 'Unknown'] as const satisfies readonly Condit
 const UNBLOCKS = ['recheck', 'retry', 'person'] as const satisfies readonly CheckUnblock[];
 
 /** The form of a reason, spelt here so this file loads no value of `objects`; a test holds it equal to `CONDITION_REASON_FORM`. */
-export const REASON_FORM = /^[A-Z][A-Za-z0-9]{0,1023}$/u;
+export const REASON_FORM = /^[A-Z][A-Za-z0-9]{0,1023}$/;
 
 /**
  * The name of a condition's file in a run's asks folder: `condition-<step>~<n>~<name>`, which `~` no step's or condition's name holds.

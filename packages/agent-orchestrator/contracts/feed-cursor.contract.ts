@@ -11,7 +11,7 @@
  * hold whatever they answer. Pure.
  */
 import { assume, type Implementation, spec } from '@emyann/tsverify';
-import { bytesOfBefore, idSpelled } from '../src/feed/spelling.ts';
+import { bytesOfBefore, digitsOnly, idSpelled, valueOf } from '../src/feed/spelling.ts';
 
 /**
  * A cursor read back: the row it was read to (`at`, its `id`); a cursor of the feed of before, or one past the end, to start again from
@@ -25,8 +25,18 @@ export type FeedCursorRead =
 /** Whether `n` is a whole number from 0 that a double holds exactly, as a row's id is. */
 const whole = (n: number) => Number.isSafeInteger(n) && n >= 0;
 
-/** What the laws take of the two spellings: each answers the same for the same word, and changes nothing. */
-export const spellings = [assume(bytesOfBefore, { pure: true }), assume(idSpelled, { pure: true })];
+/** What the laws take of the two spellings and the two loops they are built from: each answers the same for the same word. */
+export const spellings = [
+  assume(digitsOnly, { pure: true }),
+  assume(valueOf, {
+    pure: true,
+    ensures: {
+      neverNegative: { description: 'The value of a word read as a decimal is never below zero', condition: ({ output }) => output >= 0 },
+    },
+  }),
+  assume(bytesOfBefore, { pure: true }),
+  assume(idSpelled, { pure: true }),
+];
 
 const feedCursorReadSpec = spec<(text: string, end: number) => FeedCursorRead>({
   requires: ({ input: [, end] }) => whole(end),

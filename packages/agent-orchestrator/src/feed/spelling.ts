@@ -1,10 +1,7 @@
 /**
  * The two spellings a cursor of the feed has, one of the table's and one of the file's before it: what the cursor's laws take as given.
- * Written in what tsverify reads (no regular expression, no recursion), the two loops under the spec of
- * `contracts/feed-spelling.contract.ts`. Pure.
+ * Written in what tsverify reads (no regular expression, no recursion): `contracts/feed-cursor.contract.ts` declares each pure. Pure.
  */
-
-import type { DigitsOnlyOf, ValueOfOf } from '../../contracts/feed-spelling.contract.ts';
 
 /** The decimal digits, in order: a digit's value is its place here. */
 const DIGITS = '0123456789';
@@ -13,7 +10,7 @@ const DIGITS = '0123456789';
  * Whether every character of `text` is a decimal digit.
  * @param text The word to look through.
  */
-export const digitsOnly: DigitsOnlyOf = (text) => {
+export const digitsOnly = (text: string) => {
   for (let i = 0; i < text.length; i++) if (!DIGITS.includes(text.charAt(i))) return false;
   return true;
 };
@@ -23,7 +20,7 @@ export const digitsOnly: DigitsOnlyOf = (text) => {
  * `digitsOnly` says first whether there is one.
  * @param digits The digits to read.
  */
-export const valueOf: ValueOfOf = (digits) => {
+export const valueOf = (digits: string) => {
   let value = 0;
   for (let i = 0; i < digits.length; i++) value = value * 10 + Math.max(0, DIGITS.indexOf(digits.charAt(i)));
   return value;

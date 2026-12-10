@@ -43,7 +43,7 @@ import { factoryController } from '../controller/factory.verb.ts';
 import { free } from '../forget/prune/free.verb.ts';
 import { clones } from '../factory/clones/clones.verb.ts';
 import { compaction, definitionSweep } from '../keyspace/compact.verb.ts';
-import { journalsMoved } from '../task-events/index.ts';
+import { journalsMoved } from '../task-events/task-events.store.ts';
 import { proposalKeyspace } from '../proposal/proposal.store.ts';
 import { disk } from '../disk/disk.verb.ts';
 import type { DiskReading } from '../disk/disk.ts';

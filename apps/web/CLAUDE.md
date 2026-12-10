@@ -262,8 +262,8 @@ here.
 - A page whose state changes at its end waits for what it reads again before its last assertion, or its picture is taken mid-read.
 - A diamond's glance is the kit's rich tooltip (`step/StepGlance.tsx`), opened by the pointer and by the focus, never a preview card; a press
   on the diamond opens its step in the frame's bar (`?bar=step:<run>/<step>`), which `059-runs-preview.ts` reads.
-- The engine's task view carries no filing time; its feed does: a store written by hand writes `engine/feed.jsonl` too (`seedFeed`).
-- A journal line written by hand goes on `engine/feed.jsonl` too, and its take-back cuts the feed back: the api keeps a run judged at
+- A task's journal is rows of the store's `task_events` table, which are also the feed: write them through the helpers of `e2e/world.ts`
+  (`taskJournalWritten`, `taskJournalAppended`, `taskJournalDropped`), never a file. A row written by hand and its take-back move the feed: the api keeps a run judged at
   rest until a line for its tasks reaches the feed (`informerRead` in the orchestrator's `rest/informer.verb.ts`, which also keeps a moving run within the pass that judged it;
   `130-say.ts`).
 - A record or journal written by hand is decoded as the tick's and the runtime's are (`StepRecordSchema` in the orchestrator's

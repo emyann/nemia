@@ -382,6 +382,7 @@ function unmigrated(file: string, first: number) {
     9: ['tries', 'checks', 'run_facts'],
     10: ['card_files', 'cards', 'card_tries', 'subscriptions', 'deliveries', 'catalogs', 'audit_events'],
     11: ['feed_imports', 'feed'],
+    12: ['tasks', 'task_events', 'task_imports'],
   };
   if (first >= 4 && first < 10) {
     raw(file, 'ALTER TABLE changes DROP COLUMN was');

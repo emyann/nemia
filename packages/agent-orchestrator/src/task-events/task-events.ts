@@ -2,7 +2,6 @@
  * What the import of a task's journal file takes of it (`journalImportOf`, proved by `contracts/journal-import.contract.ts`), and the
  * file's text read as lines (`fileLinesOf`). Pure: the rows are written by `task-events.store.ts`.
  */
-import { Option, Schema } from 'effect';
 import type { JournalImportOf } from '../../contracts/journal-import.contract.ts';
 
 /**
@@ -28,11 +27,3 @@ export const fileLinesOf = (text: string) => {
   const end = text.lastIndexOf('\n') + 1;
   return { lines: text.slice(0, end).split('\n').filter(Boolean), torn: end < text.length };
 };
-
-/**
- * A journal line as a row's `doc`: its JSON as it is, or, where it is none, its text as a JSON string, for the runtime's decoder to refuse
- * by place as it does a line of a file.
- * @param line One line of a journal file.
- */
-export const docOfLine = (line: string) =>
-  Option.isSome(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(line)) ? line : JSON.stringify(line);

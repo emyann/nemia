@@ -29,7 +29,7 @@ import {
 import { leftoverLines, leftovers, type Leftovers } from './leftovers.ts';
 import { newestFirst, retention, retentionLines, type Retention } from './retention.ts';
 import { inFlight } from '../release/version.verb.ts';
-import { importedCopySwept } from '../task-events/index.ts';
+import { importedCopySwept } from '../task-events/task-events.store.ts';
 
 /** The daemon's pace of sweeps: a release is freed within this of its last session ending. */
 export const RETAIN_EVERY = '5 minutes' satisfies Duration.Input;

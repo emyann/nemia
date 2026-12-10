@@ -161,7 +161,7 @@ describe('a run whose task journal holds an entry no runtime wrote is answered o
       const child = unjudged.get('r-child')!;
       assert.ok(
         child.unreadable.startsWith(
-          `r-child's record reads, but the journal of a task of a run it waits on does not: r-bad-implement's journal (`,
+          `r-child's record reads, but the journal of a task of a run it waits on does not: r-bad-implement's journal, `,
         ),
         child.unreadable,
       );

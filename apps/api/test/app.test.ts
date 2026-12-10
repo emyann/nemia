@@ -2782,7 +2782,7 @@ describe("where a run's time and tokens went, on its list line and its page, and
           { name: 'implement', after: [], body: 'Implement it.', check: 'npm test', retries: 1 },
           { name: 'review', after: ['implement'], body: 'Review it.' },
         ]),
-        /** implement's check refused try 1, and try 2's check is still running. Each task's journal has its filing; the feed has none. */
+        /** implement's check refused try 1, and try 2's check is still running. Each task's rows have its filing. */
         steps: {
           implement: {
             taskId: 'r-60-implement-try2',
@@ -2853,10 +2853,6 @@ describe("where a run's time and tokens went, on its list line and its page, and
 
       const e = engine(process.env);
       const views = new Map((await Effect.runPromise(e.list())).views.map((view) => [view.id, view]));
-      const fedFilings = (await Effect.runPromise(e.feed(0))).entries.filter(
-        ({ taskId, event }) => event.kind === 'filed' && taskId.startsWith('r-60-'),
-      );
-      assert.deepEqual(fedFilings, [], "the feed holds no filing of the run: each one read is its view's");
       const theirs = timeline(runsNow(root).runs.read('r-60'), views, []);
       const lessCost = ({ cost, ...total }: { cost: unknown }) => (assert.equal(cost, null, 'nobody priced these sessions'), total);
       assert.deepEqual(

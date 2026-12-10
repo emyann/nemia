@@ -141,7 +141,7 @@ describe("a check's or an earlier try's journal that does not read marks its ste
     ]) {
       const unreadable = runs.unreadable.get(id);
       assert.ok(
-        unreadable?.startsWith(`${id}'s record reads, but the journal of its task ${task} does not: ${task}'s journal (`),
+        unreadable?.startsWith(`${id}'s record reads, but the journal of its task ${task} does not: ${task}'s journal, `),
         unreadable ?? 'null',
       );
       assert.ok(unreadable?.includes('So the board does not judge the run'), unreadable ?? 'null');
@@ -154,7 +154,7 @@ describe("a check's or an earlier try's journal that does not read marks its ste
       const child = runs.unreadable.get('r-child');
       assert.ok(
         child?.startsWith(
-          `r-child's record reads, but the journal of a task of a run it waits on does not: r-check-implement-check's journal (`,
+          `r-child's record reads, but the journal of a task of a run it waits on does not: r-check-implement-check's journal, `,
         ),
         child ?? 'null',
       );

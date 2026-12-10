@@ -85,7 +85,7 @@ import { TOKEN_FILES } from './src/token/token.store.ts';
 import { workflowsOf } from './src/summary/reads.verb.ts';
 export { credentialKeptNow, mintStandingToken } from './src/token/token.store.ts';
 import { CardName } from './src/inbox/inbox.model.ts';
-import { taskEntriesInserted, taskEventRows } from './src/task-events/index.ts';
+import { taskEntriesInserted, taskEventRows } from './src/task-events/task-events.store.ts';
 export { taskStoreOps } from './src/runtime-client.ts';
 
 /**

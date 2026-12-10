@@ -2202,6 +2202,14 @@ export async function takeBackRegated(root: string, settled: () => Promise<void>
   dropStoredRun(REGATED.id);
   await settled();
   for (const file of regatedFiles(root)) fs.rmSync(file, { recursive: true, force: true });
+  regatedJournalsDropped(root);
+}
+
+/**
+ * The rows of REGATED's two tasks taken back: the journals a pass judges the run by.
+ * @param root The store's root folder.
+ */
+export function regatedJournalsDropped(root: string) {
   for (const task of REGATED_TASKS) taskJournalDropped(root, task);
 }
 

@@ -18,7 +18,7 @@ import path from 'node:path';
 import { Data, Effect, Option, Schema } from 'effect';
 import { keyspaceAt, keyspaceFile, type Cell, type Keyspace } from '../keyspace/keyspace.store.ts';
 import type { Invalid } from '../refusal/refusal.ts';
-import { docOfLine, fileLinesOf, journalImportOf } from './task-events.ts';
+import { fileLinesOf, journalImportOf } from './task-events.ts';
 
 /** Why an append was refused: the task has no row (`not-filed`), or its `filed` came to a task that has one (`filed-twice`). */
 export type TaskRefusal = 'not-filed' | 'filed-twice';
@@ -242,7 +242,10 @@ export const taskEventRows = (open: Effect.Effect<Keyspace, Invalid>) => {
 /** What an import did: the tasks it took, the event rows, the lines skipped (torn), and the files it moved. */
 export type JournalsImported = { readonly tasks: number; readonly events: number; readonly skipped: number; readonly moved: number };
 
-/** The folder the copy of the journals is kept in, under the engine's root. */
+/**
+ * The folder the copy of the journals is kept in, under the engine's root.
+ * @param engineRoot The runtime's store folder, `<store>/engine`.
+ */
 export const importedDir = (engineRoot: string) => path.join(engineRoot, 'imported');
 
 const ENGINE_FILES = ['feed.jsonl', 'feed.sealed.jsonl', 'settled.jsonl'] as const;
@@ -275,7 +278,7 @@ const movedInto = (dir: string, file: string) => {
 };
 
 /**
- * Imports the journals of before under `engineRoot` into the rows, `BATCH` tasks to a transaction, and moves each file under
+ * Imports the journals of before under `engineRoot` into the rows, 500 tasks to a transaction, and moves each file under
  * `imported/` once its batch commits. Level-triggered: each file's complete lines past the rows the task holds are inserted
  * (`journalImportOf`), so a task imported is skipped and a restart between a commit and the move inserts nothing twice. A torn last line is
  * counted skipped. Once `tasks/` holds no journal the feed files and the marks follow, and where anything moved a `task_imports` row says
@@ -382,8 +385,16 @@ export const importedCopyRemoved = (engineRoot: string, keyspace: Keyspace, now:
     return true;
   });
 
+/**
+ * A journal line as a row's `doc`: its JSON as it is, or, where it is none, its text as a JSON string, for the runtime's decoder to refuse
+ * by place as it does a line of a file.
+ * @param line One line of a journal file.
+ */
+export const docOfLine = (line: string) =>
+  Option.isSome(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(line)) ? line : JSON.stringify(line);
+
 /** How long the copy of the journals is kept after the latest import: fourteen days, in milliseconds. */
-export const IMPORTED_COPY_HOLD_MS = 14 * 24 * 60 * 60 * 1000;
+const IMPORTED_COPY_HOLD_MS = 14 * 24 * 60 * 60 * 1000;
 
 /**
  * The store `home`'s journals imported (`journalsImported`), each count logged, and the copy removed where it is old enough

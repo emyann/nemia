@@ -9,7 +9,7 @@
  *
  * Its store is its own at `ROOT`, given as `ENV`.
  */
-import { dropRecord, keysUnder, recordText, runRecord } from '../testing.ts';
+import { dropSessionToken, runRecord } from '../testing.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -24,7 +24,7 @@ import { artifactsDir } from '../src/record/record.store.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { sessionCaller } from '../src/token/caller.verb.ts';
 import type { TokenNeed } from '../src/token/token.ts';
-import { tokenDigest, mintToken, mintStandingToken, revokeStandingToken, sessionSecrets } from '../src/token/token.store.ts';
+import { mintToken, mintStandingToken, readToken, revokeStandingToken, sessionSecrets, tokenDigest } from '../src/token/token.store.ts';
 import { TOKEN_ADD, TOKEN_LS, TOKEN_RM } from '../src/token/commands.verb.ts';
 import { main } from '../src/cli/main.ts';
 import type { Env } from '../src/config/config.store.ts';
@@ -77,13 +77,6 @@ const tokenOf = (id: string) => {
 /** Who a request presenting `token` is from, to a route that needs `need` of it, over the stage's engine and the store's root. */
 const callerBy = (token: string | undefined, need?: TokenNeed) => stage.runWith(stage.board().e, sessionCaller(token, need));
 
-/** Every session token's record the store keeps, by its digest, with its text. */
-const tokenFiles = () =>
-  keysUnder(ROOT, '/registry/tokens/').map((key) => ({
-    name: key.slice('/registry/tokens/'.length),
-    text: recordText(ROOT, key) ?? '',
-  }));
-
 describe('a step is filed a session token, which names its agent while its try is live and is refused once it ends', () => {
   const s = story(test);
   let id = '';
@@ -95,25 +88,23 @@ describe('a step is filed a session token, which names its agent while its try i
     token = tokenOf(`${id}-implement`) ?? '';
     assert.match(token, /^[A-Za-z0-9_-]{43}$/);
   });
-  s.test('the store keeps only the record its digest names, never the token in the clear', () => {
-    const files = tokenFiles();
-    const mine = files.filter((f) => f.name === tokenDigest(token));
-    assert.equal(mine.length, 1);
-    const { workflow, ...kept } = JSON.parse(mine[0].text) as { workflow: string };
-    assert.match(workflow, /^wf-/);
-    assert.deepEqual(kept, {
+  s.test('the store keeps only the row its digest names, never the token in the clear', () => {
+    const kept = readToken(ROOT, token);
+    assert.ok(kept !== null, 'the row its digest names');
+    const { workflow, ...rest } = kept;
+    assert.match(workflow ?? '', /^wf-/);
+    assert.deepEqual(rest, {
       agent: 'implement',
       holds: 'step',
+      asks: false,
       factory: 'default',
       run: id,
       step: 'implement',
       attempt: 1,
       task: `${id}-implement`,
     });
-    assert.ok(
-      files.every((f) => !f.name.includes(token) && !f.text.includes(token)),
-      'no file holds the token itself',
-    );
+    assert.ok(!JSON.stringify(kept).includes(token), 'the row holds no byte of the token');
+    assert.notEqual(tokenDigest(token), token);
   });
   s.test('a request presenting it is the agent of its step, in its factory and run', async () => {
     const caller = await callerBy(token);
@@ -147,7 +138,7 @@ describe('a step is filed a session token, which names its agent while its try i
     assert.deepEqual(await callerBy(token), { kind: 'refused', reason: 'session-ended' });
   });
   s.test('a token whose record the store does not hold is refused unknown-token', async () => {
-    dropRecord(ROOT, `/registry/tokens/${tokenDigest(token)}`);
+    dropSessionToken(ROOT, token);
     assert.deepEqual(await callerBy(token), { kind: 'refused', reason: 'unknown-token' });
   });
 });

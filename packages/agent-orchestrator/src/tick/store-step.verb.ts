@@ -358,10 +358,7 @@ export const storeStep = Effect.fn('storeStep')(function* (
   const missing = yield* addsMissingNow(home).pipe(Effect.orElseSucceed(() => undefined));
   yield* withinEffect('act', ungrantedSwept(new Date())).pipe(Effect.orElseSucceed(() => 0));
   yield* withinEffect('act', auditSwept(new Date())).pipe(Effect.orElseSucceed(() => 0));
-  const ungranted = yield* ungrantedOf.pipe(
-    Effect.map((held) => held.map((one) => one.record)),
-    Effect.orElseSucceed(() => undefined),
-  );
+  const ungranted = yield* ungrantedOf.pipe(Effect.orElseSucceed(() => undefined));
   const judging = judgingOf();
   const standing = ws.stood ?? (yield* passStanding(runs, ws.standing));
   ws.stood = undefined;

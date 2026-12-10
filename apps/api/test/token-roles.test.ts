@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { keysUnder, plantRecord, retryAskKey, recordText, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
+import { plantRecord, ungrantedCount, retryAskKey, recordText, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
 import { RoleDoor, StoreRoot, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { appOver, beforeEachTest, eachTest, engineFor } from './placed.ts';
 
@@ -81,7 +81,7 @@ const CARDS = '/api/namespaces/default/cards';
 const file = (headers: Record<string, string>) =>
   app().request(CARDS, { method: 'POST', headers, body: JSON.stringify({ body: 'a note on tides' }) });
 const reasonOf = async (res: Response) => ((await res.json()) as { reason?: string }).reason;
-const recorded = () => keysUnder(root, '/registry/ungranted/').length;
+const recorded = () => ungrantedCount(root);
 
 test('in a factory at record, a token holding view is answered a read and refused a write its roles do not grant, and nothing is recorded', async () => {
   const read = await app().request('/api/namespaces/default/runs', { headers: VIEWER });

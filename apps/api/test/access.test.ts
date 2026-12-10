@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { keysUnder, plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
+import { plantRecord, ungrantedCount, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
 import { RoleDoor, StoreRoot, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { appOver, beforeEachTest, eachTest, engineFor } from './placed.ts';
 
@@ -69,7 +69,7 @@ const session = Effect.runSync(
 const AS_SESSION = { ...BOARD, authorization: `Bearer ${session}` };
 
 const request = (url: string, headers: Record<string, string>, init: RequestInit = {}) => app().request(url, { headers, ...init });
-const recorded = () => keysUnder(root, '/registry/ungranted/').length;
+const recorded = () => ungrantedCount(root);
 
 const ACCESS = '/api/factories/default/access';
 const put = (headers: Record<string, string>, mode: string, query = '') =>

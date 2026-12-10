@@ -288,22 +288,50 @@ export function storeTakenUp() {
   inApi('t.kindsTakenUp(root);');
 }
 
-/**
- * The keys under `prefix` in the seeded store: what a page reads the records it added by, to take them back.
- * @param prefix The keys' prefix, `/registry/persontokens/` say.
- */
-export function storedKeys(prefix: string) {
-  return JSON.parse(inApi('return JSON.stringify(t.keysUnder(root, input));', prefix)) as string[];
+/** The names of the standing tokens the seeded store keeps: what a page reads the tokens it added by, to take them back. */
+export function storedStandingTokenNames() {
+  return JSON.parse(inApi('return JSON.stringify(t.standingTokenNames(root));')) as string[];
 }
 
 /**
- * `text` planted at `key` of the store `root`, over what is there: a record a page writes as no verb would, and takes back by its key.
- * @param root The store's root folder.
- * @param key The record's key.
- * @param text What it holds.
+ * The standing token `name` taken out of the seeded store, there or not.
+ * @param name The token's name.
  */
-export function storeRecordAt(root: string, key: string, text: string) {
-  inApi('t.plantRecord(input.root, input.key, input.text);', { root, key, text });
+export function dropStoredStandingToken(name: string) {
+  inApi('t.dropStandingToken(root, input);', name);
+}
+
+/** Every call no role granted taken out of the seeded store. */
+export function dropStoredUngranted() {
+  inApi('t.dropUngranted(root);');
+}
+
+/**
+ * The session token `token` taken out of the seeded store, there or not.
+ * @param token The token, as it is presented.
+ */
+export function dropStoredSessionToken(token: string) {
+  inApi('t.dropSessionToken(root, input);', token);
+}
+
+/**
+ * A standing token planted in the store `root`, as its row.
+ * @param root The store's root folder.
+ * @param token The token, as it is presented.
+ * @param record Its name, user, who minted it and its times.
+ */
+export function storeStandingTokenAt(root: string, token: string, record: object) {
+  inApi('t.plantStandingToken(input.root, input.token, input.record);', { root, token, record });
+}
+
+/**
+ * A session token planted in the store `root`, as its row.
+ * @param root The store's root folder.
+ * @param token The token, as it is presented.
+ * @param record What it vouches for.
+ */
+export function storeSessionTokenAt(root: string, token: string, record: object) {
+  inApi('t.plantSessionToken(input.root, input.token, input.record);', { root, token, record });
 }
 
 /** A marker a person keeps beside a run (`plantMarker`, the orchestrator's testing entry). */
@@ -603,19 +631,19 @@ export function takeBackFrozenSince(before: ReadonlySet<string>) {
 /** The store's folders a link's claim and a pairing write: each file added is taken back, and a folder that was not there removed. */
 const WRITTEN = ['pairings', 'links'] as const;
 
-/** The keys of the standing tokens a link's claim and a pairing mint, under which each record added is taken back. */
-const MINTED = '/registry/persontokens/';
+/** The name the standing tokens a link's claim and a pairing mint are held under in `heldIn`, each added one taken back by its name. */
+const MINTED = 'standing tokens';
 
 /** What each of WRITTEN holds now, by folder. */
 export const heldIn = () =>
   new Map([
     ...WRITTEN.map((dir) => [dir, new Set(fs.existsSync(path.join(store!, dir)) ? fs.readdirSync(path.join(store!, dir)) : [])] as const),
-    [MINTED, new Set(storedKeys(MINTED))] as const,
+    [MINTED, new Set(storedStandingTokenNames())] as const,
   ]) satisfies Map<string, Set<string>>;
 
 /** Each file added under WRITTEN since `before` removed, and each folder that did not exist then. */
 export function takeBack(before: Map<string, Set<string>>) {
-  for (const key of storedKeys(MINTED)) if (!before.get(MINTED)?.has(key)) dropStoredKey(key);
+  for (const name of storedStandingTokenNames()) if (!before.get(MINTED)?.has(name)) dropStoredStandingToken(name);
   for (const [dir, files] of before) {
     if (dir === MINTED) continue;
     const full = path.join(store!, dir);

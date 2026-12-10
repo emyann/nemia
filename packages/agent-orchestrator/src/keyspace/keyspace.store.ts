@@ -14,8 +14,8 @@
  * live record points to is never deleted (`KeyRefused`, `dangling` and `referenced`, naming the key at fault in `pointer`).
  *
  * Beside Kine's table the file holds the tables of the kinds that have moved out of it (`tables.store.ts`: `files`, `proposals`, `runs`,
- * `card_claims`, `run_forgetting`, `cards`, `card_tries`, `subscriptions`, `deliveries` and `catalogs`, with `proposal_objects` and
- * `card_files` hanging from them, each row
+ * `card_claims`, `run_forgetting`, `cards`, `card_tries`, `subscriptions`, `deliveries`, `catalogs`, `roles`, `cluster_roles`,
+ * `role_bindings` and `cluster_role_bindings`, with `proposal_objects`, `card_files` and `binding_subjects` hanging from them, each row
  * written by one shared write in the transaction of the keyspace), on the one revision counter of the store (`store_revision`: the head,
  * which every write of both layouts moves, and the revision compacted up to). A write of a table adds a row to the change log
  * (`changes`), which a watch of the kind replays beside Kine's rows; the revision a kind moved at is in `kind_moves`, and a watch from
@@ -36,6 +36,7 @@ import { SqliteClient, SqliteMigrator } from '@effect/sql-sqlite-node';
 import { Context, Data, Duration, Effect, Layer, Scope, Semaphore } from 'effect';
 import { SqlClient, SqlError } from 'effect/sql';
 import { Invalid } from '../refusal/refusal.ts';
+import { ACCESS_MIGRATION } from './access-tables.store.ts';
 import {
   docRecordAt,
   docRecordsOf,
@@ -224,6 +225,7 @@ export const KEYSPACE_MIGRATIONS = {
   '0008_runs': RUNS_MIGRATION,
   '0009_tries': TRIES_MIGRATION,
   '0010_cards': CARDS_MIGRATION,
+  '0011_access': ACCESS_MIGRATION,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

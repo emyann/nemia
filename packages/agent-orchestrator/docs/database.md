@@ -18,6 +18,7 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 8 | `runs` |
 | 9 | `tries` |
 | 10 | `cards` |
+| 11 | `access` |
 
 ## access
 
@@ -67,6 +68,29 @@ The writes the api took, one row for each, by the day it took them and who made 
 | --- | --- | --- | --- |
 | `audit_events_day_index` | `day` | no |  |
 | `audit_events_username_index` | `username`, `day` | no |  |
+
+## binding_subjects
+
+Who each role binding names, one row for each subject of each binding, found by the subject.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `binding_kind` | TEXT | no |  | primary key (1) |
+| `namespace` | TEXT | no |  | primary key (2) |
+| `binding` | TEXT | no |  | primary key (3) |
+| `ord` | INTEGER | no |  | primary key (4) |
+| `subject_kind` | TEXT | no |  |  |
+| `subject_name` | TEXT | no |  |  |
+| `subject_namespace` | TEXT | yes |  |  |
+| `subject_workflow` | TEXT | yes |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `binding_subjects_subject_index` | `subject_kind`, `subject_name`, `binding_kind` | no |  |
 
 ## card_claims
 
@@ -190,6 +214,38 @@ The checks of each try, one row for each, with the task that ran it, how long it
 | `task` | TEXT | yes |  |  |
 | `ms` | INTEGER | yes |  |  |
 | `verdict` | TEXT | yes |  |  |
+
+## cluster_role_bindings
+
+The role bindings that hold across the store, one row for each, with the role it grants and its document.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `origin` | TEXT | no |  |  |
+| `role_kind` | TEXT | yes |  |  |
+| `role_name` | TEXT | yes |  |  |
+| `doc` | TEXT | no |  |  |
+
+## cluster_roles
+
+The roles that hold across the store, one row for each, with who wrote it and its document.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `origin` | TEXT | no |  |  |
+| `doc` | TEXT | no |  |  |
 
 ## conversions
 
@@ -425,6 +481,38 @@ The proposals, one row for each, with their phase, title and the files they use.
 | --- | --- | --- | --- |
 | `proposals_phase_index` | `namespace`, `phase` | no |  |
 
+## role_bindings
+
+The role bindings of each factory, one row for each, with the role it grants and its document.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `origin` | TEXT | no |  |  |
+| `role_kind` | TEXT | yes |  |  |
+| `role_name` | TEXT | yes |  |  |
+| `doc` | TEXT | no |  |  |
+
+## roles
+
+The roles of each factory, one row for each, with who wrote it and its document.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `origin` | TEXT | no |  |  |
+| `doc` | TEXT | no |  |  |
+
 ## run_asks
 
 The asks of each run, waiting and spent, one row for each, with the step they are about.
@@ -573,6 +661,53 @@ The MCP servers of each factory, one row for each factory.
 | `created_revision` | INTEGER | no |  |  |
 | `doc` | TEXT | no |  |  |
 
+## session_tokens
+
+The tokens of the sessions the store files, found by the digest of the token, never the token itself, and by the task.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `digest` | TEXT | no |  | primary key |
+| `task` | TEXT | no |  |  |
+| `run` | TEXT | yes |  |  |
+| `factory` | TEXT | yes |  |  |
+| `workflow` | TEXT | yes |  |  |
+| `step` | TEXT | yes |  |  |
+| `attempt` | INTEGER | no |  |  |
+| `agent` | TEXT | no |  |  |
+| `holds` | TEXT | no |  |  |
+| `asks` | INTEGER | no |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `session_tokens_task_index` | `task` | no |  |
+
+## standing_tokens
+
+The tokens a person minted, one row for each, found by the digest of the token, with its name and the user it signs in.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `digest` | TEXT | no |  | primary key |
+| `name` | TEXT | no |  |  |
+| `user` | TEXT | no |  |  |
+| `minted_by` | TEXT | no |  |  |
+| `created_at` | TEXT | no |  |  |
+| `expires_at` | TEXT | yes |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `sqlite_autoindex_standing_tokens_2` | `name` | yes |  |
+| `standing_tokens_user_index` | `user` | no |  |
+
 ## store_revision
 
 The store’s revision counter: its latest revision and the last revision whose old records were cleaned up.
@@ -644,3 +779,26 @@ The tries of each run, one row for each try of a step, with the task it filed an
 | Name | Columns | Unique | Condition |
 | --- | --- | --- | --- |
 | `tries_task_index` | `task` | no |  |
+
+## ungranted_calls
+
+The calls the api answered that no role granted, one row for each distinct call of a caller, kept once for a run or for a day.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `digest` | TEXT | no |  |  |
+| `run` | TEXT | yes |  |  |
+| `day` | TEXT | no |  |  |
+| `at` | TEXT | no |  |  |
+| `request_factory` | TEXT | yes |  |  |
+| `doc` | TEXT | no |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `ungranted_calls_day_index` | `day`, `digest` | yes | `run IS NULL` |
+| `ungranted_calls_factory_index` | `request_factory` | no |  |
+| `ungranted_calls_run_index` | `run`, `digest` | yes | `run IS NOT NULL` |

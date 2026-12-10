@@ -221,3 +221,13 @@ test('each source of the kinds that moved into tables is a table of the keyspace
     ['cards', 'card_tries', 'card_claims'],
   );
 });
+
+test('a binding written after the revision is sent from its table’s log, a factory’s in its namespace and a store-wide one in none', () => {
+  const [bound] = changesOf('RoleBinding', 4, [
+    { table: 'role_bindings', namespace: 'acme', name: 'b', revision: 6, createRevision: 6, deleted: false, was: null },
+  ]);
+  assert.deepEqual([bound?.namespace, bound?.name, bound?.change, bound?.revision], ['acme', 'b', 'ADDED', 6]);
+  const [wide] = changesOf('ClusterRoleBinding', 4, [change('cluster_role_bindings', 'sdlc', 7, 1)]);
+  assert.deepEqual([wide?.namespace, wide?.name, wide?.change], [null, 'sdlc', 'MODIFIED']);
+  assert.deepEqual(changesOf('RoleBinding', 4, [change('cluster_role_bindings', 'sdlc', 7, 1)]), [], 'a cluster binding is no RoleBinding');
+});

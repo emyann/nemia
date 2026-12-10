@@ -726,7 +726,7 @@ export const workspaceFor = Effect.fn('workspaceFor')(function* (
     notes: [
       ...followed,
       ...made.notes,
-      ...(again ? reinstalledNotes(run.repo, again) : [...keptNotes(run.repo, kept), ...depsNotes(deps)]),
+      ...(again?.act === 'reprovision' ? reinstalledNotes(run.repo, again) : [...keptNotes(run.repo, kept), ...depsNotes(deps)]),
     ],
   });
 });

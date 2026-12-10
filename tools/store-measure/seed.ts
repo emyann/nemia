@@ -7,7 +7,7 @@
  * It writes through the product's own doors, never by hand: the factory through the Factory door, each run's record through the Run door
  * (so the model's `Run` decodes every record), each task's journal through the runtime's own writer (`Journal.filesOps`, so the feed is
  * the runtime's), and after each batch the daemon's pass runs once over the store (`passOf`), which writes the statuses as a
- * daemon that has run on the store leaves them, a finished run's open mark is closed where its stamp is still the one read, as
+ * daemon that has run on the store leaves them, a finished run's open flag is closed where its stamp is still the one read, as
  * the daemon closes it (a finished run holds none, so a start reads none of them), and `statsRecorded` records the batch's finished
  * runs as the daemon's sweep does (`/registry/runstats/`; `seed.json`'s `statsRecords` counts them), so every read and start measured
  * after it finds the records a daemon leaves. A finished run is a build run's shape: four
@@ -264,7 +264,7 @@ async function factoryMade(orch: typeof import('agent-orchestrator'), wf: string
 }
 
 /**
- * Closes the open mark of the finished run `id` through the Run door, where its stamp is the one read, as the daemon does.
+ * Closes the open flag of the finished run `id` through the Run door, where its stamp is the one read, as the daemon does.
  * @param orch The orchestrator's entry.
  * @param rootLayer The layer that gives the store's root.
  * @param id The finished run.

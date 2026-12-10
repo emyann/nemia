@@ -1,5 +1,5 @@
 /**
- * What a start of the run controller reads of the store, counted at the Run door: with finished runs whose open marks are closed beside
+ * What a start of the run controller reads of the store, counted at the Run door: with finished runs whose open flags are closed beside
  * one open run, the start (`opened()`, then the first reconcile round and the step across runs) reads no run of the finished ones by
  * its id and lists none (`list`, `stamps`, `ids`), and reads the open run. A planted listing read shows the count sees one.
  *
@@ -26,7 +26,7 @@ import { cardList } from '../src/object/card.verb.ts';
 import { runList } from '../src/run-list/run-list.verb.ts';
 import { readinessOf } from '../src/needs/readiness.verb.ts';
 import { diskOnce } from '../src/disk/disk.verb.ts';
-import { statusSnapshot } from '../src/run-status/status-cache.verb.ts';
+import { runStatusesHeld } from '../src/run-status/run-status.store.ts';
 import { runStatusesPassed } from '../src/run-status/run-status.verb.ts';
 import { howOf } from '../src/summary/how.verb.ts';
 import { plantCard } from '../testing.ts';
@@ -57,7 +57,7 @@ const QUIET = { tasks: 0, actions: 0, running: {}, views: [] as unknown[], refus
 const KEY_ONLY: ReadonlySet<string> = new Set(['stamps', 'ids', 'claims']);
 
 /**
- * The other calls that name no run: the controller's `opened` and `settle` (open marks, which finished runs have closed), and
+ * The other calls that name no run: the controller's `opened` and `settle` (open flags, which finished runs have closed), and
  * `fromCards`, which finds by their claims the runs of the cards another card waits on, and no others.
  */
 const BOUNDED: ReadonlySet<string> = new Set(['opened', 'settle', 'fromCards']);
@@ -196,7 +196,7 @@ test(
           ),
         );
         yield* Effect.promise(() => until(t, () => passes >= 1 && clock.asked.includes(250), 'the first pass done', { bell: clock.bell }));
-        const recorded = new Map([...(yield* statusSnapshot()).entries].map(([id, entry]) => [id, entry.row.phase]));
+        const recorded = new Map([...(yield* runStatusesHeld()).entries()].map(([id, held]) => [id, held.record.status.phase]));
         const read = Effect.gen(function* () {
           yield* readinessOf();
           yield* diskOnce([], { said: new Set(), tallies: new Map() });

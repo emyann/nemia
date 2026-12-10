@@ -13,7 +13,6 @@ import type { EarlierTry, RetryAsk } from '../retry/index.ts';
 import type { MergeOf, RoundAsk } from '../status/status.ts';
 import type { Pin } from '../revisions/revisions.ts';
 import type { Labels } from '../labels/labels.ts';
-import type { RunMarker } from '../runs/run-keys.ts';
 import type { Actor, CardAct, PlaceKind, StepStatusWord } from 'objects';
 import type { EndedForGood, HonoursAsks } from '../../contracts/honours-asks.contract.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
@@ -673,28 +672,29 @@ export type RunStore = {
      */
     readonly settle: (run: Run, spent: Spent) => boolean;
     /**
-     * Each run's stamp: a text that changes whenever anything a pass reads of the run changes — its record, a person's file, an ask — and
-     * that the open mark is closed against. Taken before the pass reads the records, so a change between the two is never missed; a pass
-     * reads no record whose stamp holds.
+     * Each run's stamp: the revision of its row's `stamp_revision`, which moves whenever anything a pass reads of the run changes — its
+     * record, a person's marker, an ask, a word said, a claim it holds on a run it started — and that `close` is judged against, never with
+     * the observed status the run controller writes. Taken before the pass reads the records, so a change between the two is never
+     * missed; a pass reads no record whose stamp holds.
      */
     readonly stamps: () => Map<string, string>;
     /**
-     * The id of every run with an open mark, sorted: a run not finished, or finished and not yet closed by the run controller
-     * (`close`). Every write that names a run puts its mark back, so a run closed comes back by any write that names it. A store
-     * written before the marks existed has each run marked, once, the first time this is read.
+     * The id of every run whose row is open, sorted: a run not finished, or finished and not yet closed by the run controller
+     * (`close`). Every write of a run's row that moves its stamp opens it again, so a run closed comes back by any write a pass would
+     * read, from any process.
      */
     readonly opened: () => string[];
     /**
-     * Closes the run's open mark, only while its stamp is `stamp` (the one `stamps` or `stamp` read): true where the mark is closed,
-     * false where a write named the run since and the mark stands.
+     * Closes the run's row, only while its stamp is `stamp` (the one `stamps` or `stamp` read): true where it is closed, false where a
+     * write moved the stamp since and the row stands open.
      */
     readonly close: (id: string, stamp: string) => boolean;
     /**
-     * One run's stamp, as `stamps` holds it; undefined for a run the store holds nothing of. With `leaving`, the stamp of what remains
-     * where
-     * a write of each marker in it is left out: a marker a reader takes no input of, so its write moves no stamp of that reader's.
+     * One run's stamp, as `stamps` holds it; undefined for a run the store holds nothing of. With `facts`, the stamp of the run's
+     * facts: the
+     * same inputs less a person's marks (a label, a prune, an assignee put or ended), which a stats record is written under.
      */
-    readonly stamp: (id: string, options?: { readonly leaving?: ReadonlySet<RunMarker> }) => string | undefined;
+    readonly stamp: (id: string, options?: { readonly facts?: true }) => string | undefined;
     /**
      * The run each of `cards` was started from, by the claim it holds (`/registry/claims/<card>`), as `find` reads it: none for a card
      * no run stands for. What the inbox reads where a card's run has finished and left the daemon's working set.

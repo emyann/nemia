@@ -30,7 +30,7 @@ export type UnjudgedWhy = { why: string; by: 'journal' | 'folder' };
 export type WorkingSet = {
   /** Each open run's record, as last read, by id. */
   readonly runs: Map<string, Run>;
-  /** The stamp each run's record was read at, by id: what closes its open mark only while it holds. */
+  /** The stamp each run's record was read at, by id: what closes its open flag only while it holds. */
   readonly stamps: Map<string, string>;
   /** What the last reconcile judged of each open run, by id. */
   readonly advanced: Map<string, Advanced>;

@@ -224,7 +224,7 @@ describe("a person's words to a working session: the package's `sayRun` hands th
       const summary = (await listedOf(app(), R)).status;
       assert.equal(summary.steps.find((s) => s.name === 'implement')!.note, 'said to 1×', 'and on the list');
       const { said: _now, ...stored } = written();
-      const recorded = (key: string) => key.startsWith('/registry/runstatus/') || key === '/registry/openrunsbuilt';
+      const recorded = (key: string) => key.startsWith('/registry/runstatus/');
       const unrecorded = { ...stored, records: Object.fromEntries(Object.entries(stored.records).filter(([key]) => !recorded(key))) };
       assert.deepEqual(
         unrecorded,

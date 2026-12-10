@@ -7,13 +7,15 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { scratch } from 'test-kit/scratch';
 import { RUN_MARK_EVENTS, RUN_MARKS, runMarkMove, runMarkOf, type RunMark, type RunMarkEvent } from './run-marks.ts';
-import { markerKeys, plantMarker, runsNow } from '../../testing.ts';
+import { markerKeys, plantMarker, runsNow, writeRun } from '../../testing.ts';
+import { aRun } from '../../test/run-walks.ts';
 
 const ID = 'a-run-m4rk';
 
 /** A store whose run `ID` carries the marks of `mark`, each record planted as its writer leaves it. */
 function arranged(mark: RunMark) {
   const home = scratch('wf-marks-walk-');
+  writeRun(home, aRun(ID));
   if (mark.includes('called-off')) plantMarker(home, ID, 'cancelled', '2026-11-14T00:00:00.000Z');
   if (mark.includes('pruned')) plantMarker(home, ID, 'pruned', JSON.stringify({ at: '2026-11-14T00:00:01.000Z', worktrees: [] }));
   if (mark.includes('held')) plantMarker(home, ID, 'hold', JSON.stringify({ at: '2026-11-14T00:00:02.000Z', until: [] }));

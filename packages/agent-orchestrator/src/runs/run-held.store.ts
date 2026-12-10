@@ -14,9 +14,9 @@ const metadataIn = Schema.decodeUnknownOption(
 );
 
 /**
- * The namespace and labels of the run as its status record's value held them, or null where the value is no record that reads: what a
+ * The namespace and labels of the run as its row's status held them, or null where the value is no record that reads: what a
  * watch resumed from a revision asks of a run removed since, to know whether the watcher held it.
- * @param value The value of the run's status record (`/registry/runstatus/<id>`) as of the revision asked.
+ * @param value The value of the run's status as of the revision asked.
  */
 export const runHeld = (value: string) => {
   const record = metadataIn(value);

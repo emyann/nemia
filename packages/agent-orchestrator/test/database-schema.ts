@@ -39,6 +39,7 @@ const DOC_FROM_ROOT = 'packages/agent-orchestrator/docs/database.md';
 
 /** What each table holds, in one plain sentence: a table the migrations leave has one here, and a table they no longer leave has none. */
 export const TABLE_ABOUT: Record<string, string> = {
+  card_claims: 'The inbox cards a run has claimed, one row for each card, with the run that holds the claim and whether it was released.',
   access: 'The factories’ access modes, one row for each, which only a person writes.',
   applied: 'What the factory controller last observed of each factory, one row for each.',
   conversions: 'Marks that say a one-time conversion of the store is done, one row for each.',
@@ -52,8 +53,14 @@ export const TABLE_ABOUT: Record<string, string> = {
   kind_moves: 'For each kind of record stored in its own table, the revision at which it moved there.',
   kine: 'The first table of the store: a row for each version of a record, found by its key.',
   kine_pointers: 'The records that point at other records, so that a record still in use is never deleted.',
+  labels: 'The labels of the rows of the tables that select by label, one row for each label of each row.',
   proposal_objects: 'The objects a proposal adds, changes or removes, in order, on each side of it.',
   proposals: 'The proposals, one row for each, with their phase, title and the files they use.',
+  run_asks: 'The asks of each run, waiting and spent, one row for each, with the step they are about.',
+  run_children: 'The runs a run started from a node of its own, one row for each, with the node and the run it started.',
+  run_forgetting: 'The runs that are being forgotten, one row for each, so that a forget cut short is finished at the next open.',
+  run_said: 'The words said to each run, in order, one row for each.',
+  runs: 'The runs, one row for each: its record, the columns a list reads, its markers, its status and the revisions that tell a pass the run moved.',
   store_revision: 'The store’s revision counter: its latest revision and the last revision whose old records were cleaned up.',
   sweeps: 'When the store last swept its old records, and the revision it swept up to.',
 };

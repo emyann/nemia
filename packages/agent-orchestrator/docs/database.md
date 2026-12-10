@@ -15,6 +15,7 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 5 | `files` |
 | 6 | `proposals` |
 | 7 | `factories` |
+| 8 | `runs` |
 
 ## access
 
@@ -42,6 +43,22 @@ What the factory controller last observed of each factory, one row for each.
 | `name` | TEXT | no |  | primary key (2) |
 | `revision` | INTEGER | no |  |  |
 | `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## card_claims
+
+The inbox cards a run has claimed, one row for each card, with the run that holds the claim and whether it was released.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `run` | TEXT | no |  |  |
+| `released` | INTEGER | no |  |  |
 | `doc` | TEXT | no |  |  |
 
 ## changes
@@ -207,6 +224,26 @@ The records that point at other records, so that a record still in use is never 
 | --- | --- | --- | --- |
 | `kine_pointers_target_index` | `target` | no |  |
 
+## labels
+
+The labels of the rows of the tables that select by label, one row for each label of each row.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `kind` | TEXT | no |  | primary key (1) |
+| `namespace` | TEXT | no |  | primary key (2) |
+| `name` | TEXT | no |  | primary key (3) |
+| `key` | TEXT | no |  | primary key (4) |
+| `value` | TEXT | no |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `labels_selector_index` | `kind`, `key`, `value` | no |  |
+
 ## proposal_objects
 
 The objects a proposal adds, changes or removes, in order, on each side of it.
@@ -264,6 +301,115 @@ The proposals, one row for each, with their phase, title and the files they use.
 | Name | Columns | Unique | Condition |
 | --- | --- | --- | --- |
 | `proposals_phase_index` | `namespace`, `phase` | no |  |
+
+## run_asks
+
+The asks of each run, waiting and spent, one row for each, with the step they are about.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `run` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (3) |
+| `spent` | INTEGER | no |  | primary key (2) |
+| `of` | TEXT | yes |  |  |
+| `step` | TEXT | yes |  |  |
+| `n` | INTEGER | yes |  |  |
+| `at` | TEXT | yes |  |  |
+| `doc` | TEXT | no |  |  |
+
+## run_children
+
+The runs a run started from a node of its own, one row for each, with the node and the run it started.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `parent` | TEXT | no |  | primary key (1) |
+| `node` | TEXT | no |  | primary key (2) |
+| `part` | TEXT | no |  | primary key (3) |
+| `child` | TEXT | no |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `run_children_child_index` | `child` | no |  |
+
+## run_forgetting
+
+The runs that are being forgotten, one row for each, so that a forget cut short is finished at the next open.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## run_said
+
+The words said to each run, in order, one row for each.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `run` | TEXT | no |  | primary key (1) |
+| `n` | INTEGER | no |  | primary key (2) |
+| `text` | TEXT | no |  |  |
+
+## runs
+
+The runs, one row for each: its record, the columns a list reads, its markers, its status and the revisions that tell a pass the run moved.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+| `factory` | TEXT | yes |  |  |
+| `run_namespace` | TEXT | no |  |  |
+| `card` | TEXT | yes |  |  |
+| `parent` | TEXT | yes |  |  |
+| `created_at` | TEXT | yes |  |  |
+| `cancelled` | TEXT | yes |  |  |
+| `pruned` | TEXT | yes |  |  |
+| `hold` | TEXT | yes |  |  |
+| `unheld` | TEXT | yes |  |  |
+| `assignee` | TEXT | yes |  |  |
+| `unassigned` | TEXT | yes |  |  |
+| `refresh` | TEXT | yes |  |  |
+| `released` | TEXT | yes |  |  |
+| `labels` | TEXT | yes |  |  |
+| `stamp_revision` | INTEGER | no |  |  |
+| `facts_revision` | INTEGER | no |  |  |
+| `open` | INTEGER | no |  |  |
+| `status` | TEXT | yes |  |  |
+| `fingerprint` | TEXT | yes |  |  |
+| `state` | TEXT | yes |  |  |
+| `outcome` | TEXT | yes |  |  |
+| `finished_ms` | INTEGER | yes |  |  |
+| `phase` | TEXT | yes |  |  |
+| `unjudged` | INTEGER | yes |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `runs_card_index` | `card` | no |  |
+| `runs_namespace_index` | `run_namespace`, `name` | no |  |
+| `runs_open` | `name` | no | `open = 1` |
+| `runs_state_index` | `state`, `name` | no |  |
 
 ## servers
 

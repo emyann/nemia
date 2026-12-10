@@ -300,13 +300,6 @@ const DAEMON_ROWS: [string, (m: WarmMeasure) => string][] = [
   ['used heap p50, peak, MB', (m) => (m.daemon ? `${one(m.daemon.resident.heapMb.p50)}, ${one(m.daemon.resident.heapMb.peak)}` : '—')],
   ['samples (blind ms)', (m) => (m.daemon ? `${m.daemon.samples.count} (${one(m.daemon.samples.blindMs)})` : '—')],
   [
-    'status cache fill: ms, disk reads, heap added MB, resident peak MB',
-    (m) =>
-      m.daemon?.filled
-        ? `${one(m.daemon.filled.ms)}, ${readsIn(m.daemon.filled.reads)}, ${one(m.daemon.filled.heapMb)}, ${one(m.daemon.filled.maxRssMb)}`
-        : '—',
-  ],
-  [
     'frozen conversion: ms, disk reads',
     (m) => (m.daemon?.converted ? `${one(m.daemon.converted.ms)}, ${readsIn(m.daemon.converted.reads)}` : '—'),
   ],

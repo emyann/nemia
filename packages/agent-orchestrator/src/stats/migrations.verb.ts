@@ -13,7 +13,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
 import { EngineService } from '../runtime-client.ts';
 import { viewedOnce } from '../views/views.verb.ts';
-import { formerFactsStamp, migrationsDue, RUN_STATS_VERSION, STATS_LEAVING } from './run-stats.ts';
+import { formerFactsStamp, migrationsDue, RUN_STATS_VERSION } from './run-stats.ts';
 import { formerIn, runStatsHeldOf, runStatsIds, runStatsWritten, type FormerStats } from './run-stats.store.ts';
 import type { RunStatsRecord } from './run-stats.ts';
 import { statsRecordOf } from './recording.verb.ts';
@@ -57,7 +57,7 @@ export const RUN_STATS_MIGRATIONS = {
 /** The run `id` read again from its journals, as the recording reads it: its record at the current shape, null where it gives none now. */
 const rerecorded = Effect.fnUntraced(function* (id: string) {
   const door = (yield* RunDoor).runs;
-  const stamp = yield* door.stamp(RunId.read(id), { leaving: STATS_LEAVING });
+  const stamp = yield* door.stamp(RunId.read(id), { facts: true });
   if (stamp === undefined) return null;
   const over = (yield* runStatusesHeld([id])).get(id)?.record.status.state === 'finished';
   return yield* statsRecordOf(viewedOnce(yield* EngineService), id, over, stamp);

@@ -2,7 +2,7 @@
  * Whether a run leaves the run controller's working set after its reconcile (agent-orchestrator, src/tick/working-set.verb.ts,
  * `leavesWorkingSet`): the runs the daemon holds in memory, reconciles on its backstop and hands the step across runs. A run leaves once
  * it is finished and nothing more is owed of it: its observed status written, its stats recorded, its worktrees freed (or kept by the
- * store's setting) and its last words said on the feed. Its open mark is then closed, so a start reads it no more, and it comes back only
+ * store's setting) and its last words said on the feed. Its row is then closed, so a start reads it no more, and it comes back only
  * by a write that names it (`run-of-key.contract.ts`).
  *
  * Each "settled" fact is true where it is owed nothing: stats where the run's facts are not final, worktrees where the store keeps them
@@ -15,7 +15,7 @@ import { type Implementation, spec } from '@emyann/tsverify';
 export type Leaving = {
   /** The run has ended: succeeded, failed or cancelled, with no task of it in flight and nothing due. */
   readonly finished: boolean;
-  /** Its observed status (`/registry/runstatus/<id>`) is written as finished. */
+  /** Its observed status (the status columns of its row) is written as finished. */
   readonly statusSettled: boolean;
   /** Its stats record is written, or none is owed. */
   readonly statsSettled: boolean;

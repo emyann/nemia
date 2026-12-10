@@ -7,7 +7,7 @@
  * On a store of its own at `ROOT`, given as `ENV`.
  */
 import { emptyRuns, plantRecord, recordText, runKey, runRecord } from '../../testing.ts';
-import { beforeEach, test, vi } from 'vitest';
+import { beforeEach, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,7 +25,6 @@ import { keyspaceHead } from '../list-watch/kind-watch.store.ts';
 import { runList } from '../run-list/run-list.verb.ts';
 import { runStatusesPassed } from '../run-status/run-status.verb.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
-import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 
 const ROOT = scratch('wf-run-status-pass-');
 const ENV: Record<string, string | undefined> = {
@@ -158,7 +157,7 @@ const finishedRun = async () => {
 const passOver = (memo: InformerMemo, rest: ReturnType<typeof freshWorkingSet>) =>
   runWith(e(), tickRun({ repo: ROOT, workingSet: rest, verifyRest: false }).pipe(Effect.provideService(Informer, memo)));
 
-test('a finished run is written once: the passes after read, build and write nothing of it, and what moves it brings it back', async () => {
+test('a finished run is written once: the passes after build and write nothing of it, and what moves it brings it back', async () => {
   const done = [await finishedRun(), await finishedRun(), await finishedRun()];
   const open = await atWork();
   const memo = informerMemo();
@@ -168,27 +167,15 @@ test('a finished run is written once: the passes after read, build and write not
   assert.equal(held.get(done[0].id)?.record.status.state, 'finished');
   assert.equal(held.get(open.id)?.record.status.state, 'inFlight');
   await passOver(memo, rest);
-  const keyspace = await runPlaced(keyspaceAt(keyspaceFile(ROOT)));
-  const get = vi.spyOn(keyspace, 'get');
-  const txn = vi.spyOn(keyspace, 'txn');
   const head = await runPlaced(keyspaceHead());
   await passOver(memo, rest);
-  const readOf = (id: string) => get.mock.calls.filter(([key]) => key.endsWith(id)).length;
-  for (const run of done) assert.equal(readOf(run.id), 0, "a finished run's status is not read");
-  assert.equal(txn.mock.calls.length, 0, 'nothing is written');
-  assert.equal(await runPlaced(keyspaceHead()), head);
-  get.mockRestore();
-  txn.mockRestore();
+  assert.equal(await runPlaced(keyspaceHead()), head, 'nothing is written');
+  const neighbour = memo.runs.get(done[1].id);
+  assert.ok(neighbour !== undefined, 'the informer holds a finished neighbour');
   dropInformed(memo, done[0].id);
+  assert.equal(memo.runs.has(done[0].id), false);
   plantRecord(ROOT, runKey(done[0].id), recordText(ROOT, runKey(done[0].id)) ?? '');
-  const again = vi.spyOn(keyspace, 'get');
   await passOver(memo, rest);
-  const statusReads = (id: string) => again.mock.calls.filter(([key]) => key.startsWith('/registry/runstatus/') && key.endsWith(id)).length;
-  assert.equal(
-    statusReads(done[0].id),
-    1,
-    'a run a write names comes back, is judged again and observed again, its status read once to compare',
-  );
-  assert.equal(statusReads(done[1].id), 0, 'its neighbours stay out of the working set');
-  again.mockRestore();
+  assert.ok(memo.runs.has(done[0].id), 'a run a write names comes back, is judged again and observed again');
+  assert.equal(memo.runs.get(done[1].id), neighbour, 'its neighbours stay out of the working set');
 });

@@ -12,7 +12,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged } from './story.ts';
-import { rewriteRun, runRecord } from '../testing.ts';
+import { plantRecord, rewriteRun, runRecord } from '../testing.ts';
 import { startRun, runWith as runEngine } from '../src/runner.ts';
 import { engineOf, trustedFolder } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
@@ -74,8 +74,14 @@ async function oldRun(storeConverted = true) {
   const pass = (views: readonly { id: string; phase: string }[] = []) =>
     Effect.runPromise(converting(views as never).pipe(Effect.provide(StoreRoot.layer(ROOT))));
   const observed = async (status: string) =>
-    Effect.runPromise(
-      keyspace.write(runStatusKey(run.id), { verb: 'create', expected: null, value: JSON.stringify({ spec: {}, status: { status } }) }),
+    plantRecord(
+      ROOT,
+      runStatusKey(run.id),
+      JSON.stringify({
+        metadata: { name: run.id, namespace: 'default', creationTimestamp: '2026-10-14T09:30:00.000Z', labels: {} },
+        spec: {},
+        status: { status },
+      }),
     );
   return { id: run.id, hex, own, keyspace, pass, observed, record };
 }

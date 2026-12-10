@@ -1,7 +1,7 @@
 /**
  * The rules of a run's state in the board's list (`run-state.ts`): the state of each run the bell and the floor name, when a finished run
  * finished, its outcome, a run's wall time and the instant its clock is read at, and the factory kept. Pure: hand-built summaries, no
- * store. The order of the finished runs and their page are run-list.ts's (`finishedBefore`, `finishedPageOf`).
+ * store. The order of the finished runs and their page are the database's (`run-list.verb.ts`).
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

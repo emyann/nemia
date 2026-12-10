@@ -1,15 +1,16 @@
 /**
- * A card's claim in the keyspace (`/registry/claims/<card>`, `contracts/card-claim.contract.ts`): how its text reads, the release a card
- * node writes (`releasedClaim`) and the list of every claim (`claimsHeld`). The Run door's writes alone make or take over a claim
- * (`createdRun`, `records.store.ts`).
+ * A card's claim, a row of `card_claims` (`contracts/card-claim.contract.ts`): how a claim's text reads (what an import and the move
+ * read), the release a card node writes (`releasedClaim`) and the list of every claim (`claimsHeld`). The Run door's writes alone make or
+ * take over a claim (`createdRun`, `records.store.ts`).
  */
 import { Effect, Option, Schema } from 'effect';
 import type { RunStore } from '../record/record.ts';
 import type { RunId } from '../record/record.model.ts';
 import type { DoorOf } from '../door/door.store.ts';
 import type { CardClaim } from '../../contracts/card-claim.contract.ts';
-import { create, overwrite, racedOn, type Held, type Opened } from './marks.store.ts';
-import { claimKey, runKey } from './run-keys.ts';
+import { racedOn, type Held, type Opened } from './marks.store.ts';
+import type { KeyTxn } from '../keyspace/keyspace.store.ts';
+import type { RowReads } from './rows.store.ts';
 
 type Shape = DoorOf<RunStore, RunId>;
 
@@ -39,6 +40,40 @@ export const claimOf = (text: string) => {
  */
 export const cardIn = (text: string) => Option.getOrUndefined(fromCardIn(text))?.from.inbox;
 
+/** A claim as its row holds it. */
+type ClaimRow = { readonly run: string; readonly released: number };
+
+/**
+ * The claim on `card` as its row holds it, in `tx`, or undefined where none stands.
+ * @param tx The transaction.
+ * @param card The card's name.
+ */
+export const claimRowOf = (tx: RowReads, card: string) =>
+  Effect.map(tx.rows.all<ClaimRow>("SELECT run, released FROM card_claims WHERE namespace = '' AND name = ?", [card]), (rows) =>
+    rows[0] === undefined ? undefined : ({ run: rows[0].run, released: rows[0].released === 1 } satisfies CardClaim),
+  );
+
+/**
+ * The claim on `card` written, in `tx`: made where none stands, else written over.
+ * @param tx The transaction.
+ * @param card The card's name.
+ * @param claim The run it names and whether that run sent the card back.
+ * @param there Whether a row stands for the card.
+ */
+export const claimPut = (tx: KeyTxn, card: string, claim: CardClaim, there: boolean) =>
+  tx.put('card_claims', {
+    verb: there ? 'update' : 'create',
+    namespace: '',
+    name: card,
+    expected: null,
+    columns: {
+      run: claim.run,
+      released: claim.released ? 1 : 0,
+      doc: JSON.stringify(claim.released ? { run: claim.run, released: true } : { run: claim.run }),
+    },
+    files: [],
+  });
+
 /**
  * A card node's release of the claim its run `id` holds on the card the run was started from: written `released`, the run it names kept,
  * in one transaction, where the claim names the run unreleased or no claim stands at all (a store from before claims). False where the run
@@ -51,14 +86,14 @@ export function releasedClaim(open: Opened) {
       racedOn(
         ks.within((tx) =>
           Effect.gen(function* () {
-            const record = yield* tx.get(runKey(id));
-            const card = record === undefined ? undefined : cardIn(record.value);
+            const [row] = yield* tx.rows.all<{ readonly card: string | null }>("SELECT card FROM runs WHERE namespace = '' AND name = ?", [
+              id,
+            ]);
+            const card = row?.card ?? undefined;
             if (card === undefined) return false;
-            const held = yield* tx.get(claimKey(card));
-            const claim = held === undefined ? undefined : claimOf(held.value);
-            if (held !== undefined && (claim === undefined || claim.released || claim.run !== id)) return false;
-            const text = JSON.stringify({ run: id, released: true });
-            yield* tx.write(claimKey(card), held === undefined ? create(text) : overwrite(text));
+            const claim = yield* claimRowOf(tx, card);
+            if (claim !== undefined && (claim.released || claim.run !== id)) return false;
+            yield* claimPut(tx, card, { run: id, released: true }, claim !== undefined);
             return true;
           }),
         ),
@@ -77,10 +112,10 @@ export const claimsHeld = (held: Held) => {
       const ks = yield* held;
       const claims = new Map<string, CardClaim>();
       if (ks === undefined) return claims;
-      for (const record of (yield* ks.list(claimKey(''))).records) {
-        const claim = claimOf(record.value);
-        if (claim !== undefined) claims.set(record.key.slice(claimKey('').length), claim);
-      }
+      for (const row of yield* ks.rows.all<ClaimRow & { readonly name: string }>(
+        "SELECT name, run, released FROM card_claims WHERE namespace = '' ORDER BY name",
+      ))
+        claims.set(row.name, { run: row.run, released: row.released === 1 });
       return claims;
     });
   return method;

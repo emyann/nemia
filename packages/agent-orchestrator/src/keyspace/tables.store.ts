@@ -26,7 +26,10 @@ export type Cell = string | number | null;
 
 /**
  * A write of one row of a table: its verb, the row's place, the revision the writer read it at (null where it names none), the columns
- * a create or an update sets (a delete's are not read), and the names of the Files of its namespace the row names.
+ * a create or an update sets (a delete's are not read), the names of the Files of its namespace the row names, the columns a create or
+ * an update sets to the write's own revision (`revisionColumns`, where a row keeps the revision a part of it last moved at), and the key
+ * the write is announced under (`published`, where it is not the table's own key: a write of a part that must not wake what the row's
+ * key wakes).
  */
 export type TableWriteOf = {
   readonly verb: WriteVerb;
@@ -35,6 +38,8 @@ export type TableWriteOf = {
   readonly expected: number | null;
   readonly columns: Readonly<Record<string, Cell>>;
   readonly files: readonly string[];
+  readonly revisionColumns?: readonly string[];
+  readonly published?: string;
 };
 
 /** A row as a table write leaves it: its place and its revisions. */
@@ -121,16 +126,18 @@ export const tableWrite = (table: TableName, write: TableWriteOf, ceiling: numbe
         pointed.refused === 'dangling' ? `/registry/files/${write.namespace}/${dangling[0] ?? ''}` : (referrers[0] ?? null),
       );
     const w = decided.written;
-    const names = Object.keys(write.columns);
+    const moved = new Set(write.revisionColumns ?? []);
+    const names = [...Object.keys(write.columns).filter((n) => !moved.has(n)), ...moved];
+    const valueOf = (n: string) => (moved.has(n) ? w.revision : (write.columns[n] ?? null));
     if (write.verb === 'create')
       yield* sql.unsafe(
         `INSERT INTO ${table} (namespace, name, revision, created_revision${names.map((n) => `, ${n}`).join('')}) VALUES (?, ?, ?, ?${names.map(() => ', ?').join('')})`,
-        [write.namespace, write.name, w.revision, w.createRevision, ...names.map((n) => write.columns[n] ?? null)],
+        [write.namespace, write.name, w.revision, w.createRevision, ...names.map(valueOf)],
       );
     else if (write.verb === 'update')
       yield* sql.unsafe(`UPDATE ${table} SET revision = ?${names.map((n) => `, ${n} = ?`).join('')} WHERE namespace = ? AND name = ?`, [
         w.revision,
-        ...names.map((n) => write.columns[n] ?? null),
+        ...names.map(valueOf),
         write.namespace,
         write.name,
       ]);
@@ -196,3 +203,112 @@ export const docRecordsOf = (table: DocTable, under = '') =>
         : yield* sql.unsafe<DocRow>(DOC_RANGE_SQL(table), [under, pastPrefix(under)]);
     return rows.map((row) => docRecordOf(table, row));
   });
+
+/** The tables of a run's row, its asks, its words and its children. */
+const RUN_TABLES = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE runs
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	factory TEXT,
+	run_namespace TEXT NOT NULL,
+	card TEXT,
+	parent TEXT,
+	created_at TEXT,
+	cancelled TEXT,
+	pruned TEXT,
+	hold TEXT,
+	unheld TEXT,
+	assignee TEXT,
+	unassigned TEXT,
+	refresh TEXT,
+	released TEXT,
+	labels TEXT,
+	stamp_revision INTEGER NOT NULL,
+	facts_revision INTEGER NOT NULL,
+	open INTEGER NOT NULL,
+	status TEXT,
+	fingerprint TEXT,
+	state TEXT,
+	outcome TEXT,
+	finished_ms INTEGER,
+	phase TEXT,
+	unjudged INTEGER,
+	PRIMARY KEY (namespace, name)
+)`;
+  yield* sql`CREATE INDEX runs_state_index ON runs (state, name)`;
+  yield* sql`CREATE INDEX runs_card_index ON runs (card)`;
+  yield* sql`CREATE INDEX runs_namespace_index ON runs (run_namespace, name)`;
+  yield* sql`CREATE INDEX runs_open ON runs (name) WHERE open = 1`;
+  yield* sql`CREATE TABLE run_asks
+(
+	run TEXT NOT NULL,
+	name TEXT NOT NULL,
+	spent INTEGER NOT NULL,
+	of TEXT,
+	step TEXT,
+	n INTEGER,
+	at TEXT,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (run, spent, name)
+)`;
+  yield* sql`CREATE TABLE run_said
+(
+	run TEXT NOT NULL,
+	n INTEGER NOT NULL,
+	text TEXT NOT NULL,
+	PRIMARY KEY (run, n)
+)`;
+  yield* sql`CREATE TABLE run_children
+(
+	parent TEXT NOT NULL,
+	node TEXT NOT NULL,
+	part TEXT NOT NULL,
+	child TEXT NOT NULL,
+	PRIMARY KEY (parent, node, part)
+)`;
+  yield* sql`CREATE INDEX run_children_child_index ON run_children (child)`;
+});
+
+/** The migration `0008_runs`: the tables, and each kind recorded as moved at the store's head. */
+export const RUNS_MIGRATION = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* RUN_TABLES;
+  yield* sql`CREATE TABLE card_claims
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	run TEXT NOT NULL,
+	released INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`;
+  yield* sql`CREATE TABLE run_forgetting
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`;
+  yield* sql`CREATE TABLE labels
+(
+	kind TEXT NOT NULL,
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	key TEXT NOT NULL,
+	value TEXT NOT NULL,
+	PRIMARY KEY (kind, namespace, name, key)
+)`;
+  yield* sql`CREATE INDEX labels_selector_index ON labels (kind, key, value)`;
+  yield* sql`INSERT INTO kind_moves (kind, revision) VALUES ('runs', (SELECT head FROM store_revision))`;
+  yield* sql`INSERT INTO kind_moves (kind, revision) VALUES ('card_claims', (SELECT head FROM store_revision))`;
+  yield* sql`INSERT INTO kind_moves (kind, revision) VALUES ('run_forgetting', (SELECT head FROM store_revision))`;
+});

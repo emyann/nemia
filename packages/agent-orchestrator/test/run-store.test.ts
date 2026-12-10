@@ -76,7 +76,7 @@ const atRoot = <A, E>(program: Effect.Effect<A, E, StoreRoot>) => Effect.runSync
 
 for (const [name, body] of walksOn(RUN_WALKS, () => ({ door, root: ROOT, layer: 'keyspace' }))) test(name, body);
 
-test('a store written before the open marks has each run marked once, the first time the marks are read, and no run is lost', () => {
+test('a store written before the open flags has each run marked once, the first time the marks are read, and no run is lost', () => {
   const fresh = scratch('wf-open-marks-');
   const unmarked = doorFrom(RunDoor, runDoorKeyspace(fresh));
   const ids = ['r-unmarked-a', 'r-unmarked-b'];

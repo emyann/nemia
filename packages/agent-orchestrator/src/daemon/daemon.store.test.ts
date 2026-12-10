@@ -7,7 +7,7 @@
  * asks of it, so a test counts the passes and reads the file between them. A holder that is alive is a real process of the test's — a
  * sleeper — written with its own start from `/proc`, as `nemia up` writes its own; one that is gone is a child that has exited; and a pid
  * reused after a crash is the sleeper under a start that is not its own. Its store is at `ROOT`, given as `ENV`,
- * where `WF_VERIFY_REST=1` verifies the informer's answers and the open marks against the records, and a difference throws (`verifyRest`
+ * where `WF_VERIFY_REST=1` verifies the informer's answers and the open flags against the records, and a difference throws (`verifyRest`
  * in tick.verb.ts).
  */
 import { afterAll, beforeAll, describe, test, vi, type TestContext } from 'vitest';

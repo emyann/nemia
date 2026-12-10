@@ -571,7 +571,24 @@
       "term": "Run's row",
       "meaning": "the run's one row in the `runs` table, which holds the record (`doc`), the columns a list reads (status, state, outcome, labels, the person's markers), the two revisions `stamp_revision` (the highest revision of anything that names the run, which a pass compares to know a run moved) and `facts_revision` (the same without the status columns), and `open` (1 while the run is not finished, so a start reads the open runs alone). What hangs from it is in `run_asks`, `run_said` and `run_children`; a card's claim is in `card_claims`, the forgetting marker in `run_forgetting`, and a label of any kind in `labels` (`packages/agent-orchestrator/src/runs/rows.store.ts`).",
       "type": "Run",
-      "retired": []
+      "retired": [
+        {
+          "spelling": "open mark",
+          "card": "run-core: store a run once, in the run's tables",
+          "kept": [
+            {
+              "path": "packages/agent-orchestrator/src/runs/moved.store.ts",
+              "why": "names the old layout's open marks, the keys the move reads and deletes"
+            },
+            {
+              "path": "packages/agent-orchestrator/src/runs/moved.store.test.ts",
+              "why": "names the old layout's open marks its cases plant"
+            }
+          ]
+        },
+        { "spelling": "status cache", "card": "run-core: store a run once, in the run's tables" },
+        { "spelling": "stamp index", "card": "run-core: store a run once, in the run's tables" }
+      ]
     },
     {
       "term": "Observed record",

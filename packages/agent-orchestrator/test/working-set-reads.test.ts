@@ -1,5 +1,5 @@
 /**
- * What a start of the run controller reads of the store, counted at the Run door: with finished runs whose open marks are closed beside
+ * What a start of the run controller reads of the store, counted at the Run door: with finished runs whose open flags are closed beside
  * one open run, the start (`opened()`, then the first reconcile round and the step across runs) reads no run of the finished ones by
  * its id and lists none (`list`, `stamps`, `ids`), and reads the open run. A planted listing read shows the count sees one.
  *
@@ -57,7 +57,7 @@ const QUIET = { tasks: 0, actions: 0, running: {}, views: [] as unknown[], refus
 const KEY_ONLY: ReadonlySet<string> = new Set(['stamps', 'ids', 'claims']);
 
 /**
- * The other calls that name no run: the controller's `opened` and `settle` (open marks, which finished runs have closed), and
+ * The other calls that name no run: the controller's `opened` and `settle` (open flags, which finished runs have closed), and
  * `fromCards`, which finds by their claims the runs of the cards another card waits on, and no others.
  */
 const BOUNDED: ReadonlySet<string> = new Set(['opened', 'settle', 'fromCards']);

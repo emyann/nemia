@@ -803,7 +803,7 @@ export const keysUnder = (root: string, prefix: string) => {
 
 /**
  * Text planted at a key of the store `root`, over what is there: a test's raw ask or record, written as no verb would write it, a run's
- * record with its open mark, as the Run door writes the two together. A run's record names its steps by `stepsFiles` (`keepSteps`): one
+ * record with its open flag, as the Run door writes the two together. A run's record names its steps by `stepsFiles` (`keepSteps`): one
  * that holds them in `workflow` is refused.
  * @param root The store's root folder.
  * @param key The key (`askKey`, `runKey`).
@@ -891,7 +891,7 @@ export const plantRawRecord = (root: string, key: string, text: string) =>
   );
 
 /**
- * Text written at a key of the store `root` with its run's open mark, pointing to each of `points` the keyspace holds: a digest a fixture
+ * Text written at a key of the store `root` with its run's open flag, pointing to each of `points` the keyspace holds: a digest a fixture
  * names whose folder it wrote by hand, with no record of it kept, is no kept content and is left unpointed.
  */
 const planted = (root: string, key: string, text: string, points: readonly string[] | undefined) =>
@@ -1159,7 +1159,7 @@ export const emptyCards = (root: string) => {
 
 /**
  * Every kind's files of before the keyspace the store `root` holds taken up into its records and moved aside — subscriptions, tokens,
- * cards and tries — as each door's first read takes them up, and the open marks of its runs built, as the daemon's first read builds
+ * cards and tries — as each door's first read takes them up, and the open flags of its runs built, as the daemon's first read builds
  * them: what a test that prints a store
  * before its first read runs first, so the store it prints is the one its reads leave.
  * @param root The store's root folder.

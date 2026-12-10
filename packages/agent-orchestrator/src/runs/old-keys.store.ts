@@ -1,6 +1,7 @@
 /**
  * The old key layout of a run's parts, over the run's tables: what a test says as `/registry/runs/<id>`, `asks/`, `runmarks/` and the rest
- * (`placeOfKey`) read from, planted into and dropped from the row that holds it, for `testing.ts`'s seam alone.
+ * (`placeOfKey`) read from, planted into and dropped from the row that holds it, for `testing.ts`'s seam alone. Held only until the card
+ * `run-core-tests-plant-runs-as-ih06` rewrites the tests to plant a run's rows directly, which removes this file.
  */
 import { Effect, Option, Schema } from 'effect';
 import { type Cell, type Keyspace, type KeyTxn } from '../keyspace/keyspace.store.ts';

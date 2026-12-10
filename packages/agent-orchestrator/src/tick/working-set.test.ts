@@ -4,7 +4,7 @@
  * a cancelled or pruned marker, a hold, an ask for a retry, an approval at a gate, an acceptance, an ask moved, an unread file in the asks,
  * a result branch moved — is read by the reconcile of that run, with its stamp moved; a run forgotten leaves the set and the feed says
  * nothing while nothing moves; a feed that cannot be read names every open run. And the refusals of `WF_VERIFY_REST`: a judgement the
- * informer made off the pass's read that a fresh one does not repeat, a stamp index holding a stamp the keyspace does not, and an open
+ * informer made off the pass's read that a fresh one does not repeat, a held stamp the keyspace does not, and an open
  * mark missing for a run not finished. Each row on a small store of its own, made for it and emptied by the next.
  *
  * Walked through the runtime itself, `plainEngine` over its own journal on disk, and a harness the test signs by hand, which takes what
@@ -167,7 +167,7 @@ const TWO = folder('plan', 'work');
 
 /**
  * A store of runs and the steps over it: a fresh engine and working set, the store's runs emptied first, so a store is the one its test
- * made. `pass` is the step the daemon makes over every open run, every open mark verified (`WF_VERIFY_REST`); `step` is a step over the
+ * made. `pass` is the step the daemon makes over every open run, every open flag verified (`WF_VERIFY_REST`); `step` is a step over the
  * runs it names alone, which a write would have named; `finish` passes until every run but those in flight has finished and the
  * working set holds it at rest. The working set has the hub of the sweeps a daemon runs beside the step (`sweeping`), so a finished run is
  * owed its stats and stays, judged and at rest, for the tests that read what the set holds of it; with `sweeping` false nothing is owed
@@ -367,7 +367,7 @@ describe('a step over some runs reads and judges those runs, and no other', () =
 });
 
 describe('a finished run leaves the working set once nothing more is owed, and a write that names it brings it back', () => {
-  test('its stats tried, it leaves with its open mark closed; a write of its marker opens the mark again', async () => {
+  test('its stats tried, it leaves with its open flag closed; a write of its marker opens the mark again', async () => {
     const s = await small({ inPlace: 1 });
     const [id] = restingIds(s);
     assert.ok(id);
@@ -388,7 +388,7 @@ describe('a finished run leaves the working set once nothing more is owed, and a
 });
 
 describe('where nothing sweeps, a finished run is owed no stats and no worktree', () => {
-  test('it leaves the working set at the pass that finds it finished, with its open mark closed', async () => {
+  test('it leaves the working set at the pass that finds it finished, with its open flag closed', async () => {
     const s = storeOf(false);
     const [run] = await s.started(1);
     assert.ok(run);

@@ -12,10 +12,9 @@
  *
  * A list asked by a field (`?fieldSelector=status.state…`, `runStateSelector`, or `status.outcome…`, `runOutcomeSelector`) is the board's:
  * it counts the runs its namespace and labels keep by state (`metadata.counts`, `GROUP BY state`) before it selects
- * (`selectorTakes`'s rule)
- * and pages, orders by name — or, for a selector that takes finished runs alone (`status.state=finished`, `status.outcome=<outcome>`),
- * newest first by when their work stopped (`finished_ms`, its own token) — and lays the frame's parts on each run's status, measured to
- * `metadata.asOf` (`servedStatus`). A plain list carries none of it.
+ * (`takenBy`) and pages, orders by name — or, for a selector that takes finished runs alone (`status.state=finished`,
+ * `status.outcome=<outcome>`), newest first by when their work stopped (`finished_ms`, its own token) — and lays the frame's parts on each
+ * run's status, measured to `metadata.asOf` (`servedStatus`). A plain list carries none of it.
  */
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';

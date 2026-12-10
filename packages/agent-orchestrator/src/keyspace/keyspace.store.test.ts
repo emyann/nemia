@@ -18,6 +18,7 @@ import { STEPS_CONVERTED_KEY } from '../frozen/frozen-keys.ts';
 import { shrunkOnce } from './compact.verb.ts';
 import { KEYSPACE_MIGRATIONS, KEYSPACE_SCHEMA, keyspaceAt, keyspaceIn, type KeyWriteOf } from './keyspace.store.ts';
 import { DOC_TABLES, ROW_TABLES, tableRowOf } from './keyspace.ts';
+import { BINDINGS_NAMING_SQL, SESSION_PAGE_SQL, SESSION_TOKEN_SQL, STANDING_TOKEN_SQL } from './access-tables.store.ts';
 import { DOC_RANGE_SQL } from './tables.store.ts';
 
 /** A fresh keyspace file of its own. */
@@ -52,7 +53,7 @@ async function answered<A>(effect: Effect.Effect<A, Refused>) {
 }
 
 /** The file `file` read raw, outside the keyspace: what `sql` answers. */
-function raw(file: string, sql: string, params: readonly string[] = []) {
+function raw(file: string, sql: string, params: readonly (string | number)[] = []) {
   const db = new DatabaseSync(file);
   try {
     return db.prepare(sql).all(...params);
@@ -238,26 +239,6 @@ describe('the keyspace on disk', () => {
     assert.deepEqual([...(await Effect.runPromise(ks.touched('/registry/t/')))], [['/registry/t/a', gone.revision]]);
   });
 
-  test('`before` reads the value a changed key held as of a revision: a removed one at its last value, a key made after at none', async () => {
-    const ks = await Effect.runPromise(keyspaceAt(fileOf()));
-    const a = await Effect.runPromise(ks.write('/registry/t/a', create('one')));
-    const c = await Effect.runPromise(ks.write('/registry/t/c', create('stays')));
-    const b = await Effect.runPromise(ks.write('/registry/t/b', create('two')));
-    await Effect.runPromise(ks.write('/registry/t/a', update('uno', a.revision)));
-    await Effect.runPromise(ks.write('/registry/t/b', { verb: 'delete', expected: b.revision, value: '' }));
-    await Effect.runPromise(ks.write('/registry/t/d', create('late')));
-    const atB = await Effect.runPromise(ks.before(b.revision, '/registry/t/'));
-    assert.deepEqual(
-      [...atB],
-      [
-        ['/registry/t/a', 'one'],
-        ['/registry/t/b', 'two'],
-      ],
-    );
-    const atC = await Effect.runPromise(ks.before(c.revision, '/registry/t/'));
-    assert.deepEqual([...atC], [['/registry/t/a', 'one']]);
-  });
-
   test('a compaction keeps what the last sweep of at least the window ago had not seen', async () => {
     const file = fileOf();
     const ks = await Effect.runPromise(keyspaceAt(file));
@@ -368,6 +349,18 @@ describe('a pointer never dangles', () => {
   });
 });
 
+/** The tables the migration `0012_access` makes: the four of access control (the first four) and what hangs from or sits beside them. */
+const ACCESS_TABLES = [
+  'roles',
+  'cluster_roles',
+  'role_bindings',
+  'cluster_role_bindings',
+  'binding_subjects',
+  'session_tokens',
+  'standing_tokens',
+  'ungranted_calls',
+];
+
 /** What the migrations after `first` made, dropped from `file` with their records, as a file of an older release holds it. */
 function unmigrated(file: string, first: number) {
   raw(file, `DELETE FROM effect_sql_migrations WHERE migration_id > ${first}`);
@@ -382,8 +375,16 @@ function unmigrated(file: string, first: number) {
     9: ['tries', 'checks', 'run_facts'],
     10: ['card_files', 'cards', 'card_tries', 'subscriptions', 'deliveries', 'catalogs', 'audit_events'],
     11: ['feed_imports', 'feed'],
-    12: ['tasks', 'task_events', 'task_imports'],
+    12: ACCESS_TABLES,
+    13: ['tasks', 'task_events', 'task_imports'],
   };
+  if (first >= 4 && first < 12)
+    raw(
+      file,
+      `DELETE FROM kind_moves WHERE kind IN (${ACCESS_TABLES.slice(0, 4)
+        .map((t) => `'${t}'`)
+        .join(', ')})`,
+    );
   if (first >= 4 && first < 10) {
     raw(file, 'ALTER TABLE changes DROP COLUMN was');
     raw(file, `DELETE FROM kind_moves WHERE kind IN (${ROW_TABLES.map((t) => `'${t}'`).join(', ')})`);
@@ -491,6 +492,8 @@ describe("the keyspace's table, migrated by Effect's Migrator", () => {
         'card_tries',
         'cards',
         'catalogs',
+        'cluster_role_bindings',
+        'cluster_roles',
         'conversions',
         'definitions',
         'deliveries',
@@ -498,6 +501,8 @@ describe("the keyspace's table, migrated by Effect's Migrator", () => {
         'files',
         'frozen',
         'proposals',
+        'role_bindings',
+        'roles',
         'run_forgetting',
         'runs',
         'servers',
@@ -633,6 +638,162 @@ describe("the keyspace's table, migrated by Effect's Migrator", () => {
     );
     assert.equal(await Effect.runPromise(reopened.head), 20);
     await Effect.runPromise(Scope.close(again, Exit.void));
+  });
+
+  test('a file at the cards migration is given access control, tokens and the calls no role granted as rows, access control at its revisions', async () => {
+    const file = fileOf();
+    const scope = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, scope));
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    unmigrated(file, 10);
+    raw(file, 'UPDATE store_revision SET head = 40');
+    const kine = (id: number, name: string, value: string, createRevision: number, prev = 0, deleted = 0) =>
+      raw(
+        file,
+        `INSERT INTO kine (id, name, created, deleted, create_revision, prev_revision, lease, value, old_value) VALUES (${id}, ?, ${prev === 0 ? 1 : 0}, ${deleted}, ${createRevision}, ${prev}, 0, ?, '')`,
+        [name, value],
+      );
+    const held = (spec: unknown, more: object = {}) => JSON.stringify({ since: 's', spec, ...more });
+    const rules = { rules: [{ resources: ['runs'], resourceNames: [], verbs: ['get'] }] };
+    kine(3, '/registry/roles/acme/reader', held(rules), 3);
+    kine(4, '/registry/roles/acme/writer', held(rules), 4);
+    kine(5, '/registry/roles/acme/gone', held(rules), 5);
+    kine(6, '/registry/roles/acme/gone', '', 5, 5, 1);
+    kine(7, '/registry/clusterroles/auditor', held(rules), 7);
+    const subjects = [
+      { kind: 'User', name: 'ops' },
+      { kind: 'Agent', name: 'reviewer', namespace: 'acme' },
+    ];
+    kine(8, '/registry/rolebindings/acme/b', held({ roleRef: { kind: 'Role', name: 'reader' }, subjects }), 8);
+    kine(10, '/registry/rolebindings/acme/b', held({ roleRef: { kind: 'Role', name: 'reader' }, subjects }), 8, 8);
+    kine(
+      11,
+      '/registry/clusterrolebindings/sdlc',
+      held({ roleRef: { kind: 'ClusterRole', name: 'view' }, subjects: [subjects[0]] }, { origin: 'template', factory: 'sdlc' }),
+      11,
+    );
+    kine(12, '/registry/clusterrolebindings/broken', 'not json', 12);
+    const session = {
+      agent: 'implement',
+      holds: 'step',
+      factory: 'acme',
+      run: 'r-1',
+      workflow: 'build',
+      step: 'implement',
+      attempt: 1,
+      task: 't-1',
+      asks: true,
+    };
+    kine(13, `/registry/tokens/${'a'.repeat(64)}`, JSON.stringify(session), 13);
+    kine(14, `/registry/tokens/${'b'.repeat(64)}`, 'not a record', 14);
+    const standing = { name: 'laptop', createdAt: '2026-11-01T00:00:00.000Z', user: 'ops', mintedBy: 'owner' };
+    kine(15, `/registry/persontokens/${'c'.repeat(64)}`, JSON.stringify(standing), 15);
+    kine(16, `/registry/persontokens/${'d'.repeat(64)}`, JSON.stringify({ name: 'old', createdAt: '2026-10-01T00:00:00.000Z' }), 16);
+    kine(
+      17,
+      `/registry/persontokens/${'e'.repeat(64)}`,
+      JSON.stringify({ name: 'bot', createdAt: '2026-10-01T00:00:00.000Z', holder: { kind: 'agent', agent: 'x' } }),
+      17,
+    );
+    const call = (run: string | null, at: string) =>
+      JSON.stringify({
+        subject: { holds: 'agent', name: 'implement' },
+        factory: 'acme',
+        run,
+        workflow: null,
+        step: null,
+        request: { verb: 'get', resource: 'runs', subresource: null, name: null, factory: 'acme', command: null },
+        at,
+      });
+    kine(18, `/registry/ungranted/runs/r-1/${'1'.repeat(32)}`, call('r-1', '2026-12-01T10:00:00.000Z'), 18);
+    kine(19, `/registry/ungranted/days/2026-12-02/${'2'.repeat(32)}`, call(null, '2026-12-02T10:00:00.000Z'), 19);
+    kine(20, '/registry/levels/acme', '{"level":"edit"}', 20);
+    kine(21, '/registry/t/kept', 'k', 21);
+    raw(file, "INSERT INTO kine_pointers (name, target) VALUES ('/registry/roles/acme/reader', '/registry/files/acme/none')");
+    const again = Scope.makeUnsafe();
+    const reopened = await Effect.runPromise(keyspaceIn(file, again));
+    const at = (table: string) =>
+      raw(file, `SELECT namespace, name, revision, created_revision, origin FROM ${table} ORDER BY namespace, name`).map((r) => ({ ...r }));
+    assert.deepEqual(at('roles'), [
+      { namespace: 'acme', name: 'reader', revision: 3, created_revision: 3, origin: 'user' },
+      { namespace: 'acme', name: 'writer', revision: 4, created_revision: 4, origin: 'user' },
+    ]);
+    assert.deepEqual(at('cluster_roles'), [{ namespace: '', name: 'auditor', revision: 7, created_revision: 7, origin: 'user' }]);
+    assert.deepEqual(at('role_bindings'), [{ namespace: 'acme', name: 'b', revision: 10, created_revision: 8, origin: 'user' }]);
+    assert.deepEqual(at('cluster_role_bindings'), [
+      { namespace: '', name: 'sdlc', revision: 11, created_revision: 11, origin: 'template' },
+    ]);
+    assert.deepEqual(
+      raw(
+        file,
+        'SELECT binding_kind, namespace, binding, ord, subject_kind, subject_name, subject_namespace FROM binding_subjects ORDER BY binding_kind, binding, ord',
+      ).map((r) => ({ ...r })),
+      [
+        {
+          binding_kind: 'ClusterRoleBinding',
+          namespace: '',
+          binding: 'sdlc',
+          ord: 0,
+          subject_kind: 'User',
+          subject_name: 'ops',
+          subject_namespace: null,
+        },
+        {
+          binding_kind: 'RoleBinding',
+          namespace: 'acme',
+          binding: 'b',
+          ord: 0,
+          subject_kind: 'User',
+          subject_name: 'ops',
+          subject_namespace: null,
+        },
+        {
+          binding_kind: 'RoleBinding',
+          namespace: 'acme',
+          binding: 'b',
+          ord: 1,
+          subject_kind: 'Agent',
+          subject_name: 'reviewer',
+          subject_namespace: 'acme',
+        },
+      ],
+    );
+    assert.deepEqual(
+      raw(file, 'SELECT digest, task, run, holds, asks FROM session_tokens').map((r) => ({ ...r })),
+      [{ digest: 'a'.repeat(64), task: 't-1', run: 'r-1', holds: 'step', asks: 1 }],
+      'the record that does not decode is left behind',
+    );
+    assert.deepEqual(
+      raw(file, 'SELECT name, user, minted_by FROM standing_tokens ORDER BY name').map((r) => ({ ...r })),
+      [
+        { name: 'laptop', user: 'ops', minted_by: 'owner' },
+        { name: 'old', user: 'owner', minted_by: 'owner' },
+      ],
+      "a token of before users with no agent's holder is the owner's; an agent's is left behind",
+    );
+    assert.deepEqual(
+      raw(file, 'SELECT digest, run, day, request_factory FROM ungranted_calls ORDER BY day').map((r) => ({ ...r })),
+      [
+        { digest: '1'.repeat(32), run: 'r-1', day: '2026-12-01', request_factory: 'acme' },
+        { digest: '2'.repeat(32), run: null, day: '2026-12-02', request_factory: 'acme' },
+      ],
+    );
+    assert.deepEqual(
+      raw(file, 'SELECT name FROM kine ORDER BY id').map((r) => r.name),
+      ['/registry/t/kept'],
+      'nothing of the eight prefixes is left in Kine, and the other keys are untouched',
+    );
+    assert.deepEqual(raw(file, 'SELECT name FROM kine_pointers'), []);
+    assert.deepEqual(
+      raw(file, "SELECT kind FROM kind_moves WHERE kind LIKE '%role%' ORDER BY kind").map((r) => r.kind),
+      ['cluster_role_bindings', 'cluster_roles', 'role_bindings', 'roles'],
+    );
+    assert.equal(await Effect.runPromise(reopened.head), 40, 'the head is where it was: no row was written through the log');
+    await Effect.runPromise(Scope.close(again, Exit.void));
+    const third = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, third));
+    assert.equal(raw(file, 'SELECT COUNT(*) AS n FROM roles')[0]?.n, 2, 'opened again, nothing changes');
+    await Effect.runPromise(Scope.close(third, Exit.void));
   });
 
   test('a change of a table logs the doc the write found: none for a create, the replaced doc for an update, the removed doc for a delete', async () => {
@@ -886,6 +1047,24 @@ describe('the factories, the frozen store, the conversion marks and the definiti
     assert.ok(
       plan.every((line) => line.includes('SEARCH') && line.includes('sqlite_autoindex_definitions_1')),
       plan.join('; '),
+    );
+  });
+
+  test('a token is read by its digest, a standing token likewise, a sweep page by task and a subject by its index, none by scan', async () => {
+    const file = fileOf();
+    await Effect.runPromise(keyspaceAt(file));
+    const plan = (text: string, params: readonly (string | number)[]) =>
+      raw(file, `EXPLAIN QUERY PLAN ${text}`, params).map((r) => String(r.detail));
+    const searches = (lines: readonly string[], index: string) =>
+      lines.every((line) => !line.startsWith('SCAN') || line.includes('COVERING INDEX')) &&
+      lines.some((line) => line.includes('SEARCH') && line.includes(index));
+    assert.ok(searches(plan(SESSION_TOKEN_SQL, ['d']), 'sqlite_autoindex_session_tokens_1'), plan(SESSION_TOKEN_SQL, ['d']).join('; '));
+    assert.ok(searches(plan(STANDING_TOKEN_SQL, ['d']), 'sqlite_autoindex_standing_tokens_1'), plan(STANDING_TOKEN_SQL, ['d']).join('; '));
+    assert.ok(searches(plan(SESSION_PAGE_SQL, ['', 200]), 'session_tokens_task_index'), plan(SESSION_PAGE_SQL, ['', 200]).join('; '));
+    const naming = plan(BINDINGS_NAMING_SQL('role_bindings', 'RoleBinding', true), ['User', 'ops']);
+    assert.ok(
+      naming.some((line) => line.includes('binding_subjects_subject_index')),
+      naming.join('; '),
     );
   });
 

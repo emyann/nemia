@@ -1,7 +1,6 @@
 /** What several pages of the e2e look for or do on the board, beyond checks.ts: the menu, a next visit, a page's files and markdown. */
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import type { Browser, BrowserContext, Locator, Page } from 'playwright';
 import {
   expectCount,
@@ -24,7 +23,16 @@ import { instantWhole, instantWords } from '../../src/lib/instant.ts';
 import { attachedFiles, attachedRun, DIAMOND } from './seed.ts';
 import { measure } from './contrast.ts';
 import { seated } from './served.ts';
-import { API, measuring, photographing, store, storedMarker, taskJournalDropped, taskJournalWritten } from './world.ts';
+import {
+  API,
+  dropStoredUngranted,
+  measuring,
+  photographing,
+  store,
+  storedMarker,
+  taskJournalDropped,
+  taskJournalWritten,
+} from './world.ts';
 
 /**
  * The harness's own folder in the store (`CLAUDE_CONFIG_DIR`) as it stands, and a call that puts it back. Reading a state starts a
@@ -1245,36 +1253,11 @@ export async function snackbarSaying(page: Page, name: string, assertion: string
 }
 
 /**
- * The records of the calls no role granted that the page's call left in the store's keyspace (`<store>/db/state.db`, laid out as Kine's),
- * taken back: a tombstone row appended for each live `/registry/ungranted/…` key, at the store's next revision, as the store deletes one,
- * and its pointers dropped. The operator's token is bound to no role, so the api records its call.
+ * The records of the calls no role granted that the page's call left in the store, taken back. The operator's token is bound to no
+ * role, so the api records its call.
  */
 export function ungrantedTakenBack() {
-  const file = path.join(store!, 'db', 'state.db');
-  if (!fs.existsSync(file)) return;
-  const db = new DatabaseSync(file, { timeout: 30_000 });
-  try {
-    db.exec('BEGIN IMMEDIATE');
-    const keys = db.prepare("SELECT DISTINCT name FROM kine WHERE name LIKE '/registry/ungranted/%'").all() as { name: string }[];
-    for (const { name: key } of keys) {
-      const last = db.prepare('SELECT id, create_revision, deleted, value FROM kine WHERE name = ? ORDER BY id DESC LIMIT 1').get(key) as
-        | { id: number; create_revision: number; deleted: number; value: string | Uint8Array }
-        | undefined;
-      if (last === undefined || last.deleted) continue;
-      const head = (db.prepare('SELECT head FROM store_revision').get() as { head: number }).head;
-      db.prepare(
-        'INSERT INTO kine (id, name, created, deleted, create_revision, prev_revision, lease, value, old_value) VALUES (?, ?, 0, 1, ?, ?, 0, ?, ?)',
-      ).run(head + 1, key, last.create_revision, last.id, last.value, last.value);
-      db.prepare('UPDATE store_revision SET head = ?').run(head + 1);
-      db.prepare('DELETE FROM kine_pointers WHERE name = ?').run(key);
-    }
-    db.exec('COMMIT');
-  } catch (err) {
-    if (db.isTransaction) db.exec('ROLLBACK');
-    throw err;
-  } finally {
-    db.close();
-  }
+  dropStoredUngranted();
 }
 
 /**

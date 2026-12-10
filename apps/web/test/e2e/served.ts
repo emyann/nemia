@@ -43,7 +43,8 @@ import {
   standingPass,
   statusPass,
   store,
-  storeRecordAt,
+  storeSessionTokenAt,
+  storeStandingTokenAt,
   storeTakenUp,
   WEB,
 } from './world.ts';
@@ -167,8 +168,8 @@ export const SEAT_TOKEN = 'e2e-board';
  * A standing token minted on the store `root` under `name`, its record written by hand as the package's token store writes it
  * (`mintStandingToken`): its name, when it was minted, the user it signs in and who minted it, kept by the sha-256 of the token.
  * `asFile` drops it as a store of before the keyspace kept one, `person-tokens/<digest>.json`, readable by its owner alone, which the
- * seed's take-up (`storeTakenUp`) imports; else it is planted at `/registry/persontokens/<digest>`, the record a page takes back by its
- * key (`dropStoredKey`). The web imports no package. Answers the token, which the store keeps only the digest of.
+ * seed's take-up (`storeTakenUp`) imports; else it is planted as its row of the store's standing tokens, which a page takes back by its
+ * name (`dropStoredStandingToken`). The web imports no package. Answers the token, which the store keeps only the digest of.
  * @param root The store's root folder.
  * @param name The token's name.
  * @param user The user it signs in; `owner` left out.
@@ -186,7 +187,7 @@ export function mintStandingToken(root: string, name: string, user = 'owner', as
     mintedBy: 'owner',
   });
   if (!asFile) {
-    storeRecordAt(root, `/registry/persontokens/${digest}`, record);
+    storeStandingTokenAt(root, token, JSON.parse(record));
     return token;
   }
   const dir = path.join(root, 'person-tokens');
@@ -197,8 +198,8 @@ export function mintStandingToken(root: string, name: string, user = 'owner', as
 
 /**
  * A session's token for the step `step` of the run `run`, whose engine task `task` has not settled, planted on the store `root` at
- * `/registry/tokens/<digest>` as the package's token store writes it, so a call under it is the agent's session's, judged by the roles
- * bound to the agent. Answers the token and the key of its record, which a page takes back (`dropStoredKey`).
+ * as its row of the store's session tokens, so a call under it is the agent's session's, judged by the roles bound to the agent. Answers
+ * the token, which a page takes back (`dropStoredSessionToken`).
  * @param root The store's root folder.
  * @param record The agent, its factory, and the run, step and task the session is of.
  */
@@ -207,9 +208,8 @@ export function mintSessionToken(
   record: { agent: string; factory: string | null; run: string | null; step: string | null; task: string },
 ) {
   const token = crypto.randomBytes(32).toString('base64url');
-  const key = `/registry/tokens/${crypto.createHash('sha256').update(token).digest('hex')}`;
-  storeRecordAt(root, key, JSON.stringify({ ...record, holds: 'agent', workflow: 'build', attempt: 1 }));
-  return { token, key };
+  storeSessionTokenAt(root, token, { ...record, holds: 'agent', asks: false, workflow: 'build', attempt: 1 });
+  return { token };
 }
 
 /**

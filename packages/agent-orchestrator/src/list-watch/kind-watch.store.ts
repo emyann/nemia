@@ -1,8 +1,8 @@
 /**
  * A kind's watch from a revision, read off the keyspace (`Keyspace.sinceKind`) of the store `StoreRoot` names: the changes written after a
- * revision to the objects of a kind (`keyspaceReplay`), from Kine's rows for the prefixes it is made of and the change log for its tables,
- * merged by revision at one head; the revision each of its objects stands at is `kindRevisions`, beside it, from the records
- * `WATCHED_KINDS` says the kind is made of. A GET writes nothing here; nothing is kept between two reads.
+ * revision to the objects of a kind (`keyspaceReplay`), from the change log of the tables it is made of at one head; the revision each of
+ * its objects stands at is `kindRevisions`, beside it, from the rows `WATCHED_KINDS` says the kind is made of. A GET writes nothing here;
+ * nothing is kept between two reads.
  */
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
@@ -11,12 +11,6 @@ import { changesOf, kindWatchStart, WATCHED_KINDS, type KindChange, type RowFrom
 
 /** What a replay answers: why a watch cannot start there, or the changes after it and the head it holds to. */
 export type KindReplay = { readonly refused: 'gone' | 'ahead' } | { readonly changes: readonly KindChange[]; readonly head: number };
-
-/**
- * The prefixes of the keyspace a kind is made of, each once.
- * @param kind The kind whose records are listed.
- */
-export const prefixesOf = (kind: WatchedKind) => [...new Set(WATCHED_KINDS[kind].flatMap((s) => ('prefix' in s ? [s.prefix] : [])))];
 
 /**
  * The tables of the keyspace a kind is made of, each once.
@@ -34,28 +28,14 @@ export const tablesOf = (kind: WatchedKind) => [...new Set(WATCHED_KINDS[kind].f
 export const keyspaceReplay = Effect.fn('keyspaceReplay')(function* (kind: WatchedKind, after: number) {
   const home = yield* StoreRoot;
   const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
-  const prefixes = prefixesOf(kind);
-  const since = yield* keyspace.sinceKind(after, { prefixes, tables: tablesOf(kind) }, kindWatchStart);
-  if (!('changes' in since)) {
+  const since = yield* keyspace.sinceKind(after, { tables: tablesOf(kind) }, kindWatchStart);
+  if (!('tableChanges' in since)) {
     const refused: KindReplay = { refused: since.refused };
     return refused;
   }
-  const before = new Map<string, string>();
-  for (const prefix of prefixes)
-    if (since.changes.some((c) => c.prefix === prefix))
-      for (const [key, value] of yield* keyspace.before(after, prefix)) before.set(key, value);
-  const rows: RowFrom[] = [
-    ...since.changes.map((c) => ({
-      prefix: c.prefix,
-      key: c.key,
-      revision: c.revision,
-      createRevision: c.createRevision,
-      deleted: c.deleted,
-    })),
-    ...since.tableChanges,
-  ];
+  const rows: RowFrom[] = [...since.tableChanges];
   rows.sort((a, b) => a.revision - b.revision);
-  const changes: readonly KindChange[] = changesOf(kind, after, rows, before);
+  const changes: readonly KindChange[] = changesOf(kind, after, rows);
   const replayed: KindReplay = { changes, head: since.head };
   return replayed;
 });

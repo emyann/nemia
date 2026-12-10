@@ -21,7 +21,7 @@ export type Served = Awaited<ReturnType<typeof serving>>;
  */
 export async function serving(root: string, fence: Fence, writing = false) {
   const { wf, env } = copyEnvOf(root);
-  const token = seatedOn(wf);
+  const token = await seatedOn(wf);
   fence.arm('read');
   const orch = await import('agent-orchestrator');
   const api = await import('api/app');

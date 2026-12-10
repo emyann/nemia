@@ -101,7 +101,7 @@ export const spreadOf = (values: readonly number[]) => {
 /** The passes on the copy at `root`, the loop's delay and the level's reads while they ran. */
 async function measured(asked: LoopAsked, root: string, fence: Fence) {
   const { wf, env } = copyEnvOf(root);
-  const token = seatedOn(wf);
+  const token = await seatedOn(wf);
   fence.arm('read');
   const orch = await import('agent-orchestrator');
   const api = await import('api/app');

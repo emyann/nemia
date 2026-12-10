@@ -256,7 +256,7 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       vi.advanceTimersByTime(1);
       const filings = b.filings.length;
       turnOn();
-      Effect.runSync(PubSub.publish(hub, '/registry/rolebindings/pipao/nemia'));
+      Effect.runSync(PubSub.publish(hub, '/registry/role_bindings/pipao/nemia'));
       await until(sub, () => clock.asked.includes(1_000), 'the floor asked', { bell: clock.bell });
       await clock.adjust(1_000);
       await until(sub, () => b.filings.length > filings, 'her task filed at one second', { bell: clock.bell });

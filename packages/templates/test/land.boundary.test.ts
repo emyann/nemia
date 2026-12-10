@@ -168,9 +168,20 @@ test('REFUSED: a red ci at a head that holds the base writes False with the retr
   const r = pass([run(w, 'r-1', '00', TURNED)], [BASE_RULE, ...red, { when: 'pr list', out: JSON.stringify([listed('r-1', tip)]) }]);
   const landed = only(r);
   assert.deepEqual([landed.name, landed.status], ['landed', 'False']);
+  assert.equal(landed.unblock, 'person', 'the land step is a wait node: no try of it mends the change');
   assert.ok(landed.message.includes('nemia retry r-1 land --recheck'), landed.message);
   assert.equal(asked(r.calls, 'pr', 'merge').length, 0, 'nothing is merged');
   assert.equal(gitIn(w.bare, 'rev-parse', resultOf('r-1')).trim(), tip, 'nothing is pushed');
+});
+
+test('REFUSED: a ci only cancelled at the head writes False for a recheck, and nothing is merged', () => {
+  const w = world('held');
+  const tip = w.runs['r-1'].tip;
+  const cancelled = viewsWith([{ name: 'ci', status: 'COMPLETED', conclusion: 'CANCELLED' }]);
+  const r = pass([run(w, 'r-1', '00', TURNED)], [BASE_RULE, ...cancelled, { when: 'pr list', out: JSON.stringify([listed('r-1', tip)]) }]);
+  const landed = only(r);
+  assert.deepEqual([landed.name, landed.status, landed.unblock], ['landed', 'False', 'recheck']);
+  assert.equal(asked(r.calls, 'pr', 'merge').length, 0, 'nothing is merged');
 });
 
 test('a run whose pull request a person merged by hand reads as landed, and nothing is merged', () => {
@@ -211,7 +222,7 @@ test('a merge GitHub declines writes False, naming the pull request and the retr
   ];
   const r = pass([run(w, 'r-1', '00', TURNED)], rules);
   const landed = only(r);
-  assert.deepEqual([landed.name, landed.status], ['landed', 'False']);
+  assert.deepEqual([landed.name, landed.status, landed.unblock], ['landed', 'False', 'person']);
   assert.ok(landed.message.includes('#7') && landed.message.includes('nemia retry r-1 land --recheck'), landed.message);
   assert.ok(landed.message.includes('prohibits the merge'), 'GitHub’s own words are said');
 });
@@ -229,7 +240,7 @@ test('a pull request that is not the run’s own, or leaves a result branch out,
   const w = world('held');
   const draft = listed('r-1', w.runs['r-1'].tip, 'MERGEABLE', { isDraft: true });
   const r = pass([run(w, 'r-1', '00', TURNED)], [BASE_RULE, ...VIEWS, { when: 'pr list', out: JSON.stringify([draft]) }]);
-  assert.equal(only(r).status, 'False');
+  assert.deepEqual([only(r).status, only(r).unblock], ['False', 'person']);
   assert.equal(asked(r.calls, 'pr', 'merge').length, 0);
 });
 
@@ -257,7 +268,7 @@ test('with no remote, a local check that fails writes False, takes the merge bac
   const before = gitIn(w.repo, 'rev-parse', 'main').trim();
   const r = pass([run(w, 'r-1', '00', {}, false)], [], { github: false, localCheck: 'echo broke the build >&2; exit 1' });
   const landed = only(r);
-  assert.deepEqual([landed.name, landed.status], ['landed', 'False']);
+  assert.deepEqual([landed.name, landed.status, landed.unblock], ['landed', 'False', 'person']);
   assert.ok(landed.message.includes('broke the build') && landed.message.includes('nemia retry r-1 land --recheck'), landed.message);
   assert.deepEqual(stands(w.repo), { branch: 'main', head: before, clean: true, merging: false });
 });
@@ -267,7 +278,7 @@ test('with no remote, a conflict is taken back and written False, naming the pat
   const before = gitIn(w.repo, 'rev-parse', 'main').trim();
   const r = pass([run(w, 'r-1', '00', {}, false)], [], { github: false, localCheck: 'true' });
   const landed = only(r);
-  assert.equal(landed.status, 'False');
+  assert.deepEqual([landed.status, landed.unblock], ['False', 'person']);
   assert.ok(landed.message.includes('other.txt'), landed.message);
   assert.deepEqual(stands(w.repo), { branch: 'main', head: before, clean: true, merging: false });
 });

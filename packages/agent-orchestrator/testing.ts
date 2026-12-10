@@ -55,11 +55,11 @@ import { agentFilesAt } from './src/agents/agents.store.ts';
 import { wfRoot } from './src/config/config.store.ts';
 import { StoreRoot } from './src/config/root.store.ts';
 import { EngineService, type Engine } from './src/runtime-client.ts';
-import { tokenDoorAt } from './src/token/token.store.ts';
+import { tokenDigest, tokenDoorAt, type StandingTokenFiled, type TokenFiled } from './src/token/token.store.ts';
 import { programsOnce } from './src/program/program.verb.ts';
 import { indexSweep } from './src/definition-index/definition-index.store.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace, type KeyTxn } from './src/keyspace/keyspace.store.ts';
-import { isDocTable, tableOfKey, type TableName } from './src/keyspace/keyspace.ts';
+import { isDocTable, tableOfKey, type AccessTable, type TableName } from './src/keyspace/keyspace.ts';
 import { markedKeyspace, markedKeyspaceHeld } from './src/runs/records.store.ts';
 import {
   askNamesHeld,
@@ -1411,8 +1411,8 @@ export const kindsTakenUp = (root: string) => {
 };
 
 /**
- * Entries written as the next rows of the task `taskId` in the store `root`, its row made where it has none, as a test stands a task
- * up: a string is a line's text (a line that is no JSON stays a string), any other entry its JSON. One more call appends more rows.
+ * Entries written as the next rows of the task `taskId` in the store `root`, its row made where it has none: a string is a line's
+ * text (kept as a string where it is no JSON), any other entry its JSON.
  * @param root The store's root folder.
  * @param taskId The task.
  * @param entries The entries to write, in order.
@@ -1443,6 +1443,34 @@ export const taskDocsOf = (root: string, taskId: string) =>
   );
 
 /**
+ * A session token planted at the store `root`, as its row: the token itself, so a request may present it, and what it vouches for. A
+ * session token the door would mint is minted by the door (`mintToken`); this one is for a test that needs a token of its own choosing.
+ * @param root The store's root folder.
+ * @param token The token, presented as is.
+ * @param record What the token vouches for.
+ */
+export const plantSessionToken = (root: string, token: string, record: TokenFiled) =>
+  Effect.runSync(
+    keyspaceNow(root).within((tx) =>
+      tx.rows.run(
+        'INSERT OR REPLACE INTO session_tokens (digest, task, run, factory, workflow, step, attempt, agent, holds, asks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          tokenDigest(token),
+          record.task,
+          record.run,
+          record.factory,
+          record.workflow,
+          record.step,
+          record.attempt,
+          record.agent,
+          record.holds,
+          record.asks ? 1 : 0,
+        ],
+      ),
+    ),
+  );
+
+/**
  * The task `taskId` of the store `root` made to hold the lines of `text`, a journal file's text, in place of what it held: a line is a
  * row, a line that is no JSON a row holding its text. For a test that writes a journal as the files store did.
  * @param root The store's root folder.
@@ -1461,9 +1489,7 @@ export const taskJournalWritten = (root: string, taskId: string, text: string) =
  * @param taskId The task.
  */
 export const taskForgotten = (root: string, taskId: string) =>
-  void Effect.runSync(
-    Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) => taskEventRows(Effect.succeed(keyspace)).forget([taskId])),
-  );
+  void Effect.runSync(Effect.flatMap(keyspaceAt(keyspaceFile(root)), (ks) => taskEventRows(Effect.succeed(ks)).forget([taskId])));
 
 /**
  * The lines of `text` appended to the task `taskId` of the store `root`, as `taskJournalWritten` reads them.
@@ -1494,5 +1520,103 @@ export const taskRowsCounted = (root: string) =>
         ),
         ([row]) => row ?? { tasks: 0, events: 0, bytes: 0 },
       ),
+    ),
+  );
+
+/**
+ * The session token `token` taken away from the store `root`, as the sweep takes one; one not there is passed over.
+ * @param root The store's root folder.
+ * @param token The token, as it is presented.
+ */
+export const dropSessionToken = (root: string, token: string) =>
+  Effect.runSync(keyspaceNow(root).within((tx) => tx.rows.run('DELETE FROM session_tokens WHERE digest = ?', [tokenDigest(token)])));
+
+/**
+ * Every row of the session tokens the store `root` holds, as its columns: what a test reads of what the table keeps.
+ * @param root The store's root folder.
+ */
+export const sessionTokenRows = (root: string) =>
+  Effect.runSync(keyspaceNow(root).rows.all<Record<string, unknown>>('SELECT * FROM session_tokens'));
+
+/**
+ * The tasks of the session tokens the store `root` keeps, sorted.
+ * @param root The store's root folder.
+ */
+export const sessionTokenTasks = (root: string) =>
+  Effect.runSync(keyspaceNow(root).rows.all<{ readonly task: string }>('SELECT task FROM session_tokens ORDER BY task')).map(
+    (row) => row.task,
+  );
+
+/**
+ * A standing token planted at the store `root`, as its row: the token itself, so a request may present it, and its record.
+ * @param root The store's root folder.
+ * @param token The token, presented as is.
+ * @param record Its name, user, who minted it and its times.
+ */
+export const plantStandingToken = (root: string, token: string, record: StandingTokenFiled) =>
+  Effect.runSync(
+    keyspaceNow(root).within((tx) =>
+      tx.rows.run(
+        'INSERT OR REPLACE INTO standing_tokens (digest, name, user, minted_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [tokenDigest(token), record.name, record.user, record.mintedBy, record.createdAt, record.expiresAt ?? null],
+      ),
+    ),
+  );
+
+/**
+ * The names of the standing tokens the store `root` holds, sorted.
+ * @param root The store's root folder.
+ */
+export const standingTokenNames = (root: string) =>
+  Effect.runSync(keyspaceNow(root).rows.all<{ readonly name: string }>('SELECT name FROM standing_tokens ORDER BY name')).map(
+    (row) => row.name,
+  );
+
+/**
+ * The standing token named `name` taken away from the store `root`, as a person revokes it; one not there is passed over.
+ * @param root The store's root folder.
+ * @param name The token's name.
+ */
+export const dropStandingToken = (root: string, name: string) =>
+  Effect.runSync(keyspaceNow(root).within((tx) => tx.rows.run('DELETE FROM standing_tokens WHERE name = ?', [name])));
+
+/**
+ * How many calls no role granted the store `root` holds.
+ * @param root The store's root folder.
+ */
+export const ungrantedCount = (root: string) =>
+  Effect.runSync(keyspaceNow(root).rows.all<{ readonly n: number }>('SELECT COUNT(*) AS n FROM ungranted_calls'))[0]?.n ?? 0;
+
+/**
+ * Every call no role granted taken away from the store `root`, as a person's `forgetRun` and the day sweep take them.
+ * @param root The store's root folder.
+ */
+export const dropUngranted = (root: string) => Effect.runSync(keyspaceNow(root).within((tx) => tx.rows.run('DELETE FROM ungranted_calls')));
+
+/**
+ * A record of access control planted at the store `root` as the text given, unchecked: created where none is there, written over where one
+ * is. A binding's subject rows are not written: a test that reads by subject writes the binding through the Role door. What a test plants
+ * to see how the door reads a record that is no binding or no role.
+ * @param root The store's root folder.
+ * @param table The table: `roles`, `cluster_roles`, `role_bindings` or `cluster_role_bindings`.
+ * @param namespace The record's namespace, empty for a store-wide one.
+ * @param name The record's name.
+ * @param text The record's text.
+ */
+export const plantAccess = (root: string, table: AccessTable, namespace: string, name: string, text: string) =>
+  Effect.runSync(
+    keyspaceNow(root).within((tx) =>
+      Effect.gen(function* () {
+        const there = yield* tx.rows.all(`SELECT 1 AS one FROM ${table} WHERE namespace = ? AND name = ?`, [namespace, name]);
+        const bound = table === 'role_bindings' || table === 'cluster_role_bindings';
+        yield* tx.put(table, {
+          verb: there.length === 0 ? 'create' : 'update',
+          namespace,
+          name,
+          expected: null,
+          columns: { origin: 'user', ...(bound ? { role_kind: null, role_name: null } : {}), doc: text },
+          files: [],
+        });
+      }),
     ),
   );

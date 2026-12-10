@@ -4,7 +4,7 @@ import { expectVisible, Refused, settled } from '../checks.ts';
 import { DIAMOND, FACTORIES } from '../seed.ts';
 import { mintSessionToken } from '../served.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredKey, OUT, store, storeFactory, storedFactory } from '../world.ts';
+import { dropStoredKey, dropStoredSessionToken, OUT, store, storeFactory, storedFactory } from '../world.ts';
 
 /** The factory whose access mode the page switches. */
 const FACTORY = FACTORIES.hiring.name;
@@ -24,7 +24,7 @@ export default {
   route: `/factories/${FACTORY}/settings`,
   expect: async (page) => {
     const api = (at: string) => new URL(at, page.url()).href;
-    const { token, key } = mintSessionToken(store!, {
+    const { token } = mintSessionToken(store!, {
       agent: AGENT,
       factory: FACTORY,
       run: DIAMOND.running.id,
@@ -69,7 +69,7 @@ export default {
       const again = await page.request.get(listing, asAgent);
       if (again.status() !== 200) throw new Refused(`back at record the agent's call is answered — it answered ${again.status()}`);
     } finally {
-      dropStoredKey(key);
+      dropStoredSessionToken(token);
       ungrantedTakenBack();
       dropStoredKey(`/registry/access/${FACTORY}`);
       storeFactory(FACTORY, fileText);

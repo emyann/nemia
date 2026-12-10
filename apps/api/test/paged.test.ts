@@ -12,7 +12,7 @@
  * runner, a read of the templates or the library costing a few seconds a page.
  */
 import { root } from './harness.ts';
-import { keepSteps, plantRecord, plantRun } from 'agent-orchestrator/testing';
+import { keepSteps, plantAccess, plantRun } from 'agent-orchestrator/testing';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -128,7 +128,7 @@ for (const name of PROPOSALS)
 
 const SUBSCRIPTIONS = names('s-paged');
 
-/** The roles and their bindings, planted as records of the keyspace, a factory's and the store-wide ones. */
+/** The roles and their bindings, planted as rows of the keyspace, a factory's and the store-wide ones. */
 const ROLES = names('ro-paged');
 const CLUSTER_ROLES = names('cro-paged');
 const BINDINGS = names('rb-paged');
@@ -137,12 +137,12 @@ const CLUSTER_BINDINGS = names('crb-paged');
   const rules = { rules: [{ resources: ['runs'], resourceNames: [], verbs: ['get'] }] };
   const subjects = [{ kind: 'Agent', name: 'implementer' }];
   const held = (spec: unknown) => JSON.stringify({ since: '2026-11-05T10:00:00.000Z', spec });
-  for (const name of ROLES) plantRecord(root, `/registry/roles/${FACTORY}/${name}`, held(rules));
-  for (const name of CLUSTER_ROLES) plantRecord(root, `/registry/clusterroles/${name}`, held(rules));
+  for (const name of ROLES) plantAccess(root, 'roles', FACTORY, name, held(rules));
+  for (const name of CLUSTER_ROLES) plantAccess(root, 'cluster_roles', '', name, held(rules));
   for (const name of BINDINGS)
-    plantRecord(root, `/registry/rolebindings/${FACTORY}/${name}`, held({ roleRef: { kind: 'ClusterRole', name: 'view' }, subjects }));
+    plantAccess(root, 'role_bindings', FACTORY, name, held({ roleRef: { kind: 'ClusterRole', name: 'view' }, subjects }));
   for (const name of CLUSTER_BINDINGS)
-    plantRecord(root, `/registry/clusterrolebindings/${name}`, held({ roleRef: { kind: 'ClusterRole', name: 'view' }, subjects }));
+    plantAccess(root, 'cluster_role_bindings', '', name, held({ roleRef: { kind: 'ClusterRole', name: 'view' }, subjects }));
 }
 for (const name of SUBSCRIPTIONS)
   write(

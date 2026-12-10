@@ -16,7 +16,7 @@ import { factoryNameRefusal } from '../factory/factory.ts';
 import { agentNameRefusal } from '../agents/agents.ts';
 import { BINDINGS_NAMING_SQL } from '../keyspace/access-tables.store.ts';
 import { keyspaceAt, keyspaceFile, type KeyTxn, type Keyspace } from '../keyspace/keyspace.store.ts';
-import { tableKeyOf, type AccessTable } from '../keyspace/keyspace.ts';
+import { tableKeyOf, type AccessTable } from '../keyspace/index.ts';
 import { firstRefusal } from '../record/record.store.ts';
 import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
 

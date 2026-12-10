@@ -86,7 +86,6 @@
  * numbers are the owner's to judge.
  */
 import { execFileSync } from 'node:child_process';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -261,8 +260,9 @@ export const appOver = async (api: Api, orch: Orchestrator, place: Place, env: C
  * @param wf The copy's workflows' store.
  */
 export async function seatedOn(wf: string) {
-  const { mintStandingToken } = await import('agent-orchestrator/testing');
-  return mintStandingToken(wf, `store-measure-${crypto.randomBytes(4).toString('hex')}`);
+  const { credentialKept, tokenDoorAt } = await import('agent-orchestrator');
+  await Effect.runPromise(Effect.provide(credentialKept(wf), tokenDoorAt(wf)));
+  return fs.readFileSync(path.join(wf, 'credential'), 'utf8').trim();
 }
 
 /** `GET url` of `app` under the person's `token`, its body read as JSON; thrown where it is not a 200. */

@@ -138,11 +138,11 @@ test('a subscription prints its task and pending lines; an event its line', () =
     kind: 'Subscription',
     metadata: meta('nemia'),
     spec: { task: 'nemia', selectors: ['reason=Failed', 'type=Warning'], digestEvery: 30 },
-    status: { from: 0, cursor: 120, pending: 3 },
+    status: { from: 'f0', cursor: 'f120', pending: 3 },
   } satisfies Subscription;
   const subscriptions = subscriptionTable(page('SubscriptionList', [subscription]));
   wellFormed(subscriptions, ['nemia']);
-  assert.deepEqual(subscriptions.rows[0]?.cells, ['nemia', 'nemia', 'reason=Failed, type=Warning', 3, '', 30, 120]);
+  assert.deepEqual(subscriptions.rows[0]?.cells, ['nemia', 'nemia', 'reason=Failed, type=Warning', 3, '', 30, 'f120']);
 
   const event = {
     apiVersion: 'nemia/v1',

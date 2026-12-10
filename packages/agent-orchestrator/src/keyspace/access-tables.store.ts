@@ -1,5 +1,5 @@
 /**
- * The migration `0011_access`: the tables of access control and of tokens, each filled from Kine's rows and its old prefix deleted.
+ * The migration `0012_access`: the tables of access control and of tokens, each filled from Kine's rows and its old prefix deleted.
  * Roles, ClusterRoles, RoleBindings and ClusterRoleBindings are rows of `roles`, `cluster_roles`, `role_bindings` and
  * `cluster_role_bindings`, written by the one shared write (`tableWrite`) because a watch replays them; each keeps the revision it had. A
  * binding's subjects are rows of `binding_subjects`, indexed by subject. Session tokens, standing tokens and the calls no role granted are
@@ -209,7 +209,7 @@ const tokensMoved = Effect.gen(function* () {
 });
 
 /**
- * The migration `0011_access`: the eight tables, filled from Kine's rows, the seven old prefixes and `/registry/levels/` (written by
+ * The migration `0012_access`: the eight tables, filled from Kine's rows, the seven old prefixes and `/registry/levels/` (written by
  * code long gone, read by none) deleted with the pointers under them, and the four watched kinds recorded as moved at the store's head.
  */
 export const ACCESS_MIGRATION = Effect.gen(function* () {

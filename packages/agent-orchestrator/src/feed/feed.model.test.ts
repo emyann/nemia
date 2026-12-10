@@ -1,5 +1,5 @@
 /**
- * The feed model: a cursor is a whole byte from 0, a subscription's name refuses what `subscriptionNameRefusal` refuses and takes what
+ * The feed model: a cursor is the id of a row from 0, a subscription's name refuses what `subscriptionNameRefusal` refuses and takes what
  * `nemia apply -f subscription.yaml` is given, a subscription decodes as its store reads one, a delivery as the deliverer
  * writes one, and each kind of line
  * decodes as the feed's writers write it.
@@ -30,15 +30,15 @@ const NEMIA = {
   task: 'nemia-1',
   selectors: [...DEFAULT_SELECTORS],
   digestEvery: DEFAULT_DIGEST_EVERY,
-  from: 120,
+  from: 'f12',
   scope: { agent: 'nemia' },
 };
 
-describe("a feed's cursor is a whole byte from 0, checked on create and read as any number", () => {
+describe("a feed's cursor is a row id from 0, checked on create and read as any number", () => {
   test('REFUSED: below 0, or not whole', () => {
     for (const n of [-1, 1.5, Number.NaN]) assert.equal(Option.isNone(FeedCursor.create.option(n)), true, String(n));
   });
-  test('takes the start and a byte a read handed out', () => {
+  test('takes the start and a row a read handed out', () => {
     for (const n of [0, 120]) assert.equal(Schema.is(FeedCursor.OnCreate)(n), true, String(n));
   });
   test('reads one written before the check', () => assert.equal(Schema.is(FeedCursor.OnRead)(-1), true));
@@ -72,15 +72,16 @@ describe('a subscription decodes as its store lists one, and one its writer woul
 describe('a delivery decodes as the deliverer writes one, a stored one read as it is, and one the deliverer would not write is refused', () => {
   const kept = {
     name: 'nemia',
-    of: { task: 'nemia-1', from: 120 },
-    cursor: 300,
+    of: { task: 'nemia-1', from: 'f12' },
+    cursor: 'f30',
     digest: [upgraded({ at: AT, run: 'r-1', word: 'running' }), startedLine(5151, { kind: 'none' }, AT, 0)],
     since: { at: 1_000, mono: { boot: 'b', ms: 5 } },
   };
   test('with a digest and its time', () => assert.equal(Schema.decodeUnknownResult(Delivery)(kept)._tag, 'Success'));
-  test('as a file of today holds one, a cursor cut back to 0 under its from, an empty digest and no time', () =>
-    assert.equal(Schema.is(Delivery)({ name: 'nemia', of: { task: 'nemia-1', from: 120 }, cursor: 0, digest: [] }), true));
-  test('nominal on read: a cursor written before the check', () => assert.equal(Schema.is(Delivery)({ ...kept, cursor: -1 }), true));
+  test('as a file of today holds one, a cursor back at the start, an empty digest and no time', () =>
+    assert.equal(Schema.is(Delivery)({ name: 'nemia', of: { task: 'nemia-1', from: 'f12' }, cursor: 'f0', digest: [] }), true));
+  test('nominal on read: a cursor of the feed of before the table, read as its text', () =>
+    assert.equal(Schema.is(Delivery)({ ...kept, cursor: '4096' }), true));
   const rows: Record<string, object> = {
     'no subscription it was written for': { ...kept, of: undefined },
     'a digest of what is no line': { ...kept, digest: [{ word: 'running' }] },

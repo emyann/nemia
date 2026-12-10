@@ -4,15 +4,22 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import type { DaemonFile, DaemonStanding } from '../daemon/daemon.ts';
-import { feedChanges, feedLineWords, foldFeed, freshFold, startedLine, upgraded, type FeedLine, type FeedWords } from './feed.ts';
+import {
+  feedChanges,
+  feedLineWords,
+  foldFeed,
+  freshFold,
+  startedLine,
+  upgraded,
+  type FeedLine,
+  type FeedWords,
+  freshMemo,
+} from './feed.ts';
 import { scratch } from 'test-kit/scratch';
-import { freshFeedMemo, readFeed, recordDaemonLine, recordFeed } from './feed.store.ts';
+import { emptyFeed, readFeed, recordDaemonLine, recordFeed } from '../../test/feed-sync.ts';
 
 const ROOT = scratch('wf-daemon-line-');
-const FEED = path.join(ROOT, 'feed.jsonl');
 
 const NOW = Date.parse('2026-10-07T12:00:00.000Z');
 const AT = new Date(NOW).toISOString();
@@ -89,17 +96,15 @@ test('REFUSED: a daemon’s line is no run’s — the fold keeps none of it, an
   assert.deepEqual(feedChanges(fold, new Map([['r-1', running]]), AT), [], 'nothing moved, and nothing is gone');
 });
 
-test('the store appends a daemon’s line after a torn one, reads it back, and a pass beside it writes only what moved', () => {
-  fs.rmSync(FEED, { force: true });
-  fs.writeFileSync(FEED, '{"at":"x","run":"r-torn","wo');
+test('the store appends a daemon’s line, reads it back, and a pass beside it writes only what moved', () => {
+  emptyFeed(ROOT);
   const line = startedLine(5151, { kind: 'none' }, AT, NOW);
   const appended = recordDaemonLine(ROOT, line);
-  assert.equal(appended.leading, '\n', 'the torn line is ended first');
   assert.deepEqual(appended.lines, [line]);
-  assert.equal(appended.after, fs.statSync(FEED).size);
+  assert.deepEqual(appended.ids, [1]);
   assert.deepEqual(readFeed(ROOT, 0).lines, [line]);
 
-  const memo = freshFeedMemo();
+  const memo = freshMemo();
   const running: FeedWords = { run: { word: 'running' }, steps: [] };
   const ran = upgraded({ at: AT, run: 'r-1', word: 'running' });
   assert.deepEqual(recordFeed(ROOT, new Map([['r-1', running]]), { at: AT, memo }).lines, [ran]);

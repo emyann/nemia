@@ -174,6 +174,8 @@ export { MCP_TRANSPORTS, transportOf, type McpTransport } from 'agent-runtime';
  * refused by `McpStateRefused`.
  */
 export { type McpServerState, type McpServersRead } from 'agent-runtime';
+/** The engine's state of a harness's account sign-in, which the sign-in verbs serve under the harness's name. */
+export type { HarnessSignInState } from 'agent-runtime';
 /**
  * Whether a harness files a sign-in for a remote MCP server, read off its name: the runtime's judgement, carried, for the pass that
  * will not start a step whose server needs one. A harness it answers false for is shown its servers and never refused them.

@@ -11,6 +11,8 @@ export { agentDoorMemory, MEMORY_AGENTS } from './src/agents/agent-memory.store.
 export { auditDoorMemory } from './src/audit/memory.store.ts';
 export { skillDoorMemory } from './src/skills/skill-memory.store.ts';
 export { BuiltinTemplates } from './src/template/door/templates.store.ts';
+export { appendFeed, emptyFeed, feedEnd, readFeed } from './test/feed-sync.ts';
+export { freshMemo } from './src/feed/feed.ts';
 
 import { knownIn } from './src/folder/known.store.ts';
 import { DEFAULT_NAMESPACE } from 'objects';

@@ -162,7 +162,13 @@ test('a harness in place says whether its version is the pin and offers its remo
   assert.equal(signIn?.state, 'missing');
   assert.equal(untested.ready, false);
   assert.ok(signIn?.fixes.length, 'it offers a fix');
-  for (const fix of signIn?.fixes ?? []) assert.deepEqual([fix.kind, fix.startable], ['typed', false]);
+  assert.deepEqual(
+    signIn?.fixes.map((fix) => [fix.kind, fix.startable]),
+    [
+      ['signs-in', false],
+      ['typed', false],
+    ],
+  );
 });
 
 test('a harness in place carries its two checks: its version against the pin, with the install again where it differs, and its last turn, unrun', async () => {

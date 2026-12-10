@@ -2,7 +2,7 @@
  * The Subscription: a runtime task told of the feed's lines that match its selectors, served as an object no namespace holds
  * (cluster-scoped), by its name. Its `spec` is what was asked — the task, the selectors, how often its routine lines are told as one
  * digest, and the agent whose bindings scope its lines — and its `status` where the deliverer is with it: the byte its news
- * starts from, the byte every line before which is told or folded, how many lines its digest holds, and since when.
+ * starts from, the cursor every line before which is told or folded, how many lines its digest holds, and since when.
  *
  * Plain Schemas of JSON, as every object of this package is.
  */
@@ -30,19 +30,19 @@ export const SubscriptionSpec = Schema.Struct({
 export type SubscriptionSpec = typeof SubscriptionSpec.Type;
 
 /**
- * Where the deliverer is: the byte its news starts from (`from`), the byte every line before which is told or folded (`cursor`), the
+ * Where the deliverer is: the cursor its news starts from (`from`), the cursor every line before which is told or folded (`cursor`), the
  * routine lines folded and not yet told (`pending`), when the first of them was folded (`since`, absent with none pending), and why the
  * deliverer's file did not read, where it did not (`error`).
  */
 export const SubscriptionStatus = Schema.Struct({
-  from: describedNumber('The byte its news starts from.'),
-  cursor: describedNumber('The byte every line before which is told or folded.'),
+  from: Schema.String.annotate({ description: 'The cursor of the feed its news starts from: opaque, as a read printed it.' }),
+  cursor: Schema.String.annotate({ description: 'The cursor of the feed every line before which is told or folded: opaque.' }),
   pending: describedNumber('How many routine lines are folded into its digest and not yet told.'),
   since: Schema.optionalKey(Schema.String.annotate({ description: 'When the first pending line was folded; absent with none pending.' })),
   error: Schema.optionalKey(Schema.String.annotate({ description: "Why the deliverer's file did not read; absent where it did." })),
 }).annotate({
   description:
-    'Where the deliverer is: the byte its news starts from, the byte before which every line is told or folded, the routine lines folded and not yet told and since when, and why its file did not read.',
+    'Where the deliverer is: the cursor its news starts from, the cursor before which every line is told or folded, the routine lines folded and not yet told and since when, and why its file did not read.',
 });
 export type SubscriptionStatus = typeof SubscriptionStatus.Type;
 

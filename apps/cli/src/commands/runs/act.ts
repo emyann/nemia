@@ -253,8 +253,19 @@ const eventLine = ({ metadata, involved, message }: Event) => {
 /** How long `nemia wait` gives the api to answer: the longest a wait waits (270 s), and half a minute more for the answer. */
 const WAIT_BOUND_MS = 300_000;
 
-/** What `nemia wait` prints: each line it took, then the cursor to wait again from. */
-export const waitLines = ({ lines, cursor }: FeedWait) => [...lines.map(eventLine), `cursor: ${cursor}`];
+/**
+ * What `nemia wait` prints: each line it took, then the cursor to wait again from; for a cursor that expired, why, and the feed's
+ * end to wait again from.
+ */
+export const waitLines = ({ ended, lines, cursor }: FeedWait) => [
+  ...(ended === 'expired'
+    ? [
+        "the cursor given is of a feed that is gone (the feed moved, or the store was rebuilt): the lines written since are not told. Wait again from the cursor below, the feed's end",
+      ]
+    : []),
+  ...lines.map(eventLine),
+  `cursor: ${cursor}`,
+];
 
 /**
  * `nemia wait [-l <key>=<value>]... [--from <cursor>] [--for <duration>]`: the feed's next lines `-l` takes, and the cursor after.

@@ -369,7 +369,7 @@ describe('a pointer never dangles', () => {
   });
 });
 
-/** The tables the migration `0011_access` makes: the four of access control (the first four) and what hangs from or sits beside them. */
+/** The tables the migration `0012_access` makes: the four of access control (the first four) and what hangs from or sits beside them. */
 const ACCESS_TABLES = [
   'roles',
   'cluster_roles',
@@ -394,9 +394,10 @@ function unmigrated(file: string, first: number) {
     8: ['runs', 'run_asks', 'run_said', 'run_children', 'card_claims', 'run_forgetting', 'labels'],
     9: ['tries', 'checks', 'run_facts'],
     10: ['card_files', 'cards', 'card_tries', 'subscriptions', 'deliveries', 'catalogs', 'audit_events'],
-    11: ACCESS_TABLES,
+    11: ['feed_imports', 'feed'],
+    12: ACCESS_TABLES,
   };
-  if (first >= 4 && first < 11)
+  if (first >= 4 && first < 12)
     raw(
       file,
       `DELETE FROM kind_moves WHERE kind IN (${ACCESS_TABLES.slice(0, 4)

@@ -187,7 +187,7 @@ async function outboxOf(asked: ChannelAsked) {
     const next = chain.then(async () => {
       if (!(await opened)) return;
       if (notice !== undefined) await server.notification({ method: CHANNEL_METHOD, params: notice });
-      if (cursor !== undefined) kept(asked.cursorFile, Number(cursor));
+      if (cursor !== undefined) kept(asked.cursorFile, cursor);
     });
     chain = next.catch(() => undefined);
     return next;
@@ -595,7 +595,7 @@ function savedCursor(asked: ChannelAsked) {
     throw new Refused(
       `nemia channel: ${asked.cursorFile ?? ''} holds no cursor. Delete it to start from now, then start the channel again`,
     );
-  return saved === undefined ? undefined : String(saved);
+  return saved;
 }
 
 /**

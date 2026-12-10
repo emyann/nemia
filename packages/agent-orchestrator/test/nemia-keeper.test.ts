@@ -56,7 +56,6 @@ import {
   untrustedFile,
   writeSession,
 } from '../src/nemia/nemia.store.ts';
-import { readFeed } from '../src/feed/feed.store.ts';
 import { listSubscriptions } from '../src/subscription/subscription.store.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { customInstructionsFile } from '../src/agents/read.store.ts';
@@ -72,6 +71,7 @@ import { engineOf, over, runWith } from '../src/runtime-client.ts';
 import { SESSION_SECRET, SESSION_TOKEN } from '../src/filed/filed.ts';
 import { readToken, sessionSecrets } from '../src/token/token.store.ts';
 import type { Env } from '../src/config/config.store.ts';
+import { readFeed } from './feed-sync.ts';
 
 const ROOT = scratch('wf-nemia-keeper-');
 const CONFIG = scratch('wf-nemia-keeper-config-');

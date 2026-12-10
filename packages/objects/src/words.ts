@@ -908,7 +908,8 @@ export type StatsBy = (typeof STATS_BY)[number];
 /**
  * The events of the feed's stream: `opened`, the first, sent the moment it opens so a proxy hands its head on, which every reader skips; a
  * line's, by what it is about (`store`, `daemon`, `factory`, `step`, `removed`, `run`); where it has read to (`bookmark`); a label query's
- * hint (`hint`); and a read that failed and the read after it (`unreadable`, `readable`).
+ * hint (`hint`); a read that failed and the read after it (`unreadable`, `readable`); and a cursor that expired, the stream
+ * starting again from the feed's end (`expired`).
  */
 export const FEED_STREAM_EVENTS = [
   'opened',
@@ -922,6 +923,7 @@ export const FEED_STREAM_EVENTS = [
   'hint',
   'unreadable',
   'readable',
+  'expired',
 ] as const;
 export type FeedStreamEventName = (typeof FEED_STREAM_EVENTS)[number];
 
@@ -1058,9 +1060,10 @@ export type UpgradeStreamEventName = (typeof UPGRADE_STREAM_EVENTS)[number];
 /**
  * What a need's fix is (`NeedFix.kind`): one the server runs to put the need in place (`puts`, a fix that says no kind); one a person
  * types on the server, since it asks them for what a fix task cannot read, a code pasted back (`typed`); and one that takes a met need
- * away, a harness deactivated (`removes`), refused while an unfinished run needs it.
+ * away, a harness deactivated (`removes`), refused while an unfinished run needs it; and one a person makes from the board with no command,
+ * an account signed in to by a page of its own (`signs-in`), which the server's fix endpoint never starts.
  */
-export const FIX_KINDS = ['puts', 'typed', 'removes'] as const;
+export const FIX_KINDS = ['puts', 'typed', 'removes', 'signs-in'] as const;
 
 /** One of `FIX_KINDS`. */
 export type FixKind = (typeof FIX_KINDS)[number];

@@ -18,7 +18,8 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 8 | `runs` |
 | 9 | `tries` |
 | 10 | `cards` |
-| 11 | `access` |
+| 11 | `feed` |
+| 12 | `access` |
 
 ## access
 
@@ -314,6 +315,30 @@ The factories, one row for each, with the document that says their volumes, work
 | `revision` | INTEGER | no |  |  |
 | `created_revision` | INTEGER | no |  |  |
 | `doc` | TEXT | no |  |  |
+
+## feed
+
+The workflow feed, one row for each line, whose id is what a feed cursor names.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `id` | INTEGER | no |  | primary key, autoincrement |
+| `line` | TEXT | no |  |  |
+
+## feed_imports
+
+The old feed files this store has taken into the feed table, each by its digest, so that none is taken twice.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `digest` | TEXT | yes |  | primary key |
+| `lines` | INTEGER | no |  |  |
+| `skipped` | INTEGER | no |  |  |
+| `at` | TEXT | no |  |  |
 
 ## files
 

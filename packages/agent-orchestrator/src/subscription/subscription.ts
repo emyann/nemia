@@ -11,7 +11,7 @@
  * The person's file and the deliverer's are `subscription.store.ts`'s, the deliverer is `deliver.verb.ts`, and the commands are
  * `subscription.verb.ts`.
  */
-import { feedLineWords, type FeedLine } from '../feed/index.ts';
+import { feedCursorText, feedLineWords, type FeedLine } from '../feed/index.ts';
 import { selectorsRefusal, selects, type Selectors } from '../watch/selector.ts';
 import { elapsedMs, type Instant } from '../daemon/daemon.ts';
 import { agentNameRefusal } from '../agents/agents.ts';
@@ -19,19 +19,21 @@ import { agentNameRefusal } from '../agents/agents.ts';
 /**
  * A subscription as a person asked for it: the task told (`task`), the selectors that wake it (`selectors`, the text a person typed, one
  * of which must take a line — never empty, which would take every line), the minutes a digest waits for a wake (`digestEvery`), the byte
- * of the feed its news starts from (`from`), the feed's size when it was asked for, and its `scope`: the agent whose bindings
+ * of the feed its news starts from (`from`), the feed's end when it was asked for, as the cursor's text (`feedCursorText`), and
+ * its `scope`: the agent whose bindings
  * decide which factories' lines are carried (only a factory some binding naming it reaches), absent where every line is.
  */
-export type Subscription = { task: string; selectors: string[]; digestEvery: number; from: number; scope?: { agent: string } };
+export type Subscription = { task: string; selectors: string[]; digestEvery: number; from: string; scope?: { agent: string } };
 
 /**
- * Where the deliverer is with a subscription: the byte of the feed it has delivered or folded every line before (`cursor`), the routine
+ * Where the deliverer is with a subscription: the cursor of the feed's row it has delivered or folded every line before
+ * (`cursor`), the routine
  * lines folded and not yet said (`digest`), and when the first of them was folded (`since`), absent while the digest is empty.
  */
-export type Delivery = { cursor: number; digest: FeedLine[]; since?: Instant };
+export type Delivery = { cursor: string; digest: FeedLine[]; since?: Instant };
 
 /** The deliverer's file: where it is (`Delivery`), and the task and the `from` of the subscription it was written for (`of`). */
-export type KeptDelivery = Delivery & { of: { task: string; from: number } };
+export type KeptDelivery = Delivery & { of: { task: string; from: string } };
 
 /**
  * Where the deliverer starts a subscription: where its file says, when the file was written for this subscription; else from its `from`,
@@ -58,13 +60,13 @@ export const DEFAULT_DIGEST_EVERY = 60;
 export type Watched = { json?: boolean };
 
 /**
- * A line of the feed as `nemia watch` prints it, `cursor` the byte just after it: in words (`feedLineWords`), or one JSON object, the line
+ * A line of the feed as `nemia watch` prints it, `cursor` the cursor of its row: in words (`feedLineWords`), or one JSON object, the line
  * whole with its cursor. Pure. Every line given is printed: a line its selectors do not take never reaches here.
  * @param line The feed's line to print.
- * @param cursor The feed's byte just after the line.
+ * @param cursor The cursor of the line's row.
  * @param how How the watch prints: as JSON where `json` is set, else in words.
  */
-export const watchedLine = (line: FeedLine, cursor: number, how: Watched) =>
+export const watchedLine = (line: FeedLine, cursor: string, how: Watched) =>
   how.json === true ? JSON.stringify({ ...line, cursor }) : feedLineWords(line);
 
 /**
@@ -78,10 +80,10 @@ export const BOOKMARK_EVERY = '30 seconds';
  * The bookmark a silent watch prints at `cursor`: under `--json`, a line of its own carrying the cursor and nothing else — no `word`, so
  * a reader that filters the feed's words skips it; in words, nothing at all, since a person reading a still feed is told nothing by a
  * number. Pure.
- * @param cursor The feed's byte the watch has read to.
+ * @param cursor The cursor the watch has read to.
  * @param how How the watch prints: as JSON where `json` is set, else in words.
  */
-export const bookmarkLine = (cursor: number, how: Watched) => (how.json === true ? JSON.stringify({ cursor }) : undefined);
+export const bookmarkLine = (cursor: string, how: Watched) => (how.json === true ? JSON.stringify({ cursor }) : undefined);
 
 /** The routine lines said under a heading, one a line with its time, and how many there are. */
 const digestLines = (lines: readonly FeedLine[]) => [
@@ -110,16 +112,17 @@ export const messageOf = (lines: readonly FeedLine[], digest: readonly FeedLine[
  * @param at Where the deliverer is with the subscription before the read.
  * @param carried The lines of the read the subscription carries, in feed order.
  * @param selectors The subscription's parsed selectors, which say which lines wake it.
- * @param cursor The feed's byte the read ended at.
+ * @param cursor The id of the feed's last row the read ended at.
  * @param now The read's time, the digest's start where it was empty.
  */
 export function readDelivered(at: Delivery, carried: readonly FeedLine[], selectors: Selectors, cursor: number, now: Instant) {
+  const text = feedCursorText(cursor);
   const wakes = carried.filter((l) => selects(selectors, l));
   const routine = carried.filter((l) => !selects(selectors, l));
   const digest = [...at.digest, ...routine];
-  if (wakes.length) return { message: messageOf(wakes, digest), wakes: wakes.length, next: { cursor, digest: [] } };
-  if (!routine.length) return { wakes: 0, next: { ...at, cursor } };
-  return { wakes: 0, next: { cursor, digest, since: at.since ?? now } };
+  if (wakes.length) return { message: messageOf(wakes, digest), wakes: wakes.length, next: { cursor: text, digest: [] } };
+  if (!routine.length) return { wakes: 0, next: { ...at, cursor: text } };
+  return { wakes: 0, next: { cursor: text, digest, since: at.since ?? now } };
 }
 
 /**

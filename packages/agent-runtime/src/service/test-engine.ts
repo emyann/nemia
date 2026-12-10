@@ -11,7 +11,8 @@
  * and `mcpReads` counts the reads asked, which is how a test proves a pass read a record's states once rather than once per task.
  *
  * It keeps `file`, `view`, `list`, `stop`, `logs`, `feed`, `output`, `say`, `interrupt`, `answer`, `transcript`, `forget`, `kept`,
- * `mcpState`, the four sign-in verbs (`signIns`, `signOuts`, `callbacks` and `settleSignIn` read and move them) and `io`, each
+ * `mcpState`, the four sign-in verbs (`signIns`, `signOuts`, `callbacks` and `settleSignIn` read and move them), the four account
+ * sign-in verbs (`accountSignIns`, `accountCodes`) and `io`, each
  * answering what the real engine answers over a harness that costs nothing: `test/engine-walks.ts` holds the walks both run, and `APART`
  * there what this one cannot say. Every other verb dies naming itself. Reached from another package through `agent-runtime/testing`
  * alone, and by no file of a `src`.
@@ -54,7 +55,7 @@ import type { TaskSpec } from './options.ts';
 import type { McpSignInStarted, McpSignInState } from './mcp-sign-in.ts';
 import { keptVerbOf, type TestKeeps } from './test-kept.ts';
 import { mcpHeld, type TestMcpState } from './test-mcp-state.ts';
-import { signInHeld } from './test-sign-in.ts';
+import { accountSignInHeld, signInHeld } from './test-sign-in.ts';
 
 export type { TestKeeps } from './test-kept.ts';
 export type { TestMcpState } from './test-mcp-state.ts';
@@ -378,6 +379,10 @@ export type TestEngine = {
    * does when the server connects or its time is up.
    */
   readonly settleSignIn: (name: string, state: McpSignInState, folder?: string) => void;
+  /** Each `harnessSignIn` asked and not refused, by the harness's name, in order. */
+  readonly accountSignIns: string[];
+  /** How many pasted codes `harnessSignInCode` took: a count only, since a code is kept nowhere, and never its text. */
+  readonly accountCodes: { readonly count: number };
 };
 
 /**
@@ -523,6 +528,8 @@ type Held = Omit<
   | 'signOuts'
   | 'callbacks'
   | 'settleSignIn'
+  | 'accountSignIns'
+  | 'accountCodes'
 >;
 
 /** The kept verbs over what a stand-in holds. */
@@ -638,11 +645,13 @@ export const testEngine = (options: { readonly harnesses?: readonly HarnessDecla
   const keptFailures = { left: 0 };
   const mcp = mcpHeld();
   const signIn = signInHeld();
+  const account = accountSignInHeld(harnesses.declared.map((h) => h.name));
   const layer = Layer.succeed(Engine)(
     Engine.of({
       ...countedOf(keptOf(held, sayRefusals, sizes, keptFailures, harnesses)),
       ...declaredVerbsOf(harnesses, { mcpState: mcp.mcpState, ...signIn.verbs }),
       ...drainsOf(held),
+      ...account.verbs,
       ...unkeptVerbs(),
       hold: () => Effect.succeed(null),
     }),
@@ -680,6 +689,7 @@ export const testEngine = (options: { readonly harnesses?: readonly HarnessDecla
     ...held,
     ...mcp.read,
     ...signIn.read,
+    ...account.read,
     refuseSay,
     settle,
     keeps,

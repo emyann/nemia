@@ -33,8 +33,8 @@ export const CLAUDE_PIN = '2.1.337';
 /**
  * Claude Code's needs: the SDK's platform package for this machine (`@anthropic-ai/claude-agent-sdk-<platform>-<arch>`, the package the
  * SDK resolves its bundled binary by) at `CLAUDE_SDK_VERSION`, installed by npm under the tools folder and its `claude` linked into the
- * folder's `bin/`; signed in by its own login, or by a long-lived token (`CLAUDE_SIGN_IN`), each typed by the person on the server, since
- * both ask for what a task cannot read.
+ * folder's `bin/`; signed in by its own login, which the engine drives from a page (`account`), or by a long-lived token
+ * (`CLAUDE_SIGN_IN`) typed by the person on the server, since it asks for what a task cannot read.
  */
 function claudeNeeds() {
   const home = `"$NEMIA_TOOLS/harnesses/claude/${CLAUDE_PIN}"`;
@@ -50,7 +50,11 @@ function claudeNeeds() {
     signIn: {
       check: 'claude auth status >/dev/null',
       fixes: [
-        { command: CLAUDE_SIGN_IN.login, message: 'sign in with your Claude account, as the user the daemon runs as', typed: true },
+        {
+          command: CLAUDE_SIGN_IN.login,
+          message: 'sign in with your Claude subscription (Pro or Max, not an API key) from this page',
+          account: true,
+        },
         {
           command: CLAUDE_SIGN_IN.maker,
           message: 'make a long-lived token where no browser can sign in, then keep it on the server',

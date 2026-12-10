@@ -30,9 +30,9 @@ const LINES: ReadonlyArray<readonly [FeedStreamLine, string]> = [
 ];
 
 test("the client prints each line of the feed in its words, a factory's headed by its name", () => {
-  for (const [line, words] of LINES) assert.equal(watchedLine(line, 0, {}), words, JSON.stringify(line));
+  for (const [line, words] of LINES) assert.equal(watchedLine(line, 'f0', {}), words, JSON.stringify(line));
 });
 
 test('under --json a line is printed whole, with the cursor just after it', () => {
-  for (const [line] of LINES) assert.deepEqual(JSON.parse(watchedLine(line, 412, { json: true })), { ...line, cursor: 412 });
+  for (const [line] of LINES) assert.deepEqual(JSON.parse(watchedLine(line, 'f412', { json: true })), { ...line, cursor: 'f412' });
 });

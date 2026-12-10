@@ -24,7 +24,7 @@ export type UngrantedRow = {
 };
 
 /** A row, with the first and the last time one of its calls was recorded. */
-export type UngrantedGroup = { readonly row: UngrantedRow; readonly firstAt: string; readonly lastAt: string };
+type UngrantedGroup = { readonly row: UngrantedRow; readonly firstAt: string; readonly lastAt: string };
 
 const SUBJECT_KINDS = { agent: 'Agent', step: 'Step', program: 'Program' } as const;
 

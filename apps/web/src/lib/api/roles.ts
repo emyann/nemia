@@ -49,8 +49,8 @@ export const clusterRoleBindingsQuery = queryOptions({
 });
 
 /**
- * The calls no role granted, counted by caller, place and call (the page orders them), those whose request reached the factory `factory`, or every
- * one where none is named.
+ * The calls no role granted, counted by caller, place and call (the page orders them): those whose request reached the factory
+ * `factory`, or every one where none is named.
  * @param factory The factory's name, or undefined for the store.
  */
 export const ungrantedQuery = (factory?: string) =>

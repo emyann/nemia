@@ -15,6 +15,8 @@ import { spawn } from 'node:child_process';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { clearIdleDeps, DEPS_A_SWEEP, DEPS_IDLE } from '../src/forget/prune/deps.verb.ts';
+import { RunDoor } from '../src/runs/runs.store.ts';
+import { RunId } from '../src/record/record.model.ts';
 import { freshFreeMemory } from '../src/forget/prune/free.verb.ts';
 import type { Answered } from '../src/forget/prune/prune.ts';
 import type { Run } from '../src/run.ts';
@@ -63,6 +65,32 @@ const sweep = (ids: readonly string[], memory: ReturnType<typeof freshFreeMemory
 
 const hasModules = (worktree: string) => fs.existsSync(path.join(worktree, 'node_modules'));
 
+/** Whether the run `id`'s row is open, as the working set reads it. */
+const isOpen = (id: string) =>
+  Effect.runPromise(Effect.flatMap(RunDoor, (door) => door.runs.opened()).pipe(storeGiven(ROOT, ENV))).then((ids) => ids.includes(id));
+
+/** The run `id` taken out of the working set, as the store step closes a finished run's row at the stamp it read. */
+const closed = (id: string) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const runs = (yield* RunDoor).runs;
+      const stamp = yield* runs.stamp(RunId.read(id));
+      assert.ok(stamp !== undefined, `${id} has a stamp`);
+      return yield* runs.close(RunId.read(id), stamp);
+    }).pipe(storeGiven(ROOT, ENV)),
+  );
+
+/** The run `id` written again through the door, as a try writes it: its stamp moves and its row opens. */
+const triedAgain = (id: string) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const runs = (yield* RunDoor).runs;
+      const run = yield* runs.find(RunId.read(id));
+      assert.ok(run !== undefined, `${id} is in the store`);
+      return yield* runs.rewrite({ ...run, brief: 'tried again' });
+    }).pipe(storeGiven(ROOT, ENV)),
+  );
+
 describe('a resting run keeps its dependencies for an hour, then they go', () => {
   test('the hour is an hour', () => {
     assert.equal(DEPS_IDLE, HOUR);
@@ -105,6 +133,46 @@ describe('a resting run keeps its dependencies for an hour, then they go', () =>
     assert.ok(hasModules(worktree));
     time.now = HOUR * 2;
     assert.deepEqual(await sweep(['d-moved'], memory, time), ['d-moved']);
+  });
+
+  test('a finished run out of the working set has them cleared an hour after a sweep first finds it, the checkout kept', async () => {
+    const worktree = planted('d-left');
+    assert.equal(await closed('d-left'), true);
+    const memory = freshFreeMemory();
+    const time = { now: 0 };
+    assert.deepEqual(await sweep([], memory, time), []);
+    time.now = HOUR - 1;
+    assert.deepEqual(await sweep([], memory, time), []);
+    assert.ok(hasModules(worktree));
+    time.now = HOUR;
+    assert.deepEqual(await sweep([], memory, time), ['d-left']);
+    assert.equal(hasModules(worktree), false);
+    assert.ok(fs.existsSync(path.join(worktree, 'package.json')), 'the checkout is kept');
+  });
+
+  test('a run open in the store but not in the pass keeps its dependencies: it may be in flight', async () => {
+    const worktree = planted('d-open');
+    await triedAgain('d-open');
+    assert.equal(await isOpen('d-open'), true);
+    const memory = freshFreeMemory();
+    const time = { now: 0 };
+    await sweep([], memory, time);
+    time.now = HOUR * 2;
+    assert.deepEqual(await sweep([], memory, time), []);
+    assert.ok(hasModules(worktree));
+  });
+
+  test('a finished run tried again keeps its dependencies', async () => {
+    const worktree = planted('d-again');
+    assert.equal(await closed('d-again'), true);
+    const memory = freshFreeMemory();
+    const time = { now: 0 };
+    await sweep([], memory, time);
+    await triedAgain('d-again');
+    assert.equal(await isOpen('d-again'), true, 'a try opens its row');
+    time.now = HOUR * 2;
+    assert.deepEqual(await sweep([], memory, time), []);
+    assert.ok(hasModules(worktree));
   });
 
   test('WF_KEEP_WORKTREES keeps the dependencies', async () => {

@@ -100,13 +100,15 @@ export type OwnArgs = {
 
 /**
  * A fix of a harness's sign-in: its command, what it does in words, the pattern of a code its output shows a person (a device code), and
- * `typed` where a person types it on the server themselves, since it asks them for what a task cannot read (a code pasted back).
+ * `typed` where a person types it on the server themselves, since it asks them for what a task cannot read (a code pasted back), and
+ * `account` where the engine's own account sign-in fills it (`harnessSignIn`), from a page, with no command typed.
  */
 export type HarnessSignInFix = {
   readonly command: string;
   readonly message: string;
   readonly code?: string;
   readonly typed?: true;
+  readonly account?: true;
 };
 
 /**

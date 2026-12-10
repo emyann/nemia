@@ -349,6 +349,12 @@ const refusedStart = Effect.fnUntraced(function* (
   needs: { readonly placeNeeds: readonly Need[]; readonly harnessNeeds: readonly Need[] },
   found: FixFound,
 ) {
+  if (found.fix.kind === 'signs-in')
+    return yield* Effect.fail(
+      new Invalid({
+        message: `${found.need.name}'s fix is a sign-in a person makes from the Setup page of the board, with the account they approve in their browser, so no fix the server starts does it: press Sign in there.`,
+      }),
+    );
   if (found.fix.kind === 'typed')
     return yield* Effect.fail(
       new Invalid({

@@ -516,6 +516,7 @@ export { FACTORY_TRIGGER, FACTORY_UNTRIGGER } from './factory/trigger/trigger.ve
 export { serverNameRefusal, type BuiltinServer } from './factory/servers/index.ts';
 export { BUILTIN_SERVERS, builtinServers } from './factory/servers/servers.store.ts';
 /** A factory's server signed in to and out of from the board, through the engine; the builtin secret stays inside the package. */
+export { harnessSignIn, harnessSignInCancel, harnessSignInCode, harnessSignInState } from './sign-in/account.verb.ts';
 export { serverSignIn, serverSignInCallback, serverSignInState, serverSignOut } from './factory/servers/sign-in.verb.ts';
 export { AGENTS_CUSTOM } from './custom/custom.verb.ts';
 export { POLICY_PROPOSE } from './auto/auto.verb.ts';

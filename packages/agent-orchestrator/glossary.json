@@ -1253,8 +1253,17 @@
       "type": "ReleaseChecked"
     },
     {
+      "term": "Kept token origin",
+      "meaning": "where the daemon's `CLAUDE_CODE_OAUTH_TOKEN` came from: unset (`none`), equal to the token file's, so loaded from it and the store's to take away (`kept`), or set by the service's own environment, which no sign-in may change (`given`) (`keptTokenOriginOf`, `packages/agent-orchestrator/src/sign-in/sign-in.store.ts`).",
+      "type": "KeptTokenOrigin",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "worked out from the environment and the file at each ask, nothing written"
+      }
+    },
+    {
       "term": "Claude token file",
-      "meaning": "the person's own Claude subscription token, the one `claude setup-token` prints, kept in `<WF_ROOT>/claude-token` at mode 0600 by `nemia claude-token set` and never printed, logged or served (`packages/agent-orchestrator/src/sign-in/`). The daemon loads it at its start into `CLAUDE_CODE_OAUTH_TOKEN` where that is unset (`loadClaudeToken`), and refuses a file another user can read, naming `chmod 600`.",
+      "meaning": "the person's own Claude subscription token, the one `claude setup-token` prints, kept in `<WF_ROOT>/claude-token` at mode 0600 by `nemia claude-token set` and never printed, logged or served (`packages/agent-orchestrator/src/sign-in/`). The daemon loads it at its start into `CLAUDE_CODE_OAUTH_TOKEN` where that is unset (`loadClaudeToken`), and refuses a file another user can read, naming `chmod 600`. A Claude account sign-in from the board takes it away once it connects (`dropKeptToken`).",
       "type": "ClaudeTokenState",
       "lifecycle": {
         "is": "not-a-lifecycle",

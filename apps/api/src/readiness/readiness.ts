@@ -23,6 +23,12 @@
  *   spend cap and a deadline (`startTurn`), or the one of it still running. 404 for a harness that runs none; 422 while it is not
  *   installed or not signed in, naming the fix; 403 unless the caller's roles grant it (`admin`'s alone), since a turn spends
  * the person's money or quota.
+ * - `POST /api/readiness/sign-ins/:harness`, `GET` the same path, `POST …/code` and `DELETE` the first — a harness's own account signed in
+ *   to from the board (`harnessSignIn`, `harnessSignInState`, `harnessSignInCode`, `harnessSignInCancel`): the address to open, its state,
+ *   the one-time code pasted back, and a cancel. The code is handed to the engine and kept nowhere; no answer, refusal or log quotes it.
+ *   404 for a harness with no account sign-in; 422 for a paste that is no code (a token or key is named as one to revoke) and for a
+ *   daemon whose own environment sets the token variable; 409 for a sign-in that already waits or a code with none waiting; 403 unless
+ *   the caller's roles grant it (`admin`'s alone, the reads `view` and `edit` may make). The MCP port offers none of them.
  * - `GET /api/readiness/turns/:id` — the turn as it stands (`turnOf`): running, passed on its answer with its cost, or failed saying why.
  *   404 for an id no turn was started under.
  */
@@ -31,6 +37,10 @@ import { readsBounded } from '../objects/answer-bound.ts';
 import {
   followFix,
   fixOf,
+  harnessSignIn,
+  harnessSignInCancel,
+  harnessSignInCode,
+  harnessSignInState,
   liveFacts,
   readinessOf,
   startFix,
@@ -63,6 +73,12 @@ export const readinessHandlers = readsBounded(Api, 'readiness', (handlers) =>
     .handle('fixOf', ({ params }) => answeredWrite((s) => s.inRequest(fixOf(params.id))))
     .handle('turn', ({ payload }) => answeredWrite((s) => s.inRequest(startTurn(payload))))
     .handle('turnOf', ({ params }) => answeredWrite((s) => s.inRequest(turnOf(params.id))))
+    .handle('signIn', ({ params }) => answeredWrite((s) => s.inRequest(harnessSignIn(params.harness, s.env, s.home))))
+    .handle('signInState', ({ params }) => answeredWrite((s) => s.inRequest(harnessSignInState(params.harness))))
+    .handle('signInCode', ({ params, payload }) =>
+      answeredWrite((s) => s.inRequest(harnessSignInCode(params.harness, payload.code, s.env, s.home))),
+    )
+    .handle('signInCancel', ({ params }) => answeredWrite((s) => s.inRequest(harnessSignInCancel(params.harness))))
     .handle('fixOutput', ({ params }) =>
       answered(async (s) => {
         const context = await s.inRequest(Effect.context());

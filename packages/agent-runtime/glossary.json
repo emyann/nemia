@@ -15,6 +15,15 @@
       }
     },
     {
+      "term": "Account sign-in",
+      "meaning": "a harness's own account signed in to from a page, held in the engine's memory by the harness's name until it connects, is cancelled or its time passes: the address to open, the one-time code pasted back and kept nowhere, the account it signs in (`harnessSignIn`, `harnessSignInCode`, `packages/agent-runtime/src/service/harness-sign-in.ts`).",
+      "type": "HarnessSignInState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "its word is a server sign-in's, moved by the one machine in sign-in-machine.ts; this state only carries it with the address and the account"
+      }
+    },
+    {
       "term": "Admission",
       "meaning": "a queued task's word to start, given by `admit` or by the engine under its ceiling (a pool's own, or none) and, while it keeps a `reserved` floor, the machine's memory: the requests of what holds a slot within its total, and the newcomers within what is available now.",
       "see": {

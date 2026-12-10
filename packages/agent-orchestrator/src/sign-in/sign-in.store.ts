@@ -12,6 +12,9 @@ import path from 'node:path';
 import { wfRoot } from '../config/config.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { DEFAULT_HARNESS, DEFAULT_SIGN_IN } from 'agent-runtime/vocabulary';
+import type { KeptTokenOrigin, KeptTokenOriginOf } from '../../contracts/kept-token.contract.ts';
+
+export type { KeptTokenOrigin } from '../../contracts/kept-token.contract.ts';
 
 /** The token file's name under the store, and the commands' word for it: `nemia <TOKEN_NAME> set`, the default harness's name first. */
 export const TOKEN_NAME = `${DEFAULT_HARNESS}-token`;
@@ -129,8 +132,8 @@ export function tokenAgeWords(status: ClaudeTokenStatus) {
     : `set ${day}, ${-left} day${left === -1 ? '' : 's'} past its year`;
 }
 
-/** The command line that makes a new token and puts it in use: made, kept, and the daemon started again to load it. */
-export const TOKEN_RENEWAL = `${TOKEN_MAKER} on a machine with a browser, then nemia ${TOKEN_NAME} set, then nemia service restart`;
+/** The way to a new sign-in: the Setup page's Sign in with Claude, or, where the server cannot sign in so, a token made, kept, and the daemon started again to load it. */
+export const TOKEN_RENEWAL = `sign in with Claude on the Setup page, or ${TOKEN_MAKER} on a machine with a browser, then nemia ${TOKEN_NAME} set, then nemia service restart`;
 
 /**
  * The warning of a kept token near or past its year, naming the fix (`TOKEN_RENEWAL`): none for a token younger than `TOKEN_WARN_DAYS`
@@ -185,3 +188,45 @@ export function loadClaudeToken(env: Record<string, string | undefined>, root: s
   env[TOKEN_VARIABLE] = token;
   return 'loaded';
 }
+
+/**
+ * Where the daemon's token variable came from (contracts/kept-token.contract.ts): unset (`none`), equal to the token the store keeps, so
+ * loaded from it (`kept`), or set by the daemon's own environment (`given`).
+ * @param given The variable's value in the daemon's environment.
+ * @param kept The token the store's file keeps, trimmed, or undefined where there is none.
+ */
+export const keptTokenOriginOf: KeptTokenOriginOf = (given, kept) => {
+  if (given === undefined || given === '') return 'none';
+  return kept !== undefined && given === kept ? 'kept' : 'given';
+};
+
+/** The token the store at `home` keeps, trimmed, or undefined where there is no file or it cannot be read. Never put in a message. */
+const keptTokenOf = (home: string) => {
+  try {
+    return fs.readFileSync(claudeTokenFile(home), 'utf8').trim() || undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Where the token variable of `env` came from, read against the store at `home` (`keptTokenOriginOf`).
+ * @param env The daemon's environment.
+ * @param home The store's root.
+ */
+export const tokenOriginOf = (env: Record<string, string | undefined>, home: string): KeptTokenOrigin =>
+  keptTokenOriginOf(env[TOKEN_VARIABLE], keptTokenOf(home));
+
+/**
+ * Takes away the token the store keeps where the daemon loaded it (`kept`): the file first, then the variable from `env`, the process's
+ * own, so the sessions the daemon starts next sign in with what Claude Code stored instead (it reads the variable before a stored
+ * sign-in). A variable the daemon's own environment set (`given`) is never changed. Answers whether it took the token away.
+ * @param env The daemon's environment, whose variable is deleted.
+ * @param home The store's root, whose token file is removed.
+ */
+export const dropKeptToken = (env: Record<string, string | undefined>, home: string) => {
+  if (tokenOriginOf(env, home) !== 'kept') return false;
+  removeClaudeToken(home);
+  delete env[TOKEN_VARIABLE];
+  return true;
+};

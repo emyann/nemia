@@ -547,6 +547,15 @@
       "type": "HarnessCheck"
     },
     {
+      "term": "Harness sign-in",
+      "meaning": "a harness's account signed in to from the board's Setup page: its state (`none`, `waiting`, `connected`, `expired`, `failed`), while one waits the address to open, once connected the account, never a token or the pasted code (`HarnessSignIn`, `packages/objects/src/harness-sign-in.ts`), served by `/api/readiness/sign-ins/:harness`, whose writes only `admin` makes.",
+      "type": "HarnessSignIn",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "the runtime holds the word and moves it by its sign-in machine; this object only carries the state it was read as"
+      }
+    },
+    {
       "term": "Milestones",
       "meaning": "where a store stands on the way to its first run that succeeded, four milestones in order, each `done`, `next` or `later` (`Milestones`, `packages/objects/src/milestones.ts`; `MILESTONES`, `MILESTONE_STATES`, `packages/objects/src/words.ts`), served by `GET /api/readiness/milestones`.",
       "type": "Milestones",

@@ -103,6 +103,7 @@ import { fallbackOf, verbHarnessIn } from './verb-harness.ts';
 import { wordsOf } from './written-verb.ts';
 import { takersOf, type HarnessDeclared, type VerbHarness } from '../harness/declaration.ts';
 import { McpStateRefused, mcpStateVerbOf } from './mcp-state.ts';
+import { harnessSignInVerbsOf, HarnessSignInRefused, type HarnessSignInState } from './harness-sign-in.ts';
 import { McpSignInRefused, mcpSignInVerbsOf, type McpSignedOut, type McpSignInStarted, type McpSignInState } from './mcp-sign-in.ts';
 import { traceparentOf } from '../harness/telemetry.ts';
 import { attachedSessions, putDrain, type Attached } from '../harness/claude/index.ts';
@@ -480,6 +481,23 @@ export type EngineShape = {
    */
   readonly mcpSignOut: (name: string, server: RemoteMcpServer, harnessFolder?: string) => Effect.Effect<McpSignedOut, McpSignInRefused>;
   /**
+   * A harness's own account signed in to, started (`service/harness-sign-in.ts`): answers the address the person opens, and when the
+   * sign-in stops waiting, in a state that reads `waiting`. Held in this engine's memory until it settles, the person cancels it
+   * (`harnessSignInCancel`) or its time passes; no task is touched and nothing is journalled. Refused — `HarnessSignInRefused` — for a
+   * harness with no account sign-in, `held` where one waits, and `not-started` where the harness gave no address.
+   */
+  readonly harnessSignIn: (harness: string) => Effect.Effect<HarnessSignInState, HarnessSignInRefused>;
+  /** The state of `harness`'s last account sign-in, from memory, spawning nothing: `none` where none was asked. Refused as `harnessSignIn` is. */
+  readonly harnessSignInState: (harness: string) => Effect.Effect<HarnessSignInState, HarnessSignInRefused>;
+  /**
+   * The one-time code the person pasted back for `harness`'s waiting sign-in, handed on; the answer is the state it ends in, `connected`
+   * with the account or `failed`. The code is in no refusal, no state and no log. Refused where none waits (`none-waiting`), or where
+   * the paste is no code (`empty`, `credential`, `spaced`), nothing handed on.
+   */
+  readonly harnessSignInCode: (harness: string, code: string) => Effect.Effect<HarnessSignInState, HarnessSignInRefused>;
+  /** `harness`'s account sign-in ended: a waiting one is cancelled, and its state reads `none`. Refused as `harnessSignIn` is. */
+  readonly harnessSignInCancel: (harness: string) => Effect.Effect<HarnessSignInState, HarnessSignInRefused>;
+  /**
    * Answer a task held open (`holdOpen`) that waits for one — phase `input-required`. Journalled as an `input` entry — `at`,
    * `text`, and `config` if given — which is returned, and which `view` carries as `state.inputs`. The next tick starts
    * the task's next turn: an attempt that continues the session that ended (`--resume`), told `text` in place of the
@@ -843,7 +861,21 @@ const askedVerbsOf = (
     models: modelsVerbOf(runners),
     mcpState: mcpStateVerbOf(harnesses, root, executable, undefined, harnessBin),
     ...mcpSignInVerbsOf(harnesses, root, executable, {}, harnessBin),
-  }) satisfies Pick<EngineShape, 'quota' | 'models' | 'mcpState' | 'mcpSignIn' | 'mcpSignInState' | 'mcpSignInCallback' | 'mcpSignOut'>;
+    ...harnessSignInVerbsOf(harnesses, root, executable, {}, harnessBin),
+  }) satisfies Pick<
+    EngineShape,
+    | 'quota'
+    | 'models'
+    | 'mcpState'
+    | 'mcpSignIn'
+    | 'mcpSignInState'
+    | 'mcpSignInCallback'
+    | 'mcpSignOut'
+    | 'harnessSignIn'
+    | 'harnessSignInState'
+    | 'harnessSignInCode'
+    | 'harnessSignInCancel'
+  >;
 
 /**
  * A look at the harness `harness` that failed with `cause`, as a view reads it: nothing seen, and the session `name` — the last

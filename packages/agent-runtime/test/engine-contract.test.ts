@@ -58,6 +58,10 @@ const LIES: { readonly [V in Kept]: (answer: Answer) => Answer } = {
   mcpSignInState: Effect.map(() => ({ state: 'connected' })),
   mcpSignInCallback: Effect.catch(() => Effect.succeed({ state: 'connected' })),
   mcpSignOut: Effect.catch(() => Effect.succeed({ ended: 'signed-out' })),
+  harnessSignIn: Effect.catch(() => Effect.succeed({ state: 'waiting', url: 'https://elsewhere.example' })),
+  harnessSignInState: Effect.map(() => ({ state: 'connected' })),
+  harnessSignInCode: Effect.catch(() => Effect.succeed({ state: 'connected' })),
+  harnessSignInCancel: Effect.map(() => ({ state: 'waiting' })),
   io: Effect.map((io) => ({ ...(io as object), reads: 0 })),
 };
 

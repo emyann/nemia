@@ -6,7 +6,7 @@
  */
 import { queryOptions } from '@tanstack/react-query';
 import type { Schema } from 'effect';
-import { Fix, type FixStart, HarnessTurn, Readiness, ServerRead } from 'objects';
+import { Fix, type FixStart, HarnessSignIn, HarnessSignInCode, HarnessTurn, Readiness, ServerRead } from 'objects';
 import { askOnMount } from './mounted.ts';
 import { call, partOf, read, write } from './objects.ts';
 
@@ -77,3 +77,48 @@ export const milestonesQuery = queryOptions({
     call((c) => c.server.server({ query: { include: 'milestones' } }), read(ServerRead)).then((r) => partOf(r.milestones, 'milestones')),
   refetchInterval: READINESS_EVERY_MS,
 });
+
+/** Said where a sign-in write's answer is lost, so a person reads the state before asking again. */
+const SIGN_IN_ASKED = 'The sign-in may have changed: read its state again before asking again.';
+
+/**
+ * Start signing `harness`'s own account in: resolves with the sign-in waiting, its address to open and when it stops waiting. Rejects
+ * with a `WriteRefusal`: no account sign-in for the harness (404), one already waiting (409), the daemon's own environment setting the
+ * token (422), the caller not an admin (403).
+ * @param harness The harness's name, as its sign-in piece names it.
+ */
+export const startHarnessSignIn = (harness: string) =>
+  call((c) => c.readiness.signIn({ params: { harness } }), write(HarnessSignIn, SIGN_IN_ASKED));
+
+/** How often a waiting sign-in is read. */
+const SIGN_IN_EVERY_MS = 2_000;
+
+/**
+ * `harness`'s sign-in as the server holds it, read every 2 seconds while it waits and no more once it ends.
+ * @param harness The harness's name.
+ */
+export const harnessSignInQuery = (harness: string) =>
+  queryOptions({
+    queryKey: ['readiness', 'sign-ins', harness],
+    queryFn: () => call((c) => c.readiness.signInState({ params: { harness } }), read(HarnessSignIn)),
+    refetchInterval: (query) => (query.state.data?.state === 'waiting' ? SIGN_IN_EVERY_MS : false),
+  });
+
+/**
+ * The one-time code the person pasted back, handed to the waiting sign-in: resolves with its state, connected or failed. Rejects with
+ * a `WriteRefusal` saying what the paste was where it is no code, never its text.
+ * @param harness The harness's name.
+ * @param code What the person pasted.
+ */
+export const sendHarnessSignInCode = (harness: string, code: string) =>
+  call(
+    (c) => c.readiness.signInCode({ params: { harness }, payload: { code } satisfies HarnessSignInCode }),
+    write(HarnessSignIn, SIGN_IN_ASKED),
+  );
+
+/**
+ * Cancel `harness`'s waiting sign-in: its state then reads none.
+ * @param harness The harness's name.
+ */
+export const cancelHarnessSignIn = (harness: string) =>
+  call((c) => c.readiness.signInCancel({ params: { harness } }), write(HarnessSignIn, SIGN_IN_ASKED));

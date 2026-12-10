@@ -116,7 +116,7 @@ async function holdFix(
 }
 
 /** A fix of a piece, as the api answers it: the keys the page reads. */
-type PieceFix = { message: string; command: string; startable: boolean; index?: number; kind?: 'puts' | 'typed' | 'removes' };
+type PieceFix = { message: string; command: string; startable: boolean; index?: number; kind?: 'puts' | 'typed' | 'removes' | 'signs-in' };
 
 /** A piece of the readiness read, as the api answers it: the keys the page reads. */
 type Piece = {
@@ -156,6 +156,8 @@ async function readsPieces(page: Page) {
     if (!word) throw new Refused(`${piece.name}'s state is said in a word, not by its colour alone`);
     if (piece.state !== 'met')
       await expectCount(drawn.locator('[data-fix]'), piece.fixes.length, `${piece.name}, not in place, shows each of its fixes`);
+    if (piece.fixes.some((fix) => fix.kind === 'signs-in'))
+      await expectVisible(drawn.locator('[data-harness-sign-in]'), `${piece.name}'s sign-in fix is the account sign-in, drawn in place`);
   }
   const planted = page.locator(`li[data-piece="${NEED}"]`);
   await expectVisible(planted.locator('[data-fix="startable"] [data-fix-press]'), `${NEED}'s fix is a press that starts it`);

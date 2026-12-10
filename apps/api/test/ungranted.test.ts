@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { keepSteps, keysUnder, plantKey, plantRun, runText, testPlace } from 'agent-orchestrator/testing';
+import { keepSteps, plantAccess, plantRun, runText, testPlace, ungrantedCount } from 'agent-orchestrator/testing';
 import { RoleDoor, StoreRoot, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import type { UngrantedCallList } from 'objects';
 import { appOver, beforeEachTest, eachTest, engineFor } from './placed.ts';
@@ -70,7 +70,7 @@ const session = Effect.runSync(
 const AS_SESSION = { ...BOARD, authorization: `Bearer ${session}` };
 
 const request = (url: string, headers: Record<string, string>, init: RequestInit = {}) => app().request(url, { headers, ...init });
-const recorded = () => keysUnder(root, '/registry/ungranted/').length;
+const recorded = () => ungrantedCount(root);
 
 /** The status and body of an answer, whole, but for the revision the list was read at: the store moves between two calls. */
 const whole = async (res: Response) => ({
@@ -160,7 +160,7 @@ describe('a session’s call that no role grants is answered as today and record
 });
 
 test('a held call is refused where the roles cannot be read, at record: the person keeps it, so nothing lets it through unjudged', async () => {
-  plantKey(root, '/registry/clusterrolebindings/unreadable', 'not a binding');
+  plantAccess(root, 'cluster_role_bindings', '', 'unreadable', 'not a binding');
   const res = await request(`/api/namespaces/default/runs/${R}`, AS_SESSION, { method: 'DELETE' });
   assert.equal(res.status, 500, await res.clone().text());
   assert.equal(runText(root, R) !== undefined, true, 'the run is still there');

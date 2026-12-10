@@ -11,9 +11,10 @@
 import { NO_TOKEN, root, userToken } from '../../test/harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { keysUnder, testPlace } from 'agent-orchestrator/testing';
+import { standingTokenNames, testPlace } from 'agent-orchestrator/testing';
 import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import type { Token, TokenList, TokenMinted } from 'objects';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
@@ -134,8 +135,8 @@ test('the list names each standing token by its user and the roles bound to it, 
   assert.equal(byName.get('tokens-ops')?.user, 'operator');
   assert.deepEqual(byName.get('tokens-ops')?.userRoles, [{ kind: 'ClusterRole', name: 'admin' }]);
   for (const t of tokens) assert.ok(!('token' in t), `${t.name}: no token in the list`);
-  const digests = keysUnder(root, '/registry/persontokens/').map((key) => key.slice('/registry/persontokens/'.length));
-  assert.ok(digests.length > 0, 'the store keeps records to read');
+  const digests = [personToken, agentToken].map((token) => crypto.createHash('sha256').update(token).digest('hex'));
+  assert.ok(standingTokenNames(root).length > 0, 'the store keeps records to read');
   for (const secret of [personToken, agentToken, ...digests]) assert.ok(!text.includes(secret), 'no token, no digest');
 });
 

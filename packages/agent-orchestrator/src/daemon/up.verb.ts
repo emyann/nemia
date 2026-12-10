@@ -55,7 +55,6 @@ import { raiseStoreFloor } from '../release/archive.store.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
 import { skillListsWritten } from '../skills/skill-list.verb.ts';
 import { credentialKept } from '../token/token.store.ts';
-import { usersMoved } from '../token/users.verb.ts';
 import { releaseCheck } from '../release/check.verb.ts';
 import { upgradeCarries, type Running } from '../release/index.ts';
 import { adoptBundled, atPin, harnessesHeld, pinnedHarnesses, releaseTrees } from '../release/carry.store.ts';
@@ -461,7 +460,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     yield* volumesMoved;
     yield* skillListsKept;
     yield* Effect.try({ try: () => raiseStoreFloor(home), catch: (err) => err });
-    yield* usersMoved().pipe(Effect.andThen(credentialKept(home)), Effect.andThen(proposalKeyspace(home)));
+    yield* credentialKept(home).pipe(Effect.andThen(proposalKeyspace(home)));
     const declared = (yield* PlaceService).declared;
     yield* Effect.try({ try: () => toolsOnPath(home, process.env, declared), catch: (err) => err });
     yield* adoptedAtStart(home, runningRelease());

@@ -1,8 +1,8 @@
 /**
  * What a watch from a revision sends of a kind's objects (contracts/kind-watch.contract.ts, `objectChange`, proved law by law), and what
- * each served kind is made of: the records of the keyspace its objects read (`WATCHED_KINDS`), each prefix with the object a key under it
- * names. An object's `resourceVersion` is the highest revision among the records that name it; a watch asked to start after revision `R` is
- * handed the rows written since under each of its kind's prefixes, and an object whose records moved is sent. Pure.
+ * each served kind is made of: the tables of the keyspace its objects read (`WATCHED_KINDS`), each with the object a row names. An
+ * object's `resourceVersion` is the highest revision among the rows that name it; a watch asked to start after revision `R` is handed the
+ * changes logged since to each of its kind's tables, and an object whose rows moved is sent. Pure.
  */
 import type { ChangeWasOf } from '../../contracts/change-was.contract.ts';
 import type { ObjectChangeOf, OwnRow } from '../../contracts/kind-watch.contract.ts';
@@ -44,17 +44,6 @@ export const kindWatchStart: KindWatchStartOf = (from, compacted, movedAt, head)
 type Target = { readonly namespace: string | null; readonly name: string | null };
 
 /**
- * A prefix of the keyspace a kind's objects read, whether its records are the objects' own, whether they are what the object's status
- * reads (`status`, which a write of the spec does not wait on), and the object a key under it names.
- */
-type PrefixSource = {
-  readonly prefix: string;
-  readonly own: boolean;
-  readonly status?: true;
-  readonly target: (rest: string) => Target | null;
-};
-
-/**
  * A table of the keyspace a kind's objects are the rows of, whether its rows are the objects' own, whether they are what the object's
  * status reads (`status`), and the object a row names, given its namespace (empty where the table is cluster-scoped) and its name.
  */
@@ -65,14 +54,14 @@ type TableSource = {
   readonly target: (namespace: string, name: string) => Target | null;
 };
 
-/** What a kind's objects read: records under a prefix of Kine's table, or the rows of a table of their own. */
-type Source = PrefixSource | TableSource;
+/** What a kind's objects read: the rows of a table of their own. */
+type Source = TableSource;
 
 /**
- * The name a source is held under in the maps a read makes: its prefix, or `table:` and its table.
+ * The name a source is held under in the maps a read makes: `table:` and its table.
  * @param source The source.
  */
-export const sourceId = (source: Source) => ('table' in source ? `table:${source.table}` : source.prefix);
+export const sourceId = (source: Source) => `table:${source.table}`;
 
 /**
  * The object a row of a table names: its namespace (none where it is cluster-scoped, the empty one) and its name.
@@ -112,14 +101,9 @@ export type WatchedKind = (typeof WATCHED_KIND_NAMES)[number];
 /** What an index scope begins with where it holds a repository's definitions, the factory's name after it: served in every namespace. */
 export const REPO_SCOPE = '_repo.';
 
-/** A row of a cluster-scoped table named by what a prefix's key was named by: its name alone, its namespace empty. */
+/** A row of a cluster-scoped table named by what its name says: its namespace empty. */
 const ofRow = (target: (rest: string) => Target | null) => (_namespace: string, name: string) => target(name);
 
-const byName = (rest: string) => ({ namespace: null, name: rest }) satisfies Target;
-const inNamespace = (rest: string) => {
-  const at = rest.indexOf('/');
-  return at < 0 ? null : ({ namespace: rest.slice(0, at), name: rest.slice(at + 1) } satisfies Target);
-};
 const ofFactory = (rest: string) => ({ namespace: rest, name: null }) satisfies Target;
 const ofFactoryNamed = (rest: string) => ({ namespace: null, name: rest }) satisfies Target;
 
@@ -155,17 +139,17 @@ const workflowsOfFactory = (rest: string) => {
   return scope.startsWith('_') ? null : ({ namespace: scope, name: null } satisfies Target);
 };
 
-/** The records each watched kind's objects are made of, by the prefixes of the keyspace. */
+/** The tables each watched kind's objects are made of. */
 export const WATCHED_KINDS = {
   Card: [
     { table: 'cards', own: true, target: tableTarget },
     { table: 'card_tries', own: false, target: tableTarget },
     { table: 'card_claims', own: false, target: tableTarget },
   ],
-  Role: [{ prefix: '/registry/roles/', own: true, target: inNamespace }],
-  ClusterRole: [{ prefix: '/registry/clusterroles/', own: true, target: byName }],
-  RoleBinding: [{ prefix: '/registry/rolebindings/', own: true, target: inNamespace }],
-  ClusterRoleBinding: [{ prefix: '/registry/clusterrolebindings/', own: true, target: byName }],
+  Role: [{ table: 'roles', own: true, target: tableTarget }],
+  ClusterRole: [{ table: 'cluster_roles', own: true, target: tableTarget }],
+  RoleBinding: [{ table: 'role_bindings', own: true, target: tableTarget }],
+  ClusterRoleBinding: [{ table: 'cluster_role_bindings', own: true, target: tableTarget }],
   Catalog: [{ table: 'catalogs', own: true, target: tableTarget }],
   Proposal: [{ table: 'proposals', own: true, target: tableTarget }],
   Subscription: [
@@ -213,21 +197,16 @@ export const WATCHED_KINDS = {
  */
 export const isWatchedKind = (kind: string): kind is WatchedKind => Object.hasOwn(WATCHED_KINDS, kind);
 
-/** One row a watch is handed: the key, its revision, the revision of its life's first row, whether it deletes. */
-export type RowSeen = { readonly key: string; readonly revision: number; readonly createRevision: number; readonly deleted: boolean };
-
-/** One row of a prefix a watch is handed, with the prefix it was read under, or one change of the log of a table's rows. */
-export type RowFrom =
-  | (RowSeen & { readonly prefix: string })
-  | {
-      readonly table: TableName;
-      readonly namespace: string;
-      readonly name: string;
-      readonly revision: number;
-      readonly createRevision: number;
-      readonly deleted: boolean;
-      readonly was: string | null;
-    };
+/** One change of the log of a table's rows a watch is handed. */
+export type RowFrom = {
+  readonly table: TableName;
+  readonly namespace: string;
+  readonly name: string;
+  readonly revision: number;
+  readonly createRevision: number;
+  readonly deleted: boolean;
+  readonly was: string | null;
+};
 
 /**
  * What the watch sends of one object or one namespace's objects: where it is, how it changed, the revision it is at and whether its
@@ -246,13 +225,8 @@ export type KindChange = {
 
 /** The source of `sources` a row was read under, and the object it names; undefined where none. */
 const rowNamed = (sources: readonly Source[], row: RowFrom) => {
-  if ('table' in row) {
-    const source = sources.find((s) => 'table' in s && s.table === row.table);
-    const target = source !== undefined && 'table' in source ? source.target(row.namespace, row.name) : null;
-    return source === undefined || target === null ? undefined : { source, target };
-  }
-  const source = sources.find((s) => 'prefix' in s && s.prefix === row.prefix);
-  const target = source !== undefined && 'prefix' in source ? source.target(row.key.slice(row.prefix.length)) : null;
+  const source = sources.find((s) => s.table === row.table);
+  const target = source === undefined ? null : source.target(row.namespace, row.name);
   return source === undefined || target === null ? undefined : { source, target };
 };
 
@@ -267,28 +241,18 @@ export const changeWas: ChangeWasOf = (after, first) => {
   return first.was ?? '';
 };
 
-/** The value an own row's object held as of `after`: a prefix's from `before`, a table's from the first change of its own row after it. */
-const wasOf = (row: RowFrom, after: number, before: ReadonlyMap<string, string>) =>
-  'table' in row ? changeWas(after, { createRevision: row.createRevision, was: row.was }) : (before.get(row.key) ?? null);
-
-/** The object a key of a source's records names: a table's by its `<namespace>/<name>`, a prefix's by what follows the prefix. */
-const keyTarget = (source: Source, key: string) =>
-  'table' in source
-    ? source.target(key.slice(0, key.indexOf('/')), key.slice(key.indexOf('/') + 1))
-    : source.target(key.slice(source.prefix.length));
+/** The object a key of a source's rows names: its `<namespace>/<name>`. */
+const keyTarget = (source: Source, key: string) => source.target(key.slice(0, key.indexOf('/')), key.slice(key.indexOf('/') + 1));
 
 /**
  * The changes the rows written after `after` make to the objects of `kind`, in the order of the revision each object came to: each row
- * under a prefix of the kind names an object (or every one of a namespace); of an object its own record's latest row decides
+ * of the log names an object (or every one of a namespace); of an object its own record's latest row decides
  * (`objectChange`), and an object only records beside it moved is MODIFIED; one made and removed since `after` is sent nothing.
  * @param kind The kind watched.
  * @param after The revision the watch starts after.
- * @param rows Every row written after `after` under a prefix of the kind and every change logged of its tables, in revision order, a
- *   prefix's row with the prefix it was read under.
- * @param before The value each own record that changed held as of `after`, by key (`Keyspace.before`): the `was` of its change; a
- *   table's change has `''` where the object stood at `after` and none otherwise, the api asking only whether it is none.
+ * @param rows Every change logged of the kind's tables after `after`, in revision order.
  */
-export const changesOf = (kind: WatchedKind, after: number, rows: readonly RowFrom[], before: ReadonlyMap<string, string> = new Map()) => {
+export const changesOf = (kind: WatchedKind, after: number, rows: readonly RowFrom[]) => {
   const sources: readonly Source[] = WATCHED_KINDS[kind];
   const seen = new Map<string, { target: Target; own: OwnRow | null; revision: number; was: string | null }>();
   for (const row of rows) {
@@ -302,9 +266,9 @@ export const changesOf = (kind: WatchedKind, after: number, rows: readonly RowFr
       : (held?.own ?? null);
     const was = !source.own
       ? (held?.was ?? null)
-      : 'table' in row && held !== undefined && held.own !== null
+      : held !== undefined && held.own !== null
         ? held.was
-        : wasOf(row, after, before);
+        : changeWas(after, { createRevision: row.createRevision, was: row.was });
     seen.set(id, { target, own, revision: Math.max(row.revision, held?.revision ?? 0), was });
   }
   return [...seen.values()]

@@ -1,5 +1,5 @@
 /**
- * The revision each object of a watched kind stands at, worked out with no write: the records of the keyspace it is made of, the
+ * The revision each object of a watched kind stands at, worked out with no write: the rows of the keyspace it is made of, the
  * definition index's numbered by `definitionsNumbered`.
  */
 import { Effect } from 'effect';
@@ -7,7 +7,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { definitionsNumbered } from '../definition-index/definition-index.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { revisionTable, type WatchedKind } from './kind-watch.ts';
-import { prefixesOf, tablesOf } from './kind-watch.store.ts';
+import { tablesOf } from './kind-watch.store.ts';
 
 /**
  * The revision each object of `kind` stands at, as of one read of its records, the revision a write of its spec waits on (`specOf`,
@@ -21,7 +21,6 @@ export const kindRevisions = Effect.fn('kindRevisions')(function* (kind: Watched
   const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
   const held = new Map<string, ReadonlyMap<string, number>>();
   const head = yield* keyspace.head;
-  for (const prefix of prefixesOf(kind)) held.set(prefix, yield* keyspace.touched(prefix));
   for (const table of tablesOf(kind))
     held.set(`table:${table}`, table === 'definitions' ? (yield* definitionsNumbered()).held : yield* keyspace.tableRevisions(table));
   return { of: revisionTable(kind, held), specOf: revisionTable(kind, held, true), head } as const;

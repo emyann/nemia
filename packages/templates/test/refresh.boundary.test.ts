@@ -85,6 +85,7 @@ function written(r: Ran) {
 /** What a refusal must have left: `turn` False, nothing pushed, no merge call, and the run's worktree on the reviewed tip, clean. */
 function untouched(w: World, r: Ran) {
   assert.equal(written(r).status, 'False');
+  assert.equal(written(r).unblock, 'person', 'the land step is a wait node: no try of it mends a refresh');
   assert.match(written(r).message, /nemia retry r-1 land --recheck/);
   assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'nothing is pushed');
   assert.equal(asked(r.calls, 'pr', 'merge').length, 0, 'nothing is merged');
@@ -186,6 +187,7 @@ test('REFUSED: a run worktree with uncommitted changes, before anything is merge
   fs.writeFileSync(path.join(w.runs[RUN].run, 'a.ts'), 'export const a = 9;\n');
   const r = turn(w, given(commands(w).cut));
   assert.equal(written(r).status, 'False');
+  assert.equal(written(r).unblock, 'person', 'a person puts their change aside');
   assert.ok(written(r).message.includes(w.runs[RUN].run), `the worktree is named:\n${written(r).message}`);
   assert.ok(!fs.existsSync(w.marker), 'the command is not run');
   assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip);
@@ -194,6 +196,14 @@ test('REFUSED: a run worktree with uncommitted changes, before anything is merge
     { branch: RESULT, head: w.runs[RUN].tip, clean: false, merging: false },
     "the person's change is left",
   );
+});
+
+test('REFUSED: a merge left unfinished in the run worktree: turn False, for a person, nothing pushed', () => {
+  const w = world('clean');
+  gitIn(w.runs[RUN].run, 'merge', '-q', '--no-ff', '--no-commit', 'main');
+  const r = turn(w, given(commands(w).cut));
+  assert.deepEqual([written(r).status, written(r).unblock], ['False', 'person']);
+  assert.equal(tipIn(w.bare, RESULT), w.runs[RUN].tip, 'nothing is pushed');
 });
 
 test('a factory that names no refresh still has the base merged in and pushed at its turn, with no command run', () => {

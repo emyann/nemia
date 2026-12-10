@@ -39,6 +39,16 @@ const DOC_FROM_ROOT = 'packages/agent-orchestrator/docs/database.md';
 
 /** What each table holds, in one plain sentence: a table the migrations leave has one here, and a table they no longer leave has none. */
 export const TABLE_ABOUT: Record<string, string> = {
+  roles: 'The roles of each factory, one row for each, with who wrote it and its document.',
+  cluster_roles: 'The roles that hold across the store, one row for each, with who wrote it and its document.',
+  role_bindings: 'The role bindings of each factory, one row for each, with the role it grants and its document.',
+  cluster_role_bindings: 'The role bindings that hold across the store, one row for each, with the role it grants and its document.',
+  binding_subjects: 'Who each role binding names, one row for each subject of each binding, found by the subject.',
+  session_tokens: 'The tokens of the sessions the store files, found by the digest of the token, never the token itself, and by the task.',
+  standing_tokens:
+    'The tokens a person minted, one row for each, found by the digest of the token, with its name and the user it signs in.',
+  ungranted_calls:
+    'The calls the api answered that no role granted, one row for each distinct call of a caller, kept once for a run or for a day.',
   card_claims: 'The inbox cards a run has claimed, one row for each card, with the run that holds the claim and whether it was released.',
   access: 'The factories’ access modes, one row for each, which only a person writes.',
   applied: 'What the factory controller last observed of each factory, one row for each.',

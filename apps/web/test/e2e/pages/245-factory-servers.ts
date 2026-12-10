@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page, Request, Response, Route } from 'playwright';
 import { HEADER_MASK, type McpServerList } from 'objects';
-import { photograph, themeOf } from '../board.ts';
+import { harnessFolder, photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { FACTORIES } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -213,30 +213,6 @@ async function keepsTheMask(page: Page, section: Locator) {
   const held = recorded().github?.headers?.['X-MCP-Toolsets'];
   if (held !== RECORDED.github.headers['X-MCP-Toolsets'])
     throw new Refused(`the mask sent back keeps the value recorded — the record holds ${JSON.stringify(held)}`);
-}
-
-/**
- * The harness's own folder in the store (`CLAUDE_CONFIG_DIR`) as it stands, and a call that puts it back. Reading a state starts a
- * short-lived harness session, which writes its own files there — its config, a backup of it, its credentials, its cache of the servers
- * that need a sign-in — none of them the page's subject and none of them the store's seed: the page takes them back itself rather than
- * the e2e's leftover watch being told to ignore a folder another page asserts on.
- */
-function harnessFolder() {
-  const dir = path.join(store!, 'claude');
-  const was = new Map<string, Buffer>();
-  for (const rel of fs.readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
-    const file = path.join(dir, rel);
-    if (fs.statSync(file).isFile()) was.set(rel, fs.readFileSync(file));
-  }
-  return (() => {
-    for (const rel of fs.readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
-      const file = path.join(dir, rel);
-      if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) continue;
-      const bytes = was.get(rel);
-      if (bytes === undefined) fs.rmSync(file);
-      else if (!bytes.equals(fs.readFileSync(file))) fs.writeFileSync(file, bytes);
-    }
-  }) satisfies () => void;
 }
 
 /** What a person pastes back on the paste page: the address the browser was sent to, with a code and a state, and one that is not it. */

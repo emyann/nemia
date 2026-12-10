@@ -371,17 +371,51 @@ export const addsMissingNow = (home: string) =>
  * @param name The factory's name, `default` among them.
  */
 export function addedServers(home: string, name: string) {
+  return Object.fromEntries(addedServerList(home, name).map((a) => [a.name, a.server]));
+}
+
+/** One library server a factory added, with where the library keeps it: the person's record (`user`) or Nemia's builtin. */
+export type AddedServer = {
+  readonly name: string;
+  readonly server: FactoryServer;
+  readonly origin: 'user' | 'builtin';
+};
+
+/**
+ * The library's MCP servers the factory `name` has added, each with where the library keeps it: the person's record of it, else Nemia's
+ * builtin of that name. None for a factory with no record of its adds.
+ * @param home The store's root.
+ * @param name The factory's name, `default` among them.
+ */
+export function addedServerList(home: string, name: string) {
   const adds = readLibraryAdds(home, name) ?? [];
   const mine = libraryServers(home);
   const builtin = builtinServers(BUILTIN_SERVERS);
-  const out: Record<string, FactoryServer> = {};
+  const out: AddedServer[] = [];
   for (const ref of adds) {
     if (ref.kind !== 'McpServer') continue;
+    const own = mine[ref.name];
+    if (own !== undefined) {
+      out.push({ name: ref.name, server: own, origin: 'user' });
+      continue;
+    }
     const given = builtin.find((s) => s.name === ref.name);
-    const server = mine[ref.name] ?? (given === undefined ? undefined : withoutName(given));
-    if (server !== undefined) out[ref.name] = server;
+    if (given !== undefined) out.push({ name: ref.name, server: withoutName(given), origin: 'builtin' });
   }
   return out;
+}
+
+/**
+ * `addedServerList`, or none where the adds cannot be read, as a factory's sessions are handed none (`recordedServers`).
+ * @param home The store's root.
+ * @param name The factory's name, `default` among them.
+ */
+export function addedServersReadable(home: string, name: string) {
+  try {
+    return addedServerList(home, name);
+  } catch {
+    return [];
+  }
 }
 
 /** A builtin server as a record holds it: its fields but its name. */

@@ -1,7 +1,9 @@
 /**
  * The McpServer: a remote MCP server a factory records, served as an object in the factory's namespace. Its `spec` is the record — its
  * transport, its url, its headers, each value served as `HEADER_MASK` and never as it is kept, and its OAuth client — and its `status`
- * the state its harness reports now, absent on a builtin server Nemia offers (`/api/builtin/mcpservers`), which no namespace holds.
+ * the state its harness reports now, absent on a builtin server Nemia offers (`/api/mcpservers`),
+ * which no namespace holds.
+ * A factory's list holds what it records and the servers it added from the library, each of those marked by `status.origin`.
  *
  * Beside it, the body a write is sent (`McpServerWrite`) and the answers of a sign-in (`SignInStarted`, `SignInState`, `SignedOut`).
  * Plain Schemas of JSON, as every object of this package is.

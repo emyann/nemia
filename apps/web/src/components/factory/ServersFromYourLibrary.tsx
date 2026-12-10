@@ -5,76 +5,89 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AddServer } from './AddServer';
+import { ServerState } from './FactoryServers';
+import { ServerSignIn } from './ServerSignIn';
 import { Refusal } from '@/components/gate/Ask';
 import { CutFrame, CutPress, Reading, ReadingLines } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Body, Button, Label, Tag, Title } from '@/components/ui/ds';
-import { factoryServersQuery } from '@/lib/api/factories';
+import { factoryServersQuery, type FactoryServer } from '@/lib/api/factories';
 import { libraryAddsQuery, removeFromFactory, type FactoryAdd } from '@/lib/api/storeLibrary';
 
 /**
- * One added server: its name, its address from the library where the library holds it, a tag where it is not resolved, and Remove.
+ * One added server: its name, its address from the library where the library holds it, the state its harness reports and its sign-in
+ * where it needs one, a tag where it is not resolved, and Remove.
+ * @param props.factory The factory's name.
  * @param props.add The factory's add.
+ * @param props.listed The server as the factory lists it, with its state, or undefined where it is not read, or the factory's own is used.
  * @param props.url The library's address for the server, or undefined where the library holds none.
  * @param props.pending Whether any removal is out.
  * @param props.removing Whether this add's removal is out.
  * @param props.onRemove Called to take the add off.
  */
 function AddedServer({
+  factory,
   add,
+  listed,
   url,
   pending,
   removing,
   onRemove,
 }: {
+  factory: string;
   add: FactoryAdd;
+  listed: FactoryServer | undefined;
   url: string | undefined;
   pending: boolean;
   removing: boolean;
   onRemove: () => void;
 }) {
   return (
-    <li data-library-server={add.item} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 py-3">
-      <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
-        <Body size="large" component="span" className="font-medium break-words">
-          {add.item}
-        </Body>
-        {url !== undefined && (
-          <Body size="small" component="span" colorRole="on-surface-variant" className="font-mono break-all">
-            {url}
+    <li data-library-server={add.item} className="flex min-w-0 flex-col gap-2 py-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
+          <Body size="large" component="span" className="font-medium break-words">
+            {add.item}
           </Body>
+          {url !== undefined && (
+            <Body size="small" component="span" colorRole="on-surface-variant" className="font-mono break-all">
+              {url}
+            </Body>
+          )}
+          {add.shadowedBy !== null && (
+            <Body size="small" colorRole="on-surface-variant" className="break-words">
+              The factory's own {add.shadowedBy} is used first.
+            </Body>
+          )}
+          {add.message !== null && (
+            <Body size="small" colorRole="error" className="break-words">
+              {add.message}
+            </Body>
+          )}
+        </div>
+        {listed !== undefined && <ServerState state={listed.state} />}
+        {add.state !== 'resolved' && (
+          <Tag
+            variant={add.state === 'missing' ? 'tonal' : 'outlined'}
+            color={add.state === 'missing' ? 'error' : 'neutral'}
+            data-add-state={add.state}
+          >
+            {add.state}
+          </Tag>
         )}
-        {add.shadowedBy !== null && (
-          <Body size="small" colorRole="on-surface-variant" className="break-words">
-            The factory's own {add.shadowedBy} is used first.
-          </Body>
-        )}
-        {add.message !== null && (
-          <Body size="small" colorRole="error" className="break-words">
-            {add.message}
-          </Body>
-        )}
-      </div>
-      {add.state !== 'resolved' && (
-        <Tag
-          variant={add.state === 'missing' ? 'tonal' : 'outlined'}
-          color={add.state === 'missing' ? 'error' : 'neutral'}
-          data-add-state={add.state}
+        <Button
+          variant="outlined"
+          size="xsmall"
+          aria-label={`Remove ${add.item}`}
+          data-server-remove={add.item}
+          isPending={removing}
+          isDisabled={pending}
+          onPress={onRemove}
         >
-          {add.state}
-        </Tag>
-      )}
-      <Button
-        variant="outlined"
-        size="xsmall"
-        aria-label={`Remove ${add.item}`}
-        data-server-remove={add.item}
-        isPending={removing}
-        isDisabled={pending}
-        onPress={onRemove}
-      >
-        Remove
-      </Button>
+          Remove
+        </Button>
+      </div>
+      {listed !== undefined && <ServerSignIn factory={factory} server={add.item} state={listed.state} oauth={listed.oauth !== undefined} />}
     </li>
   );
 }
@@ -136,7 +149,9 @@ export function ServersFromYourLibrary({ factory }: { factory: string }) {
             {mine.map((add) => (
               <AddedServer
                 key={add.name}
+                factory={factory}
                 add={add}
+                listed={servers.data?.added.find((one) => one.name === add.item)}
                 url={servers.data?.builtin.find((one) => one.name === add.item)?.url}
                 pending={remove.isPending}
                 removing={remove.isPending && remove.variables === add.item}

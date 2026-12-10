@@ -1,6 +1,7 @@
 /**
  * The mcpservers and builtin groups' handlers (`objects`' `Api`): a factory's MCP servers as objects, in its namespace — a page of them
- * (`mcpServerList`), one (`mcpServerObject`, or its metadata alone with no state read where the Accept asks, `mcpServerMetadata`),
+ * (`mcpServerList`: the factory's own servers and those it added from the library, marked by `status.origin`), one (`mcpServerObject`,
+ * or its metadata alone with no state read where the Accept asks, `mcpServerMetadata`),
  * each header masked — recorded (`nemia apply -f server.yaml -n <factory>`, a
  * header sent as the mask keeping
  * the value stored, `headerWritten`) and taken off (`server rm`), each answered with what it wrote (`written`); its sign-in to one

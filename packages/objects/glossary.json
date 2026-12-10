@@ -152,7 +152,7 @@
     },
     {
       "term": "McpServer",
-      "meaning": "a remote MCP server a factory records, served as an object in the factory's namespace: its spec the transport, url, masked headers and OAuth client, its status the state its harness reports now; a builtin server Nemia offers is served at `/api/builtin/mcpservers` with its spec alone and no namespace (`McpServer`, `packages/objects/src/mcp-server.ts`).",
+      "meaning": "a remote MCP server a factory records, served as an object in the factory's namespace: its spec the transport, url, masked headers and OAuth client, its status the state its harness reports now, and, on a server the factory added from the library rather than recorded, where the library keeps it (`status.origin`); a builtin server Nemia offers is served at `/api/mcpservers` with its spec alone and no namespace (`McpServer`, `packages/objects/src/mcp-server.ts`).",
       "type": "McpServer"
     },
     {

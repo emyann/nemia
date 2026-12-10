@@ -3,6 +3,9 @@
  * record listed with each server's state, a remote server recorded, and one taken off. The api's McpServer writes (`objects`' Api) call
  * `server add` and `server rm` by their `input`.
  *
+ * A factory's list is what its sessions are handed: its own record, and the library servers it added that the record does not name,
+ * each of those marked `origin`.
+ *
  * The states are the runtime's own words, carried whole and never worded again here: `connected`, `needs-auth`, `failed`, `pending`,
  * `disabled`. A factory's whole record is read in one ask of the engine, never one ask per server; a read that failed says the state is
  * unread rather than absent, and never `needs-auth`.
@@ -22,6 +25,7 @@ import { type Handled } from '../../command/entry.verb.ts';
 import { noFactoryLine } from '../factory.ts';
 import { Invalid, Missing } from '../../refusal/refusal.ts';
 import { serversKey } from '../door/index.ts';
+import { addedServersReadable } from '../../library/library.verb.ts';
 import { HEADER_MASK, McpServerWrite, type McpTransport } from 'objects';
 import { factoryServerRefusal, headerWritten, maskedHeaders, serverNameRefusal, type FactoryServers } from './servers.ts';
 
@@ -46,6 +50,8 @@ export type ServerListed = {
   readonly state: McpServerState['status'] | null;
   readonly tools?: number;
   readonly error?: string;
+  /** Where the library keeps the server, for one the factory added from the library; absent for a server its own record holds. */
+  readonly origin?: 'user' | 'builtin';
 };
 
 /** A factory's servers with their states: the record, and why the states are unread where the look failed. */
@@ -77,8 +83,9 @@ const statesOf = Effect.fn('statesOf')(function* (record: FactoryServers, folder
  * @param name The server's name in the record.
  * @param server The server as the record holds it.
  * @param state The state the harness reported of it, or undefined where none was read.
+ * @param origin Where the library keeps the server, for one the factory added from the library; undefined for one its record holds.
  */
-export const listedOf = (name: string, server: FactoryServers[string], state: McpServerState | undefined) => ({
+export const listedOf = (name: string, server: FactoryServers[string], state: McpServerState | undefined, origin?: 'user' | 'builtin') => ({
   name,
   type: server.type,
   url: server.url,
@@ -87,6 +94,7 @@ export const listedOf = (name: string, server: FactoryServers[string], state: Mc
   state: state?.status ?? null,
   ...(state?.tools === undefined ? {} : { tools: state.tools }),
   ...(state?.error === undefined ? {} : { error: state.error }),
+  ...(origin === undefined ? {} : { origin }),
 });
 
 /**
@@ -100,15 +108,25 @@ export const serversRecorded = Effect.fn('serversRecorded')(function* (factory: 
   return yield* doorAt(home, (door) => Effect.andThen(factoryThere(factory, 'listed'), door.servers.read(FactoryName.read(factory))));
 });
 
+/** The servers `factory` added from the library that its record names not, none where the adds cannot be read, as sessions get none. */
+const addedNotRecorded = (home: string, factory: string, record: FactoryServers) =>
+  addedServersReadable(home, factory).filter((a) => !Object.hasOwn(record, a.name));
+
 /**
- * A factory's record with every server's state, read now: one ask of the engine for the whole record (`serversRecorded`'s refusals).
+ * What a factory's sessions are handed, with every server's state, read now: its record and the library servers it added that the record
+ * does not name (each marked `origin`), in one ask of the engine (`serversRecorded`'s refusals).
  */
 const serversListed = Effect.fn('serversListed')(function* (factory: string, home: string) {
   const record = yield* serversRecorded(factory, home);
-  const { by, unread } = yield* statesOf(record, mcpFolderOf(home, factory));
+  const added = addedNotRecorded(home, factory, record);
+  const all: FactoryServers = { ...Object.fromEntries(added.map((a) => [a.name, a.server])), ...record };
+  const { by, unread } = yield* statesOf(all, mcpFolderOf(home, factory));
   return {
     factory,
-    servers: Object.entries(record).map(([name, server]) => listedOf(name, server, by.get(name))),
+    servers: [
+      ...Object.entries(record).map(([name, server]) => listedOf(name, server, by.get(name))),
+      ...added.map((a) => listedOf(a.name, a.server, by.get(a.name), a.origin)),
+    ],
     unread,
   } satisfies ServersListing;
 });
@@ -247,7 +265,14 @@ export const FACTORY_SERVER_RM: Handled<{ file: string; removed: string }, Serve
       yield* factoryThere(factory, 'removed');
       const door = yield* FactoryDoor;
       const record = yield* door.servers.read(FactoryName.read(factory));
+      const home = yield* StoreRoot;
       if (!Object.hasOwn(record, name)) {
+        if (addedNotRecorded(home, factory, record).some((a) => a.name === name))
+          return yield* Effect.fail(
+            new Missing({
+              message: `${factory} added \`${name}\` from the library and records none of its own: take it off with nemia library rm McpServer ${name} --factory ${factory}. Nothing was removed.`,
+            }),
+          );
         const names = Object.keys(record);
         return yield* Effect.fail(
           new Missing({

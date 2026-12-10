@@ -471,8 +471,14 @@ export type FactoryServer = {
 /** One of Nemia's builtin servers, as the add form offers it: the facts a factory would record of it. */
 export type BuiltinServer = Omit<FactoryServer, 'state' | 'tools' | 'error'>;
 
-/** What the board reads of a factory's MCP servers: its record with each server's state, and Nemia's builtin servers. */
-export type FactoryServers = { factory: string; servers: readonly FactoryServer[]; builtin: readonly BuiltinServer[] };
+/** What the board reads of a factory's MCP servers: its record and what it added, each with its state, and Nemia's builtin servers. */
+export type FactoryServers = {
+  factory: string;
+  servers: readonly FactoryServer[];
+  /** The servers the factory added from your library (`status.origin`), each with its state, apart from its own record in `servers`. */
+  added: readonly FactoryServer[];
+  builtin: readonly BuiltinServer[];
+};
 
 /** `server` as the board draws it: its spec beside its name, and what its status says. */
 const serverViewOf = (server: McpServer) => ({
@@ -489,8 +495,8 @@ const builtinViewOf = (server: McpServer) => ({ name: server.metadata.name, ...s
 /**
  * The MCP servers of the factory `name`, with the state its harness reports of each, and Nemia's builtin ones. **Not polled**: the read
  * spawns a short-lived harness session to ask the states, so it is made when a person opens the page, when they press to read again,
- * and once after a sign-in or sign-out completes
- * (`ServerSignIn`),
+ * once after a sign-in or sign-out completes
+ * (`ServerSignIn`), and once after an add from the library (`AddServer`),
  * never on the board's minute poll — a chip may be a few minutes old, and a press is how it is refreshed. Its answer never goes stale, so
  * neither a mount after the loader's read nor a window's focus reads it again: the MCP route's loader reads it once per visit
  * (`OPENED`, `routes/factories.$factory_.mcp.tsx`).
@@ -501,7 +507,14 @@ export const factoryServersQuery = (name: string) =>
     queryKey: ['factory-servers', name],
     queryFn: async () => {
       const [listed, offered] = await Promise.all([mcpServers.list(name), library.mcpServers()]);
-      return { factory: name, servers: listed.items.map(serverViewOf), builtin: offered.items.map(builtinViewOf) };
+      const own = listed.items.filter((server) => server.status?.origin === undefined);
+      const added = listed.items.filter((server) => server.status?.origin !== undefined);
+      return {
+        factory: name,
+        servers: own.map(serverViewOf),
+        added: added.map(serverViewOf),
+        builtin: offered.items.map(builtinViewOf),
+      };
     },
     staleTime: Infinity,
   });

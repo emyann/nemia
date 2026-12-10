@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { factoryServersQuery } from '@/lib/api/factories';
+import { factoryServersQuery, signInStateQuery, type FactoryServer } from '@/lib/api/factories';
 import { libraryAddsQuery, type FactoryAdd } from '@/lib/api/storeLibrary';
 import { ServersFromYourLibrary } from './ServersFromYourLibrary';
 import { seeded } from '../../../.storybook/fixtures/proposals';
@@ -30,13 +30,14 @@ const ADDS: Record<'github' | 'linear' | 'gone', FactoryAdd> = {
 };
 
 /** The section of a factory's MCP page that holds the servers it added from your library, one story a state. */
-const meta: Meta<{ adds: readonly FactoryAdd[]; reading?: boolean; width?: number }> = {
+const meta: Meta<{ adds: readonly FactoryAdd[]; added?: readonly FactoryServer[]; reading?: boolean; width?: number }> = {
   title: 'Factory/ServersFromYourLibrary',
   args: { adds: [] },
-  render: ({ adds, reading, width }) => (
+  render: ({ adds, added = [], reading, width }) => (
     <QueryClientProvider
       client={seeded([
-        [factoryServersQuery('mill').queryKey, { factory: 'mill', servers: OWN, builtin: BUILTIN }],
+        [factoryServersQuery('mill').queryKey, { factory: 'mill', servers: OWN, added, builtin: BUILTIN }],
+        [signInStateQuery('mill', 'github').queryKey, { state: 'none' }],
         ...(reading ? [] : ([[libraryAddsQuery('mill').queryKey, adds]] as const)),
       ])}
     >
@@ -88,6 +89,36 @@ export const Missing: Story = {
     const row = canvasElement.querySelector('[data-library-server="gone"]');
     await expect(row).toHaveTextContent('The library holds no MCP server gone.');
     await expect(row?.querySelector('[data-server-remove="gone"]')).not.toBeNull();
+  },
+};
+
+/** An added server the harness says needs a sign-in shows its state and offers Sign in; the shadowed one, not listed, shows neither. */
+const GITHUB_NEEDS_AUTH: FactoryServer = {
+  name: 'github',
+  type: 'http',
+  url: 'https://api.githubcopilot.com/mcp/',
+  oauth: { clientId: 'Iv23li' },
+  state: 'needs-auth',
+};
+
+/** Added `github` needs a sign-in: its row draws the chip and Sign in, like a factory's own server. */
+export const SignIn: Story = {
+  args: { adds: [ADDS.github, ADDS.linear], added: [GITHUB_NEEDS_AUTH] },
+  play: async ({ canvasElement }) => {
+    const row = canvasElement.querySelector('[data-library-server="github"]');
+    await expect(row?.querySelector('[data-server-state="needs-auth"]')).not.toBeNull();
+    await expect(row?.querySelector('[data-server-sign-in="offer"]')).not.toBeNull();
+    await expect(within(row as HTMLElement).getByRole('button', { name: 'Sign in' })).toBeVisible();
+    await expect(canvasElement.querySelector('[data-library-server="linear"] [data-server-state]')).toBeNull();
+  },
+};
+
+/** The same at 360 px: the chip and the sign-in stack under the name, and nothing scrolls sideways. */
+export const SignInNarrow: Story = {
+  args: { adds: [ADDS.github, ADDS.linear], added: [GITHUB_NEEDS_AUTH], width: 360 },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-library-server="github"] [data-server-sign-in="offer"]')).not.toBeNull();
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };
 

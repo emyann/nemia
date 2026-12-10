@@ -26,6 +26,30 @@ import { measure } from './contrast.ts';
 import { seated } from './served.ts';
 import { API, measuring, photographing, store, storedMarker } from './world.ts';
 
+/**
+ * The harness's own folder in the store (`CLAUDE_CONFIG_DIR`) as it stands, and a call that puts it back. Reading a state starts a
+ * short-lived harness session, which writes its own files there — its config, a backup of it, its credentials, its cache of the servers
+ * that need a sign-in — none of them the page's subject and none of them the store's seed: the page takes them back itself rather than
+ * the e2e's leftover watch being told to ignore a folder another page asserts on.
+ * @param dir The folder the harness writes: the store's `claude` by default, or a named factory's own harness folder.
+ */
+export function harnessFolder(dir: string = path.join(store!, 'claude')) {
+  const was = new Map<string, Buffer>();
+  const filesIn = () => (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true, encoding: 'utf8' }) : []);
+  for (const rel of filesIn()) {
+    const file = path.join(dir, rel);
+    if (fs.statSync(file).isFile()) was.set(rel, fs.readFileSync(file));
+  }
+  return (() => {
+    for (const rel of filesIn()) {
+      const file = path.join(dir, rel);
+      if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) continue;
+      const bytes = was.get(rel);
+      if (bytes === undefined) fs.rmSync(file);
+      else if (!bytes.equals(fs.readFileSync(file))) fs.writeFileSync(file, bytes);
+    }
+  }) satisfies () => void;
+}
 /** The sidebar: docked or folded at the left of a window not narrow, or the narrow screen's drawer. */
 export const sidebarOf = (page: Page) => page.locator('aside[data-sidebar], [aria-label="Places"]') satisfies Locator;
 

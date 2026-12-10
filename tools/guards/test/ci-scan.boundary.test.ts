@@ -108,10 +108,11 @@ const scanRun = () => {
   return step.run;
 };
 
-test('the scan reads the push’s own new commits, on a pull request, a push, a first push and a dispatch', () => {
+test('the scan reads the push’s own new commits, on a merge group, a pull request, a push, a first push and a dispatch', () => {
   const run = scanRun();
   for (const [why, env, range] of [
     ['a pull request names its base and its head', { BASE: BEFORE_SHA, HEAD_SHA: HEAD }, `${BEFORE_SHA}..${HEAD}`],
+    ['a merge group names its base and its head', { GROUP_BASE: BEFORE_SHA, GROUP_HEAD: HEAD }, `${BEFORE_SHA}..${HEAD}`],
     ['a push names the commit it was at before', { BEFORE: BEFORE_SHA, GITHUB_SHA: HEAD }, `${BEFORE_SHA}..${HEAD}`],
     ['a branch’s first push has no commit before it', { BEFORE: '0'.repeat(40), GITHUB_SHA: HEAD }, `${HEAD}~1..${HEAD}`],
     ['workflow_dispatch names neither', { GITHUB_SHA: HEAD }, `${HEAD}~1..${HEAD}`],

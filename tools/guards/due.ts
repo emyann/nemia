@@ -1,7 +1,7 @@
 /**
- * Whether a push or a pull request is due a job of `.github/workflows/ci.yml`: whether it changed a path that job reads. Each job, or
- * each leg of a matrix job, is a key (`test <workspace>`, `contracts <leg>`, `guards`, `lint`, …), and each key holds claims: a claim
- * names paths by inputs as turbo reads them, and the folders of the workspaces its own workspace depends on.
+ * Whether a push, a pull request or a merge group is due a job of `.github/workflows/ci.yml`: whether it changed a path that job
+ * reads. Each job, or each leg of a matrix job, is a key (`test <workspace>`, `contracts <leg>`, `guards`, `lint`, …), and each key
+ * holds claims: a claim names paths by inputs as turbo reads them, and the folders of the workspaces its own workspace depends on.
  *
  * Where a job runs a turbo task, its claims are turbo's own (`claimsOf`): the task's `inputs` in `turbo.json` (`<workspace>#<task>`,
  * else `<task>`, else `$TURBO_DEFAULT$`) and the folders of the workspaces its workspace depends on, followed through `dependencies`
@@ -17,8 +17,9 @@
  * `GITHUB_STEP_SUMMARY` names, which GitHub shows on the run's summary page. It reads, as the gitleaks job of `ci.yml` does:
  *
  * - its first argument, the job, and `LEG`, the leg of a matrix job, when set: the key is `<job> <leg>`;
- * - `GITHUB_EVENT_NAME`: `pull_request` or `push`; any other event is due;
+ * - `GITHUB_EVENT_NAME`: `pull_request`, `push` or `merge_group`; any other event is due;
  * - `BASE` and `HEAD_SHA` on a pull request: `git diff --name-only BASE...HEAD_SHA`;
+ * - `GROUP_BASE` and `GROUP_HEAD` on a merge group: `git diff --name-only GROUP_BASE..GROUP_HEAD`;
  * - `BEFORE` and `GITHUB_SHA` on a push: `git diff --name-only BEFORE..GITHUB_SHA`;
  * - `GITHUB_OUTPUT` and `GITHUB_STEP_SUMMARY`: the files the answer is appended to; unset, the answer is only printed.
  *
@@ -344,6 +345,12 @@ export const rangeOf = (env: NodeJS.ProcessEnv) => {
     const head = env.HEAD_SHA ?? '';
     if (!SHA.test(base) || !SHA.test(head)) return { none: 'a pull request with no BASE or HEAD_SHA sha' };
     return { range: `${base}...${head}` };
+  }
+  if (event === 'merge_group') {
+    const base = env.GROUP_BASE ?? '';
+    const head = env.GROUP_HEAD ?? '';
+    if (!SHA.test(base) || !SHA.test(head)) return { none: 'a merge group with no GROUP_BASE or GROUP_HEAD sha' };
+    return { range: `${base}..${head}` };
   }
   if (event === 'push') {
     const before = env.BEFORE ?? '';

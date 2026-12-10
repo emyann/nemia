@@ -43,7 +43,7 @@ export type HeadCi = 'green' | 'pending' | 'red';
 export type Checkout = 'ready' | 'ours' | 'busy';
 
 /**
- * The base branch's merge queue, as GitHub serves it on the pull request (`PullRequest.mergeQueue`, its `configuration.mergeMethod`):
+ * The base branch's merge queue, as GitHub serves it on the pull request (`mergeQueue`, its `mergeMethod`):
  * `none`, the base has no queue; `merge`, a queue that merges with a merge commit (`MERGE`); `other`, a queue that squashes or rebases,
  * which leaves no merge commit holding the run's commits.
  */
@@ -131,7 +131,7 @@ export type LandRead = {
   readonly leftOut: boolean;
   /** The base branch's merge queue and how it merges. */
   readonly queue: Queue;
-  /** The pull request is in the base's merge queue now (`PullRequest.mergeQueueEntry` is not null), whoever added it. */
+  /** The pull request is in the base's merge queue now (`mergeQueueEntry` is not null), whoever added it. */
   readonly entry: boolean;
   /**
    * The program added the pull request to the queue on this try: `landed` is served `Unknown` for the try with a code the program writes

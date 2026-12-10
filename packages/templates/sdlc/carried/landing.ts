@@ -183,7 +183,7 @@ export function ciAt(pr: Pr, check: string) {
 }
 
 /**
- * The pull request and its place in the base's merge queue, as `PullRequest.mergeQueue`, `mergeQueueEntry` and the merge-queue events
+ * The pull request and its place in the base's merge queue, as `mergeQueue`, `mergeQueueEntry` and the merge-queue events
  * of its timeline give them.
  */
 export type Queued = {
@@ -200,8 +200,8 @@ export type Queued = {
 };
 
 /**
- * The query of `queueOf`: GitHub's GraphQL `PullRequest.mergeQueue` (null where the base has no queue) with its
- * `configuration.mergeMethod`,
+ * The query of `queueOf`: GitHub's GraphQL `mergeQueue` (null where the base has no queue) with its
+ * `mergeMethod`,
  * `mergeQueueEntry` (`position`, `state`, `estimatedTimeToMerge`) and the last of `ADDED_TO_MERGE_QUEUE_EVENT` and
  * `REMOVED_FROM_MERGE_QUEUE_EVENT` of its `timelineItems`, whose removal has a `reason`.
  */

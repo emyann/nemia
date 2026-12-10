@@ -11,7 +11,7 @@
  *   `ci` judges the very tree that lands. Where the base has a merge queue, only a run whose branch changes a path `--derives` names takes
  *   the slot, since GitHub builds the merge group itself and nothing can derive a file inside it; every other run is given the turn at
  *   once, True with the reason `Parallel`, takes no slot and is not brought up to the base.
- * - **`landed`** on GitHub (`landWrite`): where the base has a merge queue (read from GitHub each pass, `PullRequest.mergeQueue`), the
+ * - **`landed`** on GitHub (`landWrite`): where the base has a merge queue (read from GitHub each pass, `mergeQueue`), the
  *   run's own green pull request is added to it (`enqueuePullRequest`, at its head, once for the try), and `landed` waits, Unknown, with
  *   the entry's place as its reason (`Queued`, `Testing`, `Merging`) until GitHub merges it; an entry GitHub removes unmerged is False,
  *   `Ejected`, with GitHub's words, and is never queued again but by a retry. The merge commit and its message are the queue's own.

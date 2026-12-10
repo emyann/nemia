@@ -313,15 +313,30 @@ async function overApps(
   return { cold: medianOf(cold), warm: medianOf(warm), records: { cold: coldRecords, warm: warmRecords }, ...bytes };
 }
 
-/** Where the feed's read starts and ends, and how many lines the last read of it took. */
-type FeedRead = { file: string; lines: number; cursor: number; end: number; read: number };
+/** Where the feed's read starts and ends, and how many lines the last read of it took: row ids, the table's cursors. */
+type FeedRead = { lines: number; cursor: number; end: number; read: number };
 
-/** The workflow feed of the copy at `wf`: its lines, the cursor `FEED_BACK` lines before its end, and its end. */
+/**
+ * The workflow feed of the copy at `wf`: its rows, the cursor `FEED_BACK` rows before its end, and its end. The feed is a table of the
+ * copy's keyspace (`db/state.db`); a copy of a store from before it still holds `feed.jsonl`, whose lines the api imports at its first
+ * read,
+ * in file order after the rows there, so they are counted as rows to come.
+ */
 function feedOf(wf: string) {
-  const file = path.join(wf, 'feed.jsonl');
-  const starts = lineStarts(file);
-  const end = fs.existsSync(file) ? fs.statSync(file).size : 0;
-  return { file, lines: starts.length, cursor: starts.length > FEED_BACK ? starts[starts.length - FEED_BACK] : 0, end, read: 0 };
+  const dbFile = path.join(wf, 'db', 'state.db');
+  let end = 0;
+  if (fs.existsSync(dbFile)) {
+    const db = new DatabaseSync(dbFile, { readOnly: true });
+    try {
+      end = Number(db.prepare('SELECT COALESCE(MAX(id), 0) AS n FROM feed').get()?.n ?? 0);
+    } catch {
+      end = 0;
+    } finally {
+      db.close();
+    }
+  }
+  end += lineStarts(path.join(wf, 'feed.jsonl')).length;
+  return { lines: end, cursor: end > FEED_BACK ? end - FEED_BACK : 0, end, read: 0 };
 }
 
 /** The lines the events of `chunk` carry, and the cursor after the last; whether the stream's opening event (`opened`) is among them. */
@@ -330,7 +345,7 @@ function eventsIn(chunk: readonly string[], cursor: number) {
   let opened = false;
   for (const event of chunk) {
     if (/^event: ?opened$/m.test(event)) opened = true;
-    const id = /^id: ?(\d+)$/m.exec(event);
+    const id = /^id: ?f(\d+)$/m.exec(event);
     if (id && !/^event: ?bookmark$/m.test(event)) {
       lines++;
       cursor = Number(id[1]);
@@ -345,7 +360,7 @@ function eventsIn(chunk: readonly string[], cursor: number) {
  */
 async function feedStreamed(app: App, feed: FeedRead, token: string) {
   const gone = new AbortController();
-  const res = await app.request(`/api/feed/stream${feed.cursor ? `?after=${feed.cursor}` : ''}`, {
+  const res = await app.request(`/api/feed/stream${feed.cursor ? `?after=f${feed.cursor}` : ''}`, {
     signal: gone.signal,
     headers: { authorization: `Bearer ${token}` },
   });

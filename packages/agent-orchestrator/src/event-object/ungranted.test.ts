@@ -5,9 +5,10 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { scratch } from 'test-kit/scratch';
-import { eventOf } from '../event-object/event.ts';
+import { eventOf } from './event.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
-import { freshFeedMemo, readFeed, recordFeed } from './feed.store.ts';
+import { readFeed, recordFeed } from '../../test/feed-sync.ts';
+import { freshMemo } from '../feed/feed.ts';
 
 const IN_RUN: UngrantedRecord = {
   subject: { holds: 'agent', name: 'implement' },
@@ -31,7 +32,7 @@ const AT = '2026-12-03T10:00:01.000Z';
 
 test('one record is one Ungranted line, Normal and the api’s, about its step, carrying the call; a pass again, and a restarted daemon, write none', () => {
   const home = scratch('wf-ungranted-feed-');
-  const memo = freshFeedMemo();
+  const memo = freshMemo();
   const first = recordFeed(home, new Map(), { memo, at: AT, ungranted: [IN_RUN] }).lines;
   assert.equal(first.length, 1);
   const [line] = first;
@@ -40,8 +41,8 @@ test('one record is one Ungranted line, Normal and the api’s, about its step, 
     ['Ungranted', 'Normal', 'api', { kind: 'Step', name: 'r-1/implement' }],
   );
   assert.equal(recordFeed(home, new Map(), { memo, at: AT, ungranted: [IN_RUN] }).lines.length, 0);
-  assert.equal(recordFeed(home, new Map(), { memo: freshFeedMemo(), at: AT, ungranted: [IN_RUN] }).lines.length, 0);
-  const event = eventOf(readFeed(home, 0).lines[0], 0, 1);
+  assert.equal(recordFeed(home, new Map(), { memo: freshMemo(), at: AT, ungranted: [IN_RUN] }).lines.length, 0);
+  const event = eventOf(readFeed(home, 0).lines[0], 1);
   assert.equal(event.reason, 'Ungranted');
   assert.deepEqual(event.request, {
     subject: { kind: 'Agent', name: 'implement' },
@@ -56,7 +57,7 @@ test('one record is one Ungranted line, Normal and the api’s, about its step, 
 
 test('a record outside a run is about the store, and the same call on another day is another line', () => {
   const home = scratch('wf-ungranted-feed-');
-  const memo = freshFeedMemo();
+  const memo = freshMemo();
   const first = recordFeed(home, new Map(), { memo, at: AT, ungranted: [OUTSIDE] }).lines;
   assert.deepEqual(
     first.map((l) => l.involved),

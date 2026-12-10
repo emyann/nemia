@@ -1,9 +1,9 @@
 /**
  * A run's feed, told as a person's stories on the stage (`story.ts`): the tick writes what it judged of each run and step on the test
- * place and the engine's stand-in, a line each time it changed, and a read of the feed takes it (`readFeed`, `watchFeed`, what the api's
+ * place and the engine's stand-in, a line each time it changed, and a read of the feed takes it (`readFeed`, what the api's
  * stream serves `nemia watch`). A gated run through its gate, its approval and its end, read from a cursor and across a restart; a
  * person's acts and the runtime's faults, each said once; a step's denials, each a one-shot by its step and try; a run waiting on a
- * person, never said as failed; and a feed cut under a watch.
+ * person, never said as failed.
  *
  * What the feed's writer does with the words of one pass — the one-shots it counts, the fold and the diff, a line torn or of a shape
  * of its own, the bytes a line is published at, and the watch's races with the file — is `src/feed/feed.test.ts`'s; the hub and its
@@ -15,39 +15,22 @@
  * answers and the open flags against the records.
  */
 import { dropMarker, dropRun, emptyRuns, plantMarker, rewriteRun, runRecord, runsNow } from '../testing.ts';
-import { beforeAll, beforeEach, describe, test, type TestContext } from 'vitest';
+import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
-import { bell, until, WAITED } from 'agent-runtime/testing';
+import { WAITED } from 'agent-runtime/testing';
 import type { Run } from '../src/record/record.ts';
-import type { FeedLine, Reason, RunLine } from '../src/feed/feed.ts';
+import type { Reason } from '../src/feed/feed.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
 import { decidedOn } from './screens.ts';
-import { names } from './assessed.ts';
 import type { EnginePhase } from '../src/views/views-words.ts';
-import {
-  approveRun,
-  cancelRun,
-  hold,
-  unhold,
-  feedCursorRefusal,
-  feedFile,
-  freshFeedMemo,
-  readFeed,
-  readFeedEnds,
-  startRun,
-  stepTry,
-  tickRun,
-  watchFeed,
-  runWith as runEngine,
-} from '../src/runner.ts';
+import { approveRun, cancelRun, hold, unhold, startRun, stepTry, tickRun, runWith as runEngine } from '../src/runner.ts';
 import { addFactoryAt, attachWorkflowAt } from '../testing.ts';
-import { recordFeed } from '../src/feed/feed.store.ts';
-import { isRunLine } from '../src/feed/feed.ts';
+import { freshMemo, isRunLine } from '../src/feed/feed.ts';
 import { stepsNow as stepsOf } from './steps-now.ts';
 import { tryOf } from '../src/record/record.ts';
 import { freshWorkingSet, sweptWorkingSet } from '../src/tick/working-set.verb.ts';
@@ -59,10 +42,11 @@ import { typed } from './typed.ts';
 import { parseSelectors, selects } from '../src/watch/selector.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import type { Env } from '../src/config/config.store.ts';
+import { Invalid } from '../src/refusal/refusal.ts';
+import { emptyFeed, feedEnd, readFeed, recordFeed } from './feed-sync.ts';
 
 const ROOT = scratch('wf-run-feed-');
 const RUNS = path.join(ROOT, 'runs');
-const FEED = path.join(ROOT, 'feed.jsonl');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_VERIFY_REST: '1', WF_MAX_RUNS: undefined, WF_MAX_CONCURRENT: undefined };
 const stage = staged({ runWith: runEngine, main, engineOf, env: ENV });
 const files = runsNow(ROOT);
@@ -123,8 +107,9 @@ const ended = (id: string, reasons: readonly string[]) => {
 
 /** A store with no runs and no feed. */
 const emptyStore = () => {
-  for (const dir of [RUNS, FEED, path.join(ROOT, 'tick.json')]) fs.rmSync(dir, { recursive: true, force: true });
+  for (const dir of [RUNS, path.join(ROOT, 'tick.json')]) fs.rmSync(dir, { recursive: true, force: true });
   emptyRuns(ROOT);
+  emptyFeed(ROOT);
   fs.mkdirSync(RUNS, { recursive: true });
 };
 
@@ -158,7 +143,7 @@ const started = (brief: string, workflowDir = GATED, isolate = false) =>
 
 /** Every line of a run in the feed, read off the file as a reader with cursor 0 would. */
 const lines = () => readFeed(ROOT, 0).lines.filter(isRunLine);
-const size = () => fs.statSync(FEED, { throwIfNoEntry: false })?.size ?? 0;
+const size = () => feedEnd(ROOT);
 /**
  * The words of a run's own lines, or of one step's, in order — but each `closed out`: a closeout read is a one-shot of its own, read with
  * `said(run, 'ClosedOut')`, written on the pass that reads the word the step ended on.
@@ -181,15 +166,6 @@ const handedTo = (...argv: string[]) => typed(argv, stage.board().e, undefined, 
 
 /** The lines of the feed from `from` that `selectors` take (`selects`), as the api's stream serves them to `nemia watch`. */
 const taken = (from: number, ...selectors: string[]) => readFeed(ROOT, from).lines.filter((l) => selects(parseSelectors(selectors), l));
-
-/** Refused at exit 2, its words naming each of `facts`. */
-const refusedNaming =
-  (...facts: string[]) =>
-  (err: Error & { exitCode?: number }) => {
-    assert.equal(err.exitCode, 2, err.message);
-    names(err.message, ...facts);
-    return true;
-  };
 
 /** The reads the engine's stand-in was asked so far. */
 const reads = async () => (await Effect.runPromise(stage.board().e.io())).reads;
@@ -226,7 +202,6 @@ describe(
           1,
           "one read per task filed, the plan's, per pass: what `advance` reads for its own judgement, and nothing for the feed",
         );
-        assert.equal(feedFile(ROOT), FEED);
       },
     );
     s.test("a step's live word moving writes nothing: the feed says running, once", async () => {
@@ -251,13 +226,13 @@ describe(
       'nothing is written when nothing changed, across a restart: a daemon with no fold reads the feed, and says nothing again',
       async () => {
         const pass = await tick();
-        const before = fs.readFileSync(FEED, 'utf8');
+        const before = readFeed(ROOT, 0).lines;
         assert.deepEqual(
-          recordFeed(ROOT, judged(pass), { memo: freshFeedMemo() }).lines,
+          recordFeed(ROOT, judged(pass), { memo: freshMemo() }).lines,
           [],
           'a restarted daemon, with nothing in memory and the same world, folds the feed from the start on its first pass and owes it no line',
         );
-        assert.equal(fs.readFileSync(FEED, 'utf8'), before);
+        assert.deepEqual(readFeed(ROOT, 0).lines, before);
       },
     );
     s.test('the gate reached is one line over four passes, and the run says once, in its own word, that it waits on a person', async () => {
@@ -267,7 +242,7 @@ describe(
       const after = size();
       assert.ok(after > before, 'the pass wrote the gate');
       assert.deepEqual(
-        recordFeed(ROOT, judged(moved), { memo: freshFeedMemo() }).lines,
+        recordFeed(ROOT, judged(moved), { memo: freshMemo() }).lines,
         [],
         'the same after the world did change, then was written: the new process said what changed, once, and a second new one nothing',
       );
@@ -287,10 +262,7 @@ describe(
     });
     s.test('a fold that is no feed says every word again: what makes the restart quiet is reading the feed, not the memo', async () => {
       const pass = await tick();
-      const kept = fs.readFileSync(FEED);
-      fs.rmSync(FEED);
-      assert.ok(recordFeed(ROOT, judged(pass), { memo: freshFeedMemo() }).lines.length > 0);
-      fs.writeFileSync(FEED, kept);
+      assert.ok(recordFeed(scratch('wf-run-feed-none-'), judged(pass), { memo: freshMemo() }).lines.length > 0);
     });
     s.test('a read of the feed from 0 answers each line and the cursor to read on from; from the end, the cursor alone', async () => {
       const read = readFeed(ROOT, 0);
@@ -299,7 +271,7 @@ describe(
         read.lines.some((l) => isRunLine(l) && l.run === run.id && l.word === 'running'),
         JSON.stringify(read.lines),
       );
-      assert.deepEqual(readFeed(ROOT, size()), { lines: [], cursor: size() }, 'from the end, nothing but the cursor');
+      assert.deepEqual(readFeed(ROOT, size()), { lines: [], ids: [], cursor: size() }, 'from the end, nothing but the cursor');
     });
     s.test('-l waits=person takes only the lines that wait on a person; -l given again takes a line either takes', async () => {
       const waiting = taken(0, 'waits=person');
@@ -316,12 +288,17 @@ describe(
       );
       assert.deepEqual(taken(0, 'factory=nowhere'), [], 'a selector that takes nothing takes no line');
     });
-    s.test("each line's end is a cursor the feed takes: what a watch in JSON hands on beside the line", async () => {
-      const { lines: read, ends } = readFeedEnds(ROOT, 0);
-      const steps = read.flatMap((l, i) => (isRunLine(l) && l.run === run.id && l.step !== undefined ? [{ l, end: ends[i] }] : []));
-      assert.ok(steps.length > 0);
-      for (const { l, end } of steps)
-        assert.equal(feedCursorRefusal(ROOT, end ?? -1), undefined, `${l.step} ${l.word}: its end is a cursor`);
+    s.test("each line's row is a cursor the feed takes: what a watch hands on beside the line", async () => {
+      const read = readFeed(ROOT, 0);
+      assert.equal(read.ids.length, read.lines.length);
+      assert.ok(read.ids.length > 0);
+      for (const id of new Set(read.ids)) {
+        const after = readFeed(ROOT, id);
+        assert.ok(
+          after.ids.every((next) => next > id),
+          `the rows after ${id} are past it`,
+        );
+      }
     });
     s.test('the approval is a file of its own, and the next pass says what it changed: no word twice in a row', async () => {
       const at = size();
@@ -342,95 +319,26 @@ describe(
       assert.ok(since.lines.length > 0, 'a read from where a watch was takes the lines since');
       assert.equal(since.cursor, size());
     });
-    s.test('a cursor past the feed’s end is one the feed refuses: what a watch reading a stale cursor file starts over from', async () => {
-      names(feedCursorRefusal(ROOT, size() + 900) ?? '', String(size() + 900));
-    });
-    s.test('REFUSED: a cursor inside a line, past the end or not a number, by the read and by a watch', async () => {
-      const { cursor } = readFeed(ROOT, 0);
-      assert.equal(cursor, size());
-      const inside = cursor - 2;
-      assert.throws(() => readFeed(ROOT, inside), refusedNaming(`cursor ${inside}`, 'inside a line'));
-      names(feedCursorRefusal(ROOT, inside) ?? '', String(inside), 'inside a line');
-      assert.throws(() => watchFeed(ROOT, { from: inside, onLine: () => {} }), refusedNaming('inside a line'));
-      const past = cursor + 10;
-      const [named, sized] = [`cursor ${past} `, `(${cursor} bytes, `];
-      assert.throws(() => readFeed(ROOT, past), refusedNaming(named, sized, 'nemia watch --once 0'));
-      assert.throws(() => readFeed(ROOT, -1), refusedNaming('a whole number of bytes'));
-      let at = 0;
-      for (const line of fs.readFileSync(FEED, 'utf8').split('\n').slice(0, -1)) {
-        at += Buffer.byteLength(line) + 1;
-        assert.doesNotThrow(
-          () => readFeed(ROOT, at),
-          `every cursor a read hands out is one the next read takes: 0, each line's end (${at}), the end`,
+    s.test(
+      'REFUSED: a cursor that is no whole number is Invalid, and every cursor a read hands out is one the next read takes',
+      async () => {
+        assert.throws(
+          () => readFeed(ROOT, -1),
+          (err) => err instanceof Invalid,
         );
-      }
-      assert.equal(at, cursor);
-    });
-    s.test('a line a writer died in the middle of is ended by the next pass, and costs that line alone', async () => {
-      const good = lines().length;
-      fs.appendFileSync(FEED, '{"at":"2026-09-22T10:00:00.000Z","run":"r-torn","wo');
+        assert.throws(
+          () => readFeed(ROOT, 1.5),
+          (err) => err instanceof Invalid,
+        );
+        const { cursor, ids } = readFeed(ROOT, 0);
+        assert.equal(cursor, size());
+        for (const id of ids) assert.doesNotThrow(() => readFeed(ROOT, id), `row ${id} is a cursor`);
+      },
+    );
+    s.test('the run done is one line, and every line carries its time, its run and its word', async () => {
       settle(task(run, 'implement'), 'working');
       await ticks(2);
-      const text = fs.readFileSync(FEED, 'utf8');
-      assert.ok(text.endsWith('\n'));
-      assert.ok(text.includes('"wo\n{'), 'the torn line is ended before the pass writes');
-      const after = lines();
-      assert.ok(after.length > good, 'the pass after it is read whole');
-      assert.equal(
-        after.some((l) => l.run === 'r-torn'),
-        false,
-        'and the torn line is read by nobody',
-      );
-      for (const step of ['plan', 'implement']) {
-        const said = words(run.id, step);
-        assert.equal(new Set(said).size, said.length, `nothing after it is said twice: ${step} ${said.join(' → ')}`);
-      }
-    });
-    s.test('a watch follows the lines as they are written, in order, until stopped, and delivers nothing after', async (sub) => {
-      const got: FeedLine[] = [];
-      const arrived = bell();
-      const from = size();
-      const watch = watchFeed(ROOT, {
-        from,
-        intervalMs: 20,
-        onLine: (l) => {
-          got.push(l);
-          arrived.ring();
-        },
-      });
-      try {
-        settle(task(run, 'implement'), 'succeeded', SIGNED);
-        await tick();
-        await until(
-          sub,
-          () => got.length >= 2,
-          () => `two lines handed by the watch; it handed ${got.length}`,
-          { bell: arrived },
-        );
-        assert.deepEqual(got, readFeed(ROOT, from).lines.slice(0, got.length), 'the lines, in order, as the feed has them');
-      } finally {
-        watch.stop();
-      }
-      const stopped = got.length;
-      const after: FeedLine[] = [];
-      const heard = bell();
-      const other = watchFeed(ROOT, {
-        from: size(),
-        intervalMs: 20,
-        onLine: (l) => {
-          after.push(l);
-          heard.ring();
-        },
-      });
-      try {
-        fs.appendFileSync(FEED, `${JSON.stringify({ at: '2026-09-22T10:00:00.000Z', run: 'r-after', word: 'running' })}\n`);
-        await until(sub, () => after.length >= 1, 'a watch still running handed the next line', { bell: heard });
-      } finally {
-        other.stop();
-      }
-      assert.equal(got.length, stopped, 'a watch stopped delivers nothing more');
-    });
-    s.test('the run done is one line, and every line carries its time, its run and its word', async () => {
+      settle(task(run, 'implement'), 'succeeded', SIGNED);
       await ticks(2);
       assert.deepEqual(
         words(run.id).filter((w) => w === 'succeeded'),
@@ -443,7 +351,7 @@ describe(
     });
     s.test('a feed not written yet reads as nothing, at 0', () => {
       emptyStore();
-      assert.deepEqual(readFeed(ROOT, 0), { lines: [], cursor: 0 });
+      assert.deepEqual(readFeed(ROOT, 0), { lines: [], ids: [], cursor: 0 });
     });
   },
 );
@@ -599,7 +507,7 @@ describe("a person's acts and the runtime's faults on a run, each said once off 
       [[other.id, undefined, 'removed']],
       "`nemia delete runs` removes the record, and the feed keeps the run's lines: the next pass says it is gone, once",
     );
-    assert.deepEqual(recordFeed(ROOT, judged(await tick()), { memo: freshFeedMemo() }).lines, [], 'a restarted daemon reads it as gone');
+    assert.deepEqual(recordFeed(ROOT, judged(await tick()), { memo: freshMemo() }).lines, [], 'a restarted daemon reads it as gone');
   });
 });
 
@@ -770,11 +678,15 @@ describe("a step's denials, each a one-shot of the runtime counted by its step a
       const filed = stage.board().tasks.get(task(run, 'plan'))!.spec.labels;
       assert.deepEqual(filed, stepLabels(record, plan), 'the filed task carries the closed labels of its filing');
       assert.equal(Object.hasOwn(filed ?? {}, 'team'), false, 'and no label of a person: a task and its spans stay closed');
-      const written = fs.readFileSync(FEED, 'utf8');
+      const written = readFeed(ROOT, 0).lines;
       files.labels.put(run.id, { team: 'infra' });
       settle(task(run, 'plan'), 'succeeded', SIGNED);
       await tick();
-      assert.ok(fs.readFileSync(FEED, 'utf8').startsWith(written), 'the lines written before the relabel are unchanged in the file');
+      assert.deepEqual(
+        readFeed(ROOT, 0).lines.slice(0, written.length),
+        written,
+        'the lines written before the relabel are unchanged in the feed',
+      );
       const after = lines()
         .filter((l) => l.run === run.id)
         .slice(before.length);
@@ -958,7 +870,7 @@ describe('a step whose session was killed at its memory limit says so in its not
     const pass = await tick();
     await ticks(2);
     assert.equal(size(), before);
-    assert.deepEqual(recordFeed(ROOT, judged(pass), { memo: freshFeedMemo() }).lines, []);
+    assert.deepEqual(recordFeed(ROOT, judged(pass), { memo: freshMemo() }).lines, []);
     assert.equal(noted(run).length, 1);
   });
 });
@@ -997,11 +909,11 @@ describe("a step's closeout read is a one-shot `closed out` of its step and try,
       [['plan', 1, SAID.summary]],
       'the pass read the closeout its step gave, for its log record',
     );
-    assert.equal(fs.readFileSync(FEED, 'utf8').includes(SAID.summary), false, "the feed's file never holds it");
+    assert.equal(JSON.stringify(readFeed(ROOT, 0).lines).includes(SAID.summary), false, 'the feed never holds it');
   });
   s.test('a restarted daemon, folding the feed afresh, writes no closeout again', async () => {
     assert.deepEqual(
-      recordFeed(ROOT, judged(await tick()), { memo: freshFeedMemo() }).lines.filter((l) => l.reason === 'ClosedOut'),
+      recordFeed(ROOT, judged(await tick()), { memo: freshMemo() }).lines.filter((l) => l.reason === 'ClosedOut'),
       [],
     );
   });
@@ -1118,94 +1030,6 @@ describe('a run waiting on a person says what it waits on, never failed: an endi
   });
 });
 
-describe('a feed cut under a watch — truncated, deleted, replaced — is said once each, and the next transition delivered', WAITED, () => {
-  let spoke!: import('agent-runtime/testing').Bell;
-  let run!: Run;
-  let watch!: ReturnType<typeof watchFeed> | undefined;
-  beforeAll(() => {
-    const t = teardowns();
-    emptyStore();
-    spoke = bell();
-    t.onTestFinished(() => {
-      watch?.stop();
-    });
-    return t.end;
-  });
-  const s = story(test);
-  const got: FeedLine[] = [];
-  const cut: string[] = [];
-  const failed: string[] = [];
-  let current!: TestContext;
-  beforeEach((ctx) => {
-    current = ctx;
-  });
-  const heard = (ok: () => boolean, what: string) => until(current, ok, what, { bell: spoke, everyMs: 20 });
-  const said = (from: number, ok: (l: RunLine) => boolean) => got.slice(from).some((l) => isRunLine(l) && ok(l));
-  s.test('a watch from the feed’s end, its engine asked nothing', async () => {
-    run = await started('the cut');
-    await tick();
-    watch = watchFeed(ROOT, {
-      from: size(),
-      intervalMs: 20,
-      onLine: (line) => {
-        got.push(line);
-        spoke.ring();
-      },
-      onCut: (words) => {
-        cut.push(words);
-        spoke.ring();
-      },
-      onError: (err) => {
-        failed.push((err as Error).message);
-        spoke.ring();
-      },
-    });
-    assert.deepEqual(got, []);
-  });
-  s.test('truncated to nothing: said once, and the gate reached after the cut delivered', async () => {
-    fs.truncateSync(FEED, 0);
-    await heard(() => cut.length >= 1, 'the truncation said');
-    assert.equal(cut.length, 1, 'the truncation is said once');
-    names(cut[0] ?? '', 'truncated under this watch', 'is 0 bytes now', 'from its start');
-    settle(task(run, 'plan'), 'succeeded', SIGNED);
-    await ticks(2);
-    await heard(
-      () => said(0, (l) => l.step === 'plan' && l.word === 'awaiting approval'),
-      'the feed the tick writes again, read from its start',
-    );
-  });
-  s.test('deleted: the same, said once, and the approval after it delivered', async () => {
-    const before = got.length;
-    fs.rmSync(FEED);
-    await heard(() => cut.length >= 2, 'the deletion said');
-    assert.equal(cut.length, 2, 'the deletion is said once');
-    names(cut[1] ?? '', 'deleted under this watch');
-    await stage.runWith(stage.board().e, approveRun(run.id, 'plan'));
-    await ticks(2);
-    await heard(() => said(before, (l) => l.step === 'plan' && l.word !== 'awaiting approval'), 'the approval after the deletion');
-  });
-  s.test('replaced by another file of the same bytes and more: its inode tells, not its size; said once, and read', async () => {
-    const at = got.length;
-    const next = `${FEED}.next`;
-    fs.writeFileSync(
-      next,
-      `${fs.readFileSync(FEED, 'utf8')}${JSON.stringify({ at: '2026-09-22T10:00:00.000Z', run: 'r-new', word: 'running' })}\n`,
-    );
-    fs.renameSync(next, FEED);
-    await heard(() => cut.length >= 3 && said(at, (l) => l.run === 'r-new'), 'the replacement said, and read');
-    assert.equal(cut.length, 3, 'the replacement is said once');
-    names(cut[2] ?? '', 'replaced under this watch');
-  });
-  s.test('each cut said once: every beat after reads on, the line after is delivered, and no cursor is refused, ever', async () => {
-    const quiet = [...cut];
-    fs.appendFileSync(FEED, `${JSON.stringify({ at: '2026-09-22T10:00:01.000Z', run: 'r-last', word: 'running' })}\n`);
-    await heard(() => said(0, (l) => l.run === 'r-last'), 'the line after delivered');
-    assert.deepEqual(cut, quiet, 'nothing more said');
-    assert.deepEqual(failed, [], 'no cursor refused');
-    assert.equal(stage.board().said.length + stage.board().stopped.length, 0, 'the engine asked nothing by the watch');
-  });
-});
-
 describe("the store's pause and resume, each one line of the store's, said once by the pass off the pause file it reads, whatever reads the store", () => {
   let pauseFile!: (home: string) => string;
   let readPause!: (home: string) => import('../src/run.ts').Pause | null;
@@ -1244,7 +1068,7 @@ describe("the store's pause and resume, each one line of the store's, said once 
     assert.equal(storeSaid().length, 1);
   });
   s.test('a second daemon, with no fold of its own, reading the same store writes the put neither again nor never', async () => {
-    assert.deepEqual(recordFeed(ROOT, judged(await tick()), { memo: freshFeedMemo(), pause: readPause(ROOT) }).lines, []);
+    assert.deepEqual(recordFeed(ROOT, judged(await tick()), { memo: freshMemo(), pause: readPause(ROOT) }).lines, []);
   });
   s.test('nemia resume, then passes, is one `store resumed`, read off the put the feed holds', async () => {
     await handedTo('resume');
@@ -1253,11 +1077,7 @@ describe("the store's pause and resume, each one line of the store's, said once 
       [STORE, 'StorePaused', 'store paused', `since ${at}`, 'person'],
       [STORE, 'StoreResumed', 'store resumed', `since ${at}`, 'person'],
     ]);
-    assert.deepEqual(
-      recordFeed(ROOT, judged(await tick()), { memo: freshFeedMemo(), pause: readPause(ROOT) }).lines,
-      [],
-      'and a restart none',
-    );
+    assert.deepEqual(recordFeed(ROOT, judged(await tick()), { memo: freshMemo(), pause: readPause(ROOT) }).lines, [], 'and a restart none');
   });
   s.test('-l kind=Store takes the two lines of the store and no other', async () => {
     const store = taken(0, 'kind=Store');

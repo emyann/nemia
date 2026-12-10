@@ -10,12 +10,12 @@
 import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
-import { Effect, Exit, Fiber, Layer, Logger, ManagedRuntime, Metric, PubSub, References, Stream, type Duration } from 'effect';
+import { Effect, Fiber, Layer, Logger, ManagedRuntime, Metric, PubSub, References, Stream, type Duration } from 'effect';
 import { isRunLine } from './feed.ts';
 import { scratch } from 'test-kit/scratch';
 import { bell, until, WAITED } from 'agent-runtime/testing';
 import { StoreRoot } from '../config/root.store.ts';
+import { feedEnd } from '../../test/feed-sync.ts';
 import {
   emitFeed,
   FEED_FOLLOW_BEATS,
@@ -26,10 +26,8 @@ import {
   feedHubLayer,
   followFeed,
 } from './feed.verb.ts';
-import { feedSize } from './feed.store.ts';
 
 const ROOT = scratch('wf-feed-verb-');
-const FEED = path.join(ROOT, 'feed.jsonl');
 
 /** The store's root as the tick and the api give it, which the Feed door reads by (`FeedDoor`). */
 const rooted = StoreRoot.layer(ROOT);
@@ -62,7 +60,7 @@ const read = (t: TestContext, ok: () => boolean, what: string) => until(t, ok, w
  * A reader from `from` on `rt`, the feed's end by default, each item it is handed kept in `got`, counted once it holds its cursor: stopped
  * once the test `t` ends, and no longer counted. `handed(ok, what)` waits until `ok()` holds, asked as each item is handed.
  */
-async function following(t: TestContext, rt: ReturnType<typeof hubbed>, beat: Duration.Input, from = feedSize(ROOT)) {
+async function following(t: TestContext, rt: ReturnType<typeof hubbed>, beat: Duration.Input, from = feedEnd(ROOT)) {
   const got: Followed[] = [];
   const pushed = bell();
   const was = followers();
@@ -124,7 +122,7 @@ test(
       [...cursors].sort((a, b) => a - b),
       'each cursor past the one before',
     );
-    assert.equal(cursors.at(-1), feedSize(ROOT), 'the last cursor is the end of the feed');
+    assert.equal(cursors.at(-1), feedEnd(ROOT), 'the last cursor is the end of the feed');
     assert.equal(
       counted(FEED_FOLLOW_READS) - reads,
       1,
@@ -138,7 +136,7 @@ test(
   WAITED,
   async (t) => {
     const rt = hubbed(t);
-    const from = feedSize(ROOT);
+    const from = feedEnd(ROOT);
     await foreign('caught');
     const lines = counted(FEED_FOLLOW_LINES);
     const reader = await following(t, rt, '5 millis', from);
@@ -188,7 +186,7 @@ test(
     assert.deepEqual(reader.words(), ['theirs, on a beat']);
     assert.deepEqual(
       reader.got.map((f) => f.kind === 'line' && f.cursor),
-      [feedSize(ROOT)],
+      [feedEnd(ROOT)],
     );
   },
 );
@@ -225,45 +223,13 @@ test(
   },
 );
 
-test('REFUSED: a cursor the feed cannot be read from fails the stream before the reader is counted — past the end, or inside a line', async () => {
-  await foreign('cursor');
-  const was = followers();
-  for (const [from, said] of [
-    [feedSize(ROOT) + 5, /is past the end of the feed/],
-    [1, /falls inside a line of the feed/],
-  ] as const) {
-    const exit = await Effect.runPromiseExit(Stream.runDrain(followFeed(from, { beat: '1 hour' })).pipe(Effect.provide(rooted)));
-    assert.ok(Exit.isFailure(exit));
-    const failure = exit.cause.reasons.find((r) => r._tag === 'Fail');
-    assert.ok(failure && failure._tag === 'Fail');
-    assert.equal((failure.error as { exitCode?: number }).exitCode, 2);
-    assert.match((failure.error as Error).message, said);
-    assert.equal(followers(), was);
-  }
-});
-
-test('REFUSED: a feed cut under an open reader fails it on the next beat, and is never said as a read that failed', WAITED, async (t) => {
-  await foreign('cut');
-  const rt = hubbed(t);
-  const reader = await following(t, rt, '5 millis');
-  fs.truncateSync(FEED, 0);
-  await read(t, () => reader.fiber.pollUnsafe() !== undefined || reader.got.length > 0, 'the reader failed, or handed an item');
-  assert.deepEqual(reader.got, [], 'the cut is no line, and no unreadable feed to try again');
-  const exit = await Effect.runPromise(Fiber.await(reader.fiber));
-  assert.ok(Exit.isFailure(exit));
-  assert.match(
-    String(exit.cause.reasons.map((r) => (r._tag === 'Fail' ? (r.error as Error).message : r._tag))),
-    /is past the end of the feed/,
-  );
-});
-
 test('REFUSED: the lines of one emission reach a reader as one chunk, a run and its step together', WAITED, async (t) => {
   const rt = hubbed(t);
   const chunks: Followed[][] = [];
   const pushed = bell();
   const was = followers();
   const fiber = rt.runFork(
-    Stream.runForEachArray(followFeed(feedSize(ROOT), { beat: '1 hour' }), (chunk) =>
+    Stream.runForEachArray(followFeed(feedEnd(ROOT), { beat: '1 hour' }), (chunk) =>
       Effect.sync(() => {
         chunks.push([...chunk]);
         pushed.ring();
@@ -282,7 +248,7 @@ test('REFUSED: the lines of one emission reach a reader as one chunk, a run and 
     'one chunk of two lines, the run first',
   );
   const [, step] = chunks[0];
-  assert.equal(step.kind === 'line' && step.cursor, feedSize(ROOT));
+  assert.equal(step.kind === 'line' && step.cursor, feedEnd(ROOT));
 });
 
 test('each line emitFeed writes is logged at Info, annotated with its labels, its reason, how serious it is, and its word', async () => {

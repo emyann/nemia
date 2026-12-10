@@ -17,8 +17,8 @@ const WATCH_USAGE = '[cursor] [--once] [-l <key>=<value>]... [--cursor-file <pat
 /** The command line `nemia watch`'s refusals end on. */
 const WATCH_FORM = `${CLI} watch ${WATCH_USAGE}`;
 
-/** The refusal of a cursor `nemia watch` does not take: a second, or anything but a whole number of bytes. */
-const CURSOR_TAKES = `${CLI} watch takes one cursor at most, a whole number of bytes — 0, or the number a \`cursor:\` line printed: ${WATCH_FORM}`;
+/** The refusal of a cursor `nemia watch` does not take: a second, or an option. */
+const CURSOR_TAKES = `${CLI} watch takes one cursor at most, the one a \`cursor:\` line printed, as it printed it: ${WATCH_FORM}`;
 
 /** The keys every line of the feed can carry, in the order the feed's label query names them; a person's labels besides. */
 const LINE_KEYS: readonly string[] = [
@@ -85,7 +85,7 @@ export const WATCH_WORDS = {
     'daemon down line when nothing ticks the store, daemon up when it does',
     "again: a run's status, a step's word as nemia get runs says it, and what a",
     "person's word changed. --once: read from the cursor to the feed's end,",
-    'print cursor: <n> and stop; from the start with no cursor. -l: the',
+    'print cursor: <cursor> and stop; from the start with no cursor. -l: the',
     'lines whose keys match, given again for another (key=v, key!=v, "key in',
     '(a,b)", "key notin (a,b)", key), over run, factory, workflow, step,',
     'agent, kind, reason, on, via, type, waits and source. --cursor-file:',
@@ -112,7 +112,7 @@ export const WATCH_WORDS = {
   check: (args) => {
     const cursor = textOf(args, 'cursor');
     if (cursor !== undefined && cursor.startsWith('-')) return `${CLI} watch does not take ${cursor}: ${WATCH_FORM}`;
-    if (cursor !== undefined && !/^\d+$/.test(cursor)) return CURSOR_TAKES;
+    if (cursor !== undefined && cursor === '') return CURSOR_TAKES;
     if (cursor !== undefined && textOf(args, 'cursorFile') !== undefined) return bothCursors(cursor);
     return null;
   },

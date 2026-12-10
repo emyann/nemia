@@ -190,32 +190,32 @@ describe('readDelivered comes to one message for a read with a wake, and to none
     const folded: FeedLine = { at: '2026-10-05T11:50:00.000Z', run: 'r-2', step: 'build', word: 'running' };
     const before: FeedLine = { at: '2026-10-05T11:58:00.000Z', run: 'r-2', step: 'build', word: 'verified ✓' };
     const after: FeedLine = { at: '2026-10-05T12:01:00.000Z', run: 'r-3', step: 'build', word: 'running' };
-    const read = readDelivered({ cursor: 10, digest: [folded], since }, [before, ...GATE, after], DEFAULT, 99, now);
+    const read = readDelivered({ cursor: 'f10', digest: [folded], since }, [before, ...GATE, after], DEFAULT, 99, now);
     assert.equal(read.message, messageOf(GATE, [folded, before, after]));
     assert.equal(read.wakes, 2);
-    assert.deepEqual(read.next, { cursor: 99, digest: [] });
+    assert.deepEqual(read.next, { cursor: 'f99', digest: [] });
   });
   test('a read with no wake is told nothing: its routine lines folded, the digest begun now where it was empty, the cursor moved', () => {
     const now: Instant = { at: 2_000_000, mono: { boot: 'b', ms: 1 } };
     const since: Instant = { at: 1_000_000, mono: { boot: 'b', ms: 0 } };
     const r1: FeedLine = { at: AT, run: 'r-2', step: 'build', word: 'running' };
     const r2: FeedLine = { at: AT, run: 'r-2', step: 'build', word: 'verified ✓' };
-    assert.deepEqual(readDelivered({ cursor: 10, digest: [] }, [r1, r2], DEFAULT, 50, now), {
+    assert.deepEqual(readDelivered({ cursor: 'f10', digest: [] }, [r1, r2], DEFAULT, 50, now), {
       wakes: 0,
-      next: { cursor: 50, digest: [r1, r2], since: now },
+      next: { cursor: 'f50', digest: [r1, r2], since: now },
     });
-    assert.deepEqual(readDelivered({ cursor: 10, digest: [r1], since }, [r2], DEFAULT, 50, now), {
+    assert.deepEqual(readDelivered({ cursor: 'f10', digest: [r1], since }, [r2], DEFAULT, 50, now), {
       wakes: 0,
-      next: { cursor: 50, digest: [r1, r2], since },
+      next: { cursor: 'f50', digest: [r1, r2], since },
     });
-    assert.deepEqual(readDelivered({ cursor: 10, digest: [r1], since }, [], DEFAULT, 50, now), {
+    assert.deepEqual(readDelivered({ cursor: 'f10', digest: [r1], since }, [], DEFAULT, 50, now), {
       wakes: 0,
-      next: { cursor: 50, digest: [r1], since },
+      next: { cursor: 'f50', digest: [r1], since },
     });
-    assert.deepEqual(readDelivered({ cursor: 10, digest: [] }, [], DEFAULT, 50, now), { wakes: 0, next: { cursor: 50, digest: [] } });
+    assert.deepEqual(readDelivered({ cursor: 'f10', digest: [] }, [], DEFAULT, 50, now), { wakes: 0, next: { cursor: 'f50', digest: [] } });
     assert.deepEqual(
-      readDelivered({ cursor: 10, digest: [] }, [r1, r2], parseSelectors(['reason=ToolDenied']), 50, now),
-      { wakes: 0, next: { cursor: 50, digest: [r1, r2], since: now } },
+      readDelivered({ cursor: 'f10', digest: [] }, [r1, r2], parseSelectors(['reason=ToolDenied']), 50, now),
+      { wakes: 0, next: { cursor: 'f50', digest: [r1, r2], since: now } },
       'a read whose lines no selector takes says nothing and leaves the cursor past them: the bookmark with no say',
     );
   });
@@ -248,10 +248,14 @@ test("REFUSED: a subscription whose name is no file name, a selector the feed's 
 });
 
 test('a silent watch bookmarks its cursor under --json and prints nothing of it in words', () => {
-  assert.equal(bookmarkLine(1834, { json: true }), '{"cursor":1834}');
-  assert.deepEqual(JSON.parse(bookmarkLine(1834, { json: true })!), { cursor: 1834 });
-  assert.equal(Object.hasOwn(JSON.parse(bookmarkLine(0, { json: true })!), 'word'), false, 'a reader that filters on the words skips it');
-  assert.equal(bookmarkLine(1834, {}), undefined, 'in words, a person reading a still feed is told nothing');
+  assert.equal(bookmarkLine('f1834', { json: true }), '{"cursor":"f1834"}');
+  assert.deepEqual(JSON.parse(bookmarkLine('f1834', { json: true })!), { cursor: 'f1834' });
+  assert.equal(
+    Object.hasOwn(JSON.parse(bookmarkLine('f0', { json: true })!), 'word'),
+    false,
+    'a reader that filters on the words skips it',
+  );
+  assert.equal(bookmarkLine('f1834', {}), undefined, 'in words, a person reading a still feed is told nothing');
   const every = Duration.fromInput(BOOKMARK_EVERY);
   assert.ok(Option.isSome(every) && Duration.isFinite(every.value) && Duration.toMillis(every.value) > 0, 'a cadence a tick can keep');
 });

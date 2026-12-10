@@ -75,7 +75,7 @@ test('a labelSelector takes the lines /api/feed/stream?selector= sends, each by 
   const ids = streamed
     .split('\n\n')
     .filter((block) => /^data: \{/m.test(block))
-    .map((block) => /^id: (\d+)$/m.exec(block)?.[1]);
+    .map((block) => /^id: (f\d+)$/m.exec(block)?.[1]);
   assert.deepEqual(
     events.items.map((e) => e.metadata.resourceVersion),
     ids,

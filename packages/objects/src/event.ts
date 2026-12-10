@@ -12,8 +12,8 @@
  * - `reason` is closed (`EVENT_REASONS`): a line whose reason this `nemia` does not know is served as `Unknown`.
  * - No count, firstTimestamp, lastTimestamp or series: each line is one occurrence, and folding repeats is the reader's.
  * - No eventTime: the line's `at` is `metadata.creationTimestamp`.
- * - Its `metadata.name` is the byte of the feed its line starts at, and its `resourceVersion` the cursor just after it, the id the feed's
- *   stream sends it under: the feed only grows, so a name stays its line's.
+ * - Its `metadata.name` and its `resourceVersion` are the cursor of its line's row of the feed, opaque, the id the feed's stream sends it
+ *   under: the feed only grows, so a name stays its line's.
  * - The fields the feed qualifies a reason with stay beside it: `waits`, `on` (what a `Waiting` line waits on), `via` (where an
  *   `AwaitingAnswer` line's answer is asked), and on a `ToolDenied` line the `call` denied and the step's `try`; and on an `Ungranted`
  *   line the `request`: the call no role granted.

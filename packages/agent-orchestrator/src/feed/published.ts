@@ -1,34 +1,29 @@
 /**
- * Where an append's lines went in the feed's file, as its writer measured them, and each line with the bytes it was written at, for
- * the live readers in the writer's process (`FeedHub`) to take without reading the file. Pure.
+ * Where an append's lines went in the feed's table, as its writer measured them, and each line with the ids of the rows before and at it,
+ * for the live readers in the writer's process (`FeedHub`) to take without reading the table. Pure.
  */
 import type { FeedLine } from './feed.ts';
 
 /**
- * A line of the feed as its writer publishes it to the live readers in its process (`FeedHub`): the line, and the bytes it was written
- * at, from `from` to `to`, the cursor just after its newline.
+ * A line of the feed as its writer publishes it to the live readers in its process (`FeedHub`): the line, and the id of the row it was
+ * written at (`to`), after the row `from`.
  */
 export type FeedPublished = { from: number; to: number; line: FeedLine };
 
-/**
- * Where an append put its bytes, as its writer measured them (`recordFeed`): the file's size before it (`before`) and after it (`after`),
- * the lines it wrote, and `leading`, the newline it wrote first to end a line a writer died in, or `''`.
- */
-export type FeedAppended = { lines: FeedLine[]; before: number; after: number; leading: string };
+/** What an append wrote: its lines, the id of the row of each (`ids`), and the id of the feed's last row before it (`before`). */
+export type FeedAppended = { lines: FeedLine[]; ids: number[]; before: number };
 
 /**
- * Each line of an append with the bytes it was written at, for the live readers to take without reading the file (`FeedPublished`) — or
- * none, when the file grew by more than the append wrote: another writer appended between the size read before and the one after, and
- * where in that range this append's lines arrived is not known, so nothing is vouched for and a reader reads the file. Pure.
+ * Each line of an append with the ids it was written at, for the live readers to take without reading the table (`FeedPublished`): each
+ * from the row before it to its own. Pure.
  */
-export function publishedOf({ lines, before, after, leading }: FeedAppended) {
-  const sized = lines.map((line) => ({ line, size: Buffer.byteLength(`${JSON.stringify(line)}\n`) }));
-  const written = Buffer.byteLength(leading) + sized.reduce((a, b) => a + b.size, 0);
-  if (after !== before + written) return [];
-  let at = before + Buffer.byteLength(leading);
-  return sized.map(({ line, size }) => {
-    const from = at;
-    at += size;
-    return { from, to: at, line };
+export function publishedOf({ lines, ids, before }: FeedAppended) {
+  let from = before;
+  return lines.flatMap((line, i) => {
+    const to = ids[i];
+    if (to === undefined) return [];
+    const published: FeedPublished = { from, to, line };
+    from = to;
+    return [published];
   });
 }

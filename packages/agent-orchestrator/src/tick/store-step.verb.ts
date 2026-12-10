@@ -30,7 +30,7 @@ import type { StepSpec } from '../workflow.ts';
 import { hasStarted } from '../wait/wait.ts';
 import { ceilings, identify, recordCeilings } from '../daemon/daemon.store.ts';
 import { setting, StoreConfig } from '../config/config.store.ts';
-import { feedFile } from '../feed/feed.store.ts';
+import { keyspaceFile } from '../keyspace/keyspace.store.ts';
 import type { FeedClashes, FeedConflicts, FeedMissing, FeedNemia, FeedReadiness, FeedWaits } from '../feed/index.ts';
 import { emitFeed } from '../feed/feed.verb.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
@@ -284,7 +284,7 @@ const feedErrorOf = (
         ws.gone.clear();
         return undefined;
       }
-      return `the feed (${feedFile(home)}) was not written on this pass: ${(Cause.squash(written.cause) as Error).message}`;
+      return `the feed (${keyspaceFile(home)}) was not written on this pass: ${(Cause.squash(written.cause) as Error).message}`;
     }),
   );
 

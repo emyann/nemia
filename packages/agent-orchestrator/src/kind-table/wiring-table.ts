@@ -221,7 +221,7 @@ const SUBSCRIPTION_COLUMNS: readonly TableColumnDefinition[] = [
   column('Pending', 'How many routine lines are folded into its digest and not yet told.', 0, 'integer'),
   column('Error', "Why the deliverer's file did not read.", 0),
   column('Digest every', 'The minutes between digests of routine lines.', 1, 'integer'),
-  column('Cursor', 'The byte every line before which is told or folded.', 1, 'integer'),
+  column('Cursor', 'The feed cursor every line before which is told or folded.', 1),
 ];
 
 /** The cells of `subscription`'s row, in `SUBSCRIPTION_COLUMNS`' order. */

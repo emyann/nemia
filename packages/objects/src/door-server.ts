@@ -7,6 +7,7 @@ export {
   FeedStreamHint,
   FeedStreamLine,
   FeedStreamUnreadable,
+  FeedStreamExpired,
   Health,
   HeldRun,
   Interrupt,

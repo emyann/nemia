@@ -5,6 +5,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import { isConditionReason } from 'objects';
 import type { RunDetail } from '../src/lib/runView.ts';
 import {
   GOT_ORDER,
@@ -326,4 +327,63 @@ test("the viewer steps through a step's files by their path from its folder, and
   const viewed = viewedFilesOf(step).map(fileKey);
   assert.deepEqual(viewed, ['spec.md', 'notes.txt', 'shot.png'], 'the sheet holds only files with a path from a folder or a name');
   assert.ok(!viewed.some((key) => key.startsWith('/')), 'so no Previous or Next carries a path from the disk');
+});
+
+/** A condition check of a wait node as the api serves it, with what its writer said. */
+const conditionOf = (
+  name: string,
+  written: { status: 'True' | 'False' | 'Unknown'; reason: string | null; message: string | null } | null,
+) => {
+  const { reason } = written ?? { reason: null };
+  if (reason !== null && !isConditionReason(reason)) throw new Error('the fixture names a code objects refuses');
+  return {
+    name,
+    command: `condition: ${name}`,
+    started: null,
+    ended: null,
+    taskId: null,
+    verdict: null,
+    unblock: null,
+    oomKilled: null,
+    refused: null,
+    condition: {
+      name,
+      try: 1,
+      status: written?.status ?? null,
+      message: written?.message ?? null,
+      writtenAt: null,
+      lastTransitionTime: null,
+      reason,
+      unblock: null,
+    },
+  };
+};
+
+test("a wait node hands each condition's served reason and message to its head, and none where the writer gave none", () => {
+  const checks = [conditionOf('turn', { status: 'Unknown', reason: 'Queued', message: 'position 3 of 5' }), conditionOf('ci', null)];
+  const wait = step({
+    name: 'land',
+    spec: {
+      after: ['design'],
+      loop: null,
+      rounds: null,
+      harness: null,
+      model: null,
+      effort: null,
+      context: null,
+      place: null,
+      resume: null,
+      fence: null,
+      sandbox: null,
+      tools: null,
+      deadlineSeconds: null,
+      waitsFor: ['turn', 'ci'],
+    },
+    checks,
+    check: checks[0] ?? null,
+  });
+  assert.deepEqual(stepPartOf(detail({ holding: null, steps: [wait] }), 'land', NOW).head.waits, [
+    { name: 'turn', word: 'unknown', reason: 'Queued', message: 'position 3 of 5' },
+    { name: 'ci', word: 'pending', reason: null, message: null },
+  ]);
 });

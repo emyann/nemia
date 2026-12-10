@@ -1,11 +1,12 @@
 /**
  * What `land.ts` does for one condition of one land step's try, decided from what it read: the condition `turn`, the landing's one slot
- * (`turnWrite`), and the condition `landed`, on GitHub the run's pull request merged (`landWrite`) and with no remote the run's result
- * merged in the repository's own checkout (`localWrite`). Pure, reading no process and calling nothing; the laws are proved by
- * `contracts/land-write.contract.ts`, beside the template. It imports only that contract's types, by a whole `import type`, which the
- * run's type stripping erases, so the frozen copy, where no `contracts/` sits, loads nothing of it.
+ * (`turnWrite`; where the base has a merge queue only a run that changes a derived path takes it), and the condition `landed`: on GitHub
+ * the run's pull request added to the base's merge queue where it has one, and merged by the program where it has none (`landWrite`),
+ * and with no remote the run's result merged in the repository's own checkout (`localWrite`). Pure, reading no process and calling
+ * nothing; the laws are proved by `contracts/land-write.contract.ts`, beside the template. It imports only that contract's types, by a
+ * whole `import type`, which the run's type stripping erases, so the frozen copy, where no `contracts/` sits, loads nothing of it.
  */
-import type { LandWrite, LocalWrite, TurnWrite } from '../../contracts/land-write.contract.ts';
+import type { LandRead, LandWrite, LocalWrite, TurnWrite } from '../../contracts/land-write.contract.ts';
 
 export type {
   Checkout,
@@ -16,6 +17,7 @@ export type {
   LocalRead,
   Mergeable,
   Pull,
+  Queue,
   TurnAct,
   TurnRead,
 } from '../../contracts/land-write.contract.ts';
@@ -28,9 +30,25 @@ export const turnWrite: TurnWrite = (r) => {
   if (!r.due || r.decided) return 'nothing';
   if (r.pull === 'merged') return 'pass';
   if (r.pull === 'other') return 'refuse';
-  if (r.held || r.pull === 'none') return 'wait';
+  if (r.pull === 'none') return 'wait';
+  if (r.queue && !r.derives) return r.ours ? 'parallel' : 'refuse';
+  if (r.held) return 'wait';
   if (!r.ours) return 'refuse';
   return r.lacksBase ? 'refresh' : 'pass';
+};
+
+/** The run's own whole open pull request on a base with no merge queue: brought up, waited on, refused or merged by the program. */
+const landDirect = (r: LandRead) => {
+  if (!r.current) return 'refresh';
+  if (r.ci === 'red') return 'refuse';
+  return r.ci === 'pending' || r.pull !== 'open' || r.mergeable !== 'yes' ? 'wait' : 'merge';
+};
+
+/** The run's own whole open pull request on a base with a merge queue: waited on in it, refused, or added to it once. */
+const landQueued = (r: LandRead) => {
+  if (r.entry || (r.enqueued && !r.removed)) return 'wait';
+  if (r.enqueued || r.queue === 'other' || r.pull === 'conflicting' || r.ci === 'red') return 'refuse';
+  return r.ci === 'pending' || r.mergeable !== 'yes' ? 'wait' : 'enqueue';
 };
 
 /**
@@ -43,9 +61,7 @@ export const landWrite: LandWrite = (r) => {
   if (r.pull !== 'open' && r.pull !== 'conflicting') return 'refuse';
   if (!r.ours) return r.pushing ? 'wait' : 'refuse';
   if (r.leftOut) return 'refuse';
-  if (!r.current) return 'refresh';
-  if (r.ci === 'red') return 'refuse';
-  return r.ci === 'pending' || r.pull !== 'open' || r.mergeable !== 'yes' ? 'wait' : 'merge';
+  return r.queue === 'none' ? landDirect(r) : landQueued(r);
 };
 
 /**

@@ -74,12 +74,12 @@ export const StoreNarrow: Story = {
   },
 };
 
-/** A wide window (1200 px, the widest the pictures are drawn at): the tables fill the width, and the frame caps a wider one. */
+/** A wide window (1100 px, inside the 1200 px the pictures are drawn at): the tables fill the width, and the frame caps a wider one. */
 export const StoreWide: Story = {
   tags: ['network'],
   parameters: { msw: reads([ROWS.storeWide, ROWS.other]) },
   render: (args) => (
-    <div className="@container/page" style={{ width: 1200 }}>
+    <div className="@container/page" style={{ width: 1100 }}>
       <RolesPage {...args} />
     </div>
   ),

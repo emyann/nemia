@@ -12,7 +12,7 @@ const asked: Asked = { once: true, how: {}, selectors: [] };
  * What `onSent` said on stderr and stdout of `sent`, and what it answered: the spies are restored after each read, since a second spy on
  * the same method is the first one, and would count the lines of the reads before it.
  */
-const read = (sent: Parameters<typeof onSent>[0], at: At = { cursor: 0, hinted: false }) => {
+const read = (sent: Parameters<typeof onSent>[0], at: At = { cursor: 'f0', hinted: false }) => {
   const err = vi.spyOn(console, 'error');
   const out = vi.spyOn(console, 'log');
   try {

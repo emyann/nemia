@@ -15,7 +15,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Logger, Metric } from 'effect';
-import { emitFeed, FEED_FOLLOWERS, feedSize, freshFeedMemo } from 'agent-orchestrator';
+import { emitFeed, FEED_FOLLOWERS, feedCursorText } from 'agent-orchestrator';
+import { feedSize, freshFeedMemo } from 'agent-orchestrator/testing';
 import type { FeedWait, PauseTimeoutAnswer } from 'objects';
 import { app, runtime } from '../app.ts';
 import { root } from '../../test/harness.ts';
@@ -47,8 +48,8 @@ test(
     const got = (await res.json()) as FeedWait;
     assert.equal(got.ended, 'matched');
     assert.equal(got.lines.length, 1, 'the line the second selector takes');
-    assert.equal(got.lines[0]?.metadata.name, String(from), "the Event is named by the byte its line starts at, the wait's start");
-    assert.equal(got.cursor, String(feedSize(root)), 'the cursor after the line');
+    assert.equal(got.lines[0]?.metadata.name, feedCursorText(from + 1), "the Event is named by its row, the one after the wait's start");
+    assert.equal(got.cursor, feedCursorText(feedSize(root)), 'the cursor after the line');
   },
 );
 

@@ -20,7 +20,8 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import { testEngine } from 'agent-runtime/testing';
 import { testPlace } from 'agent-orchestrator/testing';
-import { emitFeed, feedSize, freshFeedMemo, NEMIA_SKILLS, RunningCode } from 'agent-orchestrator';
+import { emitFeed, feedCursorText, NEMIA_SKILLS, RunningCode } from 'agent-orchestrator';
+import { feedSize, freshFeedMemo } from 'agent-orchestrator/testing';
 import { app as served, runtime } from '../app.ts';
 import { appOver, eachTest } from '../../test/placed.ts';
 import { until, WAITED } from '../../test/waits.ts';
@@ -226,7 +227,7 @@ test(
   WAITED,
   async (t) => {
     const { on, port } = heldPort({});
-    const answer = await call(on, 'wait', { labelSelector: 'run=tasks-wait-1', from: String(feedSize(root)), for: '300ms' });
+    const answer = await call(on, 'wait', { labelSelector: 'run=tasks-wait-1', from: feedCursorText(feedSize(root)), for: '300ms' });
     const taskId = taskIdOf(answer);
     assert.equal(answer.result?.status, 'working');
     assert.equal(answer.result?.pollIntervalMs, HELD_POLL_MS);

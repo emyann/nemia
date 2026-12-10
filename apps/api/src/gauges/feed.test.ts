@@ -14,27 +14,24 @@ import { until, WAITED, type Waiter } from '../../test/waits.ts';
 import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createAdaptorServer } from '@hono/node-server';
-import { type Duration, Effect, Layer, Logger, Metric, Schema, Stream } from 'effect';
+import { type Duration, Effect, Logger, Metric, Schema, Stream } from 'effect';
 import { FeedStreamEvent } from 'objects';
-import { app, appOf, liveOf, runtime } from '../app.ts';
-import { Beats } from '../layer.ts';
+import { app, runtime } from '../app.ts';
 import { StoreRoot } from '../store.ts';
 import { feedEvents, OPENED } from './feed.ts';
 import {
   BOOKMARK_EVERY,
+  feedCursorText,
   emitFeed,
   FEED_FOLLOWERS,
-  feedFile,
   type FeedLine,
-  freshFeedMemo,
   parseSelectors,
-  readFeed,
   type Selectors,
 } from 'agent-orchestrator';
+import { appendFeed, emptyFeed as emptyFeedAt, feedSize, freshFeedMemo, readFeed } from 'agent-orchestrator/testing';
 import { PERSON_TOKEN, root } from '../../test/harness.ts';
 
 type FeedWords = import('agent-orchestrator').FeedWords;
@@ -48,7 +45,7 @@ const STREAM = '/api/feed/stream';
  * one written as another process writes it (`elsewhere`), with no hub, whose lines a stream reads from the file alone.
  */
 const emptyFeed = () => {
-  fs.rmSync(feedFile(root), { force: true });
+  emptyFeedAt(root);
   const memo = freshFeedMemo();
   let said = new Set<string>();
   const written = (runs: Record<string, FeedWords>) => {
@@ -57,8 +54,7 @@ const emptyFeed = () => {
     return emitFeed(new Map(Object.entries(runs)), { memo, gone }).pipe(Effect.provide(Logger.layer([])));
   };
   return Object.assign((runs: Record<string, FeedWords>) => runtime.runPromise(written(runs)), {
-    elsewhere: (runs: Record<string, FeedWords>) =>
-      Effect.runPromise(written(runs).pipe(Effect.provide(StoreRoot.layer(path.dirname(feedFile(root)))))),
+    elsewhere: (runs: Record<string, FeedWords>) => Effect.runPromise(written(runs).pipe(Effect.provide(StoreRoot.layer(root)))),
   });
 };
 const planAt = (word: string, note?: string) =>
@@ -66,7 +62,7 @@ const planAt = (word: string, note?: string) =>
     run: { word: 'running' },
     steps: [{ name: 'plan', word, ...(note ? { note } : {}) }],
   }) satisfies FeedWords;
-const end = () => readFeed(root, 0).cursor;
+const end = () => feedCursorText(feedSize(root));
 /** A run running, at each step named, all at `running`: the words a pass hands the feed for it. */
 const steps = (...named: readonly string[]) =>
   ({
@@ -161,7 +157,7 @@ describe(
           let said = await readUntil(t, reader, text, (s) => s.length >= 1);
           assert.deepEqual(
             said,
-            [{ event: 'step', data: JSON.stringify(gate), id: String(end()) }],
+            [{ event: 'step', data: JSON.stringify(gate), id: end() }],
             'the gate, and nothing that was there before the cursor',
           );
 
@@ -172,11 +168,11 @@ describe(
             },
           });
           said = await readUntil(t, reader, text, (s) => s.length >= 2);
-          assert.deepEqual(said[1], { event: 'run', data: JSON.stringify(done), id: String(end()) });
+          assert.deepEqual(said[1], { event: 'run', data: JSON.stringify(done), id: end() });
 
           const [removed] = await pass({});
           said = await readUntil(t, reader, text, (s) => s.length >= 3);
-          assert.deepEqual(said[2], { event: 'removed', data: JSON.stringify(removed), id: String(end()) });
+          assert.deepEqual(said[2], { event: 'removed', data: JSON.stringify(removed), id: end() });
           assert.equal(JSON.parse(said[2].data).word, 'removed');
         } finally {
           await reader.cancel();
@@ -215,15 +211,15 @@ describe(
           all.map((b) => [b.event, b.data]),
           lines.map((l) => ['step' in l && l.step ? 'step' : 'run', JSON.stringify(l)]),
         );
-        assert.equal(all[2].id, String(end()));
+        assert.equal(all[2].id, end());
         for (const [i, b] of all.entries())
           assert.deepEqual(
-            readFeed(root, Number(b.id)).lines,
+            readFeed(root, Number(b.id.slice(1))).lines,
             lines.slice(i + 1),
             `event ${i}: its id is where a read takes up after that line, and no other`,
           );
 
-        const again = await open('?after=0', { 'Last-Event-ID': all[0].id });
+        const again = await open('?after=f0', { 'Last-Event-ID': all[0].id });
         const resumed = await readUntil(t, again.reader, again.text, (s) => s.length >= 2);
         await pass({ 'r-1': planAt('failed') });
         const more = await readUntil(t, again.reader, again.text, (s) => s.length >= 3);
@@ -259,7 +255,7 @@ describe(
         const said = await readUntil(t, reader, text, (s) => s.length >= 1);
         assert.deepEqual(
           said,
-          [{ event: 'step', data: JSON.stringify(gate), id: String(end()) }],
+          [{ event: 'step', data: JSON.stringify(gate), id: end() }],
           'the line written after it opened, and nothing of the feed it opened on',
         );
       } finally {
@@ -270,11 +266,11 @@ describe(
       const pass = emptyFeed();
       await pass({ 'r-1': planAt('running') });
       const size = end();
-      const { reader, text } = await open('?from=end', { 'Last-Event-ID': '0' });
+      const { reader, text } = await open('?from=end', { 'Last-Event-ID': 'f0' });
       try {
-        const said = await readUntil(t, reader, text, (s) => s.at(-1)?.id === String(size));
+        const said = await readUntil(t, reader, text, (s) => s.at(-1)?.id === size);
         assert.ok(said.length >= 1, 'the feed from the cursor, not from its end: an EventSource reconnecting misses nothing');
-        assert.equal(said.at(-1)!.id, String(size), 'read to the end of the feed it opened on');
+        assert.equal(said.at(-1)!.id, size, 'read to the end of the feed it opened on');
       } finally {
         await reader.cancel();
       }
@@ -283,7 +279,7 @@ describe(
       const pass = emptyFeed();
       await pass({ 'r-1': planAt('running') });
       const v0 = { at: '2026-10-07T12:00:00.000Z', daemon: 4242, word: 'daemon started', note: 'first daemon on this store' };
-      fs.appendFileSync(feedFile(root), `${JSON.stringify(v0)}\n`);
+      appendFeed(root, [v0 as FeedLine]);
       const lines = readFeed(root, 0).lines;
       const daemon = lines.at(-1)!;
       assert.deepEqual(
@@ -394,7 +390,7 @@ describe(
         try {
           const [line] = await pass.elsewhere({ 'r-1': planAt('succeeded') });
           const said = await readUntil(t, reader, text, (s) => s.length >= 1);
-          assert.deepEqual(said, [{ event: 'step', data: JSON.stringify(line), id: String(end()) }]);
+          assert.deepEqual(said, [{ event: 'step', data: JSON.stringify(line), id: end() }]);
         } finally {
           await reader.cancel();
         }
@@ -427,35 +423,18 @@ describe(
       await pass({ 'r-1': planAt('running') });
       size = end();
     });
-    let size!: number;
+    let size!: string;
     const whatToPass = ['Last-Event-ID', 'pass none to read the feed from the start'];
-    const cursors = (size: number) =>
+    const cursors = () =>
       [
-        [
-          'inside a line, by address',
-          `?after=${size - 2}`,
-          {},
-          [`\`${size - 2}\` is not a cursor this feed gave`, 'falls inside a line of the feed'],
-        ],
-        [
-          'inside a line, by Last-Event-ID',
-          '',
-          { 'Last-Event-ID': String(size - 2) },
-          [`\`${size - 2}\``, 'falls inside a line of the feed, not after one'],
-        ],
-        [
-          'past the end',
-          `?after=${size + 10}`,
-          {},
-          [`\`${size + 10}\` is not a cursor this feed gave`, 'past the end of the feed', `(${size} bytes`],
-        ],
-        ['not a number', '?after=abc', {}, ['`abc` is not a cursor this feed gave', 'a whole number of bytes']],
-        ['below zero', '?after=-1', {}, ['`-1` is not a cursor this feed gave', 'a whole number of bytes']],
+        ['not a cursor', '?after=abc', {}, ['`abc` is not a cursor this feed gave']],
+        ['a number with a sign', '?after=-1', {}, ['`-1` is not a cursor this feed gave']],
+        ['a spelling the feed never gave', '?after=f01', {}, ['`f01` is not a cursor this feed gave']],
         ['a Last-Event-ID no stream sent', '', { 'Last-Event-ID': 'page-2' }, ['`page-2`', 'not a cursor this feed gave']],
       ] satisfies [string, string, Record<string, string>, string[]][];
-    cursors(0).forEach(([name], i) =>
+    cursors().forEach(([name], i) =>
       test(`a cursor the feed never gave is a 400 naming it and what to pass: ${name}`, () => {
-        const [, query, headers, facts] = cursors(size)[i];
+        const [, query, headers, facts] = cursors()[i];
         return refusedBefore(query, headers, 400, [...facts, ...whatToPass]);
       }),
     );
@@ -500,112 +479,34 @@ describe(
   },
 );
 
-/** The reader's beat the tests below give their app (`Beats.feed`): a few of them are waited for, never the package's second. */
-const BEAT_MS = 50;
-/**
- * How long a read is kept failing in the test below before the feed is made readable again: 500 ms, ten of `BEAT_MS` and many more than
- * the two beats the test's claim needs, so a slow machine still sees the failing read repeated.
- */
-const FAILING_FOR_MS = 500;
-/** An app whose feed reader beats every `BEAT_MS` (`Beats.feed`), disposed after the test that built it. */
-const beatenApp = (t: { onTestFinished: (fn: () => Promise<void> | void) => void }) => {
-  const own = appOf(Layer.merge(liveOf(), Layer.succeed(Beats)({ ...Beats.defaultValue(), feed: `${BEAT_MS} millis` })));
-  t.onTestFinished(() => own.runtime.dispose());
-  return own.app;
-};
-
-test('a feed truncated under the stream ends it: `unreadable`, not tried again, and the response closes', WAITED, async (t) => {
-  const pass = emptyFeed();
-  await pass({ 'r-1': planAt('running') });
-  await pass({ 'r-1': planAt('succeeded') });
-  const { reader, text } = await open(`?after=${end()}`, {}, beatenApp(t));
-  await pass({ 'r-1': planAt('failed') });
-  await readUntil(t, reader, text, (s) => s.length >= 1);
-
-  const first = fs.readFileSync(feedFile(root), 'utf8').split('\n')[0];
-  fs.writeFileSync(feedFile(root), `${first}\n`);
-  const said = await readUntil(t, reader, text, () => false);
-  const last = said.at(-1)!;
-  assert.equal(
-    last.event,
-    'unreadable',
-    "the read resolves only once the api closes the stream: one that went on trying would reach its test's timeout",
-  );
-  const { error, retrying } = JSON.parse(last.data);
-  assert.equal(retrying, false);
-  assert.match(error, /is past the end of the feed/);
-  assert.equal(said.filter((b) => b.event === 'unreadable').length, 1, 'said once');
-  await until(
-    t,
-    () => followers() === 0,
-    () => `the reader outlived the feed that ended its stream: ${followers()} left`,
-    { everyMs: 20 },
-  );
-});
-
-test(
-  'a read that fails is said once, `retrying`, and cleared by the first read that works, before the lines it found',
+describe(
+  'a cursor of the feed of before the table, or past its end, is expired once: the stream says so with the end to read on from, and follows from there',
   WAITED,
-  async (t) => {
-    if (process.getuid?.() === 0) return t.skip('a mode of 200 does not keep root from reading');
-    assert.ok(BEAT_MS < 1_000, "the reader's beat shorter than the package's own second (`followFeed`), never longer");
-    const own = beatenApp(t);
-    const pass = emptyFeed();
-    const [first] = await pass({ 'r-1': planAt('running') });
-    await until(
-      t,
-      () => followers() === 0,
-      () => `${followers()} readers left behind by the tests before this one`,
-      { everyMs: 20 },
-    );
-    const { reader, text } = await open(`?after=${end()}`, {}, own);
-    try {
-      await until(
-        t,
-        () => followers() === 1,
-        () => `the stream's reader did not start: ${followers()} readers`,
-        { everyMs: 20 },
-      );
-      const line = {
-        at: first.at,
-        run: 'r-1',
-        step: 'plan',
-        word: 'succeeded',
-        apiVersion: 'nemia/v1',
-        involved: { kind: 'Step', name: 'r-1/plan' },
-        labels: { run: 'r-1', step: 'plan' },
-        reason: 'Succeeded',
-        type: 'Normal',
-        source: 'tick',
-        message: 'succeeded',
-      };
-      fs.chmodSync(feedFile(root), 0o200);
-      try {
-        fs.appendFileSync(feedFile(root), `${JSON.stringify(line)}\n`);
-        const failed = await readUntil(t, reader, text, (s) => s.length >= 1);
-        assert.equal(failed[0].event, 'unreadable');
-        const { error, retrying } = JSON.parse(failed[0].data);
-        assert.equal(retrying, true, 'a read that failed, not a feed that cannot be read from again');
-        assert.match(error, /EACCES/);
-        await new Promise((r) => setTimeout(r, FAILING_FOR_MS));
-      } finally {
-        fs.chmodSync(feedFile(root), 0o644);
-      }
-      const cleared = await readUntil(t, reader, text, (s) => s.length >= 3);
-      assert.deepEqual(
-        cleared.map((b) => b.event),
-        ['unreadable', 'readable', 'step'],
-        "said once over more than two of the reader's beats, each failing again, then cleared by the next read that works, before the line it found; an absence, so a bound of time is all there is, and a slow machine makes it prove less, never fail",
-      );
-      assert.deepEqual(cleared[2], { event: 'step', data: JSON.stringify(line), id: String(end()) });
-
-      const [next] = await pass({ 'r-1': planAt('failed') });
-      const more = await readUntil(t, reader, text, (s) => s.length >= 4);
-      assert.deepEqual(more[3], { event: 'step', data: JSON.stringify(next), id: String(end()) });
-      assert.equal(more.length, 4, 'and the line that comes next, with nothing more said of the failure');
-    } finally {
-      await reader.cancel();
-    }
+  () => {
+    const s = story(test);
+    for (const [name, after] of [
+      ['a byte offset', () => '4096'],
+      ['a row past the end', () => feedCursorText(feedSize(root) + 10)],
+    ] as const)
+      s.test(name, async (t) => {
+        const pass = emptyFeed();
+        await pass({ 'r-1': planAt('running') });
+        const { reader, text } = await open(`?after=${after()}`);
+        try {
+          const said = await readUntil(t, reader, text, (s) => s.length >= 1);
+          assert.equal(said[0].event, 'expired');
+          assert.equal(said[0].id, end(), 'the end of the feed, the cursor to read on from');
+          const [next] = await pass({ 'r-1': planAt('failed') });
+          const more = await readUntil(t, reader, text, (s) => s.length >= 2);
+          assert.deepEqual(
+            more[1],
+            { event: 'step', data: JSON.stringify(next), id: end() },
+            'then the line written after, and nothing of the feed before it',
+          );
+        } finally {
+          await reader.cancel();
+        }
+      });
   },
 );
 
@@ -684,19 +585,15 @@ describe(
 );
 
 /**
- * Every line of the feed as a stream sends it, in order: the signed line (`readFeed`) as its data, and the cursor just after it as its
- * id, counted off the file's own bytes — so a test names what a selector must keep and what it must drop by the feed itself.
+ * Every line of the feed as a stream sends it, in order: the signed line (`readFeed`) as its data, and the cursor of its row as its id, so
+ * a test names what a selector must keep and what it must drop by the feed itself.
  */
 const everySent = () => {
-  const raw = fs
-    .readFileSync(feedFile(root), 'utf8')
-    .split('\n')
-    .filter((l) => l.trim());
-  let cursor = 0;
-  return readFeed(root, 0).lines.map((line, i) => {
-    cursor += Buffer.byteLength(raw[i], 'utf8') + 1;
-    return { line, sent: { data: JSON.stringify(line), id: String(cursor) } };
-  }) satisfies { line: FeedLine; sent: { data: string; id: string } }[];
+  const { lines, ids } = readFeed(root, 0);
+  return lines.map((line, i) => ({ line, sent: { data: JSON.stringify(line), id: feedCursorText(ids[i]) } })) satisfies {
+    line: FeedLine;
+    sent: { data: string; id: string };
+  }[];
 };
 
 /** What a stream sent, by data and id alone: what a selector keeps, without the event name each line's own test holds. */
@@ -865,7 +762,7 @@ describe(
           const said = await readUntil(t, again.reader, again.text, (s) => s.length >= 1);
           assert.deepEqual(
             sentOf(said),
-            [{ data: JSON.stringify(next), id: String(end()) }],
+            [{ data: JSON.stringify(next), id: end() }],
             'what was written after the bookmark, and none of the lines before it',
           );
         } finally {
@@ -926,14 +823,14 @@ describe(
         await pass({ 'r-a': planAt('running') });
         await pass({ 'r-a': planAt('succeeded') });
         const every = everySent();
-        const size = fs.statSync(feedFile(root)).size;
+        const size = feedSize(root);
         const { reader, text } = await open('?until=end');
         await pass({ 'r-a': planAt('failed') });
-        assert.ok(fs.statSync(feedFile(root)).size > size, 'a line was written after the stream opened');
+        assert.ok(feedSize(root) > size, 'a line was written after the stream opened');
         const said = await readUntil(t, reader, text, () => false);
         assert.deepEqual(
           said.map((b) => [b.event, b.id]),
-          [...every.map((l) => ['step' in l.line && l.line.step ? 'step' : 'run', l.sent.id]), ['bookmark', String(size)]],
+          [...every.map((l) => ['step' in l.line && l.line.step ? 'step' : 'run', l.sent.id]), ['bookmark', feedCursorText(size)]],
           'every line present at open, the bookmark at the size the feed had then, and nothing written after',
         );
         assert.equal(said.at(-1)!.data, '', 'the bookmark is the empty event it is everywhere else');
@@ -943,20 +840,20 @@ describe(
       const pass = emptyFeed();
       await pass({ 'r-a': planAt('running') });
       await pass({ 'r-a': planAt('running'), 'r-b': planAt('running') });
-      const size = fs.statSync(feedFile(root)).size;
+      const size = feedSize(root);
       const mine = everySent().filter((l) => labelOf(l.line, 'run') === 'r-a');
       const { reader, text } = await open('?until=end&selector=run%3Dr-a');
       const said = await readUntil(t, reader, text, () => false);
       assert.deepEqual(
         sentOf(said),
-        [...mine.map((l) => l.sent), { data: '', id: String(size) }],
+        [...mine.map((l) => l.sent), { data: '', id: feedCursorText(size) }],
         "run a's lines, then the bookmark at the end, though run b's lines were the last written",
       );
     });
     s.test('`from=end` with `until=end` sends the bookmark alone; `after` at the end does the same', async (t) => {
       const pass = emptyFeed();
       await pass({ 'r-a': planAt('running') });
-      const size = String(fs.statSync(feedFile(root)).size);
+      const size = feedCursorText(feedSize(root));
       for (const query of ['?from=end&until=end', `?after=${size}&until=end`]) {
         const { reader, text } = await open(query);
         const said = await readUntil(t, reader, text, () => false);

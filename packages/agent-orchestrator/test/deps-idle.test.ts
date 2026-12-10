@@ -1,5 +1,5 @@
 /**
- * The daemon's clearing of a resting run's installed dependencies (`clearIdleDeps`): a run found at rest keeps its worktrees' `node_modules`
+ * The daemon's clearing of a resting run's installed dependencies (`clearIdleDeps`): a run found at rest keeps its `node_modules`
  * until it has rested `DEPS_IDLE` at one stamp, then each is moved out of the worktree and removed, the checkout beside it untouched; a run
  * that moves starts its clock again, a process at work in a worktree keeps it, and `WF_KEEP_WORKTREES` keeps it. `depsIdle` itself is
  * proved by its contract (`contracts/deps-idle.contract.ts`); this holds the sweep's wiring, on a scratch store and a steered clock.
@@ -121,7 +121,10 @@ describe('a resting run keeps its dependencies for an hour, then they go', () =>
     time.now = DEPS_IDLE;
     assert.equal((await sweep(ids, memory, time)).length, DEPS_A_SWEEP);
     assert.equal((await sweep(ids, memory, time)).length, 1);
-    assert.deepEqual(worktrees.map(hasModules), ids.map(() => false));
+    assert.deepEqual(
+      worktrees.map(hasModules),
+      ids.map(() => false),
+    );
   });
 
   test('a node_modules that is one link is left as it is', async () => {

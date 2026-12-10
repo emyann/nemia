@@ -421,7 +421,7 @@ export function worktreeParts(worktree: string) {
   return lockfileParting(lock, installedAt(worktree, lock, true), 'worktree');
 }
 
-/** Where a worktree's cleared `node_modules` wait to be removed, under the store's `worktrees/`: a rename into it is atomic, and the removal slow. */
+/** Where a worktree's cleared `node_modules` wait to be removed, under the store's `worktrees/`: a rename into it is atomic. */
 const CLEARING = '.clearing';
 
 /**
@@ -520,9 +520,12 @@ export async function keepWorktreeInstalled(home: string, runId: string, repo: s
     try {
       await clearDeps(home, worktree);
     } catch (err) {
-      return { ...due, kept: { kept: 'untouched' }, deps: { tree: 'failed', error: (err as Error).message }, ms: Date.now() - began } satisfies
-        | Reinstalled
-        | undefined;
+      return {
+        ...due,
+        kept: { kept: 'untouched' },
+        deps: { tree: 'failed', error: (err as Error).message },
+        ms: Date.now() - began,
+      } satisfies Reinstalled | undefined;
     }
   }
   const kept = await keepCheckoutInstalled(home, repo);

@@ -119,6 +119,11 @@ export const clearIdleDeps = Effect.fn('clearIdleDeps')(function* (answers: read
       yield* Effect.logWarning(`${id}  dependencies not cleared: ${String(outcome.failure)}`).pipe(Effect.annotateLogs({ run: id }));
     }
   }
-  yield* Effect.annotateCurrentSpan({ candidates: candidates.length, due: due.length, held: due.length - free.length, cleared: cleared.length });
+  yield* Effect.annotateCurrentSpan({
+    candidates: candidates.length,
+    due: due.length,
+    held: due.length - free.length,
+    cleared: cleared.length,
+  });
   return cleared;
 });

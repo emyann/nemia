@@ -407,7 +407,7 @@ export const leftBehindOf: LeftBehindOf = (p, run) => {
 };
 
 /**
- * Whether a process whose working folder is `cwd` works in `folder`: in it, or in one inside it, never in a folder named alike beside it. Pure.
+ * Whether a process whose working folder is `cwd` works in `folder`: in it or inside it, never in a folder named alike beside it. Pure.
  * @param cwd The process's working folder, undefined where it has none.
  * @param folder The folder asked about, absolute.
  */

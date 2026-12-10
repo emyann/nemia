@@ -9,7 +9,7 @@
  * On a store of its own at `ROOT`, given as `ENV`; each test empties the store's runs first, and a test that compares two answers, or
  * orders runs by time, seeds `Date`.
  */
-import { emptyRuns, listRuns, plantRecord, recordText, runKey, runRecord, plantMarker } from '../../testing.ts';
+import { emptyRuns, listRuns, plantMarker, plantRun, runRecord, runText } from '../../testing.ts';
 import { beforeEach, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -96,7 +96,7 @@ const aFinished = async () => {
  */
 const anUndecided = async () => {
   const id = await started({ work: null }, [], true);
-  const record = JSON.parse(recordText(ROOT, runKey(id)) ?? '') as { steps: { work: { workspace: string } } };
+  const record = JSON.parse(runText(ROOT, id) ?? '') as { steps: { work: { workspace: string } } };
   const { workspace } = record.steps.work;
   fs.writeFileSync(path.join(workspace, 'result.txt'), 'the work\n');
   stand().world.commit(workspace, 'the work');
@@ -268,9 +268,9 @@ test('a plain list carries no counts, no asOf and no frame key, and answers each
 test('a run left unjudged is named in unjudged with its state on a list asked by state: in flight, as the whole list counts it', async (t) => {
   seeded(t);
   const id = await aWaiting();
-  const record = JSON.parse(recordText(ROOT, runKey(id)) ?? '') as Record<string, unknown>;
+  const record = JSON.parse(runText(ROOT, id) ?? '') as Record<string, unknown>;
   delete record.stepsFiles;
-  plantRecord(ROOT, runKey(id), `${JSON.stringify({ ...record, steps: {}, workflowDir: path.join(ROOT, 'no-such-folder') })}\n`);
+  plantRun(ROOT, id, `${JSON.stringify({ ...record, steps: {}, workflowDir: path.join(ROOT, 'no-such-folder') })}\n`);
   const answer = await list({ fieldSelector: 'status.state!=finished' });
   assert.deepEqual(
     answer.unjudged?.map((one) => [one.name, one.state]),

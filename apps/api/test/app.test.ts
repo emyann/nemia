@@ -39,17 +39,7 @@ import { Effect } from 'effect';
 import { DEFAULT_ROUNDS } from 'agent-orchestrator/workflow';
 import { PRECEDENCE } from 'agent-orchestrator/run';
 import type { RunList } from 'objects';
-import {
-  plantAsk,
-  plantRecord,
-  recordText,
-  runKey,
-  runsNow,
-  plantMarker,
-  dropMarker,
-  freezeFolder,
-  keepSteps,
-} from 'agent-orchestrator/testing';
+import { dropMarker, freezeFolder, keepSteps, plantAsk, plantMarker, plantRun, runsNow, runText } from 'agent-orchestrator/testing';
 /** A folder nothing is made in: a path under it names a workflow folder that is not there. */
 const NOWHERE = scratch('nemia-api-nowhere-');
 
@@ -57,7 +47,7 @@ const NOWHERE = scratch('nemia-api-nowhere-');
 const writeRun = (run: { id: string } & Record<string, unknown>) => {
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
   const frozen = run.stepsFiles === undefined && typeof run.workflowDir === 'string' ? freezeFolder(root, run.workflowDir) : undefined;
-  plantRecord(root, runKey(run.id), JSON.stringify(frozen === undefined ? run : { ...run, stepsFiles: frozen }));
+  plantRun(root, run.id, JSON.stringify(frozen === undefined ? run : { ...run, stepsFiles: frozen }));
 };
 
 const at = '2026-09-12T00:10:00.000Z';
@@ -1273,7 +1263,7 @@ describe("GET /api/runs/:id and a step's log refuse: an unknown run or step is a
   test('a run id cannot name a key outside its own: one holding a `/` names no run, though a record is held at the key it spells', async () => {
     writeRun({ ...r2, id: '../escape' });
     assert.equal(
-      (JSON.parse(recordText(root, runKey('../escape')) ?? '{}') as { id?: string }).id,
+      (JSON.parse(runText(root, '../escape') ?? '{}') as { id?: string }).id,
       '../escape',
       'a record is held at the key the id spells: reading the id as a key serves it',
     );

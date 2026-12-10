@@ -8,7 +8,7 @@
  *
  * The store is the test's own, at `ROOT`, given as `ENV`.
  */
-import { cardText, emptyCards, emptyRuns, listRuns, plantRecord, recordText, runKey, runRecord, cardTryDoc, rowNames } from '../testing.ts';
+import { cardText, emptyCards, emptyRuns, listRuns, plantRun, runRecord, runText, cardTryDoc, rowNames } from '../testing.ts';
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -175,8 +175,7 @@ const started = async (brief: string, createdAt: string, opts: { isolate?: boole
       ...(opts.after ? { after: opts.after } : {}),
     }),
   );
-  const file = runKey(run.id);
-  plantRecord(ROOT, file, JSON.stringify({ ...JSON.parse(recordText(ROOT, file) ?? ''), createdAt }, null, 2));
+  plantRun(ROOT, run.id, JSON.stringify({ ...JSON.parse(runText(ROOT, run.id) ?? ''), createdAt }, null, 2));
   return runRecord(ROOT, run.id);
 };
 const at = (minute: number) => `2026-09-16T09:${String(minute).padStart(2, '0')}:00.000Z`;

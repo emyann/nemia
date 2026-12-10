@@ -13,7 +13,7 @@
  * `tick` reads every run of its store: at `ROOT`, given as `ENV`.
  */
 import { secretsStandIn } from '../../test/promised.ts';
-import { approvalKey, askNames, recordText, runKey, runRecord } from '../../testing.ts';
+import { approvalAsk, askNames, askText, runRecord, runText } from '../../testing.ts';
 import { type Env, settingsOf, type StoreConfig } from '../config/config.store.ts';
 import { storeGiven } from '../../test/config-given.ts';
 import type { StoreRoot } from '../config/root.store.ts';
@@ -256,12 +256,12 @@ test('while the store is paused nothing new starts and the work goes on; the pas
     ['retry-work-2'],
     'and the ask kept',
   );
-  assert.ok(recordText(ROOT, approvalKey(gated.id, 'plan', 1)) !== undefined, "gated's approval kept");
+  assert.ok(askText(ROOT, gated.id, approvalAsk('plan', 1)) !== undefined, "gated's approval kept");
   assert.equal(taskOf(gated, 'work'), undefined, "gated's work not filed on it");
   assert.equal(taskOf(await born, 'work'), undefined, 'nothing filed of the run started while paused');
   assert.equal(last.queue, undefined, 'no queued card started');
   assert.equal(readInbox().find((l) => l.name === card.name)?.tried, undefined, 'nor tried');
-  assert.ok(!('pause' in JSON.parse(recordText(ROOT, runKey(running.id)) ?? '')), 'no record holds the pause');
+  assert.ok(!('pause' in JSON.parse(runText(ROOT, running.id) ?? '')), 'no record holds the pause');
 
   const listed = await runWith(h.e, runsListed());
   assert.deepEqual(

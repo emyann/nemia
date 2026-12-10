@@ -12,7 +12,7 @@ import path from 'node:path';
 import { needsOf } from 'agent-orchestrator';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
 import { appOver, eachTest, engineFor } from './placed.ts';
 import { objectOf } from './run-reads.ts';
 
@@ -49,7 +49,7 @@ const oneStep = (id: string, harness: string, taskId: string) => {
     stepsFiles: keepSteps(root, [{ name: 'ask', after: [], body: 'Ask it.', harness, workspace: 'folder' }]),
     steps: { ask: { taskId } },
   };
-  plantRecord(root, runKey(id), JSON.stringify(run));
+  plantRun(root, id, JSON.stringify(run));
   return run as unknown as Run;
 };
 

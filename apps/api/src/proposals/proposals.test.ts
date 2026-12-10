@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { definitionsIndexed, plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
+import { definitionsIndexed, keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
 import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { LISTED_WITHOUT, TABLE_ACCEPT, filesHeld, objectLines, type Proposal, type Table } from 'objects';
 import { AnswerBound } from '../layer.ts';
@@ -79,9 +79,9 @@ const TREE = (() => {
 })();
 
 fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-plantRecord(
+plantRun(
   root,
-  runKey(RUN),
+  RUN,
   JSON.stringify({
     id: RUN,
     repo: path.join(root, 'pr-repo'),

@@ -10,18 +10,18 @@ import { scratch } from 'test-kit/scratch';
 import * as store from './record.store.ts';
 import { routeAsk } from '../route/index.ts';
 import {
-  dropRecord,
+  dropRun,
+  keepSteps,
   listRuns,
   markCancelled,
-  plantMarker,
   plantAsk,
-  plantRecord,
-  recordText,
+  plantMarker,
+  plantRun,
   rewriteRun,
   runKey,
   runRecord,
+  runText,
   stepsOfRecord,
-  keepSteps,
 } from '../../testing.ts';
 
 const ROOT = scratch('wf-record-read-');
@@ -53,8 +53,7 @@ const aRecord = (id: string, steps: readonly unknown[] = twoSteps()) =>
     createdAt: '2026-09-01T00:00:00.000Z',
   }) satisfies Record<string, unknown>;
 
-const put = (id: string, record: unknown) =>
-  plantRecord(ROOT, runKey(id), typeof record === 'string' ? record : JSON.stringify(record, null, 2));
+const put = (id: string, record: unknown) => plantRun(ROOT, id, typeof record === 'string' ? record : JSON.stringify(record, null, 2));
 
 /** What `runRecord` is refused with, as its message — exit code 2, and an `UnreadableRecord`. */
 const refusalOf = (id: string) => {
@@ -148,7 +147,7 @@ describe("a record the tick did not write is refused by `runRecord` at its field
   test('a run frozen with a step that worked in the repository checkout (`workspace: base`, retired) still reads', () => {
     put('r-retired', aRecord('r-retired', [{ ...twoSteps()[0], workspace: 'base' }, ...twoSteps().slice(1)]));
     assert.equal(runRecord(ROOT, 'r-retired').id, 'r-retired');
-    dropRecord(ROOT, runKey('r-retired'));
+    dropRun(ROOT, 'r-retired');
   });
   test('`listRuns` leaves out each record refused above, says each with its fix, and lists every other run', () => {
     const said: string[] = [];
@@ -163,7 +162,7 @@ describe("a record the tick did not write is refused by `runRecord` at its field
         said.some((l) => l.startsWith(`left out: run ${id}: its record, `) && l.includes(FIX)),
         `${id} said: ${said.join('\n')}`,
       );
-      dropRecord(ROOT, runKey(id));
+      dropRun(ROOT, id);
     }
   });
 });
@@ -188,13 +187,13 @@ test('`listRuns` lists the run `kept` answers for an id as given, its record nev
   const unkept: string[] = [];
   assert.ok(!listRuns(ROOT, (line) => unkept.push(line)).some((r) => r.id === 'r-kept'), 'with no kept, the record is read, and left out');
   assert.ok(unkept.some((l) => l.startsWith('left out: run r-kept: its record, ')));
-  for (const id of ['r-kept', 'r-read']) dropRecord(ROOT, runKey(id));
+  for (const id of ['r-kept', 'r-read']) dropRun(ROOT, id);
 });
 
 test("what the tick does not name survives a read and a rewrite: a key on the record and on a frozen step, and a git record's `placeSkill`", () => {
   put('r-newer', { ...aRecord('r-newer', [{ ...twoSteps()[0], aNewStepKey: 3 }, ...twoSteps().slice(1)]), fromANewerWf: { kept: true } });
   assert.ok(rewriteRun(ROOT, runRecord(ROOT, 'r-newer')));
-  const written = JSON.parse(recordText(ROOT, runKey('r-newer')) ?? '') as Record<string, unknown>;
+  const written = JSON.parse(runText(ROOT, 'r-newer') ?? '') as Record<string, unknown>;
   assert.deepEqual(written.fromANewerWf, { kept: true });
   assert.equal(Reflect.get(stepsOfRecord(ROOT, 'r-newer')[0] ?? {}, 'aNewStepKey'), 3);
 
@@ -203,7 +202,7 @@ test("what the tick does not name survives a read and a rewrite: a key on the re
   const run = runRecord(ROOT, 'r-placed');
   assert.deepEqual(run.placeSkill, placeSkill);
   assert.ok(rewriteRun(ROOT, run));
-  assert.deepEqual((JSON.parse(recordText(ROOT, runKey('r-placed')) ?? '') as Record<string, unknown>).placeSkill, placeSkill);
+  assert.deepEqual((JSON.parse(runText(ROOT, 'r-placed') ?? '') as Record<string, unknown>).placeSkill, placeSkill);
   put('r-unplaced', { ...aRecord('r-unplaced'), fromAnOlderWf: 1 });
   const older = runRecord(ROOT, 'r-unplaced');
   assert.equal('placeSkill' in older, false, 'one with none reads as before');
@@ -219,7 +218,7 @@ test("a person's route is read onto its condition's record for the try it names,
   const run = runRecord(ROOT, 'r-routed');
   assert.deepEqual(run.steps.review?.route, { route: 'docs', try: 1, by: 'person' }, 'the try it is on; a later try is not read');
   assert.ok(rewriteRun(ROOT, run));
-  const written = JSON.parse(recordText(ROOT, runKey('r-routed')) ?? '') as { steps: Record<string, { route?: unknown }> };
+  const written = JSON.parse(runText(ROOT, 'r-routed') ?? '') as { steps: Record<string, { route?: unknown }> };
   assert.equal(written.steps.review?.route, undefined, "the person's route is their file's, never the record's");
   put('r-unrouted', aRecord('r-unrouted'));
   plantRoute('r-unrouted', 'review', 1, JSON.stringify({ at: '2026-09-01T00:00:00.000Z' }));

@@ -21,7 +21,7 @@ import { app } from '../app.ts';
 import { engine, passStanding } from 'agent-orchestrator';
 import { runWith } from '../../test/builtin-place.ts';
 import { runListOf } from '../../test/run-reads.ts';
-import { plantRecord, runKey, runsNow, keepSteps } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun, runsNow } from 'agent-orchestrator/testing';
 
 /** A digest of steps no frozen folder holds: the `steps.json` a record names is missing. */
 const MISSING = 'f'.repeat(64);
@@ -83,9 +83,9 @@ const MISWRITTEN = { kind: 'measured', at, attempt: 1, usage: { responses: 'thre
 const PLAIN = [{ name: 'implement', after: [], body: 'Implement it.', harness: 'codex' }];
 
 function writeRun(id: string, steps: Record<string, object>, more: object = {}) {
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo,

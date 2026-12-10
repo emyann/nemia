@@ -5,8 +5,7 @@
  * repositories of its own, with git for real. The rest of `nemia hold` is told on the stage, in
  * `hold.test.ts`, and its pure refusals in `src/wait/wait.test.ts`.
  */
-import { recordText, runRecord } from '../testing.ts';
-import { runMarkKey } from '../src/runs/run-keys.ts';
+import { markerText, runRecord } from '../testing.ts';
 import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -169,8 +168,8 @@ test('a hold on a pruned run is refused, and a hold on or until a folder run, a 
   for (const until of [folder.id, inPlace.id, onRelease.id, dropped.id]) {
     const waiter = await aRunning(b, repo);
     assert.equal((await typed(t, b.e, 'hold', waiter.id, '--until', until)).error, undefined, `--until ${until} is held: git is not read`);
-    assert.ok(recordText(ROOT, runMarkKey(waiter.id, 'hold')) !== undefined, `a hold written on ${waiter.id}`);
+    assert.ok(markerText(ROOT, waiter.id, 'hold') !== undefined, `a hold written on ${waiter.id}`);
   }
 
-  for (const r of [pruned, run]) assert.ok(recordText(ROOT, runMarkKey(r.id, 'hold')) === undefined, `no hold written on ${r.id}`);
+  for (const r of [pruned, run]) assert.ok(markerText(ROOT, r.id, 'hold') === undefined, `no hold written on ${r.id}`);
 });

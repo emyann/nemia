@@ -7,7 +7,7 @@
  * leaves, are `following.test.ts`'s.
  */
 import { config, root } from '../../test/harness.ts';
-import { plantRecord, runKey, keepSteps } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun } from 'agent-orchestrator/testing';
 import { describe, test } from 'vitest';
 import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -98,9 +98,9 @@ const runningTask = (taskId: string) => journal(taskId, started);
 
 const RUN = 'r-talk';
 fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-plantRecord(
+plantRun(
   root,
-  runKey(RUN),
+  RUN,
   JSON.stringify({
     id: RUN,
     repo: '/code/app',

@@ -31,7 +31,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged } from './story.ts';
-import { agentDirOf, attachWorkflowAt, dropRecord, plantFactory, recordText, runRecord } from '../testing.ts';
+import { agentDirOf, attachWorkflowAt, dropRun, plantFactory, runRecord, runText } from '../testing.ts';
 import { advanceRun, startRun, runWith as runEngine } from '../src/runner.ts';
 import { refreshRun } from '../src/revisions/pin.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
@@ -102,12 +102,12 @@ const pruned = (now: number) =>
 
 /** Deletes a run's row as the last step of `nemia delete runs` does: the row and what hangs from it, its pointers with them. */
 const deletedRun = async (id: string) => {
-  dropRecord(ROOT, runKey(id));
+  dropRun(ROOT, id);
   assert.equal(runRecordExists(id), false);
 };
 
 /** Whether the store holds a record of the run `id`. */
-const runRecordExists = (id: string) => recordText(ROOT, runKey(id)) !== undefined;
+const runRecordExists = (id: string) => runText(ROOT, id) !== undefined;
 
 /** What the store's frozen folder holds now, by name. */
 const heldNames = () => fs.readdirSync(frozenDir(ROOT)).sort();

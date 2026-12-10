@@ -6,14 +6,13 @@
 import { root } from '../../test/harness.ts';
 import {
   cardText,
-  dropMarker,
   dropFactory,
-  dropRecord,
+  dropMarker,
+  dropRun,
+  keepSteps,
   plantFactory,
   plantMarker,
-  plantRecord,
-  runKey,
-  keepSteps,
+  plantRun,
   dropCard,
 } from 'agent-orchestrator/testing';
 import { test } from 'vitest';
@@ -169,9 +168,9 @@ test('PUT a card whole: spec.from set and answered; REFUSED: a stale resourceVer
   const runs = path.join(root, 'runs');
   fs.mkdirSync(runs, { recursive: true });
   const run = (id: string, from?: string) =>
-    plantRecord(
+    plantRun(
       root,
-      runKey(id),
+      id,
       JSON.stringify({
         id,
         repo: '/code/app',
@@ -193,7 +192,7 @@ test('PUT a card whole: spec.from set and answered; REFUSED: a stale resourceVer
   run('started-b2', 'w-started');
   t.onTestFinished(() => {
     for (const name of ['w-1', 'w-started']) dropCard(root, name);
-    for (const id of ['ctx-a1', 'started-b2']) dropRecord(root, runKey(id));
+    for (const id of ['ctx-a1', 'started-b2']) dropRun(root, id);
   });
   const at = '/api/namespaces/default/cards/w-1';
   const read = (await (await app.request(at)).json()) as typeof Card.Type;
@@ -224,9 +223,9 @@ test("a card filed from runs that disagree on a label says the key it left out, 
   const runs = path.join(root, 'runs');
   fs.mkdirSync(runs, { recursive: true });
   const run = (id: string, team: string) => {
-    plantRecord(
+    plantRun(
       root,
-      runKey(id),
+      id,
       JSON.stringify({
         id,
         repo: '/code/app',
@@ -313,9 +312,9 @@ test('POST a started card to resend: filed as <run>-resent in its namespace, han
   const runs = path.join(root, 'runs');
   fs.mkdirSync(runs, { recursive: true });
   const run = (id: string, from: string) =>
-    plantRecord(
+    plantRun(
       root,
-      runKey(id),
+      id,
       JSON.stringify({
         id,
         repo: '/code/app',
@@ -366,9 +365,9 @@ test('POST a run no card started to resend: filed as <run>-resent from its brief
   const runs = path.join(root, 'runs');
   fs.mkdirSync(runs, { recursive: true });
   const run = (id: string, more: object = {}) =>
-    plantRecord(
+    plantRun(
       root,
-      runKey(id),
+      id,
       JSON.stringify({
         id,
         repo: '/code/app',

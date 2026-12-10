@@ -1,7 +1,7 @@
 /**
  * The run store's two reads of a store that holds hundreds: `runs.find`, one run by id, found among the keys the store holds and never
  * read by a path made of the id; and `keptRuns`, every run projected off a memo keyed by the run's stamp, which every read that wants
- * a little of every run goes through. And a run's labels, a person's record beside the run's (`/registry/runmarks/<id>/labels`):
+ * a little of every run goes through. And a run's labels, a person's marker beside the run (`labels`):
  * composed onto every
  * read, never written into the record, written whole and removed by an empty map or with the run, and in the run's stamp.
  */
@@ -15,20 +15,8 @@ import { runsDir } from './record.store.ts';
 import { recordMemo } from '../rest/index.ts';
 import { metered } from '../meter/tally.store.ts';
 import { keptRuns } from '../runs/runs.store.ts';
-import { RUNS_PREFIX } from '../runs/run-keys.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import {
-  dropRecord,
-  emptyRuns,
-  keysUnder,
-  markerKeys,
-  markerText,
-  plantMarker,
-  plantRecord,
-  recordText,
-  runKey,
-  runsNow,
-} from '../../testing.ts';
+import { dropRun, emptyRuns, markerKeys, markerText, plantMarker, plantRun, runsNow, runText } from '../../testing.ts';
 import type { Run } from './record.ts';
 
 const ROOT = scratch('wf-files-store-');
@@ -45,11 +33,9 @@ const aRecord = (id: string) => ({
   createdAt: '2026-10-16T12:00:00.000Z',
 });
 
-const put = (id: string, record: unknown = aRecord(id)) =>
-  plantRecord(ROOT, runKey(id), typeof record === 'string' ? record : JSON.stringify(record));
+const put = (id: string, record: unknown = aRecord(id)) => plantRun(ROOT, id, typeof record === 'string' ? record : JSON.stringify(record));
 
 beforeEach(() => {
-  for (const key of keysUnder(ROOT, RUNS_PREFIX)) dropRecord(ROOT, key);
   fs.rmSync(runsDir(ROOT), { recursive: true, force: true });
   emptyRuns(ROOT);
   fs.mkdirSync(runsDir(ROOT), { recursive: true });
@@ -121,7 +107,7 @@ test('a run whose record is rewritten is read again, and one removed leaves the 
   const memo = recordMemo<{ id: string; brief: string }>();
   briefs(memo);
   put('r-edit', { ...aRecord('r-edit'), brief: 'edited' });
-  dropRecord(ROOT, runKey('r-go'));
+  dropRun(ROOT, 'r-go');
   const after = (await metered(async () => briefs(memo))).tallies?.records;
   assert.equal(after, 1, 'the record that was rewritten, and no other');
   assert.deepEqual(briefs(memo), [{ id: 'r-edit', brief: 'edited' }]);
@@ -163,7 +149,7 @@ describe("a run's labels are a person's record beside the run's: composed on eve
     put('r-labelled');
     files.labels.put('r-labelled', { team: 'core' });
     assert.ok(files.runs.rewrite({ ...files.runs.read('r-labelled'), brief: 'changed' }));
-    const written = JSON.parse(recordText(ROOT, runKey('r-labelled')) ?? '{}') as Record<string, unknown>;
+    const written = JSON.parse(runText(ROOT, 'r-labelled') ?? '{}') as Record<string, unknown>;
     assert.equal(written.brief, 'changed');
     assert.equal('labels' in written, false);
     assert.deepEqual(files.runs.read('r-labelled').labels, { team: 'core' });

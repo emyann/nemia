@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { askNames, dropAsk, plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
+import { askNames, dropAsk, keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
 import { Informer, informerMemo } from 'agent-orchestrator';
 import { appOver, beforeEachTest, eachTest, engineFor } from '../../test/placed.ts';
 
@@ -39,8 +39,8 @@ const record = (id: string, gates: string[] = []) => ({
   steps: { implement: { taskId: `t-${id}` } },
 });
 fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-plantRecord(root, runKey(GATED), JSON.stringify(record(GATED, ['implement'])));
-plantRecord(root, runKey(AT_WORK), JSON.stringify(record(AT_WORK)));
+plantRun(root, GATED, JSON.stringify(record(GATED, ['implement'])));
+plantRun(root, AT_WORK, JSON.stringify(record(AT_WORK)));
 beforeEachTest(() => {
   askNames(root, GATED).forEach((name) => dropAsk(root, GATED, name));
   Effect.runSync(engine().file({ id: `t-${GATED}`, brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));

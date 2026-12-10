@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, recordText, runKey, testPlace, keepSteps, stepsRecorded } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun, runText, stepsRecorded, testPlace } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor } from '../../test/placed.ts';
 import { objectOf, stepOf, timelineOf } from '../../test/run-reads.ts';
 
@@ -86,9 +86,9 @@ const USAGE = {
   plan: { toolCalls: 6, inputTokens: 50_000, outputTokens: 2_000 },
 };
 const R = 'r-read';
-plantRecord(
+plantRun(
   root,
-  runKey(R),
+  R,
   JSON.stringify({
     id: R,
     repo: '/code/app',
@@ -164,10 +164,10 @@ describe("a run's object says what its sessions read: each step's classes, peak 
       );
 
       const R2 = 'r-read-all';
-      const record = JSON.parse(recordText(root, runKey(R)) ?? '');
-      plantRecord(
+      const record = JSON.parse(runText(root, R) ?? '');
+      plantRun(
         root,
-        runKey(R2),
+        R2,
         JSON.stringify({
           ...record,
           id: R2,
@@ -204,9 +204,9 @@ describe("a run's object says what its sessions read: each step's classes, peak 
       };
       const RC = 'r-read-compacted';
       const run = (id: string, reviewPeak: number) => {
-        plantRecord(
+        plantRun(
           root,
-          runKey(id),
+          id,
           JSON.stringify({
             id,
             repo: '/code/app',

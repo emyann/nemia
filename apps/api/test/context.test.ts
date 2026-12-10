@@ -16,7 +16,7 @@ import type { Card } from 'objects';
 import { addToInbox, StoreRoot } from 'agent-orchestrator';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { cardText, plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
+import { cardText, keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
 import { appOver, eachTest, engineFor } from './placed.ts';
 import { objectOf, toldOf } from './run-reads.ts';
 
@@ -32,9 +32,9 @@ const JSON_TYPE = { 'content-type': 'application/json' };
 
 const writeRun = (run: { id: string } & Record<string, unknown>) => {
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-  plantRecord(
+  plantRun(
     root,
-    runKey(run.id),
+    run.id,
     JSON.stringify({
       repo: '/code/app',
       workspace: '/code/app',

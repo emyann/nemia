@@ -9,7 +9,7 @@
  * `storeConfigLayer` of the process's environment), which is what that test pins. `default` has a record and no file, so the test plants
  * only the record.
  */
-import { recordText, runRecord, writeFactoryServers, writeRun } from '../../testing.ts';
+import { askText, runRecord, writeFactoryServers, writeRun } from '../../testing.ts';
 import { beforeAll, describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -347,5 +347,5 @@ test('nemia approve of a loop out of rounds: what it accepted, and the file it w
     file: string;
   };
   assert.deepEqual([approved.step, approved.try, approved.message, approved.loop], ['review', 1, 'as it stands', true]);
-  assert.ok(recordText(ROOT, approved.file) !== undefined, approved.file);
+  assert.ok(askText(ROOT, loop.id, 'accept-review-1') !== undefined, approved.file);
 });

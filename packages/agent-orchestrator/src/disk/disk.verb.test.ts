@@ -31,7 +31,7 @@ import { storeRoots } from './disk.store.ts';
 import { disk, DISK_METRICS, DISK_REST_EVERY, DISK_SPAN, DISK_SPAN_KEYS, diskOnce, freshDiskMemory } from './disk.verb.ts';
 import { engineOf, HARNESSES, over as overEngine } from '../runtime-client.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { plantRecord, runKey } from '../../testing.ts';
+import { plantRun } from '../../testing.ts';
 import { runDoorMemory } from '../runs/memory.store.ts';
 import { runDoorKeyspace } from '../runs/runs.store.ts';
 
@@ -650,8 +650,8 @@ test(
 test('a second sweep with nothing written walks no root of a run at rest, and reads what the first did; a run at work is walked each time, and the backstop walks the rest again', async () => {
   planted();
   for (const name of ['a.json', 'a.asks', 'c.json']) fs.rmSync(path.join(ROOT, 'runs', name));
-  plantRecord(ROOT, runKey('a'), '{}');
-  plantRecord(ROOT, runKey('b'), '{}');
+  plantRun(ROOT, 'a', '{}');
+  plantRun(ROOT, 'b', '{}');
   const answers = [{ ...answered('a', 'acme'), feed: { atRest: true as const } }, answered('b', 'beta'), answered('c')];
   const time = { now: 0 };
   const memory = freshDiskMemory();
@@ -676,7 +676,7 @@ test('a second sweep with nothing written walks no root of a run at rest, and re
     listing.mockRestore();
   }
   file('worktrees/a/design/new.bin', 64);
-  plantRecord(ROOT, runKey('a'), '{"moved":true}');
+  plantRun(ROOT, 'a', '{"moved":true}');
   const moved = await sweep();
   const bytesOf = (r: Awaited<ReturnType<typeof sweep>>) =>
     r.reading.entries.find((e) => e.part === 'worktrees' && e.factory === 'acme')?.bytes;

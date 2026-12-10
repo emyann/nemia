@@ -22,7 +22,7 @@ import { listedOf as listed, objectOf } from '../../test/run-reads.ts';
 import { app } from '../app.ts';
 import { engine, passStanding } from 'agent-orchestrator';
 import { runWith } from '../../test/builtin-place.ts';
-import { plantAsk, plantRecord, recordText, runKey, runsNow, plantMarker, keepSteps } from 'agent-orchestrator/testing';
+import { keepSteps, plantAsk, plantMarker, plantRun, runsNow, runText } from 'agent-orchestrator/testing';
 
 /** The real `git`, behind one first on PATH that notes each call in `gitCalls` and runs it: what says which runs the api asks git about. */
 const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
@@ -113,9 +113,9 @@ const GATED = [{ name: 'implement', after: [], body: 'Implement it.', harness: '
 const PLAIN = [{ name: 'implement', after: [], body: 'Implement it.', harness: 'codex' }];
 
 function writeRun(run: { id: string; repo: string; baseRef: string } & Record<string, unknown>) {
-  plantRecord(
+  plantRun(
     root,
-    runKey(run.id),
+    run.id,
     JSON.stringify(
       {
         workspace: run.repo,
@@ -323,13 +323,13 @@ describe("a finished run's `to decide`, level-triggered: its branch ahead of the
   );
   s.test('level-triggered: a branch merged by hand stops being one to decide on the next pass, with nobody telling the run', async () => {
     const id = 'r-plain';
-    const record = recordText(root, runKey(id)) ?? '';
+    const record = runText(root, id) ?? '';
     git(repo, 'merge', '-q', '--no-ff', '-m', `Merge ${id}`, `wf/${id}/implement`);
     try {
       await aPass();
       assert.equal((await detailOf(id)).status.toDecide, null, 'the branch is on the base: nothing left to decide');
       assert.equal((await listedOf(id)).toDecide, null);
-      assert.equal(recordText(root, runKey(id)) ?? '', record, "and nothing is written on the run's record");
+      assert.equal(runText(root, id) ?? '', record, "and nothing is written on the run's record");
       const decided = await decisionOf(id);
       assert.match(
         'nothing' in decided ? decided.nothing : '',
@@ -380,12 +380,12 @@ test("the list runs no `git`, however often it is polled: where a branch stands,
   assert.equal((await listedOf(id)).toDecide, null, 'and it still says nothing to decide');
   assert.equal(gitCount(), first, 'with no git call at all: the list reads what the pass read');
 
-  const tried = JSON.parse(recordText(root, runKey(id)) ?? '') as {
+  const tried = JSON.parse(runText(root, id) ?? '') as {
     steps: Record<string, { taskId: string; tries?: unknown[] }>;
   };
   tried.steps.implement = { taskId: `${id}-implement-2`, branch, tries: [{ taskId: `${id}-implement`, cause: 'continue' }] } as never;
   signedOff(`${id}-implement-2`, repo);
-  plantRecord(root, runKey(id), JSON.stringify(tried, null, 2));
+  plantRun(root, id, JSON.stringify(tried, null, 2));
   git(repo, 'checkout', '-q', branch);
   write(path.join(repo, 'src/memo.ts'), 'export const memo = 2;\n');
   git(repo, 'commit', '-q', '-am', 'the second try');

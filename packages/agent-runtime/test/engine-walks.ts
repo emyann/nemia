@@ -803,9 +803,9 @@ const HARNESS_SIGN_IN: readonly Walk[] = [
 
 const HARNESS_SIGN_IN_STATE: readonly Walk[] = [
   {
-    name: 'an account never signed in from this engine reads none, and asking spawns nothing',
+    name: 'an account never signed in from this engine reads none, whatever the harness, and asking spawns nothing',
     walk: async ({ engine }) => [await asked(engine.harnessSignInState('claude')), await asked(engine.harnessSignInState('nope'))],
-    says: [{ state: 'none' }, { refused: 'HarnessSignInRefused' }],
+    says: [{ state: 'none' }, { state: 'none' }],
   },
 ];
 
@@ -822,9 +822,9 @@ const HARNESS_SIGN_IN_CODE: readonly Walk[] = [
 
 const HARNESS_SIGN_IN_CANCEL: readonly Walk[] = [
   {
-    name: 'a cancel where none waits reads none',
-    walk: async ({ engine }) => [await asked(engine.harnessSignInCancel('claude'))],
-    says: [{ state: 'none' }],
+    name: 'a cancel is refused a harness the engine does not have',
+    walk: async ({ engine }) => [await asked(engine.harnessSignInCancel('nope'))],
+    says: [{ refused: 'HarnessSignInRefused' }],
   },
 ];
 
@@ -959,6 +959,12 @@ export const APART: readonly Apart[] = [
     why: 'an account sign-in holds a Claude Code session open and waits for a person at claude.ai, and the stand-in does neither: it answers an address and waits until a code is sent, which settles it connected with a fixed account. A test of the real one gives `harnessSignInVerbsOf` its seam (`src/service/harness-sign-in.test.ts`).',
     walk: ({ engine }) => asked(engine.harnessSignIn('claude')),
     standIn: { state: 'waiting', url: 'https://claude.ai/oauth/authorize?state=stand-in', until: '<time>' },
+  },
+  {
+    name: 'an account sign-in cancelled where none waits',
+    why: 'a cancel is refused a harness with no account sign-in, and the real engine here has one harness, `test`, which has none; the stand-in has the harness `claude` that does, and answers none.',
+    walk: ({ engine }) => asked(engine.harnessSignInCancel('claude')),
+    standIn: { state: 'none' },
   },
   {
     name: 'a sign-out of a server with an OAuth client',

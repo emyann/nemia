@@ -61,7 +61,7 @@ const LIES: { readonly [V in Kept]: (answer: Answer) => Answer } = {
   harnessSignIn: Effect.catch(() => Effect.succeed({ state: 'waiting', url: 'https://elsewhere.example' })),
   harnessSignInState: Effect.map(() => ({ state: 'connected' })),
   harnessSignInCode: Effect.catch(() => Effect.succeed({ state: 'connected' })),
-  harnessSignInCancel: Effect.map(() => ({ state: 'waiting' })),
+  harnessSignInCancel: Effect.catch(() => Effect.succeed({ state: 'waiting' })),
   io: Effect.map((io) => ({ ...(io as object), reads: 0 })),
 };
 

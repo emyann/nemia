@@ -35,10 +35,10 @@ const REFUSALS = [
   'spaced',
 ] as const satisfies readonly ('held' | 'none-waiting' | 'no-account-sign-in' | 'not-started' | ClaudeLoginCodeRefusal)[];
 
-/** An account sign-in this engine will not make, and why: `reason` is a closed word, `message` the words, which quote no code. */
+/** An account sign-in this engine will not make, and why: `reason` is a closed word (`not-started` where none is given), `message` the words, which quote no code. */
 export class HarnessSignInRefused extends Schema.TaggedError<HarnessSignInRefused>()('HarnessSignInRefused', {
   message: Schema.String,
-  reason: Schema.Literals(REFUSALS),
+  reason: Schema.Literals(REFUSALS).pipe(Schema.withConstructorDefault(Effect.succeed('not-started' as const))),
 }) {}
 
 /**

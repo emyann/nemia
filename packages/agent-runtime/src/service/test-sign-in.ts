@@ -106,10 +106,7 @@ export const accountSignInHeld = (names: readonly string[]) => {
       states.set(name, state);
       return Effect.succeed(state);
     },
-    harnessSignInState: (name) => {
-      const refused = refusedFor(name);
-      return refused ? Effect.fail(refused) : Effect.sync(() => read(name));
-    },
+    harnessSignInState: (name) => Effect.sync(() => read(name)),
     harnessSignInCode: (name, pasted) => {
       const refused = refusedFor(name);
       if (refused) return Effect.fail(refused);

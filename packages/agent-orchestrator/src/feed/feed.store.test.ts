@@ -75,6 +75,19 @@ test('a file whose digest was recorded and which is still there, a crash after t
   assert.equal(imports(root).length, 1);
 });
 
+test('a leftover file renamed aside by a crash is imported and deleted, and a file appended meanwhile is imported apart', () => {
+  const { door, file } = store();
+  fs.writeFileSync(`${file}.importing`, text(aLine('one')));
+  fs.writeFileSync(file, text(aLine('two')));
+  const read = done(door.lines.read(0));
+  assert.deepEqual(
+    read.lines.map((l) => l.word),
+    ['one', 'two'],
+  );
+  assert.equal(fs.existsSync(`${file}.importing`), false);
+  assert.equal(fs.existsSync(file), false);
+});
+
 test('a different file dropped later is appended after the rows already there', () => {
   const { door, file } = store();
   fs.writeFileSync(file, text(aLine('one')));

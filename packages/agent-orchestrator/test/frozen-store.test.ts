@@ -78,7 +78,8 @@ const started = (dir: string) => runPlaced(startRun({ brief: 'build a thing', re
 /** What the keyspace says of deleting `key`: the refusal's name, or `deleted` where it was. */
 const deleting = async (key: string) => {
   const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)));
-  const result = await Effect.runPromise(Effect.result(keyspace.docWrite(key, { verb: 'delete', expected: null, value: '' })));
+  const gone = { verb: 'delete', expected: null, value: '' } as const;
+  const result = await Effect.runPromise(Effect.result(key.startsWith('/registry/frozen/') ? keyspace.docWrite(key, gone) : keyspace.write(key, gone)));
   return result._tag === 'Success' ? 'deleted' : result.failure.refusal;
 };
 

@@ -105,8 +105,8 @@ place's to answer** (its `root` verb). The orchestrator asks both when a place j
 `src/trust/trust.verb.ts`), and says no harness's word of it: every sentence that names the harness, its file or its key is the
 runtime's, carried whole (`HARNESS_WORDS` in `packages/agent-orchestrator/test/words.test.ts`).
 
-**A factory's MCP servers are the orchestrator's record and the runtime's bytes.** The record is a record of the keyspace,
-`/registry/servers/<name>`, read and written by `packages/agent-orchestrator/src/factory/servers/` — its store taking the store's root as
+**A factory's MCP servers are the orchestrator's record and the runtime's bytes.** The record is a row of the keyspace's `servers` table
+(published under the key `/registry/servers/<name>`), read and written by `packages/agent-orchestrator/src/factory/servers/` — its store taking the store's root as
 a required `home: string`, as every store function does since the root became a service (`StoreRoot`). What a session is handed is the
 runtime's: `mcpServerOf` (`agent-runtime/src/harness/mcp.ts`) is the one producer of a server object's bytes, in one fixed key order,
 feeding both the session's `Options.mcpServers` and the state read, because the harness files a sign-in under those bytes and two
@@ -611,8 +611,9 @@ required service would change every verb's type at once. The Run door keeps its 
 a root. No file of `src` but the door's imports the stores it is over or calls one, with no baseline (`src/factory/door/factories.store.test.ts`);
 a caller that has no door given opens one at its root (`doorAt`) and runs the Effect it asks (`factoryOrNone`, `listedAt`, `startFactory`).
 
-The factories' own records are the keyspace's too: a factory (`/registry/factories/<name>`), its servers and what the controller last
-observed of it (`/registry/applied/<name>`), written by the Factory door's layer in one transaction where several move together, a generation it counts; the files of before — `factories/<name>.json` and `servers.json`, `status.json` in the factory's folder — are imported
+The factories' own records are rows of the keyspace's tables: a factory (`factories`, key `/registry/factories/<name>`), its access mode
+(`access`), its servers (`servers`) and what the controller last observed of it (`applied`, key `/registry/applied/<name>`), each a `doc` text
+written by the Factory door's layer in one transaction where several move together, a generation it counts; the files of before — `factories/<name>.json` and `servers.json`, `status.json` in the factory's folder — are imported
 once by the kind's import (`FACTORY_FILES`) and moved under `<root>/imported/`. A factory's folder, its rules and its instruction stay files.
 
 **The Card door.** A card of the inbox, and the tick's tries of a queued one, are read and written through `CardDoor`
@@ -735,21 +736,21 @@ go of a File through the keyspace, so one a live record points to is kept, and r
 store's File records of before it are imported once, each hashed, and moved aside under `<root>/imported/files/`.
 
 **Frozen content** is what a run froze — its workflow folder, its carried folder, its dependencies' plugin and each step's rendered agent folder — kept
-once under the digest of what it holds: the bytes at `<root>/frozen/<hex>/` (written beside it and renamed into place, every file read-only) and a record
-at `/registry/frozen/<hex>` (`FrozenDoor`, `src/frozen/frozen.store.ts`). A run's record names each by its digest and every write of it points to those
+once under the digest of what it holds: the bytes at `<root>/frozen/<hex>/` (written beside it and renamed into place, every file read-only) and a row
+of the `frozen` table, key `/registry/frozen/<hex>` (`FrozenDoor`, `src/frozen/frozen.store.ts`). A run's record names each by its digest and every write of it points to those
 keys (`frozenKeysOf`), so two runs of one workflow share one folder per content and the keyspace refuses to delete what a run names. A start and a
 refresh write nothing under `runs/<id>/` but its artifacts, inputs, work and home. Deleting a run leaves its frozen content for the daemon's sweep (`frozenSweep`, `src/frozen/sweep.verb.ts`): it tries to delete the record of each content kept a
 day or more ago, which the keyspace refuses while a run names it (`referenced`), and only a record it deleted has its folder moved aside in the same
 transaction and then removed, so a `keep` of the same content (which checks the folder in its own transaction and stamps `keptAt`) is never left with a record and
 no folder; folders no record names go once a day old. A run written before it is converted by the tick (`frozenConverted`, `src/frozen/converted.verb.ts`), level-triggered and run by run: its
-content is kept and its pointers written at once, and its own copies are moved aside under `<root>/imported/frozen/<id>/` once no task of it is at work; the store's mark
-`/registry/conversions/frozen` says when none is left, so a later process lists no run folder.
+content is kept and its pointers written at once, and its own copies are moved aside under `<root>/imported/frozen/<id>/` once no task of it is at work; the store's mark, the row `frozen` of the `conversions` table
+(`/registry/conversions/frozen`), says when none is left, so a later process lists no run folder.
 
 A watch from a revision is served from the keyspace (`Keyspace.since`): each kind the api lists is made of records (`WATCHED_KINDS`,
 `src/list-watch/kind-watch.ts`), an object's `resourceVersion` the highest revision among them and a list's the head it was read at, a
 watch asked after revision R sent the objects whose records moved after R (`objectChange`, proved by `contracts/kind-watch.contract.ts`),
-refused 410 below the compacted revision (and, for a kind that has moved into a table of its own, below the revision it moved at, `kindWatchStart`, proved by `contracts/kind-watch-start.contract.ts`) and 400 above the head. A kind in a table is watched from the change log, merged by revision with Kine's rows of the kinds still there, in one transaction (`Keyspace.sinceKind`). A definition stays a file and has a record in the definition index
-(`/registry/definitions/<scope>/<kind>/<name>`, `src/definition-index/`), which the daemon's sweep writes only where the file's digest
+refused 410 below the compacted revision (and, for a kind that has moved into a table of its own, below the revision it moved at, `kindWatchStart`, proved by `contracts/kind-watch-start.contract.ts`) and 400 above the head. A kind in a table is watched from the change log, merged by revision with Kine's rows of the kinds still there, in one transaction (`Keyspace.sinceKind`). A definition stays a file and has a row in the definition index
+(the `definitions` table, named `<scope>/<kind>/<name>`, `src/definition-index/`), which the daemon's sweep writes only where the file's digest
 moved (`recordDue`, `contracts/observed.contract.ts`). Compaction keeps the last 5 minutes at least: each sweep's head and time are rows
 of `sweeps` (migration `0003_sweeps`, renamed by `0004_tables`), and a compaction reaches the head of the latest sweep at least 5 minutes old (`compactTo`); it deletes the change log up to that revision and records it in `store_revision`.
 

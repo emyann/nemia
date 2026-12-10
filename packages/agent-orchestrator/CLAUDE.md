@@ -294,7 +294,7 @@ of its kind, never from an older file that looks alike:
 - **A served kind's `resourceVersion` is the highest revision of the records it is made of** (`WATCHED_KINDS`, `src/list-watch/kind-watch.ts`: each
   prefix of the keyspace a kind reads, and the object a key under it names): a new input of a kind's object that is a record goes into its
   table, or the object changes without a revision and a watch from one never sends it. What the informer judges from other records (a card's
-  `status.state` and `runs`) moves no revision yet. A Run is at the revision of its status record. A definition stays a file and is indexed (`/registry/definitions/<scope>/<kind>/<name>`,
+  `status.state` and `runs`) moves no revision yet. A Run is at the revision of its status record. A definition stays a file and is indexed (a row of the `definitions` table, `<scope>/<kind>/<name>`,
   `src/definition-index/`, swept by the daemon every 2 s through `recordDue`): a new place definitions are read from goes into
   `definitionsFound`. A definition is numbered with no write (`definitionsNumbered`, `indexedRevision`, proved by
   `contracts/indexed-revision.contract.ts`): its record's revision where the record still holds the files, otherwise the next revision, the

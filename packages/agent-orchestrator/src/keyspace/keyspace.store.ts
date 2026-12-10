@@ -371,14 +371,14 @@ const compactedNow = Effect.gen(function* () {
 });
 
 /**
- * Dies where `key` (or a prefix of keys) is under a table that has moved out of Kine's: its rows are read and written through the table
+ * Dies where `key` (or a prefix of keys) is under a doc table, one that has moved out of Kine's with its keys kept: its rows are read and written through the table
  * (`KeyTxn.put`, `docGet`, `docList`, `docWrite`), so a read or a write of Kine's table here would see or leave nothing another reader
  * sees. A defect of the caller, not a refusal.
  * @param key The key, or a prefix of keys.
  */
 const kineOnly = (key: string) => {
   const table = tableOfKey(key);
-  return table === undefined
+  return table === undefined || !DOC_TABLES.some((doc) => doc === table)
     ? Effect.void
     : Effect.die(new Error(`${key} is held by the ${table} table, not by Kine's: read and write it through the table (\`put\`, \`docGet\`, \`docList\`, \`docWrite\`).`));
 };

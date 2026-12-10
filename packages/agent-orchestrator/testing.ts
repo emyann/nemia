@@ -1253,7 +1253,7 @@ export const kindsTakenUp = (root: string) => {
  * @param record What the token vouches for.
  */
 export const plantSessionToken = (root: string, token: string, record: TokenFiled) =>
-  void Effect.runSync(
+  Effect.runSync(
     keyspaceNow(root).within((tx) =>
       tx.rows.run(
         'INSERT OR REPLACE INTO session_tokens (digest, task, run, factory, workflow, step, attempt, agent, holds, asks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -1279,7 +1279,7 @@ export const plantSessionToken = (root: string, token: string, record: TokenFile
  * @param token The token, as it is presented.
  */
 export const dropSessionToken = (root: string, token: string) =>
-  void Effect.runSync(keyspaceNow(root).within((tx) => tx.rows.run('DELETE FROM session_tokens WHERE digest = ?', [tokenDigest(token)])));
+  Effect.runSync(keyspaceNow(root).within((tx) => tx.rows.run('DELETE FROM session_tokens WHERE digest = ?', [tokenDigest(token)])));
 
 /**
  * The tasks of the session tokens the store `root` holds, sorted: what a test reads of which tokens the sweep left.
@@ -1297,7 +1297,7 @@ export const sessionTokenTasks = (root: string) =>
  * @param record Its name, user, who minted it and its times.
  */
 export const plantStandingToken = (root: string, token: string, record: StandingTokenFiled) =>
-  void Effect.runSync(
+  Effect.runSync(
     keyspaceNow(root).within((tx) =>
       tx.rows.run(
         'INSERT OR REPLACE INTO standing_tokens (digest, name, user, minted_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
@@ -1321,7 +1321,7 @@ export const standingTokenNames = (root: string) =>
  * @param name The token's name.
  */
 export const dropStandingToken = (root: string, name: string) =>
-  void Effect.runSync(keyspaceNow(root).within((tx) => tx.rows.run('DELETE FROM standing_tokens WHERE name = ?', [name])));
+  Effect.runSync(keyspaceNow(root).within((tx) => tx.rows.run('DELETE FROM standing_tokens WHERE name = ?', [name])));
 
 /**
  * How many calls no role granted the store `root` holds.
@@ -1334,8 +1334,7 @@ export const ungrantedCount = (root: string) =>
  * Every call no role granted taken away from the store `root`, as a person's `forgetRun` and the day sweep take them.
  * @param root The store's root folder.
  */
-export const dropUngranted = (root: string) =>
-  void Effect.runSync(keyspaceNow(root).within((tx) => tx.rows.run('DELETE FROM ungranted_calls')));
+export const dropUngranted = (root: string) => Effect.runSync(keyspaceNow(root).within((tx) => tx.rows.run('DELETE FROM ungranted_calls')));
 
 /**
  * A record of access control planted at the store `root` as the text given, unchecked: created where none is there, written over where one

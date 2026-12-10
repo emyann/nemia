@@ -38,7 +38,10 @@ test('a call outside a run is kept once a day, and forgetting a run removes that
       assert.equal(yield* door.calls.forgetRun('r-1'), 1);
       const kept = yield* ungrantedOf;
       assert.equal(kept.length, 2);
-      assert.deepEqual(kept.map((record) => record.run).sort(), [null, 'r-2']);
+      assert.deepEqual(
+        kept.map((record) => record.run).sort((a, b) => (a ?? '').localeCompare(b ?? '')),
+        [null, 'r-2'],
+      );
     }),
   ));
 

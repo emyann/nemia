@@ -315,7 +315,7 @@ const subjectsWritten = (
  * @param held The keyspace a read reads, or undefined where the store holds none yet; `open` where every read may make it.
  */
 export function roleRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effect<Keyspace | undefined, Refusal> = open) {
-  const naming: RoleDoorShape['naming'] = (kind, name) =>
+  const naming: RoleDoorShape['subjects']['naming'] = (kind, name) =>
     Effect.gen(function* () {
       const params = name === null ? [kind] : [kind, name];
       const bindings = yield* recordsOf<RoleBindingSpec>(

@@ -93,7 +93,7 @@ export default {
     const factory = FACTORIES.bare;
     const record = path.join(store!, 'factories', factory, 'library.json');
     const section = page.locator('[data-factory-library-servers]');
-    const harnessWas = harnessFolder(path.join(store!, 'factories', factory, 'harness', 'claude'));
+    const harnessWas = [harnessFolder(), harnessFolder(path.join(store!, 'factories', factory, 'harness', 'claude'))];
     try {
       await expectVisible(section, "From your library, on the factory's MCP page");
       await expectVisible(section.locator('[data-server-add-none]'), 'nothing is added from the library yet');
@@ -134,7 +134,7 @@ export default {
       await expectCount(section.locator(`[data-library-server="${SERVER}"]`), 0, `Remove takes ${SERVER} away`);
       await expectVisible(section.locator('[data-server-add-none]'), 'and the empty line is back');
     } finally {
-      harnessWas();
+      for (const takeBack of harnessWas) takeBack();
       fs.rmSync(record, { force: true });
     }
   },

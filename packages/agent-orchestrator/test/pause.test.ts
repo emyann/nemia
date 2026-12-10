@@ -20,21 +20,7 @@
  * instant written as a literal. The store is the file's own, at `ROOT`, given as `ENV`, and the run cap high, so the
  * schedule's fire is held by the pause alone.
  */
-import {
-  askKeyOf,
-  askNames,
-  asksPrefix,
-  dropRecord,
-  keysUnder,
-  listRuns,
-  plantRecord,
-  recordText,
-  retryAskKey,
-  runKey,
-  runRecord,
-  markCancelled,
-  keepSteps,
-} from '../testing.ts';
+import { askNames, askText, dropRun, keepSteps, listRuns, markCancelled, plantAsk, plantRun, retryAsk, runRecord } from '../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { heldDate, teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -122,7 +108,7 @@ const folder = (steps: readonly string[], more: (name: string) => string = () =>
 };
 /** The asks of `run` no pass has set aside. */
 const asksOf = (id: string) => askNames(ROOT, id).filter((n) => !n.startsWith('done/'));
-const askOf = (id: string, step: string, n: number) => JSON.parse(recordText(ROOT, retryAskKey(id, step, n)) ?? '');
+const askOf = (id: string, step: string, n: number) => JSON.parse(askText(ROOT, id, retryAsk(step, n)) ?? '');
 /** The runs a schedule started: the fire each was started for. */
 const scheduledDues = () => listRuns(ROOT).flatMap((r) => (r.scheduled ? [r.scheduled.due] : [])) satisfies string[];
 
@@ -151,7 +137,7 @@ describe("the store paused, then paused at once, then resumed: nothing new start
           const run = Object.values(runs).find((r) => JSON.stringify(runRecord(ROOT, r.id).steps).includes(`"${taskId}"`));
           stops.push({
             taskId,
-            askOnDisk: run !== undefined && asksOf(run.id).some((f) => (recordText(ROOT, askKeyOf(run.id, f)) ?? '').includes(taskId)),
+            askOnDisk: run !== undefined && asksOf(run.id).some((f) => (askText(ROOT, run.id, f) ?? '').includes(taskId)),
           });
           if (taskId !== task('ended')) return b.e.stop(taskId);
           return Effect.promise(async () => {
@@ -214,11 +200,7 @@ describe("the store paused, then paused at once, then resumed: nothing new start
     b.settle(task('checking'), 'succeeded', SIGNED);
     await pass();
     b.settle(checkOf('checking'), 'working');
-    plantRecord(
-      ROOT,
-      retryAskKey(runs.asked.id, 'work', 2),
-      JSON.stringify({ step: 'work', try: 2, mode: 'fresh', at: '2026-10-04T12:00:00Z' }),
-    );
+    plantAsk(ROOT, runs.asked.id, retryAsk('work', 2), JSON.stringify({ step: 'work', try: 2, mode: 'fresh', at: '2026-10-04T12:00:00Z' }));
     markCancelled(ROOT, runs.called.id);
     assert.equal(readPause(ROOT), null);
   });
@@ -309,7 +291,7 @@ describe("the store paused, then paused at once, then resumed: nothing new start
       assert.deepEqual(asksOf(runs.ended.id), [], 'nor is any other session');
       assert.equal(askOf(runs.checking.id, 'work', 2).mode, 'recheck', 'a check is run again');
       assert.equal(askOf(runs.asked.id, 'work', 2).mode, 'fresh', 'the try a person asked for stands');
-      assert.equal(keysUnder(ROOT, asksPrefix(runs.called.id)).length > 0, false, 'a run called off is left alone');
+      assert.equal(askNames(ROOT, runs.called.id).length > 0, false, 'a run called off is left alone');
       for (const name of ['session', 'ended', 'called'] as const) parked.add(task(name));
     },
   );
@@ -413,9 +395,9 @@ describe("the store paused, then paused at once, then resumed: nothing new start
 test("a warm read of what a pause at once would stop reads the live runs' records alone, and answers a cold read's own", async (t) => {
   const b = stage.board();
   const write = (id: string, taskId: string) =>
-    plantRecord(
+    plantRun(
       ROOT,
-      runKey(id),
+      id,
       JSON.stringify({
         id,
         workspace: ROOT,
@@ -429,7 +411,7 @@ test("a warm read of what a pause at once would stop reads the live runs' record
     );
   const ids = ['r-live', ...Array.from({ length: 200 }, (_, n) => `fin-${String(n).padStart(3, '0')}`)];
   t.onTestFinished(() => {
-    for (const id of ids) dropRecord(ROOT, runKey(id));
+    for (const id of ids) dropRun(ROOT, id);
   });
   write('r-live', 'live-1');
   for (let n = 0; n < 200; n++) write(ids[n + 1], `fin-${n}`);

@@ -6,7 +6,7 @@
  * The test's store is its own, at `ROOT`, given to every program as `ENV`.
 
  */
-import { keysUnder, recordText, runKey, runRecord, markCancelled } from '../testing.ts';
+import { keysUnder, markCancelled, runRecord, runText } from '../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -309,9 +309,5 @@ test('REFUSED at `nemia start`, before a run is written: --after an unknown run,
     'the start says each run it waits on, in order, and the branch each lands on',
   );
   const bare = await typed();
-  assert.equal(
-    Object.hasOwn(JSON.parse(recordText(ROOT, runKey(bare.id)) ?? ''), 'after'),
-    false,
-    'without --after the record is what it was',
-  );
+  assert.equal(Object.hasOwn(JSON.parse(runText(ROOT, bare.id) ?? ''), 'after'), false, 'without --after the record is what it was');
 });

@@ -27,14 +27,14 @@ import {
   addFactory,
   attachWorkflow,
   hireAgent,
+  keepSteps,
   keysUnder,
   plantMarker,
-  keepSteps,
-  plantRecord,
-  recordText,
+  plantRun,
   runFolderNames,
   runKey,
   runsNow,
+  runText,
   stepsRecorded,
 } from 'agent-orchestrator/testing';
 /**
@@ -710,7 +710,7 @@ describe('a person starts runs from the board: the record as `nemia start` write
         steps: { review: { taskId: `${id}-review` } },
         createdAt: at,
       });
-      const put = (id: string, at: string, dir?: string) => plantRecord(root, runKey(id), JSON.stringify(record(id, at, dir)));
+      const put = (id: string, at: string, dir?: string) => plantRun(root, id, JSON.stringify(record(id, at, dir)));
       put('r-of-good', '2099-10-16T00:00:00.000Z');
 
       const { records } = await runtime.runPromise(ReadMemo.useSync((memo) => memo));
@@ -926,11 +926,11 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
 
 /** A run of the repository's `good` as `nemia start` records one, never filed — and called off, when `cancelledAt` says when. */
 function parentRun(id: string, cancelledAt?: string) {
-  if (recordText(root, runKey(id)) !== undefined) return;
+  if (runText(root, id) !== undefined) return;
   const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim();
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo,

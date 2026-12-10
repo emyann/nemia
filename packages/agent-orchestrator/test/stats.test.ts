@@ -26,7 +26,7 @@ import { typed } from './typed.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';
 import { Invalid } from '../src/refusal/refusal.ts';
 import type { Env } from '../src/config/config.store.ts';
-import { dropRecord, plantRecord, runKey, keepSteps } from '../testing.ts';
+import { dropRun, keepSteps, plantRun } from '../testing.ts';
 import { createHash } from 'node:crypto';
 import { frozenDir } from '../src/record/places.store.ts';
 
@@ -98,26 +98,28 @@ function ran(taskId: string, how: How) {
 
 const agent = (name: string) => ({ name, keys: [], body: '', given: {} });
 
-/** Each file and folder a story planted in the store, taken out once it ends (`plantedFor`). */
+/** Each folder a story planted in the store, taken out once it ends (`plantedFor`). */
 const planted: string[] = [];
+
+/** Each run a story planted in the store, taken out once it ends (`plantedFor`). */
+const plantedRuns: string[] = [];
 
 /** Takes out, once the story `t` ends, every run it planted: the next story reads a store with none of them. */
 const plantedFor = (t: Finishes) =>
   t.onTestFinished(() => {
-    for (const file of planted.splice(0))
-      if (file.startsWith('/registry/')) dropRecord(ROOT, file);
-      else fs.rmSync(file, { recursive: true, force: true });
+    for (const id of plantedRuns.splice(0)) dropRun(ROOT, id);
+    for (const file of planted.splice(0)) fs.rmSync(file, { recursive: true, force: true });
   });
 
 /** The digest a step's rendered folder of the run `id` is kept under in the frozen folder: any, the same each time. */
 const renderedHex = (id: string, step: string) => createHash('sha256').update(`${id}/${step}`).digest('hex');
 
 function writeRun(id: string, workflow: object[], steps: Record<string, object>, more: object = {}) {
-  const file = runKey(id);
-  planted.push(file, path.join(ROOT, 'runs', id));
-  plantRecord(
+  plantedRuns.push(id);
+  planted.push(path.join(ROOT, 'runs', id));
+  plantRun(
     ROOT,
-    file,
+    id,
     JSON.stringify({
       id,
       repo: '/repos/one',

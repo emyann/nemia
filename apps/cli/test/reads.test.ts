@@ -15,7 +15,7 @@
  * `--no-tick`, so the test writes the one the client reads, its `url` alone: a lease that names no holder. Every child is waited on for
  * its end, or for the line it says, never for a length of time.
  */
-import { credentialKeptNow, freezeFolder, plantRecord, runKey, plantMarker, keepSteps } from 'agent-orchestrator/testing';
+import { credentialKeptNow, freezeFolder, keepSteps, plantMarker, plantRun } from 'agent-orchestrator/testing';
 import { statusPassOver } from './served.ts';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -75,9 +75,9 @@ const settled = (taskId: string, closeout: object, s: number) =>
   ]);
 
 const RUN = 'r-parity';
-plantRecord(
+plantRun(
   root,
-  runKey(RUN),
+  RUN,
   JSON.stringify({
     id: RUN,
     place: { kind: 'folder' },
@@ -101,9 +101,9 @@ plantRecord(
  * to word.
  */
 const waitingRun = (id: string, more: object) =>
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       place: { kind: 'folder' },
@@ -148,9 +148,9 @@ journal('t-working', [
  * and a step blocked asking two questions its folder's `output:` declares a field of.
  */
 const oneStepRun = (id: string, taskId: string, more: object = {}, step: object = {}) =>
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       place: { kind: 'folder' },
@@ -179,9 +179,9 @@ write(
     additionalProperties: false,
   }),
 );
-plantRecord(
+plantRun(
   root,
-  runKey('r-asking'),
+  'r-asking',
   JSON.stringify({
     id: 'r-asking',
     place: { kind: 'folder' },

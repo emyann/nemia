@@ -24,7 +24,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { SKILLS_EXTENSION_ID, SkillsClient } from '@modelcontextprotocol/client/ext/skills';
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import { testEngine } from 'agent-runtime/testing';
-import { approvalKey, plantRecord, recordText, runKey, testPlace, markerText, keepSteps } from 'agent-orchestrator/testing';
+import { approvalAsk, askText, keepSteps, markerText, plantRun, testPlace } from 'agent-orchestrator/testing';
 import { CLI_VERBS, NEMIA_SKILLS, storeConfigLayer, TABLE, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { parseWorkflow } from 'agent-orchestrator/workflow';
 import { userToken } from '../../test/harness.ts';
@@ -65,10 +65,9 @@ const agentToken = userToken('port-ops', 'operator', 'edit');
 
 /** A run planted as its record alone: one step, nothing of it filed yet. */
 const planted = (id: string) => {
-  const file = runKey(id);
-  plantRecord(
+  plantRun(
     root,
-    file,
+    id,
     JSON.stringify({
       id,
       repo: '/code/app',
@@ -90,7 +89,6 @@ const planted = (id: string) => {
  * takes several: it waits at its gate.
  */
 const askingAtGate = (id: string) => {
-  const file = runKey(id);
   const design = parseWorkflow('design', '---\nplace: git\noutput: spec.schema.json\n---\nDesign it.\n', () =>
     JSON.stringify({
       type: 'object',
@@ -99,9 +97,9 @@ const askingAtGate = (id: string) => {
       additionalProperties: false,
     }),
   );
-  plantRecord(
+  plantRun(
     root,
-    file,
+    id,
     JSON.stringify({
       id,
       repo: '/code/app',
@@ -399,7 +397,7 @@ test("an agent answers a gate's questions over the port as the tools say: decide
     arguments: { namespace: 'default', name: id, step: 'design', answers },
   });
   assert.notEqual(approved.isError, true, textOf(approved));
-  const written = JSON.parse(recordText(root, approvalKey(id, 'design', 1)) ?? '') as { message: string };
+  const written = JSON.parse(askText(root, id, approvalAsk('design', 1)) ?? '') as { message: string };
   for (const q of answers) assert.ok(written.message.includes(q.question), `the approval carries the answer to ${q.question}`);
   await client.close();
 });

@@ -20,7 +20,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { TOKEN_COOKIE } from 'objects';
 import { appOf, liveOf } from '../src/app.ts';
 import { withHer } from './her.ts';
-import { plantRecord, runKey, markerText, keepSteps } from 'agent-orchestrator/testing';
+import { keepSteps, markerText, plantRun } from 'agent-orchestrator/testing';
 
 /** The app of the upgraded release over the harness's store, marked exposed as a server bound to a shared address is. */
 const { app: exposed } = appOf(liveOf({ ...process.env, WF_ROOT: root, WF_EXPOSED: '1' }));
@@ -42,10 +42,9 @@ const moved = () => Effect.runPromise(usersMoved().pipe(Effect.provide(tokenDoor
 
 /** A run planted as its record alone, one step and nothing of it filed: something a person holds. */
 function planted(id: string) {
-  const file = runKey(id);
-  plantRecord(
+  plantRun(
     root,
-    file,
+    id,
     JSON.stringify({
       id,
       repo: '/code/app',

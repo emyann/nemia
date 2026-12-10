@@ -21,7 +21,7 @@
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
-import { listRuns, recordText, rewriteRun, runKey, runRecord, stepsOfRecord, stepsRecorded } from '../testing.ts';
+import { listRuns, rewriteRun, runRecord, runText, stepsOfRecord, stepsRecorded } from '../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -64,7 +64,7 @@ const copied = (base: string) => {
 
 /** A record as it stands on disk. */
 const written = (id: string) =>
-  JSON.parse(recordText(ROOT, runKey(id)) ?? '') as Record<string, unknown> & { workflow: Array<Record<string, unknown>> };
+  JSON.parse(runText(ROOT, id) ?? '') as Record<string, unknown> & { workflow: Array<Record<string, unknown>> };
 
 /** Whether `object` holds any of `keys` as its own. */
 const holdsAny = (object: unknown, ...keys: string[]) => keys.some((key) => Object.hasOwn(object as object, key));
@@ -357,7 +357,7 @@ describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide`
   s.test('`nemia delete runs` forgets a run of the old store, and the others stay', async () => {
     const forgot = await stage.runWith(b.e, RM.handler({ runId: 'notes' }));
     assert.deepEqual([forgot.id, forgot.removed], ['notes', true]);
-    assert.equal(recordText(ROOT, runKey('notes')) !== undefined, false, 'its record is gone');
+    assert.equal(runText(ROOT, 'notes') !== undefined, false, 'its record is gone');
     assert.deepEqual(
       listRuns(ROOT, () => {})
         .map((r) => r.id)

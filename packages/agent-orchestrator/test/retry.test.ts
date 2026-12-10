@@ -11,22 +11,22 @@
  * in repositories no factory holds.
  */
 import {
-  askKeyOf,
   askNames,
-  asksPrefix,
+  askText,
+  askWhere,
+  keepSteps,
   keysUnder,
   listRuns,
   markCancelled,
-  plantRecord,
+  plantAsk,
+  plantRun,
   readAnswers,
-  recordText,
-  retryAskKey,
+  retryAsk,
   runFolderNames,
-  runKey,
   runRecord,
-  stepsOfRecord,
-  keepSteps,
   runsNow,
+  runText,
+  stepsOfRecord,
 } from '../testing.ts';
 import { beforeAll, describe, test, vi, type TestContext } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
@@ -159,10 +159,10 @@ describe('a person tries a failed step again, fresh, on another model', () => {
 /** The ask `nemia pause --now` wrote for try 2 of a run's implement, which it stopped, written on disk where a pause writes it. */
 const pauseAskOf = (id: string) => {
   const ask = { step: 'implement', try: 2, mode: 'continue', interrupted: `${id}-implement`, at: '2026-10-04T12:00:00.000Z' };
-  plantRecord(ROOT, retryAskKey(id, 'implement', 2), JSON.stringify(ask));
+  plantAsk(ROOT, id, retryAsk('implement', 2), JSON.stringify(ask));
   return ask;
 };
-const onDisk = (file: string) => JSON.parse(recordText(ROOT, file) ?? '') as unknown;
+const onDisk = (id: string, name: string) => JSON.parse(askText(ROOT, id, name) ?? '') as unknown;
 
 describe("a retry over a void pause ask waits for the pass that sets it aside, then is written at the ask's name", () => {
   let pauseAsk!: unknown;
@@ -178,16 +178,20 @@ describe("a retry over a void pause ask waits for the pass that sets it aside, t
       stage.runWith(stage.board().e, retryRun(id, 'implement', { mode: 'fresh', message: 'start over' })),
       refusedAs('Conflict', 'try 2 of implement is held by the ask ', 'nemia pause --now', `nemia retry ${id} implement`),
     );
-    assert.deepEqual(onDisk(retryAskKey(id, 'implement', 2)), pauseAsk);
-    assert.equal(keysUnder(ROOT, `${asksPrefix(id)}done/`).length > 0, false, 'the verb moves no file the tick reads');
+    assert.deepEqual(onDisk(id, retryAsk('implement', 2)), pauseAsk);
+    assert.equal(
+      askNames(ROOT, id).some((name) => name.startsWith('done/')),
+      false,
+      'the verb moves no file the tick reads',
+    );
   });
   s.test('a pass sets the void ask aside into done/', async () => {
     await stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)));
-    assert.deepEqual(onDisk(askKeyOf(id, 'done/retry-implement-2')), pauseAsk);
+    assert.deepEqual(onDisk(id, 'done/retry-implement-2'), pauseAsk);
   });
   s.test("the retry is then written at the ask's name", async () => {
     const { ask } = await stage.runWith(stage.board().e, retryRun(id, 'implement', { mode: 'fresh', message: 'start over' }));
-    assert.deepEqual(onDisk(retryAskKey(id, 'implement', 2)), ask);
+    assert.deepEqual(onDisk(id, retryAsk('implement', 2)), ask);
   });
 });
 
@@ -205,8 +209,11 @@ describe('a pause ask still due holds a retry of its try, and is left as it is',
       stage.runWith(stage.board().e, retryRun(id, 'implement', { mode: 'fresh' })),
       refusedAs('Conflict', 'try 2 of implement is asked by nemia pause --now'),
     );
-    assert.deepEqual(onDisk(retryAskKey(id, 'implement', 2)), pauseAsk);
-    assert.equal(keysUnder(ROOT, `${asksPrefix(id)}done/`).length > 0, false);
+    assert.deepEqual(onDisk(id, retryAsk('implement', 2)), pauseAsk);
+    assert.equal(
+      askNames(ROOT, id).some((name) => name.startsWith('done/')),
+      false,
+    );
   });
 });
 
@@ -277,7 +284,7 @@ const printedBy = async (t: TestContext, argv: string[], e?: Engine) => {
 };
 
 const asksOf = (id: string) => askNames(ROOT, id).filter((n) => !n.startsWith('done/'));
-const askRead = (id: string, name: string) => JSON.parse(recordText(ROOT, askKeyOf(id, name)) ?? '');
+const askRead = (id: string, name: string) => JSON.parse(askText(ROOT, id, name) ?? '');
 /** The row of the step `plan` of the run `id` in what `nemia get runs` answers (`RunsListed`). */
 const planOf = async (id: string) => stepRow(listedRow((await stage.main(['ls'])) as RunsListed, id), 'plan');
 
@@ -503,7 +510,7 @@ const throughCheck = async (lines: string[], phase: EnginePhase, end: TestEnd = 
 /** The retry asks waiting in a run's directory, by name. */
 const retryAsks = (id: string) => asksOf(id).filter((f) => f.startsWith('retry-'));
 /** The record of `id` as the tick wrote it, unread by `runRecord`. */
-const storedText = (id: string) => recordText(ROOT, runKey(id)) ?? '';
+const storedText = (id: string) => runText(ROOT, id) ?? '';
 
 /**
  * A step's record without what every filing writes of the revisions it took — the agent and skill pins and the digest of its closeout
@@ -976,8 +983,8 @@ describe("`nemia retry` writes a person's ask, and the tick honours it once, con
     run = await throughCheck(['check: npm test'], 'failed', { exitCode: 1 });
     const asked = await stage.runWith(b.e, retryRun(run.id, 'implement', { mode: 'fresh', model: 'opus' }));
     file = asked.file;
-    assert.equal(file, askKeyOf(run.id, 'retry-implement-2'));
-    written = recordText(ROOT, file) ?? '';
+    assert.equal(file, askWhere(ROOT, run.id, { of: 'try', step: 'implement', n: 2 }));
+    written = askText(ROOT, run.id, retryAsk('implement', 2)) ?? '';
     assert.deepEqual(JSON.parse(written), asked.ask);
     assert.equal(runRecord(ROOT, run.id).steps.implement?.tries, undefined, 'the verb writes no record');
     assert.match((await stage.runWith(b.e, list(b.e, runRecord(ROOT, run.id)))).steps[0].note ?? '', /^try 2 asked \(--model opus\)/);
@@ -990,12 +997,12 @@ describe("`nemia retry` writes a person's ask, and the tick honours it once, con
   });
   s.test('the ask is consumed, moved whole into done/, and a second pass files nothing', async () => {
     assert.deepEqual(retryAsks(run.id), []);
-    assert.equal(recordText(ROOT, askKeyOf(run.id, 'done/retry-implement-2')) ?? '', written);
+    assert.equal(askText(ROOT, run.id, 'done/retry-implement-2') ?? '', written);
     const second = await tick(run.id);
     assert.deepEqual([second.tried, second.filed, second.checked], [[], [], []]);
   });
   s.test('the ask put back, as a pass that filed the try and died before consuming it leaves it: spent, it files nothing', async () => {
-    plantRecord(ROOT, file, recordText(ROOT, askKeyOf(run.id, 'done/retry-implement-2')) ?? '');
+    plantAsk(ROOT, run.id, retryAsk('implement', 2), askText(ROOT, run.id, 'done/retry-implement-2') ?? '');
     const third = await tick(run.id);
     assert.deepEqual([third.tried, retryAsks(run.id)], [[], []]);
     assert.equal(b.filings.filter((f) => f === try2()).length, 1);
@@ -1275,7 +1282,7 @@ describe('REFUSED: `nemia retry` on what the run is in — exit 2, by kind and n
       refusedAs('Conflict', 'try 2 of implement is already asked for', '(--continue'),
     );
     assert.deepEqual(retryAsks(id), ['retry-implement-2']);
-    assert.equal(JSON.parse(recordText(ROOT, askKeyOf(id, 'retry-implement-2')) ?? '').mode, 'continue');
+    assert.equal(JSON.parse(askText(ROOT, id, 'retry-implement-2') ?? '').mode, 'continue');
   });
   test('a message to a step whose check did not finish is no refusal: a person may have something to say', async () => {
     const { id } = await throughCheck(['check: npm test'], 'stopped');
@@ -1330,7 +1337,7 @@ describe('`nemia retry --message` takes the next argument as the answer whatever
   const asked = async (sub: TestContext, ...flags: string[]) => {
     const { id } = await throughCheck(['check: npm test'], 'stopped');
     await printedBy(sub, ['retry', id, 'implement', ...flags]);
-    const { step: _, try: __, at: ___, ...how } = JSON.parse(recordText(ROOT, askKeyOf(id, 'retry-implement-2')) ?? '');
+    const { step: _, try: __, at: ___, ...how } = JSON.parse(askText(ROOT, id, 'retry-implement-2') ?? '');
     return how;
   };
   const rows: Array<[string, string[], object]> = [
@@ -1414,7 +1421,7 @@ describe('a blocked step answered with `nemia retry --message`', () => {
     const record = storedText(run.id);
     const asked = await stage.runWith(b.e, retryRun(run.id, 'implement', { mode: 'continue', message: answer }));
     ask = asked.ask;
-    assert.deepEqual(JSON.parse(recordText(ROOT, asked.file) ?? ''), {
+    assert.deepEqual(JSON.parse(askText(ROOT, run.id, retryAsk('implement', 2)) ?? ''), {
       step: 'implement',
       try: 2,
       mode: 'continue',
@@ -2163,7 +2170,7 @@ describe('a check the machine killed under its own limit is run again by `retrie
     run = await throughCheck(['check: npm test', 'retries: 1'], 'failed', squeezed);
   });
   s.test('one pass runs its check again, and files no session', async () => {
-    const before = recordText(ROOT, runKey(run.id)) ?? '';
+    const before = runText(ROOT, run.id) ?? '';
     const pass = await tick(run.id);
     assert.deepEqual([pass.tried, pass.checked], [['implement'], ['implement']]);
     assert.deepEqual(b.filings, [`${run.id}-implement`, check1(), check2()], 'a check, and no session');
@@ -2172,7 +2179,7 @@ describe('a check the machine killed under its own limit is run again by `retrie
       { taskId: `${run.id}-implement`, check: { taskId: check1(), tip: filedOn(run) }, cause: 'recheck', retried: true },
     ]);
     assert.deepEqual(retryAsks(run.id), [], 'nobody asked for it');
-    plantRecord(ROOT, runKey(run.id), before);
+    plantRun(ROOT, run.id, before);
   });
   s.test('the pass that filed it died before writing the run down: the recheck is adopted, never filed twice', async () => {
     const again = await tick(run.id);
@@ -2268,13 +2275,12 @@ describe('a run frozen with a step of `maxAttempts: 2`, a key no step has now, s
   const s = story(test);
   s.test('the key is on the frozen step, read as a key the type does not know', async () => {
     run = await startedRun(implementThenReview());
-    const file = runKey(run.id);
-    const record = JSON.parse(recordText(ROOT, file) ?? '');
+    const record = JSON.parse(runText(ROOT, run.id) ?? '');
     record.stepsFiles = keepSteps(
       ROOT,
       stepsOfRecord(ROOT, run.id).map((x) => (x.name === 'implement' ? { ...x, maxAttempts: 2 } : x)),
     );
-    plantRecord(ROOT, file, JSON.stringify(record));
+    plantRun(ROOT, run.id, JSON.stringify(record));
     const frozen: Record<string, unknown> = stepsOfRecord(ROOT, run.id).find((x) => x.name === 'implement')!;
     assert.equal(frozen.maxAttempts, 2);
   });

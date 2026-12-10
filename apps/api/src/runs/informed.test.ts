@@ -15,17 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import {
-  askNames,
-  dropAsk,
-  dropRecord,
-  plantRecord,
-  runKey,
-  runStatusKey,
-  runsNow,
-  testPlace,
-  keepSteps,
-} from 'agent-orchestrator/testing';
+import { askNames, dropAsk, dropRun, dropRunStatus, keepSteps, plantRun, runsNow, testPlace } from 'agent-orchestrator/testing';
 import { Informer, informerMemo, passStanding, type InformerMemo } from 'agent-orchestrator';
 import type { Labelled, RunDecision, RunList } from 'objects';
 import type { Run as RunAnswer } from 'objects';
@@ -65,10 +55,10 @@ const record = (id: string, gates: string[] = []) => ({
   steps: { implement: { taskId: `t-${id}` } },
 });
 fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-plantRecord(root, runKey(GATED), JSON.stringify(record(GATED, ['implement'])));
-plantRecord(root, runKey(AT_WORK), JSON.stringify(record(AT_WORK)));
+plantRun(root, GATED, JSON.stringify(record(GATED, ['implement'])));
+plantRun(root, AT_WORK, JSON.stringify(record(AT_WORK)));
 beforeEachTest(() => {
-  for (const id of [GATED, AT_WORK]) dropRecord(root, runStatusKey(id));
+  for (const id of [GATED, AT_WORK]) dropRunStatus(root, id);
   askNames(root, GATED).forEach((name) => dropAsk(root, GATED, name));
   Effect.runSync(engine().file({ id: `t-${GATED}`, brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));
   standIn().settle(`t-${GATED}`, 'succeeded', {
@@ -188,7 +178,7 @@ test('F6: the decision and the run object read one judgement: a run whose branch
     baseRef: base,
     steps: { implement: { taskId: `t-${id}`, branch } },
   };
-  plantRecord(root, runKey(id), JSON.stringify(run));
+  plantRun(root, id, JSON.stringify(run));
   Effect.runSync(engine().file({ id: `t-${id}`, brief: 'Do it.', cwd: repo, harness: 'claude' }));
   standIn().settle(`t-${id}`, 'succeeded', {
     exitCode: 0,
@@ -221,6 +211,6 @@ test('F6: the decision and the run object read one judgement: a run whose branch
     assert.ok('nothing' in said && said.nothing.includes(' merged into '), JSON.stringify(said));
     assert.equal((await object(id)).status.toDecide, null, 'once a pass reads the hand merge, the object has nothing to decide either');
   } finally {
-    dropRecord(root, runKey(id));
+    dropRun(root, id);
   }
 });

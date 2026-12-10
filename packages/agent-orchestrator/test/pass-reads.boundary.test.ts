@@ -14,18 +14,7 @@
  * The store is the file's own, at `ROOT`, given as `ENV`. `WF_VERIFY_REST=1` verifies the informer's answers and the open flags against
  * the records; each pass here is handed a fresh memo, so none is.
  */
-import {
-  acceptKey,
-  approvalKey,
-  askNames,
-  plantMarker,
-  plantRecord,
-  readAsks,
-  retryAskKey,
-  roundAskKey,
-  runRecord,
-  runsNow,
-} from '../testing.ts';
+import { acceptAsk, approvalAsk, askNames, plantAsk, plantMarker, readAsks, retryAsk, roundAsk, runRecord, runsNow } from '../testing.ts';
 import { settingsOf, type Env } from '../src/config/config.store.ts';
 import { describe, test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -393,10 +382,10 @@ row(GIT, "a run's asks are listed once a read, and each file in them read once",
   const { waiting } = await theStore();
   const id = waiting.id;
   const at = new Date().toISOString();
-  plantRecord(ROOT, approvalKey(id, 'implement', 1), JSON.stringify({ at, message: 'go on' }));
-  plantRecord(ROOT, acceptKey(id, 'implement', 1), JSON.stringify({ at, message: 'good enough' }));
-  plantRecord(ROOT, retryAskKey(id, 'implement', 2), JSON.stringify({ mode: 'fresh', at }));
-  plantRecord(ROOT, roundAskKey(id, 'implement', 2), JSON.stringify({ at }));
+  plantAsk(ROOT, id, approvalAsk('implement', 1), JSON.stringify({ at, message: 'go on' }));
+  plantAsk(ROOT, id, acceptAsk('implement', 1), JSON.stringify({ at, message: 'good enough' }));
+  plantAsk(ROOT, id, retryAsk('implement', 2), JSON.stringify({ mode: 'fresh', at }));
+  plantAsk(ROOT, id, roundAsk('implement', 2), JSON.stringify({ at }));
   const files = askNames(ROOT, id)
     .filter((n) => !n.startsWith('done/'))
     .filter((f) => /^(approve|accept|retry|round)-/.test(f)).length;

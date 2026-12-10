@@ -12,7 +12,7 @@
  * pure `storeRootRefusal` (`src/start/store-root.test.ts`); an ending after a step starting under a root every rule carries is the
  * start of `mounts.test.ts`'s story.
  */
-import { agentDirOf, keysUnder, plantFactory, recordText, runFolderNames, runKey, runsNow } from '../testing.ts';
+import { agentDirOf, keysUnder, plantFactory, runFolderNames, runsNow, runText } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -368,7 +368,7 @@ describe("nemia start copies the workflow folder whole into the run's own, read-
     fs.mkdirSync(path.join(dir, 'sub'));
     fs.writeFileSync(path.join(dir, 'sub', 'x.json'), '{"x":1}\n');
     const id = await started(dir);
-    const record = JSON.parse(recordText(ROOT, runKey(id)) ?? '') as { workflowFiles?: string };
+    const record = JSON.parse(runText(ROOT, id) ?? '') as { workflowFiles?: string };
     assert.equal(typeof record.workflowFiles, 'string', 'the record names the copy');
     const copy = frozenDir(ROOT, String(record.workflowFiles));
     for (const file of ['implement.md', 'helper.ts', path.join('sub', 'x.json')]) {

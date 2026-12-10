@@ -15,7 +15,7 @@ import { scratch } from 'test-kit/scratch';
 import { ambient } from './ambient.ts';
 import { configWritten } from '../src/context.ts';
 import { type Said, servedStore, write } from './served.ts';
-import { keysUnder, recordText, runKey, markerText } from 'agent-orchestrator/testing';
+import { keysUnder, markerText, runText } from 'agent-orchestrator/testing';
 
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
 const TEAM = path.join(import.meta.dirname, '..', '..', '..', 'packages', 'agent-orchestrator', 'test', 'fixtures', 'team');
@@ -61,7 +61,7 @@ const idIn = (said: Said) => /^(\S+)\s/.exec(said.out)?.[1] ?? assert.fail(`no r
 
 /** The run's record as the store keeps it. */
 const recordOf = (root: string, id: string) =>
-  JSON.parse(recordText(root, runKey(id)) ?? '') as {
+  JSON.parse(runText(root, id) ?? '') as {
     factory?: string;
     repo?: string;
     brief: string;
@@ -275,7 +275,7 @@ test('nemia cancel stops the run; nemia delete forgets it, its branches deleted,
     gone.out,
     /^nobody-1 {2}no such run — nothing to forget but what was left under its id: removed \/registry\/asks\/nobody-1\/implement\.json$/m,
   );
-  assert.equal(recordText(store.root, runKey(id)) !== undefined, false);
+  assert.equal(runText(store.root, id) !== undefined, false);
   assert.equal(fs.existsSync(asks), false, 'the leftovers of a run with no record are gone');
 });
 

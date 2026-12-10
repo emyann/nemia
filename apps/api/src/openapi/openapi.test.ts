@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, JsonSchema, Schema, SchemaRepresentation } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, runKey, runsNow, testPlace, keepSteps } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun, runsNow, testPlace } from 'agent-orchestrator/testing';
 import { runObject } from 'agent-orchestrator';
 import { OpenApi } from 'effect/http-api';
 import { Api, KINDS } from 'objects';
@@ -26,9 +26,9 @@ const runWith = runOver(() => stand().layer);
 
 const R = 'r-openapi';
 fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-plantRecord(
+plantRun(
   root,
-  runKey(R),
+  R,
   JSON.stringify({
     id: R,
     repo: '/code/app',

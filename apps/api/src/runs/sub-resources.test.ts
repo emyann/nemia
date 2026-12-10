@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor } from '../../test/placed.ts';
 
 const stand = eachTest(testPlace);
@@ -23,9 +23,9 @@ const app = eachTest(() => appOver(standIn(), stand()));
 
 const R = 'r-sub';
 fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-plantRecord(
+plantRun(
   root,
-  runKey(R),
+  R,
   JSON.stringify({
     id: R,
     repo: '/code/app',

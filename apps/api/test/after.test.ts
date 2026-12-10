@@ -41,7 +41,7 @@ import {
 import { Effect } from 'effect';
 import { listedRuns as runList, objectOf } from './run-reads.ts';
 import type { Run } from 'objects';
-import { plantRecord, runKey, runsNow, plantMarker, keepSteps } from 'agent-orchestrator/testing';
+import { keepSteps, plantMarker, plantRun, runsNow } from 'agent-orchestrator/testing';
 
 /** The environment this file's api and programs read: the harness's, at shipped defaults, with neither of the daemon's two ceilings set. */
 const ENV: NodeJS.ProcessEnv = { ...process.env, WF_MAX_CONCURRENT: undefined, WF_MAX_RUNS: undefined };
@@ -117,9 +117,9 @@ const workflow = [{ name: 'implement', after: [], body: 'Implement it.', harness
 function writeRun(id: string, fields: { after?: string[]; steps?: object; cancelledAt?: string; stepsFiles?: string } = {}) {
   const { cancelledAt, ...rest } = fields;
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo,

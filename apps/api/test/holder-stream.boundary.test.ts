@@ -26,7 +26,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { Layer, Logger } from 'effect';
 import { appOf, liveOf } from '../src/app.ts';
 import { bell, until, WAITED } from './waits.ts';
-import { plantRecord, runKey, keepSteps } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun } from 'agent-orchestrator/testing';
 
 const HOLDER = path.join(import.meta.dirname, 'fixtures', 'holder-api.ts');
 const RUN = 'r-holder';
@@ -48,9 +48,9 @@ const filesUnder = (dir: string, at = ''): string[] =>
 /** The run's record, its one step on the task the holder filed. */
 function writeRun(taskId: string) {
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-  plantRecord(
+  plantRun(
     root,
-    runKey(RUN),
+    RUN,
     JSON.stringify({
       id: RUN,
       repo: '/code/app',

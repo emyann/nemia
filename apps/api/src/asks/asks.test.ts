@@ -22,16 +22,16 @@ import { Effect } from 'effect';
 import type { RunList } from 'objects';
 import { testEngine } from 'agent-runtime/testing';
 import {
-  askDoneKey,
-  asksPrefix,
-  keysUnder,
-  plantRecord,
-  recordText,
-  retryAskKey,
-  runKey,
-  runsNow,
-  testPlace,
+  askNames,
+  askText,
+  askWhere,
   keepSteps,
+  plantAsk,
+  plantRun,
+  retryAsk,
+  runsNow,
+  runText,
+  testPlace,
 } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from '../../test/placed.ts';
 import { story } from 'test-kit/checkpoints';
@@ -71,10 +71,9 @@ const blocked = {
   artifacts: [],
 };
 
-const recordFile = runKey(R);
-plantRecord(
+plantRun(
   root,
-  recordFile,
+  R,
   JSON.stringify({
     id: R,
     repo: '/code/app',
@@ -127,7 +126,7 @@ beforeEachTest(() => {
   task('t-working', 'claude', 'working');
 });
 
-const record = recordText(root, recordFile) ?? '';
+const record = runText(root, R) ?? '';
 
 /** What the board sends, through vite's proxy: JSON, same-origin, and Host rewritten to the api's. */
 const BOARD = {
@@ -146,15 +145,13 @@ const ask = (step: string, body: unknown, headers: Record<string, string> = BOAR
 
 /** Every ask of the run by its name under the run's prefix, waiting or spent (`done/<name>`). */
 const asked = (run = R) => {
-  return keysUnder(root, asksPrefix(run))
-    .map((key) => key.slice(asksPrefix(run).length))
-    .sort();
+  return askNames(root, run);
 };
 
 /** Nothing was written: no ask, and the run's record as it was. */
 const nothingWritten = (why: string) => {
   assert.deepEqual(asked(), [], `no ask file: ${why}`);
-  assert.equal(recordText(root, recordFile) ?? '', record, `the run's record untouched: ${why}`);
+  assert.equal(runText(root, R) ?? '', record, `the run's record untouched: ${why}`);
 };
 
 /** The run object of `id` (`GET /api/runs/:id`). */
@@ -294,8 +291,8 @@ describe('a person answers a blocked step, rechecks a refused check and continue
       tasks = tasksOf();
       const res = await ask('implement', { mode: 'continue', message: 'Postgres, the one in docker-compose.yml.' });
       assert.equal(res.status, 202, await res.clone().text());
-      assert.deepEqual(await res.json(), { try: 2, file: retryAskKey(R, 'implement', 2), stopFirst: false });
-      const { at: when, ...written } = JSON.parse(recordText(root, retryAskKey(R, 'implement', 2)) ?? '');
+      assert.deepEqual(await res.json(), { try: 2, file: askWhere(root, R, { of: 'try', step: 'implement', n: 2 }), stopFirst: false });
+      const { at: when, ...written } = JSON.parse(askText(root, R, retryAsk('implement', 2)) ?? '');
       assert.deepEqual(written, {
         step: 'implement',
         try: 2,
@@ -305,7 +302,7 @@ describe('a person answers a blocked step, rechecks a refused check and continue
       });
       assert.ok(!Number.isNaN(Date.parse(when)), when);
       assert.deepEqual(asked(), ['retry-implement-2']);
-      assert.equal(recordText(root, recordFile) ?? '', record, "the api wrote nothing of the run's record");
+      assert.equal(runText(root, R) ?? '', record, "the api wrote nothing of the run's record");
 
       const words = await runWith(engine(), list(engine(), runsNow(root).runs.read(R)));
       const run = await object();
@@ -337,7 +334,7 @@ describe('a person answers a blocked step, rechecks a refused check and continue
       assert.equal(recheck.status, 202, await recheck.clone().text());
       assert.deepEqual(
         await recheck.json(),
-        { try: 2, file: retryAskKey(R, 'theme', 2), stopFirst: false },
+        { try: 2, file: askWhere(root, R, { of: 'try', step: 'theme', n: 2 }), stopFirst: false },
         'a refused check, run again: no message, and no session',
       );
       assert.deepEqual(stepOf(await object(), 'theme').asked, {
@@ -357,11 +354,11 @@ describe('a person answers a blocked step, rechecks a refused check and continue
       const { hint, ...answered } = (await res.json()) as { hint?: string };
       assert.deepEqual(
         answered,
-        { try: 2, file: retryAskKey(R, 'held', 2), stopFirst: true },
+        { try: 2, file: askWhere(root, R, { of: 'try', step: 'held', n: 2 }), stopFirst: true },
         'the former `nudge` is answered as `continue`',
       );
       assert.ok(hint?.includes('"mode": "continue"'), `the answer's hint names the value to send now: ${hint}`);
-      const { at: when, ...written } = JSON.parse(recordText(root, retryAskKey(R, 'held', 2)) ?? '');
+      const { at: when, ...written } = JSON.parse(askText(root, R, retryAsk('held', 2)) ?? '');
       assert.deepEqual(
         written,
         { step: 'held', try: 2, mode: 'continue', actor: SEATED },
@@ -370,8 +367,8 @@ describe('a person answers a blocked step, rechecks a refused check and continue
       assert.ok(!Number.isNaN(Date.parse(when)), when);
       const fresh = await ask('idle', { mode: 'fresh', message: 'Sign in again first.' });
       assert.equal(fresh.status, 202, await fresh.clone().text());
-      assert.deepEqual(await fresh.json(), { try: 2, file: retryAskKey(R, 'idle', 2), stopFirst: true });
-      const { at: freshWhen, ...freshly } = JSON.parse(recordText(root, retryAskKey(R, 'idle', 2)) ?? '');
+      assert.deepEqual(await fresh.json(), { try: 2, file: askWhere(root, R, { of: 'try', step: 'idle', n: 2 }), stopFirst: true });
+      const { at: freshWhen, ...freshly } = JSON.parse(askText(root, R, retryAsk('idle', 2)) ?? '');
       assert.deepEqual(
         freshly,
         { step: 'idle', try: 2, mode: 'fresh', message: 'Sign in again first.', actor: SEATED },
@@ -379,7 +376,7 @@ describe('a person answers a blocked step, rechecks a refused check and continue
       );
       assert.ok(!Number.isNaN(Date.parse(freshWhen)), freshWhen);
 
-      assert.equal(recordText(root, recordFile) ?? '', record, "the api wrote nothing of the run's record");
+      assert.equal(runText(root, R) ?? '', record, "the api wrote nothing of the run's record");
       assert.deepEqual(tasksOf(), tasks, "nor of the engine's tasks");
       assert.deepEqual([standIn().said, standIn().interrupts], [[], []], 'and said nothing to a session');
       assert.equal(
@@ -427,9 +424,9 @@ describe('a person answers a blocked step, rechecks a refused check and continue
     "a try a person answered carries the answer and who gave it, as `nemia decide` prints it — the note says `answered`, as `list`'s does — and a try nobody answered, none",
     async () => {
       const A = 'r-answered';
-      plantRecord(
+      plantRun(
         root,
-        runKey(A),
+        A,
         JSON.stringify({
           id: A,
           repo: '/code/app',
@@ -456,12 +453,8 @@ describe('a person answers a blocked step, rechecks a refused check and continue
       signedOff('t-a-implement-try2', { outcome: 'done', summary: 'Used Postgres.', artifacts: [] });
       signedOff('t-a-plan', blocked);
       signedOff('t-a-plan-try2', { outcome: 'done', summary: 'Planned it.', artifacts: [] });
-      plantRecord(
-        root,
-        askDoneKey(A, 'retry-implement-2'),
-        JSON.stringify({ mode: 'continue', message: 'Postgres.', at: at(30), actor: SEATED }),
-      );
-      plantRecord(root, askDoneKey(A, 'retry-plan-2'), JSON.stringify({ mode: 'fresh', at: at(30), actor: SEATED }));
+      plantAsk(root, A, 'done/retry-implement-2', JSON.stringify({ mode: 'continue', message: 'Postgres.', at: at(30), actor: SEATED }));
+      plantAsk(root, A, 'done/retry-plan-2', JSON.stringify({ mode: 'fresh', at: at(30), actor: SEATED }));
 
       const run = await object(A);
       const implement = stepOf(run, 'implement');

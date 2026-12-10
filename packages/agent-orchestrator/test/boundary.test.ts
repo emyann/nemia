@@ -355,7 +355,7 @@ const STORE_SHARED: Record<string, readonly string[]> = {
  */
 const STAND_INS: readonly string[] = [
   'src/runs/memory.store.ts',
-  'src/runs/old-keys.store.ts',
+  'src/runs/planted.store.ts',
   'src/factory/door/memory.store.ts',
   'src/cards/memory.store.ts',
   'src/workflows/memory.store.ts',

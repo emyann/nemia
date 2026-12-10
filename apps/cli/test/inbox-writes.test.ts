@@ -10,7 +10,7 @@
  *
  * Each refusal asserts its exit code and the command or name it names, never its sentence.
  */
-import { cardNames, cardText, plantFactory, plantRecord, runKey, markerText, plantMarker, keepSteps } from 'agent-orchestrator/testing';
+import { cardNames, cardText, keepSteps, markerText, plantFactory, plantMarker, plantRun } from 'agent-orchestrator/testing';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -41,7 +41,7 @@ const runText = (root: string) =>
   });
 
 /** A store with the run `r-ctx` on it, where a card that names no factory may start in the default one. */
-const seeded = (root: string) => plantRecord(root, runKey('r-ctx'), runText(root));
+const seeded = (root: string) => plantRun(root, 'r-ctx', runText(root));
 const STARTS = { WF_DEFAULT_FACTORY_STARTS: '1' };
 
 const store = await servedStore('nemia-inbox-', seeded, STARTS);
@@ -227,11 +227,7 @@ test('`nemia label runs/<run>` edits a run of the store, a line per key, then it
 
 test('`nemia inbox resend` files a started card again as <run>-resent, queued on the workflow named and handed its run', async () => {
   write(path.join(store.root, 'inbox', 'sent-card.md'), 'Cache the engine views\n');
-  plantRecord(
-    store.root,
-    runKey('r-sent'),
-    JSON.stringify({ ...JSON.parse(runText(store.root)), id: 'r-sent', from: { inbox: 'sent-card' } }),
-  );
+  plantRun(store.root, 'r-sent', JSON.stringify({ ...JSON.parse(runText(store.root)), id: 'r-sent', from: { inbox: 'sent-card' } }));
   plantMarker(store.root, 'r-sent', 'cancelled', '2026-11-05T01:00:00.000Z');
   const sent = await store.nemia(['inbox', 'resend', 'sent-card', '--workflow', 'dev']);
   ok(sent, 'inbox resend');
@@ -246,7 +242,7 @@ test('`nemia inbox resend` files a started card again as <run>-resent, queued on
 });
 
 test('`nemia resend` files a run no card started as <run>-resent, queued on the workflow named and handed the run', async () => {
-  plantRecord(store.root, runKey('r-loose'), JSON.stringify({ ...JSON.parse(runText(store.root)), id: 'r-loose' }));
+  plantRun(store.root, 'r-loose', JSON.stringify({ ...JSON.parse(runText(store.root)), id: 'r-loose' }));
   plantMarker(store.root, 'r-loose', 'cancelled', '2026-11-05T01:00:00.000Z');
   const sent = await store.nemia(['resend', 'r-loose', '--workflow', 'dev']);
   ok(sent, 'resend');

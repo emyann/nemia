@@ -29,11 +29,13 @@ import {
   compactedAt,
   definitionsIndexed,
   dropRecord,
+  dropRun,
+  dropRunStatus,
+  keepSteps,
   plantCard,
   plantRecord,
-  runKey,
-  runStatusKey,
-  keepSteps,
+  plantRun,
+  plantRunStatus,
 } from 'agent-orchestrator/testing';
 
 /** Waits for `ok`, read every 20 ms, said as `what` if it never comes. */
@@ -315,12 +317,12 @@ const doneTask = (taskId: string) => {
 
 /** A run of `default` waiting at its `design` gate, its task done, its record laid by hand and taken away after `t`. */
 const gatedRun = (t: TestContext, id: string, createdAt = '2026-11-05T06:00:00.000Z') => {
-  t.onTestFinished(() => dropRecord(root, runKey(id)));
+  t.onTestFinished(() => dropRun(root, id));
   doneTask(`t-${id}`);
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo: '/code/app',
@@ -404,7 +406,7 @@ test('a watch of the runs by state sends no MODIFIED for the clock alone: a run 
 test('a step finishing moves the run: a watch of the runs from before it is sent the run once, MODIFIED, at the revision its status record is at', async (t) => {
   const id = 'r-watch-status';
   gatedRun(t, id);
-  t.onTestFinished(() => dropRecord(root, runStatusKey(id)));
+  t.onTestFinished(() => dropRunStatus(root, id));
   const read = async () =>
     (await (await app.request('/api/runs')).json()) as {
       metadata: { resourceVersion: string };
@@ -414,9 +416,9 @@ test('a step finishing moves the run: a watch of the runs from before it is sent
   assert.ok(item, 'the run is listed, judged on demand where no record is');
   const recorded = (anchor: object) =>
     JSON.stringify({ metadata: item.metadata, spec: item.spec, status: { ...item.status, state: 'waiting' }, ...anchor });
-  plantRecord(root, runStatusKey(id), recorded({}));
+  plantRunStatus(root, id, recorded({}));
   const before = await read();
-  plantRecord(root, runStatusKey(id), recorded({ anchor: { at: 1, growing: 'sessionsMs' } }));
+  plantRunStatus(root, id, recorded({ anchor: { at: 1, growing: 'sessionsMs' } }));
   const after = await read();
   const served = after.items.find((o) => o.metadata.name === id);
   assert.equal(served?.metadata.resourceVersion, after.metadata.resourceVersion, 'the run is at the revision of its last record written');

@@ -26,18 +26,7 @@
  * - `<folder>/given` is the run's to empty and write each time the step is filed: a link there is never followed, or the filing would
  *   remove and write wherever it points.
  */
-import {
-  cardKey,
-  cardNames,
-  cardText,
-  dropRecord,
-  keysUnder,
-  plantRecord,
-  recordText,
-  runFolderNames,
-  runKey,
-  runRecord,
-} from '../testing.ts';
+import { cardKey, cardNames, cardText, dropRecord, keysUnder, plantRun, runFolderNames, runRecord, runText } from '../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -364,7 +353,7 @@ test('a folder run advances, is decided and is forgotten with no git: each step 
   assert.equal(forgot.kind, 'forgotten');
   assert.equal(forgot.folder, true);
   assert.equal(fs.existsSync(path.join(ROOT, 'runs', run.id)), false, 'its folders went with it');
-  assert.equal(recordText(ROOT, runKey(run.id)) !== undefined, false);
+  assert.equal(runText(ROOT, run.id) !== undefined, false);
   assert.deepEqual(
     [forgot.removed, forgot.gone, forgot.handedOff, forgot.branches],
     [[], [], [], []],
@@ -672,7 +661,7 @@ test("a fan-in filed a second time is given its parent's folder as it stands the
 
   const record = runRecord(ROOT, run.id);
   record.steps.c = unfiled(record.steps.c);
-  plantRecord(ROOT, runKey(run.id), JSON.stringify(record, null, 2));
+  plantRun(ROOT, run.id, JSON.stringify(record, null, 2));
   fs.rmSync(path.join(work, 'a', 'gone.md'));
   fs.writeFileSync(path.join(work, 'a', 'said.md'), '# what it says now\n');
 
@@ -723,7 +712,7 @@ test("REFUSED: a step's given/ that is a link is never followed — filed again,
 
   const record = runRecord(ROOT, run.id);
   record.steps.c = unfiled(record.steps.c);
-  plantRecord(ROOT, runKey(run.id), JSON.stringify(record, null, 2));
+  plantRun(ROOT, run.id, JSON.stringify(record, null, 2));
   let said = '';
   let filed: string[] = [];
   try {

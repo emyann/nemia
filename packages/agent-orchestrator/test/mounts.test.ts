@@ -14,9 +14,9 @@
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
-import { clearFactories, runFolderNames } from '../testing.ts';
+import { clearFactories, plantRun, runFolderNames, runText } from '../testing.ts';
 import { frozenDir } from '../src/record/places.store.ts';
-import { keysUnder, plantRecord, recordText, runKey, runRecord } from '../testing.ts';
+import { keysUnder, runRecord } from '../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -187,7 +187,7 @@ describe('mounts on every filing: a factory run whose implement writes one folde
       inputs = inputsDir(ROOT, run);
       inbox = inboxViewOf(ROOT, run);
       assert.deepEqual(run.mounts, readOnly(web, docs), 'read back');
-      assert.deepEqual(JSON.parse(recordText(ROOT, runKey(id)) ?? '').mounts, readOnly(web, docs), 'as written');
+      assert.deepEqual(JSON.parse(runText(ROOT, id) ?? '').mounts, readOnly(web, docs), 'as written');
       assert.deepEqual(out.facts.mounts, [web, docs], 'the start says the folders it mounts, in order');
       assert.deepEqual(out.facts.writable, [{ path: web, steps: ['implement'] }], 'and the one implement alone writes');
       assert.equal(out.notMounted, undefined, 'and none left out');
@@ -515,8 +515,7 @@ describe("REFUSED at nemia start: a factory's folder a step cannot be filed, eac
   test('REFUSED: a record whose mounts are not mounts is unreadable, naming the field', async () => {
     const { repos, plain } = fresh();
     const run = await stage.runPlaced(startRun(at(plain, repos[0], 'trio')));
-    const file = runKey(run.id);
-    plantRecord(ROOT, file, JSON.stringify({ ...JSON.parse(recordText(ROOT, file) ?? ''), mounts: [{ path: 1 }] }));
+    plantRun(ROOT, run.id, JSON.stringify({ ...JSON.parse(runText(ROOT, run.id) ?? ''), mounts: [{ path: 1 }] }));
     assert.throws(
       () => runRecord(ROOT, run.id),
       (err: Refusal) => err._tag === 'Invalid' && err.message.includes('`mounts.0.path` is 1'),

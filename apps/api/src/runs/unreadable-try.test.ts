@@ -18,7 +18,7 @@ import { app } from '../app.ts';
 import { engine, passStanding } from 'agent-orchestrator';
 import { runWith } from '../../test/builtin-place.ts';
 import { runListOf } from '../../test/run-reads.ts';
-import { plantRecord, runKey, runsNow, keepSteps } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun, runsNow } from 'agent-orchestrator/testing';
 
 const git = (repo: string, ...args: string[]) =>
   execFileSync(
@@ -78,9 +78,9 @@ const spoil = (taskId: string) => fs.appendFileSync(journal(taskId), jsonl([MISW
 const PLAIN = [{ name: 'implement', after: [], body: 'Implement it.', harness: 'codex' }];
 
 function writeRun(id: string, steps: Record<string, object>, more: object = {}) {
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo,

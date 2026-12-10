@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
 import { addFactory } from 'agent-orchestrator/testing';
 import { Api, type ApiGetName, READS } from 'objects';
 import { AnswerBound } from '../src/layer.ts';
@@ -26,9 +26,9 @@ const app = eachTest(() => appOver(standIn(), stand(), Layer.succeed(AnswerBound
 
 const RUN = 'r-bound';
 fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-plantRecord(
+plantRun(
   root,
-  runKey(RUN),
+  RUN,
   JSON.stringify({
     id: RUN,
     repo: '/code/app',

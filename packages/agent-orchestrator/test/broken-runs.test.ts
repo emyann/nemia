@@ -14,7 +14,7 @@
  * The test's store is its own, at `ROOT`, given as `ENV`. `WF_MAX_CONCURRENT` admits sessions enough for every run, and no cap is set on
  * runs but in the checkpoint that counts the slots, which sets it on `ENV` for its own scope.
  */
-import { plantRecord, recordText, runKey, runRecord } from '../testing.ts';
+import { plantRun, runRecord, runText } from '../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -104,16 +104,16 @@ const started = (brief: string, dir = FOLDER, more: { after?: string[]; isolate?
 
 /** The run's record as an early tick wrote it: no workflow frozen on it, its steps read off `dir` on every pass. */
 const unfrozen = (id: string, dir: string) => {
-  const { stepsFiles: _, ...record } = JSON.parse(recordText(ROOT, runKey(id)) ?? '') as Record<string, unknown>;
-  plantRecord(ROOT, runKey(id), `${JSON.stringify({ ...record, workflowDir: dir }, null, 2)}\n`);
+  const { stepsFiles: _, ...record } = JSON.parse(runText(ROOT, id) ?? '') as Record<string, unknown>;
+  plantRun(ROOT, id, `${JSON.stringify({ ...record, workflowDir: dir }, null, 2)}\n`);
 };
 
 /** A digest of steps no frozen folder holds: the `steps.json` a record names is missing. */
 const MISSING = 'f'.repeat(64);
 /** The run's record pointed at frozen steps that are not there, as a record a release's conversion missed reads. */
 const lost = (id: string) => {
-  const record = JSON.parse(recordText(ROOT, runKey(id)) ?? '') as Record<string, unknown>;
-  plantRecord(ROOT, runKey(id), `${JSON.stringify({ ...record, stepsFiles: MISSING }, null, 2)}\n`);
+  const record = JSON.parse(runText(ROOT, id) ?? '') as Record<string, unknown>;
+  plantRun(ROOT, id, `${JSON.stringify({ ...record, stepsFiles: MISSING }, null, 2)}\n`);
 };
 
 const LOST_OUT = (id: string) =>
@@ -215,7 +215,7 @@ describe('one broken run does not stop the others: each left out and said once, 
       spoil(runRecord(ROOT, runs.journal).steps.work.taskId!);
       spoil(runRecord(ROOT, runs.checked).steps.work.check!.taskId);
       spoil(runRecord(ROOT, runs.tried).steps.work.tries![0].taskId!);
-      plantRecord(ROOT, runKey('torn'), '{ "id": "torn", "repo"');
+      plantRun(ROOT, 'torn', '{ "id": "torn", "repo"');
       runs.lost = (await started('the steps lost')).id;
       lost(runs.lost);
       runs.good = (await started('the good one')).id;

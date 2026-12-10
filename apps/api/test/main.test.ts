@@ -1,5 +1,5 @@
 import './harness.ts';
-import { plantRecord, runKey, keepSteps } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun } from 'agent-orchestrator/testing';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -515,9 +515,9 @@ function signedOffRun(root: string) {
       .map((e) => `${JSON.stringify(e)}\n`)
       .join(''),
   );
-  plantRecord(
+  plantRun(
     root,
-    runKey('r-hub'),
+    'r-hub',
     JSON.stringify({
       id: 'r-hub',
       place: { kind: 'folder' },

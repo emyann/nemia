@@ -191,13 +191,14 @@ const typeOf = (reason: Cause.Reason<unknown>) => {
 
 /**
  * The line a 500 the `Api` answered says beside its request's (`saidRequest`), at Error: what it failed or died of, its stack whole,
- * annotated as OpenTelemetry names an exception; or that nothing was reported.
+ * annotated as OpenTelemetry names an exception. Nothing where nothing was reported: a handler that answered the 500 itself, in the
+ * failure's words, has said it (`answerError`, app.ts, on stderr).
  * @param request The request answered.
  * @param causes What its handling reported.
  */
 const causesSaid = (request: Request, causes: readonly Cause.Reason<unknown>[]) => {
   const said = `${request.method} ${new URL(request.url).pathname} answered 500`;
-  if (causes.length === 0) return Effect.logError(`${said}, and reported no cause`);
+  if (causes.length === 0) return Effect.void;
   const pretty = Cause.pretty(Cause.fromReasons(causes));
   return Effect.logError(`${said}, of: ${pretty}`).pipe(
     Effect.annotateLogs({ 'exception.type': causes.map(typeOf).join(', '), 'exception.stacktrace': pretty }),

@@ -21,7 +21,7 @@ import { Effect } from 'effect';
 import { fromThrow } from '../../door/door.store.ts';
 import { asideOf, entriesIn, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from '../../keyspace/import.store.ts';
 import { KeyRefused, type DocRecord, type Keyspace, type KeyTxn } from '../../keyspace/keyspace.store.ts';
-import type { DocTable } from '../../keyspace/keyspace.ts';
+import type { DocTable } from '../../keyspace/index.ts';
 import { Conflict, type Refusal } from '../../refusal/refusal.ts';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { factoryNameRefusal, type Factory } from '../factory.ts';

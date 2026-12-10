@@ -40,7 +40,7 @@ on — the workflows it offers and the agents it hires into their steps:
                  given. Its record names the template; the daemon renders the template into
                  factories/<name>/applied/, read-only, and seeds factories/<name>/tree/ from it once — the
                  workflows, agents, skills, wiring (factory.json) and NEMIA.md the factory runs from, yours to
-                 change after — and writes the factory's status, a record (/registry/applied/<name>): the version, the digest and the
+                 change after — and writes the factory's status, kept in the store: the version, the digest and the
                  conditions Applied and ConflictsPending. Its instruct writes the
                  tree, and nemia apply writes a workflow, an agent or a skill into it with -n <name>. Its places
                  are trusted as a factory filed with volumes is, unless --no-trust.

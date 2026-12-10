@@ -1,5 +1,5 @@
 /**
- * A factory's access mode is a record, `/registry/access/<name>` (`accessKey`), whose value is the text of what the person's
+ * A factory's access mode is a row of the `access` table, named for the factory (`accessKey`), whose value is the text of what the person's
  * `nemia access` wrote: `{"mode":"refuse"}`, read by `accessOf` and written by `accessText`; a factory at `record` has no record. The
  * Factory door's records layer holds the record.
  *

@@ -17,6 +17,8 @@ import { storeWritesLayer, StoreWrites } from '../pace/pace.store.ts';
 import { STEPS_CONVERTED_KEY } from '../frozen/frozen-keys.ts';
 import { shrunkOnce } from './compact.verb.ts';
 import { KEYSPACE_MIGRATIONS, KEYSPACE_SCHEMA, keyspaceAt, keyspaceIn, type KeyWriteOf } from './keyspace.store.ts';
+import { DOC_TABLES, tableRowOf } from './keyspace.ts';
+import { DOC_RANGE_SQL } from './tables.store.ts';
 
 /** A fresh keyspace file of its own. */
 const fileOf = () => path.join(scratch('wf-keyspace-'), 'db', 'state.db');
@@ -50,10 +52,10 @@ async function answered<A>(effect: Effect.Effect<A, Refused>) {
 }
 
 /** The file `file` read raw, outside the keyspace: what `sql` answers. */
-function raw(file: string, sql: string) {
+function raw(file: string, sql: string, params: readonly string[] = []) {
   const db = new DatabaseSync(file);
   try {
-    return db.prepare(sql).all();
+    return db.prepare(sql).all(...params);
   } finally {
     db.close();
   }
@@ -375,9 +377,11 @@ function unmigrated(file: string, first: number) {
     4: ['store_revision', 'changes', 'kind_moves'],
     5: ['files'],
     6: ['proposal_objects', 'proposals'],
+    7: [...DOC_TABLES],
   };
   for (const [id, tables] of Object.entries(made).reverse())
     if (Number(id) > first) for (const table of tables) raw(file, `DROP TABLE IF EXISTS ${table}`);
+  if (first >= 4 && first < 7) raw(file, `DELETE FROM kind_moves WHERE kind IN (${DOC_TABLES.map((t) => `'${t}'`).join(', ')})`);
   if (first < 3) raw(file, 'DROP TABLE IF EXISTS sweeps');
   else if (first < 4) raw(file, 'ALTER TABLE sweeps RENAME TO kine_sweeps');
 }
@@ -470,9 +474,72 @@ describe("the keyspace's table, migrated by Effect's Migrator", () => {
     );
     assert.deepEqual(
       raw(file, 'SELECT kind FROM kind_moves ORDER BY kind').map((r) => r.kind),
-      ['files', 'proposals'],
+      ['access', 'applied', 'conversions', 'definitions', 'factories', 'files', 'frozen', 'proposals', 'servers'],
     );
     await Effect.runPromise(Scope.close(again, Exit.void));
+  });
+
+  const kineRow = (file: string, id: number, name: string, value: string, life: { prev?: number; create?: number; deleted?: true } = {}) =>
+    raw(
+      file,
+      `INSERT INTO kine (id, name, created, deleted, create_revision, prev_revision, lease, value, old_value) VALUES (${id}, '${name}', ${life.prev === undefined ? 1 : 0}, ${life.deleted === true ? 1 : 0}, ${life.create ?? id}, ${life.prev ?? 0}, 0, '${value}', '')`,
+    );
+
+  test('a file of the release before the factories moved is given their tables, each row at its revision, the revisions ledger gone', async () => {
+    const file = fileOf();
+    const scope = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, scope));
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    unmigrated(file, 6);
+    kineRow(file, 10, '/registry/factories/acme', 'v1');
+    kineRow(file, 11, '/registry/factories/acme', 'v2', { prev: 10, create: 10 });
+    kineRow(file, 12, '/registry/factories/gone', 'x');
+    kineRow(file, 13, '/registry/factories/gone', 'x', { prev: 12, create: 12, deleted: true });
+    kineRow(file, 14, '/registry/access/acme', 'a');
+    kineRow(file, 15, '/registry/servers/default', 's');
+    kineRow(file, 16, '/registry/applied/acme', 'p');
+    kineRow(file, 17, '/registry/frozen/abc', 'f');
+    kineRow(file, 18, '/registry/conversions/steps', 'c');
+    kineRow(file, 19, '/registry/definitions/_library/agent/coder', 'd');
+    kineRow(file, 20, '/registry/revisions/workflow/x', '{}');
+    kineRow(file, 21, '/registry/runs/r', 'run');
+    raw(file, "INSERT INTO kine_pointers (name, target) VALUES ('/registry/runs/r', '/registry/frozen/abc')");
+    raw(file, 'UPDATE store_revision SET head = 21');
+    const again = Scope.makeUnsafe();
+    const reopened = await Effect.runPromise(keyspaceIn(file, again));
+    const rows = (table: string) =>
+      raw(file, `SELECT namespace, name, revision, created_revision, doc FROM ${table} ORDER BY name`).map((r) => ({ ...r }));
+    assert.deepEqual(rows('factories'), [{ namespace: '', name: 'acme', revision: 11, created_revision: 10, doc: 'v2' }]);
+    assert.deepEqual(rows('access'), [{ namespace: '', name: 'acme', revision: 14, created_revision: 14, doc: 'a' }]);
+    assert.deepEqual(rows('servers'), [{ namespace: '', name: 'default', revision: 15, created_revision: 15, doc: 's' }]);
+    assert.deepEqual(rows('applied'), [{ namespace: '', name: 'acme', revision: 16, created_revision: 16, doc: 'p' }]);
+    assert.deepEqual(rows('frozen'), [{ namespace: '', name: 'abc', revision: 17, created_revision: 17, doc: 'f' }]);
+    assert.deepEqual(rows('conversions'), [{ namespace: '', name: 'steps', revision: 18, created_revision: 18, doc: 'c' }]);
+    assert.deepEqual(rows('definitions'), [{ namespace: '', name: '_library/agent/coder', revision: 19, created_revision: 19, doc: 'd' }]);
+    assert.deepEqual(
+      raw(file, 'SELECT name FROM kine ORDER BY id').map((r) => r.name),
+      ['/registry/runs/r'],
+      'Kine holds no key of a moved table, nor of the revisions ledger',
+    );
+    assert.deepEqual(
+      raw(file, 'SELECT name, target FROM kine_pointers').map((r) => ({ ...r })),
+      [{ name: '/registry/runs/r', target: '/registry/frozen/abc' }],
+      'a run still points to its frozen content, which is a row now',
+    );
+    assert.deepEqual(
+      raw(file, "SELECT kind, revision FROM kind_moves WHERE kind IN ('factories', 'definitions') ORDER BY kind").map((r) => ({ ...r })),
+      [
+        { kind: 'definitions', revision: 21 },
+        { kind: 'factories', revision: 21 },
+      ],
+    );
+    assert.equal(await Effect.runPromise(reopened.head), 21, 'the head stands');
+    assert.equal((await Effect.runPromise(reopened.docGet('/registry/factories/acme')))?.revision, 11);
+    await Effect.runPromise(Scope.close(again, Exit.void));
+    const third = Scope.makeUnsafe();
+    const once = await Effect.runPromise(keyspaceIn(file, third));
+    assert.equal(await Effect.runPromise(once.head), 21, 'a second open writes nothing');
+    await Effect.runPromise(Scope.close(third, Exit.void));
   });
 
   test('REFUSED: a file a newer release wrote is Invalid, and its records and migrations are left as they were', async () => {
@@ -614,7 +681,7 @@ describe('a copy of the file and its rebuilding', () => {
     const big = await Effect.runPromise(ks.write('/registry/runs/a', create('x'.repeat(200_000))));
     await Effect.runPromise(ks.write('/registry/runs/a', update('small', big.revision)));
     const head = await Effect.runPromise(ks.head);
-    await Effect.runPromise(ks.write(STEPS_CONVERTED_KEY, create(JSON.stringify({ at: '2026-12-07T00:00:00.000Z', head }))));
+    await Effect.runPromise(ks.docWrite(STEPS_CONVERTED_KEY, create(JSON.stringify({ at: '2026-12-07T00:00:00.000Z', head }))));
     assert.equal(await Effect.runPromise(shrunkOnce(ks)), false, 'before the compaction has passed the conversion, nothing is rebuilt');
     await Effect.runPromise(ks.compact(0, T0));
     await Effect.runPromise(ks.compact(0, T0 + 1));
@@ -627,8 +694,89 @@ describe('a copy of the file and its rebuilding', () => {
     const before = bytes();
     assert.equal(await Effect.runPromise(shrunkOnce(ks)), true, 'once it has, the file is rebuilt');
     assert.ok(bytes() < before, 'and it is smaller');
-    const held = await Effect.runPromise(ks.get(STEPS_CONVERTED_KEY));
+    const held = await Effect.runPromise(ks.docGet(STEPS_CONVERTED_KEY));
     assert.equal(JSON.parse(held?.value ?? '{}').shrunk, true);
     assert.equal(await Effect.runPromise(shrunkOnce(ks)), false, 'a second sweep does not rebuild it again');
+  });
+});
+
+describe('the factories, the frozen store, the conversion marks and the definition index are rows of tables', () => {
+  const died = async <A, E>(effect: Effect.Effect<A, E>) => {
+    const exit = await Effect.runPromiseExit(effect);
+    if (Exit.isSuccess(exit)) return undefined;
+    const reason = exit.cause.reasons.find((r) => r._tag === 'Die');
+    return reason?._tag === 'Die' ? String(reason.defect instanceof Error ? reason.defect.message : reason.defect) : undefined;
+  };
+  const FROZEN = '/registry/frozen/abc';
+
+  test('Kine refuses to read or write a key of a moved table, naming the table and how to reach it', async () => {
+    const ks = await Effect.runPromise(keyspaceAt(fileOf()));
+    assert.match((await died(ks.write('/registry/factories/x', create('x')))) ?? '', /factories table.*docWrite/);
+    assert.match((await died(ks.get(FROZEN))) ?? '', /frozen table/);
+    assert.match((await died(ks.list('/registry/definitions/'))) ?? '', /definitions table/);
+    assert.match((await died(ks.keys('/registry/conversions/'))) ?? '', /conversions table/);
+  });
+
+  test('a row is written on the store counter, its change logged, and a stale write is refused', async () => {
+    const file = fileOf();
+    const ks = await Effect.runPromise(keyspaceAt(file));
+    const first = await Effect.runPromise(ks.docWrite('/registry/access/acme', create('one')));
+    assert.deepEqual([first.key, first.value, first.revision], ['/registry/access/acme', 'one', 1]);
+    const second = await Effect.runPromise(ks.docWrite('/registry/access/acme', update('two', first.revision)));
+    assert.equal(second.revision, 2);
+    assert.equal(second.createRevision, 1);
+    assert.deepEqual(await answered(ks.docWrite('/registry/access/acme', update('three', first.revision))), { refused: 'stale' });
+    assert.deepEqual((await Effect.runPromise(ks.docGet('/registry/access/acme')))?.value, 'two');
+    assert.deepEqual(
+      raw(file, "SELECT revision, kind, name, deleted FROM changes WHERE kind = 'access' ORDER BY revision").map((r) => ({ ...r })),
+      [
+        { revision: 1, kind: 'access', name: 'acme', deleted: 0 },
+        { revision: 2, kind: 'access', name: 'acme', deleted: 0 },
+      ],
+    );
+    const listed = await Effect.runPromise(ks.docList('access'));
+    assert.deepEqual([listed.records.map((r) => r.key), listed.revision], [['/registry/access/acme'], 2]);
+    await Effect.runPromise(ks.docWrite('/registry/access/acme', remove));
+    assert.equal(await Effect.runPromise(ks.docGet('/registry/access/acme')), undefined);
+  });
+
+  test('a record that points to a frozen row needs the row, and the row is kept while a record points to it', async () => {
+    const ks = await Effect.runPromise(keyspaceAt(fileOf()));
+    assert.deepEqual(await answered(ks.write('/registry/runs/r', pointing('r', [FROZEN]))), { refused: 'dangling', pointer: FROZEN });
+    const row = await Effect.runPromise(ks.docWrite(FROZEN, create('f')));
+    await Effect.runPromise(ks.write('/registry/runs/r', pointing('r', [FROZEN])));
+    assert.deepEqual(await answered(ks.docWrite(FROZEN, { verb: 'delete', expected: row.revision, value: '' })), {
+      refused: 'referenced',
+      pointer: '/registry/runs/r',
+    });
+    await Effect.runPromise(ks.write('/registry/runs/r', remove));
+    await Effect.runPromise(ks.docWrite(FROZEN, remove));
+  });
+
+  test('a list of the rows under a prefix of a table is a range over its primary key, not a read of every row', async () => {
+    const file = fileOf();
+    const ks = await Effect.runPromise(keyspaceAt(file));
+    for (const scope of ['_library', 'acme', 'zed'])
+      for (const kind of ['agent', 'skill'])
+        for (let n = 0; n < 5; n++) await Effect.runPromise(ks.docWrite(`/registry/definitions/${scope}/${kind}/n${n}`, create('d')));
+    const listed = await Effect.runPromise(ks.docList('definitions', 'acme/agent/'));
+    assert.deepEqual(
+      listed.records.map((r) => r.key),
+      [0, 1, 2, 3, 4].map((n) => `/registry/definitions/acme/agent/n${n}`),
+    );
+    const plan = raw(file, `EXPLAIN QUERY PLAN ${DOC_RANGE_SQL('definitions')}`, ['acme/agent/', 'acme/agent0']).map((r) =>
+      String(r.detail),
+    );
+    assert.ok(
+      plan.every((line) => line.includes('SEARCH') && line.includes('sqlite_autoindex_definitions_1')),
+      plan.join('; '),
+    );
+  });
+
+  test('the row a key names is the inverse of the key a row is published under', () => {
+    assert.deepEqual(tableRowOf('/registry/frozen/abc'), { table: 'frozen', namespace: '', name: 'abc' });
+    assert.deepEqual(tableRowOf('/registry/files/acme/file_a'), { table: 'files', namespace: 'acme', name: 'file_a' });
+    assert.equal(tableRowOf('/registry/runs/a'), undefined);
+    assert.equal(tableRowOf('/registry/files/acme'), undefined);
   });
 });

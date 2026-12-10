@@ -39,6 +39,13 @@ const DOC_FROM_ROOT = 'packages/agent-orchestrator/docs/database.md';
 
 /** What each table holds, in one plain sentence: a table the migrations leave has one here, and a table they no longer leave has none. */
 export const TABLE_ABOUT: Record<string, string> = {
+  access: 'The factories’ access modes, one row for each, which only a person writes.',
+  applied: 'What the factory controller last observed of each factory, one row for each.',
+  conversions: 'Marks that say a one-time conversion of the store is done, one row for each.',
+  definitions: 'The index of the workflow and agent definitions found in the files, rebuilt by the store’s sweep.',
+  factories: 'The factories, one row for each, with the document that says their volumes, workflows and hires.',
+  frozen: 'What runs froze, kept once under the digest of its content, which each run that names it points to.',
+  servers: 'The MCP servers of each factory, one row for each factory.',
   changes: 'A log of every write to the store, one row each, which clients that follow changes read.',
   effect_sql_migrations: 'The migrations this file has applied. Each release applies the ones it is missing.',
   files: 'The files the store keeps, one row for each, with their digest, size and document.',

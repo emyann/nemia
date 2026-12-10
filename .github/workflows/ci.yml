@@ -419,7 +419,7 @@ jobs:
 
   e2e-stories:
     # Every story in Chromium through Vitest (npm run stories, from apps/web): its render, its play function, axe and its approved
-    # picture (apps/web/test/approved), beside e2e-look, which runs the look's tests. It reads no static build: the stories' Vitest
+    # picture (apps/web/test/approved), or its candidate (apps/web/test/candidates) where the branch holds one, beside e2e-look, which runs the look's tests. It reads no static build: the stories' Vitest
     # serves them from Vite. Under CI it runs one story file a core, as many as the runner reports (storiesWorkersOf,
     # apps/web/.storybook/workers.ts), on a runner that runs nothing else, and says the bound in its log; 307 s one file at a time
     # (Actions run 44995965960, 2026-11-22). Bounded at 20, above its Chromium install's 15 on a cache miss.
@@ -476,7 +476,7 @@ jobs:
         timeout-minutes: 15
         working-directory: apps/web
       - name: Run every story
-        # Each compared against its approved picture, the runner being the pinned place, Ubuntu 24.04 and the lockfile's Chromium
+        # Each compared against its candidate where the branch holds one, else its approved picture, the runner being the pinned place, Ubuntu 24.04 and the lockfile's Chromium
         # (apps/web/test/e2e/stories/pinned.ts), as on the server a step draws them on.
         if: steps.due.outputs.due == 'true'
         run: npm run stories

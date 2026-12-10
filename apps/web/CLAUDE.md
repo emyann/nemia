@@ -152,8 +152,13 @@ here.
   still out drawn at once. It compares only in the pinned place, Ubuntu 24.04 on x64 with the lockfile's Chromium
   (`test/e2e/stories/pinned.ts`, which `npm run stories` runs), as CI's `e2e-stories` job (`runs-on: ubuntu-24.04`) and the steps' server both
   are; anywhere else it says so and compares nothing, but under CI, where it refuses (`placeVerdict`). A story that differs fails, its reference, actual and diff left under `.vitest/attachments/approved/`
-  (uploaded by `e2e-stories` on a failure); `npm run stories -- --update <file>.stories.tsx` writes the pictures of a change meant, to
-  commit with it. `test/approved.test.ts` refuses a story with no picture and a picture of no story. A whole `npm run e2e` runs it after the look's
+  (uploaded by `e2e-stories` on a failure). No run writes an approved picture (`UPDATE_SNAPSHOT=none`, and `--update` is refused, exit 2):
+  `npm run stories -- --candidates [<file>.stories.tsx…]`, in the pinned place only, draws each story that differs, or has no picture yet, as a
+  candidate, `test/candidates/<picture>.png` beside the approved one (the `candidate` browser command, `.storybook/candidates.ts`; no Storybook
+  build, the time of a run of the file), to commit with the change. A run compares a story against its candidate where the branch holds one,
+  so CI passes on it. A review approves candidates by name and `node test/e2e/stories/approve.ts <candidate path>…` moves them over the
+  approved pictures, all or nothing (`approvalOf`, proved by `contracts/approve-candidates.contract.ts`): a candidate no review named never
+  reaches an approved picture. `test/approved.test.ts` refuses a story with no picture, and a picture or a candidate of no story. A whole `npm run e2e` runs it after the look's
   tests (`LOOK_RUNS`, `e2e/look.ts`), `--look` never; CI runs it in its `e2e-stories` job, beside `e2e-look`; `npm test` never does. One file:
   `npm run stories -- <file>.stories.tsx`. It runs one story file at a time, each a Chromium page of about a gigabyte, on a machine
   whose memory is shared; one a core under CI (`CI` set); and as many as `STORIES_WORKERS=<n>` asks anywhere, an ask no whole number
@@ -198,7 +203,8 @@ here.
   Nemia's alone is a part of the look, with its stories.
 - `node test/e2e/stories/changed.ts --base main-worktree/HEAD --out <dir>`, from `apps/web`, hands what a change did to the look:
   the approved pictures its own commits added, changed and removed, read from git, and for each changed `before-`, `after-` and
-  `diff-<name>.png` (`<name>` the story's id, `-light` after it for a canary's light picture), and `approved.json`; it draws nothing.
+  `diff-<name>.png` (`<name>` the story's id, `-light` after it for a canary's light picture), the same for each candidate the tree holds (`candidates`
+  in `--list` and `approved.json`), and `approved.json`; it draws no story.
   Before it writes, it removes from `--out` what an earlier pass wrote there (each `before-`, `after-`, `diff-` and `match-*.png`, and
   `approved.json`). A changed part no story reaches (found by its imports, `storiesTouched`, `e2e/stories/touched.ts`, proved by
   `contracts/touched-stories.contract.ts`) is refused, exit 1, named. `--list` prints the stories the change reaches, the bare parts

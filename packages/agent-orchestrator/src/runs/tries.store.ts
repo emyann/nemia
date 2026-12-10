@@ -1,5 +1,5 @@
 /**
- * A run's tries, checks and own figures (`tries`, `checks`, `run_facts`; migration `0009_tries`), the rows that hang from its row as its
+ * A run's tries, checks and own figures (`tries`, `checks`, `run_facts`), the rows that hang from its row as its
  * asks do, written and read inside a transaction of the keyspace (`KeyTxn`). A write of the run's record files a row for each try and
  * check it names that no row holds (`triesFiled`, as `filedDue` decides); a pass's settle fills in the figures (`triesSettled`); the run's
  * forgetting removes them (`triesForgotten`). They carry no revision and publish no key.

@@ -571,11 +571,7 @@ do; the pattern — `doorOf`, `checked`, `fromThrow` and `rootedDoor` in `src/do
 that with no root at all. A default here departs from the rule above on purpose: `RunDoor` is no fact of where a program runs, as the
 place and the root are, and requiring it would have changed the type of every verb and of each of their callers at once. Every
 caller of `src` yields the door: there is no synchronous face, and `test/run-store.test.ts` refuses a read of runs past it with no
-baseline. A store's run files, as a store before the keyspace kept them (`runs/<id>.json`, `runs/<id>.asks/`, `started/<card>.json`),
-are imported by the keyspace's open whenever `runs/` or `started/` moved since the last import (`runsImported`): each run in one
-transaction, a key already held never written over, and every file read moved aside under `<root>/imported/`, never deleted; a claim
-whose run has no record, or one from another card, is moved aside unimported, and a file larger than a record holds stops the import
-whole. A run from a card is created once: the claim is written with the record or neither is, and a second run from the card is refused
+baseline. A store's run files of before the keyspace (`runs/<id>.json`, `runs/<id>.asks/`, `started/<card>.json`) are no longer imported: a keyspace file that the release before the tables never opened is refused `older` at open, naming the release to open it with first. A run from a card is created once: the claim is written with the record or neither is, and a second run from the card is refused
 `Conflict` (`cardStartedTwice`). Forgetting a run (`runs.forget`, `nemia delete runs`) removes the claim that names it. The memory stand-in refuses
 the same off its map. It is the Run door's to hold, not the Card door's: only this door can tell whether a claim's run still has a record.
 
@@ -700,27 +696,30 @@ afresh when the feed's end falls below its cursor. `src/feed/feed.verb.ts` reach
 door alone and the runtime not at all, so it is the one verb that needs no client (`DOORED_ONLY`, `test/boundary.test.ts`); no module spelling of the feed is left.
 
 **The keyspace, and the Proposal door on it.** The orchestrator's store of records is one SQLite file, `<root>/db/state.db`, opened
-through Effect's SQL client (`@effect/sql-sqlite-node`, over `node:sqlite`, no native addon) and laid out as Kine lays it out: one
-table `kine`, every write a new row whose `id` is the store's next revision, superseded rows compacted away every 5 minutes by the
-daemon past the last 1,000 revisions (`packages/agent-orchestrator/src/keyspace/keyspace.store.ts`, `compact.verb.ts`). Each write is
-decided by `keyspaceWrite` (`src/keyspace/keyspace.ts`, proved by `contracts/keyspace.contract.ts`) inside the `BEGIN IMMEDIATE`
-transaction that read its key and the head, so the check and the write are one step; the file is in write-ahead-log mode with
-`synchronous=FULL`. Its table changes by Effect's Migrator, a migration appended to `KEYSPACE_MIGRATIONS`, and a file a newer release
-wrote is refused by the Migrator's loader inside the Migrator's transaction, naming `nemia upgrade`. Proposals are its first kind to
-have a table of its own: the Proposal door (`src/proposal/proposal.store.ts`) holds each as a row of `proposals` (`namespace`,
+through Effect's SQL client (`@effect/sql-sqlite-node`, over `node:sqlite`, no native addon), with a table for each kind of record
+(`packages/agent-orchestrator/src/keyspace/keyspace.store.ts`; `docs/database.md` lists them). Each write is decided by `keyspaceWrite`
+(`src/keyspace/keyspace.ts`, proved by `contracts/keyspace.contract.ts`) inside the `BEGIN IMMEDIATE` transaction that read its row and
+the head, so the check and the write are one step; the file is in write-ahead-log mode with `synchronous=FULL`. Its tables change by
+Effect's Migrator (`KEYSPACE_MIGRATIONS`, `src/keyspace/schema.store.ts`): a baseline, `0013_tables`, holds every table as the last
+release that kept Kine's table (the keyspace's first layout, one table of versioned rows) wrote it, and `0014_kine_dropped` drops that
+table with its pointers and the record of each kind's move, after it carries a run's pointers to its frozen records into `run_frozen`
+and refuses the file, naming the release to open it with first, where a record of a kind that had not yet moved is still in it. A file
+of a migration below the baseline is refused `older` and one a newer release wrote `newer`, each by the Migrator's loader inside the
+Migrator's transaction, naming the command to type; a new migration is appended there, never an edit of one. A file that dropped its
+first table is rebuilt once (`VACUUM`), by the sweep's rule on free space: a quarter of it or more, and at least 10 MiB (`shrinkDue`).
+The Proposal door (`src/proposal/proposal.store.ts`) holds each proposal as a row of `proposals` (`namespace`,
 `name`), its `resourceVersion` the row's revision, a write back refused `Conflict` from a revision it is no longer at; the objects it
 applies and the objects it replaced are Files of its factory, named by columns that are foreign keys to `files`, and its objects'
-rows (`proposal_objects`) carry the lines an applied proposal added and removed, so a list reads rows alone. Beside `kine` the file
-holds one revision counter (`store_revision`: the head and the revision compacted up to, moved by a write of either layout), the
-change log (`changes`, a row for each write of a table, in the write's own transaction, by the shared `tableWrite`
-in `src/keyspace/tables.store.ts`, which decides by `keyspaceWrite`, judges Files by `pointersHold` and leaves SQL's foreign keys
-behind them), and `kind_moves` (the revision each table's kind moved at). Unlike the doors above, it has no synchronous
-layer: its shape's Effects are the keyspace's, its stand-in (`proposalDoorMemory`) the same code over a keyspace in memory, and no
-`doorOf` reaches it. A store's proposal files of before it are imported the first time a process opens its keyspace, then
-moved aside under `<root>/imported/proposals/`, never deleted.
+rows (`proposal_objects`) carry the lines an applied proposal added and removed, so a list reads rows alone. The file holds one
+revision counter (`store_revision`: the head and the revision compacted up to), the change log (`changes`, a row for each write of a
+table, in the write's own transaction, by the shared `tableWrite` in `src/keyspace/tables.store.ts`, which decides by `keyspaceWrite`,
+judges Files by `pointersHold` and leaves SQL's foreign keys behind them). Unlike the doors above, it has no synchronous layer: its
+shape's Effects are the keyspace's, its stand-in (`proposalDoorMemory`) the same code over a keyspace in memory, and no `doorOf`
+reaches it. A store's proposal files of before it were imported by the releases that kept them, then moved aside under
+`<root>/imported/proposals/`, never deleted.
 
-A record stays under 1.5 MiB (`RECORD_CEILING`, etcd's) and names what is larger by a pointer: a write says the keys its record points
-to (`KeyWriteOf.points`), kept beside `kine` in `kine_pointers` (migration `0002_pointers`), current state that a compaction leaves and a
+A record stays under 1.5 MiB (`RECORD_CEILING`, etcd's) and names what is larger by a pointer: a row names the rows it points to by its
+foreign keys (`files`, and `run_frozen` for the frozen records a run points to), which a compaction leaves and a
 watch never reads. Each write's pointers are judged by `pointersHold` (`src/keyspace/keyspace.ts`, proved by the same contract) in its
 own transaction, so a record that points to a key not live is refused `dangling` and the delete of a key a live record points to is
 refused `referenced`. Files are the kind a pointer names: the File door (`src/start/files.store.ts`, its stand-in `fileDoorMemory`) holds
@@ -732,7 +731,7 @@ store's File records of before it are imported once, each hashed, and moved asid
 **Frozen content** is what a run froze — its workflow folder, its carried folder, its dependencies' plugin and each step's rendered agent folder — kept
 once under the digest of what it holds: the bytes at `<root>/frozen/<hex>/` (written beside it and renamed into place, every file read-only) and a row
 of the `frozen` table, key `/registry/frozen/<hex>` (`FrozenDoor`, `src/frozen/frozen.store.ts`). A run's record names each by its digest and every write of it points to those
-keys (`frozenKeysOf`), so two runs of one workflow share one folder per content and the keyspace refuses to delete what a run names. A start and a
+keys (`frozenKeysOf`, rows of `run_frozen`), so two runs of one workflow share one folder per content and the keyspace refuses to delete what a run names. A start and a
 refresh write nothing under `runs/<id>/` but its artifacts, inputs, work and home. Deleting a run leaves its frozen content for the daemon's sweep (`frozenSweep`, `src/frozen/sweep.verb.ts`): it tries to delete the record of each content kept a
 day or more ago, which the keyspace refuses while a run names it (`referenced`), and only a record it deleted has its folder moved aside in the same
 transaction and then removed, so a `keep` of the same content (which checks the folder in its own transaction and stamps `keptAt`) is never left with a record and
@@ -743,10 +742,10 @@ content is kept and its pointers written at once, and its own copies are moved a
 A watch from a revision is served from the keyspace (`Keyspace.since`): each kind the api lists is made of records (`WATCHED_KINDS`,
 `src/list-watch/kind-watch.ts`), an object's `resourceVersion` the highest revision among them and a list's the head it was read at, a
 watch asked after revision R sent the objects whose records moved after R (`objectChange`, proved by `contracts/kind-watch.contract.ts`),
-refused 410 below the compacted revision (and, for a kind that has moved into a table of its own, below the revision it moved at, `kindWatchStart`, proved by `contracts/kind-watch-start.contract.ts`) and 400 above the head. A kind in a table is watched from the change log, merged by revision with Kine's rows of the kinds still there, in one transaction (`Keyspace.sinceKind`). A definition stays a file and has a row in the definition index
+refused 410 below the compacted revision and 400 above the head. A kind is watched from the change log, in one transaction (`Keyspace.sinceKind`). A definition stays a file and has a row in the definition index
 (the `definitions` table, named `<scope>/<kind>/<name>`, `src/definition-index/`), which the daemon's sweep writes only where the file's digest
 moved (`recordDue`, `contracts/observed.contract.ts`). Compaction keeps the last 5 minutes at least: each sweep's head and time are rows
-of `sweeps` (migration `0003_sweeps`, renamed by `0004_tables`), and a compaction reaches the head of the latest sweep at least 5 minutes old (`compactTo`); it deletes the change log up to that revision and records it in `store_revision`.
+of `sweeps` (a table of the baseline), and a compaction reaches the head of the latest sweep at least 5 minutes old (`compactTo`); it deletes the change log up to that revision and records it in `store_revision`.
 
 The other kinds of record followed it into the keyspace: subscriptions and their deliveries,
 session and standing tokens (`session_tokens`, `standing_tokens`, plain rows; a standing token's name checked and
@@ -755,7 +754,7 @@ keyspace (`<kind>Records`), its memory stand-in the same code over a keyspace in
 imported by one decision (`src/keyspace/import.store.ts`, an `ImportKind` per kind: its folders, and for each file its key, where it is
 moved aside and how its text reads), each file the first time a process opens the keyspace after it, moved under `<root>/imported/` and
 never deleted; a file that does not read is left where it was. The keyspace is its owner's alone: `db/` is 0700 and `state.db` 0600. A
-run's markers are imported by their own kind (`RUN_MARK_FILES`); the factory's record stays files until a card of its own moves it.
+run's markers are rows of its own tables; the factory's record stays files until a card of its own moves it.
 
 **The Task door.** A task's journal is read and written through the runtime's `Journal` (`packages/agent-runtime/src/core/engine/journal.ts`),
 which is the Task door: every store reaches the engine through `Journal.layer`, so the door holds a hand-written store as it holds the
@@ -776,7 +775,7 @@ it: the working set (`src/tick/working-set.verb.ts`), the runs not finished with
 that is over leaves it once nothing more is owed (`leavesWorkingSet`, `src/tick/working-set.verb.ts`, proved by `contracts/working-set.contract.ts`: it has ended, its status is written as finished, its worktrees are settled and its feed has said its last words), and it returns by a write that names it. A start reads the rows of the runs not finished and no other. The set is rebuilt from those rows on a restart, so it never decides what a full read would not; `WF_VERIFY_REST` judges every answer from it in full as well. Beside it, the pass's `standing` keeps what it last read of each result branch against
 its run's `baseRef`, keyed by two commit ids — the commit judged and the `baseRef` — so a fact that never goes stale; the place believes it
 only while the branch's commit is still the one judged, and a restart asks every `baseRef` once (`StandingMemo` in
-`src/standing/standing.verb.ts`). The stats keep theirs in the keyspace, not in a process: each try a run files has a row in `tries` (and each check one in `checks`), made by the write of the run's record and filled in with its figures by the first pass that reads its task settled (`src/stats/try-rows.verb.ts`, the only time its journals are read for the stats), and each run that is over has a row in `run_facts`; the stats read only these rows, and a new figure is a migration of the tables (`0009_tries`), since a settled task takes no event, and the api holds one memo more: the informer (*Who owns what*, `Informer` in `src/rest/informer.verb.ts`), each run's judgement while
+`src/standing/standing.verb.ts`). The stats keep theirs in the keyspace, not in a process: each try a run files has a row in `tries` (and each check one in `checks`), made by the write of the run's record and filled in with its figures by the first pass that reads its task settled (`src/stats/try-rows.verb.ts`, the only time its journals are read for the stats), and each run that is over has a row in `run_facts`; the stats read only these rows, and a new figure is a migration of the tables, since a settled task takes no event, and the api holds one memo more: the informer (*Who owns what*, `Informer` in `src/rest/informer.verb.ts`), each run's judgement while
 its record, its files in the store, its tasks on the feed and its branches' tips stand — a run at rest across passes, a moving run
 within the pass that judged it — read by the run object, its sub-resources and the list's `runs` entry through `runsSummarized` in
 `src/summary/summary.verb.ts`, every memo brought up to the feed by `src/rest/rest.verb.ts`. The `runs open`

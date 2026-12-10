@@ -3,8 +3,9 @@
  * write, `tableWrite`, inside the transaction of the keyspace (`keyspace.store.ts`) on the same client, so one revision counter
  * (`store_revision`) serves both layouts. A write is decided by `keyspaceWrite` against the row's revision (a table keeps no tombstone: a
  * deleted row reads as none), its pointers by `pointersHold` (SQL foreign keys to `files` stand behind it), and it adds one row to the
- * change log (`changes`) that a watch of the kind replays. Rows are keyed by (`namespace`, `name`); a cluster-scoped row has the empty
- * namespace. The keyspace imports nothing of a kind: the doors own what a row's columns say.
+ * change log (`changes`) that a watch of the kind replays, with the row's `doc` as the write found it (`was`). Rows are keyed by
+ * (`namespace`, `name`); a cluster-scoped row has the empty namespace. The keyspace imports nothing of a kind: the doors own what a
+ * row's columns say.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -12,6 +13,7 @@ import {
   keyspaceWrite,
   isDocTable,
   pastPrefix,
+  ROW_TABLES,
   pointersHold,
   tableKeyOf,
   tableRowOf,
@@ -74,7 +76,7 @@ const filesAbsent = (namespace: string, names: readonly string[]) =>
 
 /**
  * The rows that name the row `name` of `namespace` of `table`: Kine's records pointing to its key, and for a File the `proposals`
- * rows that name it by their columns.
+ * rows that name it by their columns and the cards by `card_files`.
  */
 const referrersOf = (table: TableName, namespace: string, name: string) =>
   Effect.gen(function* () {
@@ -86,7 +88,16 @@ const referrersOf = (table: TableName, namespace: string, name: string) =>
         : [];
     const pointers = yield* sql<{ readonly name: string }>`SELECT name FROM kine_pointers
       WHERE target = ${tableKeyOf(table, namespace, name)} ORDER BY name`;
-    return [...proposals.map((row) => tableKeyOf('proposals', namespace, row.name)), ...pointers.map((row) => row.name)];
+    const cards =
+      table === 'files'
+        ? yield* sql<{ readonly card: string }>`SELECT card FROM card_files
+      WHERE namespace = ${namespace} AND file = ${name} ORDER BY card`
+        : [];
+    return [
+      ...proposals.map((row) => tableKeyOf('proposals', namespace, row.name)),
+      ...cards.map((row) => tableKeyOf('cards', '', row.card)),
+      ...pointers.map((row) => row.name),
+    ];
   });
 
 /**
@@ -100,8 +111,8 @@ const referrersOf = (table: TableName, namespace: string, name: string) =>
 export const tableWrite = (table: TableName, write: TableWriteOf, ceiling: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const rows = yield* sql.unsafe<{ revision: number; created_revision: number }>(
-      `SELECT revision, created_revision FROM ${table} WHERE namespace = ? AND name = ?`,
+    const rows = yield* sql.unsafe<{ revision: number; created_revision: number; doc: string }>(
+      `SELECT revision, created_revision, doc FROM ${table} WHERE namespace = ? AND name = ?`,
       [write.namespace, write.name],
     );
     const row = rows[0];
@@ -142,8 +153,8 @@ export const tableWrite = (table: TableName, write: TableWriteOf, ceiling: numbe
         write.name,
       ]);
     else yield* sql.unsafe(`DELETE FROM ${table} WHERE namespace = ? AND name = ?`, [write.namespace, write.name]);
-    yield* sql`INSERT INTO changes (revision, kind, namespace, name, created_revision, deleted)
-      VALUES (${w.revision}, ${table}, ${write.namespace}, ${write.name}, ${w.createRevision}, ${w.deleted ? 1 : 0})`;
+    yield* sql`INSERT INTO changes (revision, kind, namespace, name, created_revision, deleted, was)
+      VALUES (${w.revision}, ${table}, ${write.namespace}, ${write.name}, ${w.createRevision}, ${w.deleted ? 1 : 0}, ${write.verb === 'create' ? null : (row?.doc ?? null)})`;
     yield* sql`UPDATE store_revision SET head = ${w.revision}`;
     return { namespace: write.namespace, name: write.name, revision: w.revision, createRevision: w.createRevision } satisfies TableRowAt;
   });
@@ -374,4 +385,103 @@ export const TRIES_MIGRATION = Effect.gen(function* () {
 	PRIMARY KEY (run)
 )`;
   yield* sql`CREATE INDEX run_facts_workflow_index ON run_facts (factory, workflow, created_at)`;
+});
+
+/**
+ * The part of migration `0010_cards` that copies the latest live Kine row of each key under the prefixes of cards, tries, subscriptions,
+ * deliveries, catalogs and audit entries into their tables, then deletes those rows and the cards' pointers: values are copied as they are,
+ * and only JSON fields are extracted.
+ */
+const kindsMoved = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const moved = [
+    ['cards', '/registry/cards/', ', filed_at', ", COALESCE(json_extract(kv.value, '$.filedAt'), '')"],
+    ['card_tries', '/registry/cardtries/', '', ''],
+    ['subscriptions', '/registry/subscriptions/', '', ''],
+    ['deliveries', '/registry/deliveries/', '', ''],
+    ['catalogs', '/registry/catalogs/', '', ''],
+  ] as const;
+  for (const [table, prefix, columns, values] of moved) {
+    const past = `${prefix.slice(0, -1)}0`;
+    yield* sql.unsafe(
+      `INSERT INTO ${table} (namespace, name, revision, created_revision${columns}, doc)
+    SELECT '', substr(kv.name, ${prefix.length + 1}), kv.id, kv.create_revision${values}, CAST(kv.value AS TEXT)
+    FROM kine AS kv
+    JOIN (SELECT MAX(mkv.id) AS id FROM kine AS mkv WHERE mkv.name >= ? AND mkv.name < ? GROUP BY mkv.name) AS maxkv
+    ON maxkv.id = kv.id
+    WHERE kv.deleted = 0`,
+      [prefix, past],
+    );
+  }
+  yield* sql`INSERT INTO card_files (card_namespace, card, namespace, file)
+    SELECT '', substr(kp.name, 17), substr(kp.target, 17, instr(substr(kp.target, 17), '/') - 1), substr(kp.target, 17 + instr(substr(kp.target, 17), '/'))
+    FROM kine_pointers AS kp
+    WHERE kp.name >= '/registry/cards/' AND kp.name < '/registry/cards0' AND kp.target >= '/registry/files/' AND kp.target < '/registry/files0'
+      AND EXISTS (SELECT 1 FROM cards AS c WHERE c.namespace = '' AND c.name = substr(kp.name, 17))
+      AND EXISTS (SELECT 1 FROM files AS f WHERE f.namespace = substr(kp.target, 17, instr(substr(kp.target, 17), '/') - 1)
+        AND f.name = substr(kp.target, 17 + instr(substr(kp.target, 17), '/')))`;
+  yield* sql`INSERT INTO audit_events (day, received_at, audit_id, username, doc)
+    SELECT substr(json_extract(kv.value, '$.requestReceivedTimestamp'), 1, 10), json_extract(kv.value, '$.requestReceivedTimestamp'),
+      json_extract(kv.value, '$.auditID'), COALESCE(json_extract(kv.value, '$.user.username'), ''), CAST(kv.value AS TEXT)
+    FROM kine AS kv
+    JOIN (SELECT MAX(mkv.id) AS id FROM kine AS mkv WHERE mkv.name >= '/registry/auditevents/' AND mkv.name < '/registry/auditevents0' GROUP BY mkv.name) AS maxkv
+    ON maxkv.id = kv.id
+    WHERE kv.deleted = 0 AND json_extract(kv.value, '$.requestReceivedTimestamp') IS NOT NULL AND json_extract(kv.value, '$.auditID') IS NOT NULL`;
+  yield* sql`DELETE FROM kine_pointers WHERE name >= '/registry/cards/' AND name < '/registry/cards0'`;
+  for (const prefix of ['cards', 'cardtries', 'subscriptions', 'deliveries', 'catalogs', 'auditevents'])
+    yield* sql.unsafe('DELETE FROM kine WHERE name >= ? AND name < ?', [`/registry/${prefix}/`, `/registry/${prefix}0`]);
+});
+
+/**
+ * The migration `0010_cards`: the tables of the inbox's cards, their tries and Files, subscriptions and their deliveries, catalogs and the
+ * record of the api's writes, each filled from Kine's rows (`kindsMoved`), and each kind recorded as moved at the store's head; the change
+ * log keeps the doc a write found (`was`).
+ */
+export const CARDS_MIGRATION = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`ALTER TABLE changes ADD COLUMN was TEXT`;
+  yield* sql`CREATE TABLE cards
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	filed_at TEXT NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`;
+  for (const table of ['card_tries', 'subscriptions', 'deliveries', 'catalogs'])
+    yield* sql.unsafe(`CREATE TABLE ${table}
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`);
+  yield* sql`CREATE TABLE card_files
+(
+	card_namespace TEXT NOT NULL DEFAULT '',
+	card TEXT NOT NULL,
+	namespace TEXT NOT NULL,
+	file TEXT NOT NULL,
+	PRIMARY KEY (card_namespace, card, namespace, file),
+	FOREIGN KEY (card_namespace, card) REFERENCES cards (namespace, name) ON DELETE CASCADE,
+	FOREIGN KEY (namespace, file) REFERENCES files (namespace, name)
+)`;
+  yield* sql`CREATE INDEX card_files_file_index ON card_files (namespace, file)`;
+  yield* sql`CREATE TABLE audit_events
+(
+	day TEXT NOT NULL,
+	received_at TEXT NOT NULL,
+	audit_id TEXT NOT NULL,
+	username TEXT NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (received_at, audit_id)
+)`;
+  yield* sql`CREATE INDEX audit_events_day_index ON audit_events (day)`;
+  yield* sql`CREATE INDEX audit_events_username_index ON audit_events (username, day)`;
+  yield* kindsMoved;
+  for (const table of ROW_TABLES) yield* sql`INSERT INTO kind_moves (kind, revision) VALUES (${table}, (SELECT head FROM store_revision))`;
 });

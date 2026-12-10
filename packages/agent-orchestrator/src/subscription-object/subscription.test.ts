@@ -8,8 +8,8 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect, Exit, Schema } from 'effect';
 import { Subscription, SubscriptionList } from 'objects';
-import { SubscriptionDoor, deliveryKey, subscriptionDoorAt } from '../subscription/subscription.store.ts';
-import { plantRecord } from '../../testing.ts';
+import { SubscriptionDoor, subscriptionDoorAt } from '../subscription/subscription.store.ts';
+import { plantRow } from '../../testing.ts';
 import { subscriptionDoorMemory } from '../subscription/memory.store.ts';
 import { SubscriptionName } from '../feed/feed.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -110,7 +110,7 @@ test('at a store, a delivery that does not read says why in status.error, and th
   const root = scratch('subscription-object-');
   const program = Effect.gen(function* () {
     yield* planting({ subscriptions: { mill: aSubscription('nemia-1') } }, Effect.void);
-    plantRecord(root, deliveryKey('mill'), 'not json\n');
+    plantRow(root, 'deliveries', 'mill', 'not json\n');
     return yield* subscriptionObject('mill');
   });
   const one = ok(Effect.runSyncExit(program.pipe(Effect.provide(subscriptionDoorAt(root)), Effect.provideService(StoreRoot, root))));

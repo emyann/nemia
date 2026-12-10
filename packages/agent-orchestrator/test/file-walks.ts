@@ -12,7 +12,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { FILE_KEPT_FOR, type FileObject } from 'objects';
 import type { Keyspace } from '../src/keyspace/keyspace.store.ts';
-import { fileKey, filesDir, type FileDoorShape } from '../src/start/files.store.ts';
+import { filesDir, type FileDoorShape } from '../src/start/files.store.ts';
 import type { AsyncDoorWalk, DoorSide } from './door-walks.ts';
 import { acted, settled } from './door-walks.ts';
 
@@ -20,6 +20,37 @@ import { acted, settled } from './door-walks.ts';
 export type FileSide = DoorSide<FileDoorShape> & { readonly keyspace: () => Promise<Keyspace> };
 
 type Walk = Omit<AsyncDoorWalk<FileDoorShape>, 'walk'> & { readonly walk: (side: FileSide) => Promise<unknown> };
+
+/**
+ * A card named `name` in the empty namespace made, its `card_files` row naming the File `file` of `namespace`: what the Card door writes
+ * of a card whose text names a File.
+ * @param ks The keyspace the card is made in.
+ * @param name The card's name.
+ * @param namespace The File's namespace.
+ * @param file The File's id.
+ */
+const cardNaming = (ks: Keyspace, name: string, namespace: string, file: string) =>
+  Effect.runPromise(
+    ks.within((tx) =>
+      Effect.gen(function* () {
+        yield* tx.put('cards', { verb: 'create', namespace: '', name, expected: null, columns: { filed_at: '', doc: '{}' }, files: [] });
+        yield* tx.rows.run('INSERT INTO card_files (card_namespace, card, namespace, file) VALUES (?, ?, ?, ?)', [
+          '',
+          name,
+          namespace,
+          file,
+        ]);
+      }),
+    ),
+  );
+
+/**
+ * The card `name` deleted.
+ * @param ks The keyspace the card is in.
+ * @param name The card's name.
+ */
+const cardDropped = (ks: Keyspace, name: string) =>
+  Effect.runPromise(ks.within((tx) => tx.put('cards', { verb: 'delete', namespace: '', name, expected: null, columns: {}, files: [] })));
 
 /** The time the walks run at. */
 export const NOW = Date.parse('2026-11-16T00:00:00.000Z');
@@ -183,13 +214,11 @@ export const FILE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: [undefined, []],
     },
     {
-      name: 'REFUSED Conflict: a File a live record points to, kept with its bytes',
+      name: 'REFUSED Conflict: a File a live card names, kept with its bytes',
       walk: async ({ door, keyspace }) => {
         const file = await uploaded(door, 'acme');
         const ks = await keyspace();
-        await Effect.runPromise(
-          ks.write('/registry/cards/acme/one', { verb: 'create', expected: null, value: '{}', points: [fileKey('acme', file.id)] }),
-        );
+        await cardNaming(ks, 'one', 'acme', file.id);
         return [await acted(door.files.drop('acme', file.id)), seen(await settled(door.files.read('acme', file.id)))?.bytes];
       },
       says: [{ refused: 'Conflict' }, true],
@@ -229,15 +258,14 @@ export const FILE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: [[], true, true],
     },
     {
-      name: 'a File past its day a live record points to is kept, and let go of once that record is gone',
+      name: 'a File past its day a live card names is kept, and let go of once that record is gone',
       walk: async ({ door, keyspace }) => {
         const file = await uploaded(door, 'acme', OLD);
         const ks = await keyspace();
-        const card = '/registry/cards/acme/one';
-        await Effect.runPromise(ks.write(card, { verb: 'create', expected: null, value: '{}', points: [fileKey('acme', file.id)] }));
+        await cardNaming(ks, 'one', 'acme', file.id);
         const first = await settled(door.files.pruned(NOW));
         const kept = seen(await settled(door.files.read('acme', file.id)))?.bytes;
-        await Effect.runPromise(ks.write(card, { verb: 'delete', expected: null, value: '' }));
+        await cardDropped(ks, 'one');
         const second = await settled(door.files.pruned(NOW));
         return [first, kept, second.length, await settled(door.files.read('acme', file.id))];
       },

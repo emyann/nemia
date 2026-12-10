@@ -1,7 +1,7 @@
 /**
  * The subscription controller (the deliverer): it owns the Subscriptions. Each beat it reads them again (`subscriptionsOnce`, in
  * `subscription/deliver.verb.ts`), stops a gone one and starts a new or changed one, each delivered by a fiber of its own; it writes each
- * one's delivery cursor (its status) and the words said to its task. It wakes on a write of `/registry/subscriptions/`, and its backstop is
+ * one's delivery cursor (its status) and the words said to its task. It wakes on a write of the `subscriptions` table, and its backstop is
  * `DELIVER_DEFAULTS.every`, 5 seconds.
  *
  * A verb: it reaches the runtime through the client, by the deliverers it starts; run by `up` (`daemon/up.verb.ts`).

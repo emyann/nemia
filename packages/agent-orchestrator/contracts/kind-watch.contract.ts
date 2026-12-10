@@ -1,6 +1,6 @@
 /**
  * What a watch from a revision sends of one object (agent-orchestrator, src/list-watch/kind-watch.ts, `objectChange`): a kind's object
- * is composed of records of the keyspace — its own record (a card's `/registry/cards/<name>`, a run's `/registry/runs/<id>`, a
+ * is composed of records of the keyspace — its own record (a card's row of `cards`, a run's `/registry/runs/<id>`, a
  * definition's index record) and those beside it that it reads (a run's markers, asks and observed status) — and the watch, asked to
  * start after revision `after`, is handed the rows written since (`Keyspace.since`), grouped by the object each key names
  * (`WATCHED_KINDS`). Of each object it is handed the latest row of its own record among them, or none where only records beside it moved,

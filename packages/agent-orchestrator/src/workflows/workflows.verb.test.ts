@@ -5,7 +5,7 @@
  * and one step of a folder, or none, with the names of those it has. On a store of its own at `ROOT`,
  * given as `ENV`.
  */
-import { dropFactory, cardKey, dropRecord, keepSteps, plantFactory, runsNow } from '../../testing.ts';
+import { dropFactory, keepSteps, plantFactory, runsNow, dropCard } from '../../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -334,7 +334,7 @@ test('REFUSED: a card queued on the folder, freed by the commands its refusal na
   cardOn('idle-idea', idle, false);
   await remove(idle);
   assert.equal(fs.existsSync(idle), false);
-  for (const name of ['queued-idea', 'idle-idea']) dropRecord(ROOT, cardKey(name));
+  for (const name of ['queued-idea', 'idle-idea']) dropCard(ROOT, name);
 });
 
 test('REFUSED: a factory offering the name with nothing else to give under it, and neither one whose repository has the workflow nor one offering another name does', async () => {

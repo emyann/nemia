@@ -1,7 +1,7 @@
 /**
  * A feed line as an `Event` (from `objects`): the namespace it is served in (`eventNamespace`) and the reason it is served under
- * (`eventReason`), both proved by contracts/event.contract.ts, and the object itself (`eventOf`), named by the byte its line starts at
- * and versioned by the cursor just after it. A line read off the door is already upgraded to v1's fields (`upgraded`), so a v0 line and
+ * (`eventReason`), both proved by contracts/event.contract.ts, and the object itself (`eventOf`), named and versioned by
+ * the cursor of its row in the feed (`feedCursorText`). A line read off the door is already upgraded to v1's fields (`upgraded`), so a v0 line and
  * its v1 form come to one Event. A field the line holds that is no word of the Event's Schema — a newer writer's — is served as the
  * feed's table says of the served reason, or left out where the Schema lets it be. Pure.
  */
@@ -18,6 +18,7 @@ import {
 } from 'objects';
 import type { EventNamespace, EventReason } from '../../contracts/event.contract.ts';
 import { isFactoryLine, isRunLine, isStoreLine, messageOf, REASON_CODES, sourceOf, typeOf, type FeedLine } from '../feed/index.ts';
+import { feedCursorText } from '../feed/cursor.ts';
 
 /**
  * The namespace an event is in: the factory its line names, `default` for a run's or a step's that names none, else none.
@@ -70,21 +71,14 @@ const labelsOf = (line: FeedLine) => {
   return Object.keys(out).length > 0 ? out : undefined;
 };
 
-/**
- * An event's `resourceVersion`: a position, not a digest — the byte of the feed just after its line, where a read from it goes on, which
- * only grows as the feed is written.
- * @param end The byte of the feed just after the event's line.
- */
-const feedPosition = (end: number) => String(end);
 
 /**
- * The line `line`, which starts at byte `start` of the feed and ends just before `end`, as an Event: who acted (`actor`) carried where the
- * line says, a person's act's.
+ * The line `line`, the row `id` of the feed, as an Event: who acted (`actor`) carried where the line says, a person's act's. Its name and
+ * its `resourceVersion` are the cursor of its row (`feedCursorText`).
  * @param line The feed's line.
- * @param start The byte of the feed the line starts at.
- * @param end The byte of the feed just after the line.
+ * @param id The id of the feed's row the line is.
  */
-export const eventOf = (line: FeedLine, start: number, end: number) => {
+export const eventOf = (line: FeedLine, id: number) => {
   const labels = labelsOf(line);
   const kind = kindOf(line);
   const namespace = eventNamespace(kind, labels?.factory);
@@ -94,11 +88,11 @@ export const eventOf = (line: FeedLine, start: number, end: number) => {
     apiVersion: API_VERSION,
     kind: 'Event',
     metadata: {
-      name: String(start),
+      name: feedCursorText(id),
       ...(namespace !== undefined ? { namespace } : {}),
       ...(labels !== undefined ? { labels } : {}),
       creationTimestamp: line.at,
-      resourceVersion: feedPosition(end),
+      resourceVersion: feedCursorText(id),
     },
     involved: { kind, name: nameOf(line) },
     reason,

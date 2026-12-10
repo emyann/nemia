@@ -340,11 +340,10 @@ export type FeedFold = { said: Map<string, FeedSaid>; shots: Map<string, number>
 export const freshFold = () => ({ said: new Map(), shots: new Map() }) satisfies FeedFold;
 
 /**
- * A process's fold of the feed, as far as it has read it: the byte it read to (`cursor`), and the generation of the feed it read
- * (`generation`, the Feed door's end: the file's inode), so a feed replaced or truncated under it is read again from the start instead of
- * compared against a fold of another file.
+ * A process's fold of the feed, as far as it has read it: the id of the row it read to (`cursor`). A memo whose cursor is past the feed's
+ * end is of another feed, and is read again from the start (`feedPass`).
  */
-export type FeedMemo = { cursor: number; generation?: number; fold: FeedFold };
+export type FeedMemo = { cursor: number; fold: FeedFold };
 
 /** A fold of nothing: what a process that has read no feed starts from. */
 export const freshMemo = () => ({ cursor: 0, fold: freshFold() }) satisfies FeedMemo as FeedMemo;

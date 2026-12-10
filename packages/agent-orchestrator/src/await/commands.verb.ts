@@ -5,6 +5,8 @@ import { checked, type Served } from '../command/entry.verb.ts';
 import type { Args } from '../command/command.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { parseSelectors, selectorsRefusal } from '../watch/selector.ts';
+import { FeedDoor } from '../feed/feed.store.ts';
+import { feedCursorRead } from '../feed/cursor.ts';
 import { waitForBound } from './await.ts';
 import { waitFeed, type WaitAnswer } from './await.verb.ts';
 
@@ -14,9 +16,9 @@ const WAIT_USAGE = '[-l <selector>]... [--from <cursor>] [--for <duration>]';
 /** The command line `nemia wait`'s refusals end on. */
 const WAIT_FORM = `nemia wait ${WAIT_USAGE}`;
 
-/** The refusal of a `--from` given no cursor, or one that is no whole number. */
+/** The refusal of a `--from` that is no cursor. */
 const FROM_TAKES =
-  'nemia wait --from takes a cursor, a whole number of bytes — 0, or the cursor a wait or nemia watch printed — or none for the ' +
+  'nemia wait --from takes a cursor a wait or nemia watch printed, as it printed it, or none for the ' +
   `feed's end: ${WAIT_FORM}`;
 
 /**
@@ -43,15 +45,11 @@ const textOf = (args: Args | WaitInput, key: 'from' | 'for') => {
 };
 
 /**
- * Why `nemia wait`'s arguments are refused before the feed is read, or null: a selector the grammar refuses (`selectorsRefusal`), a cursor
- * that is no whole number, a `--for` out of its form or refused by `waitBound` (`waitForBound`). A cursor inside a line, or past the feed's
- * end, is the feed's to refuse, as it reads (`followFeed`).
+ * Why `nemia wait`'s arguments are refused before the feed is read, or null: a selector the grammar refuses (`selectorsRefusal`), a `--for` out of its form or refused by `waitBound` (`waitForBound`). A cursor is judged against the feed's end, as the handler reads it.
  */
 function waitArgsRefusal(args: Args | WaitInput) {
   const selectors = selectorsRefusal(selectorsOf(args));
   if (selectors !== undefined) return selectors;
-  const from = textOf(args, 'from');
-  if (from !== undefined && !/^\d+$/.test(from)) return FROM_TAKES;
   const bound = waitForBound(textOf(args, 'for'));
   return 'refusal' in bound ? `${bound.refusal} — ${WAIT_FORM}` : null;
 }
@@ -68,7 +66,12 @@ export const WAIT: Served<WaitAnswer, WaitInput> = {
     yield* checked(waitArgsRefusal(input));
     const bound = waitForBound(input.for);
     if ('refusal' in bound) return yield* Effect.fail(new Invalid({ message: bound.refusal }));
-    const from = input.from === undefined ? undefined : Number(input.from);
-    return yield* waitFeed({ selectors: parseSelectors(selectorsOf(input)), ms: bound.ms, ...(from === undefined ? {} : { from }) });
+    const selectors = parseSelectors(selectorsOf(input));
+    if (input.from === undefined) return yield* waitFeed({ selectors, ms: bound.ms });
+    const end = yield* (yield* FeedDoor).lines.end();
+    const at = feedCursorRead(input.from, end);
+    if (at.kind === 'refused') return yield* Effect.fail(new Invalid({ message: FROM_TAKES }));
+    if (at.kind === 'expired') return { ended: 'expired', lines: [], cursor: at.end } satisfies WaitAnswer;
+    return yield* waitFeed({ selectors, ms: bound.ms, from: at.id });
   }),
 };

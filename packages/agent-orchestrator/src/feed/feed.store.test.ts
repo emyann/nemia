@@ -1,102 +1,96 @@
 /**
- * The Feed door's files layer: the door's walks (`test/feed-walks.ts`) on a fresh scratch store each, and what only the files can be
- * asked — the generation of a feed cut and put back, the fold a pass keeps read afresh after a cut (`feedPass`), the default door's
- * root — and the debt of
- * the module spellings `src` still calls (`test/feed-door.baseline.ts`). The partial-line and malformed-line reads are `feed.test.ts`'s.
+ * The Feed door over the store's table: the door's walks (`test/feed-walks.ts`) on a fresh scratch store each, and what only the store can
+ * be asked — the import of the feed file of before (`feedImported`), the fold a pass keeps read afresh where its cursor is past the end
+ * (`feedPass`), and the default door's root. The malformed-line reads are `feed.test.ts`'s.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { debtBreaks, seamUses, sourcesUnder, type DebtBreak } from 'test-kit/debt';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { act, done, doorFrom, walksOn } from '../../test/door-walks.ts';
 import { FEED_WALKS } from '../../test/feed-walks.ts';
-import { FeedDoor, feedDoorFiles, feedPass } from './feed.store.ts';
+import { FeedDoor, feedDoorAt, feedPass } from './feed.store.ts';
 import { freshMemo } from './feed.ts';
 import { StoreRoot } from '../config/root.store.ts';
-
-const PKG = path.join(import.meta.dirname, '..', '..');
+import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 
 for (const [name, body] of walksOn(FEED_WALKS, () => {
   const root = scratch('wf-feed-door-');
-  return { door: doorFrom(FeedDoor, feedDoorFiles(root)), root, layer: 'files' };
+  return { door: doorFrom(FeedDoor, feedDoorAt(root)), root, layer: 'store' };
 }))
   test(name, body);
 
-/** A fresh store, its Feed door over the files, and its feed. */
+/** A fresh store, its Feed door, and the feed file of before the table. */
 const store = () => {
   const root = scratch('wf-feed-door-');
-  return { root, door: doorFrom(FeedDoor, feedDoorFiles(root)), feed: path.join(root, 'feed.jsonl') };
+  return { root, door: doorFrom(FeedDoor, feedDoorAt(root)), file: path.join(root, 'feed.jsonl') };
 };
 const aLine = (word: string) => ({ at: '2026-11-01T00:00:00.000Z', run: 'r-1', word });
+const text = (...lines: unknown[]) => lines.map((l) => `${JSON.stringify(l)}\n`).join('');
 
-test("a feed cut and put back is another generation: the end's generation is the file's inode, and changes with it", () => {
-  const { door, feed } = store();
-  done(door.lines.append([aLine('running')]));
-  const first = done(door.lines.end());
-  assert.equal(first?.generation, fs.statSync(feed).ino);
-  fs.renameSync(feed, `${feed}.old`);
-  fs.writeFileSync(feed, `${JSON.stringify(aLine('running'))}\n`);
-  const cut = done(door.lines.end());
-  assert.notEqual(cut?.generation, first?.generation, 'a file put in its place is a feed the fold has not read');
-  assert.equal(cut?.cursor, first?.cursor, 'though it is as long');
+/** The rows `feed_imports` holds in a store. */
+const imports = (root: string) =>
+  act(Effect.flatMap(keyspaceAt(keyspaceFile(root)), (k) => k.rows.all<{ lines: number; skipped: number }>('SELECT lines, skipped FROM feed_imports')));
+
+test('the file of before the table is imported at the first call: each line in order as a row, a torn line skipped, and the file deleted', () => {
+  const { root, door, file } = store();
+  fs.writeFileSync(file, `${text(aLine('one'), aLine('two'), aLine('three'))}{"at": "torn`);
+  const read = done(door.lines.read(0));
+  assert.deepEqual(read.lines.map((l) => l.word), ['one', 'two', 'three']);
+  assert.deepEqual(read.ids, [1, 2, 3]);
+  assert.equal(fs.existsSync(file), false);
+  assert.deepEqual(imports(root).map((r) => ({ lines: r.lines, skipped: r.skipped })), [{ lines: 3, skipped: 1 }]);
 });
 
-test('a fold kept across passes is read again from the start when the feed is cut under it, and says every word again', () => {
-  const { door, feed } = store();
+test('the same file put back imports nothing and is deleted again', () => {
+  const { door, file } = store();
+  const bytes = text(aLine('one'), aLine('two'));
+  fs.writeFileSync(file, bytes);
+  assert.equal(done(door.lines.end()), 2);
+  fs.writeFileSync(file, bytes);
+  assert.equal(done(door.lines.end()), 2);
+  assert.equal(fs.existsSync(file), false);
+});
+
+test('a file whose digest was recorded and which is still there, a crash after the commit, is deleted with no rows added', () => {
+  const { root, door, file } = store();
+  const bytes = text(aLine('one'));
+  fs.writeFileSync(file, bytes);
+  done(door.lines.end());
+  fs.writeFileSync(file, bytes);
+  assert.equal(done(door.lines.read(0)).lines.length, 1);
+  assert.equal(fs.existsSync(file), false);
+  assert.equal(imports(root).length, 1);
+});
+
+test('a different file dropped later is appended after the rows already there', () => {
+  const { door, file } = store();
+  fs.writeFileSync(file, text(aLine('one')));
+  done(door.lines.end());
+  fs.writeFileSync(file, text(aLine('two')));
+  const read = done(door.lines.read(0));
+  assert.deepEqual(read.lines.map((l) => l.word), ['one', 'two']);
+  assert.deepEqual(read.ids, [1, 2]);
+});
+
+test('a fold kept across passes is read again from the start where its cursor is past the end, and says no word the feed holds again', () => {
+  const { door } = store();
   const memo = freshMemo();
   const now = new Map([['r-1', { run: { word: 'running' }, steps: [] }]]);
   const pass = () => done(feedPass(door, memo, now, { at: '2026-11-01T00:00:00.000Z' })).lines.map((l) => l.word);
   assert.deepEqual(pass(), ['running']);
   assert.deepEqual(pass(), [], 'a word the feed holds is not said again');
-  const said = fs.readFileSync(feed);
-  fs.writeFileSync(`${feed}.new`, Buffer.alloc(said.length, 0x0a));
-  fs.renameSync(`${feed}.new`, feed);
-  assert.deepEqual(pass(), ['running'], 'another file as long as the one it read is another generation: the fold starts afresh');
-  assert.deepEqual(pass(), []);
-  fs.truncateSync(feed, 3);
-  assert.deepEqual(pass(), ['running'], 'a cursor the feed refuses starts it afresh too');
+  memo.cursor = 500;
+  assert.deepEqual(pass(), [], 'a memo past the end is of another feed: the fold starts afresh, and finds the word in the feed');
+  assert.equal(memo.cursor, 1, 'its cursor is back at the feed\'s end');
 });
 
 test('the default door reads the feed at the store root the program is given, and refuses Invalid where it was given none', () => {
   const { root, door } = store();
   done(door.lines.append([aLine('running')]));
-  const end = Effect.gen(function* () {
-    return (yield* (yield* FeedDoor).lines.end())?.cursor;
-  });
-  assert.equal(act(Effect.provideService(end, StoreRoot, root)), Buffer.byteLength(`${JSON.stringify(aLine('running'))}\n`));
+  const end = Effect.flatMap(FeedDoor, (d) => d.lines.end());
+  assert.equal(act(Effect.provideService(end, StoreRoot, root)), 1);
   assert.deepEqual(act(end), { refused: 'Invalid' });
-});
-
-/** The feed's module spellings that `src`'s code still calls rather than yielding the door. */
-const SEAM = ['watchFeed', 'recordFeed', 'recordDaemonLine', 'readFeed', 'readFeedEnds', 'feedSize', 'feedCursorRefusal', 'feedFile'];
-
-/** The door's own files: where the seam is defined, not a debt. */
-const OWN = ['src/feed/feed.store.ts', 'src/feed/memory.store.ts'];
-
-/** The seam's calls in each file, comment lines left out: what `FEED_DOOR_DEBT` counts. */
-const SEAM_CALL = new RegExp(`(?<![\\w$.])(?:${SEAM.join('|')})\\s*\\(`, 'g');
-
-/** What a break of the baseline says: a file it does not name or a count grown, a count fallen, a file with none left. */
-const inWords = ({ file, uses: n, owed, kind }: DebtBreak) =>
-  kind === 'grown'
-    ? `${file} calls the feed's module spellings ${n} time(s) where test/feed-door.baseline.ts names ${owed}: yield FeedDoor (src/feed/feed.store.ts) instead`
-    : kind === 'fallen'
-      ? `${file} calls the feed's module spellings ${n} time(s): lower its count in test/feed-door.baseline.ts to ${n}, which only shrinks`
-      : `${file} calls the feed's module spellings no more: take its line out of test/feed-door.baseline.ts`;
-
-test("no file of src calls the feed's module spellings but as test/feed-door.baseline.ts counts it, and the count only shrinks", async () => {
-  const { FEED_DOOR_DEBT } = await import('../../test/feed-door.baseline.ts');
-  assert.deepEqual(debtBreaks(seamUses(sourcesUnder(PKG, 'src', OWN), SEAM_CALL), FEED_DOOR_DEBT).map(inWords), []);
-});
-
-test('REFUSED: a converted file that calls a spelling again, and a count the baseline holds above what is left', async () => {
-  const { FEED_DOOR_DEBT } = await import('../../test/feed-door.baseline.ts');
-  const sources = sourcesUnder(PKG, 'src', OWN);
-  const again = { ...sources, 'src/feed/feed.verb.ts': `${sources['src/feed/feed.verb.ts']}\nconst x = feedSize();\n` };
-  assert.equal(debtBreaks(seamUses(again, SEAM_CALL), FEED_DOOR_DEBT).length, 1);
-  const [first] = Object.keys(FEED_DOOR_DEBT);
-  assert.equal(debtBreaks(seamUses(sources, SEAM_CALL), { ...FEED_DOOR_DEBT, [first]: (FEED_DOOR_DEBT[first] ?? 0) + 1 }).length, 1);
 });

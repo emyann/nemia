@@ -12,7 +12,7 @@
  * from the deliverer's file, drops no line: a message is told at least once, to the harness's inbox, and said again whole by a deliverer
  * stopped before its cursor was written. The file is stamped with the subscription it is for, so one put again under the same name starts
  * from its own `from`. A `say` that fails is said again whole, for ever, on a capped exponential backoff, each failure a warning; the feed
- * read meanwhile waits for the next message. A feed cut under the cursor is read again from its start. Each beat the subscriptions are
+ * read meanwhile waits for the next message. A cursor that expired starts again from the feed's end. Each beat the subscriptions are
  * read again: one gone is stopped and its deliverer's file dropped, one new or changed is started (`FiberMap`). Each is read and written
  * through the Subscription door (`SubscriptionDoor`), and a file of it that does not read is a warning said once for as long as the
  * deliverer runs.
@@ -32,6 +32,8 @@ import type { NonEmptyReadonlyArray } from 'effect/Array';
 import { instantNow } from '../daemon/daemon.store.ts';
 import { isRunLine, type FeedLine } from '../feed/index.ts';
 import { followFeed, type Followed } from '../feed/feed.verb.ts';
+import { FeedDoor } from '../feed/feed.store.ts';
+import { feedCursorRead, feedCursorText } from '../feed/cursor.ts';
 import { EngineService } from '../runtime-client.ts';
 import { bindingsNaming } from '../role/role.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
@@ -224,13 +226,30 @@ const onRead = (d: Delivering) => (items: NonEmptyReadonlyArray<Followed>) =>
 const GATHERED = 1024;
 
 /**
- * The feed followed from the cursor, for ever, a read at a time; cut under it, read again from its start; a read whose bindings do not
- * read, said once and read again from the cursor kept a beat later.
+ * Where the feed is followed from: the row the cursor kept names, or, for a cursor that expired — one of the feed of before the table,
+ * or past the feed's end — the feed's end, said once in the log and kept as the cursor (`feedCursorRead`).
+ */
+const startOf = (d: Delivering) =>
+  Effect.gen(function* () {
+    const at = yield* Ref.get(d.state);
+    const end = yield* (yield* FeedDoor).lines.end();
+    const read = feedCursorRead(at.cursor, end);
+    if (read.kind === 'at') return read.id;
+    yield* Effect.logWarning(
+      `the subscription ${d.name} starts again from the end of the feed: its cursor ${JSON.stringify(at.cursor)} is of a feed that is gone, and the lines written since are not told`,
+    );
+    yield* d.lock.withPermit(keep(d, { ...at, cursor: feedCursorText(end) }));
+    return end;
+  });
+
+/**
+ * The feed followed from the cursor, for ever, a read at a time; a read whose bindings do not read, said once and read again from the
+ * cursor kept a beat later.
  */
 const reading = (d: Delivering) =>
-  Effect.suspend(() => Ref.get(d.state)).pipe(
-    Effect.flatMap((at) =>
-      followFeed(at.cursor, { beat: d.o.beat }).pipe(
+  Effect.suspend(() => startOf(d)).pipe(
+    Effect.flatMap((from) =>
+      followFeed(from, { beat: d.o.beat }).pipe(
         Stream.buffer({ capacity: GATHERED, strategy: 'suspend' }),
         Stream.runForEachArray(onRead(d)),
       ),
@@ -240,10 +259,8 @@ const reading = (d: Delivering) =>
         .say(`the subscription ${d.name} waits for its agent's bindings to read, to judge a line of ${unread.run}: ${unread.message}`)
         .pipe(Effect.andThen(Effect.sleep(d.o.beat))),
     ),
-    Effect.catch((cut) =>
-      Effect.logWarning(`the subscription ${d.name} reads the feed again from its start: ${cut.message}`).pipe(
-        Effect.andThen(d.lock.withPermit(Ref.get(d.state).pipe(Effect.flatMap((at) => keep(d, { ...at, cursor: 0 }))))),
-      ),
+    Effect.catch((refused) =>
+      Effect.logWarning(`the subscription ${d.name} could not read the feed: ${refused.message}`).pipe(Effect.andThen(Effect.sleep(d.o.beat))),
     ),
     Effect.forever,
   ) satisfies Effect.Effect<never, never, EngineService | StoreRoot>;

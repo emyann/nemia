@@ -13,7 +13,7 @@ import { FactoryName } from '../factory/factory.model.ts';
 import { DAEMON_STARTED } from './reason.ts';
 import { subscriptionNameRefusal } from '../subscription/index.ts';
 
-/** A byte offset of complete lines of the feed, 0 or one a read handed out: where a read, or a subscription's news, starts. */
+/** The id of the row of the feed a read has read to, 0 before the first: where a read of the door starts. A reader outside is handed it as opaque text (`feedCursorText`). */
 export const FeedCursor = brandedCount('FeedCursor', 0);
 export type FeedCursor = Count<'FeedCursor'>;
 
@@ -31,7 +31,7 @@ export const Subscription = Schema.Struct({
   task: TaskId.OnRead,
   selectors: Schema.Array(Schema.String).check(Schema.isNonEmpty()),
   digestEvery: Schema.Finite.check(Schema.isGreaterThan(0)),
-  from: FeedCursor.OnRead,
+  from: Schema.String,
   scope: Schema.optional(Schema.Struct({ agent: Schema.String })),
 }).annotate({ identifier: 'Subscription' });
 export type Subscription = typeof Subscription.Type;
@@ -141,14 +141,14 @@ const Instant = Schema.Struct({
 
 /**
  * Where the deliverer is with a subscription (`KeptDelivery`, subscription.ts), as `writeDelivery` keeps it beside the subscription's
- * file: the task and the `from` of the subscription it was written for (`of`), the byte of the feed every line before which is delivered
- * or folded (`cursor`), the routine lines folded and not yet said (`digest`), and when the first of them was (`since`). A cursor may go
- * back to 0, where the feed was cut under it (deliver.verb.ts), so it is never held above its `from`.
+ * file: the task and the `from` of the subscription it was written for (`of`), the cursor of the feed's row every line before which is delivered
+ * or folded (`cursor`, the text of `feedCursorText`), the routine lines folded and not yet said (`digest`), and when the first of them was (`since`). A cursor of before the table
+ * is read as text and is answered expired, once (deliver.verb.ts).
  */
 export const Delivery = Schema.Struct({
   name: SubscriptionName.OnRead,
-  of: Schema.Struct({ task: TaskId.OnRead, from: FeedCursor.OnRead }),
-  cursor: FeedCursor.OnRead,
+  of: Schema.Struct({ task: TaskId.OnRead, from: Schema.String }),
+  cursor: Schema.String,
   digest: Schema.Array(FeedLine),
   since: Schema.optional(Instant),
 }).annotate({ identifier: 'Delivery' });

@@ -1,13 +1,12 @@
 /**
- * The Feed door's contract (`FeedDoor`, `src/feed/feed.store.ts`), as walks (`door-walks.ts`): every method's rows, run on the files by
- * `src/feed/feed.store.test.ts` and on the memory stand-in by `src/feed/memory.store.test.ts`. A feed not written has no end; lines
- * appended are read back from 0 with the byte after each and the cursor to read on from, and their end is that cursor, in the same
- * generation; a read at the end reads none; a cursor past the end or inside a line is said why. And the door's checks: a cursor that is
- * no whole number of bytes, or that the feed has no line boundary at, is refused `Invalid`; a line the model's `FeedLine` refuses is
- * refused `Invalid`, and nothing of its append is written.
+ * The Feed door's contract (`FeedDoor`, `src/feed/feed.store.ts`), as walks (`door-walks.ts`): every method's rows, run on the store's
+ * table by `src/feed/feed.store.test.ts` and on the memory stand-in by `src/feed/memory.store.test.ts`. A feed not written ends at 0;
+ * lines appended are read back from 0 with the id of each row and the cursor to read on from, which is the feed's end; a read at the end
+ * reads none. And the door's checks: a cursor that is no whole number from 0 is refused `Invalid`; a line the model's `FeedLine` refuses
+ * is refused `Invalid`, and nothing of its append is written.
  *
- * Each walk is on a side of its own: a fresh store, or a fresh stand-in. What only the files can be asked — a partial last line, a line
- * that does not read, a feed cut under a reader — is their own test's, never a walk.
+ * Each walk is on a side of its own: a fresh store, or a fresh stand-in. What only the store can be asked — the import of the file of
+ * before — is its own test's, never a walk.
  */
 import type { DoorWalk } from './door-walks.ts';
 import { act, done } from './door-walks.ts';
@@ -20,46 +19,41 @@ type Door = FeedDoorShape;
 /** A run's line as a pass writes one. */
 const aLine = (word: string, run = 'r-1') => ({ at: '2026-11-01T00:00:00.000Z', run, word }) satisfies RunLine;
 
-/** The bytes `lines` take on the feed, one JSON line each. */
-const bytesOf = (lines: readonly FeedLine[]) => Buffer.byteLength(lines.map((l) => `${JSON.stringify(l)}\n`).join(''));
-
 const TWO = [aLine('running'), aLine('done · a note with a dash — in it')];
 
-/** `TWO` appended on `door`, and where they ended. */
-const appended = (door: Door) => done(door.lines.append(TWO)).after;
+/** `TWO` appended on `door`, and the ids of their rows. */
+const appended = (door: Door) => done(door.lines.append(TWO)).ids;
 
 export const FEED_WALKS: Readonly<Record<string, readonly Walk[]>> = {
   'lines.end': [
-    { name: 'a feed not written has none', walk: ({ door }) => done(door.lines.end()), says: null },
+    { name: 'a feed not written ends at 0', walk: ({ door }) => done(door.lines.end()), says: 0 },
     {
-      name: 'the bytes written, in one generation across appends',
+      name: 'the id of the last row written, across appends',
       walk: ({ door }) => {
         done(door.lines.append([aLine('running')]));
         const first = done(door.lines.end());
         done(door.lines.append([aLine('done')]));
-        const second = done(door.lines.end());
-        return { cursor: second?.cursor, same: first?.generation === second?.generation };
+        return [first, done(door.lines.end())];
       },
-      says: { cursor: bytesOf([aLine('running'), aLine('done')]), same: true },
+      says: [1, 2],
     },
   ],
   'lines.read': [
-    { name: 'a feed not written reads none, at 0', walk: ({ door }) => done(door.lines.read(0)), says: { lines: [], ends: [], cursor: 0 } },
+    { name: 'a feed not written reads none, at 0', walk: ({ door }) => done(door.lines.read(0)), says: { lines: [], ids: [], cursor: 0 } },
     {
-      name: 'from 0: each line appended, the byte after it in bytes, and the cursor at the end',
+      name: 'from 0: each line appended, the id of its row, and the cursor at the end',
       walk: ({ door }) => {
         appended(door);
         const read = done(door.lines.read(0));
-        return { words: read.lines.map((l) => l.word), ends: read.ends, cursor: read.cursor };
+        return { words: read.lines.map((l) => l.word), ids: read.ids, cursor: read.cursor };
       },
-      says: { words: TWO.map((l) => l.word), ends: [bytesOf(TWO.slice(0, 1)), bytesOf(TWO)], cursor: bytesOf(TWO) },
+      says: { words: TWO.map((l) => l.word), ids: [1, 2], cursor: 2 },
     },
     {
-      name: 'from the end of a line: the lines after it alone',
+      name: 'from the row of a line: the lines after it alone',
       walk: ({ door }) => {
         appended(door);
-        const read = done(door.lines.read(bytesOf(TWO.slice(0, 1))));
-        return read.lines.map((l) => l.word);
+        return done(door.lines.read(1)).lines.map((l) => l.word);
       },
       says: [TWO[1]?.word],
     },
@@ -68,67 +62,32 @@ export const FEED_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       walk: ({ door }) => {
         appended(door);
         const read = done(door.lines.read(0, 1));
-        return { words: read.lines.map((l) => l.word), ends: read.ends, cursor: read.cursor };
+        return { words: read.lines.map((l) => l.word), ids: read.ids, cursor: read.cursor };
       },
-      says: { words: [TWO[0]?.word], ends: [bytesOf(TWO.slice(0, 1))], cursor: bytesOf(TWO.slice(0, 1)) },
+      says: { words: [TWO[0]?.word], ids: [1], cursor: 1 },
     },
     {
       name: 'at the end: none, and the cursor where it was',
       walk: ({ door }) => {
-        const end = appended(door);
-        return done(door.lines.read(end));
+        appended(door);
+        return done(door.lines.read(2));
       },
-      says: { lines: [], ends: [], cursor: bytesOf(TWO) },
+      says: { lines: [], ids: [], cursor: 2 },
     },
     { name: 'REFUSED: a negative cursor is Invalid', walk: ({ door }) => act(door.lines.read(-1)), says: { refused: 'Invalid' } },
-    { name: 'REFUSED: a cursor of no whole bytes is Invalid', walk: ({ door }) => act(door.lines.read(1.5)), says: { refused: 'Invalid' } },
-    {
-      name: 'REFUSED: a cursor inside a line is Invalid',
-      walk: ({ door }) => {
-        appended(door);
-        return act(door.lines.read(3));
-      },
-      says: { refused: 'Invalid' },
-    },
-    {
-      name: 'REFUSED: a cursor past the end is Invalid',
-      walk: ({ door }) => {
-        const end = appended(door);
-        return act(door.lines.read(end + 10));
-      },
-      says: { refused: 'Invalid' },
-    },
-  ],
-  'lines.cursorRefusal': [
-    {
-      name: 'none at 0, at the end of a line and at the end',
-      walk: ({ door }) => {
-        const none = done(door.lines.cursorRefusal(0));
-        const end = appended(door);
-        return [none, done(door.lines.cursorRefusal(bytesOf(TWO.slice(0, 1)))), done(door.lines.cursorRefusal(end))];
-      },
-      says: [undefined, undefined, undefined],
-    },
-    {
-      name: 'words for a cursor past the end, inside a line, and of no whole bytes',
-      walk: ({ door }) => {
-        const end = appended(door);
-        return [end + 1, 3, -1].map((at) => typeof done(door.lines.cursorRefusal(at)));
-      },
-      says: ['string', 'string', 'string'],
-    },
+    { name: 'REFUSED: a cursor of no whole number is Invalid', walk: ({ door }) => act(door.lines.read(1.5)), says: { refused: 'Invalid' } },
   ],
   'lines.append': [
     {
-      name: 'the lines written and where their bytes went, the next append after the last',
+      name: 'the lines written and the id of each row, the next append after the last',
       walk: ({ door }) => {
         const first = done(door.lines.append(TWO.slice(0, 1)));
         const second = done(door.lines.append(TWO.slice(1)));
         return [first, second];
       },
       says: [
-        { lines: TWO.slice(0, 1), before: 0, after: bytesOf(TWO.slice(0, 1)), leading: '' },
-        { lines: TWO.slice(1), before: bytesOf(TWO.slice(0, 1)), after: bytesOf(TWO), leading: '' },
+        { lines: TWO.slice(0, 1), ids: [1], before: 0 },
+        { lines: TWO.slice(1), ids: [2], before: 1 },
       ],
     },
     {
@@ -147,16 +106,16 @@ export const FEED_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         const broken = { at: '2026-11-01T00:00:00.000Z', run: 'r-1', word: 42 } as unknown as FeedLine;
         return [act(door.lines.append([aLine('running'), broken])), done(door.lines.end())];
       },
-      says: [{ refused: 'Invalid' }, null],
+      says: [{ refused: 'Invalid' }, 0],
     },
     {
       name: 'REFUSED: a line that is no line of the feed is Invalid, after lines written, which stay',
       walk: ({ door }) => {
-        const end = appended(door);
+        appended(door);
         const none = { at: '2026-11-01T00:00:00.000Z', word: 'running' } as unknown as FeedLine;
-        return [act(door.lines.append([none])), done(door.lines.end())?.cursor === end];
+        return [act(door.lines.append([none])), done(door.lines.end())];
       },
-      says: [{ refused: 'Invalid' }, true],
+      says: [{ refused: 'Invalid' }, 2],
     },
   ],
 };

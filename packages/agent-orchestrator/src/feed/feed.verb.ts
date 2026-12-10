@@ -1,8 +1,8 @@
 /**
  * The feed's verbs and its live readers: `emitFeed` writes a pass's lines once — appended to the feed, logged, and published to the
  * readers in its process (`FeedHub`) — as `emitDaemonStarted` writes a daemon's, and `followFeed` reads them as they come, from the hub
- * where it can and from the file where it must. The file stays the record: the hub is in memory, in one process, keeps nothing for a
- * reader that comes late, and drops what a slow reader has not taken, so a reader reads the file for every line no item of the hub
+ * where it can and from the table where it must. The table stays the record: the hub is in memory, in one process, keeps nothing for a
+ * reader that comes late, and drops what a slow reader has not taken, so a reader reads the table for every line no item of the hub
  * brought it.
  *
  * A verb: it reaches the feed through its door (`FeedDoor`), and is run by the tick, `up` and the api's stream, each given the
@@ -40,14 +40,13 @@ import type { UngrantedRecord } from '../role/ungranted.model.ts';
 
 /**
  * This process's fold of the feed, as far as it has read it (`feedPass`): a restarted daemon starts from none, and reads the feed once.
- * Reset by `feedPass` where the door's end names another generation than the one it read — a feed cut and put back — or its cursor is one
- * the feed refuses.
+ * Reset by `feedPass` where its cursor is past the door's end: a store rebuilt under the process.
  */
 const feedMemo: FeedMemo = freshMemo();
 
 /**
  * The live readers' hub in this process: a sliding `PubSub` of the lines `emitFeed` wrote, or none. None by default: a process that
- * provides no hub (`feedHubLayer`) writes and logs its lines, and its readers read the file.
+ * provides no hub (`feedHubLayer`) writes and logs its lines, and its readers read the table.
  */
 export const FeedHub = Context.Reference<PubSub.PubSub<FeedPublished> | undefined>('nemia/FeedHub', {
   defaultValue: () => undefined,
@@ -64,15 +63,15 @@ export const feedHubLayer = (capacity = 1024) =>
 /** The live readers of the feed in this process, each counted while its stream is open (`followFeed`). */
 export const FEED_FOLLOWERS = Metric.gauge('feed.followers', { description: 'the live readers of the workflow feed, each an open stream' });
 
-/** The beats of the live readers: each a stat of the file, which reads it only when it is not where the reader is (`wake`). */
+/** The beats of the live readers: each a read of the feed's end, which reads the table only when it is not where the reader is (`wake`). */
 export const FEED_FOLLOW_BEATS = Metric.counter('feed.follow.beats', {
-  description: 'the beats of the live readers of the workflow feed, each a stat of its file',
+  description: 'the beats of the live readers of the workflow feed, each a read of its end',
   incremental: true,
 });
 
 /**
- * The reads of the file the live readers made: the first of each reader, and one for each wake that found the file not where the reader
- * is, or that tried again.
+ * The reads of the table the live readers made: the first of each reader, and one for each wake that found the feed's end not where the
+ * reader is, or that tried again.
  */
 export const FEED_FOLLOW_READS = Metric.counter('feed.follow.reads', {
   description: 'the reads of the workflow feed its live readers made',
@@ -149,7 +148,7 @@ const loggedOf = (now: ReadonlyMap<string, FeedWords>) => (line: FeedLine) => {
  * store's readiness where it moved where it hands the daemon's read (`readiness`), her session's definition where it hands its read
  * (`nemia`), each line written logged (`loggedOf`: a `closed out`
  * line as its closeout, every other as its words) and, where the process has a hub
- * (`FeedHub`), published to it with the bytes it was written at (`publishedOf`): none when another writer's bytes arrived among them.
+ * (`FeedHub`), published to it with the ids of its rows (`publishedOf`).
  * Answers with the lines written. `memo` is for a test, which starts one afresh to be a restarted daemon. Fails with a refusal of the store
  * — the door's, given no store root among them — and dies of anything else it threw.
  */
@@ -211,15 +210,15 @@ export const emitStoreLines = Effect.fn('emitStoreLines')(function* (lines: read
  */
 export type Followed = { kind: 'line'; line: FeedLine; cursor: number } | { kind: 'unreadable'; error: string } | { kind: 'readable' };
 
-/** Where a reader is: the byte it has handed every line before, and whether its last read failed. */
+/** Where a reader is: the id of the row it has handed every line up to, and whether its last read failed. */
 type Following = { cursor: number; failing: boolean };
 
 /** What one wake hands on, and where the reader is after it. */
 type Woken = Effect.Effect<readonly [Following, Followed[]], Refusal>;
 
 /**
- * A read of the file from the reader's cursor to its end, counted (`FEED_FOLLOW_READS`): each line with its cursor, `readable` first when
- * the read before it failed. A refusal (exit 2, the feed cut under the cursor) fails the stream; any other failure is said once, and the
+ * A read of the table from the reader's cursor to its end, counted (`FEED_FOLLOW_READS`): each line with its cursor, `readable` first when
+ * the read before it failed. A refusal fails the stream; any other failure is said once, and the
  * next wake reads again.
  */
 const readOn = (at: Following) =>
@@ -241,7 +240,7 @@ const readOn = (at: Following) =>
           [
             ...(at.failing ? [{ kind: 'readable' } as const] : []),
             ...got.lines.flatMap((line, i) => {
-              const cursor = got.ends[i];
+              const cursor = got.ids[i];
               return cursor === undefined ? [] : [{ kind: 'line', line, cursor } as const];
             }),
           ],
@@ -252,8 +251,8 @@ const readOn = (at: Following) =>
 /**
  * One wake of a reader at `at`: an item of the hub (`published`), or a beat (undefined). An item that ends at or before the cursor was
  * handed on already, by a read; one that starts at the cursor is handed on without a read; one past it means lines no item brought —
- * dropped by the hub, or written by another process — and the file is read from the cursor. A beat costs one stat, counted
- * (`FEED_FOLLOW_BEATS`): the file is read only when its size is not the cursor, so a cut (smaller) is refused by the read. A reader whose
+ * dropped by the hub, or written by another process — and the table is read from the cursor. A beat costs one read of the feed's end,
+ * counted (`FEED_FOLLOW_BEATS`): the table is read only when its end is not the cursor. A reader whose
  * last read failed reads on every wake.
  */
 const wake = (at: Following, published: FeedPublished | undefined) => {
@@ -271,7 +270,7 @@ const wake = (at: Following, published: FeedPublished | undefined) => {
     Effect.andThen(Effect.flatMap(FeedDoor, (door) => door.lines.end())),
     Effect.matchCauseEffect({
       onFailure: () => readOn(at),
-      onSuccess: (end) => ((end?.cursor ?? 0) === at.cursor ? Effect.succeed([at, []] as const) : readOn(at)),
+      onSuccess: (end) => (end === at.cursor ? Effect.succeed([at, []] as const) : readOn(at)),
     }),
   ) satisfies Woken;
 };

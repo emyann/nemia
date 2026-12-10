@@ -31,6 +31,7 @@ import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { ownOf } from '../tick/told.verb.ts';
 import { factoryMounts } from '../factory/factory.ts';
 import { FeedDoor } from '../feed/feed.store.ts';
+import { feedCursorText } from '../feed/cursor.ts';
 import { emitStoreLines } from '../feed/feed.verb.ts';
 import { unkeptLine } from '../feed/index.ts';
 import { SubscriptionDoor } from '../subscription/subscription.store.ts';
@@ -309,7 +310,7 @@ const ACTS: Record<Exclude<NemiaAct, 'trust'>, (e: Engine, beat: Beat) => Effect
         task: id,
         selectors: [...NEMIA_SELECTORS],
         digestEvery: NEMIA_DIGEST_EVERY,
-        from: (yield* (yield* FeedDoor).lines.end())?.cursor ?? 0,
+        from: feedCursorText(yield* (yield* FeedDoor).lines.end()),
         scope: { agent: NEMIA_AGENT },
       });
     }),

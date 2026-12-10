@@ -1,13 +1,13 @@
 /**
  * `nemia watch`, the feed followed over the api's stream (`GET /api/feed/stream`), as the board follows it: `-l` selectors sent as
- * `selector`, the start `after=<cursor>` from the cursor file, the cursor typed or 0, each event's id and each bookmark written to
+ * `selector`, the start `after=<cursor>` from the cursor file, the cursor typed or none (the feed's start), each event's id and each bookmark written to
  * `--cursor-file`, `--once` read to the feed's end as the stream opened (`until=end`), and the lines printed as the in-process watch prints
  * them (`lines.ts`). Followed, its liveness is the stream's own: `daemon down` when it drops or cannot connect, a reconnect from the last
  * cursor every `RECONNECT_EVERY`, `daemon up` when it opens again; it runs until a signal, which exits 128 and its number. It reads no
  * file of the store.
  *
  * Its words are parsed against `objects`' `WATCH_WORDS`, whose refusals and check say a flag or form it does not take and a cursor beside a
- * cursor file; it refuses a cursor file in no directory or holding no number itself, and a label query the api's grammar refuses in the
+ * cursor file; it refuses a cursor file in no directory or holding no cursor itself, and a label query the api's grammar refuses in the
  * api's words.
  */
 import fs from 'node:fs';
@@ -27,7 +27,7 @@ import { bookmarkLine, livenessOf, livenessWords, pausedWords, watchedLine, type
 export const RECONNECT_EVERY = '1 second';
 
 /** What `nemia watch` was asked: `--once`, `--json`, the selectors, the cursor file, the cursor typed. */
-export type Asked = { once: boolean; how: Watched; selectors: string[]; cursorFile?: string; cursor?: number };
+export type Asked = { once: boolean; how: Watched; selectors: string[]; cursorFile?: string; cursor?: string };
 
 /**
  * What the parsed words ask (`objects`' `WATCH_WORDS`, its cursor checked by their `check`): refused, exit 2, where a cursor file is named
@@ -47,18 +47,19 @@ function askedOf(args: Args) {
     how: { json: switchArg(args, 'json') },
     selectors: [...listArg(args, 'selector')],
     ...(cursorFile === undefined ? {} : { cursorFile }),
-    ...(cursor === undefined ? {} : { cursor: Number(cursor) }),
+    ...(cursor === undefined ? {} : { cursor }),
   } satisfies Asked as Asked;
 }
 
 /**
- * The cursor a cursor file holds, none where there is no file, or `'refused'` for one holding no whole number.
+ * The cursor a cursor file holds, as the text it was kept as, none where there is no file, or `'refused'` for one holding no cursor:
+ * empty, or of more than one word.
  * @param file The cursor file's path, undefined where none was named.
  */
 export function savedIn(file: string | undefined) {
   if (file === undefined || fs.statSync(file, { throwIfNoEntry: false }) === undefined) return undefined;
   const text = fs.readFileSync(file, 'utf8').trim();
-  return /^\d+$/.test(text) ? Number(text) : 'refused';
+  return /^\S+$/.test(text) ? text : 'refused';
 }
 
 /**
@@ -70,7 +71,7 @@ function watchSaved(file: string | undefined) {
   if (saved !== 'refused') return saved;
   const text = fs.readFileSync(file ?? '', 'utf8').trim();
   throw new Refused(
-    `${file ?? ''} is no cursor file: it holds ${JSON.stringify(text.slice(0, 40))}, where a watch keeps a whole number of bytes. Delete it to ` +
+    `${file ?? ''} is no cursor file: it holds ${JSON.stringify(text.slice(0, 40))}, where a watch keeps the cursor a read printed. Delete it to ` +
       `read the feed from its start, or name another: nemia watch --cursor-file <path>`,
   );
 }
@@ -78,9 +79,9 @@ function watchSaved(file: string | undefined) {
 /**
  * Writes `cursor` to the cursor file, whole: to a temp name beside it, then renamed over it, as the in-process watch writes it.
  * @param file The cursor file's path; undefined where none was named, and nothing is written.
- * @param cursor The feed's offset read to, in bytes.
+ * @param cursor The cursor read to, as it was printed.
  */
-export const kept = (file: string | undefined, cursor: number) => {
+export const kept = (file: string | undefined, cursor: string) => {
   if (file === undefined) return;
   const temp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(temp, `${cursor}\n`);
@@ -126,8 +127,8 @@ type Opened =
   | { kind: 'none'; why: string };
 
 /** Opens the stream at `base` from `from`, aborted with `signal`. */
-async function opened(base: string, asked: Asked, from: number, signal?: AbortSignal) {
-  const query = { after: String(from), selector: asked.selectors, until: asked.once ? 'end' : undefined };
+async function opened(base: string, asked: Asked, from: string, signal?: AbortSignal) {
+  const query = { after: from === '' ? undefined : from, selector: asked.selectors, until: asked.once ? 'end' : undefined };
   let response: Response;
   try {
     response = await fetch(urlOf(base, '/api/feed/stream', query), {
@@ -153,7 +154,7 @@ async function opened(base: string, asked: Asked, from: number, signal?: AbortSi
 }
 
 /** Where the watch is: the cursor it has read to, and whether the hints were said, which are said once whatever the reconnects. */
-export type At = { cursor: number; hinted: boolean };
+export type At = { cursor: string; hinted: boolean };
 
 /** Decodes an event of the stream by `objects`' `FeedStreamEvent`, none where it does not. */
 const decodeSent = Schema.decodeUnknownOption(FeedStreamEvent);
@@ -171,8 +172,8 @@ function decodedOf(s: Sent) {
 /**
  * One event of the stream, decoded (`decodedOf`), printed as the in-process watch prints it and its cursor kept: the `opened` event the
  * stream opens with, skipped; a line, its id the cursor; a bookmark, which a `--once` read leaves to its end; a hint, said once on stderr;
- * a failed read said on stderr. An event of a name the feed does not send is skipped; one whose data does not decode is said on stderr,
- * by its name, and the watch goes on. Answers `cut` for a feed cut under the cursor.
+ * an expired cursor, said on stderr, the id it carries kept as the cursor; a failed read said on stderr. An event of a name the feed does not send is skipped; one whose data does not decode is said on stderr,
+ * by its name, and the watch goes on.
  *
  * @param s the event as the stream sent it: its name, its data and its id
  * @param asked what `nemia watch` was asked: `--once`, how it prints, and the cursor file it keeps
@@ -193,16 +194,19 @@ export function onSent(s: Sent, asked: Asked, at: At) {
   }
   at.hinted = true;
   if (e.event === 'bookmark') {
-    at.cursor = Number(e.id);
+    at.cursor = e.id;
     if (asked.once) return undefined;
     const printed = bookmarkLine(at.cursor, asked.how);
     if (printed !== undefined) console.log(printed);
     kept(asked.cursorFile, at.cursor);
+  } else if (e.event === 'expired') {
+    console.error(`nemia watch: ${e.data.message}`);
+    at.cursor = e.id;
+    kept(asked.cursorFile, at.cursor);
   } else if (e.event === 'unreadable') {
     console.error(`nemia watch: ${e.data.error}`);
-    if (!e.data.retrying) return 'cut';
   } else if (e.event !== 'readable') {
-    at.cursor = Number(e.id);
+    at.cursor = e.id;
     kept(asked.cursorFile, at.cursor);
     console.log(watchedLine(e.data, at.cursor, asked.how));
   }
@@ -211,7 +215,7 @@ export function onSent(s: Sent, asked: Asked, at: At) {
 
 /**
  * Reads an open stream's events to its end (`onSent`). Answers how it ended: `end` when a `--once` read's stream closed on its last
- * bookmark, `cut` when the feed was cut under the cursor, `dropped` when the stream ended otherwise.
+ * bookmark, `dropped` when the stream ended otherwise.
  * @param reader the stream's reader, taken as it opened (`Opened`)
  * @param asked what `nemia watch` was asked
  * @param at where the watch is, which each event moves
@@ -227,7 +231,7 @@ async function readOn(reader: ReadableStreamDefaultReader<Uint8Array>, asked: As
       const { sent, rest } = blocksOf(text + decoder.decode(value, { stream: true }));
       text = rest;
       for (const s of sent) {
-        if (onSent(s, asked, at) === 'cut') return 'cut';
+        onSent(s, asked, at);
         last = s.event;
       }
     }
@@ -239,11 +243,6 @@ async function readOn(reader: ReadableStreamDefaultReader<Uint8Array>, asked: As
   }
 }
 
-/** The words of a saved cursor the feed cannot be read from, said once: the watch starts over at 0. */
-const startedOver = (file: string, saved: number, refusal: string) =>
-  `nemia watch: ${file} held cursor ${saved}, which the feed cannot be read from (${refusal}) — reading the feed there is ` +
-  'now from its start, and keeping 0 there: a line said before may be said again.';
-
 /** No api answers a `--once`: refused, naming the restart. */
 const noneAnswers = (base: string, why: string) =>
   new Refused(
@@ -251,19 +250,14 @@ const noneAnswers = (base: string, why: string) =>
   ) satisfies Refused;
 
 /**
- * Opens the stream for the first time, from the saved cursor, the typed one or 0: a saved cursor the api refuses (400) starts over at 0,
- * said once; a typed one, and a label query the api refuses (422), are refused in the api's words. Answers the open, or none where no
+ * Opens the stream for the first time, from the saved cursor, the typed one or none (the feed's start): a cursor the api refuses (400), and a
+ * label query it refuses (422), are refused in the api's words; a cursor that expired is the stream's to say (an `expired` event). Answers the open, or none where no
  * api answers.
  */
 async function firstOpen(asked: Asked, at: At, base: string) {
   const saved = watchSaved(asked.cursorFile);
-  at.cursor = saved ?? asked.cursor ?? 0;
-  let got = await opened(base, asked, at.cursor);
-  if (got.kind === 'refused' && got.status === 400 && saved !== undefined && asked.cursorFile !== undefined) {
-    console.error(startedOver(asked.cursorFile, saved, got.said));
-    at.cursor = 0;
-    got = await opened(base, asked, 0);
-  }
+  at.cursor = saved ?? asked.cursor ?? '';
+  const got = await opened(base, asked, at.cursor);
   if (got.kind === 'refused')
     throw new Refused(
       got.status === 404 && got.bare
@@ -276,7 +270,7 @@ async function firstOpen(asked: Asked, at: At, base: string) {
 
 /** `nemia watch --once`: the pause in words, the lines to the feed's end as the stream opened, and where that is. */
 async function once(asked: Asked) {
-  const at: At = { cursor: 0, hinted: false };
+  const at: At = { cursor: '', hinted: false };
   const base = await served('watch');
   const got = await firstOpen(asked, at, base);
   if (got.kind !== 'open') throw noneAnswers(base, got.kind === 'none' ? got.why : got.said);
@@ -286,7 +280,6 @@ async function once(asked: Asked) {
     if (paused) console.log(paused);
   }
   const ended = await readOn(got.reader, asked, at);
-  if (ended === 'cut') throw new Refused('the feed was cut under the watch. Read it again from its start: `nemia watch --once 0`');
   if (ended === 'dropped') throw noneAnswers(base, 'the stream ended before the feed did');
   if (asked.how.json === true) console.log(bookmarkLine(at.cursor, asked.how));
   else console.log(`cursor: ${at.cursor}`);
@@ -296,19 +289,13 @@ async function once(asked: Asked) {
 
 /**
  * One stretch of a followed watch: the stream opened from where it is, read until it drops, its liveness said as it changes — `down`
- * when it cannot open or drops, `up` when it opens after a `down`. A feed cut under the cursor reads on from 0, the cursor file with it.
+ * when it cannot open or drops, `up` when it opens after a `down`.
  */
 const stretch = (asked: Asked, at: At, live: { state: 'up' | 'down'; base: string }) =>
   Effect.tryPromise({
     try: async (signal) => {
       const base = servedAt() ?? live.base;
       const got = await opened(base, asked, at.cursor, signal);
-      if (got.kind === 'refused' && got.status === 400) {
-        console.error(`nemia watch: ${got.said}`);
-        at.cursor = 0;
-        kept(asked.cursorFile, 0);
-        return;
-      }
       if (got.kind !== 'open') {
         if (live.state === 'up')
           console.log(
@@ -320,12 +307,7 @@ const stretch = (asked: Asked, at: At, live: { state: 'up' | 'down'; base: strin
       if (live.state === 'down') console.log(livenessWords(livenessOf('up', base, at.cursor, Date.now()), asked.how.json));
       live.state = 'up';
       live.base = base;
-      const ended = await readOn(got.reader, asked, at);
-      if (ended === 'cut') {
-        at.cursor = 0;
-        kept(asked.cursorFile, 0);
-        return;
-      }
+      await readOn(got.reader, asked, at);
       if (signal.aborted) return;
       console.log(livenessWords(livenessOf('down', base, at.cursor, Date.now(), 'the stream dropped'), asked.how.json));
       live.state = 'down';
@@ -364,23 +346,18 @@ export function runMain<E>(program: Effect.Effect<never, E>) {
 
 /** `nemia watch`, followed: the first open as `--once` opens, the banner, then the stream reopened every `RECONNECT_EVERY` it drops. */
 async function followed(asked: Asked) {
-  const at: At = { cursor: 0, hinted: false };
+  const at: At = { cursor: '', hinted: false };
   const base = await served('watch');
   const got = await firstOpen(asked, at, base);
-  (asked.how.json === true ? console.error : console.log)(`watching from ${at.cursor}, ^C to stop`);
+  (asked.how.json === true ? console.error : console.log)(`watching from ${at.cursor || 'the start'}, ^C to stop`);
   const live: { state: 'up' | 'down'; base: string } = { state: 'up', base };
   const first =
     got.kind === 'open'
       ? Effect.tryPromise({
           try: async () => {
-            const ended = await readOn(got.reader, asked, at);
-            if (ended === 'cut') {
-              at.cursor = 0;
-              kept(asked.cursorFile, 0);
-            } else {
-              console.log(livenessWords(livenessOf('down', base, at.cursor, Date.now(), 'the stream dropped'), asked.how.json));
-              live.state = 'down';
-            }
+            await readOn(got.reader, asked, at);
+            console.log(livenessWords(livenessOf('down', base, at.cursor, Date.now(), 'the stream dropped'), asked.how.json));
+            live.state = 'down';
           },
           catch: (err) => err,
         })

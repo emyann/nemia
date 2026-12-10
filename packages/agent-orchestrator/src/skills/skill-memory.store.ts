@@ -6,7 +6,7 @@
  * store's root: your library is `<MEMORY_ROOT>/workflows/skills`.
  *
  * A skill is found as a start finds one: the roots' precedence decided by `lookedUp`, the one decider the files read too, and the
- * package's own skills last, the place's (`PLACE_SKILLS`) then the builtin ones (`BUILTIN_SKILLS`), as `skillsFor` reads them — the
+ * package's own skills last, the builtin ones (`BUILTIN_SKILLS`), as `skillsFor` reads them — the
  * stand-in holds none of its own. A skill held is
  * its SKILL.md, written through the renders the files write through (`renderSkill`, `withPreload`), and the text files a whole write gave
  * beside it, replaced whole by the next that gives them; a link, a file that is not text, a skill named with its repository's folder
@@ -21,7 +21,7 @@ import { SKILLS_FOLDER, WorkflowError } from '../step/step.ts';
 import { skillTurnCost, type SkillsFound } from '../agents/agents.ts';
 import { lookedUp } from './skills.ts';
 import { renderSkill, skillEntryOf, withPreload, type SkillOther } from './skills.ts';
-import { addedIn, BUILTIN_SKILLS, isBuiltinSkill, packageSkillFolders, PLACE_SKILLS, skillRootsOf, type Places } from './read.store.ts';
+import { addedIn, BUILTIN_SKILLS, isBuiltinSkill, packageSkillFolders, skillRootsOf, type Places } from './read.store.ts';
 import { SkillDoor, skillDoorOver, type SkillLayer, type SkillWhere } from './skill-door.store.ts';
 
 /** Where the stand-in says a skill's folder is: the root its paths are named under, as the files' are under the store's root. */
@@ -104,7 +104,7 @@ function foundIn(namesIn: (holder: string) => string[], dir: string, places: Pla
   return {
     at: { get: (name) => (name.includes(':') || name.includes('@') ? undefined : all.get(name)) },
     all,
-    looked: [...roots.map((root) => path.posix.join(root.root, SKILLS_FOLDER)), PLACE_SKILLS, BUILTIN_SKILLS],
+    looked: [...roots.map((root) => path.posix.join(root.root, SKILLS_FOLDER)), BUILTIN_SKILLS],
   } satisfies SkillsFound;
 }
 

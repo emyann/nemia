@@ -15,8 +15,7 @@ import { asNamed, modeOf, parseAgent, parseWorkflow, WorkflowError, type Agents,
 import { FrozenStepSchema } from '../src/folder/frozen-step.model.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { agentsFor, agentVersion } from '../src/agents/read.store.ts';
-import { BUILTIN_SKILLS, PLACE_SKILLS, isBuiltinPlace, isBuiltinSkill, lookupRoots, skillsFor } from '../src/skills/read.store.ts';
-import { BUILTIN_PLACE } from '../src/place/builtin.store.ts';
+import { BUILTIN_SKILLS, isBuiltinSkill, lookupRoots, skillsFor } from '../src/skills/read.store.ts';
 import {
   briefBody,
   enabledSkillsOf,
@@ -418,11 +417,7 @@ describe("enabledSkillsOf: a step's session is given its plugin's copies of its 
   const files = { 'workflows/skills/write-a-note/SKILL.md': SKILL('write-a-note'), 'workflows/skills/other/SKILL.md': SKILL('other') };
   const step = resolved('---\nskills: write-a-note\n---\nYou build.\n', files);
   const table: Array<[string, StepSpec, string[] | 'default']> = [
-    [
-      "its agent's skill, as its plugin holds it, and neither the one no line names nor the place skill",
-      step,
-      ['nemia-builder:write-a-note'],
-    ],
+    ["its agent's skill, as its plugin holds it, and and not the one no line names", step, ['nemia-builder:write-a-note']],
     ['none for an agent rendered with no skill', resolved('---\n---\nYou build.\n', files), []],
     ['none for a step whose rendered folder is gone: its brief tells them whole', unrendered(step), []],
     ["none for a step that continues another's session", { ...step, resume: 'before' }, []],
@@ -648,7 +643,7 @@ describe('toldLayers: a filed brief cut back into what the step was told, by lay
   ]);
 });
 
-describe("where a skill or an agent is found: the workflow's own root, the repository's .claude/, the store, then the place skill", () => {
+describe("where a skill or an agent is found: the workflow's own root, the repository's .claude/, the store, then Nemia's builtin skills", () => {
   rows([
     [
       "the workflow's own root, then the repository's .claude/, then the store — the repository's before the store's",
@@ -682,29 +677,32 @@ describe("where a skill or an agent is found: the workflow's own root, the repos
       },
     ],
     [
-      "the package's place skill after every place, where none has its name: a place's own `git` comes first",
+      'REFUSED: a skill named `git`, which no folder has, since Nemia keeps no place skill, naming each place looked in',
       () => {
         const home = tree({});
         const repo = tree({});
-        const found = skillsFor(team('---\nskills: git\n---\nYou build.\n', {}), { repo, home });
-        assert.equal(found.at.get('git'), BUILTIN_PLACE);
-        assert.equal(found.looked.at(-2), PLACE_SKILLS);
-        assert.ok(isBuiltinPlace(BUILTIN_PLACE));
+        const dir = team('---\nskills: git\n---\nYou build.\n', {});
+        names(
+          refusal(() => loadWorkflows(dir, { repo, home })),
+          'build: `agent: builder` gives the skill `git`',
+          'no skills folder has it',
+        );
         const own = team('---\nskills: git\n---\nYou build.\n', { 'workflows/skills/git/SKILL.md': SKILL('git') });
-        const ownGit = path.join(path.dirname(own), 'skills', 'git');
-        assert.equal(skillsFor(own, { repo, home }).at.get('git'), ownGit);
-        assert.equal(isBuiltinPlace(ownGit), false);
+        assert.equal(
+          skillsFor(own, { repo, home }).at.get('git'),
+          path.join(path.dirname(own), 'skills', 'git'),
+          "a team's own `git` is found",
+        );
       },
     ],
     [
-      "a builtin skill of Nemia after every place and the place's skills, where none has its name: a place's own comes first",
+      "a builtin skill of Nemia after every place, where none has its name: a place's own comes first",
       () => {
         const home = tree({});
         const repo = tree({});
         const found = skillsFor(team('---\nskills: grilling\n---\nYou build.\n', {}), { repo, home });
         assert.equal(found.at.get('grilling'), path.join(BUILTIN_SKILLS, 'grilling'));
         assert.equal(found.looked.at(-1), BUILTIN_SKILLS);
-        assert.equal(found.looked.at(-2), PLACE_SKILLS);
         assert.ok(isBuiltinSkill(path.join(BUILTIN_SKILLS, 'grilling')));
         const own = team('---\nskills: grilling\n---\nYou build.\n', { 'workflows/skills/grilling/SKILL.md': SKILL('grilling') });
         const ownGrilling = path.join(path.dirname(own), 'skills', 'grilling');

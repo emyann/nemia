@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
 import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import type { AuditEvent, AuditEventList } from 'objects';
 import { appOver, beforeEachTest, eachTest, engineFor } from './placed.ts';
@@ -27,9 +27,9 @@ beforeEachTest(() => {
   Effect.runSync(engineFor(standIn()).file({ id: 't-audit', brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));
   standIn().settle('t-audit', 'working');
 });
-plantRecord(
+plantRun(
   root,
-  runKey(R),
+  R,
   JSON.stringify({
     id: R,
     repo: '/code/app',

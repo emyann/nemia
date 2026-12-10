@@ -13,18 +13,18 @@
  */
 import { secretsStandIn } from '../../test/promised.ts';
 import {
+  acceptAsk,
+  approvalAsk,
+  askText,
+  dropMarker,
   emptyRuns,
   listRuns,
-  plantAsk,
-  plantRecord,
-  recordText,
-  runKey,
-  runRecord,
   markCancelled,
+  plantAsk,
   plantMarker,
-  dropMarker,
-  acceptKey,
-  approvalKey,
+  plantRun,
+  runRecord,
+  runText,
 } from '../../testing.ts';
 import type { Env } from '../config/config.store.ts';
 import { describe, test } from 'vitest';
@@ -243,7 +243,7 @@ describe('a step over some runs reads and judges those runs, and no other', () =
     const [run] = restingIds(s);
     assert.ok(run);
     const was = s.ws.stamps.get(run);
-    plantRecord(ROOT, runKey(run), recordText(ROOT, runKey(run)) ?? '');
+    plantRun(ROOT, run, runText(ROOT, run) ?? '');
     await s.step([run]);
     assert.notEqual(s.ws.stamps.get(run), was, 'the stamp the run was read at is the one after the write');
   });
@@ -301,7 +301,7 @@ describe('a step over some runs reads and judges those runs, and no other', () =
     }
     assert.equal(runRecord(ROOT, gated.id).steps.work?.taskId ?? null, null, 'work waits on the gate');
     await runWith(s.h.e, approveRun(gated.id, 'plan'));
-    assert.ok(recordText(ROOT, approvalKey(gated.id, 'plan', 1)) !== undefined, 'the approval is a record in the asks');
+    assert.ok(askText(ROOT, gated.id, approvalAsk('plan', 1)) !== undefined, 'the approval is a record in the asks');
     await s.step([gated.id]);
     assert.ok(runRecord(ROOT, gated.id).steps.work?.taskId, 'and work filed on it by the step that read it');
   });
@@ -312,9 +312,10 @@ describe('a step over some runs reads and judges those runs, and no other', () =
     assert.ok(id);
     const stampOf = () => s.ws.stamps.get(id);
     const was = stampOf();
-    plantRecord(
+    plantAsk(
       ROOT,
-      acceptKey(id, 'work', 1),
+      id,
+      acceptAsk('work', 1),
       JSON.stringify({ step: 'work', try: 1, at: new Date().toISOString(), message: 'good enough' }),
     );
     await s.step([id]);

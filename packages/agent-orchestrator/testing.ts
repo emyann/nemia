@@ -61,11 +61,33 @@ import { indexSweep } from './src/definition-index/definition-index.store.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace, type KeyTxn } from './src/keyspace/keyspace.store.ts';
 import { isDocTable, tableOfKey, type TableName } from './src/keyspace/keyspace.ts';
 import { markedKeyspace, markedKeyspaceHeld } from './src/runs/records.store.ts';
-import { droppedAt, heldAtPlace, placeOfKey, plantedAt, tableKeys } from './src/runs/old-keys.store.ts';
+import {
+  askNamesHeld,
+  claimedCardsHeld,
+  forgottenHeld,
+  markerNamesHeld,
+  partDropped,
+  partHeld,
+  partPlanted,
+  runIdsHeld,
+  type Part,
+} from './src/runs/planted.store.ts';
 import { runPut, runRemoved, runRow } from './src/runs/rows.store.ts';
+import { triesForgotten } from './src/runs/tries.store.ts';
 import { runRowColumns } from './src/run-status/index.ts';
 import { runFilesOf } from './src/runs/run-files.store.ts';
-import { askKey, askKeyOf, asksPrefix, CLAIMS_PREFIX, RUN_FORGETTING_PREFIX, runKey, RUNS_PREFIX } from './src/runs/run-keys.ts';
+import {
+  askName,
+  ASKS_PREFIX,
+  claimKey,
+  FORGETTING_PREFIX,
+  RUN_FORGETTING_PREFIX,
+  runKey,
+  RUNMARKS_PREFIX,
+  RUNS_PREFIX,
+  RUNSTATUS_PREFIX,
+  type RunMarker,
+} from './src/runs/run-keys.ts';
 import { cancelledIn, recordValue } from './src/record/record.store.ts';
 import { keptIn } from './src/frozen/frozen.store.ts';
 import { frozenStepsAt, STEPS_FILE, stepsFilesOf } from './src/frozen/steps.store.ts';
@@ -73,10 +95,9 @@ import { frozenKey, frozenKeysOf, pointing, STEPS_CONVERTED_KEY } from './src/fr
 import { stepsConvertedOf } from './src/frozen/steps-converted.store.ts';
 import { shrunkOnce } from './src/keyspace/compact.verb.ts';
 import { frozenDir } from './src/record/places.store.ts';
-import type { Run } from './src/record/record.ts';
+import type { AskKey, Run } from './src/record/record.ts';
 import { RunDoor, type RunDoorShape, type RunsLayer } from './src/runs/runs.store.ts';
 import type { Actor } from 'objects';
-import { RUNSTATS_PREFIX, runMarkKey, runMarksPrefix, type RunMarker } from './src/runs/run-keys.ts';
 import { CARD_FILES, CardDoor, cardDoorAt, cardIndexed, cardUnindexed } from './src/cards/cards.store.ts';
 import { docRow, docRows, dropDocRow, putDocRow } from './src/keyspace/rows.store.ts';
 import { kindKeyspaceHeld } from './src/keyspace/import.store.ts';
@@ -235,7 +256,7 @@ const heldAt = (keyspace: Keyspace, key: string) => (docTableOf(key) === undefin
  * @param text The record's text.
  */
 export const plantKey = (home: string, key: string, text: string) => {
-  if (placeOfKey(key) !== undefined) return planted(home, key, text, undefined);
+  refuseRunKey('plantKey', key);
   const keyspace = keyspaceNow(home);
   const held = Effect.runSync(heldAt(keyspace, key));
   const write =
@@ -758,18 +779,43 @@ export const rewriteRun = (root: string, run: Run) =>
   );
 
 /**
- * The text a record or an ask holds at its key in the store `root`, raw: undefined where none is there.
+ * The text a record holds at its key in the store `root`, raw: undefined where none is there. A run's parts are read by their rows
+ * (`runText`, `askText`, `markerText`, `claimText`), never by a key.
  * @param root The store's root folder.
- * @param key The record's key (`runKey`, `askKey`, `claimKey`).
+ * @param key The record's key (`appliedKey`, say).
  */
 export const recordText = (root: string, key: string) => heldAtKey(root, key)?.value;
 
-/** What the store `root` holds at `key`, in the old layout's words: a run's tables' row, or a record of the keyspace. */
+/** What the store `root` holds at `key`, a key of no run's part. */
 const heldAtKey = (root: string, key: string) => {
+  refuseRunKey('recordText', key);
   const keyspace = keyspaceRead(root);
-  if (keyspace === undefined) return undefined;
-  const place = placeOfKey(key);
-  return place === undefined ? Effect.runSync(heldAt(keyspace, key)) : Effect.runSync(heldAtPlace(keyspace, place));
+  return keyspace === undefined ? undefined : Effect.runSync(heldAt(keyspace, key));
+};
+
+/**
+ * The keys a run's parts are announced under, which name rows of the run's tables and no record of the keyspace, and the old layout's
+ * keys of a run's asks, markers and forgetting marker, which the store moves into those rows when it opens.
+ */
+const RUN_ROW_PREFIXES = [
+  RUNS_PREFIX,
+  RUNSTATUS_PREFIX,
+  RUN_FORGETTING_PREFIX,
+  claimKey(''),
+  ASKS_PREFIX,
+  RUNMARKS_PREFIX,
+  FORGETTING_PREFIX,
+] as const;
+
+/**
+ * Refuses a key that names a run's part: a run, its status, a card's claim and a forgetting marker are rows, planted and read by the
+ * planters named in the refusal. A prefix wider than theirs (`/registry/`) lists the keyspace's own records, none of a run's.
+ */
+const refuseRunKey = (verb: string, key: string) => {
+  if (RUN_ROW_PREFIXES.some((prefix) => key.startsWith(prefix)))
+    throw new Error(
+      `${verb}: ${key} names a run's rows, which no key holds: plant and read them with plantRun, plantRunStatus, plantClaim, plantForgetting, plantAsk and plantMarker, and their readers (runText, runIds, askText, markerText, claimText)`,
+    );
 };
 
 /**
@@ -791,11 +837,12 @@ export const runFolderNames = (home: string) => {
 export const recordRevision = (root: string, key: string) => heldAtKey(root, key)?.revision;
 
 /**
- * The keys under `prefix` in the store `root`: what a test reads a run's asks by.
+ * The keys under `prefix` in the store `root`, sorted: a run's parts are listed by their rows (`runIds`, `askNames`, `markerKeys`).
  * @param root The store's root folder.
- * @param prefix The keys' prefix (`asksPrefix`).
+ * @param prefix The keys' prefix (`'/registry/cards/'`).
  */
 export const keysUnder = (root: string, prefix: string) => {
+  refuseRunKey('keysUnder', prefix);
   const keyspace = keyspaceRead(root);
   if (keyspace === undefined) return [];
   const docs = docTableOf(prefix);
@@ -803,42 +850,30 @@ export const keysUnder = (root: string, prefix: string) => {
     return Effect.runSync(keyspace.docList(docs))
       .records.map((record) => record.key)
       .filter((key) => key.startsWith(prefix));
-  const named = Effect.runSync(
-    Effect.gen(function* () {
-      return [...(yield* keyspace.keys(prefix)), ...(yield* tableKeys(keyspace)).filter((key) => key.startsWith(prefix))];
-    }),
-  );
-  return [...new Set(named)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return [...Effect.runSync(keyspace.keys(prefix))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 };
 
 /**
- * Text planted at a key of the store `root`, over what is there: a test's raw ask or record, written as no verb would write it, a run's
- * record with its open flag, as the Run door writes the two together. A run's record names its steps by `stepsFiles` (`keepSteps`): one
- * that holds them in `workflow` is refused.
+ * Text planted at a key of the store `root`, over what is there: a test's raw record, written as no verb would write it. A run's parts are
+ * planted by their rows (`plantRun`, `plantAsk`, `plantMarker`, `plantClaim`), never at a key.
  * @param root The store's root folder.
- * @param key The key (`askKey`, `runKey`).
+ * @param key The key (`appliedKey`, say).
  * @param text What it holds.
  */
-export const plantRecord = (root: string, key: string, text: string) => planted(root, key, unsteppedRecord(key, text), pointsOf(key, text));
+export const plantRecord = (root: string, key: string, text: string) => {
+  refuseRunKey('plantRecord', key);
+  Effect.runSync(keyspaceNow(root).within((tx) => plantedPlain(tx, key, text)));
+};
 
 /**
- * The keys of the frozen records a run's record planted at `key` names (its steps, and its workflow, carried files, dependencies, home
- * and agents where it names them), which it points to as the Run door writes it (`pointing`), so the keyspace refuses to let go of
- * kept content a planted run names (`planted` keeps the pointers to the keys it holds); none for any other key, or a record that names
- * none.
- * @param key The key the text is planted at.
- * @param text The text planted.
+ * The keys of the frozen records a run's record names (its steps, and its workflow, carried files, dependencies, home and agents where it
+ * names them), which it points to as the Run door writes it (`pointing`), so the keyspace refuses to let go of kept content a planted run
+ * names; none for a record that names none.
+ * @param text The record's text.
  */
-const pointsOf = (key: string, text: string) => {
-  if (!key.startsWith(RUNS_PREFIX)) return undefined;
-  const parsed: unknown = (() => {
-    try {
-      return JSON.parse(text);
-    } catch {
-      return null;
-    }
-  })();
-  if (typeof parsed !== 'object' || parsed === null) return undefined;
+const pointsOf = (text: string) => {
+  const parsed = parsedOf(text);
+  if (typeof parsed !== 'object' || parsed === null) return [];
   const named = (field: string) => {
     const value: unknown = (parsed as Record<string, unknown>)[field];
     return typeof value === 'string' ? value : undefined;
@@ -848,7 +883,7 @@ const pointsOf = (key: string, text: string) => {
     typeof agents === 'object' && agents !== null
       ? Object.fromEntries(Object.entries(agents).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
       : undefined;
-  const points = pointing(
+  return pointing(
     {},
     {
       stepsFiles: named('stepsFiles'),
@@ -859,36 +894,48 @@ const pointsOf = (key: string, text: string) => {
       agentFiles,
     },
   ).points;
-  return points.length === 0 ? undefined : points;
+};
+
+/** The JSON `text` reads as, or null where it reads as none. */
+const parsedOf = (text: string) => {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
 };
 
 /**
- * The text planted, refused where it is a run's record that holds its steps in `workflow`: a record names its steps by `stepsFiles`,
- * kept by `keepSteps`, and a record as an older version wrote it is planted by `plantRawRecord`.
- * @param key The key the text is planted at.
- * @param text The text planted.
+ * A run's record planted at the store `root` as the text given, unchecked, over what is there: the run's row, as the Run door writes it,
+ * its factory, card, parent and creation read off the text, pointing to each frozen record it names that the keyspace holds (a digest a
+ * fixture names whose folder it wrote by hand, with no record of it kept, is left unpointed). A record names its steps by `stepsFiles`
+ * (`keepSteps`): one that holds them in `workflow` is refused, and a record as an older version wrote it is planted by `plantRawRecord`.
+ * @param root The store's root folder.
+ * @param id The run's id.
+ * @param text The record's text.
  */
-const unsteppedRecord = (key: string, text: string) => {
-  if (!key.startsWith(RUNS_PREFIX)) return text;
-  const parsed: unknown = (() => {
-    try {
-      return JSON.parse(text);
-    } catch {
-      return null;
-    }
-  })();
+export const plantRun = (root: string, id: string, text: string) => {
+  const parsed = parsedOf(text);
   if (typeof parsed === 'object' && parsed !== null && 'workflow' in parsed)
     throw new Error(
-      `plantRecord: the record at ${key} holds its steps in \`workflow\`, which the store no longer keeps on a record: plant them with \`stepsFiles: keepSteps(root, steps)\`, or plant a record as an older version wrote it with plantRawRecord`,
+      `plantRun: the record of ${id} holds its steps in \`workflow\`, which the store no longer keeps on a record: plant them with \`stepsFiles: keepSteps(root, steps)\`, or plant a record as an older version wrote it with plantRawRecord`,
     );
-  return text;
+  Effect.runSync(
+    keyspaceNow(root).within((tx) =>
+      Effect.gen(function* () {
+        const held: string[] = [];
+        for (const point of pointsOf(text)) if ((yield* heldIn(tx, point)) !== undefined) held.push(point);
+        yield* partPlanted(tx, { of: 'run', id }, text, held);
+      }),
+    ),
+  );
 };
 
 /**
  * Text planted at a key of the keyspace's own table as it is, whatever it holds: a record as an older version wrote it, at the run's
  * key of the layout before the run's tables, with the steps inline in `workflow`, which the store converts when it opens and then moves.
  * @param root The store's root folder.
- * @param key The key (`askKey`, `runKey`).
+ * @param key The key (`runKey`, say).
  * @param text What it holds.
  */
 export const plantRawRecord = (root: string, key: string, text: string) =>
@@ -900,32 +947,15 @@ export const plantRawRecord = (root: string, key: string, text: string) =>
     }),
   );
 
-/**
- * Text written at a key of the store `root` with its run's open flag, pointing to each of `points` the keyspace holds: a digest a fixture
- * names whose folder it wrote by hand, with no record of it kept, is no kept content and is left unpointed.
- */
-const planted = (root: string, key: string, text: string, points: readonly string[] | undefined) =>
-  Effect.runSync(
-    keyspaceNow(root).within((tx) =>
-      Effect.gen(function* () {
-        const held: string[] = [];
-        for (const point of points ?? []) if ((yield* heldIn(tx, point)) !== undefined) held.push(point);
-        const place = placeOfKey(key);
-        if (place === undefined) yield* plantedPlain(tx, key, text, held);
-        else yield* plantedAt(tx, key, place, text, held);
-      }),
-    ),
-  );
-
 /** The record at `key` in `tx`, read from the table that holds it where a doc table does, else from Kine's. */
 const heldIn = (tx: KeyTxn, key: string) => (docTableOf(key) === undefined ? tx.get(key) : tx.docGet(key));
 
-/** `text` written at a key that is no run's part, in `tx`: in its doc table where it has one, else in Kine's, pointing to `held`. */
-const plantedPlain = (tx: KeyTxn, key: string, text: string, held: readonly string[]) =>
+/** `text` written at a key that is no run's part, in `tx`: in its doc table where it has one, else in Kine's. */
+const plantedPlain = (tx: KeyTxn, key: string, text: string) =>
   Effect.gen(function* () {
     const verb = (yield* heldIn(tx, key)) === undefined ? 'create' : 'update';
     if (docTableOf(key) !== undefined) yield* tx.docWrite(key, { verb, expected: null, value: text });
-    else yield* tx.write(key, { verb, expected: null, value: text, ...(held.length === 0 ? {} : { points: held }) });
+    else yield* tx.write(key, { verb, expected: null, value: text });
   });
 
 /**
@@ -942,8 +972,20 @@ export const definitionsIndexed = (root: string) => Effect.runPromise(Effect.pro
  * @param root The store's root folder.
  */
 export const emptyRuns = (root: string) => {
-  for (const prefix of [RUNSTATS_PREFIX, RUNS_PREFIX, CLAIMS_PREFIX, RUN_FORGETTING_PREFIX])
-    for (const key of keysUnder(root, prefix)) dropRecord(root, key);
+  const keyspace = keyspaceRead(root);
+  if (keyspace === undefined) return;
+  Effect.runSync(
+    keyspace.within((tx) =>
+      Effect.gen(function* () {
+        for (const id of yield* runIdsHeld(tx)) {
+          yield* runRemoved(tx, id);
+          yield* triesForgotten(tx, id);
+        }
+        for (const card of yield* claimedCardsHeld(tx)) yield* partDropped(tx, { of: 'claim', card });
+        for (const id of yield* forgottenHeld(tx)) yield* partDropped(tx, { of: 'forgetting', id });
+      }),
+    ),
+  );
 };
 
 /**
@@ -956,26 +998,12 @@ export const emptyRuns = (root: string) => {
 export const compactedAt = (root: string, windowMs: number, now: number) => Effect.runSync(keyspaceNow(root).compact(windowMs, now));
 
 /**
- * A key of the store `root` deleted, there or not.
+ * A key of the store `root` deleted, there or not, where nothing refuses it: a run's parts are dropped by their rows (`dropRun`).
  * @param root The store's root folder.
  * @param key The key.
  */
 export const dropRecord = (root: string, key: string) => {
-  const place = placeOfKey(key);
-  if (place === undefined) {
-    dropKey(root, key);
-    return;
-  }
-  if (keyspaceRead(root) === undefined) return;
-  Effect.runSync(
-    keyspaceNow(root)
-      .within((tx) => droppedAt(tx, place))
-      .pipe(Effect.catchTag('KeyRefused', () => Effect.void)),
-  );
-};
-
-/** A key of the store `root` deleted where it is there and nothing refuses it. */
-const dropKey = (root: string, key: string) => {
+  refuseRunKey('dropRecord', key);
   const keyspace = keyspaceNow(root);
   const gone = { verb: 'delete', expected: null, value: '' } as const;
   return void Effect.runSync(
@@ -985,30 +1013,153 @@ const dropKey = (root: string, key: string) => {
   );
 };
 
-export {
-  askDoneKey,
-  askKey,
-  askKeyOf,
-  asksPrefix,
-  claimKey,
-  forgettingKey,
-  runKey,
-  runMarkKey,
-  runMarksPrefix,
-  runStatusKey,
-  saidKey,
-} from './src/runs/run-keys.ts';
+/** A part of a run read at the store `root`: its text and the revision of its row, or undefined where it is not there. */
+const partNow = (root: string, part: Part) => {
+  const keyspace = keyspaceRead(root);
+  return keyspace === undefined ? undefined : Effect.runSync(partHeld(keyspace, part));
+};
+
+/** A part of a run planted at the store `root` as the text given, over what is there. */
+const partPlantedNow = (root: string, part: Part, text: string) =>
+  Effect.runSync(keyspaceNow(root).within((tx) => partPlanted(tx, part, text)));
+
+/** A part of a run at the store `root` taken away, there or not. */
+const partDroppedNow = (root: string, part: Part) => {
+  if (keyspaceRead(root) === undefined) return;
+  Effect.runSync(
+    keyspaceNow(root)
+      .within((tx) => partDropped(tx, part))
+      .pipe(Effect.catchTag('KeyRefused', () => Effect.void)),
+  );
+};
+
+/** What the rows of the store `root` answer to `read`, none where it has no keyspace. */
+const rowsNow = <A>(root: string, read: (keyspace: Keyspace) => Effect.Effect<A>, none: A) => {
+  const keyspace = keyspaceRead(root);
+  return keyspace === undefined ? none : Effect.runSync(read(keyspace));
+};
+
+/**
+ * The text a run's record holds at the store `root`, raw: undefined where the run has no row.
+ * @param root The store's root folder.
+ * @param id The run's id.
+ */
+export const runText = (root: string, id: string) => partNow(root, { of: 'run', id })?.value;
+
+/**
+ * A run's row taken away from the store `root` with every row that hangs from it, there or not.
+ * @param root The store's root folder.
+ * @param id The run's id.
+ */
+export const dropRun = (root: string, id: string) => partDroppedNow(root, { of: 'run', id });
+
+/**
+ * The ids of the runs the store `root` holds a row of, sorted.
+ * @param root The store's root folder.
+ */
+export const runIds = (root: string) => rowsNow(root, runIdsHeld, []);
+
+/**
+ * Every part of the run at the store `root` as its rows hold it: its record, its asks and its markers, each by its name with its text.
+ * What a test compares before and after to see that nothing of a run was written.
+ * @param root The store's root folder.
+ * @param id The run's id.
+ */
+export const runRows = (root: string, id: string) => ({
+  record: runText(root, id),
+  asks: Object.fromEntries(askNames(root, id).map((name) => [name, askText(root, id, name)])),
+  markers: Object.fromEntries(markerKeys(root, id).map((name) => [name, markerText(root, id, name as RunMarker)])),
+});
+
+/**
+ * The observed status planted for a run at the store `root`, over what is there, as the run controller writes it.
+ * @param root The store's root folder.
+ * @param id The run's id.
+ * @param text The status, as the run controller writes it.
+ */
+export const plantRunStatus = (root: string, id: string, text: string) => partPlantedNow(root, { of: 'status', id }, text);
+
+/**
+ * The text of a run's observed status at the store `root`: undefined where it has none.
+ * @param root The store's root folder.
+ * @param id The run's id.
+ */
+export const runStatusText = (root: string, id: string) => partNow(root, { of: 'status', id })?.value;
+
+/**
+ * A run's observed status at the store `root` taken away, there or not.
+ * @param root The store's root folder.
+ * @param id The run's id.
+ */
+export const dropRunStatus = (root: string, id: string) => partDroppedNow(root, { of: 'status', id });
+
+/**
+ * A run's claim on the card `card` planted at the store `root`, over what is there.
+ * @param root The store's root folder.
+ * @param card The card's name.
+ * @param text The claim, `{"run": "<id>"}`.
+ */
+export const plantClaim = (root: string, card: string, text: string) => partPlantedNow(root, { of: 'claim', card }, text);
+
+/**
+ * The text of the claim a run holds on the card `card` at the store `root`: undefined where none holds one.
+ * @param root The store's root folder.
+ * @param card The card's name.
+ */
+export const claimText = (root: string, card: string) => partNow(root, { of: 'claim', card })?.value;
+
+/**
+ * The claim on the card `card` at the store `root` taken away, there or not.
+ * @param root The store's root folder.
+ * @param card The card's name.
+ */
+export const dropClaim = (root: string, card: string) => partDroppedNow(root, { of: 'claim', card });
+
+/**
+ * The cards a run holds a claim on at the store `root`, sorted.
+ * @param root The store's root folder.
+ */
+export const claimedCards = (root: string) => rowsNow(root, claimedCardsHeld, []);
+
+/**
+ * The marker `nemia delete runs` keeps of a run it forgets planted at the store `root`, over what is there.
+ * @param root The store's root folder.
+ * @param id The run's id.
+ * @param text What it holds.
+ */
+export const plantForgetting = (root: string, id: string, text: string) => partPlantedNow(root, { of: 'forgetting', id }, text);
+
+/**
+ * The text of the marker `nemia delete runs` keeps of the run at the store `root`: undefined where it keeps none.
+ * @param root The store's root folder.
+ * @param id The run's id.
+ */
+export const forgettingText = (root: string, id: string) => partNow(root, { of: 'forgetting', id })?.value;
+
+/**
+ * A marker of a run by its name: one of its markers, a word said to its steps (`said/<n>`), or a node's claim
+ * (`started/<node>[/<part>]`).
+ */
+const markerPart = (id: string, marker: RunMarker | `said/${number}` | `started/${string}`) => {
+  const said = /^said\/(\d+)$/.exec(marker);
+  if (said?.[1] !== undefined) return { of: 'said', id, n: Number(said[1]) } satisfies Part;
+  if (marker.startsWith('started/')) {
+    const [node = '', ...part] = marker.slice('started/'.length).split('/');
+    return { of: 'child', id, node, part: part.join('/') } satisfies Part;
+  }
+  return { of: 'marker', id, marker: marker as RunMarker } satisfies Part;
+};
 
 /**
  * Text planted as one of the run's markers at the store `root`, over what is there: a test's marker, written as no verb would write it. A
- * word said to a step is `said/<n>`.
+ * word said to a step is `said/<n>`, and the claim a node holds on the run it started `started/<node>[/<part>]`, holding `{"run": "<id>"}`.
  * @param root The store's root folder.
  * @param id The run's id.
- * @param marker The marker's name under the run's marks: `cancelled`, `pruned`, `hold`, `unheld`, `labels`, `refresh`, or `said/<n>`.
+ * @param marker The marker's name: `cancelled`, `pruned`, `hold`, `unheld`, `labels`, `refresh`, `said/<n>` or `started/<node>`.
  * @param text What it holds.
  */
-export const plantMarker = (root: string, id: string, marker: RunMarker | `said/${number}`, text: string) =>
-  plantRecord(root, `${runMarksPrefix(id)}${marker}`, text);
+export const plantMarker = (root: string, id: string, marker: RunMarker | `said/${number}` | `started/${string}`, text: string) =>
+  partPlantedNow(root, markerPart(id, marker), text);
 
 /**
  * Mark the run cancelled at the store `root`, as `nemia cancel` does where none stands: the first cancellation is kept, its actor with it.
@@ -1018,7 +1169,7 @@ export const plantMarker = (root: string, id: string, marker: RunMarker | `said/
  * @param actor Who calls the run off, where known.
  */
 export const markCancelled = (root: string, id: string, actor?: Actor) => {
-  const there = recordText(root, runMarkKey(id, 'cancelled'));
+  const there = markerText(root, id, 'cancelled');
   if (there !== undefined) return cancelledIn(there).at;
   const at = new Date().toISOString();
   plantMarker(root, id, 'cancelled', actor ? JSON.stringify({ at, actor }) : at);
@@ -1029,92 +1180,101 @@ export const markCancelled = (root: string, id: string, actor?: Actor) => {
  * The text of one of the run's markers at the store `root`, or undefined where it has none.
  * @param root The store's root folder.
  * @param id The run's id.
- * @param marker The marker's name under the run's marks (`plantMarker`).
+ * @param marker The marker's name (`plantMarker`).
  */
-export const markerText = (root: string, id: string, marker: RunMarker | `said/${number}`) =>
-  recordText(root, `${runMarksPrefix(id)}${marker}`);
+export const markerText = (root: string, id: string, marker: RunMarker | `said/${number}` | `started/${string}`) =>
+  partNow(root, markerPart(id, marker))?.value;
 
 /**
- * The names of the markers the run has at the store `root`, sorted: `cancelled`, `hold`, `said/1`, …
+ * The names of the markers the run has at the store `root`, sorted: `cancelled`, `hold`, `said/1`, `started/ship`, …
  * @param root The store's root folder.
  * @param id The run's id.
  */
-export const markerKeys = (root: string, id: string) =>
-  keysUnder(root, runMarksPrefix(id)).map((key) => key.slice(runMarksPrefix(id).length));
+export const markerKeys = (root: string, id: string) => rowsNow(root, (keyspace) => markerNamesHeld(keyspace, id), []);
 
 /**
  * One of the run's markers at the store `root` taken away, there or not.
  * @param root The store's root folder.
  * @param id The run's id.
- * @param marker The marker's name under the run's marks (`plantMarker`).
+ * @param marker The marker's name (`plantMarker`).
  */
-export const dropMarker = (root: string, id: string, marker: RunMarker | `said/${number}`) =>
-  dropRecord(root, `${runMarksPrefix(id)}${marker}`);
+export const dropMarker = (root: string, id: string, marker: RunMarker | `said/${number}` | `started/${string}`) =>
+  partDroppedNow(root, markerPart(id, marker));
 
 /**
- * The key a retry ask of the step's try `n` is written at, as `nemia retry` answers it.
- * @param id The run's id.
+ * The name a retry ask of the step's try `n` is written under, as `nemia retry` names it.
  * @param step The step's name.
  * @param n The try asked for.
  */
-export const retryAskKey = (id: string, step: string, n: number) => askKey(id, { of: 'try', step, n });
+export const retryAsk = (step: string, n: number) => askName({ of: 'try', step, n });
 
 /**
- * The key a round ask of the loop `step`'s round `n` is written at, as `nemia round` answers it.
- * @param id The run's id.
+ * The name a round ask of the loop `step`'s round `n` is written under, as `nemia round` names it.
  * @param step The loop's step.
  * @param n The round asked for.
  */
-export const roundAskKey = (id: string, step: string, n: number) => askKey(id, { of: 'round', step, n });
+export const roundAsk = (step: string, n: number) => askName({ of: 'round', step, n });
 
 /**
- * The key an approval of the gate at the step's try `n` is written at, as `nemia approve` answers it.
- * @param id The run's id.
+ * The name an approval of the gate at the step's try `n` is written under, as `nemia approve` names it.
  * @param step The gated step.
  * @param n The try approved.
  */
-export const approvalKey = (id: string, step: string, n: number) => askKey(id, { of: 'gate', step, n });
+export const approvalAsk = (step: string, n: number) => askName({ of: 'gate', step, n });
 
 /**
- * The key an acceptance of the loop `step`'s try `n` is written at, as `nemia approve` of a loop out of rounds answers it.
- * @param id The run's id.
+ * The name an acceptance of the loop `step`'s try `n` is written under, as `nemia approve` of a loop out of rounds names it.
  * @param step The loop's step.
  * @param n The try accepted.
  */
-export const acceptKey = (id: string, step: string, n: number) => askKey(id, { of: 'loop', step, n });
+export const acceptAsk = (step: string, n: number) => askName({ of: 'loop', step, n });
+
+/** An ask of the run by its name, a spent one under `done/`. */
+const askPart = (id: string, name: string) =>
+  name.startsWith('done/')
+    ? ({ of: 'ask', id, name: name.slice('done/'.length), spent: true } satisfies Part)
+    : ({ of: 'ask', id, name, spent: false } satisfies Part);
 
 /**
- * The names of the run's asks at the store `root`, waiting (`retry-implement-2`) and, under `done/`, spent: what a test reads a run's
- * asks by, as it once listed `runs/<id>.asks/`.
+ * The names of the run's asks at the store `root`, waiting (`retry-implement-2`) and, under `done/`, spent, sorted.
  * @param root The store's root folder.
  * @param id The run's id.
  */
-export const askNames = (root: string, id: string) => keysUnder(root, asksPrefix(id)).map((key) => key.slice(asksPrefix(id).length));
+export const askNames = (root: string, id: string) => rowsNow(root, (keyspace) => askNamesHeld(keyspace, id), []);
 
 /**
  * The text of the run's ask `name` at the store `root` (`retry-implement-2`, `done/approve-ship-1`), or undefined where none is.
  * @param root The store's root folder.
  * @param id The run's id.
- * @param name The ask's name under the run's asks.
+ * @param name The ask's name, a spent one under `done/`.
  */
-export const askText = (root: string, id: string, name: string) => recordText(root, askKeyOf(id, name));
+export const askText = (root: string, id: string, name: string) => partNow(root, askPart(id, name))?.value;
 
 /**
  * Text planted as the run's ask `name` at the store `root`, over what is there: a test's ask, written as no verb would write it.
  * @param root The store's root folder.
  * @param id The run's id.
- * @param name The ask's name under the run's asks.
+ * @param name The ask's name, a spent one under `done/`.
  * @param text What it holds.
  */
-export const plantAsk = (root: string, id: string, name: string, text: string) => plantRecord(root, askKeyOf(id, name), text);
+export const plantAsk = (root: string, id: string, name: string, text: string) => partPlantedNow(root, askPart(id, name), text);
 
 /**
  * The run's ask `name` at the store `root` taken away, there or not.
  * @param root The store's root folder.
  * @param id The run's id.
- * @param name The ask's name under the run's asks.
+ * @param name The ask's name, a spent one under `done/`.
  */
-export const dropAsk = (root: string, id: string, name: string) => dropRecord(root, askKeyOf(id, name));
+export const dropAsk = (root: string, id: string, name: string) => partDroppedNow(root, askPart(id, name));
+
+/**
+ * Where the Run door tells a person the run's ask is (`asks.where`): what a verb that wrote the ask answers as its `file`, and what a
+ * test compares that answer with.
+ * @param root The store's root folder.
+ * @param id The run's id.
+ * @param key Which ask: its kind, its step and its number.
+ */
+export const askWhere = (root: string, id: string, key: AskKey) => runsNow(root).asks.where(id, key);
 
 /**
  * The run's asks waiting at the store `root`, as a pass reads them (`asks.read`).
@@ -1130,6 +1290,7 @@ export const readAsks = (root: string, id: string) => runsNow(root).asks.read(id
  */
 export const readAnswers = (root: string, id: string) => runsNow(root).asks.answers(id);
 export { RECORD_CEILING } from './src/keyspace/keyspace.store.ts';
+export { runKey } from './src/runs/run-keys.ts';
 
 /**
  * The text of the card `name` the store `root` holds, as the Card door reads it (a card file dropped into its inbox taken up first), or

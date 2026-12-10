@@ -21,17 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import {
-  askKeyOf,
-  cardText,
-  markerText,
-  plantAsk,
-  plantRecord,
-  recordText,
-  runKey,
-  testPlace,
-  keepSteps,
-} from 'agent-orchestrator/testing';
+import { askText, cardText, keepSteps, markerText, plantAsk, plantRun, testPlace } from 'agent-orchestrator/testing';
 import { TABLE_ACCEPT } from 'objects';
 import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
@@ -73,9 +63,9 @@ const record = (
   steps: Record<string, string | null>,
   more: { gated?: string; factory?: string; card?: string; loop?: { step: string; to: string } } = {},
 ) =>
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo: '/code/app',
@@ -396,8 +386,11 @@ describe('each write keeps who acted, by the token its request presented, and th
     assert.equal(back.status, 202, JSON.stringify(back.body));
     const takenBack = back.body.takenBack as { at?: string; actor?: unknown } | undefined;
     assert.deepEqual([back.body.try, takenBack?.actor, typeof takenBack?.at], [2, person, 'string'], 'answered with who took it back');
-    assert.equal(recordText(root, askKeyOf('ra-by-back', 'retry-implement-2')), undefined, 'nothing waits at its key');
-    const kept = JSON.parse(recordText(root, String(back.body.file)) ?? '{}') as { message?: string; takenBack?: { actor?: unknown } };
+    assert.equal(askText(root, 'ra-by-back', 'retry-implement-2'), undefined, 'nothing waits at its key');
+    const kept = JSON.parse(askText(root, 'ra-by-back', 'done/retry-implement-2') ?? '{}') as {
+      message?: string;
+      takenBack?: { actor?: unknown };
+    };
     assert.deepEqual([kept.message, kept.takenBack?.actor], ['Postgres.', person], 'set aside with its words and who');
   });
   test('a merge of the base taken back (`base` and `off`) keeps who took it back, answered, and is set aside with it', async () => {
@@ -418,8 +411,12 @@ describe('each write keeps who acted, by the token its request presented, and th
       ['review', 'implement', merge.sha, person],
       'answered with the merge and who took it back',
     );
-    assert.equal(recordText(root, askKeyOf('ra-by-merge', 'merge-implement-2')), undefined, 'nothing waits at its key');
-    assert.deepEqual(JSON.parse(recordText(root, String(back.body.file)) ?? '{}').takenBack?.actor, person, 'set aside with who');
+    assert.equal(askText(root, 'ra-by-merge', 'merge-implement-2'), undefined, 'nothing waits at its key');
+    assert.deepEqual(
+      JSON.parse(askText(root, 'ra-by-merge', 'done/merge-implement-2') ?? '{}').takenBack?.actor,
+      person,
+      'set aside with who',
+    );
   });
   test("a cancel keeps who called the run off, answered and served on the run's status", async () => {
     task('t-by-called', 'working');

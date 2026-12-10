@@ -4,7 +4,7 @@
  * place that refuses the start refuses it in its words, and nothing is written. A SIGINT to `nemia start` is not passed on to the
  * process group of the git `open` runs, which outlives it. Its store is its own at `ROOT`.
  */
-import { keysUnder, plantRecord, recordText, runFolderNames, runKey, runsNow } from '../testing.ts';
+import { plantRun, runFolderNames, runIds, runsNow, runText } from '../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -102,9 +102,8 @@ test("a start opens the place it is given: the record's base, branch and reposit
 
 test('a record written when a run named its place still reads, the name kept as it was written', async () => {
   const run = await started(PLAIN, aRepo());
-  const file = runKey(run.id);
   const named = { skill: 'git', version: 'a'.repeat(64) };
-  plantRecord(ROOT, file, JSON.stringify({ ...(JSON.parse(recordText(ROOT, file) ?? '') as object), placeSkill: named }));
+  plantRun(ROOT, run.id, JSON.stringify({ ...(JSON.parse(runText(ROOT, run.id) ?? '') as object), placeSkill: named }));
   const read = rooted.runs.read(run.id);
   assert.deepEqual([read.id, read.placeSkill], [run.id, named]);
 });
@@ -196,5 +195,5 @@ test('a SIGINT to nemia start is not passed on to the group of the git open runs
   const ended = await start.closed;
   assert.equal(ended.signal, 'SIGINT', `nemia start ended by SIGINT; it said: ${start.err()}`);
   assert.ok(groupOf(pgid).includes(String(pgid)), "the group of open's git outlives the start");
-  assert.deepEqual([...runFolderNames(store), ...keysUnder(store, '/registry/runs/')], [], 'no run written');
+  assert.deepEqual([...runFolderNames(store), ...runIds(store)], [], 'no run written');
 });

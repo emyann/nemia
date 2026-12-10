@@ -563,7 +563,7 @@ Its arguments:
 ## condition
 
 ```text
-  nemia condition <runId> <step> <name> --status True|False|Unknown [--message "<words>"] [--try <n>]
+  nemia condition <runId> <step> <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--unblock recheck|retry|person]
     write a condition a check of the step waits on (condition: <name> in its checks:): True lets
     the step go on, False refuses it as a failed check is (it counts against retries:, then waits
     on you), Unknown leaves it waiting. It speaks of one try of the step: --try, else the try the
@@ -572,6 +572,10 @@ Its arguments:
     session token it is given.
     --message: the words that go with the status; a False one is handed to the next try as the
     check's output
+    --unblock: with --status False, who unblocks it: recheck (the check is run again, as after the
+    machine's memory kill, while retries: has tries left), retry (the step is tried again, told the
+    message) or person (the step waits on you at once, no retry spent). Left out, the check is
+    judged as a command's refusal is.
 ```
 
 Writes a condition a check of the step waits on, for the try the step is on: True lets the step go on, False refuses it as a failed check is, Unknown leaves it waiting. Refused to the step's own session (403), for a condition the step does not wait on (422) and for another try (409). Answers RunConditionWritten: the condition as it stands.
@@ -587,6 +591,7 @@ Its arguments:
 - status (--status at a shell): True: it holds, the step goes on. False: it does not, the step is refused as a failed check is. Unknown: not decided yet.
 - try (--try at a shell): The try of the step the status speaks of, from 1; it must be the one the step is on.
 - message (--message at a shell): The writer's words with the status: what it saw, and what to do where it is False.
+- unblock (--unblock at a shell): Who unblocks a False: recheck (run the check again, as after a machine's memory kill), retry (try the step again, told the message) or person (waits on a person at once, no retry spent). Allowed with False only; left out, the step's checkFailurePolicy: decides.
 
 ## refresh
 

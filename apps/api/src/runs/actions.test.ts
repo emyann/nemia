@@ -17,14 +17,14 @@ import { COMMANDS, engine, parseArgv, RM, TokenDoor, tokenDoorAt, triesDir } fro
 import { forgottenOf } from '../objects/forgotten.ts';
 import { runWith } from '../../test/builtin-place.ts';
 import {
-  approvalKey,
   askNames,
+  askText,
+  askWhere,
+  keepSteps,
   markerText,
   plantMarker,
-  plantRecord,
-  recordText,
-  runKey,
-  keepSteps,
+  plantRun,
+  runText,
   taskJournalWritten,
 } from 'agent-orchestrator/testing';
 
@@ -50,9 +50,9 @@ const AGAIN = { type: 'object', properties: { again: { type: 'boolean' } }, requ
 
 /** A run's record, with what every run here shares. */
 const runRecord = (id: string, workflow: object[], steps: object, more: object = {}) =>
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo: '/code/app',
@@ -140,14 +140,18 @@ const asked = (run: string) => {
   return askNames(root, run).sort();
 };
 
-/** What the run wrote at the key `file`, its words but when and who wrote it (`actorIn`). */
-const written = (file: string) => {
-  const { at: _when, actor: _who, ...rest } = JSON.parse(recordText(root, file) ?? '') as Record<string, unknown>;
-  return rest;
-};
+/** Each ask the run holds, by its name: its words but when and who wrote it (`actorIn`). */
+const written = (run: string) =>
+  Object.fromEntries(
+    askNames(root, run).map((name) => {
+      const { at: _when, actor: _who, ...rest } = JSON.parse(askText(root, run, name) ?? '') as Record<string, unknown>;
+      return [name, rest];
+    }),
+  );
 
-/** Who what the run wrote at the key `file` says wrote it: the caller over the api, none for a verb run in-process. */
-const actorIn = (file: string) => (JSON.parse(recordText(root, file) ?? '') as Record<string, unknown>).actor;
+/** Who each ask the run holds says wrote it: the caller over the api, none for a verb run in-process. */
+const actorIn = (run: string) =>
+  askNames(root, run).map((name) => (JSON.parse(askText(root, run, name) ?? '') as Record<string, unknown>).actor);
 
 /** A removal on the board, as its run page sends it. */
 const remove = (id: string) => app.request(`/api/namespaces/default/runs/${id}`, { method: 'DELETE', headers: BOARD, body: '{}' });
@@ -197,11 +201,11 @@ describe('an action on its endpoint answers what its `nemia` entry answers: the 
     assert.deepEqual(Object.keys(answered).sort(), ['actor', 'at', 'caps', 'file', 'loop', 'message', 'next', 'step', 'try']);
     assert.equal(answered.try, typed.try);
     assert.deepEqual([answered.loop, answered.next], [typed.loop, typed.next], 'what `nemia approve` prints of what is filed next');
-    assert.equal(answered.file, approvalKey('r-api-gate', 'plan', 1));
-    assert.equal(typed.file, approvalKey('r-cli-gate', 'plan', 1));
-    assert.deepEqual(written(answered.file), written(String(typed.file)));
-    assert.deepEqual([actorIn(answered.file), actorIn(String(typed.file))], [SEATED, undefined], 'the api records its caller');
+    assert.equal(answered.file, askWhere(root, 'r-api-gate', { of: 'gate', step: 'plan', n: 1 }));
+    assert.equal(typed.file, askWhere(root, 'r-cli-gate', { of: 'gate', step: 'plan', n: 1 }));
     assert.deepEqual(asked('r-api-gate'), asked('r-cli-gate'));
+    assert.deepEqual(written('r-api-gate'), written('r-cli-gate'));
+    assert.deepEqual([actorIn('r-api-gate'), actorIn('r-cli-gate')], [[SEATED], [undefined]], 'the api records its caller');
   });
   test('a round, `POST …/steps/:step/retry` with `"round": true`, writes what `nemia retry --round` writes: the same step, round and file', async () => {
     loopingRun('r-cli-loop');
@@ -213,9 +217,9 @@ describe('an action on its endpoint answers what its `nemia` entry answers: the 
     assert.deepEqual(Object.keys(answered).sort(), ['file', 'round', 'step']);
     assert.deepEqual([answered.step, answered.round], [typed.step, typed.round]);
     assert.equal(answered.file, String(typed.file).replace('r-cli-loop', 'r-api-loop'));
-    assert.deepEqual(written(answered.file), written(String(typed.file)));
-    assert.deepEqual([actorIn(answered.file), actorIn(String(typed.file))], [SEATED, undefined], 'the api records its caller');
     assert.deepEqual(asked('r-api-loop'), asked('r-cli-loop'));
+    assert.deepEqual(written('r-api-loop'), written('r-cli-loop'));
+    assert.deepEqual([actorIn('r-api-loop'), actorIn('r-cli-loop')], [[SEATED], [undefined]], 'the api records its caller');
   });
   test('an acceptance, `POST …/steps/:step/approve` of a loop out of rounds, writes what `nemia approve` of a loop writes: the same step, try, words and file', async () => {
     loopingRun('r-cli-enough');
@@ -226,9 +230,9 @@ describe('an action on its endpoint answers what its `nemia` entry answers: the 
     const answered = (await res.json()) as { step: string; try: number; message: string; file: string };
     assert.deepEqual([answered.step, answered.try, answered.message], [typed.step, typed.try, typed.message]);
     assert.equal(answered.file, String(typed.file).replace('r-cli-enough', 'r-api-enough'));
-    assert.deepEqual(written(answered.file), written(String(typed.file)));
-    assert.deepEqual([actorIn(answered.file), actorIn(String(typed.file))], [SEATED, undefined], 'the api records its caller');
     assert.deepEqual(asked('r-api-enough'), asked('r-cli-enough'));
+    assert.deepEqual(written('r-api-enough'), written('r-cli-enough'));
+    assert.deepEqual([actorIn('r-api-enough'), actorIn('r-cli-enough')], [[SEATED], [undefined]], 'the api records its caller');
   });
   test('a merge, `POST …/refresh` with `"base": true`, writes what `nemia refresh --base` writes: the same step, target, base commit and file', async () => {
     const repo = fs.mkdtempSync(path.join(root, 'repo-'));
@@ -245,8 +249,8 @@ describe('an action on its endpoint answers what its `nemia` entry answers: the 
     for (const id of ['r-cli-base', 'r-api-base']) {
       loopingRun(id);
       signedOff(`${id}-review-1`, { ...DONE, again: false });
-      const record = JSON.parse(recordText(root, runKey(id)) ?? '') as object;
-      plantRecord(root, runKey(id), JSON.stringify({ ...record, repo, workspace: repo, baseRef: base }));
+      const record = JSON.parse(runText(root, id) ?? '') as object;
+      plantRun(root, id, JSON.stringify({ ...record, repo, workspace: repo, baseRef: base }));
     }
     const typed = await asTyped('refresh', ['r-cli-base', '--base']);
     const res = await post('/api/namespaces/default/runs/r-api-base/refresh', { base: true });
@@ -255,8 +259,8 @@ describe('an action on its endpoint answers what its `nemia` entry answers: the 
     for (const key of ['step', 'target', 'onto', 'sha', 'round']) assert.deepEqual(answered[key], typed[key], key);
     assert.equal(answered.file, String(typed.file).replace('r-cli-base', 'r-api-base'));
     assert.deepEqual([answered.target, answered.onto, answered.sha], ['implement', 'main', git('rev-parse', 'main')]);
-    assert.deepEqual(written(String(answered.file)), written(String(typed.file)));
     assert.deepEqual(asked('r-api-base'), asked('r-cli-base'));
+    assert.deepEqual(written('r-api-base'), written('r-cli-base'));
   });
   test('REFUSED on its route: a merge of a run whose result step closes no loop — a 409 naming `nemia retry`, as `nemia refresh --base` says it, and no ask', async () => {
     gatedRun('r-cli-noloop');
@@ -296,7 +300,7 @@ describe('an action on its endpoint answers what its `nemia` entry answers: the 
       git('branch', '--list', 'wf/r-*-rm/implement', '--format=%(refname:short)'),
       'wf/r-api-rm/implement\nwf/r-cli-rm/implement',
     );
-    assert.ok(recordText(root, runKey('r-api-rm')) === undefined && recordText(root, runKey('r-cli-rm')) === undefined);
+    assert.ok(runText(root, 'r-api-rm') === undefined && runText(root, 'r-cli-rm') === undefined);
   });
   test("REFUSED at shipped defaults: a try whose repository its place cannot read — no git repository — is a 409 in `nemia delete runs`'s words, never removed as one with nothing left, and its record kept", async () => {
     const plain = fs.mkdtempSync(path.join(root, 'plain-'));
@@ -315,7 +319,7 @@ describe('an action on its endpoint answers what its `nemia` entry answers: the 
       said.endsWith('nothing was touched, as nothing says what is there: nemia delete runs/r-api-unread again once the place reads it'),
       said,
     );
-    assert.ok(recordText(root, runKey('r-api-unread')) !== undefined && recordText(root, runKey('r-cli-unread')) !== undefined);
+    assert.ok(runText(root, 'r-api-unread') !== undefined && runText(root, 'r-cli-unread') !== undefined);
   });
 });
 
@@ -350,7 +354,7 @@ describe('what an action ignores of its body, and the removals the board will no
     const said = ((await res.json()) as { error: string }).error;
     for (const fact of ['only a try', `a run of ${path.join(root, 'no-such-workflow')}`, '`nemia delete runs/r-no-try`'])
       assert.ok(said.includes(fact), `${fact} in ${said}`);
-    assert.ok(recordText(root, runKey('r-no-try')) !== undefined, 'the record is kept');
+    assert.ok(runText(root, 'r-no-try') !== undefined, 'the record is kept');
   });
   test('REFUSED at shipped defaults: a try whose worktree its place will not remove — held — is a 409 naming the worktree, how to let it go and `nemia delete runs`, and its record kept', async () => {
     const id = 'r-held-try';
@@ -364,7 +368,7 @@ describe('what an action ignores of its body, and the removals the board will no
     assert.ok(said.startsWith(`${id}  not forgotten: ${worktree} is held (a person holds it)`), said);
     for (const fact of [`git -C ${repo} worktree unlock ${worktree}`, `nemia delete runs/${id} again`])
       assert.ok(said.includes(fact), `${fact} in ${said}`);
-    assert.ok(recordText(root, runKey(id)) !== undefined, 'the record is kept');
+    assert.ok(runText(root, id) !== undefined, 'the record is kept');
     assert.ok(fs.existsSync(worktree), 'and the worktree');
   });
 });
@@ -382,7 +386,7 @@ describe('POST …/cancel stops a run as `nemia cancel` does, so a seat that sta
   test('REFUSED: a run the store has not is a 404, nothing written', async () => {
     const res = await post('/api/namespaces/default/runs/r-no-such/cancel', {});
     assert.equal(res.status, 404);
-    assert.equal(recordText(root, runKey('r-no-such')) !== undefined, false);
+    assert.equal(runText(root, 'r-no-such') !== undefined, false);
   });
 });
 
@@ -411,8 +415,8 @@ describe('POST …/steps/:step/route routes a condition as `nemia route` does, w
     const answered = (await res.json()) as { step: string; try: number; route: string; at: string; file: string };
     assert.deepEqual(Object.keys(answered).sort(), ['at', 'file', 'route', 'step', 'try']);
     assert.deepEqual([answered.step, answered.try, answered.route], ['triage', typed.try, 'docs']);
-    assert.deepEqual(written(answered.file), written(String(typed.file)));
     assert.deepEqual(asked('r-api-route'), asked('r-cli-route'));
+    assert.deepEqual(written('r-api-route'), written('r-cli-route'));
   });
   test('REFUSED: a route not in the condition’s routes: is a 422, nothing written', async () => {
     conditionRun('r-route-off');

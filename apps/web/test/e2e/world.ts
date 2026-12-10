@@ -159,7 +159,7 @@ function helperNow() {
  * @param id The run's id.
  */
 export function storedRecordText(id: string) {
-  const text = inApi("return t.recordText(root, t.runKey(input)) ?? '';", id);
+  const text = inApi("return t.runText(root, input) ?? '';", id);
   if (!text) throw new Error(`the seeded store holds no record of run ${id}: seed it first`);
   return text;
 }
@@ -252,7 +252,7 @@ export function keptStepsAt(root: string, steps: readonly unknown[]) {
  * @param text The record's text.
  */
 export function storeRecord(id: string, text: string) {
-  inApi('t.plantRecord(root, t.runKey(input.id), input.text);', { id, text });
+  inApi('t.plantRun(root, input.id, input.text);', { id, text });
 }
 
 /**
@@ -263,7 +263,7 @@ export function storeRecord(id: string, text: string) {
  * @param text The record's text.
  */
 export function storeRunAt(root: string, id: string, text: string) {
-  inApi('t.plantRecord(input.root, t.runKey(input.id), input.text);', { root, id, text });
+  inApi('t.plantRun(input.root, input.id, input.text);', { root, id, text });
 }
 
 /**
@@ -271,7 +271,7 @@ export function storeRunAt(root: string, id: string, text: string) {
  * @param id The run's id.
  */
 export function dropStoredRecord(id: string) {
-  inApi('t.dropRecord(root, t.runKey(input));', id);
+  inApi('t.dropRun(root, input);', id);
 }
 
 /**
@@ -469,9 +469,7 @@ function passOver(script: string, what: string) {
 
 /** The ids of the runs whose records the seeded store holds: what a page reads before it starts one, to take back what it started. */
 export function storedRuns() {
-  return JSON.parse(
-    inApi("return JSON.stringify(t.keysUnder(root, t.runKey('')).map((key) => key.slice(t.runKey('').length)));"),
-  ) as string[];
+  return JSON.parse(inApi('return JSON.stringify(t.runIds(root));')) as string[];
 }
 
 /**
@@ -521,37 +519,33 @@ export function dropStoredAsks(id: string) {
  * @param id The run's id.
  */
 export function listedState(id: string) {
-  const text = inApi("return t.recordText(root, t.runStatusKey(input)) ?? '';", id);
+  const text = inApi("return t.runStatusText(root, input) ?? '';", id);
   if (!text) return null;
   const doc = JSON.parse(text) as { status?: { state?: string }; unjudged?: { state?: string } };
   return doc.unjudged?.state ?? doc.status?.state ?? 'waiting';
 }
 
-/** Where the keyspace keeps every run's record and every run's asks (`runKey`, `askKeyOf`). */
-const RUN_PREFIXES = ['/registry/runs/', '/registry/asks/'];
-
 /**
- * Every run's record and every ask of the seeded store, each text by its key: what a page that lets the api write to many runs keeps, to
- * put back (`restoreRunKeys`).
+ * Every run's record and every ask of the seeded store, each text by `run <id>` and `ask <id> <name>`: what a page that lets the api
+ * write to many runs keeps, to put back (`restoreRunKeys`).
  */
 export function storedRunKeys() {
   return JSON.parse(
     inApi(
-      "return JSON.stringify(Object.fromEntries(input.flatMap((prefix) => t.keysUnder(root, prefix)).map((key) => [key, t.recordText(root, key) ?? ''])));",
-      RUN_PREFIXES,
+      "const out = {}; for (const id of t.runIds(root)) { out['run ' + id] = t.runText(root, id) ?? ''; for (const name of t.askNames(root, id)) out['ask ' + id + ' ' + name] = t.askText(root, id, name) ?? ''; } return JSON.stringify(out);",
     ),
   ) as Record<string, string>;
 }
 
 /**
- * The seeded store's runs' records and asks put back as `before` held them: each key written since taken out, and each one changed or
- * taken out written again.
+ * The seeded store's runs' records and asks put back as `before` held them: each run and ask written since taken out, and each one
+ * changed or taken out written again.
  * @param before What `storedRunKeys` read before the page wrote.
  */
 export function restoreRunKeys(before: Record<string, string>) {
   inApi(
-    'for (const key of input.prefixes.flatMap((prefix) => t.keysUnder(root, prefix))) if (!(key in input.before)) t.dropRecord(root, key); for (const [key, text] of Object.entries(input.before)) if (t.recordText(root, key) !== text) t.plantRecord(root, key, text);',
-    { prefixes: RUN_PREFIXES, before },
+    "for (const id of t.runIds(root)) { for (const name of t.askNames(root, id)) if (!(('ask ' + id + ' ' + name) in input)) t.dropAsk(root, id, name); if (!(('run ' + id) in input)) t.dropRun(root, id); } for (const [key, text] of Object.entries(input)) { const [kind, id, name] = key.split(' '); if (kind === 'run') { if (t.runText(root, id) !== text) t.plantRun(root, id, text); } else if (t.askText(root, id, name) !== text) t.plantAsk(root, id, name, text); }",
+    before,
   );
 }
 
@@ -563,7 +557,7 @@ export function restoreRunKeys(before: Record<string, string>) {
 export function dropStoredRun(id: string) {
   const named = frozenNamedBy([id]);
   inApi(
-    'for (const name of t.askNames(root, input)) t.dropAsk(root, input, name); for (const marker of t.markerKeys(root, input)) t.dropMarker(root, input, marker); t.dropRecord(root, t.runKey(input));',
+    'for (const name of t.askNames(root, input)) t.dropAsk(root, input, name); for (const marker of t.markerKeys(root, input)) t.dropMarker(root, input, marker); t.dropRun(root, input);',
     id,
   );
   takeBackFrozen(named);
@@ -581,7 +575,7 @@ export function takeBackRuns(before: readonly string[]) {
   if (!made.length) return;
   const named = frozenNamedBy(made);
   inApi(
-    "const ids = new Set(input); for (const key of t.keysUnder(root, t.claimKey(''))) { try { if (ids.has(JSON.parse(t.recordText(root, key) ?? '{}').run ?? '')) t.dropRecord(root, key); } catch {} } for (const id of ids) { for (const name of t.askNames(root, id)) t.dropAsk(root, id, name); t.dropRecord(root, t.runKey(id)); for (const marker of t.markerKeys(root, id)) t.dropMarker(root, id, marker); }",
+    "const ids = new Set(input); for (const card of t.claimedCards(root)) { try { if (ids.has(JSON.parse(t.claimText(root, card) ?? '{}').run ?? '')) t.dropClaim(root, card); } catch {} } for (const id of ids) { for (const name of t.askNames(root, id)) t.dropAsk(root, id, name); t.dropRun(root, id); for (const marker of t.markerKeys(root, id)) t.dropMarker(root, id, marker); }",
     made,
   );
   const runsDir = path.join(store!, 'runs');
@@ -598,7 +592,7 @@ export function takeBackRuns(before: readonly string[]) {
 function frozenNamedBy(ids: readonly string[]) {
   return JSON.parse(
     inApi(
-      "const hexes = new Set(); for (const id of input) { let run = {}; try { run = JSON.parse(t.recordText(root, t.runKey(id)) ?? '{}'); } catch {} for (const hex of [run.stepsFiles, run.workflowFiles, run.carriedFiles, run.dependencyFiles, run.frozenHome, ...Object.values(run.agentFiles ?? {})]) if (typeof hex === 'string') hexes.add(hex); } return JSON.stringify([...hexes]);",
+      "const hexes = new Set(); for (const id of input) { let run = {}; try { run = JSON.parse(t.runText(root, id) ?? '{}'); } catch {} for (const hex of [run.stepsFiles, run.workflowFiles, run.carriedFiles, run.dependencyFiles, run.frozenHome, ...Object.values(run.agentFiles ?? {})]) if (typeof hex === 'string') hexes.add(hex); } return JSON.stringify([...hexes]);",
       ids,
     ),
   ) as string[];

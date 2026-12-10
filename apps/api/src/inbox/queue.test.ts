@@ -42,12 +42,11 @@ import {
   cardText as heldText,
   emptyCards,
   emptyRuns,
-  plantCard,
-  plantRecord,
-  runKey,
-  runsNow,
-  plantMarker,
   keepSteps,
+  plantCard,
+  plantMarker,
+  plantRun,
+  runsNow,
   taskJournalWritten,
 } from 'agent-orchestrator/testing';
 
@@ -329,7 +328,7 @@ describe('the queue verbs: what a queue or a take-back refuses, writing nothing'
     onStore(queueInInbox(queued.name));
     const started = onStore(addToInbox({ text: 'Started already', workflow: 'dev' })).card;
     fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-    plantRecord(root, runKey('started-run-k2q9'), startedFrom('started-run-k2q9', started.name));
+    plantRun(root, 'started-run-k2q9', startedFrom('started-run-k2q9', started.name));
     plantCard(root, 'broken', '---\nafter: broken\nworkflow: dev\n---\nWait for it.\n');
     const before = inboxAsIs();
 
@@ -442,9 +441,9 @@ const pending = (taskId: string) => {
 /** A run of one step, frozen on the record as `nemia start` freezes it. */
 function writeRun(id: string, minute: number, fields: { after?: string[]; taskId?: string; cancelled?: boolean } = {}) {
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo,

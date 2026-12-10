@@ -13,7 +13,7 @@ import {
 } from '../../lib/api/decision.ts';
 import { type RetryMode } from '../../lib/api/asks.ts';
 import type { RunDetail, StepView } from '../../lib/runView';
-import { askedSaid, type Answer } from '../../lib/asks';
+import { askedSaid, checkNamed, modeAt, type Answer, type RowAnswer } from '../../lib/asks';
 import { barOf, changeOf, decidableRun, decisionStamp, isDecidable, mostLines } from '../../lib/decide';
 import { markedRows, unifiedRows } from '../../lib/diffRows';
 import { cn } from '../../lib/utils';
@@ -201,11 +201,23 @@ export function AnswerRow({ runId, offer, line }: { runId: string; offer: Answer
 }
 
 /** What a step needs, as its row says it after its name, when it is not a question: a question is drawn as the markdown it is (`Asks`). */
-function offerSaid(offer: Extract<Answer, { case: 'answer' | 'try-again' | 'denied' }>) {
+function offerSaid(offer: RowAnswer) {
   if (offer.case === 'answer') return OFFERS.answer.said;
   if (offer.case === 'denied') return OFFERS.denied.said(offer.calls);
   const { said } = OFFERS['try-again'];
+  if (offer.failed?.move === 'recheck') return said.machine;
+  if (offer.failed?.move === 'person') return said.person;
   return !offer.recheck ? said.unsigned : offer.unfinished ? said.unfinished : said.refused;
+}
+
+/** What a check says where only a person can mend it, whole, above the box: the person does it first, then rechecks. */
+function PersonsWords({ offer }: { offer: RowAnswer }) {
+  if (offer.case !== 'try-again' || offer.failed?.move !== 'person') return null;
+  return (
+    <Body size="small" data-whole className="font-mono break-words">
+      {offer.failed.check}: {offer.failed.whole}
+    </Body>
+  );
 }
 
 /**
@@ -219,11 +231,9 @@ function offerSaid(offer: Extract<Answer, { case: 'answer' | 'try-again' | 'deni
  * it; something to tell a try is optional, and none is sent when nothing was written or with a recheck, whatever the closed box still
  * holds.
  */
-function OfferRow({ runId, offer }: { runId: string; offer: Extract<Answer, { case: 'answer' | 'try-again' | 'denied' }> }) {
+function OfferRow({ runId, offer }: { runId: string; offer: RowAnswer }) {
   const [message, setMessage] = useState('');
-  const [mode, setMode] = useState<RetryMode>(
-    offer.case === 'try-again' && offer.unfinished ? 'recheck' : offer.case === 'denied' ? 'fresh' : 'continue',
-  );
+  const [mode, setMode] = useState<RetryMode>(modeAt(offer));
   const field = useId();
   const rechecking = mode === 'recheck';
   const ask = useAsk(runId, offer.step, () => setMessage(''));
@@ -254,13 +264,14 @@ function OfferRow({ runId, offer }: { runId: string; offer: Extract<Answer, { ca
           <strong>{offer.step}</strong> {offerSaid(offer)}
         </p>
       )}
+      <PersonsWords offer={offer} />
       <form
         aria-label={words.form(offer.step)}
         className="space-y-2"
         onSubmit={(event) => {
           event.preventDefault();
           const said = !rechecking && (offer.case === 'answer' || message.trim()) ? { message } : {};
-          ask.mutate({ mode, ...said });
+          ask.mutate({ mode, ...said, ...checkNamed(offer, rechecking) });
         }}
       >
         <TextField

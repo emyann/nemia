@@ -15,7 +15,7 @@ import { prunedKept, prunedWords } from 'agent-orchestrator';
 import type { Decidable, DecideCommand, RunDecision } from 'objects';
 import { app } from '../app.ts';
 import { objectOf } from '../../test/run-reads.ts';
-import { plantAsk, plantFactory, plantRecord, runKey, plantMarker, keepSteps, taskJournalWritten } from 'agent-orchestrator/testing';
+import { keepSteps, plantAsk, plantFactory, plantMarker, plantRun, taskJournalWritten } from 'agent-orchestrator/testing';
 
 const git = (repo: string, ...args: string[]) =>
   execFileSync(
@@ -105,9 +105,9 @@ const FACTORY = 'radiused';
 function writeRun(run: { id: string; repo: string; baseRef: string } & Record<string, unknown>) {
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
   plantFactory(root, FACTORY, JSON.stringify({ volumes: [], workflows: [], hires: {}, schedules: {}, radius: RADIUS }));
-  plantRecord(
+  plantRun(
     root,
-    runKey(run.id),
+    run.id,
     JSON.stringify({
       workspace: run.repo,
       branch: 'main',

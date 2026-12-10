@@ -14,7 +14,7 @@ import { RunId } from '../record/record.model.ts';
 import type { Run } from '../record/record.ts';
 import { act, doorFrom } from '../../test/door-walks.ts';
 import { aRun } from '../../test/run-walks.ts';
-import { forgettingKey, keysUnder, markerKeys, plantRecord, runKey, runMarksPrefix } from '../../testing.ts';
+import { markerKeys, plantForgetting, runKey } from '../../testing.ts';
 
 const at = '2026-11-26T09:00:00.000Z';
 const idOf = (id: string) => RunId.read(id) satisfies RunId;
@@ -94,7 +94,7 @@ describe("a store's marker files imported into its keyspace once, moved aside an
     assert.deepEqual(act(door.forgetting.list()), []);
     assert.deepEqual(filesUnder(path.join(root, 'runs')), ['m-bad.labels', 'm-bad.other', 'm-bad.said/1.json']);
     assert.deepEqual(filesUnder(path.join(root, 'forgetting')), ['m-bad.json']);
-    assert.deepEqual(keysUnder(root, runMarksPrefix('m-bad')), []);
+    assert.deepEqual(markerKeys(root, 'm-bad'), []);
   });
   test('a file dropped after the first import is imported at the next open, and one already imported is not made again', () => {
     const { root, door } = stored('m-late');
@@ -159,7 +159,7 @@ describe("a run's stamp and the ids it takes", () => {
   test('a new run is refused an id only a forgetting marker or only a directory holds', () => {
     const root = scratch('wf-marks-taken-');
     const door = doorFrom(RunDoor, runDoorKeyspace(root));
-    plantRecord(root, forgettingKey('t-forgetting'), JSON.stringify({ run: 't-forgetting', taskIds: [] }));
+    plantForgetting(root, 't-forgetting', JSON.stringify({ run: 't-forgetting', taskIds: [] }));
     fs.mkdirSync(path.join(root, 'runs', 't-dir'), { recursive: true });
     for (const id of ['t-forgetting', 't-dir']) assert.equal(act(door.runs.taken(idOf(id))), true, id);
     assert.equal(act(door.runs.taken(idOf('t-free'))), false);

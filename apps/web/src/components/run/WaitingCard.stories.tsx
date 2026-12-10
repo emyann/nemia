@@ -4,7 +4,18 @@ import { expect, waitFor, within } from 'storybook/test';
 import { atRest } from '../../../.storybook/play';
 import type { WaitingRun } from '@/lib/api/runs';
 import { WaitingCard } from './WaitingCard';
-import { ANSWER, AS_OF, FAILED_LANDING, LONG_APPROVAL, LONG_STEP, RUN, WAITS_ON_RUNS } from './approve.fixture';
+import {
+  ANSWER,
+  AS_OF,
+  CI_RED,
+  FAILED_LANDING,
+  LOCAL_OOM,
+  LONG_APPROVAL,
+  LONG_STEP,
+  RUN,
+  TURN_UNFINISHED,
+  WAITS_ON_RUNS,
+} from './approve.fixture';
 
 /** A run that waits on a person, as a card of the runs page: in a box as narrow as a card where the page is narrow, and wide. */
 const meta: Meta = { title: 'Run/WaitingCard' };
@@ -180,3 +191,82 @@ export const WaitsOnARun: Given = {
     await expect(canvasElement.querySelector(ACTION_BUTTON), 'no Approve or Answer').toBeNull();
   },
 };
+
+/** A card box as wide as the story asks. */
+const boxed =
+  (width: number) =>
+  ({ run }: { run: WaitingRun }) => (
+    <div data-card-box style={{ width }}>
+      <WaitingCard run={run} asOf={AS_OF} />
+    </div>
+  );
+
+/** What a card of a failed check says: its line, its cause word and its move, and that the foot stands inside the card. */
+const failedSays = async (canvasElement: HTMLElement, said: { line: string; word: string; move: string; face: string; name: string }) => {
+  await document.fonts.ready;
+  const canvas = within(canvasElement);
+  await expect(canvasElement.querySelector('[data-now-words]')?.textContent?.replace(/\s+/g, ' ').trim(), 'the check and its cause').toBe(
+    said.line,
+  );
+  await expect(canvasElement.querySelector('[data-cause]')?.getAttribute('data-cause'), 'whose failure it is, in one word').toBe(said.word);
+  const button = canvas.getByRole('button', { name: said.name });
+  await expect(button.textContent, 'the move the store says').toBe(said.face);
+  await expect(button, 'marked by its move').toHaveAttribute(`data-${said.move}`, 'implement');
+  const [card, foot] = ['article[data-run]', '[data-foot]'].map((part) => canvasElement.querySelector(part)!.getBoundingClientRect());
+  await expect(button.getBoundingClientRect().right <= card.right && foot.right <= card.right, 'the button stands inside the card').toBe(
+    true,
+  );
+  await expect(canvasElement.querySelector('[data-cut-button="link"]'), 'and Open the run stays').not.toBeNull();
+  await expect(canvasElement.scrollWidth <= canvasElement.clientWidth, 'nothing scrolls sideways').toBe(true);
+};
+
+/** A failed `local` check the machine's memory ended, where the page is narrow: its line, Recheck and the machine's word. */
+export const LocalFailedNarrow: Given = {
+  args: { run: LOCAL_OOM },
+  render: boxed(360),
+  play: ({ canvasElement }) =>
+    failedSays(canvasElement, {
+      line: 'local: out of memory',
+      word: 'machine',
+      move: 'recheck',
+      face: 'Recheck',
+      name: 'Recheck implement',
+    }),
+};
+
+/** The same card where the page is wide. */
+export const LocalFailedWide: Given = { args: { run: LOCAL_OOM }, render: boxed(760), play: LocalFailedNarrow.play };
+
+/** A failed `ci` the change failed, where the page is narrow: the writer's first sentence, Try again and the change's word. */
+export const CiFailedNarrow: Given = {
+  args: { run: CI_RED },
+  render: boxed(360),
+  play: ({ canvasElement }) =>
+    failedSays(canvasElement, {
+      line: 'ci: e2e shard 4 failed',
+      word: 'change',
+      move: 'retry',
+      face: 'Try again',
+      name: 'Try again implement',
+    }),
+};
+
+/** The same card where the page is wide. */
+export const CiFailedWide: Given = { args: { run: CI_RED }, render: boxed(760), play: CiFailedNarrow.play };
+
+/** A failed `turn` only a person can mend, where the page is narrow: the writer's sentence cut short, Fix it and the person's word. */
+export const TurnFailedNarrow: Given = {
+  args: { run: TURN_UNFINISHED },
+  render: boxed(360),
+  play: ({ canvasElement }) =>
+    failedSays(canvasElement, {
+      line: 'turn: A merge is left unfinished in the worktree',
+      word: 'person',
+      move: 'fix',
+      face: 'Fix it',
+      name: 'Fix it implement',
+    }),
+};
+
+/** The same card where the page is wide. */
+export const TurnFailedWide: Given = { args: { run: TURN_UNFINISHED }, render: boxed(760), play: TurnFailedNarrow.play };

@@ -366,7 +366,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                nemia cancel <runId>, and start again.
                                each tool's words: tools.md#route
                                on the port: route
-  nemia condition <runId> <step> <name> --status True|False|Unknown [--message "<words>"] [--try <n>]
+  nemia condition <runId> <step> <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--unblock recheck|retry|person]
                                write a condition a check of the step waits on (condition: <name> in its checks:): True lets
                                the step go on, False refuses it as a failed check is (it counts against retries:, then waits
                                on you), Unknown leaves it waiting. It speaks of one try of the step: --try, else the try the
@@ -375,6 +375,10 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                session token it is given.
                                --message: the words that go with the status; a False one is handed to the next try as the
                                check's output
+                               --unblock: with --status False, who unblocks it: recheck (the check is run again, as after the
+                               machine's memory kill, while retries: has tries left), retry (the step is tried again, told the
+                               message) or person (the step waits on you at once, no retry spent). Left out, the check is
+                               judged as a command's refusal is.
                                each tool's words: tools.md#condition
                                on the port: condition
   nemia refresh <runId> [<step>] [--base [--off]]

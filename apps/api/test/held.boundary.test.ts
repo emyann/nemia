@@ -20,7 +20,7 @@ import { listedOf, objectOf, triesOf } from './run-reads.ts';
 import { app } from '../src/app.ts';
 import { approveRun, engine, list } from 'agent-orchestrator';
 import { runWith } from './builtin-place.ts';
-import { plantRecord, recordText, runKey, runsNow, keepSteps, taskJournalWritten, taskJournalAppended } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun, runsNow, runText, taskJournalWritten, taskJournalAppended } from 'agent-orchestrator/testing';
 
 const T0 = Date.parse('2026-09-24T01:00:00.000Z');
 const at = (s: number) => new Date(T0 + s * 1000).toISOString();
@@ -41,9 +41,9 @@ const BLOCKED = { outcome: 'blocked', summary: 'Two ways to go.', needs: 'Warm c
 
 /** `plan → implement`, plan's task waiting; gated at plan when `gates` says so. */
 function writeRun(id: string, gates?: string[]) {
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo: '/code/app',
@@ -81,10 +81,9 @@ taskJournalAppended(
     .join(''),
 );
 {
-  const file = runKey('h-answered');
-  const run = JSON.parse(recordText(root, file) ?? '');
+  const run = JSON.parse(runText(root, 'h-answered') ?? '');
   run.steps.plan.tries = [{ taskId: 'h-answered-plan', cause: 'continue' }];
-  plantRecord(root, file, JSON.stringify(run));
+  plantRun(root, 'h-answered', JSON.stringify(run));
 }
 
 /** What the run object of `id` says of it and its steps (`GET /api/runs/:id`, `status`). */

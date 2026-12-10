@@ -12,15 +12,14 @@ import {
   cardNames,
   cardText,
   dropCard,
-  dropRecord,
-  keysUnder,
+  dropRun,
+  plantRun,
   rowNames,
-  plantRecord,
-  recordText,
   runFolderNames,
-  runKey,
+  runIds,
   runRecord,
   runsNow,
+  runText,
 } from '../../testing.ts';
 import { CardDoor, type CardDoorShape } from '../cards/cards.store.ts';
 import { CardName } from './inbox.model.ts';
@@ -208,13 +207,13 @@ const aRepoWith = (...workflows: string[]) => {
   return repo;
 };
 
-const runsWritten = () => keysUnder(ROOT, '/registry/runs/').length;
+const runsWritten = () => runIds(ROOT).length;
 
 /** A run record, as `start()` writes one — only what the listing reads of it matters here. */
 const writeRecord = (id: string, from?: Run['from']) =>
-  plantRecord(
+  plantRun(
     ROOT,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo: '/repo',
@@ -317,8 +316,8 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
         lines.some((l) => /^broken-a1b2 +broken-a1b2\.md: `harness` is not a key an inbox card has\./.test(l)),
         lines.join('\n'),
       );
-      dropRecord(ROOT, runKey('show-the-flag-on-the-settin-zz99'));
-      dropRecord(ROOT, runKey('an-unrelated-run-yy88'));
+      dropRun(ROOT, 'show-the-flag-on-the-settin-zz99');
+      dropRun(ROOT, 'an-unrelated-run-yy88');
     },
   );
   s.test(
@@ -401,11 +400,7 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
         ['Cache the views between passes', `from inbox card ${card.name}`],
       );
       const typed = await runPlaced(startRun({ brief: 'typed', repo, workflowDir: path.join(repo, 'workflows', 'dev') }));
-      assert.equal(
-        Object.hasOwn(JSON.parse(recordText(ROOT, runKey(typed.id)) ?? ''), 'from'),
-        false,
-        'a run typed at nemia start carries no from',
-      );
+      assert.equal(Object.hasOwn(JSON.parse(runText(ROOT, typed.id) ?? ''), 'from'), false, 'a run typed at nemia start carries no from');
       assert.equal(
         runLines((await decisionOf(noEngine(), typed.id, { place: stand().place, env: ENV })).run).fromNote,
         null,
@@ -597,11 +592,11 @@ describe('REFUSED by name at shipped defaults: `nemia inbox add` and `nemia dele
         writeRecord('r-outside');
       }
       await assert.rejects(async () => await refused(), refusedWith('Invalid', ...named));
-      assert.ok(recordText(ROOT, runKey('r-outside')) !== undefined, 'the record outside the inbox is still there');
+      assert.ok(runText(ROOT, 'r-outside') !== undefined, 'the record outside the inbox is still there');
       assert.ok(held(file), 'and so is the card');
     });
   afterAll(() => {
-    dropRecord(ROOT, runKey('r-outside'));
+    dropRun(ROOT, 'r-outside');
   });
 });
 
@@ -763,7 +758,7 @@ describe('REFUSED by name at shipped defaults: `nemia start` of an inbox card, b
       assert.deepEqual(inbox(), there, 'every card still in the inbox');
     });
   afterAll(() => {
-    dropRecord(ROOT, runKey('source-a1'));
+    dropRun(ROOT, 'source-a1');
   });
 });
 test("a queued card started has its `queued:` line taken off, every other line kept; one whose line cannot be taken off is started all the same, says so, and stays out of the queue while its run's record stands", async () => {

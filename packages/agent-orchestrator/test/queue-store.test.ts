@@ -15,16 +15,15 @@
 import {
   cardNames,
   cardText,
-  dropRecord,
+  dropRun,
   emptyCards,
-  plantCard,
   emptyRuns,
-  keysUnder,
   listRuns,
-  plantRecord,
-  recordText,
-  runKey,
+  plantCard,
+  plantRun,
+  runIds,
   runRecord,
+  runText,
   dropCard,
   rowDoc,
   rowNames,
@@ -215,12 +214,11 @@ const started = async (brief: string, createdAt: string, opts: { isolate?: boole
       ...(opts.after ? { after: opts.after } : {}),
     }),
   );
-  const file = runKey(run.id);
-  plantRecord(ROOT, file, JSON.stringify({ ...JSON.parse(recordText(ROOT, file) ?? ''), createdAt }, null, 2));
+  plantRun(ROOT, run.id, JSON.stringify({ ...JSON.parse(runText(ROOT, run.id) ?? ''), createdAt }, null, 2));
   return runRecord(ROOT, run.id);
 };
 const at = (minute: number) => `2026-09-16T09:${String(minute).padStart(2, '0')}:00.000Z`;
-const runsWritten = () => keysUnder(ROOT, '/registry/runs/').length;
+const runsWritten = () => runIds(ROOT).length;
 
 /** What `nemia argv` printed, line by line, over `e` (the stage's engine when none is named). */
 const printedBy = async (t: TestContext, argv: string[], e?: Engine) => {
@@ -1147,9 +1145,9 @@ describe('REFUSED by name at shipped defaults: `nemia inbox queue` of a name wit
     aCard('loose', { workflow: 'dev' }, 'Build it, somewhere.');
     aCard('history', { workflow: 'dev', factory: 'default' }, 'Build it in the history.');
     x = await started('x', at(1));
-    plantRecord(
+    plantRun(
       ROOT,
-      runKey('started-already-zz99'),
+      'started-already-zz99',
       JSON.stringify({ ...runRecord(ROOT, x.id), id: 'started-already-zz99', from: { inbox: 'kept-a1b2' } }),
     );
     before = cards();
@@ -1283,7 +1281,7 @@ test('a card queued, then started by hand, is not started twice — nor once its
     [undefined, undefined, 1],
   );
   const [byHand] = fromCard(removed.card.name);
-  dropRecord(ROOT, runKey(byHand.id));
+  dropRun(ROOT, byHand.id);
   assert.deepEqual(
     [
       readInbox().find((l) => l.name === removed.card.name)?.startedAs,
@@ -1324,8 +1322,7 @@ test('a record that does not read as a run stops no other run: the pass files th
   t.onTestFinished(() => emptyStore(undefined));
   const b = ticking();
   const run = await started('a run beside a broken one', at(1));
-  const broken = runKey('r-broken');
-  plantRecord(ROOT, broken, JSON.stringify({ id: 'r-broken', brief: 'written by hand' }));
+  plantRun(ROOT, 'r-broken', JSON.stringify({ id: 'r-broken', brief: 'written by hand' }));
   const err = vi.spyOn(process.stderr, 'write');
   let written: string[] = [];
   const errs = () => written;
@@ -1342,7 +1339,7 @@ test('a record that does not read as a run stops no other run: the pass files th
   } finally {
     written = err.mock.calls.flatMap(([chunk]) => [String(chunk)]);
     err.mockRestore();
-    dropRecord(ROOT, broken);
+    dropRun(ROOT, 'r-broken');
   }
   const leftOut = errs().filter((l) => l.startsWith('left out: run r-broken: its record, '));
   assert.equal(leftOut.length, 1, `said once a process, pass after pass: ${errs().join('')}`);

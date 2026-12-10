@@ -7,7 +7,7 @@
  * takeover stopped between its writes is finished by the next. Then what `nemia factory adopt` refuses, each with nothing written.
  * The test's own store is at `ROOT`, its settings given as `ENV`.
  */
-import { factoryText, plantFactory, plantCard, plantRecord, recordText, runKey, runRecord, dropCard } from '../../testing.ts';
+import { factoryText, plantCard, plantFactory, plantRun, runRecord, runText, dropCard } from '../../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -104,8 +104,7 @@ async function aFinished(repo: string, factory: string) {
   fs.writeFileSync(path.join(steps, 'work.md'), '---\nplace: git\n---\nname it\n');
   const board = stage.board();
   const { id } = await stage.runPlaced(startRun({ brief: 'Name it', repo, workflowDir: steps, isolate: false }));
-  const file = runKey(id);
-  plantRecord(ROOT, file, `${JSON.stringify({ ...JSON.parse(recordText(ROOT, file) ?? ''), factory }, null, 2)}\n`);
+  plantRun(ROOT, id, `${JSON.stringify({ ...JSON.parse(runText(ROOT, id) ?? ''), factory }, null, 2)}\n`);
   await stage.runWith(board.e, advanceRun(runRecord(ROOT, id)));
   board.settle(`${id}-work`, 'succeeded', { outcome: 'done', summary: 'named it', artifacts: [], needs: null });
   await stage.runWith(board.e, advanceRun(runRecord(ROOT, id)));

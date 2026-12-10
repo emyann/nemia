@@ -44,19 +44,18 @@ import { Effect } from 'effect';
 import { listedRuns, objectOf } from './run-reads.ts';
 import {
   askNames,
-  asksPrefix,
   dropAsk,
   dropMarker,
+  keepSteps,
   keysUnder,
   markerText,
   plantAsk,
   plantMarker,
-  plantRecord,
-  recordText,
+  plantRun,
   runFolderNames,
-  runKey,
+  runRows,
   runsNow,
-  keepSteps,
+  runText,
   taskJournalWritten,
 } from 'agent-orchestrator/testing';
 
@@ -128,9 +127,9 @@ const AGAIN = { type: 'object', properties: { again: { type: 'boolean' } }, requ
  */
 function writeRun(id: string, workflow: object[], steps: object, more: { after?: string[]; cancelledAt?: string } = {}) {
   const { cancelledAt, ...rest } = more;
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo,
@@ -191,7 +190,7 @@ writeRun(
     implement: { taskId: null },
   },
 );
-plantRecord(root, runKey(GATE), JSON.stringify({ ...JSON.parse(recordText(root, runKey(GATE)) ?? ''), gates: ['plan'] }));
+plantRun(root, GATE, JSON.stringify({ ...JSON.parse(runText(root, GATE) ?? ''), gates: ['plan'] }));
 signedOff(`${GATE}-plan`, DONE);
 holdOn(GATE, ['p-live']);
 
@@ -554,13 +553,13 @@ describe('a person holds a run until another succeeds: the list, the page and th
 const lift = (id: string, headers: Record<string, string> = BOARD) =>
   app.request(`/api/namespaces/default/runs/${id}/hold`, { method: 'DELETE', headers, body: '{}' });
 
-/** Every file of a run in the store's `runs/`, and what each holds: what a refusal must leave as it was. */
+/** Every file of a run in the store's `runs/`, and what each holds, and its rows: what a refusal must leave as it was. */
 const filesOf = (id: string) =>
   Object.fromEntries([
     ...runFolderNames(root)
       .filter((name) => name.startsWith(`${id}.`) && fs.statSync(path.join(root, 'runs', name)).isFile())
       .map((name) => [name, fs.readFileSync(path.join(root, 'runs', name), 'utf8')]),
-    ...[runKey(id), ...keysUnder(root, asksPrefix(id))].map((key) => [key, recordText(root, key)]),
+    ['rows', runRows(root, id)],
   ]);
 
 /** As `h-gate`, held until p-live: lifted by the tests below, so none of the others reads it. */
@@ -576,7 +575,7 @@ writeRun(
     implement: { taskId: null },
   },
 );
-plantRecord(root, runKey(LIFT), JSON.stringify({ ...JSON.parse(recordText(root, runKey(LIFT)) ?? ''), gates: ['plan'] }));
+plantRun(root, LIFT, JSON.stringify({ ...JSON.parse(runText(root, LIFT) ?? ''), gates: ['plan'] }));
 signedOff(`${LIFT}-plan`, DONE);
 
 /**
@@ -665,7 +664,7 @@ writeRun(
   ],
   { plan: { taskId: `${SAID}-plan`, branch: `wf/${SAID}/plan` }, implement: { taskId: null } },
 );
-plantRecord(root, runKey(SAID), JSON.stringify({ ...JSON.parse(recordText(root, runKey(SAID)) ?? ''), gates: ['plan'] }));
+plantRun(root, SAID, JSON.stringify({ ...JSON.parse(runText(root, SAID) ?? ''), gates: ['plan'] }));
 signedOff(`${SAID}-plan`, DONE);
 
 /**

@@ -6,7 +6,7 @@
  *
  * The store is the test's own, at `ROOT`, given as `ENV`.
  */
-import { dropRecord, plantRecord, recordText, runKey, runRecord } from '../testing.ts';
+import { dropRun, plantRun, runKey, runRecord, runText } from '../testing.ts';
 import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -51,7 +51,7 @@ const aRun = (id: string, steps: Run['steps']) =>
   }) satisfies Run;
 
 /** What the daemon does to the run's json, and the only thing it does to it. */
-const writeRun = (run: Run) => plantRecord(ROOT, runKey(run.id), JSON.stringify(run, null, 2));
+const writeRun = (run: Run) => plantRun(ROOT, run.id, JSON.stringify(run, null, 2));
 
 /** A repository with one commit, so `nemia start` has a base to record. */
 const aRepo = () => {
@@ -285,7 +285,7 @@ test("`nemia delete runs` forgets a run that is over, at shipped defaults: its w
     'the work written after the pass that handed the failed step off, and nothing git ignores',
   );
   assert.equal(fs.readFileSync(path.join(outside, 'precious.txt'), 'utf8'), 'keep me\n', 'a link in node_modules is not followed');
-  assert.ok(recordText(ROOT, runKey(run.id)) === undefined && !under('runs', run.id), 'its record and its directory removed');
+  assert.ok(runText(ROOT, run.id) === undefined && !under('runs', run.id), 'its record and its directory removed');
   assert.ok(!under('checks', `${run.id}-implement-check.stderr`));
   assert.ok(under('checks', `${run.id}-x2-implement-check.stderr`), "another run's check log is left");
   assert.deepEqual(
@@ -301,5 +301,5 @@ test("`nemia delete runs` forgets a run that is over, at shipped defaults: its w
   const again = await rmTyped(t, b.e, run.id);
   assert.deepEqual([again.printed, again.error?.exitCode], [[`${run.id}  no such run — nothing to forget`], 2]);
   assert.ok(under('checks', `${run.id}-x2-implement-check.stderr`), "with no record, still not another stored run's");
-  dropRecord(ROOT, runKey(`${run.id}-x2`));
+  dropRun(ROOT, `${run.id}-x2`);
 });

@@ -37,8 +37,9 @@ const fakeRead = (url: URL) => url.pathname === `/api/runs/${FAKE.id}`;
 export default {
   /**
    * A step whose check failed, on its run's page, with the run's other waiting step read as done: the api's read of FAKE's run held with
-   * `route`. The step waits on you, as the package says, so its chip is the yellow of a wait and its tag says its check failed, the run's
-   * result says the run waits and links the step, and Try again is offered for it. The page writes nothing to the store.
+   * `route`. The step waits on you, as the package says, so its chip is the yellow of a wait and its card names the check and the last
+   * line it printed, the run's result says the run waits and links the step, and Try again is offered for it. The page writes nothing to
+   * the store.
    */
   name: 'failed-check',
   route: '/factories/default',
@@ -72,8 +73,8 @@ export default {
       await idle(page);
       const card = page.locator(`[data-section="waiting"] [data-run="${FAKE.id}"]`);
       await expectVisible(
-        card.getByText(PERSON['failed-check'].tag?.({ step: FAKE.refused, done: 0 }) ?? '', { exact: true }),
-        'the waiting card says the check failed',
+        card.getByText('check: npm error code 1', { exact: true }),
+        'the waiting card says which check failed and the last line it printed',
       );
       await settled(page);
       await photograph(card, path.join(OUT, `failed-check-card-${FAKE.refused}-${theme}.png`));

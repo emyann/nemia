@@ -14,7 +14,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { objectOf } from '../../test/run-reads.ts';
 import { app } from '../app.ts';
-import { addFactory, attachWorkflow, hireAgent, plantRecord, runKey, keepSteps } from 'agent-orchestrator/testing';
+import { addFactory, attachWorkflow, hireAgent, keepSteps, plantRun } from 'agent-orchestrator/testing';
 
 const write = (file: string, text: string) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -31,9 +31,9 @@ attachWorkflow({ factory: 'hires', workflow: 'build' });
 hireAgent({ factory: 'hires', agent: 'seldon', step: 'build/design' });
 
 const R = 'r-hired';
-plantRecord(
+plantRun(
   root,
-  runKey(R),
+  R,
   JSON.stringify({
     id: R,
     repo,

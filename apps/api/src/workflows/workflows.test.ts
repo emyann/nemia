@@ -27,14 +27,13 @@ import {
   addFactory,
   attachWorkflow,
   hireAgent,
-  keysUnder,
-  plantMarker,
   keepSteps,
-  plantRecord,
-  recordText,
+  plantMarker,
+  plantRun,
   runFolderNames,
-  runKey,
+  runIds,
   runsNow,
+  runText,
   stepsRecorded,
   taskIdsOf,
 } from 'agent-orchestrator/testing';
@@ -190,7 +189,7 @@ const tells = (said: string, head: string, facts: string[]) => {
 };
 
 /** The files in the store's runs directory: a record per run, and anything else anyone wrote there. */
-const runFiles = () => [...runFolderNames(root), ...keysUnder(root, '/registry/runs/')].sort();
+const runFiles = () => [...runFolderNames(root), ...runIds(root)].sort();
 
 /** The tasks filed with the engine: a journal each. */
 const filedTasks = () => taskIdsOf(root);
@@ -587,7 +586,7 @@ describe('a person starts runs from the board: the record as `nemia start` write
       assert.match(id, /^add-a-cache-keep-it-small-[a-z0-9]+$/);
       assert.equal(res.headers.get('location'), `/api/runs/${id}`);
 
-      assert.deepEqual(runFiles(), [runKey(id)], 'the record alone: the run froze its folders in the store, and made none of its own');
+      assert.deepEqual(runFiles(), [id], 'the record alone: the run froze its folders in the store, and made none of its own');
       const run = runsNow(root).runs.read(id);
       assert.ok(
         fs.existsSync(path.join(root, 'frozen', String(run.workflowFiles))),
@@ -635,7 +634,7 @@ describe('a person starts runs from the board: the record as `nemia start` write
   s.test(
     "a start as the board sends it is not refused: same-origin through vite's `/api` proxy, which rewrites Host to the api's and leaves the origin header the board's page; and one from a client outside a browser, which sends no Sec-Fetch-Site",
     async () => {
-      const records = () => keysUnder(root, '/registry/runs/').length;
+      const records = () => runIds(root).length;
       const before = records();
       for (const headers of [
         { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin', origin: 'http://localhost:5173', host: '127.0.0.1:8787' },
@@ -711,7 +710,7 @@ describe('a person starts runs from the board: the record as `nemia start` write
         steps: { review: { taskId: `${id}-review` } },
         createdAt: at,
       });
-      const put = (id: string, at: string, dir?: string) => plantRecord(root, runKey(id), JSON.stringify(record(id, at, dir)));
+      const put = (id: string, at: string, dir?: string) => plantRun(root, id, JSON.stringify(record(id, at, dir)));
       put('r-of-good', '2099-10-16T00:00:00.000Z');
 
       const { records } = await runtime.runPromise(ReadMemo.useSync((memo) => memo));
@@ -927,11 +926,11 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
 
 /** A run of the repository's `good` as `nemia start` records one, never filed — and called off, when `cancelledAt` says when. */
 function parentRun(id: string, cancelledAt?: string) {
-  if (recordText(root, runKey(id)) !== undefined) return;
+  if (runText(root, id) !== undefined) return;
   const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim();
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo,

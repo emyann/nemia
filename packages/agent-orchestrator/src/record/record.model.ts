@@ -4,7 +4,7 @@
  */
 import type { HeldReason } from '../filed/pictures/pictures.ts';
 import { Schema } from 'effect';
-import { Actor, CARD_ACTS, SKILL_HELD_IN } from 'objects';
+import { Actor, CARD_ACTS, CHECK_UNBLOCKS, SKILL_HELD_IN } from 'objects';
 import { foreignId, brandedCount, brandedId, type Count, type Id } from '../model/brand.model.ts';
 import type { ErModel } from '../model/er.model.ts';
 import { stepTaskId, type RouteBy, type StepRecord } from './record.ts';
@@ -103,6 +103,7 @@ const ConditionWritten = Schema.Struct({
   at: Schema.String,
   transitionedAt: Schema.String,
   by: Schema.NullOr(Schema.String),
+  unblock: Schema.optionalKey(Schema.Literals(CHECK_UNBLOCKS)),
 });
 
 export const Step = Schema.Struct({

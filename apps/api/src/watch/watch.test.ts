@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer, Metric, Schema } from 'effect';
 import { FEED_FOLLOWERS, feedCursorText } from 'agent-orchestrator';
-import { feedEnd } from 'agent-orchestrator/testing';
+import { feedEnd, taskJournalWritten } from 'agent-orchestrator/testing';
 import { TABLE_ACCEPT, WatchedObject, watchEventOf } from 'objects';
 import { appOf, liveOf } from '../app.ts';
 import { ENDPOINTS } from '../objects/endpoints.ts';
@@ -304,8 +304,6 @@ test('a watch resumed from a revision sends DELETED for a card relabelled out of
 /** A task's journal under the engine's store, as the engine writes it: filed, run and signed off done, settled. */
 const doneTask = (taskId: string) => {
   const at = '2026-11-05T06:00:00.000Z';
-  const file = path.join(root, 'engine', 'tasks', `${taskId}.jsonl`);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
   const closeout = { outcome: 'done', summary: 'Designed it.', needs: null, artifacts: [] };
   const events = [
     { kind: 'filed', at, brief: 'Design it.', cwd: '/code/app', maxAttempts: 1, harness: 'codex' },
@@ -314,7 +312,7 @@ const doneTask = (taskId: string) => {
     { kind: 'ended', at, attempt: 1, sessionId: `ae/${taskId}/1`, observed: 'done', reason: 'harness', closeout },
     { kind: 'settled', at, outcome: 'succeeded' },
   ];
-  fs.writeFileSync(file, events.map((e) => `${JSON.stringify(e)}\n`).join(''));
+  taskJournalWritten(root, taskId, events.map((e) => `${JSON.stringify(e)}\n`).join(''));
 };
 
 /** A run of `default` waiting at its `design` gate, its task done, its record laid by hand and taken away after `t`. */

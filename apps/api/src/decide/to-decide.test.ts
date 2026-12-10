@@ -22,7 +22,7 @@ import { listedOf as listed, objectOf } from '../../test/run-reads.ts';
 import { app } from '../app.ts';
 import { engine, passStanding } from 'agent-orchestrator';
 import { runWith } from '../../test/builtin-place.ts';
-import { plantAsk, plantRecord, recordText, runKey, runsNow, plantMarker, keepSteps } from 'agent-orchestrator/testing';
+import { plantAsk, plantRecord, recordText, runKey, runsNow, plantMarker, keepSteps, taskJournalWritten } from 'agent-orchestrator/testing';
 
 /** The real `git`, behind one first on PATH that notes each call in `gitCalls` and runs it: what says which runs the api asks git about. */
 const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
@@ -77,8 +77,9 @@ const jsonl = (lines: object[]) => lines.map((line) => `${JSON.stringify(line)}\
 
 /** A step's task that ran once and signed off done. */
 const signedOff = (taskId: string, cwd: string) =>
-  write(
-    path.join(root, 'engine', 'tasks', `${taskId}.jsonl`),
+  taskJournalWritten(
+    root,
+    taskId,
     jsonl([
       { kind: 'filed', at, brief: 'Do it.', cwd, maxAttempts: 1, harness: 'codex' },
       { kind: 'starting', at, attempt: 1 },
@@ -98,8 +99,9 @@ const signedOff = (taskId: string, cwd: string) =>
 
 /** A step's task filed and spawned, still going. */
 const running = (taskId: string, cwd: string) =>
-  write(
-    path.join(root, 'engine', 'tasks', `${taskId}.jsonl`),
+  taskJournalWritten(
+    root,
+    taskId,
     jsonl([
       { kind: 'filed', at, brief: 'Do it.', cwd, maxAttempts: 1, harness: 'codex' },
       { kind: 'starting', at, attempt: 1 },

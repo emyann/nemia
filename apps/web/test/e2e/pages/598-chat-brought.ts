@@ -5,7 +5,7 @@ import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../
 import { ASKING, writeAsking } from '../seed.ts';
 import type { Request } from 'playwright';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredRun, OUT, store } from '../world.ts';
+import { dropStoredRun, OUT, store, taskJournalDropped } from '../world.ts';
 
 /** Her brief, naming the gated step and the step held on its budget by their links, as `bring-what-waits` teaches her. */
 const BRIEF = [
@@ -104,7 +104,8 @@ export default {
       back();
       await page.goto(new URL('/runs', page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      for (const file of written) fs.rmSync(file, { recursive: true, force: true });
+      for (const file of written.files) fs.rmSync(file, { recursive: true, force: true });
+      for (const task of written.tasks) taskJournalDropped(store!, task);
       dropStoredRun(ASKING.id);
       fed(id, 'removed');
     }

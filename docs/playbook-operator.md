@@ -119,10 +119,17 @@ not recorded, and a write made with `--local` never reaches the api, so it is no
 
 ## Reading what an agent handed on
 
-A step's closeout is in its task journal, `~/.agent-workflows/engine/tasks/<run>-<step>[-tryN].jsonl`, the newest file for the latest
-try: the last `ended` event's `closeout`. A check's output is in `~/.agent-workflows/engine/runs/check/ae_<task_underscored>_1.log`
+A step's closeout is read with `nemia step <run> <step>`: the daemon keeps its tasks as rows of the store's database
+(`~/.agent-workflows/db/state.db`), no longer as journal files, and `ae` run on `~/.agent-workflows/engine` no longer reads them.
+A check's output is in `~/.agent-workflows/engine/runs/check/ae_<task_underscored>_1.log`
 (read the `✖ failing tests:` block, not lines with `Error:`, which passing refusal tests print). A session's transcript, with its refused
 tool calls, is the harness's own, under `~/.claude/projects/<folder>/<session>.jsonl`.
+
+**The journals of before the move.** The daemon imports the journal files an earlier release wrote (`engine/tasks/*.jsonl`) into the
+database once, at its start, and logs how many tasks and events it took. It finishes an import cut short at the next start, and it
+reads no journal file after. The files are kept as a copy under `~/.agent-workflows/engine/imported/` and the daemon removes the copy
+fourteen days after the latest import. Restart every `nemia` process (the api, a long-lived CLI) when you upgrade: one still running
+the old release writes journal files, which are taken in only at the next daemon start.
 
 Never report what a closeout claims without checking it against git where git can say: the commits on the branch
 (`git log main..<branch>`), the ceilings changed (`git diff main...<branch> -- .oxlintrc.json tools/guards/test/limits.test.ts`),

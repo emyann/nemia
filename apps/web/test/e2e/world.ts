@@ -181,6 +181,55 @@ export function storedSteps(id: string) {
 }
 
 /**
+ * The task `taskId` of the store at `root` made to hold the lines of `text`, a journal's text, in place of what it held: as the engine's
+ * store holds a task, a row for each line.
+ * @param root The store's root folder.
+ * @param taskId The task.
+ * @param text The journal's text, a line of JSON each.
+ */
+export function taskJournalWritten(root: string, taskId: string, text: string) {
+  inApi('t.taskJournalWritten(input.root, input.taskId, input.text);', { root, taskId, text });
+}
+
+/**
+ * The lines of `text` appended to the task `taskId` of the store at `root`, as the engine appends its events.
+ * @param root The store's root folder.
+ * @param taskId The task.
+ * @param text The lines' text, a line of JSON each.
+ */
+export function taskJournalAppended(root: string, taskId: string, text: string) {
+  inApi('t.taskJournalAppended(input.root, input.taskId, input.text);', { root, taskId, text });
+}
+
+/**
+ * The journal of the task `taskId` in the store at `root`, as its rows hold it: a line of JSON each, none for a task with no row.
+ * @param root The store's root folder.
+ * @param taskId The task.
+ */
+export function taskJournalOf(root: string, taskId: string) {
+  return inApi("return t.taskDocsOf(input.root, input.taskId).map((doc) => doc + '\\n').join('');", { root, taskId });
+}
+
+/**
+ * Every task of the store at `root` with its journal as `taskJournalOf` gives it, by task id: what a page keeps to put back.
+ * @param root The store's root folder.
+ */
+export function taskJournalsHeld(root: string) {
+  const body =
+    "return JSON.stringify(Object.fromEntries(t.taskIdsOf(input).map((id) => [id, t.taskDocsOf(input, id).map((doc) => doc + '\\n').join('')])));";
+  return JSON.parse(inApi(body, root)) as Record<string, string>;
+}
+
+/**
+ * The task `taskId` taken out of the store at `root` with its events, there or not.
+ * @param root The store's root folder.
+ * @param taskId The task.
+ */
+export function taskJournalDropped(root: string, taskId: string) {
+  inApi('t.taskForgotten(input.root, input.taskId);', { root, taskId });
+}
+
+/**
  * `steps` kept in the frozen store of the seeded store as `nemia start` keeps a run's: the digest a record names them by.
  * @param steps The steps to keep.
  */

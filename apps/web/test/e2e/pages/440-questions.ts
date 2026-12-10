@@ -6,7 +6,7 @@ import { fed, partOf, photograph, themeOf, stepBar, isRunAction } from '../board
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 import { ASKED } from '../seed.ts';
-import { dropStoredRun, OUT, store, storedAsks, storeRecord, keptSteps } from '../world.ts';
+import { dropStoredRun, OUT, store, storedAsks, storeRecord, keptSteps, taskJournalDropped, taskJournalWritten } from '../world.ts';
 
 /**
  * A run of two steps that ask a person questions as data, written for this page's visit and taken back before it ends: `design` signed off
@@ -68,9 +68,10 @@ function writeRun(root: string) {
   const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
   const dir = path.join(root, 'workflow-questions');
   const schema = { type: 'object', properties: { open: ASKED }, required: ['open'], additionalProperties: false };
-  const task = (step: string) => path.join(root, 'engine', 'tasks', `${id}-${step}.jsonl`);
+  const task = (step: string) => `${id}-${step}`;
   const ran = (step: string, began: number, closeout: object) =>
-    write(
+    taskJournalWritten(
+      root,
       task(step),
       [
         { kind: 'filed', at: ago(began), brief: `Do ${step}.`, cwd: REPO_SAID, maxAttempts: 1, harness: 'claude' },
@@ -130,7 +131,10 @@ function writeRun(root: string) {
       2,
     ),
   );
-  return [dir, path.join(root, 'runs', id), task('design'), task('spec')] satisfies string[];
+  return { files: [dir, path.join(root, 'runs', id)], tasks: [task('design'), task('spec')] } satisfies {
+    files: string[];
+    tasks: string[];
+  };
 }
 
 /** Every option of the form's questions that is chosen: none until the person chooses. */
@@ -251,7 +255,8 @@ export default {
     } finally {
       await page.goto(new URL('/runs', page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      for (const file of written) fs.rmSync(file, { recursive: true, force: true });
+      for (const file of written.files) fs.rmSync(file, { recursive: true, force: true });
+      for (const task of written.tasks) taskJournalDropped(store!, task);
       dropStoredRun(id);
       fed(QUESTIONS.id, 'removed');
     }

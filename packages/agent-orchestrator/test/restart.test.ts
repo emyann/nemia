@@ -20,7 +20,7 @@
  * The store is the test's own, at `ROOT`, given as `ENV`; `WF_MAX_CONCURRENT` is read by `engine(ENV)`.
  * The informer's answers and the open flags are verified against the records as well, and a difference throws (`WF_VERIFY_REST`).
  */
-import { rewriteRun, runRecord } from '../testing.ts';
+import { rewriteRun, runRecord, taskEntriesOf, taskEntriesWritten, taskIdsOf } from '../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -47,11 +47,6 @@ const stand = () => place;
 const runWith = runOver(runEngine, () => stand().layer, ENV);
 const runPlaced = runGiven(() => stand().layer, ENV);
 
-/**
- * The engine's journals, one file a task, where `engine(ENV)` keeps them (`$WF_ROOT/engine`); `scratch` reaps what is left after
- * the file.
- */
-const TASKS = path.join(ROOT, 'engine', 'tasks');
 const T0 = Date.parse('2026-09-25T08:00:00.000Z');
 const at = (s: number) => new Date(T0 + s * 1000).toISOString();
 
@@ -98,11 +93,8 @@ ${runUntilGate('args.at(-1)')}
 };
 const fake = fakes();
 
-/** A journal as the old engine wrote it: its events, one a line, and no `queued` key on the filing. */
-const journal = (id: string, events: object[]) => {
-  fs.mkdirSync(TASKS, { recursive: true });
-  fs.writeFileSync(path.join(TASKS, `${id}.jsonl`), events.map((e) => JSON.stringify(e)).join('\n') + '\n');
-};
+/** A journal as the old engine wrote it: its events, in order, and no `queued` key on the filing. */
+const journal = (id: string, events: object[]) => taskEntriesWritten(ROOT, id, events);
 const cwd = scratch('wf-restart-cwd-');
 const filed = (id: string, s: number, extra: object = {}) => ({ kind: 'filed', at: at(s), brief: id, cwd, harness: 'claude', ...extra });
 /** Pending, as the old engine left a task it had not started: filed and nothing else. */
@@ -223,13 +215,8 @@ test('restarted under a raised ceiling, a fresh engine admits in the old order â
 });
 
 test('rolled back: the store this engine wrote, its `queued` keys and `admitted` events stripped, folds as the engine before it would', () => {
-  const ids = fs.readdirSync(TASKS).map((f) => f.replace(/\.jsonl$/, ''));
-  const read = (id: string) =>
-    fs
-      .readFileSync(path.join(TASKS, `${id}.jsonl`), 'utf8')
-      .trim()
-      .split('\n')
-      .map((l) => JSON.parse(l) as { kind: string; queued?: boolean });
+  const ids = taskIdsOf(ROOT);
+  const read = (id: string) => taskEntriesOf(ROOT, id) as { kind: string; queued?: boolean }[];
   const without = ({ queued: _, admitted: __, ...state }: ReturnType<typeof fold>) => state;
   let admitted = 0;
   for (const id of ids) {

@@ -1,0 +1,110 @@
+/**
+ * The runtime's tasks as rows (`taskEventRows`), over a scratch store's keyspace: the order of a task's rows, what an append refuses and
+ * leaves unwritten, the feed read by row id, what a forget takes, the settled marks, and a warm task read past what a process holds.
+ */
+import { test } from 'vitest';
+import assert from 'node:assert/strict';
+import { Effect } from 'effect';
+import { scratch } from 'test-kit/scratch';
+import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
+import { taskEventRows, TaskRefused } from './task-events.store.ts';
+
+/** A fresh store's rows layer, and a second over the same keyspace, as another process's would be. */
+const rows = () => {
+  const root = scratch('wf-task-events-');
+  const open = keyspaceAt(keyspaceFile(root));
+  return { root, rows: taskEventRows(open), another: taskEventRows(open), open };
+};
+const done = <A>(effect: Effect.Effect<A, unknown>) => Effect.runSync(effect);
+/** What an append answered: nothing, or the refusal's reason. */
+const refusal = (effect: Effect.Effect<void, TaskRefused | { readonly _tag: string }>) =>
+  Effect.runSync(
+    Effect.match(effect, {
+      onSuccess: () => undefined,
+      onFailure: (err) => (err instanceof TaskRefused ? err.reason : err._tag),
+    }),
+  );
+const filed = { kind: 'filed', at: '2026-12-10T10:00:00.000Z', brief: 'Do it.' };
+const event = (n: number) => ({ kind: 'starting', at: '2026-12-10T10:00:00.000Z', attempt: n });
+const counts = (s: ReturnType<typeof rows>) =>
+  done(
+    Effect.flatMap(s.open, (k) =>
+      k.rows.all<{ tasks: number; events: number }>('SELECT (SELECT COUNT(*) FROM tasks) AS tasks, COUNT(*) AS events FROM task_events'),
+    ),
+  ).map((row) => ({ ...row }))[0];
+
+test('a task filed and two events read back in the order they were appended', () => {
+  const s = rows();
+  for (const entry of [filed, event(1), event(2)]) assert.equal(refusal(s.rows.append('a', entry)), undefined);
+  assert.deepEqual(done(s.rows.read('a')), [filed, event(1), event(2)]);
+  assert.deepEqual(done(s.rows.list), ['a']);
+});
+
+test('an append to a task with no row, and a second filing, are refused with nothing written', () => {
+  const s = rows();
+  assert.equal(refusal(s.rows.append('a', event(1))), 'not-filed');
+  assert.deepEqual(counts(s), { tasks: 0, events: 0 });
+  assert.equal(refusal(s.rows.append('a', filed)), undefined);
+  assert.equal(refusal(s.rows.append('a', filed)), 'filed-twice');
+  assert.deepEqual(counts(s), { tasks: 1, events: 1 });
+});
+
+test('the feed gives every entry with its task in the order written, and answers where it ends', () => {
+  const s = rows();
+  assert.equal(done(s.rows.feed(7)).cursor, 7, 'a store with nothing written answers the cursor it was given');
+  done(s.rows.append('a', filed));
+  done(s.rows.append('b', filed));
+  done(s.rows.append('a', event(1)));
+  const all = done(s.rows.feed(0));
+  assert.deepEqual(
+    all.entries.map((entry) => entry.taskId),
+    ['a', 'b', 'a'],
+  );
+  assert.equal(all.cursor, 3);
+  const rest = done(s.rows.feed(all.cursor));
+  assert.deepEqual([rest.entries.length, rest.cursor], [0, 3]);
+  assert.equal(done(s.rows.feed(Number.MAX_SAFE_INTEGER)).cursor, 3, 'a cursor past the end asks where it ends');
+  assert.equal(done(s.rows.feed(1)).entries.length, 2);
+});
+
+test('forgetting a task takes its rows and no other, and a feed read after says nothing of them', () => {
+  const s = rows();
+  done(s.rows.append('a', filed));
+  done(s.rows.append('a', event(1)));
+  done(s.rows.append('b', filed));
+  assert.deepEqual(done(s.rows.feedLines(['a', 'b', 'c'])), { a: 2, b: 1, c: 0 });
+  const taken = done(s.rows.forget(['a']));
+  assert.deepEqual([taken.linesForgotten, taken.linesByTask], [2, { a: 2 }]);
+  assert.deepEqual(done(s.rows.read('a')), []);
+  assert.deepEqual(done(s.rows.list), ['b']);
+  assert.deepEqual(done(s.rows.feedLines(['a', 'b'])), { a: 0, b: 1 });
+  assert.equal(done(s.rows.feed(0)).entries.length, 1);
+  assert.equal(done(s.rows.feed(Number.MAX_SAFE_INTEGER)).cursor, 3, 'the cursors of the rows forgotten are not handed out again');
+});
+
+test('a mark is answered until one more event is appended to its task', () => {
+  const s = rows();
+  done(s.rows.append('a', filed));
+  done(
+    s.rows.mark([
+      { taskId: 'a', attempts: 1 },
+      { taskId: 'gone', attempts: 1 },
+    ]),
+  );
+  assert.deepEqual(done(s.rows.marked), [{ taskId: 'a', attempts: 1 }]);
+  done(s.rows.append('a', event(1)));
+  assert.deepEqual(done(s.rows.marked), []);
+});
+
+test('a warm task reads the rows another writer appended since, and a task forgotten and filed again reads afresh', () => {
+  const s = rows();
+  done(s.rows.append('a', filed));
+  s.rows.warm(['a']);
+  assert.deepEqual(done(s.rows.read('a')), [filed]);
+  done(s.another.append('a', event(1)));
+  assert.deepEqual(done(s.rows.read('a')), [filed, event(1)]);
+  done(s.another.forget(['a']));
+  assert.deepEqual(done(s.rows.read('a')), [], 'forgotten, a warm task reads none');
+  done(s.another.append('a', filed));
+  assert.deepEqual(done(s.rows.read('a')), [filed], 'filed again, it reads the new rows alone');
+});

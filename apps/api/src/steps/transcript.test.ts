@@ -7,7 +7,7 @@
  * leaves, are `following.test.ts`'s.
  */
 import { config, root } from '../../test/harness.ts';
-import { plantRecord, runKey, keepSteps } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, keepSteps, taskJournalWritten, taskJournalAppended } from 'agent-orchestrator/testing';
 import { describe, test } from 'vitest';
 import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -23,11 +23,9 @@ const T0 = Date.parse('2026-09-13T08:00:00.000Z');
 const at = (s: number) => new Date(T0 + s * 1000).toISOString();
 const jsonl = (lines: object[]) => lines.map((line) => `${JSON.stringify(line)}\n`).join('');
 
-const journalFile = (taskId: string) => path.join(root, 'engine', 'tasks', `${taskId}.jsonl`);
 /** Events on a task's journal, as the engine appends them. */
 const journal = (taskId: string, events: object[]) => {
-  fs.mkdirSync(path.dirname(journalFile(taskId)), { recursive: true });
-  fs.appendFileSync(journalFile(taskId), jsonl(events));
+  taskJournalAppended(root, taskId, jsonl(events));
 };
 const filed = {
   kind: 'filed',
@@ -217,11 +215,10 @@ describe("REFUSED: a step's conversation, read or streamed — a cursor no read 
   });
   test('a live task whose journal cannot be read is a 502 on the read and on the stream, which says where the same record is read', async () => {
     runningTask('t-unread');
-    fs.rmSync(journalFile('t-unread'));
-    fs.mkdirSync(journalFile('t-unread'));
+    taskJournalWritten(root, 't-unread', '{ this is no journal\n');
     for (const route of [url('unread'), streamUrl('unread')]) {
       const res = await app.request(route);
-      assert.equal(res.status, 502, `${route}: a directory where the journal should be, read before any stream opens`);
+      assert.equal(res.status, 502, `${route}: a journal no runtime wrote, read before any stream opens`);
       assert.match(
         ((await res.json()) as { error: string }).error,
         /^Could not read task t-unread of step 'unread': .*`nemia get runs` reads the same record/,

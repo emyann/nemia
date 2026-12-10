@@ -18,7 +18,7 @@
  * The store is the file's own, at `ROOT`, given as `ENV`. Each row leaves a step held at work on its agent, so the
  * file sets `WF_MAX_CONCURRENT` on it itself, since a check the run executes inherits the daemon's ceiling.
  */
-import { keysUnder, runRecord } from '../testing.ts';
+import { keysUnder, runRecord, taskEntriesOf } from '../testing.ts';
 import { beforeAll, describe, test, type TestContext, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -112,19 +112,8 @@ async function startedBy(start: (argv: string[]) => Promise<unknown>, dir: strin
 }
 const started = (dir: string, given = true) => startedBy((argv) => stage.main(argv), dir, given);
 
-/** The engine's journal of a task, as it stands on disk. */
-const journal = (task: string) => {
-  const file = path.join(ROOT, 'engine', 'tasks', `${task}.jsonl`);
-  return (
-    fs.existsSync(file)
-      ? fs
-          .readFileSync(file, 'utf8')
-          .trim()
-          .split('\n')
-          .map((line) => JSON.parse(line))
-      : []
-  ) satisfies Array<Record<string, unknown>>;
-};
+/** The engine's journal of a task, as its rows hold it. */
+const journal = (task: string) => taskEntriesOf(ROOT, task) as Array<Record<string, unknown>>;
 
 const tick = (e: Engine) => stage.runWith(e, tickRun({ repo: ROOT }));
 

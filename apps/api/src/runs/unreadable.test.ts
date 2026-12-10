@@ -21,7 +21,7 @@ import { app } from '../app.ts';
 import { engine, passStanding } from 'agent-orchestrator';
 import { runWith } from '../../test/builtin-place.ts';
 import { runListOf } from '../../test/run-reads.ts';
-import { plantRecord, runKey, runsNow, keepSteps } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, runsNow, keepSteps, taskJournalWritten, taskJournalAppended } from 'agent-orchestrator/testing';
 
 /** A digest of steps no frozen folder holds: the `steps.json` a record names is missing. */
 const MISSING = 'f'.repeat(64);
@@ -57,10 +57,10 @@ function branchMerged(branch: string) {
 
 const at = '2026-09-28T09:00:00.000Z';
 const jsonl = (lines: object[]) => lines.map((line) => `${JSON.stringify(line)}\n`).join('');
-const journal = (taskId: string) => path.join(root, 'engine', 'tasks', `${taskId}.jsonl`);
 const signedOff = (taskId: string) =>
-  write(
-    journal(taskId),
+  taskJournalWritten(
+    root,
+    taskId,
     jsonl([
       { kind: 'filed', at, brief: 'Do it.', cwd: repo, maxAttempts: 1, harness: 'codex' },
       { kind: 'starting', at, attempt: 1 },
@@ -109,7 +109,7 @@ writeRun('r-good', { implement: { taskId: 'r-good-implement', branch: 'wf/r-good
 
 branchMerged('wf/r-bad/implement');
 signedOff('r-bad-implement');
-fs.appendFileSync(journal('r-bad-implement'), jsonl([MISWRITTEN]));
+taskJournalAppended(root, 'r-bad-implement', jsonl([MISWRITTEN]));
 writeRun('r-bad', { implement: { taskId: 'r-bad-implement', branch: 'wf/r-bad/implement' } }, { factory: 'pipao' });
 
 branchMerged('wf/r-lost/implement');
@@ -138,10 +138,10 @@ describe('a run whose task journal holds an entry no runtime wrote is answered o
       assert.equal(runs.get('r-sibling')!.metadata.namespace, 'default', 'and a record that names none is the default factory');
 
       const bad = unjudged.get('r-bad')!;
-      const said = `${journal('r-bad-implement')}), entry 6 is a \`measured\` event, and its \`usage.responses\` is "three", where the runtime writes number.`;
+      const said = `entry 6 is a \`measured\` event, and its \`usage.responses\` is "three", where the runtime writes number.`;
       assert.ok(
         bad.unreadable.startsWith(
-          `r-bad's record reads, but the journal of its task r-bad-implement does not: r-bad-implement's journal (${said}`,
+          `r-bad's record reads, but the journal of its task r-bad-implement does not: r-bad-implement's journal, ${said}`,
         ),
         bad.unreadable,
       );

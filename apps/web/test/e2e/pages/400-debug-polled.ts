@@ -1,11 +1,10 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { PATH_POLL_MS } from '../../../src/lib/lifecyclePath.ts';
 import { LEDGER, openDebug, partOf, photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, settled } from '../checks.ts';
 import { SAYING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { OUT, store } from '../world.ts';
+import { OUT, store, taskJournalWritten, taskJournalAppended, taskJournalOf } from '../world.ts';
 
 /** How long a move of the task may take to show: a few of the panel's polls. */
 const POLLED_MS = 4 * PATH_POLL_MS;
@@ -22,12 +21,11 @@ export default {
   follows: true,
   expect: async (page) => {
     const taskId = `${SAYING.run}-${SAYING.step}`;
-    const journal = path.join(store!, 'engine', 'tasks', `${taskId}.jsonl`);
-    const seeded = fs.readFileSync(journal, 'utf8');
+    const seeded = taskJournalOf(store!, taskId);
     const { panel, lifecycle } = await openDebug(partOf(page.locator(LEDGER), SAYING.step), taskId);
     await expectVisible(lifecycle.locator('[data-state="working"][data-lit]'), 'draft’s session is at work: working lit');
     try {
-      fs.appendFileSync(journal, `${JSON.stringify({ kind: 'stop-requested', at: new Date().toISOString() })}\n`);
+      taskJournalAppended(store!, taskId, `${JSON.stringify({ kind: 'stop-requested', at: new Date().toISOString() })}\n`);
       await expectVisible(
         lifecycle.locator('[data-state="stopping"][data-lit]'),
         `asked to stop, with nothing said on the feed, the task lights stopping within ${POLLED_MS} ms: the panel polls a task still moving`,
@@ -42,7 +40,7 @@ export default {
       await settled(page);
       await photograph(panel, path.join(OUT, `debug-polled-stopping-${await themeOf(page)}.png`));
     } finally {
-      fs.writeFileSync(journal, seeded);
+      taskJournalWritten(store!, taskId, seeded);
     }
     await expectVisible(
       lifecycle.locator('[data-state="working"][data-lit]'),

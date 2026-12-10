@@ -24,7 +24,7 @@ import { instantWhole, instantWords } from '../../src/lib/instant.ts';
 import { attachedFiles, attachedRun, DIAMOND } from './seed.ts';
 import { measure } from './contrast.ts';
 import { seated } from './served.ts';
-import { API, measuring, photographing, store, storedMarker } from './world.ts';
+import { API, measuring, photographing, store, storedMarker, taskJournalDropped, taskJournalWritten } from './world.ts';
 
 /**
  * The harness's own folder in the store (`CLAUDE_CONFIG_DIR`) as it stands, and a call that puts it back. Reading a state starts a
@@ -947,16 +947,15 @@ export function herChat(what: HerChat) {
   const now = Date.now();
   const at = (seconds: number) => new Date(now - 600_000 + seconds * 1000).toISOString();
   const nemiaDir = path.join(root, 'nemia');
-  const journal = path.join(root, 'engine', 'tasks', `${NEMIA_TASK}.jsonl`);
   const { run: herRunFile } = attachedFiles(root, `ae/${NEMIA_TASK}/1`);
   const transcript = path.join(root, 'claude', 'projects', NEMIA_PROJECT, `${NEMIA_SESSION}.jsonl`);
   const lines = (entries: readonly object[]) => entries.map((entry) => `${JSON.stringify(entry)}\n`).join('');
 
   fs.mkdirSync(nemiaDir, { recursive: true });
   fs.writeFileSync(path.join(nemiaDir, 'session.json'), `${JSON.stringify({ tasks: [NEMIA_TASK] })}\n`);
-  fs.mkdirSync(path.dirname(journal), { recursive: true });
-  fs.writeFileSync(
-    journal,
+  taskJournalWritten(
+    root,
+    NEMIA_TASK,
     lines([
       {
         kind: 'filed',
@@ -1021,7 +1020,7 @@ export function herChat(what: HerChat) {
   }
   return (() => {
     fs.rmSync(nemiaDir, { recursive: true, force: true });
-    fs.rmSync(journal, { force: true });
+    taskJournalDropped(root, NEMIA_TASK);
     fs.rmSync(path.join(root, 'claude', 'projects', NEMIA_PROJECT), { recursive: true, force: true });
     fs.rmSync(herRunFile, { force: true });
   }) satisfies () => void;

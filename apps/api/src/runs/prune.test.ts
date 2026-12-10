@@ -33,6 +33,7 @@ import {
   runKey,
   runsNow,
   keepSteps,
+  taskJournalWritten,
 } from 'agent-orchestrator/testing';
 
 const git = (...args: string[]) =>
@@ -59,7 +60,7 @@ const write = (file: string, text: string) => {
   fs.writeFileSync(file, text);
 };
 const journal = (taskId: string, events: object[]) =>
-  write(path.join(root, 'engine', 'tasks', `${taskId}.jsonl`), events.map((event) => `${JSON.stringify(event)}\n`).join(''));
+  taskJournalWritten(root, taskId, events.map((event) => `${JSON.stringify(event)}\n`).join(''));
 const filed = { kind: 'filed', at: at(0), brief: 'Do it.', cwd: repo, maxAttempts: 1, harness: 'codex' };
 const DONE = { outcome: 'done', summary: 'Done.', needs: null, artifacts: [] };
 const signedOff = (taskId: string) =>

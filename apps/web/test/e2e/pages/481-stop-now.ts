@@ -6,7 +6,17 @@ import { finishingSentence, interruptSentence } from '../../../src/lib/pause.ts'
 import { photograph, themeOf } from '../board.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
-import { OUT, restoreRunKeys, store, storedAsks, storedRunKeys } from '../world.ts';
+import {
+  OUT,
+  restoreRunKeys,
+  store,
+  storedAsks,
+  storedRunKeys,
+  taskJournalDropped,
+  taskJournalOf,
+  taskJournalsHeld,
+  taskJournalWritten,
+} from '../world.ts';
 
 /** The top bar's pause: its one button. */
 const pauseOf = (page: Page) => page.locator('footer[data-machine-bar] button[data-pause]');
@@ -36,22 +46,23 @@ function filesUnder(dir: string): Array<[string, Buffer]> {
 }
 
 /**
- * What a pause at once writes to of the store's files: the runs' marks and folders, the engine's journals and feed, the workflow feed, the
- * pause and who lifted it (`cordon.lifted`, which Resume leaves); the runs' records and asks are the keyspace's (`storedRunKeys`).
+ * What a pause at once writes to of the store's files: the runs' marks and folders, the workflow feed, the pause and who lifted it
+ * (`cordon.lifted`, which Resume leaves); the runs' records and asks are the keyspace's (`storedRunKeys`), and the engine's tasks are rows
+ * of it (`taskJournalsHeld`).
  */
-const written = () =>
-  ['runs', path.join('engine', 'tasks'), path.join('engine', 'feed.jsonl'), 'feed.jsonl', 'cordon', 'cordon.lifted'].map((p) =>
-    path.join(store!, p),
-  ) satisfies string[];
+const written = () => ['runs', 'feed.jsonl', 'cordon', 'cordon.lifted'].map((p) => path.join(store!, p)) satisfies string[];
 
 /** The store's files a pause at once writes to, as they stand, and the runs' records and asks in its keyspace. */
-const snapshot = () => ({ files: new Map(written().flatMap(filesUnder)), keys: storedRunKeys() });
+const snapshot = () => ({ files: new Map(written().flatMap(filesUnder)), keys: storedRunKeys(), tasks: taskJournalsHeld(store!) });
 
-/** Puts back every file of `before` and every record and ask, and removes every file, record and ask written since. */
+/** Puts back every file of `before` and every record, ask and task, and removes every file, record, ask and task written since. */
 function restore(before: ReturnType<typeof snapshot>) {
   for (const [file] of written().flatMap(filesUnder)) if (!before.files.has(file)) fs.rmSync(path.join(store!, file));
   for (const [file, bytes] of before.files) fs.writeFileSync(path.join(store!, file), bytes);
   restoreRunKeys(before.keys);
+  const now = taskJournalsHeld(store!);
+  for (const id of Object.keys(now)) if (!(id in before.tasks)) taskJournalDropped(store!, id);
+  for (const [id, text] of Object.entries(before.tasks)) if (now[id] !== text) taskJournalWritten(store!, id, text);
 }
 
 /** What the api answers on `route`, read beside the board. */
@@ -62,8 +73,8 @@ async function apiRead<T>(page: Page, route: string) {
 /** The pause's file, as the api wrote it. */
 const pauseFile = () => JSON.parse(fs.readFileSync(path.join(store!, 'cordon'), 'utf8')) as { at: string; by: string; why?: string };
 
-/** The journal of `taskId`, as the engine keeps it. */
-const journalOf = (taskId: string) => fs.readFileSync(path.join(store!, 'engine', 'tasks', `${taskId}.jsonl`), 'utf8');
+/** The journal of `taskId`, as the engine's rows hold it. */
+const journalOf = (taskId: string) => taskJournalOf(store!, taskId);
 
 /** Opens the popover, then its Stop now…, and waits for what it would stop to be read: the api's own answer, which it returns. */
 async function confirmOpened(page: Page) {

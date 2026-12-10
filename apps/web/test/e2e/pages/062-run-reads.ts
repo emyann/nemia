@@ -1,11 +1,10 @@
 import fs from 'node:fs';
-import path from 'node:path';
 import type { Request } from 'playwright';
 import { fed } from '../board.ts';
 import { expectNone, expectVisible, idle, Refused } from '../checks.ts';
 import { attachedFiles, NEIGHBOUR, SAYING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { store } from '../world.ts';
+import { store, taskJournalWritten, taskJournalAppended, taskJournalOf } from '../world.ts';
 
 /** The run whose reads are counted, its step that moves, and the steps that do not. */
 const RUN = NEIGHBOUR.id;
@@ -25,10 +24,7 @@ export default {
   route: `/runs/${RUN}`,
   expect: async (page) => {
     const taskId = `${RUN}-${MOVES}`;
-    const journal = path.join(store!, 'engine', 'tasks', `${taskId}.jsonl`);
-    const engineFeed = path.join(store!, 'engine', 'feed.jsonl');
-    const feedBefore = fs.readFileSync(engineFeed, 'utf8');
-    const seeded = fs.readFileSync(journal, 'utf8');
+    const seeded = taskJournalOf(store!, taskId);
     const { run: runFile } = attachedFiles(store!, `ae/${taskId}/1`);
     const listed = fs.readFileSync(runFile, 'utf8');
 
@@ -66,8 +62,7 @@ export default {
         },
         { kind: 'settled', at: end, outcome: 'succeeded' },
       ];
-      fs.appendFileSync(journal, ended.map((event) => `${JSON.stringify(event)}\n`).join(''));
-      fs.appendFileSync(engineFeed, ended.map((event) => `${JSON.stringify({ taskId, event })}\n`).join(''));
+      taskJournalAppended(store!, taskId, ended.map((event) => `${JSON.stringify(event)}\n`).join(''));
       fs.writeFileSync(runFile, JSON.stringify({ ...(JSON.parse(listed) as object), state: 'completed' }));
       fed(RUN, MOVES, 'succeeded');
 
@@ -93,8 +88,7 @@ export default {
       if (linesRead !== 1) throw new Refused(`the run's lines are read once over the page's life — they were read ${linesRead} times`);
     } finally {
       page.off('request', heard);
-      fs.writeFileSync(journal, seeded);
-      fs.writeFileSync(engineFeed, feedBefore);
+      taskJournalWritten(store!, taskId, seeded);
       fs.writeFileSync(runFile, listed);
       fed(RUN, MOVES, 'running');
     }

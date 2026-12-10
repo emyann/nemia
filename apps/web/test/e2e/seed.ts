@@ -34,7 +34,17 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { dropStoredRun, keptStepsAt, storeAsk, storeRunAt, storeFactory, storeRecord, storedFactory } from './world.ts';
+import {
+  dropStoredRun,
+  keptStepsAt,
+  storeAsk,
+  storeRunAt,
+  storeFactory,
+  storeRecord,
+  storedFactory,
+  taskJournalDropped,
+  taskJournalWritten,
+} from './world.ts';
 
 export const FAKE = {
   id: 'give-the-board-a-look-e2e0',
@@ -704,8 +714,9 @@ export function seedFolder(root: string, now = Date.now()) {
   );
 
   const signedOff = (step: string, brief: string, began: number, ended: number, closeout: object) =>
-    write(
-      path.join(root, 'engine', 'tasks', `${id}-${step}.jsonl`),
+    taskJournalWritten(
+      root,
+      `${id}-${step}`,
       lines([
         { kind: 'filed', at: ago(began), brief, cwd: wrote, maxAttempts: 1, harness: 'claude', permissionMode: 'dontAsk' },
         { kind: 'starting', at: ago(began - 1), attempt: 1 },
@@ -742,9 +753,6 @@ export function seedFinished(
   const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
   const { id } = run;
   const work = path.join(root, 'runs', id, 'work');
-  const journal = path.join(root, 'engine', 'tasks', `${id}-write.jsonl`);
-  const feed = path.join(root, 'engine', 'feed.jsonl');
-  const fedBefore = fs.readFileSync(feed, 'utf8');
   const body = 'Write a short note on what was asked.';
   storeRecord(
     id,
@@ -782,13 +790,11 @@ export function seedFinished(
     { kind: 'ended', at: ago(run.finishedAgo), attempt: 1, sessionId: `ae/${id}-write/1`, observed: 'done', reason: 'harness', closeout },
     { kind: 'settled', at: ago(run.finishedAgo), outcome: 'succeeded' },
   ];
-  write(journal, lines(events));
-  fs.appendFileSync(feed, lines(events.map((event) => ({ taskId: `${id}-write`, event }))));
+  taskJournalWritten(root, `${id}-write`, lines(events));
   return (() => {
     dropStoredRun(id);
-    fs.rmSync(journal, { force: true });
+    taskJournalDropped(root, `${id}-write`);
     fs.rmSync(path.join(root, 'runs', id), { recursive: true, force: true });
-    fs.writeFileSync(feed, fedBefore);
   }) satisfies () => void;
 }
 
@@ -848,8 +854,6 @@ export function seedRouted(root: string, now = Date.now()) {
   const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
   const { id } = ROUTED;
   const work = path.join(root, 'runs', id, 'work');
-  const feed = path.join(root, 'engine', 'feed.jsonl');
-  const fedBefore = fs.readFileSync(feed, 'utf8');
   const folder = path.join(root, 'workflows', ROUTED.folder);
   for (const [name, text] of ROUTED_FILES) write(path.join(folder, name), text);
   const body = (says: string) => ({ body: says, harness: 'claude', workspace: 'folder' as const, permissionMode: 'dontAsk' });
@@ -917,17 +921,14 @@ export function seedRouted(root: string, now = Date.now()) {
       { kind: 'ended', at: ago(began - 2), attempt: 1, sessionId: `ae/${id}-${step}/1`, observed: 'done', reason: 'harness', closeout },
       { kind: 'settled', at: ago(began - 2), outcome: 'succeeded' },
     ];
-    const journal = path.join(root, 'engine', 'tasks', `${id}-${step}.jsonl`);
-    write(journal, lines(events));
-    fs.appendFileSync(feed, lines(events.map((event) => ({ taskId: `${id}-${step}`, event }))));
-    return journal;
+    taskJournalWritten(root, `${id}-${step}`, lines(events));
+    return `${id}-${step}`;
   });
   return (() => {
     dropStoredRun(id);
-    for (const journal of journals) fs.rmSync(journal, { force: true });
+    for (const task of journals) taskJournalDropped(root, task);
     fs.rmSync(path.join(root, 'runs', id), { recursive: true, force: true });
     fs.rmSync(folder, { recursive: true, force: true });
-    fs.writeFileSync(feed, fedBefore);
   }) satisfies () => void;
 }
 
@@ -1099,8 +1100,9 @@ export function seedDiamond(repo: string, root: string, now = Date.now()) {
     maxAttempts: 1,
   });
   const signedOff = (run: (typeof DIAMOND_RUNS)[number], began: number, ended: number, memory?: typeof DIAMOND.memory) =>
-    write(
-      path.join(root, 'engine', 'tasks', `${task(run)}.jsonl`),
+    taskJournalWritten(
+      root,
+      `${task(run)}`,
       lines([
         filed(run, began),
         { kind: 'starting', at: ago(began), attempt: 1 },
@@ -1127,8 +1129,9 @@ export function seedDiamond(repo: string, root: string, now = Date.now()) {
   signedOff(landed, 2.4, 2.3, DIAMOND.memory);
   record(landed, 2.4, { taskId: task(landed), workspace: repo, branch: branchOf(landed.id) });
   work(running.id, false);
-  write(
-    path.join(root, 'engine', 'tasks', `${task(running)}.jsonl`),
+  taskJournalWritten(
+    root,
+    `${task(running)}`,
     lines([
       { ...filed(running, 1.2), permissionMode: DIAMOND.ranIn.filed },
       { kind: 'starting', at: ago(1.1), attempt: 1 },
@@ -1930,8 +1933,9 @@ function seedDecisions(root: string, repo: string, base: string, now: number) {
   );
 
   const signedOff = (task: string, cwd: string, brief: string, began: number, ended: number, closeout: object) =>
-    write(
-      path.join(root, 'engine', 'tasks', `${task}.jsonl`),
+    taskJournalWritten(
+      root,
+      task,
       lines([
         { kind: 'filed', at: ago(began), brief, cwd, maxAttempts: 1, harness: 'claude' },
         { kind: 'starting', at: ago(began - 0.01), attempt: 1 },
@@ -2108,38 +2112,14 @@ function draftConversation(ago: (minutes: number) => string) {
 export const lines = (events: object[]) => events.map((event) => `${JSON.stringify(event)}\n`).join('');
 
 /**
- * The engine's feed, as its journal keeps one beside the tasks: every event of every task's journal in the store, in the order they
- * happened, sorted stably so a journal's events that share an instant keep their order. The seed writes each journal by hand, its `filed`
- * entry at the time the pages read as the task's filing (each view's `State.filedAt`), and the feed is written last, over them all, so
- * what follows it (the events' stream, a page's watch) reads the same events.
- */
-export function seedFeed(root: string) {
-  const tasks = path.join(root, 'engine', 'tasks');
-  const entries = fs
-    .readdirSync(tasks)
-    .filter((file) => file.endsWith('.jsonl'))
-    .flatMap((file) =>
-      fs
-        .readFileSync(path.join(tasks, file), 'utf8')
-        .split('\n')
-        .filter(Boolean)
-        .map((line) => ({ taskId: file.slice(0, -'.jsonl'.length), event: JSON.parse(line) as { at: string } })),
-    );
-  entries.sort((a, b) => a.event.at.localeCompare(b.event.at));
-  write(path.join(root, 'engine', 'feed.jsonl'), lines(entries));
-}
-
-/**
  * Each path `writeRegated` makes in `root`, a folder or a file, whether or not all were made: its record and its approval, which are
  * records of the store's keyspace, are taken back by `dropStoredRun` (`takeBackRegated`).
  * @param root The store's root folder.
  */
-export const regatedFiles = (root: string) =>
-  [
-    path.join(root, 'workflow-regated'),
-    path.join(root, 'engine', 'tasks', `${REGATED.id}-plan.jsonl`),
-    path.join(root, 'engine', 'tasks', `${REGATED.id}-build.jsonl`),
-  ] satisfies string[];
+export const regatedFiles = (root: string) => [path.join(root, 'workflow-regated')] satisfies string[];
+
+/** The tasks `writeRegated` writes, rows of the store's keyspace: taken back by `takeBackRegated`. */
+const REGATED_TASKS = [`${REGATED.id}-plan`, `${REGATED.id}-build`] as const;
 
 /**
  * REGATED into `root`, its times minutes before `now`: its workflow folder and the journals of its two tasks (`regatedFiles`), then
@@ -2159,8 +2139,9 @@ export function writeRegated(root: string, now: number) {
   const lane = (step: string) => path.join(root, 'worktrees', id, step);
   const record = (step: string) => ({ taskId: `${id}-${step}`, workspace: lane(step), branch: `wf/${id}/${step}` });
   const journal = (step: string, filed: number, ended: number, summary: string) =>
-    write(
-      path.join(root, 'engine', 'tasks', `${id}-${step}.jsonl`),
+    taskJournalWritten(
+      root,
+      `${id}-${step}`,
       lines([
         { kind: 'filed', at: ago(filed), brief: summary, cwd: lane(step), maxAttempts: 1, harness: 'claude' },
         { kind: 'starting', at: ago(filed), attempt: 1 },
@@ -2221,6 +2202,7 @@ export async function takeBackRegated(root: string, settled: () => Promise<void>
   dropStoredRun(REGATED.id);
   await settled();
   for (const file of regatedFiles(root)) fs.rmSync(file, { recursive: true, force: true });
+  for (const task of REGATED_TASKS) taskJournalDropped(root, task);
 }
 
 /**
@@ -2332,8 +2314,9 @@ export function seed(root: string, now = Date.now()) {
     skills?: readonly string[],
     ranIn?: string,
   ) =>
-    write(
-      path.join(root, 'engine', 'tasks', `${task}.jsonl`),
+    taskJournalWritten(
+      root,
+      task,
       lines([
         { kind: 'filed', at: ago(began), brief, cwd, maxAttempts: 1, harness },
         { kind: 'starting', at: ago(began - 1), attempt: 1 },
@@ -2415,8 +2398,9 @@ export function seed(root: string, now = Date.now()) {
     FAKE.skills,
   );
 
-  write(
-    path.join(root, 'engine', 'tasks', `${check}.jsonl`),
+  taskJournalWritten(
+    root,
+    check,
     lines([
       { kind: 'filed', at: ago(10), brief: FAKE.check, cwd: lane, maxAttempts: 1, harness: 'check' },
       { kind: 'starting', at: ago(10), attempt: 1 },
@@ -2482,8 +2466,9 @@ export function seed(root: string, now = Date.now()) {
     needs: null,
     artifacts: [],
   });
-  write(
-    path.join(root, 'engine', 'tasks', `${NEIGHBOUR.id}-draft.jsonl`),
+  taskJournalWritten(
+    root,
+    `${NEIGHBOUR.id}-draft`,
     lines([
       { kind: 'filed', at: ago(3), brief: 'Draft it.', cwd: '/code/hkb-v2', maxAttempts: 1 },
       { kind: 'starting', at: ago(2.5), attempt: 1 },
@@ -2493,8 +2478,9 @@ export function seed(root: string, now = Date.now()) {
   const draft = `ae/${SAYING.run}-${SAYING.step}/1`;
   write(attachedFiles(root, draft).run, attachedRun(draft, SAYING.sessionId, 'working', ago(2.5)));
   write(path.join(root, DRAFT_TRANSCRIPT), lines(draftConversation(ago)));
-  write(
-    path.join(root, 'engine', 'tasks', `${NEIGHBOUR.id}-sketch.jsonl`),
+  taskJournalWritten(
+    root,
+    `${NEIGHBOUR.id}-sketch`,
     lines([
       { kind: 'filed', at: ago(5), brief: 'Sketch it.', cwd: '/code/hkb-v2', maxAttempts: 1 },
       { kind: 'starting', at: ago(4), attempt: 1 },
@@ -2578,8 +2564,9 @@ export function seed(root: string, now = Date.now()) {
     again: true,
   });
   const ranOnce = (task: string, harness: string, brief: string, began: number, ended: number, closeout: object) =>
-    write(
-      path.join(root, 'engine', 'tasks', `${task}.jsonl`),
+    taskJournalWritten(
+      root,
+      task,
       lines([
         { kind: 'filed', at: ago(began), brief, cwd: loopWorkspace, maxAttempts: 1, harness },
         { kind: 'starting', at: ago(began), attempt: 1 },
@@ -2637,8 +2624,9 @@ export function seed(root: string, now = Date.now()) {
       2,
     ),
   );
-  write(
-    path.join(root, 'engine', 'tasks', `${heldTask}.jsonl`),
+  taskJournalWritten(
+    root,
+    heldTask,
     lines([
       { kind: 'filed', at: ago(3), brief: 'Implement it.', cwd: '/code/hkb-v2', maxAttempts: 1, harness: 'claude' },
       { kind: 'starting', at: ago(2.9), attempt: 1 },
@@ -2713,8 +2701,9 @@ export function seed(root: string, now = Date.now()) {
       2,
     ),
   );
-  write(
-    path.join(root, 'engine', 'tasks', `${gatedPlan}.jsonl`),
+  taskJournalWritten(
+    root,
+    gatedPlan,
     lines([
       { kind: 'filed', at: ago(1.2), brief: 'Plan it.', cwd: gatedLane, maxAttempts: 1, harness: 'claude' },
       { kind: 'starting', at: ago(1.19), attempt: 1 },
@@ -2816,8 +2805,9 @@ export function seed(root: string, now = Date.now()) {
     usage: object,
     resumeFrom?: string,
   ) =>
-    write(
-      path.join(root, 'engine', 'tasks', `${task}.jsonl`),
+    taskJournalWritten(
+      root,
+      task,
       lines([
         { kind: 'filed', at: ago(at[0]), brief, cwd, maxAttempts: 1, harness },
         { kind: 'starting', at: ago(at[1]), attempt: 1, ...(resumeFrom ? { resumeFrom } : {}) },
@@ -2827,8 +2817,9 @@ export function seed(root: string, now = Date.now()) {
       ]),
     );
   const refused = (task: string, cwd: string, at: readonly [number, number]) => {
-    write(
-      path.join(root, 'engine', 'tasks', `${task}.jsonl`),
+    taskJournalWritten(
+      root,
+      task,
       lines([
         { kind: 'filed', at: ago(at[0]), brief: 'npm test', cwd, maxAttempts: 1, harness: 'check' },
         { kind: 'starting', at: ago(at[0]), attempt: 1 },
@@ -3079,9 +3070,10 @@ export function writeAsking(root: string, now = Date.now()) {
   const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
   const dir = path.join(root, 'workflow-gate-questions');
   const schema = { type: 'object', properties: { open: ASKED }, required: ['open'], additionalProperties: false };
-  const task = (step: string) => path.join(root, 'engine', 'tasks', `${id}-${step}.jsonl`);
+  const task = (step: string) => `${id}-${step}`;
   const ran = (step: string, began: number, closeout: object, usage?: object) =>
-    write(
+    taskJournalWritten(
+      root,
       task(step),
       lines([
         { kind: 'filed', at: ago(began), brief: `Do ${step}.`, cwd: '/code/hkb-v2', maxAttempts: 1, harness: 'claude' },
@@ -3158,7 +3150,7 @@ export function writeAsking(root: string, now = Date.now()) {
       2,
     ),
   );
-  return [dir, path.join(root, 'runs', id), task(gated), task(raised)] satisfies string[];
+  return { files: [dir, path.join(root, 'runs', id)], tasks: [task(gated), task(raised)] } satisfies { files: string[]; tasks: string[] };
 }
 
 /**
@@ -3204,10 +3196,11 @@ export function writeShaped(root: string, { now = Date.now(), tried }: { now?: n
   const { id, giver, step } = SHAPED;
   const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
   const dir = tried ? path.join(root, 'tries', tried) : path.join(root, 'workflow-shaped-output');
-  const task = (name: string) => path.join(root, 'engine', 'tasks', `${id}-${name}.jsonl`);
+  const task = (name: string) => `${id}-${name}`;
   const files = path.join(root, 'runs', id, 'artifacts', step);
   const ran = (name: string, began: number, brief: string, closeout: object) =>
-    write(
+    taskJournalWritten(
+      root,
       task(name),
       lines([
         { kind: 'filed', at: ago(began), brief, cwd: '/code/hkb-v2', maxAttempts: 1, harness: 'claude' },
@@ -3341,7 +3334,7 @@ export function writeShaped(root: string, { now = Date.now(), tried }: { now?: n
       2,
     ),
   );
-  return [dir, path.join(root, 'runs', id), task(giver), task(step)] satisfies string[];
+  return { files: [dir, path.join(root, 'runs', id)], tasks: [task(giver), task(step)] } satisfies { files: string[]; tasks: string[] };
 }
 
 /**
@@ -3410,8 +3403,9 @@ export function writeBudgeting(root: string, { id = BUDGETING.id, costLine }: { 
   const home = path.join(root, `workflow-${id}`);
   const dir = path.join(home, BUDGETING.workflow);
   const schema = { type: 'object', properties: { budgets: BUDGETED }, required: ['budgets'], additionalProperties: false };
-  const task = path.join(root, 'engine', 'tasks', `${id}-${gated}.jsonl`);
-  write(
+  const task = `${id}-${gated}`;
+  taskJournalWritten(
+    root,
     task,
     lines([
       { kind: 'filed', at: ago(9), brief: `Do ${gated}.`, cwd: '/code/hkb-v2', maxAttempts: 1, harness: 'claude' },
@@ -3493,5 +3487,5 @@ export function writeBudgeting(root: string, { id = BUDGETING.id, costLine }: { 
       2,
     ),
   );
-  return [home, path.join(root, 'runs', id), task] satisfies string[];
+  return { files: [home, path.join(root, 'runs', id)], tasks: [task] } satisfies { files: string[]; tasks: string[] };
 }

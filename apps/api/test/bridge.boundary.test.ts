@@ -18,7 +18,7 @@ import { objectOf } from './run-reads.ts';
 import { app } from '../src/app.ts';
 import { Effect } from 'effect';
 import { engine } from 'agent-orchestrator';
-import { plantRecord, runKey, keepSteps } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, keepSteps, taskJournalWritten } from 'agent-orchestrator/testing';
 
 const at = '2026-10-06T08:00:00.000Z';
 const BRIDGED = { claude: { remoteControl: true } };
@@ -28,8 +28,6 @@ const BRIDGED = { claude: { remoteControl: true } };
  * its journal, as the engine writes.
  */
 const spawned = (taskId: string, taskConfig: object, restartPolicy?: 'Always') => {
-  const file = path.join(root, 'engine', 'tasks', `${taskId}.jsonl`);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
   const events = [
     {
       kind: 'filed',
@@ -44,7 +42,7 @@ const spawned = (taskId: string, taskConfig: object, restartPolicy?: 'Always') =
     { kind: 'starting', at, attempt: 1 },
     { kind: 'spawned', at, attempt: 1 },
   ];
-  fs.writeFileSync(file, events.map((e) => `${JSON.stringify(e)}\n`).join(''));
+  taskJournalWritten(root, taskId, events.map((e) => `${JSON.stringify(e)}\n`).join(''));
 };
 
 /**

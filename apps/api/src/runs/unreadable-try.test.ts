@@ -18,7 +18,7 @@ import { app } from '../app.ts';
 import { engine, passStanding } from 'agent-orchestrator';
 import { runWith } from '../../test/builtin-place.ts';
 import { runListOf } from '../../test/run-reads.ts';
-import { plantRecord, runKey, runsNow, keepSteps } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, runsNow, keepSteps, taskJournalWritten, taskJournalAppended } from 'agent-orchestrator/testing';
 
 const git = (repo: string, ...args: string[]) =>
   execFileSync(
@@ -51,10 +51,10 @@ function worked(branch: string, merged = false) {
 
 const at = '2026-09-28T09:00:00.000Z';
 const jsonl = (lines: object[]) => lines.map((line) => `${JSON.stringify(line)}\n`).join('');
-const journal = (taskId: string) => path.join(root, 'engine', 'tasks', `${taskId}.jsonl`);
 const signedOff = (taskId: string) =>
-  write(
-    journal(taskId),
+  taskJournalWritten(
+    root,
+    taskId,
     jsonl([
       { kind: 'filed', at, brief: 'Do it.', cwd: repo, maxAttempts: 1, harness: 'codex' },
       { kind: 'starting', at, attempt: 1 },
@@ -73,7 +73,7 @@ const signedOff = (taskId: string) =>
   );
 /** A `measured` line whose usage no runtime wrote, as a person's or another program's edit leaves one. */
 const MISWRITTEN = { kind: 'measured', at, attempt: 1, usage: { responses: 'three' } };
-const spoil = (taskId: string) => fs.appendFileSync(journal(taskId), jsonl([MISWRITTEN]));
+const spoil = (taskId: string) => taskJournalAppended(root, taskId, jsonl([MISWRITTEN]));
 
 const PLAIN = [{ name: 'implement', after: [], body: 'Implement it.', harness: 'codex' }];
 

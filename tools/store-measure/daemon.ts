@@ -426,12 +426,15 @@ export function recordBytesOf(dbFile: string, id: string) {
   }
 }
 
-/** The text of a task's journal, or '' where it is not there. */
-const journalOf = (c: Child, task: string) =>
-  quietly(c.fence, () => {
-    const file = path.join(c.ae, 'tasks', `${task}.jsonl`);
-    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  });
+/** The text of a task's journal, a line for each of its rows, or '' where it has none. */
+const journalOf = async (c: Child, task: string) => {
+  const { taskDocsOf } = await import('./test/store.ts');
+  return quietly(c.fence, () =>
+    taskDocsOf(path.join(c.root, 'wf'), task)
+      .map((doc) => `${doc}\n`)
+      .join(''),
+  );
+};
 
 /** The time of the first event of `kind` in a journal's text, in ms since the epoch, or null. */
 const timeOf = (text: string, kind: string) => {
@@ -456,7 +459,7 @@ async function countedRuns(c: Child) {
   }
   const finished = listed.items.filter((r) => FINISHED.has(r.status.status));
   const open = listed.items.filter((r) => !FINISHED.has(r.status.status)).map((r) => r.metadata.name);
-  const counts = { runs: listed.items.length, finishedRuns: finished.length, openRuns: open.length, tasks: tasksIn(c.root) };
+  const counts = { runs: listed.items.length, finishedRuns: finished.length, openRuns: open.length, tasks: await tasksIn(c.root) };
   return { counts, open };
 }
 
@@ -485,12 +488,13 @@ async function startPhase(c: Child) {
 
 /** The sessions phase: waits until each run in flight has its session spawned, or `SPAWN_WAIT_MS`, and says how many did. */
 async function sessionsPhase(c: Child, open: readonly string[]) {
+  const { taskDocsOf, taskIdsOf } = await import('./test/store.ts');
   const spawnedOf = () =>
     quietly(c.fence, () => {
-      const dir = path.join(c.ae, 'tasks');
-      const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+      const wf = path.join(c.root, 'wf');
+      const tasks = taskIdsOf(wf);
       return open.filter((id) =>
-        files.some((f) => f.startsWith(`${id}-`) && fs.readFileSync(path.join(dir, f), 'utf8').includes('"kind":"spawned"')),
+        tasks.some((task) => task.startsWith(`${id}-`) && taskDocsOf(wf, task).some((doc) => doc.includes('"kind":"spawned"'))),
       ).length;
     });
   const began = performance.now();
@@ -560,7 +564,7 @@ async function probePhase(c: Child) {
   const id = (JSON.parse(text) as { id: string }).id;
   fs.mkdirSync(path.join(c.root, 'wf', 'runs', id, 'work'), { recursive: true });
   const acted = await finishedAt(c, id, queued);
-  const journal = journalOf(c, `${id}-probe`);
+  const journal = await journalOf(c, `${id}-probe`);
   const spawnedAt = timeOf(journal, 'spawned');
   const endedAt = timeOf(journal, 'ended');
   if (spawnedAt === null || endedAt === null)

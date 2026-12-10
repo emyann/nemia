@@ -21,7 +21,6 @@ import {
   seedCheckout,
   seedDiamond,
   seedFactories,
-  seedFeed,
   seedFolder,
   seedInbox,
   seedQueue,
@@ -253,7 +252,6 @@ function seedStore(root: string) {
   seedDiamond(checkout, root);
   seedFolder(root);
   seedFactories(root, checkout);
-  seedFeed(root);
   setSeatToken(mintStandingToken(root, SEAT_TOKEN, 'owner', true));
 }
 

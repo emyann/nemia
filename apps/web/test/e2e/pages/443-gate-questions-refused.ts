@@ -4,7 +4,17 @@ import { fed, photograph, themeOf, isRunAction } from '../board.ts';
 import { expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { ASKING, writeAsking } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredRun, keptSteps, OUT, store, storedAsks, storedRecordText, storedSteps, storeRecord } from '../world.ts';
+import {
+  dropStoredRun,
+  keptSteps,
+  OUT,
+  store,
+  storedAsks,
+  storedRecordText,
+  storedSteps,
+  storeRecord,
+  taskJournalDropped,
+} from '../world.ts';
 
 export default {
   /**
@@ -82,7 +92,8 @@ export default {
         );
     } finally {
       await refused.close();
-      for (const file of written) fs.rmSync(file, { recursive: true, force: true });
+      for (const file of written.files) fs.rmSync(file, { recursive: true, force: true });
+      for (const task of written.tasks) taskJournalDropped(store!, task);
       dropStoredRun(ASKING.id);
       fed(id, 'removed');
       await idle(page);

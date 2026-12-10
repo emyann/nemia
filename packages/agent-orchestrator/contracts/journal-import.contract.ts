@@ -35,10 +35,7 @@ const whole = (n: number) => Number.isSafeInteger(n) && n >= 0;
 
 const journalImportSpec = spec<(file: JournalFile, held: number) => JournalImport>({
   requires: ({ input: [file, held] }) =>
-    whole(held) &&
-    whole(file.lines) &&
-    whole(file.size) &&
-    (file.mark === null || (whole(file.mark.attempts) && whole(file.mark.bytes))),
+    whole(held) && whole(file.lines) && whole(file.size) && (file.mark === null || (whole(file.mark.attempts) && whole(file.mark.bytes))),
   ensures: {
     takesTheLinesPastTheRowsHeld: {
       description: 'The lines the table does not hold yet are taken, from the first it lacks to the last complete one',

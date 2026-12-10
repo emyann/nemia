@@ -41,7 +41,7 @@ import {
 import { Effect } from 'effect';
 import { listedRuns as runList, objectOf } from './run-reads.ts';
 import type { Run } from 'objects';
-import { plantRecord, runKey, runsNow, plantMarker, keepSteps } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, runsNow, plantMarker, keepSteps, taskJournalWritten } from 'agent-orchestrator/testing';
 
 /** The environment this file's api and programs read: the harness's, at shipped defaults, with neither of the daemon's two ceilings set. */
 const ENV: NodeJS.ProcessEnv = { ...process.env, WF_MAX_CONCURRENT: undefined, WF_MAX_RUNS: undefined };
@@ -79,8 +79,7 @@ const at = '2026-09-14T00:10:00.000Z';
 
 /** A task's journal, as the engine writes it. */
 const journal = (taskId: string, events: object[]) => {
-  fs.mkdirSync(path.join(root, 'engine', 'tasks'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'engine', 'tasks', `${taskId}.jsonl`), events.map((e) => `${JSON.stringify(e)}\n`).join(''));
+  taskJournalWritten(root, taskId, events.map((e) => `${JSON.stringify(e)}\n`).join(''));
 };
 /** When `b-running`'s and `i-started`'s tasks were filed: an hour and more after their runs were created, once what they wait on
  * succeeded. */

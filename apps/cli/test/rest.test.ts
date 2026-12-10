@@ -8,7 +8,7 @@
  *
  * Each refusal asserts its exit code and the command or the name it names, never its sentence.
  */
-import { bindNemia, plantRecord, runKey, keepSteps, rowDoc } from 'agent-orchestrator/testing';
+import { bindNemia, plantRecord, runKey, keepSteps, rowDoc, taskJournalWritten } from 'agent-orchestrator/testing';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -22,7 +22,7 @@ const at = (s: number) => new Date(T0 + s * 1000).toISOString();
 
 /** A task's journal under the store's engine, as the engine writes it. */
 const journal = (root: string, taskId: string, events: object[]) =>
-  write(path.join(root, 'engine', 'tasks', `${taskId}.jsonl`), events.map((e) => `${JSON.stringify(e)}\n`).join(''));
+  taskJournalWritten(root, taskId, events.map((e) => `${JSON.stringify(e)}\n`).join(''));
 
 /** The store: a run whose `build` ran and settled and whose `review` is not filed, a long-lived task at work, and a fact Nemia keeps. */
 const store = await servedStore('nemia-rest-', (root) => {

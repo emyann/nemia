@@ -6,7 +6,7 @@
  * At shipped defaults: the api's own engine over a store this file seeds, the harness's fake `claude` (test/harness.ts) first on PATH.
  */
 import { root } from '../../test/harness.ts';
-import { plantRecord, runKey, plantMarker, keepSteps } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, plantMarker, keepSteps, taskJournalWritten } from 'agent-orchestrator/testing';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
@@ -60,8 +60,9 @@ const jsonl = (lines: object[]) => lines.map((line) => `${JSON.stringify(line)}\
 
 /** A task that ran an hour, signed off and was measured at `costUsd`, its end saying the skills its session loaded where given. */
 const signedOff = (taskId: string, costUsd: number, skills?: string[]) =>
-  write(
-    path.join(root, 'engine', 'tasks', `${taskId}.jsonl`),
+  taskJournalWritten(
+    root,
+    taskId,
     jsonl([
       { kind: 'filed', at, brief: 'Do it.', cwd: root, maxAttempts: 1, harness: 'codex' },
       { kind: 'starting', at, attempt: 1 },
@@ -150,8 +151,9 @@ const TALLY_DAY = '2026-09-24';
 /** A run of a step that tallies its issues, in the factory `tallies`, its session signing `issues` on `TALLY_DAY`, or none. */
 function tallied(id: string, issues?: object[]) {
   const day = (hour: number) => `${TALLY_DAY}T${String(hour).padStart(2, '0')}:00:00.000Z`;
-  write(
-    path.join(root, 'engine', 'tasks', `${id}-triage.jsonl`),
+  taskJournalWritten(
+    root,
+    `${id}-triage`,
     jsonl([
       { kind: 'filed', at: day(10), brief: 'Sort them.', cwd: root, maxAttempts: 1, harness: 'codex' },
       { kind: 'starting', at: day(10), attempt: 1 },

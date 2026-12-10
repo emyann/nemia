@@ -16,20 +16,26 @@ import { app } from '../app.ts';
 import { COMMANDS, engine, parseArgv, RM, TokenDoor, tokenDoorAt, triesDir } from 'agent-orchestrator';
 import { forgottenOf } from '../objects/forgotten.ts';
 import { runWith } from '../../test/builtin-place.ts';
-import { approvalKey, askNames, markerText, plantMarker, plantRecord, recordText, runKey, keepSteps } from 'agent-orchestrator/testing';
+import {
+  approvalKey,
+  askNames,
+  markerText,
+  plantMarker,
+  plantRecord,
+  recordText,
+  runKey,
+  keepSteps,
+  taskJournalWritten,
+} from 'agent-orchestrator/testing';
 
 const T0 = Date.parse('2026-10-02T09:00:00.000Z');
 const at = (s: number) => new Date(T0 + s * 1000).toISOString();
 const jsonl = (lines: object[]) => lines.map((line) => `${JSON.stringify(line)}\n`).join('');
-const write = (file: string, text: string) => {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text);
-};
-
 /** A step's task that ran once on Codex and signed off with `closeout`. */
 const signedOff = (taskId: string, closeout: object) =>
-  write(
-    path.join(root, 'engine', 'tasks', `${taskId}.jsonl`),
+  taskJournalWritten(
+    root,
+    taskId,
     jsonl([
       { kind: 'filed', at: at(0), brief: 'Do it.', cwd: '/code/app', maxAttempts: 1, harness: 'codex' },
       { kind: 'starting', at: at(1), attempt: 1 },
@@ -483,8 +489,9 @@ const sessionsRun = (id: string) => {
   );
   signedOff(`${id}-plan`, DONE);
   for (const step of ['lint', 'ship'])
-    write(
-      path.join(root, 'engine', 'tasks', `${id}-${step}.jsonl`),
+    taskJournalWritten(
+      root,
+      `${id}-${step}`,
       jsonl([
         { kind: 'filed', at: at(0), brief: 'Do it.', cwd: '/code/app', maxAttempts: 1, harness: 'codex' },
         { kind: 'starting', at: at(1), attempt: 1 },
@@ -525,8 +532,9 @@ describe('PUT …/conditions/:condition judged by the session that presents it: 
   });
   test('a program of the factory, whose token is no run’s, writes it', async () => {
     sessionsRun('r-cond-program');
-    write(
-      path.join(root, 'engine', 'tasks', 'program-mill-ci-writer.jsonl'),
+    taskJournalWritten(
+      root,
+      'program-mill-ci-writer',
       jsonl([
         { kind: 'filed', at: at(0), brief: 'program', cwd: '/code/app', maxAttempts: 1, harness: 'command' },
         { kind: 'starting', at: at(1), attempt: 1 },
@@ -553,8 +561,9 @@ describe('PUT …/conditions/:condition judged by the session that presents it: 
   });
   test('REFUSED: a program the factory no longer declares writes no condition, a 403 unwritten, nothing written', async () => {
     sessionsRun('r-cond-unwritten');
-    write(
-      path.join(root, 'engine', 'tasks', 'program-mill-gone.jsonl'),
+    taskJournalWritten(
+      root,
+      'program-mill-gone',
       jsonl([
         { kind: 'filed', at: at(0), brief: 'program', cwd: '/code/app', maxAttempts: 1, harness: 'command' },
         { kind: 'starting', at: at(1), attempt: 1 },

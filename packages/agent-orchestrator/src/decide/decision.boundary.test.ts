@@ -5,7 +5,7 @@
  *
  * Walked through the real engine over journals this file writes, and the git place. Its store is at `root`, given as `ENV`.
  */
-import { plantFactory, plantRecord, runKey, runsNow, plantMarker, keepSteps } from '../../testing.ts';
+import { plantFactory, plantRecord, runKey, runsNow, plantMarker, keepSteps, taskJournalWritten } from '../../testing.ts';
 import { describe, test } from 'vitest';
 import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -80,8 +80,7 @@ const at = '2026-09-13T00:10:00.000Z';
 
 /** A task's journal, as the engine writes it. */
 const journal = (taskId: string, events: object[]) => {
-  fs.mkdirSync(path.join(root, 'engine', 'tasks'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'engine', 'tasks', `${taskId}.jsonl`), events.map((e) => `${JSON.stringify(e)}\n`).join(''));
+  taskJournalWritten(root, taskId, events.map((e) => `${JSON.stringify(e)}\n`).join(''));
 };
 const filed = (taskId: string) => ({
   kind: 'filed',

@@ -14,7 +14,8 @@
  * live record points to is never deleted (`KeyRefused`, `dangling` and `referenced`, naming the key at fault in `pointer`).
  *
  * Beside Kine's table the file holds the workflow feed (`feed`, one row a line, and `feed_imports`, the digests of the files
- * imported into it: the Feed door's, `src/feed/feed.store.ts`; it is no kind and moves no revision), and the tables of the kinds
+ * imported into it: the Feed door's, `src/feed/feed.store.ts`; it is no kind and moves no revision), the runtime's tasks
+ * (`tasks`, `task_events` and `task_imports`: `src/task-events/task-events.store.ts`, also no kind), and the tables of the kinds
  * that have moved out of it (`tables.store.ts`: `files`, `proposals`, `runs`,
  * `card_claims`, `run_forgetting`, `cards`, `card_tries`, `subscriptions`, `deliveries` and `catalogs`, with `proposal_objects` and
  * `card_files` hanging from them, each row
@@ -42,6 +43,7 @@ import {
   docRecordAt,
   docRecordsOf,
   CARDS_MIGRATION,
+  TASK_EVENTS_MIGRATION,
   RUNS_MIGRATION,
   TRIES_MIGRATION,
   tableWrite,
@@ -237,6 +239,7 @@ export const KEYSPACE_MIGRATIONS = {
 	at TEXT NOT NULL
 )`;
   }),
+  '0012_task_events': TASK_EVENTS_MIGRATION,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

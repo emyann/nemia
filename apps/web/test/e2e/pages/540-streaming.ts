@@ -4,7 +4,7 @@ import { photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { lines, NEIGHBOUR } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredRun, OUT, store, storedRecord, storeRecord, keptSteps } from '../world.ts';
+import { dropStoredRun, OUT, store, storedRecord, storeRecord, keptSteps, taskJournalDropped, taskJournalWritten } from '../world.ts';
 
 /** The run the page writes: one step, `implement`, at work in a `claude -p` job whose words come in pieces. */
 const STREAMING = {
@@ -35,12 +35,10 @@ const said = (type: 'user' | 'assistant', uuid: string, content: unknown) => ({
   message: { id: type === 'assistant' ? 'msg_e2e_1' : undefined, role: type, content },
 });
 
-/** Where the page writes, each taken back: the task's journal, the job's files and its transcript (its record is the keyspace's). */
+/** Where the page writes, each taken back: the job's files and its transcript (its record and the task's journal are the keyspace's). */
 const files = () => {
   const job = path.join(store!, 'engine', 'runs', 'claude', `ae_${TASK.replace(/[^a-zA-Z0-9]+/g, '_')}_1`);
   return {
-    journal: path.join(store!, 'engine', 'tasks', `${TASK}.jsonl`),
-    feed: path.join(store!, 'engine', 'feed.jsonl'),
     run: `${job}.json`,
     stdout: `${job}.stdout`,
     log: `${job}.log`,
@@ -64,7 +62,7 @@ const beat = (f: ReturnType<typeof files>) =>
 
 /**
  * STREAMING written as `nemia start` and the runtime leave a step at work in a job: its record cloned from NEIGHBOUR's, its task filed,
- * started and spawned on the engine's journal and feed, the job's run file, its stdout opened on a message, and the transcript holding
+ * started and spawned in the engine's rows, the job's run file, its stdout opened on a message, and the transcript holding
  * the prompt.
  */
 function written(f: ReturnType<typeof files>) {
@@ -84,8 +82,7 @@ function written(f: ReturnType<typeof files>) {
     { kind: 'starting', at, attempt: 1 },
     { kind: 'spawned', at, attempt: 1 },
   ];
-  fs.writeFileSync(f.journal, lines(events));
-  fs.appendFileSync(f.feed, lines(events.map((event) => ({ taskId: TASK, event }))));
+  taskJournalWritten(store!, TASK, lines(events));
   fs.mkdirSync(path.dirname(f.run), { recursive: true });
   beat(f);
   fs.writeFileSync(f.log, '');
@@ -135,7 +132,6 @@ export default {
   follows: true,
   expect: async (page) => {
     const f = files();
-    const feed = fs.readFileSync(f.feed, 'utf8');
     try {
       written(f);
       await page.goto(new URL(`/runs/${STREAMING.id}/steps/${STREAMING.step}`, page.url()).href, { waitUntil: 'load' });
@@ -169,8 +165,8 @@ export default {
       await page.goto(new URL('/runs', page.url()).href, { waitUntil: 'load' });
       await idle(page);
       dropStoredRun(STREAMING.id);
-      for (const file of [f.journal, f.run, f.stdout, f.log, f.transcript]) fs.rmSync(file, { force: true });
-      fs.writeFileSync(f.feed, feed);
+      taskJournalDropped(store!, TASK);
+      for (const file of [f.run, f.stdout, f.log, f.transcript]) fs.rmSync(file, { force: true });
     }
     await page.reload({ waitUntil: 'load' });
     await idle(page);

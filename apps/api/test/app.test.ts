@@ -49,6 +49,7 @@ import {
   dropMarker,
   freezeFolder,
   keepSteps,
+  taskJournalWritten,
 } from 'agent-orchestrator/testing';
 /** A folder nothing is made in: a path under it names a workflow folder that is not there. */
 const NOWHERE = scratch('nemia-api-nowhere-');
@@ -90,10 +91,7 @@ const filedBrief = (taskId: string) => `The brief ${taskId} was filed with.`;
 
 /** A task's journal, as the engine writes it, and written again whole by a rename over it: the engine reads one only past what it kept. */
 const journal = (taskId: string, events: object[]) => {
-  const file = path.join(root, 'engine', 'tasks', `${taskId}.jsonl`);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(`${file}.new`, events.map((e) => JSON.stringify(e) + '\n').join(''));
-  fs.renameSync(`${file}.new`, file);
+  taskJournalWritten(root, taskId, events.map((e) => JSON.stringify(e) + '\n').join(''));
 };
 const filed = (taskId: string) => ({ kind: 'filed', at, brief: filedBrief(taskId), cwd: '/code/app', maxAttempts: 1, harness: 'codex' });
 

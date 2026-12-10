@@ -73,14 +73,14 @@ export async function listedWithin(s: Served) {
 }
 
 /**
- * How many tasks the engine's store holds: the folders of its `tasks`, none where it has none.
- * @param root The folder holding the copy's `ae`.
+ * How many tasks the engine's store holds: the rows of the store's `tasks`, and the journals of the `ae` folder, none where it has none.
+ * @param root The folder holding the copy's `wf` and `ae`.
  */
-export const tasksIn = (root: string) =>
-  [path.join(root, 'wf', 'engine', 'tasks'), path.join(root, 'ae', 'tasks')].reduce(
-    (sum, dir) => sum + (fs.existsSync(dir) ? fs.readdirSync(dir).length : 0),
-    0,
-  );
+export const tasksIn = async (root: string) => {
+  const { taskRowsCounted } = await import('./test/store.ts');
+  const files = path.join(root, 'ae', 'tasks');
+  return taskRowsCounted(path.join(root, 'wf')).tasks + (fs.existsSync(files) ? fs.readdirSync(files).length : 0);
+};
 
 /**
  * The pass the daemon runs, once, on the app's own engine, the app's context given, under the fence armed `read`, not `pass`: the pass

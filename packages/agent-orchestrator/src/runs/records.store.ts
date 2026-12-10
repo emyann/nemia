@@ -6,7 +6,7 @@
  * markers beside a run (its cancellation, pruning, hold, labels, a refresh ask) are columns of its row, what was said before a step was
  * filed rows of `run_said` (`marks.store.ts`), each guarded write one transaction asking the marks' machine (`runMarkMove`), composed
  * onto each run read; `nemia delete runs`'s marker is a row of `run_forgetting`, since it outlives the run's row. What a write moves of the
- * row's stamp is `runWriteMoves`' (`run-row.ts`).
+ * row's stamp is `runWriteMoves`' (`run-status/run-row.ts`).
  *
  * A store kept before its runs were records has its run files, ask files and claims imported the first time a process opens it
  * (`runsImported`, `runKeyspace`): each run's in one transaction, a key already held never written over, every file read then moved
@@ -78,7 +78,7 @@ import {
 } from './run-keys.ts';
 import { runsMoved } from './moved.store.ts';
 import { askWritten, asksOf, asksSetAside, runPut, runPutIfThere, runRemoved, runRow, type AskRow } from './rows.store.ts';
-import { runRowColumns } from './run-row.ts';
+import { runRowColumns } from '../run-status/index.ts';
 import { claimPut, claimRowOf } from './claims.store.ts';
 import { runListsOf } from './run-lists.store.ts';
 import { pointing } from '../frozen/frozen-keys.ts';

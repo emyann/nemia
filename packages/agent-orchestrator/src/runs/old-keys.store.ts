@@ -7,9 +7,9 @@ import { type Cell, type Keyspace, type KeyTxn } from '../keyspace/keyspace.stor
 import { labelsWritten } from '../keyspace/labels.store.ts';
 import { askWritten, runPut, runPutIfThere, runRemoved, runRow, type RowReads } from './rows.store.ts';
 import { claimedBy, claimOf, claimPut, claimRowOf } from './claims.store.ts';
-import { statusColumns } from './run-row.ts';
+import { statusColumns } from '../run-status/index.ts';
 import { recordIn as statusIn } from '../run-status/run-status.store.ts';
-import { runNamespace } from '../run-list/run-list.ts';
+import { runNamespace } from '../run-list/index.ts';
 import {
   ASKS_PREFIX,
   asksPrefix,

@@ -23,7 +23,7 @@ import { runMarkMove, runMarkOf } from '../run-marks/run-marks.ts';
 import type { RunId } from '../record/record.model.ts';
 import { forgettingKey, RUN_MARKERS, runMarkKey, runForgettingKey, saidKey, type RunMarker } from './run-keys.ts';
 import { runPutIfThere } from './rows.store.ts';
-import type { RunPart } from './run-row.ts';
+import type { RunPart } from '../run-status/index.ts';
 
 /** The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`. */
 type Shape = DoorOf<RunStore, RunId>;

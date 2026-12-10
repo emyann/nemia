@@ -2,12 +2,13 @@
  * A run's rows, written and read inside a transaction of the keyspace (`KeyTxn`): the run's row in `runs` and the rows that hang from it —
  * its asks (`run_asks`), the words said before a step was filed (`run_said`), the claims its nodes hold on the runs they started
  * (`run_children`). Every write that names a run puts the run's row in the same transaction (`runPut`), through the shared table write,
- * and what it moves of the row besides its revision is `runWriteMoves`' (`run-row.ts`). The Run door's layers are built on these.
+ * and what it moves of the row besides its revision is `runWriteMoves`' (`run-status/run-row.ts`). The Run door's layers are built on
+ * these.
  */
 import { Effect, Option, Schema } from 'effect';
 import { KeyRefused, type Cell, type KeyTxn } from '../keyspace/keyspace.store.ts';
 import { runKey, runStatusKey } from './run-keys.ts';
-import { runWriteMoves, type RunPart } from './run-row.ts';
+import { runWriteMoves, type RunPart } from '../run-status/index.ts';
 
 /** The namespace every run's row is in: runs are cluster-scoped, their own namespace a column of the row. */
 const NAMESPACE = '';

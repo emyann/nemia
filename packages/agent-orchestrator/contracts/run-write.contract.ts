@@ -1,5 +1,5 @@
 /**
- * What a write of one part of a run moves of the run's row in the `runs` table (agent-orchestrator, src/runs/run-row.ts,
+ * What a write of one part of a run moves of the run's row in the `runs` table (agent-orchestrator, src/run-status/run-row.ts,
  * `runWriteMoves`): every write that names a run puts its row in the same transaction, so the row's `revision`, the run's served
  * `resourceVersion`, moves with each; what else it moves is decided here.
  *
@@ -64,5 +64,5 @@ const runWriteMovesSpec = spec<(part: RunPart) => RunWriteMovesOf>({
   },
 });
 
-/** `runWriteMoves`' type, which `src/runs/run-row.ts` takes and the Run door asks of each write it makes of a run's row. */
+/** `runWriteMoves`' type, which `src/run-status/run-row.ts` takes and the Run door asks of each write it makes of a run's row. */
 export type RunWriteMoves = Implementation<typeof runWriteMovesSpec>;

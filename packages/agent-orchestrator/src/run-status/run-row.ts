@@ -6,7 +6,7 @@
 import type { RunWriteMoves } from '../../contracts/run-write.contract.ts';
 import { comparedText, fingerprintOf, stateOfDoc, type StatusDoc } from '../run-status/run-status.ts';
 import type { Run } from '../record/record.ts';
-import { runNamespace } from '../run-list/run-list.ts';
+import { runNamespace } from '../run-list/index.ts';
 
 export type { RunPart } from '../../contracts/run-write.contract.ts';
 

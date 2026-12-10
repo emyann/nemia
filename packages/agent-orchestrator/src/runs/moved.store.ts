@@ -14,8 +14,8 @@ import { Effect, Option, Schema } from 'effect';
 import { Conflict } from '../refusal/refusal.ts';
 import { KeyRefused, type Cell, type Keyspace, type KeyTxn } from '../keyspace/keyspace.store.ts';
 import { recordIn as statusIn } from '../run-status/run-status.store.ts';
-import { formerFactsStamp } from '../stats/run-stats.ts';
-import { runNamespace } from '../run-list/run-list.ts';
+import { formerFactsStamp } from '../stats/index.ts';
+import { runNamespace } from '../run-list/index.ts';
 import { claimedBy, claimOf } from './claims.store.ts';
 import {
   asksPrefix,
@@ -31,7 +31,7 @@ import {
   runStatusKey,
 } from './run-keys.ts';
 import { askAt, runPutIfThere, runRow } from './rows.store.ts';
-import { statusColumns } from './run-row.ts';
+import { statusColumns } from '../run-status/index.ts';
 
 /** Where every unfinished run's open mark was: its key is the run's id beneath it. */
 const OPENRUNS_PREFIX = '/registry/openruns/';

@@ -13,7 +13,7 @@ import { keyspaceAt, keyspaceFile, RECORD_CEILING, type KeyRefused } from '../ke
 import { labelsWritten } from '../keyspace/labels.store.ts';
 import { recordDue } from '../observed/observed.ts';
 import { runPut } from '../runs/rows.store.ts';
-import { statusColumns } from '../runs/run-row.ts';
+import { statusColumns } from './run-row.ts';
 import { comparedText, fingerprintOf, stateOfDoc, type StatusDoc, type StatusRecord } from './run-status.ts';
 
 /** A value as the JSON it is, or none where it is no JSON. */

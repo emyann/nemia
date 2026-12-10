@@ -60,7 +60,7 @@ import { keyspaceAt, keyspaceFile, type Keyspace } from './src/keyspace/keyspace
 import { markedKeyspace, markedKeyspaceHeld } from './src/runs/records.store.ts';
 import { droppedAt, heldAtPlace, placeOfKey, plantedAt, tableKeys } from './src/runs/old-keys.store.ts';
 import { runPut, runRemoved, runRow } from './src/runs/rows.store.ts';
-import { runRowColumns } from './src/runs/run-row.ts';
+import { runRowColumns } from './src/run-status/index.ts';
 import { runFilesOf } from './src/runs/run-files.store.ts';
 import {
   askKey,

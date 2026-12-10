@@ -31,7 +31,7 @@ import { API, measuring, photographing, store, storedMarker } from './world.ts';
  * short-lived harness session, which writes its own files there — its config, a backup of it, its credentials, its cache of the servers
  * that need a sign-in — none of them the page's subject and none of them the store's seed: the page takes them back itself rather than
  * the e2e's leftover watch being told to ignore a folder another page asserts on.
- * @param dir The folder the harness writes: the store's `claude` by default, a named factory's `factories/<name>/harness/claude` for its own.
+ * @param dir The folder the harness writes: the store's `claude` by default, or a named factory's own harness folder.
  */
 export function harnessFolder(dir: string = path.join(store!, 'claude')) {
   const was = new Map<string, Buffer>();

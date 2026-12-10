@@ -65,7 +65,7 @@ test('the list holds the record and each add marked by origin, every state read 
     ],
   );
   assert.equal(engine().mcpReads.length, 1, 'one ask');
-  assert.deepEqual([...engine().mcpReads[0]!].sort(), ['docs', 'github', 'notes']);
+  assert.deepEqual([...engine().mcpReads[0]].sort(), ['docs', 'github', 'notes']);
 });
 
 test("the record's own server wins a name an add holds, and is read once", async () => {
@@ -74,8 +74,8 @@ test("the record's own server wins a name an add holds, and is read once", async
   const servers = await listed();
   const github = servers.filter((s) => s.name === 'github');
   assert.equal(github.length, 1);
-  assert.equal(github[0]!.origin, undefined);
-  assert.equal(github[0]!.url, OWN_GITHUB.url);
+  assert.equal(github[0].origin, undefined);
+  assert.equal(github[0].url, OWN_GITHUB.url);
   assert.equal(engine().mcpReads.length, 1);
 });
 

@@ -8,7 +8,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { testEngine } from 'agent-runtime/testing';
-import { scratch } from 'test-kit/scratch';
 import { testPlace } from '../place/memory/index.ts';
 import { eachTest, runOver } from './placed.ts';
 import { engineOf, runWith as runEngine } from '../src/runtime-client.ts';
@@ -17,7 +16,7 @@ import { mcpServerList, mcpServerMetadata, mcpServerObject } from '../src/factor
 import { libraryAddsFile, writeLibraryAdds, writeLibraryServers } from '../src/library/library.store.ts';
 import { addFactoryAt, plantKey, writeFactoryServers } from '../testing.ts';
 
-const ROOT = scratch('wf-servers-listed-');
+const ROOT = process.env.WF_ROOT ?? '';
 
 const stand = eachTest(testPlace);
 const runWith = runOver(runEngine, () => stand().layer);

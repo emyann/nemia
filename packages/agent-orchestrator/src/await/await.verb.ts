@@ -14,7 +14,8 @@ export type Waited = { readonly line: FeedLine; readonly id: number };
 
 /**
  * What a wait answers: why it ended — `matched`, a line its selectors take; `bound`, its bound with none — the lines it took (none at its
- * bound or at a cursor that `expired`), and the cursor after the last line it read, taken or not, from which the next wait starts and loses no line.
+ * bound or at a cursor that `expired`), and the cursor after the last line it read, taken or not, from which the next wait starts
+ * and loses no line.
  */
 export type WaitAnswer = { readonly ended: FeedWaitEnd; readonly lines: readonly Waited[]; readonly cursor: number };
 

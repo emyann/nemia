@@ -127,9 +127,9 @@ describe("nemia apply -f subscription.yaml and unsubscribe: a long-lived task su
   });
   test("an unsubscribe removes the subscription, not its deliverer's file; a name with none is refused, naming nemia apply -f subscription.yaml", async () => {
     await typed(SUBSCRIBE, ['gone', 'nemia']);
-    writeDelivery(ROOT, 'gone', { of: { task: 'nemia', from: 0 }, cursor: 0, digest: [] });
+    writeDelivery(ROOT, 'gone', { of: { task: 'nemia', from: 'f0' }, cursor: 'f0', digest: [] });
     assert.deepEqual(await typed(UNSUBSCRIBE, ['gone']), { name: 'gone' });
-    assert.equal(readDelivery(ROOT, 'gone')?.cursor, 0, "the deliverer's file is its own to drop");
+    assert.equal(readDelivery(ROOT, 'gone')?.cursor, 'f0', "the deliverer's file is its own to drop");
     assert.deepEqual(listSubscriptions(ROOT), []);
     assert.match(await refusal(() => typed(UNSUBSCRIBE, ['gone'])), /subscription\.yaml/);
   });
@@ -160,7 +160,7 @@ describe('REFUSED: nemia apply -f subscription.yaml and unsubscribe refuse what 
     assert.match(given, /nemia apply -f binding\.yaml/);
 
     assert.deepEqual(listSubscriptions(ROOT), [], 'nothing put');
-    putSubscription(ROOT, 'nemia', { task: 'nemia', selectors: [...DEFAULT_SELECTORS], digestEvery: 1440, from: 0 });
+    putSubscription(ROOT, 'nemia', { task: 'nemia', selectors: [...DEFAULT_SELECTORS], digestEvery: 1440, from: 'f0' });
     assert.match(await refusal(() => typed(UNSUBSCRIBE, ['nemia'])), /^the subscription nemia is Nemia's own.*RoleBinding/);
     assert.deepEqual(
       listSubscriptions(ROOT).map((s) => s.name),

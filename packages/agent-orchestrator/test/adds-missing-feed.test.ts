@@ -17,14 +17,14 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
-import { tickRun, readFeed } from '../src/runner.ts';
+import { tickRun } from '../src/runner.ts';
 import { addsMissingNow } from '../src/library/library.verb.ts';
 import { factoriesNow } from '../testing.ts';
 import { libraryDir, writeLibraryAdds } from '../src/library/library.store.ts';
-import { recordFeed, freshFeedMemo } from '../src/feed/feed.store.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';
 import { told } from './typed.ts';
 import type { Env } from '../src/config/config.store.ts';
+import { readFeed, recordFeed, freshFeedMemo } from './feed-sync.ts';
 
 const ROOT = scratch('wf-adds-feed-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });

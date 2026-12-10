@@ -5,9 +5,9 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { scratch } from 'test-kit/scratch';
-import { eventOf } from '../event-object/event.ts';
+import { eventOf } from './event.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
-import { freshFeedMemo, readFeed, recordFeed } from './feed.store.ts';
+import { freshFeedMemo, readFeed, recordFeed } from '../../test/feed-sync.ts';
 
 const IN_RUN: UngrantedRecord = {
   subject: { holds: 'agent', name: 'implement' },
@@ -41,7 +41,7 @@ test('one record is one Ungranted line, Normal and the api’s, about its step, 
   );
   assert.equal(recordFeed(home, new Map(), { memo, at: AT, ungranted: [IN_RUN] }).lines.length, 0);
   assert.equal(recordFeed(home, new Map(), { memo: freshFeedMemo(), at: AT, ungranted: [IN_RUN] }).lines.length, 0);
-  const event = eventOf(readFeed(home, 0).lines[0], 0, 1);
+  const event = eventOf(readFeed(home, 0).lines[0], 1);
   assert.equal(event.reason, 'Ungranted');
   assert.deepEqual(event.request, {
     subject: { kind: 'Agent', name: 'implement' },

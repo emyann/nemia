@@ -96,7 +96,9 @@ const nameChecked = checked(SubscriptionName.OnCreate, (name: string) => `a subs
 
 /** A cursor text a write carries: one the feed's codec reads as a row (`feedCursorRead`), as the writers hand out. */
 const CursorText = Schema.String.check(
-  Schema.makeFilter((text: string) => feedCursorRead(text, Number.MAX_SAFE_INTEGER).kind === 'at' || 'is no cursor a read of the feed printed'),
+  Schema.makeFilter(
+    (text: string) => feedCursorRead(text, Number.MAX_SAFE_INTEGER).kind === 'at' || 'is no cursor a read of the feed printed',
+  ),
 );
 
 /** A subscription put: the model's, its task named and its news from a row of the feed. */
@@ -169,7 +171,10 @@ export const subscriptionKey = (name: string) => `${SUBSCRIPTIONS_PREFIX}${name}
 export const deliveryKey = (name: string) => `${DELIVERIES}${name}`;
 
 const Rest = [Schema.Record(Schema.String, Schema.Unknown)] as const;
-/** A cursor as a record holds it: the text of `feedCursorText`, or the whole number of bytes a store of before the table wrote (read as its decimal text, which the codec answers expired). */
+/**
+ * A cursor as a record holds it: the text of `feedCursorText`, or the whole number of bytes a store of before the table wrote
+ * (read as its decimal text, which the codec answers expired).
+ */
 const Cursor = Schema.Union([Schema.String.check(Schema.isNonEmpty()), Schema.Natural]);
 
 /** A word of a subscription's file that is text and not empty: a selector as a person typed it, or a wake word a former nemia wrote. */
@@ -309,7 +314,12 @@ function deliveryOf(name: string, value: string) {
     } satisfies DeliveryRead;
   const { of, cursor, digest, since } = read.value;
   return {
-    kept: { of: { task: of.task, from: String(of.from) }, cursor: String(cursor), digest: digest.map(lineAsRead), ...(since ? { since } : {}) },
+    kept: {
+      of: { task: of.task, from: String(of.from) },
+      cursor: String(cursor),
+      digest: digest.map(lineAsRead),
+      ...(since ? { since } : {}),
+    },
   } satisfies DeliveryRead;
 }
 

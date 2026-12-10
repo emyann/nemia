@@ -19,13 +19,15 @@ import { agentNameRefusal } from '../agents/agents.ts';
 /**
  * A subscription as a person asked for it: the task told (`task`), the selectors that wake it (`selectors`, the text a person typed, one
  * of which must take a line — never empty, which would take every line), the minutes a digest waits for a wake (`digestEvery`), the byte
- * of the feed its news starts from (`from`), the feed's end when it was asked for, as the cursor's text (`feedCursorText`), and its `scope`: the agent whose bindings
+ * of the feed its news starts from (`from`), the feed's end when it was asked for, as the cursor's text (`feedCursorText`), and
+ * its `scope`: the agent whose bindings
  * decide which factories' lines are carried (only a factory some binding naming it reaches), absent where every line is.
  */
 export type Subscription = { task: string; selectors: string[]; digestEvery: number; from: string; scope?: { agent: string } };
 
 /**
- * Where the deliverer is with a subscription: the cursor of the feed's row it has delivered or folded every line before (`cursor`), the routine
+ * Where the deliverer is with a subscription: the cursor of the feed's row it has delivered or folded every line before
+ * (`cursor`), the routine
  * lines folded and not yet said (`digest`), and when the first of them was folded (`since`), absent while the digest is empty.
  */
 export type Delivery = { cursor: string; digest: FeedLine[]; since?: Instant };

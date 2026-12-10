@@ -11,7 +11,8 @@
  *
  * Two layers, one code (`feedRows`, over a keyspace): the store's (`feedDoorAt`, and the rooted default), and the stand-in over `:memory:`
  * (`feedDoorMemory`, `memory.store.ts`). Both are built by `feedDoorOver`, so the door's checks are one on both: a read's cursor is a
- * `FeedCursor` (`FeedCursor.OnCreate`), or `Invalid`; each line appended decodes through the model's `FeedLine`, or `Invalid` names the line
+ * `FeedCursor` (`FeedCursor.OnCreate`), or `Invalid`; each line appended decodes through the model's `FeedLine`, or `Invalid`
+ * names the line
  * and nothing of the append is written. The walks of `test/feed-walks.ts` hold both layers to one table.
  *
  * A store's feed file from before the table (`<store>/feed.jsonl`) is imported by the rooted layer at the next call that reaches the
@@ -52,7 +53,10 @@ import { Invalid, type Refusal } from '../refusal/refusal.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace } from '../keyspace/keyspace.store.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
 
-/** The lines after a cursor, each with the id of its row (`ids`, one for each of `lines`), and the cursor to read on from: the id of the last row read. */
+/**
+ * The lines after a cursor, each with the id of its row (`ids`, one for each of `lines`), and the cursor to read on from: the id
+ * of the last row read.
+ */
 export type FeedRead = { lines: FeedLine[]; ids: number[]; cursor: number };
 
 /** A layer of the Feed door: each method an Effect over the feed's rows. */
@@ -61,7 +65,8 @@ export type FeedLayer = {
     /** The id of the feed's last row, 0 for a feed with none. */
     readonly end: () => Effect.Effect<number, Refusal>;
     /**
-     * Every line after the row `after` (`FeedRead`) — or the first `limit` of them where it is given; the door has checked the cursor. A row no
+     * Every line after the row `after` (`FeedRead`) — or the first `limit` of them where it is given; the door has checked the
+     * cursor. A row no
      * reader can decode keeps no id, and moves the cursor all the same.
      */
     readonly read: (after: number, limit?: number) => Effect.Effect<FeedRead, Refusal>;
@@ -286,7 +291,9 @@ export const feedImported = (root: string, keyspace: Keyspace) =>
     const file = legacyFile(root);
     if (fs.statSync(file, { throwIfNoEntry: false }) === undefined) return Effect.void;
     return Effect.gen(function* () {
-      const bytes = yield* Effect.try({ try: () => fs.readFileSync(file), catch: () => undefined }).pipe(Effect.orElseSucceed(() => undefined));
+      const bytes = yield* Effect.try({ try: () => fs.readFileSync(file), catch: () => undefined }).pipe(
+        Effect.orElseSucceed(() => undefined),
+      );
       if (bytes === undefined) return;
       const digest = crypto.createHash('sha256').update(bytes).digest('hex');
       const text = bytes.toString('utf8');
@@ -320,7 +327,9 @@ export const feedImported = (root: string, keyspace: Keyspace) =>
         .pipe(Effect.catchTag('KeyRefused', (err) => Effect.die(err)));
       yield* Effect.try({ try: () => fs.rmSync(file, { force: true }), catch: (err) => err }).pipe(Effect.orDie);
       if (counted !== undefined)
-        yield* Effect.logInfo(`the feed file ${file} was imported into the store's feed table (${counted.imported} lines, ${counted.skipped} skipped) and deleted`);
+        yield* Effect.logInfo(
+          `the feed file ${file} was imported into the store's feed table (${counted.imported} lines, ${counted.skipped} skipped) and deleted`,
+        );
     });
   });
 
@@ -404,4 +413,3 @@ export const feedPass = (
     if (!lines.length) return { lines, ids: [], before: end } satisfies FeedAppended;
     return yield* door.lines.append(lines);
   });
-

@@ -1,5 +1,6 @@
 /**
- * The feed's cursor, as a reader holds it: opaque text over the id of the `feed` table's row it has read to (`contracts/feed-cursor.contract.ts`
+ * The feed's cursor, as a reader holds it: opaque text over the id of the `feed` table's row it has read to
+ * (`contracts/feed-cursor.contract.ts`
  * proves both functions). Pure.
  */
 import type { FeedCursorReadOf, FeedCursorTextOf } from '../../contracts/feed-cursor.contract.ts';

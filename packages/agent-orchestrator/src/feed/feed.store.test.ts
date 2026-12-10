@@ -32,16 +32,26 @@ const text = (...lines: unknown[]) => lines.map((l) => `${JSON.stringify(l)}\n`)
 
 /** The rows `feed_imports` holds in a store. */
 const imports = (root: string) =>
-  act(Effect.flatMap(keyspaceAt(keyspaceFile(root)), (k) => k.rows.all<{ lines: number; skipped: number }>('SELECT lines, skipped FROM feed_imports')));
+  done(
+    Effect.flatMap(keyspaceAt(keyspaceFile(root)), (k) =>
+      k.rows.all<{ lines: number; skipped: number }>('SELECT lines, skipped FROM feed_imports'),
+    ),
+  );
 
 test('the file of before the table is imported at the first call: each line in order as a row, a torn line skipped, and the file deleted', () => {
   const { root, door, file } = store();
   fs.writeFileSync(file, `${text(aLine('one'), aLine('two'), aLine('three'))}{"at": "torn`);
   const read = done(door.lines.read(0));
-  assert.deepEqual(read.lines.map((l) => l.word), ['one', 'two', 'three']);
+  assert.deepEqual(
+    read.lines.map((l) => l.word),
+    ['one', 'two', 'three'],
+  );
   assert.deepEqual(read.ids, [1, 2, 3]);
   assert.equal(fs.existsSync(file), false);
-  assert.deepEqual(imports(root).map((r) => ({ lines: r.lines, skipped: r.skipped })), [{ lines: 3, skipped: 1 }]);
+  assert.deepEqual(
+    imports(root).map((r) => ({ lines: r.lines, skipped: r.skipped })),
+    [{ lines: 3, skipped: 1 }],
+  );
 });
 
 test('the same file put back imports nothing and is deleted again', () => {
@@ -71,7 +81,10 @@ test('a different file dropped later is appended after the rows already there', 
   done(door.lines.end());
   fs.writeFileSync(file, text(aLine('two')));
   const read = done(door.lines.read(0));
-  assert.deepEqual(read.lines.map((l) => l.word), ['one', 'two']);
+  assert.deepEqual(
+    read.lines.map((l) => l.word),
+    ['one', 'two'],
+  );
   assert.deepEqual(read.ids, [1, 2]);
 });
 
@@ -84,7 +97,7 @@ test('a fold kept across passes is read again from the start where its cursor is
   assert.deepEqual(pass(), [], 'a word the feed holds is not said again');
   memo.cursor = 500;
   assert.deepEqual(pass(), [], 'a memo past the end is of another feed: the fold starts afresh, and finds the word in the feed');
-  assert.equal(memo.cursor, 1, 'its cursor is back at the feed\'s end');
+  assert.equal(memo.cursor, 1, "its cursor is back at the feed's end");
 });
 
 test('the default door reads the feed at the store root the program is given, and refuses Invalid where it was given none', () => {

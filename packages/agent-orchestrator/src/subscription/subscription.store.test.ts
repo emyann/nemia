@@ -60,7 +60,7 @@ test("a delivery written today reads back whole: every field of a signed line, a
   });
   const delivery: KeptDelivery = {
     of: { task: SUB.task, from: SUB.from },
-    cursor: 300,
+    cursor: 'f30',
     digest: [signed, shot],
     since: { at: 1_000, mono: { boot: 'b', ms: 5 } },
   };

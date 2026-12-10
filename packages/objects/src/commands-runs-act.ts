@@ -256,8 +256,7 @@ const WAIT_LABELS = selectorFlag('nemia wait');
 
 /** The refusal of a `--from` given no cursor. */
 const FROM_TAKES =
-  'nemia wait --from takes a cursor a wait or nemia watch printed, as it printed it, or none for the ' +
-  `feed's end: ${WAIT_FORM}`;
+  'nemia wait --from takes a cursor a wait or nemia watch printed, as it printed it, or none for the ' + `feed's end: ${WAIT_FORM}`;
 
 /** The refusal of a `--for` given no bound. */
 const FOR_TAKES = `nemia wait --for takes how long the wait waits, as --for 30s or --for 4m: ${WAIT_FORM}`;

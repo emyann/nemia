@@ -260,7 +260,9 @@ const reading = (d: Delivering) =>
         .pipe(Effect.andThen(Effect.sleep(d.o.beat))),
     ),
     Effect.catch((refused) =>
-      Effect.logWarning(`the subscription ${d.name} could not read the feed: ${refused.message}`).pipe(Effect.andThen(Effect.sleep(d.o.beat))),
+      Effect.logWarning(`the subscription ${d.name} could not read the feed: ${refused.message}`).pipe(
+        Effect.andThen(Effect.sleep(d.o.beat)),
+      ),
     ),
     Effect.forever,
   ) satisfies Effect.Effect<never, never, EngineService | StoreRoot>;

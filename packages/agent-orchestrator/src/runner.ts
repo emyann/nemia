@@ -17,7 +17,8 @@
  * What of the I/O never names the engine sits beneath the verbs, and this file re-exports what it exported of them:
  * `record.store.ts` (a run's id, its files' names, a step's check stderr, artifacts and inputs), `files.store.ts` (the inbox's folder,
  * `inboxDir`), the Run door (`RunDoor`, `runs.store.ts`), which a run's record and a person's files beside it are
- * read and written through, `daemon.store.ts` (`tick.json` and who ticks the store), `feed.store.ts` (the feed's table), `worktree.store.ts`
+ * read and written through, `daemon.store.ts` (`tick.json` and who ticks the store), `feed.store.ts` (the feed's table),
+ * `worktree.store.ts`
  * (git, a step's worktree, its `node_modules`, the hand-off commit), `branches.store.ts` (what git says of a run's result branches),
  * `artifacts.store.ts` (the files a step hands over), `folder.store.ts` and `write.store.ts` (a workflow folder read and written),
  * `agents/read.store.ts` and `skills/read.store.ts` (the agents and the skills a folder's steps may name, read), `lookup.store.ts` (the

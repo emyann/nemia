@@ -1,7 +1,8 @@
 /**
  * A feed line as an `Event` (from `objects`): the namespace it is served in (`eventNamespace`) and the reason it is served under
  * (`eventReason`), both proved by contracts/event.contract.ts, and the object itself (`eventOf`), named and versioned by
- * the cursor of its row in the feed (`feedCursorText`). A line read off the door is already upgraded to v1's fields (`upgraded`), so a v0 line and
+ * the cursor of its row in the feed (`feedCursorText`). A line read off the door is already upgraded to v1's fields (`upgraded`),
+ * so a v0 line and
  * its v1 form come to one Event. A field the line holds that is no word of the Event's Schema — a newer writer's — is served as the
  * feed's table says of the served reason, or left out where the Schema lets it be. Pure.
  */
@@ -70,7 +71,6 @@ const labelsOf = (line: FeedLine) => {
   for (const [key, value] of Object.entries(line.labels ?? {})) if (typeof value === 'string') out[key] = value;
   return Object.keys(out).length > 0 ? out : undefined;
 };
-
 
 /**
  * The line `line`, the row `id` of the feed, as an Event: who acted (`actor`) carried where the line says, a person's act's. Its name and

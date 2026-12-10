@@ -13,7 +13,10 @@ import { FactoryName } from '../factory/factory.model.ts';
 import { DAEMON_STARTED } from './reason.ts';
 import { subscriptionNameRefusal } from '../subscription/index.ts';
 
-/** The id of the row of the feed a read has read to, 0 before the first: where a read of the door starts. A reader outside is handed it as opaque text (`feedCursorText`). */
+/**
+ * The id of the row of the feed a read has read to, 0 before the first: where a read of the door starts. A reader outside is
+ * handed it as opaque text (`feedCursorText`).
+ */
 export const FeedCursor = brandedCount('FeedCursor', 0);
 export type FeedCursor = Count<'FeedCursor'>;
 
@@ -141,8 +144,10 @@ const Instant = Schema.Struct({
 
 /**
  * Where the deliverer is with a subscription (`KeptDelivery`, subscription.ts), as `writeDelivery` keeps it beside the subscription's
- * file: the task and the `from` of the subscription it was written for (`of`), the cursor of the feed's row every line before which is delivered
- * or folded (`cursor`, the text of `feedCursorText`), the routine lines folded and not yet said (`digest`), and when the first of them was (`since`). A cursor of before the table
+ * file: the task and the `from` of the subscription it was written for (`of`), the cursor of the feed's row every line before
+ * which is delivered
+ * or folded (`cursor`, the text of `feedCursorText`), the routine lines folded and not yet said (`digest`), and when the first of
+ * them was (`since`). A cursor of before the table
  * is read as text and is answered expired, once (deliver.verb.ts).
  */
 export const Delivery = Schema.Struct({

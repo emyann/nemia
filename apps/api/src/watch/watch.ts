@@ -45,7 +45,6 @@ import {
 import { API_VERSION, AnyObjectList, LIST_PAGE, TABLE_ACCEPT, type WatchedObject, watchEventOf } from 'objects';
 import { acceptsTable } from '../objects/table.ts';
 import { type ApiEnv, Beats } from '../layer.ts';
-import { StoreRoot } from '../store.ts';
 import type { WatchStartOf } from '../../contracts/watch-start.contract.ts';
 
 /** The least time between two reads again of a watched list, however many feed lines arrive. */
@@ -92,7 +91,8 @@ const refusalOf = (c: RequestContext<ApiEnv>) => {
 
 /**
  * Where a watch starts, from the `resourceVersion` its query asks (`asked`), whether its list follows the feed (`follows`) and the number
- * the asked word reads as (`version`, `versionAsked`): the list's state whole where none is asked, the feed from that cursor, as asked, for a list that
+ * the asked word reads as (`version`, `versionAsked`): the list's state whole where none is asked, the feed from that cursor, as
+ * asked, for a list that
  * follows it, the keyspace after that revision for any other, or refused before anything is read (`watch-start.contract.ts`).
  * @param asked The resourceVersion the query asks, or undefined where it asks none.
  * @param follows Whether the list follows the feed.
@@ -540,7 +540,8 @@ async function readAgainWatch(c: RequestContext<ApiEnv>, list: Listed, follow: F
  * `watch`, or `limit` or `continue` beside it, refused 400 `{ error }` before anything is read. Given `follow`, a list whose objects are
  * the feed's own lines: after the initial state each line the list keeps is sent ADDED as it is followed, once, and the list is never
  * read again. A `resourceVersion` asked is read by
- * `watchStartOf`: of a list that follows the feed, the watch starts at that cursor and sends no state (a cursor of the feed of before or past its end, refused 410, Kubernetes' expired one,
+ * `watchStartOf`: of a list that follows the feed, the watch starts at that cursor and sends no state (a cursor of the feed of
+ * before or past its end, refused 410, Kubernetes' expired one,
  * and a word that is no cursor 400; the list's own refusals answered from a first page of one); of
  * a kind the keyspace watches, a revision (`revisionWatch`: 410 past the compaction window, 400 past the head); of any other list, or a
  * word that is no number, refused 400. Such a watch sends a BOOKMARK once it has sent every line written before it

@@ -13,7 +13,6 @@ import { scratch } from 'test-kit/scratch';
 import { until, WAITED } from 'agent-runtime/testing';
 import { StoreRoot } from '../config/root.store.ts';
 import { emitFeed, FEED_FOLLOWERS, feedHubLayer } from '../feed/feed.verb.ts';
-import { feedSize } from '../feed/feed.store.ts';
 import type { FeedLine } from '../feed/feed.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { parseSelectors } from '../watch/selector.ts';
@@ -21,6 +20,7 @@ import { steeredClock } from '../../test/steered.ts';
 import { waitForBound } from './await.ts';
 import { answerOf, readChunk, waitFeed } from './await.verb.ts';
 import { WAIT } from './commands.verb.ts';
+import { feedSize } from '../../test/feed-sync.ts';
 
 const ROOT = scratch('wf-await-');
 
@@ -57,7 +57,7 @@ test(
     assert.equal(got.ended, 'matched');
     assert.deepEqual(words(got.lines), ['started']);
     assert.equal(got.cursor, feedSize(ROOT), 'the cursor is the feed end after the line');
-    assert.equal(got.lines[0]?.to, got.cursor, "the line's end is the cursor");
+    assert.equal(got.lines[0]?.id, got.cursor, "the line's row is the cursor");
   },
 );
 
@@ -72,7 +72,7 @@ test('a selector filters: a line it does not take is read past, and the wait end
   const got = await waiting;
   assert.equal(got.ended, 'matched');
   assert.deepEqual(words(got.lines), ['landed'], 'the line of filter-a is left out');
-  assert.equal(got.lines[0]?.from, past, 'the line taken starts where the one read past ended');
+  assert.equal(got.lines[0]?.id, past + 1, 'the line taken is the row after the one read past');
 });
 
 test(
@@ -113,7 +113,7 @@ test(
     );
     assert.equal(first.ended, 'matched');
     assert.deepEqual(words(first.lines), ['started'], 'the line already there is answered at once');
-    assert.equal(first.lines[0]?.from, from, 'it is the first line after the cursor');
+    assert.equal(first.lines[0]?.id, from + 1, 'it is the first line after the cursor');
     await rt.runPromise(emitFeed(judged('resume-2', 'landed', { 'resume-1': 'started', 'resume-other': 'started' })));
     const second = await rt.runPromise(
       waitFeed({ selectors: parseSelectors(['run in (resume-1,resume-2)']), from: first.cursor, ms: 60_000, beat: '1 hour' }),

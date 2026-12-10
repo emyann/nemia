@@ -43,7 +43,7 @@ import { approveRun, forgetRun, isRepositoryRun, retryRun, startRun } from '../r
 import { runsDir } from '../record/record.store.ts';
 import { tickRun, tickStep } from './tick.verb.ts';
 import { freshWorkingSet, sweptWorkingSet } from './working-set.verb.ts';
-import { feedFile } from '../feed/feed.store.ts';
+import { feedSize } from '../../test/feed-sync.ts';
 import { runWith as runEngine, EngineService } from '../runtime-client.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { meteredPlace } from '../place/builtin.store.ts';
@@ -421,10 +421,10 @@ describe('a run forgotten leaves the working set, and a quiet store says nothing
     const [run] = restingIds(s);
     assert.ok(run);
     await s.pass();
-    const size = fs.statSync(feedFile(ROOT)).size;
+    const size = feedSize(ROOT);
     await s.pass();
     await s.pass();
-    assert.equal(fs.statSync(feedFile(ROOT)).size, size, 'nothing moved, nothing said');
+    assert.equal(feedSize(ROOT), size, 'nothing moved, nothing said');
     await runWith(s.h.e, forgetRun(run));
     await s.step([run]);
     assert.equal(s.ws.runs.has(run), false, 'gone from the set with its record');

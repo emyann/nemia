@@ -13,7 +13,9 @@
  * `pointersHold` once `keyspaceWrite` wrote it, in the same transaction, so a record never points to a key that is not live, and a key a
  * live record points to is never deleted (`KeyRefused`, `dangling` and `referenced`, naming the key at fault in `pointer`).
  *
- * Beside Kine's table the file holds the workflow feed (`feed`, one row a line, and `feed_imports`, the digests of the files imported into it: the Feed door's, `src/feed/feed.store.ts`; it is no kind and moves no revision), and the tables of the kinds that have moved out of it (`tables.store.ts`: `files`, `proposals`, each row
+ * Beside Kine's table the file holds the workflow feed (`feed`, one row a line, and `feed_imports`, the digests of the files
+ * imported into it: the Feed door's, `src/feed/feed.store.ts`; it is no kind and moves no revision), and the tables of the kinds
+ * that have moved out of it (`tables.store.ts`: `files`, `proposals`, each row
  * written by one shared write in the transaction of the keyspace), on the one revision counter of the store (`store_revision`: the head,
  * which every write of both layouts moves, and the revision compacted up to). A write of a table adds a row to the change log
  * (`changes`), which a watch of the kind replays beside Kine's rows; the revision a kind moved at is in `kind_moves`, and a watch from

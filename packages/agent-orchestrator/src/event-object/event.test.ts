@@ -1,20 +1,18 @@
 /**
  * The feed's lines as Events (`eventList`, `eventObject`, event.verb.ts; `eventOf`, event.ts), over the Feed door's memory stand-in: a v0
  * line and its v1 form are served alike, a reason this nemia does not know is served `Unknown`, a page walked by `continue` reads the
- * next lines in feed order, a namespace's list holds no daemon's line, and an Event is read by the byte its line starts at — a byte
- * inside a line, or a namespace the event is not in, is `Missing`. And over the files, that an Event read by its byte reads its own line
- * and not the feed after it, its bytes counted by a metered pass (`meteredPass`). Kinds are asserted, never sentences.
+ * next lines in feed order, a namespace's list holds no daemon's line, and an Event is read by the cursor of its row — a byte offset of
+ * the feed of before, a row the feed has not, or a namespace the event is not in, is `Missing`. And that an Event read by its name reads
+ * its own row and not the feed after it, and a page reads no more lines than it holds. Kinds are asserted, never sentences.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect, Exit, Layer, Schema } from 'effect';
 import { Event, EventList } from 'objects';
-import fs from 'node:fs';
-import path from 'node:path';
-import { scratch } from 'test-kit/scratch';
-import { meteredPass } from '../meter/tally.store.ts';
-import { FeedDoor, feedDoorFiles, feedDoorOver, feedFiles } from '../feed/feed.store.ts';
+import { FeedDoor, feedDoorOver, feedRows } from '../feed/feed.store.ts';
 import { feedDoorMemory } from '../feed/memory.store.ts';
+import { memoryKeyspace } from '../keyspace/keyspace.store.ts';
+import { feedCursorText } from '../feed/cursor.ts';
 import { upgraded, type FeedLine } from '../feed/feed.ts';
 import { Invalid, Missing } from '../refusal/refusal.ts';
 import { eventOf } from './event.ts';
@@ -91,8 +89,9 @@ test('a v0 line and its v1 form are served as the same Event, which decodes', ()
   assert.equal(a.reason, 'Running');
   assert.equal(a.metadata.namespace, 'default');
   assert.deepEqual(a.involved, { kind: 'Run', name: 'r-1' });
-  assert.equal(a.metadata.name, '0');
-  assert.equal(b.metadata.name, a.metadata.resourceVersion);
+  assert.equal(a.metadata.name, 'f1');
+  assert.equal(a.metadata.resourceVersion, 'f1');
+  assert.equal(b.metadata.name, 'f2');
 });
 
 test("a person's act is served with who acted where its line says, and a line that names none with none", () => {
@@ -108,20 +107,20 @@ test("a person's act is served with who acted where its line says, and a line th
     try: 1,
     actor,
   };
-  const event = decode(eventOf(approved, 0, 10));
+  const event = decode(eventOf(approved, 10));
   assert.equal(event.reason, 'Approved');
   assert.deepEqual(event.actor, actor);
-  assert.equal('actor' in decode(eventOf(v1, 0, 10)), false);
+  assert.equal('actor' in decode(eventOf(v1, 10)), false);
 });
 
 test('a reason this nemia does not know is served Unknown, its type and source the table says of Unknown', () => {
   const line = { ...inMill('r-2'), reason: 'Frobbed', type: 'Severe', source: 'robot' } as unknown as FeedLine;
-  const event = decode(eventOf(line, 0, 10));
+  const event = decode(eventOf(line, 10));
   assert.equal(event.reason, 'Unknown');
   assert.equal(event.type, 'Warning');
   assert.equal(event.source, 'tick');
   assert.equal(event.metadata.namespace, 'mill');
-  assert.equal(event.metadata.resourceVersion, '10');
+  assert.equal(event.metadata.resourceVersion, 'f10');
 });
 
 test("a factory's conflicts line is served as an Event about the factory, in its namespace, its reason and type the table's", () => {
@@ -140,7 +139,7 @@ test("a factory's conflicts line is served as an Event about the factory, in its
   };
   const read = upgraded({ at: AT, factory: 'mill', word: 'conflicts pending', labels: { factory: 'mill' } });
   for (const line of [signed, read]) {
-    const event = decode(eventOf(line, 0, 10));
+    const event = decode(eventOf(line, 10));
     assert.deepEqual(event.involved, { kind: 'Factory', name: 'mill' });
     assert.equal(event.metadata.namespace, 'mill');
     assert.equal(event.reason, 'ConflictsPending');
@@ -165,7 +164,7 @@ test('a page of 2 reads on by continue in feed order, the last counting nothing 
   );
   assert.equal(second.metadata.remainingItemCount, 0);
   assert.equal(second.metadata.continue, undefined);
-  assert.equal(second.items[0]?.metadata.name, first.items[1]?.metadata.resourceVersion);
+  assert.equal(second.items[0]?.metadata.name, 'f3', 'the next page starts at the row after the last of the page before');
 });
 
 test("a page's resourceVersion is the feed's end as read, on a page with a continue too, and 0 for no feed", () => {
@@ -175,20 +174,21 @@ test("a page's resourceVersion is the feed's end as read, on a page with a conti
       lines,
       Effect.flatMap(FeedDoor, (door) => door.lines.end()),
     ),
-  )?.cursor;
+  );
   assert.ok(end !== undefined && end > 0);
   const first = value(over(lines, eventList({ limit: 1 })));
   assert.ok(first.metadata.continue !== undefined);
-  assert.equal(first.metadata.resourceVersion, String(end));
-  assert.equal(value(over(lines, eventList({}))).metadata.resourceVersion, String(end));
-  assert.equal(value(over([], eventList({}))).metadata.resourceVersion, '0');
+  assert.equal(first.metadata.resourceVersion, feedCursorText(Number(end)));
+  assert.equal(value(over(lines, eventList({}))).metadata.resourceVersion, feedCursorText(Number(end)));
+  assert.equal(value(over([], eventList({}))).metadata.resourceVersion, 'f0');
 });
 
-test('a token that is no cursor, a cursor inside a line, a bad limit and a bad selector are Invalid', () => {
+test('a token that is no cursor, a byte offset of the feed of before, a cursor past the end, a bad limit and a bad selector are Invalid', () => {
   const lines = [inMill('r-1'), inMill('r-2')];
   assert.ok(failure(over(lines, eventList({ continue: 'not a token!' }))) instanceof Invalid);
   assert.ok(failure(over(lines, eventList({ continue: Buffer.from('r-1').toString('base64url') }))) instanceof Invalid);
   assert.ok(failure(over(lines, eventList({ continue: Buffer.from('3').toString('base64url') }))) instanceof Invalid);
+  assert.ok(failure(over(lines, eventList({ continue: Buffer.from('f99').toString('base64url') }))) instanceof Invalid);
   assert.ok(failure(over(lines, eventList({ limit: 0 }))) instanceof Invalid);
   assert.ok(failure(over(lines, eventList({ labelSelector: ['(('] }))) instanceof Invalid);
 });
@@ -230,73 +230,71 @@ test('an Event is read by its name, under its namespace or none', () => {
   assert.deepEqual(value(over(lines, eventObject(second.metadata.name, 'mill'))), second);
 });
 
-test('a name inside a line, past the feed, or no number is Missing', () => {
+test('a name that is a byte offset of the feed of before, a row past the feed, row 0 or no cursor is Missing', () => {
   const lines = [inMill('r-1'), inMill('r-2')];
   assert.ok(failure(over(lines, eventObject('3'))) instanceof Missing);
   assert.ok(failure(over(lines, eventObject('99999'))) instanceof Missing);
   assert.ok(failure(over(lines, eventObject('r-1'))) instanceof Missing);
   assert.ok(failure(over(lines, eventObject('-0'))) instanceof Missing);
-  const end = value(over(lines, eventList({}))).items[1]?.metadata.resourceVersion;
-  assert.ok(end !== undefined);
-  assert.ok(failure(over(lines, eventObject(end))) instanceof Missing);
+  assert.ok(failure(over(lines, eventObject('f0'))) instanceof Missing);
+  assert.ok(failure(over(lines, eventObject('f3'))) instanceof Missing);
 });
 
 test('an Event read under another namespace, or a cluster-scoped one under any, is Missing', () => {
   const lines = [inMill('r-1'), daemon];
-  assert.ok(failure(over(lines, eventObject('0', 'default'))) instanceof Missing);
+  assert.ok(failure(over(lines, eventObject('f1', 'default'))) instanceof Missing);
   const started = value(over(lines, eventList({}))).items[1];
   assert.ok(started !== undefined);
   assert.ok(failure(over(lines, eventObject(started.metadata.name, 'mill'))) instanceof Missing);
   assert.equal(value(over(lines, eventObject(started.metadata.name))).involved.kind, 'Daemon');
 });
 
-test("an Event read by its byte on a large feed reads its own line, past a line nobody can read and a first chunk, and not the feed's rest", () => {
-  const root = scratch('wf-event-one-');
-  const big = { ...v1, message: 'x'.repeat(100 * 1024) };
-  const rest = `${JSON.stringify(v1)}\n`.repeat(40_000);
-  fs.writeFileSync(path.join(root, 'feed.jsonl'), `not a line of the feed\n${JSON.stringify(big)}\n${rest}`);
-  const size = fs.statSync(path.join(root, 'feed.jsonl')).size;
-  const { value: event, tallies } = Effect.runSync(meteredPass(eventObject('0')).pipe(Effect.provide(feedDoorFiles(root))));
-  const end = Buffer.byteLength(`not a line of the feed\n${JSON.stringify(big)}\n`);
-  assert.deepEqual(event, eventOf(big, 0, end), 'the line after the one nobody can read, named by where that one starts');
-  const bytes = Object.values(tallies?.kinds ?? {}).reduce((sum, kind) => sum + kind.bytes, 0);
-  assert.ok(bytes > Buffer.byteLength(JSON.stringify(big)), `its own line is read whole (${bytes} bytes)`);
-  assert.ok(bytes < size / 4, `${bytes} bytes read of a feed of ${size}`);
-});
-
-test('a default page of a feed of 1,000 lines reads no more lines than the page and one past it, and reads on by continue', () => {
-  const root = scratch('wf-event-page-');
-  fs.writeFileSync(path.join(root, 'feed.jsonl'), Array.from({ length: 1000 }, (_, i) => `${JSON.stringify(inMill(`r-${i}`))}\n`).join(''));
-  let read = 0;
-  const files = feedFiles(root);
-  const counted = Layer.succeed(FeedDoor)(
+/** A Feed door over rows in memory that holds `lines`, and counts the lines each read hands back. */
+const counted = (lines: readonly FeedLine[]) => {
+  const rows = feedRows(memoryKeyspace());
+  Effect.runSync(rows.lines.append(lines));
+  const seen = { read: 0 };
+  const layer = Layer.succeed(FeedDoor)(
     feedDoorOver({
       lines: {
-        ...files.lines,
-        read: (after, limit) => {
-          const lines = files.lines.read(after, limit);
-          read += lines.lines.length;
-          return lines;
-        },
+        ...rows.lines,
+        read: (after, limit) =>
+          Effect.map(rows.lines.read(after, limit), (got) => {
+            seen.read += got.lines.length;
+            return got;
+          }),
       },
     }),
   );
+  return { seen, layer };
+};
+
+test("an Event read by its name on a large feed reads its own row, and not the feed's rest", () => {
+  const feed = counted(Array.from({ length: 1000 }, (_, i) => inMill(`r-${i}`)));
+  const event = Effect.runSync(eventObject('f500').pipe(Effect.provide(feed.layer)));
+  assert.equal(event.involved.name, 'r-499');
+  assert.equal(event.metadata.name, 'f500');
+  assert.equal(feed.seen.read, 1, 'one row of the feed read');
+});
+
+test('a default page of a feed of 1,000 lines reads no more lines than the page and one past it, and reads on by continue', () => {
+  const feed = counted(Array.from({ length: 1000 }, (_, i) => inMill(`r-${i}`)));
   const bounds = { byDefault: 10, most: 20 };
-  const first = Effect.runSync(eventList({}, bounds).pipe(Effect.provide(counted)));
+  const first = Effect.runSync(eventList({}, bounds).pipe(Effect.provide(feed.layer)));
   assert.equal(first.items.length, 10);
-  assert.ok(read <= 11, `${read} lines read for a page of 10`);
+  assert.ok(feed.seen.read <= 11, `${feed.seen.read} lines read for a page of 10`);
   const token = first.metadata.continue;
   assert.ok(token !== undefined);
-  read = 0;
-  const second = Effect.runSync(eventList({ continue: token, limit: 500 }, bounds).pipe(Effect.provide(counted)));
+  feed.seen.read = 0;
+  const second = Effect.runSync(eventList({ continue: token, limit: 500 }, bounds).pipe(Effect.provide(feed.layer)));
   assert.deepEqual(
     second.items.map((e) => e.involved.name),
     Array.from({ length: 20 }, (_, i) => `r-${i + 10}`),
     'a limit past the most answers the most',
   );
-  assert.ok(read <= 21, `${read} lines read for a page of 20`);
-  read = 0;
-  const kept = Effect.runSync(eventList({ labelSelector: ['run=r-999'] }, bounds).pipe(Effect.provide(counted)));
+  assert.ok(feed.seen.read <= 21, `${feed.seen.read} lines read for a page of 20`);
+  feed.seen.read = 0;
+  const kept = Effect.runSync(eventList({ labelSelector: ['run=r-999'] }, bounds).pipe(Effect.provide(feed.layer)));
   assert.deepEqual(
     kept.items.map((e) => e.involved.name),
     ['r-999'],

@@ -17,7 +17,7 @@ import { parseCloseout } from '../closeout/closeout.ts';
 import type { FeedCloseout, FeedWords } from './feed.ts';
 import { scratch } from 'test-kit/scratch';
 import { emitFeed } from './feed.verb.ts';
-import { freshFeedMemo } from './feed.store.ts';
+import { freshFeedMemo } from '../../test/feed-sync.ts';
 
 const ROOT = scratch('wf-closeout-logged-');
 

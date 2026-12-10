@@ -75,7 +75,11 @@ export const FEED_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { lines: [], ids: [], cursor: 2 },
     },
     { name: 'REFUSED: a negative cursor is Invalid', walk: ({ door }) => act(door.lines.read(-1)), says: { refused: 'Invalid' } },
-    { name: 'REFUSED: a cursor of no whole number is Invalid', walk: ({ door }) => act(door.lines.read(1.5)), says: { refused: 'Invalid' } },
+    {
+      name: 'REFUSED: a cursor of no whole number is Invalid',
+      walk: ({ door }) => act(door.lines.read(1.5)),
+      says: { refused: 'Invalid' },
+    },
   ],
   'lines.append': [
     {

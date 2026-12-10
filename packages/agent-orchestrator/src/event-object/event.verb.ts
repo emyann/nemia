@@ -4,7 +4,8 @@
  * (`selects`, as `/api/feed/stream?selector=` does) and, for a namespace, those `eventNamespace` puts there, then cuts the page
  * (`pageSizeOf`, within a list's bounds, `LIST_PAGE`). It reads the feed only until it holds one kept line more than the page, which says a
  * next page is there, never to the feed's end: so a page that is not the last counts no `remainingItemCount`, which Kubernetes leaves a
- * server to omit, and the last counts 0. An event is read by its name, the cursor of its row: one read of that row alone, never the rest of the
+ * server to omit, and the last counts 0. An event is read by its name, the cursor of its row: one read of that row alone, never
+ * the rest of the
  * feed. Every page carries the feed's end as read before it (`metadata.resourceVersion`), the cursor a watch of the
  * events from now starts at (`?watch=true&resourceVersion=`): read before the page, so a reader that lists and then watches may be sent
  * one event twice, never miss one.
@@ -22,7 +23,6 @@ import { continuedAfter, continueToken, pageSizeOf } from '../object/page.ts';
 
 /** What a list of events is asked: its namespace (none for every event, cluster-scoped too), `?limit=`, `?continue=`, its selectors. */
 export type EventQuery = ObjectQuery;
-
 
 /**
  * Which lines of the feed are Events of a list asked `query` — those its selectors take (`selects`) and, for a namespace, those

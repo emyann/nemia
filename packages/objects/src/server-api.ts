@@ -320,7 +320,7 @@ export const Subscribed = Schema.Struct({
     task: Schema.String.annotate({ description: 'The task told when a line wakes it.' }),
     selectors: Schema.Array(Schema.String).annotate({ description: 'The selectors of the lines that wake it.' }),
     digestEvery: describedNumber('The minutes a digest waits.'),
-    from: Schema.String.annotate({ description: "The cursor of the feed its news starts from: opaque, as a read printed it." }),
+    from: Schema.String.annotate({ description: 'The cursor of the feed its news starts from: opaque, as a read printed it.' }),
     scope: Schema.optionalKey(SubscriptionScope.annotate({ description: 'Whose lines it is told by binding; absent where not given.' })),
   }).annotate({ description: 'The subscription put: its task, selectors, digest wait, where its news starts and its scope.' }),
   hints: Schema.optionalKey(
@@ -376,7 +376,7 @@ export type FeedStreamUnreadable = typeof FeedStreamUnreadable.Type;
 
 /** An `expired` event's data: why the cursor was not read from, and that the stream starts again from the feed's end. */
 export const FeedStreamExpired = Schema.Struct({
-  message: Schema.String.annotate({ description: 'Why the cursor expired, and that the stream starts again from the feed\'s end.' }),
+  message: Schema.String.annotate({ description: "Why the cursor expired, and that the stream starts again from the feed's end." }),
 }).annotate({ description: 'A cursor the stream could not read from.' });
 export type FeedStreamExpired = typeof FeedStreamExpired.Type;
 
@@ -395,7 +395,8 @@ const feedSaid = <E extends FeedStreamEventName, D extends Schema.Top>(event: E,
 /**
  * One event of the feed's stream, by its name (`FEED_STREAM_EVENTS`), its data the JSON of what it says: a line as the feed wrote it
  * (`FeedStreamLine`) with its id the cursor after it; a hint (`FeedStreamHint`); a failed read (`FeedStreamUnreadable`); `{}` for
- * `readable`; the feed's end as the cursor to read on from, once a cursor expired (`FeedStreamExpired`); and nothing for `opened` and for `bookmark`, whose id is where the stream has read to.
+ * `readable`; the feed's end as the cursor to read on from, once a cursor expired (`FeedStreamExpired`); and nothing for `opened`
+ * and for `bookmark`, whose id is where the stream has read to.
  */
 export const FeedStreamEvent = Schema.Union([
   Schema.Struct({
@@ -436,7 +437,10 @@ export const FeedQuery = {
   until: Schema.optionalKey(Schema.String.annotate({ description: 'end, to read the feed once and stop.' })),
 };
 
-/** Why a wait ended: `matched`, a line a label query takes was read; `bound`, its bound came with none; `expired`, its cursor was of a feed that is gone. */
+/**
+ * Why a wait ended: `matched`, a line a label query takes was read; `bound`, its bound came with none; `expired`, its cursor was
+ * of a feed that is gone.
+ */
 export const FEED_WAIT_ENDS = ['matched', 'bound', 'expired'] as const;
 
 /** One of `FEED_WAIT_ENDS`. */
@@ -451,9 +455,12 @@ export const FeedWait = Schema.Struct({
     description:
       'Why the wait ended: matched, a line its label queries take was read; bound, its bound came with none; expired, its cursor was of a feed that is gone: wait again from the cursor answered.',
   }),
-  lines: Schema.Array(Event).annotate({ description: 'The lines its label queries took, each an Event; empty at its bound or when the cursor expired.' }),
+  lines: Schema.Array(Event).annotate({
+    description: 'The lines its label queries took, each an Event; empty at its bound or when the cursor expired.',
+  }),
   cursor: Schema.String.annotate({
-    description: 'The cursor after the last line it read, from which the next wait starts (?from=) and loses no line; opaque, passed back as it is. The feed\'s end where the cursor expired.',
+    description:
+      "The cursor after the last line it read, from which the next wait starts (?from=) and loses no line; opaque, passed back as it is. The feed's end where the cursor expired.",
   }),
 }).annotate({ identifier: 'FeedWait' });
 export type FeedWait = typeof FeedWait.Type;

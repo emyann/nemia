@@ -16,6 +16,7 @@ import { isRunLine } from './feed.ts';
 import { scratch } from 'test-kit/scratch';
 import { bell, until, WAITED } from 'agent-runtime/testing';
 import { StoreRoot } from '../config/root.store.ts';
+import { feedSize } from '../../test/feed-sync.ts';
 import {
   emitFeed,
   FEED_FOLLOW_BEATS,
@@ -26,7 +27,6 @@ import {
   feedHubLayer,
   followFeed,
 } from './feed.verb.ts';
-import { feedSize } from './feed.store.ts';
 
 const ROOT = scratch('wf-feed-verb-');
 const FEED = path.join(ROOT, 'feed.jsonl');

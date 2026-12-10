@@ -1,6 +1,7 @@
 /**
  * `nemia watch`, the feed followed over the api's stream (`GET /api/feed/stream`), as the board follows it: `-l` selectors sent as
- * `selector`, the start `after=<cursor>` from the cursor file, the cursor typed or none (the feed's start), each event's id and each bookmark written to
+ * `selector`, the start `after=<cursor>` from the cursor file, the cursor typed or none (the feed's start), each event's id and
+ * each bookmark written to
  * `--cursor-file`, `--once` read to the feed's end as the stream opened (`until=end`), and the lines printed as the in-process watch prints
  * them (`lines.ts`). Followed, its liveness is the stream's own: `daemon down` when it drops or cannot connect, a reconnect from the last
  * cursor every `RECONNECT_EVERY`, `daemon up` when it opens again; it runs until a signal, which exits 128 and its number. It reads no
@@ -172,7 +173,8 @@ function decodedOf(s: Sent) {
 /**
  * One event of the stream, decoded (`decodedOf`), printed as the in-process watch prints it and its cursor kept: the `opened` event the
  * stream opens with, skipped; a line, its id the cursor; a bookmark, which a `--once` read leaves to its end; a hint, said once on stderr;
- * an expired cursor, said on stderr, the id it carries kept as the cursor; a failed read said on stderr. An event of a name the feed does not send is skipped; one whose data does not decode is said on stderr,
+ * an expired cursor, said on stderr, the id it carries kept as the cursor; a failed read said on stderr. An event of a name the
+ * feed does not send is skipped; one whose data does not decode is said on stderr,
  * by its name, and the watch goes on.
  *
  * @param s the event as the stream sent it: its name, its data and its id
@@ -250,8 +252,10 @@ const noneAnswers = (base: string, why: string) =>
   ) satisfies Refused;
 
 /**
- * Opens the stream for the first time, from the saved cursor, the typed one or none (the feed's start): a cursor the api refuses (400), and a
- * label query it refuses (422), are refused in the api's words; a cursor that expired is the stream's to say (an `expired` event). Answers the open, or none where no
+ * Opens the stream for the first time, from the saved cursor, the typed one or none (the feed's start): a cursor the api refuses
+ * (400), and a
+ * label query it refuses (422), are refused in the api's words; a cursor that expired is the stream's to say (an `expired`
+ * event). Answers the open, or none where no
  * api answers.
  */
 async function firstOpen(asked: Asked, at: At, base: string) {

@@ -39,7 +39,8 @@ const watchStartSpec = spec<(asked: string | undefined, follows: boolean, versio
       condition: ({ input: [asked], output }) => asks(asked) || output.kind === 'state',
     },
     theFeedsListStartsAtTheCursorAsked: {
-      description: 'A watch of a list of the feed’s lines asked a resourceVersion starts at that cursor of the feed, as it was asked, and sends no state',
+      description:
+        'A watch of a list of the feed’s lines asked a resourceVersion starts at that cursor of the feed, as it was asked, and sends no state',
       condition: ({ input: [asked, follows], output }) => !asks(asked) || !follows || (output.kind === 'from' && output.cursor === asked),
     },
     everyOtherListStartsAfterTheRevisionAsked: {

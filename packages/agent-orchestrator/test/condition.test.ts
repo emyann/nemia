@@ -16,11 +16,12 @@ import { testEngine } from 'agent-runtime/testing';
 import { eachTest, runGiven, runOver } from './placed.ts';
 import { scratch } from 'test-kit/scratch';
 import { teamCopy } from './team.ts';
-import { OWNER, advanceRun, CONDITION, decideRun, readFeed, startRun, tickRun, runWith as runEngine } from '../src/runner.ts';
+import { OWNER, advanceRun, CONDITION, decideRun, startRun, tickRun, runWith as runEngine } from '../src/runner.ts';
 import { runsListed } from '../src/list/list.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { isRunLine } from '../src/feed/feed.ts';
 import type { Env } from '../src/config/config.store.ts';
+import { readFeed } from './feed-sync.ts';
 
 const ROOT = scratch('wf-condition-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });

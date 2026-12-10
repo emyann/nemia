@@ -18,8 +18,7 @@ const WAIT_FORM = `nemia wait ${WAIT_USAGE}`;
 
 /** The refusal of a `--from` that is no cursor. */
 const FROM_TAKES =
-  'nemia wait --from takes a cursor a wait or nemia watch printed, as it printed it, or none for the ' +
-  `feed's end: ${WAIT_FORM}`;
+  'nemia wait --from takes a cursor a wait or nemia watch printed, as it printed it, or none for the ' + `feed's end: ${WAIT_FORM}`;
 
 /**
  * What `nemia wait` takes: its selectors (`-l`, each given again for another), the cursor it reads from (`--from`), and its bound
@@ -45,7 +44,9 @@ const textOf = (args: Args | WaitInput, key: 'from' | 'for') => {
 };
 
 /**
- * Why `nemia wait`'s arguments are refused before the feed is read, or null: a selector the grammar refuses (`selectorsRefusal`), a `--for` out of its form or refused by `waitBound` (`waitForBound`). A cursor is judged against the feed's end, as the handler reads it.
+ * Why `nemia wait`'s arguments are refused before the feed is read, or null: a selector the grammar refuses (`selectorsRefusal`),
+ * a `--for` out of its form or refused by `waitBound` (`waitForBound`). A cursor is judged against the feed's end, as the handler
+ * reads it.
  */
 function waitArgsRefusal(args: Args | WaitInput) {
   const selectors = selectorsRefusal(selectorsOf(args));

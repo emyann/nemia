@@ -1,9 +1,8 @@
 /**
- * The feed on disk (`nemia watch`), as its writer and its readers make it, in a store of its own: the one-shots `recordFeed` writes
- * once per occurrence across a restart, a cursor that never passes a partial line, the lines `readFeed` reads whatever their shape, the
- * cursor a watch hands each line on with, a watch's races with the file it follows, and what `--help` says of it; and the pure parts —
- * `feedWords`, the fold and the diff, and the bytes a line is published at — beside the file, since what matters of them is
- * what the file ends up saying. `feedPhase` is a total table (`FEED_WORD`), held end to end by `test/run-feed.test.ts`.
+ * The feed in its table (`nemia watch`), as its writer and its readers make it, in a store of its own: the one-shots `recordFeed` writes
+ * once per occurrence across a restart, the lines a read reads whatever their shape, and what `--help` says of it; and the pure parts —
+ * `feedWords`, the fold and the diff — beside the table, since what matters of them is what the feed ends up saying. `feedPhase`
+ * is a total table (`FEED_WORD`), held end to end by `test/run-feed.test.ts`.
  *
  * A run's feed as the tick writes it, pass by pass, and `nemia watch` reading it, is `test/run-feed.test.ts`'s; the hub and its live
  * readers `feed.verb.test.ts`'s.
@@ -12,7 +11,7 @@ import { beforeAll, describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { testEngine, bell, until, WAITED } from 'agent-runtime/testing';
+import { testEngine } from 'agent-runtime/testing';
 import type { Run } from '../record/record.ts';
 import { listing } from '../list/list.ts';
 import {
@@ -36,13 +35,12 @@ import {
   type RunLine,
   type StoreLine,
 } from './feed.ts';
-import { publishedOf } from './published.ts';
 import type { ReadinessPiece } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { listing as coded, listingInput, type ListedInput } from '../../test/assessed.ts';
 import { reasonOf } from './reason.ts';
 import { codedStep, runCodes, type CodedStep } from '../phase/phase.ts';
-import * as store from './feed.store.ts';
+import { emptyFeed, freshFeedMemo, readFeed, recordFeed as record } from '../../test/feed-sync.ts';
 import { main } from '../cli/main.ts';
 import { engineOf } from '../runtime-client.ts';
 import type { Env } from '../config/config.store.ts';
@@ -51,22 +49,19 @@ const ROOT = scratch('wf-feed-');
 const FEED = path.join(ROOT, 'feed.jsonl');
 
 const ENV: Env = { ...process.env, WF_ROOT: ROOT };
-const { feedCursorRefusal, freshFeedMemo, readFeed, watchFeed } = store;
 /** The lines the feed's writer wrote (`recordFeed`), as a pass hands it what it judged. */
-const recordFeed = (...args: Parameters<typeof store.recordFeed>) => store.recordFeed(...args).lines;
-
-/** Refused by name: exit 2, and the message — never `String(err)`, which starts with `Error: `. */
-const refusedWith = (pattern: RegExp) => (err: Error & { exitCode?: number }) => err.exitCode === 2 && pattern.test(err.message);
+const recordFeed = (...args: Parameters<typeof record>) => record(...args).lines;
 
 /** A store with no feed. */
-const emptyStore = () => fs.rmSync(FEED, { force: true });
+const emptyStore = () => {
+  emptyFeed(ROOT);
+};
 
-/** Every line in the feed, read off the file as a reader with cursor 0 would. */
+/** Every line in the feed, read as a reader with cursor 0 would. */
 const lines = () => readFeed(ROOT, 0).lines.filter(isRunLine) satisfies RunLine[];
 /** The store's lines in the feed: its pause put and lifted. */
 const storeLines = () => readFeed(ROOT, 0).lines.filter(isStoreLine) satisfies StoreLine[];
 const factoryLines = () => readFeed(ROOT, 0).lines.filter(isFactoryLine) satisfies FactoryLine[];
-const size = () => fs.statSync(FEED, { throwIfNoEntry: false })?.size ?? 0;
 
 /** What a pass judged of a step at work, with the calls `denials` says it was denied, and the labels a filing gives it. */
 const atWork = (denials: readonly { step: string; try: number; call: string }[]) =>
@@ -654,35 +649,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
   });
 });
 
-test('the cursor never passes a partial line: a line being written is not read, nor stepped over, and is read once it ends', () => {
-  emptyStore();
-  const whole = JSON.stringify({ at: '2026-09-22T10:00:00.000Z', run: 'r-a', word: 'running' });
-  const next = JSON.stringify({ at: '2026-09-22T10:00:04.000Z', run: 'r-a', step: 'plan', word: 'pending' });
-  fs.writeFileSync(FEED, `${whole}\n${next.slice(0, 20)}`);
-
-  const first = readFeed(ROOT, 0);
-  assert.deepEqual(
-    first.lines.map((l) => l.word),
-    ['running'],
-  );
-  assert.equal(first.cursor, Buffer.byteLength(whole) + 1, 'the cursor stops where the partial line starts');
-  assert.deepEqual(
-    readFeed(ROOT, first.cursor),
-    { lines: [], cursor: first.cursor },
-    'and reading from there again reads nothing, and moves nothing',
-  );
-
-  fs.appendFileSync(FEED, `${next.slice(20)}\n`);
-  const second = readFeed(ROOT, first.cursor);
-  assert.deepEqual(
-    second.lines.map((l) => l.word),
-    ['pending'],
-    'the line is read once it ends',
-  );
-  assert.equal(second.cursor, size());
-});
-
-describe('readFeed reads every line whose fields are text, whatever its writer signed of it, and the lines after one that is not', () => {
+describe('a feed file of before is imported whatever its writer signed of it, and the lines after one that is not read are', () => {
   test('a line whose step or note is not text is read by nobody, and the lines after it are read', () => {
     emptyStore();
     const at = '2026-09-22T10:00:00.000Z';
@@ -694,7 +661,7 @@ describe('readFeed reads every line whose fields are text, whatever its writer s
     fs.writeFileSync(FEED, [...bad, good].map((l) => `${JSON.stringify(l)}\n`).join(''));
     const read = readFeed(ROOT, 0);
     assert.deepEqual(read.lines, [upgraded(good)], 'the one line that reads is read, upgraded to a v1 signal');
-    assert.equal(read.cursor, size());
+    assert.deepEqual(read.ids, [1], 'its row is the first');
   });
   test('a v1 line only half signed is read all the same, and every key it lacks is filled in from its word and its note', () => {
     emptyStore();
@@ -727,204 +694,6 @@ describe('readFeed reads every line whose fields are text, whatever its writer s
     );
   });
 });
-
-test(
-  'a watch hands each line on with its own cursor: the byte after it, in bytes not characters, where a reader resumes with the lines after it and no other',
-  WAITED,
-  async (t) => {
-    emptyStore();
-    const line = (run: string, word: string, note?: string) =>
-      JSON.stringify({ at: '2026-09-22T10:00:00.000Z', run, word, ...(note ? { note } : {}) });
-    fs.writeFileSync(
-      FEED,
-      [
-        line('r-a', 'running'),
-        line('r-a', 'awaiting approval', 'round 2 — asked — approve it'),
-        '{"at":"2026-09-22T10:00:00.000Z","run":"r-torn","wo',
-        line('r-b', 'running'),
-        line('r-a', 'done'),
-      ]
-        .map((l) => `${l}\n`)
-        .join(''),
-    );
-    const whole = readFeed(ROOT, 0);
-    assert.equal(
-      whole.lines.length,
-      4,
-      'a note of three-byte dashes, then a line a writer died in, ended by the next: its bytes move the cursor and it is handed on to nobody',
-    );
-
-    const got: { line: FeedLine; cursor: number }[] = [];
-    const arrived = bell();
-    const watch = watchFeed(ROOT, {
-      intervalMs: 20,
-      onLine: (l, cursor) => {
-        got.push({ line: l, cursor });
-        arrived.ring();
-      },
-    });
-    try {
-      await until(
-        t,
-        () => got.length >= whole.lines.length,
-        () => `all ${whole.lines.length} lines handed by the watch; it handed ${got.length}`,
-        { bell: arrived },
-      );
-    } finally {
-      watch.stop();
-    }
-
-    assert.deepEqual(
-      got.map((g) => g.line),
-      whole.lines,
-      'every line, once, in order',
-    );
-    for (const [i, { cursor }] of got.entries()) {
-      assert.equal(feedCursorRefusal(ROOT, cursor), undefined, `line ${i}'s cursor is one the feed takes`);
-      assert.deepEqual(readFeed(ROOT, cursor).lines, whole.lines.slice(i + 1), `from line ${i}'s cursor, the lines after it and no other`);
-    }
-    assert.equal(got.at(-1)!.cursor, whole.cursor, "the last line's cursor is the end a read hands out");
-    assert.equal(
-      got[2].cursor - got[1].cursor > Buffer.byteLength(line('r-b', 'running')) + 1,
-      true,
-      "the torn line's bytes are counted into the next line's cursor",
-    );
-  },
-);
-
-test(
-  "a feed that goes between a watch's stat of it and the read after it is said as the cut it is, never as a cursor past its end",
-  WAITED,
-  async (t) => {
-    emptyStore();
-    const line = JSON.stringify({ at: '2026-09-22T10:00:00.000Z', run: 'r-a', word: 'running' });
-    fs.writeFileSync(FEED, `${line}\n${line}\n`);
-    const from = size();
-    const cuts: string[] = [];
-    const errors: string[] = [];
-    const said = bell();
-    const open = fs.openSync;
-    let opens = 0;
-    // oxlint-disable-next-line landmines-testing/no-test-doubles -- the feed removed between two opens: a race no seam gives
-    vi.spyOn(fs, 'openSync').mockImplementation(((file: fs.PathLike, flags: string) => {
-      const fd = open(file, flags);
-      if (String(file) === FEED && ++opens === 2) fs.rmSync(FEED, { force: true });
-      return fd;
-    }) as typeof fs.openSync);
-    const watch = watchFeed(ROOT, {
-      from,
-      intervalMs: 20,
-      onLine: () => {},
-      onCut: (cut) => {
-        cuts.push(cut);
-        said.ring();
-      },
-      onError: (err) => {
-        errors.push((err as Error).message ?? String(err));
-        said.ring();
-      },
-    });
-    try {
-      await until(t, () => cuts.length + errors.length > 0, 'the feed gone under the beat said', { bell: said });
-    } finally {
-      watch.stop();
-    }
-    assert.deepEqual(errors, [], 'a watch following never says a cursor-by-hand refusal');
-    assert.equal(cuts.length, 1, 'the cut is said once');
-    assert.match(
-      cuts[0],
-      /^the feed was deleted under this watch at cursor \d+/,
-      'there at the stat of the beat and gone at the read after it: the deletion, not a cursor past the end',
-    );
-  },
-);
-
-test(
-  'REFUSED: a watch not told what to do about a cut feed refuses to read it, on every beat — the api ends its stream on that',
-  WAITED,
-  async (t) => {
-    emptyStore();
-    const line = JSON.stringify({ at: '2026-09-22T10:00:00.000Z', run: 'r-a', word: 'running' });
-    fs.writeFileSync(FEED, `${line}\n${line}\n`);
-    const errors: Error[] = [];
-    const refused = bell();
-    const watch = watchFeed(ROOT, {
-      from: size(),
-      intervalMs: 20,
-      onLine: () => {},
-      onError: (e) => {
-        errors.push(e as Error);
-        refused.ring();
-      },
-    });
-    try {
-      fs.truncateSync(FEED, 0);
-      await until(
-        t,
-        () => errors.length >= 2,
-        () => `the cut feed refused on two beats; refused ${errors.length} times`,
-        { bell: refused },
-      );
-      assert.ok(errors.every(refusedWith(/is past the end of the feed/)), errors.map((e) => e.message).join('\n'));
-    } finally {
-      watch.stop();
-    }
-  },
-);
-
-test(
-  'a watch says each read that works, before the lines it found and whether or not it found any, and no read that fails',
-  WAITED,
-  async (t) => {
-    if (process.getuid?.() === 0) return t.skip('a mode of 000 does not keep root from reading');
-    emptyStore();
-    fs.writeFileSync(FEED, `${JSON.stringify({ at: '2026-09-22T10:00:00.000Z', run: 'r-a', word: 'running' })}\n`);
-    const said: string[] = [];
-    const spoke = bell();
-    const heard = (ok: () => boolean, what: string) =>
-      until(t, ok, () => `${what}; the watch said ${said.join(', ') || 'nothing'}`, { bell: spoke });
-    const count = (word: string) => said.filter((w) => w === word).length;
-    const watch = watchFeed(ROOT, {
-      intervalMs: 20,
-      onLine: () => {
-        said.push('line');
-        spoke.ring();
-      },
-      onRead: () => {
-        said.push('read');
-        spoke.ring();
-      },
-      onError: () => {
-        said.push('error');
-        spoke.ring();
-      },
-    });
-    try {
-      await heard(() => count('read') >= 4, 'reads that find nothing are said too');
-      assert.deepEqual(said.slice(0, 2), ['read', 'line'], 'the read, then the line it found');
-      assert.equal(count('line'), 1);
-
-      fs.chmodSync(FEED, 0o000);
-      try {
-        await heard(() => count('error') >= 1, 'a read that fails goes to onError');
-        const at = said.lastIndexOf('error');
-        await heard(() => said.slice(at + 1).includes('error'), 'and so does the next');
-        assert.deepEqual(
-          said.slice(at).filter((w) => w !== 'error'),
-          [],
-          'no read is said while reads fail',
-        );
-      } finally {
-        fs.chmodSync(FEED, 0o644);
-      }
-      const back = said.length;
-      await heard(() => said.slice(back).includes('read'), 'the first read that works is said, with nothing new written');
-      assert.equal(count('line'), 1);
-    } finally {
-      watch.stop();
-    }
-  },
-);
 
 test("`wf --help` says which feed is whose: nemia watch, whose words are the client's, and ae watch", async () => {
   const outSpy = vi.spyOn(console, 'log');
@@ -1423,37 +1192,5 @@ describe('foldFeed keeps the last word of each run and step, forgets a removed r
       [upgraded({ at, run: 'r-2', word: 'removed' })],
       'a run gone from the store is removed, at rest or not',
     );
-  });
-});
-
-describe('publishedOf gives each line written the bytes it was written at, and none where another writer appended among them', () => {
-  test('each line written is published with the bytes it was written at: after the newline that ended a torn line, in bytes not characters', () => {
-    const at = '2026-09-22T10:00:00.000Z';
-    const lines: FeedLine[] = [
-      { at, run: 'r-1', word: 'running' },
-      { at, run: 'r-1', step: 'plan', word: 'waiting', note: 'on you — approve' },
-    ];
-    const sizes = lines.map((l) => Buffer.byteLength(`${JSON.stringify(l)}\n`));
-    assert.notEqual(sizes[1], `${JSON.stringify(lines[1])}\n`.length, 'the second line holds a character of more than one byte');
-    const written = sizes[0] + sizes[1];
-    assert.deepEqual(publishedOf({ lines, before: 100, after: 100 + written, leading: '' }), [
-      { from: 100, to: 100 + sizes[0], line: lines[0] },
-      { from: 100 + sizes[0], to: 100 + written, line: lines[1] },
-    ]);
-    assert.deepEqual(
-      publishedOf({ lines, before: 100, after: 101 + written, leading: '\n' }).map(({ from, to }) => [from, to]),
-      [
-        [101, 101 + sizes[0]],
-        [101 + sizes[0], 101 + written],
-      ],
-      'a newline written first to end a line a writer died in the middle of is no line of its own',
-    );
-  });
-  test('REFUSED: lines another writer appended among are published with no bytes — the file is grown by more than they are, so its readers read it', () => {
-    const lines: FeedLine[] = [{ at: '2026-09-22T10:00:00.000Z', run: 'r-1', word: 'running' }];
-    const size = Buffer.byteLength(`${JSON.stringify(lines[0])}\n`);
-    assert.equal(publishedOf({ lines, before: 0, after: size, leading: '' }).length, 1);
-    assert.deepEqual(publishedOf({ lines, before: 0, after: size + 40, leading: '' }), []);
-    assert.deepEqual(publishedOf({ lines: [], before: 7, after: 7, leading: '' }), []);
   });
 });

@@ -1,6 +1,7 @@
 /**
  * Where the deliverer is with a subscription, as its `Subscription` object's status says it (agent-orchestrator,
- * src/subscription-object/subscription.ts): the cursor of the feed's row every line before which is delivered or folded (`cursor`), how many
+ * src/subscription-object/subscription.ts): the cursor of the feed's row every line before which is delivered or folded
+ * (`cursor`), how many
  * routine lines are folded and not yet said (`pending`, the digest's length), and when the first of them was folded (`since`, ms).
  *
  * The deliverer's file speaks for the subscription only where it was written for it, the same task and the same `from` (`resumedAt`,
@@ -34,7 +35,7 @@ const itsOwn = (sub: SubscriptionAsked, kept: DeliveryKept | undefined): kept is
   kept !== undefined && kept.of.task === sub.task && kept.of.from === sub.from;
 
 const subscriptionDeliveredSpec = spec<(sub: SubscriptionAsked, kept: DeliveryKept | undefined) => DeliveredStatus>({
-  requires: ({ input: [sub, kept] }) =>
+  requires: ({ input: [, kept] }) =>
     kept === undefined || (count(kept.pending) && (kept.since === undefined || Number.isFinite(kept.since))),
   ensures: {
     whereItsOwnFileSays: {

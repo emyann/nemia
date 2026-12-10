@@ -225,9 +225,11 @@ export const feedEvents = (
  * A selector that names a former reason (`formerHints`) is sent its hint first, a `hint` event whose data carries the sentence as
  * `message`, before any line: the code is still read, and the hint says what to type instead.
  *
- * A cursor that is no cursor of the feed is refused with 400 before the stream opens (`BadRequest`, an error the endpoint declares), an answer
+ * A cursor that is no cursor of the feed is refused with 400 before the stream opens (`BadRequest`, an error the endpoint
+ * declares), an answer
  * with a status, not an event. A cursor that expired — of the feed of before the table, or past its end — opens the stream, which sends an
- * `expired` event (its id the feed's end, its data why) after `opened` and the hints, and follows from the feed's end. A selector the grammar refuses is an `Invalid` in the package's words with `SELECTOR_ASKED` after it, 422
+ * `expired` event (its id the feed's end, its data why) after `opened` and the hints, and follows from the feed's end. A selector
+ * the grammar refuses is an `Invalid` in the package's words with `SELECTOR_ASKED` after it, 422
  * before the stream opens, and no reader is started for it. On the
  * stream, a refusal of the store is an `unreadable` event with `retrying: false`, said once, and ends the stream rather than fail every
  * second. Any other failure is of that read, not the feed: it is said once as
@@ -269,7 +271,10 @@ export const feedOpened = (
     if (refused) return yield* Effect.fail(new Invalid({ error: `${refused}. ${SELECTOR_ASKED}` }));
     const selectors = parseSelectors(given);
     const hints = given.flatMap(formerHints).map(hinted);
-    const said = expired === undefined ? [] : [{ event: 'expired', id: feedCursorText(expired.end), data: { message: expired.message } } satisfies SSEMessage];
+    const said =
+      expired === undefined
+        ? []
+        : [{ event: 'expired', id: feedCursorText(expired.end), data: { message: expired.message } } satisfies SSEMessage];
     const relayed = feedEvents(from, selectors, BOOKMARK_EVERY, beats.feed, until).pipe(
       Stream.catch((err) => Stream.make(unreadable(err, false))),
       Stream.provideContext(context),

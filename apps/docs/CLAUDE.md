@@ -7,6 +7,8 @@ its root. A page holds built material only; a term designed and not built sits i
 
 ## Pages and diagrams
 
+- **A package's generated document is shown by a ```` ```generated ```` fence** holding its path (`src/generated.ts`): the database page shows `packages/agent-orchestrator/docs/database.md`, written from the migrations.
+
 - **A state machine's diagram is its code's**, and so is a layer's model (an `erDiagram`, the model page's two): a page names it with
   an empty fence, ```` ```mermaid diagram=<name> ````, and `src/mermaid.ts` reads it at build from between its `diagram:<name>`
   markers in `packages/*/README.md` or `packages/*/docs/`.

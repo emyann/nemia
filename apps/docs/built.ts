@@ -15,6 +15,7 @@ export const PAGES = [
   '',
   'map',
   'model',
+  'database',
   'runtime',
   'a2a',
   'workflows',
@@ -54,6 +55,11 @@ export const faultsOf = (dist: string) => {
     ...PAGES.filter((page) => (html.get(page) ?? '').includes('set:html')).map(
       (page) => `a figure of ${said(page)} prints its style as an attribute: draw it through the site's stylesheet`,
     ),
+    ...((html.get('database') ?? '').includes('effect_sql_migrations')
+      ? []
+      : [
+          'the database page lists no tables: write packages/agent-orchestrator/docs/database.md again with `node packages/agent-orchestrator/test/database-schema.ts`',
+        ]),
     ...(figures('how-a-run-lives').length > 0 ? [] : ['how a run lives draws no sequence']),
     ...homeOf('input-required', 'runtime', 'the lifecycle'),
     ...homeOf('untrusted', 'nemia', "Nemia's machine"),

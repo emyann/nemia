@@ -11,14 +11,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { gitPlace } from '../place/git/place.ts';
 import type { PlaceOutcome, PlaceVerb } from '../src/runner.ts';
-import { SKILL_SECTIONS, unknownHoles } from '../src/place/place.ts';
+import { unknownHoles } from '../src/place/place.ts';
 import { STOP_GRACE_MS } from '../src/place/place.store.ts';
 import { running } from './running.ts';
 import { steppingClock } from './clock.ts';
 import { scratch } from 'test-kit/scratch';
-
-/** The git place the package ships. */
-const GIT_SKILL = path.join(import.meta.dirname, '..', 'place', 'git');
 
 /** The environment git runs in: this process's, without its git variables, with no configuration read and one identity. */
 const ENV: NodeJS.ProcessEnv = {
@@ -80,82 +77,10 @@ function unreadOf(outcome: PlaceOutcome<PlaceVerb>) {
   return outcome.unread.said;
 }
 
-test('the place keeps its skill folder free of any script', () => {
-  for (const gone of ['scripts', 'place.json']) assert.equal(fs.existsSync(path.join(GIT_SKILL, gone)), false, gone);
-  assert.ok(fs.existsSync(path.join(GIT_SKILL, 'SKILL.md')), 'and it is still a skill');
-});
-
-/**
- * The sections of the skill a read-only step cannot act on, each of which opens by saying whose it is and naming the section such a step
- * works from instead: committing, merging the base and landing all write the repository.
- */
-const WRITE_SECTIONS = ['Commit as you go', SKILL_SECTIONS.merge];
-
-/** The read forms *Read what changed* names, each one a read-only step of any factory may type. */
-const READ_FORMS = [
-  'git diff',
-  'git status',
-  'git log',
-  'git show',
-  'git blame',
-  'git grep',
-  'git ls-files',
-  'git merge-base --is-ancestor',
-  'git worktree list',
-];
-
-/** The text of the section `name` of `skill`, up to the next heading of the same level. */
-function sectionOf(skill: string, name: string) {
-  const start = skill.indexOf(`## ${name}\n`);
-  assert.ok(start >= 0, `SKILL.md holds a section ${name}`);
-  const rest = skill.slice(start);
-  const end = rest.indexOf('\n## ', 1);
-  return end < 0 ? rest : rest.slice(0, end);
-}
-
-/** The first line of the section `name` of `skill` after its heading. */
-const openerOf = (skill: string, name: string) => sectionOf(skill, name).split('\n').slice(1).find(Boolean) ?? '';
-
-test("SKILL.md holds the sections a brief told no command sends a step to, every template names only holes the code fills, and the skill forbids nothing a team's fence holds", () => {
-  const skill = fs.readFileSync(path.join(GIT_SKILL, 'SKILL.md'), 'utf8');
-  for (const section of Object.values(SKILL_SECTIONS)) assert.match(skill, new RegExp(`^## ${section}$`, 'm'), section);
-  assert.doesNotMatch(skill, /never push/i);
-  assert.deepEqual(unknownHoles(gitPlace().declared.say), []);
-});
-
-test('each section of the skill that writes the repository opens by saying whose it is, and forbids the reader nothing', () => {
-  const skill = fs.readFileSync(path.join(GIT_SKILL, 'SKILL.md'), 'utf8');
-  for (const name of WRITE_SECTIONS) {
-    const opener = openerOf(skill, name);
-    assert.match(opener, /read-only step/, `${name} opens by saying whose section it is`);
-    assert.ok(
-      opener.includes(`*${SKILL_SECTIONS.read}*`),
-      `${name} names the section a read-only step works from, never a direction: ${opener}`,
-    );
-    assert.doesNotMatch(opener, /\bnever\b/i, `${name} opens saying whose work it is, not what the reader may not do`);
-  }
-});
-
-test('Read what changed names each read form a read-only step types, so the one section every such step is sent to is enough', () => {
-  const section = sectionOf(fs.readFileSync(path.join(GIT_SKILL, 'SKILL.md'), 'utf8'), SKILL_SECTIONS.read);
-  for (const form of READ_FORMS) assert.ok(section.includes(`\`${form}`), `${SKILL_SECTIONS.read} names ${form}: ${section}`);
-});
-
-test('REFUSED: an opener that points a direction rather than naming the section, one that is a prohibition, and a read form taken out', () => {
-  const skill = fs.readFileSync(path.join(GIT_SKILL, 'SKILL.md'), 'utf8');
-  const directed = skill.replaceAll(
-    `a read-only step works from *${SKILL_SECTIONS.read}* instead.`,
-    'a read-only step reads the sections below instead.',
-  );
-  assert.notEqual(directed, skill, 'each write section names the section a read-only step works from');
-  for (const name of WRITE_SECTIONS)
-    assert.ok(!openerOf(directed, name).includes(`*${SKILL_SECTIONS.read}*`), `${name}: a direction in place of the name`);
-  const forbidding = skill.replace(/^## Commit as you go\n\n[^\n]+/m, '## Commit as you go\n\nA read-only step never commits here.');
-  assert.notEqual(forbidding, skill, 'Commit as you go opens with one line');
-  assert.match(openerOf(forbidding, 'Commit as you go'), /\bnever\b/i);
-  const cut = skill.replace('`git blame', '`git praise');
-  assert.notEqual(cut, skill, 'Read what changed names git blame');
-  assert.ok(!sectionOf(cut, SKILL_SECTIONS.read).includes('`git blame'));
+test('the git place declares its workspace contract, and every template of its say names only holes the code fills', () => {
+  const { contract, say } = gitPlace().declared;
+  assert.ok(contract.length > 0, 'a contract is declared');
+  assert.deepEqual(unknownHoles(say), []);
 });
 
 test('REFUSED: open on no directory, on a directory that is no repository, and on a repository with no commit', () => {

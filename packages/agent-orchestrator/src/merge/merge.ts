@@ -14,7 +14,7 @@ import { declaredOutput, type Closeout } from '../closeout/index.ts';
 import { loopSpan } from '../workflow/index.ts';
 import { capOf, loopOf, roundOf, roundWord, tryCommand, type MergeOf, type Round, type RoundAsk } from '../status/status.ts';
 import { heldRefusal, prunedRefusal } from '../forget/prune/prune.ts';
-import { sayFilled, skillSaid, type PlaceSay } from '../place/place.ts';
+import { sayFilled, type PlaceSay } from '../place/place.ts';
 
 /**
  * What a merge reads of a run's steps: where each stands (`standing`), and whether a loop goes round again on its own word (`roundsDue`).
@@ -253,7 +253,7 @@ function followerRefusal(steps: readonly StepSpec[], run: Run, looping: StepSpec
  * @param merge The base branch, the commit of it the person's trial merge read, and
  * @param loop The looping step, which reads the merge once the target signs off.
  * @param steps The workflow's steps, which say the steps between the target and the looping step.
- * @param say The run's place's words for a merge (`PlaceSay`). Absent, and the step is sent to its place's skill.
+ * @param say The run's place's words for a merge (`PlaceSay`). Absent, and the step is given no command.
  */
 export function mergeSection(
   step: StepSpec,
@@ -277,11 +277,10 @@ export function mergeSection(
 }
 
 /**
- * The command that merges the base at `sha`, in the place's words (`template`), indented on its own line; or, with no words, where the
- * place's skill says it, after `lead`.
+ * The command that merges the base at `sha`, in the place's words (`template`), indented on its own line; or, with no words, `lead` alone.
  */
 const mergeCommand = (lead: string, sha: string, template: string | undefined) =>
-  template === undefined ? [`${lead}, ${skillSaid('merge')}.`, ''] : [`${lead}:`, '', `    ${sayFilled(template, { sha })}`, ''];
+  template === undefined ? [`${lead}.`, ''] : [`${lead}:`, '', `    ${sayFilled(template, { sha })}`, ''];
 
 /** How a merge that conflicts as text is made: at the commit the trial merge read, both meanings kept in each conflict. */
 const textualMerge = (merge: { onto: string; sha: string }, say?: PlaceSay) => [
@@ -292,7 +291,7 @@ const textualMerge = (merge: { onto: string; sha: string }, say?: PlaceSay) => [
 ];
 
 /**
- * What a looping step reads of a merge: what it resolved, in the place's words (`say`) or where its skill says them, and what `onto`
+ * What a looping step reads of a merge: what it resolved, in the place's words (`say`), and what `onto`
  * changed.
  */
 const mergeRead = (onto: string, say: PlaceSay | undefined) =>
@@ -301,7 +300,7 @@ const mergeRead = (onto: string, say: PlaceSay | undefined) =>
         `- What the merge resolved: \`${say.showMerge}\` of the merge commit (\`${say.lastMerge}\`), and what \`${onto}\` changed in the`,
         '  files the change touches.',
       ]
-    : [`- What the merge resolved, ${skillSaid('merge')}, and what \`${onto}\` changed in the files the change touches.`];
+    : [`- What the merge resolved, and what \`${onto}\` changed in the files the change touches.`];
 
 /**
  * `## A merge of <base>`, on a looping step filed after its target merged the base: no new round — the merge is what to read, as
@@ -311,7 +310,7 @@ const mergeRead = (onto: string, say: PlaceSay | undefined) =>
  * @param step The looping step, filed after its target merged the base.
  * @param run The run's record, which says the round and the base branch.
  * @param closeoutOf How each step signed off; the looping step's own is its closeout before the merge.
- * @param say The run's place's words for reading a merge (`PlaceSay`). Absent, and the step is sent to its place's skill.
+ * @param say The run's place's words for reading a merge (`PlaceSay`). Absent, and the step is given no command.
  */
 export function mergeReviewSection(step: StepSpec, run: Run, closeoutOf: (step: string) => Closeout | undefined, say?: PlaceSay) {
   const target = step.loop;

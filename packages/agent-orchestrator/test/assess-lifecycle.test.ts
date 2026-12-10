@@ -29,6 +29,7 @@ import {
   type ListedPhase,
 } from '../src/run.ts';
 import { PRECEDENCE } from '../src/brief/index.ts';
+import { FOLDER_CONTRACT } from '../src/record/places.store.ts';
 import { declared } from '../place/memory/place.ts';
 import type { Closeout } from '../src/closeout/closeout.ts';
 import { admissionOf } from '../src/admission/index.ts';
@@ -540,7 +541,25 @@ describe('composeBrief: what a step is told of the request, the work before it a
       ),
     ];
     for (const brief of briefs) assert.doesNotMatch(brief, /\bgit\b|branch|commit|worktree|repositor/i, brief);
-    assert.match(briefs[0], /This step works in a folder the run made for it/);
+    const told = composeBrief(
+      write,
+      folder({ write: null, review: null }),
+      [write, review],
+      undefined,
+      '/store/runs/n-1/artifacts/write',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { contract: FOLDER_CONTRACT },
+    );
+    assert.match(told, /\n## Your workspace\n\nThis step works in a folder the run made for it/);
+    assert.doesNotMatch(told, /\bgit\b|branch|commit|worktree|repositor/i, told);
+    assert.doesNotMatch(briefs[0], /Your workspace/, 'a brief composed with no place says none');
     assert.match(briefs[1], /This folder has already been worked in by: write\. Their work is on disk here\./);
     assert.match(
       briefs[2],
@@ -636,7 +655,6 @@ describe('composeBrief: what a step is told of the request, the work before it a
       /worked in|given\/from|Judge what is there/,
       `a folder step that declares no after is given nothing, whatever else has run: no folder no make copied, no work to judge:\n${alone}`,
     );
-    assert.match(alone, /This step works in a folder the run made for it/);
 
     const withInputs = composeBrief(
       review,

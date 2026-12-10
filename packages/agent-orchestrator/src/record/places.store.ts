@@ -2,7 +2,7 @@
  * Where a run's steps work, for a run that is not a repository run: the kinds of workspace a team can say beside git's (`place` on the run
  * record). There is one, `folder` (`place: folder`), and nothing here reads git, the network, or the engine.
  *
- * A repository run's steps work in worktrees of its repository, cut and handed off by its place skill (`make`, `handoff`), and asked of in
+ * A repository run's steps work in worktrees of its repository, cut and handed off by its place (`make`, `handoff`), and asked of in
  * worktree.store.ts, branches.store.ts, forget.verb.ts and prune.verb.ts. A folder run is the other kind, whole: what
  * `advance` makes for a step, what it does when the step is finished, and where it all lives, which is under the run's own directory in the
  * store, so `nemia delete runs` forgets it with the record and runs no git.
@@ -12,6 +12,13 @@ import path from 'node:path';
 import type { FolderRun } from './record.ts';
 import { GIVEN, givenPlan, type WorkspacePlan } from '../workspace/workspace.ts';
 import { Conflict } from '../refusal/refusal.ts';
+
+/**
+ * What a folder run's steps are told of their workspace, under `## Your workspace` in each brief: the folder is the run's, and what a
+ * step leaves there and names is what the steps after it and the person who decides receive.
+ */
+export const FOLDER_CONTRACT =
+  'This step works in a folder the run made for it: what you leave there, and name in `artifacts`, is what the steps after you and the person who decides receive.';
 
 /** What a kind of workspace does for a run: make a step's directory, and hand a finished step's work on. */
 export type Place = {

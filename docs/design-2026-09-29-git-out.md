@@ -1,5 +1,7 @@
 # Design, 2026-09-29: Git out of the packages
 
+> **Since 2026-12-10 the place states its workspace contract in every brief (`PlaceDeclared.contract`), and the `git` skill is gone: card D's delivery (a) is reversed.**
+>
 > **Status (2026-10-23): landed.** The git place's skill came first (`80f653573`, 2026-09-29); its cards followed on 2026-10-06,
 > among them D (`abda36a04`), F (`3aae49afb`), C1b (`6fcfde23b`), I1 (`0b227e441`) and I2 (`e3592abe8`). The banner below says what
 > changed since: the seam became a service on 2026-10-11, and the freeze of a place was given up.

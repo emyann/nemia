@@ -99,8 +99,18 @@ function keyspaceWritten(from: string, name: string, next: (read: Held) => Held 
     }[];
     const head = (db.prepare('SELECT head FROM store_revision').get() as { head: number }).head + 1;
     const created = was?.created_revision ?? head;
-    if (written === undefined) db.prepare('DELETE FROM proposals WHERE namespace = ? AND name = ?').run(FACTORY, name);
-    else {
+    if (written === undefined) {
+      db.prepare('DELETE FROM proposals WHERE namespace = ? AND name = ?').run(FACTORY, name);
+      for (const file of [read.objects_file, read.result_file]) {
+        if (file === null) continue;
+        const kept = db
+          .prepare('SELECT 1 AS held FROM proposals WHERE namespace = ? AND (objects_file = ? OR result_file = ?)')
+          .get(FACTORY, file, file);
+        if (kept !== undefined) continue;
+        db.prepare('DELETE FROM files WHERE namespace = ? AND name = ?').run(FACTORY, file);
+        fs.rmSync(path.join(store!, 'files', FACTORY, file), { force: true });
+      }
+    } else {
       const status = written.status as { phase?: string; proposedBy?: { agent?: string; user?: string } };
       db.prepare('DELETE FROM proposals WHERE namespace = ? AND name = ?').run(FACTORY, name);
       db.prepare(

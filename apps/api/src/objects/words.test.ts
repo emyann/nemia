@@ -6,7 +6,7 @@
  * before. And the inbox's routes the Card's verbs replaced answer 404, so a client still reading them fails.
  */
 import { root } from '../../test/harness.ts';
-import { cardKey, cardNames, cardText, dropRecord } from 'agent-orchestrator/testing';
+import { cardNames, cardText, dropCard } from 'agent-orchestrator/testing';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -74,7 +74,7 @@ test('a write whose body is at the limit is answered as before: the card is file
   assert.equal(res.status, 201, await res.clone().text());
   const filed = inboxAsIs().filter(([, text]) => text.length >= limit - 100);
   assert.equal(filed.length, 1, 'the card is in the inbox');
-  for (const [name] of filed) dropRecord(root, cardKey(name.slice(0, -3)));
+  for (const [name] of filed) dropCard(root, name.slice(0, -3));
 });
 
 test('REFUSED: a list asked with a query of the wrong shape — a key given twice — is a 400 `{ error, field }` naming the key refused', async () => {

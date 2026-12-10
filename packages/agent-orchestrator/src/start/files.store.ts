@@ -86,9 +86,6 @@ const entriesOf = (dir: string) => {
   }
 };
 
-/** The keyspace's prefix of every card of the inbox (`src/cards/cards.store.ts`), whose text a prune reads for the Files it names. */
-const CARDS = '/registry/cards/';
-
 /**
  * Every File id written in any entry of the store's inbox not yet taken up as a card's record, a card that does not read included, so a
  * card nobody can parse loses none of its Files; read afresh on each prune, nothing carried between them. The cards' records are read
@@ -224,8 +221,8 @@ const prunedIn = (held: Held, home: string, now: number) =>
   Effect.gen(function* () {
     const named = namedByCards(home);
     const keyspace = yield* held;
-    for (const card of keyspace === undefined ? [] : (yield* keyspace.list(CARDS)).records)
-      for (const id of card.value.match(FILE_IDS) ?? []) named.add(id);
+    for (const card of keyspace === undefined ? [] : yield* keyspace.rows.all<{ readonly doc: string }>('SELECT doc FROM cards'))
+      for (const id of card.doc.match(FILE_IDS) ?? []) named.add(id);
     const cutoff = new Date(Math.floor(now) - FILE_KEPT_FOR).toISOString();
     const candidates =
       keyspace === undefined

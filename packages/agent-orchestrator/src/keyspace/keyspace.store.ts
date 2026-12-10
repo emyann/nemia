@@ -14,7 +14,8 @@
  * live record points to is never deleted (`KeyRefused`, `dangling` and `referenced`, naming the key at fault in `pointer`).
  *
  * Beside Kine's table the file holds the tables of the kinds that have moved out of it (`tables.store.ts`: `files`, `proposals`, `runs`,
- * `card_claims`, `run_forgetting`, each row
+ * `card_claims`, `run_forgetting`, `cards`, `card_tries`, `subscriptions`, `deliveries` and `catalogs`, with `proposal_objects` and
+ * `card_files` hanging from them, each row
  * written by one shared write in the transaction of the keyspace), on the one revision counter of the store (`store_revision`: the head,
  * which every write of both layouts moves, and the revision compacted up to). A write of a table adds a row to the change log
  * (`changes`), which a watch of the kind replays beside Kine's rows; the revision a kind moved at is in `kind_moves`, and a watch from
@@ -38,6 +39,7 @@ import { Invalid } from '../refusal/refusal.ts';
 import {
   docRecordAt,
   docRecordsOf,
+  CARDS_MIGRATION,
   RUNS_MIGRATION,
   TRIES_MIGRATION,
   tableWrite,
@@ -221,6 +223,7 @@ export const KEYSPACE_MIGRATIONS = {
   }),
   '0008_runs': RUNS_MIGRATION,
   '0009_tries': TRIES_MIGRATION,
+  '0010_cards': CARDS_MIGRATION,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */
@@ -294,6 +297,7 @@ type TableChange = {
   readonly revision: number;
   readonly createRevision: number;
   readonly deleted: boolean;
+  readonly was: string | null;
 };
 
 /** A kind's watch answer: the rows of its prefixes (each tagged by it) and the change log's rows after the revision, or why not. */
@@ -343,6 +347,8 @@ export type Keyspace = {
   ) => Effect.Effect<SinceKind>;
   /** The revision of each row of `table`, by `<namespace>/<name>`: the live rows, and the deleted ones the change log still holds. */
   readonly tableRevisions: (table: TableName) => Effect.Effect<ReadonlyMap<string, number>>;
+  /** The highest revision of one row of `table`, live or in the change log (0 where neither holds it). */
+  readonly tableRevision: (table: TableName, namespace: string, name: string) => Effect.Effect<number>;
   /** Reads of the rows of the tables, outside a transaction. */
   readonly rows: Pick<KeyRows, 'all'>;
   readonly before: (revision: number, prefix: string) => Effect.Effect<ReadonlyMap<string, string>>;
@@ -639,8 +645,9 @@ const kindSince = (
         revision: number;
         created_revision: number;
         deleted: number;
+        was: string | null;
       }>(
-        `SELECT kind, namespace, name, revision, created_revision, deleted FROM changes
+        `SELECT kind, namespace, name, revision, created_revision, deleted, was FROM changes
                   WHERE revision > ? AND kind IN (${sources.tables.map(() => '?').join(', ')}) ORDER BY revision`,
         [start.replayAfter, ...sources.tables],
       );
@@ -652,9 +659,23 @@ const kindSince = (
           revision: row.revision,
           createRevision: row.created_revision,
           deleted: row.deleted !== 0,
+          was: row.was,
         });
     }
     return { changes, tableChanges, head } satisfies SinceKind;
+  });
+
+/** The highest revision of the row of `table` at (`namespace`, `name`), live or in the change log, 0 where neither holds it. */
+const revisionOfRow = (table: TableName, namespace: string, name: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const live = yield* sql.unsafe<{ revision: number }>(`SELECT revision FROM ${table} WHERE namespace = ? AND name = ?`, [
+      namespace,
+      name,
+    ]);
+    const logged = yield* sql<{ revision: number | null }>`SELECT MAX(revision) AS revision FROM changes
+            WHERE kind = ${table} AND namespace = ${namespace} AND name = ${name}`;
+    return Math.max(live[0]?.revision ?? 0, logged[0]?.revision ?? 0);
   });
 
 /** The revision of each row of `table`, by `<namespace>/<name>`: the live rows, and the deleted ones the change log still holds. */
@@ -872,6 +893,7 @@ function keyspaceOver(client: Context.Context<SqlClient.SqlClient>) {
       ),
     sinceKind: (revision, sources, startOf) => Effect.orDie(inTxn(kindSince(revision, sources, startOf))),
     tableRevisions: (table) => read(revisionsOfTable(table)),
+    tableRevision: (table, namespace, name) => read(revisionOfRow(table, namespace, name)),
     rows: { all: (text, params) => Effect.withTracerEnabled(rowsOver(client).all(text, params), false) },
     before: (revision, prefix) => read(valuesBefore(revision, prefix)),
     compact: (windowMs, now) =>

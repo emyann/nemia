@@ -43,7 +43,7 @@ import type { SummaryHow } from '../summary/summary.verb.ts';
 import type { Engine } from '../runtime-client.ts';
 import { Invalid, Missing } from '../refusal/refusal.ts';
 import { listOf, pageListed, selectorsRefused } from './listed.verb.ts';
-import { parseSelectors, selectsLabels } from '../watch/selector.ts';
+import { parseSelectors } from '../watch/selector.ts';
 import { setting } from '../config/config.store.ts';
 
 /**
@@ -245,7 +245,8 @@ const labelsInUseOf = (kept: readonly InboxListing[]) => {
 
 /**
  * A page of the cards `listing` holds (`CardList`): those of `query.namespace` (every card where none is given) that its label selectors
- * and its search words keep, counted by phase and by label in use (`metadata.counts`, `labelsInUse`), then those its field selector keeps,
+ * keep, as the Card door's query over the labels of its rows answers (`cards.selected`), and its search words keep, counted by phase and
+ * by label in use (`metadata.counts`, `labelsInUse`), then those its field selector keeps,
  * sorted by its order (by name unless `orderBy` says), cut by its `limit` after its `continue`. Objects are built for the page alone.
  * `Invalid` for a selector, an order, a limit or a token that is not one.
  * @param listing The inbox as listed.
@@ -257,12 +258,12 @@ export const cardListOf = Effect.fn('cardListOf')(function* (
   query: CardQuery,
   readOf: ReadOf = cardOrWhy,
 ) {
-  const { namespace } = query;
-  const inNamespace = namespace === undefined ? listing : listing.filter((l) => namespaceOf(l) === namespace);
   const selectors = query.labelSelector ?? [];
   const refused = selectorsRefused(selectors, 'card');
   if (refused !== undefined) return yield* Effect.fail(refused);
   const parsed = parseSelectors(selectors);
+  const { namespace } = query;
+  const matching = namespace === undefined && parsed.length === 0 ? undefined : yield* (yield* CardDoor).cards.selected(parsed, namespace);
   const terms: FieldTerm[] = [];
   for (const text of (query.fieldSelector ?? '').split(',').filter((t) => t.trim() !== '')) {
     const term = cardFieldTerm(text.trim());
@@ -275,8 +276,8 @@ export const cardListOf = Effect.fn('cardListOf')(function* (
       : cardOrderBy(query.orderBy.trim().split(/\s+/).join(' '));
   if (order === null) return yield* Effect.fail(badOrder(query.orderBy ?? ''));
   const words = searchWords(query.search ?? '');
-  const kept = inNamespace.filter(
-    (l) => selectsLabels(parsed, cardLabels(l)) && cardMatches(words, searched({ name: l.name, title: l.title })),
+  const kept = listing.filter(
+    (l) => (matching === undefined || matching.has(l.name)) && cardMatches(words, searched({ name: l.name, title: l.title })),
   );
   const selected = kept.filter((l) => fieldSelects(terms, { inPlay: cardInPlay(l), chained: l.chained, phase: l.phase }));
   const page = yield* pageListed(selected, { limit: query.limit, continue: query.continue }, 'card', {

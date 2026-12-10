@@ -32,7 +32,7 @@ import { Clock, Duration, Effect, PubSub, Schedule, Stream } from 'effect';
 import { EngineService } from '../runtime-client.ts';
 import { evictedBy } from '../rest/index.ts';
 import { StoreWrites } from '../pace/pace.store.ts';
-import { AUDITEVENTS_PREFIX, RUNSTATUS_PREFIX, runOfKey } from '../runs/run-keys.ts';
+import { RUNSTATUS_PREFIX, runOfKey } from '../runs/run-keys.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { ENGINE_KEY, STORE_KEY, tickStep, type Pass, type TickOptions, type TickPlan } from '../tick/tick.verb.ts';
 import { workingSetOf } from '../tick/working-set.verb.ts';
@@ -58,7 +58,7 @@ const startsFailed = (pass: Pass) =>
   (pass.queue !== undefined && 'failed' in pass.queue) || (pass.scheduled !== undefined && 'failed' in pass.scheduled);
 
 /** The prefixes whose writes wake nothing: what this controller writes itself, and what no decision reads. */
-const QUIET = [RUNSTATUS_PREFIX, AUDITEVENTS_PREFIX];
+const QUIET = [RUNSTATUS_PREFIX];
 
 /** The run controller's work queue: what `makeWorkQueue` makes. */
 type Queue = Effect.Success<ReturnType<typeof makeWorkQueue>>;

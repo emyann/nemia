@@ -538,8 +538,24 @@
     },
     {
       "term": "Keyspace",
-      "meaning": "the orchestrator's store of records: one SQLite file, `<store>/db/state.db`, opened through Effect's SQL client for SQLite on Node (the package @effect/sql-sqlite-node) and laid out as Kine lays it out, one table `kine` whose every write is a new row (`packages/agent-orchestrator/src/keyspace/keyspace.store.ts`). It gives the six guarantees as etcd and Kubernetes state them: a revision on every write, a change only if still at that revision, a watch from a revision, a transaction across several records, records of at most 1.5 MiB, and a write that was answered on disk. Its table changes by Effect's Migrator (`KEYSPACE_MIGRATIONS`), and a file a newer release wrote is refused, naming `nemia upgrade`. Proposals are its first kind, under `/registry/proposals/<factory>/<name>`, and Files its second, under `/registry/files/<namespace>/<id>`; subscriptions and their deliveries, session and standing tokens, the inbox's cards and the tick's tries of them, and the factories' records (a factory under `/registry/factories/<name>`, its level, its servers and what the controller last observed of it) follow, and the definition index beside them (`/registry/definitions/<scope>/<kind>/<name>`), each kind's files of before the keyspace imported once and moved aside under `<store>/imported/` (`packages/agent-orchestrator/src/keyspace/import.store.ts`).",
+      "meaning": "the orchestrator's store of records: one SQLite file, `<store>/db/state.db`, opened through Effect's SQL client for SQLite on Node (the package @effect/sql-sqlite-node) and laid out as Kine lays it out, one table `kine` whose every write is a new row (`packages/agent-orchestrator/src/keyspace/keyspace.store.ts`). It gives the six guarantees as etcd and Kubernetes state them: a revision on every write, a change only if still at that revision, a watch from a revision, a transaction across several records, records of at most 1.5 MiB, and a write that was answered on disk. Its table changes by Effect's Migrator (`KEYSPACE_MIGRATIONS`), and a file a newer release wrote is refused, naming `nemia upgrade`. Proposals and Files are the kinds that have left Kine's table for tables of their own (`proposals`, `proposal_objects` and `files`, written by one shared table write, `packages/agent-orchestrator/src/keyspace/tables.store.ts`); subscriptions and their deliveries, session and standing tokens, the inbox's cards and the tick's tries of them, and the factories' records (a factory under `/registry/factories/<name>`, its level, its servers and what the controller last observed of it) follow, and the definition index beside them (`/registry/definitions/<scope>/<kind>/<name>`), each kind's files of before the keyspace imported once and moved aside under `<store>/imported/` (`packages/agent-orchestrator/src/keyspace/import.store.ts`).",
       "type": "Keyspace"
+    },
+    {
+      "term": "Store revision",
+      "meaning": "the one counter of the keyspace, `store_revision` (its head, and the revision compacted up to): a write of Kine's table and a write of a table of a kind that moved both take the next revision, so every `resourceVersion` a client holds stays valid across the two layouts (`packages/agent-orchestrator/src/keyspace/keyspace.store.ts`)."
+    },
+    {
+      "term": "Change log",
+      "meaning": "the keyspace's `changes` table: a row for each write of a table of a kind that moved (its kind, namespace, name, revision, the revision its life began at, whether it deleted), written in the write's own transaction. A watch of the kind replays it, merged by revision with Kine's rows of the kinds still there; a compaction deletes it up to the revision it reaches (`packages/agent-orchestrator/src/keyspace/keyspace.store.ts`)."
+    },
+    {
+      "term": "Kind move",
+      "meaning": "the revision a kind moved out of Kine's table into its own, a row of `kind_moves`: the change log holds nothing of the kind from before it, so a watch of the kind from before it is refused `gone`, the api's 410, and the client lists again (`kindWatchStart`, `packages/agent-orchestrator/src/list-watch/kind-watch.ts`, proved by `packages/agent-orchestrator/contracts/kind-watch-start.contract.ts`)."
+    },
+    {
+      "term": "Table write",
+      "meaning": "the one write of a row of a kind's table (`tableWrite`, `packages/agent-orchestrator/src/keyspace/tables.store.ts`): decided by `keyspaceWrite` against the row's revision, the Files its row names judged by `pointersHold`, the row written with a row of the change log, the head of `store_revision` moved, in the transaction of the keyspace; SQL foreign keys to `files` stand behind it."
     },
     {
       "term": "Keyspace revision",
@@ -573,7 +589,7 @@
     },
     {
       "term": "Compaction",
-      "meaning": "the keyspace's removal of the rows a later row supersedes and of its tombstones, up to the head the sweep of at least 5 minutes before saw, every 5 minutes in the daemon (`packages/agent-orchestrator/src/keyspace/compact.verb.ts`, `compactTo`, each sweep's head and time kept in the file's `kine_sweeps`): the last 5 minutes of revisions at least can be watched from, a watch from a revision compacted away is refused `gone`, the api's 410, and one past the head `ahead` (`watchStart`).",
+      "meaning": "the keyspace's removal of the rows a later row supersedes and of its tombstones, up to the head the sweep of at least 5 minutes before saw, every 5 minutes in the daemon (`packages/agent-orchestrator/src/keyspace/compact.verb.ts`, `compactTo`, each sweep's head and time kept in the file's `sweeps`): the last 5 minutes of revisions at least can be watched from, a watch from a revision compacted away is refused `gone`, the api's 410, and one past the head `ahead` (`watchStart`).",
       "type": "WatchRefusal"
     },
     {
@@ -588,7 +604,7 @@
     },
     {
       "term": "File record",
-      "meaning": "a File as the keyspace holds it, under `/registry/files/<namespace>/<id>`: its file object with the sha256 digest of its bytes, which stay a file under `<store>/files/<namespace>/`, written before the record and removed after it. Read and written through the File door (`packages/agent-orchestrator/src/start/files.store.ts`), whose prune lets go of one through the keyspace, so a File a live record points to is kept; a store's `<id>.json` records of before it are imported once and moved aside under `<store>/imported/files/`.",
+      "meaning": "a File as the keyspace holds it, a row of its `files` table at its namespace and id (a record that points to it names the key `/registry/files/<namespace>/<id>`): its file object with the sha256 digest of its bytes, which stay a file under `<store>/files/<namespace>/`, written before the record and removed after it. Read and written through the File door (`packages/agent-orchestrator/src/start/files.store.ts`), whose prune lets go of one through the keyspace, so a File a live record points to is kept; a store's `<id>.json` records of before it are imported once and moved aside under `<store>/imported/files/`.",
       "type": "FileDoorShape"
     },
     {

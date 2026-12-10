@@ -8,11 +8,13 @@
  * proposal's or no factory's and a proposal that names no namespace (`Invalid`), one the model's `Proposal` refuses (`Invalid`), and one
  * larger than a record holds (`Invalid`), nothing written.
  */
-import type { Proposal, ProposalPhase } from 'objects';
+import { objectLines, type Proposal, type ProposalPhase } from 'objects';
 import { thisProcess } from '../src/daemon/daemon.store.ts';
 import { proposalMove, type ProposalEvent } from '../src/proposal/machine.ts';
 import type { AsyncDoorWalk } from './door-walks.ts';
 import { acted, settled } from './door-walks.ts';
+import fs from 'node:fs';
+import path from 'node:path';
 import { Effect } from 'effect';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { ProposalDoor, type ProposalDoorShape } from '../src/proposal/proposal.store.ts';
@@ -36,6 +38,9 @@ export const aProposal = (name: string, factory = 'acme') =>
       widens: false,
     },
   }) satisfies Proposal;
+
+/** The spec a Workflow had before a proposal of the walks applied. */
+const WAS = { steps: [{ name: 'plan', keys: {}, body: 'one\ntwo' }] };
 
 /** The events a proposal is asked, in the order of the walk. */
 const EVENTS: readonly ProposalEvent[] = ['approve', 'decline', 'claim', 'apply', 'fail', 'interrupt', 'stale', 'lapse', 'drop'];
@@ -129,6 +134,36 @@ export const PROPOSAL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         return { names: items.map((p) => p.metadata.name), atLeastEach: items.every((p) => revision >= revisionOf(p)) };
       },
       says: { names: ['implementer-bbbbb', 'shipper-aaaaa'], atLeastEach: true },
+    },
+    {
+      name: 'a list reads rows alone: the Files of settled proposals are not read, and an applied one keeps its counts',
+      walk: async ({ door, root }) => {
+        const applied = await settled(door.proposals.create(aProposal('implementer-aaaaa')));
+        const approved = await settled(door.proposals.move(applied, 'approve', kept(applied)));
+        const claimed = await settled(door.proposals.move(approved, 'claim', kept(approved), thisProcess()));
+        await settled(
+          door.proposals.move(claimed, 'apply', { ...kept(claimed), before: [{ kind: 'Workflow', metadata: { name: 'dev' }, spec: WAS }] }),
+        );
+        const declined = await settled(door.proposals.create(aProposal('implementer-bbbbb')));
+        await settled(door.proposals.move(declined, 'decline', kept(declined)));
+        fs.rmSync(path.join(root, 'files'), { recursive: true, force: true });
+        const { items } = await settled(door.proposals.listed('acme'));
+        return items.map((p) => ({
+          name: p.metadata.name,
+          phase: p.status.phase,
+          objects: p.spec.objects.map((o) => [o.kind, o.metadata.name, o.spec]),
+          lines: p.status.changes.map((c) => (c as { lines?: unknown }).lines),
+        }));
+      },
+      says: [
+        {
+          name: 'implementer-aaaaa',
+          phase: 'applied',
+          objects: [['Workflow', 'dev', undefined]],
+          lines: [objectLines('Workflow', 'dev', 'update', WAS, { steps: [] })],
+        },
+        { name: 'implementer-bbbbb', phase: 'declined', objects: [['Workflow', 'dev', undefined]], lines: [undefined] },
+      ],
     },
     {
       name: 'REFUSED: a name that is no factory is Invalid',

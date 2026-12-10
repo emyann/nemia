@@ -1262,10 +1262,11 @@ export function ungrantedTakenBack() {
         | { id: number; create_revision: number; deleted: number; value: string | Uint8Array }
         | undefined;
       if (last === undefined || last.deleted) continue;
-      const head = (db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'kine'").get() as { seq: number }).seq;
+      const head = (db.prepare('SELECT head FROM store_revision').get() as { head: number }).head;
       db.prepare(
         'INSERT INTO kine (id, name, created, deleted, create_revision, prev_revision, lease, value, old_value) VALUES (?, ?, 0, 1, ?, ?, 0, ?, ?)',
       ).run(head + 1, key, last.create_revision, last.id, last.value, last.value);
+      db.prepare('UPDATE store_revision SET head = ?').run(head + 1);
       db.prepare('DELETE FROM kine_pointers WHERE name = ?').run(key);
     }
     db.exec('COMMIT');

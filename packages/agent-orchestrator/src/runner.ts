@@ -603,7 +603,6 @@ export { statusCacheFilling, statusCacheLayer, statusHead, statusRevisionOf } fr
 export { frozenConverted } from './frozen/converted.verb.ts';
 export { runStatusesPassed } from './run-status/run-status.verb.ts';
 export { stampIndexLayer } from './runs/stamps.store.ts';
-export { proposalPhasesLayer } from './proposal/proposal.store.ts';
 export { proposalLinesLayer } from './approval/lines.verb.ts';
 export type { Judgement } from './summary/judgement.verb.ts';
 export type { ScheduleRuns } from './factory/schedule/listed.store.ts';

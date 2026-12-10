@@ -711,9 +711,15 @@ daemon past the last 1,000 revisions (`packages/agent-orchestrator/src/keyspace/
 decided by `keyspaceWrite` (`src/keyspace/keyspace.ts`, proved by `contracts/keyspace.contract.ts`) inside the `BEGIN IMMEDIATE`
 transaction that read its key and the head, so the check and the write are one step; the file is in write-ahead-log mode with
 `synchronous=FULL`. Its table changes by Effect's Migrator, a migration appended to `KEYSPACE_MIGRATIONS`, and a file a newer release
-wrote is refused by the Migrator's loader inside the Migrator's transaction, naming `nemia upgrade`. Proposals are its first kind: the
-Proposal door (`src/proposal/proposal.store.ts`) holds each under `/registry/proposals/<factory>/<name>`, its `resourceVersion` the
-record's revision, a write back refused `Conflict` from a revision it is no longer at. Unlike the doors above, it has no synchronous
+wrote is refused by the Migrator's loader inside the Migrator's transaction, naming `nemia upgrade`. Proposals are its first kind to
+have a table of its own: the Proposal door (`src/proposal/proposal.store.ts`) holds each as a row of `proposals` (`namespace`,
+`name`), its `resourceVersion` the row's revision, a write back refused `Conflict` from a revision it is no longer at; the objects it
+applies and the objects it replaced are Files of its factory, named by columns that are foreign keys to `files`, and its objects'
+rows (`proposal_objects`) carry the lines an applied proposal added and removed, so a list reads rows alone. Beside `kine` the file
+holds one revision counter (`store_revision`: the head and the revision compacted up to, moved by a write of either layout), the
+change log (`changes`, a row for each write of a table, in the write's own transaction, by the shared `tableWrite`
+in `src/keyspace/tables.store.ts`, which decides by `keyspaceWrite`, judges Files by `pointersHold` and leaves SQL's foreign keys
+behind them), and `kind_moves` (the revision each table's kind moved at). Unlike the doors above, it has no synchronous
 layer: its shape's Effects are the keyspace's, its stand-in (`proposalDoorMemory`) the same code over a keyspace in memory, and no
 `doorOf` reaches it. A store's proposal files of before it are imported the first time a process opens its keyspace, then
 moved aside under `<root>/imported/proposals/`, never deleted.
@@ -723,7 +729,7 @@ to (`KeyWriteOf.points`), kept beside `kine` in `kine_pointers` (migration `0002
 watch never reads. Each write's pointers are judged by `pointersHold` (`src/keyspace/keyspace.ts`, proved by the same contract) in its
 own transaction, so a record that points to a key not live is refused `dangling` and the delete of a key a live record points to is
 refused `referenced`. Files are the kind a pointer names: the File door (`src/start/files.store.ts`, its stand-in `fileDoorMemory`) holds
-each under `/registry/files/<namespace>/<id>`, its `digest` sha256 of its bytes, which stay a file under `<root>/files/<namespace>/`,
+each as a row of `files` (`namespace`, id), its `digest` sha256 of its bytes, which stay a file under `<root>/files/<namespace>/`,
 written before the record and removed after it, and named by objects' `FilePointer` (OCI's descriptor with the File's id). Its prune lets
 go of a File through the keyspace, so one a live record points to is kept, and removes bytes no record names once they are a day old. A
 store's File records of before it are imported once, each hashed, and moved aside under `<root>/imported/files/`.
@@ -742,10 +748,10 @@ content is kept and its pointers written at once, and its own copies are moved a
 A watch from a revision is served from the keyspace (`Keyspace.since`): each kind the api lists is made of records (`WATCHED_KINDS`,
 `src/list-watch/kind-watch.ts`), an object's `resourceVersion` the highest revision among them and a list's the head it was read at, a
 watch asked after revision R sent the objects whose records moved after R (`objectChange`, proved by `contracts/kind-watch.contract.ts`),
-refused 410 below the compacted revision and 400 above the head. A definition stays a file and has a record in the definition index
+refused 410 below the compacted revision (and, for a kind that has moved into a table of its own, below the revision it moved at, `kindWatchStart`, proved by `contracts/kind-watch-start.contract.ts`) and 400 above the head. A kind in a table is watched from the change log, merged by revision with Kine's rows of the kinds still there, in one transaction (`Keyspace.sinceKind`). A definition stays a file and has a record in the definition index
 (`/registry/definitions/<scope>/<kind>/<name>`, `src/definition-index/`), which the daemon's sweep writes only where the file's digest
 moved (`recordDue`, `contracts/observed.contract.ts`). Compaction keeps the last 5 minutes at least: each sweep's head and time are rows
-of `kine_sweeps` (migration `0003_sweeps`), and a compaction reaches the head of the latest sweep at least 5 minutes old (`compactTo`).
+of `sweeps` (migration `0003_sweeps`, renamed by `0004_tables`), and a compaction reaches the head of the latest sweep at least 5 minutes old (`compactTo`); it deletes the change log up to that revision and records it in `store_revision`.
 
 The other kinds of record followed it into the keyspace: subscriptions and their deliveries,
 session and standing tokens (`/registry/tokens/`, `/registry/persontokens/`, a standing token's name checked and

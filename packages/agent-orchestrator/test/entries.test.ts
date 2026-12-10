@@ -367,7 +367,6 @@ const PINNED: Record<string, string[]> = {
     'statusRevisionOf',
     'runStatusesPassed',
     'stampIndexLayer',
-    'proposalPhasesLayer',
     'proposalLinesLayer',
     'dueNote',
     'durationWord',

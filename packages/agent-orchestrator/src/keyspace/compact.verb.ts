@@ -1,7 +1,7 @@
 /**
  * The keyspace's compaction, for as long as the daemon runs: every `KEYSPACE_COMPACT_EVERY`, the superseded rows and tombstones up to
  * the head the sweep of at least `KEYSPACE_WINDOW` ago saw removed (`compact`, as Kine compacts), so a watch can start from any revision
- * of the last 5 minutes at least and is refused `gone` before it. The sweeps' heads and times are rows of the file (`kine_sweeps`), so a
+ * of the last 5 minutes at least and is refused `gone` before it. The sweeps' heads and times are rows of the file (`sweeps`), so a
  * restart carries nothing.
  */
 import { Effect } from 'effect';

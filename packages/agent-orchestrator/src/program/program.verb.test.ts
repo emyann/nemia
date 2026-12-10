@@ -20,7 +20,7 @@ import { PROGRAM_RESOURCES } from './program.ts';
 import { SESSION_TOKEN } from '../filed/filed.ts';
 import { sessionSecrets, TokenDoor, tokenDoorAt } from '../token/token.store.ts';
 import type { FactoryListing } from '../factory/factory.ts';
-import { declaredPrograms, programsBeat } from './program.verb.ts';
+import { declaredPrograms, programsBeat, standingOf } from './program.verb.ts';
 
 const listed = (run: string, name = 'mill') =>
   ({
@@ -118,6 +118,26 @@ test('a program filed under one environment is stopped and filed again under the
     assert.ok(record().includes(refiled.id));
     await beat(listed('node writer.ts'));
     assert.deepEqual([stand.specs.length, stand.stopped], [2, [old]], 'a beat after it, or a daemon restarted, files and stops nothing');
+  } finally {
+    process.env.PATH = daemonPath;
+  }
+});
+
+test('a reader whose environment is not the controller’s finds the task the controller filed, not Pending', async () => {
+  const { root, stand, beat } = world();
+  const daemonPath = process.env.PATH;
+  try {
+    process.env.PATH = '/planted/daemon';
+    await beat(listed('node writer.ts'));
+    assert.equal(stand.specs.length, 1);
+    process.env.PATH = '/planted/reader';
+    const read = await Effect.runPromise(standingOf(engineOf(stand.layer), root, declaredPrograms([listed('node writer.ts')], root)));
+    const phase = read.get('mill')?.[0]?.phase;
+    assert.ok(phase === 'Running' || phase === 'Waiting', `the program reads ${String(phase)}`);
+    const unfiled = await Effect.runPromise(
+      standingOf(engineOf(stand.layer), root, declaredPrograms([listed('node writer.ts', 'forge')], root)),
+    );
+    assert.equal(unfiled.get('forge')?.[0]?.phase, 'Pending', 'a program the controller filed nothing of is Pending');
   } finally {
     process.env.PATH = daemonPath;
   }

@@ -1,7 +1,7 @@
 /**
  * A factory's programs as objects (`Program`, `ProgramList`, from `objects`), in the factory's namespace, each by the name its template
  * declares: its spec the line it runs and the conditions it writes, its status where its task runs now (`programStatus`, read off the
- * engine's task under the id the controller files it by, `programTaskId`): Pending, Waiting with why its task is not admitted yet,
+ * engine's task under the id the controller filed it by, `filedIdOf`): Pending, Waiting with why its task is not admitted yet,
  * Running with its restarts and since when, or Down
  * with what to type. The default factory declares none. A program is no record of the keyspace, its status the engine's task as read now,
  * so its `resourceVersion` is a digest of both (`valueVersion`).
@@ -12,7 +12,7 @@ import { asked, type Engine } from '../../runtime-client.ts';
 import { Missing, type Invalid } from '../../refusal/refusal.ts';
 import { objectsListed, type ObjectQuery } from '../../object/listed.verb.ts';
 import { valueVersion } from '../../digest/digest.ts';
-import { declaredPrograms, heldOfView } from '../../program/program.verb.ts';
+import { declaredPrograms, filedIdOf, heldOfView } from '../../program/program.verb.ts';
 import { programStatus } from '../../program/program.ts';
 import { factoryFiled } from './factory.verb.ts';
 
@@ -21,8 +21,10 @@ const programsNow = Effect.fn('programsNow')(function* (e: Engine, home: string,
   const { factory, listing } = yield* factoryFiled(home, namespace);
   if (listing === undefined) return [];
   const objects: ProgramObject[] = [];
+  const idOf = filedIdOf(home);
   for (const d of declaredPrograms([listing], home)) {
-    const status = programStatus(heldOfView(yield* asked('view', e.view(d.id))), d.id);
+    const id = idOf(d);
+    const status = programStatus(heldOfView(yield* asked('view', e.view(id))), id);
     const spec = { run: d.program.run, writes: [...d.program.writes] };
     objects.push({
       apiVersion: API_VERSION,

@@ -6,7 +6,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { PROGRAM_HARNESS, PROGRAM_RESOURCES, programStatus, programTaskId, writerOfIn } from './program.ts';
+import { PROGRAM_HARNESS, PROGRAM_RESOURCES, isProgramTaskOf, programStatus, programTaskId, writerOfIn } from './program.ts';
 import { declaredPrograms } from './program.verb.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 
@@ -55,6 +55,19 @@ describe('programTaskId', () => {
       assert.notEqual(other, base);
   });
 
+  test('a task of a program is told by its factory, its name and a digest, whatever it was filed with', () => {
+    const id = programTaskId('mill', 'ci-writer', filing, ['ci'], 1);
+    assert.equal(isProgramTaskOf('mill', 'ci-writer', id), true);
+    assert.equal(isProgramTaskOf('mill', 'ci-writer', programTaskId('mill', 'ci-writer', { ...filing, cwd: '/x' }, ['ci'], 2)), true);
+    for (const [factory, name] of [
+      ['mill', 'other'],
+      ['forge', 'ci-writer'],
+      ['mill', 'ci'],
+    ])
+      assert.equal(isProgramTaskOf(factory, name, id), false);
+    assert.equal(isProgramTaskOf('mill', 'ci-writer', `${id}-check`), false);
+  });
+
   test('a factory with no generation is at its first', () => {
     assert.equal(programTaskId('mill', 'w', filing, ['ci'], undefined), programTaskId('mill', 'w', filing, ['ci'], 1));
   });
@@ -75,8 +88,8 @@ describe('declaredPrograms', () => {
       '/store',
     );
     assert.deepEqual(
-      got.map((d) => [d.factory, d.name, d.tree, d.filing.cwd]),
-      [['mill', 'ci-writer', '/trees/mill', '/trees/mill']],
+      got.map((d) => [d.factory, d.name, d.filing.cwd]),
+      [['mill', 'ci-writer', '/trees/mill']],
     );
   });
 

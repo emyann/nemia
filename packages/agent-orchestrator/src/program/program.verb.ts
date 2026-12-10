@@ -34,6 +34,7 @@ import {
   programStatus,
   programTaskId,
   programsDue,
+  isProgramTaskOf,
   writerOfIn,
   type ConditionWriter,
   type ProgramHeld,
@@ -94,7 +95,6 @@ export type Declared = {
   readonly id: string;
   readonly name: string;
   readonly factory: string;
-  readonly tree: string;
   readonly program: Program;
   readonly filing: ReturnType<typeof programFiling>;
 };
@@ -115,7 +115,6 @@ export const declaredPrograms = (listing: readonly FactoryListing[], home: strin
         id: programTaskId(name, program, filing, one.writes, generation),
         name: program,
         factory: name,
-        tree,
         program: one,
         filing,
       } satisfies Declared;
@@ -201,20 +200,45 @@ export const programsOnce = Effect.fn('programsOnce')(function* () {
 });
 
 /**
- * Where every factory's programs stand, by the factory's name: each declared program with the phase of its task, read off the engine as the
- * controller reads it (`programStatus`). Read once for a listing of runs, only by a caller whose runs wait on a condition.
+ * The id a reader finds the task of a declared program under, off the controller's record (`programs.json`): the program's own id where
+ * the record holds it, otherwise the last id the record holds of the same factory and program (`isProgramTaskOf`), which the controller
+ * filed from its own process's environment where the reader's differs (an api started with `--no-tick` beside the daemon), and otherwise
+ * the program's own id, under which no task is filed yet.
+ * @param home The store's root folder, whose record is read once.
+ */
+export const filedIdOf = (home: string) => {
+  const ids = filedIds(home);
+  return (d: Declared) => (ids.includes(d.id) ? d.id : (ids.filter((id) => isProgramTaskOf(d.factory, d.name, id)).at(-1) ?? d.id));
+};
+
+/**
+ * Where each of the programs `declared` stands, by the factory's name: its phase, read off the engine's task under the id the controller
+ * filed it by (`filedIdOf`), as the controller reads it (`programStatus`).
  * @param e The engine the programs' tasks are read from.
  * @param home The store's root folder.
+ * @param declared The programs the factories declare (`declaredPrograms`).
  */
-export const programsStanding = Effect.fn('programsStanding')(function* (e: Engine, home: string) {
+export const standingOf = Effect.fn('standingOf')(function* (e: Engine, home: string, declared: readonly Declared[]) {
   const standing = new Map<string, ProgramStanding[]>();
-  for (const d of declaredPrograms(yield* listedAt(home), home)) {
-    const view = yield* asked('view', e.view(d.id));
-    const status = programStatus(heldOfView(view), d.id);
+  const idOf = filedIdOf(home);
+  for (const d of declared) {
+    const id = idOf(d);
+    const view = yield* asked('view', e.view(id));
+    const status = programStatus(heldOfView(view), id);
     const one = { name: d.name, writes: d.program.writes, phase: status.phase, message: status.message } satisfies ProgramStanding;
     standing.set(d.factory, [...(standing.get(d.factory) ?? []), one]);
   }
   return standing;
+});
+
+/**
+ * Where every factory's programs stand, by the factory's name (`standingOf` over what the store's factories declare). Read once for a
+ * listing of runs, only by a caller whose runs wait on a condition.
+ * @param e The engine the programs' tasks are read from.
+ * @param home The store's root folder.
+ */
+export const programsStanding = Effect.fn('programsStanding')(function* (e: Engine, home: string) {
+  return yield* standingOf(e, home, declaredPrograms(yield* listedAt(home), home));
 });
 
 /**

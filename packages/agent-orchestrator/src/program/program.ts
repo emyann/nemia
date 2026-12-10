@@ -66,6 +66,18 @@ export const programTaskId = (
 };
 
 /**
+ * Whether `id` is the id of a task of the program `name` of `factory`, filed from any filing: its prefix and a digest's eight hex
+ * characters, as `programTaskId` writes it.
+ * @param factory The factory's name.
+ * @param name The program's name.
+ * @param id The task's id.
+ */
+export const isProgramTaskOf = (factory: string, name: string, id: string) => {
+  const head = `${PROGRAM_PREFIX}${factory}-${name}-`;
+  return id.startsWith(head) && /^[0-9a-f]{8}$/.test(id.slice(head.length));
+};
+
+/**
  * What a beat does: each declared id the engine holds no task under is filed, and each live task the engine holds whose id is no longer
  * declared is asked to stop. A task a runtime settled is not filed again under its id.
  * @param declared The ids the factories' templates declare now.

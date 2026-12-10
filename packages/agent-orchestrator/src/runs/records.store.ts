@@ -663,13 +663,13 @@ function askWrittenBy(open: Opened) {
         ks.within((tx) =>
           Effect.gen(function* () {
             if (yield* askWritten(tx, id, name, JSON.stringify(askHeld(person)), false))
-              return { written: true, where: key } satisfies AskWritten as AskWritten;
+              return { written: true, where: key } satisfies AskWritten;
             const [there] = yield* tx.rows.all<{ readonly doc: string }>(
               'SELECT doc FROM run_asks WHERE run = ? AND spent = 0 AND name = ?',
               [id, name],
             );
             const stray = there === undefined ? null : strayOf(person, there.doc, step, n);
-            return { written: false, where: key, stray } satisfies AskWritten as AskWritten;
+            return { written: false, where: key, stray } satisfies AskWritten;
           }),
         ),
       );

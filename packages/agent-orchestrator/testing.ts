@@ -232,7 +232,7 @@ export const plantKey = (home: string, key: string, text: string) => {
   if (placeOfKey(key) !== undefined) return planted(home, key, text, undefined);
   const keyspace = keyspaceNow(home);
   const held = Effect.runSync(keyspace.get(key));
-  void Effect.runSync(
+  Effect.runSync(
     keyspace.write(
       key,
       held === undefined ? { verb: 'create', expected: null, value: text } : { verb: 'update', expected: held.revision, value: text },
@@ -727,7 +727,7 @@ export const listRuns = (root: string, said?: (line: string) => void, kept?: (id
  * @param run The record planted.
  */
 export const writeRun = (root: string, run: Run) =>
-  void Effect.runSync(
+  Effect.runSync(
     keyspaceNow(root).within((tx) =>
       Effect.gen(function* () {
         if ((yield* runRow(tx, run.id)) !== undefined) throw new Error(`writeRun: a record is at ${run.id} already`);
@@ -882,7 +882,7 @@ const unsteppedRecord = (key: string, text: string) => {
  * @param text What it holds.
  */
 export const plantRawRecord = (root: string, key: string, text: string) =>
-  void Effect.runSync(
+  Effect.runSync(
     Effect.gen(function* () {
       const keyspace = yield* keyspaceAt(keyspaceFile(root));
       const there = yield* keyspace.get(key);
@@ -953,7 +953,7 @@ export const dropRecord = (root: string, key: string) => {
   if (place === undefined) return dropKey(root, key);
   if (place.of === 'run') dropKey(root, runStatsKey(place.id));
   if (keyspaceRead(root) === undefined) return;
-  void Effect.runSync(
+  Effect.runSync(
     keyspaceNow(root)
       .within((tx) => droppedAt(tx, place))
       .pipe(Effect.catchTag('KeyRefused', () => Effect.void)),
@@ -962,7 +962,7 @@ export const dropRecord = (root: string, key: string) => {
 
 /** A key of the store `root` deleted where it is there and nothing refuses it. */
 const dropKey = (root: string, key: string) =>
-  void Effect.runSync(
+  Effect.runSync(
     keyspaceNow(root)
       .write(key, { verb: 'delete', expected: null, value: '' })
       .pipe(Effect.catchTag('KeyRefused', () => Effect.void)),
@@ -1163,5 +1163,5 @@ export const emptyCards = (root: string) => {
  */
 export const kindsTakenUp = (root: string) => {
   for (const kind of [SUBSCRIPTION_FILES, TOKEN_FILES, CARD_FILES, FACTORY_FILES]) void Effect.runSync(kindKeyspaceHeld(root, kind));
-  void Effect.runSync(markedKeyspaceHeld(root));
+  Effect.runSync(markedKeyspaceHeld(root));
 };

@@ -33,7 +33,7 @@ import { ownNote } from '../ending/ending.ts';
 import { FENCE_KEYS, headedLayers, ownDenies, type ComposedLayer } from '../workflow/index.ts';
 import { handedFilesLines, INPUTS_HEADING, inputsLine, mountsLine, namedInText } from '../start/index.ts';
 import { costsSection, type WorkflowCosts } from '../costs/index.ts';
-import { sayFilled, skillSaid, type PlaceSay } from '../place/place.ts';
+import { sayFilled, type PlaceSay } from '../place/place.ts';
 import { judgeSection, type JudgeTargets } from '../route/index.ts';
 import type { RetryAsk } from '../retry/index.ts';
 import type { ToldVia } from 'objects';
@@ -44,6 +44,8 @@ import type { ToldVia } from 'objects';
  */
 export type BriefPlace = {
   readonly say?: PlaceSay;
+  /** What the step's workspace is, in its place's words: written under `## Your workspace`, to a step that starts a session. */
+  readonly contract?: string;
   readonly targets?: JudgeTargets;
   /** The step's workspace, absolute, which a session that starts in its factory's home is told to work in (`mountsLine`). */
   readonly workspace?: string;
@@ -222,8 +224,8 @@ function filesSaid(step: Pick<StepSpec, 'harness'>, run: Run, inputsDir: string 
  *   inputs folder, named so on the inputs line (`inputsLine`). Absent, and nothing is said of them.
  * @param costs For a step whose `reads:` names `costs`: what recent finished runs of its workflow in its factory cost (`costsRead`), read
  *   by file.verb.ts and said among what the step is handed (`costsSection`). Absent, and nothing is said of costs.
- * @param place What the run's place says (`BriefPlace`): the commands a step reads its work and merges its base with. Absent, and the
- *   brief sends the step to its place's skill.
+ * @param place What the run's place says (`BriefPlace`): its workspace contract, written under `## Your workspace` to a step that
+ *   starts a session (not to one that resumes another's), and the commands a step reads its work and merges its base with.
  * @param merge For a step that waits on several, as its place merged them (`make`): the paths the merge left conflicted, and the place's
  *   sentence of how to see them (`say.conflicts`). Conflicts are named under what is in the workspace; none, and nothing is said of them.
  * @param answers Every answer a person gave with `nemia retry --message` on the run, waiting or consumed (`asks.answers`): those to the
@@ -263,9 +265,19 @@ export function composeBrief(
     : steps.filter((s) => s.name !== step.name && run.steps[s.name]?.taskId).map((s) => s.name);
 
   const files = filesSaid(step, run, inputsDir, folders);
+  const workspace = place.contract === undefined ? [] : ['', headingOf('Your workspace'), '', place.contract];
   const request = [run.brief, ...mountsLine(step, run, folders, place.workspace), ...(files ? ['', INPUTS_HEADING, '', files] : [])];
   const opening = [opened(step), ''];
-  const parts = [...opening, headingOf('What was asked for'), '', ...request, ...saidBefore, ...handed.parents, ...handed.decided];
+  const parts = [
+    ...opening,
+    headingOf('What was asked for'),
+    '',
+    ...request,
+    ...saidBefore,
+    ...handed.parents,
+    ...handed.decided,
+    ...workspace,
+  ];
 
   if (step.after.length > 1 && !inFolder) {
     return [
@@ -281,19 +293,29 @@ export function composeBrief(
     ].join('\n');
   }
 
-  if (earlier.length || tree.length || inFolder) parts.push('', headingOf('Where to look'), '');
-  if (inFolder) {
-    parts.push(
-      'This step works in a folder the run made for it: what you leave there, and name in `artifacts`, is what the steps after you and the person who decides receive.',
-    );
+  const look = lookLines(step, run, steps, earlier, place.say);
+  if (look.length || tree.length)
+    parts.push('', headingOf('Where to look'), '', ...look, ...(look.length && tree.length ? [''] : []), ...tree);
+
+  parts.push(...(given ? [given] : []), contracts);
+  return parts.join('\n');
+}
+
+/**
+ * What a step after others is told under `## Where to look`: in a folder run, which folders its work and the others' are in; in a
+ * repository run, who worked in the workspace before it and how to read what they changed. Nothing where there is nothing to say.
+ */
+function lookLines(step: StepSpec, run: Run, steps: readonly StepSpec[], earlier: readonly string[], say: PlaceSay | undefined) {
+  const look: string[] = [];
+  if (placeOf(run) === 'folder') {
     const plan = workspacePlan(steps, step);
     const here = run.steps[step.name]?.workspace ?? (plan.kind === 'inherit' ? run.steps[plan.from]?.workspace : undefined);
     const inHere = earlier.filter((name) => here !== undefined && run.steps[name]?.workspace === here);
     const given = givenPlan(run, plan);
-    if (inHere.length) parts.push('', `This folder has already been worked in by: ${inHere.join(', ')}. Their work is on disk here.`);
+    if (inHere.length) look.push(`This folder has already been worked in by: ${inHere.join(', ')}. Their work is on disk here.`);
     if (given.from.length) {
       const where = given.from.map((g) => `- ${g.step}: \`${g.dir}\``);
-      parts.push(
+      look.push(
         '',
         `${inHere.length ? 'Other steps' : 'The steps before you'} worked in folders of their own, which this one is not. What each left has been copied into this folder:`,
         '',
@@ -303,30 +325,25 @@ export function composeBrief(
       );
     }
     if (inHere.length || given.from.length) {
-      parts.push('', 'Judge what is there. You have not been given their reasoning, on purpose — read the work,', 'not an account of it.');
+      look.push('', 'Judge what is there. You have not been given their reasoning, on purpose — read the work,', 'not an account of it.');
     }
   } else if (earlier.length && isRepositoryRun(run)) {
-    parts.push(
+    look.push(
       `This workspace has already been worked in by: ${earlier.join(', ')}.`,
-      ...laterLook(run, place.say),
+      ...laterLook(run, say),
       '',
       'Judge what is there. You have not been given their reasoning, on purpose — read the change,',
       'not an account of it.',
     );
   }
-  if (tree.length) parts.push(...(earlier.length ? [''] : []), ...tree);
-
-  parts.push(...(given ? [given] : []), contracts);
-  return parts.join('\n');
+  while (look[0] === '') look.shift();
+  return look;
 }
 
-/**
- * How a step after others reads what they changed against the run's base: the place's own commands (`say.look`), or, with none, where
- * its place's skill says them.
- */
+/** How a step after others reads what they changed against the run's base: the place's own commands (`say.look`), where it has any. */
 function laterLook(run: RepositoryRun, say: PlaceSay | undefined) {
   const lead = `Their work is on disk, and against \`${run.baseRef}\` you can see exactly what changed`;
-  if (!say) return [`${lead}, ${skillSaid('read')}.`];
+  if (!say) return [`${lead}.`];
   return [`${lead}:`, '', '```', ...say.look.map((line) => sayFilled(line, { baseRef: run.baseRef })), '```'];
 }
 

@@ -627,8 +627,8 @@ export const RepositoryRun = Schema.Struct({
   /** Whether each step gets a worktree of its own. False only for `--no-worktree`. */
   isolate: Schema.Boolean,
   /**
-   * The place skill a run named when a record said which place its verbs ran from, by name and digest. Read and kept, never written: a
-   * run asks the place its program is given.
+   * What records written while a run named its place's skill hold, by name and digest. Read and kept, never written: a run asks the place
+   * its program is given.
    */
   placeSkill: Schema.optional(Schema.Struct({ skill: Schema.String, version: Schema.String })),
 }).annotate({ identifier: 'RepositoryRun' });

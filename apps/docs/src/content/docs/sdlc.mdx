@@ -177,6 +177,18 @@ already going finish on the folder they started with.
 3. A factory whose record still sets a parameter 9.0.0 no longer declares (`landingCheckMemory`) does not render: remove it from the
    factory's `spec.template.params` first, then upgrade.
 
+## Upgrading to 10.1.0
+
+Nemia no longer has a `git` skill. Each step is now told what its workspace is in its own task, under "Your workspace", whatever its agent
+names. An agent that still lists `git` under `skills:` is refused when a run starts, with a message that names the skill. So a factory
+on an older sdlc stops starting runs until you move it.
+
+1. Upgrade the factory onto 10.1.0: `nemia factory upgrade <factory> --to 10.1.0`.
+2. A factory with an agent of its own that lists `git`, or an overlay that adds it, takes `git` off that agent's `skills:`. Whether an
+   agent may run git is still set by its fence.
+
+Runs already going finish as they started.
+
 ## Moving onto it from another template
 
 A factory applied from a different template, such as one you made by hand, can switch to sdlc through an upgrade. Because the two
@@ -225,4 +237,4 @@ and
 another template_ is based on `packages/agent-orchestrator/src/factory/upgrade/merge.ts`. _Fit it to your repository_ is based on
 `packages/agent-orchestrator/src/factory/factory.verb.ts`, `packages/agent-orchestrator/src/step/step.ts`,
 `packages/agent-orchestrator/src/agents/agents.ts`, `packages/templates/sdlc/carried/land.ts`,
-`packages/templates/sdlc/workflows/build/workflow.yaml`, and `packages/agent-orchestrator/place/git/SKILL.md`.
+`packages/templates/sdlc/workflows/build/workflow.yaml`, and `packages/agent-orchestrator/place/git/declared.ts`.

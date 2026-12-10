@@ -22,7 +22,6 @@ import {
   agentSkillsFound,
   BUILTIN_SKILLS,
   givenSkills as givenRead,
-  isBuiltinPlace,
   listAgents,
   oneFolder,
   SkillDoor,
@@ -135,7 +134,7 @@ const inTree = (dir: string, tree: string | undefined) =>
 
 /**
  * Which place a skill's folder is in, by the folder of skills it sits in; `null` for none of them, and for the repository's where there
- * is no repository. Nemia's builtin skills and the skill of its builtin place (`isBuiltinPlace`, the git place's) are both `builtin`.
+ * is no repository. Nemia's builtin skills are `builtin`.
  * @param dir The skill's folder.
  * @param repo The repository's folder, or undefined where there is none.
  * @param home The store's root folder, whose library is one of the places.
@@ -143,7 +142,7 @@ const inTree = (dir: string, tree: string | undefined) =>
 export function sourceOf(dir: string, repo: string | undefined, home: string) {
   const parent = path.dirname(path.resolve(dir));
   if (parent === librarySkills(home)) return 'user';
-  if (parent === BUILTIN_SKILLS || isBuiltinPlace(dir)) return 'builtin';
+  if (parent === BUILTIN_SKILLS) return 'builtin';
   if (repo === undefined) return null;
   if (parent === repoSkillsDir(repo) || parent === path.join(path.resolve(repo), 'workflows', SKILLS_FOLDER)) return 'repo';
   return null;
@@ -234,7 +233,7 @@ function yourAgentsSkills(agents: Agents) {
 /**
  * Every skill the picker lists, by place: yours, then the repository's — each name where an agent of yours finds it, so a name in both is
  * in yours alone — then Nemia's builtin skills, each marked where an agent of yours already finds a skill of its name, and listing the
- * agents of yours that give it where none does. The package's builtin place skill (`isBuiltinPlace`) and its builtin skills, which an
+ * agents of yours that give it where none does. The package's builtin skills, which an
  * agent finds where no place has the name, are in neither of the first two. With no repository (the default factory with no `?repo=`),
  * no place of the repository's is listed. A name both
  * of one repository's places for skills have, which happens only when the store is in that repository and nothing says which is given, is

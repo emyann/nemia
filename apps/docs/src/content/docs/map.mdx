@@ -70,7 +70,7 @@ gates, the inbox, factories, stats, and agent definitions. Its decisions also co
 `packages/agent-orchestrator/src/tick/assess.ts`. The daemon ticks: it reads the world, asks `assess`, and acts.
 
 **It never touches** whether the work is good: a step decides that, through an agent or a check. It imports no harness library, and
-it reaches git only through its place skill (`packages/agent-orchestrator/test/git-calls.test.ts`).
+it reaches git only through its place (`packages/agent-orchestrator/test/git-calls.test.ts`).
 
 **Its entry points** are three: `agent-orchestrator` (`packages/agent-orchestrator/src/runner.ts`), with the verbs and the
 refusals by kind; `agent-orchestrator/run` (`packages/agent-orchestrator/src/run.ts`), with `assess` and the terms that describe a

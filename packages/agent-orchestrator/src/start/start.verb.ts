@@ -18,7 +18,7 @@ import { renderedFlags } from '../agents/agents.ts';
 import { ownOf } from '../tick/told.verb.ts';
 import { isFolderTeam, stepSetRefusal, unallowedRefusal } from '../workflow/index.ts';
 import { formerModesWritten, workflowDirAt, workflowPageRefused } from '../folder/folder.store.ts';
-import { isBuiltinPlace, type Places } from '../skills/read.store.ts';
+import { type Places } from '../skills/read.store.ts';
 import { SkillDoor } from '../skills/skill-door.store.ts';
 import { WorkflowDoor } from '../workflows/workflows.store.ts';
 import type { SkillsFound } from '../agents/agents.ts';
@@ -149,7 +149,6 @@ export const startedSteps = Effect.fn('startedSteps')(function* (workflowDir: st
  *   leave unfilled or fill twice (`stepsIn`);
  * - a step set no run may take (`stepSetRefusal`, pure, asked of a folder a waiting run takes again too): a step named for another step's
  *   check or try, and, with `isolate: false` (`--no-worktree`), a `place: folder` team and one that fans out;
- * - a team that says `place: folder` whose agent is given the package's place skill (`placeSkillRefusal`);
  * - a remote agent not declared (`undeclaredRefusal`): the engine refuses it only when the step is filed, with the run on the record;
  * - a store (`WF_ROOT`) whose path a permission rule a step would be filed cannot carry (`storeRootRefusal`), in the store's words, asked
  *   before the runtime's, which would speak of a rule or a folder the person never wrote; the run's inputs folder among them when
@@ -162,9 +161,6 @@ export const startedSteps = Effect.fn('startedSteps')(function* (workflowDir: st
  *   refuses of a step's config on its model is refused as `refused` refuses it;
  * - a step whose `tools:` names a tool nothing its session would be allowed (`unallowedRefusal`, pure, asked of a folder a waiting run
  *   takes again too), judged against `allows`, the allow rules the run's own repository grants a session started in it (`repoAllows`).
- *
- * The skills a folder team's place skills are judged against are `known` where given — the start's own read, which renders the agents
- * too, so a start asks the Skill door once — else read from the Skill door for a folder team alone.
  */
 export const stepsToStart = Effect.fn('stepsToStart')(function* (
   workflowDir: string,
@@ -175,7 +171,6 @@ export const stepsToStart = Effect.fn('stepsToStart')(function* (
   refused: ConfigRefused = configRefused,
   given = false,
   allows: Allows = NO_ALLOWS,
-  known?: SkillsFound,
   harnessSettings?: HarnessSettings,
   models: RunModels = {},
   modelSaid: (step: string) => string = (step) => `--model ${step}=${models[step] ?? ''}`,
@@ -185,9 +180,8 @@ export const stepsToStart = Effect.fn('stepsToStart')(function* (
   const unmodelled = modelsRefusal(read, models, modelSaid, listedModels(home));
   if (unmodelled) return yield* Effect.fail(new Invalid({ message: unmodelled }));
   const steps = withModels(read, models);
-  const found = known ?? (isFolderTeam(steps) ? yield* (yield* SkillDoor).skills.found({ dir: workflowDir, places }) : undefined);
   const asked = { refused, given, allows, harnessSettings };
-  return yield* tried(() => startable(home, steps, workflowDir, isolate, places, found, gates, asked));
+  return yield* tried(() => startable(home, steps, workflowDir, isolate, places, gates, asked));
 });
 
 /** `stepsToStart`'s judgement of the steps read, past the folder's load: each refusal it names thrown as `Invalid`. */
@@ -197,7 +191,6 @@ function startable(
   workflowDir: string,
   isolate: boolean,
   places: Places,
-  found: SkillsFound | undefined,
   gates: readonly string[],
   {
     refused,
@@ -210,8 +203,6 @@ function startable(
   if (set) throw new Invalid({ message: set });
   const unallowed = unallowedRefusal(steps, allows.rules, allows.untrusted);
   if (unallowed) throw new Invalid({ message: unallowed });
-  const placeSkill = placeSkillRefusal(steps, found);
-  if (placeSkill) throw new Invalid({ message: placeSkill });
   const undeclared = undeclaredRefusal(steps, home);
   if (undeclared) throw new Invalid({ message: undeclared });
   const unruled = storeRootRefusal(home, steps, {
@@ -223,27 +214,6 @@ function startable(
   const refusedConfig = refused(home, steps, places, gates, formerModesWritten(workflowDir), harnessSettings);
   if (refusedConfig) throw new Invalid({ message: refusedConfig });
   return steps;
-}
-
-/**
- * Why a team that says `place: folder` cannot start: a step whose session is given a skill its places resolve to a builtin place skill
- * (`isBuiltinPlace`), which acts on a repository a folder run does not have; undefined for a repository team, or where none is. The skills
- * are those the Skill door `found` in the folder's places, read only for a folder team.
- */
-function placeSkillRefusal(steps: readonly StepSpec[], found: SkillsFound | undefined) {
-  if (!isFolderTeam(steps) || found === undefined) return undefined;
-  for (const step of steps) {
-    const skill = step.agent?.skills?.find((name) => {
-      const at = found.at.get(name);
-      return typeof at === 'string' && isBuiltinPlace(at);
-    });
-    if (skill)
-      return (
-        `${step.name}: its agent is given the skill \`${skill}\`, the ${skill} place's, and this workflow's steps say \`place: folder\`: a folder run has no repository for it to act on.\n` +
-        `Take \`${skill}\` off the agent's \`skills:\`, or start a workflow whose steps work in a repository.`
-      );
-  }
-  return undefined;
 }
 
 /**
@@ -925,7 +895,6 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
     refused,
     givenAny(opts),
     yield* tried(() => repoAllows(opts.repo, opts.factory, home)),
-    found,
     harnessSettings,
     opts.models,
     opts.modelSaid,

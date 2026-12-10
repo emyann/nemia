@@ -302,9 +302,9 @@ describe('copy from a repository: its places listed by nemia agents sources, eac
     assert.ok(fs.existsSync(path.join(libraryOf(home).skills, 'scouting', 'SKILL.md')));
   });
   s.test(
-    'the place skill and a builtin skill Nemia ships, and a skill named with its folder, are not copied: the agent keeps the name, the library holds none',
+    'a builtin skill Nemia ships, and a skill named with its folder, are not copied: the agent keeps the name, the library holds none',
     async () => {
-      for (const line of ['git', 'grilling', 'app:y']) {
+      for (const line of ['grilling', 'app:y']) {
         const home = scratch('wf-agents-copy-home-');
         const from = scratch('wf-agents-copy-hand-');
         fs.mkdirSync(path.join(from, 'agents'));

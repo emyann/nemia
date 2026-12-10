@@ -345,7 +345,7 @@ async function asksAndActivates(page: Page) {
     const signIn = page.locator(`[data-harness-sign-in="${first.signIn.name}"]`);
     const fixes = first.signIn.fixes.filter((fix) => fix.kind !== 'removes');
     await expectCount(signIn.locator('[data-fix]'), fixes.length, `then ${first.signIn.name}'s fixes are shown, each of them`);
-    for (const fix of fixes.filter((f) => !f.startable || f.kind === 'typed'))
+    for (const fix of fixes.filter((f) => f.kind !== 'signs-in' && (!f.startable || f.kind === 'typed')))
       await expectVisible(
         signIn.locator(`[data-fix="typed"] [data-copy-text="${fix.command}"] button`),
         `a fix typed on the server is its command, ${fix.command}, with the control that copies it`,

@@ -29,7 +29,7 @@ if (argv[0] === 'get' && process.env.NEMIA_UNREADABLE) {
 `;
 
 /** A condition as the api serves it for a try. */
-export type Served = { status?: 'True' | 'False' | 'Unknown'; message?: string };
+export type Served = { status?: 'True' | 'False' | 'Unknown'; message?: string; reason?: string };
 
 /** What a served run's land step shows: the conditions it waits on, each as served, none where the step does not wait on it. */
 export type Land = { turn?: Served; ci?: Served; landed?: Served; baseCi?: Served };
@@ -39,7 +39,16 @@ export type Ran = {
   code: number | null;
   out: string;
   err: string;
-  written: { run: string; step: string; name: string; status: string; message: string; tried: string; unblock: string | null }[];
+  written: {
+    run: string;
+    step: string;
+    name: string;
+    status: string;
+    message: string;
+    tried: string;
+    unblock: string | null;
+    reason: string | null;
+  }[];
   calls: Called[];
 };
 
@@ -47,7 +56,7 @@ export type Ran = {
 const waiting = (name: string, served?: Served) => ({
   name,
   verdict: { result: served?.status === 'True' ? 'passed' : 'running' },
-  condition: { name, try: 1, status: served?.status ?? null, message: served?.message ?? null },
+  condition: { name, try: 1, status: served?.status ?? null, message: served?.message ?? null, reason: served?.reason ?? null },
 });
 
 /** One served run: its review step in `workspace` on its result branch, and its land step checking on `land`. */
@@ -91,6 +100,38 @@ export type Flags = {
   unreadable?: boolean;
 };
 
+/** The base's merge queue as GitHub's GraphQL serves it for pull request `number`: `none` has no queue, or an entry or a removal. */
+export function queueRead(
+  number: number,
+  over: { method?: 'MERGE' | 'SQUASH' | 'none'; entry?: { position: number; state: string } | null; removed?: string | null } = {},
+) {
+  const method = over.method ?? 'MERGE';
+  const nodes =
+    over.removed === undefined || over.removed === null ? [] : [{ __typename: 'RemovedFromMergeQueueEvent', reason: over.removed }];
+  const pullRequest = {
+    id: `PR_${number}`,
+    mergeQueue: method === 'none' ? null : { configuration: { mergeMethod: method } },
+    mergeQueueEntry: over.entry ? { estimatedTimeToMerge: null, ...over.entry } : null,
+    timelineItems: { nodes },
+  };
+  return { when: `number=${number} -f query`, out: JSON.stringify({ data: { repository: { pullRequest } } }) } satisfies Rule;
+}
+
+/** The rule that answers `enqueuePullRequest` for pull request `number`, GitHub taking it in at the head of the queue. */
+export const enqueued = (number: number) =>
+  ({
+    when: `pull=PR_${number}`,
+    out: JSON.stringify({ data: { enqueuePullRequest: { mergeQueueEntry: { position: 1, state: 'QUEUED' } } } }),
+  }) satisfies Rule;
+
+/** What a read of the merge queue answers where a test says nothing of it: the base has none. */
+const NO_QUEUE = {
+  when: 'api graphql',
+  out: JSON.stringify({
+    data: { repository: { pullRequest: { id: 'PR_0', mergeQueue: null, mergeQueueEntry: null, timelineItems: { nodes: [] } } } },
+  }),
+} satisfies Rule;
+
 /** The `gh` stub's rule for `gh repo view`, which names the base. */
 export const BASE_RULE = { when: 'repo view', out: JSON.stringify({ defaultBranchRef: { name: 'main' } }) } satisfies Rule;
 
@@ -103,8 +144,9 @@ export const BASE_RULE = { when: 'repo view', out: JSON.stringify({ defaultBranc
  */
 export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {}, gh?: Gh) {
   const bin = gh?.bin ?? scratch('wf-land-bin-');
-  const stub = gh ?? ghIn(bin, rules);
-  if (gh) gh.answers(rules);
+  const asked = [...rules, NO_QUEUE];
+  const stub = gh ?? ghIn(bin, asked);
+  if (gh) gh.answers(asked);
   fs.writeFileSync(path.join(bin, 'nemia'), NEMIA, { mode: 0o755 });
   const log = path.join(bin, 'conditions.jsonl');
   const file = path.join(bin, 'runs.json');
@@ -158,6 +200,7 @@ export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {},
       message: at('--message'),
       tried: at('--try'),
       unblock: argv.includes('--unblock') ? at('--unblock') : null,
+      reason: argv.includes('--reason') ? at('--reason') : null,
     };
   });
   return { code: ran.status, out: ran.stdout, err: ran.stderr, written, calls: stub.calls(), gh: stub } satisfies Ran & { gh: Gh };

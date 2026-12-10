@@ -3,6 +3,7 @@
  */
 import type { StepCloseout, StepTry } from '../../src/lib/api/tries';
 import type { RunDetail, StepView } from '../../src/lib/runView';
+import { isConditionReason } from 'objects';
 import { FLAG_PNG } from './flag';
 
 /** The instant the stories read the run at. */
@@ -276,8 +277,18 @@ export const toldInLayers = (step: StepView) => ({
 /** The conditions the wait node of the stories waits on, in its `waitsFor:` order. */
 export const WAITS = ['turn', 'ci', 'merged', 'base-ci'] as const;
 
+/** What a condition's writer said with it: its reason code and its message. */
+type ConditionSaid = { reason: string | null; message: string };
+
+/** The reason a condition is served with: objects' own code form, the fixture failing where it is not one. */
+const reasonOf = (said: ConditionSaid | undefined) => {
+  if (said?.reason == null) return null;
+  if (!isConditionReason(said.reason)) throw new Error(`the fixture names ${said.reason}, which objects refuses as a reason code`);
+  return said.reason;
+};
+
 /** A condition check of a wait node as the api serves it, written `status` for try 1, or not written yet where null. */
-const conditionCheck = (name: string, status: 'True' | 'False' | 'Unknown' | null) => ({
+const conditionCheck = (name: string, status: 'True' | 'False' | 'Unknown' | null, said?: ConditionSaid) => ({
   name,
   command: `condition: ${name}`,
   started: null,
@@ -291,9 +302,10 @@ const conditionCheck = (name: string, status: 'True' | 'False' | 'Unknown' | nul
     name,
     try: 1,
     status,
-    message: status === null ? null : `${name} written ${status}`,
+    message: status === null ? null : (said?.message ?? `${name} written ${status}`),
     writtenAt: status === null ? null : NOW.toISOString(),
     lastTransitionTime: status === null ? null : NOW.toISOString(),
+    reason: status === null ? null : reasonOf(said),
     unblock: null,
   },
 });
@@ -302,8 +314,12 @@ const conditionCheck = (name: string, status: 'True' | 'False' | 'Unknown' | nul
  * `step` as the wait node `land` (`waitsFor: WAITS`, after `review`): no agent, no budget and no task. With `written`, it is
  * filed, its conditions laid as its checks, each written with its status there or not yet; without, it is not filed yet, and has no check.
  */
-export const waitNode = (step: StepView, written?: Partial<Record<(typeof WAITS)[number], 'True' | 'False' | 'Unknown'>>) => {
-  const checks = written ? WAITS.map((name) => conditionCheck(name, written[name] ?? null)) : null;
+export const waitNode = (
+  step: StepView,
+  written?: Partial<Record<(typeof WAITS)[number], 'True' | 'False' | 'Unknown'>>,
+  said?: Partial<Record<(typeof WAITS)[number], ConditionSaid>>,
+) => {
+  const checks = written ? WAITS.map((name) => conditionCheck(name, written[name] ?? null, said?.[name])) : null;
   return {
     ...step,
     name: 'land',

@@ -13,7 +13,7 @@ import type { EarlierTry, RetryAsk } from '../retry/index.ts';
 import type { MergeOf, RoundAsk } from '../status/status.ts';
 import type { Pin } from '../revisions/revisions.ts';
 import type { Labels } from '../labels/labels.ts';
-import type { Actor, CardAct, CheckUnblock, PlaceKind, StepStatusWord } from 'objects';
+import type { Actor, CardAct, CheckUnblock, ConditionReason, PlaceKind, StepStatusWord } from 'objects';
 import type { EndedForGood, HonoursAsks } from '../../contracts/honours-asks.contract.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
 import type { FolderRun as FolderRunModel, RepositoryRun as RepositoryRunModel } from './record.model.ts';
@@ -360,6 +360,8 @@ export type ConditionWritten = {
   readonly by: string | null;
   /** What the writer said unblocks a False (`--unblock`, `CHECK_UNBLOCKS`); absent where it said none. */
   readonly unblock?: CheckUnblock;
+  /** The writer's own CamelCase code beside its message (`--reason`, `ConditionReason`); absent where the writer gave none. */
+  readonly reason?: ConditionReason;
 };
 
 export type StepRecord = {
@@ -755,8 +757,8 @@ export type RunStore = {
      */
     readonly stamp: (id: string) => string | undefined;
     /**
-     * The run each of `cards` was started from, by the claim it holds (`/registry/claims/<card>`), as `find` reads it: none for a card
-     * no run stands for. What the inbox reads where a card's run has finished and left the daemon's working set.
+     * The run each of `cards` was started from, by the claim it holds (its `card_claims` row, `cards/<card>/claim`), as `find` reads
+     * it: none for a card no run stands for. What the inbox reads where a card's run has finished and left the daemon's working set.
      */
     readonly fromCards: (cards: readonly string[]) => Run[];
     /** Whether the run's record is there. */
@@ -773,8 +775,8 @@ export type RunStore = {
     /**
      * Remove what the store keeps under the run's id, whether or not its record is there — the record, its claim while it names the run
      * and its asks, in one transaction; then the cancellation, the prune marker, the hold, the refresh ask, the labels, what was said
-     * before a step was filed and the run's own directory, in that order — and answer with each key removed and each path, from `WF_ROOT`,
-     * a directory's with a trailing `/`. Writes nothing.
+     * before a step was filed and the run's own directory, in that order — and answer with each row removed by its name (`runs/<id>`,
+     * `runs/<id>/asks/<name>`, `cards/<card>/claim`, …) and each path, from `WF_ROOT`, a directory's with a trailing `/`. Writes nothing.
      */
     readonly forget: (id: string) => string[];
     /**

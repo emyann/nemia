@@ -15,6 +15,11 @@
       }
     },
     {
+      "term": "Wait line",
+      "meaning": "one condition a wait node waits on, as the step's head and glance draw it: its word, the writer's reason code in words and its whole message, from `apps/web/src/lib/waitLine.ts` (`waitLineOf`), proved by `apps/web/contracts/wait-line.contract.ts`.",
+      "type": "WaitLine"
+    },
+    {
       "term": "Diff row",
       "meaning": "one row of a diff as the look's `DiffLines` draws it: its kind (added, removed, kept, a hunk's header or a header), its number on each side it stands on, and its words, those that changed inside the line lit, from `apps/web/src/lib/diffRows.ts`, and a proposal's fields from `packages/objects/src/proposal-diff.ts`, its laws in `apps/web/contracts/diff-rows.contract.ts`.",
       "type": "DiffRow"

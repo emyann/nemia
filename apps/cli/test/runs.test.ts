@@ -270,10 +270,10 @@ test('nemia cancel stops the run; nemia delete forgets it, its branches deleted,
   write(path.join(asks, 'implement.json'), '{}');
   const gone = await store.nemia(['delete', 'runs', id, 'nobody-1', '--delete-branches']);
   assert.equal(gone.code, 0, `${gone.out}${gone.err}`);
-  assert.match(gone.out, new RegExp(`^${id} {2}forgotten: no worktrees; removed /registry/runs/${id}, `, 'm'));
+  assert.match(gone.out, new RegExp(`^${id} {2}forgotten: no worktrees; removed runs/${id}, `, 'm'));
   assert.match(
     gone.out,
-    /^nobody-1 {2}no such run — nothing to forget but what was left under its id: removed \/registry\/asks\/nobody-1\/implement\.json$/m,
+    /^nobody-1 {2}no such run — nothing to forget but what was left under its id: removed runs\/nobody-1\/asks\/implement\.json$/m,
   );
   assert.equal(runText(store.root, id) !== undefined, false);
   assert.equal(fs.existsSync(asks), false, 'the leftovers of a run with no record are gone');

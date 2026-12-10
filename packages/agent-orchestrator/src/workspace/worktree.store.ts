@@ -8,6 +8,7 @@
  * hand-off the place's `handoff`; `nemia delete runs`'s removal is `forget.verb.ts`'s.
  */
 import fs from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -420,24 +421,60 @@ export function worktreeParts(worktree: string) {
   return lockfileParting(lock, installedAt(worktree, lock, true), 'worktree');
 }
 
+/** Where a worktree's cleared `node_modules` wait to be removed, under the store's `worktrees/`: a rename into it is atomic. */
+const CLEARING = '.clearing';
+
 /**
- * A worktree's `node_modules` cleared, to be provisioned again: its root's, and the own `node_modules` of each workspace folder its
- * lockfile installs into (`workspaceModules`) — where the folder is the worktree's own directory and its `node_modules` no link. Removing
- * unlinks: a file hardlinked from the checkout keeps its content there, and a link is never followed.
+ * The `node_modules` a worktree holds of its own: its root's, and that of each workspace folder its lockfile installs into
+ * (`workspaceModules`) — where the folder is the worktree's own directory and its `node_modules` a directory, never a link. Read from the
+ * disk now.
+ * @param worktree The worktree's root folder.
  */
-function clearDeps(worktree: string) {
+export function depsFolders(worktree: string) {
   const root = fs.realpathSync(worktree);
   let lock: unknown = null;
   try {
     lock = parsedLock(fs.readFileSync(path.join(worktree, 'package-lock.json'), 'utf8'));
   } catch {}
+  const found: string[] = [];
   for (const folder of workspaceModules(lock)) {
     const modules = path.join(worktree, folder, 'node_modules');
-    if (isOwnDirectory(path.join(worktree, folder), path.join(root, folder)) && lstatOf(modules)?.isDirectory())
-      fs.rmSync(modules, { recursive: true, force: true });
+    if (isOwnDirectory(path.join(worktree, folder), path.join(root, folder)) && lstatOf(modules)?.isDirectory()) found.push(modules);
   }
-  if (lstatOf(path.join(worktree, 'node_modules'))?.isDirectory())
-    fs.rmSync(path.join(worktree, 'node_modules'), { recursive: true, force: true });
+  const top = path.join(worktree, 'node_modules');
+  if (lstatOf(top)?.isDirectory()) found.push(top);
+  return found;
+}
+
+/**
+ * A worktree's `node_modules` cleared, to be provisioned again (`depsFolders`): each is renamed whole into `<home>/worktrees/.clearing/`,
+ * which is atomic, so a filing that comes in at that moment finds none and provisions a new tree, and then removed, off the event loop.
+ * Removing unlinks: a file hardlinked from the checkout keeps its content there, and a link is never followed. A removal that was cut
+ * short is finished by `emptyClearing`. Answers how many it cleared.
+ * @param home The store's root folder, whose `worktrees/.clearing` takes what is cleared.
+ * @param worktree The worktree's root folder.
+ */
+export async function clearDeps(home: string, worktree: string) {
+  const waiting = path.join(home, 'worktrees', CLEARING);
+  const moved: string[] = [];
+  for (const modules of depsFolders(worktree)) {
+    fs.mkdirSync(waiting, { recursive: true });
+    const to = path.join(waiting, `${Date.now().toString(36)}-${randomUUID()}`);
+    fs.renameSync(modules, to);
+    moved.push(to);
+  }
+  await Promise.all(moved.map((to) => fs.promises.rm(to, { recursive: true, force: true })));
+  return moved.length;
+}
+
+/**
+ * What a cleared `node_modules` left in `<home>/worktrees/.clearing/` removed, where a removal was cut short by the daemon's end.
+ * @param home The store's root folder.
+ */
+export async function emptyClearing(home: string) {
+  const waiting = path.join(home, 'worktrees', CLEARING);
+  const left = await fs.promises.readdir(waiting).catch(() => []);
+  await Promise.all(left.map((name) => fs.promises.rm(path.join(waiting, name), { recursive: true, force: true })));
 }
 
 /**
@@ -450,6 +487,7 @@ export type Reinstalled = {
   readonly because: string;
   readonly kept: CheckoutKept;
   readonly deps: Provisioned;
+  readonly ms: number;
 };
 
 /**
@@ -466,10 +504,13 @@ export type Reinstalled = {
  * @param runId The run's id, whose `worktrees/<run>/` alone is written.
  * @param repo The repository's checkout folder.
  * @param worktree The worktree's root folder.
+ * @param absentOnly Whether to act only where the worktree has no `node_modules`, as for a session held open that is answered: a tree it
+ *   has is never cleared under it, and one a daemon's sweep cleared is provisioned again.
  */
-export async function keepWorktreeInstalled(home: string, runId: string, repo: string, worktree: string) {
+export async function keepWorktreeInstalled(home: string, runId: string, repo: string, worktree: string, absentOnly = false) {
   const modules = lstatOf(path.join(worktree, 'node_modules'));
   const tree = !modules ? 'none' : modules.isSymbolicLink() ? 'shared' : 'own';
+  if (absentOnly && tree !== 'none') return undefined satisfies Reinstalled | undefined;
   const due = worktreeDeps({
     ours: isRunWorktree(home, runId, repo, worktree),
     lockfile: fs.statSync(path.join(worktree, 'package-lock.json'), { throwIfNoEntry: false })?.isFile() ?? false,
@@ -477,19 +518,23 @@ export async function keepWorktreeInstalled(home: string, runId: string, repo: s
     parting: tree === 'own' ? worktreeParts(worktree) : null,
   });
   if (due.act === 'keep') return undefined satisfies Reinstalled | undefined;
+  const began = Date.now();
   if (due.act === 'reprovision') {
     try {
-      clearDeps(worktree);
+      await clearDeps(home, worktree);
     } catch (err) {
-      return { ...due, kept: { kept: 'untouched' }, deps: { tree: 'failed', error: (err as Error).message } } satisfies
-        | Reinstalled
-        | undefined;
+      return {
+        ...due,
+        kept: { kept: 'untouched' },
+        deps: { tree: 'failed', error: (err as Error).message },
+        ms: Date.now() - began,
+      } satisfies Reinstalled | undefined;
     }
   }
   const kept = await keepCheckoutInstalled(home, repo);
   const provisioned = await provisionDeps(repo, worktree);
   const deps: Provisioned = kept.kept === 'failed' && provisioned.tree === 'absent' ? { tree: 'failed', error: kept.error } : provisioned;
-  return { ...due, kept, deps } satisfies Reinstalled | undefined;
+  return { ...due, kept, deps, ms: Date.now() - began } satisfies Reinstalled | undefined;
 }
 
 /** Whether `worktree` lies, by real path, under the store's `worktrees/<runId>/`, and is neither `repo` nor inside it. */
@@ -505,16 +550,17 @@ function isRunWorktree(home: string, runId: string, repo: string, worktree: stri
 
 /**
  * What the run's log says of a worktree's `node_modules` brought to its lockfile before a filing (`keepWorktreeInstalled`): that it was
- * provisioned again and where its lockfile parted from it, then the checkout's own install and the tree's notes as a cut says them. Of a
- * worktree that had none, only what a cut would say. Pure.
+ * provisioned again and where its lockfile parted from it, or that it had none; in each, the seconds it took, then the checkout's own
+ * install and the tree's notes as a cut says them. Pure.
  * @param repo The repository's checkout folder, said in the notes.
  * @param r What came of the worktree's `node_modules` (`keepWorktreeInstalled`).
  */
 export function reinstalledNotes(repo: string, r: Reinstalled) {
+  const seconds = (r.ms / 1000).toFixed(1);
   return [
     ...(r.act === 'reprovision'
-      ? [`node_modules: provisioned again — its package-lock.json asks for ${r.because}, which its node_modules lacked`]
-      : []),
+      ? [`node_modules: provisioned again in ${seconds} s — its package-lock.json asks for ${r.because}, which its node_modules lacked`]
+      : [`node_modules: provisioned in ${seconds} s — it had none`]),
     ...keptNotes(repo, r.kept),
     ...depsNotes(r.deps),
   ];
@@ -660,9 +706,11 @@ export const workspaceFor = Effect.fn('workspaceFor')(function* (
     });
   }
   const to = inputsGiven(run);
+  const cutAt = path.join(home, 'worktrees', run.id, cutName(frozen, routed));
+  const tookUp = fs.existsSync(cutAt);
   const asked = yield* madeBy(place, {
     repo: run.repo,
-    at: path.join(home, 'worktrees', run.id, cutName(frozen, routed)),
+    at: cutAt,
     run: run.id,
     leaf: cutName(frozen, routed),
     from: plan.kind === 'merge' ? of(plan.from).branch : plan.from ? of(plan.from).branch : run.baseRef,
@@ -683,7 +731,9 @@ export const workspaceFor = Effect.fn('workspaceFor')(function* (
     notes: [
       ...followed,
       ...made.notes,
-      ...(again?.act === 'reprovision' ? reinstalledNotes(run.repo, again) : [...keptNotes(run.repo, kept), ...depsNotes(deps)]),
+      ...(again && (again.act === 'reprovision' || tookUp)
+        ? reinstalledNotes(run.repo, again)
+        : [...keptNotes(run.repo, kept), ...depsNotes(deps)]),
     ],
   });
 });

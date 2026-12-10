@@ -12,10 +12,12 @@ import {
   conditionWaitWords,
   overdueConditions,
   personConditions,
+  REASON_FORM,
   unconditioned,
   withConditions,
   writtenFor,
 } from './condition.ts';
+import { CONDITION_REASON_FORM } from 'objects';
 import type { ConditionWritten, Run } from '../record/record.ts';
 
 const written = (over: Partial<ConditionWritten> = {}) =>
@@ -43,6 +45,26 @@ describe('the file a condition is kept in', () => {
     };
     const got = personConditions(Object.keys(files), (name) => ({ read: files[name] }));
     assert.deepEqual(got, [written()]);
+  });
+});
+
+describe('the reason of a condition', () => {
+  const read = (over: Record<string, unknown>) => {
+    const files: Record<string, unknown> = { [conditionAsk('merge', 1, 'ci')]: { ...written(), ...over } };
+    return personConditions(Object.keys(files), (name) => ({ read: files[name] }));
+  };
+  test('is read where it has the form, and a condition with any other is read without one', () => {
+    assert.equal(read({ reason: 'Queued' })[0]?.reason, 'Queued');
+    for (const bad of ['queued', 'Queued!', 3, '']) {
+      const [got] = read({ reason: bad });
+      assert.ok(got !== undefined);
+      assert.equal('reason' in got, false);
+    }
+    assert.equal('reason' in (read({})[0] ?? {}), false);
+  });
+  test('is held by a form equal to the one objects serves', () => {
+    assert.equal(REASON_FORM.source, CONDITION_REASON_FORM.source);
+    assert.equal(REASON_FORM.flags, CONDITION_REASON_FORM.flags);
   });
 });
 

@@ -32,8 +32,8 @@
               "why": "the record's names for what a loop's end writes, as the files on disk are named"
             },
             {
-              "path": "packages/agent-orchestrator/src/runs/run-keys.ts",
-              "why": "an ask's key keeps the name its file had, `accept-<step>-<n>`, so a store's ask files import at their own names"
+              "path": "packages/agent-orchestrator/src/runs/run-names.ts",
+              "why": "an ask's name keeps the name its file had, `accept-<step>-<n>`, so a store's ask files import at their own names"
             },
             {
               "path": "packages/agent-orchestrator/src/record/record.model.ts",
@@ -150,6 +150,10 @@
     {
       "term": "Condition",
       "meaning": "what a check waits on in place of running a command (`checks: [{name, condition}]`): a named status a token holder writes for a step's try, `True` (the check passes), `False` (it refuses, as a failed check does) or `Unknown`, with a message. Not written, `Unknown` or written for another try, the step stays checking and says what it waits on. The step's own session never writes it."
+    },
+    {
+      "term": "Condition reason",
+      "meaning": "a short CamelCase code (`^[A-Z][A-Za-z0-9]{0,1023}$`, as Kubernetes asks a condition's reason to be) that a condition's writer gives beside its message, with any status (`nemia condition --reason <Code>`). Its words are the writer's own and Nemia checks only its form (`ConditionReason`, `packages/objects/src/run-step.ts`). It is served on `StepCondition.reason`, null where none was written, and a write without it clears it."
     },
     {
       "term": "Command node",

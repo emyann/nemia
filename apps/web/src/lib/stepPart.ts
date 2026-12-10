@@ -7,7 +7,9 @@
  * declared fields drawn by their widgets, its files, its values and how many files it left unnamed — and the detail of the try shown.
  * A slot that does not apply to the step says `none`. Pure, so each state is proven without a browser.
  */
-import type { HandedHow, StepPhase, TaskSource, WRITTEN_CONDITION_STATUSES } from 'objects';
+import type { HandedHow, StepPhase, TaskSource } from 'objects';
+import type { WaitLine } from '../../contracts/wait-line.contract.ts';
+import { waitLineOf } from './waitLine.ts';
 import type { AgentListing } from './api/agents.ts';
 import type { StepArtifact, StepValue } from './api/tries.ts';
 import { agentOf, type RunView, type StepSpecView } from './api/judged.ts';
@@ -66,9 +68,6 @@ export type CardNote = { text: string; icon: 'info' | 'shield' | 'fail' };
 /** Who the step is given: its agent's name, its initial and its role. */
 type Who = { name: string; initial: string; role: string };
 
-/** A condition a wait node waits on: its name, and its state's one word once the step is filed, null before. */
-export type WaitOn = { name: string; word: string | null };
-
 /**
  * The head: the step's name, who it is given, its state and the word for it, its model, its time, its spend, its try and round, its
  * check, its gate, its session's five facts, its one note and its one action, and the tries a picker offers with the one shown. Each
@@ -83,7 +82,7 @@ export type PartHead = {
   word: string;
   who: Who | None;
   /** The conditions a wait node waits on, in its `waitsFor:` order; `none` for every other step, which waits on none. */
-  waits: readonly WaitOn[] | None;
+  waits: readonly WaitLine[] | None;
   /** Its model, as its try was filed with or the run froze it; `none` where neither names one. */
   model: string;
   time: CardTime | None;
@@ -311,25 +310,15 @@ function noteOf(step: StepView, now: Date) {
   return (gate ? { text: gate, icon: 'info' } : null) satisfies CardNote | null;
 }
 
-/** A written condition's state in the board's one word: passed, failed or unknown. */
-const CONDITION_WORD: Record<(typeof WRITTEN_CONDITION_STATUSES)[number], string> = {
-  True: 'passed',
-  False: 'failed',
-  Unknown: 'unknown',
-};
-
 /**
  * The conditions a wait node waits on, named by its `waitsFor:` as the run's row or its own answer froze it, each with its word once the
- * step is filed: its condition check's written status, or `pending` while nothing was written; `none` where the step waits on none.
+ * step is filed (`waitLineOf`: its word, and the writer's reason code and message once written); `none` where the step waits on none.
  */
 function waitsOf(row: RunView['steps'][number] | undefined, own: StepView | undefined) {
   const names = row?.spec?.waitsFor ?? own?.spec?.waitsFor;
   if (!names?.length) return 'none';
   const checks = own ? (own.checks ?? (own.check ? [own.check] : [])) : [];
-  return names.map((name) => {
-    const condition = checks.find((check) => check.condition?.name === name)?.condition;
-    return { name, word: condition ? (condition.status ? CONDITION_WORD[condition.status] : 'pending') : null } satisfies WaitOn;
-  });
+  return names.map((name) => waitLineOf(name, checks.find((check) => check.condition?.name === name)?.condition ?? null));
 }
 
 /** The agent of a step, as the run froze it (`agentOf`), with its role from the agents' listing; none for a step that names none. */

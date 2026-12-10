@@ -6,8 +6,10 @@
  * `LabelEdit`, `Labelled`). The orchestrator builds each from a run's records and holds its own types equal to them
  * (`packages/agent-orchestrator/src/object/run.model.ts`); the words each field is one of are `words.ts`'s.
  *
- * Plain JSON throughout — structs, closed literal unions, arrays, strings, numbers, nulls, no brand and no check — so effect's OpenAPI
- * writes each into a document that imports back into a Schema decoding the same object.
+ * Plain JSON throughout — structs, closed literal unions, arrays, strings, numbers, nulls, no brand and no check but one: a condition's
+ * reason (`StepCondition.reason`, `ConditionReason`, in `run-step.ts`), a pattern-checked string with a brand, since its words are the
+ * writer's and the closed-state rule refuses a plain string; the brand leaves the document as it is — so effect's OpenAPI writes each
+ * into a document that imports back into a Schema decoding the same object.
  */
 import { Schema } from 'effect';
 import { Actor } from './token.ts';

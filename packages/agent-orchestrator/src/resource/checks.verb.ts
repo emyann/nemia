@@ -178,7 +178,7 @@ function checkIn(
   views: Views,
   stderr: CheckStderr,
   name = 'check',
-  policy: StepSpec['checkFailurePolicy'] = undefined,
+  policy?: StepSpec['checkFailurePolicy'],
 ) {
   const view = taskId === undefined ? undefined : views.get(taskId);
   if (!taskId || (name !== 'check' && view === undefined))

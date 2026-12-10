@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Logger, Metric } from 'effect';
 import { emitFeed, FEED_FOLLOWERS, feedCursorText } from 'agent-orchestrator';
-import { feedSize, freshFeedMemo } from 'agent-orchestrator/testing';
+import { feedEnd, freshMemo } from 'agent-orchestrator/testing';
 import type { FeedWait, PauseTimeoutAnswer } from 'objects';
 import { app, runtime } from '../app.ts';
 import { root } from '../../test/harness.ts';
@@ -25,7 +25,7 @@ import { root } from '../../test/harness.ts';
 const followers = () => Effect.runSync(Metric.value(FEED_FOLLOWERS)).value;
 
 /** A pass of the tick written on the app's runtime: each run of `runs` at its word, every other run of the store said removed. */
-const memo = freshFeedMemo();
+const memo = freshMemo();
 const written = (runs: Record<string, string>) =>
   runtime.runPromise(
     emitFeed(new Map(Object.entries(runs).map(([id, word]) => [id, { run: { word }, steps: [] }])), { memo }).pipe(
@@ -38,7 +38,7 @@ test(
   WAITED,
   async (t) => {
     await written({ 'wait-before': 'started' });
-    const from = feedSize(root);
+    const from = feedEnd(root);
     const was = followers();
     const asked = app.request('/api/feed/wait?labelSelector=run%3Dwait-1&labelSelector=run%3Dwait-2&for=60s');
     await until(t, () => followers() === was + 1, 'the wait holds its cursor', { everyMs: 5 });
@@ -49,7 +49,7 @@ test(
     assert.equal(got.ended, 'matched');
     assert.equal(got.lines.length, 1, 'the line the second selector takes');
     assert.equal(got.lines[0]?.metadata.name, feedCursorText(from + 1), "the Event is named by its row, the one after the wait's start");
-    assert.equal(got.cursor, feedCursorText(feedSize(root)), 'the cursor after the line');
+    assert.equal(got.cursor, feedCursorText(feedEnd(root)), 'the cursor after the line');
   },
 );
 

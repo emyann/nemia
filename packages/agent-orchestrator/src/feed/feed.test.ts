@@ -34,13 +34,14 @@ import {
   type Reason,
   type RunLine,
   type StoreLine,
+  freshMemo,
 } from './feed.ts';
 import type { ReadinessPiece } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { listing as coded, listingInput, type ListedInput } from '../../test/assessed.ts';
 import { reasonOf } from './reason.ts';
 import { codedStep, runCodes, type CodedStep } from '../phase/phase.ts';
-import { emptyFeed, freshFeedMemo, readFeed, recordFeed as record } from '../../test/feed-sync.ts';
+import { emptyFeed, readFeed, recordFeed as record } from '../../test/feed-sync.ts';
 import { main } from '../cli/main.ts';
 import { engineOf } from '../runtime-client.ts';
 import type { Env } from '../config/config.store.ts';
@@ -105,7 +106,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
   test('a denial journalled once writes one one-shot line over ten passes, counted by the step and the try alone — and a restart writes it neither again nor never', () => {
     emptyStore();
     const push = { step: 'plan', try: 1, call: 'Bash(git push)' };
-    const memo = freshFeedMemo();
+    const memo = freshMemo();
     const at = '2026-10-16T04:00:00.000Z';
     for (let i = 0; i < 10; i++) recordFeed(ROOT, new Map([['r-1', atWork([push])]]), { at, memo });
     assert.deepEqual(
@@ -134,7 +135,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
     recordFeed(ROOT, new Map([['r-1', atWork([push, push])]]), { at, memo });
     assert.equal(shots().length, 2, 'the same call denied a second time in the same try is one more line, and no repeat of the first');
 
-    const restarted = freshFeedMemo();
+    const restarted = freshMemo();
     recordFeed(ROOT, new Map([['r-1', atWork([push, push])]]), { at, memo: restarted });
     assert.equal(shots().length, 2, 'a daemon with no fold reads the feed and writes neither of them again');
     recordFeed(ROOT, new Map([['r-1', atWork([push, push, push])]]), { at, memo: restarted });
@@ -142,20 +143,20 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
   });
   test('REFUSED: a one-shot is counted by the step and the try, not by what it reads back as a message', () => {
     emptyStore();
-    const memo = freshFeedMemo();
+    const memo = freshMemo();
     const at = '2026-10-16T04:00:00.000Z';
     const first = { step: 'plan', try: 1, call: 'Bash(ls)' };
     recordFeed(ROOT, new Map([['r-1', atWork([first])]]), { at, memo });
     assert.equal(shots().length, 1);
-    const reworded = freshFeedMemo();
+    const reworded = freshMemo();
     recordFeed(ROOT, new Map([['r-1', atWork([{ ...first, call: 'Bash(ls) — reworded by a newer nemia' }])]]), { at, memo: reworded });
     assert.equal(shots().length, 1, 'a denial of the same step and try, worded anew, is the one the feed holds — not a second');
-    recordFeed(ROOT, new Map([['r-1', atWork([first, { ...first, try: 2 }])]]), { at, memo: freshFeedMemo() });
+    recordFeed(ROOT, new Map([['r-1', atWork([first, { ...first, try: 2 }])]]), { at, memo: freshMemo() });
     assert.equal(shots().length, 2, 'and the same call on another try is its own line');
   });
   test("a person's act is one line per act, never one per pass — and a restarted daemon writes it neither again nor never", () => {
     emptyStore();
-    const memo = freshFeedMemo();
+    const memo = freshMemo();
     const acts = withOnce({ acts: [APPROVED, CANCELLED], held: '2026-10-16T03:45:00.000Z' });
     for (let i = 0; i < 10; i++) recordFeed(ROOT, new Map([['r-1', acts]]), { at: AT, memo });
     assert.deepEqual(
@@ -200,7 +201,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
       'and what a person reads of it is the word and its note',
     );
 
-    const restarted = freshFeedMemo();
+    const restarted = freshMemo();
     for (let i = 0; i < 3; i++) recordFeed(ROOT, new Map([['r-1', acts]]), { at: AT, memo: restarted });
     assert.equal(
       [...said('Approved'), ...said('CancelAsked'), ...said('HoldPut')].length,
@@ -210,7 +211,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
   });
   test("a person's act says who acted where the record says, and who acted is no part of what counts it", () => {
     emptyStore();
-    const memo = freshFeedMemo();
+    const memo = freshMemo();
     const person = { kind: 'user', user: 'owner', token: 'laptop' } as const;
     const agent = { kind: 'agent', agent: 'operator', token: 'ops' } as const;
     const acts = withOnce({
@@ -229,7 +230,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
     );
     recordFeed(ROOT, new Map([['r-1', withOnce({ acts: [APPROVED, CANCELLED], held: '2026-10-16T03:45:00.000Z' })]]), {
       at: AT,
-      memo: freshFeedMemo(),
+      memo: freshMemo(),
     });
     assert.equal(
       [...said('Approved'), ...said('CancelAsked'), ...said('HoldPut')].length,
@@ -239,7 +240,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
   });
   test('a second act of the same kind gets its own line: the try an approval opens is part of what counts it', () => {
     emptyStore();
-    const memo = freshFeedMemo();
+    const memo = freshMemo();
     const first = { acts: [APPROVED] };
     recordFeed(ROOT, new Map([['r-1', withOnce(first)]]), { at: AT, memo });
     const again = { run: 'r-1', step: 'plan', word: 'approved', note: 'try 2 · at 2026-10-16T05:00:00.000Z', try: 2 };
@@ -255,7 +256,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
   });
   test('a hold a person lifted by hand says so once, read off the put the feed holds and the hold the record no longer has', () => {
     emptyStore();
-    const memo = freshFeedMemo();
+    const memo = freshMemo();
     const put = '2026-10-16T03:45:00.000Z';
     const none = { acts: [] };
     for (let i = 0; i < 2; i++) recordFeed(ROOT, new Map([['r-1', withOnce({ ...none, held: put })]]), { at: AT, memo });
@@ -289,13 +290,13 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
       ],
       'a hold put, lifted, put and lifted again is two puts and two lifts, each told apart by the moment its hold was put',
     );
-    const restarted = freshFeedMemo();
+    const restarted = freshMemo();
     for (let i = 0; i < 3; i++) recordFeed(ROOT, new Map([['r-1', withOnce(none)]]), { at: AT, memo: restarted });
     assert.equal(said('HoldLifted').length, 2, 'and a daemon with no fold writes neither lift a second time');
   });
   test('a hold lifted by hand says who lifted it where the lift left that beside the run, and a lift of another hold names nobody', () => {
     emptyStore();
-    const memo = freshFeedMemo();
+    const memo = freshMemo();
     const [first, second] = ['2026-10-16T03:45:00.000Z', '2026-10-16T06:00:00.000Z'];
     const agent = { kind: 'agent', agent: 'operator', token: 'ops' } as const;
     recordFeed(ROOT, new Map([['r-1', withOnce({ acts: [], held: first })]]), { at: AT, memo });
@@ -317,7 +318,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
   });
   test('an assignee says its put once while it stands, and its end once by the receipt beside the run: given back, ran out, or ended', () => {
     emptyStore();
-    const memo = freshFeedMemo();
+    const memo = freshMemo();
     const agent = { kind: 'agent', agent: 'operator', token: 'ops' } as const;
     const [first, second, third] = ['2026-10-16T03:45:00.000Z', '2026-10-16T05:00:00.000Z', '2026-10-16T06:00:00.000Z'];
     const pass = (once: Partial<Pick<FeedWords, 'assignee' | 'unassigned'>>, times = 3) => {
@@ -344,13 +345,13 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
       ],
       'three assignees, each put and ended exactly once over three passes apiece, told apart by the moment each was put',
     );
-    const restarted = freshFeedMemo();
+    const restarted = freshMemo();
     for (let i = 0; i < 3; i++) recordFeed(ROOT, new Map([['r-1', withOnce({ acts: [] })]]), { at: AT, memo: restarted });
     assert.equal(lines().filter((l) => l.reason?.startsWith('Assignee')).length, 6, 'and a daemon with no fold writes none a second time');
   });
   test("a hold the tick lifted itself is the tick's deed, not the person's — the pass that lifted it is the only thing that knows", () => {
     emptyStore();
-    const memo = freshFeedMemo();
+    const memo = freshMemo();
     const put = '2026-10-16T03:45:00.000Z';
     recordFeed(ROOT, new Map([['r-1', withOnce({ acts: [], held: put })]]), { at: AT, memo });
     for (let i = 0; i < 10; i++) recordFeed(ROOT, new Map([['r-1', withOnce({ acts: [], lifted: put })]]), { at: AT, memo });
@@ -373,7 +374,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
   });
   test("a hold the pass lifted on the very pass that read it still says the person's put, not the lift alone", () => {
     emptyStore();
-    const memo = freshFeedMemo();
+    const memo = freshMemo();
     const put = '2026-10-16T03:45:00.000Z';
     for (let i = 0; i < 10; i++) recordFeed(ROOT, new Map([['r-1', withOnce({ acts: [], lifted: put })]]), { at: AT, memo });
     assert.deepEqual(
@@ -389,7 +390,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
     let memo!: import('./feed.ts').FeedMemo;
     beforeAll(() => {
       emptyStore();
-      memo = freshFeedMemo();
+      memo = freshMemo();
     });
     const put = '2026-10-16T03:45:00.000Z';
     const again = '2026-10-16T06:00:00.000Z';
@@ -408,7 +409,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
       );
     });
     test('a daemon with no fold writes the standing put neither again nor never', () => {
-      for (let i = 0; i < 3; i++) pass({ at: put, by: 'yrnd1', why }, freshFeedMemo());
+      for (let i = 0; i < 3; i++) pass({ at: put, by: 'yrnd1', why }, freshMemo());
       assert.equal(storeLines().length, 1);
     });
     test('a pause gone is one lift, sourced person, the put read back off the feed', () => {
@@ -423,7 +424,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
     test('a pause put again, by hand with no why, is a second put and a second lift, told apart by its moment', () => {
       for (let i = 0; i < 3; i++) pass({ at: again, by: 'ann' });
       for (let i = 0; i < 3; i++) pass(null);
-      for (let i = 0; i < 3; i++) pass(null, freshFeedMemo());
+      for (let i = 0; i < 3; i++) pass(null, freshMemo());
       assert.deepEqual(words(), [
         ['store paused', `since ${put}`],
         ['store resumed', `since ${put}`],
@@ -454,7 +455,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
       pass({ at: '2026-10-16T07:00:00.000Z' });
       const before = storeLines().length;
       recordFeed(ROOT, new Map(), { at: AT, memo });
-      recordFeed(ROOT, new Map(), { at: AT, memo: freshFeedMemo() });
+      recordFeed(ROOT, new Map(), { at: AT, memo: freshMemo() });
       assert.equal(storeLines().length, before, 'no absence is read where nobody looked');
     });
   });
@@ -462,7 +463,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
     let memo!: import('./feed.ts').FeedMemo;
     beforeAll(() => {
       emptyStore();
-      memo = freshFeedMemo();
+      memo = freshMemo();
     });
     const pass = (conflicts: FeedConflicts, m = memo) => recordFeed(ROOT, new Map(), { at: AT, memo: m, conflicts });
     const said = () => factoryLines().map((l) => [l.factory, l.reason]);
@@ -484,12 +485,12 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
       assert.equal(factoryLines().length, 1);
     });
     test('a daemon with no fold says it no second time', () => {
-      for (let i = 0; i < 3; i++) pass([PENDING], freshFeedMemo());
+      for (let i = 0; i < 3; i++) pass([PENDING], freshMemo());
       assert.equal(factoryLines().length, 1);
     });
     test('turned back to False it is said settled once, and a restarted daemon says it no second time', () => {
       for (let i = 0; i < 3; i++) pass([SETTLED]);
-      pass([SETTLED], freshFeedMemo());
+      pass([SETTLED], freshMemo());
       assert.deepEqual(said().slice(1), [['acme', 'ConflictsSettled']]);
     });
     test('pending again after settled is said again: a standing word, never a one-shot', () => {
@@ -499,7 +500,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
     });
     test('a caller that read no conflicts says nothing of them, however the feed stands', () => {
       recordFeed(ROOT, new Map(), { at: AT, memo });
-      recordFeed(ROOT, new Map(), { at: AT, memo: freshFeedMemo() });
+      recordFeed(ROOT, new Map(), { at: AT, memo: freshMemo() });
       assert.equal(factoryLines().length, 3);
     });
     test("a factory's line is no run's, and a run's removed forgets none of it", () => {
@@ -512,7 +513,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
     let memo!: import('./feed.ts').FeedMemo;
     beforeAll(() => {
       emptyStore();
-      memo = freshFeedMemo();
+      memo = freshMemo();
     });
     const pass = (readiness: FeedReadiness, m = memo) => recordFeed(ROOT, new Map(), { at: AT, memo: m, readiness });
     const said = () => storeLines().map((l) => l.reason);
@@ -556,7 +557,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
       assert.ok(!line.note?.includes('linger'), 'linger keeps the server alone');
     });
     test('a daemon with no fold says it no second time while it still holds', () => {
-      pass({ pieces: [mise, toolchain] }, freshFeedMemo());
+      pass({ pieces: [mise, toolchain] }, freshMemo());
       assert.deepEqual(said(), ['NotReady']);
     });
     test('one of the two met moves what is missing, and is said again, naming the one left', () => {
@@ -567,14 +568,14 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
     test('every piece a run waits on met writes one Ready line, a missing server piece notwithstanding, and no second', () => {
       pass({ pieces: [met(mise), met(toolchain), linger] });
       pass({ pieces: [met(mise), met(toolchain), linger] });
-      pass({ pieces: [met(mise), met(toolchain)] }, freshFeedMemo());
+      pass({ pieces: [met(mise), met(toolchain)] }, freshMemo());
       assert.deepEqual(said(), ['NotReady', 'NotReady', 'Ready']);
       assert.equal(storeLines()[2].type, 'Normal');
     });
     test('a caller that read no readiness says nothing of it, and a store the feed never called not ready is never said ready', () => {
       recordFeed(ROOT, new Map(), { at: AT, memo });
       emptyStore();
-      pass({ pieces: [met(mise)] }, freshFeedMemo());
+      pass({ pieces: [met(mise)] }, freshMemo());
       assert.deepEqual(said(), []);
     });
   });
@@ -582,33 +583,33 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
     let memo!: import('./feed.ts').FeedMemo;
     beforeAll(() => {
       emptyStore();
-      memo = freshFeedMemo();
+      memo = freshMemo();
     });
     const pass = (outdated: boolean, m = memo) => recordFeed(ROOT, new Map(), { at: AT, memo: m, nemia: { outdated } });
     const said = () => storeLines().map((l) => l.reason);
     test('an outdated read writes one line, a second pass none, and a restarted daemon none', () => {
       pass(true);
       pass(true);
-      pass(true, freshFeedMemo());
+      pass(true, freshMemo());
       assert.deepEqual(said(), ['NemiaOutdated']);
       const [line] = storeLines();
       assert.deepEqual([line.involved, line.type, line.source], [{ kind: 'Store', name: 'store' }, 'Normal', 'tick']);
     });
     test('a read that is current writes one line after it, and no second', () => {
       pass(false);
-      pass(false, freshFeedMemo());
+      pass(false, freshMemo());
       assert.deepEqual(said(), ['NemiaOutdated', 'NemiaCurrent']);
     });
     test('a session the feed never called behind is never said current, and a caller that read none says nothing', () => {
       emptyStore();
-      pass(false, freshFeedMemo());
-      recordFeed(ROOT, new Map(), { at: AT, memo: freshFeedMemo() });
+      pass(false, freshMemo());
+      recordFeed(ROOT, new Map(), { at: AT, memo: freshMemo() });
       assert.deepEqual(said(), []);
     });
   });
   test('each fault the runtime journalled is one line per occurrence, and neither waits on a person', () => {
     emptyStore();
-    const memo = freshFeedMemo();
+    const memo = freshMemo();
     const faults = [
       { run: 'r-1', step: 'plan', word: 'nothing started', note: 'try 1', try: 1 },
       { run: 'r-1', step: 'plan', word: 'session lost', note: 'try 1', try: 1 },
@@ -624,7 +625,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
       ],
       'two attempts of one try lost are two lines and the spawn refused is a third, each the runtime telling us and waking nobody',
     );
-    const restarted = freshFeedMemo();
+    const restarted = freshMemo();
     for (let i = 0; i < 3; i++) recordFeed(ROOT, new Map([['r-1', withOnce({ acts: [], faults })]]), { at: AT, memo: restarted });
     assert.equal([...said('SpawnFailed'), ...said('SessionLost')].length, 3, 'and a daemon with no fold writes none of them again');
     for (let i = 0; i < 2; i++)
@@ -633,7 +634,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
   });
   test('REFUSED: a one-shot holds no entry in the fold — the step says its own word once, however many denials it carries', () => {
     emptyStore();
-    const memo = freshFeedMemo();
+    const memo = freshMemo();
     const at = '2026-10-16T04:00:00.000Z';
     const denied = { step: 'plan', try: 1, call: 'Bash(git push)' };
     const state = () =>

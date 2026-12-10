@@ -17,7 +17,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { Effect, Layer, Logger } from 'effect';
 import { emitFeed, feedCursorText, type FeedWords, StoreRoot } from 'agent-orchestrator';
-import { credentialKeptNow, feedSize, freshFeedMemo } from 'agent-orchestrator/testing';
+import { credentialKeptNow, feedEnd, freshMemo } from 'agent-orchestrator/testing';
 import { ambient } from './ambient.ts';
 
 const CLI = path.join(import.meta.dirname, '..');
@@ -34,14 +34,14 @@ let stores = 0;
 function storeOf() {
   const root = path.join(SCRATCH, `store-${++stores}`);
   fs.mkdirSync(root);
-  const memo = freshFeedMemo();
+  const memo = freshMemo();
   const pass = (runs: Record<string, FeedWords>, pause?: FeedPause) =>
     Effect.runPromise(
       emitFeed(new Map(Object.entries(runs)), { memo, ...(pause !== undefined ? { pause } : {}) }).pipe(
         Effect.provide(Layer.merge(Logger.layer([]), StoreRoot.layer(root))),
       ),
     );
-  const size = () => feedCursorText(feedSize(root));
+  const size = () => feedCursorText(feedEnd(root));
   return { root, pass, size };
 }
 

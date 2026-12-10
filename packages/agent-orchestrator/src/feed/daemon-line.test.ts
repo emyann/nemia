@@ -5,9 +5,19 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { DaemonFile, DaemonStanding } from '../daemon/daemon.ts';
-import { feedChanges, feedLineWords, foldFeed, freshFold, startedLine, upgraded, type FeedLine, type FeedWords } from './feed.ts';
+import {
+  feedChanges,
+  feedLineWords,
+  foldFeed,
+  freshFold,
+  startedLine,
+  upgraded,
+  type FeedLine,
+  type FeedWords,
+  freshMemo,
+} from './feed.ts';
 import { scratch } from 'test-kit/scratch';
-import { emptyFeed, freshFeedMemo, readFeed, recordDaemonLine, recordFeed } from '../../test/feed-sync.ts';
+import { emptyFeed, readFeed, recordDaemonLine, recordFeed } from '../../test/feed-sync.ts';
 
 const ROOT = scratch('wf-daemon-line-');
 
@@ -94,7 +104,7 @@ test('the store appends a daemon’s line, reads it back, and a pass beside it w
   assert.deepEqual(appended.ids, [1]);
   assert.deepEqual(readFeed(ROOT, 0).lines, [line]);
 
-  const memo = freshFeedMemo();
+  const memo = freshMemo();
   const running: FeedWords = { run: { word: 'running' }, steps: [] };
   const ran = upgraded({ at: AT, run: 'r-1', word: 'running' });
   assert.deepEqual(recordFeed(ROOT, new Map([['r-1', running]]), { at: AT, memo }).lines, [ran]);

@@ -34,7 +34,8 @@ import { told } from './typed.ts';
 import { factoryTyped } from './factory-typed.ts';
 import { typed } from './typed.ts';
 import type { Env } from '../src/config/config.store.ts';
-import { readFeed, recordFeed, freshFeedMemo } from './feed-sync.ts';
+import { readFeed, recordFeed } from './feed-sync.ts';
+import { freshMemo } from '../src/feed/feed.ts';
 
 const ROOT = scratch('wf-conflicts-feed-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
@@ -138,7 +139,7 @@ describe("a factory's upgrade conflicts said on the feed: one line when they tur
     await pass();
     await pass();
     const conflicts = await stage.runPlaced(conflictsNow());
-    assert.deepEqual(recordFeed(ROOT, new Map(), { memo: freshFeedMemo(), conflicts }).lines, []);
+    assert.deepEqual(recordFeed(ROOT, new Map(), { memo: freshMemo(), conflicts }).lines, []);
     assert.equal(factorySaid().length, 1);
   });
   s.test(

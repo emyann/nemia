@@ -21,9 +21,6 @@ function ran<A>(effect: Effect.Effect<A, Refusal>) {
 const at = <A>(home: string, act: (door: Effect.Success<typeof FeedDoor>) => Effect.Effect<A, Refusal>) =>
   ran(Effect.flatMap(FeedDoor, act).pipe(Effect.provide(feedDoorAt(home))));
 
-/** A fold of nothing: what a test that plays a restarted daemon starts from. */
-export const freshFeedMemo = freshMemo;
-
 /**
  * What a pass judged of every run in the store, written where it is not what the feed said of it last (`feedPass`), over `memo`, a fold of
  * nothing where none is given: the lines written and the ids of their rows.
@@ -62,7 +59,7 @@ export const readFeed = (home: string, after = 0) => at(home, (door) => door.lin
  * The id of the feed's last row, 0 for a feed not written.
  * @param home The store's root folder.
  */
-export const feedSize = (home: string) => at(home, (door) => door.lines.end());
+export const feedEnd = (home: string) => at(home, (door) => door.lines.end());
 
 /**
  * The feed of the store `home` emptied, its ids counted from 1 again: a test that starts from no feed, in a store it shares.

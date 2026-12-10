@@ -31,7 +31,7 @@ import {
   parseSelectors,
   type Selectors,
 } from 'agent-orchestrator';
-import { appendFeed, emptyFeed as emptyFeedAt, feedSize, freshFeedMemo, readFeed } from 'agent-orchestrator/testing';
+import { appendFeed, emptyFeed as emptyFeedAt, feedEnd, freshMemo, readFeed } from 'agent-orchestrator/testing';
 import { PERSON_TOKEN, root } from '../../test/harness.ts';
 
 type FeedWords = import('agent-orchestrator').FeedWords;
@@ -46,7 +46,7 @@ const STREAM = '/api/feed/stream';
  */
 const emptyFeed = () => {
   emptyFeedAt(root);
-  const memo = freshFeedMemo();
+  const memo = freshMemo();
   let said = new Set<string>();
   const written = (runs: Record<string, FeedWords>) => {
     const gone = new Set([...said].filter((id) => !(id in runs)));
@@ -62,7 +62,7 @@ const planAt = (word: string, note?: string) =>
     run: { word: 'running' },
     steps: [{ name: 'plan', word, ...(note ? { note } : {}) }],
   }) satisfies FeedWords;
-const end = () => feedCursorText(feedSize(root));
+const end = () => feedCursorText(feedEnd(root));
 /** A run running, at each step named, all at `running`: the words a pass hands the feed for it. */
 const steps = (...named: readonly string[]) =>
   ({
@@ -310,7 +310,7 @@ describe(
       async (t) => {
         const pass = emptyFeed();
         await pass({ 'r-1': planAt('running') });
-        const memo = freshFeedMemo();
+        const memo = freshMemo();
         const at = '2026-10-23T06:00:00.000Z';
         for (const pause of [{ at }, null])
           await runtime.runPromise(emitFeed(new Map([['r-1', planAt('running')]]), { memo, pause }).pipe(Effect.provide(Logger.layer([]))));
@@ -335,7 +335,7 @@ describe(
       async (t) => {
         const pass = emptyFeed();
         await pass({ 'r-1': planAt('running') });
-        const memo = freshFeedMemo();
+        const memo = freshMemo();
         for (const pending of [true, false])
           await runtime.runPromise(
             emitFeed(new Map([['r-1', planAt('running')]]), { memo, conflicts: [{ factory: 'acme', pending }] }).pipe(
@@ -486,7 +486,7 @@ describe(
     const s = story(test);
     for (const [name, after] of [
       ['a byte offset', () => '4096'],
-      ['a row past the end', () => feedCursorText(feedSize(root) + 10)],
+      ['a row past the end', () => feedCursorText(feedEnd(root) + 10)],
     ] as const)
       s.test(name, async (t) => {
         const pass = emptyFeed();
@@ -823,10 +823,10 @@ describe(
         await pass({ 'r-a': planAt('running') });
         await pass({ 'r-a': planAt('succeeded') });
         const every = everySent();
-        const size = feedSize(root);
+        const size = feedEnd(root);
         const { reader, text } = await open('?until=end');
         await pass({ 'r-a': planAt('failed') });
-        assert.ok(feedSize(root) > size, 'a line was written after the stream opened');
+        assert.ok(feedEnd(root) > size, 'a line was written after the stream opened');
         const said = await readUntil(t, reader, text, () => false);
         assert.deepEqual(
           said.map((b) => [b.event, b.id]),
@@ -840,7 +840,7 @@ describe(
       const pass = emptyFeed();
       await pass({ 'r-a': planAt('running') });
       await pass({ 'r-a': planAt('running'), 'r-b': planAt('running') });
-      const size = feedSize(root);
+      const size = feedEnd(root);
       const mine = everySent().filter((l) => labelOf(l.line, 'run') === 'r-a');
       const { reader, text } = await open('?until=end&selector=run%3Dr-a');
       const said = await readUntil(t, reader, text, () => false);
@@ -853,7 +853,7 @@ describe(
     s.test('`from=end` with `until=end` sends the bookmark alone; `after` at the end does the same', async (t) => {
       const pass = emptyFeed();
       await pass({ 'r-a': planAt('running') });
-      const size = feedCursorText(feedSize(root));
+      const size = feedCursorText(feedEnd(root));
       for (const query of ['?from=end&until=end', `?after=${size}&until=end`]) {
         const { reader, text } = await open(query);
         const said = await readUntil(t, reader, text, () => false);

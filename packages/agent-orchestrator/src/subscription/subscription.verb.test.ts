@@ -10,7 +10,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect, Schema } from 'effect';
 import { feedCursorText } from '../feed/index.ts';
-import { appendFeed, feedSize } from '../../test/feed-sync.ts';
+import { appendFeed, feedEnd } from '../../test/feed-sync.ts';
 import type { TaskView } from 'agent-runtime';
 import { scratch } from 'test-kit/scratch';
 import { testEngine } from 'agent-runtime/testing';
@@ -74,7 +74,7 @@ const refusal = async (f: () => Promise<unknown>) => {
   assert.fail('no refusal');
 };
 
-const fromEnd = () => feedCursorText(feedSize(ROOT));
+const fromEnd = () => feedCursorText(feedEnd(ROOT));
 
 /** `args` as the api hands them over, a body read, handed to the handler over `e`. */
 const handed = async <D extends object>(args: Record<string, unknown>) =>

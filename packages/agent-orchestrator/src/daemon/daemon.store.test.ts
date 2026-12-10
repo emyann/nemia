@@ -54,7 +54,7 @@ import type { Env } from '../config/config.store.ts';
 import { told } from '../../test/typed.ts';
 import { daemonLine } from './daemon.ts';
 import type { RunsListed } from '../list/list.ts';
-import { appendFeed, emptyFeed, feedSize, readFeed } from '../../test/feed-sync.ts';
+import { appendFeed, emptyFeed, feedEnd, readFeed } from '../../test/feed-sync.ts';
 
 const ROOT = scratch('wf-daemon-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_VERIFY_REST: '1', WF_MAX_RUNS: undefined, WF_MAX_CONCURRENT: undefined };
@@ -1345,7 +1345,7 @@ test('the daemon delivers the subscriptions: a wake line written to the feed is 
     task: 'nemia',
     selectors: ['reason=AwaitingApproval'],
     digestEvery: 60,
-    from: feedCursorText(feedSize(ROOT)),
+    from: feedCursorText(feedEnd(ROOT)),
   });
   appendFeed(ROOT, [{ at: at(0), run: 'r-1', step: 'plan', word: 'awaiting approval' }]);
   const told: string[] = [];

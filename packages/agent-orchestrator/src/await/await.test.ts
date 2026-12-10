@@ -21,7 +21,7 @@ import { waitForBound } from './await.ts';
 import { answerOf, readChunk, waitFeed, type WaitAnswer } from './await.verb.ts';
 import { feedCursorText } from '../feed/index.ts';
 import { WAIT } from './commands.verb.ts';
-import { feedSize } from '../../test/feed-sync.ts';
+import { feedEnd } from '../../test/feed-sync.ts';
 
 const ROOT = scratch('wf-await-');
 
@@ -57,7 +57,7 @@ test(
     const got = await waiting;
     assert.equal(got.ended, 'matched');
     assert.deepEqual(words(got.lines), ['started']);
-    assert.equal(got.cursor, feedSize(ROOT), 'the cursor is the feed end after the line');
+    assert.equal(got.cursor, feedEnd(ROOT), 'the cursor is the feed end after the line');
     assert.equal(got.lines[0]?.id, got.cursor, "the line's row is the cursor");
   },
 );
@@ -68,7 +68,7 @@ test('a selector filters: a line it does not take is read past, and the wait end
   const waiting = rt.runPromise(waitFeed({ selectors: parseSelectors(['run=filter-b']), ms: 60_000, beat: '1 hour' }));
   await until(t, () => followers() === was + 1, 'the wait holds its cursor', { everyMs: 5 });
   await rt.runPromise(emitFeed(judged('filter-a', 'started')));
-  const past = feedSize(ROOT);
+  const past = feedEnd(ROOT);
   await rt.runPromise(emitFeed(judged('filter-b', 'landed', { 'filter-a': 'started' })));
   const got = await waiting;
   assert.equal(got.ended, 'matched');
@@ -82,7 +82,7 @@ test(
   async (t) => {
     const rt = hubbed(t);
     const clock = steeredClock();
-    const at = feedSize(ROOT);
+    const at = feedEnd(ROOT);
     const bound = waitForBound(undefined);
     assert.ok('ms' in bound, 'no --for is a bound');
     const fiber = rt.runFork(
@@ -106,7 +106,7 @@ test(
   WAITED,
   async (t) => {
     const rt = hubbed(t);
-    const from = feedSize(ROOT);
+    const from = feedEnd(ROOT);
     await rt.runPromise(emitFeed(judged('resume-1', 'started')));
     await rt.runPromise(emitFeed(judged('resume-other', 'started', { 'resume-1': 'started' })));
     const first = await rt.runPromise(
@@ -120,7 +120,7 @@ test(
       waitFeed({ selectors: parseSelectors(['run in (resume-1,resume-2)']), from: first.cursor, ms: 60_000, beat: '1 hour' }),
     );
     assert.deepEqual(words(second.lines), ['landed'], 'the line written between the waits is answered by the next');
-    assert.equal(second.cursor, feedSize(ROOT));
+    assert.equal(second.cursor, feedEnd(ROOT));
   },
 );
 
@@ -151,7 +151,7 @@ describe('what a wait read holds the lines it took beside its cursor, so a bound
 });
 
 test('a cursor of the feed of before the table, or past its end, answers expired with the end to wait again from', async () => {
-  const end = feedSize(ROOT);
+  const end = feedEnd(ROOT);
   for (const from of ['4096', feedCursorText(end + 5)]) {
     const answer = await Effect.runPromise(
       Effect.provideService(WAIT.handler({ from }) as unknown as Effect.Effect<WaitAnswer, unknown, StoreRoot>, StoreRoot, ROOT),

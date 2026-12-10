@@ -30,7 +30,7 @@ import { decidedOn } from './screens.ts';
 import type { EnginePhase } from '../src/views/views-words.ts';
 import { approveRun, cancelRun, hold, unhold, startRun, stepTry, tickRun, runWith as runEngine } from '../src/runner.ts';
 import { addFactoryAt, attachWorkflowAt } from '../testing.ts';
-import { isRunLine } from '../src/feed/feed.ts';
+import { freshMemo, isRunLine } from '../src/feed/feed.ts';
 import { stepsNow as stepsOf } from './steps-now.ts';
 import { tryOf } from '../src/record/record.ts';
 import { freshWorkingSet, sweptWorkingSet } from '../src/tick/working-set.verb.ts';
@@ -43,7 +43,7 @@ import { parseSelectors, selects } from '../src/watch/selector.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { Invalid } from '../src/refusal/refusal.ts';
-import { emptyFeed, feedSize, freshFeedMemo, readFeed, recordFeed } from './feed-sync.ts';
+import { emptyFeed, feedEnd, readFeed, recordFeed } from './feed-sync.ts';
 
 const ROOT = scratch('wf-run-feed-');
 const RUNS = path.join(ROOT, 'runs');
@@ -143,7 +143,7 @@ const started = (brief: string, workflowDir = GATED, isolate = false) =>
 
 /** Every line of a run in the feed, read off the file as a reader with cursor 0 would. */
 const lines = () => readFeed(ROOT, 0).lines.filter(isRunLine);
-const size = () => feedSize(ROOT);
+const size = () => feedEnd(ROOT);
 /**
  * The words of a run's own lines, or of one step's, in order — but each `closed out`: a closeout read is a one-shot of its own, read with
  * `said(run, 'ClosedOut')`, written on the pass that reads the word the step ended on.
@@ -228,7 +228,7 @@ describe(
         const pass = await tick();
         const before = readFeed(ROOT, 0).lines;
         assert.deepEqual(
-          recordFeed(ROOT, judged(pass), { memo: freshFeedMemo() }).lines,
+          recordFeed(ROOT, judged(pass), { memo: freshMemo() }).lines,
           [],
           'a restarted daemon, with nothing in memory and the same world, folds the feed from the start on its first pass and owes it no line',
         );
@@ -242,7 +242,7 @@ describe(
       const after = size();
       assert.ok(after > before, 'the pass wrote the gate');
       assert.deepEqual(
-        recordFeed(ROOT, judged(moved), { memo: freshFeedMemo() }).lines,
+        recordFeed(ROOT, judged(moved), { memo: freshMemo() }).lines,
         [],
         'the same after the world did change, then was written: the new process said what changed, once, and a second new one nothing',
       );
@@ -262,7 +262,7 @@ describe(
     });
     s.test('a fold that is no feed says every word again: what makes the restart quiet is reading the feed, not the memo', async () => {
       const pass = await tick();
-      assert.ok(recordFeed(scratch('wf-run-feed-none-'), judged(pass), { memo: freshFeedMemo() }).lines.length > 0);
+      assert.ok(recordFeed(scratch('wf-run-feed-none-'), judged(pass), { memo: freshMemo() }).lines.length > 0);
     });
     s.test('a read of the feed from 0 answers each line and the cursor to read on from; from the end, the cursor alone', async () => {
       const read = readFeed(ROOT, 0);
@@ -507,7 +507,7 @@ describe("a person's acts and the runtime's faults on a run, each said once off 
       [[other.id, undefined, 'removed']],
       "`nemia delete runs` removes the record, and the feed keeps the run's lines: the next pass says it is gone, once",
     );
-    assert.deepEqual(recordFeed(ROOT, judged(await tick()), { memo: freshFeedMemo() }).lines, [], 'a restarted daemon reads it as gone');
+    assert.deepEqual(recordFeed(ROOT, judged(await tick()), { memo: freshMemo() }).lines, [], 'a restarted daemon reads it as gone');
   });
 });
 
@@ -870,7 +870,7 @@ describe('a step whose session was killed at its memory limit says so in its not
     const pass = await tick();
     await ticks(2);
     assert.equal(size(), before);
-    assert.deepEqual(recordFeed(ROOT, judged(pass), { memo: freshFeedMemo() }).lines, []);
+    assert.deepEqual(recordFeed(ROOT, judged(pass), { memo: freshMemo() }).lines, []);
     assert.equal(noted(run).length, 1);
   });
 });
@@ -913,7 +913,7 @@ describe("a step's closeout read is a one-shot `closed out` of its step and try,
   });
   s.test('a restarted daemon, folding the feed afresh, writes no closeout again', async () => {
     assert.deepEqual(
-      recordFeed(ROOT, judged(await tick()), { memo: freshFeedMemo() }).lines.filter((l) => l.reason === 'ClosedOut'),
+      recordFeed(ROOT, judged(await tick()), { memo: freshMemo() }).lines.filter((l) => l.reason === 'ClosedOut'),
       [],
     );
   });
@@ -1068,7 +1068,7 @@ describe("the store's pause and resume, each one line of the store's, said once 
     assert.equal(storeSaid().length, 1);
   });
   s.test('a second daemon, with no fold of its own, reading the same store writes the put neither again nor never', async () => {
-    assert.deepEqual(recordFeed(ROOT, judged(await tick()), { memo: freshFeedMemo(), pause: readPause(ROOT) }).lines, []);
+    assert.deepEqual(recordFeed(ROOT, judged(await tick()), { memo: freshMemo(), pause: readPause(ROOT) }).lines, []);
   });
   s.test('nemia resume, then passes, is one `store resumed`, read off the put the feed holds', async () => {
     await handedTo('resume');
@@ -1077,11 +1077,7 @@ describe("the store's pause and resume, each one line of the store's, said once 
       [STORE, 'StorePaused', 'store paused', `since ${at}`, 'person'],
       [STORE, 'StoreResumed', 'store resumed', `since ${at}`, 'person'],
     ]);
-    assert.deepEqual(
-      recordFeed(ROOT, judged(await tick()), { memo: freshFeedMemo(), pause: readPause(ROOT) }).lines,
-      [],
-      'and a restart none',
-    );
+    assert.deepEqual(recordFeed(ROOT, judged(await tick()), { memo: freshMemo(), pause: readPause(ROOT) }).lines, [], 'and a restart none');
   });
   s.test('-l kind=Store takes the two lines of the store and no other', async () => {
     const store = taken(0, 'kind=Store');

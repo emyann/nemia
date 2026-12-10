@@ -289,18 +289,18 @@ const wakeAll = (at: Following, taken: NonEmptyReadonlyArray<FeedPublished | und
 /**
  * The feed from `from`, live: every line after the cursor, then each as it is written, once each and in order, each with the cursor just
  * after it — until the stream is closed. The items of one take of the hub, as the lines of one pass published together, and the lines of
- * one read of the file are handed on as one chunk.
+ * one read of the table are handed on as one chunk.
  *
  * It subscribes to the process's hub (`FeedHub`) before it reads anything, so no line written after its first read is missed; reads the
- * file from the cursor (`readOn`); and only then is counted in `FEED_FOLLOWERS`, so a reader counted is one that will be handed every line
+ * table from the cursor (`readOn`); and only then is counted in `FEED_FOLLOWERS`, so a reader counted is one that will be handed every line
  * from then on. It then wakes on each item of the hub and on each `beat`, the first a beat after it opened (`wake`). The beat brings every
  * line no item did: one the sliding hub dropped while the reader lagged and none came after, one another process wrote (a `nemia tick` by
  * hand), and every line where the process has no hub. The subscription and the count are held in the stream's scope. Each line is
  * counted as it is handed on (`FEED_FOLLOW_LINES`), its chunk kept whole.
  *
- * Fails with the refusal of a cursor the feed cannot be read from (exit 2): not a whole number, inside a line, or past the end — a feed
- * cut under the cursor, truncated below it or replaced, whether before the stream opens or while it is open.
- * @param from The cursor to read from, in bytes of the feed.
+ * Fails with the refusal of a cursor the feed cannot be read from (exit 2): not a whole number from 0. A cursor past the feed's end, or a
+ * byte offset of the feed of before, is answered expired by the reader that took it (`feedCursorRead`), before this stream runs.
+ * @param from The cursor to read from: the id of the last row already read, 0 to read from the start.
  */
 export const followFeed = (from: number, { beat = '1 second' }: { beat?: Duration.Input } = {}) =>
   Stream.unwrap(

@@ -24,7 +24,8 @@ import { libraryDir, writeLibraryAdds } from '../src/library/library.store.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';
 import { told } from './typed.ts';
 import type { Env } from '../src/config/config.store.ts';
-import { readFeed, recordFeed, freshFeedMemo } from './feed-sync.ts';
+import { readFeed, recordFeed } from './feed-sync.ts';
+import { freshMemo } from '../src/feed/feed.ts';
 
 const ROOT = scratch('wf-adds-feed-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
@@ -72,7 +73,7 @@ describe("a factory's library add gone missing said on the feed: one line when i
   s.test('more passes, and a daemon restarted with no fold of its own, say it no second time', async () => {
     await pass();
     await pass();
-    assert.deepEqual(recordFeed(ROOT, new Map(), { memo: freshFeedMemo(), missing: factoriesNow(ROOT, addsMissingNow(ROOT)) }).lines, []);
+    assert.deepEqual(recordFeed(ROOT, new Map(), { memo: freshMemo(), missing: factoriesNow(ROOT, addsMissingNow(ROOT)) }).lines, []);
     assert.equal(factorySaid().length, 1);
   });
   s.test('the agent made again in the user library: a pass says the adds resolved, once', async () => {

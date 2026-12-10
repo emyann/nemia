@@ -14,7 +14,8 @@
  *
  * **What a pass compares against is the feed itself**, folded (`foldFeed`): not a copy of the last words kept in memory, which a
  * restarted daemon would not have, and not the run's record, which `nemia record` prints and the tick would then rewrite on every change. A
- * process keeps the fold it has read so far with the byte it read to (`FeedMemo`), so a pass reads only the lines written since —
+ * process keeps the fold it has read so far with the id of the last row it read (`FeedMemo`), so a pass reads only the lines written
+ * since —
  * its own and any other writer's — and a process with no fold reads the whole feed once. So a restart writes nothing for what did not
  * change, and a `nemia tick` typed beside `nemia up` is read by the daemon's next pass rather than said again. A run at rest whose words
  * stand writes nothing when only its notes are worded anew, so a new wording does not say again every run long finished.
@@ -1265,7 +1266,7 @@ export type FeedWords = {
  * A closeout a step's current turn gave, as the pass read it off the task's view: the step, the try it is of (from 1), what came back
  * (`said`) and what the run read of it (`read`: the closeout, or why it could not — `parseCloseout`'s error). A `closed out` one-shot is
  * written of it once (`closeoutOnce`); the closeout rides beside that line only as far as its log record (`emitFeed`), and the feed's file
- * keeps the line alone, so a review's findings or a spec's body costs `feed.jsonl` nothing.
+ * keeps the line alone, so a review's findings or a spec's body costs the feed table nothing.
  */
 export type FeedCloseout = { step: string; try: number; said: unknown; read: Closeout | { error: string } };
 
@@ -1285,7 +1286,7 @@ export type FeedDenial = { step: string; try: number; call: string };
  * feed that wrote each would write a line every few passes for every step at work, and a watcher waiting for a gate would read through
  * them. `ae watch` is where a session's own life is followed. `pending` (filed, waiting for a session slot), `needs-human`,
  * `input-required`, `idle`, `restarting` and the settled words are kept: each is something the run decides on, or a word the feed has
- * always kept as itself, so no line already in `feed.jsonl` changes meaning.
+ * always kept as itself, so no line already in the feed table changes meaning.
  */
 const FEED_WORD: Record<EnginePhase | 'unknown', ListedPhase> = {
   pending: 'pending',

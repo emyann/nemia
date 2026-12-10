@@ -21,7 +21,7 @@ import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import { testEngine } from 'agent-runtime/testing';
 import { testPlace } from 'agent-orchestrator/testing';
 import { emitFeed, feedCursorText, NEMIA_SKILLS, RunningCode } from 'agent-orchestrator';
-import { feedSize, freshFeedMemo } from 'agent-orchestrator/testing';
+import { feedEnd, freshMemo } from 'agent-orchestrator/testing';
 import { app as served, runtime } from '../app.ts';
 import { appOver, eachTest } from '../../test/placed.ts';
 import { until, WAITED } from '../../test/waits.ts';
@@ -208,7 +208,7 @@ test('REFUSED -32602: an unknown id to get, cancel and update; an upgrade that i
 });
 
 /** A pass of the tick written on the app's runtime: each run of `runs` at its word, as `server.test.ts` writes the feed. */
-const memo = freshFeedMemo();
+const memo = freshMemo();
 const written = (runs: Record<string, string>) =>
   runtime.runPromise(
     emitFeed(new Map(Object.entries(runs).map(([id, word]) => [id, { run: { word }, steps: [] }])), { memo }).pipe(
@@ -227,7 +227,7 @@ test(
   WAITED,
   async (t) => {
     const { on, port } = heldPort({});
-    const answer = await call(on, 'wait', { labelSelector: 'run=tasks-wait-1', from: feedCursorText(feedSize(root)), for: '300ms' });
+    const answer = await call(on, 'wait', { labelSelector: 'run=tasks-wait-1', from: feedCursorText(feedEnd(root)), for: '300ms' });
     const taskId = taskIdOf(answer);
     assert.equal(answer.result?.status, 'working');
     assert.equal(answer.result?.pollIntervalMs, HELD_POLL_MS);

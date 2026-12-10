@@ -12,10 +12,10 @@ import assert from 'node:assert/strict';
 import { Effect, Layer, Logger, References } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { parseCloseout } from '../closeout/closeout.ts';
-import type { FeedCloseout, FeedWords } from './feed.ts';
+import { freshMemo, type FeedCloseout, type FeedWords } from './feed.ts';
 import { scratch } from 'test-kit/scratch';
 import { emitFeed } from './feed.verb.ts';
-import { freshFeedMemo, readFeed } from '../../test/feed-sync.ts';
+import { readFeed } from '../../test/feed-sync.ts';
 
 const ROOT = scratch('wf-closeout-logged-');
 
@@ -119,6 +119,6 @@ describe('each closeout a pass reads is one log record, its message the closeout
     assert.deepEqual(closedOut(await logsOf(emitFeed(judged))), []);
   });
   test('REFUSED: nor does a fold of the feed made afresh, as a restarted daemon makes one', async () => {
-    assert.deepEqual(closedOut(await logsOf(emitFeed(judged, { memo: freshFeedMemo() }))), []);
+    assert.deepEqual(closedOut(await logsOf(emitFeed(judged, { memo: freshMemo() }))), []);
   });
 });

@@ -18,6 +18,7 @@
  * A store's feed file from before the table (`<store>/feed.jsonl`) is imported by the rooted layer at the next call that reaches the
  * store (`feedImported`): each line that reads, in file order, and the file's digest, in one transaction, then the file is deleted. A
  * digest already recorded imports nothing, so a restart between the commit and the delete finishes it and a line is never imported twice.
+ * The file is renamed aside before it is read, so a line appended meanwhile starts a new file instead of being deleted with the old one.
  *
  * A layer carries nothing between passes: the fold of the feed a process has read so far (`FeedMemo`) is its caller's, kept by `emitFeed`
  * (`feed.verb.ts`) and handed to `feedPass` with the door.
@@ -156,7 +157,7 @@ const LINE_KEYS = {
 };
 
 /**
- * A line of the feed as `recordFeed` and `recordDaemonLine` write one (`FeedLine`): a run's, a daemon's or the store's, each with what a
+ * A line of the feed as the door's appends write one (`FeedLine`): a run's, a daemon's or the store's, each with what a
  * v1 line signs itself with. `StructWithRest`, so a key this version does not name survives a read and a write back — a digest the
  * deliverer keeps holds whole lines (`subscription.store.ts`, which decodes with this very schema).
  */
@@ -278,21 +279,29 @@ export function feedRows(open: Effect.Effect<Keyspace, Invalid>) {
 /** The feed file of before the table, in the store `root`. */
 const legacyFile = (root: string) => path.join(root, 'feed.jsonl');
 
+/** The feed file of before the table once it is taken aside to be imported: what a writer appends from then on lands in a new file. */
+const asideFile = (root: string) => path.join(root, 'feed.jsonl.importing');
+
 /**
- * The store `root`'s feed file of before the table, taken up where there is one: each of its complete lines that reads, in file order, and
- * the file's digest (`feed_imports`), in one transaction — a digest already there inserts nothing — and then the file deleted. A line that
- * does not read, and the last one a writer died in the middle of, are counted skipped. Level-triggered: judged from the file and the table
- * at each call, so a restart between the commit and the delete finishes it, and two processes importing at once are serialized by the
- * transaction. A file that is not there costs one `stat`.
+ * The store `root`'s feed file of before the table, taken up where there is one: renamed aside first (`feed.jsonl.importing`), so that a
+ * writer appending from then on starts a new file, taken up at the next call, and no line lands between the read and the delete. Then each
+ * of its complete lines that reads, in file order, and the file's digest (`feed_imports`), in one transaction — a digest already there
+ * inserts nothing — and then the renamed file deleted. A line that does not read, and the last one a writer died in the middle of, are
+ * counted skipped. Level-triggered: judged from the files and the table at each call, so a restart between the rename, the commit and the
+ * delete finishes it, and two processes importing at once are serialized by the rename and the transaction. A writer that held the file
+ * open across the rename still writes into the renamed file: the old `nemia` appends by opening it each time. No file costs two `stat`s.
  * @param root The store's root folder.
  * @param keyspace The store's keyspace.
  */
 export const feedImported = (root: string, keyspace: Keyspace) =>
   Effect.suspend(() => {
     const file = legacyFile(root);
-    if (fs.statSync(file, { throwIfNoEntry: false }) === undefined) return Effect.void;
+    const aside = asideFile(root);
+    const there = (path: string) => fs.statSync(path, { throwIfNoEntry: false }) !== undefined;
+    if (!there(aside) && !there(file)) return Effect.void;
     return Effect.gen(function* () {
-      const bytes = yield* Effect.try({ try: () => fs.readFileSync(file), catch: () => undefined }).pipe(
+      if (!there(aside)) yield* Effect.try({ try: () => fs.renameSync(file, aside), catch: () => undefined }).pipe(Effect.ignore);
+      const bytes = yield* Effect.try({ try: () => fs.readFileSync(aside), catch: () => undefined }).pipe(
         Effect.orElseSucceed(() => undefined),
       );
       if (bytes === undefined) return;
@@ -326,10 +335,10 @@ export const feedImported = (root: string, keyspace: Keyspace) =>
           }),
         )
         .pipe(Effect.catchTag('KeyRefused', (err) => Effect.die(err)));
-      yield* Effect.try({ try: () => fs.rmSync(file, { force: true }), catch: (err) => err }).pipe(Effect.orDie);
+      yield* Effect.try({ try: () => fs.rmSync(aside, { force: true }), catch: (err) => err }).pipe(Effect.orDie);
       if (counted !== undefined)
         yield* Effect.logInfo(
-          `the feed file ${file} was imported into the store's feed table (${counted.imported} lines, ${counted.skipped} skipped) and deleted`,
+          `the feed file ${file} was imported into the store's feed table (${counted.imported} lines, ${counted.skipped} skipped, ${bytes.length} bytes) and deleted`,
         );
     });
   });

@@ -23,7 +23,7 @@ import { Client, type JSONRPCMessage, ReadBuffer, serializeMessage, type Transpo
 import { scratch } from 'test-kit/scratch';
 import { Effect, Layer, Logger } from 'effect';
 import { emitFeed, feedCursorText, type FeedLine, type FeedWords, StoreRoot } from 'agent-orchestrator';
-import { appendFeed, emptyFeed, feedSize, freshFeedMemo } from 'agent-orchestrator/testing';
+import { appendFeed, emptyFeed, feedEnd, freshMemo } from 'agent-orchestrator/testing';
 import { credentialKeptNow } from 'agent-orchestrator/testing';
 import { ambient } from './ambient.ts';
 import { skippedRead } from '../src/watch/channel.ts';
@@ -44,13 +44,13 @@ let stores = 0;
 function storeOf() {
   const root = path.join(SCRATCH, `store-${++stores}`);
   fs.mkdirSync(root);
-  const memo = freshFeedMemo();
+  const memo = freshMemo();
   const pass = (runs: Record<string, FeedWords>) =>
     Effect.runPromise(
       emitFeed(new Map(Object.entries(runs)), { memo }).pipe(Effect.provide(Layer.merge(Logger.layer([]), StoreRoot.layer(root)))),
     );
-  const size = () => feedCursorText(feedSize(root));
-  const linesAfter = (from: string) => feedSize(root) - Number(from.slice(1));
+  const size = () => feedCursorText(feedEnd(root));
+  const linesAfter = (from: string) => feedEnd(root) - Number(from.slice(1));
   return { root, pass, size, linesAfter };
 }
 
@@ -317,7 +317,7 @@ test("a cursor file past the feed's end starts from now, with one notice that li
   await store.pass({ 'r-1': stepAt('running') });
   await apiOver(t, store.root);
   const file = path.join(store.root, 'cursor');
-  fs.writeFileSync(file, `${feedCursorText(feedSize(store.root) + 1000)}\n`);
+  fs.writeFileSync(file, `${feedCursorText(feedEnd(store.root) + 1000)}\n`);
   const c = await channel(t, store.root, ['--cursor-file', file]);
   await c.got((all) => all.some((n) => n.meta.notice === 'missed') || undefined);
   await followingFrom(c, store.size());
@@ -391,7 +391,7 @@ test('a cursor the replaced feed cannot be read from while the api was down ends
   await c.got((all) => all.some((n) => n.meta.notice === 'down') || undefined);
   emptyFeed(store.root);
   appendFeed(store.root, [daemonLine('2026-11-27T02:40:00.000Z')]);
-  assert.ok(feedSize(store.root) < Number(held.slice(1)), 'the replaced feed ends before the cursor the channel holds');
+  assert.ok(feedEnd(store.root) < Number(held.slice(1)), 'the replaced feed ends before the cursor the channel holds');
   api = await apiOver(t, store.root);
   await c.got((all) => all.some((n) => n.meta.notice === 'missed') || undefined);
   const up = await c.got((all) => all.find((n) => n.meta.notice === 'up'));

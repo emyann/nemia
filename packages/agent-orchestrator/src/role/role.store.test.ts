@@ -24,7 +24,7 @@ for (const [name, body] of walkedOn(ROLE_WALKS, () => ({ door: doorFrom(RoleDoor
 
 test('a binding written through the door is announced under one of the prefixes that wake the keeper, a role under none', async () => {
   const root = scratch('wf-role-announced-');
-  const spec = { roleRef: { kind: 'ClusterRole', name: 'view' }, subjects: [{ kind: 'User', name: 'ada' }] } as never;
+  const spec = { roleRef: { kind: 'ClusterRole', name: 'view' }, subjects: [{ kind: 'User', name: 'sam' }] } as never;
   const announced = await Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {

@@ -26,7 +26,7 @@ import { cardList } from '../src/object/card.verb.ts';
 import { runList } from '../src/run-list/run-list.verb.ts';
 import { readinessOf } from '../src/needs/readiness.verb.ts';
 import { diskOnce } from '../src/disk/disk.verb.ts';
-import { statusSnapshot } from '../src/run-status/status-cache.verb.ts';
+import { runStatusesHeld } from '../src/run-status/run-status.store.ts';
 import { runStatusesPassed } from '../src/run-status/run-status.verb.ts';
 import { howOf } from '../src/summary/how.verb.ts';
 import { plantCard } from '../testing.ts';
@@ -196,7 +196,7 @@ test(
           ),
         );
         yield* Effect.promise(() => until(t, () => passes >= 1 && clock.asked.includes(250), 'the first pass done', { bell: clock.bell }));
-        const recorded = new Map([...(yield* statusSnapshot()).entries].map(([id, entry]) => [id, entry.row.phase]));
+        const recorded = new Map([...(yield* runStatusesHeld()).entries()].map(([id, held]) => [id, held.record.status.phase]));
         const read = Effect.gen(function* () {
           yield* readinessOf();
           yield* diskOnce([], { said: new Set(), tallies: new Map() });

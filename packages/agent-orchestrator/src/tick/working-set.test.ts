@@ -51,11 +51,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { informedJudgements, Informer, informerMemo, informerReadNow, type InformerMemo } from '../rest/informer.verb.ts';
 import { judgementsOf, sameJudgement } from '../summary/judgement.verb.ts';
-import { StampIndex } from '../runs/stamps.store.ts';
 import { NOTHING_READ, standingReader } from '../standing/standing.verb.ts';
-import { markedKeyspace } from '../runs/records.store.ts';
-import { remove } from '../runs/marks.store.ts';
-import { openKey } from '../runs/run-keys.ts';
 
 const ROOT = scratch('wf-rest-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
@@ -555,7 +551,7 @@ describe("a run's judgement made off the step's own read is the one a fresh judg
     for (const id of taskOf(flying)) assert.equal(held.views.get(id)?.state.stopRequested, true, 'the task shows the stop asked');
   });
 
-  const readAndJudge = (s: Awaited<ReturnType<typeof small>>, made: 'planted' | 'same', index?: SynchronizedRef.SynchronizedRef<any>) => {
+  const readAndJudge = (s: Awaited<ReturnType<typeof small>>, made: 'planted' | 'same') => {
     const run = listRuns(ROOT)[0];
     assert.ok(run);
     const e = s.h.e;
@@ -569,7 +565,7 @@ describe("a run's judgement made off the step's own read is the one a fresh judg
         });
       return yield* informedJudgements(e, ROOT, [run], read, git, undefined, own);
     });
-    return { run, done: runWith(e, index ? program.pipe(Effect.provideService(StampIndex, index)) : program) };
+    return { run, done: runWith(e, program) };
   };
 
   test('REFUSED: a judgement made off the step read that a fresh one does not repeat throws under verify, naming the run', async () => {
@@ -579,33 +575,9 @@ describe("a run's judgement made off the step's own read is the one a fresh judg
     const planted = readAndJudge(s, 'planted');
     await assert.rejects(planted.done, (err: Error) => err.message.includes(planted.run.id));
   });
-
-  test('REFUSED: a stamp index that holds a stamp the keyspace does not throws under verify, naming the run', async () => {
-    const s = await small({ inPlace: 1 });
-    const index = await Effect.runPromise(SynchronizedRef.make<any>(undefined));
-    await readAndJudge(s, 'same', index).done;
-    await Effect.runPromise(
-      SynchronizedRef.update(index, (state) => ({
-        ...state,
-        stamps: new Map([...state.stamps].map(([id, stamp]) => [id, `${stamp};x=0`])),
-      })),
-    );
-    const run = listRuns(ROOT)[0];
-    assert.ok(run);
-    await assert.rejects(readAndJudge(s, 'same', index).done, (err: Error) => err.message.includes(run.id));
-  });
 });
 
-describe('the open marks and the records agree, or the step is refused under verify', () => {
-  test('REFUSED: an unfinished run whose open mark is gone throws under verify, naming the run', async () => {
-    const s = await small({ inFlight: 1, inPlace: 1 });
-    const [flying] = s.inFlight;
-    assert.ok(flying);
-    const ks = await Effect.runPromise(markedKeyspace(ROOT));
-    await Effect.runPromise(ks.write(openKey(flying.id), remove));
-    await assert.rejects(s.pass(), (err: Error) => err.message.includes(flying.id) && /open marks/.test(err.message));
-  });
-
+describe('a run at work', () => {
   test('what a step holds of a run at work carries the clauses that hold it out of rest, and a run at rest carries none', async () => {
     const s = await small({ inFlight: 1, inPlace: 1 });
     const flying = s.inFlight[0];

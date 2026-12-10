@@ -37,8 +37,8 @@ function personToken(store: string) {
 }
 
 /**
- * The feed as the api reads it back: `GET /api/feed/wait?from=0` of an api served over the store, ticking nothing, the read `nemia watch
- * --once 0` asks, under a token of the person's. The web imports nothing of the packages, so the store is asked as the board asks it.
+ * The feed as the api reads it back: `GET /api/feed/wait?from=f0` of an api served over the store, ticking nothing, the read `nemia watch
+ * --once f0` asks, under a token of the person's. The web imports nothing of the packages, so the store is asked as the board asks it.
  * Answers each line's run, step (`—` for a run's own line) and word, and the cursor.
  */
 async function apiFeed(t: TestContext, store: string) {
@@ -62,14 +62,14 @@ async function apiFeed(t: TestContext, store: string) {
     child.stderr.on('data', look);
     void ended.then(() => reject(new Error(`the api ended before it listened:\n${printed}`)));
   });
-  const answer = await fetch(`${url}/api/feed/wait?from=0&for=1s`, { headers: { authorization: `Bearer ${personToken(store)}` } });
+  const answer = await fetch(`${url}/api/feed/wait?from=f0&for=1s`, { headers: { authorization: `Bearer ${personToken(store)}` } });
   assert.equal(answer.status, 200, `the api answers the feed's wait: ${await answer.clone().text()}`);
   const body = (await answer.json()) as {
     lines: { metadata: { labels: { run: string; step?: string } }; message: string }[];
     cursor: string;
   };
   const said = body.lines.map(({ metadata: { labels }, message }) => `${labels.run}  ${labels.step ?? '—'}  ${message}`);
-  return { said, cursor: Number(body.cursor) };
+  return { said, cursor: body.cursor };
 }
 
 test('fed appends a line the package reads back, with a step and without', async (t) => {
@@ -82,14 +82,15 @@ test('fed appends a line the package reads back, with a step and without', async
   fed('r-1', 'implement', 'blocked');
   fed('r-1', 'awaiting approval');
   vi.useRealTimers();
-  const { said, cursor } = await apiFeed(t, dir);
-  assert.equal(cursor, fs.statSync(file).size, 'every line is whole');
-  assert.deepEqual(said, ['r-0  —  running', 'r-1  implement  blocked', 'r-1  —  awaiting approval']);
   const lines = fs
     .readFileSync(file, 'utf8')
     .trimEnd()
     .split('\n')
     .map((l) => JSON.parse(l) as Line);
+  const { said, cursor } = await apiFeed(t, dir);
+  assert.equal(cursor, 'f3', 'every line is a row of the feed table, and the cursor is the last of them');
+  assert.ok(!fs.existsSync(file), 'the api took the file into its table and removed it');
+  assert.deepEqual(said, ['r-0  —  running', 'r-1  implement  blocked', 'r-1  —  awaiting approval']);
   assert.equal(lines[0].at, before.at, 'what was there is kept');
   for (const { at } of lines.slice(1)) assert.equal(at, new Date(now).toISOString(), 'written now, as an ISO time');
   assert.ok(!('step' in lines[2]), "a run's line carries no step key at all");

@@ -34,10 +34,11 @@ const URL = '/api/readiness/sign-ins/claude';
 /** What the app printed while a test ran, stream by stream. */
 const printed: string[] = [];
 
+const writes: Array<ReturnType<typeof vi.spyOn>> = [];
 beforeEach(() => {
   printed.length = 0;
-  for (const stream of [process.stdout, process.stderr])
-    vi.spyOn(stream, 'write').mockImplementation(((chunk: unknown) => (printed.push(String(chunk)), true)) as never);
+  writes.length = 0;
+  writes.push(vi.spyOn(process.stdout, 'write'), vi.spyOn(process.stderr, 'write'));
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -52,6 +53,7 @@ const sent = async (method: string, url: string, bearer: string, body?: unknown)
 };
 
 /** Every file under `dir`, read whole. */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- recursive: inference cannot give its own type
 const filesUnder = (dir: string): string[] =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const file = path.join(dir, e.name);
@@ -79,6 +81,7 @@ test('an admin signs in, the pasted code is nowhere afterwards, and a pasted cre
   seen.push((await sent('GET', '/api/feed', PERSON_TOKEN)).text);
   assert.equal(standIn().accountCodes.count, 1);
 
+  for (const spy of writes) for (const call of spy.mock.calls) printed.push(String(call[0]));
   const everywhere = [...seen, ...filesUnder(root), ...printed].join('\n');
   assert.ok(!everywhere.includes(PLANTED), 'the pasted code is in a response, a record, the feed, an audit event or a log line');
   assert.ok(

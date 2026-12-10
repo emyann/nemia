@@ -487,7 +487,8 @@ export type EngineShape = {
    * harness with no account sign-in, `held` where one waits, and `not-started` where the harness gave no address.
    */
   readonly harnessSignIn: (harness: string) => Effect.Effect<HarnessSignInState, HarnessSignInRefused>;
-  /** The state of `harness`'s last account sign-in, from memory, spawning nothing: `none` where none was asked. Refused as `harnessSignIn` is. */
+  /** The state of `harness`'s last account sign-in, from memory, spawning nothing: `none` where none was asked. Refused as
+  /** `harnessSignIn` is. */
   readonly harnessSignInState: (harness: string) => Effect.Effect<HarnessSignInState, HarnessSignInRefused>;
   /**
    * The one-time code the person pasted back for `harness`'s waiting sign-in, handed on; the answer is the state it ends in, `connected`

@@ -23,7 +23,8 @@ import {
 import { declarationOf, type HarnessConfig } from './options.ts';
 import { signInMove, type SignInEvent, type SignInWord } from './sign-in-machine.ts';
 
-/** Why an account sign-in is refused: another waits (`held`), none waits to take a code (`none-waiting`), the harness has no account sign-in, or the ask or the paste is refused. */
+/** Why an account sign-in is refused: another waits (`held`), none waits to take a code (`none-waiting`), the harness has no
+ * account sign-in, or the ask or the paste is refused. */
 const REFUSALS = [
   'held',
   'none-waiting',
@@ -127,6 +128,21 @@ export const codeRefusal = (name: string, reason: ClaudeLoginCodeRefusal) =>
 const withoutSecrets = (text: string, secrets: readonly string[]) =>
   secrets.filter(Boolean).reduce((t, s) => t.split(s).join('<the pasted code>'), text);
 
+/** How a waiting sign-in of `name` ends, said once: a session already let go is ignored. */
+const settledBy =
+  (sessions: Map<string, ClaudeLoginSession>, signIns: ReturnType<typeof wordsHeld>) =>
+  (
+    name: string,
+    session: ClaudeLoginSession,
+    event: Extract<SignInEvent, 'connected' | 'failed' | 'expired'>,
+    said: Omit<HarnessSignInState, 'state'> = {},
+  ) => {
+    if (sessions.get(name) !== session) return;
+    sessions.delete(name);
+    session.end();
+    signIns.move(name, event, said);
+  };
+
 /**
  * The four verbs over the harnesses this engine has, each waiting sign-in held here by the harness's name. Each is refused, with nothing
  * spawned, for a harness with no account sign-in (`takesAccountSignIn`). The Claude Code the session runs is found at each ask
@@ -151,17 +167,7 @@ export const harnessSignInVerbsOf = (
   const withinMs = seams.withinMs ?? SIGN_IN_MS;
   const takers = () => Object.keys(harnesses).filter((name) => takesAccountSignIn(harnesses, name));
   const refusedFor = (name: string) => (takesAccountSignIn(harnesses, name) ? undefined : noAccountSignIn(name, takers()));
-  const settle = (
-    name: string,
-    session: ClaudeLoginSession,
-    event: Extract<SignInEvent, 'connected' | 'failed' | 'expired'>,
-    said = {},
-  ) => {
-    if (sessions.get(name) !== session) return;
-    sessions.delete(name);
-    session.end();
-    signIns.move(name, event, said);
-  };
+  const settle = settledBy(sessions, signIns);
 
   const harnessSignIn = Effect.fnUntraced(function* (name: string) {
     const refused = refusedFor(name);

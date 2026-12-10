@@ -11,7 +11,8 @@
  * and `mcpReads` counts the reads asked, which is how a test proves a pass read a record's states once rather than once per task.
  *
  * It keeps `file`, `view`, `list`, `stop`, `logs`, `feed`, `output`, `say`, `interrupt`, `answer`, `transcript`, `forget`, `kept`,
- * `mcpState`, the four sign-in verbs (`signIns`, `signOuts`, `callbacks` and `settleSignIn` read and move them), the four account sign-in verbs (`accountSignIns`, `accountCodes`) and `io`, each
+ * `mcpState`, the four sign-in verbs (`signIns`, `signOuts`, `callbacks` and `settleSignIn` read and move them), the four account
+ * sign-in verbs (`accountSignIns`, `accountCodes`) and `io`, each
  * answering what the real engine answers over a harness that costs nothing: `test/engine-walks.ts` holds the walks both run, and `APART`
  * there what this one cannot say. Every other verb dies naming itself. Reached from another package through `agent-runtime/testing`
  * alone, and by no file of a `src`.

@@ -6,7 +6,8 @@
  * Read off the Claude Code the SDK 0.3.337 bundles (2.1.337): its manual code input is cut at the first `#`, the code before it and the
  * state after it, an empty state where there is no `#`. A long-lived credential (a token of `claude setup-token` or an API key, each
  * starting `sk-ant-`) is never a one-time code: it is refused, and never handed on, so a person who pastes one is told to revoke it.
- * The caller takes the space around the paste off before it asks (the verifier reads no `trim`); a space or line break left inside is refused.
+ * The caller takes the space around the paste off before it asks (the verifier reads no `trim`); a space or line break left
+ * inside is refused.
  * A refusal carries no text of what was pasted; its words are the caller's.
  *
  * The types (`ClaudeLoginCode`, `ClaudeLoginCodeRefusal`) are this contract's, which the code takes and hands on.

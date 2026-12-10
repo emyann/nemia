@@ -57,7 +57,7 @@ import {
   sessionsSliceOf,
   type MemoryFit,
 } from '../service/index.ts';
-import { claudeTokenStatus, tokenAgeWords, tokenWarningLine, TOKEN_MAKER, TOKEN_NAME, TOKEN_RENEWAL } from '../sign-in/sign-in.store.ts';
+import { claudeTokenStatus, tokenAgeWords, tokenWarningLine, TOKEN_MAKER, TOKEN_NAME } from '../sign-in/sign-in.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { lastInstallsOf, type LastInstall } from './fix.verb.ts';

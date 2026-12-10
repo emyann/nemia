@@ -12,7 +12,7 @@ import path from 'node:path';
 import { wfRoot } from '../config/config.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { DEFAULT_HARNESS, DEFAULT_SIGN_IN } from 'agent-runtime/vocabulary';
-import type { KeptTokenOrigin, KeptTokenOriginOf } from '../../contracts/kept-token.contract.ts';
+import type { KeptTokenOriginOf } from '../../contracts/kept-token.contract.ts';
 
 export type { KeptTokenOrigin } from '../../contracts/kept-token.contract.ts';
 
@@ -132,7 +132,8 @@ export function tokenAgeWords(status: ClaudeTokenStatus) {
     : `set ${day}, ${-left} day${left === -1 ? '' : 's'} past its year`;
 }
 
-/** The way to a new sign-in: the Setup page's Sign in with Claude, or, where the server cannot sign in so, a token made, kept, and the daemon started again to load it. */
+/** The way to a new sign-in: the Setup page's Sign in with Claude, or, where the server cannot sign in so, a token made, kept,
+ * and the daemon started again to load it. */
 export const TOKEN_RENEWAL = `sign in with Claude on the Setup page, or ${TOKEN_MAKER} on a machine with a browser, then nemia ${TOKEN_NAME} set, then nemia service restart`;
 
 /**
@@ -214,7 +215,7 @@ const keptTokenOf = (home: string) => {
  * @param env The daemon's environment.
  * @param home The store's root.
  */
-export const tokenOriginOf = (env: Record<string, string | undefined>, home: string): KeptTokenOrigin =>
+export const tokenOriginOf = (env: Record<string, string | undefined>, home: string) =>
   keptTokenOriginOf(env[TOKEN_VARIABLE], keptTokenOf(home));
 
 /**

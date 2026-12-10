@@ -6,7 +6,7 @@ import { callbackRefused, McpSignInRefused, signInKeyOf, type McpSignInStarted, 
 import { mcpStateRefusal } from './options.ts';
 import { SIGN_OUT_ENDS, signInMove } from './sign-in-machine.ts';
 import { claudeLoginCodeOf } from '../harness/claude/login.ts';
-import { codeRefusal, HarnessSignInRefused, noAccountSignIn, noneWaiting, startHeld, type HarnessSignInState } from './harness-sign-in.ts';
+import { codeRefusal, noAccountSignIn, noneWaiting, startHeld, type HarnessSignInState } from './harness-sign-in.ts';
 
 /**
  * The four sign-in verbs over a stand-in's memory, and the road each takes: by the browser where the server names a callback port,

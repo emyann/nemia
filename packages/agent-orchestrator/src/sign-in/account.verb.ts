@@ -21,7 +21,8 @@ import { dropKeptToken, tokenOriginOf, TOKEN_NAME, TOKEN_VARIABLE } from './sign
 /** The engine's state of \`harness\`'s sign-in as the api serves it: named by its harness. */
 const served = (harness: string) => (state: HarnessSignInState) => ({ harness, ...state });
 
-/** A refusal of the engine's, in a refusal's kind: a sign-in that waits, or a code with none waiting, is a `Conflict`; no account sign-in, `Missing`; any other `Invalid`. */
+/** A refusal of the engine's, in a refusal's kind: a sign-in that waits, or a code with none waiting, is a `Conflict`; no account
+ * sign-in, `Missing`; any other `Invalid`. */
 const kindOf = (e: { readonly message: string; readonly reason: string }) =>
   e.reason === 'held' || e.reason === 'none-waiting'
     ? new Conflict({ message: e.message })

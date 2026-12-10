@@ -117,7 +117,8 @@ const harnessRemoveCommand = (harness: string, needs: HarnessNeeds) =>
  * Each harness of `declarations` that declares needs, as two needs: `<harness>`, its install — its program found, fixed by its install
  * (the first fix, a `puts`) or taken away by its removal (the second, `kind: removes`), each with its mark (`harnessInstallCommand`,
  * `harnessRemoveCommand`) — and `<harness>-sign-in`, its sign-in, fixed by
- * the fixes its adapter declares in order, one a person types (`typed`) of kind `typed`, and one the engine signs in from a page (`account`) of kind `signs-in`. Where `token` names the harness, the fix that
+ * the fixes its adapter declares in order, one a person types (`typed`) of kind `typed`, and one the engine signs in from a page
+ * (`account`) of kind `signs-in`. Where `token` names the harness, the fix that
  * makes its token is offered with the command that keeps it after it (`<maker> && <keep>`). A harness that declares none (a command, a
  * remote agent) gives none.
  * @param declarations Each harness's declaration, by its name.

@@ -2,7 +2,8 @@
  * Claude Code's own account sign-in, driven through the Agent SDK: the harness half of a "Sign in with Claude" a person makes from a page.
  *
  * The SDK's `query()` object has three methods `sdk.d.ts` does not declare, read off `sdk.mjs` 0.3.337 (`docs/harness.md`, *An account
- * sign-in through the SDK*): `claudeAuthenticate(loginWithClaudeAi)`, which answers the two addresses of the sign-in, `claudeOAuthCallback(code,
+ * sign-in through the SDK*): `claudeAuthenticate(loginWithClaudeAi)`, which answers the two addresses of the sign-in,
+ * `claudeOAuthCallback(code,
  * state)`, which hands Claude Code the one-time code claude.ai shows after the person approves, and `claudeOAuthWaitForCompletion()`, which
  * answers once Claude Code has stored the sign-in. They are typed here, in one place, and each fails by name where an SDK has dropped it
  * (`test/claude-login-sdk.test.ts` holds them against the installed SDK).
@@ -75,7 +76,7 @@ export const LOGIN_METHODS = [
  * @param sdk The `query()` object, as the SDK gives it.
  * @param name The method wanted.
  */
-export const loginMethodOf = <K extends (typeof LOGIN_METHODS)[number]>(sdk: ClaudeLoginSdk, name: K): NonNullable<ClaudeLoginSdk[K]> => {
+export const loginMethodOf = <K extends (typeof LOGIN_METHODS)[number]>(sdk: ClaudeLoginSdk, name: K) => {
   const method = sdk[name];
   if (typeof method !== 'function') {
     throw new Error(

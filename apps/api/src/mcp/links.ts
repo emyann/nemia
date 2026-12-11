@@ -107,7 +107,7 @@ const filePartNote = (size: number, from: number, to: number, next: string | und
   const held = `This file is ${size} characters, too long to send at once (this port sends ${ANSWER_BOUND}, note and part together): this part holds characters ${from} to ${to} of them.`;
   if (next === undefined) return `${held} This is the last part.`;
   const more = ` Read the next part with resources/read of the URI on the last line, or GET ${path} with your token for the whole.`;
-  return `${`${held}${more}`.slice(0, PART_NOTE_ROOM)}\n${next}`;
+  return `${`${held}${more}`.slice(0, Math.max(0, PART_NOTE_ROOM - next.length - 1))}\n${next}`;
 };
 
 /**

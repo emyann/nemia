@@ -753,12 +753,28 @@ test('a file of about 100,000 characters read through resources/read comes in pa
     const [note, slice] = read.contents as Part[];
     assert.equal(read.contents.length, 2, 'a note, then the slice');
     assert.equal(note?.mimeType, 'text/plain');
-    assert.ok((note?.text?.length ?? 0) + (slice?.text?.length ?? 0) <= 40_000, 'a part stays within the bound');
+    assert.ok((note?.text?.length ?? 0) + (slice?.text?.length ?? 0) <= ANSWER_BOUND, 'a part stays within the bound');
     slices.push(slice?.text ?? '');
     at = nextUriOf(note?.text ?? '');
   }
   assert.ok(reads >= 3);
   assert.equal(slices.join(''), body);
+  await client.close();
+});
+
+test('a part of a file with a very long path still stays within the bound', async () => {
+  const { uri } = plantFile('r-port-longpath', `${'長'.repeat(40)}.md`, longText('path'));
+  const client = await connected(app);
+  let at: string | undefined = uri;
+  let reads = 0;
+  while (at !== undefined) {
+    reads += 1;
+    assert.ok(reads < 10, 'the parts end');
+    const [note, slice] = (await client.readResource({ uri: at })).contents as Part[];
+    assert.ok((note?.text?.length ?? 0) + (slice?.text?.length ?? 0) <= ANSWER_BOUND, 'a part stays within the bound');
+    at = nextUriOf(note?.text ?? '');
+  }
+  assert.ok(reads >= 3);
   await client.close();
 });
 
@@ -793,6 +809,7 @@ test('a file that changes between parts is refused with the words to read it aga
   );
   assert.equal(err.code, -32602);
   assert.ok(err.message?.includes(uri), 'naming the URI to read from the start');
+  assert.equal(err.message?.includes(`${ANSWER_PART_KEY}=`), false, 'with no answerPart in it');
   const again = await client.readResource({ uri });
   assert.notEqual(nextUriOf((again.contents[0] as Part).text ?? ''), next, 'a new first part names a new next');
   await client.close();
@@ -811,6 +828,7 @@ test('an answerPart that names no part of the file is refused, naming the URI to
     );
     assert.equal(err.code, -32602);
     assert.ok(err.message?.includes(uri), 'naming the URI to read from the start');
+    assert.equal(err.message?.includes(`${ANSWER_PART_KEY}=`), false, 'with no answerPart in it');
   }
   await client.close();
 });

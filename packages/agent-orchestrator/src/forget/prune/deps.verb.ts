@@ -1,9 +1,9 @@
 /**
  * The daemon's retention of installed dependencies: a run at rest — finished, failed, cancelled, waiting on a person or at a gate, or
- * finished and out of the working set — keeps its worktrees but not the `node_modules` an install made in them, once it has rested an
- * hour at one stamp (`depsIdle`, one sweep `clearIdleDeps`, which `free` runs beside `freeOnce`). The checkout stays whole, and so
- * does all a person reads to decide the run; the next filing in a worktree installs its dependencies again (`keepWorktreeInstalled`),
- * from the checkout's hardlinks or from npm's cache.
+ * finished and out of the pass, its row open or closed — keeps its worktrees but not the `node_modules` an install made in them, once it
+ * has rested an hour at one stamp (`depsIdle`, one sweep `clearIdleDeps`, which `free` runs beside `freeOnce`). The checkout stays whole,
+ * and so does all a person reads to decide the run; the next filing in a worktree installs its dependencies again
+ * (`keepWorktreeInstalled`), from the checkout's hardlinks or from npm's cache.
  * A verb: it reads the runs a pass answered, the store's worktrees and this user's processes on every sweep; the clocks it keeps
  * (`FreeMemory.resting`) are lost at a restart, which only delays a clear.
  */
@@ -56,8 +56,9 @@ function installedOf(home: string, id: string) {
 
 /**
  * The runs one sweep asks about, among what the latest pass answered (`answers`) and the run folders of the store `home`: each
- * repository run, not pruned, with a `node_modules` in a worktree, the pass's at rest as it found them and those out of the working set
- * (a closed row, `runs.opened()`) at rest; those out of it (`closed`); and every run's stamp now (`runs.stamps()`).
+ * repository run, not pruned, with a `node_modules` in a worktree, the pass's at rest as it found them and those out of the pass that are
+ * finished (`runs.finished()`) or whose row is closed (`runs.opened()`) at rest; those out of it (`resting`); and every run's stamp now
+ * (`runs.stamps()`).
  * @param home The store's root folder.
  * @param answers What the working set holds of each run.
  */
@@ -76,13 +77,14 @@ const candidatesOf = Effect.fnUntraced(function* (home: string, answers: readonl
   });
   const stamps = answered.length + outside.length > 0 ? yield* door.stamps() : new Map<string, string>();
   const opened = new Set(outside.length > 0 ? yield* door.opened() : []);
-  const closed: { id: string; atRest: boolean; installed: string[] }[] = [];
+  const finished = new Set(outside.length > 0 ? yield* door.finished() : []);
+  const resting: { id: string; atRest: boolean; installed: string[] }[] = [];
   for (const c of outside) {
-    if (opened.has(c.id) || !stamps.has(c.id)) continue;
+    if ((opened.has(c.id) && !finished.has(c.id)) || !stamps.has(c.id)) continue;
     const run = yield* door.find(RunId.read(c.id));
-    if (run !== undefined && isRepositoryRun(run) && !run.pruned) closed.push({ ...c, atRest: true });
+    if (run !== undefined && isRepositoryRun(run) && !run.pruned) resting.push({ ...c, atRest: true });
   }
-  return { candidates: [...answered, ...closed], closed, stamps };
+  return { candidates: [...answered, ...resting], resting, stamps };
 });
 
 /**
@@ -90,8 +92,9 @@ const candidatesOf = Effect.fnUntraced(function* (home: string, answers: readonl
  * clearing left to remove is removed (`emptyClearing`). Then nothing more, where the store keeps its worktrees (`keepsWorktrees`). Else:
  *
  * - the candidates are the repository runs, not pruned, with a `node_modules` in a worktree under `worktrees/<id>/`: those the pass
- *   answered, at rest as it found them, and those it did not whose row is closed (`runs.opened()`), at rest: a finished run leaves the
- *   working set once its worktrees are settled, a failed one at once, and a row opens again when a try writes it;
+ *   answered, at rest as it found them, and those it did not that are finished (`runs.finished()`) or whose row is closed
+ *   (`runs.opened()`), at rest: a finished run leaves the working set once its worktrees are settled, which one that succeeded and kept
+ *   its worktree never is, a failed one at once, and a row opens again when a try writes it;
  * - each is asked `depsIdle`, with the stamp it has now (`runs.stamps()`) and the clock kept of it, and the clock it answers is kept;
  * - of those due, a run with a process of its own, or one working in any of its worktrees, keeps its dependencies this sweep;
  * - up to `DEPS_A_SWEEP` of the rest have each `node_modules` cleared (`clearDeps`), said once (`depsClearedLine`).
@@ -117,7 +120,7 @@ export const clearIdleDeps = Effect.fn('clearIdleDeps')(function* (
     return [] as string[];
   }
   const door = (yield* RunDoor).runs;
-  const { candidates, closed, stamps } = yield* candidatesOf(home, answers);
+  const { candidates, resting, stamps } = yield* candidatesOf(home, answers);
   const standing = new Set(candidates.map((c) => c.id));
   for (const id of memory.resting.keys()) if (!standing.has(id)) memory.resting.delete(id);
   if (candidates.length === 0) return [] as string[];
@@ -164,7 +167,7 @@ export const clearIdleDeps = Effect.fn('clearIdleDeps')(function* (
   }
   yield* Effect.annotateCurrentSpan({
     candidates: candidates.length,
-    closed: closed.length,
+    resting: resting.length,
     due: due.length,
     held: due.length - free.length,
     cleared: cleared.length,

@@ -1,16 +1,17 @@
 /**
- * The Run door's reads that ask the `runs` table's columns alone: a run's stamp, every run's stamp, the runs open and every run there is.
+ * The Run door's reads that ask the `runs` table's columns alone: a run's stamp, every run's stamp, the runs open, the runs finished and
+ * every run there is.
  */
 import { Effect } from 'effect';
 import type { RunDoorShape } from './runs.store.ts';
 import type { Held } from './marks.store.ts';
 
 /**
- * The Run door's reads of the run rows' stamps, which are open and which there are, from the keyspace read `held`.
+ * The Run door's reads of the run rows' stamps, which are open, which are finished and which there are, from the keyspace read `held`.
  * @param held The keyspace a read reads, or none.
  */
 export function runListsOf(held: Held) {
-  const lists: Pick<RunDoorShape['runs'], 'stamp' | 'stamps' | 'opened' | 'ids'> = {
+  const lists: Pick<RunDoorShape['runs'], 'stamp' | 'stamps' | 'opened' | 'finished' | 'ids'> = {
     stamp: (id) =>
       Effect.flatMap(held, (ks) =>
         ks === undefined
@@ -34,6 +35,14 @@ export function runListsOf(held: Held) {
         ks === undefined
           ? Effect.succeed([] as string[])
           : Effect.map(ks.rows.all<{ readonly name: string }>('SELECT name FROM runs WHERE open = 1 ORDER BY name'), (rows) =>
+              rows.map((row) => row.name),
+            ),
+      ),
+    finished: () =>
+      Effect.flatMap(held, (ks) =>
+        ks === undefined
+          ? Effect.succeed([] as string[])
+          : Effect.map(ks.rows.all<{ readonly name: string }>("SELECT name FROM runs WHERE state = 'finished' ORDER BY name"), (rows) =>
               rows.map((row) => row.name),
             ),
       ),

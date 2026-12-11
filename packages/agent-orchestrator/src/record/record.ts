@@ -748,6 +748,11 @@ export type RunStore = {
      */
     readonly opened: () => string[];
     /**
+     * The id of every run whose observed status, as the run controller last wrote it, says it is finished, sorted, its row open or
+     * closed: a finished run whose worktrees are kept keeps its row open, and is no less at rest for it.
+     */
+    readonly finished: () => string[];
+    /**
      * Closes the run's row, only while its stamp is `stamp` (the one `stamps` or `stamp` read): true where it is closed, false where a
      * write moved the stamp since and the row stands open.
      */

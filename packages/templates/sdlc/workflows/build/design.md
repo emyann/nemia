@@ -16,9 +16,8 @@ its cost: each part is where it lives (a layer, a package or a door, the boundar
 says what it needs of the others, and is ordered only where one needs another, so parts with no need of each other are built at the
 same time. When the work is several parts that are each to be designed, approved and landed on their own — a seam of logic, where a
 part cannot be built until another has landed and been used — sign off `handsOver: cut` with `parts`, and leave the fields of the spec
-empty: the person approves the cut at your gate, and each part becomes a run of this workflow, with a spec, an approval and a landing of
-its own. A part has a `name` (a lowercase word), a `title` that opens with its area, a `brief` that says what its own run is asked and why, and
-`after`, the names of the parts it needs, each listed before it, so a part with no need of another starts at once. Otherwise sign off
+empty: the person approves the cut at your gate, and each part is then designed, approved and landed on its own. A part has a `name`
+(a lowercase word), a `title` that opens with its area, a `brief` that says what the part asks and why, and `after`, the names of the parts it needs, each listed before it, so a part with no need of another starts at once. Otherwise sign off
 `handsOver: spec` with `parts` empty, and the spec in its fields. Never cut to stay under a budget. When the whole costs more than one run
 of this workflow usually does, say so, and size each step's budget to it; on a cut, `budgets` is empty, since each part's run proposes
 its own.

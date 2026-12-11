@@ -28,8 +28,18 @@ export function takes(form: Pick<KeyForm, 'keys' | 'remote'>, field: Pick<KeyFie
 /**
  * Whether a node of this kind takes a key: `kind` itself, which every kind takes, and each key the kind takes (`NODE_KIND_KEYS`), so a
  * `workflow` node is offered `workflow`, `brief` and `forEach` and none of a session's keys.
- * @param kind What the node is.
+ * @param kind What the node is, or null where it is not yet said.
  * @param key The key asked about.
+ */
+export const offeredBy = (kind: NodeKind | null, key: string) =>
+  kind === null || key === 'kind' || (NODE_KIND_KEYS[kind] as readonly string[]).includes(key);
+
+/**
+ * Whether the form shows a key for a node: its harness takes it and its kind does.
+ * @param form The form's keys and whether its harness is remote.
+ * @param field The key asked about.
+ * @param harness The harness the node runs on.
+ * @param kind What the node is, or null where it is not yet said.
  */
 export const offeredAs = (
   form: Pick<KeyForm, 'keys' | 'remote'>,
@@ -37,9 +47,6 @@ export const offeredAs = (
   harness: string,
   kind: NodeKind | null,
 ) => takes(form, field, harness) && offeredBy(kind, field.key);
-
-export const offeredBy = (kind: NodeKind | null, key: string) =>
-  kind === null || key === 'kind' || (NODE_KIND_KEYS[kind] as readonly string[]).includes(key);
 
 /**
  * Whether `harness` names a remote A2A agent, on which the package refuses `key` (`KeyForm.remote`).

@@ -470,10 +470,7 @@ describe('a former key — `disallow:`, `allow:`, a codex `permissionMode:`, `ca
       path.join(AGENTS, 'former.md'),
       '---\ndescription: Writes under the old names.\ndisallow: SendMessage\nallow: Edit(**)\n---\nDo it.\n',
     );
-    fs.writeFileSync(
-      path.join(AGENTS, 'former-broken.md'),
-      '---\ndisallow: SendMessage\nallow: Edit(**)\ncheck: npm test\n---\nDo it.\n',
-    );
+    fs.writeFileSync(path.join(AGENTS, 'former-broken.md'), '---\ndisallow: SendMessage\nallow: Edit(**)\ncheck: npm test\n---\nDo it.\n');
     try {
       const agents = await listed();
       const former = agents.find((a) => a.name === 'former')!;
@@ -524,10 +521,7 @@ describe('a former key — `disallow:`, `allow:`, a codex `permissionMode:`, `ca
       path.join(AGENTS, 'fenced-broken.md'),
       '---\nharness: codex\npermissionMode: read-only\ncheck: npm test\n---\nReview it.\n',
     );
-    fs.writeFileSync(
-      path.join(AGENTS, 'moded-broken.md'),
-      '---\nharness: claude\npermissionMode: dontAsk\ncheck: npm test\n---\nDo it.\n',
-    );
+    fs.writeFileSync(path.join(AGENTS, 'moded-broken.md'), '---\nharness: claude\npermissionMode: dontAsk\ncheck: npm test\n---\nDo it.\n');
     try {
       const agents = await listed();
       const fenced = agents.find((a) => a.name === 'fenced')!;

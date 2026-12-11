@@ -683,7 +683,7 @@ export function renderStep(step: StepDraft) {
     const mapped = mapPairOf(step, key);
     if (mapped !== undefined) return mapped;
     const value = writtenValue(step.name, key, key === 'agent' ? (provenance?.name ?? step.agent) : ownValue(step, key));
-    if (provenance && key !== 'agent' && !provenance.keys.includes(key) && value === provenance.given?.[key])
+    if (provenance && key !== 'agent' && key !== 'kind' && !provenance.keys.includes(key) && value === provenance.given?.[key])
       return [] satisfies FrontmatterPair[];
     return (value === undefined ? [] : [[key, value]]) satisfies FrontmatterPair[];
   });

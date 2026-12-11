@@ -11,8 +11,9 @@
  *
  * What a taken step reads off the folder (its prose, agent, output, gate, checks, budget, model and tools), and that a step not taken is
  * the
- * one the run froze, and that a condition's routes stay as the run froze them (a map: the verifier does not read its keys), are not laws here:
- * the verifier does not read a value built with a spread of a step, whose keys it does not know. `test/revisions.test.ts` holds them.
+ * one the run froze, and that a condition's routes stay as the run froze them (a map: the verifier does not read its keys), are not
+ * laws here: the verifier does not read a value built with a spread of a step, whose keys it does not know. `test/revisions.test.ts`
+ * holds them.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { StepSpec } from '../src/step/step.ts';
@@ -27,7 +28,7 @@ const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.
 const sameOptional = (a: readonly string[] | undefined, b: readonly string[] | undefined) =>
   a === undefined ? b === undefined : b !== undefined && sameList(a, b);
 
-/** The keys of a node that say what it is and name other nodes of its run, but its routes: the run's shape, which a revision never moves. */
+/** The keys that say what a node is and name other nodes of its run, but its routes: the run's shape, which a revision never moves. */
 const sameEdges = (a: StepSpec, b: StepSpec) =>
   a.kind === b.kind &&
   sameList(a.after, b.after) &&

@@ -14,12 +14,12 @@ import { CARD_LEAST, InboxCard, InboxList, LabelFilter, type CardSize } from './
 function Filtering({ children }: { children: ReactNode }) {
   const [pressed, setPressed] = useState<readonly string[]>([]);
   return (
-    <LabelFilter value={(key, value) => setPressed((before) => [...before, `${key}=${value}`])}>
+    <LabelFilter.Provider value={(key, value) => setPressed((before) => [...before, `${key}=${value}`])}>
       {children}
       <output hidden data-filtered>
         {pressed.join(' ')}
       </output>
-    </LabelFilter>
+    </LabelFilter.Provider>
   );
 }
 

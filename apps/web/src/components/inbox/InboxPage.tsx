@@ -139,7 +139,7 @@ export function InboxPage({ at, onSearch }: { at: InboxView; onSearch: (patch: P
           ))}
         </section>
       )}
-      <LabelFilter value={filterBy}>
+      <LabelFilter.Provider value={filterBy}>
         <section aria-label="Cards" className="flex flex-col gap-(--frame-gutter)">
           {page.entries.length > 0 && (
             <SectionHead
@@ -175,7 +175,7 @@ export function InboxPage({ at, onSearch }: { at: InboxView; onSearch: (patch: P
             />
           )}
         </section>
-      </LabelFilter>
+      </LabelFilter.Provider>
     </article>
   );
 }

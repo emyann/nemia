@@ -22,7 +22,7 @@ import {
 } from '../step/step.ts';
 import { MAP_KEYS, readFrontmatter, renderFrontmatter, type FrontmatterPair } from '../frontmatter/frontmatter.ts';
 import { routeOf, routesFrom, routeWritten, routesOf, routesWritten, routingOf } from '../route/index.ts';
-import { nodeKeysRefusal } from '../step/node-keys.ts';
+import { nodeKeysRefusal } from './node-keys.ts';
 import type { NodeKind } from 'objects';
 import { checkFailurePolicyOf, checkFailurePolicyWritten, checksOf, checksWritten, waitChecksOf } from '../check/index.ts';
 import { DEFAULT_HARNESS, declarationOf, fenceKeyOf, isRemoteHarness, remoteRefusal } from '../harness/harness.ts';

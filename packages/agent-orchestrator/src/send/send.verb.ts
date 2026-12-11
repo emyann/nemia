@@ -23,7 +23,7 @@ import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { firstPiece } from '../piece/piece.ts';
 import { answeredRoute } from '../route/routed/index.ts';
-import { conditionOf } from '../route/index.ts';
+import { conditionOf } from '../step/step.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { found } from '../tick/told.verb.ts';
 import type { Verdict } from '../check/index.ts';

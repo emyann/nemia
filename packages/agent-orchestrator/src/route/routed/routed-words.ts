@@ -7,10 +7,10 @@ import type { Verdict } from '../../check/index.ts';
 import type { Closeout } from '../../closeout/index.ts';
 import { tryOf, type CloseoutAsked, type Run, type StepStatus, type TaskPhase } from '../../record/record.ts';
 import { satisfiesAfter, stepMeaningOf } from '../../step-meaning/step-meaning.ts';
-import { routeWords, type RouteEval, type StepSpec } from '../../step/step.ts';
+import { conditionOf, routesTo, routeWords, type RouteEval, type StepSpec } from '../../step/step.ts';
 import { hasGate, standing, type SpendOf } from '../../status/status.ts';
 import { approvalOf } from '../../wait-point/wait-point.ts';
-import { conditionOf, nodeFate, routesTo, tableRoute } from '../route.ts';
+import { nodeFate, tableRoute } from '../route.ts';
 
 /**
  * Whether a condition's route is settled for the run: a node after it has been filed, or sent its card. Until then a table's copy on the

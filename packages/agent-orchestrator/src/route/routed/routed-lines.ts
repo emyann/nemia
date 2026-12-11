@@ -2,8 +2,7 @@
  * What `nemia get runs` and `nemia decide` say of a run's routing (`routedRows`): a node off the route `skipped (<condition>: <route>)`, a
  * workflow node `sent → <run>`, a condition never filed its route, and the line that routes it by hand. Pure.
  */
-import { routeWords, type StepSpec } from '../../step/step.ts';
-import { conditionOf } from '../route.ts';
+import { conditionOf, routeWords, type StepSpec } from '../../step/step.ts';
 import type { Closeout } from '../../closeout/index.ts';
 import type { Run, StepStatus } from '../../record/record.ts';
 import type { AssessRead } from '../../tick/assess.ts';

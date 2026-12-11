@@ -1,13 +1,12 @@
 /**
  * What load refuses of a workflow's routing (the design's §1): `routeRefusal`, which `validate` calls beside its loops' rules. Pure.
  */
-import type { StepSpec } from '../step/step.ts';
+import { conditionOf, type StepSpec } from '../step/step.ts';
 import { partFields } from '../parts/parts.ts';
 import { cardFields } from '../card-node/index.ts';
 import { downstreamOf } from '../workspace/workspace.ts';
 import { judgeRefusal, type JudgeFence } from './judge.ts';
 import { END } from './route-keys.ts';
-import { conditionOf } from './route.ts';
 
 /**
  * Why a workflow's routing cannot run, or `undefined` where it closes: a condition does not close, a table is not closed over

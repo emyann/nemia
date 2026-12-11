@@ -11,10 +11,9 @@
  * `**` and its slash cross none as well, so the root's `package.json` is in the list — and a trailing
  * `/` takes everything below.
  */
-import { type StepSpec } from '../step/step.ts';
+import { conditionOf, type StepSpec } from '../step/step.ts';
 import { terminalSteps } from '../workflow/index.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
-import { conditionOf } from '../route/index.ts';
 import type { Assessment } from '../tick/assess.ts';
 import type { BranchStood } from '../place/place.ts';
 import type { LessonState } from 'objects';

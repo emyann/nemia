@@ -1,5 +1,5 @@
 /** The face of `src/route/`: a condition's route, decided from facts, and the keys and load refusals that say it. Pure. */
-export { conditionOf, nodeFate, routesTo, scriptRoute } from './route.ts';
+export { nodeFate, scriptRoute } from './route.ts';
 export type { ScriptAnswer } from './route.ts';
 export { END, routeOf, routesFrom, routesOf, routeWritten, routesWritten, routingOf } from './route-keys.ts';
 export { routedAfter, routeRefusal, startsRefusal } from './route-load.ts';

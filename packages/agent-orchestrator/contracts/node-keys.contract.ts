@@ -1,5 +1,5 @@
 /**
- * Whether a node file's keys are the keys its kind takes (agent-orchestrator, src/step/node-keys.ts, `nodeKeysRefusal`): read at load,
+ * Whether a node file's keys are the keys its kind takes (agent-orchestrator, src/workflow/node-keys.ts, `nodeKeysRefusal`): read at load,
  * before any key's value is judged, so a node says what it is by `kind:` and never by which keys it happens to hold. Each kind takes its
  * own keys (`NODE_KIND_KEYS`, objects' table, which the loader hands in): a key its kind does not take is refused, naming the key and
  * every kind that takes it, in the table's order of kinds, so the message says where the line belongs. A file with no `kind:` is refused
@@ -65,5 +65,5 @@ const nodeKeysRefusalSpec = spec<(table: KindKeys, kind: NodeKind | undefined, k
   },
 });
 
-/** `nodeKeysRefusal`'s type, which `src/step/node-keys.ts` takes: it then imports nothing of tsverify. */
+/** `nodeKeysRefusal`'s type, which `src/workflow/node-keys.ts` takes: it then imports nothing of tsverify. */
 export type NodeKeysRefusal = Implementation<typeof nodeKeysRefusalSpec>;

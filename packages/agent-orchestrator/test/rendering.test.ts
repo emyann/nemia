@@ -64,7 +64,7 @@ const SKILL = (name: string, extra = '') =>
   `---\nname: ${name}\ndescription: Use this when ${name.replace(/-/g, ' ')} is asked.\n${extra}---\nHow to ${name.replace(/-/g, ' ')}.\n`;
 
 /** A team of one step `build` naming `agent: builder` in `<dir>/workflows/team`, the agent and skills beside it as `files` gives them. */
-const team = (agent: string, files: Record<string, string>, step = "---\nkind: step\nagent: builder\n---\nThe step's own note.\n") =>
+const team = (agent: string, files: Record<string, string>, step = "---\nagent: builder\n---\nThe step's own note.\n") =>
   path.join(
     tree({
       'workflows/team/build.md': step.replace(/^---\n/, '---\nkind: step\nplace: git\n'),
@@ -298,7 +298,7 @@ describe("the layers a step is told — its agent's instructions, the custom ins
           team(
             '---\n---\nYou build.\n',
             { 'workflows/team/plan.md': '---\nkind: step\nplace: git\n---\nPlan it.\n' },
-            '---\nkind: step\nagent: builder\nafter: plan\nresume: plan\n---\nAnd go on.\n',
+            '---\nagent: builder\nafter: plan\nresume: plan\n---\nAnd go on.\n',
           ),
         ).find((s) => s.name === 'build')!;
         assert.equal(rendersAgent(told), false);

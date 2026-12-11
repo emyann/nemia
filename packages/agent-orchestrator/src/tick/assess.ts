@@ -6,7 +6,7 @@ import { retriesDue, type CheckKillOf, type Retry, type RetryAsk, type TipOf } f
 import { holdOf } from '../wait-point/wait-point.ts';
 import { roundSpans, standing, type BranchStanding, type Round, type RoundAsk, type SpendOf } from '../status/status.ts';
 import { toDecide, type ToDecide } from '../ending/ending.ts';
-import type { StepSpec } from '../step/step.ts';
+import { conditionOf, routesTo, type StepSpec } from '../step/step.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import { honoursAsks, type CloseoutAsked, type Run, type StepStatus, type TaskPhase } from '../record/record.ts';
 import { breaksRun, satisfiesAfter, stepMeaningOf, stopsFollowers } from '../step-meaning/step-meaning.ts';
@@ -14,7 +14,7 @@ import type { Closeout } from '../closeout/index.ts';
 import { closeoutRefusals } from '../question/index.ts';
 import type { Verdict } from '../check/index.ts';
 import { roundsDue } from '../round/round.ts';
-import { conditionOf, nodeFate, routesTo } from '../route/index.ts';
+import { nodeFate } from '../route/index.ts';
 import { answeredRoute, routedWords } from '../route/routed/index.ts';
 import type { RunStatusWord } from 'objects';
 import { hasStarted } from '../wait/wait.ts';

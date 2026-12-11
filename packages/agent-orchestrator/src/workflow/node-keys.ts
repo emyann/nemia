@@ -3,7 +3,7 @@
  * before any key's value is judged, so a node says what it is by `kind:` and never by the keys it happens to hold.
  */
 import type { NodeKeysRefusal } from '../../contracts/node-keys.contract.ts';
-import { NODE_KINDS } from './step.ts';
+import { NODE_KINDS } from '../step/step.ts';
 
 /**
  * What a node file's keys come to against the table of what each kind takes.

@@ -38,6 +38,24 @@ export const checkLine = (check: CheckSpec) => (check.condition === undefined ? 
 /** The name `check: <line>` is read under: the step's one check, whose task keeps the id it always had (`checkTaskId`). */
 export const SHORTHAND_CHECK = 'check';
 
+/**
+ * The condition one of whose routes starts a node (load holds there is one at most); undefined on a node no condition starts.
+ * @param step The node read.
+ * @param steps The workflow's steps, among which the condition is.
+ */
+export const conditionOf = <S extends Pick<StepSpec, 'routes'>>(step: Pick<StepSpec, 'name'>, steps: readonly S[]) =>
+  steps.find((s) => s.routes !== undefined && Object.values(s.routes).some((nodes) => nodes.includes(step.name)));
+
+/**
+ * The routes of a condition that start a node: the answers on which it runs.
+ * @param condition The condition, with its routes.
+ * @param node The node's name.
+ */
+export const routesTo = (condition: Pick<StepSpec, 'routes'>, node: string) =>
+  Object.entries(condition.routes ?? {})
+    .filter(([, nodes]) => nodes.includes(node))
+    .map(([route]) => route);
+
 export type StepSpec = {
   /** The step's name — the file's, minus `.md`. What `after` refers to. */
   name: string;

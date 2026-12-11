@@ -4,11 +4,11 @@
  * read the graph the `after` edges draw.
  */
 import type { WaitRefused } from '../../contracts/upgrade-apply.contract.ts';
-import { hasChecks, LOOP_REPLIES, stepChecks, stepPlace, NODE_KEYS, type StepSpec, WorkflowError } from '../step/step.ts';
+import { conditionOf, hasChecks, LOOP_REPLIES, stepChecks, stepPlace, NODE_KEYS, type StepSpec, WorkflowError } from '../step/step.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import { contextText, sessionContext } from '../keys/index.ts';
 import { LINE_NAME } from '../workspace/workspace.ts';
-import { conditionOf, judgeRefusal, routedAfter, routeRefusal, startsRefusal, type JudgeFence } from '../route/index.ts';
+import { judgeRefusal, routedAfter, routeRefusal, startsRefusal, type JudgeFence } from '../route/index.ts';
 import { fencedItself, writesNothing } from './fence.ts';
 
 /**

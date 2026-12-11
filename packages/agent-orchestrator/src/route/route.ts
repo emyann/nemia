@@ -8,7 +8,6 @@ import type { ScriptRoute } from '../../contracts/route-answer.contract.ts';
 import type { TableRoute } from '../../contracts/route-table.contract.ts';
 import { stepMeaningOf, stopsFollowers } from '../step-meaning/step-meaning.ts';
 import type { StepStatus } from '../record/record.ts';
-import type { StepSpec } from '../step/step.ts';
 
 export type { ScriptAnswer } from '../../contracts/route-answer.contract.ts';
 
@@ -55,21 +54,3 @@ export const nodeFate: NodeFate = (routes, answered, parents) => {
   if (!parents.every((p) => satisfied(p) || stepMeaningOf(p).follows === 'passes')) return 'waits';
   return parents.length === 0 || parents.some(satisfied) ? 'ready' : 'waits';
 };
-
-/**
- * The condition one of whose routes starts a node (load holds there is one at most); undefined on a node no condition starts.
- * @param step The node read.
- * @param steps The workflow's steps, among which the condition is.
- */
-export const conditionOf = <S extends Pick<StepSpec, 'routes'>>(step: Pick<StepSpec, 'name'>, steps: readonly S[]) =>
-  steps.find((s) => s.routes !== undefined && Object.values(s.routes).some((nodes) => nodes.includes(step.name)));
-
-/**
- * The routes of a condition that start a node: the answers on which it runs.
- * @param condition The condition, with its routes.
- * @param node The node's name.
- */
-export const routesTo = (condition: Pick<StepSpec, 'routes'>, node: string) =>
-  Object.entries(condition.routes ?? {})
-    .filter(([, nodes]) => nodes.includes(node))
-    .map(([route]) => route);

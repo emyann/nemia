@@ -365,7 +365,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
         path.join(t.dir, 'WORKFLOW.md'),
         '---\ndescription: keeps its settings\nsettings:\n  word:\n    type: string\n    description: what the step says\n    default: none\n---\n',
       );
-      fs.writeFileSync(t.stepFile, `---\nplace: git\nagent: ${t.agent}\n---\nSay \${{ settings.word }}.\n`);
+      fs.writeFileSync(t.stepFile, `---\nkind: step\nplace: git\nagent: ${t.agent}\n---\nSay \${{ settings.word }}.\n`);
       const setWord = (word: string) =>
         plantFactory(ROOT, factory, JSON.stringify({ ...JSON.parse(factoryText(ROOT, factory) ?? '{}'), settings: { word } }));
       setWord('one');

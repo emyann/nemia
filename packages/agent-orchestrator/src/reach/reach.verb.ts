@@ -18,6 +18,7 @@ import { WorkflowDoor } from '../workflows/workflows.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
+import { factoryFills } from '../factory/rules/rules.store.ts';
 import { hasGate } from '../status/status.ts';
 import { seenOf } from '../admission/seen.verb.ts';
 import { factsOf, gateRules, listInForce, ruleWords, type Facts, type PolicyRule } from '../auto/index.ts';
@@ -97,7 +98,11 @@ const factorySites = Effect.fnUntraced(function* (home: string, name: string) {
   const unloaded: Unloaded[] = [];
   for (const workflow of factory.workflows) {
     const read = yield* Effect.suspend(() =>
-      door.workflows.read(workflowFolder(workflow, path.join(factory.tree ?? repo, 'workflows'), repo, factory.tree), { repo, home }),
+      door.workflows.read(
+        workflowFolder(workflow, path.join(factory.tree ?? repo, 'workflows'), repo, factory.tree),
+        { repo, home },
+        factoryFills(home, factory, workflow).fills,
+      ),
     ).pipe(
       Effect.map((steps) => ({ steps, message: undefined })),
       Effect.catchCause((cause) =>

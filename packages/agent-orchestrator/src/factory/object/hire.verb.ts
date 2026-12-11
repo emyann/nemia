@@ -30,7 +30,7 @@ import { atRevisions, objectsListed, type AtRevisions, type ObjectQuery } from '
  * A factory as a Hire reads it: its name, its hires, its workflows (none for every one found), its tree and its first repository, none
  * for the default factory, which works on none.
  */
-export type HiringFactory = Pick<Factory, 'name' | 'hires' | 'tree'> & {
+export type HiringFactory = Pick<Factory, 'name' | 'hires' | 'tree' | 'settings'> & {
   readonly workflows?: readonly string[] | undefined;
   readonly repo: string | undefined;
   readonly harnessSettings?: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
@@ -92,13 +92,18 @@ const workflowHires = Effect.fn('workflowHires')(function* (f: HiringFactory, ho
   const door = yield* WorkflowDoor;
   const at = workflowDirAt(dir);
   const places = { ...(f.repo === undefined ? {} : { repo: f.repo }), home };
-  const own = yield* readOrWhy(door.workflows.read(at, places) as Effect.Effect<readonly StepRead[], { readonly message: string }>);
+  const held = f.settings === undefined ? {} : { settings: f.settings };
+  const unhired: Fills = { factory: f.name, workflow, agents: {}, ...held };
+  const own = yield* readOrWhy(
+    door.workflows.read(at, places, unhired) as Effect.Effect<readonly StepRead[], { readonly message: string }>,
+  );
   const steps = own.why === undefined ? own.steps : stepFiles(dir);
   const hires = fillsOf(f.hires, workflow);
   const fills: Fills = {
     factory: f.name,
     workflow,
     agents: Object.fromEntries(Object.entries(hires).filter(([step]) => steps.find((s) => s.name === step)?.agent === undefined)),
+    ...held,
   };
   const filled = yield* readOrWhy(
     door.workflows.read(at, places, fills) as Effect.Effect<readonly StepRead[], { readonly message: string }>,
@@ -169,6 +174,7 @@ const hiringOf = Effect.fn('hiringOf')(function* (home: string, namespace: strin
     workflows: object.spec.workflows,
     repo: object.spec.volumes.find((v) => !v.readOnly)?.path,
     harnessSettings: object.spec.harnessSettings,
+    ...(object.spec.settings === undefined ? {} : { settings: object.spec.settings }),
   };
   return { factory, filedAt: object.metadata.creationTimestamp };
 });

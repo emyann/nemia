@@ -93,7 +93,8 @@ const workflowPageWrittenSpec = spec<(disk: WorkflowPage, given: WorkflowPageGiv
     },
     leftOutNeedsKept: {
       description: "Needs the write leaves out are as many as the page's own",
-      condition: ({ input: [disk, given], output }) => output === undefined || given.needs !== undefined || asMany(output.needs, disk.needs),
+      condition: ({ input: [disk, given], output }) =>
+        output === undefined || given.needs !== undefined || asMany(output.needs, disk.needs),
     },
     givenTakesWritten: {
       description: 'What a run takes, given by the write, is as many things as written, an empty list taking them away',
@@ -101,7 +102,8 @@ const workflowPageWrittenSpec = spec<(disk: WorkflowPage, given: WorkflowPageGiv
     },
     leftOutTakesKept: {
       description: "What a run takes, left out by the write, is as many things as the page's own",
-      condition: ({ input: [disk, given], output }) => output === undefined || given.takes !== undefined || asMany(output.takes, disk.takes),
+      condition: ({ input: [disk, given], output }) =>
+        output === undefined || given.takes !== undefined || asMany(output.takes, disk.takes),
     },
     givenHandsBackWritten: {
       description: 'What the workflow hands back, given by the write, is as many things as written, an empty list taking them away',

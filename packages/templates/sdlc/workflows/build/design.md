@@ -2,6 +2,7 @@
 kind: step
 place: git
 produces: spec
+consumes: [intent]
 reads: costs
 budget: 12
 gate: true

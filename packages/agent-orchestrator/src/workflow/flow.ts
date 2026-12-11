@@ -18,6 +18,9 @@ export const consumedOf = (node: Pick<StepSpec, 'consumes' | 'forEach' | 'route'
   return named.filter((thing, i) => named.indexOf(thing) === i);
 };
 
+/** The name of the node that stands for the page, which produces each thing a run takes. */
+export const TAKEN = 'WORKFLOW.md';
+
 /** Whether a node produces a thing no `output:` types. */
 const unschemedNode = (n: FlowNode) => n.produces !== null && !n.declares;
 
@@ -74,9 +77,11 @@ export const derivedAfter: DerivedAfter = (w) => {
 /**
  * What `flowRefusal` reads of a workflow's steps.
  * @param steps The workflow's steps, each as its file wrote it.
+ * @param takes What the workflow's page takes: each is produced by a node named `WORKFLOW.md`, which no step file can be named.
  */
-export const flowNodes = (steps: readonly StepSpec[]) =>
-  steps.map(
+export const flowNodes = (steps: readonly StepSpec[], takes: readonly string[] = []) => [
+  ...takes.map((thing) => ({ name: TAKEN, after: [], produces: thing, declares: true, consumes: [], startedBy: null }) satisfies FlowNode),
+  ...steps.map(
     (s) =>
       ({
         name: s.name,
@@ -86,7 +91,8 @@ export const flowNodes = (steps: readonly StepSpec[]) =>
         consumes: consumedOf(s),
         startedBy: conditionOf(s, steps)?.name ?? null,
       }) satisfies FlowNode,
-  );
+  ),
+];
 
 /** The producers of what a step consumes, in the order it names them, each once; a thing no one produces names none. */
 const producersOf = (s: StepSpec, steps: readonly StepSpec[]) =>

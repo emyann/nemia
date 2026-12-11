@@ -8,7 +8,8 @@ import { conditionOf, hasChecks, LOOP_REPLIES, stepChecks, stepPlace, NODE_KEYS,
 import { isRemoteHarness } from '../harness/harness.ts';
 import { contextText, sessionContext } from '../keys/index.ts';
 import { LINE_NAME } from '../workspace/workspace.ts';
-import { flowGraph, flowNodes, flowOrdered, flowRefusal } from './flow.ts';
+import { flowGraph, flowNodes, flowOrdered, flowRefusal, TAKEN } from './flow.ts';
+import { gapRefusal, gapWords, gapWorkflow, handings, handingWords, type PageHanding, type StartedTakes } from './gap.ts';
 import { judgeRefusal, routeRefusal, startsRefusal, type JudgeFence } from '../route/index.ts';
 import { fencedItself, writesNothing } from './fence.ts';
 
@@ -76,14 +77,19 @@ export function cycleRefusal(steps: readonly Waits[]) {
  * each other when some are left once every step that waits on nothing left is taken away.
  * @param written The workflow's steps, as their files wrote them: a node a route starts waits on its condition without saying so.
  */
-export function validate(written: readonly StepSpec[]) {
+export function validate(written: readonly StepSpec[], page: PageHanding = { takes: [], handsBack: [] }, started?: StartedTakes) {
   refuseStarts(written);
   const writtenNames = new Set(written.map((s) => s.name));
   for (const s of written) {
     const waits = waitRefusal(s, writtenNames);
     if (waits !== undefined) throw new WorkflowError(waits);
   }
-  const flow = flowRefusal(flowNodes(written));
+  const flow = flowRefusal(
+    flowNodes(
+      written,
+      page.takes.map((t) => t.name),
+    ),
+  );
   if (flow.kind !== 'flows') throw new WorkflowError(flowWords(flow));
   const cycle = cycleRefusal(flowGraph(written));
   if (cycle !== undefined) throw new WorkflowError(cycle);
@@ -111,6 +117,12 @@ export function validate(written: readonly StepSpec[]) {
   validateLoops(steps);
   validateRoutes(steps);
   validateCommands(steps);
+
+  const ordered = orderSteps(steps);
+  const gap = gapRefusal(gapWorkflow(ordered, page));
+  if (gap.kind !== 'closed') throw new WorkflowError(gapWords(gap));
+  const handed = started === undefined ? undefined : handings(ordered, page, started);
+  if (handed !== undefined) throw new WorkflowError(handingWords(handed.node.name, handed.workflow, handed.refused));
 }
 
 /**
@@ -122,6 +134,9 @@ function flowWords(refused: Exclude<ReturnType<typeof flowRefusal>, { kind: 'flo
     case 'unschemed':
       return `${refused.node}: \`produces: ${refused.thing}\`, but ${refused.node} declares no \`output:\`, so nothing types ${refused.thing} and nothing of its closeout travels. Give ${refused.node}.md an \`output:\` schema, or delete the line.`;
     case 'twoProducers':
+      if (refused.earlier === TAKEN) {
+        return `${refused.later}: \`produces: ${refused.thing}\`, and WORKFLOW.md's \`takes:\` names ${refused.thing} too: a thing has one producer. Give the node another name for it, or delete ${refused.thing} from \`takes:\`.`;
+      }
       return `${refused.later}: \`produces: ${refused.thing}\`, and ${refused.earlier} produces ${refused.thing} too: a thing has one producer. Give one of them another name, or delete the line.`;
     case 'unproduced':
       return `${refused.node}: reads \`${refused.thing}\`, which no node produces. Write \`produces: ${refused.thing}\` on the node that makes it, or name a thing a node produces.`;

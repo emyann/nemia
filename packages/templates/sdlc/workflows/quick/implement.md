@@ -1,6 +1,7 @@
 ---
 kind: step
 place: git
+consumes: [intent]
 mcp: "${{ case(settings.github, 'github', '') }}"
 context: 400k
 budget: 20

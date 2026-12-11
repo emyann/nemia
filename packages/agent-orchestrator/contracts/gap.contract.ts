@@ -122,7 +122,13 @@ const gapRefusalSpec = spec<(w: GapWorkflow) => GapRefused>({
         if (output.kind !== 'skippable') return true;
         const first = w.nodes.find((n) => n.reads.some((r) => r.skippable));
         const read = first?.reads.find((r) => r.skippable);
-        return first !== undefined && read !== undefined && output.node === first.name && output.thing === read.thing && output.producer === read.producer;
+        return (
+          first !== undefined &&
+          read !== undefined &&
+          output.node === first.name &&
+          output.thing === read.thing &&
+          output.producer === read.producer
+        );
       },
     },
     unreadNamesTheFirst: {
@@ -198,7 +204,8 @@ const handingRefusalSpec = spec<(h: Handing) => HandingRefused>({
     },
     unwantedNamesTheFirst: {
       description: 'An unwanted thing is named as the first the node hands that the page does not take',
-      condition: ({ input: [h], output }) => output.kind !== 'unwanted' || output.thing === h.hands.find((thing) => unwantedThing(h, thing)),
+      condition: ({ input: [h], output }) =>
+        output.kind !== 'unwanted' || output.thing === h.hands.find((thing) => unwantedThing(h, thing)),
     },
     withheldNamesTheFirst: {
       description: 'A withheld take is named as the first optional take in the page the node has and does not hand',

@@ -402,7 +402,11 @@ function againSection(
 function consumedSections(step: StepSpec, steps: readonly StepSpec[], closeoutOf: (step: string) => Closeout | undefined) {
   return (step.consumes ?? []).flatMap((thing) => {
     const from = producerOf(steps, thing)?.name;
-    return from === undefined ? [] : [fromSection(from, steps, closeoutOf, { because: `this step consumes \`${thing}\``, omit: [] })];
+    return from === undefined
+      ? [
+          `\n## Handed: ${thing}\n\n\`${thing}\` is not made in this run: the workflow node that started it hands it, where it had it. Read it in the closeouts of the run that started this one (\`## From run\`); where none says it, it was not handed.\n`,
+        ]
+      : [fromSection(from, steps, closeoutOf, { because: `this step consumes \`${thing}\``, omit: [] })];
   });
 }
 

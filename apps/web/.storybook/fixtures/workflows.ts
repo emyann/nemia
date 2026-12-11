@@ -27,6 +27,11 @@ const BODY = [
 export const BUILD = {
   ...listing('build'),
   description: 'An intent to main: design, implement, review, land.',
+  takes: [
+    { name: 'intent', description: 'What the person wants built, settled by an intake run before it.', optional: true },
+    { name: 'a-very-long-name-of-a-thing-that-must-break-in-a-narrow-column', description: '', optional: false },
+  ],
+  handsBack: ['merged-change'],
   body: BODY,
   needs: [
     { name: 'github', message: 'A GitHub login the machine can push with.' },

@@ -77,8 +77,23 @@ export function loadWorkflowsWith(dir: string, found: Found, fills?: Fills, list
     found.skills,
     fills,
     lists,
+    startedPageBeside(dir),
   ) satisfies StepSpec[];
 }
+
+/**
+ * The reader of the page of a workflow the one in `dir` may start, as the folder beside it holds it: undefined for a name that is no
+ * folder's, or one with no page there.
+ * @param dir The folder of the workflow that starts.
+ */
+export const startedPageBeside = (dir: string) => (workflow: string) => {
+  if (workflow === '' || workflow.includes('/') || workflow.startsWith('.')) return undefined;
+  try {
+    return fs.readFileSync(path.join(path.dirname(path.resolve(dir)), workflow, 'WORKFLOW.md'), 'utf8');
+  } catch {
+    return undefined;
+  }
+};
 
 /**
  * A line for each file of the workflow in `dir` that still writes a key under its former name (`formerKeyLine`): its step files, then each
@@ -344,12 +359,18 @@ export const workflowNeeds = (dir: string) => workflowNeedsRead(dir).needs;
 
 /**
  * The page a Workflow's `spec` writes into the folder `dir`, whichever writer writes it — the api's `PUT` and a proposal's apply alike:
- * each of its `description`, `needs` and `body` as given, each left out kept (`workflowPageComposed`). Undefined where it changes
- * nothing, the page left as it is.
+ * each of its `description`, `needs`, `takes`, `handsBack` and `body` as given, each left out kept (`workflowPageComposed`).
+ * Undefined where it changes nothing, the page left as it is.
  * @param dir The workflow's folder, whose page on disk the parts left out are kept from.
- * @param spec The Workflow's spec, of which its `description`, `needs` and `body` are read.
+ * @param spec The Workflow's spec, of which its `description`, `needs`, `takes`, `handsBack` and `body` are read.
  */
 export const workflowPageOf = (
   dir: string,
-  spec: { readonly description?: string | null; readonly needs?: readonly unknown[]; readonly body?: string | null },
+  spec: {
+    readonly description?: string | null;
+    readonly needs?: readonly unknown[];
+    readonly takes?: readonly { readonly name: string; readonly description: string; readonly optional: boolean }[];
+    readonly handsBack?: readonly string[];
+    readonly body?: string | null;
+  },
 ) => workflowPageComposed(workflowPageText(dir) ?? '', spec);

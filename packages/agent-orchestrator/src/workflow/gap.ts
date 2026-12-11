@@ -1,0 +1,229 @@
+/**
+ * What closes a workflow's handing on: a thing a node reads that a route can skip, a thing made and read by none, a thing the page takes
+ * and no node reads, and what a node that starts another workflow hands it against what that workflow's page takes. `gapRefusal` and
+ * `handingRefusal` are pure and proved by `contracts/gap.contract.ts`; `gapWorkflow` and `handings` read a workflow's order for the
+ * facts they judge. Nothing is evaluated while a run moves: a declaration is read at load.
+ */
+import type {
+  GapNode,
+  GapRead,
+  GapRefusal,
+  GapRefused,
+  GapWorkflow,
+  Handing,
+  HandingRefusal,
+  HandingRefused,
+  HandingTake,
+} from '../../contracts/gap.contract.ts';
+import { consumedOf } from './flow.ts';
+import { conditionOf, producerOf, thingOf, type StepSpec } from '../step/step.ts';
+
+/** What a workflow's page says of the handing: what a run takes and what it hands back, by name. */
+export type PageHanding = { readonly takes: readonly HandingTake[]; readonly handsBack: readonly string[] };
+
+/** The reader of a started workflow's page: what a run of it takes, or undefined where the workflow is not found beside this one. */
+export type StartedTakes = (workflow: string) => readonly HandingTake[] | undefined;
+
+/** Whether a read takes a field of a taken thing. */
+const fieldOfTaken = (r: GapRead) => r.producer === null && r.field;
+
+/** Whether some node produces `thing`. */
+const producedBy = (w: GapWorkflow, thing: string) => w.nodes.some((n) => n.produces === thing);
+
+/** Whether some node reads `thing`. */
+const readBy = (w: GapWorkflow, thing: string) => w.nodes.some((n) => n.reads.some((r) => r.thing === thing));
+
+/** Whether a node produces a thing no node reads and the page does not hand back. */
+const unreadNode = (w: GapWorkflow, n: GapNode) => n.produces !== null && !readBy(w, n.produces) && !w.handsBack.includes(n.produces);
+
+/**
+ * The first gap in a workflow's handing on, or that it closes: a thing handed back that no node produces, a field of a taken thing read,
+ * a read whose producer a route can skip, a product nothing reads and the page does not hand back, a taken thing nothing reads.
+ * @param w The workflow's nodes in its order, each with what it reads, and its page's takes and what it hands back.
+ */
+export const gapRefusal: GapRefusal = (w) => {
+  const back = w.handsBack.find((t) => !producedBy(w, t));
+  if (back !== undefined) return { kind: 'handsBackUnproduced', thing: back };
+  const field = w.nodes.find((n) => n.reads.some(fieldOfTaken));
+  const fieldRead = field?.reads.find(fieldOfTaken);
+  if (field !== undefined && fieldRead !== undefined) return { kind: 'fieldOfTaken', node: field.name, thing: fieldRead.thing };
+  const skipping = w.nodes.find((n) => n.reads.some((r) => r.skippable));
+  const skipped = skipping?.reads.find((r) => r.skippable);
+  if (skipping !== undefined && skipped !== undefined) {
+    return { kind: 'skippable', node: skipping.name, thing: skipped.thing, producer: skipped.producer ?? '' };
+  }
+  const unread = w.nodes.find((n) => unreadNode(w, n));
+  if (unread !== undefined) return { kind: 'unread', node: unread.name, thing: unread.produces ?? '' };
+  const idle = w.takes.find((t) => !readBy(w, t));
+  if (idle !== undefined) return { kind: 'takenUnread', thing: idle };
+  return { kind: 'closed' };
+};
+
+/**
+ * What a node's handing comes to: it hands what the started workflow takes, or the first fault: a required take not handed, a thing
+ * handed that is not taken, an optional take the node's workflow has and does not hand.
+ * @param h What the node hands, what the started workflow takes, and what the node's workflow has before it.
+ */
+export const handingRefusal: HandingRefusal = (h) => {
+  const missing = h.takes.find((t) => !t.optional && !h.hands.includes(t.name));
+  if (missing !== undefined) return { kind: 'missing', take: missing.name };
+  const unwanted = h.hands.find((thing) => !h.takes.some((t) => t.name === thing));
+  if (unwanted !== undefined) return { kind: 'unwanted', thing: unwanted };
+  const withheld = h.takes.find((t) => t.optional && !h.hands.includes(t.name) && h.had.includes(t.name));
+  if (withheld !== undefined) return { kind: 'withheld', take: withheld.name };
+  return { kind: 'hands' };
+};
+
+/** The most routes' answers worked through together: past it no route is judged to skip anything. */
+const SCENARIOS = 4096;
+
+/** A step with its waits worked out. */
+type Ordered = Pick<StepSpec, 'name' | 'after' | 'routes' | 'produces' | 'consumes' | 'forEach' | 'route' | 'workflow'>;
+
+/**
+ * Every way the routes can answer, as the set of nodes each leaves running: a node runs where it waits on nothing, or where its condition
+ * ran and answered a route that starts it, and at least one node it waits on ran (a node every parent of which was routed off is skipped,
+ * and one with a parent that ran runs, as the run reads it).
+ * @param steps The workflow's steps, with their waits worked out.
+ */
+function runnings(steps: readonly Ordered[]) {
+  const byName = new Map(steps.map((s) => [s.name, s]));
+  const conditions = steps.filter((s) => s.routes !== undefined && Object.keys(s.routes).length > 0);
+  const total = conditions.reduce((n, c) => n * Object.keys(c.routes ?? {}).length, 1);
+  if (total > SCENARIOS) return [];
+  const answers: Record<string, string>[] = [{}];
+  for (const c of conditions) {
+    const each = Object.keys(c.routes ?? {});
+    const next = answers.flatMap((a) => each.map((route) => ({ ...a, [c.name]: route })));
+    answers.length = 0;
+    answers.push(...next);
+  }
+  return answers.map((given) => {
+    const memo = new Map<string, boolean>();
+    // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it calls itself, so inference cannot give its type
+    const ran = (name: string): boolean => {
+      const known = memo.get(name);
+      if (known !== undefined) return known;
+      memo.set(name, false);
+      const s = byName.get(name);
+      const condition = s === undefined ? undefined : conditionOf(s, steps);
+      const started =
+        s !== undefined &&
+        (condition === undefined || (ran(condition.name) && (condition.routes?.[given[condition.name] ?? ''] ?? []).includes(name))) &&
+        (s.after.length === 0 || s.after.some(ran));
+      memo.set(name, started);
+      return started;
+    };
+    return new Set(steps.filter((s) => ran(s.name)).map((s) => s.name));
+  });
+}
+
+/** Every node each of `steps` waits on, directly or through another. */
+function upstreams(steps: readonly Ordered[]) {
+  const direct = new Map(steps.map((s) => [s.name, s.after]));
+  return new Map(
+    steps.map((s) => {
+      const found = new Set<string>();
+      const queue = [...s.after];
+      for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
+        if (found.has(at)) continue;
+        found.add(at);
+        queue.push(...(direct.get(at) ?? []));
+      }
+      return [s.name, found] as const;
+    }),
+  );
+}
+
+/**
+ * What `gapRefusal` reads of a workflow: each node with its product and each thing it reads, whether a route can reach it without the
+ * thing's producer, and whether it reads a field of it.
+ * @param steps The workflow's steps in its order, with their waits worked out.
+ * @param page What the workflow's page takes and hands back.
+ */
+export function gapWorkflow(steps: readonly Ordered[], page: PageHanding) {
+  const running = runnings(steps);
+  const skippable = (producer: string, reader: string) => running.some((r) => r.has(reader) && !r.has(producer));
+  const taken = page.takes.map((t) => t.name);
+  return {
+    nodes: steps.map((s) => ({
+      name: s.name,
+      produces: s.produces ?? null,
+      reads: consumedOf(s).map((thing) => {
+        const producer = taken.includes(thing) ? undefined : producerOf(steps, thing);
+        return {
+          thing,
+          producer: producer?.name ?? null,
+          skippable: producer !== undefined && producer.name !== s.name && skippable(producer.name, s.name),
+          field: [s.forEach, s.route?.kind === 'table' ? s.route.from : undefined].some(
+            (ref) => ref !== undefined && thingOf(ref) === thing && ref !== thing,
+          ),
+        } satisfies GapRead;
+      }),
+    })),
+    takes: taken,
+    handsBack: [...page.handsBack],
+  } satisfies GapWorkflow;
+}
+
+/**
+ * The first node that starts a workflow whose page is found and does not hand it what that page takes, with the fault.
+ * @param steps The workflow's steps in its order, with their waits worked out.
+ * @param page What the workflow's page takes.
+ * @param started The page of a started workflow, by its name.
+ */
+export function handings(steps: readonly Ordered[], page: PageHanding, started: StartedTakes) {
+  const running = runnings(steps);
+  const above = upstreams(steps);
+  for (const s of steps) {
+    if (s.workflow === undefined) continue;
+    const takes = started(s.workflow);
+    if (takes === undefined) continue;
+    const before = above.get(s.name) ?? new Set<string>();
+    const had = [
+      ...page.takes.map((t) => t.name),
+      ...steps.flatMap((p) =>
+        p.produces !== undefined && before.has(p.name) && !running.some((r) => r.has(s.name) && !r.has(p.name)) ? [p.produces] : [],
+      ),
+    ];
+    const refused = handingRefusal({ hands: s.consumes ?? [], takes, had } satisfies Handing);
+    if (refused.kind !== 'hands') return { node: s, workflow: s.workflow, refused };
+  }
+  return undefined;
+}
+
+/**
+ * The words that refuse a workflow's handing on, naming the line to write or delete (`gapRefusal`).
+ * @param refused The first gap, with the node and the thing it names.
+ */
+export function gapWords(refused: Exclude<GapRefused, { kind: 'closed' }>) {
+  switch (refused.kind) {
+    case 'handsBackUnproduced':
+      return `WORKFLOW.md: \`handsBack:\` names \`${refused.thing}\`, which no node produces. Write \`produces: ${refused.thing}\` on the node that makes it, or delete ${refused.thing} from \`handsBack:\`.`;
+    case 'fieldOfTaken':
+      return `${refused.node}: reads a field of \`${refused.thing}\`, which the page takes, and no schema of this workflow says what is in it. Read \`${refused.thing}\` whole (\`consumes: [${refused.thing}]\`), or have a node of this workflow produce what you read.`;
+    case 'skippable':
+      return `${refused.node}: reads \`${refused.thing}\`, which ${refused.producer} produces, and a route can start ${refused.node} without ${refused.producer}. Route ${refused.node} from the same branch as ${refused.producer}, or stop reading ${refused.thing} in ${refused.node}.`;
+    case 'unread':
+      return `${refused.node}: \`produces: ${refused.thing}\`, and no node consumes it. Write \`consumes: [${refused.thing}]\` on the node that reads it, list ${refused.thing} in WORKFLOW.md's \`handsBack:\`, or delete the line.`;
+    case 'takenUnread':
+      return `WORKFLOW.md: \`takes:\` names \`${refused.thing}\`, and no node consumes it. Write \`consumes: [${refused.thing}]\` on the node that reads it, or delete ${refused.thing} from \`takes:\`.`;
+  }
+}
+
+/**
+ * The words that refuse a node's handing, naming the line to write or delete (`handingRefusal`).
+ * @param node The node that starts the workflow.
+ * @param workflow The workflow it starts.
+ * @param refused The first fault, with the thing it names.
+ */
+export function handingWords(node: string, workflow: string, refused: Exclude<HandingRefused, { kind: 'hands' }>) {
+  switch (refused.kind) {
+    case 'missing':
+      return `${node}: starts ${workflow}, which takes \`${refused.take}\`, and ${node} hands none. Write \`consumes: [${refused.take}]\` on ${node}, or make it \`optional: true\` in ${workflow}'s \`takes:\`.`;
+    case 'unwanted':
+      return `${node}: hands \`${refused.thing}\` to ${workflow}, which does not take it. Delete it from ${node}'s \`consumes:\`, or declare it in ${workflow}'s WORKFLOW.md \`takes:\`.`;
+    case 'withheld':
+      return `${node}: starts ${workflow}, which takes \`${refused.take}\`, and this workflow has it before ${node} but does not hand it. Write \`consumes: [${refused.take}]\` on ${node}.`;
+  }
+}

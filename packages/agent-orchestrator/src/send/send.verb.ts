@@ -6,7 +6,12 @@
  * own card back to the inbox, or adds, edits or removes the cards of a list, and keeps `sent` naming what it did.
  * A verb.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { Effect } from 'effect';
+import { Invalid } from '../refusal/refusal.ts';
+import { pageHanding } from '../folder/folder.ts';
+import { handingRefusal, handingWords } from '../workflow/gap.ts';
 import type { StepSpec } from '../workflow.ts';
 import { isRepositoryRun, type CloseoutAsked, type Run, type StepRecord, type TaskPhase } from '../record/record.ts';
 import { stepStatus, type SpendOf } from '../status/status.ts';
@@ -206,6 +211,7 @@ const startChild = Effect.fnUntraced(function* (
     name: node.workflow ?? '',
     callerRepo: isRepositoryRun(run) ? run.repo : '.',
   });
+  yield* handsWhatIsTaken(node, workflowDir);
   const cardFiles =
     given?.files?.length && sameFactory(run, given)
       ? yield* cardFilesAt(yield* StoreRoot, { factory: given.namespace, files: given.files })
@@ -223,6 +229,30 @@ const startChild = Effect.fnUntraced(function* (
     labels: { card: handed },
   });
   return { child: started.id, leftOff: filesLeftOff(run, node, given) };
+});
+
+/**
+ * Whether the node hands the workflow it starts what that workflow's page takes: what `consumes:` names against its `takes:`, as load
+ * judged it where the workflow sat beside this one. A workflow found elsewhere is judged here, at the start, so a start that hands
+ * too little or too much is the node's `refused`, tried again on each pass.
+ */
+const handsWhatIsTaken = Effect.fnUntraced(function* (node: StepSpec, workflowDir: string) {
+  const text = yield* Effect.sync(() => {
+    try {
+      return fs.readFileSync(path.join(workflowDir, 'WORKFLOW.md'), 'utf8');
+    } catch {
+      return undefined;
+    }
+  });
+  if (text === undefined) return;
+  const page = yield* Effect.try({
+    try: () => pageHanding(text),
+    catch: (e) => new Invalid({ message: e instanceof Error ? e.message : String(e) }),
+  });
+  const refused = handingRefusal({ hands: node.consumes ?? [], takes: page.takes, had: [] });
+  if (refused.kind === 'missing' || refused.kind === 'unwanted') {
+    return yield* Effect.fail(new Invalid({ message: handingWords(node.name, node.workflow ?? '', refused) }));
+  }
 });
 
 type Sending = { run: Run; reads: SendReads; notes: string[] };
@@ -312,6 +342,7 @@ const startPart = Effect.fnUntraced(function* (
     name: node.workflow ?? '',
     callerRepo: isRepositoryRun(run) ? run.repo : '.',
   });
+  yield* handsWhatIsTaken(node, workflowDir);
   const started = yield* startRun({
     brief: partBrief(run, node, why, part),
     repo,

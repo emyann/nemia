@@ -7,7 +7,7 @@
  * the draft a write takes (`stepDraftOf`). Pure.
  */
 import { isReadme, isWorkflowPage, splitFrontmatter } from '../step/step.ts';
-import { isMarkdown, workflowPageParts } from '../folder/folder.ts';
+import { isMarkdown, pageHanding, workflowPageParts } from '../folder/folder.ts';
 import { frontmatterValues, MAP_KEYS, readFrontmatter } from '../frontmatter/frontmatter.ts';
 import { NODE_KEY_FORM, type Need, type WorkflowNode } from 'objects';
 import type { StepDraft } from '../workflow/index.ts';
@@ -111,6 +111,7 @@ export function workflowSpecOf(files: readonly FolderText[]) {
   const byName = [...files].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const page = byName.find((f) => isWorkflowPage(f.name));
   const parts = page === undefined ? undefined : workflowPageParts(page.text);
+  const hand = page === undefined ? undefined : pageHanding(page.text);
   const steps = byName
     .filter((f) => f.name.endsWith('.md') && !isReadme(f.name) && !isWorkflowPage(f.name))
     .map((f) => {
@@ -122,6 +123,8 @@ export function workflowSpecOf(files: readonly FolderText[]) {
   return {
     ...(parts?.description != null && { description: parts.description }),
     ...(Array.isArray(parts?.needs) && parts.needs.length > 0 && { needs: parts.needs as Need[] }),
+    ...(hand !== undefined && hand.takes.length > 0 && { takes: hand.takes }),
+    ...(hand !== undefined && hand.handsBack.length > 0 && { handsBack: hand.handsBack }),
     ...(parts?.body != null && { body: parts.body }),
     nodes: steps,
     ...(others.length > 0 && { files: others }),

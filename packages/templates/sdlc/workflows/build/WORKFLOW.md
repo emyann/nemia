@@ -1,5 +1,9 @@
 ---
 description: "Build a settled intent that leaves a decision open: a spec a person approves, then implement, review and land."
+takes:
+  intent:
+    description: "The intent an intake run settled, which a person approved; none where the card was routed to this workflow directly."
+    optional: true
 needs:
   - name: gh
     message: "gh, the GitHub CLI, on the PATH, which pushes the run's branch, labels its pull request, watches its checks (the factory's ci-watch program) and lands it: needed only where github is true"

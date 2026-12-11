@@ -57,6 +57,22 @@ const versionOf = (held: Held) =>
     .digest('hex')
     .slice(0, 12);
 
+/** The page of the workflow `workflow` held beside `dir`; undefined for a name that is no folder's, or one with no page. */
+const startedPage = (held: ReadonlyMap<string, Held>, dir: string, workflow: string) =>
+  workflow.includes('/') ? undefined : held.get(path.posix.join(path.posix.dirname(dir), workflow))?.page;
+
+/** The steps of the folder `dir` as the map holds it, read as a store reads a folder: with its page and those of the folders beside. */
+const parsedHeld = (held: ReadonlyMap<string, Held>, dir: string, found: Found, fills?: Fills) =>
+  parseFolder(
+    [...(held.get(dir)?.files ?? new Map<string, string>())],
+    (file) => (file === 'WORKFLOW.md' ? held.get(dir)?.page : held.get(dir)?.carried?.get(file)),
+    found.agents,
+    found.skills,
+    fills,
+    undefined,
+    (workflow) => startedPage(held, dir, workflow),
+  );
+
 /**
  * A fresh Workflow door over a map: no workflow held. Its agents and skills found through `defs`, the Agent and Skill doors given, else
  * through those the program is given.
@@ -64,14 +80,7 @@ const versionOf = (held: Held) =>
  */
 export function workflowDoorMemory(defs?: WorkflowDefs) {
   const workflows = new Map<string, Held>();
-  const read = (dir: string, found: Found, fills?: Fills) =>
-    parseFolder(
-      [...(workflows.get(dir)?.files ?? new Map<string, string>())],
-      (file) => (file === 'WORKFLOW.md' ? workflows.get(dir)?.page : workflows.get(dir)?.carried?.get(file)),
-      found.agents,
-      found.skills,
-      fills,
-    );
+  const read = (dir: string, found: Found, fills?: Fills) => parsedHeld(workflows, dir, found, fills);
   const layer: WorkflowLayer = {
     workflows: {
       list: (holder) =>

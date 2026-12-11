@@ -9,7 +9,7 @@
 import type { Expression, ExpressionWritten } from '../../contracts/expression-written.contract.ts';
 import type { SettingDeclared, SettingRead, SettingValue, SettingValueOf } from '../../contracts/setting-value.contract.ts';
 
-export type { Expression, SettingDeclared, SettingRead, SettingValue };
+export type { Expression };
 
 /** A setting as a page or a manifest declares it: its type, what it is for, and the value taken when the factory holds none. */
 export type SettingDeclaration = {
@@ -155,7 +155,7 @@ export const expressionsIn = (text: string) =>
  * @param text The text whose expressions are replaced.
  * @param write What an expression is replaced by, given the expression the parser found.
  */
-export function writeExpressions(text: string, write: (expression: Expression) => string) {
+function writeExpressions(text: string, write: (expression: Expression) => string) {
   let out = text;
   for (const block of blocksOf(text).reverse()) out = out.slice(0, block.start) + write(block.expression) + out.slice(block.end);
   return out.replace(INLINE, (...match: string[]) => write(expressionOf(match as unknown as RegExpMatchArray)));

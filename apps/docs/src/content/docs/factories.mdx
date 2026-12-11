@@ -226,10 +226,14 @@ Either way, a run that hasn't started any step yet picks up the current files wh
   that records its attached workflows and hires. `nemia edit factories/<factory>` writes that file afterwards.
 - The daemon reads it on every pass, so a run in progress takes a change to the files at the next step start, retry, or round, as above.
 
-## Change a template's parameter
+## Change a setting
 
-A factory created from a template keeps the parameters it was applied with in its file (`template.params`). To change one without a
-new template version, preview the change at the version the factory is on, then run the command the preview prints last:
+A factory keeps the values of its settings in its file (`settings`), whether it was made from a template or not. A workflow declares
+the settings it reads in its page, and a template declares the settings its own files read in its manifest. A workflow reads its
+settings when it loads, so a run you start takes the values the factory holds then, and a run keeps the values it started with.
+To change a value of a factory with no template, edit its file: `nemia edit factories/<factory>`. To change one of a factory made
+from a template without a new template version, preview the change at the version the factory is on, then run the command the
+preview prints last:
 
 ```bash
 nemia factory upgrade pipao --to 2.5.0 --dry-run --set ciCheck=build          # 2.5.0, the version applied
@@ -237,9 +241,9 @@ nemia factory upgrade pipao --to 2.5.0 --set ciCheck=build --plan sha256:…
 ```
 
 The preview does a three-way merge, like an upgrade. The base is the template at that version, rendered with the factory's original
-parameters. Ours is the factory's tree. Theirs is the template rendered with the new parameters. The upgrade writes the parameters
+settings. Ours is the factory's tree. Theirs is the template rendered with the new settings. The upgrade writes the settings
 into the factory's file, bound to the plan you previewed, and the daemon merges on its next pass. Where your tree changed the same
-line, it waits for `nemia factory resolve`. A parameter changed by hand in the file is merged the same way. If the template's files
+line, it waits for `nemia factory resolve`. A setting changed by hand in the file is merged the same way. If the template's files
 changed without a new version number, the change is still rejected: publish a new version, and upgrade to that.
 
 A conflict in a file that belongs to an object of the tree is resolved by a proposal of that object, its owner:
@@ -281,7 +285,7 @@ nemia factory move shop --from local --to vps --volume shop=https://example.com/
 
 What moves with the factory:
 
-- Its file, with the template, version, and parameters it was applied with. So a later `nemia factory upgrade` on the target still
+- Its file, with the template and version it was applied with, and its settings. So a later `nemia factory upgrade` on the target still
   does a three-way merge against the original base.
 - Its folder: its tree with every edit made to it, its MCP servers, its harness settings, its schedules, its cost lines,
   and its revisions policy.

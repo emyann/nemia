@@ -15,7 +15,7 @@ import { clonesOf, FactoryDoor, filedFactory, refuseName } from '../door/factori
 import { tried } from '../../runtime-client.ts';
 import { Conflict, Invalid, Missing } from '../../refusal/refusal.ts';
 import { isDirectory } from '../../record/record.store.ts';
-import { factoryVolumes, folderName, volumeEntry, workedOn, type Factory, type FactoryTemplate, type Volume } from '../factory.ts';
+import { factoryVolumes, folderName, volumeEntry, workedOn, type Factory, type Volume } from '../factory.ts';
 import { originSetsAt } from '../applied/declared.verb.ts';
 import { dependencyPathsRefusal, factoryVolumesNamed, volumeOf, volumeRefusal, volumeSwitched, withVolume } from './volume.ts';
 import { cloned } from '../clones/clones.verb.ts';
@@ -66,7 +66,7 @@ const pathsOf = (args: Args | VolumeSetInput) => {
 type Added = { file: string; volume: Volume; was: boolean | null; trusts: readonly PlaceTrust[]; params?: readonly string[] };
 
 /**
- * The template parameters of `factory` the volume `volume` sets (`originSetsAt`): where it is the factory's first writable volume and the
+ * The template settings of `factory` the volume `volume` sets (`originSetsAt`): where it is the factory's first writable volume and the
  * factory is made from a template, each boolean that follows a host; none otherwise.
  */
 const originSets = Effect.fn('originSets')(function* (factory: Factory, volume: Volume) {
@@ -74,13 +74,10 @@ const originSets = Effect.fn('originSets')(function* (factory: Factory, volume: 
   return yield* originSetsAt(factory.template.source, [volume]);
 });
 
-/** `template`'s parameters with each boolean `--set` word of `sets` written over them. */
-const withSets = (template: FactoryTemplate, sets: readonly string[]) => ({
-  ...template,
-  params: {
-    ...template.params,
-    ...Object.fromEntries(sets.map((set) => [set.slice(0, set.indexOf('=')), set.slice(set.indexOf('=') + 1) === 'true'])),
-  },
+/** `settings` with each boolean `--set` word of `sets` written over them. */
+const withSets = (settings: Factory['settings'], sets: readonly string[]) => ({
+  ...settings,
+  ...Object.fromEntries(sets.map((set) => [set.slice(0, set.indexOf('=')), set.slice(set.indexOf('=') + 1) === 'true'])),
 });
 
 /**
@@ -151,7 +148,7 @@ const workedOnStill = Effect.fn('workedOnStill')(function* (factory: Factory, at
  * factory, each `Invalid`; a writable one given again read-only while it is still worked on (`workedOnStill`, `Conflict`); a folder that
  * is no directory, a writable one inside another or holding one, or one that reaches the store (`volumeRefusal`, `Invalid`); then a
  * clone the place does not make, and a writable one in no git repository. A templated factory's first writable volume also sets the
- * template's booleans that follow a host (`originSets`), filed as its parameters at the same version, which the controller renders.
+ * template's booleans that follow a host (`originSets`), filed as its settings at the same version, which the controller renders.
  */
 export const FACTORY_VOLUME_ADD: Handled<Added> = {
   handler: (args, kept) => {
@@ -183,8 +180,8 @@ export const FACTORY_VOLUME_ADD: Handled<Added> = {
       yield* writableRooted([volume], 'Nothing was changed.');
       const sets = yield* originSets(factory, volume);
       const { volumes, was } = withVolume(factory, volume);
-      const template = factory.template === undefined || !sets.length ? {} : { template: withSets(factory.template, sets) };
-      const file = yield* door.factories.rewrite({ ...factory, volumes, ...template });
+      const settings = factory.template === undefined || !sets.length ? {} : { settings: withSets(factory.settings, sets) };
+      const file = yield* door.factories.rewrite({ ...factory, volumes, ...settings });
       const trusts = yield* volumesTrusted([volume], args.noTrust === true, factory.name);
       const stored = volumes.find((v) => path.resolve(v.path) === volume.path) ?? volume;
       return { file, volume: volumeEntry(stored), was, trusts, ...(sets.length ? { params: sets } : {}) };

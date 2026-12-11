@@ -122,15 +122,15 @@ conflict it raises: their tree and the template both changed the same part.
 
 When they ask for one, or the template has moved past the version the factory was applied at, preview it first with
 `nemia factory upgrade <factory> --to <version> --dry-run` (`--template <name|folder|archive>` where the new version is elsewhere; a factory applied from a builtin template, by its name, reads it where that Nemia keeps it and needs none). It writes nothing.
-Where the new version requires a parameter the factory does not hold, the diff refuses, naming it: give it with `--set <key>=<value>`,
-once per parameter, asking the person its value. It prints `dropped:` naming each parameter the factory holds that the new version
+Where the new version requires a setting the factory does not hold, the diff refuses, naming it: give it with `--set <key>=<value>`,
+once per setting, asking the person its value. It prints `dropped:` naming each setting the factory holds that the new version
 does not declare, `plan:` its digest, then the upgrade line to type (`… files it`), and where there are conflicts, after it, the
 `nemia factory resolve` line of each: a resolve is taken once the upgrade is filed, and refused before it.
 
 Bring it:
 
 - **Factory and versions**: the factory, the version it was applied at, and the one offered.
-- **Parameters**: each `--set` you gave and the value they chose, and each parameter the upgrade drops (the `dropped:` line), which
+- **Settings**: each `--set` you gave and the value they chose, and each setting the upgrade drops (the `dropped:` line), which
   their factory's file no longer holds once it is filed.
 - **What merges cleanly**: the files, by area, and whether each comes from the template, from their tree, or both.
 - **Each conflict**: its address, as the diff names it, and its three sides quoted under the diff's own labels — `base`, the
@@ -170,7 +170,7 @@ A factory made by hand can be taken over by a template, in place: its name, repo
 stay, and its workflows, hires and revisions policy become the template's. The takeover is the person's.
 
 When they ask for one, preview it first with `nemia factory adopt <factory> --dry-run --template <name|folder|archive>` (`--set <key>=<value>` once per
-parameter the template takes). It writes nothing, and prints the plan and its digest.
+setting the template takes). It writes nothing, and prints the plan and its digest.
 
 Bring it:
 

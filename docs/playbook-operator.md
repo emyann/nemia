@@ -325,7 +325,7 @@ rm "$S"/node_modules; git worktree remove "$S"
 - **Upgrading a factory onto sdlc 8.0.0 retires Otto's land step.** From 8.0.0 the land steps of `build` and `quick` have no session and no agent: the
   `land` program lands each run, and Otto, his skill and his fence lines are gone. A run started on an earlier sdlc keeps Otto's land step in its frozen
   files, and after the upgrade his hire is gone: let every such run finish, or cancel it, **before** `nemia factory upgrade <factory> --to 8.0.0`
-  (`nemia get runs` says which runs are still on a land step). After it, remove from the factory's overlays whatever names `otto` or the parameter
+  (`nemia get runs` says which runs are still on a land step). After it, remove from the factory's overlays whatever names `otto` or the setting
   `landingCheckMemory`, which sdlc no longer has, and keep `landingRefresh`, `landingDerives` and `landingInstall` (the program reads them). The
   `localCheck` the program is handed holds no single quote.
 - **Never touch the main checkout** (npm, git, a file) while a landing is checking in it.
@@ -388,7 +388,7 @@ the machine, 1 GiB at least. A step that does not fit waits, and `nemia get runs
 free`. A server already installed keeps the settings its person wrote: nothing rewrites its unit. With a limit and no request, each
 session asks its whole limit, so a machine sized for its sessions' limits may admit fewer than `WF_MAX_CONCURRENT`. A step's check asks
 its step's `checkMemory:` where it names one. A step's sessions ask its
-`memoryRequest:` where it names one, apart from its limit: sdlc's light steps (front-door's door and answer, intake, the janitor's argus), whose sessions run no test, build or typecheck, name the factory's `lightMemoryRequest` parameter, `1Gi` by default, so
+`memoryRequest:` where it names one, apart from its limit: sdlc's light steps (front-door's door and answer, intake, the janitor's argus), whose sessions run no test, build or typecheck, name the factory's `lightMemoryRequest` setting, `1Gi` by default, so
 a routing call is admitted while heavy sessions wait; `--set lightMemoryRequest=` asks the daemon's default again. Pick each number from
 the peaks measured, never by guess: `nemia stats` says, for each workflow step, the median, p90 and highest peak its sessions reached,
 what they asked and how many peaked above it, and a run's step page says each try's peak beside its request and limit. A peak is kept

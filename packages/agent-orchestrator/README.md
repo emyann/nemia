@@ -2257,8 +2257,8 @@ and `nemia resend <run>` sends on a run that has no card behind it.
 **A card node** (`card: create | patch | delete`) acts on cards and runs no agent, check, gate or workspace, as a workflow node does not.
 `card: patch` with no `forEach:` sends the run's own card back: it names no `workflow:`, and in two writes, in order, it edits the card's labels as its
 `relabel:` lists, kubectl's — `key=value` sets a key and `key-` removes it, each taken over the value the card had, so
-`relabel: [stage=backlog, ready-]` moves the card to the backlog and keeps its other labels (an empty list, as a template parameter
-left empty renders it, edits none) — and then releases the card's claim (`RunStore.release`). The card keeps its name and its text, and
+`relabel: [stage=backlog, ready-]` moves the card to the backlog and keeps its other labels (an empty list, as a setting
+left empty fills it, edits none) — and then releases the card's claim (`RunStore.release`). The card keeps its name and its text, and
 reads `filed`, or `queued` where a trigger selects its new labels, and `nemia start` may start it again; the run stays in the card's
 history (`status.sentBackBy`) and ends succeeded. Its `sent` is `{ card, at }` naming the run's own card, and so is every record
 written before a node started runs. The node decides from the claim on every pass (`sendBackStep`): a pass that released the claim and
@@ -2317,7 +2317,7 @@ checks:
 - **Each entry is `{ name, run | condition, after?, enabled? }`.** `run:` is a shell line, as a GitHub Actions step's, and `condition: <name>` in its place waits on a condition a program or a person writes; a `name` is lower-case
   words joined by `-`. A check with no `after:` waits on the one above it, so a plain list is a chain; `after: []` waits on nothing, and
   two such run side by side; `after: [a, b]` waits on both. `enabled: false` takes a check out and hands its waits on to the checks
-  that waited on it; a template writes it as `enabled: "${{ parameters.<name> }}"` for a boolean parameter, which a factory's apply renders as `true` or `false`. Load refuses a repeated name, an `after:` naming no check or itself, a cycle, an unknown key, every check turned
+  that waited on it; a workflow writes it as `enabled: "${{ settings.<name> }}"` for a boolean setting its page declares (`settings:` beside `description:` and `needs:`), which the factory's value fills as `true` or `false` when the workflow loads. A step file reads a setting as `${{ settings.<name> }}`, picks text with `case(settings.<name>, 'a', 'b')`, and keeps one passage with whole-line `${{ if settings.<name> }}`, `${{ else }}` and `${{ end }}` lines; a run keeps the values it started with, and a setting read but not declared is refused at load. Load refuses a repeated name, an `after:` naming no check or itself, a cycle, an unknown key, every check turned
   off, and `check:` beside `checks:`.
 - **A condition check runs nothing**, as a wait on a CI service at a commit does: the step is judged once its writer writes it.
 

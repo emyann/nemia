@@ -1,5 +1,5 @@
 /**
- * sdlc's machine needs (`spec.needs` of `build` and `quick`), as a factory gets them: rendered each way of landing into each workflow's
+ * sdlc's machine needs (`spec.needs` of `build` and `quick`), as a factory gets them: filled each way of landing in each workflow's
  * WORKFLOW.md frontmatter, where the daemon reads them, and run as the sweep runs a check (`sh -c`). Where `github` is true a run
  * needs gh on the PATH, signed in with the `workflow` scope, and a git identity, which the account fills; where it is false nothing
  * of GitHub holds a run: the two gh checks are met, whatever the machine has. Either way a run needs the Chromium the steps' browser
@@ -14,6 +14,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import yaml from 'js-yaml';
 import { scratch } from 'test-kit/scratch';
+import { factoryText } from 'agent-orchestrator/testing';
+import { pageFilled } from 'agent-orchestrator/workflow';
 import { renderedSdlc } from './template.ts';
 
 /** A need as the page's frontmatter holds it, as far as this test reads it. */
@@ -28,9 +30,13 @@ type Need = {
 /** The two workflows that land a change, and so need what landing on GitHub takes. */
 const LANDING = ['build', 'quick'];
 
-/** The needs a rendered workflow's WORKFLOW.md declares in its frontmatter (`needs:`), none where it has no frontmatter. */
-function needsOf(tree: string, workflow: string) {
-  const text = fs.readFileSync(path.join(tree, 'workflows', workflow, 'WORKFLOW.md'), 'utf8');
+/**
+ * The needs a workflow's WORKFLOW.md declares in its frontmatter (`needs:`), filled with the factory's settings as the daemon reads
+ * them, none where it has no frontmatter.
+ */
+function needsOf(tree: string, workflow: string, store: string) {
+  const held = (JSON.parse(factoryText(store, 'sdlc') ?? '{}') as { settings?: Record<string, string | number | boolean> }).settings;
+  const text = pageFilled(fs.readFileSync(path.join(tree, 'workflows', workflow, 'WORKFLOW.md'), 'utf8'), held);
   const block = /^---\n([\s\S]*?)\n---\n/.exec(text);
   return block?.[1] === undefined ? [] : ((yaml.load(block[1]) as { needs?: Need[] }).needs ?? []);
 }
@@ -50,10 +56,10 @@ function checked(check: string, carried: string) {
 
 for (const github of [true, false]) {
   test(`with github=${github}, build and quick declare gh, its sign-in and the git identity it fills, in their WORKFLOW.md`, async () => {
-    const { tree } = await renderedSdlc(github ? ['github=true'] : []);
+    const { tree, store } = await renderedSdlc(github ? ['github=true'] : []);
     const carried = path.join(tree, 'workflows', 'carried');
     for (const workflow of LANDING) {
-      const needs = needsOf(tree, workflow);
+      const needs = needsOf(tree, workflow, store);
       assert.deepEqual(
         needs.map((need) => need.name),
         ['gh', 'gh-sign-in', 'git-identity', 'github-server', 'browser'],
@@ -66,7 +72,7 @@ for (const github of [true, false]) {
       const signIn = of('gh-sign-in')?.fixes?.[0];
       assert.match(signIn?.command ?? '', /--scopes workflow <\/dev\/null && gh auth setup-git$/);
       assert.ok(new RegExp(signIn?.code ?? '^$').test('AB12-CD34'), `${workflow}'s sign-in reads a device code`);
-      assert.doesNotMatch(JSON.stringify(needs), /\$\{\{/, 'every parameter is written with its value');
+      assert.doesNotMatch(JSON.stringify(needs), /\$\{\{/, 'every setting is written with its value');
       for (const name of ['gh', 'gh-sign-in'])
         assert.equal(checked(of(name)?.check ?? 'exit 9', carried) === 0, !github, `${workflow}'s ${name} check, gh absent`);
     }
@@ -74,10 +80,10 @@ for (const github of [true, false]) {
 }
 
 test("build and quick declare a browser checked in the repository by the browser tools' own Playwright, its fix the server runs, any Chromium meeting it where the repository holds none", async () => {
-  const { tree } = await renderedSdlc([]);
+  const { tree, store } = await renderedSdlc([]);
   const carried = path.join(tree, 'workflows', 'carried');
   for (const workflow of LANDING) {
-    const browser = needsOf(tree, workflow).find((need) => need.name === 'browser');
+    const browser = needsOf(tree, workflow, store).find((need) => need.name === 'browser');
     assert.equal(browser?.scope, 'repository', `${workflow}'s browser is checked and fixed in the factory's repository`);
     assert.equal(browser?.fixes?.[0]?.kind, undefined, `${workflow}'s browser is installed by the server, not typed by a person`);
     assert.match(browser?.fixes?.[0]?.command ?? '', /needs\.ts" browser --install$/);
@@ -94,7 +100,7 @@ test("build and quick declare a browser checked in the repository by the browser
     assert.equal(ran(), 0, `${workflow}'s browser is met once Playwright keeps a Chromium`);
   }
   assert.deepEqual(
-    ...(LANDING.map((workflow) => needsOf(tree, workflow).find((need) => need.name === 'browser')) as [unknown, unknown]),
+    ...(LANDING.map((workflow) => needsOf(tree, workflow, store).find((need) => need.name === 'browser')) as [unknown, unknown]),
     'build and quick say the one need',
   );
 });
@@ -127,13 +133,13 @@ test('github-server is missing where github is true and the factory has not adde
   const on = await renderedSdlc(['github=true']);
   const off = await renderedSdlc(['github=false']);
   for (const workflow of LANDING) {
-    const check = needsOf(on.tree, workflow).find((need) => need.name === 'github-server')?.check ?? 'exit 9';
+    const check = needsOf(on.tree, workflow, on.store).find((need) => need.name === 'github-server')?.check ?? 'exit 9';
     const calls = path.join(scratch('nemia-needs-calls-'), 'calls');
     assert.notEqual(checkedWith(check, [], calls), 0, `${workflow}: a factory that has not added github is told the need`);
     assert.equal(checkedWith(check, ['github'], calls), 0, `${workflow}: met once the factory has added it`);
     assert.deepEqual(fs.readFileSync(calls, 'utf8').trim().split('\n'), Array(2).fill('get mcpservers/github -n acme -o name'));
     const none = path.join(scratch('nemia-needs-calls-'), 'calls');
-    const unneeded = needsOf(off.tree, workflow).find((need) => need.name === 'github-server')?.check ?? 'exit 9';
+    const unneeded = needsOf(off.tree, workflow, off.store).find((need) => need.name === 'github-server')?.check ?? 'exit 9';
     assert.equal(checkedWith(unneeded, [], none), 0, `${workflow}: no GitHub, nothing needed`);
     assert.equal(fs.existsSync(none), false, `${workflow}: and the api is not asked`);
   }

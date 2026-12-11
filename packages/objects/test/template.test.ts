@@ -17,7 +17,7 @@ const full = {
     version: '1.2.0',
     description: 'a mill',
     instruction: { path: 'NEMIA.md' },
-    rules: { param: 'rules' },
+    rules: { path: 'RULES.md' },
     parameters: {
       rules: { type: 'string', description: 'the rules', default: 'be kind' },
       budget: { type: 'number', description: 'a cap' },

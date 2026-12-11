@@ -107,7 +107,7 @@ const VolumeEntrySchema = Schema.StructWithRest(
  * line it sets for each workflow it offers (`costLines`), kept here for the same reason; the repository each workflow works on, by folder
  * name (`workflowRepos`), where it is made from no
  * template (one made from a template keeps it in its tree's wiring, as an attach writes it); and the template it was made from, when it was
- * (`nemia factory add --template`): its folder, its version and the parameters given; its `generation`, the count of changes to its
+ * (`nemia factory add --template`): its folder, its version and the settings given; its `generation`, the count of changes to its
  * spec, absent on
  * a file written before the counter; a volume's `name`; its own card triggers, by name (`triggers`), kept here as its schedules are; and
  * the values each label key it names takes (`labelValues`) and the keys every card carries (`requiredLabels`), where it is made from no
@@ -137,12 +137,13 @@ const FactoryFileSchema = Schema.StructWithRest(
     ),
     firstWorkflow: Schema.optionalKey(Schema.String),
     generation: Schema.optionalKey(Schema.Number),
+    settings: Schema.optionalKey(Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean]))),
     template: Schema.optionalKey(
       Schema.StructWithRest(
         Schema.Struct({
           source: Schema.String,
           version: Schema.String,
-          params: Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean])),
+          params: Schema.optionalKey(Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean]))),
         }),
         [Schema.Record(Schema.String, Schema.Unknown)],
       ),
@@ -218,13 +219,19 @@ function treeWiringOf(home: string, name: string) {
   };
 }
 
+/** The settings a factory file holds, as `settings`: its own, else the older `template.params`; none where it holds none. */
+const settingsHeldOf = (content: FactoryFile) => {
+  const held = content.settings ?? content.template?.params;
+  return held === undefined || Object.keys(held).length === 0 ? {} : { settings: held };
+};
+
 /**
  * The factory `name` its file's `content` says: none attached, hired or scheduled when the file names none, and where its instruction is
  * kept and whether its runs follow merged revisions only when the file says. A factory made from a template reads its workflows, hires,
  * revisions policy and label values from its tree (`tree`), or why they do not read; its schedules, from its file.
  */
 function factoryOf(home: string, name: string, content: FactoryFile) {
-  const template = content.template;
+  const template = content.template === undefined ? undefined : { source: content.template.source, version: content.template.version };
   const own = {
     ...(content.revisions === undefined ? {} : { revisions: content.revisions }),
     ...(content.workflowRepos === undefined ? {} : { workflowRepos: content.workflowRepos }),
@@ -243,6 +250,7 @@ function factoryOf(home: string, name: string, content: FactoryFile) {
     schedules: content.schedules ?? {},
     ...(content.instruction === undefined ? {} : { instruction: content.instruction }),
     ...(template === undefined ? {} : { template, tree: treeDir(home, name) }),
+    ...settingsHeldOf(content),
     ...(content.harnessSettings === undefined ? {} : { harnessSettings: content.harnessSettings }),
     ...(content.costLines === undefined ? {} : { costLines: content.costLines }),
     ...(content.triggers === undefined ? {} : { triggers: content.triggers }),
@@ -385,7 +393,9 @@ function fileContentOf(content: FactoryFile | undefined, factory: Factory) {
   kept('harnessSettings', factory.harnessSettings);
   kept('costLines', factory.costLines);
   kept('triggers', factory.triggers !== undefined && Object.keys(factory.triggers).length ? factory.triggers : undefined);
-  kept('template', factory.template === undefined ? undefined : { ...content?.template, ...factory.template });
+  kept('settings', factory.settings !== undefined && Object.keys(factory.settings).length ? factory.settings : undefined);
+  const { params: _formerSettings, ...templateKept } = content?.template ?? {};
+  kept('template', factory.template === undefined ? undefined : { ...templateKept, ...factory.template });
   if (factory.generation !== undefined) next.generation = factory.generation;
   return next as FactoryFile;
 }

@@ -216,7 +216,7 @@ function labelRules(args: readonly string[]) {
       if (!named)
         throw new PersonsRefusal(
           `\`${rule}\` is no rule of --labels, which are each \`<key>=<value>:<label>\` (\`kind=bug:bug\` labels \`bug\` the pull ` +
-            "request of a run labelled kind=bug): fix the factory's parameter that gives them, then retry the step with `--recheck`",
+            "request of a run labelled kind=bug): fix the factory's setting that gives them, then retry the step with `--recheck`",
         );
       return { key: named[1], value: named[2], label: named[3] };
     });

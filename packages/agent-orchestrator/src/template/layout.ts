@@ -8,9 +8,8 @@ import { HARNESS_KNOBS } from 'agent-runtime/vocabulary';
 import { HARNESS_FENCE_KEYS } from '../harness/harness.ts';
 import { SKILL_NAME } from '../keys/index.ts';
 import { REVISIONS_POLICIES, type RevisionsPolicy } from '../factory/factory.ts';
-import type { TemplateParameterType } from 'objects';
+import type { SettingDeclaration } from '../setting/setting.ts';
 import type { InLayout } from '../../contracts/template-layout.contract.ts';
-import type { Expression } from '../../contracts/expression-written.contract.ts';
 
 /** The version of the template layout, the schema every document of a template is written in: no `apiVersion` objects serve. */
 export const TEMPLATE_LAYOUT_VERSION = 'nemia.dev/v1alpha1';
@@ -27,53 +26,47 @@ export type Refusal = { file: string; at: ReadonlyArray<string | number>; line?:
  */
 export type ReadFolder = { name: string; files: readonly string[]; documents: ReadonlyMap<string, unknown> };
 
-/** A value given when the template is applied. */
-export type ParamRef = { param: string };
-
-/** Text: the words themselves, a file of the folder (`{ path }`), or a parameter's value. A git or url source is not read yet. */
-type Text = string | { path: string } | ParamRef;
+/** Text: the words themselves, or a file of the folder (`{ path }`). A git or url source is not read yet. */
+type Text = string | { path: string };
 
 /**
- * A value the person gives when the template is applied: its type, what it is for, the value taken when they give none, and, for a
- * boolean, the host whose clones set it true when it is a factory's first writable volume (`whenOrigin`, `originParams`), and whether
- * the template asks it of a person applying it (`ask`), never with `whenOrigin`.
+ * A setting a template's own files read (`spec.settings`): its type, what it is for, the value taken when the factory holds none and,
+ * for a boolean, the host whose clones set it true when it is a factory's first writable volume (`whenOrigin`, `originParams`), and
+ * whether the template asks it of a person applying it (`ask`), never with `whenOrigin`.
  */
-export type Parameter = {
-  type: TemplateParameterType;
-  description: string;
-  default?: string | number | boolean;
+export type TemplateSetting = SettingDeclaration & {
   whenOrigin?: string;
   ask?: boolean;
 };
 
 /**
- * The manifest's spec: the content's version, the factory's instruction and its rules, its parameters, who fills each
+ * The manifest's spec: the content's version, the factory's instruction and its rules, its settings, who fills each
  * `<workflow>/<step>`, and whether its runs follow merged revisions (`RevisionsPolicy`, pinned when it says nothing).
  */
 export type FactorySpec = {
   version: string;
   instruction?: Text;
   rules?: Text;
-  parameters?: Readonly<Record<string, Parameter>>;
+  settings?: Readonly<Record<string, TemplateSetting>>;
   hires: Readonly<Record<string, string>>;
   revisions?: RevisionsPolicy;
   /**
-   * The card triggers a factory made from the template has, by name: a label selector over a card's labels, often a parameter's value,
+   * The card triggers a factory made from the template has, by name: a label selector over a card's labels, often a setting's value,
    * and the workflow of the template a card naming none is queued on. One whose selector renders empty is not made (`renderFactory`).
    */
   triggers?: Readonly<Record<string, TemplateTrigger>>;
   /**
    * The values each label key takes on the cards and runs of a factory made from the template, as `key=value` words apart by whitespace,
-   * often a parameter's value: a label of such a key written with another value is refused. None where it renders empty.
+   * often a setting's value: a label of such a key written with another value is refused. None where it renders empty.
    */
   labelValues?: string;
   /**
-   * The label keys every card of a factory made from the template carries, words apart by whitespace, often a parameter's value: a card
+   * The label keys every card of a factory made from the template carries, words apart by whitespace, often a setting's value: a card
    * filed without one is filed all the same and answers a warning. None where it renders empty.
    */
   requiredLabels?: string;
   /**
-   * The files a branch changes that the team wants shown at decide, each a list of globs apart by whitespace, often a parameter's value:
+   * The files a branch changes that the team wants shown at decide, each a list of globs apart by whitespace, often a setting's value:
    * `agentFacing` (read by its agents as instructions), `checkAffecting` (change what its checks judge) and `lessons` (keep what was
    * learned). A list none is named for renders empty and flags nothing.
    */
@@ -232,8 +225,7 @@ export function layoutRefusals(folder: Pick<ReadFolder, 'files'>, named: Readonl
 }
 
 /**
- * A value's leaf kinds: what it must be, a `{ param }` allowed for `words` and `count`, a string for a `flag` (a boolean a parameter
- * writes), and `not-yet` for a git or url source.
+ * A value's leaf kinds: what it must be, a string for a `flag` (a boolean a setting writes), and `not-yet` for a git or url source.
  */
 type Leaf = 'string' | 'number' | 'boolean' | 'flag' | 'strings' | 'lines' | 'text' | 'words' | 'option' | 'revisions' | 'any' | 'not-yet';
 
@@ -325,7 +317,7 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
       version: 'string',
       instruction: 'text',
       rules: 'text',
-      parameters: {
+      settings: {
         fields: {},
         rest: {
           fields: { type: 'string', description: 'string', default: 'any', whenOrigin: 'string', ask: 'boolean' },
@@ -387,46 +379,6 @@ export const isMap = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
- * Whether `value` is a `{ param }` and nothing more.
- * @param value The value asked of.
- */
-export const isParam = (value: unknown): value is ParamRef =>
-  isMap(value) && Object.keys(value).length === 1 && typeof value.param === 'string';
-
-/**
- * An expression written inside a string or a text: `${{ parameters.<name> }}`, or
- * `${{ case(parameters.<name>, '<then>', '<otherwise>') }}`, GitHub Actions' `case` limited to one predicate that is a
- * parameter and two single-quoted literals with no quote inside. Spaces inside the braces and the
- * parentheses are optional. A shell's `$VAR` and `${VAR}` are none.
- */
-const PARAMETER_EXPRESSION =
-  /\$\{\{\s*(?:parameters\.([A-Za-z_][A-Za-z0-9_]*)|case\(\s*parameters\.([A-Za-z_][A-Za-z0-9_]*)\s*,\s*'([^']*)'\s*,\s*'([^']*)'\s*\))\s*\}\}/g;
-
-/** The expression a match of `PARAMETER_EXPRESSION` is. */
-const expressionOf = (match: RegExpMatchArray) =>
-  match[1] === undefined
-    ? ({ kind: 'case', name: match[2] ?? '', then: match[3] ?? '', otherwise: match[4] ?? '' } satisfies Expression)
-    : ({ kind: 'plain', name: match[1] } satisfies Expression);
-
-/**
- * Each expression in `text`, with the offset it stands at, in order.
- * @param text The text looked in.
- */
-export const expressionsIn = (text: string) =>
-  [...text.matchAll(PARAMETER_EXPRESSION)].map((match) => {
-    const expression = expressionOf(match);
-    return { name: expression.name, index: match.index, expression };
-  });
-
-/**
- * `text` with each expression in it replaced by what `write` gives it.
- * @param text The text whose expressions are replaced.
- * @param write What an expression is replaced by, given the expression the parser found.
- */
-export const writeExpressions = (text: string, write: (expression: Expression) => string) =>
-  text.replace(PARAMETER_EXPRESSION, (...match: string[]) => write(expressionOf(match as unknown as RegExpMatchArray)));
-
-/**
  * A key path as a person reads it: `spec.steps[1].budget`.
  * @param at The key path, each part a key or a list's index.
  */
@@ -437,12 +389,12 @@ export const spelled = (at: ReadonlyArray<string | number>) =>
 const notYet = (at: ReadonlyArray<string | number>) =>
   `${spelled(at)} is a git or url source, and a template reads none yet: not yet. Carry the file in the template's folder, and name it {path: <file>}.`;
 
-/** What a text is: words, `{ path: <file> }` or `{ param: <name> }`; a git or url source is not yet. */
+/** What a text is: words, `{ path: <file> }` or a git or url source is not yet. */
 function textRefusal(value: unknown, at: ReadonlyArray<string | number>) {
-  if (typeof value === 'string' || isParam(value)) return undefined;
+  if (typeof value === 'string') return undefined;
   if (isMap(value) && ('git' in value || 'url' in value)) return notYet(at);
   if (isMap(value) && Object.keys(value).length === 1 && typeof value.path === 'string') return undefined;
-  return `${spelled(at)} is text: the words themselves, {path: <file>} or {param: <name>}.`;
+  return `${spelled(at)} is text: the words themselves or {path: <file>}.`;
 }
 
 /** Whether `value` is a list of strings. */
@@ -463,10 +415,10 @@ const LEAVES: Readonly<Record<Exclude<Leaf, 'text' | 'not-yet'>, [(value: unknow
   string: [(v) => typeof v === 'string', 'a string'],
   number: [(v) => typeof v === 'number', 'a number'],
   boolean: [(v) => typeof v === 'boolean', 'true or false'],
-  flag: [(v) => typeof v === 'boolean' || typeof v === 'string', 'true or false, or a string a parameter writes as one'],
+  flag: [(v) => typeof v === 'boolean' || typeof v === 'string', 'true or false, or a string a setting writes as one'],
   strings: [isStrings, 'a list of strings'],
   lines: [isLines, 'a list of strings and {path: <file>} items, each file a YAML list of strings'],
-  words: [(v) => typeof v === 'string' || isParam(v), 'a string or {param: <name>}'],
+  words: [(v) => typeof v === 'string', 'a string'],
   option: [(v) => ['string', 'number'].includes(typeof v) || v === true || isStrings(v), 'a string, a number, true or a list of strings'],
   revisions: [(v) => REVISIONS_POLICIES.some((p) => p === v), REVISIONS_POLICIES.join(' or ')],
   any: [() => true, 'anything'],

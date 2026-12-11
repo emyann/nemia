@@ -3,7 +3,7 @@
  * store, as an
  * operator previews it, run on its entry's handler. The template's next version adds a check after `parts` to the checks of `build` and
  * of `quick` and names it in the sentence of build's implement note that lists the check's scripts. A factory that spliced a check of its
- * own into those checks and that sentence, by hand, conflicts on both; a factory that set its own check by the `implementCheck` parameter,
+ * own into those checks and that sentence, by hand, conflicts on both; a factory that set its own check by the `implementCheck` setting,
  * and changed only a line of its own elsewhere, merges with no conflict.
  */
 import { test } from 'vitest';
@@ -33,7 +33,7 @@ const LISTED = 'Your check runs `probe.ts`, `parts.ts` and the factory';
 
 const TREES = await rendered([
   { name: 'spliced', template: TEMPLATE },
-  { name: 'parameter', template: TEMPLATE, sets: ['implementCheck=own-check'] },
+  { name: 'setting', template: TEMPLATE, sets: ['implementCheck=own-check'] },
 ]);
 
 /** The tree of the factory `name`, and an environment on the store it is in. */
@@ -61,7 +61,7 @@ function leftByOperators() {
       `${PROBE_END[workflow] ?? ''}{ name: mine, run: "{ own-check; }", after: [ probe ] }, `,
     );
   rewrite(spliced, 'workflows/build/implement.md', LISTED, LISTED.replace('`probe.ts`', '`own-check`, `probe.ts`'));
-  fs.appendFileSync(path.join(factory('parameter').tree, 'RULES.md'), '\nA rule of our own.\n');
+  fs.appendFileSync(path.join(factory('setting').tree, 'RULES.md'), '\nA rule of our own.\n');
 }
 leftByOperators();
 
@@ -110,7 +110,7 @@ test("REFUSED: a check of its own spliced into sdlc's check line and sentence co
 });
 
 test('a check of its own set by implementCheck merges with no conflict when the next version changes the check line and its sentence', async () => {
-  const diff = await diffOf('parameter');
+  const diff = await diffOf('setting');
   assert.deepEqual(diff.at, [], diff.said);
   for (const workflow of ['build', 'quick'])
     assert.ok(diff.merged.includes(`workflows/${workflow}/implement.md template`), `${workflow}'s change merges in:\n${diff.said}`);

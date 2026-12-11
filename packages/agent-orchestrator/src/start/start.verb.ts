@@ -548,7 +548,7 @@ function toldOf(
       : {}),
     ...(gates.length ? { gates: [...gates] } : {}),
     ...frozenModels(opts.models),
-    ...(factory ? { factory: factory.name } : {}),
+    ...(factory ? { factory: factory.name, settings: factory.settings ?? {} } : {}),
     ...(mounts.length ? { mounts } : {}),
     ...(volumes.length ? { volumes } : {}),
     ...(harnessSettings ? { harnessSettings } : {}),

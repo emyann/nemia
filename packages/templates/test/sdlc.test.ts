@@ -1,13 +1,13 @@
 /**
  * sdlc as a factory gets it: `nemia template lint` passes it, spawned as a person types it, and `nemia factory add --template` renders
  * it into a
- * factory's tree with every parameter written where the template says it: the CI context in each implement check and each landing, the
+ * factory's tree with every setting written where the template says it: the CI context in each implement check and each landing, the
  * round's check in build's implement check, the landing's refresh in each land's merge and its derived paths in each review, the rules
  * of the pull request's labels in each implement check, the areas in RULES.md, and no expression left in any file. Its way, `github`,
  * is the branch each implement and land check takes and the answer each of their notes opens with: on GitHub where it is set true, and
  * in the checkout by default, where the local check judges each round and the merged tree; a `github` that is no boolean is refused at
  * apply. Each step that writes its own `output:` has its schema beside it in the tree, the template's own bytes; the team is six
- * agents, Ada none of them. Applied with no `--set`, each parameter takes its default. Build's design, read with its agent as a run
+ * agents, Ada none of them. Applied with no `--set`, each setting takes its default. Build's design, read with its agent as a run
  * reads it, declares the budgets of the later steps by their shape. Quick's review note says both cases of its land, gated or not, and
  * the brief the orchestrator composes for it names the gate under the heading the note reads.
  */
@@ -19,13 +19,13 @@ import { factoryText } from 'agent-orchestrator/testing';
 import path from 'node:path';
 import yaml from 'js-yaml';
 import { FACTORY_ADD, loadWorkflows } from 'agent-orchestrator';
-import { parseAgent, parseFolder, parseWorkflow, splitFrontmatter } from 'agent-orchestrator/workflow';
+import { pageSettings, parseAgent, parseFolder, parseWorkflow, splitFrontmatter, stepFilled } from 'agent-orchestrator/workflow';
 import { assess, ranShape, workspacePlan } from 'agent-orchestrator/run';
 import { PERSONS_EXIT } from '../sdlc/carried/exec.ts';
 import { scratch } from 'test-kit/scratch';
 import { copyOf, filesUnder, handled, nemia, rendered, SDLC, storeEnv } from './template.ts';
 
-/** The template, copied once, and applied twice on one store: with every parameter set, and with none. */
+/** The template, copied once, and applied twice on one store: with every setting set, and with none. */
 const COPY = copyOf(SDLC);
 const TREES = await rendered([
   {
@@ -57,10 +57,19 @@ const treeOf = (name: string) => {
   return tree;
 };
 
-/** The step `workflow/step` of the tree `tree`: its frontmatter, read, and its body. */
+/** The values the factory whose tree is `tree` holds for its settings. */
+const heldIn = (tree: string) => {
+  const [name, found] = Object.entries(TREES).find(([, one]) => one.tree === tree) ?? [];
+  return (JSON.parse(factoryText(found?.store ?? '', name ?? '') ?? '{}') as { settings?: Record<string, string | number | boolean> })
+    .settings;
+};
+
+/** The step `workflow/step` of the tree `tree`, filled with the factory's settings as the workflow loads: its frontmatter, and its body. */
 function stepIn(tree: string, workflow: string, step: string) {
   const file = `workflows/${workflow}/${step}.md`;
-  const { block, body } = splitFrontmatter(file, fs.readFileSync(path.join(tree, file), 'utf8'));
+  const page = fs.readFileSync(path.join(tree, `workflows/${workflow}/WORKFLOW.md`), 'utf8');
+  const filled = stepFilled(step, fs.readFileSync(path.join(tree, file), 'utf8'), pageSettings(page), heldIn(tree));
+  const { block, body } = splitFrontmatter(file, filled);
   return { front: (yaml.load(block ?? '') ?? {}) as Record<string, unknown>, body };
 }
 
@@ -95,9 +104,12 @@ const checkOf = (tree: string, workflow: string, step: string) => {
 
 /**
  * The one expression an applied tree keeps: a step's workspace, which a rule names and the filing writes (`${{ workspace }}`), where a
- * parameter's is written at apply.
+ * setting's is written at apply.
  */
 const FILED = '${{ workspace }}';
+
+/** A file of a workflow's own folder, which keeps each setting expression as it is written until the workflow loads. */
+const WORKFLOW_FILE = /^workflows\/(build|front-door|intake|janitor|quick)\/[^/]+$/;
 
 /** The steps whose check and note differ by way. */
 const WAYS = [
@@ -108,8 +120,32 @@ const WAYS = [
 /** The opening of a check's branch on the rendered way `github`. */
 const branchOn = (github: boolean) => `if [ "${github}" = true ]; then `;
 
-/** The answer a way's note opens with. */
-const answer = (github: boolean) => new RegExp(`^Does this factory judge and land its work on GitHub\\? \\*\\*${github}\\*\\*\\.`);
+/** The words an implement step's note opens with on the way `github`: the passage that applies, and no other. */
+const answer = (github: boolean) =>
+  github ? /^\*\*Open the pull request before you sign off\*\*/ : /^This factory has no remote: nothing is pushed/;
+
+/** The words each review step's note opens its passage with, by workflow, on GitHub and in the checkout. */
+const REVIEW_OPENS = {
+  build: {
+    github: /The implement step's check ran the repository's round check/,
+    checkout: /This factory has no remote: there is no pull request/,
+  },
+  quick: { github: /\*\*Nothing ran the suite on this machine\.\*\*/, checkout: /\*\*The local check judged this round\.\*\*/ },
+} as const;
+
+/** Asserts each implement and review note of `tree` holds the passage of the way `github` and not the other. */
+function keepsOneWay(tree: string, github: boolean) {
+  for (const [workflow, step] of WAYS) {
+    const body = stepIn(tree, workflow, step).body;
+    assert.match(body, answer(github), `${workflow}/${step}'s note opens with the way`);
+    assert.doesNotMatch(body, answer(!github), `${workflow}/${step}'s note holds no passage of the other way`);
+  }
+  for (const [workflow, opens] of Object.entries(REVIEW_OPENS)) {
+    const body = stepIn(tree, workflow, 'review').body;
+    assert.match(body, github ? opens.github : opens.checkout, `${workflow}/review keeps the passage that applies`);
+    assert.doesNotMatch(body, github ? opens.checkout : opens.github, `${workflow}/review keeps no passage of the other way`);
+  }
+}
 
 /** `--check` with the CI context `name`, quoted or bare. */
 const ciCheck = (name: string) => new RegExp(`--check "?${name}"?(?=[\\s;]|$)`, 'm');
@@ -141,7 +177,7 @@ test('nemia template lint, where the store records what Claude Code lists, passe
   assert.match(refused.err, /claude-opus-5-5/, 'the refusal names the id the alias resolves to');
 });
 
-test('applied with every parameter set, each is written where the template says, and no expression is left', () => {
+test('applied with every setting set, each is written where the template says, and no expression is left', () => {
   const tree = treeOf('set');
   const build = checkOf(tree, 'build', 'implement');
   assert.ok(build.includes('{ echo round; }'), build);
@@ -154,12 +190,15 @@ test('applied with every parameter set, each is written where the template says,
     const check = checkOf(tree, workflow, step);
     assert.ok(check.includes(branchOn(true)), `${workflow}/${step} branches on GitHub:\n${check}`);
     assert.ok(check.includes('; else { echo local; }; fi'), `and its other way is the local check the factory set:\n${check}`);
-    assert.match(stepIn(tree, workflow, step).body, answer(true), `${workflow}/${step}'s note opens with the way`);
   }
+  keepsOneWay(tree, true);
   assert.ok(fs.readFileSync(path.join(tree, 'RULES.md'), 'utf8').includes('a, b'));
   assert.deepEqual(
-    filesUnder(tree).filter((file) => fs.readFileSync(path.join(tree, file), 'utf8').replaceAll(FILED, '').includes('${{')),
+    filesUnder(tree)
+      .filter((file) => !WORKFLOW_FILE.test(file))
+      .filter((file) => fs.readFileSync(path.join(tree, file), 'utf8').replaceAll(FILED, '').includes('${{')),
     [],
+    "every file but a workflow's keeps no expression: a workflow's are written when it loads",
   );
   assert.ok(
     filesUnder(tree).some((file) => fs.readFileSync(path.join(tree, file), 'utf8').includes(`Bash(cd ${FILED})`)),
@@ -222,7 +261,7 @@ test('on GitHub the round and the landing wait on the conditions the ci-watch pr
     );
 });
 
-test('applied with no --set, each parameter takes its default', () => {
+test('applied with no --set, each setting takes its default', () => {
   const tree = treeOf('plain');
   assert.match(programIn(tree, 'ci-watch').run, ciCheck('ci'), 'the ci-watch program reads the default CI context');
   assert.ok(programIn(tree, 'ci-watch').run.includes('--refresh "" --derives "" --install ""'), 'and refreshes nothing by default');
@@ -237,8 +276,8 @@ test('applied with no --set, each parameter takes its default', () => {
       check.includes('; else { node "$WF_CARRIED_FILES/local-check.ts" --runner npm; }; fi'),
       `and the local check it runs there is the carried local-check.ts:\n${check}`,
     );
-    assert.match(stepIn(tree, workflow, step).body, answer(false), `${workflow}/${step}'s note opens with the way`);
   }
+  keepsOneWay(tree, false);
   assert.ok(fs.readFileSync(path.join(tree, 'RULES.md'), 'utf8').includes('the top-level folders of the repository'));
 });
 
@@ -369,7 +408,7 @@ test("the factory's local check holds no single quote, which the landing program
   assert.ok(manifest.includes('holds no single quote'), "localCheck's description says so");
 });
 
-test('nemia.yaml hires five agents and no release engineer, and its parameters keep no memory for a land check', () => {
+test('nemia.yaml hires five agents and no release engineer, and its settings keep no memory for a land check', () => {
   const manifest = fs.readFileSync(path.join(SDLC, 'nemia.yaml'), 'utf8');
   assert.ok(!manifest.includes('landingCheckMemory'));
   assert.match(manifest, /Five agents fill their steps/);
@@ -408,7 +447,11 @@ function loaded(name: string, workflow: string) {
     Object.entries(hires).flatMap(([step, agent]) => (step.startsWith(`${workflow}/`) ? [[step.slice(workflow.length + 1), agent]] : [])),
   );
   const store = TREES[name]?.store ?? '';
-  return loadWorkflows(path.join(tree, 'workflows', workflow), { home: store }, { factory: 'sdlc', workflow, agents });
+  return loadWorkflows(
+    path.join(tree, 'workflows', workflow),
+    { home: store },
+    { factory: 'sdlc', workflow, agents, settings: heldIn(tree) },
+  );
 }
 
 test("build's implement and start-parts, the followers of next that route apart, continue design's workspace, so implement is on the run's branch", () => {
@@ -525,7 +568,7 @@ test("unset, the factory's own check is a clause that does nothing, and setting 
   }
 });
 
-test('REFUSED: a github that is no boolean, at apply, naming the --set that fixes it, which an undeclared parameter does not', async () => {
+test('REFUSED: a github that is no boolean, at apply, naming the --set that fixes it, which an undeclared setting does not', async () => {
   const env = storeEnv(scratch('nemia-sdlc-way-'));
   const repo = path.join(env.HOME!, 'repo');
   fs.mkdirSync(repo);
@@ -615,7 +658,7 @@ for (const name of ['set', 'plain'])
   });
 
 /** One pass of a rendered intake whose Iris signed off with `handsOver`, `next` approved or not: what `assess` files and sends. */
-/** The one read `assess` takes, by the type of its parameter: the entry exports `assess` alone. */
+/** The one read `assess` takes, by the type of its setting: the entry exports `assess` alone. */
 type AssessRead = Parameters<typeof assess>[0];
 
 const intakePass = (steps: ReturnType<typeof intakeOf>, handsOver: string, approved: boolean) => {
@@ -873,7 +916,12 @@ function agoraSchema() {
   const agora = parseAgent('agora', fs.readFileSync(path.join(agents, 'agora.md'), 'utf8'), readAgents);
   const review = parseWorkflow(
     'review',
-    fs.readFileSync(path.join(tree, 'workflows', 'build', 'review.md'), 'utf8'),
+    stepFilled(
+      'review',
+      fs.readFileSync(path.join(tree, 'workflows', 'build', 'review.md'), 'utf8'),
+      pageSettings(fs.readFileSync(path.join(tree, 'workflows', 'build', 'WORKFLOW.md'), 'utf8')),
+      heldIn(tree),
+    ),
     (file) => readAgents(file),
     new Map([['agora', agora]]),
     undefined,
@@ -946,7 +994,7 @@ describe("build's and quick's review notes say what a gate at the review is, and
       });
 });
 
-test("sdlc's wiring names quick for a first card, and the radius its parameters default to", () => {
+test("sdlc's wiring names quick for a first card, and the radius its settings default to", () => {
   const wiring = JSON.parse(fs.readFileSync(path.join(treeOf('plain'), 'factory.json'), 'utf8')) as {
     firstWorkflow?: string;
     radius?: { agentFacing: string[]; checkAffecting: string[]; lessons: string[] };

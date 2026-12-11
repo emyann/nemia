@@ -1,7 +1,7 @@
 /**
  * The record of what this workspace releases (`released.json`: by template, its version and the digest of its content) and the one
  * command that cuts it again: `node packages/templates/released.ts cut`, the command the landing runs where a run's branch lacks its
- * base (the factory's landingRefresh parameter in sdlc).
+ * base (the factory's landingRefresh setting in sdlc).
  *
  * `cut` is run from the root of a worktree with a merge of the base in progress (`MERGE_HEAD` the base, `HEAD` the branch's reviewed
  * tip). For each template of the workspace it reads the version the base records, the version where the branch forked (the merge base)

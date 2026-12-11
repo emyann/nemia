@@ -59,7 +59,7 @@ type Filed = {
  * `nemia factory add`: one factory filed, with its volumes, none or several (`volumesGiven`), each URL cloned and each writable one a git
  * repository (`writableRooted`), and where; then, unless `--no-trust`, each writable one trusted for the harnesses that keep a trust
  * (`volumesTrusted`), and what was done of it. A factory that works on no repository keeps its instruction in the store, so a volume
- * given it later does not move where it is read. With `--template` it is made from that template (`filedFromTemplate`), its parameters
+ * given it later does not move where it is read. With `--template` it is made from that template (`filedFromTemplate`), its settings
  * given with `--set`, which a factory filed by hand has none of (`Invalid`).
  */
 export const FACTORY_ADD: Served<Filed> = {
@@ -72,7 +72,7 @@ export const FACTORY_ADD: Served<Filed> = {
       if (Array.isArray(args.sets) && args.sets.length > 0)
         return yield* Effect.fail(
           new Invalid({
-            message: `nemia factory add takes --set for the parameters of a template: nemia factory add ${name} --template <name|folder|archive> --set <key>=<value>. Nothing was filed.`,
+            message: `nemia factory add takes --set for the settings of a template: nemia factory add ${name} --template <name|folder|archive> --set <key>=<value>. Nothing was filed.`,
           }),
         );
       const given = Array.isArray(args.volumes) ? args.volumes : [];

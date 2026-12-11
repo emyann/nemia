@@ -52,12 +52,12 @@ In build and quick:
   check failure policy lists that code, so the run waits for you instead of retrying.
 - Past its budget, after its second retry, or when a check didn't finish, the run waits for you.
 
-## Its parameters
+## Its settings
 
-Anything your repository decides is a parameter, set with `--set` when you apply the template. Any parameter you don't set takes its
+Anything your repository decides is a setting, set with `--set` when you apply the template. Any setting you don't set takes its
 default.
 
-| Parameter      | What it sets                                                                                                           | Its default                                                                              |
+| Setting        | What it sets                                                                                                           | Its default                                                                              |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | github         | whether the factory checks and lands its work on GitHub (`true`) or in your checkout                                   | false                                                                                    |
 | localCheck     | in your checkout: the command that checks each round, and the merged code at landing                                   | npm run --if-present lint && npm run --if-present typecheck && npm run --if-present test |
@@ -72,7 +72,7 @@ ciCheck and roundCheck when it is true. It uses implementCheck in both cases. Se
 check in build and quick, instead of editing their check lines. That way, an upgrade that changes those lines merges without a
 conflict on them.
 
-On the board, the welcome flow that creates a factory from sdlc asks nothing: sdlc marks no parameter `ask: true`, so its parameters
+On the board, the welcome flow that creates a factory from sdlc asks nothing: sdlc marks no setting `ask: true`, so its settings
 sit under More parameters, each at its default. github isn't shown at all: the factory's first writable volume sets it. A field you
 leave empty or at its default sends no `--set`.
 
@@ -80,9 +80,9 @@ Write storeRoot the way Claude Code reads a path in a permission rule: `~/` for 
 any other absolute path, such as `--set storeRoot=//srv/nemia` for a store at `/srv/nemia`. With one slash, Claude Code reads the path
 relative to the settings folder, so the fence would block nothing.
 
-To change a parameter later without a new version of sdlc, preview the change with `nemia factory upgrade --dry-run`, passing `--to` the version
-the factory is on and a `--set` for each parameter. Then run the upgrade command it prints
-([change a template's parameter](/factories/#change-a-templates-parameter)).
+To change a setting later without a new version of sdlc, preview the change with `nemia factory upgrade --dry-run`, passing `--to` the version
+the factory is on and a `--set` for each setting. Then run the upgrade command it prints
+([change a setting](/factories/#change-a-setting)).
 
 ## Its labels
 
@@ -121,9 +121,9 @@ nemia factory add myapp --template sdlc --volume ~/code/myapp:rw \
   --set roundCheck='npm run lint'
 ```
 
-This creates the factory `myapp` on the repository, from sdlc with your parameters, and trusts the repository for the harness, as
+This creates the factory `myapp` on the repository, from sdlc with your settings, and trusts the repository for the harness, as
 [a factory's volumes](/factories/#its-volumes) explains (`--no-trust` skips the trust). The daemon renders the template into the
-factory, and its workflows and agents are yours to change afterwards. You can repeat `--set`, once per parameter, and `--volume`
+factory, and its workflows and agents are yours to change afterwards. You can repeat `--set`, once per setting, and `--volume`
 too, for a factory that works on more than one repository or reads a folder (`:ro`). `nemia factory upgrade --dry-run` and
 `nemia factory upgrade` accept the same name for their template flag.
 
@@ -153,15 +153,15 @@ so CI is then the only check its changes face. Set roundCheck to the commands yo
 
 ## Upgrading from 1.0.0
 
-sdlc 1.0.0 landed on GitHub, and had no github parameter. From 2.0.0, the default is your checkout. So a factory applied at 1.0.0
+sdlc 1.0.0 landed on GitHub, and had no github setting. From 2.0.0, the default is your checkout. So a factory applied at 1.0.0
 that should stay on GitHub needs `github: true` when it upgrades. Preview the upgrade with
-`nemia factory upgrade <name> --to 2.0.0 --dry-run --set github=true`, which lists each parameter the factory has that 2.0.0 doesn't declare
+`nemia factory upgrade <name> --to 2.0.0 --dry-run --set github=true`, which lists each setting the factory has that 2.0.0 doesn't declare
 (`dropped:`). Then run the upgrade command it prints (`… files it`), which includes the same `--set` and the plan's `--plan`. A new
 factory sets it when you apply the template, with `--set github=true`.
 
 ## Upgrading to 5.0.0
 
-sdlc 5.0.0 removes the frontDoorLabel parameter, with no alias, and adds the `front-door` trigger based on [its labels](#its-labels).
+sdlc 5.0.0 removes the frontDoorLabel setting, with no alias, and adds the `front-door` trigger based on [its labels](#its-labels).
 Preview the upgrade with `nemia factory upgrade <name> --to 5.0.0 --dry-run`, which lists frontDoorLabel as `dropped:`, then run the upgrade
 command it prints. A card with the old key is no longer queued: label it `sdlc/stage=sprint` and `sdlc/state=ready-to-work` so the
 front door routes it.
@@ -174,8 +174,8 @@ already going finish on the folder they started with.
 
 1. Upgrade the server to the release that reads WORKFLOW.md. Each factory then lists its workflows with an error naming the fix.
 2. Upgrade each factory onto 9.0.0: `nemia factory upgrade <factory> --to 9.0.0`.
-3. A factory whose record still sets a parameter 9.0.0 no longer declares (`landingCheckMemory`) does not render: remove it from the
-   factory's `spec.template.params` first, then upgrade.
+3. A factory whose record still sets a setting 9.0.0 no longer declares (`landingCheckMemory`) does not render: remove it from the
+   factory's `spec.settings` first, then upgrade.
 
 ## Upgrading to 10.1.0
 
@@ -188,6 +188,17 @@ on an older sdlc stops starting runs until you move it.
    agent may run git is still set by its fence.
 
 Runs already going finish as they started.
+
+## Upgrading to 11.0.0
+
+Version 11.0.0 moves each setting to the place that reads it. A workflow's page lists the settings its steps read (`settings:` in its
+page), and the template's manifest lists the settings its other files read. A workflow no longer has its settings written into it
+when the factory is applied: it is read with the factory's values each time it loads, and a run keeps the values it started with. In build
+and quick, a note that differed by where the work lands now keeps only the passage that applies to your factory.
+
+A factory keeps its values in its own file, as `settings`, whether it came from a template or not. A file that still holds them under
+`template.params` is read as it was, and written the new way the next time it changes. Upgrade it onto 11.0.0 as any other:
+`nemia factory upgrade <factory> --to 11.0.0 --dry-run`, then the command it prints.
 
 ## Moving onto it from another template
 

@@ -131,7 +131,8 @@ export function writeWorkflowAt(
   };
   const carried = new Map(files.map((file) => [file.path, file.text] as const));
   const dropped = droppedOf(at, entries, carried, whole);
-  const read = (file: string) => carried.get(file) ?? (dropped.includes(file) ? undefined : there(file));
+  const read = (file: string) =>
+    file === 'WORKFLOW.md' && page !== undefined ? page : (carried.get(file) ?? (dropped.includes(file) ? undefined : there(file)));
   const parsed = parseFolder(texts, read, agents, skills, fills, listedModels(home));
 
   fs.mkdirSync(at, { recursive: true });

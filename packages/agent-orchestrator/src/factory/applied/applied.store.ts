@@ -206,7 +206,7 @@ const UpgradeSchema = Schema.Struct({
 
 /**
  * What the controller observed of a templated factory: the template's version its base holds, and its name where the controller has
- * named it (a status written before names were recorded has none, until a pass names it); the base's digest, the parameters it was
+ * named it (a status written before names were recorded has none, until a pass names it); the base's digest, the settings it was
  * rendered with, its conditions, `Applied` and `ConflictsPending`, and the upgrade waiting on the person's choices, where one does; the
  * factory's generation the pass read (`observedGeneration`), absent on a status written before the field; a key a later `nemia` writes is
  * kept.

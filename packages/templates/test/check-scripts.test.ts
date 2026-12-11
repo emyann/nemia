@@ -101,17 +101,22 @@ function checksOf(root: string) {
   return [...checked, ...programmed];
 }
 
-/** The default of each parameter the template `root` declares, by name, as its manifest writes it. */
+/** The default of each setting the template `root` declares, by name, as its manifest or a workflow's page writes it. */
 function defaultsOf(root: string) {
-  const manifest = yaml.load(fs.readFileSync(path.join(root, 'nemia.yaml'), 'utf8')) as {
-    spec?: { parameters?: Record<string, { default?: unknown }> };
-  } | null;
-  return Object.fromEntries(Object.entries(manifest?.spec?.parameters ?? {}).map(([name, p]) => [name, String(p.default ?? '')]));
+  type Declared = Record<string, { default?: unknown }>;
+  const manifest = yaml.load(fs.readFileSync(path.join(root, 'nemia.yaml'), 'utf8')) as { spec?: { settings?: Declared } } | null;
+  const workflows = path.join(root, 'workflows');
+  const pages = fs.readdirSync(workflows).flatMap((name) => {
+    const page = path.join(workflows, name, 'WORKFLOW.md');
+    return fs.existsSync(page) ? [(keysOf(page).settings ?? {}) as Declared] : [];
+  });
+  const declared: Declared = Object.assign({}, ...pages, manifest?.spec?.settings ?? {});
+  return Object.fromEntries(Object.entries(declared).map(([name, p]) => [name, String(p.default ?? '')]));
 }
 
-/** `check` with each `${{ parameters.<name> }}` written as its default, so a script a default names is read as the check's. */
+/** `check` with each `${{ settings.<name> }}` written as its default, so a script a default names is read as the check's. */
 const withDefaults = (check: string, defaults: Record<string, string>) =>
-  check.replace(/\$\{\{\s*parameters\.(\w+)\s*\}\}/g, (_, name: string) => defaults[name] ?? '');
+  check.replace(/\$\{\{\s*settings\.(\w+)\s*\}\}/g, (_, name: string) => defaults[name] ?? '');
 
 /** Each script a check of the template `root` names that its folder does not hold: `<workflow>/<step>: <folder>/<name>`. */
 function strays(root: string) {

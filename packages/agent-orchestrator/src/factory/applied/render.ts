@@ -1,34 +1,29 @@
 /**
  * A checked template rendered into a factory's own folder (`renderFactory`): the inverse of `nemia template export`'s `draftOf`. A
- * workflow of the template is already a factory's folder, its page and one file for each step, and is copied as it is, its parameters
- * filled in its page and step files; each agent becomes an agent file (`renderAgent`) with its output schema beside it, its fence lists
+ * workflow of the template is already a factory's folder, its page and one file for each step, and is copied byte for byte: its settings
+ * are read when the workflow loads. Each agent becomes an agent file (`renderAgent`) with its output schema beside it, its fence lists
  * written whole with the lines their `{ path }` items name (`withSharedLines`), each skill's folder and the template's `carried/` are
  * carried as they are, and the manifest's hires, its revisions policy and the workflows become the factory's wiring (`factory.json`), its
  * instruction `NEMIA.md`, its rules `RULES.md`. The tree is laid out as yours is: `workflows/<workflow>/`, `workflows/agents/` and
- * `workflows/skills/`. Pure: the store reads the folder and the files a document names, and writes what comes back. A parameter's value
- * reaches inside text: each `${{ parameters.<name> }}` is written with it in every string of a document (`substitute`), in the frontmatter
- * values and the body of a workflow's page and step files, and in an agent's instructions, `NEMIA.md` and `RULES.md`
- * (`interpolated`) — while every other file (a script, a skill's files, a schema, a README) is copied byte for byte.
+ * `workflows/skills/`. Pure: the store reads the folder and the files a document names, and writes what comes back. A setting's value
+ * reaches inside text of the files the manifest's settings serve: each `${{ settings.<name> }}` is written with it in every string of a
+ * document (`substitute`), and in an agent's instructions, `NEMIA.md` and `RULES.md` — while every other file (a script, a skill's files,
+ * a schema, a README, a workflow's files) is copied byte for byte.
  */
-import path from 'node:path';
 import { renderAgent, type AgentDraft } from '../../agents/agents.ts';
-import { checksOf, checksWritten } from '../../check/index.ts';
 import type { HarnessPassed, PassedOption } from '../../step/step.ts';
 import { DEFAULT_HARNESS } from '../../harness/harness.ts';
 import { REVISIONS_POLICIES, type RevisionsPolicy } from '../factory.ts';
 import { FACTORY_RULES_FILE, factoryRulesRefusal } from '../rules/rules.ts';
-import {
-  FRONTMATTER_AT,
-  frontmatterOfValues,
-  frontmatterValues,
-  readFrontmatter,
-  renderFrontmatter,
-  type FrontmatterPair,
-  type FrontmatterValue,
-} from '../../frontmatter/frontmatter.ts';
-import { AGENTS_FOLDER, CARRIED_FOLDER, HOME_FOLDER, isReadme, isWorkflowPage, SKILLS_FOLDER } from '../../step/step.ts';
+import { AGENTS_FOLDER, CARRIED_FOLDER, HOME_FOLDER, SKILLS_FOLDER } from '../../step/step.ts';
 import { isMap, listItemsOf, withSharedLines, type ReadFolder } from '../../template/index.ts';
-import { interpolated, substitute, type Params } from './params.ts';
+import { expressionsIn, settingsWritten, type SettingsDeclared } from '../../setting/setting.ts';
+import { substitute, type Settings } from './settings.ts';
+
+/** What a template's own files are filled with: the settings its manifest declares, and the values of every setting. */
+type Fill = { declared: SettingsDeclared; held: Settings };
+
+const WHERE = "nemia.yaml's spec.settings";
 import { selectorsRefusal } from '../../watch/selector.ts';
 import { labelValuesOf, requiredLabelsOf } from '../../label-spelling/label-spelling.ts';
 
@@ -62,11 +57,11 @@ export type Wiring = {
 };
 
 /**
- * The card triggers of a template's manifest as a tree's wiring holds them, its parameters rendered: each whose selector renders
+ * The card triggers of a template's manifest as a tree's wiring holds them, its settings rendered: each whose selector renders
  * non-empty, its target's workflow by name; none where none is left. A selector that renders to one no card's labels can be read by
- * (`selectorsRefusal`) is refused by its trigger's name and the parameters it reads, never kept to queue nothing.
- * @param triggers The manifest's `triggers`, as its YAML reads, parameters substituted.
- * @param written The manifest's `triggers` as the template writes them, whose selectors name the parameters they read.
+ * (`selectorsRefusal`) is refused by its trigger's name and the settings it read, never kept to queue nothing.
+ * @param triggers The manifest's `triggers`, as its YAML reads, settings substituted.
+ * @param written The manifest's `triggers` as the template writes them, whose selectors name the settings they read.
  */
 function renderedTriggers(triggers: unknown, written: unknown) {
   const out: NonNullable<Wiring['triggers']> = {};
@@ -86,10 +81,10 @@ function renderedTriggers(triggers: unknown, written: unknown) {
 }
 
 /**
- * The programs a template carries (`programs/<name>/program.yaml`) as a tree's wiring holds them, their parameters rendered: each by its
+ * The programs a template carries (`programs/<name>/program.yaml`) as a tree's wiring holds them, their settings rendered: each by its
  * folder's name, its `run:` line and the conditions it writes. A program whose `run:` renders empty is refused by name, never kept to run
  * nothing.
- * @param read The template as read, its documents' parameters substituted.
+ * @param read The template as read, its documents' settings substituted.
  * @param names The programs' names.
  */
 function renderedPrograms(read: TemplateRead, names: readonly string[]) {
@@ -101,7 +96,7 @@ function renderedPrograms(read: TemplateRead, names: readonly string[]) {
     const run = typeof spec.run === 'string' ? spec.run.trim() : '';
     if (!run) {
       refused.push(
-        `${file}: the program ${name}'s run, as rendered, is empty: set the parameter it reads, or write a command, and apply again.`,
+        `${file}: the program ${name}'s run, as rendered, is empty: set the setting it reads, or write a command, and apply again.`,
       );
       continue;
     }
@@ -113,17 +108,17 @@ function renderedPrograms(read: TemplateRead, names: readonly string[]) {
 /** Why a template's trigger `name` is refused: its selector renders as `selector`, which no card's labels are read by. */
 function unreadTriggerRefusal(name: string, selector: string, unread: string, written: unknown) {
   const raw = isMap(written) && typeof written.selector === 'string' ? written.selector : '';
-  const named = [...raw.matchAll(/\$\{\{\s*parameters\.([\w-]+)\s*\}\}/g)].map((m) => m[1]);
+  const named = expressionsIn(raw).map((found) => found.name);
   const fix = named.length
-    ? `set ${named.map((p) => `--set ${p}=<value>`).join(' and ')} to what makes it a selector, as the parameter's description says`
+    ? `set ${named.map((p) => `--set ${p}=<value>`).join(' and ')} to what makes it a selector, as the setting's description says`
     : "mend the trigger's selector in nemia.yaml";
   return `nemia.yaml: trigger ${name}'s selector, as rendered, is refused: ${unread}. It would queue no card: ${fix}, and apply again.`;
 }
 
 /**
- * The settings of a template's manifest the wiring carries beside its hires, parameters rendered: the globs of `spec.radius`, each list
+ * The settings of a template's manifest the wiring carries beside its hires, settings rendered: the globs of `spec.radius`, each list
  * split on whitespace with the empty words dropped, none where the manifest names no radius, and the workflow of `spec.firstWorkflow`.
- * @param manifest The manifest's spec, parameters substituted.
+ * @param manifest The manifest's spec, settings substituted.
  */
 function renderedSettings(manifest: Spec) {
   const { radius, firstWorkflow } = manifest;
@@ -140,18 +135,18 @@ function renderedSettings(manifest: Spec) {
 }
 
 /**
- * The values each label key takes that a template's manifest states, its parameters rendered (`labelValuesOf`): none where it renders
- * empty. A word that renders as no label is refused naming the parameters the manifest's text reads, never dropped.
- * @param labelValues The manifest's `labelValues`, parameters substituted.
- * @param written The manifest's `labelValues` as the template writes it, which names the parameters it reads.
+ * The values each label key takes that a template's manifest states, its settings rendered (`labelValuesOf`): none where it renders
+ * empty. A word that renders as no label is refused naming the settings the manifest's text reads, never dropped.
+ * @param labelValues The manifest's `labelValues`, settings substituted.
+ * @param written The manifest's `labelValues` as the template writes it, which names the settings it read.
  */
 function renderedLabelValues(labelValues: unknown, written: unknown) {
   const parsed = labelValuesOf(typeof labelValues === 'string' ? labelValues : '');
   if ('refused' in parsed) {
     const raw = typeof written === 'string' ? written : '';
-    const named = [...raw.matchAll(/\$\{\{\s*parameters\.([\w-]+)\s*\}\}/g)].map((m) => m[1]);
+    const named = expressionsIn(raw).map((found) => found.name);
     const fix = named.length
-      ? `set ${named.map((p) => `--set ${p}=<value>`).join(' and ')} to key=value words apart by spaces, as the parameter's description says`
+      ? `set ${named.map((p) => `--set ${p}=<value>`).join(' and ')} to key=value words apart by spaces, as the setting's description says`
       : 'mend spec.labelValues in nemia.yaml to key=value words apart by spaces';
     const out: { wiring: Pick<Wiring, 'labelValues'>; refused: string[] } = {
       wiring: {},
@@ -167,19 +162,19 @@ function renderedLabelValues(labelValues: unknown, written: unknown) {
 }
 
 /**
- * The label keys every card of a factory made from a template carries, its parameters rendered (`requiredLabelsOf`): none where it
- * renders empty. A word that is no key a person's label can take is refused naming the parameters the manifest's text reads.
- * @param requiredLabels The manifest's `requiredLabels`, parameters substituted.
- * @param written The manifest's `requiredLabels` as the template writes it, which names the parameters it reads.
+ * The label keys every card of a factory made from a template carries, its settings rendered (`requiredLabelsOf`): none where it
+ * renders empty. A word that is no key a person's label can take is refused naming the settings the manifest's text reads.
+ * @param requiredLabels The manifest's `requiredLabels`, settings substituted.
+ * @param written The manifest's `requiredLabels` as the template writes it, which names the settings it read.
  */
 function renderedRequiredLabels(requiredLabels: unknown, written: unknown) {
   const parsed = requiredLabelsOf(typeof requiredLabels === 'string' ? requiredLabels : '');
   const out: { wiring: Pick<Wiring, 'requiredLabels'>; refused: string[] } = { wiring: {}, refused: [] };
   if ('refused' in parsed) {
     const raw = typeof written === 'string' ? written : '';
-    const named = [...raw.matchAll(/\$\{\{\s*parameters\.([\w-]+)\s*\}\}/g)].map((m) => m[1]);
+    const named = expressionsIn(raw).map((found) => found.name);
     const fix = named.length
-      ? `set ${named.map((p) => `--set ${p}=<value>`).join(' and ')} to label keys apart by spaces, as the parameter's description says`
+      ? `set ${named.map((p) => `--set ${p}=<value>`).join(' and ')} to label keys apart by spaces, as the setting's description says`
       : 'mend spec.requiredLabels in nemia.yaml to label keys apart by spaces';
     out.refused.push(`nemia.yaml: requiredLabels, as rendered, is refused: ${parsed.refused}. ${fix}, and apply again.`);
     return out;
@@ -199,7 +194,7 @@ export type Rendered = {
   refusals: string[];
 };
 
-/** A document's spec, its `{param}` values given. */
+/** A document's spec, its setting expressions filled. */
 type Spec = Record<string, unknown>;
 
 /** The tree's folder of workflows, agents and skills, as yours lays them out. */
@@ -224,18 +219,18 @@ const BLOCK_WORDS = ['model', 'effort', 'context', 'codeMode', 'tracing'] as con
 const lineOf = (value: unknown) => (Array.isArray(value) ? value.map(String).join(', ') : String(value));
 
 /**
- * The text a `Text` value gives, each `${{ parameters.<name> }}` in it written with its value: the words, already written as a document's
+ * The text a `Text` value gives, each `${{ settings.<name> }}` in it written with its value: the words, already written as a document's
  * string is (`substitute`), or the file of the template it names (`{path}`).
  */
-function textOf(value: unknown, read: TemplateRead, params: Params) {
-  if (isMap(value) && typeof value.path === 'string') return interpolated(read.text(value.path), params);
+function textOf(value: unknown, read: TemplateRead, fill: Fill) {
+  if (isMap(value) && typeof value.path === 'string') return settingsWritten(read.text(value.path), fill.declared, fill.held, WHERE);
   return String(value);
 }
 
 /** The words of `value` when present, else of `file` when the template holds it, else none; each expression written with its value. */
-function textOr(value: unknown, file: string, read: TemplateRead, params: Params) {
-  if (value !== undefined) return textOf(value, read, params);
-  return read.folder.files.includes(file) ? interpolated(read.text(file), params) : undefined;
+function textOr(value: unknown, file: string, read: TemplateRead, fill: Fill) {
+  if (value !== undefined) return textOf(value, read, fill);
+  return read.folder.files.includes(file) ? settingsWritten(read.text(file), fill.declared, fill.held, WHERE) : undefined;
 }
 
 /** The bytes of `value`'s file (`{path}`), else of `file` when the template holds it, else none: a schema, carried as it is. */
@@ -309,82 +304,14 @@ function blockKeys(where: string, blocks: Spec, harness: string, read: TemplateR
 /** The blocks of a spec: every key but `known`, each a harness's. */
 const blocksOf = (spec: Spec, known: readonly string[]) => Object.fromEntries(Object.entries(spec).filter(([key]) => !known.includes(key)));
 
-/**
- * Whether `key` is a step's `checkMemory:`, `memoryRequest:`, `relabel:` or `mcp:` that renders blank, as an empty parameter writes it:
- * no line, so the check or the sessions ask the daemon's default request, the node edits no label and the step adds no server to its
- * agent's. A blank `checkMemory:`, `memoryRequest:` or `mcp:` in a person's step file is still refused by the parser.
- */
-const blankAsked = (key: string, value: unknown) =>
-  (key === 'checkMemory' || key === 'memoryRequest' || key === 'relabel' || key === 'mcp') &&
-  lineOf(value).replaceAll(',', '').trim() === '';
-
-/** `value`, a frontmatter value, with each expression in each of its strings written with its value (`interpolated`). */
-// oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
-function filledValue(value: FrontmatterValue, params: Params): FrontmatterValue {
-  if (typeof value === 'string') return interpolated(value, params);
-  if (Array.isArray(value)) return value.map((item) => filledValue(item as FrontmatterValue, params));
-  return Object.fromEntries(Object.entries(value).map(([key, held]) => [key, filledValue(held, params)]));
-}
-
-/**
- * The frontmatter `block` of the step file `file`, its values filled in and written again as a factory's writer writes a step's block
- * (`renderFrontmatter`): each key in the order it stands, a key of `blankAsked` that comes out blank left out, and the `checks:` as the
- * loader resolves them (`checksOf`): one an expression turned off (`enabled: false`) is taken out, with the waits handed on.
- */
-function filledStepBlock(file: string, block: string, params: Params) {
-  const step = path.posix.basename(file, '.md');
-  const pairs = readFrontmatter(file, block).entries.flatMap(({ key, value }) => {
-    const filled = filledValue(value, params);
-    if (blankAsked(key, filled)) return [];
-    const kept = key === 'checks' ? checksWritten(checksOf(step, undefined, JSON.stringify(filled)) ?? []) : filled;
-    return [[key, kept] satisfies FrontmatterPair];
-  });
-  return renderFrontmatter(pairs);
-}
-
-/** The frontmatter `block` of a workflow's page, its values filled in and written again as YAML writes them (`frontmatterOfValues`). */
-function filledPageBlock(block: string, params: Params) {
-  const values = frontmatterValues(block) as Record<string, unknown>;
-  return frontmatterOfValues(substitute(values, params) as Record<string, unknown>);
-}
-
-/**
- * The page or step file `file` of a workflow, `text` with its parameters filled in: a frontmatter holding an expression read, filled in
- * value by value and written again, one holding none kept as it was written, and the body below it filled in as text. The reason, where
- * an expression names a parameter the template does not declare, is added to `refusals`, and the file is left as it was.
- */
-function filledFile(file: string, text: string, page: boolean, params: Params, refusals: string[]) {
-  try {
-    const found = FRONTMATTER_AT.exec(text);
-    const head = found?.[0] ?? '';
-    const body = interpolated(text.slice(head.length), params);
-    const block = (found?.[3] ?? '').replace(/\r\n/g, '\n');
-    if (!found || !block.includes('${{')) return `${head}${body}`;
-    const written = page ? filledPageBlock(block, params) : filledStepBlock(file, block, params);
-    return `---\n${written}---\n${body}`;
-  } catch (err) {
-    refusals.push(`${file}: ${(err as Error).message}`);
-    return text;
-  }
-}
-
-/**
- * The workflow `name`'s folder, into `out`: its page and step files with their parameters filled in (`filledFile`), every other file
- * (a README, a schema, a script) carried as it is.
- */
-function renderWorkflow(name: string, read: TemplateRead, params: Params, out: Rendered) {
+/** The workflow `name`'s folder, into `out`: every file carried as it is, its settings read when the workflow loads. */
+function renderWorkflow(name: string, read: TemplateRead, out: Rendered) {
   const folder = `${WORKFLOWS}/${name}/`;
-  for (const file of read.folder.files) {
-    if (!file.startsWith(folder)) continue;
-    const rest = file.slice(folder.length);
-    const filled = !rest.includes('/') && rest.endsWith('.md') && !isReadme(rest);
-    if (filled) out.files.push({ path: file, text: filledFile(file, read.text(file), isWorkflowPage(rest), params, out.refusals) });
-    else out.copies.push({ path: file, from: file });
-  }
+  for (const file of read.folder.files) if (file.startsWith(folder)) out.copies.push({ path: file, from: file });
 }
 
 /** The agent `name` as its file, and its output schema beside it, into `out`. */
-function renderAgentOf(name: string, spec: Spec, read: TemplateRead, params: Params, out: Rendered) {
+function renderAgentOf(name: string, spec: Spec, read: TemplateRead, fill: Fill, out: Rendered) {
   const where = `agents/${name}/agent.yaml`;
   const harness = typeof spec.harness === 'string' ? spec.harness : DEFAULT_HARNESS;
   const block = blockKeys(
@@ -410,7 +337,7 @@ function renderAgentOf(name: string, spec: Spec, read: TemplateRead, params: Par
     overridable: spec.overridable === undefined ? null : lineOf(spec.overridable),
     ...(Object.keys(block.passed).length > 0 && { passed: block.passed }),
     keys,
-    body: textOr(spec.instructions, `agents/${name}/instructions.md`, read, params) ?? '',
+    body: textOr(spec.instructions, `agents/${name}/instructions.md`, read, fill) ?? '',
   };
   try {
     out.files.push({ path: `${WORKFLOWS}/${AGENTS_FOLDER}/${name}.md`, text: renderAgent(draft) });
@@ -429,9 +356,9 @@ const namesOf = (read: TemplateRead, holder: string, leaf: string) =>
     })
     .sort();
 
-/** The spec of the document `file`, its `{param}` values given. */
-const specAt = (read: TemplateRead, file: string, params: Params) =>
-  substitute((read.folder.documents.get(file) as { spec?: Spec } | null)?.spec ?? {}, params) as Spec;
+/** The spec of the document `file`, its setting expressions filled. */
+const specAt = (read: TemplateRead, file: string, fill: Fill) =>
+  substitute((read.folder.documents.get(file) as { spec?: Spec } | null)?.spec ?? {}, fill.declared, fill.held) as Spec;
 
 /**
  * The factory's rules `rules`, where the template has any, into `RULES.md` of the tree. Refused by name, nothing to write: rules that
@@ -445,19 +372,21 @@ function renderRules(rules: string | undefined, out: Rendered) {
 }
 
 /**
- * The template `read`, which passes its check, rendered with `params` into the files of a factory's tree: each workflow's steps, each
+ * The template `read`, which passes its check, rendered with `settings` into the files of a factory's tree: each workflow's steps, each
  * agent, each skill carried whole (a `skill.yaml` left behind: what it fetches is refused by the check), `factory.json` holding every
  * workflow, the manifest's hires, its revisions policy, its card triggers whose selector renders non-empty, its label values and its
  * programs, the template's access (`roles/`, `rolebindings/`, `clusterrolebindings/`) copied as it is to the same paths at the tree's
  * root, the template's `home/` carried whole into the tree's `home/` (`HOME_FOLDER`), `NEMIA.md` from the manifest's instruction or
  * the template's own, and `RULES.md` from its rules, as `renderRules` writes them. Refused, each by name, nothing to write: what
- * `renderAgent` or `renderRules` refuses, an expression a page or step file holds that names no declared parameter, and a block of a
- * harness the agent does not run on.
+ * `renderAgent` or `renderRules` refuses, an expression in a document, an agent's instructions, `NEMIA.md` or `RULES.md` that names no
+ * setting the manifest declares, and a block of a harness the agent does not run on.
  * @param read The template as read, which passes its check.
- * @param params The parameters' values to render with, by name.
+ * @param settings The settings' values to render with, by name: the manifest's declared ones are read, the others are the workflows'.
  */
-export function renderFactory(read: TemplateRead, params: Params) {
-  const manifest = specAt(read, 'nemia.yaml', params);
+export function renderFactory(read: TemplateRead, settings: Settings) {
+  const declared = (read.folder.documents.get('nemia.yaml') as { spec?: { settings?: SettingsDeclared } } | null)?.spec?.settings ?? {};
+  const fill: Fill = { declared, held: settings };
+  const manifest = specAt(read, 'nemia.yaml', fill);
   const hires = Object.fromEntries(Object.entries(isMap(manifest.hires) ? manifest.hires : {}).map(([k, v]) => [k, String(v)]));
   const workflows = namesOf(read, WORKFLOWS, 'WORKFLOW.md');
   const revisions = REVISIONS_POLICIES.find((p) => p === manifest.revisions);
@@ -480,13 +409,13 @@ export function renderFactory(read: TemplateRead, params: Params) {
     wiring,
     refusals: [...triggers.refused, ...labelValues.refused, ...requiredLabels.refused],
   };
-  const agents = new Map(namesOf(read, 'agents', 'agent.yaml').map((name) => [name, specAt(read, `agents/${name}/agent.yaml`, params)]));
+  const agents = new Map(namesOf(read, 'agents', 'agent.yaml').map((name) => [name, specAt(read, `agents/${name}/agent.yaml`, fill)]));
   const substituted: TemplateRead = {
     text: read.text,
     lines: read.lines,
     folder: {
       ...read.folder,
-      documents: new Map([...read.folder.documents].map(([file, doc]) => [file, substitute(doc, params)])),
+      documents: new Map([...read.folder.documents].map(([file, doc]) => [file, substitute(doc, fill.declared, fill.held)])),
     },
   };
   const programs = renderedPrograms(substituted, namesOf(read, 'programs', 'program.yaml'));
@@ -496,12 +425,12 @@ export function renderFactory(read: TemplateRead, params: Params) {
     out.refusals.push(
       `${WORKFLOWS}/${CARRIED_FOLDER}/WORKFLOW.md: ${CARRIED_FOLDER}/ beside the workflows is the folder of carried files, the template's own ${CARRIED_FOLDER}/ rendered, and no workflow has its name. Rename the workflow's folder, and apply again.`,
     );
-  for (const workflow of workflows) renderWorkflow(workflow, read, params, out);
-  for (const [name, spec] of agents) renderAgentOf(name, spec, read, params, out);
+  for (const workflow of workflows) renderWorkflow(workflow, read, out);
+  for (const [name, spec] of agents) renderAgentOf(name, spec, read, fill, out);
   for (const file of read.folder.files) out.copies.push(...copiesOf(file));
-  const instruction = textOr(manifest.instruction, 'NEMIA.md', read, params);
+  const instruction = textOr(manifest.instruction, 'NEMIA.md', read, fill);
   if (instruction !== undefined) out.files.push({ path: 'NEMIA.md', text: `${instruction.trim()}\n` });
-  renderRules(textOr(manifest.rules, FACTORY_RULES_FILE, read, params), out);
+  renderRules(textOr(manifest.rules, FACTORY_RULES_FILE, read, fill), out);
   out.files.push({ path: 'factory.json', text: `${JSON.stringify(out.wiring, null, 2)}\n` });
   return out;
 }

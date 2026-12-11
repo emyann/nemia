@@ -36,14 +36,14 @@ export const sameVolumes = (a: FactorySpec['volumes'], b: FactorySpec['volumes']
   });
 
 /**
- * Whether two templates are the same: both absent, or the same source, version and parameters.
+ * Whether two templates are the same: both absent, or the same source and version.
  * @param a The first template.
  * @param b The second template.
  */
 export const sameTemplate = (a: FactorySpec['template'], b: FactorySpec['template']) => {
   if (a === undefined) return b === undefined;
   if (b === undefined) return false;
-  return a.source === b.source && a.version === b.version && sameRecord(a.params, b.params);
+  return a.source === b.source && a.version === b.version;
 };
 
 /** The command that writes each held field, as a refusal names it. */

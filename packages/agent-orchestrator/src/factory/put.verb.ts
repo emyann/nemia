@@ -58,6 +58,7 @@ const wired = (was: Factory, spec: FactorySpec, lines: ReadonlyArray<readonly [s
       requiredLabels: _q,
       radius: _d,
       firstWorkflow: _f,
+      settings: _v,
       ...kept
     } = was;
     let next: Factory = {
@@ -113,6 +114,7 @@ export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null },
         ...(spec.requiredLabels === undefined || spec.requiredLabels.length === 0 ? {} : { requiredLabels: spec.requiredLabels }),
         ...(spec.radius === undefined ? {} : { radius: spec.radius }),
         ...(spec.firstWorkflow === undefined ? {} : { firstWorkflow: spec.firstWorkflow }),
+        ...(spec.settings === undefined || Object.keys(spec.settings).length === 0 ? {} : { settings: spec.settings }),
       };
       const file = yield* door.factories.rewrite(next);
       return { file, was: was.revisions ?? null };

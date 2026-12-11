@@ -1,5 +1,5 @@
 /**
- * What a template declares of its parameters, read through the Template door (`declaredAt`), and the `--set` words a factory's first
+ * What a template declares of its settings, read through the Template door (`declaredAt`), and the `--set` words a factory's first
  * writable volume gives them (`originSetsAt`), which `factory add --template`, an applied Volume and a factory's commands read alike. A
  * verb beneath them, which imports none: it reads the template's stores, which no store file of the factory's may.
  */
@@ -10,10 +10,11 @@ import { originHostOf, originParams } from '../volume/origin-params.ts';
 import { openedTree, packageSkillNames } from '../../template/template.store.ts';
 import { TemplateSource } from '../../template/door/templates.model.ts';
 import { TemplateDoor, templatePlace } from '../../template/door/templates.store.ts';
-import type { FactorySpec } from '../../template/index.ts';
+import { declaredSettings } from '../../template/index.ts';
 
 /**
- * The parameters the template at `source` declares, by name, read through the Template door as `renderedAt` reads it; none where it
+ * The settings the template at `source` declares, its manifest's and its workflows' pages', by name, read through the Template door as
+ * `renderedAt` reads it; none where it
  * does not open without a problem, whose render then says why.
  * @param source The template, a folder or an archive by its whole path or a builtin template's name.
  */
@@ -22,7 +23,7 @@ export const declaredAt = Effect.fn('declaredAt')(function* (source: string) {
   const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
   const read = yield* tried(() => openedTree(place, tree, packageSkillNames()));
   if (read.problems.length) return {};
-  return (read.folder.documents.get('nemia.yaml') as { spec: FactorySpec }).spec.parameters ?? {};
+  return declaredSettings(read.folder, read.text);
 });
 
 /**

@@ -213,7 +213,7 @@ test("a factory's row: the default's sentence, one that does not read, one with 
           ],
           workflows: ['quick', 'build'],
           hires: { review: 'reviewer', implement: 'implementer' },
-          template: { source: 'starter', version: '1.2.0', params: {} },
+          template: { source: 'starter', version: '1.2.0' },
           revisions: 'follow',
           costLines: { build: 80 },
         },

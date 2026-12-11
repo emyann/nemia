@@ -48,14 +48,14 @@ export const listing = (name: string, unfilled: string | null = null) => ({
   unfilled,
 }) satisfies WorkflowListing;
 
-/** The template the factory is made from, before the daemon has rendered it: no parameters, no condition. */
-export const unrendered: FactoryTemplate = { source: 'builtin:sdlc', version: '3.11.0', params: {}, applied: null, conditions: [] };
+/** The template the factory is made from, before the daemon has rendered it: no settings, no condition. */
+export const unrendered: FactoryTemplate = { source: 'builtin:sdlc', version: '3.11.0', settings: {}, applied: null, conditions: [] };
 
-/** The same template rendered, with its parameters and the daemon's conditions, one of them amiss. */
+/** The same template rendered, with its settings and the daemon's conditions, one of them amiss. */
 export const rendered: FactoryTemplate = {
   source: 'builtin:sdlc',
   version: '3.11.0',
-  params: { github: true, landingRefresh: 'node packages/templates/released.ts cut' },
+  settings: { github: true, landingRefresh: 'node packages/templates/released.ts cut' },
   applied: '3.11.0',
   conditions: [
     { type: 'Applied', status: 'True', reason: 'Rendered', message: 'its tree is the template at 3.11.0' },

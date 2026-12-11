@@ -108,7 +108,7 @@ const SKILL_KINDS = ['new-skill', 'retire-skill'] as const;
 
 /** Why a skill card is not filed, and the fix: what `skillCardVerdict` refuses. */
 const SKILL_WHY = {
-  kept: 'a person chose to keep this skill (the factory parameter keptSkills): suggest nothing for it',
+  kept: 'a person chose to keep this skill (the factory setting keptSkills): suggest nothing for it',
   unoffered: 'no step of the skill window was offered it: there is nothing to take off offer',
   loaded: 'a step loaded it in the skill window: a skill in use is not retired',
   exists: 'a step it names is offered a skill of that name already: name a skill that is not offered',
@@ -359,7 +359,7 @@ function optionsOf(args: readonly string[]) {
     const n = Number(given.get(flag));
     if (!Number.isInteger(n) || n < 1)
       throw new Refusal(
-        `${flag} takes a whole number of at least 1, not ${JSON.stringify(given.get(flag))}: correct the factory's parameter`,
+        `${flag} takes a whole number of at least 1, not ${JSON.stringify(given.get(flag))}: correct the factory's setting`,
       );
     return n;
   };
@@ -367,7 +367,7 @@ function optionsOf(args: readonly string[]) {
   if (read.kind === 'refused')
     throw new Refusal(
       `\`${read.rule}\` is no label rule, which is each \`<key>=<value>:<label>\`, the rules apart by spaces: ` +
-        "correct the factory's pullRequestLabels parameter",
+        "correct the factory's pullRequestLabels setting",
     );
   return {
     rules: read.rules,

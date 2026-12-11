@@ -106,7 +106,8 @@ function planted(src: Side, template = templateFolder()) {
     workflows: [],
     hires: {},
     schedules: {},
-    template: { source: template, version: '1.0.0', params: { team: 'ann' } },
+    template: { source: template, version: '1.0.0' },
+    settings: { team: 'ann' },
     tree: path.join(src.root, 'factories', 'shop', 'tree'),
   };
   done(src.factories.factories.create(factory));
@@ -233,9 +234,9 @@ describe('the import files the factory on the target, clones its repositories, a
     assert.deepEqual(answered.cloned, [origin]);
     assert.equal(fs.existsSync(record.volumes[0]?.path ?? ''), true, 'the place cloned it there');
   });
-  test('its template, version and parameters, the template kept under the target’s store', () => {
+  test('its template, version and settings, the template kept under the target’s store', () => {
     assert.equal(record.template?.source.startsWith(path.join(dst.root, 'templates-sent')), true);
-    assert.deepEqual([record.template?.version, record.template?.params], ['1.0.0', { team: 'ann' }]);
+    assert.deepEqual([record.template?.version, record.settings], ['1.0.0', { team: 'ann' }]);
     assert.equal(record.tree, path.join(MEMORY_ROOT, 'factories', 'shop', 'tree'), 'the tree is where the door puts it, under its root');
   });
   test('its tree’s edits and its servers, and none of what stays', () => {

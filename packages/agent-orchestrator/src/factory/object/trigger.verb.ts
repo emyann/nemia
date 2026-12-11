@@ -23,6 +23,7 @@ import { WorkflowDoor } from '../../workflows/workflows.store.ts';
 import { workflowFolder } from '../../folder/folder.store.ts';
 import { fromThrow } from '../../door/door.store.ts';
 import { StoreRoot } from '../../config/root.store.ts';
+import { factoryFills } from '../rules/rules.store.ts';
 
 /**
  * The steps of the workflow `workflow` of `factory`, read where a start finds its folder; undefined where it cannot be read.
@@ -38,7 +39,11 @@ const stepsOf = Effect.fnUntraced(function* (factory: Factory, workflow: string)
   const read = yield* Effect.exit(
     Effect.gen(function* () {
       const dir = yield* fromThrow(() => workflowFolder(workflow, path.join(from, 'workflows'), repo ?? from, factory.tree));
-      return yield* (yield* WorkflowDoor).workflows.read(dir, { home, ...(repo === undefined ? {} : { repo }) });
+      return yield* (yield* WorkflowDoor).workflows.read(
+        dir,
+        { home, ...(repo === undefined ? {} : { repo }) },
+        factoryFills(home, factory, workflow).fills,
+      );
     }),
   );
   return Exit.isSuccess(read) ? (read.value satisfies readonly ReachStep[]) : undefined;

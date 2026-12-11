@@ -6,7 +6,7 @@
  * (`test/origin.ts`), each a bounded subprocess. No verb waits on CI: the watch is `ci-watch.boundary.test.ts`'s. Build's implement check
  * is read off sdlc as a factory gets it, rendered by `nemia factory add --template` and the controller on a scratch store, on GitHub
  * with its round
- * check and its CI context set as parameters, and each clause that runs the script is run as the run runs a check (`checkArgv`); at
+ * check and its CI context set as settings, and each clause that runs the script is run as the run runs a check (`checkArgv`); at
  * sdlc's default, in the checkout, it is run whole, and pushes nothing.
  *
  * Its subject is git and a spawned script: a boundary file.
@@ -17,6 +17,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadWorkflows } from 'agent-orchestrator';
+import { factoryText } from 'agent-orchestrator/testing';
 import { checkArgv } from 'agent-orchestrator/run';
 import { scratch } from 'test-kit/scratch';
 import { copyOf, rendered } from './template.ts';
@@ -31,7 +32,7 @@ const CARRIED = path.join(SDLC, 'carried');
 const SCRIPT = path.join(CARRIED, 'pull-request.ts');
 
 /** sdlc as a factory gets it: the factory's rendered tree, and the scratch store it is in. */
-type Rendered = { tree: string; store: string };
+type Rendered = { tree: string; store: string; name: string };
 
 /** The steps of the rendered tree's `workflow`, read as a start of it in the factory reads them: with the factory's hires. */
 /**
@@ -46,7 +47,12 @@ function stepsOf(at: Rendered, workflow: string) {
   const agents = Object.fromEntries(
     Object.entries(hires).flatMap(([step, agent]) => (step.startsWith(`${workflow}/`) ? [[step.slice(workflow.length + 1), agent]] : [])),
   );
-  return loadWorkflows(path.join(at.tree, 'workflows', workflow), { home: at.store }, { factory: 'sdlc', workflow, agents });
+  const record = JSON.parse(factoryText(at.store, at.name) ?? '{}') as { settings?: Record<string, string | number | boolean> };
+  return loadWorkflows(
+    path.join(at.tree, 'workflows', workflow),
+    { home: at.store },
+    { factory: 'sdlc', workflow, agents, settings: record.settings },
+  );
 }
 
 /**
@@ -69,7 +75,7 @@ const renders = () =>
     const treeOf = (name: 'round' | 'labelled' | 'local') => {
       const at = all[name];
       assert.ok(at?.tree, `${name} was rendered: ${JSON.stringify(at?.conditions)}`);
-      return { tree: at.tree, store: at.store };
+      return { tree: at.tree, store: at.store, name };
     };
     return { round: treeOf('round'), labelled: treeOf('labelled'), local: treeOf('local') };
   })());

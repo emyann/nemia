@@ -36,6 +36,6 @@ spec:
         - { path: fences/store-reads.allow.yaml }
       disallowedTools:
         - { path: fences/read-only.deny.yaml }
-        - Edit(${{ parameters.storeRoot }}/factories/**)
-        - Edit(${{ parameters.storeRoot }}/workflows/**)
-        - Edit(${{ parameters.storeRoot }}/inbox/**)
+        - Edit(${{ settings.storeRoot }}/factories/**)
+        - Edit(${{ settings.storeRoot }}/workflows/**)
+        - Edit(${{ settings.storeRoot }}/inbox/**)

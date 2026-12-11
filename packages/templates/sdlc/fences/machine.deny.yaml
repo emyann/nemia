@@ -1,0 +1,36 @@
+# What nemia still does on this machine without asking its api, denied to an agent in auto mode, which no allow list bounds. The api
+# holds every write of the store by the roles the caller's token is bound to; these never reach it. A verb about this machine runs
+# nemia's own CLI in process, and the client's config, its pairing, a carry, a factory's home and a browser are the client's own. A
+# read of the same verbs stays open (`template lint`, `service status`, `service addresses`, `claude-token status`, `version`,
+# `admit`): each line names the subcommand that writes, but `upgrade`, whose dry run is denied with it. A deny is matched against each
+# part as typed and unwrapped, so an assignment, `timeout` or `nohup` before one does not pass it; these hold the spellings as typed:
+# one the shell rejoins passes them. The store's own writes through the api (`inbox add`, `apply`, `approve`, …) are not here: the
+# api refuses each the caller's roles do not grant.
+#
+# A login unit installed, removed or restarted.
+- Bash(nemia service install:*)
+- Bash(nemia service uninstall:*)
+- Bash(nemia service restart:*)
+# This machine's install upgraded, a dry run included: it is one verb.
+- Bash(nemia upgrade:*)
+# The daemon started, and a pass of it run, each writing the store directly.
+- Bash(nemia up:*)
+- Bash(nemia tick:*)
+# The harness's token kept or removed in the store.
+- Bash(nemia claude-token set:*)
+- Bash(nemia claude-token rm:*)
+# A template written out, packed or unpacked into a folder.
+- Bash(nemia template export:*)
+- Bash(nemia template pack:*)
+- Bash(nemia template unpack:*)
+# Files' frontmatter rewritten in place.
+- Bash(nemia frontmatter rewrite:*)
+# The client's config, which holds each context's token: `config headers` prints one, the rest write it, and a pairing writes a new one.
+- Bash(nemia config:*)
+- Bash(nemia pair:*)
+# A new release's carry, run in process after an upgrade.
+- Bash(nemia doctor carry:*)
+# A person's own Claude Code session started in a factory's home, rendered into the client's cache.
+- Bash(nemia factory home:*)
+# This machine's browser opened.
+- Bash(nemia open:*)

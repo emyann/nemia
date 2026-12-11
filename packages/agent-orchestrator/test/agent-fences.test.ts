@@ -35,6 +35,9 @@
  * its own spellings; a step that measures nothing denies each compiler whole (`MEASURELESS_DENIES`). They are the lines the nemia
  * factory's overlays carry.
  *
+ * sdlc's machine denies (`MACHINE_DENIES`), what nemia does on this machine without its api, are planted on the tests' implementer, an
+ * auto step, and refuse each command about this machine the table does not class `read`, and run each read.
+ *
  * The read-within-reach rule of the repository's skills is counted as `nemia stats` counts it (`rulesOfTry`), and no tsconfig of the
  * checkout makes `tsc --noEmit` write (`buildInfoConfigs`).
  *
@@ -59,6 +62,7 @@ import { TABLE } from '../src/command/commands.verb.ts';
 import { CLI_VERBS } from '../src/command/command.ts';
 import { rulesOfTry } from '../src/stats/discipline.ts';
 import { REPO, TEAM, TEAM_DEV, teamCopy } from './team.ts';
+import { MACHINE_VERBS } from 'objects';
 import yaml from 'js-yaml';
 import { type Call, deniedPartsOfCall, granting, partsOf, partsOfCall, reaches, runsUnder, shown, WORK } from 'test-kit/fence';
 
@@ -1622,4 +1626,50 @@ test("REFUSED: a confirm or a drop of the person's rules for auto is asked over 
   assert.equal(fs.existsSync(path.join(root, 'auto')), false, 'denied before the folder is there');
   for (const file of ['nemia.json', 'nemia.proposed.json'])
     assert.equal(editVerdictOf(herRules(root), path.join(root, 'auto', file)), 'deny', file);
+});
+
+/**
+ * What nemia does on this machine without its api, which sdlc denies a read-only agent in auto mode (`machine.deny.yaml`): each
+ * command of the table about this machine (`MACHINE_VERBS`, by its first word) not classed `read` writes here, unreached by the api's
+ * roles, and is refused; each classed `read` runs.
+ */
+const MACHINE_DENIES = fenceLines('machine.deny.yaml');
+
+/** The commands of the table about this machine, by name, and whether each is a read. */
+const MACHINE_COMMANDS = [...TABLE, ...CLI_VERBS]
+  .filter((entry) => (MACHINE_VERBS as readonly string[]).includes(entry.name.split(' ')[0] ?? ''))
+  .map((entry) => ({ name: entry.name, read: entry.class === 'read' }));
+
+/** The tests' implementer, an auto step, read as a run reads it from a copy of the team whose agent denies `denies` besides its own. */
+function autoPlanted(denies: readonly string[]) {
+  const root = teamCopy('wf-fences-machine-');
+  const file = path.join(root, 'agents', 'implementer.md');
+  const text = fs.readFileSync(file, 'utf8');
+  const denying = withFenceList(text, 'disallowedTools', (value) => [value, ...denies].join(', '));
+  assert.notEqual(denying, text, 'the implementer has a deny line to plant on');
+  fs.writeFileSync(file, denying);
+  const step = loadWorkflows(path.join(root, 'dev')).find((s) => s.name === 'implement')!;
+  assert.equal(step.permissionMode, 'auto');
+  return { allow: step.allowedTools ?? [], deny: step.disallowedTools ?? [] };
+}
+
+/** `nemia <name>` of each of `names`. */
+const typedOf = (names: readonly string[]) => names.map((name) => bashOf(`nemia ${name}`)) satisfies Call[];
+
+/** A shell command as a call. */
+const bashOf = (command: string) => ({ tool: 'Bash', command }) satisfies Call;
+
+test("sdlc's machine denies, on an auto step, refuse each command about this machine that writes, and run each read", () => {
+  const writes = MACHINE_COMMANDS.filter((entry) => !entry.read).map((entry) => entry.name);
+  const reads = MACHINE_COMMANDS.filter((entry) => entry.read).map((entry) => entry.name);
+  assert.ok(writes.includes('tick') && reads.includes('version'), 'the table holds both kinds');
+  const fence = autoPlanted(MACHINE_DENIES);
+  assert.deepEqual(runsUnder(fence, [...typedOf(writes), bashOf('timeout 5 nemia tick')], { dontAsk: false }), []);
+  assert.deepEqual(runsUnder(fence, typedOf(reads), { dontAsk: false }), typedOf(reads).map(shown));
+  assert.deepEqual(runsUnder(fence, [bashOf('nemia get cards -A'), bashOf('nemia stats --json')], { dontAsk: false }).length, 2);
+});
+
+test('REFUSED: without its line, an auto step runs the pass of the daemon', () => {
+  const fence = autoPlanted(less(MACHINE_DENIES, 'Bash(nemia tick:*)'));
+  assert.deepEqual(runsUnder(fence, typedOf(['tick']), { dontAsk: false }), ['Bash(nemia tick)']);
 });

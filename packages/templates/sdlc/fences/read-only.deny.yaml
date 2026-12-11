@@ -1,9 +1,10 @@
 # What the read set (read-only.allow.yaml) would still let a read-only agent write, run or read outside the repository by, denied
-# beside it. A deny is matched against each part of a command as typed, a leading assignment or wrapper kept, so a leading `*`
-# reaches a part whatever comes before; an allow is matched with them stripped, so no allow can refuse what an assignment says.
+# beside it; and denied to a read-only agent in auto mode, which takes no allow list, since these are the machine's: neither the api's
+# roles nor auto mode's classifier promise to refuse them. A deny is matched against each part of a command as typed, a leading
+# assignment or wrapper kept, so a leading `*` reaches a part whatever comes before; an allow is matched with them stripped, so no allow can refuse what an assignment says.
 # These hold the spellings as typed: one the shell rejoins (quoted, escaped, brace-split, or built from a `$`) passes them.
 #
-# No `cd` is denied: a read-only agent runs dontAsk, which refuses a `cd` no allow names, and the read set allows one alone, into
+# No `cd` is denied: a read-only agent in dontAsk mode is refused a `cd` no allow names, and the read set allows one alone, into
 # the step's workspace (read-only.allow.yaml), where a session that starts in its factory's home works.
 # `git grep`'s pager option runs a command on the files that matched. Short, `-O<command>`, bundled after other short options
 # (`-nOsh`): every capital O after `git grep`, a pattern holding one refused with it.

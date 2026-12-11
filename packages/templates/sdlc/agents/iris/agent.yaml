@@ -18,7 +18,7 @@ spec:
     effort: high
     context: 200k
     fence:
-      permissionMode: dontAsk
+      permissionMode: auto
       tools:
         - Read
         - Grep
@@ -28,14 +28,6 @@ spec:
         - Agent
         - WebFetch
         - WebSearch
-      allowedTools:
-        - { path: fences/docs.allow.yaml }
-        - Agent
-        - { path: fences/read-only.allow.yaml }
-        - { path: fences/help.allow.yaml }
-        - { path: fences/store-reads.allow.yaml }
       disallowedTools:
         - { path: fences/read-only.deny.yaml }
-        - Edit(${{ settings.storeRoot }}/factories/**)
-        - Edit(${{ settings.storeRoot }}/workflows/**)
-        - Edit(${{ settings.storeRoot }}/inbox/**)
+        - { path: fences/machine.deny.yaml }

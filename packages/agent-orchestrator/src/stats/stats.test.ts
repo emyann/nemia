@@ -152,7 +152,12 @@ function readOf(id: string, steps: readonly StepSpec[], tries: Record<string, Tr
         verdicts.set(`${own}-check`, t.check);
       }
       const laid = t.wait ? { check: { taskId: `${own}-check`, tasks: { landed: `${own}-check` } } } : {};
-      ids.push({ taskId: t.wait ? null : taskId, cause: t.cause ?? 'retries', ...(t.check ? { check: { taskId: `${own}-check` } } : {}), ...laid });
+      ids.push({
+        taskId: t.wait ? null : taskId,
+        cause: t.cause ?? 'retries',
+        ...(t.check ? { check: { taskId: `${own}-check` } } : {}),
+        ...laid,
+      });
     });
     const last = ids.at(-1)!;
     record[name] = { taskId: last.taskId, ...(last.check ? { check: last.check } : {}), tries: ids.slice(0, -1) };
@@ -324,7 +329,8 @@ const declaredSpec = { design: { 'write-a-spec': [readWithRead] } };
 /** A workflow that lands by a wait node (`waitsFor:`): it runs no session and passes once its condition is written True. */
 const waitsToLand = [step('implement', [], { by: 'implementer' }), step('land', ['implement'], { waitsFor: ['landed'] })];
 /** How many runs of `waitsToLand` finish, and on which day, its implement done on `DAY` and its wait node's try `land`. */
-const landedOn = (land: Try) => factsOf(readOf('w', waitsToLand, { implement: [{ end: at(1) }], land: [{ ...land, wait: true }] })).runs.map((r) => r.day);
+const landedOn = (land: Try) =>
+  factsOf(readOf('w', waitsToLand, { implement: [{ end: at(1) }], land: [{ ...land, wait: true }] })).runs.map((r) => r.day);
 const planner = [step('design', [], { by: 'planner' })];
 
 describe("`factsOf`: one run's timeline and record as a fact per try that ended, and one for the run once it finished", () => {
@@ -419,7 +425,7 @@ describe("`factsOf`: one run's timeline and record as a fact per try that ended,
     },
     { name: 'a failed session waits for nemia retry', check: () => assert.equal(finished({ end: at(2), failed: true }), 0) },
     {
-      name: "a wait node whose conditions passed is done: the run finished, on the day they were answered",
+      name: 'a wait node whose conditions passed is done: the run finished, on the day they were answered',
       check: () => assert.deepEqual(landedOn({ end: at(3, '2026-09-11'), check: 'passed' }), ['2026-09-11']),
     },
     { name: 'a wait node still waiting on its conditions is no finished run', check: () => assert.deepEqual(landedOn({ end: at(3) }), []) },

@@ -384,17 +384,17 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
   });
 });
 
-describe('the runs that succeeded with no fact, counted again', () => {
-  /** A run's row, closed, its observed status the state and outcome given, and its `run_facts` row with the fact given, or none. */
-  const planted = (db: DatabaseSync, name: string, outcome: string, fact: unknown, unreadable = 0) => {
-    db.prepare(
-      "INSERT INTO runs (namespace, name, revision, created_revision, doc, run_namespace, stamp_revision, open, state, outcome) VALUES ('', ?, 1, 1, '{}', '', 1, 0, 'finished', ?)",
-    ).run(name, outcome);
-    db.prepare(
-      "INSERT INTO run_facts (run, workflow, created_at, day, unreadable, doc) VALUES (?, 'quick', '2026-12-01T00:00:00.000Z', '2026-12-01', ?, ?)",
-    ).run(name, unreadable, JSON.stringify({ frozen: {}, run: fact }));
-  };
+/** A finished run's row, closed, with the outcome given, and its `run_facts` row holding the fact given, null for none. */
+function planted(db: DatabaseSync, name: string, outcome: string, fact: unknown, unreadable = 0) {
+  db.prepare(
+    "INSERT INTO runs (namespace, name, revision, created_revision, doc, run_namespace, stamp_revision, open, state, outcome) VALUES ('', ?, 1, 1, '{}', '', 1, 0, 'finished', ?)",
+  ).run(name, outcome);
+  db.prepare(
+    "INSERT INTO run_facts (run, workflow, created_at, day, unreadable, doc) VALUES (?, 'quick', '2026-12-01T00:00:00.000Z', '2026-12-01', ?, ?)",
+  ).run(name, unreadable, JSON.stringify({ frozen: {}, run: fact }));
+}
 
+describe('the runs that succeeded with no fact, counted again', () => {
   test('a run that succeeded whose row has no fact loses the row and is opened again; every other run is left as it was', async () => {
     const file = fileOf();
     const scope = Scope.makeUnsafe();
@@ -413,15 +413,12 @@ describe('the runs that succeeded with no fact, counted again', () => {
     const again = Scope.makeUnsafe();
     await Effect.runPromise(keyspaceIn(file, again));
     await Effect.runPromise(Scope.close(again, Exit.void));
-    assert.deepEqual(
-      raw(file, 'SELECT name, open FROM runs ORDER BY name'),
-      [
-        { name: 'counted', open: 0 },
-        { name: 'failed', open: 0 },
-        { name: 'landed', open: 1 },
-        { name: 'unread', open: 0 },
-      ],
-    );
+    assert.deepEqual(raw(file, 'SELECT name, open FROM runs ORDER BY name'), [
+      { name: 'counted', open: 0 },
+      { name: 'failed', open: 0 },
+      { name: 'landed', open: 1 },
+      { name: 'unread', open: 0 },
+    ]);
     assert.deepEqual(
       raw(file, 'SELECT run FROM run_facts ORDER BY run').map((r) => r.run),
       ['counted', 'failed', 'unread'],

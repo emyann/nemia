@@ -105,7 +105,10 @@ test('a step changed is rendered and written, a step unchanged keeps its file, a
     before['review.schema.json'],
     "a schema in the folder is the folder's, and no write of the steps touches it",
   );
-  assert.equal(fs.readFileSync(path.join(dir, 'docs.md'), 'utf8'), '---\nkind: step\nafter: implement\nplace: git\nmodel: sonnet\n---\ndocs it\n');
+  assert.equal(
+    fs.readFileSync(path.join(dir, 'docs.md'), 'utf8'),
+    '---\nkind: step\nafter: implement\nplace: git\nmodel: sonnet\n---\ndocs it\n',
+  );
   assert.deepEqual(
     loadWorkflows(dir).map((s) => s.name),
     ['implement', 'docs'],
@@ -278,7 +281,7 @@ describe('REFUSED at shipped defaults, with the folder as it was, before a byte 
       dir: () => devIn('refused-key'),
       write: (dir) => writeWorkflow(ROOT, dir, [devSteps(dir)[0], { ...devSteps(dir)[1], afer: ['implement'] } as StepDraft]),
       naming: ['review: ', '`afer` is not a key a node has', 'after, resume'],
-      asLoaded: () => loadRefusal('review.md', '---\nkind: step\nafer: implement\n---\nreview it\n'),
+      asLoaded: () => loadRefusal('review.md', '---\nafer: implement\n---\nreview it\n'),
     },
     {
       row: 'a loop to a step it does not wait on',

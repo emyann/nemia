@@ -384,7 +384,10 @@ function asShipped(t: { onTestFinished: (fn: () => void) => void }) {
   delete process.env.WF_DEFAULT_FACTORY_STARTS;
   const repoT = gitRepo('nemia-api-factory-t-');
   write(path.join(repoT, 'workflows', 'delta', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  write(path.join(repoT, 'workflows', 'delta', 'implement.md'), '---\nkind: step\nplace: git\nharness: claude\nagent: ada\n---\nImplement it.\n');
+  write(
+    path.join(repoT, 'workflows', 'delta', 'implement.md'),
+    '---\nkind: step\nplace: git\nharness: claude\nagent: ada\n---\nImplement it.\n',
+  );
   write(path.join(repoT, 'workflows', 'agents', 'ada.md'), '---\nharness: claude\n---\nYou implement what you are asked.\n');
   addFactory({ name: 'trio', volumes: [repoT].map((r) => `${r}:rw`) });
   attachWorkflow({ factory: 'trio', workflow: 'delta' });
@@ -630,7 +633,10 @@ describe('a person reads the factories: the default first, each by name, a broke
     const tree = path.join(root, 'factories', 'treed', 'tree');
     write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['alpha', 'gamma'], hires: {} }));
     write(path.join(tree, 'workflows', 'alpha', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    write(path.join(tree, 'workflows', 'alpha', 'implement.md'), '---\nkind: step\nplace: git\nagent: ada\n---\nImplement it, as the tree says.\n');
+    write(
+      path.join(tree, 'workflows', 'alpha', 'implement.md'),
+      '---\nkind: step\nplace: git\nagent: ada\n---\nImplement it, as the tree says.\n',
+    );
     write(path.join(tree, 'workflows', 'agents', 'ada.md'), '---\nharness: claude\n---\nYou implement what the tree asks.\n');
     try {
       const { body } = await workflowsListed<WorkflowListing>(app, 'factory=treed');

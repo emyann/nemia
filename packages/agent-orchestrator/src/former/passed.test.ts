@@ -26,7 +26,12 @@ const AGENT = [
 
 /** A step on the agent `writer`, with `lines` after its place. */
 const stepOn = (lines: string, agent = AGENT) =>
-  parseWorkflow('write', `---\nplace: git\nagent: writer\n${lines}---\n`, undefined, new Map([['writer', parseAgent('writer', agent)]]));
+  parseWorkflow(
+    'write',
+    `---\nkind: step\nplace: git\nagent: writer\n${lines}---\n`,
+    undefined,
+    new Map([['writer', parseAgent('writer', agent)]]),
+  );
 
 /** The message of the refusal `run` throws, its type held. */
 const refusal = (run: () => unknown) => {
@@ -79,7 +84,10 @@ describe('a harness block passes its variables and flags through, with no word o
   });
 
   test("a codex step's variables are the task's own environment, and no flag reaches codex", () => {
-    const step = parseWorkflow('write', "---\nkind: step\nplace: git\nharness: codex\ncodex:\n  env:\n    SOME_HARNESS_SWITCH: '1'\n---\nDo it.\n");
+    const step = parseWorkflow(
+      'write',
+      "---\nkind: step\nplace: git\nharness: codex\ncodex:\n  env:\n    SOME_HARNESS_SWITCH: '1'\n---\nDo it.\n",
+    );
     const own = ownOf(step, undefined, () => undefined);
     assert.deepEqual(own.env, { SOME_HARNESS_SWITCH: '1' });
     assert.equal(own.claude, undefined);

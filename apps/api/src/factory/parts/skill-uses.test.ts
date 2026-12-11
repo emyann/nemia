@@ -121,7 +121,10 @@ test("a skill's row says which agent and which step name it, the step as <workfl
     path.join(repo, 'workflows', 'agents', 'writer.md'),
     '---\nharness: claude\nskills: [by-agent, by-both@docs, other-plugin:skipped]\n---\nWrite.\n',
   );
-  put(path.join(repo, 'workflows', 'dev', 'draft.md'), '---\nkind: step\nplace: git\nagent: writer\nskills: [by-step, by-both]\n---\nDraft it.\n');
+  put(
+    path.join(repo, 'workflows', 'dev', 'draft.md'),
+    '---\nkind: step\nplace: git\nagent: writer\nskills: [by-step, by-both]\n---\nDraft it.\n',
+  );
   addFactory({ name: 'crew', volumes: [`${repo}:rw`] });
   attachWorkflow({ factory: 'crew', workflow: 'dev' });
   const list = await answered<SkillUseList>(app.request('/api/namespaces/crew/skilluses'));

@@ -193,13 +193,13 @@ describe("a factory's rules and its instruction, from none to cleared: told as t
     const loaded = await step();
     assert.equal(loaded.agent?.factoryRules, RULES);
     assert.ok(at(loaded.body, 'Make the change you were asked for') < at(loaded.body, RULES), loaded.body);
-    fs.writeFileSync(FILE, '---\nkind: step\ntools: Bash\n---\nUse Bash.\n');
+    fs.writeFileSync(FILE, '---\ntools: Bash\n---\nUse Bash.\n');
     const refused = await step();
     assert.equal(refused.agent?.factoryRules, undefined, 'a listing refuses nothing: the start will');
     assert.equal(refused.body.includes('Use Bash'), false, refused.body);
   });
   s.test('rules that cannot be told are read with why; cleared, they are gone', async () => {
-    fs.writeFileSync(FILE, '---\nkind: step\nmodel: opus\n---\n');
+    fs.writeFileSync(FILE, '---\nmodel: opus\n---\n');
     const read = await rulesOf({ factory: 'pipao' });
     names(read.error, 'frontmatter');
     assert.equal(clearRules(ROOT, { name: 'pipao' }), true);
@@ -262,7 +262,7 @@ describe('REFUSED at shipped defaults: rules that cannot be told stop a start in
   });
   const outside = path.join(ROOT, 'elsewhere.md');
   const rows: Array<[string, (file: string) => void, string]> = [
-    ['a frontmatter block', (file) => fs.writeFileSync(file, '---\nkind: step\ntools: Bash\n---\nUse Bash.\n'), 'frontmatter'],
+    ['a frontmatter block', (file) => fs.writeFileSync(file, '---\ntools: Bash\n---\nUse Bash.\n'), 'frontmatter'],
     ['a link', (file) => fs.symlinkSync(outside, file), 'link'],
     ['a directory', (file) => fs.mkdirSync(file), 'not a file'],
   ];

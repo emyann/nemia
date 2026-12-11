@@ -67,8 +67,8 @@ fs.writeFileSync(path.join(HERE, '.claude', 'skills', 'mind-the-tone', 'SKILL.md
 fs.mkdirSync(path.join(STORE, 'agents'), { recursive: true });
 fs.mkdirSync(path.join(STORE, 'skills', 'write-a-note'), { recursive: true });
 fs.writeFileSync(path.join(STORE, 'agents', 'scribe.md'), SCRIBE);
-fs.writeFileSync(path.join(STORE, 'agents', 'coder.md'), '---\nkind: step\nharness: codex\n---\nYou write code.\n');
-fs.writeFileSync(path.join(STORE, 'agents', 'plain.md'), '---\nkind: step\ntools: Read\nallowedTools: Edit(**)\n---\nYou write plainly.\n');
+fs.writeFileSync(path.join(STORE, 'agents', 'coder.md'), '---\nharness: codex\n---\nYou write code.\n');
+fs.writeFileSync(path.join(STORE, 'agents', 'plain.md'), '---\ntools: Read\nallowedTools: Edit(**)\n---\nYou write plainly.\n');
 fs.writeFileSync(path.join(STORE, 'skills', 'write-a-note', 'SKILL.md'), SKILL('write-a-note'));
 fs.writeFileSync(path.join(STORE, 'skills', 'write-a-note', 'template.md'), '# Title\n');
 
@@ -358,7 +358,7 @@ describe('REFUSED at shipped defaults: a start that cannot tell a step its agent
   const custom: Array<[string, () => void, string]> = [
     [
       'custom instructions with a frontmatter block',
-      () => customFor('implementer', '---\nkind: step\ntools: Bash\n---\nUse Bash.\n'),
+      () => customFor('implementer', '---\ntools: Bash\n---\nUse Bash.\n'),
       'opens with a frontmatter block',
     ],
     ['custom instructions that are a link', () => (fs.mkdirSync(CUSTOM, { recursive: true }), fs.symlinkSync(outside, file)), 'is a link'],

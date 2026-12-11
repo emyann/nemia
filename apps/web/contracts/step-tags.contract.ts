@@ -26,8 +26,7 @@ export type StepTag =
   | { readonly kind: 'each'; readonly of: string };
 
 /** Where a kind of tag stands in the order they are read in: gate, routes, loop, waits, each. */
-const rank = (kind: StepTag['kind']) =>
-  kind === 'gate' ? 0 : kind === 'routes' ? 1 : kind === 'loop' ? 2 : kind === 'waits' ? 3 : 4;
+const rank = (kind: StepTag['kind']) => (kind === 'gate' ? 0 : kind === 'routes' ? 1 : kind === 'loop' ? 2 : kind === 'waits' ? 3 : 4);
 
 /** Whether two lists of names hold the same names in the same order. */
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((name, i) => name === b.at(i));

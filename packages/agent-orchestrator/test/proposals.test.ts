@@ -80,7 +80,7 @@ function factory(name: string) {
   fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), STEP);
   fs.writeFileSync(
     path.join(tree, 'workflows', 'agents', 'implementer.md'),
-    '---\nkind: step\nrole: Architect\nallowedTools: Read\n---\nDesign the change.\n',
+    '---\nrole: Architect\nallowedTools: Read\n---\nDesign the change.\n',
   );
   return tree;
 }
@@ -264,7 +264,10 @@ test('REFUSED stale: the workflow written between propose and approve leaves the
   const proposed = await run(
     proposeProgram(agentOf('implementer', 'stale'), 'stale', { title: 'A change', objects: [await devChanged('stale', 'Mine.\n')] }, PLACE),
   );
-  fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), '---\nkind: step\nplace: folder\nbudget: 5\n---\nSomeone else wrote this.\n');
+  fs.writeFileSync(
+    path.join(tree, 'workflows', 'dev', 'plan.md'),
+    '---\nkind: step\nplace: folder\nbudget: 5\n---\nSomeone else wrote this.\n',
+  );
   const after = await run(approveProgram(OWNER, 'stale', proposed.metadata.name, PLACE));
   assert.equal(after.status.phase, 'stale');
   assert.match(planIn(tree), /Someone else wrote this\./);

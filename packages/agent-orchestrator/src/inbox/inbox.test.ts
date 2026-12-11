@@ -126,7 +126,7 @@ test('an inbox card is its file: the name without .md, `workflow:` and `repo:` f
     {
       name: 'cache-the-views-k2q9',
       file: 'cache-the-views-k2q9.md',
-      body: '---\nkind: step\ntitle: a brief that opens with a rule\n---\nx',
+      body: '---\ntitle: a brief that opens with a rule\n---\nx',
     },
     'a frontmatter of only a comment, over a body that opens with a rule',
   );
@@ -516,7 +516,7 @@ test('`ideaCard` reads a YAML card — quoted values, `from:` as a list — and 
   assert.equal(read(fromText(read(odd.text), ['a-1x2y'])).workflow, 'dev #2: the views', 'and written again the same');
   assert.equal(
     ideaCard('./brief.md', '---\nIn short: cache the views\n---\nBetween passes.\n', {}).body,
-    '---\nkind: step\nIn short: cache the views\n---\nBetween passes.',
+    '---\nIn short: cache the views\n---\nBetween passes.',
     "a block whose key is no card's is the body whole",
   );
 });
@@ -1214,7 +1214,7 @@ describe("REFUSED by name at shipped defaults: `parseInboxCard` refuses a card's
       '---\nworkflow: dev\nharness: codex\n---\nx\n',
       [F, '`harness`', 'workflow, repo, queued, gate, model, factory, from, after', 'Correct the spelling or delete the line'],
     ],
-    'a key spelt as another': ['---\nkind: step\nrepos: /home/me/code/app\n---\nx\n', [F, '`repos`']],
+    'a key spelt as another': ['---\nrepos: /home/me/code/app\n---\nx\n', [F, '`repos`']],
     'a misspelt `factory`': ['---\nfactry: shop\n---\nx\n', [F, '`factry`', 'workflow, repo, queued, gate, model, factory,']],
     '`after:` with a blank card': ['---\nafter: a-1x2y,\n---\nx\n', [F, '`after: a-1x2y,`', 'comma-separated', 'Correct the line.']],
     "`after:` a name that is no card's": ['---\nafter: ../up\n---\nx\n', [F, '`after: ../up`', "is not a card's name"]],
@@ -1233,7 +1233,7 @@ describe("REFUSED by name at shipped defaults: `parseInboxCard` refuses a card's
     ],
     'an empty body': ['---\nworkflow: dev\n---\n', [F, 'the body is empty']],
     'nothing but spaces': ['   \n', [F, 'the body is empty']],
-    'a line that is not `key: value`, by its line': ['---\nkind: step\nworkflow dev\n---\nx\n', [`${F}:2: `]],
+    'a line that is not `key: value`, by its line': ['---\nworkflow dev\n---\nx\n', [`${F}:2: `]],
     'a frontmatter that never closes': [
       '---\nworkflow: dev\nCache the views.\n',
       [F, 'the frontmatter', 'never closes', 'a line that is just `---`'],

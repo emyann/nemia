@@ -856,7 +856,7 @@
     },
     {
       "term": "Step",
-      "meaning": "one markdown file of a workflow: who does it, what it may do, and what must finish first. The model's `WorkflowStep`, which owns `StepName`; the run's record of one is a step record.",
+      "meaning": "one markdown file of a workflow: who does it, what it may do, and what must finish first. The model's `WorkflowNode`, which owns `StepName`; the run's record of one is a step record.",
       "type": "Step",
       "see": {
         "label": "A step",
@@ -909,7 +909,7 @@
     },
     {
       "term": "StepSpec",
-      "meaning": "one step file as the parser reads it (`packages/agent-orchestrator/src/step/step.ts`): every key of `STEP_KEYS` typed, its agent, its output; what a run freezes of a step at `nemia start`. It was the step's `Workflow` until that word was left to the folder alone.",
+      "meaning": "one step file as the parser reads it (`packages/agent-orchestrator/src/step/step.ts`): every key of `NODE_KEYS` typed, its agent, its output; what a run freezes of a step at `nemia start`. It was the step's `Workflow` until that word was left to the folder alone.",
       "type": "StepSpec"
     },
     {
@@ -1060,7 +1060,7 @@
     {
       "term": "Frozen steps",
       "meaning": "a run's parsed steps, kept once in the frozen store as one file, named steps.json, under the digest of their content (`Run.stepsFiles`) and read by that digest (`stepsOf`): the run's record names the digest and holds no step and no agent's text. Records held them inline as `workflow` before; a store is converted when it is opened.",
-      "type": "WorkflowStep"
+      "type": "WorkflowNode"
     },
     {
       "term": "Workflow files",
@@ -1068,9 +1068,15 @@
       "type": "Run"
     },
     {
-      "term": "Workflow step",
-      "meaning": "a step as the model holds it (`WorkflowStep`): its name, the steps it waits on, and the keys that shape the graph — `loop`, `gate`, `check`; a run's frozen steps are a list of them, read loosely.",
-      "type": "WorkflowStep"
+      "term": "Workflow node",
+      "meaning": "a node as the model holds it (`WorkflowNode`): its name, its `kind:`, the nodes it waits on, and the keys that shape the graph — `loop`, `gate`, `check`; a run's frozen steps are a list of them, read loosely.",
+      "type": "WorkflowNode",
+      "retired": [
+        {
+          "spelling": "WorkflowStep",
+          "card": "run-core: every node says its kind; branches in one file"
+        }
+      ]
     },
     {
       "term": "WorkflowDir",

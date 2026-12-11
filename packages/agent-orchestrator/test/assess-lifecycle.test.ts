@@ -438,7 +438,13 @@ describe('composeBrief: what a step is told of the request, the work before it a
     assert.doesNotMatch(brief, /Where to look/);
   });
   test('a resumed step is told only its own prose — it already has the context', () => {
-    const respond: StepSpec = { name: 'respond', kind: 'step' as const, after: ['implement'], body: 'answer the review', resume: 'implement' };
+    const respond: StepSpec = {
+      name: 'respond',
+      kind: 'step' as const,
+      after: ['implement'],
+      body: 'answer the review',
+      resume: 'implement',
+    };
     const brief = composeBrief(respond, run({ implement: 't1', respond: null }), [step('implement'), respond]);
     assert.ok(brief.startsWith(`${PRECEDENCE}\n\nanswer the review`), brief);
     assert.doesNotMatch(brief, /What was asked for/, 'it was there when the request came in');

@@ -409,7 +409,12 @@ describe("a person reads the workflows on the board, opens a step's page, and is
       const plan = (await (await stepPage('user', 'mine', 'plan')).json()) as WorkflowStepPage;
       assert.deepEqual(
         [plan.from, plan.dir, plan.body, plan.source],
-        ['user', mine, 'Write PLAN.md.', '---\nkind: step\nplace: git\nharness: codex\ncheck: test -f PLAN.md\nretries: 1\n---\nWrite PLAN.md.\n'],
+        [
+          'user',
+          mine,
+          'Write PLAN.md.',
+          '---\nkind: step\nplace: git\nharness: codex\ncheck: test -f PLAN.md\nretries: 1\n---\nWrite PLAN.md.\n',
+        ],
       );
       assert.deepEqual(
         plan.keys,

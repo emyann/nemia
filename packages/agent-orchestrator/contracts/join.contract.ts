@@ -5,7 +5,8 @@
  * `stepStatus`, and carried nowhere: `skipped` spreads down the graph from the conditions' answers, and a join runs once one parent ran
  * and every other is skipped. `assess`'s ready loop acts on it.
  *
- * - `ready`: file it. Its route is taken (or no condition starts it), every parent is satisfied or skipped, and one ran — or it has no parent.
+ * - `ready`: file it. Its route is taken (or no condition starts it), every parent is satisfied or skipped, and one ran — or it
+ * has no parent.
  * - `skipped`: it never runs on this route — its condition answered another, or every parent is skipped.
  * - `unreachable`: a parent stops what follows it, and its route does not skip it first.
  * - `waits`: neither yet — a parent still in flight, or a condition that has not answered.
@@ -72,7 +73,9 @@ const nodeFateSpec = spec<(routes: readonly string[] | undefined, answered: stri
         'A node is filed exactly when its route is taken, every parent is satisfied or skipped, and at least one ran — or it has none',
       condition: ({ input: [routes, answered, parents], output }) =>
         (output === 'ready') ===
-        (onRoute(routes, answered) && parents.every((p) => satisfies(p) || skipped(p)) && (parents.length === 0 || parents.some(satisfies))),
+        (onRoute(routes, answered) &&
+          parents.every((p) => satisfies(p) || skipped(p)) &&
+          (parents.length === 0 || parents.some(satisfies))),
     },
     aStopStopsWhatIsOnItsRoute: {
       description: 'A parent that stops what follows makes a node on its route unreachable, never ready and never skipped',

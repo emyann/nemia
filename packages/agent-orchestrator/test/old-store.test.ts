@@ -385,7 +385,7 @@ describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide`
 
       fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       fs.writeFileSync(path.join(dir, 'write.md'), '---\nkind: step\nplace: git\nagent: writer\ndisallowedTools: SendMessage\n---\n');
-      fs.writeFileSync(path.join(ROOT, 'workflows', 'agents', 'writer.md'), '---\nkind: step\nallowedTools: Edit(**)\n---\nWrite it.\n');
+      fs.writeFileSync(path.join(ROOT, 'workflows', 'agents', 'writer.md'), '---\nallowedTools: Edit(**)\n---\nWrite it.\n');
       const again = (await stage.main([
         'start',
         'write it',

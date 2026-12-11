@@ -767,7 +767,10 @@ describe('a card becomes a run: filed with its factory and its gate, queued, it 
     solo = aSoloFactory(['dev', 'one']);
     fs.mkdirSync(path.join(solo, 'workflows', 'one'));
     fs.writeFileSync(path.join(solo, 'workflows', 'one', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(solo, 'workflows', 'one', 'implement.md'), '---\nkind: step\nplace: git\nagent: implementer\n---\nimplement it\n');
+    fs.writeFileSync(
+      path.join(solo, 'workflows', 'one', 'implement.md'),
+      '---\nkind: step\nplace: git\nagent: implementer\n---\nimplement it\n',
+    );
     return t.end;
   });
   const s = story(test);

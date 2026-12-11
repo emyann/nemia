@@ -1,9 +1,9 @@
 /**
- * What `assess` makes of a workflow that routes: a condition answered by its table off its producer's signed closeout, the nodes on the
- * route not taken read `skipped` and file nothing, a join files after the parents that ran, a route that starts no node ends the run, a workflow
- * node is due its card (`send`), and a run succeeds when every node is satisfied, sent or skipped. With the words each step reads
- * (`runWords`), what a try may be (`retryable`) and where a join is cut (`ranShape`). A workflow without the routing keys assesses as it
- * always did. Pure: the engine's view of each task is handed in.
+ * What `assess` makes of a workflow that routes: a condition answered by its table off its producer's signed closeout, the nodes
+ * on the route not taken read `skipped` and file nothing, a join files after the parents that ran, a route that starts no node
+ * ends the run, a workflow node is due its card (`send`), and a run succeeds when every node is satisfied, sent or skipped. With
+ * the words each step reads (`runWords`), what a try may be (`retryable`) and where a join is cut (`ranShape`). A workflow
+ * without the routing keys assesses as it always did. Pure: the engine's view of each task is handed in.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

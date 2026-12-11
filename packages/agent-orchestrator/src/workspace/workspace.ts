@@ -475,8 +475,9 @@ export function workspacePlan(steps: readonly StepSpec[], step: StepSpec) {
 }
 
 /**
- * Whether two followers can never both run in one run: routes of one and the same condition start both, and no route starts both. A run
- * takes one route of a condition, so such followers are no siblings at work beside each other. A follower no route starts is apart from none. Pure, proved by `contracts/routed-apart.contract.ts`.
+ * Whether two followers can never both run in one run: routes of one and the same condition start both, and no route starts
+ * both. A run takes one route of a condition, so such followers are no siblings at work beside each other. A follower no route
+ * starts is apart from none. Pure, proved by `contracts/routed-apart.contract.ts`.
  * @param a One follower: the condition whose routes start it and the routes that do.
  * @param b The other follower.
  * @public

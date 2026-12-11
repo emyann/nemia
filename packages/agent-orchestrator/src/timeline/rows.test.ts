@@ -157,7 +157,9 @@ describe("`timelineRows`: a run's timeline as rows, each the timeline's own fiel
   });
   test("the rows' names, sorted as text, are the workflow's order with each check under its step", () => {
     const names = ['k', 'j', 'i', 'h', 'g', 'f', 'e', 'd', 'c', 'b', 'a'];
-    const steps = names.map((name, i) => ({ name, kind: 'step' as const, after: i ? [names[i - 1]] : [], check: 'npm test' }) as unknown as StepSpec);
+    const steps = names.map(
+      (name, i) => ({ name, kind: 'step' as const, after: i ? [names[i - 1]] : [], check: 'npm test' }) as unknown as StepSpec,
+    );
     const run = {
       id: 'r-2',
       workflowDir: '/w/long',

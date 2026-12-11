@@ -656,12 +656,12 @@ export type RunRoute = typeof RunRoute.Type;
 
 /**
  * What a route answers: the condition, the try of it the route is for, the route, when it was written and the file it is in. The next
- * pass files the steps whose `when:` names it.
+ * pass files the nodes the condition's `routes:` starts on it.
  */
 export const RunRouted = Schema.Struct({
   step: Schema.String.annotate({ description: 'The condition routed.' }),
   try: Schema.Finite.annotate({ description: 'The try of it the route is for.' }),
-  route: Schema.String.annotate({ description: 'The route; the next pass files the steps whose when: names it.' }),
+  route: Schema.String.annotate({ description: "The route; the next pass files the nodes the condition's routes start on it." }),
   at: Schema.String.annotate({ description: 'When it was written.' }),
   file: Schema.String.annotate({ description: "The route's name in its run, runs/<id>/asks/<name>." }),
 }).annotate({ identifier: 'RunRouted' });

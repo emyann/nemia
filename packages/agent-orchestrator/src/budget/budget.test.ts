@@ -30,13 +30,16 @@ import {
 } from './budget.ts';
 
 /** A gated `design` whose output declares `budgets` as the shape, with `budget:` 12 of its own. */
-const design = parseWorkflow('design', '---\nkind: step\nplace: git\ngate: true\nbudget: 12\noutput: design.schema.json\n---\nDesign it.\n', () =>
-  JSON.stringify({
-    type: 'object',
-    properties: { budgets: { 'x-shape': 'budgets', description: 'd' } },
-    required: ['budgets'],
-    additionalProperties: false,
-  }),
+const design = parseWorkflow(
+  'design',
+  '---\nkind: step\nplace: git\ngate: true\nbudget: 12\noutput: design.schema.json\n---\nDesign it.\n',
+  () =>
+    JSON.stringify({
+      type: 'object',
+      properties: { budgets: { 'x-shape': 'budgets', description: 'd' } },
+      required: ['budgets'],
+      additionalProperties: false,
+    }),
 );
 const STEPS: StepSpec[] = [
   { name: 'intake', kind: 'step' as const, after: [], body: 'x' },
@@ -74,7 +77,7 @@ describe('expandShapes and budgetFields: the `budgets` shape of a step’s `outp
     names(read.error, '`open`', '"poll"', '`questions`', '`budgets`', '`link`', '`commit`');
     assert.throws(
       () =>
-        parseWorkflow('design', '---\nkind: step\noutput: d.json\n---\nx\n', () =>
+        parseWorkflow('design', '---\noutput: d.json\n---\nx\n', () =>
           JSON.stringify({ type: 'object', properties: { open: { 'x-shape': 'poll' } }, required: ['open'], additionalProperties: false }),
         ),
       (err: unknown) => err instanceof Invalid && err.exitCode === 2,

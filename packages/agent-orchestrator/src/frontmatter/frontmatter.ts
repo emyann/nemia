@@ -43,8 +43,8 @@ const FORMER_LINE = /^[A-Za-z_][\w.-]*[ \t]*:/;
  * the former form wrote, never a list or a map the key could take. Not the keys that hold a map (`MAP_KEYS`).
  */
 /**
- * The step keys whose value is a map: `routes:`, where a condition's answers go, `route:`, a condition's eval, `checkFailurePolicy:`, a check's failure policy, and `checks:`, a list
- * of maps, the step's named checks.
+ * The step keys whose value is a map: `routes:`, where a condition's answers go, `route:`, a condition's eval,
+ * `checkFailurePolicy:`, a check's failure policy, and `checks:`, a list of maps, the step's named checks.
  */
 export const MAP_KEYS: readonly string[] = ['routes', 'route', 'checkFailurePolicy', 'checks'];
 

@@ -597,7 +597,10 @@ describe('an upgrade that removes an agent and turns a step it fills into a wait
     vi.spyOn(console, 'log');
     const dir = await appliedWithHire('wait');
     const tree = treeDir(ROOT, 'wait');
-    fs.writeFileSync(path.join(tree, SHIP), textIn(tree, SHIP).replace(/^---\n/, '---\nkind: step\ndisallowedTools: Bash(git push)\n'));
+    fs.writeFileSync(
+      path.join(tree, SHIP),
+      textIn(tree, SHIP).replace(/^---\nkind: step\n/, '---\nkind: step\ndisallowedTools: Bash(git push)\n'),
+    );
     fs.appendFileSync(path.join(tree, CLOSER), '\nMine, kept by the person.\n');
     fs.rmSync(path.join(dir, 'agents/closer'), { recursive: true });
     edit(dir, 'nemia.yaml', (spec) => {
@@ -642,7 +645,10 @@ describe('an upgrade that removes an agent and turns a step it fills into a wait
     vi.spyOn(console, 'log');
     const dir = await appliedWithHire('tidy');
     const tree = treeDir(ROOT, 'tidy');
-    fs.writeFileSync(path.join(tree, SHIP), textIn(tree, SHIP).replace(/^---\n/, '---\nkind: step\ndisallowedTools: Bash(git push)\n'));
+    fs.writeFileSync(
+      path.join(tree, SHIP),
+      textIn(tree, SHIP).replace(/^---\nkind: step\n/, '---\nkind: step\ndisallowedTools: Bash(git push)\n'),
+    );
     rewrite(tree, REVIEW, 'rounds: 3', 'rounds: 4');
     edit(dir, 'nemia.yaml', (spec) => {
       spec.version = '0.2.0';

@@ -211,7 +211,7 @@ test('REFUSED: a first-meeting with a section dropped and another renamed is nam
   const files = new Map([
     [
       'skills/first-meeting/SKILL.md',
-      '---\nkind: step\nname: first-meeting\n---\n# First meeting\n\n## When\n\n## Introduce yourself\n\n## Never asked\n',
+      '---\nname: first-meeting\n---\n# First meeting\n\n## When\n\n## Introduce yourself\n\n## Never asked\n',
     ],
   ]);
   assert.deepEqual(

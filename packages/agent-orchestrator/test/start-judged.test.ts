@@ -123,7 +123,7 @@ describe('nemia start judges what a session may call: a tool no rule names refus
     held = folder(
       'held',
       { design: '---\nkind: step\nplace: git\nagent: architect\n---\nWrite the spec.\n' },
-      { architect: '---\nkind: step\nrole: Architect\npermissionMode: dontAsk\ntools: Read, Grep, Glob, WebFetch\n---\nDesign it.\n' },
+      { architect: '---\nrole: Architect\npermissionMode: dontAsk\ntools: Read, Grep, Glob, WebFetch\n---\nDesign it.\n' },
     );
     return t.end;
   });
@@ -259,7 +259,7 @@ describe("REFUSED at nemia start, before a run is written: a step's first filing
     const asked: unknown[] = [];
     const repo = aRepo();
     const harnessSettings = { claude: { attribution: { commit: '', pr: '' } } };
-    const dir = lone('settings-asked', 'agent: plain', { plain: '---\nkind: step\nrole: Builder\n---\nBuild it.\n' });
+    const dir = lone('settings-asked', 'agent: plain', { plain: '---\nrole: Builder\n---\nBuild it.\n' });
     const file = { volumes: [{ path: repo, readOnly: false }], workflows: ['settings-asked'], harnessSettings };
     plantFactory(ROOT, 'settled', JSON.stringify(file));
     await started(dir, { repo, factory: 'settled', refused: (...args: unknown[]) => void asked.push(args[5]) });
@@ -309,7 +309,7 @@ describe("REFUSED at nemia start, before a run is written: a step's first filing
       configRefusal('codex', { permissionMode: 'dontAsk' })!,
     ];
     await refused(() => started(lone('former-mode', 'harness: codex\npermissionMode: dontAsk')), ...said);
-    const moded = { moded: '---\nkind: step\nharness: codex\npermissionMode: dontAsk\n---\nYou build.\n' };
+    const moded = { moded: '---\nharness: codex\npermissionMode: dontAsk\n---\nYou build.\n' };
     await refused(() => started(lone('former-mode-agent', 'agent: moded', moded)), ...said);
   });
 });

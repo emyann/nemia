@@ -46,7 +46,10 @@ const aRepo = (verb: string) => {
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\noutput: plan.schema.json\n---\nplan it\n');
   fs.writeFileSync(path.join(dir, 'plan.schema.json'), SCHEMA);
-  fs.writeFileSync(path.join(dir, 'act.md'), `---\nkind: card\nplace: git\nafter: plan\ncard: ${verb}\nforEach: plan.cards\n---\nact on them\n`);
+  fs.writeFileSync(
+    path.join(dir, 'act.md'),
+    `---\nkind: card\nplace: git\nafter: plan\ncard: ${verb}\nforEach: plan.cards\n---\nact on them\n`,
+  );
   return repo;
 };
 

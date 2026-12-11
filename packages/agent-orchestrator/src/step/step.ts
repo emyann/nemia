@@ -303,9 +303,10 @@ export type StepSpec = {
   /** How many rounds a `loop:` may run, the first included — then a person decides. Set to `DEFAULT_ROUNDS` when a loop does not say. */
   rounds?: number;
   /**
-   * `routes: { build: to-build, quick: [to-quick, notify], end: end }`: this node is a condition, and each of its routes, a closed list, maps
-   * to the nodes it starts, none where the run ends on it (`end`). A condition has no session of its own where its eval is a table or a
-   * script; only a judge (`route: judge`) runs an agent. Load closes the map (`routeRefusal`, `src/route/route-load.ts`).
+   * `routes: { build: to-build, quick: [to-quick, notify], end: end }`: this node is a condition, and each of its routes, a
+   * closed list, maps to the nodes it starts, none where the run ends on it (`end`). A condition has no session of its own where
+   * its eval is a table or a script; only a judge (`route: judge`) runs an agent. Load closes the map (`routeRefusal`,
+   * `src/route/route-load.ts`).
    */
   routes?: Record<string, string[]>;
   /** How a condition answers (`RouteEval`): a closed table over a producer's fact field, a script, or a read-only judge. */
@@ -553,12 +554,89 @@ export const NODE_KINDS: typeof SERVED_NODE_KINDS = ['step', 'condition', 'workf
 
 export const NODE_KIND_KEYS: typeof SERVED_NODE_KIND_KEYS = {
   step: [
-    'after', 'resume', 'input', 'place', 'writable', 'reads', 'slot', 'agent', 'skills', 'mcp', 'harness', 'model', 'effort', 'context', 'codeMode', 'tracing', 'permissionMode', 'sandbox', 'tools', 'disallowedTools', 'allowedTools', 'denials', 'remote', 'deadlineSeconds', 'memory', 'memoryRequest', 'budget', 'check', 'checks', 'checkMemory', 'retries', 'checkFailurePolicy', 'gate', 'output', 'tally', 'loop', 'rounds',
+    'after',
+    'resume',
+    'input',
+    'place',
+    'writable',
+    'reads',
+    'slot',
+    'agent',
+    'skills',
+    'mcp',
+    'harness',
+    'model',
+    'effort',
+    'context',
+    'codeMode',
+    'tracing',
+    'permissionMode',
+    'sandbox',
+    'tools',
+    'disallowedTools',
+    'allowedTools',
+    'denials',
+    'remote',
+    'deadlineSeconds',
+    'memory',
+    'memoryRequest',
+    'budget',
+    'check',
+    'checks',
+    'checkMemory',
+    'retries',
+    'checkFailurePolicy',
+    'gate',
+    'output',
+    'tally',
+    'loop',
+    'rounds',
   ],
-  condition: ['after', 'input', 'place', 'gate', 'routes', 'route', 'agent', 'skills', 'mcp', 'harness', 'model', 'effort', 'context', 'codeMode', 'tracing', 'permissionMode', 'sandbox', 'tools', 'disallowedTools', 'allowedTools', 'denials', 'remote', 'deadlineSeconds', 'memory', 'memoryRequest', 'budget', 'output', 'tally'],
+  condition: [
+    'after',
+    'input',
+    'place',
+    'gate',
+    'routes',
+    'route',
+    'agent',
+    'skills',
+    'mcp',
+    'harness',
+    'model',
+    'effort',
+    'context',
+    'codeMode',
+    'tracing',
+    'permissionMode',
+    'sandbox',
+    'tools',
+    'disallowedTools',
+    'allowedTools',
+    'denials',
+    'remote',
+    'deadlineSeconds',
+    'memory',
+    'memoryRequest',
+    'budget',
+    'output',
+    'tally',
+  ],
   workflow: ['after', 'place', 'workflow', 'brief', 'forEach'],
   card: ['after', 'place', 'card', 'relabel', 'forEach'],
-  command: ['after', 'input', 'place', 'agent', 'run', 'output', 'checkFailurePolicy', 'deadlineSeconds', 'memory', 'memoryRequest', 'gate'],
+  command: [
+    'after',
+    'input',
+    'place',
+    'agent',
+    'run',
+    'output',
+    'checkFailurePolicy',
+    'deadlineSeconds',
+    'memory',
+    'memoryRequest',
+    'gate',
+  ],
   wait: ['after', 'place', 'waitsFor'],
 };
 
@@ -669,7 +747,8 @@ export const NODE_KEY_MEANINGS: Readonly<Record<NodeKey, string>> = {
   loop: "the step to run again when this one's closeout says `again: true`: one it waits on",
   rounds: COUNTS.rounds.counts,
   kind: 'what the node is: `step` runs a session, `condition` routes, `workflow` starts a run, `card` acts on cards, `command` runs a script, `wait` waits on conditions',
-  routes: 'where each answer of this condition goes: a map from each route to the node it starts, a list of nodes, or `end`, which ends the run',
+  routes:
+    'where each answer of this condition goes: a map from each route to the node it starts, a list of nodes, or `end`, which ends the run',
   route:
     "how this condition answers: a table over a producer's fact field (`{ from: <step>.<field>, table: { <value>: <route> } }`), a script (`{ script: <path> }`), or `judge`, a read-only agent",
   workflow: 'the workflow this node routes to: it starts a run of it, handed this run as context, and reads `sent`',

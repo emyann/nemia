@@ -29,7 +29,13 @@ import {
 } from './pause.ts';
 
 const PAUSE: Pause = { at: '2026-10-04T12:00:00.000Z', by: 'ann', why: 'merging by hand' };
-const step = (name: string, after: string[] = [], more: Partial<StepSpec> = {}) => ({ name, kind: 'step' as const, after, body: `do ${name}`, ...more });
+const step = (name: string, after: string[] = [], more: Partial<StepSpec> = {}) => ({
+  name,
+  kind: 'step' as const,
+  after,
+  body: `do ${name}`,
+  ...more,
+});
 const run = (steps: RepositoryRun['steps'], rest: Partial<RepositoryRun> = {}) => ({
   id: 'r-1',
   repo: '/repo',

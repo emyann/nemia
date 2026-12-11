@@ -497,9 +497,9 @@ export const AGENT_SOURCE_PLACES = ['repository', 'library', 'harness', 'path'] 
 export type AgentSourcePlace = (typeof AGENT_SOURCE_PLACES)[number];
 
 /**
- * What a node of a workflow is, the word its file writes as `kind:` and its graph serves: a step, a condition that routes, a node that starts a run of another workflow, a card node
- * that sends the run's card back to the inbox, a command run with no session, or a wait node that runs nothing and passes when its
- * conditions are True.
+ * What a node of a workflow is, the word its file writes as `kind:` and its graph serves: a step, a condition that routes, a
+ * node that starts a run of another workflow, a card node that sends the run's card back to the inbox, a command run with no
+ * session, or a wait node that runs nothing and passes when its conditions are True.
  */
 export const NODE_KINDS = ['step', 'condition', 'workflow', 'card', 'command', 'wait'] as const;
 

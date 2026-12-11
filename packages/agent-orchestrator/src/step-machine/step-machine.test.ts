@@ -233,7 +233,13 @@ const SURFACE: OutputSchema = {
 /** plan → triage, a condition whose table reads plan's surface → build-web | build-backend. */
 const routed = (route: StepSpec['route'] = { kind: 'table', from: 'plan.surface', table: { web: 'web', backend: 'backend' } }) => [
   { ...step('plan'), output: { file: 'plan.schema.json', schema: SURFACE } },
-  { ...step('triage', ['plan']), kind: 'condition' as const, input: ['plan'], routes: { web: ['build-web'], backend: ['build-backend'] }, route },
+  {
+    ...step('triage', ['plan']),
+    kind: 'condition' as const,
+    input: ['plan'],
+    routes: { web: ['build-web'], backend: ['build-backend'] },
+    route,
+  },
   step('build-web', ['triage']),
   step('build-backend', ['triage']),
 ];

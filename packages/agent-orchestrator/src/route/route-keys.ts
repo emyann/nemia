@@ -1,9 +1,8 @@
 /**
- * The routing keys of a step file, read and written: `routes:` as the map of each route to the nodes it starts (`routesOf`), `workflow:` as a workflow's
- * name, `card:` and `relabel:` as what a card node does to cards, and `route:` as a condition's eval (`RouteEval`) from its map —
- * `{ from, table
- * }`, `{ script }` — or `judge`, each refused in the file's words where it cannot be read (`routingOf`), and written back as the parser
- * reads it (`routeWritten`).
+ * The routing keys of a step file, read and written: `routes:` as the map of each route to the nodes it starts (`routesOf`),
+ * `workflow:` as a workflow's name, `card:` and `relabel:` as what a card node does to cards, and `route:` as a condition's eval
+ * (`RouteEval`) from its map — `{ from, table }`, `{ script }` — or `judge`, each refused in the file's words where it cannot be
+ * read (`routingOf`), and written back as the parser reads it (`routeWritten`).
  */
 import {
   NODE_BRIEFS,
@@ -201,7 +200,9 @@ export function routesFrom(step: string, map: Record<string, unknown>) {
     const names = (Array.isArray(target) ? target : [target]).map((t) => (typeof t === 'string' ? t.trim() : t));
     const bad = names.find((n) => typeof n !== 'string' || !(n === END || NODE_NAME.test(n)));
     if (bad !== undefined) {
-      refuse(`${step}: \`routes: { ${route}: … }\` starts ${JSON.stringify(bad)}, and a route starts a node by its name, or \`end\`. Name the node, or write \`end\`.`);
+      refuse(
+        `${step}: \`routes: { ${route}: … }\` starts ${JSON.stringify(bad)}, and a route starts a node by its name, or \`end\`. Name the node, or write \`end\`.`,
+      );
     }
     const started = names.filter((n): n is string => typeof n === 'string' && n !== END);
     if (started.length < names.length && started.length > 0) {

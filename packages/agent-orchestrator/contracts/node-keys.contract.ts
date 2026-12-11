@@ -53,9 +53,7 @@ const nodeKeysRefusalSpec = spec<(table: KindKeys, kind: NodeKind | undefined, k
     refusesTheFirstSuchKey: {
       description: "The key refused is the first, in the file's order, that its kind does not take: every key before it is taken",
       condition: ({ input: [table, kind, keys], output }) =>
-        output.kind !== 'refused' ||
-        kind === undefined ||
-        keys.slice(0, keys.indexOf(output.key)).every((key) => taken(table, kind, key)),
+        output.kind !== 'refused' || kind === undefined || keys.slice(0, keys.indexOf(output.key)).every((key) => taken(table, kind, key)),
     },
     namesEveryKindThatTakesIt: {
       description: 'A refusal names every kind that takes the key, in the order of the kinds, and no other',

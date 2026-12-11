@@ -187,5 +187,8 @@ function offRoute(
   const parents = step.after.map(wordOf);
   const condition = conditionOf(step, steps);
   const answered = condition ? answeredRoute(condition, run, closeoutOf, wordOf, steps) : undefined;
-  return nodeFate(condition ? routesTo(condition, step.name) : undefined, answered?.kind === 'route' ? answered.route : undefined, parents) === 'skipped';
+  return (
+    nodeFate(condition ? routesTo(condition, step.name) : undefined, answered?.kind === 'route' ? answered.route : undefined, parents) ===
+    'skipped'
+  );
 }

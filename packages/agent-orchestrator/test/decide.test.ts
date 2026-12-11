@@ -827,7 +827,10 @@ describe('the skills a run loaded: a load by the Skill tool and a read of a SKIL
     stage.place().world.repository(repo, {});
     const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\nagent: impl\nskills: look, tsverify\n---\nimplement it\n');
+    fs.writeFileSync(
+      path.join(dir, 'implement.md'),
+      '---\nkind: step\nplace: git\nagent: impl\nskills: look, tsverify\n---\nimplement it\n',
+    );
     fs.writeFileSync(path.join(dir, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nreview it\n');
     const run = await started({ brief: 'use tsverify for the proof', repo, workflowDir: dir });
     id = run.id;

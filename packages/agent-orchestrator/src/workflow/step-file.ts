@@ -91,6 +91,28 @@ const wordsAbove = (agent: Agent, factoryRules: string | undefined) => ({
   ...(factoryRules && { factoryRules }),
 });
 
+/** A node with no agent: its own note is its brief, and it has no skills or servers to add to. */
+function agentless(
+  name: string,
+  { meta, spelled, fenced }: { meta: Partial<Record<NodeKey, string>>; spelled: Spelled; fenced: FenceBlock | undefined },
+  own: string,
+  read: ((file: string) => string | undefined) | undefined,
+) {
+  refuseFenceBlock(name, fenced, meta.harness);
+  bodiedOrWaits(name, own, meta);
+  const step = {
+    ...stepFrom(name, codexSandboxNamed(name, meta, meta.harness), own, read, spelled),
+    ...passedOf(fenced),
+  };
+  if (meta.skills !== undefined)
+    refuse(
+      `${name}: \`skills: ${meta.skills}\` adds skills to the step's agent, and this step has none. Name one — \`agent: <name>\` — whose skills these add to, or delete the line.`,
+    );
+  if (meta.mcp !== undefined) refuse(agentlessServers(name, meta.mcp));
+  refuseUnwritable(step, undefined);
+  return step satisfies StepSpec as StepSpec;
+}
+
 /**
  * One step, from its file's text.
  *
@@ -149,21 +171,7 @@ export function parseWorkflow(
   kindRefusal(name, kind, [...Object.keys(meta), ...(written === undefined ? [] : ['agent'])]);
   placedOrWaits(name, meta);
   const attached = attachedAgent(name, written, hired);
-  if (attached === undefined) {
-    refuseFenceBlock(name, fenced, meta.harness);
-    bodiedOrWaits(name, own, meta);
-    const step = {
-      ...stepFrom(name, codexSandboxNamed(name, meta, meta.harness), own, read, spelled),
-      ...passedOf(fenced),
-    };
-    if (meta.skills !== undefined)
-      refuse(
-        `${name}: \`skills: ${meta.skills}\` adds skills to the step's agent, and this step has none. Name one — \`agent: <name>\` — whose skills these add to, or delete the line.`,
-      );
-    if (meta.mcp !== undefined) refuse(agentlessServers(name, meta.mcp));
-    refuseUnwritable(step, undefined);
-    return step satisfies StepSpec as StepSpec;
-  }
+  if (attached === undefined) return agentless(name, { meta, spelled, fenced }, own, read);
   const agent = agentOf(name, attached, agents, hired);
   if (kind === 'command') return commandNode(name, { meta, spelled, fenced }, own, read, agent.name);
   refuseFenceBlock(name, fenced, meta.harness, agent.keys.harness);
@@ -457,7 +465,9 @@ const KIND_NEEDS: Readonly<Partial<Record<NodeKind, readonly NodeKey[]>>> = {
 function kindRefusal(name: string, kind: NodeKind | undefined, keys: readonly string[]) {
   const judged = nodeKeysRefusal(NODE_KIND_KEYS, kind, keys);
   if (judged.kind === 'unkinded')
-    refuse(`${name}: the file says no \`kind:\`, and a node says what it is. Add \`kind: ${NODE_KINDS.join('\`, \`kind: ')}\` as the first line of its frontmatter.`);
+    refuse(
+      `${name}: the file says no \`kind:\`, and a node says what it is. Add \`kind: ${NODE_KINDS.join('`, `kind: ')}\` as the first line of its frontmatter.`,
+    );
   if (judged.kind === 'refused') {
     refuse(
       judged.takenBy.length
@@ -670,23 +680,8 @@ export function renderStep(step: StepDraft) {
   if (fenceKeyOf(step.harness) === 'sandbox' && step.permissionMode != null) refuse(codexModeWritten(step.name, step.permissionMode));
   const provenance = step.agent != null && typeof step.agent === 'object' ? step.agent : undefined;
   const pairs = NODE_KEYS.flatMap((key) => {
-    if (key === 'route') {
-      const route = routeDrafted(step.name, step.route);
-      return (route === undefined ? [] : [['route', routeWritten(route)]]) satisfies FrontmatterPair[];
-    }
-    if (key === 'routes') {
-      const routes = routesDrafted(step.name, step.routes);
-      return (routes === undefined ? [] : [['routes', routesWritten(routes)]]) satisfies FrontmatterPair[];
-    }
-    if (key === 'checks') {
-      if (step.waitsFor != null) return [] satisfies FrontmatterPair[];
-      const checks = checksDrafted(step.name, step.checks);
-      return (checks === undefined ? [] : [['checks', checksWritten(checks)]]) satisfies FrontmatterPair[];
-    }
-    if (key === 'checkFailurePolicy') {
-      const policy = policyDrafted(step.name, step.checkFailurePolicy);
-      return (policy === undefined ? [] : [['checkFailurePolicy', checkFailurePolicyWritten(policy)]]) satisfies FrontmatterPair[];
-    }
+    const mapped = mapPairOf(step, key);
+    if (mapped !== undefined) return mapped;
     const value = writtenValue(step.name, key, key === 'agent' ? (provenance?.name ?? step.agent) : ownValue(step, key));
     if (provenance && key !== 'agent' && !provenance.keys.includes(key) && value === provenance.given?.[key])
       return [] satisfies FrontmatterPair[];
@@ -697,6 +692,21 @@ export function renderStep(step: StepDraft) {
   const written = fencedPairs(pairs, step.harness == null ? undefined : String(step.harness).trim(), passed);
   if (written.length) return `---\n${renderFrontmatter(written)}---\n${body}\n`;
   return /^---[ \t]*(?:\n|$)/.test(body) ? `---\n\n---\n${body}\n` : `${body}\n`;
+}
+
+/**
+ * The pair a key whose value is a map writes, or `undefined` for a key that is not one (`routes`, `route`, `checks`, `checkFailurePolicy`).
+ * @param step The step to write.
+ * @param key The key.
+ */
+function mapPairOf(step: StepDraft, key: NodeKey) {
+  const pair = <V>(value: V | undefined, written: (v: V) => FrontmatterPair[1]) =>
+    value === undefined ? [] : [[key, written(value)] satisfies FrontmatterPair];
+  if (key === 'route') return pair(routeDrafted(step.name, step.route), routeWritten);
+  if (key === 'routes') return pair(routesDrafted(step.name, step.routes), routesWritten);
+  if (key === 'checks') return step.waitsFor != null ? [] : pair(checksDrafted(step.name, step.checks), checksWritten);
+  if (key === 'checkFailurePolicy') return pair(policyDrafted(step.name, step.checkFailurePolicy), checkFailurePolicyWritten);
+  return undefined;
 }
 
 /** The value of `key` the step's own file holds: its own denies alone for `disallowedTools`, its agent's left to it (`ownDenies`). */

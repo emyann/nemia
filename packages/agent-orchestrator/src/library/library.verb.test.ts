@@ -103,7 +103,7 @@ test("a template's tree whose agent names a builtin skill: a row only named in t
   const home = scratch('wf-library-template-');
   const tree = scratch('wf-library-tree-');
   fs.mkdirSync(path.join(tree, 'workflows', 'agents'), { recursive: true });
-  fs.writeFileSync(path.join(tree, 'workflows', 'agents', 'helper.md'), '---\nkind: step\nskills: grilling, own-skill\n---\nHelp.\n');
+  fs.writeFileSync(path.join(tree, 'workflows', 'agents', 'helper.md'), '---\nskills: grilling, own-skill\n---\nHelp.\n');
   fs.mkdirSync(path.join(tree, 'workflows', 'skills', 'own-skill'), { recursive: true });
   fs.writeFileSync(path.join(tree, 'workflows', 'skills', 'own-skill', 'SKILL.md'), '---\nname: own-skill\ndescription: Its own.\n---\n');
   addTemplateBuiltins(home, 'acme', tree);

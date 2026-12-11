@@ -135,10 +135,10 @@ describe('a rules or instruction file that cannot be told is read with why, and 
   test('rules: a frontmatter block reads with why, the words given beside it to be mended', () => {
     filed();
     fs.mkdirSync(storeFolder('pipao'), { recursive: true });
-    fs.writeFileSync(RULES, '---\nkind: step\nmodel: opus\n---\nBe kind.\n');
+    fs.writeFileSync(RULES, '---\nmodel: opus\n---\nBe kind.\n');
     const read = readRules(RULES);
     names(read.error, 'RULES.md', 'frontmatter');
-    assert.equal(read.words, '---\nkind: step\nmodel: opus\n---\nBe kind.');
+    assert.equal(read.words, '---\nmodel: opus\n---\nBe kind.');
   });
   test('rules: a link is not read, and a write replaces it without touching what it pointed at', () => {
     filed();

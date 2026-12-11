@@ -75,14 +75,16 @@ const folder = (files: Record<string, string>) => {
 const MEASURED = {
   'plan.md': '---\nkind: step\nplace: git\ngate: true\n---\nPlan it.\n',
   'implement.md': '---\nkind: step\nafter: plan\nplace: git\ncheck: npm test\nretries: 1\n---\nBuild it.\n',
-  'review.md': '---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\ntally: findings\n---\nReview it.\n',
+  'review.md':
+    '---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\ntally: findings\n---\nReview it.\n',
   'review.schema.json': JSON.stringify({
     type: 'object',
     properties: { findings: { type: 'array', items: { type: 'string' } }, again: { type: 'boolean' } },
     required: ['findings', 'again'],
     additionalProperties: false,
   }),
-  'ship.md': '---\nkind: step\nafter: review\nplace: git\ngate: true\ncheck: npm test\n---\nSay what the run changed, and sign off with its message.\n',
+  'ship.md':
+    '---\nkind: step\nafter: review\nplace: git\ngate: true\ncheck: npm test\n---\nSay what the run changed, and sign off with its message.\n',
 };
 
 /** A daemon's life: its working set, and the spans its passes leave, kept by a tracer of the test's own. */

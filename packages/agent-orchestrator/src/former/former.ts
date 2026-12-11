@@ -799,7 +799,7 @@ export function nodesAsNamed(steps: readonly FormerNode[]) {
         step.ends?.includes(route) ? [] : followers.filter((f) => f.when === undefined || f.when.includes(route)).map((f) => f.name),
       ]),
     );
-    return { ...rest, kind, routes } as StepSpec;
+    return { ...rest, kind, routes };
   });
 }
 

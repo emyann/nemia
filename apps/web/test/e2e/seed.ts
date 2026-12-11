@@ -661,11 +661,11 @@ export function seedFolder(root: string, now = Date.now()) {
   const fence = 'permissionMode: dontAsk\nallowedTools: Edit(**)\n';
   write(
     path.join(workflowDir, 'write.md'),
-    `---\nharness: claude\nworkspace: folder\n${fence}---\nWrite a short note on what was asked.\n`,
+    `---\nkind: step\nharness: claude\nworkspace: folder\n${fence}---\nWrite a short note on what was asked.\n`,
   );
   write(
     path.join(workflowDir, 'review.md'),
-    `---\nharness: claude\nafter: write\nworkspace: folder\npermissionMode: dontAsk\n---\nRead the note, and say whether it holds up.\n`,
+    `---\nkind: step\nharness: claude\nafter: write\nworkspace: folder\npermissionMode: dontAsk\n---\nRead the note, and say whether it holds up.\n`,
   );
 
   const work = path.join(root, 'runs', id, 'work');
@@ -827,7 +827,7 @@ export const ROUTED = {
 /** ROUTED's workflow as its step files say it, each file's name and text: the run's steps, with `place: git` each, which load asks. */
 const ROUTED_FILES: ReadonlyArray<readonly [string, string]> = [
   ['WORKFLOW.md', '---\ndescription: Routes a change to the surface it is on.\n---\n'],
-  ['plan.md', '---\nplace: git\nharness: claude\noutput: plan.schema.json\n---\nSay which surface the change is on.\n'],
+  ['plan.md', '---\nkind: step\nplace: git\nharness: claude\noutput: plan.schema.json\n---\nSay which surface the change is on.\n'],
   [
     'plan.schema.json',
     JSON.stringify({
@@ -839,12 +839,15 @@ const ROUTED_FILES: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     'triage.md',
-    '---\nplace: git\nafter: plan\ninput: plan\nroutes: [web, backend, docs]\nroute: { from: plan.surface, table: { web: web, backend: backend, docs: docs } }\nends: [docs]\n---\nSend the change to the surface it is on.\n',
+    '---\nkind: step\nplace: git\nafter: plan\ninput: plan\nroutes: [web, backend, docs]\nroute: { from: plan.surface, table: { web: web, backend: backend, docs: docs } }\nends: [docs]\n---\nSend the change to the surface it is on.\n',
   ],
-  ['build-web.md', '---\nplace: git\nharness: claude\nafter: triage\nwhen: [web]\n---\nMake the change on the board.\n'],
-  ['build-backend.md', '---\nplace: git\nharness: claude\nafter: triage\nwhen: [backend]\n---\nMake the change in the backend.\n'],
-  ['handoff.md', '---\nplace: git\nafter: triage\nwhen: [web]\nworkflow: dev\n---\nHand the board change to dev.\n'],
-  ['notes.md', '---\nplace: git\nharness: claude\nafter: build-web, build-backend\n---\nWrite the release notes.\n'],
+  ['build-web.md', '---\nkind: step\nplace: git\nharness: claude\nafter: triage\nwhen: [web]\n---\nMake the change on the board.\n'],
+  [
+    'build-backend.md',
+    '---\nkind: step\nplace: git\nharness: claude\nafter: triage\nwhen: [backend]\n---\nMake the change in the backend.\n',
+  ],
+  ['handoff.md', '---\nkind: step\nplace: git\nafter: triage\nwhen: [web]\nworkflow: dev\n---\nHand the board change to dev.\n'],
+  ['notes.md', '---\nkind: step\nplace: git\nharness: claude\nafter: build-web, build-backend\n---\nWrite the release notes.\n'],
 ];
 
 /**
@@ -1068,7 +1071,7 @@ export function seedDiamond(repo: string, root: string, now = Date.now()) {
   };
 
   const workflowDir = path.join(root, 'workflow-diamond');
-  write(path.join(workflowDir, 'implement.md'), '---\nplace: git\nharness: claude\n---\nImplement it.\n');
+  write(path.join(workflowDir, 'implement.md'), '---\nkind: step\nplace: git\nharness: claude\n---\nImplement it.\n');
   const workflow = [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }];
   const record = (run: (typeof DIAMOND_RUNS)[number], minutes: number, implement: object) =>
     storeRunAt(
@@ -1190,18 +1193,18 @@ function heldConversation(ago: (minutes: number) => string) {
 const STEPS = [
   {
     file: 'implement.md',
-    text: '---\nplace: git\nharness: claude\ncheck: npm test\n---\nImplement what was asked.\n',
+    text: '---\nkind: step\nplace: git\nharness: claude\ncheck: npm test\n---\nImplement what was asked.\n',
     frozen: { name: 'implement', after: [], body: 'Implement what was asked.', harness: 'claude', check: 'npm test' },
   },
   {
     file: 'review.md',
-    text: '---\nplace: git\nharness: codex\nafter: implement\nsandbox: read-only\n---\nReview the change.\n',
+    text: '---\nkind: step\nplace: git\nharness: codex\nafter: implement\nsandbox: read-only\n---\nReview the change.\n',
     /** Frozen with a codex step's sandbox as its `permissionMode`: read as it was frozen, and shown on the board's `sandbox` row. */
     frozen: { name: 'review', after: ['implement'], body: 'Review the change.', harness: 'codex', permissionMode: 'read-only' },
   },
   {
     file: 'respond.md',
-    text: '---\nplace: git\nharness: claude\nafter: review\nresume: implement\ncheck: npm test\n---\nAnswer the review.\n',
+    text: '---\nkind: step\nplace: git\nharness: claude\nafter: review\nresume: implement\ncheck: npm test\n---\nAnswer the review.\n',
     frozen: {
       name: 'respond',
       after: ['review', 'implement'],
@@ -1213,7 +1216,7 @@ const STEPS = [
   },
   {
     file: 'tokens.md',
-    text: '---\nplace: git\nharness: codex\n---\nPick the colour tokens.\n',
+    text: '---\nkind: step\nplace: git\nharness: codex\n---\nPick the colour tokens.\n',
     frozen: { name: 'tokens', after: [], body: 'Pick the colour tokens.', harness: 'codex' },
   },
   {
@@ -1222,7 +1225,7 @@ const STEPS = [
      * The one step that names an agent, `coder`, which gives the skill `look` its session loaded (`seed`): on claude, since codex is handed
      * no skill of an agent's.
      */
-    text: `---\nplace: git\nharness: claude\nafter: tokens\nagent: coder\ncheck: ${FAKE.check}\n---\nApply them to every page.\n`,
+    text: `---\nkind: step\nplace: git\nharness: claude\nafter: tokens\nagent: coder\ncheck: ${FAKE.check}\n---\nApply them to every page.\n`,
     frozen: { name: 'theme', after: ['tokens'], body: 'Apply them to every page.', harness: 'claude', check: FAKE.check },
   },
 ];
@@ -1412,11 +1415,11 @@ export function seedWorkflows(repo: string, root: string) {
   writeSkill(path.join(repo, 'workflows', 'skills'), good.agent.skill);
   write(
     path.join(dev, 'implement.md'),
-    `---\nplace: git\nagent: ${good.agent.name}\ncheck: ${good.check}\ndisallowedTools: ${good.disallowedTools}\n---\nImplement what was asked.\n`,
+    `---\nkind: step\nplace: git\nagent: ${good.agent.name}\ncheck: ${good.check}\ndisallowedTools: ${good.disallowedTools}\n---\nImplement what was asked.\n`,
   );
   write(
     path.join(dev, 'review.md'),
-    `---\nplace: git\nharness: claude\nmodel: opus\nafter: implement\neffort: ${good.effort}\ncontext: ${good.context}\ntools: ${good.tools}\npermissionMode: dontAsk\noutput: review.schema.json\nloop: implement\nrounds: 3\n---\n${good.review.body}\n`,
+    `---\nkind: step\nplace: git\nharness: claude\nmodel: opus\nafter: implement\neffort: ${good.effort}\ncontext: ${good.context}\ntools: ${good.tools}\npermissionMode: dontAsk\noutput: review.schema.json\nloop: implement\nrounds: 3\n---\n${good.review.body}\n`,
   );
   write(
     path.join(dev, 'review.schema.json'),
@@ -1428,10 +1431,10 @@ export function seedWorkflows(repo: string, root: string) {
   );
   const bad = path.join(repo, 'workflows', broken.name);
   write(path.join(bad, 'WORKFLOW.md'), `---\ndescription: A reviewer whose after is misspelt.\n---\n`);
-  write(path.join(bad, 'implement.md'), '---\nplace: git\n---\nImplement what was asked.\n');
-  write(path.join(bad, 'review.md'), '---\nplace: git\nafer: implement\n---\nReview the change.\n');
+  write(path.join(bad, 'implement.md'), '---\nkind: step\nplace: git\n---\nImplement what was asked.\n');
+  write(path.join(bad, 'review.md'), '---\nkind: step\nplace: git\nafer: implement\n---\nReview the change.\n');
   write(path.join(root, 'workflows', yours.name, 'WORKFLOW.md'), '---\ndescription: Write PLAN.md.\n---\n');
-  write(path.join(root, 'workflows', yours.name, 'plan.md'), '---\nplace: git\nharness: codex\n---\nWrite PLAN.md.\n');
+  write(path.join(root, 'workflows', yours.name, 'plan.md'), '---\nkind: step\nplace: git\nharness: codex\n---\nWrite PLAN.md.\n');
   const { seeded } = AGENTS;
   const keys = Object.entries(seeded.keys)
     .map(([key, value]) => `${key}: ${value}\n`)
@@ -1508,7 +1511,7 @@ export function writeFolderSkills(root: string) {
   write(path.join(root, 'workflows', workflow, 'WORKFLOW.md'), '---\ndescription: Composes a page.\n---\n');
   write(
     path.join(root, 'workflows', workflow, `${step}.md`),
-    `---\nplace: git\nagent: ${agent}\nskills: ${folderSkill(stepSkill).written}\n---\nCompose the page.\n`,
+    `---\nkind: step\nplace: git\nagent: ${agent}\nskills: ${folderSkill(stepSkill).written}\n---\nCompose the page.\n`,
   );
 }
 
@@ -1949,8 +1952,11 @@ function seedDecisions(root: string, repo: string, base: string, now: number) {
   const done = (summary: string, artifacts: string[] = []) => ({ outcome: 'done', summary, needs: null, artifacts });
 
   const shipDir = path.join(root, 'workflow-ship');
-  write(path.join(shipDir, 'implement.md'), '---\nplace: git\nharness: claude\n---\nImplement what was asked.\n');
-  write(path.join(shipDir, 'review.md'), '---\nplace: git\nharness: claude\nafter: implement\ngate: true\n---\nReview the change.\n');
+  write(path.join(shipDir, 'implement.md'), '---\nkind: step\nplace: git\nharness: claude\n---\nImplement what was asked.\n');
+  write(
+    path.join(shipDir, 'review.md'),
+    '---\nkind: step\nplace: git\nharness: claude\nafter: implement\ngate: true\n---\nReview the change.\n',
+  );
   const shipWorkflow = [
     { name: 'implement', after: [], body: 'Implement what was asked.', harness: 'claude' },
     { name: 'review', after: ['implement'], body: 'Review the change.', harness: 'claude', gate: true },
@@ -2045,7 +2051,7 @@ function seedDecisions(root: string, repo: string, base: string, now: number) {
   );
 
   const aloneDir = path.join(root, 'workflow-alone');
-  write(path.join(aloneDir, 'implement.md'), '---\nplace: git\nharness: claude\n---\nImplement what was asked.\n');
+  write(path.join(aloneDir, 'implement.md'), '---\nkind: step\nplace: git\nharness: claude\n---\nImplement what was asked.\n');
   const aloneLane = path.join(root, 'worktrees', UNMERGED.id, 'implement');
   signedOff(`${UNMERGED.id}-implement`, aloneLane, 'Implement what was asked.', 0.7, 0.5, done("Drew the queue at the floor's left edge."));
   storeRunAt(
@@ -2134,9 +2140,9 @@ export function writeRegated(root: string, now: number) {
   const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
   const { id, title, planEnded, approved, buildEnded } = REGATED;
   const dir = path.join(root, 'workflow-regated');
-  write(path.join(dir, 'plan.md'), '---\nplace: git\nharness: claude\n---\nPlan it.\n');
-  write(path.join(dir, 'build.md'), '---\nplace: git\nharness: claude\nafter: plan\n---\nBuild the plan.\n');
-  write(path.join(dir, 'ship.md'), '---\nplace: git\nharness: claude\nafter: build\n---\nShip what was built.\n');
+  write(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\nharness: claude\n---\nPlan it.\n');
+  write(path.join(dir, 'build.md'), '---\nkind: step\nplace: git\nharness: claude\nafter: plan\n---\nBuild the plan.\n');
+  write(path.join(dir, 'ship.md'), '---\nkind: step\nplace: git\nharness: claude\nafter: build\n---\nShip what was built.\n');
   const lane = (step: string) => path.join(root, 'worktrees', id, step);
   const record = (step: string) => ({ taskId: `${id}-${step}`, workspace: lane(step), branch: `wf/${id}/${step}` });
   const journal = (step: string, filed: number, ended: number, summary: string) =>
@@ -2428,10 +2434,10 @@ export function seed(root: string, now = Date.now()) {
   write(`${base}.stderr`, checkStderr);
 
   const besideDir = path.join(root, 'workflow-beside');
-  write(path.join(besideDir, 'plan.md'), '---\nplace: git\nharness: claude\n---\nPlan it.\n');
-  write(path.join(besideDir, 'draft.md'), '---\nplace: git\nharness: claude\nafter: plan\n---\nDraft it.\n');
-  write(path.join(besideDir, 'sketch.md'), '---\nplace: git\nharness: codex\n---\nSketch it.\n');
-  write(path.join(besideDir, 'ship.md'), '---\nplace: git\nharness: claude\nafter: sketch\n---\nShip it.\n');
+  write(path.join(besideDir, 'plan.md'), '---\nkind: step\nplace: git\nharness: claude\n---\nPlan it.\n');
+  write(path.join(besideDir, 'draft.md'), '---\nkind: step\nplace: git\nharness: claude\nafter: plan\n---\nDraft it.\n');
+  write(path.join(besideDir, 'sketch.md'), '---\nkind: step\nplace: git\nharness: codex\n---\nSketch it.\n');
+  write(path.join(besideDir, 'ship.md'), '---\nkind: step\nplace: git\nharness: claude\nafter: sketch\n---\nShip it.\n');
   storeRunAt(
     root,
     NEIGHBOUR.id,
@@ -2501,10 +2507,10 @@ export function seed(root: string, now = Date.now()) {
 
   const loopDir = path.join(root, 'workflow-loop');
   const again = { type: 'object', properties: { again: { type: 'boolean' } }, required: ['again'], additionalProperties: false };
-  write(path.join(loopDir, 'implement.md'), '---\nplace: git\nharness: claude\n---\nImplement it.\n');
+  write(path.join(loopDir, 'implement.md'), '---\nkind: step\nplace: git\nharness: claude\n---\nImplement it.\n');
   write(
     path.join(loopDir, 'review.md'),
-    '---\nplace: git\nharness: codex\nafter: implement\nloop: implement\noutput: review.json\n---\nReview it, and say whether it needs another round.\n',
+    '---\nkind: step\nplace: git\nharness: codex\nafter: implement\nloop: implement\noutput: review.json\n---\nReview it, and say whether it needs another round.\n',
   );
   write(path.join(loopDir, 'review.json'), `${JSON.stringify(again, null, 2)}\n`);
   const loopWorkspace = path.join(root, 'worktrees', LOOPING.id, 'implement');
@@ -2606,8 +2612,8 @@ export function seed(root: string, now = Date.now()) {
   );
 
   const heldDir = path.join(root, 'workflow-held');
-  write(path.join(heldDir, 'implement.md'), '---\nplace: git\nharness: claude\n---\nImplement it.\n');
-  write(path.join(heldDir, 'review.md'), '---\nplace: git\nharness: claude\nafter: implement\n---\nReview it.\n');
+  write(path.join(heldDir, 'implement.md'), '---\nkind: step\nplace: git\nharness: claude\n---\nImplement it.\n');
+  write(path.join(heldDir, 'review.md'), '---\nkind: step\nplace: git\nharness: claude\nafter: implement\n---\nReview it.\n');
   const heldTask = `${HELD.id}-implement`;
   storeRunAt(
     root,
@@ -2666,9 +2672,9 @@ export function seed(root: string, now = Date.now()) {
       risks: { type: 'array', items: { type: 'string' } },
     },
   };
-  write(path.join(gateDir, 'plan.md'), '---\nplace: git\nharness: claude\noutput: plan.json\n---\nPlan it.\n');
+  write(path.join(gateDir, 'plan.md'), '---\nkind: step\nplace: git\nharness: claude\noutput: plan.json\n---\nPlan it.\n');
   write(path.join(gateDir, 'plan.json'), `${JSON.stringify(planSchema, null, 2)}\n`);
-  write(path.join(gateDir, 'implement.md'), '---\nplace: git\nharness: claude\nafter: plan\n---\nImplement the plan.\n');
+  write(path.join(gateDir, 'implement.md'), '---\nkind: step\nplace: git\nharness: claude\nafter: plan\n---\nImplement the plan.\n');
   const gatedPlan = `${GATED.id}-plan`;
   const gatedLane = path.join(root, 'worktrees', GATED.id, 'plan');
   storeRunAt(
@@ -2737,14 +2743,20 @@ export function seed(root: string, now = Date.now()) {
   );
 
   const costDir = path.join(root, 'workflow-cost');
-  write(path.join(costDir, 'implement.md'), '---\nplace: git\nharness: claude\nbudget: 2\n---\nImplement it.\n');
+  write(path.join(costDir, 'implement.md'), '---\nkind: step\nplace: git\nharness: claude\nbudget: 2\n---\nImplement it.\n');
   write(
     path.join(costDir, 'review.md'),
-    '---\nplace: git\nharness: codex\nafter: implement\nloop: implement\noutput: review.json\n---\nReview it, and say whether it needs another round.\n',
+    '---\nkind: step\nplace: git\nharness: codex\nafter: implement\nloop: implement\noutput: review.json\n---\nReview it, and say whether it needs another round.\n',
   );
   write(path.join(costDir, 'review.json'), `${JSON.stringify(again, null, 2)}\n`);
-  write(path.join(costDir, 'tokens.md'), '---\nplace: git\nharness: claude\nbudget: 3\ncheck: npm test\n---\nPick the colour tokens.\n');
-  write(path.join(costDir, 'palette.md'), '---\nplace: git\nharness: claude\nbudget: 1\n---\nPick the palette for the dark theme.\n');
+  write(
+    path.join(costDir, 'tokens.md'),
+    '---\nkind: step\nplace: git\nharness: claude\nbudget: 3\ncheck: npm test\n---\nPick the colour tokens.\n',
+  );
+  write(
+    path.join(costDir, 'palette.md'),
+    '---\nkind: step\nplace: git\nharness: claude\nbudget: 1\n---\nPick the palette for the dark theme.\n',
+  );
   const cost = (name: string) => `${COSTLY.id}-${name}`;
   const costLane = path.join(root, 'worktrees', COSTLY.id, 'implement');
   const tokensLane = path.join(root, 'worktrees', COSTLY.id, 'tokens');
@@ -3128,8 +3140,11 @@ export function writeAsking(root: string, now = Date.now()) {
       toolMs: 9_000,
     },
   );
-  write(path.join(dir, `${gated}.md`), `---\nplace: git\nharness: claude\noutput: open.schema.json\n---\nDo ${gated}.\n`);
-  write(path.join(dir, `${raised}.md`), `---\nplace: git\nharness: claude\nbudget: 1\noutput: open.schema.json\n---\nDo ${raised}.\n`);
+  write(path.join(dir, `${gated}.md`), `---\nkind: step\nplace: git\nharness: claude\noutput: open.schema.json\n---\nDo ${gated}.\n`);
+  write(
+    path.join(dir, `${raised}.md`),
+    `---\nkind: step\nplace: git\nharness: claude\nbudget: 1\noutput: open.schema.json\n---\nDo ${raised}.\n`,
+  );
   write(
     path.join(dir, 'open.schema.json'),
     `${JSON.stringify({ ...schema, properties: { open: { 'x-shape': 'questions', description: ASKED.description } } }, null, 2)}\n`,
@@ -3297,10 +3312,10 @@ export function writeShaped(root: string, { now = Date.now(), tried }: { now?: n
     additionalProperties: false,
   };
   const shapes = { pr: 'link', head: 'commit' } as const;
-  write(path.join(dir, `${giver}.md`), `---\nplace: git\nharness: claude\noutput: ${giver}.schema.json\n---\nDo ${giver}.\n`);
+  write(path.join(dir, `${giver}.md`), `---\nkind: step\nplace: git\nharness: claude\noutput: ${giver}.schema.json\n---\nDo ${giver}.\n`);
   write(
     path.join(dir, `${step}.md`),
-    `---\nplace: git\nharness: claude\nafter: [${giver}]\ninput: [${giver}]\noutput: ${step}.schema.json\n---\nDo ${step}.\n`,
+    `---\nkind: step\nplace: git\nharness: claude\nafter: [${giver}]\ninput: [${giver}]\noutput: ${step}.schema.json\n---\nDo ${step}.\n`,
   );
   write(path.join(dir, `${giver}.schema.json`), `${JSON.stringify(planSchema, null, 2)}\n`);
   const marked = {
@@ -3456,14 +3471,14 @@ export function writeBudgeting(root: string, { id = BUDGETING.id, costLine }: { 
       { kind: 'settled', at: ago(7), outcome: 'succeeded' },
     ]),
   );
-  write(path.join(dir, `${gated}.md`), `---\nplace: git\nharness: claude\noutput: budgets.schema.json\n---\nDo ${gated}.\n`);
+  write(path.join(dir, `${gated}.md`), `---\nkind: step\nplace: git\nharness: claude\noutput: budgets.schema.json\n---\nDo ${gated}.\n`);
   for (const [one, after] of [
     [above, gated],
     [under, above.step],
   ] as const)
     write(
       path.join(dir, `${one.step}.md`),
-      `---\nplace: git\nharness: claude\nafter: ${after}\nbudget: ${one.budget}\n---\nDo ${one.step}.\n`,
+      `---\nkind: step\nplace: git\nharness: claude\nafter: ${after}\nbudget: ${one.budget}\n---\nDo ${one.step}.\n`,
     );
   write(
     path.join(dir, 'budgets.schema.json'),

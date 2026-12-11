@@ -52,8 +52,14 @@ test("a factory's permissions list every rule with its origin and each step's re
     path.join(tree, 'workflows', 'agents', 'implementer.md'),
     '---\nharness: claude\nskills: [ledger]\nmcp: [docs]\nclaude:\n  fence:\n    disallowedTools: [Bash(curl:*)]\n---\nYou draft.\n',
   );
-  write(path.join(tree, 'workflows', 'deliver', 'draft.md'), '---\nkind: step\nplace: git\nagent: implementer\nskills: [notes]\n---\nDraft it.\n');
-  write(path.join(tree, 'workflows', 'deliver', 'verify.md'), '---\nkind: step\nplace: git\nharness: codex\nafter: [draft]\n---\nVerify it.\n');
+  write(
+    path.join(tree, 'workflows', 'deliver', 'draft.md'),
+    '---\nkind: step\nplace: git\nagent: implementer\nskills: [notes]\n---\nDraft it.\n',
+  );
+  write(
+    path.join(tree, 'workflows', 'deliver', 'verify.md'),
+    '---\nkind: step\nplace: git\nharness: codex\nafter: [draft]\n---\nVerify it.\n',
+  );
   write(path.join(root, 'workflows', 'skills', 'shared', 'SKILL.md'), '---\nname: shared\ndescription: Does shared.\n---\nBody.\n');
   write(
     path.join(root, 'factories', 'permitted', 'skills.json'),

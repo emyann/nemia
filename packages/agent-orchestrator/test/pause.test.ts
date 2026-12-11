@@ -102,7 +102,10 @@ const folder = (steps: readonly string[], more: (name: string) => string = () =>
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   steps.forEach((name, k) =>
-    fs.writeFileSync(path.join(dir, `${name}.md`), `---\nkind: step\nplace: git\n${k ? `after: ${steps[k - 1]}\n` : ''}${more(name)}---\n${name} it\n`),
+    fs.writeFileSync(
+      path.join(dir, `${name}.md`),
+      `---\nkind: step\nplace: git\n${k ? `after: ${steps[k - 1]}\n` : ''}${more(name)}---\n${name} it\n`,
+    ),
   );
   return dir;
 };

@@ -106,7 +106,10 @@ const aRepo = () => {
 const looped = (dir: string, reviewKeys = '', implementKeys = '') => {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), `---\nkind: step\nplace: git\ncheck: npm test\nretries: 1\n${implementKeys}---\nimplement it\n`);
+  fs.writeFileSync(
+    path.join(dir, 'implement.md'),
+    `---\nkind: step\nplace: git\ncheck: npm test\nretries: 1\n${implementKeys}---\nimplement it\n`,
+  );
   fs.writeFileSync(
     path.join(dir, 'review.md'),
     `---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\n${reviewKeys}---\nreview it\n`,
@@ -119,7 +122,10 @@ const folder = (implementKeys = '') => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), `---\nkind: step\nplace: git\n${implementKeys ? `${implementKeys}\n` : ''}---\nimplement it\n`);
+  fs.writeFileSync(
+    path.join(dir, 'implement.md'),
+    `---\nkind: step\nplace: git\n${implementKeys ? `${implementKeys}\n` : ''}---\nimplement it\n`,
+  );
   fs.writeFileSync(path.join(dir, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nreview it\n');
   return dir;
 };

@@ -180,7 +180,10 @@ test("a builder's save round-trips its spec, the step files keep only their own 
   assert.equal(saved.body.kind, 'Workflow');
   assert.deepEqual(saved.body.spec.nodes, steps);
   assert.doesNotMatch(fs.readFileSync(path.join(STORE, 'mine', 'make.md'), 'utf8'), /model:/, "the agent's keys stay its own");
-  const stale = await send('PUT', `${L}/mine`, { metadata: { resourceVersion: read.metadata.resourceVersion + 'x' }, spec: { nodes: steps } });
+  const stale = await send('PUT', `${L}/mine`, {
+    metadata: { resourceVersion: read.metadata.resourceVersion + 'x' },
+    spec: { nodes: steps },
+  });
   assert.equal(stale.status, 409);
   const now = (await get<Obj>(`${W}/mine?origin=user`)).body.metadata.resourceVersion;
   const cycle = steps.map((s) => (s.name === 'plan' ? { ...s, keys: { ...s.keys, after: ['make'] } } : s));

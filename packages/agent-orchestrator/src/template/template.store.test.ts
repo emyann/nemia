@@ -331,7 +331,7 @@ describe('what export writes from a repository and a factory, read back as it wa
     assert.equal(fs.readFileSync(path.join(dir, 'RULES.md'), 'utf8'), 'Never push on a Friday.\n');
     assert.equal(new Map(from.map(({ part, from: at }) => [part, at])).get('RULES.md'), kept);
     assert.equal(kept, path.join(ROOT, 'factories', 'ruled', 'RULES.md'));
-    fs.writeFileSync(kept, '---\nkind: step\nmodel: opus\n---\nBe kind.\n');
+    fs.writeFileSync(kept, '---\nmodel: opus\n---\nBe kind.\n');
     const refused = target();
     assert.throws(
       () => exportTemplate({ dir: refused, from: repo, factory: 'ruled' }),
@@ -647,7 +647,10 @@ describe("a template's workflow is a factory's folder: export copies it, render 
     fs.writeFileSync(path.join(w, 'a.md'), '---\nkind: step\nplace: git\nagent: critic\n# kept\nbudget: 4\n---\nDo it.\n');
     const dir = target();
     exportTemplate({ dir, from: repo });
-    assert.equal(fs.readFileSync(path.join(dir, 'workflows/w/a.md'), 'utf8'), '---\nkind: step\nplace: git\n# kept\nbudget: 4\n---\nDo it.\n');
+    assert.equal(
+      fs.readFileSync(path.join(dir, 'workflows/w/a.md'), 'utf8'),
+      '---\nkind: step\nplace: git\n# kept\nbudget: 4\n---\nDo it.\n',
+    );
     assert.deepEqual(readBack(dir, 'nemia.yaml').spec.hires, { 'w/a': 'critic' });
   });
 

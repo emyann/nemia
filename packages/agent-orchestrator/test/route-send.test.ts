@@ -78,7 +78,10 @@ const started = async (inputs: readonly string[] = [], deeper = false) => {
   fs.writeFileSync(path.join(deliver, 'implement.md'), '---\nkind: step\nplace: git\n---\nbuild it\n');
   fs.writeFileSync(path.join(deliver, 'review.md'), '---\nkind: step\nplace: git\nafter: implement\n---\nreview it\n');
   if (deeper) {
-    fs.writeFileSync(path.join(deliver, 'hand.md'), '---\nkind: workflow\nplace: git\nafter: implement\nworkflow: finish\n---\nhand it on\n');
+    fs.writeFileSync(
+      path.join(deliver, 'hand.md'),
+      '---\nkind: workflow\nplace: git\nafter: implement\nworkflow: finish\n---\nhand it on\n',
+    );
     const finish = path.join(repo, 'workflows', 'finish');
     fs.mkdirSync(finish, { recursive: true });
     fs.writeFileSync(path.join(finish, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
@@ -217,7 +220,10 @@ describe('nemia route: refused off the list and on a step that is no condition, 
 describe('a start the repository refuses is written on the node as refused, left alone while it is the same, and started once it is fixed', () => {
   let id!: string;
   let deliver!: string;
-  const files = { 'implement.md': '---\nkind: step\nplace: git\n---\nbuild it\n', 'review.md': '---\nkind: step\nplace: git\nafter: implement\n---\nreview it\n' };
+  const files = {
+    'implement.md': '---\nkind: step\nplace: git\n---\nbuild it\n',
+    'review.md': '---\nkind: step\nplace: git\nafter: implement\n---\nreview it\n',
+  };
   beforeAll(async () => {
     const t = teardowns();
     id = await planned('web');

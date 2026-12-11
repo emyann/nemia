@@ -85,7 +85,10 @@ const edgeLine = (e: GraphEdge) => {
   return e.kind === 'route' ? `${head}: ${e.route}` : e.kind === 'loop' ? `${head}: again (rounds ${e.rounds})` : head;
 };
 
-/** How a node ends the run: a condition on each route that starts no node, a workflow or card node once its card is filed, a leaf once it ran. */
+/**
+ * How a node ends the run: a condition on each route that starts no node, a workflow or card node once its card is filed, a leaf
+ * once it ran.
+ */
 const endLines = (node: GraphNode, edges: readonly GraphEdge[]) => {
   const id = stateId(node.name);
   const ends = (node.ends ?? []).map((route) => `  ${id} --> [*]: ${route} (ends)`);

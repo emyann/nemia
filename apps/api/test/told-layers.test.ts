@@ -45,7 +45,10 @@ fs.mkdirSync(path.dirname(CUSTOM), { recursive: true });
 fs.writeFileSync(CUSTOM, 'Be terse.\n');
 fs.mkdirSync(TEAM, { recursive: true });
 fs.writeFileSync(path.join(TEAM, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-fs.writeFileSync(STEP, '---\nkind: step\nworkspace: folder\nagent: layered\nskills: alpha, gamma\ndisallowedTools: WebFetch\n---\nWrite the note.\n');
+fs.writeFileSync(
+  STEP,
+  '---\nkind: step\nworkspace: folder\nagent: layered\nskills: alpha, gamma\ndisallowedTools: WebFetch\n---\nWrite the note.\n',
+);
 
 /** What the step `write` of the run `id` was told (`…/steps/write?include=told`): `toldOf` throws unless it answers 200. */
 const toldWrite = (id: string) => toldOf(app(), id, 'write');

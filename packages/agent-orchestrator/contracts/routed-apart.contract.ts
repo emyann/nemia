@@ -30,8 +30,7 @@ const routedApartSpec = spec<(a: Routed, b: Routed) => boolean>({
       condition: ({ input: [a, b], output }) => !output || (a.routes !== null && b.routes !== null),
     },
     apartExactlyWhenNoRouteShared: {
-      description:
-        'Two followers started by routes of one condition are apart exactly when no route starts both: one run takes one route',
+      description: 'Two followers started by routes of one condition are apart exactly when no route starts both: one run takes one route',
       condition: ({ input: [a, b], output }) =>
         !(sameCondition(a, b) && a.routes !== null && b.routes !== null) || output === !shareRoute(a.routes, b.routes),
     },

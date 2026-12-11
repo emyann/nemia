@@ -361,7 +361,7 @@ export const AGENT_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         done(side.door.custom.write(named('scribe'), 'Write in French.', repoOf(side)));
         return [
           act(side.door.custom.write(named('scribe'), ' \n\t', repoOf(side))),
-          act(side.door.custom.write(named('scribe'), '---\nkind: step\nmodel: opus\n---\nWrite.', repoOf(side))),
+          act(side.door.custom.write(named('scribe'), '---\nmodel: opus\n---\nWrite.', repoOf(side))),
           done(side.door.custom.read(named('scribe'), repoOf(side))),
         ];
       },

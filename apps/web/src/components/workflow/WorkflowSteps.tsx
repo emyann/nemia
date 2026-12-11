@@ -18,7 +18,8 @@ const COLUMNS = '@3xl/page:grid @3xl/page:grid-cols-[minmax(0,3fr)_minmax(0,2fr)
 const NAME = cn('font-mono font-semibold underline decoration-outline underline-offset-2 hover:decoration-on-surface', focusRing());
 
 /**
- * The route words of a condition's `routes:` line, `{ build: to-build, end: end }`: what comes before each colon, in order, or null where it has none.
+ * The route words of a condition's `routes:` line, `{ build: to-build, end: end }`: what comes before each colon, in order, or
+ * null where it has none.
  * @param line The line as the listing serves it.
  */
 const routeWordsOf = (line: string | null | undefined) => {

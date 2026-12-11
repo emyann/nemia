@@ -488,7 +488,14 @@ describe('a declared field named `__proto__`', () => {
 describe("composeBrief of a step's files", () => {
   test('a step is told where its files go, before its closeout — a fresh step, a fan-in and a resumed one alike', () => {
     const fanIn = step('integrate', ['a', 'b']);
-    const resumed: StepSpec = { name: 'respond', kind: 'step' as const, after: ['implement'], body: 'answer', resume: 'implement', check: 'npm test' };
+    const resumed: StepSpec = {
+      name: 'respond',
+      kind: 'step' as const,
+      after: ['implement'],
+      body: 'answer',
+      resume: 'implement',
+      check: 'npm test',
+    };
     const briefs = [
       composeBrief(step('implement'), run({ implement: null }), STEPS, undefined, FILES),
       composeBrief(fanIn, run({ a: 't1', b: 't2', integrate: null }), [step('a'), step('b'), fanIn], undefined, FILES),

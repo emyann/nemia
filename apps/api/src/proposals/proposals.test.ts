@@ -47,8 +47,10 @@ const FENCED: Readonly<Record<string, string>> = {
   'workflows/agents/reader.md':
     '---\nrole: Reader\ndescription: Reads the change.\nclaude:\n  fence:\n    disallowedTools: Bash(git push:*), Bash(git commit:*)\n---\nRead it.\n',
   'WORKFLOW.md': '---\ndescription: Write, then read.\n---\n',
-  'design.md': '---\nkind: step\nplace: folder\nagent: writer\nbudget: 5\nclaude:\n  fence:\n    disallowedTools: Bash(rm:*)\n---\nDesign it.\n',
-  'review.md': '---\nkind: step\nafter: design\nplace: folder\nbudget: 3\nclaude:\n  fence:\n    disallowedTools: Bash(curl:*)\n---\nReview it.\n',
+  'design.md':
+    '---\nkind: step\nplace: folder\nagent: writer\nbudget: 5\nclaude:\n  fence:\n    disallowedTools: Bash(rm:*)\n---\nDesign it.\n',
+  'review.md':
+    '---\nkind: step\nafter: design\nplace: folder\nbudget: 3\nclaude:\n  fence:\n    disallowedTools: Bash(curl:*)\n---\nReview it.\n',
 };
 
 /** `dev`'s README: a frontmatter with a comment and a need, then the instruction. */

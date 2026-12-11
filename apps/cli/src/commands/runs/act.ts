@@ -149,7 +149,7 @@ export async function release(args: Args) {
  * @param runId The run's id.
  */
 export const routeLines = ({ step, try: n, route, file }: RunRouted, runId: string) => [
-  `${runId}  routed: try ${n} of ${step} takes ${route} — the next tick files what its when: names`,
+  `${runId}  routed: try ${n} of ${step} takes ${route} — the next tick files what its routes start`,
   `   ${file}`,
 ];
 

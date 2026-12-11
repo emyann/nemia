@@ -95,7 +95,10 @@ describe('an install with no repository and no factory named: yours is created, 
   test('a workflow of yours', async () => {
     const made = await send('PUT', `/api/workflows/notes`, {
       metadata: { name: 'notes' },
-      spec: { description: 'Write the notes.', nodes: [{ name: 'write', keys: { kind: 'step', place: 'folder' }, body: 'Write the notes.' }] },
+      spec: {
+        description: 'Write the notes.',
+        nodes: [{ name: 'write', keys: { kind: 'step', place: 'folder' }, body: 'Write the notes.' }],
+      },
     });
     const created = (await made.json()) as Workflow;
     assert.equal(made.status, 200, JSON.stringify(created));

@@ -204,7 +204,7 @@
     },
     {
       "term": "Workflow",
-      "meaning": "a folder of steps a factory resolves, served in the factory's namespace: its `spec` its steps as their files write them and the folder's other text files (`spec.files`), its `status` its origin, its typed graph, each step resolved (`Workflow`, `packages/objects/src/workflow.ts`).",
+      "meaning": "a folder of steps a factory resolves, served in the factory's namespace: its `spec` its nodes as their files write them (`spec.nodes`, each saying its `kind:`) and the folder's other text files (`spec.files`), its `status` its origin, its typed graph, each step resolved (`Workflow`, `packages/objects/src/workflow.ts`).",
       "type": "Workflow"
     },
     {

@@ -121,7 +121,7 @@ test('REFUSED: a list of the keys as an array, an object per key, and a type per
   assert.deepEqual(listsIn('a.ts', few), [], 'a few keys named for what they say');
 });
 
-test("the parser's copy of the list is typed by objects' list, so the two cannot differ", () => {
+test.each(['NODE_KEYS', 'NODE_KIND_KEYS'])("the parser's copy of %s is typed by objects' list, so the two cannot differ", (name) => {
   const file = 'packages/agent-orchestrator/src/step/step.ts';
   const text = textOf(file);
   assert.ok(text !== undefined, `${file} is read`);
@@ -133,17 +133,17 @@ test("the parser's copy of the list is typed by objects' list, so the two cannot
       s.moduleSpecifier.text === 'objects' &&
       s.importClause?.namedBindings !== undefined &&
       ts.isNamedImports(s.importClause.namedBindings)
-        ? s.importClause.namedBindings.elements.filter((e) => (e.propertyName ?? e.name).text === 'NODE_KEYS').map((e) => e.name.text)
+        ? s.importClause.namedBindings.elements.filter((e) => (e.propertyName ?? e.name).text === name).map((e) => e.name.text)
         : [],
     ),
   );
   const declared = source.statements
     .filter(ts.isVariableStatement)
     .flatMap((s) => [...s.declarationList.declarations])
-    .find((d) => ts.isIdentifier(d.name) && d.name.text === 'NODE_KEYS');
+    .find((d) => ts.isIdentifier(d.name) && d.name.text === name);
   const typed = declared?.type;
   assert.ok(
     typed !== undefined && ts.isTypeQueryNode(typed) && ts.isIdentifier(typed.exprName) && fromObjects.has(typed.exprName.text),
-    `${file}'s NODE_KEYS is typed \`typeof\` objects' NODE_KEYS, imported from 'objects': type it so, as \`NODE_KEYS: typeof SERVED_NODE_KEYS\``,
+    `${file}'s ${name} is typed \`typeof\` objects' ${name}, imported from 'objects': type it so, as \`${name}: typeof SERVED_${name}\``,
   );
 });

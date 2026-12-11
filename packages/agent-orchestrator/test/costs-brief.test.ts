@@ -128,7 +128,9 @@ async function aRun(id: string, i: number, costUsd: number, more: { settled?: bo
       createdAt: hour(i),
       workflowDir: more.workflowDir ?? '/elsewhere/costed',
       ...(more.factory ? { factory: more.factory } : {}),
-      stepsFiles: keepSteps(ROOT, [{ name: 'design', kind: 'step' as const, after: [], body: 'Design it.', harness: 'codex', reads: ['costs'] }]),
+      stepsFiles: keepSteps(ROOT, [
+        { name: 'design', kind: 'step' as const, after: [], body: 'Design it.', harness: 'codex', reads: ['costs'] },
+      ]),
       steps: { design: { taskId } },
     }),
   );

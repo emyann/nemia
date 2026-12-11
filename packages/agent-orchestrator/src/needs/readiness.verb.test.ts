@@ -455,7 +455,10 @@ test('the read finds the runs their needs may hold by their open flags: it lists
   const home = scratch('wf-readiness-open-');
   const runs = <A, E>(program: (door: RunDoorShape) => Effect.Effect<A, E>) =>
     Effect.runPromise(Effect.provideService(Effect.flatMap(RunDoor, program), StoreRoot, home));
-  const frozen = { workflowFiles: 'ab', stepsFiles: keepSteps(home, [{ name: 'implement', kind: 'step' as const, after: [], body: 'do it' }]) };
+  const frozen = {
+    workflowFiles: 'ab',
+    stepsFiles: keepSteps(home, [{ name: 'implement', kind: 'step' as const, after: [], body: 'do it' }]),
+  };
   const finished: Run = { ...aRun('r-finished'), ...frozen, steps: { implement: { taskId: 'r-finished-implement' } } };
   const waiting: Run = { ...aRun('r-waiting'), ...frozen, steps: { implement: { taskId: null } } };
   await runs((door) => door.runs.create(finished));

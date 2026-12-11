@@ -368,10 +368,10 @@ test('`cardToStart`: a card file starts its body, with its `workflow:` and `afte
 
   for (const text of [
     'Parse the flag.\n',
-    '---\nkind: step\nSome prose between two rules\n---\nParse it.\n',
-    '---\nkind: step\nIn short: parse it\n---\nParse it.\n',
-    '---\nkind: step\nThis is a brief, with: a colon\n---\nParse it.\n',
-    '---\nkind: step\nA brief in prose, opening on a rule\n\nwith a second paragraph.\n---\nParse it.\n',
+    '---\nSome prose between two rules\n---\nParse it.\n',
+    '---\nIn short: parse it\n---\nParse it.\n',
+    '---\nThis is a brief, with: a colon\n---\nParse it.\n',
+    '---\nA brief in prose, opening on a rule\n\nwith a second paragraph.\n---\nParse it.\n',
     '---\nkind: step\n- a list, not keys\n---\nParse it.\n',
     '---\nkind: step\nA brief that opens with a rule, and never closes one.\n',
     '---\n---\nParse it.\n',

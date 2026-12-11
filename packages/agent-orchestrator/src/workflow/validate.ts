@@ -76,8 +76,7 @@ export function cycleRefusal(steps: readonly Waits[]) {
  * @param written The workflow's steps, as their files wrote them: a node a route starts waits on its condition without saying so.
  */
 export function validate(written: readonly StepSpec[]) {
-  const started = startsRefusal(written);
-  if (started !== undefined) throw new WorkflowError(started);
+  refuseStarts(written);
   const steps = routedAfter(written);
   const names = new Set(steps.map((s) => s.name));
   for (const s of steps) {
@@ -123,6 +122,12 @@ export function validate(written: readonly StepSpec[]) {
   validateLoops(steps);
   validateRoutes(steps);
   validateCommands(steps);
+}
+
+/** Refuse a workflow whose routes start what cannot run (`startsRefusal`). */
+function refuseStarts(written: readonly StepSpec[]) {
+  const started = startsRefusal(written);
+  if (started !== undefined) throw new WorkflowError(started);
 }
 
 /**

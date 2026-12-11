@@ -262,7 +262,10 @@ test("a loop's target with a context window keeps it on every try — a nudge, a
     additionalProperties: false,
   };
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\ncheck: npm test\nmodel: opus\ncontext: 200k\n---\nimplement it\n');
+  fs.writeFileSync(
+    path.join(dir, 'implement.md'),
+    '---\nkind: step\nplace: git\ncheck: npm test\nmodel: opus\ncontext: 200k\n---\nimplement it\n',
+  );
   fs.writeFileSync(
     path.join(dir, 'review.md'),
     '---\nkind: step\nafter: implement\nplace: git\ncontext: 150000\noutput: review.schema.json\nloop: implement\n---\nreview it\n',

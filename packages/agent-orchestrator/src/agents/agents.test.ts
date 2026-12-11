@@ -91,7 +91,7 @@ const SKILL = (name: string, extra = '') =>
 /** A team of one step `build` naming `agent: builder` in `<dir>/workflows/team`, the agent and skills beside it as `files` gives them. */
 const team = (builder: string, files: Record<string, string>, step = "---\nkind: step\nagent: builder\n---\nThe step's own note.\n") =>
   path.join(
-    tree({ 'workflows/team/build.md': step.replace(/^---\n/, '---\nkind: step\nplace: git\n'), 'workflows/agents/builder.md': builder, ...files }),
+    tree({ 'workflows/team/build.md': step.replace(/^---\n/, '---\nplace: git\n'), 'workflows/agents/builder.md': builder, ...files }),
     'workflows',
     'team',
   );
@@ -122,7 +122,7 @@ describe('parseAgent: an agent file read as its role keys, its own lines and its
         assert.equal(a.description, 'Does the work');
         assert.deepEqual(a.keys, { harness: 'claude', model: 'opus', effort: 'high', context: '200k', disallowedTools: 'SendMessage' });
         assert.equal(a.body, 'Implement what you are asked.');
-        assert.equal(agent('quiet', '---\nkind: step\nmodel: opus\n---\n').body, '', 'an agent may set only how its steps run');
+        assert.equal(agent('quiet', '---\nmodel: opus\n---\n').body, '', 'an agent may set only how its steps run');
       },
     ],
     [
@@ -150,12 +150,12 @@ describe('parseAgent: an agent file read as its role keys, its own lines and its
         assert.equal(a.harnessPrompt, 'no-coding');
         assert.equal('skills' in a.keys, false, 'no role key: a step does not inherit it as one of its own');
         assert.deepEqual(
-          agent('builder', '---\nkind: step\nskills: write-a-note, app:y\n---\nx\n').skills,
+          agent('builder', '---\nskills: write-a-note, app:y\n---\nx\n').skills,
           ['write-a-note', 'app:y'],
           'a skill named with its folder',
         );
         assert.deepEqual(
-          agent('builder', '---\nkind: step\nskills: write-a-note\n---\nx\n').skills,
+          agent('builder', '---\nskills: write-a-note\n---\nx\n').skills,
           ['write-a-note'],
           'no `tools:` is every tool, Skill among them',
         );
@@ -190,16 +190,16 @@ describe('parseAgent: an agent file read as its role keys, its own lines and its
             sandbox: 'read-only',
           },
         );
-        assert.deepEqual(agent('reviewer', '---\nkind: step\nharness: codex\npermissionMode: read-only\n---\nReview.\n').keys, {
+        assert.deepEqual(agent('reviewer', '---\nharness: codex\npermissionMode: read-only\n---\nReview.\n').keys, {
           harness: 'codex',
           sandbox: 'read-only',
         });
-        assert.deepEqual(agent('reviewer', '---\nkind: step\npermissionMode: bypassPermissions\nharness: codex\n---\nReview.\n').keys, {
+        assert.deepEqual(agent('reviewer', '---\npermissionMode: bypassPermissions\nharness: codex\n---\nReview.\n').keys, {
           harness: 'codex',
           sandbox: 'danger-full-access',
         });
         assert.deepEqual(
-          agent('reviewer', '---\nkind: step\nharness: codex\npermissionMode: dontAsk\n---\nReview.\n').keys,
+          agent('reviewer', '---\nharness: codex\npermissionMode: dontAsk\n---\nReview.\n').keys,
           { harness: 'codex', sandbox: 'dontAsk' },
           'for the runtime to judge at `nemia start`',
         );
@@ -250,6 +250,7 @@ describe('parseAgent: an agent file read as its role keys, its own lines and its
 
 /** Every step key an agent may not set: the wiring, which belongs on the step. */
 const WIRING = [
+  'kind',
   'after',
   'waitsFor',
   'resume',
@@ -275,8 +276,6 @@ const WIRING = [
   'tally',
   'routes',
   'route',
-  'when',
-  'ends',
   'workflow',
   'brief',
   'forEach',
@@ -294,7 +293,7 @@ describe('REFUSED at shipped defaults: an agent file, one row per line it may no
     const claudeCodesToo = 'memory';
     for (const key of WIRING.filter((k) => k !== claudeCodesToo))
       names(
-        refusal(() => agent('implementer', `---\nkind: step\n${key}: something\n---\nImplement it.\n`)),
+        refusal(() => agent('implementer', `---\n${key}: something\n---\nImplement it.\n`)),
         'agents/implementer.md',
         `\`${key}\``,
         'wiring',
@@ -304,43 +303,43 @@ describe('REFUSED at shipped defaults: an agent file, one row per line it may no
   refusedRows([
     [
       "`agent:`, a step's key",
-      () => agent('reviewer', '---\nkind: step\nagent: implementer\n---\nReview it.\n'),
+      () => agent('reviewer', '---\nagent: implementer\n---\nReview it.\n'),
       'agents/reviewer.md',
       '`agent`',
       "step's key",
     ],
     [
       'a key no agent has, naming the keys there are',
-      () => agent('reviewer', '---\nkind: step\ncolour: red\n---\nReview it.\n'),
+      () => agent('reviewer', '---\ncolour: red\n---\nReview it.\n'),
       'agents/reviewer.md',
       '`colour`',
       AGENT_KEYS.join(', '),
     ],
-    ['`guide:`', () => agent('reviewer', '---\nkind: step\nguide: CLAUDE.md\n---\nReview it.\n'), 'agents/reviewer.md', '`guide`'],
+    ['`guide:`', () => agent('reviewer', '---\nguide: CLAUDE.md\n---\nReview it.\n'), 'agents/reviewer.md', '`guide`'],
     [
       '`maxAttempts:`, naming the retry',
-      () => agent('reviewer', '---\nkind: step\nmaxAttempts: 1\n---\nReview it.\n'),
+      () => agent('reviewer', '---\nmaxAttempts: 1\n---\nReview it.\n'),
       '`maxAttempts`',
       'one attempt',
       '`nemia retry <run> <step>`',
     ],
-    ['`background:`', () => agent('reviewer', '---\nkind: step\nbackground: true\n---\nReview it.\n'), '`background`', 'Agent SDK'],
+    ['`background:`', () => agent('reviewer', '---\nbackground: true\n---\nReview it.\n'), '`background`', 'Agent SDK'],
     [
       'a context that is no number of tokens',
-      () => agent('reviewer', '---\nkind: step\ncontext: loud\n---\nReview it.\n'),
+      () => agent('reviewer', '---\ncontext: loud\n---\nReview it.\n'),
       '`context: loud`',
       'number of tokens',
     ],
     [
       'a tool list on codex',
-      () => agent('reviewer', '---\nkind: step\nharness: codex\ntools: Read\n---\nReview it.\n'),
+      () => agent('reviewer', '---\nharness: codex\ntools: Read\n---\nReview it.\n'),
       '`tools: Read`',
       'codex has none',
     ],
-    ['a key set twice', () => agent('reviewer', '---\nkind: step\nmodel: opus\nmodel: sonnet\n---\nReview it.\n'), '`model`', 'twice'],
+    ['a key set twice', () => agent('reviewer', '---\nmodel: opus\nmodel: sonnet\n---\nReview it.\n'), '`model`', 'twice'],
     [
       'a result schema not there',
-      () => agent('reviewer', '---\nkind: step\noutput: review.schema.json\n---\nReview it.\n', () => undefined),
+      () => agent('reviewer', '---\noutput: review.schema.json\n---\nReview it.\n', () => undefined),
       '`output: review.schema.json`',
       'not there',
       'write it beside agents/reviewer.md',
@@ -353,7 +352,7 @@ describe('REFUSED at shipped defaults: an agent file, one row per line it may no
       'generated from its `skills:`',
       'Delete the line',
     ],
-    ['a `card:` line at any value', () => agent('reviewer', '---\nkind: card\ncard: nothing\n---\n'), 'which is retired'],
+    ['a `card:` line at any value', () => agent('reviewer', '---\ncard: nothing\n---\n'), 'which is retired'],
     [
       'a `skills:` naming a card file',
       () => agent('reviewer', '---\ndescription: Reviews\nskills: reviewer.skills.json\n---\nReview it.\n'),
@@ -363,7 +362,7 @@ describe('REFUSED at shipped defaults: an agent file, one row per line it may no
     ],
     [
       'a `skills:` naming a card file that is beside it',
-      () => agent('builder', '---\nkind: step\nskills: builder.skills.json\n---\nx\n', () => '[]'),
+      () => agent('builder', '---\nskills: builder.skills.json\n---\nx\n', () => '[]'),
       '`skills: builder.skills.json`',
       'names a card file, which is retired',
       "an agent's card is generated",
@@ -404,24 +403,24 @@ describe('REFUSED at shipped defaults: an agent file, one row per line it may no
     ],
     [
       'a skill named in neither form',
-      () => agent('builder', '---\nkind: step\nskills: write-a-note, ../app:y\n---\nx\n'),
+      () => agent('builder', '---\nskills: write-a-note, ../app:y\n---\nx\n'),
       '`skills: write-a-note, ../app:y`',
       '`../app:y`',
       '`folder:name`',
     ],
     [
       'two skills of one bare name',
-      () => agent('builder', '---\nkind: step\nskills: y, app:y\n---\nx\n'),
+      () => agent('builder', '---\nskills: y, app:y\n---\nx\n'),
       'gives `y` and `app:y`, two skills named `y`',
     ],
     [
       'a skill name that is none',
-      () => agent('builder', '---\nkind: step\nskills: Review A Change\n---\nx\n'),
+      () => agent('builder', '---\nskills: Review A Change\n---\nx\n'),
       '`skills: Review A Change`',
       "not a skill's name",
     ],
-    ['a skill named twice', () => agent('builder', '---\nkind: step\nskills: a-b, a-b\n---\nx\n'), 'names `a-b` twice'],
-    ['a `skills:` naming none', () => agent('builder', '---\nkind: step\nskills: ","\n---\nx\n'), 'names no skill'],
+    ['a skill named twice', () => agent('builder', '---\nskills: a-b, a-b\n---\nx\n'), 'names `a-b` twice'],
+    ['a `skills:` naming none', () => agent('builder', '---\nskills: ","\n---\nx\n'), 'names no skill'],
     [
       'a harness prompt not one of the three',
       () => agent('builder', '---\nharnessPrompt: terse\n---\nx\n'),
@@ -457,7 +456,7 @@ describe('REFUSED at shipped defaults: an agent file, one row per line it may no
       (line) =>
         [
           `\`${line}\` with no instructions: a session with no prompt at all`,
-          () => agent('builder', `---\nkind: step\n${line}\n---\n`),
+          () => agent('builder', `---\n${line}\n---\n`),
           `\`${line}\``,
           "in place of Claude Code's own prompt",
           'this agent has none',
@@ -465,19 +464,19 @@ describe('REFUSED at shipped defaults: an agent file, one row per line it may no
     ),
     [
       'F11: skills given with no `Skill` in its tools',
-      () => agent('builder', '---\nkind: step\nskills: write-a-note\ntools: Read, Write\n---\nx\n'),
+      () => agent('builder', '---\nskills: write-a-note\ntools: Read, Write\n---\nx\n'),
       '`skills: write-a-note`',
       '`tools: Read, Write`',
       'no `Skill`',
     ],
     [
       'F11: skills given with `Skill` denied',
-      () => agent('builder', '---\nkind: step\nskills: write-a-note\ndisallowedTools: Skill\n---\nx\n'),
+      () => agent('builder', '---\nskills: write-a-note\ndisallowedTools: Skill\n---\nx\n'),
       '`disallowedTools: Skill` denies `Skill`',
     ],
     [
       'a codex agent with skills, which codex loads none of',
-      () => agent('builder', '---\nkind: step\nharness: codex\nskills: write-a-note\n---\nx\n'),
+      () => agent('builder', '---\nharness: codex\nskills: write-a-note\n---\nx\n'),
       '`skills: write-a-note`',
       'Claude Code skills',
       'codex loads none',
@@ -515,12 +514,12 @@ describe('REFUSED at shipped defaults: an agent file, one row per line it may no
     ],
     [
       '`sandbox:` on an agent that runs on Claude Code',
-      () => agent('writer', '---\nkind: step\nsandbox: read-only\n---\nWrite.\n'),
+      () => agent('writer', '---\nsandbox: read-only\n---\nWrite.\n'),
       "is a codex step's sandbox, and this step runs on claude",
     ],
     [
       '`permissionMode:` and `sandbox:` both on a codex agent',
-      () => agent('reviewer', '---\nkind: step\nharness: codex\npermissionMode: read-only\nsandbox: read-only\n---\nReview.\n'),
+      () => agent('reviewer', '---\nharness: codex\npermissionMode: read-only\nsandbox: read-only\n---\nReview.\n'),
       'are both set, and on codex they are one key',
     ],
   ]);
@@ -554,12 +553,12 @@ describe('renderAgent: a draft written as its file, and read back as the same ag
       'a body that looks like frontmatter is kept a body',
       () => {
         assert.equal(
-          renderAgent({ name: 'a', keys: {}, body: '---\nkind: step\nlooks like frontmatter' }),
-          '---\nkind: step\n\n---\n---\nlooks like frontmatter\n',
+          renderAgent({ name: 'a', keys: {}, body: '---\nlooks like frontmatter' }),
+          '---\n\n---\n---\nlooks like frontmatter\n',
         );
         assert.deepEqual(
           parseAgent('a', renderAgent({ name: 'a', keys: {}, body: '---\nlooks like frontmatter' })).body,
-          '---\nkind: step\nlooks like frontmatter',
+          '---\nlooks like frontmatter',
         );
       },
     ],
@@ -695,7 +694,7 @@ describe("a step resolved with the agent it names: the agent's keys and words, t
         );
         assert.deepEqual(build.agent, {
           name: 'implementer',
-          keys: ['after', 'place', 'model', 'check'],
+          keys: ['kind', 'after', 'place', 'model', 'check'],
           body: 'Build the parser first.',
           given: { harness: 'claude', effort: 'high', context: '200k', disallowedTools: 'SendMessage' },
           instructions: 'Implement what you are asked.',
@@ -732,7 +731,14 @@ describe("a step resolved with the agent it names: the agent's keys and words, t
           ),
         );
         assert.equal(hired.agent?.name, 'implementer');
-        const bare = parseWorkflow('implement', '---\nkind: step\nafter: plan\nplace: git\n---\n', undefined, agents, undefined, hire('implementer'));
+        const bare = parseWorkflow(
+          'implement',
+          '---\nkind: step\nafter: plan\nplace: git\n---\n',
+          undefined,
+          agents,
+          undefined,
+          hire('implementer'),
+        );
         assert.equal(bare.body, headedLayers([['instructions', 'Implement what you are asked.']]), "told its hire's words");
         assert.equal(parseWorkflow('implement', text, undefined, agents).agent, undefined, 'unhired, it names no agent');
       },
@@ -740,7 +746,8 @@ describe("a step resolved with the agent it names: the agent's keys and words, t
     [
       "renderStep writes `agent:`, the step's own keys and its own note — never the agent's",
       () => {
-        const text = '---\nkind: step\nafter: plan\nresume: plan\nplace: git\nagent: implementer\nmodel: sonnet\n---\nBuild the parser first.\n';
+        const text =
+          '---\nkind: step\nafter: plan\nresume: plan\nplace: git\nagent: implementer\nmodel: sonnet\n---\nBuild the parser first.\n';
         const build = parseWorkflow('build', text, undefined, agents);
         const rendered = renderStep(build);
         assert.equal(rendered, text);
@@ -762,7 +769,15 @@ describe("a step resolved with the agent it names: the agent's keys and words, t
           'an after: made of resume: is not written',
         );
         assert.equal(
-          renderStep({ name: 'build', kind: 'step' as const, after: [], place: 'git', agent: 'implementer', model: 'sonnet', body: 'Build it.' }),
+          renderStep({
+            name: 'build',
+            kind: 'step' as const,
+            after: [],
+            place: 'git',
+            agent: 'implementer',
+            model: 'sonnet',
+            body: 'Build it.',
+          }),
           '---\nkind: step\nplace: git\nagent: implementer\nmodel: sonnet\n---\nBuild it.\n',
           'a draft naming its agent is its own keys and note',
         );
@@ -772,7 +787,7 @@ describe("a step resolved with the agent it names: the agent's keys and words, t
       "a schema the agent's output: names is read beside the agent, one the step names beside the step, and the two merged",
       () => {
         const dir = tree({
-          'agents/reviewer.md': '---\nkind: step\noutput: review.schema.json\n---\nReview it.\n',
+          'agents/reviewer.md': '---\noutput: review.schema.json\n---\nReview it.\n',
           'agents/review.schema.json':
             '{"type":"object","properties":{"verdict":{"type":"string"}},"required":["verdict"],"additionalProperties":false}',
           'dev/implement.md': '---\nkind: step\nplace: git\n---\nImplement it.\n',
@@ -804,21 +819,31 @@ describe("a step resolved with the agent it names: the agent's keys and words, t
         const review = parseWorkflow('review', '---\nkind: step\nplace: git\nagent: reviewer\n---\n', undefined, codexAgents);
         assert.deepEqual([review.harness, review.sandbox, review.permissionMode], ['codex', 'read-only', undefined]);
         assert.deepEqual(review.agent?.given, { harness: 'codex', sandbox: 'read-only' });
-        const own = parseWorkflow('review', '---\nkind: step\nplace: git\nagent: reviewer\npermissionMode: read-only\n---\n', undefined, codexAgents);
-        assert.deepEqual([own.sandbox, own.permissionMode, own.agent?.keys], ['read-only', undefined, ['place', 'sandbox']]);
+        const own = parseWorkflow(
+          'review',
+          '---\nkind: step\nplace: git\nagent: reviewer\npermissionMode: read-only\n---\n',
+          undefined,
+          codexAgents,
+        );
+        assert.deepEqual([own.sandbox, own.permissionMode, own.agent?.keys], ['read-only', undefined, ['kind', 'place', 'sandbox']]);
       },
     ],
     [
       "an agent with no fence moves to the other harness, the step's fence its own, under either name; a step with none takes its agent's",
       () => {
         const fenced = agentsOf({
-          implementer: '---\nkind: step\nharness: claude\npermissionMode: dontAsk\n---\nImplement.\n',
-          mover: '---\nkind: step\nharness: claude\n---\nMove.\n',
+          implementer: '---\nharness: claude\npermissionMode: dontAsk\n---\nImplement.\n',
+          mover: '---\nharness: claude\n---\nMove.\n',
         });
         for (const line of ['permissionMode: read-only', 'sandbox: read-only']) {
-          const step = parseWorkflow('build', `---\nkind: step\nplace: git\nagent: mover\nharness: codex\n${line}\n---\n`, undefined, fenced);
+          const step = parseWorkflow(
+            'build',
+            `---\nkind: step\nplace: git\nagent: mover\nharness: codex\n${line}\n---\n`,
+            undefined,
+            fenced,
+          );
           assert.deepEqual([step.harness, step.sandbox, step.permissionMode], ['codex', 'read-only', undefined], line);
-          assert.deepEqual(step.agent?.keys, ['place', 'harness', 'sandbox'], line);
+          assert.deepEqual(step.agent?.keys, ['kind', 'place', 'harness', 'sandbox'], line);
           assert.deepEqual(step.agent?.given, {}, `${line}: the agent gives the step nothing`);
           assert.equal(
             renderStep(step),
@@ -826,7 +851,10 @@ describe("a step resolved with the agent it names: the agent's keys and words, t
             line,
           );
         }
-        assert.equal(parseWorkflow('build', '---\nkind: step\nplace: git\nagent: implementer\n---\n', undefined, fenced).permissionMode, 'dontAsk');
+        assert.equal(
+          parseWorkflow('build', '---\nkind: step\nplace: git\nagent: implementer\n---\n', undefined, fenced).permissionMode,
+          'dontAsk',
+        );
       },
     ],
     [
@@ -899,9 +927,9 @@ describe("a step resolved with the agent it names: the agent's keys and words, t
       () => {
         const decode = Schema.decodeUnknownResult(FrozenStepSchema);
         const told: Agents = new Map([
-          ['scribe', { ...agent('scribe', '---\nkind: step\ntools: Read\n---\nReply in English.\n'), customInstructions: 'Reply in French.' }],
+          ['scribe', { ...agent('scribe', '---\ntools: Read\n---\nReply in English.\n'), customInstructions: 'Reply in French.' }],
         ]);
-        const plain = agentsOf({ scribe: '---\nkind: step\ntools: Read\n---\nReply in English.\n' });
+        const plain = agentsOf({ scribe: '---\ntools: Read\n---\nReply in English.\n' });
         const buildOf = (with_: Agents) =>
           parseWorkflow('build', '---\nkind: step\nplace: git\nagent: scribe\nharness: claude\n---\nReply in Spanish.\n', undefined, with_);
         for (const step of [buildOf(told), buildOf(plain)]) {
@@ -919,13 +947,13 @@ describe("a step resolved with the agent it names: the agent's keys and words, t
 });
 
 describe('REFUSED at shipped defaults: a step and the agent it names, one row per rule', () => {
-  const two = agentsOf({ implementer: IMPLEMENTER, reviewer: '---\nkind: step\nmodel: opus\n---\nReview it.\n' });
+  const two = agentsOf({ implementer: IMPLEMENTER, reviewer: '---\nmodel: opus\n---\nReview it.\n' });
   const fenced = agentsOf({
-    implementer: '---\nkind: step\nharness: claude\npermissionMode: dontAsk\n---\nImplement.\n',
-    reviewer: '---\nkind: step\nharness: codex\nsandbox: read-only\n---\nReview.\n',
+    implementer: '---\nharness: claude\npermissionMode: dontAsk\n---\nImplement.\n',
+    reviewer: '---\nharness: codex\nsandbox: read-only\n---\nReview.\n',
   });
   const skills = { 'workflows/skills/write-a-note/SKILL.md': SKILL('write-a-note') };
-  const skilled = '---\nkind: step\nskills: write-a-note\ntools: Read, Skill\n---\nYou build.\n';
+  const skilled = '---\nskills: write-a-note\ntools: Read, Skill\n---\nYou build.\n';
   const plan = { 'workflows/team/plan.md': '---\nkind: step\nplace: git\n---\nPlan it.\n' };
   refusedRows([
     [
@@ -945,14 +973,27 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
     ],
     [
       "an empty body, and so is its agent's",
-      () => parseWorkflow('build', '---\nkind: step\nplace: git\nagent: quiet\n---\n', undefined, agentsOf({ quiet: '---\nkind: step\nmodel: opus\n---\n' })),
+      () =>
+        parseWorkflow(
+          'build',
+          '---\nkind: step\nplace: git\nagent: quiet\n---\n',
+          undefined,
+          agentsOf({ quiet: '---\nmodel: opus\n---\n' }),
+        ),
       'the body is empty',
       "agents/quiet.md's",
     ],
     [
       'its own agent, hired another, naming the fire that takes the hire back',
       () =>
-        parseWorkflow('implement', '---\nkind: step\nplace: git\nagent: implementer\n---\nBuild it.\n', undefined, two, undefined, hire('reviewer')),
+        parseWorkflow(
+          'implement',
+          '---\nkind: step\nplace: git\nagent: implementer\n---\nBuild it.\n',
+          undefined,
+          two,
+          undefined,
+          hire('reviewer'),
+        ),
       '`agent: implementer`',
       'acme',
       'reviewer',
@@ -962,7 +1003,14 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
     [
       'its own agent, hired the same',
       () =>
-        parseWorkflow('implement', '---\nkind: step\nplace: git\nagent: implementer\n---\nBuild it.\n', undefined, two, undefined, hire('implementer')),
+        parseWorkflow(
+          'implement',
+          '---\nkind: step\nplace: git\nagent: implementer\n---\nBuild it.\n',
+          undefined,
+          two,
+          undefined,
+          hire('implementer'),
+        ),
       '`agent: implementer` fills this step in every factory',
       'hires implementer',
     ],
@@ -972,7 +1020,7 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
         loadWorkflows(
           path.join(
             tree({
-              'agents/reviewer.md': '---\nkind: step\noutput: review.schema.json\n---\nReview it.\n',
+              'agents/reviewer.md': '---\noutput: review.schema.json\n---\nReview it.\n',
               'agents/review.schema.json':
                 '{"type":"object","properties":{"findings":{"type":"string"},"again":{"type":"boolean"}},"required":["findings","again"],"additionalProperties":false}',
               'dev/implement.md': '---\nkind: step\nplace: git\n---\nImplement it.\n',
@@ -990,7 +1038,8 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
     ],
     [
       "a Claude Code agent's mode taken onto codex by the step's own line",
-      () => parseWorkflow('build', '---\nkind: step\nplace: git\nagent: implementer\nharness: codex\neffort: high\n---\n', undefined, fenced),
+      () =>
+        parseWorkflow('build', '---\nkind: step\nplace: git\nagent: implementer\nharness: codex\neffort: high\n---\n', undefined, fenced),
       'build: `harness: codex` runs its agent implementer on codex',
       'agents/implementer.md fences it for claude',
     ],
@@ -1014,19 +1063,32 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
       (line) =>
         [
           `a fenced agent run on codex with a fence of its own, \`${line}\``,
-          () => parseWorkflow('build', `---\nkind: step\nplace: git\nagent: implementer\nharness: codex\n${line}\n---\n`, undefined, fenced),
+          () =>
+            parseWorkflow('build', `---\nkind: step\nplace: git\nagent: implementer\nharness: codex\n${line}\n---\n`, undefined, fenced),
           'build: `harness: codex` runs its agent implementer on codex',
           'agents/implementer.md fences it for claude',
         ] satisfies Refused,
     ),
     [
       "a codex agent's sandbox, which cannot be compared with the step's Claude Code mode",
-      () => parseWorkflow('review', '---\nkind: step\nplace: git\nagent: reviewer\nharness: claude\npermissionMode: plan\n---\n', undefined, fenced),
+      () =>
+        parseWorkflow(
+          'review',
+          '---\nkind: step\nplace: git\nagent: reviewer\nharness: claude\npermissionMode: plan\n---\n',
+          undefined,
+          fenced,
+        ),
       'review: `harness: claude` runs its agent reviewer on claude',
     ],
     [
       'a fence written for the wrong harness',
-      () => parseWorkflow('build', '---\nkind: step\nplace: git\nagent: implementer\nharness: codex\npermissionMode: plan\n---\n', undefined, fenced),
+      () =>
+        parseWorkflow(
+          'build',
+          '---\nkind: step\nplace: git\nagent: implementer\nharness: codex\npermissionMode: plan\n---\n',
+          undefined,
+          fenced,
+        ),
       'build: `harness: codex` runs its agent',
     ],
     [
@@ -1044,14 +1106,18 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
     ],
     [
       'a Claude Code agent with skills, run on codex by its step',
-      () => loadWorkflows(team('---\nkind: step\nskills: write-a-note\n---\nYou build.\n', skills, '---\nkind: step\nagent: builder\nharness: codex\n---\n')),
+      () =>
+        loadWorkflows(
+          team('---\nskills: write-a-note\n---\nYou build.\n', skills, '---\nkind: step\nagent: builder\nharness: codex\n---\n'),
+        ),
       'build: `agent: builder`: `skills: write-a-note`',
       'Claude Code skills',
       'codex loads none',
     ],
     [
       'a Claude Code agent with a harness prompt, run on codex by its step',
-      () => loadWorkflows(team('---\nharnessPrompt: replace\n---\nYou build.\n', {}, '---\nkind: step\nagent: builder\nharness: codex\n---\n')),
+      () =>
+        loadWorkflows(team('---\nharnessPrompt: replace\n---\nYou build.\n', {}, '---\nkind: step\nagent: builder\nharness: codex\n---\n')),
       'build: `agent: builder`: `harnessPrompt: replace`',
       "shapes Claude Code's own prompt",
     ],
@@ -1065,7 +1131,11 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
       'F13: a harness prompt on a step that continues another session, which keeps its own',
       () =>
         loadWorkflows(
-          team('---\nharnessPrompt: no-coding\n---\nYou build.\n', plan, '---\nkind: step\nagent: builder\nafter: plan\nresume: plan\n---\n'),
+          team(
+            '---\nharnessPrompt: no-coding\n---\nYou build.\n',
+            plan,
+            '---\nkind: step\nagent: builder\nafter: plan\nresume: plan\n---\n',
+          ),
         ),
       'build: `agent: builder`: `harnessPrompt: no-coding`',
       'a session the step starts',
@@ -1130,8 +1200,8 @@ describe('REFUSED at shipped defaults: a step and the agent it names, one row pe
     for (const words of [unknown, none, broken]) assert.doesNotMatch(words, /`agent: scout`/);
   });
   test('and let through where no list is recorded: a model named in any word, codex, no model', () => {
-    assert.equal(loadWorkflows(team('---\nkind: step\nmodel: sonnet\n---\nx\n', {})).length, 1);
-    assert.equal(loadWorkflows(team('---\nkind: step\nharness: codex\nmodel: claude-haiku-4-5\n---\nx\n', {})).length, 1);
+    assert.equal(loadWorkflows(team('---\nmodel: sonnet\n---\nx\n', {})).length, 1);
+    assert.equal(loadWorkflows(team('---\nharness: codex\nmodel: claude-haiku-4-5\n---\nx\n', {})).length, 1);
     assert.equal(loadWorkflows(team('---\n---\nx\n', {})).length, 1);
     assert.equal(loadWorkflows(team(skilled, skills)).length, 1, 'a step that takes no tool from its agent');
   });
@@ -1144,8 +1214,8 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
       "loadAgents reads every agent in the folder, and keeps a broken one's refusal for the step that names it",
       () => {
         const dir = workflows({
-          'agents/implementer.md': '---\nkind: step\nmodel: opus\n---\nImplement it.\n',
-          'agents/broken.md': '---\nkind: step\ncheck: npm test\n---\nBreak it.\n',
+          'agents/implementer.md': '---\nmodel: opus\n---\nImplement it.\n',
+          'agents/broken.md': '---\ncheck: npm test\n---\nBreak it.\n',
           'agents/README.md': '# Agents\n\nThe agents the workflows name.\n',
           'agents/notes.txt': 'not an agent\n',
         });
@@ -1162,7 +1232,7 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
       'REFUSED: an agent file that is a link, by name, in the words a linked step is refused with',
       () => {
         const dir = workflows({
-          'elsewhere/implementer.md': '---\nkind: step\nmodel: opus\n---\nImplement it.\n',
+          'elsewhere/implementer.md': '---\nmodel: opus\n---\nImplement it.\n',
           'agents/reviewer.md': 'Review it.\n',
         });
         fs.symlinkSync(path.join(dir, 'elsewhere', 'implementer.md'), path.join(dir, 'agents', 'implementer.md'));
@@ -1185,8 +1255,8 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
       () => {
         const dir = workflows({
           'agents/implementer.md': IMPLEMENTER,
-          'agents/broken.md': '---\nkind: step\nretries: 2\n---\nBreak it.\n',
-          'elsewhere/linked.md': '---\nkind: step\nmodel: opus\n---\nLinked.\n',
+          'agents/broken.md': '---\nretries: 2\n---\nBreak it.\n',
+          'elsewhere/linked.md': '---\nmodel: opus\n---\nLinked.\n',
           'dev/build.md': '---\nkind: step\nplace: git\nagent: implementer\n---\n',
           'bad/build.md': '---\nkind: step\nplace: git\nagent: broken\n---\n',
           'linked/build.md': '---\nkind: step\nplace: git\nagent: linked\n---\n',
@@ -1230,7 +1300,10 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
     [
       'agents/ is beside the workflow folders, and is not one of them: workflowsIn does not list it',
       () => {
-        const dir = workflows({ 'dev/implement.md': '---\nkind: step\nplace: git\n---\nImplement it.\n', 'agents/implementer.md': 'Implement it.\n' });
+        const dir = workflows({
+          'dev/implement.md': '---\nkind: step\nplace: git\n---\nImplement it.\n',
+          'agents/implementer.md': 'Implement it.\n',
+        });
         assert.equal(agentsDir(path.join(dir, 'dev')), path.join(dir, 'agents'));
         assert.deepEqual(workflowsIn(dir), ['dev']);
         names(
@@ -1263,9 +1336,15 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
         const before = fs.readFileSync(path.join(folder, 'implementer.md'), 'utf8');
         names(
           refusal(() =>
-            writeWorkflow(ROOT, folder, [{ name: 'implement', kind: 'step' as const, after: [], place: 'git', body: 'Implement it.' }], undefined, {
-              anywhere: true,
-            }),
+            writeWorkflow(
+              ROOT,
+              folder,
+              [{ name: 'implement', kind: 'step' as const, after: [], place: 'git', body: 'Implement it.' }],
+              undefined,
+              {
+                anywhere: true,
+              },
+            ),
           ),
           folder,
           'is agents/',
@@ -1288,9 +1367,15 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
         assert.deepEqual(written.steps, steps);
         names(
           refusal(() =>
-            writeWorkflow(ROOT, folder, [{ name: 'build', kind: 'step' as const, after: [], place: 'git', agent: 'builder', body: 'Build it.' }], undefined, {
-              anywhere: true,
-            }),
+            writeWorkflow(
+              ROOT,
+              folder,
+              [{ name: 'build', kind: 'step' as const, after: [], place: 'git', agent: 'builder', body: 'Build it.' }],
+              undefined,
+              {
+                anywhere: true,
+              },
+            ),
           ),
           '`agent: builder` is not an agent here',
           'implementer',
@@ -1306,11 +1391,13 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
       'REFUSED: writeWorkflow of a draft on codex by its agent that sends its sandbox as `permissionMode`, and nothing written',
       () => {
         const dir = workflows({
-          'agents/reviewer.md': '---\nkind: step\nharness: codex\nsandbox: read-only\n---\nReview.\n',
+          'agents/reviewer.md': '---\nharness: codex\nsandbox: read-only\n---\nReview.\n',
           'dev/review.md': '---\nkind: step\nplace: git\nagent: reviewer\n---\n',
         });
         const folder = path.join(dir, 'dev');
-        const draft = (keys: object) => [{ name: 'review', kind: 'step' as const, after: [], place: 'git' as const, agent: 'reviewer', body: '', ...keys }];
+        const draft = (keys: object) => [
+          { name: 'review', kind: 'step' as const, after: [], place: 'git' as const, agent: 'reviewer', body: '', ...keys },
+        ];
         names(
           refusal(() => writeWorkflow(ROOT, folder, draft({ permissionMode: 'read-only' }), undefined, { anywhere: true })),
           '`permissionMode: read-only`',
@@ -1328,7 +1415,11 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
           !kept.includes('`sandbox: dontAsk`'),
           `a Claude Code mode is not refused as the sandbox a file would read it as: ${kept}`,
         );
-        assert.equal(fs.readFileSync(path.join(folder, 'review.md'), 'utf8'), '---\nkind: step\nplace: git\nagent: reviewer\n---\n', 'nothing written');
+        assert.equal(
+          fs.readFileSync(path.join(folder, 'review.md'), 'utf8'),
+          '---\nkind: step\nplace: git\nagent: reviewer\n---\n',
+          'nothing written',
+        );
         writeWorkflow(ROOT, folder, draft({ sandbox: 'read-only' }), undefined, { anywhere: true });
         assert.equal(
           fs.readFileSync(path.join(folder, 'review.md'), 'utf8'),
@@ -1341,7 +1432,7 @@ describe('the folder of agents: beside the workflows, read whole, a broken one r
 });
 
 /** The card entry a SKILL.md's frontmatter gives (`skillEntryOf`), or the refusal of it. */
-const entry = (front: string) => skillEntryOf('skills/a-skill/SKILL.md', 'a-skill', `---\nkind: step\n${front}\n---\nHow to do it.\n`);
+const entry = (front: string) => skillEntryOf('skills/a-skill/SKILL.md', 'a-skill', `---\n${front}\n---\nHow to do it.\n`);
 
 describe("skillEntryOf: a skill's card entry read off its SKILL.md's keys as YAML reads them, in any form", () => {
   rows([
@@ -1589,7 +1680,7 @@ describe("agentCard: what an agent says it can do, in A2A's shape — not an Age
     ],
   ]);
   test('REFUSED: a skill whose SKILL.md says nothing it can be listed by', () => {
-    fs.writeFileSync(path.join(root, 'skills', 'file-it', 'SKILL.md'), '---\nkind: step\nname: File it away\n---\nHow to file.\n');
+    fs.writeFileSync(path.join(root, 'skills', 'file-it', 'SKILL.md'), '---\nname: File it away\n---\nHow to file.\n');
     names(
       refusal(() => cardSkills(scribe, found)),
       path.join('file-it', 'SKILL.md has no `description:`'),

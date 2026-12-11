@@ -283,7 +283,10 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
   });
   test('harness: a2a:<name> is a harness a step can run on, and a name of another shape is refused', async () => {
     assert.equal(parseWorkflow('ask', '---\nkind: step\nplace: git\nharness: a2a:reviewer\n---\nReview it.\n').harness, 'a2a:reviewer');
-    assert.equal(parseWorkflow('ask', '---\nkind: step\nplace: git\nharness: a2a:second-opinion\n---\nReview it.\n').harness, 'a2a:second-opinion');
+    assert.equal(
+      parseWorkflow('ask', '---\nkind: step\nplace: git\nharness: a2a:second-opinion\n---\nReview it.\n').harness,
+      'a2a:second-opinion',
+    );
     for (const bad of ['a2a:', 'a2a:Reviewer', 'a2a:code_review', 'a2a:-x', 'a2a:a b']) {
       assert.match(
         loadRefusal(() => parseWorkflow('ask', `---\nkind: step\nplace: git\nharness: ${JSON.stringify(bad)}\n---\nReview it.\n`)),
@@ -326,7 +329,7 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
         'ask',
         '---\nkind: step\nplace: git\nagent: critic\nharness: a2a:reviewer\n---\nx\n',
         undefined,
-        agentsOf({ critic: '---\nkind: step\nmodel: opus\n---\nCriticise.\n' }),
+        agentsOf({ critic: '---\nmodel: opus\n---\nCriticise.\n' }),
       ),
     );
     assert.ok(refused.startsWith('ask: `model: opus` '), refused);
@@ -338,7 +341,7 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
           'ask',
           '---\nkind: step\nplace: git\nagent: critic\n---\nx\n',
           undefined,
-          agentsOf({ critic: '---\nkind: step\nharness: a2a:reviewer\ntools: Read\n---\nCriticise.\n' }),
+          agentsOf({ critic: '---\nharness: a2a:reviewer\ntools: Read\n---\nCriticise.\n' }),
         ),
       ),
       /`tools: Read` fences a session on this machine/,
@@ -349,7 +352,7 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
         'ask',
         '---\nkind: step\nplace: git\nagent: critic\nharness: a2a:reviewer\n---\nx\n',
         undefined,
-        agentsOf({ critic: '---\nkind: step\nskills: look\n---\nCriticise.\n' }),
+        agentsOf({ critic: '---\nskills: look\n---\nCriticise.\n' }),
         new Map([['look', { dir: ROOT }]]) as never,
       ),
     );
@@ -405,7 +408,7 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
     assert.equal(inside.find((s) => s.name === 'ask')!.harness, 'a2a:second-opinion');
   });
   test('nemia start refuses a step whose remote agent a2a-agents.json does not declare, before a run is written, with the entry to add', async () => {
-    const dir = team('undeclared', { ask: `---\nkind: step\n${FOLDER}harness: a2a:reviewer\n---\nReview it.\n` });
+    const dir = team('undeclared', { ask: `---\n${FOLDER}harness: a2a:reviewer\n---\nReview it.\n` });
     const before = runIds(ROOT).length;
     const none = await rejection(() => runPlaced(startRun({ brief: 'a review', repo: HERE, workflowDir: dir })));
     assert.equal(
@@ -489,7 +492,7 @@ test('the tick files a remote step with no harness arguments, schema, hold or se
   try {
     const dir = team('remote', {
       draft: `---\nkind: step\n${FOLDER}---\nDraft a note on tides.\n`,
-      ask: `---\nkind: step\n${FOLDER}after: draft\nharness: a2a:reviewer\n---\nReview the draft.\n`,
+      ask: `---\n${FOLDER}after: draft\nharness: a2a:reviewer\n---\nReview the draft.\n`,
     });
     const input = path.join(ROOT, 'tides.csv');
     fs.writeFileSync(input, 'hour,height\n');

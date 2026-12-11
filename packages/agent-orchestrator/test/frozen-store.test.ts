@@ -59,7 +59,7 @@ function team(note = "The step's own note.") {
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'build.md'), `---\nkind: step\nplace: git\nagent: ${agent}\n---\n${note}\n`);
   const agentFile = path.join(ROOT, 'workflows', 'agents', `${agent}.md`);
-  fs.writeFileSync(agentFile, `---\nkind: step\nskills: ${skill}\n---\nYou build.\n`);
+  fs.writeFileSync(agentFile, `---\nskills: ${skill}\n---\nYou build.\n`);
   fs.writeFileSync(
     path.join(ROOT, 'workflows', 'skills', skill, 'SKILL.md'),
     `---\nname: ${skill}\ndescription: Use this when a thing is to be built.\n---\nHow to build a thing.\n`,
@@ -119,7 +119,7 @@ describe('frozen content is kept once, and a run points to it', () => {
     const run = await started(t.dir);
     const b = stage.board();
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
-    fs.writeFileSync(t.agentFile, `---\nkind: step\nskills: ${t.skill}\n---\nYou build it differently.\n`);
+    fs.writeFileSync(t.agentFile, `---\nskills: ${t.skill}\n---\nYou build it differently.\n`);
     await runPlaced(refreshRun(run.id));
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     const held = fs.readdirSync(path.join(ROOT, 'runs', run.id));
@@ -175,7 +175,7 @@ describe('frozen content is kept once, and a run points to it', () => {
     const was = runRecord(ROOT, run.id).agentFiles?.build ?? assert.fail('rendered');
     const oldDir = frozenDir(ROOT, was);
     const [before, mtime] = [filesOf(oldDir), fs.statSync(oldDir).mtimeMs];
-    fs.writeFileSync(t.agentFile, `---\nkind: step\nskills: ${t.skill}\n---\nYou build it differently.\n`);
+    fs.writeFileSync(t.agentFile, `---\nskills: ${t.skill}\n---\nYou build it differently.\n`);
     await runPlaced(refreshRun(run.id));
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     const now = runRecord(ROOT, run.id).agentFiles?.build ?? assert.fail('rendered again');

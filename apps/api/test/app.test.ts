@@ -1400,7 +1400,10 @@ function seedChecks() {
      */
     workflowDir: workflowFolder(
       Object.fromEntries(
-        r20Steps.map((s) => [`${s.name}.md`, `---\nkind: step\n${s.after.length ? `after: ${s.after.join(', ')}\n` : ''}place: git\n---\n${s.body}\n`]),
+        r20Steps.map((s) => [
+          `${s.name}.md`,
+          `---\nkind: step\n${s.after.length ? `after: ${s.after.join(', ')}\n` : ''}place: git\n---\n${s.body}\n`,
+        ]),
       ),
     ),
     steps: {

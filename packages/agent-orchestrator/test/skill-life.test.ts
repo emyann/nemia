@@ -185,7 +185,7 @@ describe("a library skill's life: written as Nemia ships one, given, switched, m
   });
   s.test('a skill that no longer reads is mended by a write, its version read without reading it; none where no skill is', () => {
     fs.mkdirSync(path.join(LIBRARY, 'broken'), { recursive: true });
-    fs.writeFileSync(path.join(LIBRARY, 'broken', 'SKILL.md'), '---\nkind: step\nname: broken\n---\nNo description.\n');
+    fs.writeFileSync(path.join(LIBRARY, 'broken', 'SKILL.md'), '---\nname: broken\n---\nNo description.\n');
     assert.throws(() => skillEntryOf('SKILL.md', 'broken', read('broken')), 'it does not read as a card');
     const broken = skillVersion(path.join(LIBRARY, 'broken'))!;
     assert.match(broken, /^[0-9a-f]{16}$/);
@@ -218,7 +218,7 @@ describe("a library skill's life: written as Nemia ships one, given, switched, m
   s.test('REFUSED: a copy of a skill whose SKILL.md is no card entry, one holding a link, one that is a link', () => {
     const from = source({
       bare: '# Bare\n\nNo frontmatter.\n',
-      undescribed: '---\nkind: step\nname: undescribed\n---\nNothing said.\n',
+      undescribed: '---\nname: undescribed\n---\nNothing said.\n',
       linking: '---\ndescription: Links out.\n---\nBody.\n',
     });
     refuses(() => copySkill(ROOT, from, LIBRARY, 'bare'), 'Invalid', 'SKILL.md', 'frontmatter');

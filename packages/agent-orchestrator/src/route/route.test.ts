@@ -93,7 +93,13 @@ const refusedAtLoad = (steps: StepSpec[]) => {
 };
 
 describe('load refuses a workflow whose routes do not close', () => {
-  const another = { ...step('again', ['plan']), kind: 'condition' as const, input: ['plan'], routes: { web: ['build-web'], docs: [] as string[] }, route: TABLE };
+  const another = {
+    ...step('again', ['plan']),
+    kind: 'condition' as const,
+    input: ['plan'],
+    routes: { web: ['build-web'], docs: [] as string[] },
+    route: TABLE,
+  };
   const rows: Array<[string, StepSpec[]]> = [
     ['a judge whose agent runs in a mode that writes', judged({ permissionMode: 'acceptEdits' })],
     ['a judge whose agent writes with its tools, unasked', judged({ permissionMode: 'auto', tools: ['Read', 'Edit'] })],
@@ -107,7 +113,10 @@ describe('load refuses a workflow whose routes do not close', () => {
     ['a node that waits on a condition no route of it starts', changed('notes', (s) => ({ ...s, after: ['build-web', 'triage'] }))],
     ['a node that two conditions start', [...TRIAGE(), another]],
     ['a node named end, the word a route ends the run by', [...TRIAGE(), step('end')]],
-    ['a table row whose route is not in routes:', changed('triage', (s) => ({ ...s, route: { ...TABLE, table: { ...TABLE.table, docs: 'mobile' } } }))],
+    [
+      'a table row whose route is not in routes:',
+      changed('triage', (s) => ({ ...s, route: { ...TABLE, table: { ...TABLE.table, docs: 'mobile' } } })),
+    ],
     ['a forEach: reading a step the node does not wait on', cut('design.parts', {}, [])],
     ['a forEach: reading a field its step does not declare', cut('design.cut')],
     ['a forEach: reading a field declared with another shape', cut('design.note')],
@@ -201,7 +210,10 @@ describe('a node file reads routes: and route: in their shapes, and refuses any 
   test('a table', () => {
     const s = parseWorkflow(
       'triage',
-      file('after: plan\nroutes: { web: build-web, docs: end }\nroute: { from: plan.surface, table: { web: web, docs: docs } }', 'condition'),
+      file(
+        'after: plan\nroutes: { web: build-web, docs: end }\nroute: { from: plan.surface, table: { web: web, docs: docs } }',
+        'condition',
+      ),
     );
     assert.deepEqual(s.route, { kind: 'table', from: 'plan.surface', table: { web: 'web', docs: 'docs' } });
     assert.deepEqual(s.routes, { web: ['build-web'], docs: [] });

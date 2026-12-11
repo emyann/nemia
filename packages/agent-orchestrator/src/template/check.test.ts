@@ -81,7 +81,9 @@ const DEV: Readonly<Record<string, string>> = {
 /** The text of the step `step` of `dev` with its frontmatter lines `edit` gives, as a texts entry. */
 const stepText = (step: string, edit: (lines: string[]) => string[]) => {
   const [, block = '', ...rest] = (DEV[`workflows/dev/${step}.md`] ?? '').split('---\nkind: step\n');
-  return { [`workflows/dev/${step}.md`]: `---\nkind: step\n${edit(block.split('\n').filter(Boolean)).join('\n')}\n---\n${rest.join('---\nkind: step\n')}` };
+  return {
+    [`workflows/dev/${step}.md`]: `---\nkind: step\n${edit(block.split('\n').filter(Boolean)).join('\n')}\n---\n${rest.join('---\nkind: step\n')}`,
+  };
 };
 
 /** The files of `software-team/` that are no document. */
@@ -208,7 +210,7 @@ describe('the check of a template folder: the whole folder passes, and each rule
     const page = 'workflows/dev/WORKFLOW.md';
     const refused = (text: string) => refusalsOf(undefined, undefined, undefined, { [page]: text });
     assertRefused(refused('Just a body.\n'), page, ['description'], 'one-line description');
-    assertRefused(refused('---\nkind: step\nneeds: []\n---\nPage.\n'), page, ['description'], 'one-line description');
+    assertRefused(refused('---\nneeds: []\n---\nPage.\n'), page, ['description'], 'one-line description');
     assertRefused(refused('---\ndescription: |\n  Two\n  lines\n---\nPage.\n'), page, ['description'], 'one-line description');
     assertRefused(refused('---\ndescription: [unclosed\n---\nPage.\n'), page, [], 'does not read');
   });

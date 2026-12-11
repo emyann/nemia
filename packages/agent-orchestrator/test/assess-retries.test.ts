@@ -871,7 +871,14 @@ describe('UNSIGNED: the run nudges a step to sign off ITSELF, once a round, befo
 describe("composeBrief of a step's check and of its tries", () => {
   test('a step with `check:` is told the command before it is judged by it — resumed, merged or not — the closeout last', () => {
     const implement: StepSpec = { ...step('implement'), check: 'npm test && npm run typecheck' };
-    const respond: StepSpec = { name: 'respond', kind: 'step' as const, after: ['implement'], body: 'answer', resume: 'implement', check: 'npm test' };
+    const respond: StepSpec = {
+      name: 'respond',
+      kind: 'step' as const,
+      after: ['implement'],
+      body: 'answer',
+      resume: 'implement',
+      check: 'npm test',
+    };
     const integrate: StepSpec = { name: 'integrate', kind: 'step' as const, after: ['a', 'b'], body: 'combine', check: 'npm run build' };
     const cases: Array<[StepSpec, StepSpec[]]> = [
       [implement, [implement]],
@@ -927,7 +934,14 @@ describe("composeBrief of a step's check and of its tries", () => {
     );
   });
   test('a new session is told the whole brief, even for a step that resumes another', () => {
-    const respond: StepSpec = { name: 'respond', kind: 'step' as const, after: ['implement'], resume: 'implement', body: 'answer the review', check: 'npm test' };
+    const respond: StepSpec = {
+      name: 'respond',
+      kind: 'step' as const,
+      after: ['implement'],
+      resume: 'implement',
+      body: 'answer the review',
+      check: 'npm test',
+    };
     const fresh = composeBrief(
       respond,
       run({ implement: 't1', respond: 't2' }),

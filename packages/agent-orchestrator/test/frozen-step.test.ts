@@ -156,7 +156,14 @@ test('a condition of each eval, a node after it and a workflow node read as they
       routes: { web: ['x'], docs: [] },
       route: { kind: 'script', script: 'routes/pick.ts' },
     },
-    { name: 'judge', kind: 'condition' as const, after: ['plan'], body: 'Pick one.', routes: { web: ['x'], docs: [] }, route: { kind: 'judge' } },
+    {
+      name: 'judge',
+      kind: 'condition' as const,
+      after: ['plan'],
+      body: 'Pick one.',
+      routes: { web: ['x'], docs: [] },
+      route: { kind: 'judge' },
+    },
     { name: 'build-web', kind: 'step' as const, after: ['triage'], body: '' },
     { name: 'to-build', kind: 'workflow' as const, after: ['triage'], body: '', workflow: 'build' },
   ];

@@ -117,7 +117,10 @@ const looped = (reviewKeys = '', implementKeys = '', after: Record<string, strin
   fs.writeFileSync(path.join(dir, 'review.schema.json'), JSON.stringify(LOOPING, null, 2));
   for (const [name, lines] of Object.entries(after)) {
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, `${name}.md`), `---\nkind: step\n${['after: review', 'place: git', ...lines].join('\n')}\n---\n${name} it\n`);
+    fs.writeFileSync(
+      path.join(dir, `${name}.md`),
+      `---\nkind: step\n${['after: review', 'place: git', ...lines].join('\n')}\n---\n${name} it\n`,
+    );
   }
   return dir;
 };

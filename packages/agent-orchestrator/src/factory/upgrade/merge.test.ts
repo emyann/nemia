@@ -142,9 +142,9 @@ describe("a templated factory's tree merged three ways, row by row: by file, by 
       tree({ 's.md': step('', 'one\nmine\nthree\n') }),
       tree({ 's.md': step('', 'one\ntheirs\nthree\n') }),
     );
-    assert.deepEqual(merge.conflicts, [{ at: 's.md:5-5', base: 'two\n', ours: 'mine\n', theirs: 'theirs\n' }]);
-    assert.equal(linesOf(base)[4], 'two\n', 'line 5 of the base is the line in conflict');
-    assert.deepEqual(composed(merge, { 's.md:5-5': 'theirs' }), { 's.md': step('', 'one\ntheirs\nthree\n') });
+    assert.deepEqual(merge.conflicts, [{ at: 's.md:6-6', base: 'two\n', ours: 'mine\n', theirs: 'theirs\n' }]);
+    assert.equal(linesOf(base)[5], 'two\n', 'line 6 of the base is the line in conflict');
+    assert.deepEqual(composed(merge, { 's.md:6-6': 'theirs' }), { 's.md': step('', 'one\ntheirs\nthree\n') });
   });
   test('factory.json merges by key: hires by step and workflows as a set, both sides kept; a hire changed apart conflicts by its step', () => {
     const wiring = (workflows: string[], hires: Record<string, string>) => `${JSON.stringify({ workflows, hires }, null, 2)}\n`;
@@ -283,11 +283,11 @@ describe('a template switch merged with no common base, row by row: nothing the 
     assert.deepEqual(merge.conflicts, [
       { at: 'w/implement.md#model', base: null, ours: 'model: opus\n', theirs: 'model: sonnet\n' },
       { at: 'w/implement.md#budget', base: null, ours: 'budget: 5\n', theirs: null },
-      { at: 'w/implement.md:6-6', base: null, ours: 'Run npm run md3.\n', theirs: '' },
+      { at: 'w/implement.md:7-7', base: null, ours: 'Run npm run md3.\n', theirs: '' },
     ]);
-    assert.equal(linesOf(ours)[5], 'Run npm run md3.\n', "line 6 of the tree's file is the line in conflict");
+    assert.equal(linesOf(ours)[6], 'Run npm run md3.\n', "line 7 of the tree's file is the line in conflict");
     assert.deepEqual(
-      composed(merge, { 'w/implement.md#model': 'theirs', 'w/implement.md#budget': 'ours', 'w/implement.md:6-6': 'ours' }),
+      composed(merge, { 'w/implement.md#model': 'theirs', 'w/implement.md#budget': 'ours', 'w/implement.md:7-7': 'ours' }),
       { 'w/implement.md': step('model: sonnet\nrounds: 3\nbudget: 5\n', 'Run npm run md3.\nCheck it.\n') },
       "the template's new key added after the key it follows in the template",
     );

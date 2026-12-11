@@ -666,7 +666,9 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
         'a step bridged to claude.ai says so and is listed back as one, as every Claude Code step is a job; a step that does not say is listed as null',
       );
 
-      const gone = await put('drawn', { steps: [plan, { name: 'build', spec: { kind: 'step', place: 'git', check: 'npm test' }, body: 'Build it.' }] });
+      const gone = await put('drawn', {
+        steps: [plan, { name: 'build', spec: { kind: 'step', place: 'git', check: 'npm test' }, body: 'Build it.' }],
+      });
       assert.equal(gone.status, 200, await gone.clone().text());
       const after = (await gone.json()) as WorkflowSaved;
       assert.equal(after.workflow.steps.length, 2);
@@ -1408,7 +1410,10 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
     write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     write(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\n---\nImplement it.\n');
     write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    write(path.join(dir, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\n---\nReview it.\n');
+    write(
+      path.join(dir, 'review.md'),
+      '---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\n---\nReview it.\n',
+    );
     write(path.join(dir, 'review.schema.json'), again);
     const before = snapshot(dir);
     const [implement, review] = (await listedSteps('pasted')) as [ListedStep, ListedStep];
@@ -1513,7 +1518,8 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
     const handEdits: Array<[string, () => void, () => void]> = [
       [
         'plan.md edited',
-        () => write(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\nharness: claude\ncheck: test -f PLAN.md\n---\nWrite PLAN.md.\n'),
+        () =>
+          write(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\nharness: claude\ncheck: test -f PLAN.md\n---\nWrite PLAN.md.\n'),
         () => write(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\n# Plans first.\nharness: claude\n---\nWrite PLAN.md.\n'),
       ],
       [
@@ -1524,7 +1530,8 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
       [
         'build.md removed',
         () => fs.rmSync(path.join(dir, 'build.md')),
-        () => write(path.join(dir, 'build.md'), '---\nkind: step\nafter: plan\nplace: git\ncheck: npm test\n---\nBuild what PLAN.md says.\n'),
+        () =>
+          write(path.join(dir, 'build.md'), '---\nkind: step\nafter: plan\nplace: git\ncheck: npm test\n---\nBuild what PLAN.md says.\n'),
       ],
       [
         'a schema edited',

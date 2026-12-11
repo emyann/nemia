@@ -95,7 +95,7 @@ function fresh() {
     implement: '---\nkind: step\nplace: git\nagent: implementer\n---\nBuild what was asked.\n',
     review: '---\nkind: step\nafter: implement\nplace: git\nagent: reviewer\n---\nReview it.\n',
   });
-  const notes = workflow(team, 'notes', { write: '---\nkind: step\nworkspace: folder\nagent: implementer\n---\nWrite it.\n' });
+  const notes = workflow(team, 'notes', { write: '---\nworkspace: folder\nagent: implementer\n---\nWrite it.\n' });
   const repos = [aRepo(), aRepo(), aRepo()].sort();
   addFactoryAt(ROOT, { name: 'trio', volumes: repos.map((r) => `${r}:rw`) });
   attachWorkflowAt(ROOT, { factory: 'trio', workflow: 'plain', repo: path.basename(repos[0]) });
@@ -105,7 +105,10 @@ function fresh() {
 
 /** `plain`'s implement step, rewritten to say `writable: <names>`. */
 const writing = (plain: string, names: string) =>
-  fs.writeFileSync(path.join(plain, 'implement.md'), `---\nkind: step\nplace: git\nagent: implementer\nwritable: ${names}\n---\nBuild it.\n`);
+  fs.writeFileSync(
+    path.join(plain, 'implement.md'),
+    `---\nkind: step\nplace: git\nagent: implementer\nwritable: ${names}\n---\nBuild it.\n`,
+  );
 
 const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null };
 /** A review's closeout, as its agent's schema asks: findings, and whether implement goes round again. */
@@ -780,7 +783,7 @@ describe('`writable:`: the folders a step may write, read, refused, and mounted'
       row: "REFUSED: over an agent's fence that writes nothing, naming the agent's file",
       run: () => {
         const copy = teamCopy();
-        fs.writeFileSync(path.join(copy, 'agents', 'planner.md'), '---\nkind: step\npermissionMode: plan\n---\nPlan it.\n');
+        fs.writeFileSync(path.join(copy, 'agents', 'planner.md'), '---\npermissionMode: plan\n---\nPlan it.\n');
         const agents = loadAgents(agentsDir(path.join(copy, 'dev')));
         return parseWorkflow('plan', '---\nkind: step\nplace: git\nagent: planner\nwritable: web\n---\n', undefined, agents);
       },

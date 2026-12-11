@@ -130,7 +130,10 @@ const aRepo = () => {
 const folder = (implementKeys = '') => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), `---\nkind: step\nplace: git\n${implementKeys ? `${implementKeys}\n` : ''}---\nimplement it\n`);
+  fs.writeFileSync(
+    path.join(dir, 'implement.md'),
+    `---\nkind: step\nplace: git\n${implementKeys ? `${implementKeys}\n` : ''}---\nimplement it\n`,
+  );
   fs.writeFileSync(path.join(dir, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nreview it\n');
   return dir;
 };
@@ -228,8 +231,14 @@ const folderTeam = () => {
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(root, 'agents', 'writer.md'), '---\nrole: Writer\ndescription: Writes the note.\n---\nWrite the note.\n');
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'write.md'), '---\nkind: step\nagent: writer\nworkspace: folder\npermissionMode: dontAsk\n---\nwrite the note\n');
-  fs.writeFileSync(path.join(dir, 'review.md'), '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nafter: write\n---\nreview the note\n');
+  fs.writeFileSync(
+    path.join(dir, 'write.md'),
+    '---\nkind: step\nagent: writer\nworkspace: folder\npermissionMode: dontAsk\n---\nwrite the note\n',
+  );
+  fs.writeFileSync(
+    path.join(dir, 'review.md'),
+    '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nafter: write\n---\nreview the note\n',
+  );
   return dir;
 };
 /** The views' programs, and the standing of `ids` read off the test place. */

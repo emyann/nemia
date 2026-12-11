@@ -31,7 +31,7 @@ function repository() {
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   const folder = path.join(repo, 'workflows', 'build');
   write(path.join(folder, 'design.md'), HIRED_STEP);
-  write(path.join(repo, 'workflows', 'agents', 'seldon.md'), '---\nkind: step\nharness: claude\n---\nYou design.\n');
+  write(path.join(repo, 'workflows', 'agents', 'seldon.md'), '---\nharness: claude\n---\nYou design.\n');
   write(path.join(repo, 'workflows', 'skills', 'spec-it', 'SKILL.md'), '---\nname: spec-it\ndescription: Write a spec.\n---\nSpec it.\n');
   return { repo, folder };
 }

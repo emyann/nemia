@@ -135,7 +135,8 @@ const ROWS: Row[] = [
   },
   {
     row: 'resume: REFUSED, a window other than the one a chain continues',
-    run: () => resumed('context: 200k', 'harness: claude', [['more', '---\nkind: step\nresume: respond\nplace: git\ncontext: 300k\n---\nmore\n']]),
+    run: () =>
+      resumed('context: 200k', 'harness: claude', [['more', '---\nkind: step\nresume: respond\nplace: git\ncontext: 300k\n---\nmore\n']]),
     naming: ['more: ', '`context: 300k`', "respond's session", '`context: 200k`'],
   },
   {

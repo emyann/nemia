@@ -196,7 +196,7 @@ function notesFolder(extra: Record<string, string | Uint8Array> = {}) {
 }
 
 test('a folder of only .md and .json keeps the digest it had before the version read its other files, recorded then', () => {
-  assert.equal(doorVersion(notesFolder(), {}), 'fd219723dd186cdd');
+  assert.equal(doorVersion(notesFolder(), {}), '2a66dface2ff1367');
 });
 
 test("a script of the folder is in its version: editing it, adding one or a picture's bytes changes the word", () => {

@@ -91,7 +91,10 @@ test("GET /api/policy/:name/reach reads the steps at their gate in a factory's w
     path.join(repo, 'workflows', 'agents', 'writer.md'),
     '---\nrole: Writer\ndescription: Drafts.\nharness: claude\n---\nDraft.\n',
   );
-  fs.writeFileSync(path.join(repo, 'workflows', 'plain', 'draft.md'), '---\nkind: step\nplace: git\nagent: writer\ngate: true\n---\nDraft it.\n');
+  fs.writeFileSync(
+    path.join(repo, 'workflows', 'plain', 'draft.md'),
+    '---\nkind: step\nplace: git\nagent: writer\ngate: true\n---\nDraft it.\n',
+  );
   addFactory({ name: 'reachmill', volumes: [repo].map((r) => `${r}:rw`) });
   attachWorkflow({ factory: 'reachmill', workflow: 'plain' });
   const res = await asked('GET', '/api/policy/drafter/reach?factory=reachmill');

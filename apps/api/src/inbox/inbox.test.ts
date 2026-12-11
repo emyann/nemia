@@ -195,7 +195,10 @@ const onFolder = (about: string) => {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')}`;
   write(path.join(about, 'workflows', 'dev', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  write(path.join(about, 'workflows', 'dev', 'implement.md'), '---\nkind: step\nplace: git\nharness: claude\nagent: implementer\n---\nImplement it.\n');
+  write(
+    path.join(about, 'workflows', 'dev', 'implement.md'),
+    '---\nkind: step\nplace: git\nharness: claude\nagent: implementer\n---\nImplement it.\n',
+  );
   write(path.join(about, 'workflows', 'agents', 'implementer.md'), '---\nharness: claude\n---\nYou implement what you are asked.\n');
   addFactory({ name, volumes: [about].map((r) => `${r}:rw`) });
   attachWorkflow({ factory: name, workflow: 'dev' });
@@ -484,7 +487,10 @@ write(path.join(second, 'workflows', 'solo', 'WORKFLOW.md'), '---\ndescription: 
 write(path.join(second, 'workflows', 'dev', 'implement.md'), '---\nkind: step\nplace: git\n---\nImplement it there.\n');
 write(path.join(second, 'workflows', 'solo', 'implement.md'), '---\nkind: step\nplace: git\n---\nImplement it alone.\n');
 for (const at of [first, second]) {
-  write(path.join(at, 'workflows', 'dev', 'implement.md'), '---\nkind: step\nplace: git\nharness: claude\nagent: implementer\n---\nImplement it.\n');
+  write(
+    path.join(at, 'workflows', 'dev', 'implement.md'),
+    '---\nkind: step\nplace: git\nharness: claude\nagent: implementer\n---\nImplement it.\n',
+  );
   write(path.join(at, 'workflows', 'agents', 'implementer.md'), '---\nharness: claude\n---\nYou implement what you are asked.\n');
   execFileSync('git', ['-c', 'user.email=t@local', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: at });
 }

@@ -279,7 +279,8 @@ describe('a step given skills from four places: frozen as files under bare names
 const agentsOf = (files: Record<string, string>) => new Map(Object.entries(files).map(([name, text]) => [name, parseAgent(name, text)]));
 
 /** The step `build` written with `lines` as its frontmatter, resolved with `agents`. */
-const stepOf = (agents: Agents, lines: string) => parseWorkflow('build', `---\nkind: step\nplace: git\n${lines}\n---\nDo it.\n`, undefined, agents);
+const stepOf = (agents: Agents, lines: string) =>
+  parseWorkflow('build', `---\nkind: step\nplace: git\n${lines}\n---\nDo it.\n`, undefined, agents);
 
 /** What `fn` was refused with: a `WorkflowError`'s message, or a failed assertion when it was not refused. */
 function refusal(fn: () => unknown) {
@@ -293,15 +294,15 @@ function refusal(fn: () => unknown) {
 }
 
 const AGENTS = agentsOf({
-  writer: '---\nkind: step\nskills: alpha, beta\n---\nWork.\n',
+  writer: '---\nskills: alpha, beta\n---\nWork.\n',
   bare: '---\n---\nWork.\n',
-  tooled: '---\nkind: step\ntools: Read, Bash\n---\nWork.\n',
-  denied: '---\nkind: step\ndisallowedTools: Skill\n---\nWork.\n',
-  one: '---\nkind: step\ndisallowedTools: Skill(look)\n---\nWork.\n',
-  other: '---\nkind: step\ndisallowedTools: Skill(other)\n---\nWork.\n',
-  able: '---\nkind: step\ntools: Read, Bash, Skill\n---\nWork.\n',
-  folded: '---\nkind: step\ndisallowedTools: Skill(y)\n---\nWork.\n',
-  nested: '---\nkind: step\nskills: a:x\n---\nWork.\n',
+  tooled: '---\ntools: Read, Bash\n---\nWork.\n',
+  denied: '---\ndisallowedTools: Skill\n---\nWork.\n',
+  one: '---\ndisallowedTools: Skill(look)\n---\nWork.\n',
+  other: '---\ndisallowedTools: Skill(other)\n---\nWork.\n',
+  able: '---\ntools: Read, Bash, Skill\n---\nWork.\n',
+  folded: '---\ndisallowedTools: Skill(y)\n---\nWork.\n',
+  nested: '---\nskills: a:x\n---\nWork.\n',
 });
 
 /** A factory's hire of `agent` for the step `dev/build`. */
@@ -365,7 +366,7 @@ describe("a step's own `skills:` line, read beside its agent's: what it adds, wh
       'tooled',
     );
     const dir = written(fs.mkdtempSync(path.join(ROOT, 'workflows-')), {
-      'agents/tooled.md': '---\nkind: step\ntools: Read, Bash\n---\nWork.\n',
+      'agents/tooled.md': '---\ntools: Read, Bash\n---\nWork.\n',
       'dev/build.md': '---\nkind: step\nplace: git\nagent: tooled\n---\n',
     });
     const folder = path.join(dir, 'dev');
@@ -374,7 +375,11 @@ describe("a step's own `skills:` line, read beside its agent's: what it adds, wh
       refusal(() => writeWorkflow(ROOT, folder, steps, undefined, { anywhere: true })),
       'tooled',
     );
-    assert.equal(fs.readFileSync(path.join(folder, 'build.md'), 'utf8'), '---\nkind: step\nplace: git\nagent: tooled\n---\n', 'nothing written');
+    assert.equal(
+      fs.readFileSync(path.join(folder, 'build.md'), 'utf8'),
+      '---\nkind: step\nplace: git\nagent: tooled\n---\n',
+      'nothing written',
+    );
   });
   test('REFUSED: `skills:` on a step with no agent, naming the fix; the same file over a factory hire loads', () => {
     names(

@@ -64,7 +64,7 @@ fs.writeFileSync(path.join(CHECKED, 'work.md'), '---\nkind: step\nplace: git\nha
 const UNPLACED = path.join(ROOT, 'wf-unplaced');
 fs.mkdirSync(UNPLACED);
 fs.writeFileSync(path.join(UNPLACED, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-fs.writeFileSync(path.join(UNPLACED, 'work.md'), '---\nkind: step\nharness: codex\n---\nwork it\n');
+fs.writeFileSync(path.join(UNPLACED, 'work.md'), '---\nharness: codex\n---\nwork it\n');
 const REPO = path.join(ROOT, 'repo');
 fs.mkdirSync(REPO);
 
@@ -422,13 +422,13 @@ describe('one broken run does not stop the others: each left out and said once, 
       fs.mkdirSync(repoOwn);
       fs.writeFileSync(path.join(repoOwn, 'work.md'), '---\nkind: step\nplace: git\nagent: repo-only\n---\nwork it\n');
       fs.mkdirSync(path.join(REPO, '.claude', 'agents'), { recursive: true });
-      fs.writeFileSync(path.join(REPO, '.claude', 'agents', 'repo-only.md'), '---\nkind: step\nharness: codex\n---\nYou work.\n');
+      fs.writeFileSync(path.join(REPO, '.claude', 'agents', 'repo-only.md'), '---\nharness: codex\n---\nYou work.\n');
       assert.throws(() => loadWorkflows(repoOwn), 'nothing beside the folder holds the agent');
       const storeOwn = path.join(ROOT, 'wf-store-agent');
       fs.mkdirSync(storeOwn);
       fs.writeFileSync(path.join(storeOwn, 'work.md'), '---\nkind: step\nplace: git\nagent: store-only\n---\nwork it\n');
       fs.mkdirSync(path.join(ROOT, 'workflows', 'agents'), { recursive: true });
-      fs.writeFileSync(path.join(ROOT, 'workflows', 'agents', 'store-only.md'), '---\nkind: step\nharness: codex\n---\nYou work.\n');
+      fs.writeFileSync(path.join(ROOT, 'workflows', 'agents', 'store-only.md'), '---\nharness: codex\n---\nYou work.\n');
       assert.throws(() => loadWorkflows(storeOwn, { repo: REPO }), 'the store alone holds the agent');
       const ids = [(await started('the agent is the repository own')).id, (await started('the agent is the store own')).id];
       unfrozen(ids[0], repoOwn);

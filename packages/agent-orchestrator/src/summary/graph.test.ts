@@ -10,7 +10,8 @@ import { graphOf, inputGraphOf, routedDiagram, runGraph, runInputGraph, TRIAGE }
  * by.
  */
 const workflow = (files: Record<string, string>, schemas: Record<string, string> = {}) => {
-  const placed = (text: string) => `---\nkind: step\nplace: git\n${text.startsWith('---\nkind: step\n') ? text.slice(4) : `---\nkind: step\n${text}`}`;
+  const placed = (text: string) =>
+    `---\nkind: step\nplace: git\n${text.startsWith('---\nkind: step\n') ? text.slice(4) : `---\nkind: step\n${text}`}`;
   const steps = Object.entries(files).map(([name, text]) => parseWorkflow(name, placed(text), (file) => schemas[file]));
   validate(steps);
   return steps;
@@ -171,7 +172,7 @@ describe('an `input` edge per step a step reads the output of, drawn after its `
   test('a workflow read from its files draws the edge its `input:` says', () => {
     const steps = workflow(
       {
-        design: '---\nkind: step\noutput: plan.json\n---\nDesign it.\n',
+        design: '---\noutput: plan.json\n---\nDesign it.\n',
         implement: '---\nkind: step\nafter: design\ninput: design\n---\nImplement it.\n',
       },
       { 'plan.json': again },

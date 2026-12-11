@@ -37,7 +37,10 @@ function repoWithWorkflows() {
   const workflows = path.join(repo, 'workflows');
   fs.cpSync(TEAM, workflows, { recursive: true });
   fs.mkdirSync(path.join(workflows, 'plain'));
-  fs.writeFileSync(path.join(workflows, 'plain', 'draft.md'), '---\nkind: step\nplace: git\nagent: implementer\ngate: true\n---\nDraft it.\n');
+  fs.writeFileSync(
+    path.join(workflows, 'plain', 'draft.md'),
+    '---\nkind: step\nplace: git\nagent: implementer\ngate: true\n---\nDraft it.\n',
+  );
   return repo;
 }
 

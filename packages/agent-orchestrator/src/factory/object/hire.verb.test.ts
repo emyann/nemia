@@ -25,8 +25,8 @@ write(path.join(wf, 'make', 'implement.md'), '---\nkind: step\nplace: git\nmodel
 write(path.join(wf, 'make', 'plan.md'), '---\nkind: step\nplace: git\nagent: reviewer\n---\nPlan it.\n');
 write(path.join(wf, 'make', 'review.md'), '---\nkind: step\nplace: git\nagent: reviewer\n---\nReview it.\n');
 write(path.join(wf, 'make', 'land.md'), '---\nkind: step\nplace: git\n---\nLand it.\n');
-write(path.join(wf, 'agents', 'reviewer.md'), '---\nkind: step\nmodel: sonnet\n---\nYou are reviewer.\n');
-write(path.join(wf, 'agents', 'implementer.md'), '---\nkind: step\neffort: high\n---\nYou are implementer.\n');
+write(path.join(wf, 'agents', 'reviewer.md'), '---\nmodel: sonnet\n---\nYou are reviewer.\n');
+write(path.join(wf, 'agents', 'implementer.md'), '---\neffort: high\n---\nYou are implementer.\n');
 write(path.join(wf, 'a.b', 'c.md'), '---\nkind: step\nplace: git\n---\nDo c.\n');
 write(path.join(wf, 'a', 'b.c.md'), '---\nkind: step\nplace: git\n---\nDo b.c.\n');
 write(path.join(wf, 'sets', 'work.md'), '---\nkind: step\nplace: git\nskills: grill-me\n---\nWork.\n');

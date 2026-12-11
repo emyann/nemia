@@ -113,7 +113,7 @@ test('a folder given: a file in neither form refused at its line, a ` #` tail li
 
   const found = rewriteFolders([dir], false);
   assert.deepEqual(found.rewritten, [former]);
-  assert.deepEqual(found.tails, [`${tail}:2`], 'the line YAML ends at " #"');
+  assert.deepEqual(found.tails, [`${tail}:3`], 'the line YAML ends at " #"');
   assert.deepEqual(
     found.refused.map((r) => r.file),
     [neither],
@@ -129,7 +129,7 @@ test('a folder given: a file in neither form refused at its line, a ` #` tail li
   fs.rmSync(neither);
   const clean = await rewrite(home, { folders: [dir], check: true });
   assert.equal(clean.failed, undefined, 'a tail alone is no rewrite due');
-  assert.deepEqual(clean.found?.tails, [`${tail}:2`]);
+  assert.deepEqual(clean.found?.tails, [`${tail}:3`]);
 });
 
 test("a top-level fence key moves into the block of the harness its file runs on, its agent's where it names none, every value kept", async () => {
@@ -139,7 +139,7 @@ test("a top-level fence key moves into the block of the harness its file runs on
     path.join(dir, 'dev', 'review.md'),
     '---\nkind: step\nplace: git\nagent: reviewer\npermissionMode: bypassPermissions\n---\nReview.\n',
   );
-  const agent = put(path.join(dir, 'agents', 'reviewer.md'), '---\nkind: step\nharness: codex\nmodel: gpt-5\n---\nYou review.\n');
+  const agent = put(path.join(dir, 'agents', 'reviewer.md'), '---\nharness: codex\nmodel: gpt-5\n---\nYou review.\n');
   assert.equal((await rewrite(home, { folders: [dir], check: true })).failed?.exitCode, 1, '--check ends with exit 1: a move is due');
   assert.deepEqual((await rewrite(home, { folders: [dir] })).found?.rewritten, [step], 'the step alone: its agent writes no fence');
   const moved = fs.readFileSync(step, 'utf8');
@@ -155,7 +155,7 @@ test("a top-level fence key moves into the block of the harness its file runs on
     "codex's former mode is its sandbox",
   );
   assert.equal(bodyOf(moved), bodyOf('---\n---\nReview.\n'), 'the body byte for byte');
-  assert.equal(fs.readFileSync(agent, 'utf8'), '---\nkind: step\nharness: codex\nmodel: gpt-5\n---\nYou review.\n');
+  assert.equal(fs.readFileSync(agent, 'utf8'), '---\nharness: codex\nmodel: gpt-5\n---\nYou review.\n');
   assert.equal((await rewrite(home, { folders: [dir], check: true })).failed, undefined, 'and --check passes after');
 });
 

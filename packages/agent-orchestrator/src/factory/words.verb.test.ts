@@ -46,7 +46,7 @@ describe('REFUSED: `nemia factory words` on the rules, nothing written', () => {
     ['a name no factory has', { factory: 'nobody', rules: 'Be kind.' }, 'Missing', ['nobody']],
     [
       'rules that open with a frontmatter block',
-      { factory: 'acme', rules: '---\nkind: step\nmodel: opus\n---\nBe kind.\n' },
+      { factory: 'acme', rules: '---\nmodel: opus\n---\nBe kind.\n' },
       'Invalid',
       ['RULES.md', 'frontmatter', '`---`'],
     ],

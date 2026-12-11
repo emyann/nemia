@@ -75,8 +75,14 @@ fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
 fs.mkdirSync(NOT_A_REPO, { recursive: true });
 fs.mkdirSync(TEAM, { recursive: true });
 fs.writeFileSync(path.join(TEAM, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-fs.writeFileSync(path.join(TEAM, 'write.md'), '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite the note\n');
-fs.writeFileSync(path.join(TEAM, 'review.md'), '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nafter: write\n---\nreview the note\n');
+fs.writeFileSync(
+  path.join(TEAM, 'write.md'),
+  '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite the note\n',
+);
+fs.writeFileSync(
+  path.join(TEAM, 'review.md'),
+  '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nafter: write\n---\nreview the note\n',
+);
 /**
  * A fan-in: two roots, `a` and `b`, working side by side in folders of their own, and `c` that waits on both, the shape `folderPlace`
  * promises and the shipped `note` chain never meets; then `d`, which continues c's session, the `note` chain's shape: it works in c's
@@ -85,8 +91,14 @@ fs.writeFileSync(path.join(TEAM, 'review.md'), '---\nkind: step\nworkspace: fold
 const FAN = path.join(ROOT, 'workflows', 'fan');
 fs.mkdirSync(FAN, { recursive: true });
 fs.writeFileSync(path.join(FAN, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-fs.writeFileSync(path.join(FAN, 'a.md'), '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite side a\n');
-fs.writeFileSync(path.join(FAN, 'b.md'), '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite side b\n');
+fs.writeFileSync(
+  path.join(FAN, 'a.md'),
+  '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite side a\n',
+);
+fs.writeFileSync(
+  path.join(FAN, 'b.md'),
+  '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite side b\n',
+);
 fs.writeFileSync(
   path.join(FAN, 'c.md'),
   '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\nafter: a, b\n---\nput the two together\n',
@@ -268,7 +280,10 @@ test('a folder run started --after another folder run waits for it, and files it
   const solo = path.join(ROOT, 'workflows', 'solo');
   fs.mkdirSync(solo, { recursive: true });
   fs.writeFileSync(path.join(solo, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(solo, 'write.md'), '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite the note\n');
+  fs.writeFileSync(
+    path.join(solo, 'write.md'),
+    '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite the note\n',
+  );
   const parent = await runPlaced(startRun({ brief: 'the first note', repo: NOT_A_REPO, workflowDir: solo }));
   const child = await runPlaced(startRun({ brief: 'the second note', repo: NOT_A_REPO, workflowDir: solo, after: [parent.id] }));
   assert.deepEqual(runRecord(ROOT, child.id).after, [parent.id]);

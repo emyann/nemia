@@ -138,7 +138,10 @@ const refused = async (t: TestContext, e: Engine, tag: string, facts: string[], 
 const folderTeam = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'team-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'write.md'), '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite the note\n');
+  fs.writeFileSync(
+    path.join(dir, 'write.md'),
+    '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite the note\n',
+  );
   return dir;
 };
 

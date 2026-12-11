@@ -16,7 +16,7 @@ const BOM = String.fromCharCode(0xfeff);
 
 describe('factoryRulesRefusal and rulesFile: rules are RULES.md beside the factory, and start with a word', () => {
   const refusedRows: Array<[string, string]> = [
-    ['a frontmatter block', '---\nkind: step\nmodel: opus\n---\nBe kind.\n'],
+    ['a frontmatter block', '---\nmodel: opus\n---\nBe kind.\n'],
     ['a frontmatter block after a byte order mark', `${BOM}---\nmodel: opus\n---\nBe kind.\n`],
     ['a frontmatter block with CRLF', '---\r\nmodel: opus\r\n---\r\n'],
     ['a first line of `---` alone', '---'],

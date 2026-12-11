@@ -10,11 +10,11 @@ import { END } from './route-keys.ts';
 import { conditionOf } from './route.ts';
 
 /**
- * Why a workflow's routing cannot run, or `undefined` where it closes: a condition does not close, a table is not closed over its
- * producer's enum and the condition's routes, and a condition cuts no workspace, has no check, files no try of its own and spends no
- * budget but a judge's (`conditionRefusal`). What a route starts is `startsRefusal`'s, called first by `validate`. The loops' own rule, that
- * no span crosses a condition, is `validate`'s, beside the loops'. A judge's fence writes nothing (`judgeRefusal`, by the fence's own
- * judgement, which `validate` hands in), unless it is left to a hire.
+ * Why a workflow's routing cannot run, or `undefined` where it closes: a condition does not close, a table is not closed over
+ * its producer's enum and the condition's routes, and a condition cuts no workspace, has no check, files no try of its own and
+ * spends no budget but a judge's (`conditionRefusal`). What a route starts is `startsRefusal`'s, called first by `validate`. The
+ * loops' own rule, that no span crosses a condition, is `validate`'s, beside the loops'. A judge's fence writes nothing
+ * (`judgeRefusal`, by the fence's own judgement, which `validate` hands in), unless it is left to a hire.
  * @param steps The workflow's steps.
  * @param fence How the fence's own judgement tells a judge's fence, handed in by `validate`.
  */
@@ -22,11 +22,35 @@ export function routeRefusal(steps: readonly StepSpec[], fence: JudgeFence) {
   const byName = new Map(steps.map((s) => [s.name, s]));
   for (const s of steps) {
     const refused =
-      judgeRefusal(s, fence, true) ??
-      (s.routes === undefined ? undefined : conditionRefusal(s, byName)) ??
-      forEachRefusal(s, steps);
+      judgeRefusal(s, fence, true) ?? (s.routes === undefined ? undefined : conditionRefusal(s, byName)) ?? forEachRefusal(s, steps);
     if (refused !== undefined) return refused;
   }
+  return undefined;
+}
+
+/**
+ * Why one node a route starts cannot be started by it, or `undefined` where it can, noting the condition in `startedBy`.
+ * @param condition The condition whose route starts the node.
+ * @param route The route.
+ * @param node The node's name.
+ * @param byName The workflow's steps by name.
+ * @param startedBy The condition that starts each node so far.
+ */
+function startedRefusal(
+  condition: string,
+  route: string,
+  node: string,
+  byName: ReadonlyMap<string, StepSpec>,
+  startedBy: Map<string, string>,
+) {
+  if (!byName.has(node)) {
+    return `${condition}: \`routes: { ${route}: ${node} }\` starts ${node}, which is no node of this workflow. Correct the name, write the node's file, or write \`end\` to end the run on ${route}.`;
+  }
+  const other = startedBy.get(node);
+  if (other !== undefined && other !== condition) {
+    return `${node}: started by routes of two conditions, ${other} and ${condition}: a node takes the route of one. Start it from one of them, and wait on the other with a node of its own.`;
+  }
+  startedBy.set(node, condition);
   return undefined;
 }
 
@@ -45,16 +69,8 @@ export function startsRefusal(steps: readonly StepSpec[]) {
   const startedBy = new Map<string, string>();
   for (const c of steps) {
     for (const [route, nodes] of Object.entries(c.routes ?? {})) {
-      for (const node of nodes) {
-        if (!byName.has(node)) {
-          return `${c.name}: \`routes: { ${route}: ${node} }\` starts ${node}, which is no node of this workflow. Correct the name, write the node's file, or write \`end\` to end the run on ${route}.`;
-        }
-        const other = startedBy.get(node);
-        if (other !== undefined && other !== c.name) {
-          return `${node}: started by routes of two conditions, ${other} and ${c.name}: a node takes the route of one. Start it from one of them, and wait on the other with a node of its own.`;
-        }
-        startedBy.set(node, c.name);
-      }
+      const refused = nodes.map((node) => startedRefusal(c.name, route, node, byName, startedBy)).find((r) => r !== undefined);
+      if (refused !== undefined) return refused;
     }
   }
   for (const s of steps) {

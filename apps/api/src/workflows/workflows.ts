@@ -461,7 +461,8 @@ const checksLine = (checks: NonNullable<StepSpec['checks']>) =>
   );
 
 /**
- * A key whose value is an object, as its line writes it in YAML flow: `routes:`, `route:`, `checkFailurePolicy:` and `checks:`; null for any other.
+ * A key whose value is an object, as its line writes it in YAML flow: `routes:`, `route:`, `checkFailurePolicy:` and `checks:`;
+ * null for any other.
  */
 const objectLine = (step: StepSpec, key: NodeKey) => {
   if (key === 'checks' && step.checks) return checksLine(step.checks);
@@ -473,7 +474,9 @@ const objectLine = (step: StepSpec, key: NodeKey) => {
 
 /** A condition's `routes:` as its line writes it, in YAML flow: each route to its node, its list of nodes, or `end`. */
 const routesLine = (routes: NonNullable<StepSpec['routes']>) => {
-  const rows = Object.entries(routes).map(([route, nodes]) => `${route}: ${nodes.length === 0 ? 'end' : nodes.length === 1 ? nodes[0] : `[${nodes.join(', ')}]`}`);
+  const rows = Object.entries(routes).map(
+    ([route, nodes]) => `${route}: ${nodes.length === 0 ? 'end' : nodes.length === 1 ? nodes[0] : `[${nodes.join(', ')}]`}`,
+  );
   return `{ ${rows.join(', ')} }`;
 };
 

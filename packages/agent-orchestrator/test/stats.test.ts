@@ -173,7 +173,15 @@ function aLanding() {
     'landed',
     [
       { name: 'implement', kind: 'step' as const, after: [], body: 'Do it.', check: 'true', agent: agent('implementer') },
-      { name: 'review', kind: 'step' as const, after: ['implement'], body: 'Review it.', loop: 'implement', rounds: 3, agent: agent('reviewer') },
+      {
+        name: 'review',
+        kind: 'step' as const,
+        after: ['implement'],
+        body: 'Review it.',
+        loop: 'implement',
+        rounds: 3,
+        agent: agent('reviewer'),
+      },
     ],
     {
       implement: { taskId: 'landed-implement', check: { taskId: 'landed-implement-check' } },
@@ -215,7 +223,15 @@ function aTouchedRun() {
   });
   writeRun(
     'touched',
-    [{ name: 'design', kind: 'step' as const, after: [], body: 'Design it.', agent: { ...agent('planner'), skills: ['change-the-board', 'shadcn', 'app:y'] } }],
+    [
+      {
+        name: 'design',
+        kind: 'step' as const,
+        after: [],
+        body: 'Design it.',
+        agent: { ...agent('planner'), skills: ['change-the-board', 'shadcn', 'app:y'] },
+      },
+    ],
     { design: { taskId: 'touched-design-2', tries: [{ taskId: 'touched-design', cause: 'retries' }] } },
     { factory: 'touched', createdAt: `${TOUCHED_DAY}T00:00:00.000Z` },
   );
@@ -333,7 +349,13 @@ function aDeniedRun() {
   writeRun(
     'denied',
     [
-      { name: 'write', kind: 'step' as const, after: [], body: 'Write it.', agent: { ...agent('implementer'), skills: [RULED, 'look', 'unread', 'app:y'] } },
+      {
+        name: 'write',
+        kind: 'step' as const,
+        after: [],
+        body: 'Write it.',
+        agent: { ...agent('implementer'), skills: [RULED, 'look', 'unread', 'app:y'] },
+      },
       { name: 'codex', kind: 'step' as const, after: [], body: 'Do it.', harness: 'codex' },
       { name: 'bg', kind: 'step' as const, after: [], body: 'Do it.', background: true },
       { name: 'quiet', kind: 'step' as const, after: [], body: 'Do it.' },

@@ -89,7 +89,9 @@ export function judgeSection(step: StepSpec, steps: readonly StepSpec[], targets
     ...lines,
     '',
     ...(bodies.length > 0 ? ['## What each workflow says of itself', '', ...bodies] : []),
-    `Give the one you choose as \`${JUDGE_ROUTE}\` in your closeout, one of ${routeWords(step).map((r) => `\`${r}\``).join(', ')}. A closeout without it is unsigned, and nothing after ${step.name} starts. Change nothing: you only choose.`,
+    `Give the one you choose as \`${JUDGE_ROUTE}\` in your closeout, one of ${routeWords(step)
+      .map((r) => `\`${r}\``)
+      .join(', ')}. A closeout without it is unsigned, and nothing after ${step.name} starts. Change nothing: you only choose.`,
     '',
   ].join('\n');
 }

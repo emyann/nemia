@@ -130,7 +130,11 @@ test("a README or a WORKFLOW.md in a workflow folder is not a step, and the page
   assert.equal(workflowDescription(lower), 'A change a person will see.');
   assert.equal(workflowBody(lower), null, 'a page with no body has none');
 
-  assert.equal(workflowDescription(folder({ 'implement.md': '---\nkind: step\nplace: git\n---\nImplement it.\n' })), null, 'no page: no description');
+  assert.equal(
+    workflowDescription(folder({ 'implement.md': '---\nkind: step\nplace: git\n---\nImplement it.\n' })),
+    null,
+    'no page: no description',
+  );
   assert.equal(
     workflowDescription(
       folder({ 'README.md': '# dev\n\nA README is not read.\n', 'implement.md': '---\nkind: step\nplace: git\n---\nImplement it.\n' }),
@@ -140,7 +144,10 @@ test("a README or a WORKFLOW.md in a workflow folder is not a step, and the page
   );
   assert.equal(workflowDescription(path.join(scratch('wf-none-'), 'no-such-folder')), null);
 
-  const frozen = folder({ 'README.md': '# dev\n\nA run began on this folder.\n', 'implement.md': '---\nkind: step\nplace: git\n---\nImplement it.\n' });
+  const frozen = folder({
+    'README.md': '# dev\n\nA run began on this folder.\n',
+    'implement.md': '---\nkind: step\nplace: git\n---\nImplement it.\n',
+  });
   assert.deepEqual(
     loadWorkflows(frozen).map((s) => s.name),
     ['implement'],
@@ -213,7 +220,8 @@ describe('REFUSED: a command node or a named check the run could not file as wri
     [
       'a check with a key a check does not take',
       {
-        'review.md': '---\nkind: step\nafter: implement\nplace: git\nchecks:\n  - { name: wait, run: npm run wait, holds: false }\n---\nReview it.\n',
+        'review.md':
+          '---\nkind: step\nafter: implement\nplace: git\nchecks:\n  - { name: wait, run: npm run wait, holds: false }\n---\nReview it.\n',
       },
       'review:',
     ],
@@ -359,11 +367,7 @@ test('every key a step has is read — none is accepted and then dropped', () =>
   const condition = fm('triage', 'routes: { web: to-build, docs: end }\nroute: judge', 'condition');
   assert.deepEqual([condition.routes, condition.route], [{ web: ['to-build'], docs: [] }, { kind: 'judge' }]);
   const routed = fm('to-build', 'after: triage\nworkflow: build\nbrief: card', 'workflow');
-  assert.deepEqual(
-    [routed.workflow, routed.brief],
-    ['build', 'card'],
-    'a node on a route: src/route/route.test.ts reads them too',
-  );
+  assert.deepEqual([routed.workflow, routed.brief], ['build', 'card'], 'a node on a route: src/route/route.test.ts reads them too');
   const sliced = fm('slice', 'after: triage\nworkflow: build\nforEach: plan.parts', 'workflow');
   assert.equal(sliced.forEach, 'plan.parts', 'a node over a list: test/for-each.test.ts starts it');
   const filedBack = fm('backlog', 'after: triage\ncard: patch\nrelabel: [ready-]', 'card');
@@ -754,7 +758,7 @@ describe('a folder whose step or agent is in the former line form does not load:
       'an agent a step names',
       {
         'team/write.md': '---\nkind: step\nplace: git\nagent: writer\n---\nWrite.\n',
-        'agents/writer.md': '---\nkind: step\nmodel: opus\ndisallowedTools: Bash(echo a: b)\n---\nWrite.\n',
+        'agents/writer.md': '---\nmodel: opus\ndisallowedTools: Bash(echo a: b)\n---\nWrite.\n',
       },
       'agents/writer.md',
       3,
@@ -776,8 +780,8 @@ describe('`nemia start` is told which files of a folder still say a former line,
       {
         'team/write.md': '---\nkind: step\nplace: git\nagent: writer\ndisallow: SendMessage\n---\n',
         'team/review.md': '---\nkind: step\nafter: write\nplace: git\n---\nReview.\n',
-        'agents/writer.md': '---\nkind: step\nallow: Edit(**)\noverridable: fence\n---\nWrite.\n',
-        'agents/unused.md': '---\nkind: step\nallow: Edit(**)\n---\nNobody names me.\n',
+        'agents/writer.md': '---\nallow: Edit(**)\noverridable: fence\n---\nWrite.\n',
+        'agents/unused.md': '---\nallow: Edit(**)\n---\nNobody names me.\n',
       },
       'team',
       (root, dir) => [
@@ -796,7 +800,7 @@ describe('`nemia start` is told which files of a folder still say a former line,
       {
         'team/write.md': '---\nkind: step\nplace: git\nagent: writer\ncheck: "{ npm test; npm run lint: x; }"\n---\nWrite.\n',
         'team/review.md': '---\nkind: step\nafter: write\nplace: git\ncheck: "npm test # all of it"\n---\nReview.\n',
-        'agents/writer.md': '---\nkind: step\nmodel: opus\noverridable: fence\ndisallowedTools: "Bash(git push:*), Bash(echo a: b)"\n---\nWrite.\n',
+        'agents/writer.md': '---\nmodel: opus\noverridable: fence\ndisallowedTools: "Bash(git push:*), Bash(echo a: b)"\n---\nWrite.\n',
       },
       'team',
       (root) => [formerFenceLine(path.join(root, 'agents', 'writer.md'), 'disallowedTools')],
@@ -819,7 +823,7 @@ describe('`nemia start` is told which files of a folder still say a former line,
         'team/review.md': '---\nkind: step\nplace: git\nharness: codex\npermissionMode: read-only\n---\nReview.\n',
         'team/check.md': '---\nkind: step\nafter: review\nplace: git\nagent: checker\npermissionMode: read-only\n---\nCheck.\n',
         'team/implement.md': '---\nkind: step\nafter: check\nplace: git\npermissionMode: dontAsk\n---\nImplement.\n',
-        'agents/checker.md': '---\nkind: step\nharness: codex\noverridable: fence\npermissionMode: read-only\n---\nYou check.\n',
+        'agents/checker.md': '---\nharness: codex\noverridable: fence\npermissionMode: read-only\n---\nYou check.\n',
       },
       'team',
       (root, dir) => [
@@ -840,7 +844,10 @@ describe('`nemia start` is told which files of a folder still say a former line,
     ],
     [
       'workspace: folder',
-      { 'write.md': '---\nkind: step\nworkspace: folder\n---\nWrite.\n', 'review.md': '---\nkind: step\nafter: write\nworkspace: folder\n---\nReview.\n' },
+      {
+        'write.md': '---\nkind: step\nworkspace: folder\n---\nWrite.\n',
+        'review.md': '---\nkind: step\nafter: write\nworkspace: folder\n---\nReview.\n',
+      },
       '',
       (_, dir) => [placeLine(path.join(dir, 'review.md')), placeLine(path.join(dir, 'write.md'))],
     ],
@@ -854,7 +861,7 @@ describe('`nemia start` is told which files of a folder still say a former line,
       assert.deepEqual(formerKeyLines(dir), lines(root, dir));
     });
   test('the files a line is about, and what it names', () => {
-    assert.deepEqual(formerKeysIn('---\nkind: step\nallow: Edit(**)\n# disallow: Bash\ndisallow : SendMessage\n---\nallow: is in the body\n'), [
+    assert.deepEqual(formerKeysIn('---\nallow: Edit(**)\n# disallow: Bash\ndisallow : SendMessage\n---\nallow: is in the body\n'), [
       'allow',
       'disallow',
     ]);
@@ -882,7 +889,9 @@ test('REFUSED: a date, a card, a finding or a measured version in the words a pe
     codexModeLine('w/review.md', 'read-only'),
     codexModeWritten('w/review.md', 'read-only'),
     cardRetired('agents/builder.md', 'card'),
-    said(() => renderStep({ name: 'write', kind: 'step' as const, after: [], body: 'Write.', disallow: ['SendMessage'] } as unknown as StepDraft)),
+    said(() =>
+      renderStep({ name: 'write', kind: 'step' as const, after: [], body: 'Write.', disallow: ['SendMessage'] } as unknown as StepDraft),
+    ),
     said(() => fm('review', 'harness: codex\npermissionMode: read-only\nsandbox: read-only')),
     said(() => fm('write', 'background: true')),
     said(() => parseAgent('builder', '---\nskills: write-a-note\ntools: Read, Write\n---\nx\n')),

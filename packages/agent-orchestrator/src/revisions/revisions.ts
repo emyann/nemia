@@ -92,9 +92,10 @@ export const stepsDrift = (
 export const takenOnFollow: TakenOnFollow = (names, filed, due) => names.filter((n) => due.includes(n) || !filed.includes(n));
 
 /**
- * The steps a run holds once the steps in `taken` have taken the folder's copy: a run takes new content, never a new shape. The steps it
- * froze stay, in its order; a step in `taken` that the folder holds reads the folder's copy but keeps the links it was frozen with
- * (`kind`, `after`, `input`, `routes`, `resume`, `loop`, `forEach`), set or absent as the frozen step has them; every other step is the frozen one.
+ * The steps a run holds once the steps in `taken` have taken the folder's copy: a run takes new content, never a new shape. The
+ * steps it froze stay, in its order; a step in `taken` that the folder holds reads the folder's copy but keeps the links it was
+ * frozen with (`kind`, `after`, `input`, `routes`, `resume`, `loop`, `forEach`), set or absent as the frozen step has them;
+ * every other step is the frozen one.
  * @param frozen The steps the run froze, in its order.
  * @param folder The steps the folder holds now.
  * @param taken The names of the steps that take the folder's copy.

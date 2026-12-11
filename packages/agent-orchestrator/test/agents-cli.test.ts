@@ -135,7 +135,7 @@ describe("nemia agents' handlers: both places read with what each agent can do, 
     'an agent with no skills is carded by the one thing its description says; one with no card says why; the servers an agent loads, and none for one naming none',
     async () => {
       fs.writeFileSync(path.join(theirs, 'plain.md'), '---\ndescription: Does one thing.\n---\nDo it.\n');
-      fs.writeFileSync(path.join(theirs, 'mute.md'), '---\nkind: step\nmodel: opus\n---\nDo it.\n');
+      fs.writeFileSync(path.join(theirs, 'mute.md'), '---\nmodel: opus\n---\nDo it.\n');
       anAgent(theirs, 'scout', 'Looks.', SKILL, 'mcp: playwright, docs\n');
       const read = await handled(AGENTS, { repo }, { e: noEngine(), env: ENV });
       assert.deepEqual(
@@ -286,7 +286,7 @@ describe('REFUSED at shipped defaults: nemia agents card and its custom words, e
   });
   test('a card for an agent whose skill says no description, naming the line to write', async () => {
     const broken = repoAt('broken');
-    anAgent(path.join(broken, 'workflows', 'agents'), 'scribe', 'Writes it down.', '---\nkind: step\nname: read-a-thing\n---\nRead it.\n');
+    anAgent(path.join(broken, 'workflows', 'agents'), 'scribe', 'Writes it down.', '---\nname: read-a-thing\n---\nRead it.\n');
     await refusedBy(
       () => asked('agents', 'card', 'scribe', '--repo', broken),
       'Invalid',
@@ -334,7 +334,7 @@ describe('REFUSED at shipped defaults: nemia agents card and its custom words, e
   });
   test('custom words with a frontmatter block', async () => {
     await refusedBy(
-      () => custom({ name: 'scribe', repo, words: '---\nkind: step\ntools: Bash\n---\nUse Bash.\n' }),
+      () => custom({ name: 'scribe', repo, words: '---\ntools: Bash\n---\nUse Bash.\n' }),
       undefined,
       'opens with a frontmatter block',
       'Custom instructions only add words',

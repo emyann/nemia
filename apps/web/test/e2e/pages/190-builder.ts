@@ -307,7 +307,7 @@ export default {
       fs.writeFileSync(path.join(crewDir, 'WORKFLOW.md'), '---\ndescription: A crew that builds.\n---\n');
       fs.writeFileSync(
         path.join(crewDir, 'build.md'),
-        `---\nplace: git\nagent: ${agent}\ncheck: npm test\ndisallowedTools: Bash(rm:*)\n---\nMind the cache.\n`,
+        `---\nkind: step\nplace: git\nagent: ${agent}\ncheck: npm test\ndisallowedTools: Bash(rm:*)\n---\nMind the cache.\n`,
       );
       const { problems } = watch(crewed);
       await open(crewed, crew);
@@ -436,7 +436,7 @@ export default {
         JSON.stringify(filesIn(made)) !==
         JSON.stringify([
           ['WORKFLOW.md', `---\ndescription: ${DESCRIBED}\n---\n`],
-          ['plan.md', `---\nplace: git\n---\n${plan}\n`],
+          ['plan.md', `---\nkind: step\nplace: git\n---\n${plan}\n`],
         ])
       )
         throw new Refused(`the new folder is its first step — ${made} holds ${JSON.stringify(filesIn(made))}`);
@@ -518,9 +518,12 @@ export default {
         );
       const files = [
         ['WORKFLOW.md', `---\ndescription: ${DESCRIBED}\n---\n`],
-        ['implement.md', `---\nafter: plan\nplace: git\neffort: high\ncheck: npm test\noutput: implement.schema.json\n---\n${implement}\n`],
+        [
+          'implement.md',
+          `---\nkind: step\nafter: plan\nplace: git\neffort: high\ncheck: npm test\noutput: implement.schema.json\n---\n${implement}\n`,
+        ],
         ['implement.schema.json', `${PASTED}\n`],
-        ['plan.md', `---\nplace: git\n---\n${plan}\n`],
+        ['plan.md', `---\nkind: step\nplace: git\n---\n${plan}\n`],
       ];
       if (JSON.stringify(filesIn(made)) !== JSON.stringify(files))
         throw new Refused(`the folder's files are the steps as built — ${made} holds ${JSON.stringify(filesIn(made))}`);

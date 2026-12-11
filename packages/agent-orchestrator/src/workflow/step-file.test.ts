@@ -353,7 +353,11 @@ describe('each key a step has: read as written, and refused blank, twice or with
       run: () => parseWorkflow('write', '---\nkind: step\ncheck: npm test\n---\nDo it.\n'),
       naming: ['write: ', 'says no `place:`', 'Write `place: git`', '`place: folder`'],
     },
-    { row: 'REFUSED: place: none, a bare body', run: () => parseWorkflow('write', '---\nkind: step\n---\nDo it.\n'), naming: ['write: ', 'says no `place:`'] },
+    {
+      row: 'REFUSED: place: none, a bare body',
+      run: () => parseWorkflow('write', '---\nkind: step\n---\nDo it.\n'),
+      naming: ['write: ', 'says no `place:`'],
+    },
     {
       row: 'REFUSED: place: none, which an agent cannot give',
       run: () =>
@@ -730,7 +734,8 @@ describe('the former names a file may still say: read under the names they have 
     },
     {
       row: 'REFUSED: renderStep handed disallow',
-      run: () => renderStep({ name: 'write', kind: 'step' as const, after: [], body: 'Write.', disallow: ['SendMessage'] } as unknown as StepDraft),
+      run: () =>
+        renderStep({ name: 'write', kind: 'step' as const, after: [], body: 'Write.', disallow: ['SendMessage'] } as unknown as StepDraft),
       naming: ['write: ', '`disallow`', 'former name', 'Send `disallowedTools`', 'reload it'],
     },
     {
@@ -793,7 +798,14 @@ describe('the former names a file may still say: read under the names they have 
       run: () => {
         const now = fm('write', 'disallowedTools: SendMessage\nallowedTools: Edit(**)');
         assert.equal(asNamed(now), now, 'nothing to rename, nothing copied');
-        const frozen = { name: 'write', kind: 'step' as const, after: [], body: 'Write.', disallow: ['SendMessage'], allow: ['Edit(**)'] } as unknown as StepSpec;
+        const frozen = {
+          name: 'write',
+          kind: 'step' as const,
+          after: [],
+          body: 'Write.',
+          disallow: ['SendMessage'],
+          allow: ['Edit(**)'],
+        } as unknown as StepSpec;
         assert.deepEqual(asNamed(frozen), {
           name: 'write',
           kind: 'step' as const,
@@ -820,8 +832,19 @@ describe('the former names a file may still say: read under the names they have 
           disallowedTools: ['SendMessage'],
           agent: { name: 'writer', keys: ['allowedTools'], body: '', given: { disallowedTools: 'SendMessage' } },
         });
-        const both = { name: 'write', kind: 'step' as const, after: [], body: 'Write.', allow: ['Read'], allowedTools: ['Edit(**)'] } as unknown as StepSpec;
-        assert.deepEqual(asNamed(both), { name: 'write', kind: 'step' as const, after: [], body: 'Write.', allowedTools: ['Edit(**)'] }, "the new name's value");
+        const both = {
+          name: 'write',
+          kind: 'step' as const,
+          after: [],
+          body: 'Write.',
+          allow: ['Read'],
+          allowedTools: ['Edit(**)'],
+        } as unknown as StepSpec;
+        assert.deepEqual(
+          asNamed(both),
+          { name: 'write', kind: 'step' as const, after: [], body: 'Write.', allowedTools: ['Edit(**)'] },
+          "the new name's value",
+        );
       },
     },
     ...['yolo', ...CLAUDE_PERMISSION_MODES.filter((m) => m !== 'bypassPermissions'), ...CODEX_SANDBOXES].flatMap((mode) =>
@@ -1067,10 +1090,21 @@ describe('`renderStep`: the parser run backwards, in one canonical form, and ref
       row: "a sandbox read from the former line, under Codex's name",
       run: () =>
         assert.equal(
-          renderStep(parseWorkflow('review', '---\nkind: step\nplace: git\nharness: codex\npermissionMode: bypassPermissions\n---\nReview it.\n')),
-          ['---', 'kind: step', 'place: git', 'harness: codex', 'codex:', '  fence:', '    sandbox: danger-full-access', '---', 'Review it.', ''].join(
-            '\n',
+          renderStep(
+            parseWorkflow('review', '---\nkind: step\nplace: git\nharness: codex\npermissionMode: bypassPermissions\n---\nReview it.\n'),
           ),
+          [
+            '---',
+            'kind: step',
+            'place: git',
+            'harness: codex',
+            'codex:',
+            '  fence:',
+            '    sandbox: danger-full-access',
+            '---',
+            'Review it.',
+            '',
+          ].join('\n'),
         ),
     },
     {
@@ -1078,7 +1112,18 @@ describe('`renderStep`: the parser run backwards, in one canonical form, and ref
       run: () =>
         assert.equal(
           roundTrip('review', '---\nkind: step\nplace: git\ndenials: fail\nallowedTools: Edit(**)\n---\nDo the work.\n'),
-          ['---', 'kind: step', 'place: git', 'claude:', '  fence:', '    allowedTools: Edit(**)', 'denials: fail', '---', 'Do the work.', ''].join('\n'),
+          [
+            '---',
+            'kind: step',
+            'place: git',
+            'claude:',
+            '  fence:',
+            '    allowedTools: Edit(**)',
+            'denials: fail',
+            '---',
+            'Do the work.',
+            '',
+          ].join('\n'),
         ),
     },
     {
@@ -1168,7 +1213,10 @@ describe('`renderStep`: the parser run backwards, in one canonical form, and ref
         const check =
           '{ if [ -n "${WF_BASE_REF:-}" ]; then git diff --quiet "$WF_BASE_REF" -- docs/ || echo "docs: changed"; fi; } && npm test # the suite of what changed';
         const text = renderStep(
-          parseWorkflow('implement', renderStep({ name: 'implement', kind: 'step' as const, after: [], place: 'git', check, body: 'Do it.' })),
+          parseWorkflow(
+            'implement',
+            renderStep({ name: 'implement', kind: 'step' as const, after: [], place: 'git', check, body: 'Do it.' }),
+          ),
         );
         assert.ok(text.startsWith(`---\nkind: step\nplace: git\ncheck: |-\n  ${check}\n---\n`), text);
         assert.equal(parseWorkflow('implement', text).check, check);
@@ -1200,11 +1248,15 @@ describe('`renderStep`: the parser run backwards, in one canonical form, and ref
           ['implementer', parseAgent('implementer', '---\ndisallowedTools: Bash(git push), Bash(git push:*)\n---\nWork.\n')],
         ]);
         const parsed = (text: string) => parseWorkflow('implement', text, undefined, agents);
-        const own = parsed('---\nkind: step\nagent: implementer\nplace: git\ndisallowedTools: Bash(npm run build), Bash(git push)\n---\nDo it.\n');
+        const own = parsed(
+          '---\nkind: step\nagent: implementer\nplace: git\ndisallowedTools: Bash(npm run build), Bash(git push)\n---\nDo it.\n',
+        );
         assert.match(renderStep(own), /^claude:\n {2}fence:\n {4}disallowedTools: Bash\(npm run build\)$/m);
         assert.doesNotMatch(renderStep(own), /^disallowedTools:/m);
         assert.deepEqual(parsed(renderStep(own)).disallowedTools, own.disallowedTools);
-        const repeated = parsed('---\nkind: step\nagent: implementer\nplace: git\ndisallowedTools: Bash(git push:*), Bash(git push)\n---\nDo it.\n');
+        const repeated = parsed(
+          '---\nkind: step\nagent: implementer\nplace: git\ndisallowedTools: Bash(git push:*), Bash(git push)\n---\nDo it.\n',
+        );
         assert.doesNotMatch(renderStep(repeated), /disallowedTools/, 'a line that only repeats its agent is no line');
         assert.deepEqual(parsed(renderStep(repeated)).disallowedTools, ['Bash(git push)', 'Bash(git push:*)']);
       },
@@ -1218,16 +1270,26 @@ describe('`renderStep`: the parser run backwards, in one canonical form, and ref
       ] as const
     ).map(([key, more, ...named]) => ({
       row: `REFUSED: a key no step has, in the parser's words — ${key}`,
-      run: () => renderStep({ name: 'review', kind: 'step' as const, after: ['implement'], place: 'git', body: 'Review it.', ...more } as unknown as StepDraft),
+      run: () =>
+        renderStep({
+          name: 'review',
+          kind: 'step' as const,
+          after: ['implement'],
+          place: 'git',
+          body: 'Review it.',
+          ...more,
+        } as unknown as StepDraft),
       naming: ['review: ', ...named],
     })),
     {
       row: 'a key set to nothing is not set',
-      run: () => renderStep({ name: 'review', kind: 'step' as const, after: [], body: 'x', colour: undefined, shade: null } as unknown as StepDraft),
+      run: () =>
+        renderStep({ name: 'review', kind: 'step' as const, after: [], body: 'x', colour: undefined, shade: null } as unknown as StepDraft),
     },
     {
       row: 'REFUSED: a key sent as an object',
-      run: () => renderStep({ name: 'review', kind: 'step' as const, after: [], body: 'x', model: { name: 'opus' } } as unknown as StepDraft),
+      run: () =>
+        renderStep({ name: 'review', kind: 'step' as const, after: [], body: 'x', model: { name: 'opus' } } as unknown as StepDraft),
       naming: ['review: ', '`model` is {"name":"opus"}', '`[object Object]`'],
     },
     {
@@ -1283,7 +1345,10 @@ describe("the frontmatter's syntax: closed, `key: value` a line, comments and bl
     {
       row: 'a file saved on Windows, with a byte order mark, keeps its keys',
       run: () => {
-        const crlf = parseWorkflow('review', '﻿---\r\nkind: step\r\nplace: git\r\nharness: codex\r\nafter: implement\r\n---\r\nReview it.\r\n');
+        const crlf = parseWorkflow(
+          'review',
+          '﻿---\r\nkind: step\r\nplace: git\r\nharness: codex\r\nafter: implement\r\n---\r\nReview it.\r\n',
+        );
         assert.deepEqual([crlf.harness, crlf.after], ['codex', ['implement']]);
       },
     },

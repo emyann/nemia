@@ -708,7 +708,9 @@ test("`wf --help` says which feed is whose: nemia watch, whose words are the cli
 
 describe('feedWords says each run and step in the word nemia get runs prints, with its prune, its wait on a person and its slot', () => {
   test('feedWords says the run with its prune, what waits on a person as a note, and a slot wait without its count', () => {
-    const steps = [{ name: 'plan', kind: 'step' as const, after: [], brief: 'plan it' }] as unknown as Parameters<typeof listing>[0]['steps'];
+    const steps = [{ name: 'plan', kind: 'step' as const, after: [], brief: 'plan it' }] as unknown as Parameters<
+      typeof listing
+    >[0]['steps'];
     const run = {
       id: 'r-1',
       brief: 'b',
@@ -885,7 +887,9 @@ describe('feedWords says each run and step in the word nemia get runs prints, wi
     assert.deepEqual(runCodes('awaiting approval', null, [step('AwaitingApproval')]).reason, 'AwaitingApproval');
   });
   test("the feed's word for a step waiting on a person is the word `nemia get runs` prints, with what its harness waits for", () => {
-    const steps = [{ name: 'plan', kind: 'step' as const, after: [], brief: 'plan it' }] as unknown as Parameters<typeof listing>[0]['steps'];
+    const steps = [{ name: 'plan', kind: 'step' as const, after: [], brief: 'plan it' }] as unknown as Parameters<
+      typeof listing
+    >[0]['steps'];
     const run = {
       id: 'r-1',
       brief: 'b',

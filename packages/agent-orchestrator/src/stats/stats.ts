@@ -426,7 +426,13 @@ function skippedNode(r: RunRead, step: StepSpec): boolean {
   };
   const condition = conditionOf(step, r.steps);
   const said = condition ? answeredRoute(condition, r.run, r.closeoutOf, wordOf, r.steps) : undefined;
-  return nodeFate(condition ? routesTo(condition, step.name) : undefined, said?.kind === 'route' ? said.route : undefined, step.after.map(wordOf)) === 'skipped';
+  return (
+    nodeFate(
+      condition ? routesTo(condition, step.name) : undefined,
+      said?.kind === 'route' ? said.route : undefined,
+      step.after.map(wordOf),
+    ) === 'skipped'
+  );
 }
 
 /**

@@ -20,7 +20,8 @@ const design = parseWorkflow('design', '---\nkind: step\nplace: git\noutput: des
   }),
 );
 
-const node = (verb: string) => parseWorkflow('act', `---\nkind: card\nplace: git\nafter: design\ncard: ${verb}\nforEach: design.cards\n---\nact\n`);
+const node = (verb: string) =>
+  parseWorkflow('act', `---\nkind: card\nplace: git\nafter: design\ncard: ${verb}\nforEach: design.cards\n---\nact\n`);
 
 const card = (name: string, over: object = {}) => ({ name, resourceVersion: null, body: 'Do it.', labels: [] as string[], ...over });
 

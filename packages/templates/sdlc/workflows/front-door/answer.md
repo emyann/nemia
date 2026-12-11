@@ -4,7 +4,7 @@ place: git
 claude:
   fence:
     tools: Read, Grep, Glob, WebFetch, WebSearch, Skill
-memoryRequest: ${{ parameters.lightMemoryRequest }}
+memoryRequest: ${{ settings.lightMemoryRequest }}
 output: answer.schema.json
 when: answer
 ---

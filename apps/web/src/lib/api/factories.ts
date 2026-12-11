@@ -34,13 +34,13 @@ export type {
 } from 'objects';
 
 /**
- * The template a factory is made from: where it is, the version wanted and the parameters given; the version its tree was last applied
+ * The template a factory is made from: where it is, the version wanted and the settings its factory holds; the version its tree was last applied
  * at, null before the daemon renders it; and the conditions the daemon wrote, none before then.
  */
 export type FactoryTemplate = {
   source: string;
   version: string;
-  params: Readonly<Record<string, string | number | boolean>>;
+  settings: Readonly<Record<string, string | number | boolean>>;
   applied: string | null;
   conditions: readonly FactoryCondition[];
 };
@@ -169,7 +169,7 @@ export const factoryViewOf = (factory: FactoryObject, commands: FactoryCommands)
       trigger: commands.trigger,
       home: commands.home ?? null,
     },
-    template: spec.template ? { ...spec.template, applied: status.applied ?? null, conditions: status.conditions } : null,
+    template: spec.template ? { ...spec.template, settings: spec.settings ?? {}, applied: status.applied ?? null, conditions: status.conditions } : null,
     untrusted: status.untrusted.map((u) => ({ place: u.place, harness: u.harness, withheld: u.withheld, never: u.never ?? null })),
     costLines: { ...spec.costLines },
     workflowRepos: { ...spec.workflowRepos },

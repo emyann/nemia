@@ -93,6 +93,6 @@ describe("a takeover's plan, row by row", () => {
 
 test('the factory taken over keeps its harness settings whole, each value as it was', () => {
   const harnessSettings = { claude: { attribution: { commit: '', pr: '' }, language: 'french' } };
-  const kept = adopted({ ...made, harnessSettings }, { workflows: ['a'], hires: {} }, { source: 't', version: '1.0.0', params: {} }, '/t');
+  const kept = adopted({ ...made, harnessSettings }, { workflows: ['a'], hires: {} }, { source: 't', version: '1.0.0' }, '/t', {});
   assert.deepEqual(kept.harnessSettings, { claude: { attribution: { commit: '', pr: '' }, language: 'french' } });
 });

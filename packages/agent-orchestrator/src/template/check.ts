@@ -214,7 +214,7 @@ function hireRefusals(held: Held) {
 
 /**
  * What a card trigger of the manifest names that the folder lacks: a target that is no workflow of workflows/, and a selector written
- * whole that does not read. One a parameter writes is read once rendered, where an empty one makes no trigger.
+ * whole that does not read. One a setting writes is read once rendered, where an empty one makes no trigger.
  */
 function triggerRefusals(held: Held) {
   const triggers = isMap(held.manifest.triggers) ? held.manifest.triggers : {};
@@ -237,7 +237,7 @@ function triggerRefusals(held: Held) {
 }
 
 /**
- * The manifest's `labelValues` written whole whose words are no `key=value` labels (`labelValuesOf`). One a parameter writes is read once
+ * The manifest's `labelValues` written whole whose words are no `key=value` labels (`labelValuesOf`). One a setting writes is read once
  * rendered.
  */
 function labelValuesRefusals(held: Held) {
@@ -248,7 +248,7 @@ function labelValuesRefusals(held: Held) {
 }
 
 /**
- * The manifest's `requiredLabels` written whole whose words are no key a person's label can take (`requiredLabelsOf`). One a parameter
+ * The manifest's `requiredLabels` written whole whose words are no key a person's label can take (`requiredLabelsOf`). One a setting
  * writes is read once rendered.
  */
 function requiredLabelsRefusals(held: Held) {
@@ -325,7 +325,7 @@ function accessRefusals(folder: ReadFolder) {
 }
 
 /**
- * The manifest's `firstWorkflow` written whole that names no workflow of workflows/. One a parameter writes is read once rendered.
+ * The manifest's `firstWorkflow` written whole that names no workflow of workflows/. One a setting writes is read once rendered.
  */
 function firstWorkflowRefusals(held: Held) {
   const written = held.manifest.firstWorkflow;

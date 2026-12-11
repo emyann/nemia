@@ -10,7 +10,8 @@ import { OUT, storeStatus, dropStoredFactory, store, storeFactory } from '../wor
 /** The factory the page files, made from a template, and takes back at its end. */
 const SHAPED = 'shaped';
 /** The template it is made from, as `nemia factory add --template` writes it into its file. */
-const TEMPLATE = { source: '/drafts/team', version: '0.1.0', params: { reviewers: 2, gated: true, branch: 'main' } };
+const TEMPLATE = { source: '/drafts/team', version: '0.1.0' };
+const SETTINGS = { reviewers: 2, gated: true, branch: 'main' };
 /** ConflictsPending as the daemon writes it while no upgrade is under way (`NO_CONFLICTS`). */
 const NO_UPGRADE = {
   type: 'ConflictsPending',
@@ -38,7 +39,7 @@ const DRIFTED = {
 const statusOf = (applied: typeof RENDERED) => ({
   version: TEMPLATE.version,
   digest: 'sha256:e2e',
-  params: TEMPLATE.params,
+  params: SETTINGS,
   conditions: [applied, NO_UPGRADE],
 });
 
@@ -72,7 +73,7 @@ export default {
     const card = page.locator(`[data-template="${TEMPLATE.source}"]`);
     const writeStatus = (applied: typeof RENDERED) => storeStatus(SHAPED, statusOf(applied));
     try {
-      storeFactory(file, `${JSON.stringify({ volumes: worked([path.join(store!, 'checkout')]), template: TEMPLATE }, null, 2)}\n`);
+      storeFactory(file, `${JSON.stringify({ volumes: worked([path.join(store!, 'checkout')]), template: TEMPLATE, settings: SETTINGS }, null, 2)}\n`);
       await factoryAt(page, SHAPED, '/runs');
       await expectCount(page.locator('[data-template], [data-factory-template]'), 0, "the factory's Runs draw no template");
       await pictured(page, 'runs');

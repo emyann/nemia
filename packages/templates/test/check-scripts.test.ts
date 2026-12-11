@@ -109,7 +109,7 @@ function defaultsOf(root: string) {
   return Object.fromEntries(Object.entries(manifest?.spec?.parameters ?? {}).map(([name, p]) => [name, String(p.default ?? '')]));
 }
 
-/** `check` with each `${{ parameters.<name> }}` written as its default, so a script a default names is read as the check's. */
+/** `check` with each `${{ settings.<name> }}` written as its default, so a script a default names is read as the check's. */
 const withDefaults = (check: string, defaults: Record<string, string>) =>
   check.replace(/\$\{\{\s*parameters\.(\w+)\s*\}\}/g, (_, name: string) => defaults[name] ?? '');
 

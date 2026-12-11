@@ -1,5 +1,10 @@
 ---
 description: "Route a raw card to the workflow it needs: intake, build, quick, an answer, or back to the backlog."
+settings:
+  lightMemoryRequest:
+    type: string
+    description: "The memory the sessions of the steps that run no test, build or typecheck ask of the machine, a Kubernetes quantity such as 1Gi. Empty asks the daemon's default."
+    default: 1Gi
 ---
 **Takes:** a card in the sprint and ready to work that names no workflow, queued by the factory's front-door trigger.
 

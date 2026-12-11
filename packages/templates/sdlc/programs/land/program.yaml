@@ -4,5 +4,5 @@ metadata:
   name: land
   description: Lands the factory's runs, with no session. Where the base branch has a merge queue, it adds each run's green pull request to it and reports its place there; only runs that change a path the factory derives take the landing's one slot and are brought up to the base first. Where it has none, it lands runs one at a time, giving each waiting run its turn, bringing its pull request up to the base, and merging the pull request once CI is green. With no remote, it merges the result in the repository's own checkout after the local check. It writes the conditions `turn` and `landed` that the land steps wait on.
 spec:
-  run: node "$WF_CARRIED_FILES/land.ts" --github ${{ parameters.github }} --check "${{ parameters.ciCheck }}" --refresh "${{ parameters.landingRefresh }}" --derives "${{ parameters.landingDerives }}" --install "${{ parameters.landingInstall }}" --local-check '${{ parameters.localCheck }}'
+  run: node "$WF_CARRIED_FILES/land.ts" --github ${{ settings.github }} --check "${{ settings.ciCheck }}" --refresh "${{ settings.landingRefresh }}" --derives "${{ settings.landingDerives }}" --install "${{ settings.landingInstall }}" --local-check '${{ settings.localCheck }}'
   writes: [turn, landed]

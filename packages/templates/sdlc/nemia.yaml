@@ -4,10 +4,10 @@ metadata:
   name: sdlc
   description: "For building software on a repository, each change reviewed before it lands. Five workflows: front-door routes a raw card in the sprint and ready to work (sdlc's own labels, sdlc/stage=sprint and sdlc/state=ready-to-work) to the workflow it needs, intake turns an idea into an intent with the person, build takes an intent through a written spec, the code and its review to the base branch, quick builds a change its card settles with no spec, and janitor reads how the work went and proposes corrections. Five agents fill their steps: a product engineer, an architect, a lead engineer, a code reviewer and a janitor. A person decides at intake's end and on build's spec, and the front door asks only where it cannot tell; build and quick each land once their review passes, by the factory's landing program and with no session. To approve before a landing, gate the review: start the run with --gate review."
 spec:
-  version: 10.5.0
+  version: 11.0.0
   rules:
     path: RULES.md
-  parameters:
+  settings:
     github:
       type: boolean
       description: "How the factory judges and lands its work. false (the default): with no remote, the implement step's check runs localCheck on each round's tree, and the landing merges the run's result in the repository's own checkout, judged by localCheck on the merged tree. true: the implement step pushes its branch and opens a pull request through the factory's github MCP server, which the factory adds and signs in (the github-server need), and the review step reads it through the same server; its check runs roundCheck, the factory's ci-watch program writes the CI context ciCheck names as a condition the step waits on, and the landing merges that pull request on GitHub; set it with --set github=true. It follows the factory's first writable volume: true where that volume is cloned from github.com, false where it is a folder of the machine or another host's clone; a later volume leaves it as it is. Where neither the pull request's head nor the base branch declares a CI workflow in .github/workflows, the implement step's local check runs localCheck and the program writes the condition True, and the landing merges with no context."
@@ -37,26 +37,6 @@ spec:
       type: string
       description: "A command of the factory's own that installs the repository's dependencies as the merged tree names them, which the landing program and the ci-watch program run where it refreshes a branch that lacks the base: from the worktree's root, with the merge of the base in progress, after the merge and before landingRefresh, on every refresh, the two sharing one time bound. Without it the refresh runs on what the worktree had installed, the branch's dependencies, or none at all in a scratch worktree where no worktree has the branch checked out. It changes no tracked file, and exits non-zero naming the fix where it cannot: a failed install is refused and the merge taken back, nothing pushed. Read only where github is true and landingRefresh is set. It is written inside a double-quoted shell word, so it holds no quote, no $ and no backtick. Empty (the default) installs nothing."
       default: ""
-    lightMemoryRequest:
-      type: string
-      description: "The memory the sessions of the steps that run no test, build or typecheck ask of the machine, a Kubernetes quantity such as 1Gi, by which the daemon admits them: front-door's door and answer, intake's intake, janitor's argus. Each session keeps its limit, the daemon's default. Read the peaks they reached (nemia stats, and a run's step page) before you set it. Empty asks the daemon's default request."
-      default: 1Gi
-    roundCheck:
-      type: string
-      description: "The command the implement step's check runs on each round's tree before CI judges, from the workspace's root: the quick refusal before CI judges. Read only where github is true; where it is false, localCheck judges."
-      default: npm run --if-present lint && npm run --if-present typecheck
-    implementCheck:
-      type: string
-      description: "A command of the factory's own that the implement step's check of build and of quick runs on each round's tree, from the workspace's root, either way: after sdlc's own scripts and before anything is pushed or the local check runs, so a non-zero exit refuses the round with nothing pushed. A script of the factory's own is written as node \"$WF_CARRIED_FILES/<script>.ts\", a file the factory keeps once in its carried folder. sh runs it inside { ...; }, so it is a whole command, its quotes and braces balanced. true, the default, checks nothing."
-      default: "true"
-    approveCommand:
-      type: string
-      description: "A command of the factory's own that the approve-candidates step of build and quick runs after review has passed and before the landing, from the workspace's root, with each candidate review approved (a path from the root, single-quoted) after it, and also where review approved none. A candidate is a file an implement step drew beside a file the repository's own checks compare against (a picture, a snapshot), which it may not write over; the command moves each approved candidate over the file it replaces, and refuses, exit non-zero naming the fix, where a candidate was left unnamed or a name is no candidate. The step commits what it changed and, where github is true, pushes the branch so CI judges the result. It is written inside a double-quoted shell word, so it holds no double quote, no $ and no backtick. true, the default, approves nothing and changes nothing."
-      default: "true"
-    pullRequestLabels:
-      type: string
-      description: "The labels the implement step gives the run's pull request as it opens it, and its check again each round, from the run's own labels: rules apart by spaces, each <key>=<value>:<label>, so kind=bug:bug kind=chore:maintenance labels a run whose kind is bug with bug and one whose kind is chore with maintenance. The labels the rules give the run are added and any other a rule could give is removed; a label no rule gives is left alone, and each label a rule gives must exist in the repository. It is written inside a double-quoted shell word, so it holds no quote, no $ and no backtick. Empty (the default) labels nothing. Read by the pull request only where github is true; the janitor's check reads it either way, holding each card it proposes to labels at least one rule reads where there are rules."
-      default: ""
     labelValues:
       type: string
       description: "The values filing takes for each label key the factory names, as key=value words apart by spaces, so work=feature work=fix takes work=feature and work=fix and refuses any other work=, while a key it names not is free. A card filed, applied or labelled, a run labelled and a start's own labels that give such a key another value are refused at that moment, nothing written. List here the values pullRequestLabels reads, so a card is refused when it is filed rather than when its run reaches the pull request. Empty (the default) refuses nothing."
@@ -81,28 +61,16 @@ spec:
       type: string
       description: The areas a card's title and its area= label name, in the words RULES.md writes them in.
       default: the top-level folders of the repository
-    skillSignRuns:
-      type: string
-      description: "How many runs a sign must come back in before the janitor suggests a new skill on it: a refused call, a review finding's rule, or a topic a session worked out. One run can be an accident. Read by the janitor's check, which refuses a new-skill card whose signs none came back in that many runs of its skill window."
-      default: "3"
-    skillWindowDays:
-      type: string
-      description: "How many days, ending on the janitor's period's last day, its skill cards read: a skill is suggested for retiring only where no step loaded it in these days, and a new skill only on signs seen in them. Read by the janitor's check, which refuses a closeout whose skill window is not this long."
-      default: "30"
-    keptSkills:
-      type: string
-      description: "The skills a person chose to keep, apart by spaces, by their bare names: the janitor's check refuses a retire-skill card for any of them. Each retire card says how to add one: nemia factory upgrade <factory> --to <version> --set \"keptSkills=<the names, old and new>\". Empty (the default) keeps none."
-      default: ""
     storeRoot:
       type: string
       description: "The Nemia store whose factories, workflows and inbox every agent's fence refuses to edit, written as Claude Code reads a path in a permission rule: ~/ for one under your home, and two slashes for any other absolute path (//srv/nemia), since one slash reads from the settings' folder and the deny would match nothing."
       default: ~/.agent-workflows
-  labelValues: "${{ parameters.labelValues }}"
-  requiredLabels: "${{ parameters.requiredLabels }}"
+  labelValues: "${{ settings.labelValues }}"
+  requiredLabels: "${{ settings.requiredLabels }}"
   radius:
-    agentFacing: "${{ parameters.radiusAgentFacing }}"
-    checkAffecting: "${{ parameters.radiusCheckAffecting }}"
-    lessons: "${{ parameters.radiusLessons }}"
+    agentFacing: "${{ settings.radiusAgentFacing }}"
+    checkAffecting: "${{ settings.radiusCheckAffecting }}"
+    lessons: "${{ settings.radiusLessons }}"
   firstWorkflow: quick
   triggers:
     front-door:

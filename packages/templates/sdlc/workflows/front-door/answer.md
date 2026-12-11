@@ -4,7 +4,7 @@ place: git
 claude:
   fence:
     tools: Read, Grep, Glob, WebFetch, WebSearch, Skill
-memoryRequest: ${{ parameters.lightMemoryRequest }}
+memoryRequest: ${{ settings.lightMemoryRequest }}
 output: answer.schema.json
 ---
 The card asks a question that needs no change to the repository. Answer it whole, in `answer`, each fact with where you read it — a

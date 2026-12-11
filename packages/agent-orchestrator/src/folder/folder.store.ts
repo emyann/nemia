@@ -28,6 +28,7 @@ import {
 import {
   agentsDir,
   agentsFolderRefusal,
+  pageFilled,
   parseFolder,
   stepFiles,
   workflowPageComposed,
@@ -315,11 +316,19 @@ export function workflowPageRefused(dir: string) {
  * (`error`, naming the file and what to mend), none then. None for a folder with no page, one with no frontmatter, and one whose
  * frontmatter names no needs. Never throws: a run whose needs cannot be read waits on none of them, and the readiness read says why.
  * @param dir The workflow's folder.
+ * @param settings The values of the factory's settings, which the page's `needs:` are written with (a default where it holds none).
  */
-export function workflowNeedsRead(dir: string) {
+export function workflowNeedsRead(dir: string, settings?: Readonly<Record<string, string | number | boolean>>) {
   const text = workflowPageText(dir);
   if (text === null) return { needs: [] };
-  const { needs, why } = needsDeclaredIn(text);
+  let filled: string;
+  try {
+    filled = pageFilled(text, settings);
+  } catch (err) {
+    if (!(err instanceof WorkflowError)) throw err;
+    return { needs: [], error: err.message };
+  }
+  const { needs, why } = needsDeclaredIn(filled);
   if (why === undefined) return { needs };
   return {
     needs: [],

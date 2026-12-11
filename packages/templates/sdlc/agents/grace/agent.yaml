@@ -35,6 +35,6 @@ spec:
         - mcp__github__sub_issue_write
         - mcp__github__assign_copilot_to_issue
         - mcp__github__request_copilot_review
-        - Edit(${{ parameters.storeRoot }}/factories/**)
-        - Edit(${{ parameters.storeRoot }}/workflows/**)
-        - Edit(${{ parameters.storeRoot }}/inbox/**)
+        - Edit(${{ settings.storeRoot }}/factories/**)
+        - Edit(${{ settings.storeRoot }}/workflows/**)
+        - Edit(${{ settings.storeRoot }}/inbox/**)

@@ -33,7 +33,7 @@ test("a factory's permissions list every rule with its origin and each step's re
   addFactory({
     name: 'permitted',
     volumes: [`${a}:rw`, `${c}:rw`, `${b}:ro`],
-    template: { source: '/t/team', version: '0.1.0', params: {} },
+    template: { source: '/t/team', version: '0.1.0' },
   });
   const tree = path.join(root, 'factories', 'permitted', 'tree');
   write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['deliver'], hires: {} }));

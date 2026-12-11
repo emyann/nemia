@@ -1,6 +1,6 @@
 /**
  * A template's round trip, told as one person's story on the stage (`story.ts`) over a scratch store: the tests' team exported into a
- * folder that passes its check, a parameter added, `nemia template lint` saying it passes with its digest, `pack` and `unpack` giving
+ * folder that passes its check, a setting declared, `nemia template lint` saying it passes with its digest, `pack` and `unpack` giving
  * the folder back byte for byte with its modes under one digest, `nemia factory add --template` of the archive with `--set` filing only the
  * factory's file and trusting its repository, the controller rendering the base read-only and seeding the tree once, a bare workflow
  * name started and a due schedule both running the tree's workflow as the person changed it, and a new version packed onto the same
@@ -166,16 +166,18 @@ describe("a template's round trip: the team exported, checked, packed, unpacked,
       fs.readFileSync(path.join(repo, 'workflows/agents/review.schema.json'), 'utf8'),
     );
   });
-  s.test('a parameter given its place, nemia template lint says the folder passes, with the digest of its content', async (t) => {
+  s.test('a setting given its place, nemia template lint says the folder passes, with the digest of its content', async (t) => {
     edit(dir, 'nemia.yaml', (spec) => {
-      spec.parameters = {
+      spec.settings = {
         budget: { type: 'number', description: 'dollars for a review' },
         model: { type: 'string', description: 'the reviewer model', default: 'opus' },
       };
     });
-    setKey(dir, 'workflows/dev/review.md', 'budget', '${{ parameters.budget }}');
+    setKey(dir, 'workflows/dev/WORKFLOW.md', 'settings', '{ budget: { type: number, description: dollars for a review } }');
+    setKey(dir, 'workflows/dev/review.md', 'check', 'go ${{ settings.budget }}');
+    setKey(dir, 'workflows/dev/review.md', 'budget', '7');
     edit(dir, 'agents/reviewer/agent.yaml', (spec) => {
-      spec.claude.model = { param: 'model' };
+      spec.claude.model = '${{ settings.model }}';
     });
     const printed = await printedBy(t, 'template', 'lint', dir);
     assert.deepEqual(printed, [`${dir} passes`, `digest of the content: ${readTemplate(dir).digest}`]);
@@ -212,7 +214,8 @@ describe("a template's round trip: the team exported, checked, packed, unpacked,
     );
     assert.deepEqual(JSON.parse(factoryText(ROOT, 'trip') ?? '{}'), {
       volumes: [{ path: repo, readOnly: false, name: volumeBase(repo) }],
-      template: { source: archive, version: '0.1.0', params: { budget: 7, model: 'opus' } },
+      template: { source: archive, version: '0.1.0' },
+      settings: { budget: 7, model: 'opus' },
       generation: 1,
     });
     assert.deepEqual(readFactoryAt(ROOT, 'trip').workflows, [], 'a tree not rendered yet offers nothing');

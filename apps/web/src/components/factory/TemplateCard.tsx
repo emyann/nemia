@@ -23,11 +23,11 @@ function ConditionLine({ condition }: { condition: FactoryCondition }) {
 
 /**
  * The template a factory is made from, read-only, the first section of its Settings, titled by its card: where it is and the version
- * wanted; the version its tree was applied at, or that the daemon has not rendered it yet; the parameters given; and each condition the
+ * wanted; the version its tree was applied at, or that the daemon has not rendered it yet; the settings it holds; and each condition the
  * daemon wrote, a tag with why, in the error colour where it is amiss (`conditionAmiss`).
  */
 export function TemplateCard({ template }: { template: FactoryTemplate }) {
-  const params = Object.entries(template.params);
+  const params = Object.entries(template.settings);
   return (
     <section aria-label="Template" data-factory-template>
       <Card variant="outlined" data-template={template.source} classNames={{ content: 'gap-2' }}>

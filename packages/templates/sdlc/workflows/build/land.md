@@ -2,6 +2,6 @@
 kind: wait
 after: approve-candidates
 place: git
-waitsFor: "${{ case(parameters.github, 'turn', '') }}, ${{ case(parameters.github, 'ci', '') }}, landed, ${{ case(parameters.github, 'base-ci', '') }}"
+waitsFor: "${{ case(settings.github, 'turn', '') }}, ${{ case(settings.github, 'ci', '') }}, landed, ${{ case(settings.github, 'base-ci', '') }}"
 ---
 

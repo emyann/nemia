@@ -21,6 +21,7 @@ import path from 'node:path';
 import { loadWorkflows } from 'agent-orchestrator';
 import { checkArgv } from 'agent-orchestrator/run';
 import { scratch } from 'test-kit/scratch';
+import { factoryText } from 'agent-orchestrator/testing';
 import { copyOf, rendered } from './template.ts';
 import { type Rule, bareOrigin, ghIn, passing } from './origin.ts';
 
@@ -35,7 +36,7 @@ const SCRIPT = path.join(QUICK, 'change.ts');
 const CARRIED = path.join(SDLC, 'carried');
 
 /** sdlc as a factory gets it: the factory's rendered tree, and the scratch store it is in. */
-type Rendered = { tree: string; store: string };
+type Rendered = { tree: string; store: string; name: string };
 
 /** The steps of the rendered tree's `workflow`, read as a start of it in the factory reads them: with the factory's hires. */
 /**
@@ -51,7 +52,12 @@ function stepsOf(at: Rendered, workflow: string) {
   const agents = Object.fromEntries(
     Object.entries(hires).flatMap(([step, agent]) => (step.startsWith(`${workflow}/`) ? [[step.slice(workflow.length + 1), agent]] : [])),
   );
-  return loadWorkflows(path.join(at.tree, 'workflows', workflow), { home: at.store }, { factory: 'sdlc', workflow, agents });
+  const record = JSON.parse(factoryText(at.store, at.name) ?? '{}') as { settings?: Record<string, string | number | boolean> };
+  return loadWorkflows(
+    path.join(at.tree, 'workflows', workflow),
+    { home: at.store },
+    { factory: 'sdlc', workflow, agents, settings: record.settings },
+  );
 }
 
 /** The shipped script's text. */
@@ -169,7 +175,7 @@ const SCRIPTS = Object.fromEntries([
 
 /**
  * The four ways the tests render sdlc, applied on one scratch store and rendered by one `nemia up` (`rendered`), each over a repository
- * of its own: `sdlc`, on GitHub, its other parameters at their defaults; `checkout`, at its default way, in the checkout, its local check
+ * of its own: `sdlc`, on GitHub, its other settings at their defaults; `checkout`, at its default way, in the checkout, its local check
  * a stub's name; and `github` and `local`, the two ways again with a check of the factory's own, a stub's name handed the run's id.
  */
 const OWN_COMMAND = 'own-check "$WF_RUN"';
@@ -183,7 +189,7 @@ const TREES = await (async () => {
   const treeOf = (name: 'sdlc' | 'checkout' | 'github' | 'local') => {
     const at = all[name];
     assert.ok(at?.tree, `${name} was rendered: ${JSON.stringify(at?.conditions)}`);
-    return { tree: at.tree, store: at.store };
+    return { tree: at.tree, store: at.store, name };
   };
   return { sdlc: treeOf('sdlc'), checkout: treeOf('checkout'), github: treeOf('github'), local: treeOf('local') };
 })();
@@ -543,9 +549,9 @@ test("REFUSED: no base to measure from, and a verb the script has not, each a pe
   }
 });
 
-/** The factory's own check as a note or a README names it: by its parameter, and in a note its rendered value. */
+/** The factory's own check as a note or a README names it: by its setting, and in a note its rendered value. */
 const OWN_SAID =
-  "the\\s+factory's\\s+own\\s+check,\\s+its\\s+`implementCheck`\\s+parameter(?:\\s+\\(`\\$\\{\\{ parameters\\.implementCheck \\}\\}`;\\s+`true`\\s+checks\\s+nothing\\))?";
+  "the\\s+factory's\\s+own\\s+check,\\s+its\\s+`implementCheck`\\s+setting(?:\\s+\\(`\\$\\{\\{ settings\\.implementCheck \\}\\}`;\\s+`true`\\s+checks\\s+nothing\\))?";
 
 test("REFUSED: a note or a README that says a bound on the size, or other clauses than the check's", () => {
   const said = (file: string) => fs.readFileSync(path.join(QUICK, file), 'utf8');

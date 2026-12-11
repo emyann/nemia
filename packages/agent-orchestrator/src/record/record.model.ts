@@ -300,6 +300,12 @@ const runFields = {
    */
   stepsFiles: Schema.optional(Schema.String),
   /**
+   * The values of the factory's settings the run's workflow was loaded with at start, by name: a setting is filled in when the workflow
+   * loads and never while a run moves, so a revision reads the folder again with these, not with what the factory holds by then. Absent on
+   * a run that started before the factory held settings, and on a run in no factory.
+   */
+  settings: Schema.optional(Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean]))),
+  /**
    * The runs this one waits on (`nemia start --after`), frozen at start like the workflow: none of its steps is filed until
    * every one of them has succeeded or been released (`runReady`). Absent on a run that waits on none.
    */

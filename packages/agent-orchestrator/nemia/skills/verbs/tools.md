@@ -290,11 +290,11 @@ Its arguments:
   nemia factory add <name> [--template <name|folder|archive>] [--volume <path|url>:ro|:rw ...] [--set <key>=<value> ...] [--no-trust]
     file a factory: a lowercase slug, with none or several volumes, each a folder or
     a git URL, cloned; each writable one trusted for its steps unless --no-trust;
-    with --template, made from a template that passes its check, its parameters
+    with --template, made from a template that passes its check, its settings
     given with --set; the daemon renders its tree
 ```
 
-Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its parameters from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one.
+Files a new factory with the volumes the body names, none at all included, each a folder of this machine by its whole path or a git URL it clones, its writable ones trusted unless the body says not to. With a template in the body, makes the factory from it, its settings from the body's sets, the template kept under the store once the factory is filed. Answers FactoryCreated, with the template, where it is read and the tree the factory runs from where it was made from one.
 
 Calls `POST /api/factories`.
 
@@ -303,7 +303,7 @@ Its arguments:
 - name (<name> at a shell): The name of the factory to file.
 - volumes (--volume at a shell): Its volumes, each a folder of the machine the api runs on by its whole path, or a git URL that machine clones, marked :ro or :rw.
 - template (--template at a shell): The template to make the factory from; none files it by hand.
-- sets (--set at a shell): The template's parameters as `--set` words, `<key>=<value>`; asked only with a template.
+- sets (--set at a shell): The template's settings as `--set` words, `<key>=<value>`; asked only with a template.
 - noTrust (--no-trust at a shell): Whether to leave its places untrusted.
 
 ## factory_adopt
@@ -324,7 +324,7 @@ Its arguments:
 - factory (<factory> at a shell): The factory's name.
 - dryRun (--dry-run at a shell): All previews the call: nothing is written, and the answer is the plan.
 - template (--template at a shell): The template that takes the factory over.
-- sets (--set at a shell): The template's parameters as `--set` words, `<key>=<value>`.
+- sets (--set at a shell): The template's settings as `--set` words, `<key>=<value>`.
 - plan (--plan at a shell): The digest of the plan its preview printed.
 
 ## factory_upgrade
@@ -333,12 +333,12 @@ Its arguments:
   nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive>] [--set <key>=<value> ...] [--plan <digest>] [--downgrade] [--dry-run]
     upgrade a templated factory: its file wants --to, and the daemon merges
     the template's change into its tree once each conflict is resolved;
-    with --to the version applied and --set, a change of its parameters
+    with --to the version applied and --set, a change of its settings
     alone, filed with the --plan --dry-run printed for it; --dry-run
     previews the merge, each conflict with its sides, and writes nothing
 ```
 
-Files a factory's upgrade onto a newer version of its template, from the template the body sends where it sends one. Answers FactoryUpgraded: the versions, its file, the parameters it drops and how many conflicts wait for a choice. With ?dryRun=All it files nothing and keeps nothing sent: it previews the merge and answers FactoryUpgradePlan, each conflict with its sides and the plan's digest, a read.
+Files a factory's upgrade onto a newer version of its template, from the template the body sends where it sends one. Answers FactoryUpgraded: the versions, its file, the settings it drops and how many conflicts wait for a choice. With ?dryRun=All it files nothing and keeps nothing sent: it previews the merge and answers FactoryUpgradePlan, each conflict with its sides and the plan's digest, a read.
 
 Calls `POST /api/factories/:factory/upgrade`.
 
@@ -348,7 +348,7 @@ Its arguments:
 - dryRun (--dry-run at a shell): All previews the call: nothing is written, and the answer is the plan.
 - to (--to at a shell): The version wanted.
 - template (--template at a shell): The template to read it from, where another than the factory names.
-- sets (--set at a shell): The template's parameters as `--set` words, `<key>=<value>`.
+- sets (--set at a shell): The template's settings as `--set` words, `<key>=<value>`.
 - plan (--plan at a shell): The digest of the plan its preview printed.
 - downgrade (--downgrade at a shell): Whether to go to a version below the one applied.
 

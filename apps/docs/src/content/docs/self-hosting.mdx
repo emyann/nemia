@@ -239,7 +239,7 @@ On v1.4.0 and earlier, which only create a factory by URL on the server itself, 
 `ssh <server> '~/.local/bin/nemia factory add mill --template sdlc --set github=true --repo <url>'`, the flag those releases used.
 
 With `github=true`, the factory waits on the repository's CI check, named ci unless you set another
-([its parameters](/sdlc/#its-parameters)). [Before you apply it on GitHub](/sdlc/#before-you-apply-it-on-github) lists what the
+([its settings](/sdlc/#its-settings)). [Before you apply it on GitHub](/sdlc/#before-you-apply-it-on-github) lists what the
 repository needs first: the GitHub CLI signed in on the server, which step 5 did, and a base branch protected to require that CI
 check, so a pull request only merges once it passes.
 

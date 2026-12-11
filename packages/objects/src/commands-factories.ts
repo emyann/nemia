@@ -22,7 +22,7 @@ import { FACTORY_WORDS_WORDS } from './commands-factories-words.ts';
 
 /**
  * `nemia factory add`'s spec: the factory's name, `--template`, then `--volume` once per volume, none or several, a `--set` per
- * parameter and `--no-trust`.
+ * setting and `--no-trust`.
  */
 const ADD_SPEC: Spec = {
   positionals: [{ key: 'name', takes: 'required', kind: 'name' }],
@@ -42,7 +42,7 @@ const ADD_SPEC: Spec = {
   unknown: (arg) =>
     retiredRepo(arg) ??
     (arg.startsWith('-')
-      ? `nemia factory add does not take ${arg}. It takes the factory's name, --template <name|folder|archive>, --volume <path|url>:ro|:rw once per volume, --set <key>=<value> once per parameter, and --no-trust.`
+      ? `nemia factory add does not take ${arg}. It takes the factory's name, --template <name|folder|archive>, --volume <path|url>:ro|:rw once per volume, --set <key>=<value> once per setting, and --no-trust.`
       : `nemia factory add files one factory, and ${arg} is a second: nemia factory add <name> [--template <name|folder|archive>] [--volume <path|url>:ro|:rw ...], once per factory.`),
   apart: () => VOLUMES.takes,
   missing:
@@ -60,7 +60,7 @@ export const FACTORY_ADD_WORDS = {
   help: [
     'file a factory: a lowercase slug, with none or several volumes, each a folder or',
     'a git URL, cloned; each writable one trusted for its steps unless --no-trust;',
-    'with --template, made from a template that passes its check, its parameters',
+    'with --template, made from a template that passes its check, its settings',
     'given with --set; the daemon renders its tree',
   ],
   spec: ADD_SPEC,

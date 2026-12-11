@@ -189,10 +189,7 @@ test('REFUSED: both sides add a different line at one place of nemia.yaml, which
   const at = world();
   const [major, minor] = at.at;
   const adding = (name: string) => (text: string) =>
-    text.replace(
-      /^ {2}parameters:\n/m,
-      `  parameters:\n    ${name}:\n      type: string\n      description: "${name}"\n      default: ""\n`,
-    );
+    text.replace(/^ {2}settings:\n/m, `  settings:\n    ${name}:\n      type: string\n      description: "${name}"\n      default: ""\n`);
   ok(at.root, 'branch', 'b');
   change(at, { 'sdlc/nemia.yaml': adding('alpha') }, [major, minor + 1, 0]);
   ok(at.root, 'checkout', '-q', 'b');

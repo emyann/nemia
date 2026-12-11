@@ -159,7 +159,7 @@ const TREES = await rendered([
       'fences/store-reads.allow.yaml': cut('Bash(nemia get:*)'),
       'fences/writers.deny.yaml': cut('Bash(git push:*)'),
       'fences/browser.deny.yaml': cut('mcp__playwright__browser_snapshot(filename:*)'),
-      'agents/grace/agent.yaml': cut('Edit(${{ parameters.storeRoot }}/inbox/**)'),
+      'agents/grace/agent.yaml': cut('Edit(${{ settings.storeRoot }}/inbox/**)'),
     }),
     sets: [`storeRoot=${STORE}`],
   },

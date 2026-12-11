@@ -1,11 +1,13 @@
 /**
- * What one expression of a template's text is written as, given its parameter's value (`expressionWritten`,
- * src/factory/applied/params.ts, which `interpolated` calls for each expression `writeExpressions` finds): `${{ parameters.<name> }}`
- * is written as the value, and `${{ case(parameters.<name>, '<then>', '<otherwise>') }}`, GitHub Actions' `case` with one predicate,
- * as its first text where the boolean parameter is true and its second where it is false. So a template writes a word only where a
- * boolean holds, and a blank `mcp:` the render drops elsewhere. Refused: an expression whose parameter the template does not declare,
- * and a `case` over a parameter that is no boolean. Pure: the parser finds the expression and its texts, the caller reads the value off
- * the factory's parameters and throws the refusal with its words.
+ * What one setting expression is written as, given its setting's value (`expressionWritten`, src/setting/setting.ts, which
+ * `settingsWritten` calls for each expression `writeExpressions` finds, at a workflow's load and at a template's render):
+ * `${{ settings.<name> }}` is written as the value, and `${{ case(settings.<name>, '<then>', '<otherwise>') }}`, GitHub Actions'
+ * `case` with one predicate, as its first text where the boolean setting is true and its second where it is false. The block form,
+ * whole lines `${{ if settings.<name> }}`, `${{ else }}` and `${{ end }}` around two texts of a body (Go templates' `if`), is parsed into
+ * the same `case`, its texts the lines between. So a file writes a word or a passage only where a boolean holds, and a blank `mcp:`
+ * the load drops elsewhere. Refused: an expression whose setting nothing declares (`settingValue` gives none), and a `case` over a
+ * setting that is no boolean. Pure: the parser finds the expression and its texts, the caller reads the value (`settingValue`) and
+ * throws the refusal with its words.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -37,7 +39,7 @@ const refuses = (out: WrittenExpression, reason: ExpressionRefusal) => out.kind 
 const expressionWrittenSpec = spec<(expression: Expression, value: ExpressionValue | undefined) => WrittenExpression>({
   ensures: {
     undeclaredRefused: {
-      description: 'An expression whose parameter the template does not declare is refused as undeclared, and only it',
+      description: 'An expression whose setting nothing declares is refused as undeclared, and only it',
       condition: ({ input: [, value], output }) => (value === undefined) === refuses(output, 'undeclared'),
     },
     plainWritten: {
@@ -73,5 +75,5 @@ const expressionWrittenSpec = spec<(expression: Expression, value: ExpressionVal
   },
 });
 
-/** `expressionWritten`'s type, which src/factory/applied/params.ts takes. */
+/** `expressionWritten`'s type, which src/setting/setting.ts takes. */
 export type ExpressionWritten = Implementation<typeof expressionWrittenSpec>;

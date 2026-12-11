@@ -74,7 +74,7 @@ const ENVELOPE = [...Object.keys(CLOSEOUT_SCHEMA.properties), 'again', 'replies'
 
 /**
  * The names of the template folder `template` (under `packages/templates/`): its workflows, each workflow's steps (its `.md` files but a
- * README and its page), its parameters, and the fields its outputs add to the envelope.
+ * README and its page), its settings (the manifest's and each workflow page's), and the fields its outputs add to the envelope.
  * @param template The template's folder name.
  */
 function wordsOf(template: string) {
@@ -88,10 +88,15 @@ function wordsOf(template: string) {
       .map((f) => f.slice(0, -3));
   });
   const manifest = yaml.load(fs.readFileSync(path.join(folder, 'nemia.yaml'), 'utf8')) as {
-    spec?: { parameters?: Record<string, unknown> };
+    spec?: { settings?: Record<string, unknown> };
   };
+  const pageSettings = workflows.flatMap((w) => {
+    const page = path.join(folder, 'workflows', w, 'WORKFLOW.md');
+    const head = fs.existsSync(page) ? /^---\n([\s\S]*?)\n---/.exec(fs.readFileSync(page, 'utf8'))?.[1] : undefined;
+    return head === undefined ? [] : Object.keys((yaml.load(head) as { settings?: Record<string, unknown> } | null)?.settings ?? {});
+  });
   const fields = [...propertiesUnder(path.join(folder, 'agents')), ...propertiesUnder(path.join(folder, 'workflows'))];
-  return { workflows, steps, parameters: Object.keys(manifest.spec?.parameters ?? {}), fields };
+  return { workflows, steps, settings: [...Object.keys(manifest.spec?.settings ?? {}), ...pageSettings], fields };
 }
 
 /**
@@ -105,7 +110,7 @@ export function templateWords(kept: ReadonlySet<string>) {
   const unique = (list: readonly string[]) => [...new Set(list)].filter((w) => !kept.has(w)).sort();
   return {
     templates,
-    names: unique(read.flatMap((r) => [...r.workflows, ...r.steps, ...r.parameters])),
+    names: unique(read.flatMap((r) => [...r.workflows, ...r.steps, ...r.settings])),
     fields: unique(read.flatMap((r) => r.fields).filter((f) => !ENVELOPE.includes(f))),
   } satisfies TemplateWords;
 }
@@ -114,7 +119,7 @@ const escaped = (word: string) => word.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
 
 /**
  * How many times `text` says the words: a template's name as a whole word, in any case, comments included; a quoted literal equal to a
- * workflow, step or parameter name; and `output.<field>`, `output?.<field>` or `output['<field>']` for a field an output adds.
+ * workflow, step or setting name; and `output.<field>`, `output?.<field>` or `output['<field>']` for a field an output adds.
  * @param text A source file's text.
  * @param words What the templates say, as `templateWords` reads it.
  */

@@ -1,7 +1,7 @@
 /**
  * A factory made from a template, on disk, beyond the round trip of `test/template-trip.test.ts` (apply of an archive, the render, the
  * tree seeded once, a start and a schedule on the tree): what apply and a start refuse with nothing written; the controller's rest at
- * its shipped five seconds; what it says of a template or parameters moved since the render; and the factory's verbs reading and
+ * its shipped five seconds; what it says of a template or settings moved since the render; and the factory's verbs reading and
  * writing its tree, and the places apply trusts. Its store is at `ROOT`, given as `ENV`.
  */
 import { harnessFolderOf } from '../harness-folder/harness-folder.ts';
@@ -91,20 +91,22 @@ function repoWithTeam() {
   return repo;
 }
 
-/** The tests' team exported as a template, `budget` a parameter of the review step with no default, and `model` one with a default. */
+/** The tests' team exported as a template, `budget` a setting of the review step with no default, and `model` one with a default. */
 function template() {
   const repo = repoWithTeam();
   const dir = path.join(scratch('wf-applied-template-'), 'team');
   exportTemplate({ dir, from: repo });
   edit(dir, 'nemia.yaml', (spec) => {
-    spec.parameters = {
+    spec.settings = {
       budget: { type: 'number', description: 'dollars for a review' },
       model: { type: 'string', description: 'the reviewer model', default: 'opus' },
     };
   });
-  setKey(dir, 'workflows/dev/review.md', 'budget', '${{ parameters.budget }}');
+  setKey(dir, 'workflows/dev/WORKFLOW.md', 'settings', '{ budget: { type: number, description: dollars for a review } }');
+  setKey(dir, 'workflows/dev/review.md', 'budget', '${{ settings.budget }}');
   edit(dir, 'agents/reviewer/agent.yaml', (spec) => {
-    spec.claude.model = { param: 'model' };
+    spec.claude.model = '${{ settings.model }}';
+    spec.description = 'Reviews within ${{ settings.budget }} dollars.';
   });
   return { dir, repo };
 }
@@ -227,7 +229,7 @@ test('a write of a factory wakes the controller at the floor: a factory applied 
   await until(t, () => readStatus(ROOT, 'woken')?.version === '0.1.0', 'rendered at one second', { bell: clock.bell });
 });
 
-describe('what the controller says of a template or parameters moved since the render, its base and tree kept', () => {
+describe('what the controller says of a template or settings moved since the render, its base and tree kept', () => {
   test('a template moved to another version is drift: the base and tree are left as they are, and Applied says so', async () => {
     vi.spyOn(console, 'log');
     const { dir, repo } = template();
@@ -250,22 +252,22 @@ describe('what the controller says of a template or parameters moved since the r
     fs.writeFileSync(path.join(dir, 'nemia.yaml'), 'not: [yaml');
     assert.equal((await reconciled(templated('drifted'))).conditions[0].reason, 'TemplateInvalid');
   });
-  test("parameters changed in the factory's file alone are merged at its version; changed with the template's files under it, said by Applied, base and tree kept", async () => {
+  test("settings changed in the factory's file alone are merged at its version; changed with the template's files under it, said by Applied, base and tree kept", async () => {
     vi.spyOn(console, 'log');
     const { dir, repo } = template();
     await apply('moved', dir, repo, '--set', 'budget=7');
     const first = await reconciled(templated('moved'));
     const params = (budget: number) => {
       const content = recordOf('moved');
-      content.template.params.budget = budget;
+      content.settings.budget = budget;
       rewrite('moved', content);
     };
-    const review = (folder: string) => fs.readFileSync(path.join(folder, 'workflows/dev/review.md'), 'utf8');
+    const review = (folder: string) => fs.readFileSync(path.join(folder, 'workflows/agents/reviewer.md'), 'utf8');
     params(9);
     const merged = await reconciled(templated('moved'));
     assert.deepEqual([merged.version, merged.conditions[0].reason, merged.params.budget], ['0.1.0', 'Upgraded', 9]);
-    assert.match(review(appliedDir(ROOT, 'moved')), /^budget: 9$/m);
-    assert.match(review(treeDir(ROOT, 'moved')), /^budget: 9$/m);
+    assert.match(review(appliedDir(ROOT, 'moved')), /within 9 dollars/);
+    assert.match(review(treeDir(ROOT, 'moved')), /within 9 dollars/);
     const workflow = path.join(dir, 'workflows/dev/review.md');
     const released = fs.readFileSync(workflow, 'utf8');
     setKey(dir, 'workflows/dev/review.md', 'rounds', '5');
@@ -276,16 +278,16 @@ describe('what the controller says of a template or parameters moved since the r
     assert.ok(moved.includes('nemia factory upgrade moved --to <version> --dry-run --set'), moved);
     assert.ok(moved.includes('put the template'), moved);
     assert.deepEqual([both.digest, both.params], [merged.digest, merged.params]);
-    assert.match(review(appliedDir(ROOT, 'moved')), /^budget: 9$/m);
-    assert.match(review(treeDir(ROOT, 'moved')), /^budget: 9$/m);
+    assert.match(review(appliedDir(ROOT, 'moved')), /within 9 dollars/);
+    assert.match(review(treeDir(ROOT, 'moved')), /within 9 dollars/);
     fs.writeFileSync(workflow, released);
     const restored = await reconciled(templated('moved'));
     assert.deepEqual(
       [restored.conditions[0].reason, restored.params.budget],
       ['Upgraded', 11],
-      "the template's files put back, the parameters merge",
+      "the template's files put back, the settings merge",
     );
-    assert.match(review(treeDir(ROOT, 'moved')), /^budget: 11$/m);
+    assert.match(review(treeDir(ROOT, 'moved')), /within 11 dollars/);
     setKey(dir, 'workflows/dev/review.md', 'rounds', '5');
     const edited = await reconciled(templated('moved'));
     const { message: changedWords, lastTransitionTime: _editedAt, ...contentChanged } = edited.conditions[0];
@@ -390,14 +392,14 @@ describe('the controller names the template a base holds, even where the base is
     const status = await reconciled(templated('drift'));
     assert.deepEqual([status.conditions[0].reason, status.template], ['VersionDrift', 'team']);
   });
-  test("the parameters in the factory's file changed with the template's files under its version (ParamsChanged): named", async () => {
+  test("the settings in the factory's file changed with the template's files under its version (ParamsChanged): named", async () => {
     vi.spyOn(console, 'log');
     const { dir, repo } = template();
     await apply('params', dir, repo, '--set', 'budget=7');
     await reconciled(templated('params'));
     setKey(dir, 'workflows/dev/review.md', 'rounds', '5');
     const content = recordOf('params');
-    content.template.params.budget = 9;
+    content.settings.budget = 9;
     rewrite('params', content);
     unnamed('params');
     const status = await reconciled(templated('params'));
@@ -514,11 +516,8 @@ describe('a builtin template, named: applied, recorded by its name, read whereve
     Object.assign(s, { builtins: path.dirname(dir), repo });
     const done = await applyNamed(s.builtins, 'named', 'team', repo, 'budget=3');
     assert.deepEqual([done.template.source, done.template.version, done.place], ['team', '0.1.0', dir]);
-    assert.deepEqual(recordOf('named').template, {
-      source: 'team',
-      version: '0.1.0',
-      params: done.template.params,
-    });
+    assert.deepEqual(recordOf('named').template, { source: 'team', version: '0.1.0' });
+    assert.equal(recordOf('named').settings?.budget, 3);
     const status = await programsAt(ROOT, s.builtins).reconciled(templated('named'));
     assert.deepEqual([status.conditions[0].reason, status.version], ['Rendered', '0.1.0']);
     assert.ok(fs.existsSync(path.join(treeDir(ROOT, 'named'), 'workflows/dev/review.md')), 'the tree is seeded');

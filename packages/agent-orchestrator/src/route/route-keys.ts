@@ -92,7 +92,7 @@ function briefOf(step: string, written: string | undefined) {
 /**
  * `relabel:`, the label edits a patch node makes, kubectl's (`key=value` sets a key, `key-` removes it), on a
  * `card: patch` node alone, each checked as `nemia label` checks it (`parseLabelEdits`); a line that lists none, as a template
- * parameter left empty renders it, edits none.
+ * setting left empty renders it, edits none.
  * @param step The step's name, which a refusal names.
  * @param written The text of its `relabel:` line, or undefined where it has none.
  * @param card The node's `card:`, read.

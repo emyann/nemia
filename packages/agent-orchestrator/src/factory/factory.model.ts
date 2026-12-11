@@ -60,13 +60,12 @@ const CardTrigger = Schema.Struct({
 /**
  * The template a factory was applied from (`nemia factory add --template`), as its file records it under `template`: the template's
  * source, the
- * version its file wants, and the parameters given with `--set`. Its source is read by name alone (Q22), as the file wrote it: a
+ * version its file wants, and the settings given with `--set`. Its source is read by name alone (Q22), as the file wrote it: a
  * template's whole path, or the name of a builtin template, which `templatePlace` resolves to its folder on each read.
  */
 const AppliedTemplate = Schema.Struct({
   source: TemplateSource.OnRead,
   version: Schema.String,
-  params: Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean])),
 }).annotate({ identifier: 'AppliedTemplate' });
 /** @public */
 export type AppliedTemplate = typeof AppliedTemplate.Type;
@@ -93,6 +92,7 @@ export const Factory = Schema.Struct({
   instruction: Schema.optional(Schema.Union([Schema.Struct({ path: Schema.String }), Schema.Struct({ store: Schema.Literal(true) })])),
   revisions: Schema.optional(Schema.Literals(REVISIONS_POLICIES)),
   template: Schema.optional(AppliedTemplate),
+  settings: Schema.optional(Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean]))),
   tree: Schema.optional(Schema.String),
   harnessSettings: Schema.optional(HarnessSettings),
   costLines: Schema.optional(Schema.Record(WorkflowName.OnRead, Schema.Finite.check(Schema.isGreaterThan(0)))),

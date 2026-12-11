@@ -6,8 +6,8 @@
 import type { ChoicesApply, SameVersionChange } from '../../../contracts/same-version.contract.ts';
 
 /**
- * Nothing (`applied`) where the base is already the render wanted; the parameters alone (`params`) where the base is still the template
- * rendered with the parameters it was recorded with; else a template changed under its version (`content`).
+ * Nothing (`applied`) where the base is already the render wanted; the settings alone (`params`) where the base is still the template
+ * rendered with the settings it was recorded with; else a template changed under its version (`content`).
  */
 export const sameVersionChange: SameVersionChange = ({ base, recorded, wanted }) =>
   wanted === base ? 'applied' : recorded === base ? 'params' : 'content';

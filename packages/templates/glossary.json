@@ -31,7 +31,7 @@
     },
     {
       "term": "kept skill",
-      "meaning": "a skill a person chose to keep, named in the factory parameter `keptSkills`: the janitor's check refuses a `retire-skill` card for it (`packages/templates/sdlc/nemia.yaml`).",
+      "meaning": "a skill a person chose to keep, named in the factory setting `keptSkills`: the janitor's check refuses a `retire-skill` card for it (`packages/templates/sdlc/nemia.yaml`).",
       "type": "SkillCardRefusal"
     },
     {

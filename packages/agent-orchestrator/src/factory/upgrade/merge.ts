@@ -554,7 +554,7 @@ function sideLines(name: string, text: string | null) {
   return [`    ${name}:`, ...linesOf(text).map((line) => `      | ${line.replace(/\n$/, '')}`)];
 }
 
-/** What files the upgrade a preview printed: its line, the plan's digest, and the parameters it drops from the factory's file. */
+/** What files the upgrade a preview printed: its line, the plan's digest, and the settings it drops from the factory's file. */
 export type PlanNext = { line: string; digest: string; dropped: readonly string[] };
 
 /** The templates of a switch, by name: the one the base holds, and the one it switches onto. */
@@ -563,19 +563,19 @@ export type Switched = { from: string; to: string };
 /**
  * What `nemia factory upgrade --dry-run` prints of the merge of `name`'s upgrade from `from` to `to`: where it is a switch
  * (`switched`), both templates and that it has no common base; what merges cleanly, then each conflict, its base side where it has
- * one, the parameters the upgrade drops where any, the plan's digest, and `next`'s line, which files it; then, where there are
+ * one, the settings the upgrade drops where any, the plan's digest, and `next`'s line, which files it; then, where there are
  * conflicts, the line that resolves each, after the upgrade's, since a resolve is taken for an upgrade once it is filed.
  * @param name The factory's name.
  * @param from The version the base holds.
- * @param to The version the upgrade goes to; the same as `from` for a change of parameters alone.
+ * @param to The version the upgrade goes to; the same as `from` for a change of settings alone.
  * @param merge The merge of the trees.
- * @param next What files the upgrade: its line, the plan's digest, and the parameters it drops.
+ * @param next What files the upgrade: its line, the plan's digest, and the settings it drops.
  * @param switched The templates of a switch, the base's and the one switched onto; absent where the upgrade keeps its template.
  */
 export function planLines(name: string, from: string, to: string, merge: TreeMerge, next: PlanNext, switched?: Switched) {
   const lines =
     switched === undefined
-      ? [from === to ? `${name}: its parameters at ${to}` : `${name}: ${from} → ${to}`]
+      ? [from === to ? `${name}: its settings at ${to}` : `${name}: ${from} → ${to}`]
       : [
           `${name}: ${switched.from} ${from} → ${switched.to} ${to}`,
           `switch: ${switched.to} is another template than ${switched.from}, the one ${name}'s base was rendered from, so the merge has no common base: nothing tells your own work from what ${switched.from} left, and each conflict below, a file only your tree holds among them, asks your choice`,

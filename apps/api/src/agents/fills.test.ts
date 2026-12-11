@@ -64,7 +64,7 @@ for (const [name, repo, workflow] of [
 hireAgent({ factory: 'hired', agent: 'ada', step: 'alpha/implement' });
 hireAgent({ factory: 'shadow', agent: 'max', step: 'delta/ship' });
 hireAgent({ factory: 'other', agent: 'zed', step: 'omega/step' });
-addFactory({ name: 'treed', volumes: [repoS].map((r) => `${r}:rw`), template: { source: '/t/team', version: '0.1.0', params: {} } });
+addFactory({ name: 'treed', volumes: [repoS].map((r) => `${r}:rw`), template: { source: '/t/team', version: '0.1.0' } });
 const TREE = path.join(root, 'factories', 'treed', 'tree');
 write(path.join(TREE, 'factory.json'), JSON.stringify({ workflows: ['press'], hires: { 'press/review': 'proof' } }));
 write(path.join(TREE, 'workflows', 'press', 'review.md'), '---\nkind: step\nplace: git\n---\nReview it.\n');

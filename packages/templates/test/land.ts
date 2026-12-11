@@ -139,7 +139,7 @@ export const BASE_RULE = { when: 'repo view', out: JSON.stringify({ defaultBranc
  * One pass of the program over `runs`, answering `rules` as `gh`, started in a folder of its own.
  * @param runs The served runs.
  * @param rules What the stub `gh` answers.
- * @param flags The factory's parameters the program is handed.
+ * @param flags The factory's settings the program is handed.
  * @param gh A stub `gh` already written, to count its calls across passes; none, a new one.
  */
 export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {}, gh?: Gh) {

@@ -62,9 +62,23 @@ gate: true
 
 A key that takes a list, such as `after`, accepts both `plan, design` and `[plan, design]`.
 
-The folder's WORKFLOW.md is not a step. Its frontmatter holds `description:`, one line saying what the workflow is for (required: a workflow without one does not start), and `needs:`, the machine needs it has; the markdown below is its body, which the board shows and a routing agent reads. A `README.md` is never read.
+The folder's WORKFLOW.md is not a step. Its frontmatter holds `description:`, one line saying what the workflow is for (required: a workflow without one does not start), and `needs:`, the machine needs it has, and `settings:`, the settings its files read; the markdown below is its body, which the board shows and a routing agent reads. A `README.md` is never read.
 
-**No key is control flow.** There are no conditions, no expressions, and no templating. "Is this good enough?" isn't something a
+## Its settings
+
+A setting is a value the factory holds, so one workflow can serve factories that differ in small ways: the command that checks the work, or whether it lands on GitHub. The page declares each setting its files read, with its type (`string`, `number` or `boolean`), what it is for, and a default:
+
+```yaml
+settings:
+  github:
+    type: boolean
+    description: whether the factory checks and lands its work on GitHub
+    default: false
+```
+
+A step file reads one as `${{ settings.github }}`, in its frontmatter or its body. The factory's value is written in when the workflow loads, so a run you start takes the values the factory holds then, and a run keeps the values it started with. A setting the page doesn't declare is refused, and so is a factory value of another type: `nemia edit factories/<factory>` mends it. To choose written text, `${{ case(settings.github, 'github', '') }}` gives its first text where the boolean is true and its second where it is false, and the lines `${{ if settings.github }}`, `${{ else }}` and `${{ end }}`, each alone on its line, keep only the passage between them that applies.
+
+**No key is control flow.** A setting fills in a value or chooses a passage of text, and that is all: there are no conditions on what a run does. "Is this good enough?" isn't something a
 workflow language can evaluate. It is a judgment, and a judgment belongs to a step with an agent in it. A workflow describes a team,
 not a program.
 

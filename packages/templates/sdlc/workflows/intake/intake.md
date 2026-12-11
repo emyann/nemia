@@ -1,7 +1,7 @@
 ---
 kind: step
 place: git
-memoryRequest: ${{ parameters.lightMemoryRequest }}
+memoryRequest: ${{ settings.lightMemoryRequest }}
 output: route.schema.json
 tally: workedOut.topic=*
 ---

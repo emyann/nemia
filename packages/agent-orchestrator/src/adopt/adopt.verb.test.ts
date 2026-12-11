@@ -155,9 +155,9 @@ describe('a hand-made factory taken over by a template: previewed, written, its 
   s.test('nemia factory adopt --plan stages the render and gives the file the template, every other key kept', async () => {
     await printedBy('factory', 'adopt', 'crew', '--template', dir, '--plan', digest);
     const file = fileOf('crew');
-    const template = file.template as { source: string; version: string; params: Record<string, unknown> };
+    const template = file.template as { source: string; version: string };
     assert.equal(template.source, dir);
-    assert.deepEqual(template.params, {});
+    assert.equal(file.settings, undefined, 'a template with no setting given adds none');
     assert.deepEqual(
       (file.volumes as { path: string; readOnly: boolean }[]).filter((v) => !v.readOnly).map((v) => v.path),
       [repo],

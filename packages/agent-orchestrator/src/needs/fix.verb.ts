@@ -125,7 +125,7 @@ function workflowDeclaring(
       message: `the factory ${start.factory} offers no workflow ${start.workflow}: name one of ${listing.workflows.join(', ') || 'its workflows (it offers none)'} with --workflow.`,
     });
   const folders = { workflowFiles: workflow.dir, carriedFiles: carriedDirOf(workflow.dir) };
-  const own = workflowNeedsRead(workflow.dir).needs;
+  const own = workflowNeedsRead(workflow.dir, workflow.settings).needs;
   const ofWorkflow = (fixes: readonly NeedFix[] | undefined) =>
     (fixes ?? []).map((fix) => ({ fix, origin: 'workflow' })) satisfies Declared[];
   const mine = own.find((n) => n.name === start.need && (n.fills === undefined || !placeNeeds.some((p) => p.name === n.fills)));

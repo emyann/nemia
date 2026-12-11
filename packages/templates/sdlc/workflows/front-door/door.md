@@ -4,7 +4,7 @@ place: git
 claude:
   fence:
     tools: Read, Grep, Glob, Skill
-memoryRequest: ${{ parameters.lightMemoryRequest }}
+memoryRequest: ${{ settings.lightMemoryRequest }}
 output: door.schema.json
 routes: { intake: to-intake, build: to-build, quick: to-quick, answer: answer, backlog: backlog }
 route: judge

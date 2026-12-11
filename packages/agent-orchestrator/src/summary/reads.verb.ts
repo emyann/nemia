@@ -139,7 +139,15 @@ const factoryRead = Effect.fnUntraced(function* (run: Run, home: string) {
   const read = doorAt(home, (door) => door.factories.read(FactoryName.read(name))).pipe(
     Effect.flatMap((record) =>
       fromThrow(() =>
-        isDefaultFactory(record) ? {} : { fills: factoryFills(home, record, path.basename(path.resolve(run.workflowDir))).fills },
+        isDefaultFactory(record)
+          ? {}
+          : {
+              fills: factoryFills(
+                home,
+                run.settings === undefined ? record : { ...record, settings: run.settings },
+                path.basename(path.resolve(run.workflowDir)),
+              ).fills,
+            },
       ),
     ),
   );

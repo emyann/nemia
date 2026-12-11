@@ -196,7 +196,7 @@ function homeStore(tree: string | undefined) {
     workflows: [],
     hires: {},
     schedules: {},
-    ...(tree === undefined ? {} : { template: { source: '/templates/shop', version: '1.0.0', params: {} } }),
+    ...(tree === undefined ? {} : { template: { source: '/templates/shop', version: '1.0.0' } }),
   };
   factoriesNow(
     root,

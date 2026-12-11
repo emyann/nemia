@@ -566,7 +566,7 @@ Each asks the person at a prompt every time it runs: say what it does before you
   nemia factory add <name> [--template <name|folder|archive>] [--volume <path|url>:ro|:rw ...] [--set <key>=<value> ...] [--no-trust]
                                file a factory: a lowercase slug, with none or several volumes, each a folder or
                                a git URL, cloned; each writable one trusted for its steps unless --no-trust;
-                               with --template, made from a template that passes its check, its parameters
+                               with --template, made from a template that passes its check, its settings
                                given with --set; the daemon renders its tree
                                each tool's words: tools.md#factory_add
                                on the port: factory_add
@@ -580,7 +580,7 @@ Each asks the person at a prompt every time it runs: say what it does before you
   nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive>] [--set <key>=<value> ...] [--plan <digest>] [--downgrade] [--dry-run]
                                upgrade a templated factory: its file wants --to, and the daemon merges
                                the template's change into its tree once each conflict is resolved;
-                               with --to the version applied and --set, a change of its parameters
+                               with --to the version applied and --set, a change of its settings
                                alone, filed with the --plan --dry-run printed for it; --dry-run
                                previews the merge, each conflict with its sides, and writes nothing
                                reads with --dry-run; asked every time without it

@@ -605,11 +605,13 @@ describe('a person reads the factories: the default first, each by name, a broke
     addFactory({
       name: 'shaped',
       volumes: [repoR].map((r) => `${r}:rw`),
-      template: { source: '/t/team', version: '0.1.0', params: { budget: 7 } },
+      template: { source: '/t/team', version: '0.1.0' },
+      settings: { budget: 7 },
     });
     const shaped = async () => (await get<Factory>('/api/factories/shaped')).body;
     try {
-      assert.deepEqual((await shaped()).spec.template, { source: '/t/team', version: '0.1.0', params: { budget: 7 } });
+      assert.deepEqual((await shaped()).spec.template, { source: '/t/team', version: '0.1.0' });
+      assert.deepEqual((await shaped()).spec.settings, { budget: 7 }, 'a file that still holds template.params serves them as settings');
       assert.deepEqual((await shaped()).status, { conditions: [], untrusted: (await shaped()).status.untrusted });
       const drift = { type: 'Applied', status: 'False', reason: 'VersionDrift', message: 'The template is at version 0.2.0.' } as const;
       const pending = { type: 'ConflictsPending', status: 'False', reason: 'NoUpgrade', message: 'No upgrade is under way.' } as const;
@@ -629,7 +631,7 @@ describe('a person reads the factories: the default first, each by name, a broke
     }
   });
   s.test("a templated factory's workflows are its tree's, before its repository's: listed, paged and started from the tree", async () => {
-    addFactory({ name: 'treed', volumes: [repoR].map((r) => `${r}:rw`), template: { source: '/t/team', version: '0.1.0', params: {} } });
+    addFactory({ name: 'treed', volumes: [repoR].map((r) => `${r}:rw`), template: { source: '/t/team', version: '0.1.0' } });
     const tree = path.join(root, 'factories', 'treed', 'tree');
     write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['alpha', 'gamma'], hires: {} }));
     write(path.join(tree, 'workflows', 'alpha', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
@@ -854,29 +856,24 @@ test("a factory's required label keys, as its file states them, are served on it
   }
 });
 
-test("a templated factory's PUT that leaves a parameter out of spec.template.params is refused, naming the upgrade, and writes nothing: apply does not retire a parameter", async () => {
+test("a templated factory's PUT changes its settings as a person edits them, and one left out is retired", async () => {
   const headers = { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' };
   addFactory({
     name: 'retiring',
     volumes: [repoR].map((r) => `${r}:rw`),
-    template: { source: '/t/team', version: '0.1.0', params: { budget: 7, landingCheckMemory: '2Gi' } },
+    template: { source: '/t/team', version: '0.1.0' },
+    settings: { budget: 7, landingCheckMemory: '2Gi' },
   });
   try {
     const served = (await get<Factory>('/api/factories/retiring')).body;
-    assert.deepEqual(served.spec.template?.params, { budget: 7, landingCheckMemory: '2Gi' });
-    const template = { ...served.spec.template, params: { budget: 7 } };
+    assert.deepEqual(served.spec.settings, { budget: 7, landingCheckMemory: '2Gi' });
     const res = await app.request('/api/factories/retiring', {
       method: 'PUT',
       headers,
-      body: JSON.stringify({ ...served, spec: { ...served.spec, template } }),
+      body: JSON.stringify({ ...served, spec: { ...served.spec, settings: { budget: 9 } } }),
     });
-    assert.ok(res.status >= 400 && res.status < 500, String(res.status));
-    assert.match(((await res.json()) as { error: string }).error, /nemia factory upgrade/);
-    assert.deepEqual(
-      (await get<Factory>('/api/factories/retiring')).body.spec.template?.params,
-      { budget: 7, landingCheckMemory: '2Gi' },
-      'nothing written',
-    );
+    assert.equal(res.status, 200, await res.clone().text());
+    assert.deepEqual((await get<Factory>('/api/factories/retiring')).body.spec.settings, { budget: 9 });
   } finally {
     removeFactory('retiring');
   }

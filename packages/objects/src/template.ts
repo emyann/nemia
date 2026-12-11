@@ -11,11 +11,10 @@ import { Schema, Struct } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
 import { REVISIONS_POLICIES, TEMPLATE_PARAMETER_TYPES } from './words.ts';
 
-/** Text as a template writes it: the words themselves, a file of the template (`{ path }`), or a parameter's value (`{ param }`). */
+/** Text as a template writes it: the words themselves, or a file of the template (`{ path }`). */
 export const TemplateText = Schema.Union([
   Schema.String,
   Schema.Struct({ path: Schema.String.annotate({ description: 'A file of the template whose text it is.' }) }),
-  Schema.Struct({ param: Schema.String.annotate({ description: 'The name of the parameter whose value it is.' }) }),
 ]);
 export type TemplateText = typeof TemplateText.Type;
 

@@ -67,15 +67,24 @@ const workflowName = (dir: string) => path.basename(path.resolve(dir));
 
 /**
  * The run's workflow folder read now through the Workflow door, with its factory's hires and rules filled in as `nemia start` filled
- * them (`factoryFills`). The folder is the run's stored record's, which names it as it was resolved at the start.
+ * them (`factoryFills`), and its settings as the run started with them (a run keeps its values: a setting is filled in when the workflow
+ * loads, never while a run moves). The folder is the run's stored record's, which names it as it was resolved at the start.
  *
  * Lenient where `nemia start` refuses: a folder whose factory no longer attaches the workflow, or whose rules file has stopped reading, is
  * loaded with what reads, since nothing is being started here — a run that has already frozen a workflow keeps it, and this is only read to
  * see whether the content moved. A folder that does not load at all fails, and its caller keeps the freeze.
  */
-const stepsNow = (home: string, run: Pick<Run, 'workflowDir' | 'repo' | 'factory'>, places: Places, factory: Factory | undefined) =>
+const stepsNow = (
+  home: string,
+  run: Pick<Run, 'workflowDir' | 'repo' | 'factory' | 'settings'>,
+  places: Places,
+  factory: Factory | undefined,
+) =>
   Effect.gen(function* () {
-    const fills = factory ? factoryFills(home, factory, workflowName(run.workflowDir)).fills : undefined;
+    const fills = factory
+      ? factoryFills(home, run.settings === undefined ? factory : { ...factory, settings: run.settings }, workflowName(run.workflowDir))
+          .fills
+      : undefined;
     return yield* (yield* WorkflowDoor).workflows.read(WorkflowDir.read(run.workflowDir), places, fills);
   });
 

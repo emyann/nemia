@@ -98,7 +98,7 @@ test("a factory's rules that cannot be told say why and what they stop, and what
 const template = (applied: string | null, conditions: import('../src/lib/api/factories.ts').FactoryCondition[] = []) => ({
   source: '/drafts/team',
   version: 'v2',
-  params: { repo: '/work/repo', retries: 2 },
+  settings: { repo: '/work/repo', retries: 2 },
   applied,
   conditions,
 });

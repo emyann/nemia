@@ -134,72 +134,81 @@ const adoptRefusalSpec = spec<(factory: Factory, adoption: Adoption) => AdoptRef
 });
 export type AdoptRefusal = Implementation<typeof adoptRefusalSpec>;
 
-const adoptedSpec = spec<(factory: Factory, wiring: Wiring, template: FactoryTemplate, tree: string) => Factory>({
-  ensures: {
-    keepsItsName: {
-      description: 'The factory taken over keeps its name',
-      condition: ({ input: [factory], output }) => output.name === factory.name,
-    },
-    keepsItsSchedules: {
-      description: 'It keeps its schedules',
-      condition: ({ input: [factory], output }) =>
-        Object.keys(factory.schedules).every((w) => Object.hasOwn(output.schedules, w)) &&
-        Object.keys(output.schedules).every((w) => Object.hasOwn(factory.schedules, w)),
-    },
-    keepsItsInstruction: {
-      description: 'It keeps where its instruction is kept',
-      condition: ({ input: [factory], output }) => sameInstruction(output.instruction, factory.instruction),
-    },
-    keepsItsVolumes: {
-      description:
-        "It keeps its volumes, the repositories it works on among them, none where it had none: they are the person's folders, never the template's",
-      condition: ({ input: [factory], output }) =>
-        output.volumes.length === factory.volumes.length &&
-        output.volumes.every(
-          (v, i) =>
-            v.path === factory.volumes.at(i)?.path &&
-            v.readOnly === factory.volumes.at(i)?.readOnly &&
-            v.origin === factory.volumes.at(i)?.origin,
-        ),
-    },
-    keepsItsHarnessSettings: {
-      description: "It keeps its harness settings, the same ones, none where it had none: they are the person's, never the template's",
-      condition: ({ input: [factory], output }) =>
-        (output.harnessSettings === undefined) === (factory.harnessSettings === undefined) &&
-        sameKeys(output.harnessSettings ?? {}, factory.harnessSettings ?? {}),
-    },
-    keepsItsCostLines: {
-      description: "It keeps its cost lines, for the same workflows, none where it had none: they are the person's, never the template's",
-      condition: ({ input: [factory], output }) =>
-        (output.costLines === undefined) === (factory.costLines === undefined) && sameKeys(output.costLines ?? {}, factory.costLines ?? {}),
-    },
-    offersTheTemplates: {
-      description: "Its workflows are the template's wiring's",
-      condition: ({ input: [, wiring], output }) =>
-        output.workflows.length === wiring.workflows.length && output.workflows.every((w, i) => w === wiring.workflows[i]),
-    },
-    hiresTheTemplates: {
-      description: "Its hires are the template's wiring's",
-      condition: ({ input: [, wiring], output }) => sameDict(wiring.hires, output.hires),
-    },
-    followsTheTemplates: {
-      description: "Its revisions policy is the template's wiring's, none where the wiring says none",
-      condition: ({ input: [, wiring], output }) => output.revisions === wiring.revisions,
-    },
-    recordsItsTemplate: {
-      description: 'It records the template it was taken over by, and the tree it runs from',
-      condition: ({ input: [, , template, tree], output }) =>
-        output.template !== undefined &&
-        output.template.source === template.source &&
-        output.template.version === template.version &&
-        sameDict(output.template.params, template.params) &&
-        output.tree === tree,
-    },
-    leavesItsGenerationToTheDoor: {
-      description:
-        "It carries no generation of its own: the count of changes to a factory's spec is the door's to write (`generationWritten`), never a caller's",
-      condition: ({ output }) => output.generation === undefined,
+/** The settings a takeover renders with, each a name to its value: the factory's own overlaid by the takeover's `--set` words, resolved. */
+export type AdoptedSettings = Readonly<Record<string, string | number | boolean>>;
+
+const adoptedSpec = spec<(factory: Factory, wiring: Wiring, template: FactoryTemplate, tree: string, settings: AdoptedSettings) => Factory>(
+  {
+    ensures: {
+      keepsItsName: {
+        description: 'The factory taken over keeps its name',
+        condition: ({ input: [factory], output }) => output.name === factory.name,
+      },
+      keepsItsSchedules: {
+        description: 'It keeps its schedules',
+        condition: ({ input: [factory], output }) =>
+          Object.keys(factory.schedules).every((w) => Object.hasOwn(output.schedules, w)) &&
+          Object.keys(output.schedules).every((w) => Object.hasOwn(factory.schedules, w)),
+      },
+      keepsItsInstruction: {
+        description: 'It keeps where its instruction is kept',
+        condition: ({ input: [factory], output }) => sameInstruction(output.instruction, factory.instruction),
+      },
+      keepsItsVolumes: {
+        description:
+          "It keeps its volumes, the repositories it works on among them, none where it had none: they are the person's folders, never the template's",
+        condition: ({ input: [factory], output }) =>
+          output.volumes.length === factory.volumes.length &&
+          output.volumes.every(
+            (v, i) =>
+              v.path === factory.volumes.at(i)?.path &&
+              v.readOnly === factory.volumes.at(i)?.readOnly &&
+              v.origin === factory.volumes.at(i)?.origin,
+          ),
+      },
+      keepsItsHarnessSettings: {
+        description: "It keeps its harness settings, the same ones, none where it had none: they are the person's, never the template's",
+        condition: ({ input: [factory], output }) =>
+          (output.harnessSettings === undefined) === (factory.harnessSettings === undefined) &&
+          sameKeys(output.harnessSettings ?? {}, factory.harnessSettings ?? {}),
+      },
+      keepsItsCostLines: {
+        description: "It keeps its cost lines, for the same workflows, none where it had none: they are the person's, never the template's",
+        condition: ({ input: [factory], output }) =>
+          (output.costLines === undefined) === (factory.costLines === undefined) &&
+          sameKeys(output.costLines ?? {}, factory.costLines ?? {}),
+      },
+      offersTheTemplates: {
+        description: "Its workflows are the template's wiring's",
+        condition: ({ input: [, wiring], output }) =>
+          output.workflows.length === wiring.workflows.length && output.workflows.every((w, i) => w === wiring.workflows[i]),
+      },
+      hiresTheTemplates: {
+        description: "Its hires are the template's wiring's",
+        condition: ({ input: [, wiring], output }) => sameDict(wiring.hires, output.hires),
+      },
+      followsTheTemplates: {
+        description: "Its revisions policy is the template's wiring's, none where the wiring says none",
+        condition: ({ input: [, wiring], output }) => output.revisions === wiring.revisions,
+      },
+      recordsItsTemplate: {
+        description: 'It records the template it was taken over by, and the tree it runs from',
+        condition: ({ input: [, , template, tree], output }) =>
+          output.template !== undefined &&
+          output.template.source === template.source &&
+          output.template.version === template.version &&
+          output.tree === tree,
+      },
+      recordsItsSettings: {
+        description: 'It holds the settings the takeover rendered with as its own, the same for every run of it, template or not',
+        condition: ({ input: [, , , , settings], output }) => sameDict(output.settings ?? {}, settings),
+      },
+      leavesItsGenerationToTheDoor: {
+        description:
+          "It carries no generation of its own: the count of changes to a factory's spec is the door's to write (`generationWritten`), never a caller's",
+        condition: ({ output }) => output.generation === undefined,
+      },
     },
   },
-});
+);
 export type Adopted = Implementation<typeof adoptedSpec>;

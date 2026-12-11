@@ -530,17 +530,17 @@ describe('each problem of a folder stands at its file and line, every one at onc
     assert.match(problems[2].message, /does not parse/);
     assert.match(problems[3].message, /outside the template's layout/);
   });
-  test("an undeclared ${{ parameters.<name> }} stands at its line, in a step file's frontmatter and in RULES.md", () => {
+  test("an undeclared ${{ settings.<name> }} stands at its line, in a step file's frontmatter and in RULES.md", () => {
     const dir = target();
     exportTemplate({ dir, from: repoWithTeam() });
     const workflow = path.join(dir, 'workflows', 'dev', 'ship.md');
     const lines = fs
       .readFileSync(workflow, 'utf8')
-      .replace(/^gate: true$/m, 'gate: true\ncheck: go --check ${{ parameters.nope }}')
+      .replace(/^gate: true$/m, 'gate: true\ncheck: go --check ${{ settings.nope }}')
       .split('\n');
     const check = lines.findIndex((line) => line.trim().startsWith('check: '));
     fs.writeFileSync(workflow, lines.join('\n'));
-    fs.writeFileSync(path.join(dir, 'RULES.md'), 'A card says what it is.\nIts areas:  ${{parameters.nope}}.\n');
+    fs.writeFileSync(path.join(dir, 'RULES.md'), 'A card says what it is.\nIts areas:  ${{settings.nope}}.\n');
     const problems = checkTemplateAt(dir);
     assert.deepEqual(
       problems.map((p) => [p.file, p.line, p.col]),

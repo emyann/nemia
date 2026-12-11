@@ -24,7 +24,7 @@ const ROOT = scratch('wf-template-object-');
 const { exportTemplate } = templated(ROOT);
 
 /**
- * A builtin folder holding `mill`, the tests' team exported; `asks`, the same with a parameter that has no default and one it asks
+ * A builtin folder holding `mill`, the tests' team exported; `asks`, the same with a setting that has no default and one it asks
  * (`ask: true`); `odd`, the same with
  * a revisions policy that is none; and `torn`, whose manifest does not parse.
  */
@@ -36,7 +36,7 @@ function builtins() {
   exportTemplate({ dir: path.join(folder, 'asks'), from: repo });
   const manifest = path.join(folder, 'asks', 'nemia.yaml');
   const doc = parse(fs.readFileSync(manifest, 'utf8'));
-  doc.spec.parameters = {
+  doc.spec.settings = {
     budget: { type: 'number', description: 'dollars for a review' },
     label: { type: 'string', description: 'the label a card is routed by', default: '', ask: true },
   };
@@ -120,7 +120,7 @@ describe('the builtin templates as objects, and their renders', () => {
     assert.deepEqual(torn.spec, { parameters: {}, hires: {} });
     const asks = Schema.decodeUnknownSync(Template)(run(templateObject('asks'), folder));
     assert.deepEqual(Object.keys(asks.spec.parameters), ['budget', 'label']);
-    assert.equal(asks.spec.parameters.label?.ask, true, 'a parameter the template asks is served with ask');
+    assert.equal(asks.spec.parameters.label?.ask, true, 'a setting the template asks is served with ask');
     assert.equal(Object.hasOwn(asks.spec.parameters.budget ?? {}, 'ask'), false);
     const odd = Schema.decodeUnknownSync(Template)(run(templateObject('odd'), folder));
     assert.equal(Object.hasOwn(odd.spec, 'revisions'), false, 'a key of the wrong shape is left out');
@@ -184,7 +184,7 @@ describe('the builtin templates as objects, and their renders', () => {
     assert.equal(failedAs(templateTree('mill'), folder, renders, uid + 1), 'Conflict');
     assert.equal(fs.readFileSync(path.join(dir, 'workflows', 'agents', 'reviewer.md'), 'utf8'), 'planted\n');
   });
-  test('a parameter with no default does not render, Invalid, and is still served as a Template', () => {
+  test('a setting with no default does not render, Invalid, and is still served as a Template', () => {
     assert.equal(failedWith(templateTree('asks'), folder), 'Invalid');
     assert.equal(failedWith(templateTree('torn'), folder), 'Invalid');
     assert.equal(run(templateObject('asks'), folder).status.problems, undefined);

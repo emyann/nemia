@@ -517,4 +517,24 @@ describe('the values each label key takes: a hand-made factory reads its record,
     fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: [], hires: {}, labelValues: { work: ['fix'] } }));
     assert.deepEqual(readFactoryAt(ROOT, 'acme').labelValues, { work: ['fix'] });
   });
+  test('a record that still holds template.params reads them as settings, and its next write holds settings and no params', () => {
+    fresh();
+    plantFactory(
+      ROOT,
+      'old',
+      JSON.stringify({
+        volumes: [{ path: '/work/old', readOnly: false, name: 'old' }],
+        template: { source: 't', version: '1.0.0', params: { budget: 7 } },
+      }),
+    );
+    assert.deepEqual(readFactoryAt(ROOT, 'old').settings, { budget: 7 });
+    assert.deepEqual(readFactoryAt(ROOT, 'old').template, { source: 't', version: '1.0.0' });
+    const tree = treeDir(ROOT, 'old');
+    fs.mkdirSync(tree, { recursive: true });
+    fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['build'], hires: {} }));
+    setScheduleAt(ROOT, { factory: 'old', workflow: 'build', cron: '0 9 * * 1', brief: 'weekly' });
+    const written = fileOf('old');
+    assert.deepEqual(written.settings, { budget: 7 });
+    assert.deepEqual(written.template, { source: 't', version: '1.0.0' });
+  });
 });

@@ -46,7 +46,7 @@ write(path.join(STORE, 'mine', 'make.md'), '---\nkind: step\nafter: plan\nplace:
 write(path.join(STORE, 'agents', 'implementer.md'), '---\nharness: claude\nmodel: opus\n---\nYou make what the plan says.\n');
 addFactory({ name: 'works', volumes: [repo].map((r) => `${r}:rw`) });
 attachWorkflow({ factory: 'works', workflow: 'make' });
-addFactory({ name: 'treed', volumes: [repo].map((r) => `${r}:rw`), template: { source: '/t/team', version: '0.1.0', params: {} } });
+addFactory({ name: 'treed', volumes: [repo].map((r) => `${r}:rw`), template: { source: '/t/team', version: '0.1.0' } });
 const tree = path.join(root, 'factories', 'treed', 'tree');
 write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['make', 'shared'], hires: {} }));
 write(path.join(tree, 'workflows', 'make', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');

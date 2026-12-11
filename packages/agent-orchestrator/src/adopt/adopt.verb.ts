@@ -145,16 +145,16 @@ const adoptedNow = Effect.fn('adoptedNow')(function* (args: Args) {
   if (plan !== digest)
     return yield* Effect.fail(
       new Conflict({
-        message: `${verb}: --plan ${plan} is not the plan of ${factory.name}'s takeover now — the factory's file, the template, its version, its parameters or its render changed since it was previewed: preview it again, ${preview}. ${notDone}`,
+        message: `${verb}: --plan ${plan} is not the plan of ${factory.name}'s takeover now — the factory's file, the template, its version, its settings or its render changed since it was previewed: preview it again, ${preview}. ${notDone}`,
       }),
     );
   const read = yield* adoptionAt(home, factory, render, notDone);
   const refused = adoptRefusal(factory, read.adoption);
   if (refused !== null) return yield* Effect.fail(new Conflict({ message: `${verb}: ${refused.message} ${notDone}` }));
   yield* tried(() => stageAdoption(home, factory.name, render.entries));
-  const template: FactoryTemplate = { source, version: render.version, params: render.params };
+  const template: FactoryTemplate = { source, version: render.version };
   const tree = treeDir(home, factory.name);
-  const file = yield* (yield* FactoryDoor).factories.rewrite(adopted(factory, read.adoption.wiring, template, tree));
+  const file = yield* (yield* FactoryDoor).factories.rewrite(adopted(factory, read.adoption.wiring, template, tree, render.params));
   return { name: factory.name, file, template, tree } satisfies Adopted;
 });
 

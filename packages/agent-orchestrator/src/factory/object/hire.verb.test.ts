@@ -30,6 +30,11 @@ write(path.join(wf, 'agents', 'implementer.md'), '---\neffort: high\n---\nYou ar
 write(path.join(wf, 'a.b', 'c.md'), '---\nkind: step\nplace: git\n---\nDo c.\n');
 write(path.join(wf, 'a', 'b.c.md'), '---\nkind: step\nplace: git\n---\nDo b.c.\n');
 write(path.join(wf, 'sets', 'work.md'), '---\nkind: step\nplace: git\nskills: grill-me\n---\nWork.\n');
+write(
+  path.join(wf, 'gated', 'WORKFLOW.md'),
+  '---\ndescription: gated\nsettings:\n  pick:\n    type: string\n    description: the model\n---\n',
+);
+write(path.join(wf, 'gated', 'build.md'), '---\nkind: step\nplace: git\nmodel: ${{ settings.pick }}\n---\nBuild it.\n');
 write(path.join(wf, 'other', 'x.md'), '---\nkind: step\nplace: git\n---\nDo x.\n');
 
 const acme: HiringFactory = {
@@ -95,4 +100,17 @@ test('two steps whose names join to one are both listed with an error naming the
 test('a step that sets `skills:` and gets its agent only from the hire carries no error: the read without hires is no row', () => {
   assert.equal(named('sets.work')?.status.error, undefined);
   assert.equal(named('sets.work')?.status.agent, 'implementer');
+});
+
+test("a setting the page declares with no default and the factory holds is filled in: the Hire row reads, with the factory's value", async () => {
+  const held: HiringFactory = { name: 'held', hires: {}, workflows: ['gated'], repo, settings: { pick: 'opus' } };
+  const rows = (f: HiringFactory) =>
+    Effect.runPromise(
+      Effect.flatMap(atRevisions('Hire', home), (at) => hiresOf(f, home, '2026-11-01T00:00:00.000Z', at)).pipe(
+        Effect.provide(StoreRoot.layer(home)),
+      ),
+    );
+  const [read] = await rows(held);
+  assert.equal(read?.status.error, undefined);
+  assert.deepEqual(read?.status.settings.model, { value: 'opus', from: 'step' });
 });

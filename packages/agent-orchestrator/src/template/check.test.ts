@@ -25,7 +25,7 @@ const documents = () => ({
   'nemia.yaml': {
     ...doc('FactoryTemplate', 'software-team', {
       version: '1.0.0',
-      parameters: { check: { type: 'string', description: 'The command that proves the work.', default: 'npm test && npm run lint' } },
+      settings: { check: { type: 'string', description: 'The command that proves the work.', default: 'npm test && npm run lint' } },
       hires: { 'dev/design': 'designer', 'dev/implement': 'implementer', 'dev/review': 'reviewer', 'dev/land': 'shipper' },
     }),
     metadata: { name: 'software-team', description: 'Builds accepted intents into reviewed code on main.' },
@@ -67,16 +67,23 @@ const documents = () => ({
   }),
 });
 
+/** The page's `settings:` block that declares `check`, as the manifest declares it. */
+const CHECK_SETTING =
+  'settings:\n  check:\n    type: string\n    description: The command that proves the work.\n    default: npm test && npm run lint\n';
+
 /** The files of workflow `dev`, a factory's folder: its page, and each step's keys in the frontmatter of its file. */
 const DEV: Readonly<Record<string, string>> = {
-  'workflows/dev/WORKFLOW.md':
-    '---\ndescription: "An accepted intent to main: design → implement ⇄ review → land."\n---\nDesign, implement, review, land.\n',
+  'workflows/dev/WORKFLOW.md': `---\ndescription: "An accepted intent to main: design → implement ⇄ review → land."\n${CHECK_SETTING}---\nDesign, implement, review, land.\n`,
   'workflows/dev/design.md': '---\nkind: step\ngate: true\nbudget: 4\n---\nDesign it.\n',
   'workflows/dev/implement.md':
-    "---\nkind: step\nafter: design\ninput: design\nplace: git\nbudget: 40\ncheck: ${{ parameters.check }}\noutput: implement.schema.json\nskills: change-the-board\nclaude:\n  fence:\n    disallowedTools: ['Bash(npm publish:*)']\n---\nBuild it.\n",
+    "---\nkind: step\nafter: design\ninput: design\nplace: git\nbudget: 40\ncheck: ${{ settings.check }}\noutput: implement.schema.json\nskills: change-the-board\nclaude:\n  fence:\n    disallowedTools: ['Bash(npm publish:*)']\n---\nBuild it.\n",
   'workflows/dev/review.md': '---\nkind: step\nafter: implement\nloop: implement\nrounds: 3\nbudget: 16\nmodel: sonnet\n---\nReview it.\n',
-  'workflows/dev/land.md': '---\nkind: step\nafter: review\ngate: true\ncheck: ${{ parameters.check }}\n---\n',
+  'workflows/dev/land.md': '---\nkind: step\nafter: review\ngate: true\ncheck: ${{ settings.check }}\n---\n',
 };
+
+/** The page of `dev` declaring `check` and the settings `flow` (one flow-style `name: {…}` entry) gives. */
+const pageDeclaring = (flow: string) =>
+  `---\ndescription: Builds.\nsettings:\n  check: { type: string, description: The command that proves the work., default: 'npm test && npm run lint' }\n  ${flow.split('; ').join('\n  ')}\n---\nDesign, implement, review, land.\n`;
 
 /** The text of the step `step` of `dev` with its frontmatter lines `edit` gives, as a texts entry. */
 const stepText = (step: string, edit: (lines: string[]) => string[]) => {
@@ -196,7 +203,7 @@ describe('the check of a template folder: the whole folder passes, and each rule
     const tool = { name: 'tool', message: 'the tool', check: 'command -v tool' };
     const filling = { name: 'from-host', message: 'from the host', check: 'true', fills: 'git-identity' };
     const withNeeds = (needs: unknown[]) => ({
-      [page]: `---\ndescription: Builds.\nneeds: ${JSON.stringify(needs)}\n---\nPage.\n`,
+      [page]: `---\ndescription: Builds.\nneeds: ${JSON.stringify(needs)}\n${CHECK_SETTING}---\nPage.\n`,
     });
     assert.deepEqual(refusalsOf(undefined, undefined, undefined, withNeeds([tool, filling]), ['git-identity']), []);
     const twice = refusalsOf(undefined, undefined, undefined, withNeeds([tool, tool]), ['git-identity']);
@@ -306,37 +313,33 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assertRefused(hire('nope/design', 'implementer'), 'nemia.yaml', ['spec', 'hires', 'nope/design'], 'names no workflow');
     assertRefused(hire('dev/design', 'nobody'), 'nemia.yaml', ['spec', 'hires', 'dev/design'], 'no agent of agents/');
   });
-  test("a card trigger to no workflow of the folder, or whose selector written whole does not read, is refused; a parameter's is read once rendered", () => {
+  test("a card trigger to no workflow of the folder, or whose selector written whole does not read, is refused; a setting's is read once rendered", () => {
     const trigger = (selector: string, name: string, kind = 'Workflow') =>
       refusalsOf((d) => (d['nemia.yaml'].spec.triggers = { door: { selector, target: { kind, name } } }));
     const at = ['spec', 'triggers', 'door'];
     assert.deepEqual(trigger('ready', 'dev'), []);
-    assert.deepEqual(
-      trigger('${{ parameters.check }}', 'dev'),
-      [],
-      'a selector a parameter writes is read rendered, an empty one no trigger',
-    );
+    assert.deepEqual(trigger('${{ settings.check }}', 'dev'), [], 'a selector a setting writes is read rendered, an empty one no trigger');
     assertRefused(trigger('ready', 'nope'), 'nemia.yaml', at, 'no workflow of workflows/');
     assertRefused(trigger('ready', 'dev', 'Job'), 'nemia.yaml', at, 'targets a Workflow');
     assertRefused(trigger('a in (b', 'dev'), 'nemia.yaml', at, 'selector');
   });
-  test("the label values written whole that are no key=value labels are refused; a parameter's are read once rendered", () => {
+  test("the label values written whole that are no key=value labels are refused; a setting's are read once rendered", () => {
     const values = (labelValues: string) => refusalsOf((d) => (d['nemia.yaml'].spec.labelValues = labelValues));
     assert.deepEqual(values('work=feature work=fix'), []);
-    assert.deepEqual(values('${{ parameters.check }}'), []);
+    assert.deepEqual(values('${{ settings.check }}'), []);
     assertRefused(values('work=a:b'), 'nemia.yaml', ['spec', 'labelValues'], '"a:b"');
     assertRefused(values('work'), 'nemia.yaml', ['spec', 'labelValues'], '"work"');
   });
-  test("the required label keys written whole that no label can take are refused; a parameter's are read once rendered", () => {
+  test("the required label keys written whole that no label can take are refused; a setting's are read once rendered", () => {
     const keys = (requiredLabels: string) => refusalsOf((d) => (d['nemia.yaml'].spec.requiredLabels = requiredLabels));
     assert.deepEqual(keys('team stage'), []);
-    assert.deepEqual(keys('${{ parameters.check }}'), []);
+    assert.deepEqual(keys('${{ settings.check }}'), []);
     assertRefused(keys('kind'), 'nemia.yaml', ['spec', 'requiredLabels'], 'kind');
   });
-  test('a firstWorkflow naming no workflow of the template is refused, one a parameter writes is read once rendered', () => {
+  test('a firstWorkflow naming no workflow of the template is refused, one a setting writes is read once rendered', () => {
     const first = (name: string) => refusalsOf((d) => (d['nemia.yaml'].spec.firstWorkflow = name));
     assert.deepEqual(first('dev'), []);
-    assert.deepEqual(first('${{ parameters.check }}'), []);
+    assert.deepEqual(first('${{ settings.check }}'), []);
     assertRefused(first('nope'), 'nemia.yaml', ['spec', 'firstWorkflow'], 'set spec.firstWorkflow to one of');
   });
   test("a skill the folder lacks is refused, an agent's or a step's, and `git` is one", () => {
@@ -441,7 +444,7 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assertRefused(step('route: vote'), design, ['route'], 'route');
     assertRefused(step('checkFailurePolicy: nope'), design, ['checkFailurePolicy'], 'checkFailurePolicy');
     assertRefused(step('checks: [ { run: x } ]'), design, ['checks'], 'name');
-    assert.deepEqual(step('budget: ${{ parameters.check }}'), []);
+    assert.deepEqual(step('budget: ${{ settings.check }}'), []);
   });
   test("a step file's fence list takes no { path } item, which an agent's list alone may hold", () => {
     const design = 'workflows/dev/design.md';
@@ -470,32 +473,69 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assertRefused(output('implement.md'), implement, ['output'], 'no schema of workflows/dev/');
     assertRefused(output('x.md'), implement, ['output'], 'no schema of workflows/dev/');
   });
-  test('a parameter nemia.yaml does not declare is refused in a step key, and a declared one passes', () => {
+  test("a setting the workflow's page does not declare is refused in a step key, and a declared one passes", () => {
     const design = 'workflows/dev/design.md';
-    const spent = stepText('design', (lines) => [...lines.filter((l) => !l.startsWith('budget:')), 'budget: ${{ parameters.spend }}']);
+    const spent = stepText('design', (lines) => [...lines.filter((l) => !l.startsWith('budget:')), 'budget: ${{ settings.spend }}']);
     assertRefused(refusalsOf(undefined, undefined, undefined, spent), design, [], 'spend');
-    const declared = (d: Record<string, any>) => {
-      d['nemia.yaml'].spec.parameters.spend = { type: 'number', description: 'Dollars a try.' };
-    };
-    assert.deepEqual(refusalsOf(declared, undefined, undefined, spent), []);
+    const page = { 'workflows/dev/WORKFLOW.md': pageDeclaring('spend: { type: number, description: Dollars a try., default: 3 }') };
+    assert.deepEqual(refusalsOf(undefined, undefined, undefined, { ...spent, ...page }), []);
   });
-  test("a parameter's whenOrigin is a bare lower-case host on a boolean, refused on another type or as a URL", () => {
-    const at = ['spec', 'parameters', 'follow', 'whenOrigin'];
+  test("a workflow's files are judged against its page alone, an agent's against the manifest alone, and a { param } value is refused", () => {
+    const design = 'workflows/dev/design.md';
+    const spent = stepText('design', (lines) => [...lines.filter((l) => !l.startsWith('budget:')), 'budget: ${{ settings.spend }}']);
+    const manifestOnly = (d: Record<string, any>) => {
+      d['nemia.yaml'].spec.settings.spend = { type: 'number', description: 'Dollars a try.', default: 3 };
+    };
+    assertRefused(refusalsOf(manifestOnly, undefined, undefined, spent), design, [], 'spend');
+    const pageOnly = {
+      'workflows/dev/WORKFLOW.md': pageDeclaring('only: { type: string, description: Page only., default: x }'),
+      'agents/reviewer/instructions.md': 'Read ${{ settings.only }}.',
+    };
+    assertRefused(
+      refusalsOf(undefined, (others) => [...others, 'RULES.md'], ['git'], pageOnly),
+      'agents/reviewer/instructions.md',
+      [],
+      'only',
+    );
+    const retired = refusalsOf((d) => {
+      d['agents/designer/agent.yaml'].spec.description = { param: 'spend' };
+    });
+    assert.ok(
+      retired.some((r) => r.file === 'agents/designer/agent.yaml' && /spend/.test(r.message)),
+      JSON.stringify(retired),
+    );
+  });
+  test('the retired spelling of a setting, ${{ parameters.x }}, is refused with the one to write', () => {
+    const implement = 'workflows/dev/implement.md';
+    const old = stepText('implement', (lines) => [...lines.filter((l) => !l.startsWith('check:')), 'check: ${{ parameters.check }}']);
+    assertRefused(refusalsOf(undefined, undefined, undefined, old), implement, [], 'settings.check');
+  });
+  test('two places that declare one setting differently are refused, and alike they pass', () => {
+    const page = 'workflows/dev/WORKFLOW.md';
+    const apart = { [page]: pageDeclaring('spend: { type: number, description: Dollars., default: 3 }') };
+    const manifest = (default_: number) => (d: Record<string, any>) => {
+      d['nemia.yaml'].spec.settings.spend = { type: 'number', description: 'Dollars.', default: default_ };
+    };
+    assert.deepEqual(refusalsOf(manifest(3), undefined, undefined, apart), []);
+    assertRefused(refusalsOf(manifest(4), undefined, undefined, apart), page, ['settings', 'spend'], 'spend');
+  });
+  test("a setting's whenOrigin is a bare lower-case host on a boolean, refused on another type or as a URL", () => {
+    const at = ['spec', 'settings', 'follow', 'whenOrigin'];
     const declared = (parameter: Record<string, unknown>) =>
-      refusalsOf((d) => (d['nemia.yaml'].spec.parameters.follow = { description: 'Follows the host.', ...parameter }));
+      refusalsOf((d) => (d['nemia.yaml'].spec.settings.follow = { description: 'Follows the host.', ...parameter }));
     assert.deepEqual(declared({ type: 'boolean', default: false, whenOrigin: 'example.org' }), []);
     assertRefused(declared({ type: 'string', whenOrigin: 'example.org' }), 'nemia.yaml', at, 'boolean');
     assertRefused(declared({ type: 'boolean', whenOrigin: 'https://Example.org/' }), 'nemia.yaml', at, 'host');
   });
-  test('a parameter the template asks (ask: true) passes, refused with whenOrigin at its ask and by the layout where ask is no boolean', () => {
+  test('a setting the template asks (ask: true) passes, refused with whenOrigin at its ask and by the layout where ask is no boolean', () => {
     const declared = (parameter: Record<string, unknown>) =>
-      refusalsOf((d) => (d['nemia.yaml'].spec.parameters.follow = { description: 'Asked of the person.', ...parameter }));
+      refusalsOf((d) => (d['nemia.yaml'].spec.settings.follow = { description: 'Asked of the person.', ...parameter }));
     assert.deepEqual(declared({ type: 'string', default: '', ask: true }), []);
     assert.deepEqual(declared({ type: 'boolean', default: false, whenOrigin: 'example.org', ask: false }), []);
     assertRefused(
       declared({ type: 'boolean', default: false, whenOrigin: 'example.org', ask: true }),
       'nemia.yaml',
-      ['spec', 'parameters', 'follow', 'ask'],
+      ['spec', 'settings', 'follow', 'ask'],
       'whenOrigin',
     );
     assert.ok(
@@ -503,53 +543,59 @@ describe('the check of a template folder: the whole folder passes, and each rule
       'ask: yes is refused by the layout at the parameter',
     );
   });
-  test('a ${{ parameters.<name> }} nemia.yaml does not declare is refused, in a step file at its line and in a text the render writes at its file, and a declared one passes', () => {
+  test('a ${{ settings.<name> }} nemia.yaml does not declare is refused, in a step file at its line and in a text the render writes at its file, and a declared one passes', () => {
     const implement = 'workflows/dev/implement.md';
     const named = stepText('implement', (lines) => [
       ...lines.filter((l) => !l.startsWith('check:')),
-      'check: go --check ${{ parameters.nope }}',
+      'check: go --check ${{ settings.nope }}',
     ]);
     const inStep = refusalsOf(undefined, undefined, undefined, named);
     assertRefused(inStep, implement, [], 'nope');
     const written = named[implement] ?? '';
     assert.equal(inStep.find((r) => r.file === implement)?.line, written.split('\n').findIndex((l) => l.startsWith('check:')) + 1);
     const texts = {
-      'RULES.md': 'A card says what it is.\nIts areas: ${{parameters.nope}}.\n',
-      'workflows/dev/review.md': '---\nkind: step\nafter: implement\n---\nWait on ${{ parameters.nope }}.',
-      'workflows/dev/WORKFLOW.md': '---\ndescription: Builds.\n---\nPage ${{ parameters.nope }}.\n',
-      'agents/reviewer/instructions.md': 'Read ${{ parameters.nope }}.',
-      'NEMIA.md': 'Operate ${{ parameters.nope }}.',
+      'RULES.md': 'A card says what it is.\nIts areas: ${{settings.nope}}.\n',
+      'workflows/dev/review.md': '---\nkind: step\nafter: implement\n---\nWait on ${{ settings.nope }}.',
+      'workflows/dev/WORKFLOW.md': '---\ndescription: Builds.\n---\nPage ${{ settings.nope }}.\n',
+      'agents/reviewer/instructions.md': 'Read ${{ settings.nope }}.',
+      'NEMIA.md': 'Operate ${{ settings.nope }}.',
     };
     const withRules = (others: string[]) => [...others, 'RULES.md'];
     const inTexts = refusalsOf(undefined, withRules, ['git'], texts);
     for (const file of Object.keys(texts)) assertRefused(inTexts, file, [], 'nope');
     assert.deepEqual([inTexts.find((r) => r.file === 'RULES.md')?.line, inTexts.find((r) => r.file === 'RULES.md')?.col], [2, 12]);
     const carried = refusalsOf(undefined, withRules, ['git'], {
-      'skills/implement-a-change/scripts/coverage.ts': '${{ parameters.nope }}',
-      'workflows/dev/coverage.ts': '${{ parameters.nope }}',
+      'skills/implement-a-change/scripts/coverage.ts': '${{ settings.nope }}',
+      'workflows/dev/coverage.ts': '${{ settings.nope }}',
     });
     assert.deepEqual(carried, [], 'a carried file is copied as it is, and the check reads none of it');
     const declared = (d: Record<string, any>) => {
-      d['nemia.yaml'].spec.parameters.nope = { type: 'string', description: 'Declared now.', default: 'ci' };
+      d['nemia.yaml'].spec.settings.nope = { type: 'string', description: 'Declared now.', default: 'ci' };
     };
-    assert.deepEqual(refusalsOf(declared, withRules, ['git'], { ...texts, ...named }), []);
+    const onPage = {
+      'workflows/dev/WORKFLOW.md': pageDeclaring('nope: { type: string, description: Declared now., default: ci }').replace(
+        'Design, implement, review, land.',
+        'Page ${{ settings.nope }}.',
+      ),
+    };
+    assert.deepEqual(refusalsOf(declared, withRules, ['git'], { ...texts, ...named, ...onPage }), []);
   });
-  test('a case over a parameter nemia.yaml declares with a type other than boolean is refused, in a step file and in a text, and over a boolean it passes', () => {
+  test('a case over a setting declared with a type other than boolean is refused, in a step file and in a text, and over a boolean it passes', () => {
     const implement = 'workflows/dev/implement.md';
     const cased = stepText('implement', (lines) => [
       ...lines.filter((l) => !l.startsWith('check:')),
-      "check: go ${{ case(parameters.flag, 'a', '') }}",
+      "check: go ${{ case(settings.flag, 'a', '') }}",
     ]);
-    const declare = (type: string) => (d: Record<string, any>) => {
-      d['nemia.yaml'].spec.parameters.flag = { type, description: 'A flag.', default: type === 'boolean' ? true : 'x' };
-    };
-    assertRefused(refusalsOf(declare('string'), undefined, undefined, cased), implement, [], 'flag');
-    assert.deepEqual(refusalsOf(declare('boolean'), undefined, undefined, cased), []);
+    const declare = (type: string) => ({
+      'workflows/dev/WORKFLOW.md': pageDeclaring(
+        `flag: { type: ${type}, description: A flag., default: ${type === 'boolean' ? 'true' : 'x'} }`,
+      ),
+    });
+    assertRefused(refusalsOf(undefined, undefined, undefined, { ...cased, ...declare('string') }), implement, [], 'flag');
+    assert.deepEqual(refusalsOf(undefined, undefined, undefined, { ...cased, ...declare('boolean') }), []);
     assertRefused(refusalsOf(undefined, undefined, undefined, cased), implement, [], 'flag');
-    const texts = { 'workflows/dev/review.md': "---\nkind: step\nafter: implement\n---\n${{ case(parameters.flag, 'a', 'b') }}" };
-    const asString = (d: Record<string, any>) =>
-      (d['nemia.yaml'].spec.parameters.flag = { type: 'string', description: 'A flag.', default: 'x' });
-    assertRefused(refusalsOf(asString, undefined, ['git'], texts), 'workflows/dev/review.md', [], 'flag');
+    const texts = { 'workflows/dev/review.md': "---\nkind: step\nafter: implement\n---\n${{ case(settings.flag, 'a', 'b') }}" };
+    assertRefused(refusalsOf(undefined, undefined, ['git'], { ...texts, ...declare('string') }), 'workflows/dev/review.md', [], 'flag');
   });
   test("an effort, a fence key or word, a context and an option the harness lacks are refused, through the runtime's knobs", () => {
     const block = (harness: string, profile: Record<string, unknown>) => refusalsOf((d) => (d[AGENT].spec[harness] = profile));

@@ -12,7 +12,9 @@ import { NEMIA_OPTIONS, NEMIA_VARIABLE_PREFIXES, readKeys, refuseFenceBlock, typ
 import { MAP_KEYS } from '../frontmatter/frontmatter.ts';
 import { isReadme, isWorkflowPage, splitFrontmatter, type HarnessPassed } from '../step/step.ts';
 import { workflowPageParts } from '../folder/folder.ts';
-import { givenSkillOf, PLACES, STORE_READS } from '../keys/index.ts';
+import { budgetOf, countOf, gateOf, givenSkillOf, PLACES, STORE_READS } from '../keys/index.ts';
+import { routeOf } from '../route/index.ts';
+import { checkFailurePolicyOf, checksOf } from '../check/index.ts';
 import { harnessModelJudged, HARNESS_PROPERTIES, listedFor, modelWords, OVERRIDABLE, type ModelLists } from '../workflow/index.ts';
 import { selectorsRefusal } from '../watch/selector.ts';
 import { labelValuesOf, requiredLabelsOf } from '../label-spelling/label-spelling.ts';
@@ -87,6 +89,10 @@ const unplacedKey = (file: string, key: string) =>
 function readStep(file: string, name: string, text: string) {
   try {
     const { block } = splitFrontmatter(file, text);
+    if (block !== null && /^\s*-\s*\{\s*path\s*:/m.test(block))
+      throw new Error(
+        `${file}: a step file's list takes no \`{ path: <file> }\` item: only an agent's fence list does. Write the lines in the step file, or move them to the agent's list.`,
+      );
     const read =
       block === null
         ? undefined
@@ -452,6 +458,7 @@ function stepRefusals(folder: ReadFolder, held: Held) {
       return [
         ...siblingRefusals(step.file, [], checked, names),
         ...wordRefusals(step.file, [], checked),
+        ...valueRefusals(step),
         ...blockRefusals(step, harness),
         ...outputRefusals(folder, step, workflow),
         ...skillRefusals(step.file, ['skills'], listOf(step.keys.skills), held),
@@ -467,6 +474,39 @@ function stepRefusals(folder: ReadFolder, held: Held) {
       ] satisfies Refusal[];
     });
   }) satisfies Refusal[];
+}
+
+/**
+ * The values of a step file's keys that hold no expression, read by the loader's own readers: a budget, a count, a gate, a route, a
+ * failure policy and the checks, each refused at its key where the loader would refuse it when a run loads the workflow.
+ * @param step The step as read.
+ */
+function valueRefusals(step: ReadStep) {
+  const keys = step.keys;
+  const held = (key: string) => {
+    const value = keys[key];
+    return value !== undefined && !value.includes('${{') ? value : undefined;
+  };
+  const readers: Array<[string, (value: string) => unknown]> = [
+    ['budget', (v) => budgetOf(step.name, v)],
+    ['gate', (v) => gateOf(step.name, v)],
+    ['route', (v) => routeOf(step.name, v)],
+    ['checkFailurePolicy', (v) => checkFailurePolicyOf(step.name, v)],
+    ['rounds', (v) => countOf(step.name, 'rounds', v)],
+    ['retries', (v) => countOf(step.name, 'retries', v)],
+    ['deadlineSeconds', (v) => countOf(step.name, 'deadlineSeconds', v)],
+    ['checks', (v) => checksOf(step.name, held('check'), v)],
+  ];
+  return readers.flatMap(([key, read]) => {
+    const value = held(key);
+    if (value === undefined) return [];
+    try {
+      read(value);
+      return [];
+    } catch (err) {
+      return [{ file: step.file, at: [key], message: err instanceof Error ? err.message : String(err) }] satisfies Refusal[];
+    }
+  });
 }
 
 /**

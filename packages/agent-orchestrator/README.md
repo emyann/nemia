@@ -577,7 +577,7 @@ keys as before, so nothing past it changed. Refused at load, each naming the fil
 two blocks, a block for a harness the file does not run on (its own `harness:` line, its agent's, or `claude` without one), and the
 same key written both at the top level and in the block. `renderStep` and `renderAgent` write the block alone.
 
-**A template's tool list may take lines from a file of the template**: an item `{ path: <file> }` in an agent's or a step's fence list
+**A template's tool list may take lines from a file of the template**: an item `{ path: <file> }` in an agent's fence list
 (`allowedTools`, `disallowedTools`, `tools`) names a YAML list of strings in the template, each line with a comment saying why it is
 there, so lines several agents share are written once. `nemia template lint` refuses an item whose file is missing, outside the
 template, or no list of strings; the render writes the full list into the factory's tree, each item in its place and each line once

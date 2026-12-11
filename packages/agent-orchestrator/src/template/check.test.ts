@@ -422,6 +422,36 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assertRefused(step('tally: a.b.c'), design, ['tally', 0], 'none of a field');
     assertRefused(step('place: cloud'), design, ['place'], 'place is one of');
   });
+  test("a step's budget, counts, gate, route, failure policy and checks are read as the loader reads them, where no expression stands in them", () => {
+    const design = 'workflows/dev/design.md';
+    const step = (extra: string) =>
+      refusalsOf(
+        undefined,
+        undefined,
+        undefined,
+        stepText('design', (lines) => [...lines.filter((l) => !/^(budget|gate|check|checks):/.test(l)), ...extra.split('\n')]),
+      );
+    assert.deepEqual(step('budget: 4\nrounds: 2\nretries: 1\nroute: judge'), []);
+    assertRefused(step('budget: four'), design, ['budget'], 'budget');
+    assertRefused(step('rounds: x'), design, ['rounds'], 'rounds');
+    assertRefused(step('retries: x'), design, ['retries'], 'retries');
+    assertRefused(step('gate: maybe'), design, ['gate'], 'gate');
+    assertRefused(step('route: vote'), design, ['route'], 'route');
+    assertRefused(step('checkFailurePolicy: nope'), design, ['checkFailurePolicy'], 'checkFailurePolicy');
+    assertRefused(step('checks: [ { run: x } ]'), design, ['checks'], 'name');
+    assert.deepEqual(step('budget: ${{ parameters.check }}'), []);
+  });
+  test("a step file's fence list takes no { path } item, which an agent's list alone may hold", () => {
+    const design = 'workflows/dev/design.md';
+    const planted = stepText('design', (lines) => [
+      ...lines,
+      'claude:',
+      '  fence:',
+      '    disallowedTools:',
+      '      - { path: fences/x.yaml }',
+    ]);
+    assertRefused(refusalsOf(undefined, undefined, undefined, planted), design, [], 'agent');
+  });
   test("a step's own closeout schema is a file of its workflow's folder, named from it, refused anywhere else", () => {
     const implement = 'workflows/dev/implement.md';
     const output = (value: string) =>

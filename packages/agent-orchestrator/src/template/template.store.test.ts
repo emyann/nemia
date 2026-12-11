@@ -599,9 +599,9 @@ function repoWithFolder() {
 }
 
 describe("a template's workflow is a factory's folder: export copies it, render copies it back", () => {
-  test('a template rendered into a factory, then exported, comes back byte for byte, and holds no workflow.yaml', () => {
+  const roundTrip = (repo: string) => {
     const first = target();
-    exportTemplate({ dir: first, from: repoWithFolder() });
+    exportTemplate({ dir: first, from: repo });
     const held = treeOf(first);
     assert.deepEqual(
       Object.keys(held).filter((file) => file.endsWith('workflow.yaml')),
@@ -621,7 +621,22 @@ describe("a template's workflow is a factory's folder: export copies it, render 
     }
     const second = path.join(scratch('wf-template-again-'), 'team');
     exportTemplate({ dir: second, from: tree });
-    assert.deepEqual(treeOf(second), held);
+    return { held, again: treeOf(second), hires: out.wiring.hires };
+  };
+
+  test('a template rendered into a factory, then exported, comes back byte for byte, and holds no workflow.yaml', () => {
+    const { held, again } = roundTrip(repoWithFolder());
+    assert.deepEqual(again, held);
+  });
+
+  test("the tests' team: its workflow folders and its hires come back as they were, the hires through the render's wiring", () => {
+    const { held, again, hires } = roundTrip(repoWithTeam());
+    const workflowsOf = (tree: ReturnType<typeof treeOf>) =>
+      Object.fromEntries(Object.entries(tree).filter(([file]) => file.startsWith('workflows/')));
+    assert.deepEqual(workflowsOf(again), workflowsOf(held));
+    const hiresOf = (tree: ReturnType<typeof treeOf>) => (parse(tree['nemia.yaml']?.text ?? '') as { spec: { hires: object } }).spec.hires;
+    assert.deepEqual(hires, hiresOf(held));
+    assert.notDeepEqual(hires, {});
   });
 
   test("a step file's agent: line is taken out of the exported file and becomes the manifest's hire, every other line kept", () => {

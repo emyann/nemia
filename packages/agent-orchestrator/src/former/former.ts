@@ -818,7 +818,10 @@ const namesRead = (steps: readonly FormerNode[]) => {
 /** The keys a step no longer has and no key took the place of, which an agent of a run frozen before them may still name. */
 const RETIRED_AGENT_KEYS: ReadonlySet<string> = new Set(['when', 'ends', 'background', 'workspace']);
 
-/** The key a frozen agent's key reads as now: `input` as `consumes`, a key retired with nothing in its place as none (`RETIRED_AGENT_KEYS`). */
+/**
+ * The key a frozen agent's key reads as now: `input` as `consumes`, a key retired with nothing in its place as none
+ * (`RETIRED_AGENT_KEYS`).
+ */
 const agentKeyNamed = (key: string) => (key === 'input' ? 'consumes' : RETIRED_AGENT_KEYS.has(key) ? undefined : key);
 
 /**

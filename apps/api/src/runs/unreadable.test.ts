@@ -113,7 +113,10 @@ signedOff('r-bad-implement');
 taskJournalAppended(root, 'r-bad-implement', jsonl([MISWRITTEN]));
 writeRun('r-bad', { implement: { taskId: 'r-bad-implement', branch: 'wf/r-bad/implement' } }, { factory: 'pipao' });
 
-/** A step frozen before the node kinds: its `when`, and its agent's keys and given values naming `when` and `input`, keys a node no longer has. */
+/**
+ * A step frozen before the node kinds: its `when`, and its agent's keys and given values naming `when` and `input`, keys a node no
+ * longer has.
+ */
 const BEFORE_KINDS = [
   {
     name: 'implement',

@@ -107,8 +107,8 @@ function team(note = "The step's own note.") {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   const [stepFile, agentFile] = [path.join(dir, 'build.md'), path.join(root, 'workflows', 'agents', `${agent}.md`)];
-  fs.writeFileSync(stepFile, `---\nplace: git\nagent: ${agent}\n---\n${note}\n`);
-  fs.writeFileSync(agentFile, `---\nskills: ${skill}\n---\nYou build.\n`);
+  fs.writeFileSync(stepFile, `---\nkind: step\nplace: git\nagent: ${agent}\n---\n${note}\n`);
+  fs.writeFileSync(agentFile, `---\nkind: step\nskills: ${skill}\n---\nYou build.\n`);
   fs.writeFileSync(
     path.join(root, 'workflows', 'skills', skill, 'SKILL.md'),
     `---\nname: ${skill}\ndescription: Use this when a thing is to be built.\n---\nHow to build a thing.\n`,
@@ -149,7 +149,7 @@ const helperSaying = (word: string) => `console.log(${JSON.stringify(word)});\n`
 
 /** The team's step given the check `line`, and a `helper.ts` beside it printing `word`: the team, edited in place. */
 function checked(t: Team, line: string, word: string) {
-  fs.writeFileSync(t.stepFile, `---\nplace: git\nagent: ${t.agent}\ncheck: ${line}\n---\nBuild it.\n`);
+  fs.writeFileSync(t.stepFile, `---\nkind: step\nplace: git\nagent: ${t.agent}\ncheck: ${line}\n---\nBuild it.\n`);
   fs.writeFileSync(path.join(t.dir, 'helper.ts'), helperSaying(word));
   return t satisfies Team;
 }
@@ -195,8 +195,8 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
         'the run records the revision of each kind it resolved at the start',
       );
 
-      fs.writeFileSync(t.agentFile, `---\nskills: ${t.skill}\n---\nYou build it differently.\n`);
-      fs.writeFileSync(t.stepFile, `---\nplace: git\nagent: ${t.agent}\n---\nDo it differently.\n`);
+      fs.writeFileSync(t.agentFile, `---\nkind: step\nskills: ${t.skill}\n---\nYou build it differently.\n`);
+      fs.writeFileSync(t.stepFile, `---\nkind: step\nplace: git\nagent: ${t.agent}\n---\nDo it differently.\n`);
 
       const pass = await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
       assert.deepEqual(pass.filed, ['build'], 'the parent landed, so the first step is filed');
@@ -260,7 +260,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
       await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
       const pinned = runRecord(ROOT, run.id).pinned;
 
-      fs.writeFileSync(t.agentFile, `---\nskills: ${t.skill}\n---\nSomething else entirely.\n`);
+      fs.writeFileSync(t.agentFile, `---\nkind: step\nskills: ${t.skill}\n---\nSomething else entirely.\n`);
       await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
 
       assert.deepEqual(runRecord(ROOT, run.id).pinned, pinned, 'the pins are the ones it filed on');
@@ -271,11 +271,11 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
     'a run that has filed keeps the workflow it froze: the step after its first is filed from the freeze, never the folder edited since',
     async () => {
       const t = team();
-      fs.writeFileSync(path.join(t.dir, 'review.md'), '---\nafter: build\nplace: git\n---\nreview it\n');
+      fs.writeFileSync(path.join(t.dir, 'review.md'), '---\nkind: step\nafter: build\nplace: git\n---\nreview it\n');
       const run = await started(t.dir, aRepo());
       const b = board();
       await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
-      fs.writeFileSync(path.join(t.dir, 'review.md'), '---\nafter: build\nplace: git\n---\nsomething else entirely\n');
+      fs.writeFileSync(path.join(t.dir, 'review.md'), '---\nkind: step\nafter: build\nplace: git\n---\nsomething else entirely\n');
       b.settle(`${run.id}-build`, 'succeeded', { closeout: SIGNED });
       await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
       const brief = b.tasks.get(`${run.id}-review`)!.spec.brief;
@@ -307,8 +307,8 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
         'a filing due with no edit re-pins nothing',
       );
 
-      fs.writeFileSync(t.agentFile, `---\nskills: ${t.skill}\n---\nYou follow the files.\n`);
-      fs.writeFileSync(path.join(t.dir, 'extra.md'), `---\nplace: git\nagent: ${t.agent}\n---\nA step added since.\n`);
+      fs.writeFileSync(t.agentFile, `---\nkind: step\nskills: ${t.skill}\n---\nYou follow the files.\n`);
+      fs.writeFileSync(path.join(t.dir, 'extra.md'), `---\nkind: step\nplace: git\nagent: ${t.agent}\n---\nA step added since.\n`);
       await assert.rejects(runPlaced(refreshRun(run.id)), (err: Error & { _tag?: string }) => err._tag === 'Conflict');
       await runWith(b.e, retryRun(run.id, 'build', { mode: 'fresh' }));
       const repinned = await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
@@ -343,7 +343,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
       const { pinned, stepsFiles } = runRecord(ROOT, run.id);
       const prompt = promptOf(run.id, 'build');
 
-      fs.writeFileSync(t.agentFile, `---\nskills: ${t.skill}\n---\nWritten after it finished.\n`);
+      fs.writeFileSync(t.agentFile, `---\nkind: step\nskills: ${t.skill}\n---\nWritten after it finished.\n`);
       await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
       assert.deepEqual(
         [runRecord(ROOT, run.id).pinned, runRecord(ROOT, run.id).stepsFiles],
@@ -366,7 +366,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
     );
 
     const was = fs.readFileSync(t.agentFile, 'utf8');
-    fs.writeFileSync(t.agentFile, `---\nskills: ${t.skill}\n---\nYou build it differently.\n`);
+    fs.writeFileSync(t.agentFile, `---\nkind: step\nskills: ${t.skill}\n---\nYou build it differently.\n`);
     await runPlaced(refreshRun(run.id));
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     const edited = pinOf(runRecord(ROOT, run.id).pinned, 'agent', t.agent)!.n;
@@ -386,7 +386,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     b.settle(`${run.id}-build`, 'failed');
 
-    fs.writeFileSync(t.agentFile, `---\nskills: ${t.skill}\n---\nYou build it differently.\n`);
+    fs.writeFileSync(t.agentFile, `---\nkind: step\nskills: ${t.skill}\n---\nYou build it differently.\n`);
     const [workflowWas, agentWas] = [
       pinOf(runRecord(ROOT, run.id).pinned, 'workflow', t.name)!.n,
       pinOf(runRecord(ROOT, run.id).pinned, 'agent', t.agent)!.n,
@@ -515,7 +515,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
   });
   s.test('a filing whose closeout schema has moved starts a fresh session; one whose schema has not resumes', async () => {
     const schema = { type: 'object', properties: { verdict: { type: 'string' } }, required: ['verdict'], additionalProperties: false };
-    const declared = (t: Team) => `---\nplace: git\nagent: ${t.agent}\noutput: build.schema.json\n---\nBuild it.\n`;
+    const declared = (t: Team) => `---\nkind: step\nplace: git\nagent: ${t.agent}\noutput: build.schema.json\n---\nBuild it.\n`;
 
     const kept = team();
     fs.writeFileSync(path.join(kept.dir, 'build.schema.json'), JSON.stringify(schema));
@@ -524,7 +524,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
     const b = board();
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     b.settle(`${run.id}-build`, 'failed');
-    fs.writeFileSync(kept.agentFile, `---\nskills: ${kept.skill}\n---\nYou build it differently.\n`);
+    fs.writeFileSync(kept.agentFile, `---\nkind: step\nskills: ${kept.skill}\n---\nYou build it differently.\n`);
     await runPlaced(refreshRun(run.id));
     await runWith(b.e, retryRun(run.id, 'build', { mode: 'continue' }));
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
@@ -570,7 +570,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
       const on = team();
       const run = await filed(on);
       const first = fs.readFileSync(on.agentFile, 'utf8');
-      fs.writeFileSync(on.agentFile, `---\nskills: ${on.skill}\n---\nAn edit someone took back.\n`);
+      fs.writeFileSync(on.agentFile, `---\nkind: step\nskills: ${on.skill}\n---\nAn edit someone took back.\n`);
       await started(on.dir, aRepo());
       assert.notEqual(await revisionOf('agent', on.agent), pinOf(run.pinned, 'agent', on.agent)!.n, 'another start numbered the edit');
       fs.writeFileSync(on.agentFile, first);
@@ -580,7 +580,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
       const on = team();
       const first = fs.readFileSync(on.agentFile, 'utf8');
       await started(on.dir, aRepo());
-      fs.writeFileSync(on.agentFile, `---\nskills: ${on.skill}\n---\nThe second content.\n`);
+      fs.writeFileSync(on.agentFile, `---\nkind: step\nskills: ${on.skill}\n---\nThe second content.\n`);
       const run = await filed(on);
       const pinned = pinOf(run.pinned, 'agent', on.agent)!.n;
       assert.equal(pinned, await revisionOf('agent', on.agent), 'the run pins the second content');
@@ -593,7 +593,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
       const on = team();
       const run = await filed(on);
       const pinned = pinOf(run.pinned, 'agent', on.agent)!.n;
-      fs.writeFileSync(on.agentFile, `---\nskills: ${on.skill}\n---\nNever resolved.\n`);
+      fs.writeFileSync(on.agentFile, `---\nkind: step\nskills: ${on.skill}\n---\nNever resolved.\n`);
       const head = () => rootedLater(Effect.map(definitionRevisionsNow(), (table) => table.head));
       const before = await head();
       const [drift] = await agentDrift(run, on.agent);
@@ -633,7 +633,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
     const b = board();
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
 
-    fs.writeFileSync(path.join(t.dir, 'review.md'), `---\nplace: git\nafter: build\nagent: ${t.agent}\n---\nReview it.\n`);
+    fs.writeFileSync(path.join(t.dir, 'review.md'), `---\nkind: step\nplace: git\nafter: build\nagent: ${t.agent}\n---\nReview it.\n`);
     await runPlaced(refreshRun(run.id));
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     assert.deepEqual(Object.keys(runRecord(ROOT, run.id).steps), ['build'], 'the verb re-pins content, never a step set');
@@ -658,7 +658,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
   });
   s.test('`nemia refresh` keeps a step the folder has lost since the run filed, with its whole record', async () => {
     const t = team();
-    fs.writeFileSync(path.join(t.dir, 'review.md'), `---\nplace: git\nafter: build\nagent: ${t.agent}\n---\nReview it.\n`);
+    fs.writeFileSync(path.join(t.dir, 'review.md'), `---\nkind: step\nplace: git\nafter: build\nagent: ${t.agent}\n---\nReview it.\n`);
     const run = await started(t.dir, aRepo());
     const b = board();
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
@@ -695,12 +695,12 @@ const waiting = async (t: Team, repo: string) => {
 test('a run that has filed nothing keeps the step set it froze where the folder holds a set `nemia start` refuses', async () => {
   const repo = aRepo();
   const t = team();
-  fs.writeFileSync(t.stepFile, `---\nplace: git\nagent: ${t.agent}\ncheck: echo ok\n---\nBuild it.\n`);
+  fs.writeFileSync(t.stepFile, `---\nkind: step\nplace: git\nagent: ${t.agent}\ncheck: echo ok\n---\nBuild it.\n`);
   const run = await waiting(t, repo);
   const b = board();
   await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
 
-  fs.writeFileSync(path.join(t.dir, 'build-check.md'), `---\nplace: git\nafter: build\nagent: ${t.agent}\n---\nCheck it.\n`);
+  fs.writeFileSync(path.join(t.dir, 'build-check.md'), `---\nkind: step\nplace: git\nafter: build\nagent: ${t.agent}\n---\nCheck it.\n`);
   const pass = await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
 
   assert.deepEqual(
@@ -731,7 +731,7 @@ test("a step that continues another step's session is judged by its own closeout
   const t = team();
   fs.writeFileSync(
     path.join(t.dir, 'write.md'),
-    `---\nplace: git\nafter: build\nresume: build\noutput: write.schema.json\n---\nWrite it up.\n`,
+    `---\nkind: step\nplace: git\nafter: build\nresume: build\noutput: write.schema.json\n---\nWrite it up.\n`,
   );
   fs.writeFileSync(path.join(t.dir, 'write.schema.json'), JSON.stringify(schemaOf('wrote')));
   const run = await started(t.dir, aRepo());
@@ -755,11 +755,11 @@ test("a step that continues another step's session is judged by its own closeout
 
 test('a round files its target on the closeout schema the folder declares now: continued where it has not moved, fresh where it has', async () => {
   const t = team();
-  fs.writeFileSync(t.stepFile, `---\nplace: git\nagent: ${t.agent}\noutput: build.schema.json\n---\nBuild it.\n`);
+  fs.writeFileSync(t.stepFile, `---\nkind: step\nplace: git\nagent: ${t.agent}\noutput: build.schema.json\n---\nBuild it.\n`);
   fs.writeFileSync(path.join(t.dir, 'build.schema.json'), JSON.stringify(schemaOf('built')));
   fs.writeFileSync(
     path.join(t.dir, 'review.md'),
-    `---\nplace: git\nafter: build\nloop: build\nrounds: 3\noutput: review.schema.json\n---\nReview it.\n`,
+    `---\nkind: step\nplace: git\nafter: build\nloop: build\nrounds: 3\noutput: review.schema.json\n---\nReview it.\n`,
   );
   fs.writeFileSync(
     path.join(t.dir, 'review.schema.json'),
@@ -810,7 +810,7 @@ test('a round files its target on the closeout schema the folder declares now: c
 
 test('a try a pass filed and died before writing down is adopted on what filing it records: the fields, the schema and the pins of now, never of the try before it', async () => {
   const t = team();
-  fs.writeFileSync(t.stepFile, `---\nplace: git\nagent: ${t.agent}\noutput: build.schema.json\n---\nBuild it.\n`);
+  fs.writeFileSync(t.stepFile, `---\nkind: step\nplace: git\nagent: ${t.agent}\noutput: build.schema.json\n---\nBuild it.\n`);
   fs.writeFileSync(path.join(t.dir, 'build.schema.json'), JSON.stringify(schemaOf('a')));
   const run = await started(t.dir, aRepo());
   const b = board();
@@ -820,7 +820,7 @@ test('a try a pass filed and died before writing down is adopted on what filing 
   b.settle(`${run.id}-build`, 'failed');
 
   fs.writeFileSync(path.join(t.dir, 'build.schema.json'), JSON.stringify(schemaOf('b')));
-  fs.writeFileSync(t.agentFile, `---\nskills: ${t.skill}\n---\nYou build it differently.\n`);
+  fs.writeFileSync(t.agentFile, `---\nkind: step\nskills: ${t.skill}\n---\nYou build it differently.\n`);
   await runPlaced(refreshRun(run.id));
   await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
   assert.equal(
@@ -864,10 +864,10 @@ describe('a step that ended is judged by the fields it was filed with: a run tha
     const t = teardowns();
     team0 = team();
     agentSchema = path.join(path.dirname(team0.agentFile), `${team0.agent}.schema.json`);
-    fs.writeFileSync(team0.agentFile, `---\nskills: ${team0.skill}\noutput: ${team0.agent}.schema.json\n---\nYou build.\n`);
+    fs.writeFileSync(team0.agentFile, `---\nkind: step\nskills: ${team0.skill}\noutput: ${team0.agent}.schema.json\n---\nYou build.\n`);
     fs.writeFileSync(agentSchema, JSON.stringify(schemaOf('goal')));
-    fs.writeFileSync(team0.stepFile, `---\nplace: git\nagent: ${team0.agent}\ngate: true\n---\nBuild it.\n`);
-    fs.writeFileSync(path.join(team0.dir, 'review.md'), `---\nplace: git\nagent: ${team0.agent}\nafter: build\n---\nReview it.\n`);
+    fs.writeFileSync(team0.stepFile, `---\nkind: step\nplace: git\nagent: ${team0.agent}\ngate: true\n---\nBuild it.\n`);
+    fs.writeFileSync(path.join(team0.dir, 'review.md'), `---\nkind: step\nplace: git\nagent: ${team0.agent}\nafter: build\n---\nReview it.\n`);
     repo = aRepo();
     factory = `follows-filed-${team0.name}`;
     addFactoryAt(ROOT, { name: factory, volumes: [repo].map((r) => `${r}:rw`) });
@@ -967,10 +967,10 @@ describe('a run that follows a factory change keeps what it already did: its gat
     const end = teardowns();
     t = team();
     schema = path.join(path.dirname(t.agentFile), `${t.agent}.schema.json`);
-    fs.writeFileSync(t.agentFile, `---\nskills: ${t.skill}\noutput: ${t.agent}.schema.json\n---\nYou build.\n`);
+    fs.writeFileSync(t.agentFile, `---\nkind: step\nskills: ${t.skill}\noutput: ${t.agent}.schema.json\n---\nYou build.\n`);
     fs.writeFileSync(schema, JSON.stringify(budgeted()));
-    fs.writeFileSync(t.stepFile, `---\nplace: git\nagent: ${t.agent}\ngate: true\n---\nBuild it.\n`);
-    fs.writeFileSync(path.join(t.dir, 'review.md'), `---\nplace: git\nagent: ${t.agent}\nafter: build\nbudget: 20\n---\nReview it.\n`);
+    fs.writeFileSync(t.stepFile, `---\nkind: step\nplace: git\nagent: ${t.agent}\ngate: true\n---\nBuild it.\n`);
+    fs.writeFileSync(path.join(t.dir, 'review.md'), `---\nkind: step\nplace: git\nagent: ${t.agent}\nafter: build\nbudget: 20\n---\nReview it.\n`);
     const repo = aRepo();
     const factory = `follows-gated-${t.name}`;
     addFactoryAt(ROOT, { name: factory, volumes: [repo].map((r) => `${r}:rw`) });
@@ -993,8 +993,8 @@ describe('a run that follows a factory change keeps what it already did: its gat
   s.test(
     'the folder gains a node the review waits on, and the agent a required field: the next pass re-pins and files nothing',
     async () => {
-      fs.writeFileSync(path.join(t.dir, 'next.md'), `---\nplace: git\nagent: ${t.agent}\nafter: build\n---\nNext.\n`);
-      fs.writeFileSync(path.join(t.dir, 'review.md'), `---\nplace: git\nagent: ${t.agent}\nafter: next\nbudget: 20\n---\nReview it.\n`);
+      fs.writeFileSync(path.join(t.dir, 'next.md'), `---\nkind: step\nplace: git\nagent: ${t.agent}\nafter: build\n---\nNext.\n`);
+      fs.writeFileSync(path.join(t.dir, 'review.md'), `---\nkind: step\nplace: git\nagent: ${t.agent}\nafter: next\nbudget: 20\n---\nReview it.\n`);
       fs.writeFileSync(schema, JSON.stringify(budgeted('why')));
       const repinned = await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
       assert.deepEqual(repinned.tried, [], 'the pass that re-pins files nothing');
@@ -1033,7 +1033,7 @@ describe('a run that follows a factory change keeps what it already did: its gat
 });
 
 test("followedSteps hands back the frozen step itself where a step takes nothing or the folder lacks it, and the folder's content with the frozen links where it takes", () => {
-  const step = (name: string, body: string, after: string[]) => ({ name, body, after }) satisfies StepSpec;
+  const step = (name: string, body: string, after: string[]) => ({ name, kind: 'step' as const, body, after }) satisfies StepSpec;
   const frozen = [step('a', 'old a', []), step('b', 'old b', ['a']), step('c', 'old c', ['b'])];
   const folder = [step('a', 'new a', []), step('b', 'new b', ['c']), step('z', 'new z', [])];
   const held = followedSteps(frozen, folder, ['b', 'c']);
@@ -1222,7 +1222,7 @@ test('a folder edited while a run waits to give a step a tool nothing allows kee
   const before = await resolve(one, read);
   assert.ok(before && 'pins' in before, 'the folder resolves while its agent can call what it is given');
 
-  fs.writeFileSync(t.agentFile, `---\nskills: ${t.skill}\npermissionMode: dontAsk\ntools: Read, Grep, Skill, WebFetch\n---\nYou build.\n`);
+  fs.writeFileSync(t.agentFile, `---\nkind: step\nskills: ${t.skill}\npermissionMode: dontAsk\ntools: Read, Grep, Skill, WebFetch\n---\nYou build.\n`);
   const after = aPass();
   const kept = await resolve(one, after);
   assert.ok(kept && 'kept' in kept, 'the run keeps the step set it froze');
@@ -1251,7 +1251,7 @@ test('the pin pass reads through the doors: an agent the Agent door holds in mem
   const holder = fs.mkdtempSync(path.join(ROOT, 'doors-'));
   const dir = path.join(holder, 'through-doors');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'build.md'), '---\nplace: folder\nagent: door-agent\n---\nDo it through the doors.\n');
+  fs.writeFileSync(path.join(dir, 'build.md'), '---\nkind: step\nplace: folder\nagent: door-agent\n---\nDo it through the doors.\n');
   const agents = path.join(holder, 'agents');
   const memory = agentDoorMemory();
   const there = Effect.gen(function* () {
@@ -1332,7 +1332,7 @@ test('a held run is read and pinned as one that files again once the hold lifts;
   const b = board();
   await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
   b.settle(`${run.id}-build`, 'failed');
-  fs.writeFileSync(t.agentFile, `---\nskills: ${t.skill}\n---\nYou build, held.\n`);
+  fs.writeFileSync(t.agentFile, `---\nkind: step\nskills: ${t.skill}\n---\nYou build, held.\n`);
   const follow = async (marks: object) => (await rootedLater(followPass({ ...runRecord(ROOT, run.id), ...marks }, ['build']))).wrote;
   assert.equal(await follow(CALLED_OFF), false, 'a run called off takes no edit');
   assert.equal(await follow(PRUNED), false, 'nor does a pruned one');
@@ -1342,7 +1342,7 @@ test('a held run is read and pinned as one that files again once the hold lifts;
   const pinned = await started(still.dir, aRepo());
   await runWith(b.e, advanceRun(runRecord(ROOT, pinned.id)));
   b.settle(`${pinned.id}-build`, 'failed');
-  fs.writeFileSync(still.agentFile, `---\nskills: ${still.skill}\n---\nYou build, edited since.\n`);
+  fs.writeFileSync(still.agentFile, `---\nkind: step\nskills: ${still.skill}\n---\nYou build, edited since.\n`);
   const behind = async (marks: object) => (await rootedLater(behindNow({ ...runRecord(ROOT, pinned.id), ...marks }, false))).length;
   assert.equal(await behind(CALLED_OFF), 0, 'a run called off is behind nothing: it files nothing again');
   assert.equal(await behind(PRUNED), 0, 'nor is a pruned one');

@@ -17,7 +17,7 @@ import type { GraphEdge, RunGraph } from './graph.ts';
 import type { StepLayers } from './layers.ts';
 import { files, runs, workflows as served, type Refuse, type StartFiles } from './objects.ts';
 import { namespaceOf } from './namespace.ts';
-import { sourceOf, type SchemaFile, StepKeySchema, WorkflowStepSpecSchema, type StepKey, type WorkflowStepSpec } from './library.ts';
+import { sourceOf, type SchemaFile, StepKeySchema, WorkflowStepSpecSchema, type NodeKey, type WorkflowStepSpec } from './library.ts';
 
 /**
  * A step as the board reads it, off a Workflow's `status.steps`: `spec` and `body` are the step resolved; `own` is what a step with an
@@ -41,7 +41,7 @@ export type ListedStep = {
 export type StepWritten = Omit<ListedStep, 'hired' | 'layers' | 'mcp'>;
 
 /** The keys a step with an agent sets itself — the rest are its agent's — and its own note. */
-type StepOwn = { keys: StepKey[]; body: string };
+type StepOwn = { keys: NodeKey[]; body: string };
 
 /**
  * A workflow as the board reads it, off its Workflow object: its name, where it is read from (`from`, the object's `status.origin`: the
@@ -91,7 +91,7 @@ type StepRow = Omit<ListedStep, 'body' | 'own' | 'layers'> & { own: Omit<StepOwn
 export type WorkflowRow = Omit<WorkflowListing, 'body' | 'steps'> & { steps: StepRow[] };
 
 /** Whether `key` is a key a step may set. */
-const isStepKey = (key: string): key is StepKey => (StepKeySchema.literals as readonly string[]).includes(key);
+const isStepKey = (key: string): key is NodeKey => (StepKeySchema.literals as readonly string[]).includes(key);
 
 /** A list copied, as the board's plain types hold one: mutable. */
 const copied = <T>(list: readonly T[]) => [...list];
@@ -172,7 +172,7 @@ const isSet = (key: string, value: unknown) =>
  * @param step The step as the builder holds it.
  */
 export const writtenStepOf = (step: StepWritten) => {
-  const entries = Object.entries(step.spec) as Array<[StepKey, unknown]>;
+  const entries = Object.entries(step.spec) as Array<[NodeKey, unknown]>;
   const kept =
     step.own === null
       ? entries.filter(([key, value]) => isSet(key, value))

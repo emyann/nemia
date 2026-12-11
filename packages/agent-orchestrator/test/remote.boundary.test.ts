@@ -92,7 +92,7 @@ function team(name: string, harness: string, step = 'ask', told = 'Read the note
   const dir = path.join(ROOT, 'workflows', name);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, `${step}.md`), `---\nworkspace: folder\nharness: ${harness}\n---\n${told}\n`);
+  fs.writeFileSync(path.join(dir, `${step}.md`), `---\nkind: step\nworkspace: folder\nharness: ${harness}\n---\n${told}\n`);
   return dir;
 }
 

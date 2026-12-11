@@ -172,8 +172,8 @@ function aLanding() {
   writeRun(
     'landed',
     [
-      { name: 'implement', after: [], body: 'Do it.', check: 'true', agent: agent('implementer') },
-      { name: 'review', after: ['implement'], body: 'Review it.', loop: 'implement', rounds: 3, agent: agent('reviewer') },
+      { name: 'implement', kind: 'step' as const, after: [], body: 'Do it.', check: 'true', agent: agent('implementer') },
+      { name: 'review', kind: 'step' as const, after: ['implement'], body: 'Review it.', loop: 'implement', rounds: 3, agent: agent('reviewer') },
     ],
     {
       implement: { taskId: 'landed-implement', check: { taskId: 'landed-implement-check' } },
@@ -190,7 +190,7 @@ function aCheckedRun() {
   ran('checked-build-2-check', { from: 4, to: 5, exitCode: null });
   writeRun(
     'checked',
-    [{ name: 'build', after: [], body: 'Build it.', check: 'false' }],
+    [{ name: 'build', kind: 'step' as const, after: [], body: 'Build it.', check: 'false' }],
     {
       build: {
         taskId: 'checked-build-2',
@@ -215,7 +215,7 @@ function aTouchedRun() {
   });
   writeRun(
     'touched',
-    [{ name: 'design', after: [], body: 'Design it.', agent: { ...agent('planner'), skills: ['change-the-board', 'shadcn', 'app:y'] } }],
+    [{ name: 'design', kind: 'step' as const, after: [], body: 'Design it.', agent: { ...agent('planner'), skills: ['change-the-board', 'shadcn', 'app:y'] } }],
     { design: { taskId: 'touched-design-2', tries: [{ taskId: 'touched-design', cause: 'retries' }] } },
     { factory: 'touched', createdAt: `${TOUCHED_DAY}T00:00:00.000Z` },
   );
@@ -333,11 +333,11 @@ function aDeniedRun() {
   writeRun(
     'denied',
     [
-      { name: 'write', after: [], body: 'Write it.', agent: { ...agent('implementer'), skills: [RULED, 'look', 'unread', 'app:y'] } },
-      { name: 'codex', after: [], body: 'Do it.', harness: 'codex' },
-      { name: 'bg', after: [], body: 'Do it.', background: true },
-      { name: 'quiet', after: [], body: 'Do it.' },
-      { name: 'before-jobs', after: [], body: 'Do it.' },
+      { name: 'write', kind: 'step' as const, after: [], body: 'Write it.', agent: { ...agent('implementer'), skills: [RULED, 'look', 'unread', 'app:y'] } },
+      { name: 'codex', kind: 'step' as const, after: [], body: 'Do it.', harness: 'codex' },
+      { name: 'bg', kind: 'step' as const, after: [], body: 'Do it.', background: true },
+      { name: 'quiet', kind: 'step' as const, after: [], body: 'Do it.' },
+      { name: 'before-jobs', kind: 'step' as const, after: [], body: 'Do it.' },
     ],
     {
       write: {
@@ -375,9 +375,9 @@ function aSkillsRun() {
   writeRun(
     'skills',
     [
-      { name: 'spec', after: [], body: 'Write it.', check: 'true', agent: agent('planner') },
-      { name: 'quiet', after: [], body: 'Do it.' },
-      { name: 'old', after: [], body: 'Do it.' },
+      { name: 'spec', kind: 'step' as const, after: [], body: 'Write it.', check: 'true', agent: agent('planner') },
+      { name: 'quiet', kind: 'step' as const, after: [], body: 'Do it.' },
+      { name: 'old', kind: 'step' as const, after: [], body: 'Do it.' },
     ],
     {
       spec: {
@@ -408,7 +408,7 @@ function tallyRuns() {
   ])
     writeRun(
       id,
-      [{ name: 'triage', after: [], body: 'Sort them.', tally: ['issues', 'issues.open'], agent: agent('sorter') }],
+      [{ name: 'triage', kind: 'step' as const, after: [], body: 'Sort them.', tally: ['issues', 'issues.open'], agent: agent('sorter') }],
       { triage: { taskId: `${id}-triage` } },
       { factory: 'tallies', createdAt: `${day}T00:00:00.000Z` },
     );
@@ -530,6 +530,7 @@ const SKILL = 'review-a-change';
 /** The review step, filled by `hire` with its `instructions`. */
 const reviewBy = (hire = 'reviewer', instructions = 'You are Reviewer.') => ({
   name: 'review',
+  kind: 'step' as const,
   after: [],
   body: `${instructions}\n\nReview it.`,
   agent: { ...agent(hire), body: 'Review it.', instructions, skills: [SKILL] },

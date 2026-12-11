@@ -109,7 +109,7 @@ const folderOf = (steps: Record<string, string[]>, files: Record<string, string>
   fs.mkdirSync(dir, { recursive: true });
   for (const [name, lines] of Object.entries(steps)) {
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`);
+    fs.writeFileSync(path.join(dir, `${name}.md`), `---\nkind: step\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`);
   }
   for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, file), text);
   return dir;
@@ -220,7 +220,7 @@ const refusedNaming =
   };
 
 /** A card's text: its frontmatter keys, and its body. */
-const cardText = (keys: string, body: string) => `---\n${keys}\n---\n${body}\n`;
+const cardText = (keys: string, body: string) => `---\nkind: step\n${keys}\n---\n${body}\n`;
 /** A plan folder holding these files, by name — a function of the folder, so a card can name a workflow by a path from it. */
 const aPlan = (files: (dir: string) => Record<string, string>) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'plan-'));

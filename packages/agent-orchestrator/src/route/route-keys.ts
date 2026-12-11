@@ -1,5 +1,5 @@
 /**
- * The routing keys of a step file, read and written: `routes:`, `when:` and `ends:` as lists of route words, `workflow:` as a workflow's
+ * The routing keys of a step file, read and written: `routes:` as the map of each route to the nodes it starts (`routesOf`), `workflow:` as a workflow's
  * name, `card:` and `relabel:` as what a card node does to cards, and `route:` as a condition's eval (`RouteEval`) from its map —
  * `{ from, table
  * }`, `{ script }` — or `judge`, each refused in the file's words where it cannot be read (`routingOf`), and written back as the parser
@@ -12,26 +12,26 @@ import {
   type NodeBrief,
   type NodeCard,
   type RouteEval,
-  type StepKey,
+  type NodeKey,
   type StepSpec,
 } from '../step/step.ts';
 import type { FrontmatterValue } from '../frontmatter/frontmatter.ts';
 import { parseLabelEdits } from '../label-spelling/label-spelling.ts';
 
-/** A route's name, a step's `when:` and a condition's `routes:` and `ends:` alike: a lowercase word. */
+/** A route's name, a condition's `routes:` key: a lowercase word. */
 const ROUTE_WORD = /^[a-z][a-z0-9-]*$/;
 
 /**
- * The seven keys of routing, each read or refused: absent keys stay absent, so a step without them is the step it was.
+ * The keys of routing, each read or refused: absent keys stay absent, so a step without them is the step it was.
  * @param step The step's name, which a refusal names.
  * @param meta The step's frontmatter keys, each as the text its line holds.
  */
-export function routingOf(step: string, meta: Partial<Record<StepKey, string>>) {
-  const { routes, route, ends } = conditionKeysOf(step, meta);
-  const workflow = workflowOf(step, meta.workflow, routes !== undefined);
-  const card = cardOf(step, meta.card, workflow);
-  const brief = briefOf(step, meta.brief, workflow);
-  const forEach = forEachOf(step, meta.forEach, workflow, brief, card);
+export function routingOf(step: string, meta: Partial<Record<NodeKey, string>>) {
+  const { routes, route } = conditionKeysOf(step, meta);
+  const workflow = workflowOf(step, meta.workflow);
+  const card = cardOf(step, meta.card);
+  const brief = briefOf(step, meta.brief);
+  const forEach = forEachOf(step, meta.forEach, brief);
   const relabel = relabelOf(step, meta.relabel, card, forEach);
   if (forEach === undefined && (card === 'create' || card === 'delete'))
     refuse(
@@ -40,8 +40,6 @@ export function routingOf(step: string, meta: Partial<Record<StepKey, string>>) 
   return {
     ...(routes !== undefined && { routes }),
     ...(route !== undefined && { route }),
-    ...(meta.when !== undefined && { when: wordsOf(step, 'when', meta.when) }),
-    ...(ends !== undefined && { ends }),
     ...(workflow !== undefined && { workflow }),
     ...(brief !== undefined && { brief }),
     ...(forEach !== undefined && { forEach }),
@@ -61,9 +59,8 @@ const isNodeBrief = (word: string): word is NodeBrief => (NODE_BRIEFS as readonl
  * no card, so the retired `card: given` and `card: routed` are refused with what to write now, and `card: backlog` with `card: patch`.
  * @param step The step's name, which a refusal names.
  * @param written The text of its `card:` line, or undefined where it has none.
- * @param workflow The node's `workflow:`, read.
  */
-function cardOf(step: string, written: string | undefined, workflow: string | undefined) {
+function cardOf(step: string, written: string | undefined) {
   const card = written?.trim();
   if (card === undefined) return undefined;
   if (card === 'given')
@@ -77,26 +74,17 @@ function cardOf(step: string, written: string | undefined, workflow: string | un
       `${step}: \`card: backlog\` is retired: write \`card: patch\` with the same \`relabel:\` to send the run's own card back, or \`card: patch\` with \`forEach: <step>.<field>\` to edit a list of cards.`,
     );
   if (!isNodeCard(card)) refuse(`${step}: \`card: ${card}\` is no card node. Write one of ${NODE_CARDS.join(', ')}: \`card: patch\`.`);
-  if (workflow !== undefined)
-    refuse(
-      `${step}: \`card: ${card}\` acts on cards and starts no run, and this node names \`workflow: ${workflow}\`. Delete one of the two lines.`,
-    );
   return card;
 }
 
 /**
- * `brief:`, what a `workflow:` node briefs the run it starts with: `title` or `card`, on a node with a `workflow:` alone.
+ * `brief:`, what a `workflow:` node briefs the run it starts with: `title` or `card`.
  * @param step The step's name, which a refusal names.
  * @param written The text of its `brief:` line, or undefined where it has none.
- * @param workflow The node's `workflow:`, read.
  */
-function briefOf(step: string, written: string | undefined, workflow: string | undefined) {
+function briefOf(step: string, written: string | undefined) {
   const brief = written?.trim();
   if (brief === undefined) return undefined;
-  if (workflow === undefined)
-    refuse(
-      `${step}: \`brief: ${brief}\` briefs the run a node starts, and this node names no workflow. Add \`workflow: <name>\`, or delete the line.`,
-    );
   if (!isNodeBrief(brief))
     refuse(`${step}: \`brief: ${brief}\` is no brief a node gives. Write one of ${NODE_BRIEFS.join(', ')}: \`brief: card\`.`);
   return brief;
@@ -131,36 +119,11 @@ function relabelOf(step: string, written: string | undefined, card: NodeCard | u
   return edits.length ? edits : undefined;
 }
 
-/** A condition's own keys: `routes:` (two or more), `route:` beside it and never without it, and `ends:` on a condition alone. */
-function conditionKeysOf(step: string, meta: Partial<Record<StepKey, string>>) {
-  const routes = wordsOf(step, 'routes', meta.routes);
+/** A condition's own keys: `routes:`, the map of where each answer goes, and `route:`, how it answers. */
+function conditionKeysOf(step: string, meta: Partial<Record<NodeKey, string>>) {
+  const routes = routesOf(step, meta.routes);
   const route = meta.route === undefined ? undefined : routeOf(step, meta.route);
-  const ends = wordsOf(step, 'ends', meta.ends);
-  if (routes === undefined) {
-    if (route !== undefined)
-      refuse(
-        `${step}: \`route:\` says how a condition answers, and this step declares no \`routes:\`. Add \`routes: [<a>, <b>]\`, the routes it may answer, or delete the line.`,
-      );
-    if (ends !== undefined)
-      refuse(
-        `${step}: \`ends: ${meta.ends}\` names routes on which the run ends, and this step is no condition. Move the line to the condition, beside its \`routes:\`, or delete it.`,
-      );
-    return {} satisfies Pick<StepSpec, 'routes' | 'route' | 'ends'> as Pick<StepSpec, 'routes' | 'route' | 'ends'>;
-  }
-  if (routes.length < 2) {
-    refuse(
-      `${step}: \`routes: ${meta.routes}\` names ${routes.length} route, and a condition chooses between two or more. Add the other route — \`routes: [${routes[0] ?? 'a'}, <another>]\` — or delete the line to make the step a plain step.`,
-    );
-  }
-  if (route === undefined) {
-    refuse(
-      `${step}: \`routes:\` makes this step a condition, and it says no \`route:\` — how its route is answered. Add \`route: { from: <step>.<field>, table: { <value>: <route> } }\`, \`route: { script: <path> }\` or \`route: judge\`.`,
-    );
-  }
-  return { routes, route, ...(ends !== undefined && { ends }) } satisfies Pick<StepSpec, 'routes' | 'route' | 'ends'> as Pick<
-    StepSpec,
-    'routes' | 'route' | 'ends'
-  >;
+  return { ...(routes !== undefined && { routes }), ...(route !== undefined && { route }) } satisfies Pick<StepSpec, 'routes' | 'route'>;
 }
 
 /**
@@ -168,23 +131,11 @@ function conditionKeysOf(step: string, meta: Partial<Record<StepKey, string>>) {
  * part, and takes no `brief:`, since each part briefs its run) or a `card:` alone.
  * @param step The step's name, which a refusal names.
  * @param written The text of its `forEach:` line, or undefined where it has none.
- * @param workflow The node's `workflow:`, read.
  * @param brief The node's `brief:`, read.
- * @param card The node's `card:`, read.
  */
-function forEachOf(
-  step: string,
-  written: string | undefined,
-  workflow: string | undefined,
-  brief: string | undefined,
-  card: NodeCard | undefined,
-) {
+function forEachOf(step: string, written: string | undefined, brief: string | undefined) {
   const list = written?.trim();
   if (list === undefined) return undefined;
-  if (workflow === undefined && card === undefined)
-    refuse(
-      `${step}: \`forEach: ${list}\` acts on each item of a list, and this node names no workflow and is no card node. Add \`workflow: <name>\` or \`card: <create|patch|delete>\`, or delete the line.`,
-    );
   if (brief !== undefined)
     refuse(
       `${step}: \`forEach:\` and \`brief: ${brief}\` are both set, and each part briefs the run it starts. Delete the \`brief:\` line.`,
@@ -194,8 +145,8 @@ function forEachOf(
   return list;
 }
 
-/** `workflow:`, a workflow's name, on a node that is no condition. */
-function workflowOf(step: string, written: string | undefined, condition: boolean) {
+/** `workflow:`, a workflow's name. */
+function workflowOf(step: string, written: string | undefined) {
   const workflow = written?.trim();
   if (workflow === undefined) return undefined;
   if (!/^[a-z0-9][a-z0-9-]*$/.test(workflow)) {
@@ -203,30 +154,79 @@ function workflowOf(step: string, written: string | undefined, condition: boolea
       `${step}: \`workflow: ${workflow}\` names no workflow: a workflow's name is a lowercase word, its folder's — \`workflow: build\`.`,
     );
   }
-  if (condition) {
-    refuse(
-      `${step}: \`workflow:\` and \`routes:\` are both set, and a node is a condition or a route to a workflow. Keep one, and put the other on a node of its own.`,
-    );
-  }
   return workflow;
 }
 
-/** A list of route words, or refused naming the item that is none: duplicates are refused, a list saying one route twice says less. */
-function wordsOf(step: string, key: 'routes' | 'when' | 'ends', value: string | undefined) {
-  if (value === undefined) return undefined;
-  const words = value
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const bad = words.find((w) => !ROUTE_WORD.test(w));
-  if (bad !== undefined) {
-    refuse(`${step}: \`${key}:\` lists \`${bad}\`, and a route is a lowercase word — \`web\`, \`build-backend\`. Rename it.`);
+/** The word of the map that ends the run: a route that starts no node says `end`. */
+export const END = 'end';
+
+/** A node's name as a route names it as its target: a file's name, one word. */
+const NODE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+
+/**
+ * `routes:`, where each answer of a condition goes, from the JSON text `readKeys` kept of its map: each route, a lowercase word, to the
+ * node it starts, a list of nodes, or `end`, which ends the run. A route that starts no node reads as `[]`. A list of routes in flow form,
+ * the former spelling, is refused with the map to write.
+ * @param step The condition's name, which a refusal names.
+ * @param written The text of its `routes:` line, or undefined where it has none.
+ */
+export function routesOf(step: string, written: string | undefined) {
+  if (written === undefined) return undefined;
+  let map: unknown;
+  try {
+    map = written.trim().startsWith('{') ? JSON.parse(written) : undefined;
+  } catch {
+    map = undefined;
   }
-  const twice = words.find((w, i) => words.indexOf(w) !== i);
-  if (twice !== undefined) refuse(`${step}: \`${key}:\` lists \`${twice}\` twice. Delete one.`);
-  if (!words.length) refuse(`${step}: \`${key}:\` lists no route. Name one, or delete the line.`);
-  return words;
+  if (!isMap(map)) {
+    refuse(
+      `${step}: \`routes: ${written}\` is no map: a condition says where each answer goes. Write \`routes: { build: to-build, quick: to-quick, end: end }\`, each route to the node it starts, a list of nodes, or \`end\`.`,
+    );
+  }
+  return routesFrom(step, map);
 }
+
+/**
+ * The routes of an object read as a map: each route to a node's name, a list of names, or `end` (or an empty list), which starts none. Used
+ * for the parsed line and for a draft that holds the map as an object.
+ * @param step The condition's name, which a refusal names.
+ * @param map The map, each value a name, a list of names or `end`.
+ */
+export function routesFrom(step: string, map: Record<string, unknown>) {
+  const routes: Record<string, string[]> = {};
+  for (const [route, target] of Object.entries(map)) {
+    if (!ROUTE_WORD.test(route)) {
+      refuse(`${step}: \`routes:\` names \`${route}\`, and a route is a lowercase word — \`web\`, \`build-backend\`. Rename it.`);
+    }
+    const names = (Array.isArray(target) ? target : [target]).map((t) => (typeof t === 'string' ? t.trim() : t));
+    const bad = names.find((n) => typeof n !== 'string' || !(n === END || NODE_NAME.test(n)));
+    if (bad !== undefined) {
+      refuse(`${step}: \`routes: { ${route}: … }\` starts ${JSON.stringify(bad)}, and a route starts a node by its name, or \`end\`. Name the node, or write \`end\`.`);
+    }
+    const started = names.filter((n): n is string => typeof n === 'string' && n !== END);
+    if (started.length < names.length && started.length > 0) {
+      refuse(`${step}: \`routes: { ${route}: … }\` starts nodes and ends the run too. Keep \`end\` alone, or take it out of the list.`);
+    }
+    const twice = started.find((n, i) => started.indexOf(n) !== i);
+    if (twice !== undefined) refuse(`${step}: \`routes: { ${route}: … }\` starts \`${twice}\` twice. Delete one.`);
+    routes[route] = started;
+  }
+  if (Object.keys(routes).length < 2) {
+    refuse(
+      `${step}: \`routes:\` names ${Object.keys(routes).length} route, and a condition chooses between two or more. Add the other route, \`routes: { ${Object.keys(routes)[0] ?? 'a'}: …, <another>: … }\`.`,
+    );
+  }
+  return routes;
+}
+
+/**
+ * A condition's routes as their line writes them: each route to its node, its list of nodes, or `end`.
+ * @param routes The condition's routes, a route that starts no node holding `[]`.
+ */
+export const routesWritten = (routes: Readonly<Record<string, readonly string[]>>) =>
+  Object.fromEntries(
+    Object.entries(routes).map(([route, nodes]) => [route, nodes.length === 0 ? END : nodes.length === 1 ? (nodes[0] ?? END) : [...nodes]]),
+  ) satisfies FrontmatterValue as FrontmatterValue;
 
 const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 

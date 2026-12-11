@@ -854,7 +854,7 @@ test("REFUSED: a product test that names the team, the owner's factory or a path
   assert.deepEqual(planted('apps/web/test/x.test.ts', "const script = 'workflows/build/landing.ts';\n"), [
     "apps/web/test/x.test.ts holds 1 paths into the team's workflows/",
   ]);
-  assert.deepEqual(planted('packages/agent-orchestrator/test/fixtures/x/step.md', '---\nagent: otto\n---\nShip it.\n'), [
+  assert.deepEqual(planted('packages/agent-orchestrator/test/fixtures/x/step.md', '---\nkind: step\nagent: otto\n---\nShip it.\n'), [
     'packages/agent-orchestrator/test/fixtures/x/step.md holds 1 team names',
   ]);
 });

@@ -90,7 +90,7 @@ describe('a skill folder read as the board reads it: its entry and its cost, or 
     names(read.error, path.join(dir, 'SKILL.md'), 'ENOENT');
   });
   test("REFUSED: a SKILL.md with no description has the card reader's refusal, and its cost all the same", () => {
-    const read = skillRead('tidy', skillAt(scratch('wf-skills-'), 'tidy', '---\nname: tidy\n---\nTidy it.\n'));
+    const read = skillRead('tidy', skillAt(scratch('wf-skills-'), 'tidy', '---\nkind: step\nname: tidy\n---\nTidy it.\n'));
     assert.equal(read.entry, null);
     names(read.error, 'description');
     assert.ok(read.cost !== null, 'a SKILL.md that reads has its cost');

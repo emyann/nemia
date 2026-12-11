@@ -62,7 +62,7 @@ test('a definition no sweep has numbered is written at the revision it was read 
 test('a folder no sweep has numbered is removed at the revision it was read at', async () => {
   const dir = path.join(ROOT, 'workflows', 'gone');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'only.md'), '---\nplace: git\n---\nDo it.\n');
+  fs.writeFileSync(path.join(dir, 'only.md'), '---\nkind: step\nplace: git\n---\nDo it.\n');
   const read = String(await runWith(e(), definitionRevisionNow('Workflow', undefined, 'gone')));
   await runWith(e(), WORKFLOWS_REMOVE.handler({ from: 'user', name: 'gone', version: read }));
   assert.equal(fs.existsSync(dir), false);
@@ -71,7 +71,7 @@ test('a folder no sweep has numbered is removed at the revision it was read at',
 test('REFUSED: a removal at a stale revision is refused Conflict and the folder stays', async () => {
   const dir = path.join(ROOT, 'workflows', 'kept');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'only.md'), '---\nplace: git\n---\nDo it.\n');
+  fs.writeFileSync(path.join(dir, 'only.md'), '---\nkind: step\nplace: git\n---\nDo it.\n');
   await runWith(e(), indexSweep());
   const read = String(await runWith(e(), definitionRevisionNow('Workflow', undefined, 'kept')));
   fs.appendFileSync(path.join(dir, 'only.md'), 'More.\n');

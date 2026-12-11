@@ -43,9 +43,9 @@ function refusal(run: () => unknown) {
 }
 
 const FLAT =
-  '---\npermissionMode: dontAsk\ntools: Read, Bash\nallowedTools: Bash(git log:*)\ndisallowedTools: Bash(cd:*)\n---\nYou review.\n';
+  '---\nkind: step\npermissionMode: dontAsk\ntools: Read, Bash\nallowedTools: Bash(git log:*)\ndisallowedTools: Bash(cd:*)\n---\nYou review.\n';
 const BLOCK =
-  '---\nclaude:\n  fence:\n    permissionMode: dontAsk\n    tools: [Read, Bash]\n    allowedTools: Bash(git log:*)\n    disallowedTools: Bash(cd:*)\n---\nYou review.\n';
+  '---\nkind: step\nclaude:\n  fence:\n    permissionMode: dontAsk\n    tools: [Read, Bash]\n    allowedTools: Bash(git log:*)\n    disallowedTools: Bash(cd:*)\n---\nYou review.\n';
 
 describe("the fence under its harness's block reads as the top-level keys did, which are still read", () => {
   test('an agent: the same keys either way', () => {
@@ -54,21 +54,21 @@ describe("the fence under its harness's block reads as the top-level keys did, w
   });
   test("a step: its block's deny adds to its agent's, as the top-level line did", () => {
     const agents = agentsOf({ reviewer: BLOCK });
-    const blocked = step('---\nplace: git\nagent: reviewer\nclaude:\n  fence:\n    disallowedTools: Bash(npm test)\n---\n', agents);
-    const flat = step('---\nplace: git\nagent: reviewer\ndisallowedTools: Bash(npm test)\n---\n', agents);
+    const blocked = step('---\nkind: step\nplace: git\nagent: reviewer\nclaude:\n  fence:\n    disallowedTools: Bash(npm test)\n---\n', agents);
+    const flat = step('---\nkind: step\nplace: git\nagent: reviewer\ndisallowedTools: Bash(npm test)\n---\n', agents);
     assert.deepEqual(blocked.disallowedTools, ['Bash(npm test)', 'Bash(cd:*)']);
     assert.deepEqual(blocked.disallowedTools, flat.disallowedTools);
     assert.deepEqual(blocked.agent?.keys, flat.agent?.keys, "the step's own keys name the fence key, either way");
   });
   test("a codex step: its block's sandbox", () => {
-    const read = step('---\nplace: git\nharness: codex\ncodex:\n  fence:\n    sandbox: read-only\n---\nReview.\n', new Map());
+    const read = step('---\nkind: step\nplace: git\nharness: codex\ncodex:\n  fence:\n    sandbox: read-only\n---\nReview.\n', new Map());
     assert.equal(read.sandbox, 'read-only');
   });
   test('`nemia start` names a top-level fence key as the former spelling, and nothing of the block', () => {
     const dir = path.join(ROOT, 'former');
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'review.md'), '---\nplace: git\npermissionMode: plan\n---\nReview.\n');
-    fs.writeFileSync(path.join(dir, 'write.md'), '---\nplace: git\nclaude:\n  fence:\n    permissionMode: plan\n---\nWrite.\n');
+    fs.writeFileSync(path.join(dir, 'review.md'), '---\nkind: step\nplace: git\npermissionMode: plan\n---\nReview.\n');
+    fs.writeFileSync(path.join(dir, 'write.md'), '---\nkind: step\nplace: git\nclaude:\n  fence:\n    permissionMode: plan\n---\nWrite.\n');
     assert.deepEqual(formerKeyLines(dir), [formerFenceLine(path.join(dir, 'review.md'), 'permissionMode')]);
   });
 });
@@ -77,19 +77,19 @@ describe('REFUSED at load: a fence block the file cannot hold', () => {
   const rows: Array<[string, string, string[]]> = [
     [
       'a claude block on a codex step',
-      '---\nplace: git\nharness: codex\nclaude:\n  fence:\n    permissionMode: plan\n---\nR.\n',
+      '---\nkind: step\nplace: git\nharness: codex\nclaude:\n  fence:\n    permissionMode: plan\n---\nR.\n',
       ['claude', 'codex'],
     ],
     [
       'a key both at the top level and in the block',
-      '---\nplace: git\npermissionMode: plan\nclaude:\n  fence:\n    permissionMode: plan\n---\nR.\n',
+      '---\nkind: step\nplace: git\npermissionMode: plan\nclaude:\n  fence:\n    permissionMode: plan\n---\nR.\n',
       ['permissionMode'],
     ],
-    ["a key the harness's fence does not take", '---\nplace: git\nclaude:\n  fence:\n    sandbox: read-only\n---\nR.\n', ['sandbox']],
-    ['a block holding more than its fence', '---\nplace: git\nclaude:\n  model: opus\n---\nR.\n', ['model']],
+    ["a key the harness's fence does not take", '---\nkind: step\nplace: git\nclaude:\n  fence:\n    sandbox: read-only\n---\nR.\n', ['sandbox']],
+    ['a block holding more than its fence', '---\nkind: step\nplace: git\nclaude:\n  model: opus\n---\nR.\n', ['model']],
     [
       'two blocks',
-      '---\nplace: git\nclaude:\n  fence:\n    tools: Read\ncodex:\n  fence:\n    sandbox: read-only\n---\nR.\n',
+      '---\nkind: step\nplace: git\nclaude:\n  fence:\n    tools: Read\ncodex:\n  fence:\n    sandbox: read-only\n---\nR.\n',
       ['claude', 'codex'],
     ],
   ];
@@ -103,44 +103,44 @@ describe('REFUSED at load: a fence block the file cannot hold', () => {
 /** An agent that offers what `offers` says on its `overridable:` line, or everything with no line. */
 const offering = (offers?: string) =>
   agentsOf({
-    reviewer: `---\n${offers === undefined ? '' : `overridable: ${offers}\n`}model: opus\nclaude:\n  fence:\n    permissionMode: dontAsk\n    allowedTools: Bash(git log:*), Bash(git diff:*)\n---\nYou review.\n`,
+    reviewer: `---\nkind: step\n${offers === undefined ? '' : `overridable: ${offers}\n`}model: opus\nclaude:\n  fence:\n    permissionMode: dontAsk\n    allowedTools: Bash(git log:*), Bash(git diff:*)\n---\nYou review.\n`,
   });
 
 describe('what a step may override is what its agent offers: anything else is refused at load, naming the key and the agent', () => {
   test("a model is always the step's to override, whatever the agent offers", () => {
-    assert.equal(step('---\nplace: git\nagent: reviewer\nmodel: sonnet\n---\n', offering('skills')).model, 'sonnet');
+    assert.equal(step('---\nkind: step\nplace: git\nagent: reviewer\nmodel: sonnet\n---\n', offering('skills')).model, 'sonnet');
   });
   test('the same, on a step its factory hires the agent into', () => {
-    assert.equal(step('---\nplace: git\nmodel: sonnet\n---\nReview.\n', offering('skills'), 'reviewer').model, 'sonnet');
+    assert.equal(step('---\nkind: step\nplace: git\nmodel: sonnet\n---\nReview.\n', offering('skills'), 'reviewer').model, 'sonnet');
   });
   test('REFUSED: a fence the agent does not offer, even one that only narrows', () => {
     const said = refusal(() =>
-      step('---\nplace: git\nagent: reviewer\nclaude:\n  fence:\n    disallowedTools: Bash(git diff:*)\n---\n', offering('skills')),
+      step('---\nkind: step\nplace: git\nagent: reviewer\nclaude:\n  fence:\n    disallowedTools: Bash(git diff:*)\n---\n', offering('skills')),
     );
     assert.ok(said.includes('fence') && said.includes('disallowedTools'), said);
   });
   test('offered, a fence that narrows loads; one that widens is still refused, as it was', () => {
     const narrowed = step(
-      '---\nplace: git\nagent: reviewer\nclaude:\n  fence:\n    allowedTools: Bash(git log:*)\n---\n',
+      '---\nkind: step\nplace: git\nagent: reviewer\nclaude:\n  fence:\n    allowedTools: Bash(git log:*)\n---\n',
       offering('skills, fence'),
     );
     assert.deepEqual(narrowed.allowedTools, ['Bash(git log:*)']);
     const said = refusal(() =>
-      step('---\nplace: git\nagent: reviewer\nclaude:\n  fence:\n    allowedTools: Bash(npm test)\n---\n', offering('skills, fence')),
+      step('---\nkind: step\nplace: git\nagent: reviewer\nclaude:\n  fence:\n    allowedTools: Bash(npm test)\n---\n', offering('skills, fence')),
     );
     assert.ok(said.includes('Bash(npm test)'), said);
   });
   test('with no line, the agent offers everything, and `nemia start` says to write one', () => {
     const loaded = step(
-      '---\nplace: git\nagent: reviewer\nmodel: sonnet\nclaude:\n  fence:\n    allowedTools: Bash(git log:*)\n---\n',
+      '---\nkind: step\nplace: git\nagent: reviewer\nmodel: sonnet\nclaude:\n  fence:\n    allowedTools: Bash(git log:*)\n---\n',
       offering(),
     );
     assert.equal(loaded.model, 'sonnet');
     const root = path.join(ROOT, 'no-offer');
     fs.mkdirSync(path.join(root, 'dev'), { recursive: true });
     fs.mkdirSync(path.join(root, 'agents'), { recursive: true });
-    fs.writeFileSync(path.join(root, 'dev', 'review.md'), '---\nplace: git\nagent: reviewer\n---\n');
-    fs.writeFileSync(path.join(root, 'agents', 'reviewer.md'), '---\nmodel: opus\n---\nYou review.\n');
+    fs.writeFileSync(path.join(root, 'dev', 'review.md'), '---\nkind: step\nplace: git\nagent: reviewer\n---\n');
+    fs.writeFileSync(path.join(root, 'agents', 'reviewer.md'), '---\nkind: step\nmodel: opus\n---\nYou review.\n');
     assert.deepEqual(formerKeyLines(path.join(root, 'dev')), [overridableLine(path.join(root, 'agents', 'reviewer.md'))]);
   });
   test('REFUSED: a word on `overridable:` that is nothing a step may override', () => {
@@ -157,7 +157,7 @@ test("a save of an agent that does not send its `overridable:` line keeps the fi
   const dir = path.join(ROOT, 'workflows', 'agents');
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, 'reviewer.md');
-  fs.writeFileSync(file, '---\noverridable: output, fence\nmodel: opus\n---\nYou review.\n');
+  fs.writeFileSync(file, '---\nkind: step\noverridable: output, fence\nmodel: opus\n---\nYou review.\n');
   const draft = { name: 'reviewer', keys: { model: 'sonnet' }, body: 'You review.' };
   writeAgent(ROOT, dir, draft, { version: agentVersion(dir, 'reviewer') });
   assert.deepEqual(parseAgent('reviewer', fs.readFileSync(file, 'utf8')).overridable, ['output', 'fence'], 'the line kept');

@@ -1,6 +1,6 @@
 /**
  * What `assess` makes of a workflow that routes: a condition answered by its table off its producer's signed closeout, the nodes on the
- * route not taken read `skipped` and file nothing, a join files after the parents that ran, a route in `ends:` ends the run, a workflow
+ * route not taken read `skipped` and file nothing, a join files after the parents that ran, a route that starts no node ends the run, a workflow
  * node is due its card (`send`), and a run succeeds when every node is satisfied, sent or skipped. With the words each step reads
  * (`runWords`), what a try may be (`retryable`) and where a join is cut (`ranShape`). A workflow without the routing keys assesses as it
  * always did. Pure: the engine's view of each task is handed in.
@@ -31,13 +31,13 @@ const TRIAGE: StepSpec[] = [
   { ...step('plan'), output: { file: 'plan.schema.json', schema: PLAN_SCHEMA } },
   {
     ...step('triage', ['plan']),
+    kind: 'condition' as const,
     input: ['plan'],
-    routes: ['web', 'backend', 'docs'],
+    routes: { web: ['build-web', 'log'], backend: ['build-backend', 'log'], docs: [] },
     route: { kind: 'table', from: 'plan.surface', table: { web: 'web', backend: 'backend', docs: 'docs' } },
-    ends: ['docs'],
   },
-  { ...step('build-web', ['triage']), when: ['web'] },
-  { ...step('build-backend', ['triage']), when: ['backend'] },
+  step('build-web', ['triage']),
+  step('build-backend', ['triage']),
   step('log', ['triage']),
   step('notes', ['build-web', 'build-backend', 'log']),
 ];
@@ -113,9 +113,14 @@ test('a step after a condition is cut from the condition’s first parent, and a
 describe('followers a condition routes apart are one line of work', () => {
   const CHOSEN: StepSpec[] = [
     step('plan'),
-    { ...step('choose', ['plan']), routes: ['a', 'b'], route: { kind: 'table', from: 'plan.kind', table: { a: 'a', b: 'b' } } },
-    { ...step('x', ['choose']), when: ['a'] },
-    { ...step('y', ['choose']), when: ['b'] },
+    {
+      ...step('choose', ['plan']),
+      kind: 'condition' as const,
+      routes: { a: ['x'], b: ['y'] },
+      route: { kind: 'table', from: 'plan.kind', table: { a: 'a', b: 'b' } },
+    },
+    step('x', ['choose']),
+    step('y', ['choose']),
   ];
   const filed = { steps: { plan: { taskId: 't-plan', workspace: '/wt/run', branch: 'wf/r-1/run' } } };
   const planOf = (steps: StepSpec[], name: string) => {
@@ -134,16 +139,26 @@ describe('followers a condition routes apart are one line of work', () => {
   test('followers of two conditions are not apart, whatever their route words', () => {
     const two: StepSpec[] = [
       step('plan'),
-      { ...step('c1', ['plan']), routes: ['a', 'b'], route: { kind: 'table', from: 'plan.kind', table: { a: 'a', b: 'b' } } },
-      { ...step('c2', ['plan']), routes: ['a', 'b'], route: { kind: 'table', from: 'plan.kind', table: { a: 'a', b: 'b' } } },
-      { ...step('x', ['c1']), when: ['a'] },
-      { ...step('y', ['c2']), when: ['b'] },
+      {
+        ...step('c1', ['plan']),
+        kind: 'condition' as const,
+        routes: { a: ['x'], b: [] },
+        route: { kind: 'table', from: 'plan.kind', table: { a: 'a', b: 'b' } },
+      },
+      {
+        ...step('c2', ['plan']),
+        kind: 'condition' as const,
+        routes: { a: [], b: ['y'] },
+        route: { kind: 'table', from: 'plan.kind', table: { a: 'a', b: 'b' } },
+      },
+      step('x', ['c1']),
+      step('y', ['c2']),
     ];
     assert.deepEqual(planOf(two, 'x'), { kind: 'fork', from: 'plan' });
   });
 });
 
-test('a route in ends: skips everything after the condition, and the run succeeds', () => {
+test('a route that starts no node skips everything after the condition, and the run succeeds', () => {
   const { a, words } = passOf({ filed: { plan: 'succeeded' }, surface: 'docs' });
   assert.deepEqual(a.ready, []);
   assert.deepEqual(
@@ -237,7 +252,7 @@ test('a gated condition holds its answered route for a person, and files on the 
   assert.deepEqual(approved.ready, ['build-web', 'log']);
 });
 
-test('a gated condition on a route in ends: holds the run awaiting approval, and it succeeds on the approval, filing nothing', () => {
+test('a gated condition on a route that starts no node holds the run awaiting approval, and it succeeds on the approval, filing nothing', () => {
   const gated = TRIAGE.map((s) => (s.name === 'triage' ? { ...s, gate: true as const } : s));
   const held = passOf({ filed: { plan: 'succeeded' }, surface: 'docs', steps: gated });
   assert.deepEqual([held.a.ready, held.a.send], [[], []]);

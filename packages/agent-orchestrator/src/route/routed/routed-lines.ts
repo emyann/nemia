@@ -2,7 +2,8 @@
  * What `nemia get runs` and `nemia decide` say of a run's routing (`routedRows`): a node off the route `skipped (<condition>: <route>)`, a
  * workflow node `sent → <run>`, a condition never filed its route, and the line that routes it by hand. Pure.
  */
-import type { StepSpec } from '../../step/step.ts';
+import { routeWords, type StepSpec } from '../../step/step.ts';
+import { conditionOf } from '../route.ts';
 import type { Closeout } from '../../closeout/index.ts';
 import type { Run, StepStatus } from '../../record/record.ts';
 import type { AssessRead } from '../../tick/assess.ts';
@@ -20,11 +21,11 @@ export type RoutedRow = (CodedStep & { message: string; note?: string }) | { bes
  * @param condition The condition to route: its name and the routes it declares.
  */
 export const routeLine = (run: Pick<Run, 'id'>, condition: StepSpec) =>
-  `nemia route ${run.id} ${condition.name} <${(condition.routes ?? []).join('|')}>`;
+  `nemia route ${run.id} ${condition.name} <${routeWords(condition).join('|')}>`;
 
-/** The condition a skipped node is off the route of: its `when:` condition, or a condition before it whose route ends. */
+/** The condition a skipped node is off the route of: the one whose routes start it, or a condition before it. */
 const conditionBefore = (step: StepSpec, steps: readonly StepSpec[]) =>
-  steps.find((s) => step.after.includes(s.name) && s.routes !== undefined);
+  conditionOf(step, steps) ?? steps.find((s) => step.after.includes(s.name) && s.routes !== undefined);
 
 /** What `routedRows` reads of a listing (`ListingInput`): the run, its steps, and each step's closeout as the list is given it. */
 export type RoutedInput = {

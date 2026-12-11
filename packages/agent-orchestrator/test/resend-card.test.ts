@@ -48,14 +48,14 @@ const aRepo = () => {
   const dir = path.join(repo, 'workflows', 'deliver');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'plan.md'), '---\nplace: git\n---\nplan it\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\nafter: plan\n---\nimplement it\n');
+  fs.writeFileSync(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\n---\nplan it\n');
+  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\nafter: plan\n---\nimplement it\n');
   return repo;
 };
 
 /** Files the card `name` in the store's inbox, on `deliver`, gated at plan, labelled. */
 const fileCard = (name: string) =>
-  plantCard(ROOT, name, '---\nworkflow: deliver\ngate: plan\nlabels: { door: front }\n---\nParse the flag.\n');
+  plantCard(ROOT, name, '---\nkind: workflow\nworkflow: deliver\ngate: plan\nlabels: { door: front }\n---\nParse the flag.\n');
 
 /** The inbox's cards, by name. */
 const cards = () => [...cardNames(ROOT)].sort() satisfies string[];
@@ -223,7 +223,7 @@ describe('a card of a factory sent on to a workflow its factory does not offer i
     const t = teardowns();
     b = stage.board();
     addFactoryAt(ROOT, { name: 'acme', volumes: [`${aRepo()}:rw`] });
-    plantCard(ROOT, 'tidy-the-docs-m3n8', '---\nfactory: acme\n---\nTidy the docs.\n');
+    plantCard(ROOT, 'tidy-the-docs-m3n8', '---\nkind: step\nfactory: acme\n---\nTidy the docs.\n');
     plantRun(
       ROOT,
       'tidy-the-docs-m3n8-r1',
@@ -237,7 +237,7 @@ describe('a card of a factory sent on to a workflow its factory does not offer i
         brief: 'Tidy the docs.',
         workflowDir: '/code/app/workflows',
         createdAt: '2026-11-05T00:00:00.000Z',
-        stepsFiles: keepSteps(ROOT, [{ name: 'implement', after: [], body: 'Implement it.' }]),
+        stepsFiles: keepSteps(ROOT, [{ name: 'implement', kind: 'step' as const, after: [], body: 'Implement it.' }]),
         steps: { implement: { taskId: null } },
         from: { inbox: 'tidy-the-docs-m3n8' },
       }),

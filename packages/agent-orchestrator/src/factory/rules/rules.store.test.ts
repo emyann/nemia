@@ -40,7 +40,7 @@ describe('REFUSED: a write of the rules, nothing written', () => {
     ],
     [
       'rules that open with a frontmatter block',
-      () => writeRules(ROOT, PIPAO, '---\nallowedTools: Bash\n---\nUse Bash.\n'),
+      () => writeRules(ROOT, PIPAO, '---\nkind: step\nallowedTools: Bash\n---\nUse Bash.\n'),
       'Invalid',
       ['RULES.md', 'frontmatter'],
     ],
@@ -80,7 +80,7 @@ test('REFUSED: rules that cannot be told are left out of the fills, and why is s
   const factory = { name: 'untold', hires: { 'build/design': 'seldon' } };
   const file = rulesAt(ROOT, factory);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, '---\nharness: claude\n---\nNever push.\n');
+  fs.writeFileSync(file, '---\nkind: step\nharness: claude\n---\nNever push.\n');
   const block = factoryFills(ROOT, factory, 'build');
   assert.deepEqual(block.fills, { factory: 'untold', workflow: 'build', agents: { design: 'seldon' } });
   assert.match(block.error ?? '', /opens with a frontmatter block/);

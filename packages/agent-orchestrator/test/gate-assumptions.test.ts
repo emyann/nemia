@@ -17,11 +17,12 @@ const TRIAGE: StepSpec[] = [
   step('plan'),
   {
     ...step('triage', ['plan']),
-    routes: ['web', 'backend'],
+    kind: 'condition' as const,
+    routes: { web: ['build-web'], backend: ['build-backend'] },
     route: { kind: 'table', from: 'plan.surface', table: { web: 'web', backend: 'backend' } },
   },
-  { ...step('build-web', ['triage']), when: ['web'] },
-  { ...step('build-backend', ['triage']), when: ['backend'] },
+  step('build-web', ['triage']),
+  step('build-backend', ['triage']),
 ];
 const PLANNED: StepSpec[] = [step('plan'), step('implement', ['plan'])];
 const ENDING: StepSpec[] = [step('implement'), { ...step('land', ['implement']), gate: true }];

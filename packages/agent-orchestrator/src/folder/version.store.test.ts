@@ -87,7 +87,7 @@ const doorVersion = (dir: string, places: Places, root = ROOT) =>
   Effect.runSync(workflowVersion(dir, places).pipe(Effect.provide(Layer.mergeAll(agentDoorFiles(root), skillDoorFiles(root)))));
 
 /** A step file naming `agent`, and `skills` where given. */
-const step = (agent: string, skills?: string) => `---\nagent: ${agent}\n${skills ? `skills: ${skills}\n` : ''}---\nDo it.\n`;
+const step = (agent: string, skills?: string) => `---\nkind: step\nagent: ${agent}\n${skills ? `skills: ${skills}\n` : ''}---\nDo it.\n`;
 
 describe("the version over the files doors is the synchronous reader's, byte for byte, in each case", () => {
   test("an agent in the folder's own root", () => {
@@ -147,7 +147,7 @@ describe("the version over the files doors is the synchronous reader's, byte for
     fs.symlinkSync(path.join(repo, 'card.md'), path.join(skill, 'SKILL.md'));
     const dir = path.join(repo, 'workflows', 'dev');
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'build.md'), `---\nplace: git\nskills: linked\n---\nBuild.\n`);
+    fs.writeFileSync(path.join(dir, 'build.md'), `---\nkind: step\nplace: git\nskills: linked\n---\nBuild.\n`);
     assert.equal(typeof skillsFor(dir, { repo }).at.get('linked'), 'string', 'the checkout follows the link, so the skill is found');
     assert.notEqual(doorVersion(dir, { repo }), syncVersion(dir, { repo }));
     fs.rmSync(path.join(skill, 'SKILL.md'));
@@ -189,7 +189,7 @@ function notesFolder(extra: Record<string, string | Uint8Array> = {}) {
   const dir = path.join(scratch('wf-version-notes-'), 'workflows', 'notes');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'README.md'), '# Notes\n\nTake notes.\n');
-  fs.writeFileSync(path.join(dir, 'write.md'), '---\nplace: none\n---\nWrite the notes.\n');
+  fs.writeFileSync(path.join(dir, 'write.md'), '---\nkind: step\nplace: none\n---\nWrite the notes.\n');
   fs.writeFileSync(path.join(dir, 'write.schema.json'), '{"type":"object"}\n');
   for (const [name, content] of Object.entries(extra)) fs.writeFileSync(path.join(dir, name), content);
   return dir;

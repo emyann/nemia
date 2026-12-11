@@ -31,8 +31,8 @@ import {
   OVERRIDE_KEYS,
   REMOTE_REFUSED_KEYS,
   renderStep,
-  STEP_KEY_MEANINGS,
-  STEP_KEYS,
+  NODE_KEY_MEANINGS,
+  NODE_KEYS,
 } from 'agent-orchestrator/workflow';
 /**
  * The scratch repository, read in the default factory by `?repo=` (`ON_REPO`), which the factory `builder`, filed on it, lets the api
@@ -257,9 +257,9 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
       const form = (await res.json()) as KeyForm;
       assert.deepEqual(
         form.keys.map((k) => k.key),
-        [...STEP_KEYS],
+        [...NODE_KEYS],
       );
-      for (const k of form.keys) assert.equal(k.meaning, STEP_KEY_MEANINGS[k.key], k.key);
+      for (const k of form.keys) assert.equal(k.meaning, NODE_KEY_MEANINGS[k.key], k.key);
       const kindOf = Object.fromEntries(form.keys.map((k) => [k.key, k.kind]));
       assert.deepEqual(form.keys.find((k) => k.key === 'harness')?.choices, HARNESSES);
       assert.deepEqual(form.keys.find((k) => k.key === 'effort')?.byHarness, HARNESS_CHOICES.effort);
@@ -405,7 +405,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
           return (err as Error).message satisfies string | null;
         }
       };
-      for (const key of STEP_KEYS) {
+      for (const key of NODE_KEYS) {
         const said = refusedAs(key, 'several') ?? '';
         assert.equal(
           kindOf[key] === 'count',
@@ -1095,7 +1095,7 @@ describe('a former key on the board: listed and saved under the name it has now,
     const before = snapshot(dir);
     for (const spec of [{ ...step.spec, place: 'cloud' }]) {
       const refused = await put('placed', { steps: [{ ...step, spec }] });
-      assert.equal(refused.status, 400, `place is a closed word of StepKeys, refused at the door: ${await refused.clone().text()}`);
+      assert.equal(refused.status, 400, `place is a closed word of NodeKeys, refused at the door: ${await refused.clone().text()}`);
       assert.deepEqual(snapshot(dir), before, 'nothing written');
     }
 

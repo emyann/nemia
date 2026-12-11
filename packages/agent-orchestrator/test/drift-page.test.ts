@@ -21,7 +21,7 @@ const runWith = () =>
   }) satisfies Run;
 
 describe('driftOf: the folder’s own drift is a name-level warning, and none where the names agree', () => {
-  const steps = (...names: string[]) => names.map((name) => ({ name, after: [], body: '' })) satisfies StepSpec[];
+  const steps = (...names: string[]) => names.map((name) => ({ name, kind: 'step' as const, after: [], body: '' })) satisfies StepSpec[];
   test('the same names: no warning', () => {
     assert.equal(driftOf(runWith(), steps('build')), null);
   });

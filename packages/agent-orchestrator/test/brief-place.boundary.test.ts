@@ -212,7 +212,7 @@ test("a folder run is told its folder's contract and no commands, and its briefs
 });
 
 test('a step on a remote agent not yet filed is previewed with its remote brief: the precedence, and no path of this machine', () => {
-  const remote = parseWorkflow('build', '---\nplace: git\nharness: a2a:partner\n---\nReview it.\n');
+  const remote = parseWorkflow('build', '---\nkind: step\nplace: git\nharness: a2a:partner\n---\nReview it.\n');
   const run = runOf();
   const shown = briefNow(remote, run, [remote], builtinGitPlace);
   assert.ok(shown.startsWith(`${PRECEDENCE}\n\nReview it.\n\n`));

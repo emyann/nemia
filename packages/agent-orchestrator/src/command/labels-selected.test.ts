@@ -36,7 +36,7 @@ const oneStep = (name: string) => {
   const dir = path.join(scratch('wf-ls-labels-team-'), name);
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
+  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\n---\nimplement it\n');
   return dir;
 };
 

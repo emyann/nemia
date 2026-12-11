@@ -74,8 +74,8 @@ const aRepo = () => {
 const WORKFLOW = path.join(ROOT, 'costed');
 fs.mkdirSync(WORKFLOW);
 fs.writeFileSync(path.join(WORKFLOW, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-fs.writeFileSync(path.join(WORKFLOW, 'design.md'), '---\nplace: git\ngate: true\n---\nDesign it.\n');
-fs.writeFileSync(path.join(WORKFLOW, 'implement.md'), '---\nafter: design\nplace: git\nreads: costs\n---\nBuild it.\n');
+fs.writeFileSync(path.join(WORKFLOW, 'design.md'), '---\nkind: step\nplace: git\ngate: true\n---\nDesign it.\n');
+fs.writeFileSync(path.join(WORKFLOW, 'implement.md'), '---\nkind: step\nafter: design\nplace: git\nreads: costs\n---\nBuild it.\n');
 
 /**
  * The same workflow `costed`, in another folder, as a loop: `implement`, reading `costs`, then `review`, which may send it back twice
@@ -84,10 +84,10 @@ fs.writeFileSync(path.join(WORKFLOW, 'implement.md'), '---\nafter: design\nplace
 const LOOPED = path.join(ROOT, 'looped', 'costed');
 fs.mkdirSync(LOOPED, { recursive: true });
 fs.writeFileSync(path.join(LOOPED, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-fs.writeFileSync(path.join(LOOPED, 'implement.md'), '---\nplace: git\nreads: costs\n---\nBuild it.\n');
+fs.writeFileSync(path.join(LOOPED, 'implement.md'), '---\nkind: step\nplace: git\nreads: costs\n---\nBuild it.\n');
 fs.writeFileSync(
   path.join(LOOPED, 'review.md'),
-  '---\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\nrounds: 3\n---\nReview it.\n',
+  '---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\nrounds: 3\n---\nReview it.\n',
 );
 fs.writeFileSync(
   path.join(LOOPED, 'review.schema.json'),
@@ -128,7 +128,7 @@ async function aRun(id: string, i: number, costUsd: number, more: { settled?: bo
       createdAt: hour(i),
       workflowDir: more.workflowDir ?? '/elsewhere/costed',
       ...(more.factory ? { factory: more.factory } : {}),
-      stepsFiles: keepSteps(ROOT, [{ name: 'design', after: [], body: 'Design it.', harness: 'codex', reads: ['costs'] }]),
+      stepsFiles: keepSteps(ROOT, [{ name: 'design', kind: 'step' as const, after: [], body: 'Design it.', harness: 'codex', reads: ['costs'] }]),
       steps: { design: { taskId } },
     }),
   );

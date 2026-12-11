@@ -60,7 +60,7 @@ function factory(name: string) {
   fs.mkdirSync(path.join(tree, 'workflows', 'dev'), { recursive: true });
   fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['dev'], hires: {} }));
   fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), '---\nplace: folder\n---\nPlan the change.\n');
+  fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), '---\nkind: step\nplace: folder\n---\nPlan the change.\n');
   return tree;
 }
 
@@ -68,7 +68,7 @@ function factory(name: string) {
 async function approvedAtRunEnd(factoryName: string) {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'plan.md'), '---\nplace: git\n---\nplan it\n');
+  fs.writeFileSync(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\n---\nplan it\n');
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, {});
   const started = await stage.runPlaced(startRun({ brief: 'the proposing run', repo, workflowDir: dir, isolate: false }));
@@ -114,7 +114,7 @@ test('a run-end proposal applies on the tick after its run is judged succeeded, 
   const tree = factory('ticked');
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'plan.md'), '---\nplace: git\n---\nplan it\n');
+  fs.writeFileSync(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\n---\nplan it\n');
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, {});
   const started = await stage.runPlaced(startRun({ brief: 'the proposing run', repo, workflowDir: dir, isolate: false }));

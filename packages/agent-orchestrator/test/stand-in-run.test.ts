@@ -45,7 +45,7 @@ fs.cpSync(path.join(TEAM, 'skills'), path.join(ROOT, 'skills'), { recursive: tru
 const folder = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
+  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\n---\nimplement it\n');
   const ship = fs.readFileSync(path.join(TEAM_DEV, 'ship.md'), 'utf8');
   assert.match(ship, /^after: review$/m);
   fs.writeFileSync(path.join(dir, 'ship.md'), ship.replace(/^after: review$/m, 'after: implement'));

@@ -113,32 +113,32 @@ const folderOf = (prefix: string, files: Record<string, string>) => {
   return dir;
 };
 /** A workflow of one step, `implement`. */
-const oneStep = () => folderOf('one-', { 'implement.md': '---\nplace: git\n---\nimplement it\n' });
+const oneStep = () => folderOf('one-', { 'implement.md': '---\nkind: step\nplace: git\n---\nimplement it\n' });
 /** Two steps, `implement` at its gate and `review` after it. */
 const gated = () =>
   folderOf('gated-', {
-    'implement.md': '---\nplace: git\ngate: true\n---\nimplement it\n',
-    'review.md': '---\nafter: implement\nplace: git\n---\nreview it\n',
+    'implement.md': '---\nkind: step\nplace: git\ngate: true\n---\nimplement it\n',
+    'review.md': '---\nkind: step\nafter: implement\nplace: git\n---\nreview it\n',
   });
 /** Two steps, `implement` and `review` after it. */
 const twoSteps = () =>
   folderOf('two-', {
-    'implement.md': '---\nplace: git\n---\nimplement it\n',
-    'review.md': '---\nafter: implement\nplace: git\n---\nreview it\n',
+    'implement.md': '---\nkind: step\nplace: git\n---\nimplement it\n',
+    'review.md': '---\nkind: step\nafter: implement\nplace: git\n---\nreview it\n',
   });
 /** Four steps: `a` and `b`, each with a check, `d` with none, and `c` after `d`. */
 const twoChecks = () =>
   folderOf('checks-', {
-    'a.md': '---\nplace: git\ncheck: npm test\n---\ndo a\n',
-    'b.md': '---\nplace: git\ncheck: npm test\n---\ndo b\n',
-    'd.md': '---\nplace: git\n---\ndo d\n',
-    'c.md': '---\nafter: d\nplace: git\n---\ndo c\n',
+    'a.md': '---\nkind: step\nplace: git\ncheck: npm test\n---\ndo a\n',
+    'b.md': '---\nkind: step\nplace: git\ncheck: npm test\n---\ndo b\n',
+    'd.md': '---\nkind: step\nplace: git\n---\ndo d\n',
+    'c.md': '---\nkind: step\nafter: d\nplace: git\n---\ndo c\n',
   });
 /** A loop: `implement`, then `review`, which may send it back once. */
 const looping = () =>
   folderOf('loop-', {
-    'implement.md': '---\nplace: git\n---\nimplement it\n',
-    'review.md': '---\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\nrounds: 1\n---\nreview it\n',
+    'implement.md': '---\nkind: step\nplace: git\n---\nimplement it\n',
+    'review.md': '---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\nrounds: 1\n---\nreview it\n',
     'review.schema.json': JSON.stringify({
       type: 'object',
       properties: { again: { type: 'boolean' } },
@@ -593,14 +593,14 @@ describe('a run held until another succeeds: said by every screen with why and w
 /** `plan`, declaring `open`, a field of questions, then `implement` after it. */
 const planned = () =>
   folderOf('plan-', {
-    'plan.md': '---\nplace: git\noutput: plan.schema.json\n---\nplan it\n',
+    'plan.md': '---\nkind: step\nplace: git\noutput: plan.schema.json\n---\nplan it\n',
     'plan.schema.json': JSON.stringify({
       type: 'object',
       properties: { open: { 'x-shape': 'questions', description: 'What is undecided.' } },
       required: ['open'],
       additionalProperties: false,
     }),
-    'implement.md': '---\nafter: plan\nplace: git\n---\nimplement it\n',
+    'implement.md': '---\nkind: step\nafter: plan\nplace: git\n---\nimplement it\n',
   });
 const CUT = {
   title: 'How is the card cut?',
@@ -690,7 +690,7 @@ describe('a run held until a person lifts it: no run named, nothing asked nor fi
     assert.deepEqual((await summaryOf(id)).waitingOnYou, ['plan']);
   });
   s.test('a folder run takes a hold that names no run, and --off lifts it', async (sub) => {
-    const dir = folderOf('folder-', { 'implement.md': '---\nplace: folder\n---\nimplement it\n' });
+    const dir = folderOf('folder-', { 'implement.md': '---\nkind: step\nplace: folder\n---\nimplement it\n' });
     const folder = await stage.runPlaced(
       startRun({ brief: 'in a folder', repo: fs.mkdtempSync(path.join(ROOT, 'plain-')), workflowDir: dir }),
     );
@@ -742,7 +742,7 @@ describe('REFUSED by name at shipped defaults: what `nemia hold` refuses — its
       startRun({
         brief: 'in a folder',
         repo: fs.mkdtempSync(path.join(ROOT, 'plain-')),
-        workflowDir: folderOf('folder-', { 'implement.md': '---\nplace: folder\n---\ndo it\n' }),
+        workflowDir: folderOf('folder-', { 'implement.md': '---\nkind: step\nplace: folder\n---\ndo it\n' }),
       }),
     );
     before = holdText(already.id) ?? '';

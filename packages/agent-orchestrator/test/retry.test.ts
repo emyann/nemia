@@ -104,7 +104,7 @@ const filedOn = (r: RepositoryRun) => stage.place().world.tip(r.repo, r.branch) 
 const implementOnly = (lines: string[] = []) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), `---\n${['place: git', ...lines].join('\n')}\n---\nimplement it\n`);
+  fs.writeFileSync(path.join(dir, 'implement.md'), `---\nkind: step\n${['place: git', ...lines].join('\n')}\n---\nimplement it\n`);
   return dir;
 };
 
@@ -244,7 +244,7 @@ const planned = (gate: boolean) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   const plan = ['place: git', 'output: plan.schema.json', ...(gate ? ['gate: true'] : [])];
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'plan.md'), `---\n${plan.join('\n')}\n---\nplan it\n`);
+  fs.writeFileSync(path.join(dir, 'plan.md'), `---\nkind: step\n${plan.join('\n')}\n---\nplan it\n`);
   fs.writeFileSync(
     path.join(dir, 'plan.schema.json'),
     JSON.stringify({
@@ -255,7 +255,7 @@ const planned = (gate: boolean) => {
     }),
   );
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nafter: plan\nplace: git\n---\nimplement it\n');
+  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nafter: plan\nplace: git\n---\nimplement it\n');
   return dir;
 };
 
@@ -473,8 +473,8 @@ const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null 
 const implementThenReview = (lines: string[] = []) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), `---\n${['place: git', ...lines].join('\n')}\n---\nimplement it\n`);
-  fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
+  fs.writeFileSync(path.join(dir, 'implement.md'), `---\nkind: step\n${['place: git', ...lines].join('\n')}\n---\nimplement it\n`);
+  fs.writeFileSync(path.join(dir, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nreview it\n');
   return dir;
 };
 
@@ -575,7 +575,7 @@ describe("a checked step, from its check's filing to `retries:` spent and the ru
     run = await startedRun(dir, ['work=fix']);
     await tick(id());
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\ncheck: true\n---\nimplement it\n');
+    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\ncheck: true\n---\nimplement it\n');
   });
   s.test("implement's session is told the run's labels as its check will be, by the pass that filed it", () => {
     assert.equal(b.tasks.get(`${id()}-implement`)?.spec.config?.env?.WF_LABELS, '{"work":"fix"}');
@@ -1098,10 +1098,10 @@ describe('a command node takes `retries:`, a failure policy by exit code and `ga
     const dir = path.join(teamCopy(), 'notes');
     fs.mkdirSync(dir);
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\nagent: implementer\n---\nimplement it\n');
+    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\nagent: implementer\n---\nimplement it\n');
     const front = ['after: implement', 'place: git', 'agent: implementer', 'run: node notes.ts', ...lines].join('\n');
-    fs.writeFileSync(path.join(dir, 'file-notes.md'), `---\n${front}\n---\n`);
-    fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: file-notes\nplace: git\n---\nreview it\n');
+    fs.writeFileSync(path.join(dir, 'file-notes.md'), `---\nkind: step\n${front}\n---\n`);
+    fs.writeFileSync(path.join(dir, 'review.md'), '---\nkind: step\nafter: file-notes\nplace: git\n---\nreview it\n');
     const run = await startedRun(dir);
     await tick(run.id);
     ended(`${run.id}-implement`, 'succeeded', { closeout: SIGNED });
@@ -1823,7 +1823,7 @@ describe("a claude step over its `budget:`, its cap raised by a person's `--budg
     const dir = implementThenReview(['budget: 2.50']);
     const frozen = await startedRun(dir);
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\nbudget: 500\n---\nimplement it\n');
+    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\nbudget: 500\n---\nimplement it\n');
     assert.deepEqual(
       stepsOf(runRecord(ROOT, frozen.id), ROOT).map((x) => [x.name, x.budget]),
       [
@@ -2335,7 +2335,7 @@ describe("REFUSED at `nemia start`: a step named for what a run cuts under a ste
       () => {
         const dir = implementThenReview(['check: npm test']);
         fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-        fs.writeFileSync(path.join(dir, 'implement-check.md'), '---\nplace: git\n---\na step of its own\n');
+        fs.writeFileSync(path.join(dir, 'implement-check.md'), '---\nkind: step\nplace: git\n---\na step of its own\n');
         return dir;
       },
       ['implement-check', 'Rename implement-check.md'],
@@ -2345,7 +2345,7 @@ describe("REFUSED at `nemia start`: a step named for what a run cuts under a ste
       () => {
         const dir = implementThenReview();
         fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-        fs.writeFileSync(path.join(dir, 'implement-try2.md'), '---\nafter: implement\nplace: git\n---\na step of its own\n');
+        fs.writeFileSync(path.join(dir, 'implement-try2.md'), '---\nkind: step\nafter: implement\nplace: git\n---\na step of its own\n');
         return dir;
       },
       ['implement-try2: a step may not be named', 'Rename implement-try2.md'],
@@ -2355,8 +2355,8 @@ describe("REFUSED at `nemia start`: a step named for what a run cuts under a ste
       () => {
         const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
         fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-        fs.writeFileSync(path.join(dir, `${LINE_NAME}.md`), '---\nplace: git\n---\nrun it\n');
-        fs.writeFileSync(path.join(dir, 'review.md'), `---\nafter: ${LINE_NAME}\nplace: git\n---\nreview it\n`);
+        fs.writeFileSync(path.join(dir, `${LINE_NAME}.md`), '---\nkind: step\nplace: git\n---\nrun it\n');
+        fs.writeFileSync(path.join(dir, 'review.md'), `---\nkind: step\nafter: ${LINE_NAME}\nplace: git\n---\nreview it\n`);
         return dir;
       },
       ['a step may not be named `run`', 'would claim one branch', 'Rename run.md'],

@@ -48,7 +48,7 @@ import {
   type Workflow,
   type WorkflowFile,
   WorkflowSpec,
-  type WorkflowStep,
+  type WorkflowNode,
   type WorkflowWrite,
 } from 'objects';
 import type { Served } from '../layer.ts';
@@ -86,7 +86,7 @@ type Folder = { from: WorkflowSource; dir: string };
 
 /** What a write sends, said by its refusals. */
 const SHAPE =
-  '`{ "metadata": { "resourceVersion": "<as the Workflow was read>" }, "spec": { "steps": [{ "name", "keys", "body" }], "description"?, "needs"?, "body"?, "files"?: [{ "path", "text" }] }, "schemas"?: [{ "file", "text" }] }`';
+  '`{ "metadata": { "resourceVersion": "<as the Workflow was read>" }, "spec": { "nodes": [{ "name", "keys", "body" }], "description"?, "needs"?, "body"?, "files"?: [{ "path", "text" }] }, "schemas"?: [{ "file", "text" }] }`';
 
 /**
  * A write's `spec.files`, refused 400 where one names a file `schemas` pastes too: a file holds one text, and either says it. Given, they
@@ -147,11 +147,11 @@ const specAt = (dir: string) => {
   try {
     read = workflowSpecAt(dir);
   } catch (err) {
-    if (err instanceof WorkflowError || (err instanceof Error && err.name.startsWith('YAML'))) return { steps: [] };
+    if (err instanceof WorkflowError || (err instanceof Error && err.name.startsWith('YAML'))) return { nodes: [] };
     throw err;
   }
   const spec = Schema.decodeUnknownResult(WorkflowSpec)(read);
-  return Result.isSuccess(spec) ? spec.success : { ...(read as WorkflowSpec), steps: [] };
+  return Result.isSuccess(spec) ? spec.success : { ...(read as WorkflowSpec), nodes: [] };
 };
 
 /**
@@ -177,7 +177,7 @@ async function folderRead(s: Served, { name, files }: DefinitionFiles) {
 }
 
 /** A step the object sends, as the builder takes it: `agent` among its keys makes every key its own, and its body its own note. */
-const stepBodyOf = (step: WorkflowStep) => ({
+const stepBodyOf = (step: WorkflowNode) => ({
   name: step.name,
   spec: step.keys,
   body: step.body,
@@ -286,7 +286,7 @@ async function libraryAt(s: Served, name: string, asked?: Origin) {
 }
 
 /** The steps a write sends, as the builder drafts them, or the first refusal of one, thrown as the `Api`'s error. */
-const draftsOf = (steps: readonly WorkflowStep[], route: string) =>
+const draftsOf = (steps: readonly WorkflowNode[], route: string) =>
   steps.map((step, i) => {
     const draft = draftOf(stepBodyOf(step), `step ${i + 1}`, route, SHAPE);
     if ('status' in draft) throw readerRefused(draft);
@@ -323,10 +323,10 @@ async function libraryReplaced(s: Served, name: string, payload: WorkflowWrite) 
   if (there === 'none') {
     const wrong = workflowNameRefusal(name);
     if (wrong !== undefined) throw new Invalid({ error: `${route}: ${wrong}` });
-    if (payload.spec.steps.length === 0)
+    if (payload.spec.nodes.length === 0)
       throw new Invalid({ error: `${route}: a workflow is made with its first step. Send ${SHAPE}, with one step at least.` });
   }
-  const steps = draftsOf(payload.spec.steps, route);
+  const steps = draftsOf(payload.spec.nodes, route);
   const schemas = schemasOf(payload.schemas, route, SHAPE);
   if ('status' in schemas) throw readerRefused(schemas);
   const files = filesOf(payload.spec.files, schemas, route);

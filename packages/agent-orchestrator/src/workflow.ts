@@ -51,12 +51,12 @@ export {
   outputFields,
   SKILLS_FOLDER,
   splitFrontmatter,
-  STEP_KEY_MEANINGS,
-  STEP_KEYS,
+  NODE_KEY_MEANINGS,
+  NODE_KEYS,
   stepPlace,
   WorkflowError,
 } from './step/step.ts';
-export type { OutputSchema, StepAgent, StepKey, StepOutput, StepSpec } from './step/step.ts';
+export type { OutputSchema, StepAgent, NodeKey, StepOutput, StepSpec } from './step/step.ts';
 export {
   commentTails,
   flatValue,
@@ -96,6 +96,7 @@ export {
 export type { DeniedAt } from './keys/index.ts';
 export {
   asNamed,
+  nodesAsNamed,
   codexModeLine,
   codexModeWritten,
   FORMER_KEYS,

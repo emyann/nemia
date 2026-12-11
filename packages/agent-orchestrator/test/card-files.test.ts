@@ -45,7 +45,7 @@ const aRepo = () => {
   stage.place().world.repository(repo, { 'a.txt': 'one\n' });
   fs.mkdirSync(path.join(repo, 'workflows', 'look'), { recursive: true });
   fs.writeFileSync(path.join(repo, 'workflows', 'look', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(repo, 'workflows', 'look', 'look.md'), '---\nplace: git\n---\nlook at it\n');
+  fs.writeFileSync(path.join(repo, 'workflows', 'look', 'look.md'), '---\nkind: step\nplace: git\n---\nlook at it\n');
   return repo;
 };
 
@@ -76,7 +76,7 @@ const card = (name: string, files: Record<string, string>) => {
   const lines = Object.entries(files).map(([n, id]) => `  ${n}: ${id}`);
   fs.writeFileSync(
     path.join(inboxDir(ROOT), `${name}.md`),
-    `---\nworkflow: look\nfiles:\n${lines.join('\n')}\n---\nLook at ![it](shot.png).\n`,
+    `---\nkind: workflow\nworkflow: look\nfiles:\n${lines.join('\n')}\n---\nLook at ![it](shot.png).\n`,
   );
   return name;
 };
@@ -136,14 +136,14 @@ describe("a card's files reach the run started from it", () => {
     await assert.rejects(
       served(
         INBOX_ADD.handler({
-          idea: '---\nfactory: elsewhere\nworkflow: look\n---\nLook at ![it](shot.png).\n',
+          idea: '---\nkind: workflow\nfactory: elsewhere\nworkflow: look\n---\nLook at ![it](shot.png).\n',
           files: [{ file: file.id, name: 'shot.png' }],
         }),
       ),
       (err: Error & { _tag?: string }) => err._tag === 'Invalid' && err.message.includes('/api/namespaces/elsewhere/cards'),
     );
     assert.deepEqual(cardNames(ROOT), before, 'no card is filed');
-    const named = await served(INBOX_ADD.handler({ idea: '---\nfactory: default\n---\nFiled where it says\n' }));
+    const named = await served(INBOX_ADD.handler({ idea: '---\nkind: step\nfactory: default\n---\nFiled where it says\n' }));
     assert.equal(named.card.factory ?? 'default', 'default', 'an idea naming the default factory by name is filed in default');
   });
 });

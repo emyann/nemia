@@ -99,7 +99,7 @@ const joined = (all: readonly Access[]) => ({
 });
 
 /**
- * The access of an object of `kind` whose spec is `spec`, as `accessChange` compares it: an Agent's keys; a Workflow's steps' keys, each
+ * The access of an object of `kind` whose spec is `spec`, as `accessChange` compares it: an Agent's keys; a Workflow's nodes' keys, each
  * rule led by its step; a Hire's agent in its step; an McpServer's address; a Factory's attached workflows; a Role's rules, each verb on
  * each resource; a RoleBinding's subjects. A Skill lets nothing through of its own. A spec absent (an object not there) is
  * `NO_ACCESS`. Pure.
@@ -114,7 +114,7 @@ export function accessOf(kind: string, name: string, spec: unknown) {
     case 'Agent':
       return keysAccess(recordOf(s.keys), '');
     case 'Workflow': {
-      const steps = Array.isArray(s.steps) ? s.steps.map(recordOf) : [];
+      const steps = Array.isArray(s.nodes) ? s.nodes.map(recordOf) : [];
       return joined(steps.map((step) => keysAccess(recordOf(step.keys), `${String(step.name)}: `)));
     }
     case 'Hire':

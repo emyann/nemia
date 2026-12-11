@@ -3,7 +3,7 @@ import { afterAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { workflowSpecOf } from './workflow-spec.ts';
 import { Schema } from 'effect';
-import { StepKeys } from 'objects';
+import { NodeKeys } from 'objects';
 import { parseWorkflow, renderStep } from '../workflow/index.ts';
 import { readKeys } from '../former/former.ts';
 import { MAP_KEYS } from '../frontmatter/frontmatter.ts';
@@ -12,7 +12,7 @@ import { splitFrontmatter } from '../step/step.ts';
 test("a folder's files as a spec: its steps by name, its page's parts, and its other text files sorted, none of them markdown", () => {
   const spec = workflowSpecOf([
     { name: 'route.schema.json', text: '{}' },
-    { name: 'b.md', text: '---\nagent: x\n---\nDo b.\n' },
+    { name: 'b.md', text: '---\nkind: step\nagent: x\n---\nDo b.\n' },
     {
       name: 'WORKFLOW.md',
       text: '---\ndescription: Plan and ship.\nneeds:\n  - {name: shell, message: a shell, check: "true"}\n---\n# dev\n',
@@ -26,7 +26,7 @@ test("a folder's files as a spec: its steps by name, its page's parts, and its o
   assert.equal(spec.body, '# dev\n');
   assert.equal('readme' in spec, false);
   assert.deepEqual(
-    spec.steps.map((s) => [s.name, s.keys]),
+    spec.nodes.map((s) => [s.name, s.keys]),
     [
       ['a', {}],
       ['b', { agent: 'x' }],
@@ -40,12 +40,12 @@ test("a folder's files as a spec: its steps by name, its page's parts, and its o
 });
 
 test("a step's keys in the form the spec carries them: a list a file writes `a, b` as its names", () => {
-  const [step] = workflowSpecOf([{ name: 'b.md', text: '---\nafter: a, c\nagent: x\n---\nDo b.\n' }]).steps;
+  const [step] = workflowSpecOf([{ name: 'b.md', text: '---\nkind: step\nafter: a, c\nagent: x\n---\nDo b.\n' }]).nodes;
   assert.deepEqual(step?.keys, { after: ['a', 'c'], agent: 'x' });
 });
 
 test("a step's skills, which a file writes as 'a, b', are carried as its names", () => {
-  const [step] = workflowSpecOf([{ name: 'b.md', text: '---\nskills: a, b\n---\nDo b.\n' }]).steps;
+  const [step] = workflowSpecOf([{ name: 'b.md', text: '---\nkind: step\nskills: a, b\n---\nDo b.\n' }]).nodes;
   assert.deepEqual(step?.keys, { skills: ['a', 'b'] });
 });
 
@@ -56,7 +56,7 @@ test('markdown in capitals is markdown: a WORKFLOW.MD is the page, and no .MD is
     { name: 'a.md', text: 'Do a.\n' },
   ]);
   assert.equal(spec.body, '# Flow\n');
-  assert.equal(spec.steps.length, 1, 'and no step is the page');
+  assert.equal(spec.nodes.length, 1, 'and no step is the page');
   assert.equal(spec.files, undefined, 'no file but markdown, so no files are said');
 });
 
@@ -73,16 +73,16 @@ describe("a key the loader reads as text though it holds a map is carried as rea
   ];
   for (const [form, lines] of rows)
     test(form, () => {
-      const text = `---\nplace: git\ncheck: npm test\nretries: 2\n${lines}---\nDo it.\n`;
-      const [step] = workflowSpecOf([{ name: 'implement.md', text }]).steps;
+      const text = `---\nkind: step\nplace: git\ncheck: npm test\nretries: 2\n${lines}---\nDo it.\n`;
+      const [step] = workflowSpecOf([{ name: 'implement.md', text }]).nodes;
       const read = readKeys('implement', splitFrontmatter('implement', text).block ?? '', () => undefined, MAP_KEYS).meta;
       assert.equal(step?.keys.checkFailurePolicy, read.checkFailurePolicy, "readKeys' text");
-      assert.ok(Schema.is(StepKeys)(step?.keys), "objects' StepKeys, as it stands");
+      assert.ok(Schema.is(NodeKeys)(step?.keys), "objects' NodeKeys, as it stands");
       const written = renderStep({ name: 'implement', body: step?.body ?? '', ...step?.keys } as never);
       assert.deepEqual(parseWorkflow('implement', written).checkFailurePolicy, policy);
     });
   afterAll(() => {
-    [routed] = workflowSpecOf([{ name: 'gate.md', text: '---\nroute:\n  script: route.ts\n---\nRoute.\n' }]).steps;
+    [routed] = workflowSpecOf([{ name: 'gate.md', text: '---\nkind: step\nroute:\n  script: route.ts\n---\nRoute.\n' }]).nodes;
     assert.equal(routed?.keys.route, JSON.stringify({ script: 'route.ts' }), '`route:` as a map is text too');
     routedBack = renderStep({ name: 'gate', body: routed?.body ?? '', ...routed?.keys, routes: ['a', 'b'] } as never);
     assert.match(routedBack, /^route:\n {2}script: route\.ts$/m, 'and written back, a map again');
@@ -96,26 +96,26 @@ describe("a step's named checks, a list of maps, are carried as readKeys' JSON t
   ];
   for (const [form, lines] of rows)
     test(form, () => {
-      const text = `---\nplace: git\nretries: 2\n${lines}---\nDo it.\n`;
-      const [step] = workflowSpecOf([{ name: 'implement.md', text }]).steps;
+      const text = `---\nkind: step\nplace: git\nretries: 2\n${lines}---\nDo it.\n`;
+      const [step] = workflowSpecOf([{ name: 'implement.md', text }]).nodes;
       const read = readKeys('implement', splitFrontmatter('implement', text).block ?? '', () => undefined, MAP_KEYS).meta;
       assert.equal(typeof step?.keys.checks, 'string', 'text, as a step key takes it');
       assert.equal(step?.keys.checks, read.checks, "readKeys' text");
-      assert.ok(Schema.is(StepKeys)(step?.keys), "objects' StepKeys, as it stands");
+      assert.ok(Schema.is(NodeKeys)(step?.keys), "objects' NodeKeys, as it stands");
       const written = renderStep({ name: 'implement', body: step?.body ?? '', ...step?.keys } as never);
       assert.deepEqual(parseWorkflow('implement', written).checks, parseWorkflow('implement', text).checks);
     });
 });
 
 test("a harness's block is read into its fence keys as the parser reads it, written back as the block, and a key no step has stays to be refused", () => {
-  const text = '---\nplace: git\nclaude:\n  fence:\n    disallowedTools: Bash(*:4318*), Bash(*:4317*)\n---\nDo it.\n';
-  const [step] = workflowSpecOf([{ name: 'design.md', text }]).steps;
+  const text = '---\nkind: step\nplace: git\nclaude:\n  fence:\n    disallowedTools: Bash(*:4318*), Bash(*:4317*)\n---\nDo it.\n';
+  const [step] = workflowSpecOf([{ name: 'design.md', text }]).nodes;
   assert.deepEqual(step?.keys, { place: 'git', disallowedTools: ['Bash(*:4318*)', 'Bash(*:4317*)'] });
-  assert.ok(Schema.is(StepKeys)(step?.keys), "objects' StepKeys, as it stands");
+  assert.ok(Schema.is(NodeKeys)(step?.keys), "objects' NodeKeys, as it stands");
   const written = renderStep({ name: 'design', body: step?.body ?? '', ...step?.keys } as never);
   assert.match(written, /^claude:\n {2}fence:\n {4}disallowedTools: /m, 'written back under its block');
   assert.deepEqual(parseWorkflow('design', written).disallowedTools, parseWorkflow('design', text).disallowedTools);
-  const [misspelled] = workflowSpecOf([{ name: 'design.md', text: text.replace('claude:', 'claud:') }]).steps;
+  const [misspelled] = workflowSpecOf([{ name: 'design.md', text: text.replace('claude:', 'claud:') }]).nodes;
   assert.ok(misspelled !== undefined && 'claud' in misspelled.keys, 'a key no step has is carried, for the write to refuse');
   assert.throws(() => renderStep({ name: 'design', body: misspelled.body, ...misspelled.keys } as never));
 });

@@ -132,7 +132,7 @@ function factoryOnTeam(name: string) {
   const repo = repoWithTeam();
   fs.mkdirSync(path.join(repo, 'workflows', 'solo'));
   fs.writeFileSync(path.join(repo, 'workflows', 'solo', 'WORKFLOW.md'), '---\ndescription: Do the work.\n---\n');
-  fs.writeFileSync(path.join(repo, 'workflows', 'solo', 'work.md'), '---\nplace: git\n---\nDo the work.\n');
+  fs.writeFileSync(path.join(repo, 'workflows', 'solo', 'work.md'), '---\nkind: step\nplace: git\n---\nDo the work.\n');
   addFactoryAt(ROOT, { name, volumes: [repo].map((r) => `${r}:rw`) });
   attachWorkflowAt(ROOT, { factory: name, workflow: 'solo' });
   hireAgentAt(ROOT, { factory: name, agent: 'implementer', step: 'solo/work' });
@@ -157,7 +157,7 @@ describe('what export writes from a repository and a factory, read back as it wa
     const repo = scratch('wf-template-repo-');
     fs.mkdirSync(path.join(repo, 'workflows', 'solo'), { recursive: true });
     fs.writeFileSync(path.join(repo, 'workflows', 'solo', 'WORKFLOW.md'), '---\ndescription: Do the work.\n---\n');
-    fs.writeFileSync(path.join(repo, 'workflows', 'solo', 'work.md'), '---\nplace: git\nagent: scribe\n---\nDo the work.\n');
+    fs.writeFileSync(path.join(repo, 'workflows', 'solo', 'work.md'), '---\nkind: step\nplace: git\nagent: scribe\n---\nDo the work.\n');
     const agents = path.join(repo, 'workflows', 'agents');
     const dir = target();
     run(
@@ -254,9 +254,9 @@ describe('what export writes from a repository and a factory, read back as it wa
     const dev = path.join(repo, 'workflows', 'dev');
     fs.writeFileSync(
       path.join(dev, 'triage.md'),
-      `---\nafter: implement\nroutes: [web, docs]\nroute: ${route}\nends: [docs]\n---\nPick one.\n`,
+      `---\nkind: condition\nafter: implement\nroutes: [web, docs]\nroute: ${route}\nends: [docs]\n---\nPick one.\n`,
     );
-    fs.writeFileSync(path.join(dev, 'to-build.md'), '---\nafter: triage\nwhen: [web]\nworkflow: build\n---\nFile it.\n');
+    fs.writeFileSync(path.join(dev, 'to-build.md'), '---\nkind: workflow\nafter: triage\nwhen: [web]\nworkflow: build\n---\nFile it.\n');
     return repo;
   };
   test("a condition's routes:, route:, ends:, a node's when: and a workflow node's workflow: have their places", () => {
@@ -331,7 +331,7 @@ describe('what export writes from a repository and a factory, read back as it wa
     assert.equal(fs.readFileSync(path.join(dir, 'RULES.md'), 'utf8'), 'Never push on a Friday.\n');
     assert.equal(new Map(from.map(({ part, from: at }) => [part, at])).get('RULES.md'), kept);
     assert.equal(kept, path.join(ROOT, 'factories', 'ruled', 'RULES.md'));
-    fs.writeFileSync(kept, '---\nmodel: opus\n---\nBe kind.\n');
+    fs.writeFileSync(kept, '---\nkind: step\nmodel: opus\n---\nBe kind.\n');
     const refused = target();
     assert.throws(
       () => exportTemplate({ dir: refused, from: repo, factory: 'ruled' }),
@@ -591,8 +591,8 @@ function repoWithFolder() {
   const w = path.join(repo, 'workflows', 'w');
   fs.mkdirSync(w, { recursive: true });
   fs.writeFileSync(path.join(w, 'WORKFLOW.md'), '---\ndescription: Does a thing.\n---\nA page.\n');
-  fs.writeFileSync(path.join(w, 'a.md'), '---\nplace: git\nbudget: 4\noutput: a.schema.json\n---\nDo it.\n');
-  fs.writeFileSync(path.join(w, 'b.md'), '---\nafter: a\nrun: echo hi\n---\n\n');
+  fs.writeFileSync(path.join(w, 'a.md'), '---\nkind: step\nplace: git\nbudget: 4\noutput: a.schema.json\n---\nDo it.\n');
+  fs.writeFileSync(path.join(w, 'b.md'), '---\nkind: command\nafter: a\nrun: echo hi\n---\n\n');
   fs.writeFileSync(path.join(w, 'a.schema.json'), '{ "type": "object" }\n');
   fs.writeFileSync(path.join(w, 'tool.sh'), '#!/bin/sh\n', { mode: 0o755 });
   return repo;
@@ -644,16 +644,16 @@ describe("a template's workflow is a factory's folder: export copies it, render 
     const w = path.join(repo, 'workflows', 'w');
     fs.mkdirSync(path.join(repo, 'workflows', 'agents'));
     fs.writeFileSync(path.join(repo, 'workflows', 'agents', 'critic.md'), '---\nrole: Critic\ndescription: Reads.\n---\nCriticise.\n');
-    fs.writeFileSync(path.join(w, 'a.md'), '---\nplace: git\nagent: critic\n# kept\nbudget: 4\n---\nDo it.\n');
+    fs.writeFileSync(path.join(w, 'a.md'), '---\nkind: step\nplace: git\nagent: critic\n# kept\nbudget: 4\n---\nDo it.\n');
     const dir = target();
     exportTemplate({ dir, from: repo });
-    assert.equal(fs.readFileSync(path.join(dir, 'workflows/w/a.md'), 'utf8'), '---\nplace: git\n# kept\nbudget: 4\n---\nDo it.\n');
+    assert.equal(fs.readFileSync(path.join(dir, 'workflows/w/a.md'), 'utf8'), '---\nkind: step\nplace: git\n# kept\nbudget: 4\n---\nDo it.\n');
     assert.deepEqual(readBack(dir, 'nemia.yaml').spec.hires, { 'w/a': 'critic' });
   });
 
   test('a step file with a key a template has no place for is refused by name, and nothing is written', () => {
     const repo = repoWithFolder();
-    fs.writeFileSync(path.join(repo, 'workflows', 'w', 'a.md'), '---\nwritable: app\n---\nDo it.\n');
+    fs.writeFileSync(path.join(repo, 'workflows', 'w', 'a.md'), '---\nkind: step\nwritable: app\n---\nDo it.\n');
     const dir = target();
     assert.throws(() => exportTemplate({ dir, from: repo }), refusedWith('Invalid', 'writable'));
     assert.equal(fs.existsSync(dir), false);

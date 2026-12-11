@@ -125,7 +125,7 @@ const folderOf = (steps: Record<string, string[]>) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   for (const [name, lines] of Object.entries(steps)) {
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`);
+    fs.writeFileSync(path.join(dir, `${name}.md`), `---\nkind: step\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`);
   }
   return dir;
 };
@@ -529,7 +529,7 @@ describe('a pinned run whose files moved past its pins says `revisions behind` o
   });
   const s = story(test);
   const name = 'behind';
-  const first = '---\nplace: git\nagent: planner\n---\nplan it\n';
+  const first = '---\nkind: step\nplace: git\nagent: planner\n---\nplan it\n';
   const behind = (run: Run) => said(run.id, 'RevisionsBehind');
   s.test('a filed run whose step file is edited raises one Warning line about the run, which waits on nobody', async () => {
     run = await started('behind', dir);

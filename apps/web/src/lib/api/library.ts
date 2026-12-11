@@ -3,7 +3,7 @@
  * every key of a step, and a key's row on a card's or a step's page — each type with the schema `get` decodes it with.
  */
 import { Schema, Struct } from 'effect';
-import { DEFINITION_ORIGINS, STEP_KEYS, StepKeys, type CardSkill, type DefinitionOrigin } from 'objects';
+import { DEFINITION_ORIGINS, NODE_KEYS, NodeKeys, type CardSkill, type DefinitionOrigin } from 'objects';
 
 /** One thing an agent says it can do, in the A2A protocol's words: `objects`' `CardSkill`. */
 export type AgentSkill = CardSkill;
@@ -73,20 +73,20 @@ export type GivenSkill = {
 /** A schema pasted for a step's `output:`, written beside the steps by the save that carries it; an agent's, beside the agent. */
 export type SchemaFile = { file: string; text: string };
 
-/** Every key a step of a workflow sets, before any run froze it, each resolved: `objects`' `StepKeys`, every key required. */
+/** Every key a step of a workflow sets, before any run froze it, each resolved: `objects`' `NodeKeys`, every key required. */
 export type WorkflowStepSpec = typeof WorkflowStepSpecSchema.Type;
 
-/** A key of a step, as the package's `STEP_KEYS` names it. */
-export type { StepKey } from 'objects';
+/** A key of a step, as the package's `NODE_KEYS` names it. */
+export type { NodeKey } from 'objects';
 
-/** Decodes a `StepKey`: `objects`' `STEP_KEYS`, in their order. */
-export const StepKeySchema = Schema.Literals(STEP_KEYS);
+/** Decodes a `NodeKey`: `objects`' `NODE_KEYS`, in their order. */
+export const StepKeySchema = Schema.Literals(NODE_KEYS);
 
 /**
- * Decodes a `WorkflowStepSpec`: `objects`' `StepKeys`, every key required, since a workflow's status resolves every key a step sets
+ * Decodes a `WorkflowStepSpec`: `objects`' `NodeKeys`, every key required, since a workflow's status resolves every key a step sets
  * (`null` where it is unset) and the board reads each.
  */
-export const WorkflowStepSpecSchema = Schema.Struct(Struct.map(StepKeys.schema.fields, Schema.requiredKey));
+export const WorkflowStepSpecSchema = Schema.Struct(Struct.map(NodeKeys.schema.fields, Schema.requiredKey));
 
 /** Decodes the keys a step takes from an agent, each only where the agent sets it (`KeyForm.agents`). */
 export const StepSpecPartSchema = WorkflowStepSpecSchema.mapFields(Struct.map(Schema.optionalKey));

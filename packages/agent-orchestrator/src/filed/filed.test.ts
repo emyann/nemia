@@ -29,7 +29,7 @@ import { filedRefusal, lineOf, type FiledFlags, type FiledStep } from '../keys/i
 import { names } from '../../test/assessed.ts';
 import { harnessFolderFor } from '../factory/harness-folder/harness-folder.ts';
 
-const stepOf = (lines = '') => parseWorkflow('look', `---\nplace: git\n${lines}---\nLook.\n`);
+const stepOf = (lines = '') => parseWorkflow('look', `---\nkind: step\nplace: git\n${lines}---\nLook.\n`);
 const filed = (step: StepSpec, servers?: FactoryServers, labels?: Run['labels']) =>
   filedConfig(
     step,
@@ -91,7 +91,7 @@ describe('filedConfig: what a local step is filed beside its fence, its files di
     assert.equal(filed(stepOf()).env.WF_LABELS, '{}', 'an unlabelled run');
   });
   test('a step whose mode writes outside its directory only by rule is filed its own files directory read-only, and no other', () => {
-    const review = parseWorkflow('review', '---\nplace: git\nafter: look\npermissionMode: dontAsk\n---\nReview.\n');
+    const review = parseWorkflow('review', '---\nkind: step\nplace: git\nafter: look\npermissionMode: dontAsk\n---\nReview.\n');
     const steps = [stepOf('permissionMode: auto\n'), review];
     const config = filedConfig(
       review,
@@ -158,7 +158,7 @@ describe('filedConfig: what a local step is filed beside its fence, its files di
     const writer = withCopy(stepOf());
     assert.deepEqual(writer.env, { WF_STEP_FILES: '/runs/r/artifacts/look', WF_WORKFLOW_FILES: frozen, WF_LABELS: '{}' });
     assert.deepEqual(writer.mounts, [{ path: frozen, readOnly: true }], "a writer's session reads it, and writes none of it");
-    const folderStep = parseWorkflow('draft', '---\nplace: folder\npermissionMode: dontAsk\n---\nDraft.\n');
+    const folderStep = parseWorkflow('draft', '---\nkind: step\nplace: folder\npermissionMode: dontAsk\n---\nDraft.\n');
     assert.deepEqual(
       withCopy(folderStep).mounts,
       [

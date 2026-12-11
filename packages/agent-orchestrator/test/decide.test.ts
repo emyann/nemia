@@ -143,8 +143,8 @@ const settle = (
 const folder = (implementKeys = '') => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), `---\nplace: git\ncheck: npm test\n${implementKeys}---\nimplement it\n`);
-  fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
+  fs.writeFileSync(path.join(dir, 'implement.md'), `---\nkind: step\nplace: git\ncheck: npm test\n${implementKeys}---\nimplement it\n`);
+  fs.writeFileSync(path.join(dir, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nreview it\n');
   return dir;
 };
 
@@ -477,7 +477,7 @@ describe('a run waiting on you, read and landed: its screens, and what approving
       const add = 'packages/x/src/add.ts';
       const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
       fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-      fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
+      fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\n---\nimplement it\n');
       const working = async (file: string, text: string, settled: boolean) => {
         const run = await started({ brief: `write ${file}`, repo, workflowDir: dir });
         await tick(run.id);
@@ -668,8 +668,8 @@ describe('a step retried, answered, over its budget and nudged: what `nemia deci
       const budgeted = () => {
         const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
         fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-        fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\nbudget: 3\n---\nimplement it\n');
-        fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
+        fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\nbudget: 3\n---\nimplement it\n');
+        fs.writeFileSync(path.join(dir, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nreview it\n');
         return dir;
       };
       const cases = [
@@ -728,8 +728,8 @@ describe('a run on two branches, side by side: each read, each in full, the long
   s.test('implement and docs work side by side, each committing on the branch the place cut for it', async () => {
     const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
-    fs.writeFileSync(path.join(dir, 'docs.md'), '---\nplace: git\n---\nwrite it down\n');
+    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\n---\nimplement it\n');
+    fs.writeFileSync(path.join(dir, 'docs.md'), '---\nkind: step\nplace: git\n---\nwrite it down\n');
     id = (await started({ brief: 'add sub', repo: aRepo(), workflowDir: dir })).id;
     assert.deepEqual((await tick(id)).filed.sort(), ['docs', 'implement']);
     commitIn(runRecord(ROOT, id).steps.implement.workspace!, { 'sub.ts': 'export const sub = (a, b) => a - b;\n' }, 'add sub.ts');
@@ -827,8 +827,8 @@ describe('the skills a run loaded: a load by the Skill tool and a read of a SKIL
     stage.place().world.repository(repo, {});
     const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\nagent: impl\nskills: look, tsverify\n---\nimplement it\n');
-    fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
+    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\nagent: impl\nskills: look, tsverify\n---\nimplement it\n');
+    fs.writeFileSync(path.join(dir, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nreview it\n');
     const run = await started({ brief: 'use tsverify for the proof', repo, workflowDir: dir });
     id = run.id;
     await tick(id);

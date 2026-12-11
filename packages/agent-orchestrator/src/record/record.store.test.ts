@@ -33,8 +33,8 @@ fs.mkdirSync(runsDir(ROOT), { recursive: true });
 
 /** The steps a record here freezes unless it is given its own: an implement, then a review. */
 const twoSteps = () => [
-  { name: 'implement', after: [], body: 'do it', harness: 'claude' },
-  { name: 'review', after: ['implement'], body: 'read it', harness: 'claude' },
+  { name: 'implement', kind: 'step' as const, after: [], body: 'do it', harness: 'claude' },
+  { name: 'review', kind: 'step' as const, after: ['implement'], body: 'read it', harness: 'claude' },
 ];
 
 /** A repository run's record as the tick writes one today, its `steps` kept in the frozen store and named by their digest. */
@@ -72,6 +72,7 @@ const FIX = 'Only the tick writes a record: if a person or another program edite
 /** A frozen step with the agent it names, as the parser resolves one. */
 const agentStep = {
   name: 'review',
+  kind: 'step' as const,
   after: ['implement'],
   body: 'read it',
   harness: 'claude',

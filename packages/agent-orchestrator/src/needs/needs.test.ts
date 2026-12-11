@@ -86,7 +86,7 @@ describe("a workflow's needs are its page's frontmatter, which its body leaves o
     assert.equal(workflowBody(dir), '# Build\n');
   });
   test('needs that do not read are none, and say why', () => {
-    const read = workflowNeedsRead(withPage('---\nneeds:\n  - name: tool\n---\n'));
+    const read = workflowNeedsRead(withPage('---\nkind: step\nneeds:\n  - name: tool\n---\n'));
     assert.deepEqual(read.needs, []);
     assert.equal(typeof read.error, 'string');
   });

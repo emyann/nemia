@@ -65,7 +65,7 @@ const aRepo = () => {
 /** A workflow of one step, `work`. */
 const WORK = fs.mkdtempSync(path.join(ROOT, 'wf-work-'));
 fs.writeFileSync(path.join(WORK, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-fs.writeFileSync(path.join(WORK, 'work.md'), '---\nplace: git\nharness: codex\n---\nwork it\n');
+fs.writeFileSync(path.join(WORK, 'work.md'), '---\nkind: step\nplace: git\nharness: codex\n---\nwork it\n');
 
 const tasks = new Map<string, unknown[]>();
 const starts = new Map<string, number>();

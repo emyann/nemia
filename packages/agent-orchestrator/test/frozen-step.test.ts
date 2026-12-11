@@ -2,7 +2,7 @@
  * The schema a frozen step is read back by (`FrozenStepSchema`), held to the parser it reads the output of: every step of the tests'
  * team, of a copy of it whose implement has a closeout schema of its own, and of the package's examples, as `nemia start` freezes it,
  * reads back as it was; the decoded type and `StepSpec` are each the other;
- * and a key of `STEP_KEYS` the schema has no field for fails the typecheck.
+ * and a key of `NODE_KEYS` the schema has no field for fails the typecheck.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -56,6 +56,7 @@ test("every step of the tests' team, of its copy with a step's own schema and of
 test('a step with every key the parser types, its agent and its output reads as it was frozen; one key off, it is refused', () => {
   const step: StepSpec = {
     name: 'review',
+    kind: 'step' as const,
     after: ['implement'],
     body: 'Read it.',
     resume: 'implement',
@@ -141,16 +142,23 @@ test('a condition of each eval, a node after it and a workflow node read as they
   const conditions: StepSpec[] = [
     {
       name: 'triage',
+      kind: 'condition' as const,
       after: ['plan'],
       body: '',
-      routes: ['web', 'docs'],
+      routes: { web: ['build-web', 'to-build'], docs: [] },
       route: { kind: 'table', from: 'plan.surface', table: { web: 'web', docs: 'docs' } },
-      ends: ['docs'],
     },
-    { name: 'pick', after: ['plan'], body: '', routes: ['web', 'docs'], route: { kind: 'script', script: 'routes/pick.ts' } },
-    { name: 'judge', after: ['plan'], body: 'Pick one.', routes: ['web', 'docs'], route: { kind: 'judge' } },
-    { name: 'build-web', after: ['triage'], body: '', when: ['web'] },
-    { name: 'to-build', after: ['triage'], body: '', when: ['web'], workflow: 'build' },
+    {
+      name: 'pick',
+      kind: 'condition' as const,
+      after: ['plan'],
+      body: '',
+      routes: { web: ['x'], docs: [] },
+      route: { kind: 'script', script: 'routes/pick.ts' },
+    },
+    { name: 'judge', kind: 'condition' as const, after: ['plan'], body: 'Pick one.', routes: { web: ['x'], docs: [] }, route: { kind: 'judge' } },
+    { name: 'build-web', kind: 'step' as const, after: ['triage'], body: '' },
+    { name: 'to-build', kind: 'workflow' as const, after: ['triage'], body: '', workflow: 'build' },
   ];
   for (const step of conditions) {
     const decoded = decode(frozen(step));
@@ -165,6 +173,7 @@ test('a condition of each eval, a node after it and a workflow node read as they
     ['routes', 'web'],
     ['when', 'web'],
     ['ends', 'docs'],
+    ['kind', 'branch'],
     ['workflow', ['build']],
   ] as const) {
     assert.ok(Result.isFailure(decode({ ...triage, [key]: value })), `${key}: ${JSON.stringify(value)} is refused`);
@@ -172,7 +181,7 @@ test('a condition of each eval, a node after it and a workflow node read as they
 });
 
 test('a node frozen with the retired `card: given` reads as a node briefed by the card, and `card: routed` as one with the default brief', () => {
-  const node = { name: 'to-build', after: ['triage'], body: '', when: ['web'], workflow: 'build' };
+  const node = { name: 'to-build', kind: 'workflow' as const, after: ['triage'], body: '', workflow: 'build' };
   const briefed = decode(frozen({ ...node, brief: 'card' }));
   assert.ok(Result.isSuccess(briefed) && briefed.success.brief === 'card', 'a node with `brief: card` reads as it was frozen');
   assert.ok(Result.isFailure(decode({ ...node, brief: 'body' })), 'a brief that is neither of its words is refused');
@@ -189,6 +198,7 @@ test('every former name of a key (`FORMER_KEYS`) is checked as the key it is now
   for (const [former, now] of Object.entries(FORMER_KEYS)) {
     const step = {
       name: 'implement',
+      kind: 'step' as const,
       after: [],
       body: '',
       [former]: ['SendMessage'],
@@ -198,6 +208,7 @@ test('every former name of a key (`FORMER_KEYS`) is checked as the key it is now
     assert.ok(Result.isSuccess(decoded), `${former}: ${Result.isFailure(decoded) ? String(decoded.failure) : ''}`);
     assert.deepEqual(asNamed(decoded.success), {
       name: 'implement',
+      kind: 'step' as const,
       after: [],
       body: '',
       [now]: ['SendMessage'],
@@ -211,17 +222,17 @@ test('the decoded step, read under the names its keys have now, is a `StepSpec`,
   type Decoded = typeof FrozenStepSchema.Type;
   const toWorkflow = (step: Decoded) => asNamed(step);
   const fromWorkflow = (step: StepSpec) => step;
-  const step: StepSpec = { name: 'implement', after: [], body: '' };
+  const step: StepSpec = { name: 'implement', kind: 'step' as const, after: [], body: '' };
   assert.deepEqual(toWorkflow(fromWorkflow(step)), step);
 });
 
 /**
- * A field map without a field for a key of `STEP_KEYS` does not typecheck. Nothing calls this: the typecheck reads its lines, and an
+ * A field map without a field for a key of `NODE_KEYS` does not typecheck. Nothing calls this: the typecheck reads its lines, and an
  * `@ts-expect-error` over code that stops erring is the failure.
  */
 function _shortFieldMap(fields: FrozenStepFields) {
   const { rounds: _, ...rest } = fields;
-  // @ts-expect-error -- a field map missing `rounds` is no `FrozenStepFields`, as one missing any key of `STEP_KEYS` is not
+  // @ts-expect-error -- a field map missing `rounds` is no `FrozenStepFields`, as one missing any key of `NODE_KEYS` is not
   const missing: FrozenStepFields = rest;
   return missing;
 }

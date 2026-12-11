@@ -1,4 +1,5 @@
 ---
+kind: step
 after: review
 place: git
 agent: shipper

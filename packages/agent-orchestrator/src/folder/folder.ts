@@ -15,6 +15,7 @@ import {
   type StepSpec,
 } from '../step/step.ts';
 import { frontmatterOfValues, frontmatterValues } from '../frontmatter/frontmatter.ts';
+import { routedAfter } from '../route/index.ts';
 import { orderSteps, parseWorkflow, stepModelRefusal, validate, type ModelLists } from '../workflow/index.ts';
 import type { Agents, SkillsFound } from '../agents/agents.ts';
 import type { WorkflowDirRefusal } from '../../contracts/workflow-dir.contract.ts';
@@ -233,7 +234,7 @@ export function parseFolder(
     if (refused !== undefined) refuse(refused);
   }
   validate(steps);
-  return orderSteps(steps) satisfies StepSpec[];
+  return orderSteps(routedAfter(steps)) satisfies StepSpec[];
 }
 
 /**

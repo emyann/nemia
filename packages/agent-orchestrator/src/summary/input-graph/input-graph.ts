@@ -2,7 +2,6 @@
  * A run's steps as a graph, its `input` edges included (`inputGraphOf`): read by `summary/graph.ts` and by
  * `contracts/workflow-graph.contract.ts`, which proves the graph `graph.ts` builds on it.
  */
-import { nodeKind } from '../../route/index.ts';
 import { DEFAULT_ROUNDS } from '../../step/step.ts';
 import type { EdgeKind, GraphNode } from 'objects';
 import type { GraphStep, NodeOf } from '../../../contracts/workflow-graph.contract.ts';
@@ -10,7 +9,7 @@ import type { GraphStep, NodeOf } from '../../../contracts/workflow-graph.contra
 /**
  * One edge of a run's graph, as the list and the run page draw it. `after`: `to` waits on `from`. `loop`: `from` is the looping step, and
  * `to` the step a round runs again — the one edge that points backwards — with `rounds`, how many rounds the loop may run, the first
- * included. `route`: `from` is a condition and `to` a node that runs on `route` (its `when:`), one edge per route it names, in place of
+ * included. `route`: `from` is a condition and `to` a node that `route` starts, one edge per route it names, in place of
  * the `after` edge between them.
  */
 export type GraphEdge =
@@ -44,25 +43,32 @@ export type { GraphStep };
  */
 export const nodeOf: NodeOf = (step) => ({
   name: step.name,
-  kind: nodeKind(step),
-  ...(step.ends !== undefined && step.ends.length > 0 ? { ends: step.ends.slice() } : {}),
+  kind: step.kind,
+  ...(endingRoutes(step).length > 0 ? { ends: endingRoutes(step) } : {}),
   ...(step.workflow !== undefined ? { workflow: step.workflow } : {}),
   ...(step.card !== undefined ? { card: step.card } : {}),
   ...(step.forEach !== undefined ? { forEach: step.forEach } : {}),
 });
 
-/** The edges from `from` to `step`: a route edge per route of its `when:` when `from` is a condition, else one `after` edge. */
-const edgesFrom = (from: string, step: GraphStep, conditions: ReadonlySet<string>) =>
-  (step.when !== undefined && conditions.has(from)
-    ? [...new Set(step.when)].map((route) => ({ from, to: step.name, kind: 'route', route }))
-    : [{ from, to: step.name, kind: 'after' }]) satisfies GraphEdge[];
+/** The routes of a condition on which the run ends: those that start no node, in the order its file writes them. */
+const endingRoutes = (step: GraphStep) => Object.keys(step.routes ?? {}).filter((route) => (step.routes?.[route] ?? []).length === 0);
+
+/** The edges from `from` to `step`: a route edge per route of the condition `from` that starts `step`, else one `after` edge. */
+const edgesFrom = (from: string, step: GraphStep, conditions: ReadonlyMap<string, GraphStep>) => {
+  const started = Object.entries(conditions.get(from)?.routes ?? {}).filter(([, nodes]) => nodes.includes(step.name));
+  return (
+    started.length > 0
+      ? started.map(([route]) => ({ from, to: step.name, kind: 'route', route }))
+      : [{ from, to: step.name, kind: 'after' }]
+  ) satisfies GraphEdge[];
+};
 
 /**
  * The graph of a run's steps, once, for every client to draw: so none derives it from `after` on its own, and a step the
  * api could not read a spec for is not taken for a root.
  *
  * `roots` are the steps with no `after`, in the workflow's order. An `after` edge per step a step waits on (a `route` edge per route
- * of its `when:` from the condition it waits on), an `input` edge per step it is handed the output of, a `loop` edge from each looping
+ * of the condition it waits on that starts it), an `input` edge per step it is handed the output of, a `loop` edge from each looping
  * step back to its target, in that order per step; and `nodes`, every step with its kind (`nodeOf`). Only
  * between the steps given: an `after`, `input:` or `loop:` naming anything else, or the step itself, draws nothing and makes no
  * root of the step — which on a workflow `validate` accepts never happens, and on a record edited by hand keeps every step
@@ -72,7 +78,7 @@ const edgesFrom = (from: string, step: GraphStep, conditions: ReadonlySet<string
  */
 export function inputGraphOf(steps: readonly GraphStep[]) {
   const names = new Set(steps.map((s) => s.name));
-  const conditions = new Set(steps.filter((s) => s.routes !== undefined).map((s) => s.name));
+  const conditions = new Map(steps.filter((s) => s.routes !== undefined).map((s) => [s.name, s]));
   const edges: ObjectGraph['edges'] = [];
   const roots: string[] = [];
   for (const step of steps) {

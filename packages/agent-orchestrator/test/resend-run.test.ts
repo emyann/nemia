@@ -42,8 +42,8 @@ const aRepo = () => {
   const dir = path.join(repo, 'workflows', 'deliver');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'plan.md'), '---\nplace: git\n---\nplan it\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\nafter: plan\n---\nimplement it\n');
+  fs.writeFileSync(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\n---\nplan it\n');
+  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\nafter: plan\n---\nimplement it\n');
   return repo;
 };
 
@@ -125,7 +125,7 @@ describe('a run a card started is refused Invalid, naming the card to send on in
   });
   const s = story(test);
   s.test('nothing is filed, and the run stays as it was', async () => {
-    plantCard(ROOT, 'parse-the-flag-k2q9', '---\nworkflow: deliver\n---\nParse the flag.\n');
+    plantCard(ROOT, 'parse-the-flag-k2q9', '---\nkind: workflow\nworkflow: deliver\n---\nParse the flag.\n');
     const id = (await stage.runPlaced(startFromInbox({ name: 'parse-the-flag-k2q9', callerRepo: repo }))).run.id;
     await pass(b, id);
     const before = [...cardNames(ROOT)];

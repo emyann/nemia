@@ -23,7 +23,7 @@ const CHECKED: StepSpec[] = [{ ...step('implement'), check: 'npm test' }, step('
 const withCheck = (checkId: string, extra: Partial<RepositoryRun> = {}) =>
   run({}, { steps: { implement: { taskId: 't1', check: { taskId: checkId } }, review: { taskId: null } }, ...extra });
 /** A watcher's workflow: one step that takes no slot. */
-const WATCHING = [{ name: 'supervise', after: [], body: 'x', slot: 'none' } as StepSpec];
+const WATCHING = [{ name: 'supervise', kind: 'step' as const, after: [], body: 'x', slot: 'none' } as StepSpec];
 
 /** What `r` asks of the cap with its tasks in `p`, as `steps` say (none: every run counted), the runs it waits on landed or not. */
 const need = (r: Run, p: Record<string, TaskPhase>, o: { landed?: boolean; steps?: readonly StepSpec[]; wf?: StepSpec[] } = {}) =>
@@ -76,7 +76,7 @@ describe('`slotNeed`: in flight while a task is filed and not settled, or a star
     ['`slot: none`: a fresh watcher waits for nothing', () => need(fresh, {}, { steps: WATCHING }), { inFlight: false, wants: false }],
     [
       'steps that say nothing count as they did',
-      () => need(running, { t1: 'running' }, { steps: [{ name: 'implement', after: [], body: 'x' }] }),
+      () => need(running, { t1: 'running' }, { steps: [{ name: 'implement', kind: 'step' as const, after: [], body: 'x' }] }),
       { inFlight: true, wants: false },
     ],
   ];

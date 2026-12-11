@@ -37,7 +37,7 @@ const volumes = [
   { name: 'a', path: a, dependencySkills: ['deps/*/skills/*'] },
   { name: 'b', path: b },
 ];
-const step = parseWorkflow('implement', '---\nplace: git\npermissionMode: dontAsk\nallowedTools: ["Edit(src/**)"]\n---\nBuild.\n');
+const step = parseWorkflow('implement', '---\nkind: step\nplace: git\npermissionMode: dontAsk\nallowedTools: ["Edit(src/**)"]\n---\nBuild.\n');
 const HOME = '/runs/r/home/abc';
 
 /** The files of a plugin kept in the store's frozen folder under their digest, as the Frozen door keeps them; the hex. */

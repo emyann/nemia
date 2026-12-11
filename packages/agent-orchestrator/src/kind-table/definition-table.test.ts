@@ -23,7 +23,7 @@ const workflowOf = (name: string, status: Partial<WorkflowListed['status']> = {}
     spec: {
       description: 'Builds a card.\nIn three steps.',
       needs: [],
-      steps: [
+      nodes: [
         { name: 'design', keys: {} },
         { name: 'implement', keys: {} },
       ],

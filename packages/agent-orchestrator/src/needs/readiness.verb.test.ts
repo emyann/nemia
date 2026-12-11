@@ -360,7 +360,7 @@ test.skipIf(INSTALLED_BESIDE_NODE)(
     const repo = fs.mkdtempSync(path.join(ROOT, 'named-'));
     const dir = path.join(repo, 'workflows', 'dev');
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'implement.md'), `---\nplace: folder\nharness: ${other}\n---\nimplement it\n`);
+    fs.writeFileSync(path.join(dir, 'implement.md'), `---\nkind: step\nplace: folder\nharness: ${other}\n---\nimplement it\n`);
     createFactoryAt(ROOT, { name: 'named', volumes: [{ path: repo, readOnly: false }], workflows: ['dev'], hires: {}, schedules: {} });
     const named = await read(facts({ PATH }), identity('exit 0'));
     assert.deepEqual(states(named), ['missing', 'missing'], "a factory's workflow runs on it, so it counts");
@@ -407,7 +407,7 @@ test.skipIf(INSTALLED_BESIDE_NODE)(
     const repo = fs.mkdtempSync(path.join(home, 'hired-'));
     const dir = path.join(repo, 'workflows', 'dev');
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: folder\n---\nimplement it\n');
+    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: folder\n---\nimplement it\n');
 
     createFactoryAt(home, { name: 'unhired', volumes: [{ path: repo, readOnly: false }], workflows: ['dev'], hires: {}, schedules: {} });
     assert.deepEqual((await readAt(home)).states, ['inactive', 'inactive'], 'the store agent alone, hired nowhere, runs no step');
@@ -437,7 +437,7 @@ test.skipIf(INSTALLED_BESIDE_NODE)(
     const run: Run = {
       ...aRun('r-folder'),
       workflowFiles: 'ab',
-      stepsFiles: keepSteps(home, [{ name: 'implement', after: [], body: 'do it', harness: other }]),
+      stepsFiles: keepSteps(home, [{ name: 'implement', kind: 'step' as const, after: [], body: 'do it', harness: other }]),
       steps: { implement: { taskId: null } },
     };
     assert.equal(run.factory, undefined, 'the run is of no factory');
@@ -455,7 +455,7 @@ test('the read finds the runs their needs may hold by their open flags: it lists
   const home = scratch('wf-readiness-open-');
   const runs = <A, E>(program: (door: RunDoorShape) => Effect.Effect<A, E>) =>
     Effect.runPromise(Effect.provideService(Effect.flatMap(RunDoor, program), StoreRoot, home));
-  const frozen = { workflowFiles: 'ab', stepsFiles: keepSteps(home, [{ name: 'implement', after: [], body: 'do it' }]) };
+  const frozen = { workflowFiles: 'ab', stepsFiles: keepSteps(home, [{ name: 'implement', kind: 'step' as const, after: [], body: 'do it' }]) };
   const finished: Run = { ...aRun('r-finished'), ...frozen, steps: { implement: { taskId: 'r-finished-implement' } } };
   const waiting: Run = { ...aRun('r-waiting'), ...frozen, steps: { implement: { taskId: null } } };
   await runs((door) => door.runs.create(finished));

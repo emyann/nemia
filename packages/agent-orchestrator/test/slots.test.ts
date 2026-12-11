@@ -98,8 +98,8 @@ const e = {
 };
 
 const WORKFLOW = [
-  { name: 'implement', after: [], body: 'Implement it.', harness: 'codex' },
-  { name: 'review', after: ['implement'], body: 'Review it.', harness: 'codex' },
+  { name: 'implement', kind: 'step' as const, after: [], body: 'Implement it.', harness: 'codex' },
+  { name: 'review', kind: 'step' as const, after: ['implement'], body: 'Review it.', harness: 'codex' },
 ];
 function writeRun(id: string, minute: number, steps: Record<string, object>) {
   fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });

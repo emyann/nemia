@@ -60,8 +60,8 @@ const aRepo = () => {
 const folder = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
-  fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
+  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\n---\nimplement it\n');
+  fs.writeFileSync(path.join(dir, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nreview it\n');
   return dir;
 };
 
@@ -152,7 +152,7 @@ describe("a step's check is filed a token of its own, which names the step's age
   s.test("the check filed once its step signed off carries a token of its own, not its session's", async () => {
     const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\ncheck: npm test\n---\nimplement it\n');
+    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\ncheck: npm test\n---\nimplement it\n');
     id = (await stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir }))).id;
     await pass(id);
     stage.board().settle(`${id}-implement`, 'succeeded', { outcome: 'done', summary: 'done', artifacts: [], needs: null });
@@ -179,10 +179,10 @@ describe('a command node is filed once its parent signed off, its line run on th
     const dir = path.join(teamCopy(), 'notes');
     fs.mkdirSync(dir);
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\nagent: implementer\n---\nimplement it\n');
+    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\nagent: implementer\n---\nimplement it\n');
     fs.writeFileSync(
       path.join(dir, 'file-notes.md'),
-      '---\nafter: implement\nplace: git\nagent: implementer\nrun: node notes.ts file\n---\n',
+      '---\nkind: command\nafter: implement\nplace: git\nagent: implementer\nrun: node notes.ts file\n---\n',
     );
     id = (await stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir }))).id;
     assert.deepEqual((await pass(id)).filed, ['implement']);

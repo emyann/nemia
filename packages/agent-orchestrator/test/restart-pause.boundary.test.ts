@@ -111,8 +111,8 @@ describe("a restart with only a step's check running restarts at once, and the c
     stage.place().world.repository(repo, {});
     dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, 'work.md'), '---\nplace: git\n---\nwork it\n');
-    fs.writeFileSync(path.join(dir, 'ship.md'), '---\nplace: git\nafter: work\ngate: true\ncheck: "true"\n---\nship it\n');
+    fs.writeFileSync(path.join(dir, 'work.md'), '---\nkind: step\nplace: git\n---\nwork it\n');
+    fs.writeFileSync(path.join(dir, 'ship.md'), '---\nkind: step\nplace: git\nafter: work\ngate: true\ncheck: "true"\n---\nship it\n');
     return t.end;
   });
   const s = story(test);

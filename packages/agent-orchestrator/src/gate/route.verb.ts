@@ -7,7 +7,7 @@ import { ROUTE_WORDS } from 'objects';
 import { Effect, Schema } from 'effect';
 import type { Served } from '../command/entry.verb.ts';
 import { Conflict, Missing } from '../refusal/refusal.ts';
-import { WorkflowError, type StepSpec } from '../step/step.ts';
+import { routeWords, WorkflowError, type StepSpec } from '../step/step.ts';
 import { tryOf, type Run } from '../record/record.ts';
 import { RunId } from '../record/record.model.ts';
 import { RunDoor } from '../runs/runs.store.ts';
@@ -49,7 +49,7 @@ function routeRefused(run: Run, steps: readonly StepSpec[], step: string, route:
   const condition = steps.find((s) => s.name === step);
   const line = `nemia route ${run.id} <condition> <route>`;
   if (!condition) return new Missing({ message: `${run.id} has no step ${step}. Name one of its conditions: ${line}.` });
-  const routes = condition.routes;
+  const routes = condition.routes === undefined ? undefined : routeWords(condition);
   if (routes === undefined) {
     const conditions = steps.filter((s) => s.routes !== undefined).map((s) => s.name);
     return new WorkflowError(

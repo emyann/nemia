@@ -109,15 +109,15 @@ const aRepo = () => {
 const looped = (reviewKeys = '', implementKeys = '', after: Record<string, string[]> = {}) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), `---\nplace: git\ncheck: npm test\n${implementKeys}---\nimplement it\n`);
+  fs.writeFileSync(path.join(dir, 'implement.md'), `---\nkind: step\nplace: git\ncheck: npm test\n${implementKeys}---\nimplement it\n`);
   fs.writeFileSync(
     path.join(dir, 'review.md'),
-    `---\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\n${reviewKeys}---\nreview it\n`,
+    `---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\n${reviewKeys}---\nreview it\n`,
   );
   fs.writeFileSync(path.join(dir, 'review.schema.json'), JSON.stringify(LOOPING, null, 2));
   for (const [name, lines] of Object.entries(after)) {
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${['after: review', 'place: git', ...lines].join('\n')}\n---\n${name} it\n`);
+    fs.writeFileSync(path.join(dir, `${name}.md`), `---\nkind: step\n${['after: review', 'place: git', ...lines].join('\n')}\n---\n${name} it\n`);
   }
   return dir;
 };

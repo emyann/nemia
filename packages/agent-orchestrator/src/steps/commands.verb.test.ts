@@ -32,7 +32,7 @@ const noEngine = () => engineOf(engine().layer);
 const oneStep = () => {
   const dir = scratch('wf-pages-one-');
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
+  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\n---\nimplement it\n');
   return dir;
 };
 

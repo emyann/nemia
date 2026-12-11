@@ -292,7 +292,7 @@ describe('REFUSED by name: a link that leaves the checkout, a library or the fol
   });
   test('a named folder that is a link out of the repository, by name, and the skill it holds outside is never given', () => {
     const repo = checkout();
-    const outside = written(scratch('wf-skill-folders-outside-'), { '.claude/skills/y/SKILL.md': '---\nname: y\n---\nSENTINEL\n' });
+    const outside = written(scratch('wf-skill-folders-outside-'), { '.claude/skills/y/SKILL.md': '---\nkind: step\nname: y\n---\nSENTINEL\n' });
     linked(outside, path.join(repo, 'app'));
     const out = refusalOf(found(repo, 'app:y'));
     names(out, '`app:y`', `${path.join(repo, 'app')} is reached through a link`, `outside the repository ${repo}`);

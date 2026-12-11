@@ -73,7 +73,7 @@ test('an unfrozen record on the files whose step names an agent only the Agent d
   );
   const dir = path.join(root, 'workflows', 'dev');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'build.md'), '---\nplace: git\nagent: scribe\n---\nBuild it.\n');
+  fs.writeFileSync(path.join(dir, 'build.md'), '---\nkind: step\nplace: git\nagent: scribe\n---\nBuild it.\n');
   const steps = done(Effect.provide(Effect.provideService(stepsOf(unfrozen(dir)), StoreRoot, root), Layer.mergeAll(agents)));
   assert.deepEqual(
     steps.map((s) => [s.name, s.agent?.name, s.model, s.tools]),
@@ -84,8 +84,8 @@ test('an unfrozen record on the files whose step names an agent only the Agent d
 test('a frozen record reads from the frozen store in run order', () => {
   const root = scratch('wf-steps-frozen-');
   const steps = [
-    { name: 'review', after: ['implement'], body: 'read it' },
-    { name: 'implement', after: [], body: 'do it' },
+    { name: 'review', kind: 'step' as const, after: ['implement'], body: 'read it' },
+    { name: 'implement', kind: 'step' as const, after: [], body: 'do it' },
   ];
   const run: Run = { ...aRun('r-frozen'), stepsFiles: keepSteps(root, steps) };
   assert.deepEqual(
@@ -128,7 +128,7 @@ test('stepsOrWhy: an unfrozen folder that does not load is answered with its rea
   const refusal = failureOf(Effect.provideService(stepsOf(run), StoreRoot, root));
   assert.ok(refusal instanceof UnloadedFolder);
   assert.equal(read.unloaded, refusal.why, "the reason is the refusal's own");
-  const frozen = { ...aRun('r-frozen'), stepsFiles: keepSteps(root, [{ name: 'only', after: [], body: 'do it' }]) };
+  const frozen = { ...aRun('r-frozen'), stepsFiles: keepSteps(root, [{ name: 'only', kind: 'step' as const, after: [], body: 'do it' }]) };
   const steps = rooted(stepsOrWhy(frozen));
   assert.ok('steps' in steps);
   assert.equal(failureOf(stepsOrWhy(unfrozen(path.join(root, 'workflows', 'dev')))) instanceof Invalid, true, 'no root is no reason');
@@ -152,7 +152,7 @@ test('a run that has filed and names no frozen steps is refused, its folder neve
   const root = scratch('wf-steps-filed-');
   const dir = path.join(root, 'workflows', 'dev');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'build.md'), '---\nplace: git\n---\nBuild it.\n');
+  fs.writeFileSync(path.join(dir, 'build.md'), '---\nkind: step\nplace: git\n---\nBuild it.\n');
   const run: Run = { ...aRun('r-filed'), repo: path.dirname(dir), workflowDir: dir };
   const rooted = <A, E>(program: Effect.Effect<A, E>) => Effect.runSync(Effect.provideService(program, StoreRoot, root));
   const refusal = failureOf(Effect.provideService(stepsOf(run), StoreRoot, root));

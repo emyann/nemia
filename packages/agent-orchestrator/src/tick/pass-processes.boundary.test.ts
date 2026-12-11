@@ -61,7 +61,7 @@ const folder = (...steps: string[]) => {
   steps.forEach((name, k) =>
     fs.writeFileSync(
       path.join(dir, `${name}.md`),
-      `---\nplace: git\nharness: codex\n${k ? `after: ${steps[k - 1]}\n` : ''}---\n${name} it\n`,
+      `---\nkind: step\nplace: git\nharness: codex\n${k ? `after: ${steps[k - 1]}\n` : ''}---\n${name} it\n`,
     ),
   );
   return dir;
@@ -234,8 +234,8 @@ test('two factories on two repositories ask one place, the instance the pass is 
   fs.mkdirSync(path.join(team, 'agents'));
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(team, 'agents', 'worker.md'), '---\nname: worker\n---\nDo the work.\n');
-  fs.writeFileSync(path.join(dir, 'work.md'), '---\nplace: git\nharness: codex\n---\nWork it.\n');
+  fs.writeFileSync(path.join(team, 'agents', 'worker.md'), '---\nkind: step\nname: worker\n---\nDo the work.\n');
+  fs.writeFileSync(path.join(dir, 'work.md'), '---\nkind: step\nplace: git\nharness: codex\n---\nWork it.\n');
   for (const [name, repo] of [
     ['left', left],
     ['right', right],

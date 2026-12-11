@@ -79,14 +79,14 @@ of its kind, never from an older file that looks alike:
 
 ## Keys, agents and folders
 
-- **A key is added to objects' `STEP_KEYS` first** (`packages/objects/src/workflow.ts`), with its Schema in `StepKeys` and its form in
-  `STEP_KEY_FORM`, each typed so that one left out does not compile; then to `STEP_KEYS` in `src/step/step.ts`, the parser's copy, typed
-  `typeof` objects' list, and the tables typed by its `StepKey` (`STEP_KEY_MEANINGS`, `frozenStepFields`, `COUNTS` for a count). The api
+- **A key is added to objects' `NODE_KEYS` first** (`packages/objects/src/workflow.ts`), with its Schema in `NodeKeys` and its form in
+  `NODE_KEY_FORM`, each typed so that one left out does not compile; then to `NODE_KEYS` in `src/step/step.ts`, the parser's copy, typed
+  `typeof` objects' list, and the tables typed by its `NodeKey` (`NODE_KEY_MEANINGS`, `frozenStepFields`, `COUNTS` for a count). The api
   reads objects' (`WorkflowStepSpec`, `specOf` and the builder's form in `apps/api/src/workflows/`); the board's mirror with `UNSET`
   (`apps/web/src/lib/builder.ts`) and its schemas with `StepKeySchema` (`apps/web/src/lib/api/library.ts`) are lists still to go, counted
   in `tools/guards/test/step-keys.test.ts`, which refuses any other list of the keys. A template places it too, or its export
   refuses it by name: `PLACED` and `stepOf` (`template/draft.ts`), `OVERRIDES` (`template/layout.ts`), `stepFile` (`factory/applied/render.ts`).
-- **A key renamed in `STEP_KEYS` is still read under its old name**: `FORMER_KEYS` (`former/former.ts`), which the agent's `keys` in
+- **A key renamed in `NODE_KEYS` is still read under its old name**: `FORMER_KEYS` (`former/former.ts`), which the agent's `keys` in
   `FrozenStepSchema` read, `formerStepFields` (`folder/frozen-step.model.ts`), `asNamed` in `runRecord`, `keysWritten` in `src/roster/roster.ts`,
   `formerKeyWritten` in the renders, `formerKeyLines` at `wf start`.
 - **An agent's own key renamed is read through `FORMER_OWN_KEYS`, and its words through `harnessPromptNamed`** (`former/former.ts`):
@@ -232,7 +232,7 @@ of its kind, never from an older file that looks alike:
   (`referenced`), each naming the key at fault in `pointer`. Cards keep their Files through the prune's inbox scan until they are records.
 - **A file written back is decoded by a `StructWithRest`**: a `Struct` strips the keys it does not name, and a record written by a newer
   tick keeps them. `Struct({})` accepts an array; a struct with a key refuses one. A frozen step is decoded by `FrozenStepSchema`
-  (`folder/frozen-step.model.ts`), a field per `StepKey`: a key added without one fails the typecheck.
+  (`folder/frozen-step.model.ts`), a field per `NodeKey`: a key added without one fails the typecheck.
 
 ## The feed
 

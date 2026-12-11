@@ -64,9 +64,9 @@ const SKILL = (name: string, extra = '') =>
   `---\nname: ${name}\ndescription: Use this when ${name.replace(/-/g, ' ')} is asked.\n${extra}---\nHow to ${name.replace(/-/g, ' ')}.\n`;
 
 /** A team of one step `build` naming `agent: builder` in `<dir>/workflows/team`, the agent and skills beside it as `files` gives them. */
-const team = (agent: string, files: Record<string, string>, step = "---\nagent: builder\n---\nThe step's own note.\n") =>
+const team = (agent: string, files: Record<string, string>, step = "---\nkind: step\nagent: builder\n---\nThe step's own note.\n") =>
   path.join(
-    tree({ 'workflows/team/build.md': step.replace(/^---\n/, '---\nplace: git\n'), 'workflows/agents/builder.md': agent, ...files }),
+    tree({ 'workflows/team/build.md': step.replace(/^---\n/, '---\nkind: step\nplace: git\n'), 'workflows/agents/builder.md': agent, ...files }),
     'workflows',
     'team',
   );
@@ -98,7 +98,7 @@ const scribeWith = (custom?: string, keys = 'tools: Read') =>
 const buildWith = (agents: Agents, rules?: string, lines = 'harness: claude') =>
   parseWorkflow(
     'build',
-    `---\nplace: git\nagent: scribe\n${lines}\n---\nReply in Spanish.\n`,
+    `---\nkind: step\nplace: git\nagent: scribe\n${lines}\n---\nReply in Spanish.\n`,
     undefined,
     agents,
     undefined,
@@ -151,7 +151,7 @@ describe("the layers a step is told — its agent's instructions, the custom ins
         const cody: Agents = new Map([['cody', { ...parseAgent('cody', '---\n---\nYou are Cody.\n'), customInstructions: 'Be terse.' }]]);
         const ruled = parseWorkflow(
           'build',
-          '---\nplace: git\nagent: cody\nharness: codex\n---\nBuild it.\n',
+          '---\nkind: step\nplace: git\nagent: cody\nharness: codex\n---\nBuild it.\n',
           undefined,
           cody,
           undefined,
@@ -196,7 +196,7 @@ describe("the layers a step is told — its agent's instructions, the custom ins
           const none = buildWith(scribeWith('Reply in French.'), rules);
           const plain = parseWorkflow(
             'build',
-            '---\nplace: git\nagent: scribe\nharness: claude\n---\nReply in Spanish.\n',
+            '---\nkind: step\nplace: git\nagent: scribe\nharness: claude\n---\nReply in Spanish.\n',
             undefined,
             scribeWith('Reply in French.'),
           );
@@ -241,7 +241,7 @@ describe("the layers a step is told — its agent's instructions, the custom ins
     [
       'an agent told nothing in its file, given custom instructions or rules, is rendered; with its folder gone, told them in its brief',
       () => {
-        const text = '---\nplace: git\nagent: quiet\n---\nReply in Spanish.\n';
+        const text = '---\nkind: step\nplace: git\nagent: quiet\n---\nReply in Spanish.\n';
         const quiet = parseAgent('quiet', '---\ntools: Read\n---\n');
         assert.equal(
           rendersAgent(parseWorkflow('build', text, undefined, new Map([['quiet', quiet]]))),
@@ -293,8 +293,8 @@ describe("the layers a step is told — its agent's instructions, the custom ins
         const told = loadWorkflows(
           team(
             '---\n---\nYou build.\n',
-            { 'workflows/team/plan.md': '---\nplace: git\n---\nPlan it.\n' },
-            '---\nagent: builder\nafter: plan\nresume: plan\n---\nAnd go on.\n',
+            { 'workflows/team/plan.md': '---\nkind: step\nplace: git\n---\nPlan it.\n' },
+            '---\nkind: step\nagent: builder\nafter: plan\nresume: plan\n---\nAnd go on.\n',
           ),
         ).find((s) => s.name === 'build')!;
         assert.equal(rendersAgent(told), false);
@@ -309,7 +309,7 @@ describe("renderedPrompt: the instructions, the person's and the factory's layer
     [
       'each skill by its namespaced name, then each skill that asks to be told whole',
       () => {
-        const step = resolved('---\nskills: write-a-note, review-a-change\n---\nYou build.\n', {
+        const step = resolved('---\nkind: step\nskills: write-a-note, review-a-change\n---\nYou build.\n', {
           'workflows/skills/write-a-note/SKILL.md': SKILL('write-a-note'),
           'workflows/skills/review-a-change/SKILL.md': SKILL('review-a-change'),
         });
@@ -350,10 +350,10 @@ describe("renderedFlags: the prompt appended or in place of Claude Code's, the p
   const styled = { ...plugin, settings: STYLE };
   const table: Array<[string, string, Record<string, string>, object | undefined]> = [
     ['instructions alone: the prompt appended', '---\n---\nYou build.\n', {}, appended],
-    ['skills: the plugin beside it', '---\nskills: write-a-note\n---\nYou build.\n', skill, plugin],
+    ['skills: the plugin beside it', '---\nkind: step\nskills: write-a-note\n---\nYou build.\n', skill, plugin],
     [
       'skills with no instructions: still rendered, the prompt naming them, the plugin beside it',
-      '---\nskills: write-a-note\n---\n',
+      '---\nkind: step\nskills: write-a-note\n---\n',
       skill,
       plugin,
     ],
@@ -379,13 +379,13 @@ describe("renderedFlags: the prompt appended or in place of Claude Code's, the p
     ],
     ['the former `systemPrompt: default` is keep', '---\nsystemPrompt: default\n---\nYou build.\n', {}, appended],
     ['the former `systemPrompt: no-coding`', '---\nsystemPrompt: no-coding\n---\nYou build.\n', {}, styled],
-    ['nothing to render: no instructions, no skills, the default prompt', '---\nmodel: opus\n---\n', {}, undefined],
+    ['nothing to render: no instructions, no skills, the default prompt', '---\nkind: step\nmodel: opus\n---\n', {}, undefined],
   ];
   for (const [name, agent, files, expected] of table) test(name, () => assert.deepEqual(flags(agent, files), expected));
   test('nothing to render: a step with no agent', () =>
     assert.equal(
       renderedFlags(
-        loadWorkflows(path.join(tree({ 'workflows/team/build.md': '---\nplace: git\n---\nJust a step.\n' }), 'workflows', 'team'))[0],
+        loadWorkflows(path.join(tree({ 'workflows/team/build.md': '---\nkind: step\nplace: git\n---\nJust a step.\n' }), 'workflows', 'team'))[0],
         dir,
       ),
       undefined,
@@ -393,6 +393,7 @@ describe("renderedFlags: the prompt appended or in place of Claude Code's, the p
   test('a record frozen with the off-list it once carried reads back, and turns no skill off by name', () => {
     const record = {
       name: 'build',
+      kind: 'step' as const,
       after: [],
       body: 'You build.\n\nGo.',
       agent: {
@@ -415,7 +416,7 @@ describe("renderedFlags: the prompt appended or in place of Claude Code's, the p
 
 describe("enabledSkillsOf: a step's session is given its plugin's copies of its skills and no other, as a closed list", () => {
   const files = { 'workflows/skills/write-a-note/SKILL.md': SKILL('write-a-note'), 'workflows/skills/other/SKILL.md': SKILL('other') };
-  const step = resolved('---\nskills: write-a-note\n---\nYou build.\n', files);
+  const step = resolved('---\nkind: step\nskills: write-a-note\n---\nYou build.\n', files);
   const table: Array<[string, StepSpec, string[] | 'default']> = [
     ["its agent's skill, as its plugin holds it, and and not the one no line names", step, ['nemia-builder:write-a-note']],
     ['none for an agent rendered with no skill', resolved('---\n---\nYou build.\n', files), []],
@@ -554,7 +555,7 @@ describe('toldLayers: a filed brief cut back into what the step was told, by lay
     [
       'a step with no agent: its own words are the policy, no agent layer, and a brief not filed is no task',
       () => {
-        const step = parseWorkflow('build', '---\nplace: git\n---\nBuild it.\n');
+        const step = parseWorkflow('build', '---\nkind: step\nplace: git\n---\nBuild it.\n');
         assert.deepEqual(toldLayers(step, null), {
           agent: null,
           instructions: null,
@@ -634,7 +635,7 @@ describe('toldLayers: a filed brief cut back into what the step was told, by lay
         assert.deepEqual(skillLayers(stepOf('agent: scribe\nskills: beta, gamma')), { agent: ['alpha', 'beta'], added: ['gamma'] });
         assert.deepEqual(skillLayers(stepOf('agent: scribe')), { agent: ['alpha', 'beta'], added: [] });
         assert.deepEqual(skillLayers(stepOf('agent: bare\nskills: gamma')), { agent: [], added: ['gamma'] });
-        assert.deepEqual(skillLayers(parseWorkflow('build', '---\nplace: git\n---\nBuild it.\n')), { agent: [], added: [] });
+        assert.deepEqual(skillLayers(parseWorkflow('build', '---\nkind: step\nplace: git\n---\nBuild it.\n')), { agent: [], added: [] });
         const step = stepOf('agent: scribe\nskills: beta, gamma');
         const { addedSkills: _added, ...agent } = step.agent!;
         assert.deepEqual(skillLayers({ ...step, agent }), { agent: ['alpha'], added: ['beta', 'gamma'] });
@@ -656,7 +657,7 @@ describe("where a skill or an agent is found: the workflow's own root, the repos
           '.claude/skills/write-a-note/SKILL.md': SKILL('write-a-note', 'preload: true\n'),
           '.claude/agents/helper.md': "---\n---\nThe repository's helper.\n",
         });
-        const dir = team('---\nskills: write-a-note\n---\nYou build.\n', {});
+        const dir = team('---\nkind: step\nskills: write-a-note\n---\nYou build.\n', {});
         const places = { repo, home };
         assert.deepEqual(lookupRoots(dir, places), [path.dirname(dir), path.join(repo, '.claude'), path.join(home, 'workflows')]);
         assert.equal(skillsFor(dir, places).at.get('write-a-note'), path.join(repo, '.claude', 'skills', 'write-a-note'));
@@ -666,7 +667,7 @@ describe("where a skill or an agent is found: the workflow's own root, the repos
           path.join(home, 'workflows', 'skills', 'write-a-note'),
           'with no repository, the store',
         );
-        const own = team('---\nskills: write-a-note\n---\nYou build.\n', {
+        const own = team('---\nkind: step\nskills: write-a-note\n---\nYou build.\n', {
           'workflows/skills/write-a-note/SKILL.md': SKILL('write-a-note'),
         });
         assert.equal(
@@ -681,13 +682,13 @@ describe("where a skill or an agent is found: the workflow's own root, the repos
       () => {
         const home = tree({});
         const repo = tree({});
-        const dir = team('---\nskills: git\n---\nYou build.\n', {});
+        const dir = team('---\nkind: step\nskills: git\n---\nYou build.\n', {});
         names(
           refusal(() => loadWorkflows(dir, { repo, home })),
           'build: `agent: builder` gives the skill `git`',
           'no skills folder has it',
         );
-        const own = team('---\nskills: git\n---\nYou build.\n', { 'workflows/skills/git/SKILL.md': SKILL('git') });
+        const own = team('---\nkind: step\nskills: git\n---\nYou build.\n', { 'workflows/skills/git/SKILL.md': SKILL('git') });
         assert.equal(
           skillsFor(own, { repo, home }).at.get('git'),
           path.join(path.dirname(own), 'skills', 'git'),
@@ -700,11 +701,11 @@ describe("where a skill or an agent is found: the workflow's own root, the repos
       () => {
         const home = tree({});
         const repo = tree({});
-        const found = skillsFor(team('---\nskills: grilling\n---\nYou build.\n', {}), { repo, home });
+        const found = skillsFor(team('---\nkind: step\nskills: grilling\n---\nYou build.\n', {}), { repo, home });
         assert.equal(found.at.get('grilling'), path.join(BUILTIN_SKILLS, 'grilling'));
         assert.equal(found.looked.at(-1), BUILTIN_SKILLS);
         assert.ok(isBuiltinSkill(path.join(BUILTIN_SKILLS, 'grilling')));
-        const own = team('---\nskills: grilling\n---\nYou build.\n', { 'workflows/skills/grilling/SKILL.md': SKILL('grilling') });
+        const own = team('---\nkind: step\nskills: grilling\n---\nYou build.\n', { 'workflows/skills/grilling/SKILL.md': SKILL('grilling') });
         const ownGrilling = path.join(path.dirname(own), 'skills', 'grilling');
         assert.equal(skillsFor(own, { repo, home }).at.get('grilling'), ownGrilling);
         assert.equal(isBuiltinSkill(ownGrilling), false);
@@ -714,7 +715,7 @@ describe("where a skill or an agent is found: the workflow's own root, the repos
       'REFUSED: a skill no place has, naming each place looked in, in order',
       () => {
         const repo = tree({});
-        const dir = team('---\nskills: draw-a-map\n---\nYou build.\n', {});
+        const dir = team('---\nkind: step\nskills: draw-a-map\n---\nYou build.\n', {});
         const looked = [
           path.join(path.dirname(dir), 'skills'),
           path.join(repo, '.claude', 'skills'),
@@ -732,8 +733,8 @@ describe("where a skill or an agent is found: the workflow's own root, the repos
       "REFUSED: a name in both of one repository's places, workflows/ and .claude/ — a skill, then an agent — naming both",
       () => {
         const repo = tree({
-          'workflows/team/build.md': '---\nplace: git\nagent: builder\n---\n',
-          'workflows/agents/builder.md': '---\nskills: write-a-note\n---\nYou build.\n',
+          'workflows/team/build.md': '---\nkind: step\nplace: git\nagent: builder\n---\n',
+          'workflows/agents/builder.md': '---\nkind: step\nskills: write-a-note\n---\nYou build.\n',
           'workflows/skills/write-a-note/SKILL.md': SKILL('write-a-note'),
           '.claude/skills/write-a-note/SKILL.md': SKILL('write-a-note'),
         });
@@ -764,7 +765,7 @@ describe("where a skill or an agent is found: the workflow's own root, the repos
     [
       "an agent's version moves with each skill it gives and each file beside it, and not with one it does not give",
       () => {
-        const dir = team('---\nskills: write-a-note\n---\nYou build.\n', {
+        const dir = team('---\nkind: step\nskills: write-a-note\n---\nYou build.\n', {
           'workflows/skills/write-a-note/SKILL.md': SKILL('write-a-note'),
           'workflows/skills/other/SKILL.md': SKILL('other'),
         });
@@ -795,19 +796,19 @@ test("a codex step's `sandbox:` reaches Codex as its `-s`, every sandbox, and th
     return args[args.indexOf('-s') + 1];
   };
   for (const sandbox of CODEX_SANDBOXES) {
-    assert.equal(sandboxOf(`---\nplace: git\nharness: codex\nsandbox: ${sandbox}\n---\nreview it\n`), sandbox);
+    assert.equal(sandboxOf(`---\nkind: step\nplace: git\nharness: codex\nsandbox: ${sandbox}\n---\nreview it\n`), sandbox);
     assert.equal(
-      sandboxOf(`---\nplace: git\nharness: codex\npermissionMode: ${sandbox}\n---\nreview it\n`),
+      sandboxOf(`---\nkind: step\nplace: git\nharness: codex\npermissionMode: ${sandbox}\n---\nreview it\n`),
       sandbox,
       `the former line, ${sandbox}`,
     );
   }
-  assert.equal(sandboxOf('---\nplace: git\nharness: codex\npermissionMode: bypassPermissions\n---\nreview it\n'), 'danger-full-access');
+  assert.equal(sandboxOf('---\nkind: step\nplace: git\nharness: codex\npermissionMode: bypassPermissions\n---\nreview it\n'), 'danger-full-access');
   const { args } = codex.command({
     name: 'review',
     brief: 'b',
     cwd: scratch('wf-rendering-codex-'),
-    config: { permissionMode: parseWorkflow('review', '---\nplace: git\nharness: codex\nsandbox: read-only\n---\nr\n').permissionMode },
+    config: { permissionMode: parseWorkflow('review', '---\nkind: step\nplace: git\nharness: codex\nsandbox: read-only\n---\nr\n').permissionMode },
   });
   assert.equal(
     args[args.indexOf('-s') + 1],

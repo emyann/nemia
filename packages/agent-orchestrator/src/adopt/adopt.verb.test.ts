@@ -101,7 +101,7 @@ async function madeByHand(name: string, repo: string) {
 async function aFinished(repo: string, factory: string) {
   const steps = scratch('wf-adopt-once-');
   fs.writeFileSync(path.join(steps, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(steps, 'work.md'), '---\nplace: git\n---\nname it\n');
+  fs.writeFileSync(path.join(steps, 'work.md'), '---\nkind: step\nplace: git\n---\nname it\n');
   const board = stage.board();
   const { id } = await stage.runPlaced(startRun({ brief: 'Name it', repo, workflowDir: steps, isolate: false }));
   plantRun(ROOT, id, `${JSON.stringify({ ...JSON.parse(runText(ROOT, id) ?? ''), factory }, null, 2)}\n`);
@@ -113,7 +113,7 @@ async function aFinished(repo: string, factory: string) {
 
 /** A card filed for the factory `factory` and the workflow `workflow`, its record planted: its name. */
 function card(name: string, factory: string, workflow: string) {
-  plantCard(ROOT, name, `---\nworkflow: ${workflow}\nfactory: ${factory}\n---\n\nCache the views.\n`);
+  plantCard(ROOT, name, `---\nkind: workflow\nworkflow: ${workflow}\nfactory: ${factory}\n---\n\nCache the views.\n`);
   return name;
 }
 

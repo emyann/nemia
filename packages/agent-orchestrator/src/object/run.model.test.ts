@@ -125,8 +125,8 @@ const fixture = {
   metadata: { name: 'r-1', creationTimestamp: '2026-10-14T09:00:00.000Z', labels: { workflow: 'build', team: 'core' } },
   spec: {
     steps: [
-      { name: 'build', after: [], input: [], loop: null, rounds: null, ...unset, harness: 'claude' },
-      { name: 'review', after: ['build'], input: ['build'], loop: 'build', rounds: 3, ...unset, tools: ['Read'] },
+      { name: 'build', kind: 'step' as const, after: [], input: [], loop: null, rounds: null, ...unset, harness: 'claude' },
+      { name: 'review', kind: 'step' as const, after: ['build'], input: ['build'], loop: 'build', rounds: 3, ...unset, tools: ['Read'] },
     ],
     brief: 'build it',
     place: 'git',

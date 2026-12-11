@@ -13,10 +13,10 @@ export function setKey(dir: string, file: string, key: string, value: string) {
   const text = fs.readFileSync(at, 'utf8');
   const line = `${key}: ${value}`;
   const has = new RegExp(`^${key}: .*$`, 'm');
-  const next = text.startsWith('---\n')
+  const next = text.startsWith('---\nkind: step\n')
     ? has.test(text)
       ? text.replace(has, () => line)
-      : text.replace('---\n', () => `---\n${line}\n`)
-    : `---\n${line}\n---\n${text}`;
+      : text.replace('---\nkind: step\n', () => `---\nkind: step\n${line}\n`)
+    : `---\nkind: step\n${line}\n---\n${text}`;
   fs.writeFileSync(at, next);
 }

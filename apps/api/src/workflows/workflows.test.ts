@@ -22,7 +22,7 @@ import { definitionRevisionNow, StoreRoot } from 'agent-orchestrator';
 import { listedOf, objectOf } from '../../test/run-reads.ts';
 import { listWorkflows, specOf } from './workflows.ts';
 import { engine, builtinGitPlace, hireRefusalOf, loadWorkflows, settingsOf } from 'agent-orchestrator';
-import { AGENTS_FOLDER, parseWorkflow, STEP_KEY_MEANINGS, STEP_KEYS } from 'agent-orchestrator/workflow';
+import { AGENTS_FOLDER, parseWorkflow, NODE_KEY_MEANINGS, NODE_KEYS } from 'agent-orchestrator/workflow';
 import {
   addFactory,
   attachWorkflow,
@@ -403,7 +403,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
       );
       assert.deepEqual(
         review.keys.map((k) => k.key),
-        [...STEP_KEYS],
+        [...NODE_KEYS],
         "in the package's order, set or not",
       );
 
@@ -454,7 +454,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
       );
       assert.deepEqual(
         attached.keys.find((k) => k.key === 'harness'),
-        { key: 'harness', value: 'claude', meaning: STEP_KEY_MEANINGS.harness },
+        { key: 'harness', value: 'claude', meaning: NODE_KEY_MEANINGS.harness },
         "the agent's keys are the step's too",
       );
       assert.equal(attached.layers.instructions, 'Write it down.', "what a run would be told first: the agent's instructions, read now");
@@ -556,10 +556,10 @@ const stepPage = (from: string, name: string, step: string) =>
 
 /** Every key a step may set, in the package's order, with the values `set` gives over the `place: git` every step says, and its meaning. */
 const rows = (set: Record<string, string | null>) =>
-  STEP_KEYS.map((key) => ({
+  NODE_KEYS.map((key) => ({
     key,
     value: ({ place: 'git', ...set } as Record<string, string | null>)[key] ?? null,
-    meaning: STEP_KEY_MEANINGS[key],
+    meaning: NODE_KEY_MEANINGS[key],
   }));
 
 /** A folder as it is: each file's name and text, to show a read wrote nothing. */

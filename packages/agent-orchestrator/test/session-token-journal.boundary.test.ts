@@ -45,7 +45,7 @@ describe("a step's session and its check are given their token at their spawn, a
     made.world.repository(repo, { 'a.txt': 'one\n' });
     const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\ncheck: npm test\n---\nimplement it\n');
+    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\ncheck: npm test\n---\nimplement it\n');
 
     const spawned: SpawnRequest[] = [];
     const sessions = new Map<string, Sighting>();

@@ -137,7 +137,7 @@ describe('what a refused start names: the factory, the workflow, the steps, the 
         name: 'triage',
         harness: undefined,
         agent: undefined,
-        routes: ['web'],
+        routes: { web: ['handoff'] },
         route: { kind: 'table' as const, from: 'a.b', table: {} },
       },
       { name: 'handoff', harness: undefined, agent: undefined, workflow: 'dev' },
@@ -145,7 +145,7 @@ describe('what a refused start names: the factory, the workflow, the steps, the 
     const waiting = [{ name: 'ready', harness: undefined, agent: undefined, waitsFor: ['ready'] }];
     assert.equal(unfilledRefusal(waiting, 'acme', 'land'), undefined, 'a wait node runs no agent, so no hire fills it');
     assert.equal(unfilledRefusal(routed, 'acme', 'triage'), undefined, 'a table condition and a workflow node run no agent');
-    const judged = [{ name: 'triage', harness: undefined, agent: undefined, routes: ['web'], route: { kind: 'judge' as const } }];
+    const judged = [{ name: 'triage', harness: undefined, agent: undefined, routes: { web: [] }, route: { kind: 'judge' as const } }];
     names(unfilledRefusal(judged, 'acme', 'triage'), 'acme', 'triage');
   });
   test('outsideRefusal: taken as path.resolve spells both; REFUSED naming the list, sorted, the --repo and the add', () => {

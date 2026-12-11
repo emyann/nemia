@@ -330,7 +330,7 @@ const sessionArgv = async (t: Parameters<typeof until>[0], agent: string, own = 
     JSON.stringify({ mcpServers: { repo: { command: 'repo-server' }, other: { command: 'o' } } }),
   );
   const scout = parseAgent('scout', `---\n${agent}---\nYou look.\n`);
-  const step = parseWorkflow('look', `---\nplace: git\nagent: scout\n${own}---\nLook.\n`, undefined, new Map([['scout', scout]]));
+  const step = parseWorkflow('look', `---\nkind: step\nplace: git\nagent: scout\n${own}---\nLook.\n`, undefined, new Map([['scout', scout]]));
   const config = filedConfig(
     step,
     [step],

@@ -67,8 +67,8 @@ fs.writeFileSync(path.join(HERE, '.claude', 'skills', 'mind-the-tone', 'SKILL.md
 fs.mkdirSync(path.join(STORE, 'agents'), { recursive: true });
 fs.mkdirSync(path.join(STORE, 'skills', 'write-a-note'), { recursive: true });
 fs.writeFileSync(path.join(STORE, 'agents', 'scribe.md'), SCRIBE);
-fs.writeFileSync(path.join(STORE, 'agents', 'coder.md'), '---\nharness: codex\n---\nYou write code.\n');
-fs.writeFileSync(path.join(STORE, 'agents', 'plain.md'), '---\ntools: Read\nallowedTools: Edit(**)\n---\nYou write plainly.\n');
+fs.writeFileSync(path.join(STORE, 'agents', 'coder.md'), '---\nkind: step\nharness: codex\n---\nYou write code.\n');
+fs.writeFileSync(path.join(STORE, 'agents', 'plain.md'), '---\nkind: step\ntools: Read\nallowedTools: Edit(**)\n---\nYou write plainly.\n');
 fs.writeFileSync(path.join(STORE, 'skills', 'write-a-note', 'SKILL.md'), SKILL('write-a-note'));
 fs.writeFileSync(path.join(STORE, 'skills', 'write-a-note', 'template.md'), '# Title\n');
 
@@ -105,9 +105,9 @@ describe('hire an agent and render its session: frozen at the start, rendered fo
   beforeAll(() => {
     const t = teardowns();
     dir = storeTeam('noted', {
-      write: `---\nagent: scribe\n${FOLDER}mcp: notes, docs\n---\nWrite about tides.\n`,
-      code: '---\nagent: coder\nworkspace: folder\nafter: write\n---\nCode it.\n',
-      wrap: '---\nafter: code\nworkspace: folder\n---\nWrap it up.\n',
+      write: `---\nkind: step\nagent: scribe\n${FOLDER}mcp: notes, docs\n---\nWrite about tides.\n`,
+      code: '---\nkind: step\nagent: coder\nworkspace: folder\nafter: write\n---\nCode it.\n',
+      wrap: '---\nkind: step\nafter: code\nworkspace: folder\n---\nWrap it up.\n',
     });
     customFor('scribe', 'Before: French.\n');
     return t.end;
@@ -127,9 +127,9 @@ describe('hire an agent and render its session: frozen at the start, rendered fo
     const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
     stage.place().world.repository(repo, { 'README.md': 'x\n' });
     const named = storeTeam('named', {
-      build: '---\nplace: git\nagent: plain\n---\n',
-      judge: '---\nafter: build\nplace: git\nagent: coder\n---\n',
-      wrap: '---\nafter: judge\nplace: git\n---\nWrap it up.\n',
+      build: '---\nkind: step\nplace: git\nagent: plain\n---\n',
+      judge: '---\nkind: step\nafter: build\nplace: git\nagent: coder\n---\n',
+      wrap: '---\nkind: step\nafter: judge\nplace: git\n---\nWrap it up.\n',
     });
     const started = factsOf((await stage.main(['start', 'build it', '--workflows', named, '--repo', repo])) as Started);
     assert.deepEqual(
@@ -250,7 +250,7 @@ describe('a step whose rendered folder is gone is told its layers and its skills
   });
   const s = story(test);
   s.test('filed as before 2026-09-25: the instructions in its brief, no flag naming a file not there, each skill told whole', async () => {
-    const dir = storeTeam('lost', { write: `---\nagent: scribe\n${FOLDER}---\nWrite about tides.\n` });
+    const dir = storeTeam('lost', { write: `---\nkind: step\nagent: scribe\n${FOLDER}---\nWrite about tides.\n` });
     const run = await stage.runPlaced(startRun({ brief: 'a note on tides', repo: HERE, workflowDir: dir }));
     unlocked(agentDirOf(ROOT, run.id, 'write'));
     fs.rmSync(agentDirOf(ROOT, run.id, 'write'), { recursive: true });
@@ -278,8 +278,8 @@ describe('a step whose rendered folder is gone is told its layers and its skills
     'a plugin under another name, as a start before the rename wrote it, is a folder gone; one with no plugin is filed with its prompt',
     async () => {
       const dir = storeTeam('renamed', {
-        write: `---\nagent: scribe\n${FOLDER}---\nWrite about tides.\n`,
-        plain: `---\nagent: plain\n${FOLDER}---\nWrite plainly.\n`,
+        write: `---\nkind: step\nagent: scribe\n${FOLDER}---\nWrite about tides.\n`,
+        plain: `---\nkind: step\nagent: plain\n${FOLDER}---\nWrite plainly.\n`,
       });
       const run = await stage.runPlaced(startRun({ brief: 'a note on tides', repo: HERE, workflowDir: dir }));
       const at = agentDirOf(ROOT, run.id, 'write');
@@ -306,7 +306,7 @@ describe('a step whose rendered folder is gone is told its layers and its skills
     fs.mkdirSync(path.join(repo, '.claude', 'skills', 'mind-the-tone'), { recursive: true });
     fs.writeFileSync(path.join(repo, '.claude', 'skills', 'mind-the-tone', 'SKILL.md'), tone);
     stage.place().world.repository(repo, { '.claude/skills/mind-the-tone/SKILL.md': tone });
-    const dir = storeTeam('lost-git', { write: '---\nplace: git\nagent: scribe\n---\nWrite about tides.\n' });
+    const dir = storeTeam('lost-git', { write: '---\nkind: step\nplace: git\nagent: scribe\n---\nWrite about tides.\n' });
     const run = await stage.runPlaced(startRun({ brief: 'a note on tides', repo, workflowDir: dir, isolate: false }));
     unlocked(agentDirOf(ROOT, run.id, 'write'));
     fs.rmSync(agentDirOf(ROOT, run.id, 'write'), { recursive: true });
@@ -326,7 +326,7 @@ describe('a step whose rendered folder is gone is told its layers and its skills
       fs.writeFileSync(path.join(repo, file), text);
     }
     stage.place().world.repository(repo, { '.claude/skills/mind-the-tone/SKILL.md': tone, 'app/.claude/skills/y/SKILL.md': nested });
-    const dir = storeTeam('lost-nested', { write: '---\nplace: git\nagent: scribe\nskills: app:y\n---\nWrite about tides.\n' });
+    const dir = storeTeam('lost-nested', { write: '---\nkind: step\nplace: git\nagent: scribe\nskills: app:y\n---\nWrite about tides.\n' });
     const told = async (gone?: () => void) => {
       const run = await stage.runPlaced(startRun({ brief: 'a note on tides', repo, workflowDir: dir, isolate: false }));
       unlocked(agentDirOf(ROOT, run.id, 'write'));
@@ -358,7 +358,7 @@ describe('REFUSED at shipped defaults: a start that cannot tell a step its agent
   const custom: Array<[string, () => void, string]> = [
     [
       'custom instructions with a frontmatter block',
-      () => customFor('implementer', '---\ntools: Bash\n---\nUse Bash.\n'),
+      () => customFor('implementer', '---\nkind: step\ntools: Bash\n---\nUse Bash.\n'),
       'opens with a frontmatter block',
     ],
     ['custom instructions that are a link', () => (fs.mkdirSync(CUSTOM, { recursive: true }), fs.symlinkSync(outside, file)), 'is a link'],
@@ -370,7 +370,7 @@ describe('REFUSED at shipped defaults: a start that cannot tell a step its agent
       const solo = path.join(team, 'solo');
       fs.mkdirSync(solo);
       fs.writeFileSync(path.join(solo, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-      fs.writeFileSync(path.join(solo, 'write.md'), '---\nplace: git\nagent: reviewer\n---\nWrite it.\n');
+      fs.writeFileSync(path.join(solo, 'write.md'), '---\nkind: step\nplace: git\nagent: reviewer\n---\nWrite it.\n');
       const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
       stage.place().world.repository(repo, {});
       plant();
@@ -392,7 +392,7 @@ describe('REFUSED at shipped defaults: a start that cannot tell a step its agent
       }
     });
   test('a team whose agent gives a skill no place has', async () => {
-    const dir = storeTeam('unskilled', { write: `---\nagent: scribe\n${FOLDER}---\nWrite.\n` });
+    const dir = storeTeam('unskilled', { write: `---\nkind: step\nagent: scribe\n${FOLDER}---\nWrite.\n` });
     const before = runsIn();
     const elsewhere = fs.mkdtempSync(path.join(ROOT, 'elsewhere-'));
     await assert.rejects(stage.runPlaced(startRun({ brief: 'x', repo: elsewhere, workflowDir: dir })), (err: Error) => {

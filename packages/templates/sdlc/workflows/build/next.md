@@ -1,8 +1,9 @@
 ---
+kind: condition
 after: design
 input: design
 place: git
-routes: spec, cut
+routes: { spec: implement, cut: start-parts }
 route:
   from: design.handsOver
   table:

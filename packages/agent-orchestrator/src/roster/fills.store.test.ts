@@ -22,12 +22,12 @@ const write = (file: string, text: string) => {
 const repo = scratch('wf-fills-repo-');
 const home = scratch('wf-fills-home-');
 write(path.join(repo, 'workflows', 'alpha', 'implement.md'), 'Implement it.\n');
-write(path.join(repo, 'workflows', 'alpha', 'review.md'), '---\nagent: iris\n---\nReview it.\n');
-write(path.join(repo, 'workflows', 'gamma', 'plan.md'), '---\nagent: ada\n---\nPlan it.\n');
-write(path.join(repo, 'workflows', 'gamma', 'stray.md'), '---\nagent: ../agents/ada\n---\nDo it.\n');
+write(path.join(repo, 'workflows', 'alpha', 'review.md'), '---\nkind: step\nagent: iris\n---\nReview it.\n');
+write(path.join(repo, 'workflows', 'gamma', 'plan.md'), '---\nkind: step\nagent: ada\n---\nPlan it.\n');
+write(path.join(repo, 'workflows', 'gamma', 'stray.md'), '---\nkind: step\nagent: ../agents/ada\n---\nDo it.\n');
 for (const name of ['iris', 'ada']) write(path.join(repo, 'workflows', 'agents', `${name}.md`), `You are ${name}.\n`);
 for (const name of ['ada', 'zed']) write(path.join(home, 'workflows', 'agents', `${name}.md`), `You are your ${name}.\n`);
-write(path.join(home, 'workflows', 'omega', 'step.md'), '---\nagent: zed\n---\nStep it.\n');
+write(path.join(home, 'workflows', 'omega', 'step.md'), '---\nkind: step\nagent: zed\n---\nStep it.\n');
 
 const theirs = (name: string) => path.resolve(repo, 'workflows', 'agents', `${name}.md`);
 const yours = (name: string) => path.resolve(home, 'workflows', 'agents', `${name}.md`);

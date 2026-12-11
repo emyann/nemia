@@ -73,13 +73,13 @@ describe('a harness block passes its variables and flags through, with no word o
   });
 
   test('a step that passes and asks for nothing carries no passed key, and its own arguments are as today', () => {
-    const plain = parseWorkflow('write', '---\nplace: git\n---\nDo it.\n');
+    const plain = parseWorkflow('write', '---\nkind: step\nplace: git\n---\nDo it.\n');
     assert.equal('passed' in plain, false);
     assert.equal(ownOf(plain, undefined, () => undefined).claude, undefined);
   });
 
   test("a codex step's variables are the task's own environment, and no flag reaches codex", () => {
-    const step = parseWorkflow('write', "---\nplace: git\nharness: codex\ncodex:\n  env:\n    SOME_HARNESS_SWITCH: '1'\n---\nDo it.\n");
+    const step = parseWorkflow('write', "---\nkind: step\nplace: git\nharness: codex\ncodex:\n  env:\n    SOME_HARNESS_SWITCH: '1'\n---\nDo it.\n");
     const own = ownOf(step, undefined, () => undefined);
     assert.deepEqual(own.env, { SOME_HARNESS_SWITCH: '1' });
     assert.equal(own.claude, undefined);

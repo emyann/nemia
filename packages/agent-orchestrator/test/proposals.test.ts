@@ -58,7 +58,7 @@ const run = <A, E>(program: Effect.Effect<A, E, any>) => runWith(e(), program) s
 const refusalOf = async (program: Effect.Effect<unknown, unknown, any>) =>
   (await run(Effect.flip(program))) as { _tag: string; exitCode?: number; reason?: string; message?: string };
 
-const STEP = '---\nplace: folder\nbudget: 5\n---\nPlan the change.\n';
+const STEP = '---\nkind: step\nplace: folder\nbudget: 5\n---\nPlan the change.\n';
 
 /**
  * A factory `name` made from a template, its tree rendered: one workflow `dev` with a step `plan`, and an agent `implementer` beside it.
@@ -80,7 +80,7 @@ function factory(name: string) {
   fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), STEP);
   fs.writeFileSync(
     path.join(tree, 'workflows', 'agents', 'implementer.md'),
-    '---\nrole: Architect\nallowedTools: Read\n---\nDesign the change.\n',
+    '---\nkind: step\nrole: Architect\nallowedTools: Read\n---\nDesign the change.\n',
   );
   return tree;
 }
@@ -96,7 +96,7 @@ const plantRun = (id: string, factoryName: string) =>
         createdAt: '2026-11-01T08:00:00.000Z',
         workflowDir: path.join(ROOT, 'no-such-workflow'),
         place: { kind: 'folder' },
-        stepsFiles: keepSteps(ROOT, [{ name: 'design', after: [], body: 'Design it.' }]),
+        stepsFiles: keepSteps(ROOT, [{ name: 'design', kind: 'step' as const, after: [], body: 'Design it.' }]),
         steps: {},
         factory: factoryName,
       } as never),
@@ -264,7 +264,7 @@ test('REFUSED stale: the workflow written between propose and approve leaves the
   const proposed = await run(
     proposeProgram(agentOf('implementer', 'stale'), 'stale', { title: 'A change', objects: [await devChanged('stale', 'Mine.\n')] }, PLACE),
   );
-  fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), '---\nplace: folder\nbudget: 5\n---\nSomeone else wrote this.\n');
+  fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), '---\nkind: step\nplace: folder\nbudget: 5\n---\nSomeone else wrote this.\n');
   const after = await run(approveProgram(OWNER, 'stale', proposed.metadata.name, PLACE));
   assert.equal(after.status.phase, 'stale');
   assert.match(planIn(tree), /Someone else wrote this\./);
@@ -1148,7 +1148,7 @@ test("a waiting proposal's lines are counted against the definition as it stands
   const row = memo.get(key);
   assert.deepEqual(await counted(), first);
   assert.equal(memo.get(key), row);
-  fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), '---\nplace: folder\nbudget: 5\n---\nMine.\n');
+  fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), '---\nkind: step\nplace: folder\nbudget: 5\n---\nMine.\n');
   const moved = await expected();
   assert.notDeepEqual(moved, first);
   assert.deepEqual(await counted(), moved);

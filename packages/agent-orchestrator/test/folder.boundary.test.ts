@@ -75,8 +75,8 @@ fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
 fs.mkdirSync(NOT_A_REPO, { recursive: true });
 fs.mkdirSync(TEAM, { recursive: true });
 fs.writeFileSync(path.join(TEAM, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-fs.writeFileSync(path.join(TEAM, 'write.md'), '---\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite the note\n');
-fs.writeFileSync(path.join(TEAM, 'review.md'), '---\nworkspace: folder\npermissionMode: dontAsk\nafter: write\n---\nreview the note\n');
+fs.writeFileSync(path.join(TEAM, 'write.md'), '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite the note\n');
+fs.writeFileSync(path.join(TEAM, 'review.md'), '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nafter: write\n---\nreview the note\n');
 /**
  * A fan-in: two roots, `a` and `b`, working side by side in folders of their own, and `c` that waits on both, the shape `folderPlace`
  * promises and the shipped `note` chain never meets; then `d`, which continues c's session, the `note` chain's shape: it works in c's
@@ -85,15 +85,15 @@ fs.writeFileSync(path.join(TEAM, 'review.md'), '---\nworkspace: folder\npermissi
 const FAN = path.join(ROOT, 'workflows', 'fan');
 fs.mkdirSync(FAN, { recursive: true });
 fs.writeFileSync(path.join(FAN, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-fs.writeFileSync(path.join(FAN, 'a.md'), '---\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite side a\n');
-fs.writeFileSync(path.join(FAN, 'b.md'), '---\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite side b\n');
+fs.writeFileSync(path.join(FAN, 'a.md'), '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite side a\n');
+fs.writeFileSync(path.join(FAN, 'b.md'), '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite side b\n');
 fs.writeFileSync(
   path.join(FAN, 'c.md'),
-  '---\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\nafter: a, b\n---\nput the two together\n',
+  '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\nafter: a, b\n---\nput the two together\n',
 );
 fs.writeFileSync(
   path.join(FAN, 'd.md'),
-  '---\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\nafter: c\n---\nread it once more\n',
+  '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\nafter: c\n---\nread it once more\n',
 );
 /** Three files a person hands the run with `nemia start --input`: a PNG of one pixel, a `.png` that is no picture, and a text. */
 const GIVEN_FILES = path.join(ROOT, 'given-files');
@@ -109,7 +109,7 @@ fs.writeFileSync(path.join(GIVEN_FILES, 'brief notes.md'), '# what the tides do\
 const GIT_TEAM = path.join(ROOT, 'workflows', 'change');
 fs.mkdirSync(GIT_TEAM, { recursive: true });
 fs.writeFileSync(path.join(GIT_TEAM, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-fs.writeFileSync(path.join(GIT_TEAM, 'implement.md'), '---\nplace: git\n---\nmake the change\n');
+fs.writeFileSync(path.join(GIT_TEAM, 'implement.md'), '---\nkind: step\nplace: git\n---\nmake the change\n');
 /** The teams by name where a card started from `NOT_A_REPO` looks: a card names its workflow, never its folder's path. */
 const BY_NAME = path.join(NOT_A_REPO, 'workflows');
 fs.symlinkSync(path.join(ROOT, 'workflows'), BY_NAME);
@@ -258,7 +258,7 @@ test("a folder team whose agent is given one of Nemia's builtin skills starts: i
   fs.writeFileSync(path.join(team, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.mkdirSync(path.join(ROOT, 'workflows', 'agents'), { recursive: true });
   fs.writeFileSync(path.join(ROOT, 'workflows', 'agents', 'asker.md'), '---\ndescription: Asks.\nskills: grilling\n---\nAsk.\n');
-  fs.writeFileSync(path.join(team, 'ask.md'), '---\nworkspace: folder\nagent: asker\n---\nask about the note\n');
+  fs.writeFileSync(path.join(team, 'ask.md'), '---\nkind: step\nworkspace: folder\nagent: asker\n---\nask about the note\n');
   const run = await runPlaced(startRun({ brief: 'x', repo: NOT_A_REPO, workflowDir: team }));
   assert.ok(runRecord(ROOT, run.id), 'started: a skill no place had would refuse the start');
   assert.deepEqual(gitAsked(), []);
@@ -268,7 +268,7 @@ test('a folder run started --after another folder run waits for it, and files it
   const solo = path.join(ROOT, 'workflows', 'solo');
   fs.mkdirSync(solo, { recursive: true });
   fs.writeFileSync(path.join(solo, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(solo, 'write.md'), '---\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite the note\n');
+  fs.writeFileSync(path.join(solo, 'write.md'), '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite the note\n');
   const parent = await runPlaced(startRun({ brief: 'the first note', repo: NOT_A_REPO, workflowDir: solo }));
   const child = await runPlaced(startRun({ brief: 'the second note', repo: NOT_A_REPO, workflowDir: solo, after: [parent.id] }));
   assert.deepEqual(runRecord(ROOT, child.id).after, [parent.id]);
@@ -293,7 +293,7 @@ test('a git team is still a repository run: from a directory that is no reposito
   const GIT_TEAM = path.join(ROOT, 'workflows', 'plain');
   fs.mkdirSync(GIT_TEAM, { recursive: true });
   fs.writeFileSync(path.join(GIT_TEAM, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(GIT_TEAM, 'write.md'), '---\nplace: git\n---\nwrite the note\n');
+  fs.writeFileSync(path.join(GIT_TEAM, 'write.md'), '---\nkind: step\nplace: git\n---\nwrite the note\n');
   await assert.rejects(async () => await runPlaced(startRun({ brief: 'x', repo: NOT_A_REPO, workflowDir: GIT_TEAM })));
   assert.ok(gitAsked().length > 0, 'a git team asks git');
   fs.rmSync(GIT_ASKED, { force: true });
@@ -434,7 +434,7 @@ test('an old inbox card of a folder team: --repo at its start is refused, as on 
   try {
     const file = path.join(ROOT, 'inbox', 'a-note-on-tides-old.md');
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `---\nworkflow: note\nrepo: ${NOT_A_REPO}\n---\na note on tides\n`);
+    fs.writeFileSync(file, `---\nkind: workflow\nworkflow: note\nrepo: ${NOT_A_REPO}\n---\na note on tides\n`);
     await assert.rejects(
       started({ card: 'a-note-on-tides-old', at: NOT_A_REPO, repo: NOT_A_REPO, repoNamed: true }),
       (err: Error & { exitCode?: number }) => err.exitCode === 2 && err.message.includes('--repo'),
@@ -462,7 +462,7 @@ test("a queued old card of a folder team, started by a tick: its retired repo: i
     const card = (name: string, lines: string) => {
       const file = path.join(ROOT, 'inbox', `${name}.md`);
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, `---\nworkflow: note\n${lines}---\na note on tides\n`);
+      fs.writeFileSync(file, `---\nkind: workflow\nworkflow: note\n${lines}---\na note on tides\n`);
       queueInInbox(name);
       return name;
     };
@@ -633,7 +633,7 @@ test('an old card with a repository queued onto a folder team is queued: its ret
   try {
     const file = path.join(ROOT, 'inbox', 'a-card-with-a-repo.md');
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `---\nworkflow: change\nrepo: ${NOT_A_REPO}\n---\na change to make\n`);
+    fs.writeFileSync(file, `---\nkind: workflow\nworkflow: change\nrepo: ${NOT_A_REPO}\n---\na change to make\n`);
     assert.equal(queueInInbox('a-card-with-a-repo', { workflow: 'note' }).was, 'queued');
     const queued = cardText(ROOT, 'a-card-with-a-repo') ?? '';
     assert.ok(queued.includes('workflow: note') && queued.includes(`repo: ${NOT_A_REPO}`), queued);

@@ -4,7 +4,7 @@
  */
 import { Schema } from 'effect';
 import { FIELD_SHAPES } from 'objects';
-import { NODE_BRIEFS, NODE_CARDS, STEP_KEYS, type StepKey } from '../step/step.ts';
+import { NODE_BRIEFS, NODE_CARDS, NODE_KEYS, NODE_KINDS, type NodeKey } from '../step/step.ts';
 import { PLACES } from '../keys/index.ts';
 import { FORMER_HARNESS_PROMPTS, FORMER_KEYS } from '../former/former.ts';
 import { HARNESS_PROMPTS } from '../agents/agents.ts';
@@ -34,14 +34,14 @@ const SYSTEM_PROMPT_WORDS: readonly string[] = [
 ];
 
 /**
- * The agent a step names, as the parser resolves it (`StepAgent`): each key it gives one a step has (`STEP_KEYS`) or had (`FORMER_KEYS`),
+ * The agent a step names, as the parser resolves it (`StepAgent`): each key it gives one a step has (`NODE_KEYS`) or had (`FORMER_KEYS`),
  * and `workspace`, a key retired (`retiredStepFields`), its harness prompt under its name now or its former one, in the words each had
  * (`FORMER_OWN_KEYS`), every other key kept.
  */
 const StepAgentSchema = Schema.StructWithRest(
   Schema.Struct({
     name: Schema.String,
-    keys: Schema.mutable(Schema.Array(Schema.Literals([...STEP_KEYS, ...Object.keys(FORMER_KEYS), 'workspace']))),
+    keys: Schema.mutable(Schema.Array(Schema.Literals([...NODE_KEYS, ...Object.keys(FORMER_KEYS), 'workspace']))),
     body: Schema.String,
     given: Schema.Record(Schema.String, Schema.String),
     instructions: Schema.optionalKey(Schema.String),
@@ -57,10 +57,11 @@ const StepAgentSchema = Schema.StructWithRest(
   Rest,
 );
 
-/** A field for every key a step has (`STEP_KEYS`), with its name and body: a key added there and not here fails the typecheck. */
-export type FrozenStepFields = { readonly [K in StepKey | 'name' | 'body']: Schema.Top };
+/** A field for every key a step has (`NODE_KEYS`), with its name and body: a key added there and not here fails the typecheck. */
+export type FrozenStepFields = { readonly [K in NodeKey | 'name' | 'body']: Schema.Top };
 
 const frozenStepFields = {
+  kind: Schema.optionalKey(Schema.Literals(NODE_KINDS)),
   name: Schema.String,
   body: Schema.String,
   after: Strings,
@@ -138,7 +139,7 @@ const frozenStepFields = {
   tally: Schema.optionalKey(Strings),
   loop: Schema.optionalKey(Schema.String),
   rounds: Schema.optionalKey(Schema.Finite),
-  routes: Schema.optionalKey(Strings),
+  routes: Schema.optionalKey(Schema.Union([Strings, Schema.Record(Schema.String, Strings)])),
   route: Schema.optionalKey(
     Schema.Union([
       Schema.Struct({ kind: Schema.Literal('table'), from: Schema.String, table: Schema.Record(Schema.String, Schema.String) }),
@@ -146,8 +147,6 @@ const frozenStepFields = {
       Schema.Struct({ kind: Schema.Literal('judge') }),
     ]),
   ),
-  when: Schema.optionalKey(Strings),
-  ends: Schema.optionalKey(Strings),
   workflow: Schema.optionalKey(Schema.String),
   brief: Schema.optionalKey(Schema.Literals(NODE_BRIEFS)),
   forEach: Schema.optionalKey(Schema.String),
@@ -160,16 +159,21 @@ const frozenStepFields = {
 const formerStepFields = { disallow: frozenStepFields.disallowedTools, allow: frozenStepFields.allowedTools };
 
 /**
- * A field of each key a step no longer has, still read off a run frozen with it, as it was typed: `background`, which ran a step's sessions
+ * A field of each key a step no longer has, still read off a run frozen with it, as it was typed: `when` and `ends`, which a condition's `routes:` replaced (`nodesAsNamed` moves them), `background`, which ran a step's sessions
  * as background sessions before every session ran on the Agent SDK, and `workspace`, which ran the ending step in the repository's own
  * checkout before every step worked in a worktree of its own (`workspace: folder`, read as `place: folder`, is still `asNamed`'s). Kept
  * decoded and read by nothing: the step is filed as a job, and
  * the ends of its sessions said no denials, which the stats read as not measured.
  */
-const retiredStepFields = { background: Schema.optionalKey(Schema.Boolean), workspace: Schema.optionalKey(Schema.String) };
+const retiredStepFields = {
+  background: Schema.optionalKey(Schema.Boolean),
+  workspace: Schema.optionalKey(Schema.String),
+  when: Schema.optionalKey(Strings),
+  ends: Schema.optionalKey(Strings),
+};
 
 /**
- * A step as the run froze it at `nemia start`: the parser's output (`StepSpec`), each key of `STEP_KEYS`, each under its former name
+ * A step as the run froze it at `nemia start`: the parser's output (`StepSpec`), each key of `NODE_KEYS`, each under its former name
  * (`FORMER_KEYS`), and each key retired since (`retiredStepFields`), checked for the type the parser gives it. It checks the shape, not
  * the vocabulary: a harness, a model or a mode is any text, a count any number, judged when the step is filed, so a word retired since
  * the run started does not lose the run. Every key it does not name is kept, as a record a newer `nemia` wrote keeps it. Read under the

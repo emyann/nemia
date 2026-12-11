@@ -95,7 +95,7 @@ const agentOf = (steps: readonly { name: string; agent?: { name: string }; model
   steps.map((s) => [s.name, s.agent?.name, s.model]);
 
 /** A step drafted as the builder sends one: its name, the steps it waits on, and its words. */
-export const aStep = (name: string, after: string[] = []) => ({ name, after, place: 'git', body: `Do ${name}.` }) satisfies StepDraft;
+export const aStep = (name: string, after: string[] = []) => ({ name, kind: 'step' as const, after, place: 'git', body: `Do ${name}.` }) satisfies StepDraft;
 
 /** A workflow drafted as the builder sends one: `plan`, then `build` waiting on it, unless other steps are given. */
 export const aWorkflow = (steps: StepDraft[] = [aStep('plan'), aStep('build', ['plan'])], page: string | null = PAGE) =>

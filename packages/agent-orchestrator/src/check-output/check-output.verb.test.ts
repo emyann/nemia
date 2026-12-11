@@ -46,7 +46,7 @@ const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null 
 const started = async (keys: string[]) => {
   const dir = scratch('wf-check-output-team-');
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'work.md'), `---\nplace: git\n${keys.map((k) => `${k}\n`).join('')}---\nwork it\n`);
+  fs.writeFileSync(path.join(dir, 'work.md'), `---\nkind: step\nplace: git\n${keys.map((k) => `${k}\n`).join('')}---\nwork it\n`);
   const repo = scratch('wf-check-output-repo-');
   stand().world.repository(repo, {});
   const run = await runPlaced(startRun({ brief: 'check me', repo, workflowDir: dir }));

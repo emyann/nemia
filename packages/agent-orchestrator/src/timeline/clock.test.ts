@@ -31,9 +31,9 @@ const ran = (from: string, to: string | null, more: Partial<AttemptClock> = {}) 
 const QUEUED: TaskClock = { state: { brief: 'filed', settled: null, attempts: [] } };
 
 const STEPS = [
-  { name: 'plan', after: [], body: '', gate: true },
-  { name: 'side', after: [], body: '' },
-  { name: 'build', after: ['plan'], body: '' },
+  { name: 'plan', kind: 'step' as const, after: [], body: '', gate: true },
+  { name: 'side', kind: 'step' as const, after: [], body: '' },
+  { name: 'build', kind: 'step' as const, after: ['plan'], body: '' },
 ] as unknown as StepSpec[];
 
 /**

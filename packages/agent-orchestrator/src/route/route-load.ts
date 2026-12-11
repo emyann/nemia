@@ -6,14 +6,15 @@ import { partFields } from '../parts/parts.ts';
 import { cardFields } from '../card-node/index.ts';
 import { downstreamOf } from '../workspace/workspace.ts';
 import { judgeRefusal, type JudgeFence } from './judge.ts';
+import { END } from './route-keys.ts';
+import { conditionOf } from './route.ts';
 
 /**
- * Why a workflow's routing cannot run, or `undefined` where it closes (the design's §1, *What load refuses*): every `when:` waits on
- * exactly one condition and names its routes, and none it ends on (`whenRefusal`); every route is taken by a node or ended on, a table is
- * closed over its producer's enum and the condition's routes, and a condition cuts no workspace, has no check, files no try of its own and
- * spends no budget but a judge's (`conditionRefusal`); a workflow node starts a run and nothing else (`workflowNodeRefusal`). The loops'
- * own rule, that no span crosses a condition, is `validate`'s, beside the loops'. A judge's fence writes nothing (`judgeRefusal`, by
- * the fence's own judgement, which `validate` hands in), unless it is left to a hire.
+ * Why a workflow's routing cannot run, or `undefined` where it closes: a condition does not close, a table is not closed over its
+ * producer's enum and the condition's routes, and a condition cuts no workspace, has no check, files no try of its own and spends no
+ * budget but a judge's (`conditionRefusal`). What a route starts is `startsRefusal`'s, called first by `validate`. The loops' own rule, that
+ * no span crosses a condition, is `validate`'s, beside the loops'. A judge's fence writes nothing (`judgeRefusal`, by the fence's own
+ * judgement, which `validate` hands in), unless it is left to a hire.
  * @param steps The workflow's steps.
  * @param fence How the fence's own judgement tells a judge's fence, handed in by `validate`.
  */
@@ -22,58 +23,63 @@ export function routeRefusal(steps: readonly StepSpec[], fence: JudgeFence) {
   for (const s of steps) {
     const refused =
       judgeRefusal(s, fence, true) ??
-      whenRefusal(s, byName) ??
-      (s.routes === undefined ? undefined : conditionRefusal(s, steps, byName)) ??
-      workflowNodeRefusal(s) ??
+      (s.routes === undefined ? undefined : conditionRefusal(s, byName)) ??
       forEachRefusal(s, steps);
     if (refused !== undefined) return refused;
   }
   return undefined;
 }
 
-/** Why a node's `when:` takes no route: it waits on no condition or on two, names a route its condition lacks, or one it ends on. */
-function whenRefusal(s: StepSpec, byName: ReadonlyMap<string, StepSpec>) {
-  if (s.when === undefined) return undefined;
-  const among = s.after.filter((a) => byName.get(a)?.routes !== undefined);
-  const [condition] = among;
-  if (among.length !== 1 || condition === undefined) {
-    return among.length === 0
-      ? `${s.name}: \`when: ${s.when.join(', ')}\` names routes, and ${s.name} waits on no condition. Add the condition whose routes these are to \`after:\`, or delete the line.`
-      : `${s.name}: \`when: ${s.when.join(', ')}\`, and ${s.name} waits on two conditions, ${among.join(' and ')}: a node takes the route of one. Wait on the one whose route it takes, and put a node after the other.`;
+/**
+ * Why what the routes start cannot run, or `undefined` where it can: a route that starts a node that is not in the workflow, a node two
+ * conditions start, a node named `end` (the word a route ends the run by), and a node that waits on a condition by `after:` that no route
+ * of it starts. A branch is written in the condition's file alone.
+ * @param steps The workflow's steps, each as its file wrote it.
+ */
+export function startsRefusal(steps: readonly StepSpec[]) {
+  const byName = new Map(steps.map((s) => [s.name, s]));
+  const named = steps.find((s) => s.name === END);
+  if (named !== undefined) {
+    return `${named.name}: a node named \`${END}\` cannot be started by a route, since \`${END}\` is the word a route ends the run by. Rename the file.`;
   }
-  const routes = byName.get(condition)?.routes ?? [];
-  const off = s.when.find((w) => !routes.includes(w));
-  if (off !== undefined) {
-    return `${s.name}: \`when: ${off}\` is no route of ${condition}, whose routes are ${routes.join(', ')}. Name one of them, or add \`${off}\` to ${condition}'s \`routes:\`.`;
+  const startedBy = new Map<string, string>();
+  for (const c of steps) {
+    for (const [route, nodes] of Object.entries(c.routes ?? {})) {
+      for (const node of nodes) {
+        if (!byName.has(node)) {
+          return `${c.name}: \`routes: { ${route}: ${node} }\` starts ${node}, which is no node of this workflow. Correct the name, write the node's file, or write \`end\` to end the run on ${route}.`;
+        }
+        const other = startedBy.get(node);
+        if (other !== undefined && other !== c.name) {
+          return `${node}: started by routes of two conditions, ${other} and ${c.name}: a node takes the route of one. Start it from one of them, and wait on the other with a node of its own.`;
+        }
+        startedBy.set(node, c.name);
+      }
+    }
   }
-  const ended = s.when.find((w) => byName.get(condition)?.ends?.includes(w));
-  if (ended === undefined) return undefined;
-  return `${s.name}: \`when: ${ended}\`, and ${condition} ends the run on ${ended} (\`ends:\`), so nothing after it runs there. Take ${ended} out of ${condition}'s \`ends:\`, or out of this \`when:\`.`;
+  for (const s of steps) {
+    const waited = s.after.find((a) => byName.get(a)?.routes !== undefined && startedBy.get(s.name) !== a);
+    if (waited !== undefined) {
+      return `${s.name}: \`after: ${waited}\` waits on a condition, and no route of ${waited} starts ${s.name}. List ${s.name} under each route of ${waited} it runs on, in ${waited}'s \`routes:\`, and delete it from \`after:\`.`;
+    }
+  }
+  return undefined;
 }
 
-/** Why a condition does not close: an `ends:` off its routes, a route nobody takes, a key it cannot use, or a table not closed. */
-function conditionRefusal(c: StepSpec, steps: readonly StepSpec[], byName: ReadonlyMap<string, StepSpec>) {
-  const routes = c.routes ?? [];
-  const notRoute = c.ends?.find((e) => !routes.includes(e));
-  if (notRoute !== undefined) {
-    return `${c.name}: \`ends: ${notRoute}\` is no route of this condition, whose routes are ${routes.join(', ')}. Name one of them, or add it to \`routes:\`.`;
-  }
-  const followers = steps.filter((s) => s.after.includes(c.name));
-  const untaken = routes.find((r) => !c.ends?.includes(r) && !followers.some((f) => f.when === undefined || f.when.includes(r)));
-  if (untaken !== undefined) {
-    return `${c.name}: the route \`${untaken}\` is taken by no node, so a run that answers it would stop with nothing to do. Add a node after ${c.name} with \`when: ${untaken}\`, or name it in \`ends: [${untaken}]\` to end the run there.`;
-  }
+/**
+ * The steps with each node's condition added to its `after:`: a route that starts a node implies it waits on the condition, as `resume:`
+ * implies it waits on the step it continues. A step already waiting on it keeps its list.
+ * @param steps The workflow's steps, each as its file wrote it.
+ */
+export const routedAfter = <S extends Pick<StepSpec, 'name' | 'after' | 'routes'>>(steps: readonly S[]) =>
+  steps.map((s) => {
+    const condition = conditionOf(s, steps);
+    return condition === undefined || s.after.includes(condition.name) ? s : { ...s, after: [...s.after, condition.name] };
+  });
+
+/** Why a condition does not close: a key it cannot use, or a table not closed. */
+function conditionRefusal(c: StepSpec, byName: ReadonlyMap<string, StepSpec>) {
   return conditionKeyRefusal(c) ?? (c.route?.kind === 'table' ? tableRefusal(c, c.route, byName) : undefined);
-}
-
-/** Why a workflow node or a card node does more than its one act: an agent, a workspace, a check or a gate. */
-function workflowNodeRefusal(w: StepSpec) {
-  if (w.workflow === undefined && w.card === undefined) return undefined;
-  const extra = w.agent != null ? 'an agent' : w.check ? 'a check' : w.gate ? 'a gate' : undefined;
-  if (extra === undefined) return undefined;
-  const files = w.workflow === undefined ? `acts on cards (${w.card})` : `starts a run of ${w.workflow}`;
-  const line = w.workflow === undefined ? `card: ${w.card}` : `workflow: ${w.workflow}`;
-  return `${w.name}: \`${line}\` ${files} and does nothing else, and this node has ${extra}. Delete the line that gives it ${extra}; put the work on a step of its own before it.`;
 }
 
 /**
@@ -140,9 +146,9 @@ function tableRefusal(
   if (rowless !== undefined) {
     return `${c.name}: ${table.from} may say \`${rowless}\`, and the table has no row for it. Add \`${rowless}: <route>\` to \`table:\`.`;
   }
-  const offList = Object.entries(table.table).find(([, r]) => !c.routes?.includes(r));
+  const offList = Object.entries(table.table).find(([, r]) => !Object.hasOwn(c.routes ?? {}, r));
   if (offList !== undefined) {
-    return `${c.name}: \`table: { ${offList[0]}: ${offList[1]} }\` routes to \`${offList[1]}\`, which is not in \`routes:\` (${c.routes?.join(', ')}). Name one of them, or add it to \`routes:\`.`;
+    return `${c.name}: \`table: { ${offList[0]}: ${offList[1]} }\` routes to \`${offList[1]}\`, which is not in \`routes:\` (${Object.keys(c.routes ?? {}).join(', ')}). Name one of them, or add it to \`routes:\`.`;
   }
   return undefined;
 }

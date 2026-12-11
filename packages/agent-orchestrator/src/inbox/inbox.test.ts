@@ -80,14 +80,14 @@ test("each of an inbox card's keys has one line of meaning, in the keys' order",
 
 test('a card is written with its keys in one order, whatever order its file had them in', () => {
   const backwards =
-    '---\nlabels: { team: core }\nfrom: a-1x2y\nfactory: acme\ngate: plan\nqueued: 2026-09-16T10:00:00.000Z\nrepo: /home/me/code/app\nworkflow: dev\n---\nCache the views.\n';
+    '---\nkind: workflow\nlabels: { team: core }\nfrom: a-1x2y\nfactory: acme\ngate: plan\nqueued: 2026-09-16T10:00:00.000Z\nrepo: /home/me/code/app\nworkflow: dev\n---\nCache the views.\n';
   const written = labelledText(read(backwards), { team: 'core' });
   const keys = [...written.matchAll(/^(\w+):/gm)].map(([, key]) => key);
   assert.deepEqual(keys, ['workflow', 'repo', 'queued', 'gate', 'factory', 'from', 'labels'], written);
 });
 
 test('an inbox card is its file: the name without .md, `workflow:` and `repo:` from its frontmatter when set — each optional — and the body', () => {
-  assert.deepEqual(read('---\nworkflow: dev\nrepo: /home/me/code/app\n---\nCache the views.\n\nBetween passes.\n'), {
+  assert.deepEqual(read('---\nkind: workflow\nworkflow: dev\nrepo: /home/me/code/app\n---\nCache the views.\n\nBetween passes.\n'), {
     name: 'cache-the-views-k2q9',
     file: 'cache-the-views-k2q9.md',
     workflow: 'dev',
@@ -99,13 +99,13 @@ test('an inbox card is its file: the name without .md, `workflow:` and `repo:` f
     { name: 'cache-the-views-k2q9', file: 'cache-the-views-k2q9.md', body: 'Cache the views.' },
     'no frontmatter: an idea, and nothing else',
   );
-  assert.deepEqual(read('---\nrepo: /home/me/code/other\n---\nCache the views.\n'), {
+  assert.deepEqual(read('---\nkind: step\nrepo: /home/me/code/other\n---\nCache the views.\n'), {
     name: 'cache-the-views-k2q9',
     file: 'cache-the-views-k2q9.md',
     repo: '/home/me/code/other',
     body: 'Cache the views.',
   });
-  assert.deepEqual(read('---\nworkflow: ../workflows/mine\n---\nx\n'), {
+  assert.deepEqual(read('---\nkind: workflow\nworkflow: ../workflows/mine\n---\nx\n'), {
     name: 'cache-the-views-k2q9',
     file: 'cache-the-views-k2q9.md',
     workflow: '../workflows/mine',
@@ -122,28 +122,28 @@ test('an inbox card is its file: the name without .md, `workflow:` and `repo:` f
     'saved on Windows, with a comment and a blank line in the frontmatter',
   );
   assert.deepEqual(
-    read('---\n# no keys\n---\n---\ntitle: a brief that opens with a rule\n---\nx\n'),
+    read('---\nkind: step\n# no keys\n---\n---\ntitle: a brief that opens with a rule\n---\nx\n'),
     {
       name: 'cache-the-views-k2q9',
       file: 'cache-the-views-k2q9.md',
-      body: '---\ntitle: a brief that opens with a rule\n---\nx',
+      body: '---\nkind: step\ntitle: a brief that opens with a rule\n---\nx',
     },
     'a frontmatter of only a comment, over a body that opens with a rule',
   );
 });
 
 test("`model:` names a step's model in the card's run alone, carried by the card, its listing, its line, a queue and a filing", () => {
-  const text = '---\nworkflow: dev\nmodel: implement=fable, review=opus\n---\nCache the views.\n';
+  const text = '---\nkind: workflow\nworkflow: dev\nmodel: implement=fable, review=opus\n---\nCache the views.\n';
   const card = read(text);
   assert.deepEqual(card.model, { implement: 'fable', review: 'opus' });
-  assert.equal(read('---\nworkflow: dev\n---\nx\n').model, undefined, 'no model unless it says so');
+  assert.equal(read('---\nkind: workflow\nworkflow: dev\n---\nx\n').model, undefined, 'no model unless it says so');
 
   const [listed] = inboxListing([{ file: 'cache-the-views-k2q9.md', text }], [], undefined, undefined, undefined, undefined, new Map());
   assert.deepEqual(listed.model, { implement: 'fable', review: 'opus' });
   assert.deepEqual(inboxLines([listed]), ['cache-the-views-k2q9  Cache the views.  workflow: dev  model: implement=fable, review=opus']);
   assert.equal(
     queuedText(card, '2026-09-16T10:00:00.000Z'),
-    '---\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\nmodel: implement=fable, review=opus\n---\nCache the views.\n',
+    '---\nkind: workflow\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\nmodel: implement=fable, review=opus\n---\nCache the views.\n',
     'queued: the models stay, in their order',
   );
   assert.equal(ideaCard('./idea.md', text, {}).text, text, "filed from a file whose frontmatter is a card's: kept");
@@ -151,18 +151,18 @@ test("`model:` names a step's model in the card's run alone, carried by the card
 
 test("ideaFactory: the factory an idea's own frontmatter names, never thrown for one that does not read", () => {
   const rows: [string, string | undefined, string][] = [
-    ['---\nfactory: acme\nworkflow: dev\n---\nFix it\n', 'acme', "a card's frontmatter naming one"],
-    ['---\nworkflow: dev\n---\nFix it\n', undefined, 'a frontmatter naming none'],
+    ['---\nkind: workflow\nfactory: acme\nworkflow: dev\n---\nFix it\n', 'acme', "a card's frontmatter naming one"],
+    ['---\nkind: workflow\nworkflow: dev\n---\nFix it\n', undefined, 'a frontmatter naming none'],
     ['Fix it\n', undefined, 'no frontmatter'],
-    ['---\nfactory: acme\ntitle: x\n---\nFix it\n', undefined, 'a block of keys no card has: the body whole, as ideaCard reads it'],
-    ['---\nfactory: acme\nqueued: 2026-01-01T00:00:00.000Z\n---\nFix it\n', undefined, 'a text ideaCard refuses'],
+    ['---\nkind: step\nfactory: acme\ntitle: x\n---\nFix it\n', undefined, 'a block of keys no card has: the body whole, as ideaCard reads it'],
+    ['---\nkind: step\nfactory: acme\nqueued: 2026-01-01T00:00:00.000Z\n---\nFix it\n', undefined, 'a text ideaCard refuses'],
     ['', undefined, 'nothing in it'],
   ];
   for (const [text, factory, why] of rows) assert.equal(ideaFactory(text), factory, why);
 });
 
 test("`gate:` names the step a card's run waits at for a person, carried by the card, its listing, its line, a queue and a filing", () => {
-  const card = read('---\nworkflow: dev-planned\ngate: plan\n---\nCache the views.\n');
+  const card = read('---\nkind: workflow\nworkflow: dev-planned\ngate: plan\n---\nCache the views.\n');
   assert.deepEqual(card, {
     name: 'cache-the-views-k2q9',
     file: 'cache-the-views-k2q9.md',
@@ -170,10 +170,10 @@ test("`gate:` names the step a card's run waits at for a person, carried by the 
     gate: 'plan',
     body: 'Cache the views.',
   });
-  assert.equal(read('---\nworkflow: dev\n---\nx\n').gate, undefined, 'no gate unless it says so');
+  assert.equal(read('---\nkind: workflow\nworkflow: dev\n---\nx\n').gate, undefined, 'no gate unless it says so');
 
   const [listed] = inboxListing(
-    [{ file: 'cache-the-views-k2q9.md', text: '---\nworkflow: dev-planned\ngate: plan\n---\nCache the views.\n' }],
+    [{ file: 'cache-the-views-k2q9.md', text: '---\nkind: workflow\nworkflow: dev-planned\ngate: plan\n---\nCache the views.\n' }],
     [],
     undefined,
     undefined,
@@ -194,18 +194,18 @@ test("`gate:` names the step a card's run waits at for a person, carried by the 
 
   assert.equal(
     queuedText(card, '2026-09-16T10:00:00.000Z'),
-    '---\nworkflow: dev-planned\nqueued: 2026-09-16T10:00:00.000Z\ngate: plan\n---\nCache the views.\n',
+    '---\nkind: workflow\nworkflow: dev-planned\nqueued: 2026-09-16T10:00:00.000Z\ngate: plan\n---\nCache the views.\n',
     'queued, and taken back: the gate stays',
   );
   assert.equal(
-    ideaCard('./idea.md', '---\nworkflow: dev-planned\ngate: plan\n---\nCache the views.\n', {}).text,
-    '---\nworkflow: dev-planned\ngate: plan\n---\nCache the views.\n',
+    ideaCard('./idea.md', '---\nkind: workflow\nworkflow: dev-planned\ngate: plan\n---\nCache the views.\n', {}).text,
+    '---\nkind: workflow\nworkflow: dev-planned\ngate: plan\n---\nCache the views.\n',
     "filed from a file whose frontmatter is a card's: the gate is kept",
   );
 });
 
 test('`factory:` names the factory that processes a card, carried by the card, its listing, its line, a queue and a filing, written last', () => {
-  const text = '---\nworkflow: build\nfactory: shop\n---\nCache the views.\n';
+  const text = '---\nkind: workflow\nworkflow: build\nfactory: shop\n---\nCache the views.\n';
   const card = read(text);
   assert.deepEqual(card, {
     name: 'cache-the-views-k2q9',
@@ -215,11 +215,11 @@ test('`factory:` names the factory that processes a card, carried by the card, i
     body: 'Cache the views.',
   });
   assert.equal(
-    Object.hasOwn(read('---\nworkflow: dev\n---\nx\n'), 'factory'),
+    Object.hasOwn(read('---\nkind: workflow\nworkflow: dev\n---\nx\n'), 'factory'),
     false,
     "no factory unless it says so: the default factory's",
   );
-  assert.equal(read('---\nfactory: default\n---\nx\n').factory, 'default', 'the default factory by name, read as written');
+  assert.equal(read('---\nkind: step\nfactory: default\n---\nx\n').factory, 'default', 'the default factory by name, read as written');
 
   const [listed] = inboxListing([{ file: 'cache-the-views-k2q9.md', text }], [], undefined, undefined, undefined, undefined, new Map());
   assert.equal(listed.factory, 'shop');
@@ -231,33 +231,33 @@ test('`factory:` names the factory that processes a card, carried by the card, i
 
   assert.equal(
     queuedText(card, '2026-09-16T10:00:00.000Z'),
-    '---\nworkflow: build\nqueued: 2026-09-16T10:00:00.000Z\nfactory: shop\n---\nCache the views.\n',
+    '---\nkind: workflow\nworkflow: build\nqueued: 2026-09-16T10:00:00.000Z\nfactory: shop\n---\nCache the views.\n',
     'queued: the factory stays, last',
   );
   assert.equal(read(queuedText(card, null, 'dev')).factory, 'shop', 'taken back, with another workflow: the factory stays');
   assert.equal(
-    ideaCard('./idea.md', '---\nfactory: shop\ngate: plan\nworkflow: build\n---\nCache the views.\n', {}).text,
-    '---\nworkflow: build\ngate: plan\nfactory: shop\n---\nCache the views.\n',
+    ideaCard('./idea.md', '---\nkind: workflow\nfactory: shop\ngate: plan\nworkflow: build\n---\nCache the views.\n', {}).text,
+    '---\nkind: workflow\nworkflow: build\ngate: plan\nfactory: shop\n---\nCache the views.\n',
     "filed from a file whose frontmatter is a card's: the factory is kept, and the keys written in their order",
   );
   assert.equal(
     ideaCard('the idea', 'Cache the views.', { workflow: 'build', factory: 'shop' }).text,
-    '---\nworkflow: build\nfactory: shop\n---\nCache the views.\n',
+    '---\nkind: workflow\nworkflow: build\nfactory: shop\n---\nCache the views.\n',
   );
   assert.equal(
-    ideaCard('./idea.md', '---\nfactory: shop\n---\nx\n', { factory: 'nemia-2', workflow: undefined }).text,
-    '---\nfactory: nemia-2\n---\nx\n',
+    ideaCard('./idea.md', '---\nkind: step\nfactory: shop\n---\nx\n', { factory: 'nemia-2', workflow: undefined }).text,
+    '---\nkind: step\nfactory: nemia-2\n---\nx\n',
     "the factory given over the text's own, and a key given as undefined leaves none",
   );
 });
 
 test("`inboxListing`: each card by file name, with the runs whose record's `from` names it — an entry that is not a card listed with why, never hidden — and neither a hidden file nor a README", () => {
   const files = [
-    { file: 'parse-the-flag-1x2y.md', text: '---\nworkflow: dev\n---\nParse the flag.\n\nIn cli.ts.\n' },
+    { file: 'parse-the-flag-1x2y.md', text: '---\nkind: workflow\nworkflow: dev\n---\nParse the flag.\n\nIn cli.ts.\n' },
     { file: 'README.md', text: '# ideas\n' },
     { file: '.cache-the-views-k2q9.md.swp', text: '' },
-    { file: 'cache-the-views-k2q9.md', text: '---\nrepo: /home/me/code/app\n---\n# Cache the views between passes.\n' },
-    { file: 'broken-a1b2.md', text: '---\nafter: broken-a1b2\n---\nx\n' },
+    { file: 'cache-the-views-k2q9.md', text: '---\nkind: step\nrepo: /home/me/code/app\n---\n# Cache the views between passes.\n' },
+    { file: 'broken-a1b2.md', text: '---\nkind: step\nafter: broken-a1b2\n---\nx\n' },
     { file: 'notes.txt', text: '' },
     { file: 'drafts/', text: '' },
   ];
@@ -395,7 +395,7 @@ test("`inboxListing`: each card by file name, with the runs whose record's `from
 });
 
 test('a card whose run started a child through a node lists both runs in the order they were made, and stands where the child does', () => {
-  const card = [{ file: 'parse-the-flag-1x2y.md', text: '---\nworkflow: dev\n---\nParse the flag.\n' }];
+  const card = [{ file: 'parse-the-flag-1x2y.md', text: '---\nkind: workflow\nworkflow: dev\n---\nParse the flag.\n' }];
   const runs = (parent: CardRun['phase'], child: CardRun['phase']) =>
     [
       { id: 'child-ef56', startedBy: { run: 'parent-ab12', node: 'handoff' }, createdAt: '2026-11-01T10:05:00.000Z', phase: child },
@@ -423,7 +423,7 @@ test("`nemia get cards` prints a line per entry: the name, the first line of the
     [
       {
         file: 'parse-the-flag-1x2y.md',
-        text: '---\nworkflow: dev\nrepo: /home/me/code/app\n---\nParse the flag option in cli.ts, and every option after it on the same line.\n',
+        text: '---\nkind: workflow\nworkflow: dev\nrepo: /home/me/code/app\n---\nParse the flag option in cli.ts, and every option after it on the same line.\n',
       },
       { file: 'cache-a1.md', text: 'Cache the views.\n' },
       { file: 'notes.txt', text: '' },
@@ -476,47 +476,47 @@ test("`ideaCard`: a note is the body; a file whose frontmatter is an inbox card'
     body: 'Cache the views.\n\nBetween passes.',
   });
   assert.deepEqual(ideaCard('the idea', 'Cache the views.', { workflow: 'dev', factory: 'shop' }), {
-    text: '---\nworkflow: dev\nfactory: shop\n---\nCache the views.\n',
+    text: '---\nkind: workflow\nworkflow: dev\nfactory: shop\n---\nCache the views.\n',
     body: 'Cache the views.',
   });
-  assert.deepEqual(ideaCard('./idea.md', '---\n# mine\nworkflow: ui\n---\nCache the views.\n', { workflow: 'dev' }), {
-    text: '---\nworkflow: dev\n---\nCache the views.\n',
+  assert.deepEqual(ideaCard('./idea.md', '---\nkind: workflow\n# mine\nworkflow: ui\n---\nCache the views.\n', { workflow: 'dev' }), {
+    text: '---\nkind: workflow\nworkflow: dev\n---\nCache the views.\n',
     body: 'Cache the views.',
   });
   assert.deepEqual(ideaCard('./idea.md', '﻿Cache the views.\r\nBetween passes.\r\n', {}), {
     text: 'Cache the views.\nBetween passes.\n',
     body: 'Cache the views.\nBetween passes.',
   });
-  const brief = '---\ntitle: the flag\nworkflow: dev\n---\nParse it.';
+  const brief = '---\nkind: workflow\ntitle: the flag\nworkflow: dev\n---\nParse it.';
   const kept = ideaCard('./brief.md', `${brief}\n`, {});
   assert.deepEqual(
     kept,
-    { text: `---\n# the idea below opens with a rule of its own\n---\n${brief}\n`, body: brief },
+    { text: `---\nkind: step\n# the idea below opens with a rule of its own\n---\n${brief}\n`, body: brief },
     "not a card's frontmatter, so the text is the body whole, kept from being read as frontmatter by a comment before it",
   );
   assert.equal(parseInboxCard('brief-ab12.md', kept.text).body, brief, 'the card it writes reads back as the text it was given');
-  assert.equal(ideaCard('./brief.md', brief, { workflow: 'dev' }).text, `---\nworkflow: dev\n---\n${brief}\n`);
+  assert.equal(ideaCard('./brief.md', brief, { workflow: 'dev' }).text, `---\nkind: workflow\nworkflow: dev\n---\n${brief}\n`);
   assert.equal(
-    ideaCard('the idea', '---\nA note that opens with a rule.\n', {}).body,
-    '---\nA note that opens with a rule.',
+    ideaCard('the idea', '---\nkind: step\nA note that opens with a rule.\n', {}).body,
+    '---\nkind: step\nA note that opens with a rule.',
     'a rule that never closes is the body',
   );
 });
 
 test('`ideaCard` reads a YAML card — quoted values, `from:` as a list — and writes it back as YAML, quoting a value that needs it', () => {
-  const yaml = '---\nworkflow: "dev"\nfactory: shop\nfrom:\n  - a-1x2y\n  - b-3z4w\n---\nCache the views.\n';
+  const yaml = '---\nkind: workflow\nworkflow: "dev"\nfactory: shop\nfrom:\n  - a-1x2y\n  - b-3z4w\n---\nCache the views.\n';
   const filed = ideaCard('./idea.md', yaml, {});
   assert.equal(
     filed.text,
-    '---\nworkflow: dev\nfactory: shop\nfrom: a-1x2y, b-3z4w\n---\nCache the views.\n',
+    '---\nkind: workflow\nworkflow: dev\nfactory: shop\nfrom: a-1x2y, b-3z4w\n---\nCache the views.\n',
     'a card, its keys read as YAML and written in the line form wherever it reads back the same',
   );
   const odd = ideaCard('the idea', 'Cache the views.', { workflow: 'dev #2: the views' });
   assert.equal(read(odd.text).workflow, 'dev #2: the views', 'a value YAML would read otherwise is quoted, and reads back');
   assert.equal(read(fromText(read(odd.text), ['a-1x2y'])).workflow, 'dev #2: the views', 'and written again the same');
   assert.equal(
-    ideaCard('./brief.md', '---\nIn short: cache the views\n---\nBetween passes.\n', {}).body,
-    '---\nIn short: cache the views\n---\nBetween passes.',
+    ideaCard('./brief.md', '---\nkind: step\nIn short: cache the views\n---\nBetween passes.\n', {}).body,
+    '---\nkind: step\nIn short: cache the views\n---\nBetween passes.',
     "a block whose key is no card's is the body whole",
   );
 });
@@ -527,14 +527,14 @@ describe("`ideaCard` files a card's workflow by its name, and refuses a path, gi
     assert.equal(filed('ui', { workflow: 'dev' }), 'dev', 'the flag over it');
   });
   const filed = (workflow: string, given: { workflow?: string } = {}) =>
-    parseInboxCard('x-ab12.md', ideaCard('./plans/idea.md', `---\nworkflow: ${workflow}\n---\nCache the views.\n`, given).text).workflow;
+    parseInboxCard('x-ab12.md', ideaCard('./plans/idea.md', `---\nkind: workflow\nworkflow: ${workflow}\n---\nCache the views.\n`, given).text).workflow;
   const rows: [string, () => unknown, RegExp][] = [
     ["the file's own path", () => filed('../workflows/dev'), /\.\.\/workflows\/dev/],
     ['a path given', () => filed('dev', { workflow: '/home/me/mine' }), /\/home\/me\/mine/],
     ['`.` given', () => filed('dev', { workflow: '.' }), /workflow/],
     [
       "a repo: in the file's frontmatter",
-      () => ideaCard('./idea.md', '---\nworkflow: dev\nrepo: /home/me/code/app\n---\nx\n', {}),
+      () => ideaCard('./idea.md', '---\nkind: workflow\nworkflow: dev\nrepo: /home/me/code/app\n---\nx\n', {}),
       /\/home\/me\/code\/app[\s\S]*nemia edit factories\/<factory>/,
     ],
   ];
@@ -596,25 +596,25 @@ test('a card with no workflow is refused naming the workflows the repository has
 });
 
 test('a queued card is a card with `queued:`, the ISO time it was queued, to the millisecond or the second', () => {
-  assert.deepEqual(read('---\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views.\n'), {
+  assert.deepEqual(read('---\nkind: workflow\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views.\n'), {
     name: 'cache-the-views-k2q9',
     file: 'cache-the-views-k2q9.md',
     workflow: 'dev',
     queued: '2026-09-16T10:00:00.000Z',
     body: 'Cache the views.',
   });
-  assert.equal(read('---\nworkflow: dev\nqueued: 2026-09-16T10:00:00Z\n---\nx\n').queued, '2026-09-16T10:00:00Z', 'to the second');
+  assert.equal(read('---\nkind: workflow\nworkflow: dev\nqueued: 2026-09-16T10:00:00Z\n---\nx\n').queued, '2026-09-16T10:00:00Z', 'to the second');
 });
 
 test('`queuedText` writes `queued:` on a card, or takes it off, with `--workflow` over its own and its repo kept, and reads back as a card or is refused as one', () => {
-  const card = read('---\nrepo: /home/me/code/app\n---\nCache the views.\n');
+  const card = read('---\nkind: step\nrepo: /home/me/code/app\n---\nCache the views.\n');
   assert.equal(
     queuedText(card, '2026-09-16T10:00:00.000Z', 'dev'),
-    '---\nworkflow: dev\nrepo: /home/me/code/app\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views.\n',
+    '---\nkind: workflow\nworkflow: dev\nrepo: /home/me/code/app\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views.\n',
   );
-  const queued = read('---\n# mine\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views.\n');
-  assert.equal(queuedText(queued, null), '---\nworkflow: dev\n---\nCache the views.\n', 'taken off, its comment with it');
-  const ruled = read('---\n# no keys\n---\n---\ntitle: a rule of its own\n---\nx\n');
+  const queued = read('---\nkind: workflow\n# mine\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views.\n');
+  assert.equal(queuedText(queued, null), '---\nkind: workflow\nworkflow: dev\n---\nCache the views.\n', 'taken off, its comment with it');
+  const ruled = read('---\nkind: step\n# no keys\n---\n---\ntitle: a rule of its own\n---\nx\n');
   assert.equal(
     parseInboxCard('x-ab12.md', queuedText({ ...ruled, workflow: 'dev', queued: '2026-09-16T10:00:00.000Z' }, null, undefined)).body,
     ruled.body,
@@ -629,7 +629,7 @@ test('`queuedText` writes `queued:` on a card, or takes it off, with `--workflow
 
 test("`inboxListing` gives each queued card its place in the order — by when it was queued, then by name, a card a run was started from out of it — and the tick's last try only while the card reads as it did; `nextQueued` passes over a card refused on the repository it would be tried on, never one that failed otherwise; `nemia get cards` says it all", () => {
   const card = (workflow: string, queued?: string, title = 'x') =>
-    `---\nworkflow: ${workflow}\n${queued ? `queued: ${queued}\n` : ''}---\n${title}\n`;
+    `---\nkind: workflow\nworkflow: ${workflow}\n${queued ? `queued: ${queued}\n` : ''}---\n${title}\n`;
   const files = [
     { file: 'b-late.md', text: card('dev', '2026-09-16T10:05:00.000Z', 'Late') },
     { file: 'a-tied.md', text: card('dev', '2026-09-16T10:01:00.000Z', 'Tied, and first by name') },
@@ -743,14 +743,14 @@ test("`inboxListing` gives each queued card its place in the order — by when i
     'as shipped, a card that names no factory is told of no repository to run a daemon in',
   );
   const named = inboxListing(
-    [{ file: 'g-named.md', text: `---\nworkflow: nope\nrepo: ${app}\nqueued: 2026-09-16T09:00:00.000Z\n---\nNamed\n` }],
+    [{ file: 'g-named.md', text: `---\nkind: workflow\nworkflow: nope\nrepo: ${app}\nqueued: 2026-09-16T09:00:00.000Z\n---\nNamed\n` }],
     [],
     new Map([
       [
         'g-named',
         {
           at: '2026-09-16T10:06:00.000Z',
-          text: `---\nworkflow: nope\nrepo: ${app}\nqueued: 2026-09-16T09:00:00.000Z\n---\nNamed\n`,
+          text: `---\nkind: workflow\nworkflow: nope\nrepo: ${app}\nqueued: 2026-09-16T09:00:00.000Z\n---\nNamed\n`,
           repo: app,
           why: 'g-named.md: no workflow folder.',
           refused: true,
@@ -827,7 +827,7 @@ describe('`CARD_IN_PLAY`: a card not started and one whose run has not ended are
 });
 
 test("a queued card of a factory is tried on the repository its wiring names for the workflow, else its only one, never the card's repo:, and its refusal there is remembered: `nextQueued` passes over it from a daemon anywhere — `queueRepo` says the daemon's repository only for a card of the default factory", () => {
-  const text = '---\nworkflow: build\nqueued: 2026-09-16T09:00:00.000Z\nfactory: solo\n---\nSolo\n';
+  const text = '---\nkind: workflow\nworkflow: build\nqueued: 2026-09-16T09:00:00.000Z\nfactory: solo\n---\nSolo\n';
   const refused = { at: '2026-09-16T10:06:00.000Z', text, repo: '/repos/solo', why: 'build: not offered.', refused: true };
   const listing = inboxListing(
     [{ file: 'solo-a1b2.md', text }],
@@ -915,7 +915,7 @@ test("a queued card of a factory is tried on the repository its wiring names for
 });
 
 test('a card whose factory requires label keys it carries no value for lists them with the values the factory takes; none otherwise', () => {
-  const text = (labels: string) => `---\nworkflow: build\nfactory: f\n${labels}---\nSolo.\n`;
+  const text = (labels: string) => `---\nkind: workflow\nworkflow: build\nfactory: f\n${labels}---\nSolo.\n`;
   const factories = new Map([
     ['f', { volumes: [], requiredLabels: ['team', 'stage'], labelValues: { team: ['core', 'web'] } }],
     ['none', { volumes: [] }],
@@ -962,11 +962,11 @@ test('`queueLine`: what `nemia up` logs of the queue — `started <card> as <run
 });
 
 test('a queued card whose old `repo:` names no directory any more still reads and keeps its place — its repo: is retired and never read — while a card that does not read is in no queue', () => {
-  const gone = '---\nworkflow: dev\nrepo: /home/me/code/gone\nqueued: 2026-09-16T09:00:00.000Z\n---\nIts repository is gone\n';
+  const gone = '---\nkind: workflow\nworkflow: dev\nrepo: /home/me/code/gone\nqueued: 2026-09-16T09:00:00.000Z\n---\nIts repository is gone\n';
   const files = [
     { file: 'gone-a1b2.md', text: gone },
-    { file: 'behind-c3d4.md', text: '---\nworkflow: dev\nqueued: 2026-09-16T09:05:00.000Z\n---\nBehind it\n' },
-    { file: 'broken-e5f6.md', text: '---\nworkflow: dev\nharness: codex\nqueued: 2026-09-16T08:00:00.000Z\n---\nA key it does not have\n' },
+    { file: 'behind-c3d4.md', text: '---\nkind: workflow\nworkflow: dev\nqueued: 2026-09-16T09:05:00.000Z\n---\nBehind it\n' },
+    { file: 'broken-e5f6.md', text: '---\nkind: workflow\nworkflow: dev\nharness: codex\nqueued: 2026-09-16T08:00:00.000Z\n---\nA key it does not have\n' },
   ];
   const listing = inboxListing(files, [], undefined, undefined, undefined, undefined, new Map());
   assert.deepEqual(
@@ -1001,11 +1001,11 @@ test("REFUSED: a card that names no factory, naming its file, the line to write 
 });
 
 test("`from:` names the runs a card's run is handed as context, in the order written, listed and written back", () => {
-  const card = read('---\nworkflow: build\nfrom: a-1x2y,  b-3z4w\n---\nCache the views.\n');
+  const card = read('---\nkind: workflow\nworkflow: build\nfrom: a-1x2y,  b-3z4w\n---\nCache the views.\n');
   assert.deepEqual(card.from, ['a-1x2y', 'b-3z4w']);
-  assert.equal(Object.hasOwn(read('---\nworkflow: dev\n---\nx\n'), 'from'), false, 'none unless it says so');
+  assert.equal(Object.hasOwn(read('---\nkind: workflow\nworkflow: dev\n---\nx\n'), 'from'), false, 'none unless it says so');
   const [listed] = inboxListing(
-    [{ file: card.file, text: '---\nfrom: a-1x2y\n---\nx\n' }],
+    [{ file: card.file, text: '---\nkind: step\nfrom: a-1x2y\n---\nx\n' }],
     [],
     undefined,
     undefined,
@@ -1016,8 +1016,8 @@ test("`from:` names the runs a card's run is handed as context, in the order wri
   assert.deepEqual(listed.from, ['a-1x2y']);
 
   const set = fromText(card, ['c-5v6u']);
-  assert.equal(set, '---\nworkflow: build\nfrom: c-5v6u\n---\nCache the views.\n');
-  assert.equal(fromText(card, []), '---\nworkflow: build\n---\nCache the views.\n', 'taken back: the line goes');
+  assert.equal(set, '---\nkind: workflow\nworkflow: build\nfrom: c-5v6u\n---\nCache the views.\n');
+  assert.equal(fromText(card, []), '---\nkind: workflow\nworkflow: build\n---\nCache the views.\n', 'taken back: the line goes');
 });
 
 /** What the store and git say of the cards waited on: each card of `cards` known, with its runs, their landing and their hand-offs. */
@@ -1034,18 +1034,18 @@ const waitingOver = (
   }) satisfies Waiting;
 
 describe('`after:` names the cards a card waits on: read, written back, listed with each card not released, and passed over by the queue and the triggers', () => {
-  const A = '---\nworkflow: dev\nfactory: f\n---\nFirst.\n';
-  const B = '---\nworkflow: dev\nfactory: f\nqueued: 2026-09-16T09:00:00.000Z\nafter: a-1x2y\n---\nSecond.\n';
+  const A = '---\nkind: workflow\nworkflow: dev\nfactory: f\n---\nFirst.\n';
+  const B = '---\nkind: workflow\nworkflow: dev\nfactory: f\nqueued: 2026-09-16T09:00:00.000Z\nafter: a-1x2y\n---\nSecond.\n';
   const files = [
     { file: 'a-1x2y.md', text: A },
     { file: 'b-3z4w.md', text: B },
   ];
 
   test('read in the order written, and written back by every rewrite of the card', () => {
-    const card = read('---\nworkflow: dev\nafter: a-1x2y,  b-3z4w\n---\nCache the views.\n');
+    const card = read('---\nkind: workflow\nworkflow: dev\nafter: a-1x2y,  b-3z4w\n---\nCache the views.\n');
     assert.deepEqual(card.after, ['a-1x2y', 'b-3z4w']);
     assert.match(fromText(card, ['r-1']), /^after: a-1x2y, b-3z4w$/m);
-    assert.equal(Object.hasOwn(read('---\nworkflow: dev\n---\nx\n'), 'after'), false, 'none unless it says so');
+    assert.equal(Object.hasOwn(read('---\nkind: workflow\nworkflow: dev\n---\nx\n'), 'after'), false, 'none unless it says so');
     assert.deepEqual(
       parseInboxCard('d.md', ideaCard('the idea', 'Show it.', { after: ['a-1x2y'] }).text).after,
       ['a-1x2y'],
@@ -1085,7 +1085,7 @@ describe('`after:` names the cards a card waits on: read, written back, listed w
       ],
       filedAt: () => '2026-09-16T08:00:00.000Z',
     };
-    const C = '---\nfactory: f\nafter: a-1x2y\n---\nThird.\n';
+    const C = '---\nkind: step\nfactory: f\nafter: a-1x2y\n---\nThird.\n';
     const [, c] = inboxListing(
       [files[0], { file: 'c-5v6u.md', text: C }],
       [],
@@ -1110,8 +1110,8 @@ describe('`after:` names the cards a card waits on: read, written back, listed w
     assert.deepEqual(missing[0].waits, [{ card: 'a-1x2y', kind: 'missing', stalled: true }]);
 
     const cycle = [
-      { file: 'a-1x2y.md', text: '---\nafter: b-3z4w\n---\nFirst.\n' },
-      { file: 'b-3z4w.md', text: '---\nafter: a-1x2y\n---\nSecond.\n' },
+      { file: 'a-1x2y.md', text: '---\nkind: step\nafter: b-3z4w\n---\nFirst.\n' },
+      { file: 'b-3z4w.md', text: '---\nkind: step\nafter: a-1x2y\n---\nSecond.\n' },
     ];
     const both = inboxListing(cycle, [], new Map(), new Map(), undefined, waitingOver({ 'a-1x2y': {}, 'b-3z4w': {} }), new Map());
     assert.deepEqual(
@@ -1158,14 +1158,14 @@ describe('`after:` names the cards a card waits on: read, written back, listed w
 });
 
 test("`labels:` is a card's map of a person's labels: read as a map, listed, selectable beside workflow and factory, shown on request, written back with every other key kept", () => {
-  const card = read('---\nworkflow: build\nlabels:\n  team: core\n  area: inbox\n---\nCache the views.\n');
+  const card = read('---\nkind: workflow\nworkflow: build\nlabels:\n  team: core\n  area: inbox\n---\nCache the views.\n');
   assert.deepEqual(card.labels, { team: 'core', area: 'inbox' });
-  assert.deepEqual(read('---\nlabels: { team: core }\n---\nx\n').labels, { team: 'core' }, 'in flow form too');
-  assert.equal(Object.hasOwn(read('---\nworkflow: dev\n---\nx\n'), 'labels'), false, 'none unless it says so');
+  assert.deepEqual(read('---\nkind: step\nlabels: { team: core }\n---\nx\n').labels, { team: 'core' }, 'in flow form too');
+  assert.equal(Object.hasOwn(read('---\nkind: workflow\nworkflow: dev\n---\nx\n'), 'labels'), false, 'none unless it says so');
 
   const [listed, bare] = inboxListing(
     [
-      { file: 'a-1x2y.md', text: '---\nworkflow: build\nfactory: acme\nlabels: { team: core }\n---\nCache the views.\n' },
+      { file: 'a-1x2y.md', text: '---\nkind: workflow\nworkflow: build\nfactory: acme\nlabels: { team: core }\n---\nCache the views.\n' },
       { file: 'b-3z4w.md', text: 'Show the flag.\n' },
     ],
     [],
@@ -1189,11 +1189,11 @@ test("`labels:` is a card's map of a person's labels: read as a map, listed, sel
   assert.ok(shown[0]?.endsWith('  labels: factory=acme,team=core,workflow=build  team: core  area: <none>'), shown[0]);
   assert.ok(shown[1]?.endsWith('  labels: factory=default  team: <none>  area: <none>'), shown[1]);
 
-  const text = '---\n# what runs it\nworkflow: build\nfrom: a-1x2y\n---\nCache the views.\n\nBetween passes.\n';
+  const text = '---\nkind: workflow\n# what runs it\nworkflow: build\nfrom: a-1x2y\n---\nCache the views.\n\nBetween passes.\n';
   const relabelled = labelledText(read(text), { team: 'core' });
-  assert.equal(relabelled, '---\nworkflow: build\nfrom: a-1x2y\nlabels:\n  team: core\n---\nCache the views.\n\nBetween passes.\n');
+  assert.equal(relabelled, '---\nkind: workflow\nworkflow: build\nfrom: a-1x2y\nlabels:\n  team: core\n---\nCache the views.\n\nBetween passes.\n');
   assert.deepEqual(read(relabelled), { ...read(text), labels: { team: 'core' } }, 'every other key and the body kept');
-  assert.equal(labelledText(read(relabelled), {}), '---\nworkflow: build\nfrom: a-1x2y\n---\nCache the views.\n\nBetween passes.\n');
+  assert.equal(labelledText(read(relabelled), {}), '---\nkind: workflow\nworkflow: build\nfrom: a-1x2y\n---\nCache the views.\n\nBetween passes.\n');
   assert.deepEqual(read(fromText(read(relabelled), ['c-5v6u'])).labels, { team: 'core' }, '`from:` written keeps them');
   assert.match(ideaCard('the idea', 'x', { labels: { team: 'core' } }).text, /labels:\n {2}team: core\n/, 'filed with them');
 });
@@ -1211,49 +1211,49 @@ describe("REFUSED by name at shipped defaults: `parseInboxCard` refuses a card's
   const F = 'cache-the-views-k2q9.md';
   const rows: Record<string, [text: string, facts: string[]]> = {
     'a key it does not have, naming the keys it has': [
-      '---\nworkflow: dev\nharness: codex\n---\nx\n',
+      '---\nkind: workflow\nworkflow: dev\nharness: codex\n---\nx\n',
       [F, '`harness`', 'workflow, repo, queued, gate, model, factory, from, after', 'Correct the spelling or delete the line'],
     ],
-    'a key spelt as another': ['---\nrepos: /home/me/code/app\n---\nx\n', [F, '`repos`']],
-    'a misspelt `factory`': ['---\nfactry: shop\n---\nx\n', [F, '`factry`', 'workflow, repo, queued, gate, model, factory,']],
-    '`after:` with a blank card': ['---\nafter: a-1x2y,\n---\nx\n', [F, '`after: a-1x2y,`', 'comma-separated', 'Correct the line.']],
-    "`after:` a name that is no card's": ['---\nafter: ../up\n---\nx\n', [F, '`after: ../up`', "is not a card's name"]],
-    '`after:` naming a card twice': ['---\nafter: a-1x2y, a-1x2y\n---\nx\n', [F, 'names a-1x2y twice']],
-    '`after:` naming the card itself': ['---\nafter: cache-the-views-k2q9\n---\nx\n', [F, 'names the card itself', 'cache-the-views-k2q9']],
-    '`workflow:` with no value': ['---\nworkflow:\n---\nx\n', [F, '`workflow` has no value', 'Delete the line']],
-    '`repo:` with nothing but spaces': ['---\nrepo:   \n---\nx\n', [F, '`repo` has no value']],
-    '`gate:` with no value': ['---\ngate:\n---\nx\n', [F, '`gate` has no value']],
-    '`factory:` with no value': ['---\nfactory:\n---\nx\n', [F, '`factory` has no value']],
-    '`repo:` twice': ['---\nrepo: /home/me/code/app\nrepo: /home/me/code/other\n---\nx\n', [F, '`repo` is set twice']],
-    '`gate:` twice': ['---\ngate: plan\ngate: review\n---\nx\n', [F, '`gate` is set twice']],
-    '`factory:` twice': ['---\nfactory: shop\nfactory: nemia\n---\nx\n', [F, '`factory` is set twice']],
+    'a key spelt as another': ['---\nkind: step\nrepos: /home/me/code/app\n---\nx\n', [F, '`repos`']],
+    'a misspelt `factory`': ['---\nkind: step\nfactry: shop\n---\nx\n', [F, '`factry`', 'workflow, repo, queued, gate, model, factory,']],
+    '`after:` with a blank card': ['---\nkind: step\nafter: a-1x2y,\n---\nx\n', [F, '`after: a-1x2y,`', 'comma-separated', 'Correct the line.']],
+    "`after:` a name that is no card's": ['---\nkind: step\nafter: ../up\n---\nx\n', [F, '`after: ../up`', "is not a card's name"]],
+    '`after:` naming a card twice': ['---\nkind: step\nafter: a-1x2y, a-1x2y\n---\nx\n', [F, 'names a-1x2y twice']],
+    '`after:` naming the card itself': ['---\nkind: step\nafter: cache-the-views-k2q9\n---\nx\n', [F, 'names the card itself', 'cache-the-views-k2q9']],
+    '`workflow:` with no value': ['---\nkind: workflow\nworkflow:\n---\nx\n', [F, '`workflow` has no value', 'Delete the line']],
+    '`repo:` with nothing but spaces': ['---\nkind: step\nrepo:   \n---\nx\n', [F, '`repo` has no value']],
+    '`gate:` with no value': ['---\nkind: step\ngate:\n---\nx\n', [F, '`gate` has no value']],
+    '`factory:` with no value': ['---\nkind: step\nfactory:\n---\nx\n', [F, '`factory` has no value']],
+    '`repo:` twice': ['---\nkind: step\nrepo: /home/me/code/app\nrepo: /home/me/code/other\n---\nx\n', [F, '`repo` is set twice']],
+    '`gate:` twice': ['---\nkind: step\ngate: plan\ngate: review\n---\nx\n', [F, '`gate` is set twice']],
+    '`factory:` twice': ['---\nkind: step\nfactory: shop\nfactory: nemia\n---\nx\n', [F, '`factory` is set twice']],
     '`queued:` twice': [
-      '---\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\nqueued: 2026-09-16T11:00:00.000Z\n---\nx\n',
+      '---\nkind: workflow\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\nqueued: 2026-09-16T11:00:00.000Z\n---\nx\n',
       ['`queued` is set twice'],
     ],
-    'an empty body': ['---\nworkflow: dev\n---\n', [F, 'the body is empty']],
+    'an empty body': ['---\nkind: workflow\nworkflow: dev\n---\n', [F, 'the body is empty']],
     'nothing but spaces': ['   \n', [F, 'the body is empty']],
-    'a line that is not `key: value`, by its line': ['---\nworkflow dev\n---\nx\n', [`${F}:2: `]],
+    'a line that is not `key: value`, by its line': ['---\nkind: step\nworkflow dev\n---\nx\n', [`${F}:2: `]],
     'a frontmatter that never closes': [
-      '---\nworkflow: dev\nCache the views.\n',
+      '---\nkind: workflow\nworkflow: dev\nCache the views.\n',
       [F, 'the frontmatter', 'never closes', 'a line that is just `---`'],
     ],
     '`gate:` naming more than one step': [
-      '---\nworkflow: dev\ngate: plan, review\n---\nx\n',
+      '---\nkind: workflow\nworkflow: dev\ngate: plan, review\n---\nx\n',
       [F, '`gate: plan, review`', 'names more than one step', `nemia start <inbox>/${F}`, '--gate <step>.'],
     ],
-    '`model:` a pair with no model': ['---\nworkflow: dev\nmodel: implement=\n---\nx\n', [F, '`model: implement=`']],
-    '`model:` a step named twice': ['---\nworkflow: dev\nmodel: implement=fable, implement=opus\n---\nx\n', [F, 'implement twice']],
+    '`model:` a pair with no model': ['---\nkind: workflow\nworkflow: dev\nmodel: implement=\n---\nx\n', [F, '`model: implement=`']],
+    '`model:` a step named twice': ['---\nkind: workflow\nworkflow: dev\nmodel: implement=fable, implement=opus\n---\nx\n', [F, 'implement twice']],
     "`gate:` a step's own `true`": [
-      '---\nworkflow: dev\ngate: true\n---\nx\n',
+      '---\nkind: workflow\nworkflow: dev\ngate: true\n---\nx\n',
       [F, '`gate: true`', '`gate: plan`', 'Name the step, or delete the line.'],
     ],
     "`factory:` not a factory's name": [
-      '---\nfactory: Pipao\n---\nx\n',
+      '---\nkind: step\nfactory: Pipao\n---\nx\n',
       [F, '`factory: Pipao`', "`Pipao` is not a factory's name", 'pipao, say', 'nemia get factories'],
     ],
     '`queued:` with no `workflow:`': [
-      '---\nrepo: /home/me/code/app\nqueued: 2026-09-16T10:00:00.000Z\n---\nx\n',
+      '---\nkind: step\nrepo: /home/me/code/app\nqueued: 2026-09-16T10:00:00.000Z\n---\nx\n',
       [
         F,
         '`queued:` with no `workflow:`',
@@ -1261,21 +1261,21 @@ describe("REFUSED by name at shipped defaults: `parseInboxCard` refuses a card's
         'nemia inbox queue cache-the-views-k2q9 --workflow <w>',
       ],
     ],
-    '`from:` with a blank run': ['---\nfrom: a-1x2y, \n---\nx\n', ['`from:` names runs by id, comma-separated']],
-    '`from:` naming a run twice': ['---\nfrom: a-1x2y, a-1x2y\n---\nx\n', ['names a-1x2y twice']],
-    '`labels:` that is not a map': ['---\nlabels: team\n---\nx\n', [F, '`labels`', 'team: core']],
-    '`labels:` with no value': ['---\nlabels:\n---\nx\n', [F, '`labels`']],
-    '`labels:` holding a list': ['---\nlabels: { team: [a, b] }\n---\nx\n', [F, '`labels`', 'team']],
-    '`labels:` with a reserved key': ['---\nlabels: { reason: x }\n---\nx\n', [F, 'reason']],
-    '`labels:` with a closed key': ['---\nlabels: { workflow: x }\n---\nx\n', [F, 'workflow']],
-    '`labels:` with a key whose prefix is no DNS subdomain': ['---\nlabels: { A/b: x }\n---\nx\n', [F, '"A/b"', 'DNS subdomain']],
-    '`labels:` twice': ['---\nlabels: { a: x }\nlabels: { b: y }\n---\nx\n', [F, '`labels` is set twice']],
+    '`from:` with a blank run': ['---\nkind: step\nfrom: a-1x2y, \n---\nx\n', ['`from:` names runs by id, comma-separated']],
+    '`from:` naming a run twice': ['---\nkind: step\nfrom: a-1x2y, a-1x2y\n---\nx\n', ['names a-1x2y twice']],
+    '`labels:` that is not a map': ['---\nkind: step\nlabels: team\n---\nx\n', [F, '`labels`', 'team: core']],
+    '`labels:` with no value': ['---\nkind: step\nlabels:\n---\nx\n', [F, '`labels`']],
+    '`labels:` holding a list': ['---\nkind: step\nlabels: { team: [a, b] }\n---\nx\n', [F, '`labels`', 'team']],
+    '`labels:` with a reserved key': ['---\nkind: step\nlabels: { reason: x }\n---\nx\n', [F, 'reason']],
+    '`labels:` with a closed key': ['---\nkind: step\nlabels: { workflow: x }\n---\nx\n', [F, 'workflow']],
+    '`labels:` with a key whose prefix is no DNS subdomain': ['---\nkind: step\nlabels: { A/b: x }\n---\nx\n', [F, '"A/b"', 'DNS subdomain']],
+    '`labels:` twice': ['---\nkind: step\nlabels: { a: x }\nlabels: { b: y }\n---\nx\n', [F, '`labels` is set twice']],
   };
   for (const [name, [text, facts]] of Object.entries(rows)) test(name, () => assert.throws(() => read(text), refusedNaming(...facts)));
   test('`queued:` that is not a time — a word, a day, a space, an offset, no such day, a number', () => {
     for (const bad of ['tomorrow', '2026-09-16', '2026-09-16 10:00:00', '2026-09-16T10:00:00+02:00', '2026-13-40T10:00:00.000Z', '1'])
       assert.throws(
-        () => read(`---\nworkflow: dev\nqueued: ${bad}\n---\nx\n`),
+        () => read(`---\nkind: workflow\nworkflow: dev\nqueued: ${bad}\n---\nx\n`),
         refusedNaming(
           F,
           `\`queued: ${bad}\` is not a time`,
@@ -1289,22 +1289,22 @@ describe("REFUSED by name at shipped defaults: `parseInboxCard` refuses a card's
 
 describe('REFUSED by name at shipped defaults: `ideaCard` refuses what `nemia inbox add` is given — nothing in the idea, a card with a key it does not keep, a key given empty or on two lines, a path to a workflow, a retired repo:', () => {
   const rows: Record<string, [thrown: () => unknown, facts: string[]]> = {
-    'an empty body in a file': [() => ideaCard('./empty.md', '---\nworkflow: dev\n---\n', {}), ['./empty.md: the body is empty']],
+    'an empty body in a file': [() => ideaCard('./empty.md', '---\nkind: workflow\nworkflow: dev\n---\n', {}), ['./empty.md: the body is empty']],
     '`after:` in a file naming a card twice': [
-      () => ideaCard('./ideas/d.md', '---\nworkflow: dev\nafter: b-1x2y, b-1x2y\n---\nShow the flag.\n', {}),
+      () => ideaCard('./ideas/d.md', '---\nkind: workflow\nworkflow: dev\nafter: b-1x2y, b-1x2y\n---\nShow the flag.\n', {}),
       ['./ideas/d.md: `after: b-1x2y, b-1x2y`', 'names b-1x2y twice'],
     ],
     'an `after` given naming a card twice': [() => ideaCard('the idea', 'x', { after: ['b-1x2y', 'b-1x2y'] }), ['names b-1x2y twice']],
     '`queued:` carried in by a file': [
-      () => ideaCard('./idea.md', '---\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views.\n', {}),
+      () => ideaCard('./idea.md', '---\nkind: workflow\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views.\n', {}),
       ['./idea.md: `queued`', 'Delete the line and file the idea', 'nemia inbox queue <name>.'],
     ],
     '`repo:` twice in a file': [
-      () => ideaCard('./d.md', '---\nworkflow: dev\nrepo: /home/me/code/app\nrepo: /home/me/code/app\n---\nx\n', {}),
+      () => ideaCard('./d.md', '---\nkind: workflow\nworkflow: dev\nrepo: /home/me/code/app\nrepo: /home/me/code/app\n---\nx\n', {}),
       ['./d.md: `repo` is set twice'],
     ],
     '`repo:` in a file, retired': [
-      () => ideaCard('./d.md', '---\nworkflow: dev\nrepo: /home/me/code/app\n---\nx\n', {}),
+      () => ideaCard('./d.md', '---\nkind: workflow\nworkflow: dev\nrepo: /home/me/code/app\n---\nx\n', {}),
       ['./d.md: `repo: /home/me/code/app`', 'nemia edit factories/<factory>', 'Nothing was filed.'],
     ],
     'a workflow given empty': [() => ideaCard('the idea', 'x', { workflow: '' }), ['the idea: `workflow` has no value']],
@@ -1367,11 +1367,11 @@ describe('REFUSED by name at shipped defaults: `inboxNameRefusal` refuses a name
 
 describe('REFUSED by name at shipped defaults: `queueRefusal` refuses a card with no workflow and none given, one already queued, and one a run was started from', () => {
   const where = '/home/me/.agent-workflows/inbox/cache-the-views-k2q9.md';
-  const card = read('---\nrepo: /home/me/code/app\n---\nCache the views.\n');
-  const queued = read('---\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views.\n');
+  const card = read('---\nkind: step\nrepo: /home/me/code/app\n---\nCache the views.\n');
+  const queued = read('---\nkind: workflow\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views.\n');
   const rows: Record<string, [said: () => string | undefined, facts: string[] | undefined]> = {
     'a card with no workflow, given one, queues': [() => queueRefusal(card, where, [], null, 'dev'), undefined],
-    'a card with its workflow queues': [() => queueRefusal(read('---\nworkflow: dev\n---\nx\n'), where, [], null), undefined],
+    'a card with its workflow queues': [() => queueRefusal(read('---\nkind: workflow\nworkflow: dev\n---\nx\n'), where, [], null), undefined],
     'no workflow and none given': [
       () => queueRefusal(card, where, [], null),
       ['cache-the-views-k2q9.md: no workflow', 'nemia inbox queue cache-the-views-k2q9 --workflow <w>'],
@@ -1431,14 +1431,14 @@ describe('REFUSED: `queueFactoryRefusal` refuses a card that names no factory, n
 
 test("cardOrWhy: a card that reads is answered, one that does not answers why in its refusal's words, naming the file", () => {
   const file = 'cache-the-views-k2q9.md';
-  const good = cardOrWhy(file, '---\nworkflow: dev\n---\nCache the views.\n');
+  const good = cardOrWhy(file, '---\nkind: workflow\nworkflow: dev\n---\nCache the views.\n');
   assert.ok('card' in good);
   assert.equal(good.card.workflow, 'dev');
-  const bad = cardOrWhy(file, '---\nnot-a-key: x\n---\nCache the views.\n');
+  const bad = cardOrWhy(file, '---\nkind: step\nnot-a-key: x\n---\nCache the views.\n');
   assert.ok('why' in bad);
   assert.ok(bad.why.includes(file), bad.why);
   assert.throws(
-    () => parseInboxCard(file, '---\nnot-a-key: x\n---\nCache the views.\n'),
+    () => parseInboxCard(file, '---\nkind: step\nnot-a-key: x\n---\nCache the views.\n'),
     (err: unknown) => err instanceof Error && err.message === bad.why,
   );
 });

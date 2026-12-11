@@ -94,7 +94,7 @@ export const takenOnFollow: TakenOnFollow = (names, filed, due) => names.filter(
 /**
  * The steps a run holds once the steps in `taken` have taken the folder's copy: a run takes new content, never a new shape. The steps it
  * froze stay, in its order; a step in `taken` that the folder holds reads the folder's copy but keeps the links it was frozen with
- * (`after`, `input`, `when`, `resume`, `loop`, `forEach`), set or absent as the frozen step has them; every other step is the frozen one.
+ * (`kind`, `after`, `input`, `routes`, `resume`, `loop`, `forEach`), set or absent as the frozen step has them; every other step is the frozen one.
  * @param frozen The steps the run froze, in its order.
  * @param folder The steps the folder holds now.
  * @param taken The names of the steps that take the folder's copy.
@@ -103,13 +103,14 @@ export const followedSteps: FollowedSteps = (frozen, folder, taken) =>
   frozen.map((was) => {
     const now = taken.includes(was.name) ? folder.find((f) => f.name === was.name) : undefined;
     if (!now) return was;
-    const { after: _a, input: _i, when: _w, resume: _r, loop: _l, forEach: _f, ...content } = now;
-    const { after, input, when, resume, loop, forEach } = was;
+    const { kind: _k, after: _a, input: _i, routes: _w, resume: _r, loop: _l, forEach: _f, ...content } = now;
+    const { kind, after, input, routes, resume, loop, forEach } = was;
     return {
       ...content,
+      kind,
       after,
       ...(input !== undefined ? { input } : {}),
-      ...(when !== undefined ? { when } : {}),
+      ...(routes !== undefined ? { routes } : {}),
       ...(resume !== undefined ? { resume } : {}),
       ...(loop !== undefined ? { loop } : {}),
       ...(forEach !== undefined ? { forEach } : {}),

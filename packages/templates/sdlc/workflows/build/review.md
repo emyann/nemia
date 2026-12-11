@@ -1,4 +1,5 @@
 ---
+kind: step
 after: implement
 input: design
 place: git

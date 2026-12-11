@@ -24,7 +24,7 @@ import { run as aRun } from './assessed.ts';
 import { STORE } from './ambient.ts';
 
 const RUN = { id: 'r-closeout', steps: {} } as unknown as Run;
-const STEP = { name: 'implement', after: [], body: 'x' } as unknown as StepSpec;
+const STEP = { name: 'implement', kind: 'step' as const, after: [], body: 'x' } as unknown as StepSpec;
 
 /** The closeout `said` as the step's detail reads it, off an engine whose task holds it as its last attempt's. */
 const read = (said: unknown) =>
@@ -210,12 +210,13 @@ describe('what a step was told: its task cut back into the sections the run comp
   const findings = { type: 'array', items: { type: 'string' } };
   const design = {
     name: 'design',
+    kind: 'step' as const,
     after: [],
     body: 'd',
     gate: true,
     output: { file: 'd.json', schema: { type: 'object', properties: { findings }, required: ['findings'], additionalProperties: false } },
   } as unknown as StepSpec;
-  const implement = { name: 'implement', after: ['design'], input: ['design'], body: 'i' } as unknown as StepSpec;
+  const implement = { name: 'implement', kind: 'step' as const, after: ['design'], input: ['design'], body: 'i' } as unknown as StepSpec;
   const steps = [design, implement];
   const said = { outcome: 'done' as const, summary: 's', artifacts: [], output: { findings: ['one'] } };
   const parent = { run: 'parent-a1', asked: 'Lay the ground.', steps: [], how: 'waited' as const, succeeded: true };

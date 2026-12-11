@@ -26,7 +26,7 @@ import {
   PROPOSAL_OFFERS,
   type ProposalChange,
   type ProposedObject,
-  type WorkflowStep,
+  type WorkflowNode,
   DEFAULT_NAMESPACE,
 } from 'objects';
 import { Conflict, Forbidden, Invalid, Missing } from '../refusal/refusal.ts';
@@ -248,9 +248,9 @@ const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject)
  */
 const folderShaped = (place: ProposalPlace, factory: string, object: ProposedObject, merged: unknown) => {
   const spec = recordOf(merged);
-  if (object.kind !== 'Workflow' || spec === undefined || !Array.isArray(spec.steps)) return Effect.succeed(merged);
-  return Effect.map(workflowStepsWritten(place, factory, object.metadata.name, spec.steps as readonly WorkflowStep[]), (steps) =>
-    steps === undefined ? merged : { ...spec, steps },
+  if (object.kind !== 'Workflow' || spec === undefined || !Array.isArray(spec.nodes)) return Effect.succeed(merged);
+  return Effect.map(workflowStepsWritten(place, factory, object.metadata.name, spec.nodes as readonly WorkflowNode[]), (steps) =>
+    steps === undefined ? merged : { ...spec, nodes: steps },
   );
 };
 

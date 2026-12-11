@@ -11,8 +11,8 @@ import type { Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 
 const STEPS: StepSpec[] = [
-  { name: 'plan', after: [], body: 'Plan it.' },
-  { name: 'implement', after: ['plan'], body: 'Build it.' },
+  { name: 'plan', kind: 'step' as const, after: [], body: 'Plan it.' },
+  { name: 'implement', kind: 'step' as const, after: ['plan'], body: 'Build it.' },
 ];
 
 const RUN = {

@@ -212,7 +212,7 @@ function treeWithHome() {
   fs.mkdirSync(path.join(tree, 'home', '.claude', 'skills', 'x'), { recursive: true });
   fs.mkdirSync(path.join(tree, 'home', 'bin'), { recursive: true });
   fs.writeFileSync(path.join(tree, 'home', 'CLAUDE.md'), '# the home\n');
-  fs.writeFileSync(path.join(tree, 'home', '.claude', 'skills', 'x', 'SKILL.md'), '---\nname: x\n---\n');
+  fs.writeFileSync(path.join(tree, 'home', '.claude', 'skills', 'x', 'SKILL.md'), '---\nkind: step\nname: x\n---\n');
   fs.writeFileSync(path.join(tree, 'home', 'bin', 'run.sh'), '#!/bin/sh\n', { mode: 0o755 });
   fs.chmodSync(path.join(tree, 'home', 'CLAUDE.md'), 0o644);
   fs.chmodSync(path.join(tree, 'home', '.claude', 'skills', 'x', 'SKILL.md'), 0o644);
@@ -236,7 +236,7 @@ test("a factory's home answers its files sorted by path, with their modes and by
   assert.deepEqual(
     answered.files.map((f) => [f.path, f.mode, Buffer.from(f.content, 'base64').toString()]),
     [
-      ['.claude/skills/x/SKILL.md', 0o644, '---\nname: x\n---\n'],
+      ['.claude/skills/x/SKILL.md', 0o644, '---\nkind: step\nname: x\n---\n'],
       ['CLAUDE.md', 0o644, '# the home\n'],
       ['bin/run.sh', 0o755, '#!/bin/sh\n'],
     ],

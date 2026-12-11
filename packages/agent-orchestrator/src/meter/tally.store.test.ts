@@ -145,7 +145,7 @@ const aRepo = () => {
 const oneStep = (() => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'work.md'), '---\nplace: git\n---\nwork\n');
+  fs.writeFileSync(path.join(dir, 'work.md'), '---\nkind: step\nplace: git\n---\nwork\n');
   return dir;
 })();
 

@@ -50,7 +50,7 @@ const agentOf = (name: string, more: { spec?: Partial<Agent['spec']>; status?: P
       origin: 'repo',
       dir: '/d',
       file: '/d/a.md',
-      source: '---\nname: a\n---\nthe whole file',
+      source: '---\nkind: step\nname: a\n---\nthe whole file',
       usedBy: [],
       fills: [],
       factories: [],

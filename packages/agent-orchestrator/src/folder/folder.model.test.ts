@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { Schema } from 'effect';
 import { Workflow, WorkflowDir } from './folder.model.ts';
 
-const step = (name: string, after: string[] = []) => ({ name, after });
+const step = (name: string, after: string[] = []) => ({ name, kind: 'step' as const, after });
 const workflow = (steps: unknown[], dir = '/store/workflows/dev', name = 'dev') => ({ dir, name, steps });
 
 describe("a workflow's invariants: each refuses its planted breach, and lets through a folder its writer writes", () => {

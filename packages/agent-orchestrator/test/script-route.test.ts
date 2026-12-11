@@ -50,7 +50,7 @@ const folder = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   const write = (name: string, lines: string[]) =>
-    fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`);
+    fs.writeFileSync(path.join(dir, `${name}.md`), `---\nkind: step\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`);
   write('plan', []);
   write('pick', ['after: plan', 'routes: [web, docs]', 'route: { script: pick.ts }']);
   write('web', ['after: pick', 'when: [web]']);

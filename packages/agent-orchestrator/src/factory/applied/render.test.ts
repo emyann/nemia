@@ -199,7 +199,7 @@ describe("what a render writes into a factory's tree, read back as today's folde
     const repo = scratch('wf-render-repo-');
     fs.renameSync(teamCopy(), path.join(repo, 'workflows'));
     const reviewer = path.join(repo, 'workflows', 'agents', 'reviewer.md');
-    fs.writeFileSync(reviewer, fs.readFileSync(reviewer, 'utf8').replace('---\n', '---\nmcp: playwright, docs\n'));
+    fs.writeFileSync(reviewer, fs.readFileSync(reviewer, 'utf8').replace('---\nkind: step\n', '---\nkind: step\nmcp: playwright, docs\n'));
     const dir = path.join(scratch('wf-render-out-'), 'team');
     exportTemplate({ dir, from: repo });
     assert.deepEqual(parse(fs.readFileSync(path.join(dir, 'agents/reviewer/agent.yaml'), 'utf8')).spec.mcp, ['playwright', 'docs']);
@@ -216,7 +216,7 @@ describe("what a render writes into a factory's tree, read back as today's folde
     const repo = scratch('wf-render-repo-');
     fs.renameSync(teamCopy(), path.join(repo, 'workflows'));
     const step = path.join(repo, 'workflows', 'dev', 'review.md');
-    fs.writeFileSync(step, fs.readFileSync(step, 'utf8').replace('---\n', '---\nmcp: docs, playwright\n'));
+    fs.writeFileSync(step, fs.readFileSync(step, 'utf8').replace('---\nkind: step\n', '---\nkind: step\nmcp: docs, playwright\n'));
     const reviewer = path.join(repo, 'workflows', 'agents', 'reviewer.md');
     fs.writeFileSync(
       reviewer,
@@ -410,7 +410,7 @@ describe('a condition, a node on one of its routes and a workflow node are rende
   const routed = (steps: Record<string, string>) => {
     const { dir } = exported();
     for (const [name, frontmatter] of Object.entries(steps))
-      fs.writeFileSync(path.join(dir, `workflows/dev/${name}.md`), `---\n${frontmatter}---\n`);
+      fs.writeFileSync(path.join(dir, `workflows/dev/${name}.md`), `---\nkind: step\n${frontmatter}---\n`);
     return rendered(dir);
   };
   const triage = 'after: implement\nroutes: web, docs\nends: docs\n';
@@ -459,7 +459,7 @@ describe('what a render refuses by name, with nothing of it to write', () => {
   });
   test('REFUSED by name, nothing to write: rules that open with a frontmatter block, in RULES.md or in the manifest', () => {
     const { dir } = exported();
-    fs.writeFileSync(path.join(dir, 'RULES.md'), '---\nallowedTools: Bash\n---\nUse Bash.\n');
+    fs.writeFileSync(path.join(dir, 'RULES.md'), '---\nkind: step\nallowedTools: Bash\n---\nUse Bash.\n');
     const fromFile = renderFactory(openTemplate(dir), {});
     assert.equal(fromFile.refusals.length, 1, fromFile.refusals.join('\n'));
     assert.ok(fromFile.refusals[0].startsWith('RULES.md'), fromFile.refusals[0]);
@@ -471,7 +471,7 @@ describe('what a render refuses by name, with nothing of it to write', () => {
     );
     fs.rmSync(path.join(dir, 'RULES.md'));
     edit(dir, 'nemia.yaml', (spec) => {
-      spec.rules = '---\nmodel: opus\n---\n';
+      spec.rules = '---\nkind: step\nmodel: opus\n---\n';
     });
     assert.match(renderFactory(openTemplate(dir), {}).refusals.join('\n'), /^RULES\.md opens with a frontmatter block/);
   });
@@ -633,8 +633,8 @@ function folderTemplate(frontmatter: string, body = 'Do it.\n', page = '---\ndes
       },
     }),
     'workflows/w/WORKFLOW.md': page,
-    'workflows/w/a.md': `---\n${frontmatter}---\n${body}`,
-    'workflows/w/b.md': '---\nafter: a\nrun: echo hi\n---\n\n',
+    'workflows/w/a.md': `---\nkind: step\n${frontmatter}---\n${body}`,
+    'workflows/w/b.md': '---\nkind: command\nafter: a\nrun: echo hi\n---\n\n',
     'workflows/w/a.schema.json': '{ "type": "object", "x": "${{ parameters.q }}" }\n',
     'workflows/w/tool.ts': 'export const t = "${{ parameters.q }}";\n',
   };

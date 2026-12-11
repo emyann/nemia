@@ -65,7 +65,7 @@ function refusal(dir: string, write: () => unknown) {
 }
 
 const step = (name: string, more: Partial<StepDraft> = {}) =>
-  ({ name, after: [], place: 'git', body: `${name} it`, ...more }) satisfies StepDraft;
+  ({ name, kind: 'step' as const, after: [], place: 'git', body: `${name} it`, ...more }) satisfies StepDraft;
 
 test("a workflow's steps written back as they were leave every file as it was — comments included — and read back as the steps", () => {
   const dir = devIn('as-it-was');
@@ -105,7 +105,7 @@ test('a step changed is rendered and written, a step unchanged keeps its file, a
     before['review.schema.json'],
     "a schema in the folder is the folder's, and no write of the steps touches it",
   );
-  assert.equal(fs.readFileSync(path.join(dir, 'docs.md'), 'utf8'), '---\nafter: implement\nplace: git\nmodel: sonnet\n---\ndocs it\n');
+  assert.equal(fs.readFileSync(path.join(dir, 'docs.md'), 'utf8'), '---\nkind: step\nafter: implement\nplace: git\nmodel: sonnet\n---\ndocs it\n');
   assert.deepEqual(
     loadWorkflows(dir).map((s) => s.name),
     ['implement', 'docs'],
@@ -278,7 +278,7 @@ describe('REFUSED at shipped defaults, with the folder as it was, before a byte 
       dir: () => devIn('refused-key'),
       write: (dir) => writeWorkflow(ROOT, dir, [devSteps(dir)[0], { ...devSteps(dir)[1], afer: ['implement'] } as StepDraft]),
       naming: ['review: ', '`afer` is not a key a step has', 'after, resume'],
-      asLoaded: () => loadRefusal('review.md', '---\nafer: implement\n---\nreview it\n'),
+      asLoaded: () => loadRefusal('review.md', '---\nkind: step\nafer: implement\n---\nreview it\n'),
     },
     {
       row: 'a loop to a step it does not wait on',
@@ -440,7 +440,7 @@ test('a tally the closeout of the step can hold is written, and reads back', () 
  */
 const caseSensitive = (() => {
   const probe = fs.mkdtempSync(path.join(ROOT, 'case-'));
-  fs.writeFileSync(path.join(probe, 'a.md'), '---\nplace: git\n---\n');
+  fs.writeFileSync(path.join(probe, 'a.md'), '---\nkind: step\nplace: git\n---\n');
   const apart = !fs.existsSync(path.join(probe, 'A.md'));
   fs.rmSync(probe, { recursive: true, force: true });
   return apart;

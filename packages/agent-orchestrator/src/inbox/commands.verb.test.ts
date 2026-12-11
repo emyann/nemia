@@ -27,7 +27,7 @@ const runWith = runOver(runEngine, () => stand().layer, ENV);
 const engine = eachTest(testEngine);
 heldUnasked(engine);
 
-const CARD = '---\nworkflow: dev\n---\nCache the engine views.\n';
+const CARD = '---\nkind: workflow\nworkflow: dev\n---\nCache the engine views.\n';
 plantCard(ROOT, 'notes', CARD);
 
 /** A run's record of one step, `implement`, its task `t-<id>`, started from the card `card`. */
@@ -45,7 +45,7 @@ const runFrom = (id: string, card: string) =>
       brief: 'From a card',
       workflowDir: path.join(ROOT, 'no-such-workflow'),
       createdAt: '2026-11-04T06:00:00.000Z',
-      stepsFiles: keepSteps(ROOT, [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }]),
+      stepsFiles: keepSteps(ROOT, [{ name: 'implement', kind: 'step' as const, after: [], body: 'Implement it.', harness: 'claude' }]),
       steps: { implement: { taskId: `t-${id}` } },
       from: { inbox: card },
     }),
@@ -53,8 +53,8 @@ const runFrom = (id: string, card: string) =>
 
 test("the cards in play by default — a card whose run ended left out and counted — every card with --all, each in its run's phase; -l composes with both", async () => {
   fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
-  plantCard(ROOT, 'at-work-a1b2', '---\nlabels: { team: core }\n---\nAt work.\n');
-  plantCard(ROOT, 'ended-c3d4', '---\nlabels: { team: core }\n---\nEnded.\n');
+  plantCard(ROOT, 'at-work-a1b2', '---\nkind: step\nlabels: { team: core }\n---\nAt work.\n');
+  plantCard(ROOT, 'ended-c3d4', '---\nkind: step\nlabels: { team: core }\n---\nEnded.\n');
   runFrom('r-at-work', 'at-work-a1b2');
   runFrom('r-ended', 'ended-c3d4');
   const own = testEngine();
@@ -91,8 +91,8 @@ test("the cards in play by default — a card whose run ended left out and count
 
 test("a card's run the controller left unjudged keeps its card and reads running; an old record of a run left unjudged is judged now, by id, for its phase", async () => {
   fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
-  plantCard(ROOT, 'bad-e5f6', '---\nworkflow: dev\n---\nBad.\n');
-  plantCard(ROOT, 'old-g7h8', '---\nworkflow: dev\n---\nOld.\n');
+  plantCard(ROOT, 'bad-e5f6', '---\nkind: workflow\nworkflow: dev\n---\nBad.\n');
+  plantCard(ROOT, 'old-g7h8', '---\nkind: workflow\nworkflow: dev\n---\nOld.\n');
   runFrom('r-bad', 'bad-e5f6');
   runFrom('r-old', 'old-g7h8');
   const bad = JSON.parse(runText(ROOT, 'r-bad') ?? '') as Record<string, unknown>;

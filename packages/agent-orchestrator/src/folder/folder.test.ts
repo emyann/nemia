@@ -42,9 +42,9 @@ describe("`stepNameRefusal`: a step's name is its file's in the folder", () => {
 
 test('`parseFolder` reads steps in the order of their files, validated, in the order they run — refused in the words of `validate`', () => {
   const files: Array<[string, string]> = [
-    ['a', '---\nplace: git\n---\nfirst\n'],
-    ['a-b', '---\nplace: git\n---\nsecond\n'],
-    ['c', '---\nafter: a\nplace: git\n---\nthird\n'],
+    ['a', '---\nkind: step\nplace: git\n---\nfirst\n'],
+    ['a-b', '---\nkind: step\nplace: git\n---\nsecond\n'],
+    ['c', '---\nkind: step\nafter: a\nplace: git\n---\nthird\n'],
   ];
   assert.deepEqual(
     parseFolder(files).map((s) => s.name),
@@ -54,14 +54,14 @@ test('`parseFolder` reads steps in the order of their files, validated, in the o
   assert.deepEqual(parseFolder([...files].reverse()), parseFolder(files), 'whatever order they are given in');
 
   const cycle: Array<[string, string]> = [
-    ['a', '---\nafter: b\nplace: git\n---\nx\n'],
-    ['b', '---\nafter: a\nplace: git\n---\ny\n'],
+    ['a', '---\nkind: step\nafter: b\nplace: git\n---\nx\n'],
+    ['b', '---\nkind: step\nafter: a\nplace: git\n---\ny\n'],
   ];
   const words = (() => {
     try {
       validate([
-        { name: 'a', after: ['b'], body: 'x', place: 'git' },
-        { name: 'b', after: ['a'], body: 'y', place: 'git' },
+        { name: 'a', kind: 'step' as const, after: ['b'], body: 'x', place: 'git' },
+        { name: 'b', kind: 'step' as const, after: ['a'], body: 'y', place: 'git' },
       ]);
     } catch (e) {
       return (e as Error).message;

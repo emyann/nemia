@@ -26,14 +26,14 @@ const JUDGED: StepSpec[] = [
   step('plan'),
   {
     ...step('triage', ['plan']),
-    routes: ['web', 'backend', 'docs'],
+    kind: 'condition' as const,
+    routes: { web: ['build-web'], backend: ['to-backend'], docs: [] },
     route: { kind: 'judge' },
-    ends: ['docs'],
     agent: READER,
     permissionMode: 'dontAsk',
   },
-  { ...step('build-web', ['triage']), body: 'Build the web change.\n\nThen test it.', when: ['web'] },
-  { ...step('to-backend', ['triage']), body: 'Hand the backend change on.', when: ['backend'], workflow: 'backend' },
+  { ...step('build-web', ['triage']), body: 'Build the web change.\n\nThen test it.' },
+  { ...step('to-backend', ['triage']), kind: 'workflow' as const, body: 'Hand the backend change on.', workflow: 'backend' },
 ];
 
 const NAMES = JUDGED.map((s) => s.name);

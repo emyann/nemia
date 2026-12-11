@@ -24,7 +24,7 @@ const agentsOf = (files: Record<string, string>) => new Map(Object.entries(files
 
 /** The step `name` written with `lines` as its frontmatter, resolved with `agents`. */
 const stepOf = (agents: Agents, lines: string, name = 'build') =>
-  parseWorkflow(name, `---\nplace: git\n${lines}\n---\nDo it.\n`, undefined, agents);
+  parseWorkflow(name, `---\nkind: step\nplace: git\n${lines}\n---\nDo it.\n`, undefined, agents);
 
 /** What `fn` was refused with: a `WorkflowError`'s message, or a failed assertion when it was not refused. */
 function refusal(fn: () => unknown) {
@@ -54,7 +54,7 @@ const widens = (agents: Agents, agent: string, line: string, added: string) =>
 
 describe("a step may narrow its agent's fence and never widen it, key by key, as a file, a hire and a write read it", () => {
   test('REFUSED: `tools:` naming a tool its agent does not have, naming only what it adds; a narrower list loads', () => {
-    const agents = agentsOf({ builder: '---\ntools: Read, Grep, Skill\n---\nWork.\n', open: '---\n---\nWork.\n' });
+    const agents = agentsOf({ builder: '---\nkind: step\ntools: Read, Grep, Skill\n---\nWork.\n', open: '---\n---\nWork.\n' });
     const said = refusal(() => stepOf(agents, 'agent: builder\ntools: Read, Bash'));
     holds(said, 'tools: Read, Bash', '`Bash`', 'builder');
     assert.equal(said.includes('`Read`'), false, 'names only what it adds');
@@ -62,7 +62,7 @@ describe("a step may narrow its agent's fence and never widen it, key by key, as
     assert.deepEqual(stepOf(agents, 'agent: open\ntools: Read, Bash').tools, ['Read', 'Bash'], 'an agent with no list has every tool');
   });
   test('REFUSED: `allowedTools:` allowing what its agent does not; a prefix covers one command, never a longer word or a chain', () => {
-    const agents = agentsOf({ builder: '---\nallowedTools: Bash(npm:*)\n---\nWork.\n', bare: '---\n---\nWork.\n' });
+    const agents = agentsOf({ builder: '---\nkind: step\nallowedTools: Bash(npm:*)\n---\nWork.\n', bare: '---\n---\nWork.\n' });
     const said = refusal(() => stepOf(agents, 'agent: builder\nallowedTools: Bash(npm test), Bash(git push)'));
     holds(said, 'allowedTools: Bash(npm test), Bash(git push)', '`Bash(git push)`', 'builder');
     assert.equal(said.includes('`Bash(npm test)`'), false, 'names only what it adds');
@@ -82,7 +82,7 @@ describe("a step may narrow its agent's fence and never widen it, key by key, as
     widens(agents, 'bare', 'allowedTools: Agent', '`Agent`');
   });
   test('REFUSED: a path rule outside the one its agent allows, by `..` or an anchor elsewhere; a path under it loads', () => {
-    const agents = agentsOf({ editor: '---\nallowedTools: Edit(**), Read(docs/**)\n---\nWork.\n' });
+    const agents = agentsOf({ editor: '---\nkind: step\nallowedTools: Edit(**), Read(docs/**)\n---\nWork.\n' });
     assert.deepEqual(stepOf(agents, 'agent: editor\nallowedTools: Edit(notes/**), Read(docs/a.md)').allowedTools, [
       'Edit(notes/**)',
       'Read(docs/a.md)',
@@ -92,10 +92,10 @@ describe("a step may narrow its agent's fence and never widen it, key by key, as
   });
   test('REFUSED: an `Edit` allow over an agent whose mode asks first, which a mode that edits unasked already grants', () => {
     const agents = agentsOf({
-      asks: '---\npermissionMode: dontAsk\n---\nWork.\n',
-      edits: '---\npermissionMode: acceptEdits\n---\nWork.\n',
+      asks: '---\nkind: step\npermissionMode: dontAsk\n---\nWork.\n',
+      edits: '---\nkind: step\npermissionMode: acceptEdits\n---\nWork.\n',
       open: '---\n---\nWork.\n',
-      bypass: '---\npermissionMode: bypassPermissions\n---\nWork.\n',
+      bypass: '---\nkind: step\npermissionMode: bypassPermissions\n---\nWork.\n',
     });
     widens(agents, 'asks', 'allowedTools: Edit(**)', '`Edit(**)`');
     for (const agent of ['edits', 'open'])
@@ -108,7 +108,7 @@ describe("a step may narrow its agent's fence and never widen it, key by key, as
     assert.deepEqual(stepOf(agents, 'agent: bypass\nallowedTools: Bash(git push)').allowedTools, ['Bash(git push)'], 'asks about nothing');
   });
   test("a step's `disallowedTools:` adds to its agent's: its own rules, then each of the agent's they do not cover", () => {
-    const agents = agentsOf({ builder: '---\ndisallowedTools: Bash(git push), Bash(git push:*)\n---\nWork.\n' });
+    const agents = agentsOf({ builder: '---\nkind: step\ndisallowedTools: Bash(git push), Bash(git push:*)\n---\nWork.\n' });
     const step = stepOf(agents, 'agent: builder\ndisallowedTools: Bash(npm run build)');
     assert.deepEqual(step.disallowedTools, ['Bash(npm run build)', 'Bash(git push)', 'Bash(git push:*)']);
     assert.deepEqual(step.agent?.agentDenies, ['Bash(git push)', 'Bash(git push:*)'], "the agent's kept apart, to write the line back");
@@ -121,7 +121,7 @@ describe("a step may narrow its agent's fence and never widen it, key by key, as
     assert.deepEqual(stepOf(agents, 'agent: builder').disallowedTools, ['Bash(git push)', 'Bash(git push:*)'], "no line is the agent's");
   });
   test("REFUSED: `permissionMode:` wider than its agent's, or than the runtime's default when it names none", () => {
-    const agents = agentsOf({ builder: '---\npermissionMode: dontAsk\n---\nWork.\n', open: '---\n---\nWork.\n' });
+    const agents = agentsOf({ builder: '---\nkind: step\npermissionMode: dontAsk\n---\nWork.\n', open: '---\n---\nWork.\n' });
     widens(agents, 'builder', 'permissionMode: acceptEdits', 'dontAsk');
     assert.equal(stepOf(agents, 'agent: builder\npermissionMode: plan').permissionMode, 'plan');
     assert.equal(stepOf(agents, 'agent: builder\npermissionMode: default').permissionMode, 'default', 'as narrow is no wider');
@@ -130,8 +130,8 @@ describe("a step may narrow its agent's fence and never widen it, key by key, as
   });
   test("REFUSED: `sandbox:` wider than its agent's, under either name, or than codex's default when it names none", () => {
     const agents = agentsOf({
-      reviewer: '---\nharness: codex\nsandbox: read-only\n---\nReview.\n',
-      coder: '---\nharness: codex\n---\nCode.\n',
+      reviewer: '---\nkind: step\nharness: codex\nsandbox: read-only\n---\nReview.\n',
+      coder: '---\nkind: step\nharness: codex\n---\nCode.\n',
     });
     widens(agents, 'reviewer', 'sandbox: workspace-write', 'read-only');
     names(
@@ -143,8 +143,8 @@ describe("a step may narrow its agent's fence and never widen it, key by key, as
   });
   test('REFUSED: a step that runs a fenced agent on the other harness; an unfenced agent moves', () => {
     const agents = agentsOf({
-      implementer: '---\nharness: claude\npermissionMode: dontAsk\n---\nImplement.\n',
-      reviewer: '---\nharness: codex\nsandbox: read-only\n---\nReview.\n',
+      implementer: '---\nkind: step\nharness: claude\npermissionMode: dontAsk\n---\nImplement.\n',
+      reviewer: '---\nkind: step\nharness: codex\nsandbox: read-only\n---\nReview.\n',
       open: '---\n---\nWork.\n',
     });
     const said = refusal(() => stepOf(agents, 'agent: implementer\nharness: codex\nsandbox: read-only'));
@@ -156,9 +156,9 @@ describe("a step may narrow its agent's fence and never widen it, key by key, as
     assert.equal(stepOf(agents, 'agent: open\nharness: codex\nsandbox: read-only').sandbox, 'read-only');
   });
   test('REFUSED: the same widening on an agent a factory hires, and through writeWorkflow, which writes nothing', () => {
-    const agents = agentsOf({ builder: '---\ntools: Read, Grep\n---\nWork.\n' });
+    const agents = agentsOf({ builder: '---\nkind: step\ntools: Read, Grep\n---\nWork.\n' });
     const hired = refusal(() =>
-      parseWorkflow('build', '---\nplace: git\ntools: Read, Bash\n---\nDo it.\n', undefined, agents, undefined, {
+      parseWorkflow('build', '---\nkind: step\nplace: git\ntools: Read, Bash\n---\nDo it.\n', undefined, agents, undefined, {
         agent: 'builder',
         factory: 'acme',
         step: 'dev/build',
@@ -168,17 +168,17 @@ describe("a step may narrow its agent's fence and never widen it, key by key, as
     const dir = fs.mkdtempSync(path.join(ROOT, 'workflows-'));
     fs.mkdirSync(path.join(dir, 'agents'));
     fs.mkdirSync(path.join(dir, 'dev'));
-    fs.writeFileSync(path.join(dir, 'agents', 'builder.md'), '---\ntools: Read, Grep\n---\nWork.\n');
+    fs.writeFileSync(path.join(dir, 'agents', 'builder.md'), '---\nkind: step\ntools: Read, Grep\n---\nWork.\n');
     const file = path.join(dir, 'dev', 'build.md');
-    fs.writeFileSync(file, '---\nplace: git\nagent: builder\n---\n');
-    const step = { name: 'build', after: [], place: 'git' as const, agent: 'builder', tools: ['Read', 'Bash'], body: '' };
+    fs.writeFileSync(file, '---\nkind: step\nplace: git\nagent: builder\n---\n');
+    const step = { name: 'build', kind: 'step' as const, after: [], place: 'git' as const, agent: 'builder', tools: ['Read', 'Bash'], body: '' };
     holds(
       refusal(() => writeWorkflow(ROOT, path.join(dir, 'dev'), [step], undefined, { anywhere: true })),
       'tools: Read, Bash',
       '`Bash`',
       'builder',
     );
-    assert.equal(fs.readFileSync(file, 'utf8'), '---\nplace: git\nagent: builder\n---\n', 'nothing written');
+    assert.equal(fs.readFileSync(file, 'utf8'), '---\nkind: step\nplace: git\nagent: builder\n---\n', 'nothing written');
   });
   const cases: [string | undefined, string | undefined, ReturnType<typeof directoryFence>][] = [
     [undefined, 'Bash', { permissionMode: 'dontAsk', allowedTools: ['Edit(**)'] }],
@@ -214,7 +214,7 @@ describe("a step may narrow its agent's fence and never widen it, key by key, as
     });
   test('a step that names no mode is filed none, the runtime giving its default; its instructions, skills and harnessPrompt render three flags', () => {
     const scribe = parseAgent('scribe', '---\nharnessPrompt: no-coding\nskills: write-a-note, mind-the-tone\n---\nYou write.\n');
-    const step = parseWorkflow('write', '---\nplace: git\nagent: scribe\n---\nWrite.\n', undefined, new Map([['scribe', scribe]]));
+    const step = parseWorkflow('write', '---\nkind: step\nplace: git\nagent: scribe\n---\nWrite.\n', undefined, new Map([['scribe', scribe]]));
     assert.equal(step.permissionMode, undefined);
     const agents = path.join(scratch('wf-fence-auto-'), 'agents', 'write');
     fs.mkdirSync(path.join(agents, 'nemia-scribe'), { recursive: true });

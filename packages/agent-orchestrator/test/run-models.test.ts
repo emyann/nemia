@@ -58,7 +58,7 @@ const planned = (keys: { plan?: string; implement?: string; review?: string } = 
   const write = (name: string, after: string | null, lines = 'model: opus') => {
     const front = [...(after ? [`after: ${after}`] : []), 'place: git', lines];
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${front.join('\n')}\n---\n${name} it\n`);
+    fs.writeFileSync(path.join(dir, `${name}.md`), `---\nkind: step\n${front.join('\n')}\n---\n${name} it\n`);
   };
   write('plan', null, keys.plan);
   write('implement', 'plan', keys.implement);
@@ -74,7 +74,7 @@ const card = (name: string, workflowDir: string, model: string, repo: string) =>
   const workflow = path.basename(workflowDir);
   fs.cpSync(workflowDir, path.join(repo, 'workflows', workflow), { recursive: true });
   fs.mkdirSync(inboxDir(ROOT), { recursive: true });
-  fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), `---\nworkflow: ${workflow}\nmodel: ${model}\n---\nPlan the flag.\n`);
+  fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), `---\nkind: workflow\nworkflow: ${workflow}\nmodel: ${model}\n---\nPlan the flag.\n`);
   return name;
 };
 

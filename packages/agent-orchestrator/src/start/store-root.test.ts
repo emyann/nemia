@@ -8,9 +8,9 @@ import path from 'node:path';
 import type { StepSpec } from '../step/step.ts';
 import { storeRootRefusal } from './store-root.ts';
 
-const IMPLEMENT = { name: 'implement', after: [] } as unknown as StepSpec;
-const REVIEW = { name: 'review', after: ['implement'] } as unknown as StepSpec;
-const TRIAGE = { name: 'triage', after: [], reads: ['inbox'] } as unknown as StepSpec;
+const IMPLEMENT = { name: 'implement', kind: 'step' as const, after: [] } as unknown as StepSpec;
+const REVIEW = { name: 'review', kind: 'step' as const, after: ['implement'] } as unknown as StepSpec;
+const TRIAGE = { name: 'triage', kind: 'step' as const, after: [], reads: ['inbox'] } as unknown as StepSpec;
 
 /** The refusal of `steps` in a store at `root`, its run's artifacts folder and inbox under it. */
 const refusal = (root: string, steps: readonly StepSpec[]) =>

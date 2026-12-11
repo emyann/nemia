@@ -18,11 +18,11 @@ function composed(...args: Parameters<typeof compose>) {
 }
 
 /** A step file: its frontmatter, then its body. */
-const step = (head: string, body: string) => `---\nname: review\n${head}---\n${body}`;
+const step = (head: string, body: string) => `---\nkind: step\nname: review\n${head}---\n${body}`;
 
 describe("a wait node's refused keys, in a workflow's step file: a conflict where only the tree's side holds one", () => {
   const SHIP = 'workflows/dev/ship.md';
-  const file = (head: string) => ({ [SHIP]: `---\n${head}---\n` });
+  const file = (head: string) => ({ [SHIP]: `---\nkind: step\n${head}---\n` });
   const base = tree(file('agent: closer\ngate: true\n'));
   const theirs = tree(file('waitsFor: [shipped]\n'));
   test('the template makes the step a wait node: each key only the tree holds that a wait node refuses is a conflict, with its reason', () => {

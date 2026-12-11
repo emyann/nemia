@@ -11,7 +11,7 @@ import { inboxListing, type Triggering } from './inbox.ts';
 /** The card file `name`.md of the factory `factory`, its labels `labels`, its other frontmatter lines `lines`. */
 const card = (name: string, factory: string, labels: string, lines = '') => ({
   file: `${name}.md`,
-  text: `---\nfactory: ${factory}\nlabels: { ${labels} }\n${lines}---\n${name}.\n`,
+  text: `---\nkind: step\nfactory: ${factory}\nlabels: { ${labels} }\n${lines}---\n${name}.\n`,
 });
 
 /** The card triggers of the factories `f` and `g` that `selected` names, each card filed at `filedAt[name]`. */

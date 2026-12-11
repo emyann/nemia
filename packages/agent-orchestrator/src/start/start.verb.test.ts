@@ -30,7 +30,7 @@ const runPlaced = runGiven(() => stand().layer, ENV);
 const folder = () => {
   const dir = scratch('wf-start-labels-team-');
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'work.md'), '---\nplace: git\n---\nwork it\n');
+  fs.writeFileSync(path.join(dir, 'work.md'), '---\nkind: step\nplace: git\n---\nwork it\n');
   return dir;
 };
 
@@ -152,7 +152,7 @@ describe("a start's own --label is judged against its factory's label values; a 
     fs.mkdirSync(path.join(team, 'agents'));
     fs.writeFileSync(path.join(team, 'agents', 'implementer.md'), '---\nrole: Engineer\ndescription: Does the work.\n---\nDo it.\n');
     fs.writeFileSync(path.join(dev, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dev, 'work.md'), '---\nplace: git\nagent: implementer\n---\nwork it\n');
+    fs.writeFileSync(path.join(dev, 'work.md'), '---\nkind: step\nplace: git\nagent: implementer\n---\nwork it\n');
     attachWorkflowAt(ROOT, { factory: 'lv', workflow: 'dev' });
     const run = await runPlaced(
       startRun({ brief: 'queued', repo, factory: 'lv', workflowDir: dev, labels: { card: { work: 'store' }, edits: [] } }),
@@ -178,7 +178,7 @@ describe("a run freezes the skills its factory's list withholds at its start: a 
     fs.mkdirSync(path.join(team, 'agents'));
     fs.writeFileSync(path.join(team, 'agents', 'implementer.md'), '---\nrole: Engineer\ndescription: Does the work.\n---\nDo it.\n');
     fs.writeFileSync(path.join(dev, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dev, 'work.md'), '---\nplace: git\nagent: implementer\n---\nwork it\n');
+    fs.writeFileSync(path.join(dev, 'work.md'), '---\nkind: step\nplace: git\nagent: implementer\n---\nwork it\n');
     attachWorkflowAt(ROOT, { factory: 'sk', workflow: 'dev' });
     const none = await runPlaced(startRun({ brief: 'none off', repo, factory: 'sk', workflowDir: dev }));
     assert.equal(none.skillsOff, undefined);

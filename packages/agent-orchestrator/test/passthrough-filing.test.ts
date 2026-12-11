@@ -39,7 +39,7 @@ const aRepo = () => {
 const filedWith = async (lines: string) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), `---\nplace: git\n${lines}---\nimplement it\n`);
+  fs.writeFileSync(path.join(dir, 'implement.md'), `---\nkind: step\nplace: git\n${lines}---\nimplement it\n`);
   const run = await stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir, isolate: false }));
   assert.deepEqual((await stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, run.id)))).filed, ['implement']);
   const task = stage.board().tasks.get(`${run.id}-implement`);

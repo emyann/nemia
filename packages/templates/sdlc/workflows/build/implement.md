@@ -1,5 +1,5 @@
 ---
-after: next
+kind: step
 input: design
 place: git
 mcp: "${{ case(parameters.github, 'github', '') }}"
@@ -15,7 +15,6 @@ checkFailurePolicy:
         values:
           - 78
 tally: workedOut.topic=*
-when: spec
 ---
 Does this factory judge and land its work on GitHub? **${{ parameters.github }}**. Follow the part below headed with that answer,
 and only it, then the part headed *Either way*.

@@ -10,7 +10,7 @@ import { closeoutRefusals, expandShapes } from '../question/question.ts';
 import { parseWorkflow } from '../workflow.ts';
 import { PARTS_SCHEMA, partFields, partsOf } from './parts.ts';
 
-const design = parseWorkflow('design', '---\nplace: git\noutput: design.schema.json\n---\nCut it.\n', () =>
+const design = parseWorkflow('design', '---\nkind: step\nplace: git\noutput: design.schema.json\n---\nCut it.\n', () =>
   JSON.stringify({
     type: 'object',
     properties: { parts: { 'x-shape': 'parts', description: 'd' } },

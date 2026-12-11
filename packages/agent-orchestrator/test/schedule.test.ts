@@ -196,7 +196,7 @@ describe('a due fire waits behind the run cap and behind the queue, then starts'
   });
   s.test('the queue goes first: a queued card and the next due fire on one pass start the card alone', async () => {
     fs.mkdirSync(path.join(ROOT, 'inbox'), { recursive: true });
-    fs.writeFileSync(path.join(ROOT, 'inbox', 'a-card.md'), '---\nworkflow: dev\nfactory: solo\n---\nBuild it.\n');
+    fs.writeFileSync(path.join(ROOT, 'inbox', 'a-card.md'), '---\nkind: workflow\nworkflow: dev\nfactory: solo\n---\nBuild it.\n');
     await verb(['inbox', 'queue', 'a-card'], e);
     vi.setSystemTime(Date.parse('2026-10-12T13:00:30Z'));
     const first = await runWith(e, tickRun());

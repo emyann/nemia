@@ -13,7 +13,7 @@ const RUN: DeniedAt = { cwd: '/home/me/.agent-workflows/worktrees/r-7/implement'
 const AT: DeniedAt = { cwd: '/w/r-7/implement', runId: 'r-7' };
 
 /** A step whose `allowedTools:` is `rule`, as a folder reads it: refused when the parser would not take the rule. */
-const allowedAs = (rule: string) => parseWorkflow('review', `---\nplace: git\nallowedTools: ${rule}\n---\nDo it.\n`).allowedTools;
+const allowedAs = (rule: string) => parseWorkflow('review', `---\nkind: step\nplace: git\nallowedTools: ${rule}\n---\nDo it.\n`).allowedTools;
 
 describe('`allowRuleOf` and `disallowedBy`: the rule a denied call is allowed by, and the deny rule that denied it', () => {
   const allows: Array<[row: string, denied: string, at: DeniedAt | undefined, rule: string]> = [

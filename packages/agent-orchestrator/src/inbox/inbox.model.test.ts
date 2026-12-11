@@ -12,7 +12,7 @@ import { runId } from '../record/record.store.ts';
 /** The card the tests' inbox files most: every key set, the repository a directory. */
 const CARD = parseInboxCard(
   'cache-the-views-k2q9.md',
-  '---\nworkflow: dev\nrepo: /home/me/code/app\nqueued: 2026-09-16T10:00:00.000Z\ngate: plan\nfactory: pipao\nfrom: a-k2q9, b-3z4w\nlabels: { team: core }\n---\nCache the views.\n',
+  '---\nkind: workflow\nworkflow: dev\nrepo: /home/me/code/app\nqueued: 2026-09-16T10:00:00.000Z\ngate: plan\nfactory: pipao\nfrom: a-k2q9, b-3z4w\nlabels: { team: core }\n---\nCache the views.\n',
 );
 
 describe("a card's name is checked on create by inboxNameRefusal's rule and read as any string", () => {
@@ -31,7 +31,7 @@ describe('a card decodes as parseInboxCard reads one, and one breaking what its 
   test('every key set', () => assert.equal(Schema.decodeUnknownResult(Card)(CARD)._tag, 'Success'));
   test('none set', () => assert.equal(Schema.is(Card)(parseInboxCard('x-k2q9.md', 'Cache the views.\n')), true));
   test('a label whose key has a prefix reads', () => {
-    const card = parseInboxCard('x-k2q9.md', '---\nlabels: { team.example/stage: sprint }\n---\nCache the views.\n');
+    const card = parseInboxCard('x-k2q9.md', '---\nkind: step\nlabels: { team.example/stage: sprint }\n---\nCache the views.\n');
     assert.deepEqual(card.labels, { 'team.example/stage': 'sprint' });
   });
   const rows: Record<string, object> = {

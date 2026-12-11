@@ -26,8 +26,8 @@ const engine = eachTest(testEngine);
 
 /** The steps `aRun` runs: its two. */
 const STEPS: StepSpec[] = [
-  { name: 'implement', after: [], body: 'do it', harness: 'claude' },
-  { name: 'review', after: ['implement'], body: 'read it', harness: 'claude' },
+  { name: 'implement', kind: 'step' as const, after: [], body: 'do it', harness: 'claude' },
+  { name: 'review', kind: 'step' as const, after: ['implement'], body: 'read it', harness: 'claude' },
 ] as StepSpec[];
 
 test("a run whose unfrozen folder does not load gives the stats nothing, and says why in the folder's own words", () => {

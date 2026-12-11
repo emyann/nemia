@@ -30,9 +30,9 @@ const runPlaced = runGiven(() => stand().layer, ENV);
 
 /** The steps of the planted workflow: work, a wait node on the condition `ready`, then a review. */
 const STEPS: Readonly<Record<string, string>> = {
-  'work.md': '---\nplace: git\nagent: implementer\n---\n',
-  'ready.md': '---\nafter: work\nwaitsFor: [ready]\n---\n',
-  'review.md': '---\nafter: ready\nplace: git\nagent: reviewer\n---\n',
+  'work.md': '---\nkind: step\nplace: git\nagent: implementer\n---\n',
+  'ready.md': '---\nkind: wait\nafter: work\nwaitsFor: [ready]\n---\n',
+  'review.md': '---\nkind: step\nafter: ready\nplace: git\nagent: reviewer\n---\n',
 };
 
 /** A copy of the tests' team with the workflow planted beside its `dev/`: its folder. */

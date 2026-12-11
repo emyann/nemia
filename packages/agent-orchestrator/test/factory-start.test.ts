@@ -104,9 +104,9 @@ function aTeam() {
   const build = path.join(team, 'build');
   fs.mkdirSync(build);
   fs.writeFileSync(path.join(build, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(build, 'implement.md'), '---\nplace: git\n---\nBuild what was asked.\n');
-  fs.writeFileSync(path.join(build, 'review.md'), '---\nafter: implement\nplace: git\n---\nReview it.\n');
-  fs.writeFileSync(path.join(build, 'named.md'), '---\nafter: review\nplace: git\nagent: reviewer\n---\nSay what you found.\n');
+  fs.writeFileSync(path.join(build, 'implement.md'), '---\nkind: step\nplace: git\n---\nBuild what was asked.\n');
+  fs.writeFileSync(path.join(build, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nReview it.\n');
+  fs.writeFileSync(path.join(build, 'named.md'), '---\nkind: step\nafter: review\nplace: git\nagent: reviewer\n---\nSay what you found.\n');
   return { build, dev: path.join(team, 'dev') } satisfies { build: string; dev: string };
 }
 
@@ -227,8 +227,8 @@ const worktrees = (repo: string) => {
 /** A plan folder of two cards on `build`, `b` after `a`. */
 function aPlanOf(build: string) {
   const dir = fs.mkdtempSync(path.join(ROOT, 'plan-'));
-  fs.writeFileSync(path.join(dir, 'a.md'), `---\nworkflow: ${build}\n---\nThe first.\n`);
-  fs.writeFileSync(path.join(dir, 'b.md'), `---\nworkflow: ${build}\nafter: a\n---\nThe second.\n`);
+  fs.writeFileSync(path.join(dir, 'a.md'), `---\nkind: workflow\nworkflow: ${build}\n---\nThe first.\n`);
+  fs.writeFileSync(path.join(dir, 'b.md'), `---\nkind: workflow\nworkflow: ${build}\nafter: a\n---\nThe second.\n`);
   return dir;
 }
 
@@ -600,7 +600,7 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
     const notes = path.join(path.dirname(build), 'notes');
     fs.mkdirSync(notes);
     fs.writeFileSync(path.join(notes, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(notes, 'write.md'), '---\nworkspace: folder\nagent: implementer\n---\nWrite it.\n');
+    fs.writeFileSync(path.join(notes, 'write.md'), '---\nkind: step\nworkspace: folder\nagent: implementer\n---\nWrite it.\n');
     const folder = await runPlaced(startRun({ brief: 'a note', repo: ROOT, workflowDir: notes, factory: 'pipao' }));
     assert.deepEqual([folder.place?.kind, folder.factory, runRecord(ROOT, folder.id).repo], ['folder', 'pipao', undefined]);
   });
@@ -865,7 +865,7 @@ describe('an inbox card started in its factory, or refused with the card kept', 
     assert.ok(cardText(ROOT, path.basename(card, '.md')) !== null, 'the card is kept');
   });
   s.test("a card's factory: starts it there, its workflow: found in the factory's repository; --factory is over it", async () => {
-    aCard('in-pipao', '---\nworkflow: build\nfactory: pipao\n---\nBuild it.\n');
+    aCard('in-pipao', '---\nkind: workflow\nworkflow: build\nfactory: pipao\n---\nBuild it.\n');
     const run = runRecord(
       ROOT,
       startedId(await startTypedFrom(ROOT, ['start', path.join(inboxDir(ROOT), 'in-pipao.md'), '--no-worktree'])),
@@ -873,7 +873,7 @@ describe('an inbox card started in its factory, or refused with the card kept', 
     assert.deepEqual([run.factory, run.repo, run.workflowDir], ['pipao', repo, path.join(repo, 'workflows', 'build')]);
     const other = teamIn(aRepo());
     filed('other', other);
-    aCard('over', '---\nfactory: pipao\n---\nBuild it.\n');
+    aCard('over', '---\nkind: step\nfactory: pipao\n---\nBuild it.\n');
     const over = await runPlaced(startFromInbox({ name: 'over', workflow: 'build', callerRepo: ROOT, isolate: false, factory: 'other' }));
     assert.deepEqual([over.run.factory, runRecord(ROOT, over.run.id).repo], ['other', other]);
   });
@@ -883,14 +883,14 @@ describe('an inbox card started in its factory, or refused with the card kept', 
       const skilled = path.join(repo, 'workflows', 'skilled');
       fs.mkdirSync(skilled);
       fs.writeFileSync(path.join(skilled, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-      fs.writeFileSync(path.join(skilled, 'implement.md'), '---\nplace: git\nskills: review-a-change\n---\nBuild what was asked.\n');
-      fs.writeFileSync(path.join(skilled, 'review.md'), '---\nafter: implement\nplace: git\n---\nReview it.\n');
+      fs.writeFileSync(path.join(skilled, 'implement.md'), '---\nkind: step\nplace: git\nskills: review-a-change\n---\nBuild what was asked.\n');
+      fs.writeFileSync(path.join(skilled, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nReview it.\n');
       addFactoryAt(ROOT, { name: 'acme', volumes: [repo].map((r) => `${r}:rw`) });
       attachWorkflowAt(ROOT, { factory: 'acme', workflow: 'skilled' });
       hireAgentAt(ROOT, { factory: 'acme', agent: 'implementer', step: 'skilled/implement' });
       hireAgentAt(ROOT, { factory: 'acme', agent: 'reviewer', step: 'skilled/review' });
-      aCard('gated-by-card', '---\nworkflow: skilled\nfactory: acme\ngate: review\n---\nBuild it.\n');
-      aCard('gated-by-flag', '---\nworkflow: skilled\nfactory: acme\n---\nBuild it.\n');
+      aCard('gated-by-card', '---\nkind: workflow\nworkflow: skilled\nfactory: acme\ngate: review\n---\nBuild it.\n');
+      aCard('gated-by-flag', '---\nkind: workflow\nworkflow: skilled\nfactory: acme\n---\nBuild it.\n');
       const byCard = runRecord(ROOT, startedId(await startTypedFrom(ROOT, ['start', 'gated-by-card', '--no-worktree'])));
       const byFlag = runRecord(
         ROOT,
@@ -905,7 +905,7 @@ describe('an inbox card started in its factory, or refused with the card kept', 
     '`nemia start <name>` of a card starts it as its path does; a name no card has is a brief, a file of that name over it',
     async () => {
       const before = await runPlaced(startRun({ brief: 'read first', repo, workflowDir: build, isolate: false, factory: 'pipao' }));
-      const card = aCard('by-its-name', `---\nworkflow: build\nfactory: pipao\nfrom: ${before.id}\n---\nBuild it by name.\n`);
+      const card = aCard('by-its-name', `---\nkind: workflow\nworkflow: build\nfactory: pipao\nfrom: ${before.id}\n---\nBuild it by name.\n`);
       const elsewhere = fs.mkdtempSync(path.join(ROOT, 'typed-'));
       const run = runRecord(ROOT, startedId(await startTypedFrom(elsewhere, ['start', 'by-its-name', '--no-worktree'])));
       assert.deepEqual(
@@ -928,7 +928,7 @@ describe('an inbox card started in its factory, or refused with the card kept', 
     async () => {
       const [first, second] = [teamIn(aRepo()), teamIn(aRepo())];
       filed('duo', first, second);
-      const card = aCard('in-duo', '---\nfactory: duo\n---\nBuild it.\n');
+      const card = aCard('in-duo', '---\nkind: step\nfactory: duo\n---\nBuild it.\n');
       await startRefused(
         () => runPlaced(startFromInbox({ name: 'in-duo', workflow: 'build', callerRepo: first, isolate: false })),
         'Invalid',
@@ -943,7 +943,7 @@ describe('an inbox card started in its factory, or refused with the card kept', 
     },
   );
   s.test("REFUSED: a card's factory: the store does not have, and one not offering its workflow, the cards kept", async () => {
-    const nosuch = aCard('nosuch', '---\nfactory: nosuch\n---\nBuild it.\n');
+    const nosuch = aCard('nosuch', '---\nkind: step\nfactory: nosuch\n---\nBuild it.\n');
     await startRefused(
       () => runPlaced(startFromInbox({ name: 'nosuch', workflow: 'build', callerRepo: repo, isolate: false })),
       'Missing',
@@ -952,7 +952,7 @@ describe('an inbox card started in its factory, or refused with the card kept', 
     );
     addFactoryAt(ROOT, { name: 'devs', volumes: [repo].map((r) => `${r}:rw`) });
     attachWorkflowAt(ROOT, { factory: 'devs', workflow: 'dev' });
-    const unattached = aCard('unattached', '---\nfactory: devs\n---\nBuild it.\n');
+    const unattached = aCard('unattached', '---\nkind: step\nfactory: devs\n---\nBuild it.\n');
     await startRefused(
       () => runPlaced(startFromInbox({ name: 'unattached', workflow: 'build', callerRepo: repo, isolate: false })),
       'Invalid',
@@ -976,7 +976,7 @@ describe('an inbox card started in its factory, or refused with the card kept', 
     'REFUSED: a card that says factory: default, or started with --factory default, even with WF_DEFAULT_FACTORY_STARTS=1',
     async () => {
       const other = aRepo();
-      const card = aCard('by-name', '---\nfactory: default\n---\nBuild it.\n');
+      const card = aCard('by-name', '---\nkind: step\nfactory: default\n---\nBuild it.\n');
       await startRefused(
         () => runPlaced(startFromInbox({ name: 'by-name', workflow: 'build', callerRepo: other, isolate: false })),
         'Invalid',
@@ -1010,7 +1010,7 @@ describe('an inbox card started in its factory, or refused with the card kept', 
     'REFUSED as shipped: a card naming no factory, though one alone holds where it is typed; --factory or its factory: starts it',
     async (sub) => {
       asShipped(sub);
-      const card = aCard('loose', `---\nrepo: ${repo}\n---\nBuild it.\n`);
+      const card = aCard('loose', `---\nkind: step\nrepo: ${repo}\n---\nBuild it.\n`);
       await startRefused(
         () => startTypedFrom(repo, ['start', card, '--workflows', 'build', '--no-worktree']),
         'Invalid',
@@ -1025,7 +1025,7 @@ describe('an inbox card started in its factory, or refused with the card kept', 
         startedId(await startTypedFrom(repo, ['start', card, '--workflows', 'build', '--factory', 'pipao', '--no-worktree'])),
       );
       assert.equal(flagged.factory, 'pipao');
-      const own = aCard('own', '---\nfactory: pipao\n---\nBuild it.\n');
+      const own = aCard('own', '---\nkind: step\nfactory: pipao\n---\nBuild it.\n');
       assert.equal(
         runRecord(ROOT, startedId(await startTypedFrom(ROOT, ['start', own, '--workflows', 'build', '--no-worktree']))).factory,
         'pipao',
@@ -1052,7 +1052,7 @@ describe("a card and a brief work on the repository the factory's wiring names, 
     return repo;
   };
   s.test('REFUSED: a card of a factory of two repositories that names none for its workflow, naming the attach', async () => {
-    const card = aCard('pick', '---\nworkflow: dev\nfactory: f\n---\nPick a repository.\n');
+    const card = aCard('pick', '---\nkind: workflow\nworkflow: dev\nfactory: f\n---\nPick a repository.\n');
     await startRefused(
       () => startTypedFrom(ROOT, ['start', 'pick']),
       'Invalid',
@@ -1066,7 +1066,7 @@ describe("a card and a brief work on the repository the factory's wiring names, 
     await typedFrom(ROOT, ['factory', 'attach', 'f', 'dev', '--repo', path.basename(b)]);
     const run = runRecord(ROOT, startedId(await startTypedFrom(ROOT, ['start', 'pick'])));
     assert.deepEqual([run.factory, run.repo, run.workflowDir], ['f', b, path.join(b, 'workflows', 'dev')]);
-    aCard('old', `---\nworkflow: dev\nrepo: ${a}\nfactory: f\n---\nAn old card.\n`);
+    aCard('old', `---\nkind: workflow\nworkflow: dev\nrepo: ${a}\nfactory: f\n---\nAn old card.\n`);
     const out = await startTypedFrom(ROOT, ['start', 'old']);
     assert.equal(runRecord(ROOT, startedId(out)).repo, b);
     assert.equal(out.ignoredRepo, a, "the card's retired repo: is said not read");
@@ -1081,14 +1081,14 @@ describe("a card and a brief work on the repository the factory's wiring names, 
     );
   });
   s.test('REFUSED: `nemia start <card> --repo`, naming the attach, nothing started', async () => {
-    aCard('with-repo', '---\nworkflow: dev\nfactory: f\n---\nStarted with a repo.\n');
+    aCard('with-repo', '---\nkind: workflow\nworkflow: dev\nfactory: f\n---\nStarted with a repo.\n');
     await startRefused(() => startTypedFrom(ROOT, ['start', 'with-repo', '--repo', a]), 'Invalid', 'nemia edit factories/');
   });
   s.test('a factory of one repository: a card naming none starts on it, with no --repo on the attach', async () => {
     const c = withTeam(aRepo());
     addFactoryAt(ROOT, { name: 'g', volumes: [c].map((r) => `${r}:rw`) });
     attachWorkflowAt(ROOT, { factory: 'g', workflow: 'dev' });
-    aCard('in-g', '---\nworkflow: dev\nfactory: g\n---\nOne repository.\n');
+    aCard('in-g', '---\nkind: workflow\nworkflow: dev\nfactory: g\n---\nOne repository.\n');
     const run = runRecord(ROOT, startedId(await startTypedFrom(ROOT, ['start', 'in-g'])));
     assert.deepEqual([run.factory, run.repo], ['g', c]);
   });
@@ -1099,7 +1099,7 @@ describe("a card and a brief work on the repository the factory's wiring names, 
     const yours = path.join(ROOT, 'workflows');
     fs.cpSync(path.dirname(dev), yours, { recursive: true });
     try {
-      aCard('in-h', '---\nworkflow: dev\nfactory: h\n---\nFrom yours.\n');
+      aCard('in-h', '---\nkind: workflow\nworkflow: dev\nfactory: h\n---\nFrom yours.\n');
       const run = runRecord(ROOT, startedId(await startTypedFrom(ROOT, ['start', 'in-h'])));
       assert.deepEqual([run.repo, run.workflowDir], [d, path.join(yours, 'dev')]);
     } finally {

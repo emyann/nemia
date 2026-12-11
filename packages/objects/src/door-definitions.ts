@@ -4,12 +4,13 @@ export { SkillUse, SkillUseList, SkillUseNamedBy, SkillUseSpec, SkillUseStatus }
 export { CardSkill, Origin, SkillCost, WriteMeta } from './definition.ts';
 export {
   SchemaFile,
-  STEP_KEYS,
-  type StepKey,
-  STEP_KEY_FORMS,
-  type StepKeyForm,
-  STEP_KEY_FORM,
-  StepKeys,
+  NODE_KEYS,
+  type NodeKey,
+  NODE_KEY_FORMS,
+  type NodeKeyForm,
+  NODE_KEY_FORM,
+  NODE_KIND_KEYS,
+  NodeKeys,
   StepLayers,
   Workflow,
   WorkflowCreate,
@@ -21,7 +22,7 @@ export {
   NeedAsk,
   NeedFix,
   WorkflowStatus,
-  WorkflowStep,
+  WorkflowNode,
   WorkflowStepStatus,
   WorkflowWrite,
 } from './workflow.ts';

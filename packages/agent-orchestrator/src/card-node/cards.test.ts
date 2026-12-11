@@ -11,7 +11,7 @@ import { closeoutRefusals, expandShapes } from '../question/question.ts';
 import { parseWorkflow } from '../workflow.ts';
 import { CARDS_SCHEMA, cardFields, cardsOf } from './cards.ts';
 
-const design = parseWorkflow('design', '---\nplace: git\noutput: design.schema.json\n---\nCut it.\n', () =>
+const design = parseWorkflow('design', '---\nkind: step\nplace: git\noutput: design.schema.json\n---\nCut it.\n', () =>
   JSON.stringify({
     type: 'object',
     properties: { cards: { 'x-shape': 'cards', description: 'd' } },
@@ -20,7 +20,7 @@ const design = parseWorkflow('design', '---\nplace: git\noutput: design.schema.j
   }),
 );
 
-const node = (verb: string) => parseWorkflow('act', `---\nplace: git\nafter: design\ncard: ${verb}\nforEach: design.cards\n---\nact\n`);
+const node = (verb: string) => parseWorkflow('act', `---\nkind: card\nplace: git\nafter: design\ncard: ${verb}\nforEach: design.cards\n---\nact\n`);
 
 const card = (name: string, over: object = {}) => ({ name, resourceVersion: null, body: 'Do it.', labels: [] as string[], ...over });
 

@@ -103,7 +103,7 @@ test("a template's tree whose agent names a builtin skill: a row only named in t
   const home = scratch('wf-library-template-');
   const tree = scratch('wf-library-tree-');
   fs.mkdirSync(path.join(tree, 'workflows', 'agents'), { recursive: true });
-  fs.writeFileSync(path.join(tree, 'workflows', 'agents', 'helper.md'), '---\nskills: grilling, own-skill\n---\nHelp.\n');
+  fs.writeFileSync(path.join(tree, 'workflows', 'agents', 'helper.md'), '---\nkind: step\nskills: grilling, own-skill\n---\nHelp.\n');
   fs.mkdirSync(path.join(tree, 'workflows', 'skills', 'own-skill'), { recursive: true });
   fs.writeFileSync(path.join(tree, 'workflows', 'skills', 'own-skill', 'SKILL.md'), '---\nname: own-skill\ndescription: Its own.\n---\n');
   addTemplateBuiltins(home, 'acme', tree);
@@ -117,7 +117,7 @@ test("an unrecorded factory's adds are agents only: a skill a step names is a ro
   fs.mkdirSync(skill, { recursive: true });
   fs.writeFileSync(path.join(skill, 'SKILL.md'), '---\nname: tidy\ndescription: Tidies notes.\n---\nTidy.\n');
   fs.mkdirSync(path.join(home, 'workflows', 'notes'), { recursive: true });
-  fs.writeFileSync(path.join(home, 'workflows', 'notes', 'write.md'), '---\nplace: git\nskills: tidy\n---\nWrite the notes.\n');
+  fs.writeFileSync(path.join(home, 'workflows', 'notes', 'write.md'), '---\nkind: step\nplace: git\nskills: tidy\n---\nWrite the notes.\n');
   assert.equal(
     factoriesNow(home, factoryAdds(home, 'default')).adds.some((a) => a.name === 'tidy'),
     false,

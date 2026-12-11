@@ -15,7 +15,7 @@ test('the steps under a digest are read once, handed back as the same array, and
   const home = scratch('wf-steps-store-');
   const dir = frozenDir(home, HEX);
   fs.mkdirSync(dir, { recursive: true });
-  const [file] = stepsFilesOf([{ name: 'plan', after: [], body: 'Plan it.' }]);
+  const [file] = stepsFilesOf([{ name: 'plan', kind: 'step' as const, after: [], body: 'Plan it.' }]);
   fs.writeFileSync(path.join(dir, STEPS_FILE), file?.bytes ?? '');
   const first = frozenStepsAt(home, HEX);
   assert.equal(first.length, 1);
@@ -27,7 +27,7 @@ test('a steps file whose keys hold the wrong types is refused, as a record that 
   const home = scratch('wf-steps-store-');
   const dir = frozenDir(home, HEX);
   fs.mkdirSync(dir, { recursive: true });
-  const [file] = stepsFilesOf([{ name: 'plan', after: 'implement', body: 'Plan it.' }]);
+  const [file] = stepsFilesOf([{ name: 'plan', kind: 'step' as const, after: 'implement', body: 'Plan it.' }]);
   fs.writeFileSync(path.join(dir, STEPS_FILE), file?.bytes ?? '');
   assert.throws(() => frozenStepsAt(home, HEX));
 });

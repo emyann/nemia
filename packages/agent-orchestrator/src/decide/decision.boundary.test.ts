@@ -115,8 +115,8 @@ const blocked = { outcome: 'blocked', summary: 'Half of it is done.', needs: 'Wh
 
 /** Implement, then a review of it in the same workspace and on the same branch: review's branch is the run's result. */
 const workflow = [
-  { name: 'implement', after: [], body: 'Implement it.', harness: 'codex' },
-  { name: 'review', after: ['implement'], body: 'Review it.', harness: 'codex' },
+  { name: 'implement', kind: 'step' as const, after: [], body: 'Implement it.', harness: 'codex' },
+  { name: 'review', kind: 'step' as const, after: ['implement'], body: 'Review it.', harness: 'codex' },
 ];
 
 const RADIUS = {
@@ -466,9 +466,10 @@ describe("a run in flight is `running` and runs not one `git`: still running, an
 describe('the commands a decision offers are bare `nemia` lines, by the state the run is in', () => {
   test('a loop out of rounds offers both answers as commands, each the bare `nemia` line and not the sentence that carries it', async () => {
     const looping = [
-      { name: 'implement', after: [], body: 'Implement it.', harness: 'codex' },
+      { name: 'implement', kind: 'step' as const, after: [], body: 'Implement it.', harness: 'codex' },
       {
         name: 'review',
+        kind: 'step' as const,
         after: ['implement'],
         body: 'Review it.',
         harness: 'codex',
@@ -706,8 +707,8 @@ test('a run whose terminal steps both wait is decided on: each result branch rea
      * is `nemia decide`'s own, its result branches both roots'.
      */
     stepsFiles: keepSteps(root, [
-      { name: 'implement', after: [], body: 'Implement it.' },
-      { name: 'tokens', after: [], body: 'Pick the colour tokens.' },
+      { name: 'implement', kind: 'step' as const, after: [], body: 'Implement it.' },
+      { name: 'tokens', kind: 'step' as const, after: [], body: 'Pick the colour tokens.' },
     ]),
     steps: {
       implement: { taskId: 't-d6-implement', branch: 'wf/r-d6/implement' },

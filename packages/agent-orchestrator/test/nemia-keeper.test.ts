@@ -605,7 +605,7 @@ describe("Kept, she is told what changed: the person's custom words once, never 
       await keptAnew();
       const filed = fs.readFileSync(promptFile(ROOT), 'utf8');
       const told = b.said.length;
-      writeCustom('---\ntools: Bash\n---\nUse Bash.\n');
+      writeCustom('---\nkind: step\ntools: Bash\n---\nUse Bash.\n');
       await assert.rejects(beat(), (err: Error) => {
         names(err.message, 'nemia agents custom nemia --clear');
         return true;

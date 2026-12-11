@@ -186,7 +186,7 @@ const aRepo = () => {
 const oneStep = (() => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
+  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\n---\nimplement it\n');
   return dir;
 })();
 
@@ -195,7 +195,7 @@ const folderOf = (steps: Record<string, string>) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   for (const [name, front] of Object.entries(steps)) {
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, `${name}.md`), `---\nplace: git\n${front}\n---\n${name} it\n`);
+    fs.writeFileSync(path.join(dir, `${name}.md`), `---\nkind: step\nplace: git\n${front}\n---\n${name} it\n`);
   }
   return dir;
 };
@@ -252,7 +252,7 @@ const aRepoWith = (...workflows: string[]) => {
   for (const name of workflows) {
     fs.mkdirSync(path.join(repo, 'workflows', name), { recursive: true });
     fs.writeFileSync(path.join(repo, 'workflows', name, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(repo, 'workflows', name, 'implement.md'), `---\nplace: git\n---\nimplement it, on ${name}\n`);
+    fs.writeFileSync(path.join(repo, 'workflows', name, 'implement.md'), `---\nkind: step\nplace: git\n---\nimplement it, on ${name}\n`);
   }
   return repo;
 };
@@ -263,7 +263,7 @@ const aCard = (name: string, keys: Record<string, string>, body: string) => {
   const file = path.join(INBOX, `${name}.md`);
   fs.writeFileSync(
     file,
-    `---\n${Object.entries(keys)
+    `---\nkind: step\n${Object.entries(keys)
       .map(([k, v]) => `${k}: ${v}`)
       .join('\n')}\n---\n${body}\n`,
   );
@@ -587,10 +587,10 @@ describe('a run keeps its momentum: its first steps are filed with none, and eve
     async () => {
       const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
       fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-      fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\ncheck: npm test\n---\nimplement it\n');
+      fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\ncheck: npm test\n---\nimplement it\n');
       fs.writeFileSync(
         path.join(dir, 'review.md'),
-        '---\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\n---\nreview it\n',
+        '---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\n---\nreview it\n',
       );
       fs.writeFileSync(path.join(dir, 'review.schema.json'), JSON.stringify(LOOPING, null, 2));
       const run = await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir, isolate: false }));
@@ -767,7 +767,7 @@ describe('a card becomes a run: filed with its factory and its gate, queued, it 
     solo = aSoloFactory(['dev', 'one']);
     fs.mkdirSync(path.join(solo, 'workflows', 'one'));
     fs.writeFileSync(path.join(solo, 'workflows', 'one', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(solo, 'workflows', 'one', 'implement.md'), '---\nplace: git\nagent: implementer\n---\nimplement it\n');
+    fs.writeFileSync(path.join(solo, 'workflows', 'one', 'implement.md'), '---\nkind: step\nplace: git\nagent: implementer\n---\nimplement it\n');
     return t.end;
   });
   const s = story(test);
@@ -775,10 +775,10 @@ describe('a card becomes a run: filed with its factory and its gate, queued, it 
   let file = '';
   s.test('`nemia inbox add <file> --factory` files a card whose gate is in its file, and `nemia get cards` lists both', async () => {
     const idea = path.join(fs.mkdtempSync(path.join(ROOT, 'given-')), 'idea.md');
-    fs.writeFileSync(idea, '---\nworkflow: dev\ngate: review\n---\nCache the views between passes\n');
+    fs.writeFileSync(idea, '---\nkind: workflow\nworkflow: dev\ngate: review\n---\nCache the views between passes\n');
     ({ name } = (await added({ idea: fs.readFileSync(idea, 'utf8'), factory: 'solo' })).card);
     file = path.join(INBOX, `${name}.md`);
-    assert.equal(cardAt(file), '---\nworkflow: dev\ngate: review\nfactory: solo\n---\nCache the views between passes\n');
+    assert.equal(cardAt(file), '---\nkind: workflow\nworkflow: dev\ngate: review\nfactory: solo\n---\nCache the views between passes\n');
     const [listed] = (await listedLines()).filter((l) => l.startsWith(name));
     assert.ok(listed.includes('gate: review') && listed.includes('factory: solo'), listed);
   });
@@ -875,7 +875,7 @@ describe('a card becomes a run: filed with its factory and its gate, queued, it 
       await queuedBy(bare.card.name, '--workflow', 'dev');
       assert.match(cardAt(bare.file), /^---\nworkflow: dev\nqueued: \S+\nfactory: solo\n---\nNo workflow yet\n$/, '--workflow writes both');
       assert.equal((await queuedBy(bare.card.name, '--off')).was, 'taken back');
-      assert.equal(cardAt(bare.file), `---\nworkflow: dev\nfactory: solo\n---\nNo workflow yet\n`);
+      assert.equal(cardAt(bare.file), `---\nkind: workflow\nworkflow: dev\nfactory: solo\n---\nNo workflow yet\n`);
       const runs = listRuns(ROOT).length;
       assert.deepEqual([(await runWith(b.e, tickRun())).queue, listRuns(ROOT).length], [undefined, runs], 'taken back: not started');
       await queuedBy(bare.card.name);
@@ -985,7 +985,7 @@ describe("the queue's failures: a card whose start is refused — its workflow g
 
       fs.mkdirSync(path.join(repo, 'workflows', 'nope'));
       fs.writeFileSync(path.join(repo, 'workflows', 'nope', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-      fs.writeFileSync(path.join(repo, 'workflows', 'nope', 'implement.md'), '---\nplace: git\n---\nimplement it\n');
+      fs.writeFileSync(path.join(repo, 'workflows', 'nope', 'implement.md'), '---\nkind: step\nplace: git\n---\nimplement it\n');
       await queuedBy('gone-a1b2', '--off');
       await queuedBy('gone-a1b2');
       const retried = await runWith(b.e, tickRun({ repo }));
@@ -1112,7 +1112,7 @@ describe("the queue's failures: a card whose start is refused — its workflow g
       assert.match(line, /^loose-card .* — not started at \S+: nemia get card loose-card: this card names no factory, /);
       assert.doesNotMatch(line, /run nemia up in the repository/);
 
-      plantCard(ROOT, 'loose-card', cardAt(file).replace('---\nworkflow: dev', '---\nworkflow: dev\nfactory: solo'));
+      plantCard(ROOT, 'loose-card', cardAt(file).replace('---\nkind: workflow\nworkflow: dev', '---\nkind: workflow\nworkflow: dev\nfactory: solo'));
       const pass = await runWith(b.e, tickRun({ repo: aRepoWith('dev') }));
       const [run] = fromCard('loose-card');
       assert.deepEqual([pass.queue, run?.factory, run?.repo], [{ card: 'loose-card', run: run?.id }, 'solo', solo]);

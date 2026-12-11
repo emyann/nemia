@@ -8,7 +8,7 @@ import { Result, Schema } from 'effect';
 import { attemptVerdict } from '../check/index.ts';
 import { summaryLine, type Closeout } from '../closeout/index.ts';
 import { stepTaskId, tryOf, type Run } from '../record/record.ts';
-import type { StepSpec } from '../step/step.ts';
+import { routeWords, type StepSpec } from '../step/step.ts';
 import { scriptRoute, type ScriptAnswer } from '../route/index.ts';
 import { commandCloseout, isCommandNode } from '../command-node/index.ts';
 
@@ -52,7 +52,7 @@ export const attemptIn = (views: ReadonlyMap<string, { state: { attempts: readon
  * A condition whose eval is a script.
  * @param step The step read, or undefined where there is none.
  */
-export const isScript = (step: StepSpec | undefined): step is StepSpec & { routes: string[] } =>
+export const isScript = (step: StepSpec | undefined): step is StepSpec & { routes: Record<string, string[]> } =>
   step?.routes !== undefined && step.route?.kind === 'script';
 
 const AnswerSchema = Schema.Struct({
@@ -88,7 +88,7 @@ export function scriptRead(step: StepSpec, run: Run, attemptOf: AttemptOf) {
   const taskId = run.steps[step.name]?.taskId;
   if (!isScript(step) || !taskId || taskId !== stepTaskId(run, step.name, tryOf(run, step.name))) return undefined;
   const attempt = attemptOf(taskId);
-  return scriptRoute(attemptVerdict(attempt), scriptAnswerOf(attempt?.terminationMessage), step.routes);
+  return scriptRoute(attemptVerdict(attempt), scriptAnswerOf(attempt?.terminationMessage), routeWords(step));
 }
 
 /**

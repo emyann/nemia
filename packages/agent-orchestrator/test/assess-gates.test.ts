@@ -312,7 +312,7 @@ describe('slotNeed at a gate', () => {
 });
 
 /** `implement → review → ship`: the last step is gated. */
-const SHIP: StepSpec = { name: 'ship', after: ['review'], gate: true, body: 'Ship it.' };
+const SHIP: StepSpec = { name: 'ship', kind: 'step' as const, after: ['review'], gate: true, body: 'Ship it.' };
 const ENDS: StepSpec[] = [step('implement'), step('review', ['implement']), SHIP];
 /** implement, review and ship done on the run's branch, ship at its gate. */
 const atEnd = (extra: Partial<RepositoryRun> = {}) =>

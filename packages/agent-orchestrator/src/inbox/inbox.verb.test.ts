@@ -141,8 +141,8 @@ test("`waitingOf` follows a card's work to the runs a node of its run started: e
   };
   const child: Run = { ...aRun('a-child-m5n6'), startedBy: { run: 'a-run-k2q9', node: 'handoff' }, createdAt: at };
   const files = [
-    { file: 'b-9r8s.md', text: '---\nworkflow: dev\nafter: a-1x2y\n---\nSecond.\n' },
-    { file: 'a-1x2y.md', text: '---\nworkflow: dev\n---\nFirst.\n' },
+    { file: 'b-9r8s.md', text: '---\nkind: workflow\nworkflow: dev\nafter: a-1x2y\n---\nSecond.\n' },
+    { file: 'a-1x2y.md', text: '---\nkind: workflow\nworkflow: dev\n---\nFirst.\n' },
   ];
   const lookWith = (childReleased: boolean) => {
     const asked: string[] = [];
@@ -175,9 +175,9 @@ test('`waitingOf` follows a card to the card a node of its run filed (`sent`) an
   const onward: Run = { ...aRun('a2-run-m5n6'), from: { inbox: 'a2-3z4w' } };
   const resent: Run = { ...aRun('x-run-p7q8'), from: { inbox: 'x-5v6u' } };
   const files = [
-    { file: 'b-9r8s.md', text: '---\nworkflow: dev\nafter: a-1x2y, x-5v6u, gone-1a2b\n---\nSecond.\n' },
-    { file: 'a-1x2y.md', text: '---\nworkflow: dev\n---\nFirst.\n' },
-    { file: 'x-run-p7q8-resent.md', text: '---\nworkflow: dev\n---\nSent on.\n' },
+    { file: 'b-9r8s.md', text: '---\nkind: workflow\nworkflow: dev\nafter: a-1x2y, x-5v6u, gone-1a2b\n---\nSecond.\n' },
+    { file: 'a-1x2y.md', text: '---\nkind: workflow\nworkflow: dev\n---\nFirst.\n' },
+    { file: 'x-run-p7q8-resent.md', text: '---\nkind: workflow\nworkflow: dev\n---\nSent on.\n' },
   ];
   const asked: string[] = [];
   const released = (id: string) => Effect.sync(() => (asked.push(id), id === 'a2-run-m5n6' || id === 'a-run-k2q9'));
@@ -211,9 +211,9 @@ test('`waitingOf` takes a card its run sent back as no work: it is a root only w
   const again: Run = { ...aRun('a-run-m5n6'), from: { inbox: 'a-1x2y' }, createdAt: '2026-11-01T11:00:00.000Z' };
   const gate: Run = { ...aRun('z-run-p7q8'), from: { inbox: 'z-3k4m' } };
   const files = [
-    { file: 'b-9r8s.md', text: '---\nworkflow: dev\nafter: a-1x2y\n---\nSecond.\n' },
-    { file: 'a-1x2y.md', text: '---\nworkflow: dev\nafter: z-3k4m\n---\nFirst.\n' },
-    { file: 'z-3k4m.md', text: '---\nworkflow: dev\n---\nGate.\n' },
+    { file: 'b-9r8s.md', text: '---\nkind: workflow\nworkflow: dev\nafter: a-1x2y\n---\nSecond.\n' },
+    { file: 'a-1x2y.md', text: '---\nkind: workflow\nworkflow: dev\nafter: z-3k4m\n---\nFirst.\n' },
+    { file: 'z-3k4m.md', text: '---\nkind: workflow\nworkflow: dev\n---\nGate.\n' },
   ];
   const asked: string[] = [];
   const released = (id: string) => Effect.sync(() => (asked.push(id), false));

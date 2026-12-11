@@ -145,8 +145,8 @@ const folder = (implementKeys = '') => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), `---\nplace: git\n${implementKeys ? `${implementKeys}\n` : ''}---\nimplement it\n`);
-  fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
+  fs.writeFileSync(path.join(dir, 'implement.md'), `---\nkind: step\nplace: git\n${implementKeys ? `${implementKeys}\n` : ''}---\nimplement it\n`);
+  fs.writeFileSync(path.join(dir, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nreview it\n');
   return dir;
 };
 /** A workflow of one step, `implement`, with the frontmatter lines it is given: its branch is the run's result. */
@@ -155,7 +155,7 @@ const oneStep = (lines = '') => {
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(
     path.join(dir, 'implement.md'),
-    `---\n${/^place:/m.test(lines) ? '' : 'place: git\n'}${lines ? `${lines}\n` : ''}---\nimplement it\n`,
+    `---\nkind: step\n${/^place:/m.test(lines) ? '' : 'place: git\n'}${lines ? `${lines}\n` : ''}---\nimplement it\n`,
   );
   return dir;
 };
@@ -420,7 +420,7 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
     async () => {
       const legacyDir = fs.mkdtempSync(path.join(ROOT, 'legacy-'));
       fs.writeFileSync(path.join(legacyDir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-      fs.writeFileSync(path.join(legacyDir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
+      fs.writeFileSync(path.join(legacyDir, 'implement.md'), '---\nkind: step\nplace: git\n---\nimplement it\n');
       const legacy: Run = {
         id: 'legacy-run-9z9z',
         repo: '/repo',

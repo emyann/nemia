@@ -567,7 +567,7 @@ describe('a workflow whose step writes checkFailurePolicy as a block map: a conf
     const implement = (await proposalIn(name, proposed)).spec.objects[0].spec.steps.find(
       (step: { name: string }) => step.name === 'implement',
     );
-    assert.equal(typeof implement.keys.checkFailurePolicy, 'string', "StepKeys' text, as readKeys keeps it");
+    assert.equal(typeof implement.keys.checkFailurePolicy, 'string', "NodeKeys' text, as readKeys keeps it");
     assert.deepEqual(JSON.parse(implement.keys.checkFailurePolicy), {
       rules: [{ action: 'FailStep', onExitCodes: { operator: 'In', values: ['78'] } }],
     });
@@ -620,7 +620,7 @@ describe("an upgrade onto a version whose step writes named checks: the tree's o
     const implement = (await proposalIn(name, proposed)).spec.objects[0].spec.steps.find(
       (step: { name: string }) => step.name === 'implement',
     );
-    assert.equal(typeof implement.keys.checks, 'string', "StepKeys' text, as readKeys keeps it");
+    assert.equal(typeof implement.keys.checks, 'string', "NodeKeys' text, as readKeys keeps it");
     assert.equal('check' in implement.keys, false, "the tree's `check:` gone, as the template's side has it");
   });
   s.test("approved, the upgrade applies, and the applied implement runs the template's checks", async () => {

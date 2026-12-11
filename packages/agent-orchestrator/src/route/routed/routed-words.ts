@@ -7,10 +7,10 @@ import type { Verdict } from '../../check/index.ts';
 import type { Closeout } from '../../closeout/index.ts';
 import { tryOf, type CloseoutAsked, type Run, type StepStatus, type TaskPhase } from '../../record/record.ts';
 import { satisfiesAfter, stepMeaningOf } from '../../step-meaning/step-meaning.ts';
-import type { RouteEval, StepSpec } from '../../step/step.ts';
+import { routeWords, type RouteEval, type StepSpec } from '../../step/step.ts';
 import { hasGate, standing, type SpendOf } from '../../status/status.ts';
 import { approvalOf } from '../../wait-point/wait-point.ts';
-import { conditionOf, isSendNode, nodeFate, tableRoute } from '../route.ts';
+import { conditionOf, nodeFate, routesTo, tableRoute } from '../route.ts';
 
 /**
  * Whether a condition's route is settled for the run: a node after it has been filed, or sent its card. Until then a table's copy on the
@@ -54,7 +54,7 @@ export function answeredRoute(
   wordOf: (step: string) => StepStatus,
   steps: readonly StepSpec[],
 ) {
-  const routes = condition.routes ?? [];
+  const routes = routeWords(condition);
   const kept = run.steps[condition.name]?.route;
   const keeps = kept !== undefined && kept.try === tryOf(run, condition.name) && routes.includes(kept.route);
   const by = condition.route;
@@ -117,7 +117,7 @@ function routedWord(
   wordOf: (step: string) => StepStatus,
 ) {
   const record = run.steps[step.name];
-  if (record?.sent) return isSendNode(step) ? 'sent' : undefined;
+  if (record?.sent) return step.kind === 'workflow' || step.kind === 'card' ? 'sent' : undefined;
   if (record?.taskId) return filedWord(step, run, closeoutOf, wordOf);
   if (offRoute(step, steps, run, closeoutOf, wordOf)) return 'skipped';
   if (step.route?.kind !== 'table' || stepMeaningOf(wordOf(step.name)).atWork !== 'unfiled') return undefined;
@@ -134,7 +134,7 @@ function routedWord(
  */
 export const personRouted = (step: StepSpec, run: Run) => {
   const kept = run.steps[step.name]?.route;
-  return kept?.by === 'person' && kept.try === tryOf(run, step.name) && (step.routes ?? []).includes(kept.route);
+  return kept?.by === 'person' && kept.try === tryOf(run, step.name) && routeWords(step).includes(kept.route);
 };
 
 /**
@@ -176,7 +176,7 @@ export function runWords(
   return routedWords(steps, run, new Map(stood), closeoutOf);
 }
 
-/** Whether a node never filed is off the route taken: off its condition's `when:`, after a route its condition ends on, or after skips. */
+/** Whether a node never filed is off the route taken: off the routes of its condition that start it, or after skips. */
 function offRoute(
   step: StepSpec,
   steps: readonly StepSpec[],
@@ -187,11 +187,5 @@ function offRoute(
   const parents = step.after.map(wordOf);
   const condition = conditionOf(step, steps);
   const answered = condition ? answeredRoute(condition, run, closeoutOf, wordOf, steps) : undefined;
-  if (nodeFate(step.when, answered?.kind === 'route' ? answered.route : undefined, parents) === 'skipped') return true;
-  return step.after.some((name) => {
-    const parent = steps.find((s) => s.name === name);
-    if (parent?.ends === undefined) return false;
-    const said = answeredRoute(parent, run, closeoutOf, wordOf, steps);
-    return said?.kind === 'route' && parent.ends.includes(said.route);
-  });
+  return nodeFate(condition ? routesTo(condition, step.name) : undefined, answered?.kind === 'route' ? answered.route : undefined, parents) === 'skipped';
 }

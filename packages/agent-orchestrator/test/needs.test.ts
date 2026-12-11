@@ -58,11 +58,11 @@ const workflow = (readme: string, head = 'place: git') => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'workflow-'));
   fs.writeFileSync(
     path.join(dir, 'WORKFLOW.md'),
-    readme.startsWith('---\n')
-      ? readme.replace('---\n', '---\ndescription: A test workflow.\n')
+    readme.startsWith('---\nkind: step\n')
+      ? readme.replace('---\nkind: step\n', '---\ndescription: A test workflow.\n')
       : `---\ndescription: A test workflow.\n---\n${readme}`,
   );
-  fs.writeFileSync(path.join(dir, 'implement.md'), `---\n${head}\n---\nimplement it\n`);
+  fs.writeFileSync(path.join(dir, 'implement.md'), `---\nkind: step\n${head}\n---\nimplement it\n`);
   return dir;
 };
 

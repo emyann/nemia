@@ -1,4 +1,5 @@
 ---
+kind: step
 after: build-web, build-backend
 place: git
 agent: implementer

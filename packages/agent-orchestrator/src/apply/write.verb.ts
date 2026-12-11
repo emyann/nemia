@@ -153,7 +153,7 @@ const workflowWritten = (place: ProposalPlace, factory: string, object: Proposed
       door.write(
         dir,
         {
-          steps: spec.steps.map(stepDraftOf),
+          steps: spec.nodes.map(stepDraftOf),
           ...(page !== undefined && { page }),
           ...(spec.files !== undefined && { files: spec.files, whole: true }),
         },

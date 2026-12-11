@@ -10,7 +10,7 @@ import { graphOf, inputGraphOf, routedDiagram, runGraph, runInputGraph, TRIAGE }
  * by.
  */
 const workflow = (files: Record<string, string>, schemas: Record<string, string> = {}) => {
-  const placed = (text: string) => `---\nplace: git\n${text.startsWith('---\n') ? text.slice(4) : `---\n${text}`}`;
+  const placed = (text: string) => `---\nkind: step\nplace: git\n${text.startsWith('---\nkind: step\n') ? text.slice(4) : `---\nkind: step\n${text}`}`;
   const steps = Object.entries(files).map(([name, text]) => parseWorkflow(name, placed(text), (file) => schemas[file]));
   validate(steps);
   return steps;
@@ -27,7 +27,7 @@ test('a two-step loop: the card leads to the target only, an `after` edge forwar
   const steps = workflow(
     {
       implement: 'Implement it.\n',
-      review: '---\nafter: implement\nloop: implement\noutput: review.json\n---\nReview it.\n',
+      review: '---\nkind: step\nafter: implement\nloop: implement\noutput: review.json\n---\nReview it.\n',
     },
     { 'review.json': again },
   );
@@ -50,7 +50,7 @@ test('a two-step loop: the card leads to the target only, an `after` edge forwar
   const capped = workflow(
     {
       implement: 'Implement it.\n',
-      review: '---\nafter: implement\nloop: implement\nrounds: 5\noutput: review.json\n---\nReview it.\n',
+      review: '---\nkind: step\nafter: implement\nloop: implement\nrounds: 5\noutput: review.json\n---\nReview it.\n',
     },
     { 'review.json': again },
   );
@@ -60,9 +60,9 @@ test('a two-step loop: the card leads to the target only, an `after` edge forwar
 test('a chain with a fan-out: one root, an edge per `after`, and a fan-in reached from each of its parents', () => {
   const steps = workflow({
     plan: 'Plan it.\n',
-    api: '---\nafter: plan\n---\nBuild the api.\n',
-    web: '---\nafter: plan\n---\nBuild the web app.\n',
-    ship: '---\nafter: api, web\n---\nShip it.\n',
+    api: '---\nkind: step\nafter: plan\n---\nBuild the api.\n',
+    web: '---\nkind: step\nafter: plan\n---\nBuild the web app.\n',
+    ship: '---\nkind: step\nafter: api, web\n---\nShip it.\n',
   });
   assert.deepEqual(graphOf(steps), {
     roots: ['plan'],
@@ -85,8 +85,8 @@ test('a workflow with no loop has no `loop` edge, and every step that waits on n
   const steps = workflow({
     implement: 'Implement it.\n',
     /** `resume:` implies `after:`: a step that continues another waits on it. */
-    respond: '---\nafter: review\nresume: implement\n---\nAnswer the review.\n',
-    review: '---\nafter: implement\n---\nReview it.\n',
+    respond: '---\nkind: step\nafter: review\nresume: implement\n---\nAnswer the review.\n',
+    review: '---\nkind: step\nafter: implement\n---\nReview it.\n',
     tokens: 'Pick the colour tokens.\n',
   });
   const graph = graphOf(steps);
@@ -104,8 +104,8 @@ test('a workflow with no loop has no `loop` edge, and every step that waits on n
 test('an edge naming a step not in the graph is not drawn, and does not make its step unreachable', () => {
   assert.deepEqual(
     graphOf([
-      { name: 'review', after: ['gone', 'gone'], loop: 'gone', rounds: 2 },
-      { name: 'self', after: ['self'] },
+      { name: 'review', kind: 'step' as const, after: ['gone', 'gone'], loop: 'gone', rounds: 2 },
+      { name: 'self', kind: 'step' as const, after: ['self'] },
     ]),
     {
       roots: ['review', 'self'],
@@ -121,7 +121,7 @@ test('an edge naming a step not in the graph is not drawn, and does not make its
 });
 
 test("a run's graph: the judged steps' edges, and a root for each step the run shows that they do not have, in the run's order", () => {
-  const steps = workflow({ implement: 'Implement it.\n', review: '---\nafter: implement\n---\nReview it.\n' });
+  const steps = workflow({ implement: 'Implement it.\n', review: '---\nkind: step\nafter: implement\n---\nReview it.\n' });
   assert.deepEqual(runGraph(steps, ['implement', 'review', 'docs']), {
     roots: ['implement', 'docs'],
     nodes: [
@@ -142,8 +142,8 @@ describe('an `input` edge per step a step reads the output of, drawn after its `
   test('a step reading a step it waits on draws one `input` edge beside its `after` edge', () => {
     assert.deepEqual(
       inputGraphOf([
-        { name: 'design', after: [] },
-        { name: 'implement', after: ['design'], input: ['design', 'design'], loop: 'design', rounds: 2 },
+        { name: 'design', kind: 'step' as const, after: [] },
+        { name: 'implement', kind: 'step' as const, after: ['design'], input: ['design', 'design'], loop: 'design', rounds: 2 },
       ]).edges,
       [
         { from: 'design', to: 'implement', kind: 'after' },
@@ -153,7 +153,7 @@ describe('an `input` edge per step a step reads the output of, drawn after its `
     );
   });
   test('an `input` naming a step not given, or the step itself, draws nothing', () => {
-    assert.deepEqual(inputGraphOf([{ name: 'review', after: [], input: ['gone', 'review'] }]), {
+    assert.deepEqual(inputGraphOf([{ name: 'review', kind: 'step' as const, after: [], input: ['gone', 'review'] }]), {
       roots: ['review'],
       nodes: [{ name: 'review', kind: 'step' }],
       edges: [],
@@ -162,8 +162,8 @@ describe('an `input` edge per step a step reads the output of, drawn after its `
   test('the page and the list draw no `input` edge', () => {
     assert.deepEqual(
       graphOf([
-        { name: 'design', after: [] },
-        { name: 'implement', after: [], input: ['design'] },
+        { name: 'design', kind: 'step' as const, after: [] },
+        { name: 'implement', kind: 'step' as const, after: [], input: ['design'] },
       ]).edges,
       [],
     );
@@ -171,8 +171,8 @@ describe('an `input` edge per step a step reads the output of, drawn after its `
   test('a workflow read from its files draws the edge its `input:` says', () => {
     const steps = workflow(
       {
-        design: '---\noutput: plan.json\n---\nDesign it.\n',
-        implement: '---\nafter: design\ninput: design\n---\nImplement it.\n',
+        design: '---\nkind: step\noutput: plan.json\n---\nDesign it.\n',
+        implement: '---\nkind: step\nafter: design\ninput: design\n---\nImplement it.\n',
       },
       { 'plan.json': again },
     );
@@ -186,7 +186,7 @@ describe('an `input` edge per step a step reads the output of, drawn after its `
 /** The tests' `triage` workflow, as `nemia start` would freeze it. */
 const triage = () => loadWorkflows(path.join(import.meta.dirname, '..', '..', 'test', 'fixtures', 'team', 'triage'));
 
-test('a condition: a route edge per route of a `when:` in place of the after edge, and every node with its kind', () => {
+test('a condition: a route edge per route that starts a node in place of the after edge, and every node with its kind', () => {
   assert.deepEqual(graphOf(triage()), {
     roots: ['plan'],
     edges: [
@@ -208,11 +208,11 @@ test('a condition: a route edge per route of a `when:` in place of the after edg
   });
 });
 
-test('a `when:` naming two routes draws two route edges; a node after a condition with no `when:` keeps its after edge', () => {
+test('a node two routes start draws two route edges; a node after a condition that no route starts keeps its after edge', () => {
   const graph = graphOf([
-    { name: 'pick', after: [], routes: ['a', 'b'] },
-    { name: 'both', after: ['pick'], when: ['a', 'b'] },
-    { name: 'every', after: ['pick'] },
+    { name: 'pick', kind: 'condition' as const, after: [], routes: { a: ['both'], b: ['both'] } },
+    { name: 'both', kind: 'step' as const, after: ['pick'] },
+    { name: 'every', kind: 'step' as const, after: ['pick'] },
   ]);
   assert.deepEqual(graph.edges, [
     { from: 'pick', to: 'both', kind: 'route', route: 'a' },
@@ -223,8 +223,8 @@ test('a `when:` naming two routes draws two route edges; a node after a conditio
 
 test('a run of an all-step workflow serves every node as a step', () => {
   const plain = [
-    { name: 'a', after: [] },
-    { name: 'b', after: ['a'] },
+    { name: 'a', kind: 'step' as const, after: [] },
+    { name: 'b', kind: 'step' as const, after: ['a'] },
   ];
   const nodes = [
     { name: 'a', kind: 'step' },
@@ -237,9 +237,9 @@ test('a run of an all-step workflow serves every node as a step', () => {
 
 test('a card node is served as a card, a forEach workflow node carries its list', () => {
   const graph = graphOf([
-    { name: 'door', after: [], routes: ['backlog', 'cut'] },
-    { name: 'backlog', after: ['door'], when: ['backlog'], card: 'patch' },
-    { name: 'cut', after: ['door'], when: ['cut'], workflow: 'build', forEach: 'design.parts' },
+    { name: 'door', kind: 'condition' as const, after: [], routes: { backlog: ['backlog'], cut: ['cut'] } },
+    { name: 'backlog', kind: 'card' as const, after: ['door'], card: 'patch' },
+    { name: 'cut', kind: 'workflow' as const, after: ['door'], workflow: 'build', forEach: 'design.parts' },
   ]);
   assert.deepEqual(graph.nodes, [
     { name: 'door', kind: 'condition' },

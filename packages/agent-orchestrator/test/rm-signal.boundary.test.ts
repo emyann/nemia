@@ -79,7 +79,7 @@ async function aCancelledRun() {
   git(repo, 'commit', '-q', '--allow-empty', '-m', 'base');
   const workflowDir = fs.mkdtempSync(path.join(DIR, 'one-'));
   fs.writeFileSync(path.join(workflowDir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(workflowDir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
+  fs.writeFileSync(path.join(workflowDir, 'implement.md'), '---\nkind: step\nplace: git\n---\nimplement it\n');
   const run = await runPlaced(startRun({ brief: 'add a flag', repo, workflowDir }));
   const wt = path.join(STORE, 'worktrees', run.id, LINE_NAME);
   git(repo, 'worktree', 'add', '-q', '-b', `wf/${run.id}/${LINE_NAME}`, wt);

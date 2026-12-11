@@ -153,8 +153,8 @@ describe('copy an agent into the library: hired and run under its new name, copi
     const build = path.join(team, 'build');
     fs.mkdirSync(build);
     fs.writeFileSync(path.join(build, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(build, 'implement.md'), '---\nplace: git\n---\nBuild what was asked.\n');
-    fs.writeFileSync(path.join(build, 'review.md'), '---\nafter: implement\nplace: git\n---\nReview it.\n');
+    fs.writeFileSync(path.join(build, 'implement.md'), '---\nkind: step\nplace: git\n---\nBuild what was asked.\n');
+    fs.writeFileSync(path.join(build, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nReview it.\n');
     const repo = scratch('wf-agents-copy-repo-');
     fs.writeFileSync(path.join(repo, 'README.md'), 'x\n');
     stage.place().world.repository(repo, {});

@@ -202,7 +202,7 @@ erDiagram
     WorkflowDir dir PK
     WorkflowName name PK
   }
-  WorkflowStep {
+  WorkflowNode {
     StepName name PK
     list after FK
     StepName loop PK "optional"
@@ -387,8 +387,8 @@ erDiagram
   Workflow ||--o{ RepositoryRun : workflowDir
   Run ||--o{ RepositoryRun : after
   Run ||--o{ RepositoryRun : context
-  WorkflowStep ||--o{ RepositoryRun : gates
-  WorkflowStep ||--o{ RepositoryRun : approvedFirst
+  WorkflowNode ||--o{ RepositoryRun : gates
+  WorkflowNode ||--o{ RepositoryRun : approvedFirst
   Factory ||--o{ RepositoryRun : factory
   RepositoryRun ||--o| Actor : cancelledBy
   RepositoryRun ||--o{ Step : steps
@@ -396,8 +396,8 @@ erDiagram
   Workflow ||--o{ FolderRun : workflowDir
   Run ||--o{ FolderRun : after
   Run ||--o{ FolderRun : context
-  WorkflowStep ||--o{ FolderRun : gates
-  WorkflowStep ||--o{ FolderRun : approvedFirst
+  WorkflowNode ||--o{ FolderRun : gates
+  WorkflowNode ||--o{ FolderRun : approvedFirst
   Factory ||--o{ FolderRun : factory
   FolderRun ||--o| Actor : cancelledBy
   FolderRun ||--o{ Step : steps
@@ -405,11 +405,11 @@ erDiagram
   Step ||--o{ Try : tries
   TaskId ||--o{ Step : handedOff
   TaskId ||--o{ Try : taskId
-  WorkflowStep ||--o{ Round : step
-  Workflow ||--o{ WorkflowStep : steps
-  WorkflowStep ||--o{ WorkflowStep : after
+  WorkflowNode ||--o{ Round : step
+  Workflow ||--o{ WorkflowNode : steps
+  WorkflowNode ||--o{ WorkflowNode : after
   Inbox ||--o{ Card : cards
-  WorkflowStep ||--o{ Card : gate
+  WorkflowNode ||--o{ Card : gate
   Factory ||--o{ Card : factory
   Run ||--o{ Card : from
   Card ||--o{ Card : after
@@ -420,13 +420,13 @@ erDiagram
   Template ||--o{ AppliedTemplate : source
   Factory ||--o{ Hire : factory
   Workflow ||--o{ Hire : workflow
-  WorkflowStep ||--o{ Hire : step
+  WorkflowNode ||--o{ Hire : step
   Agent ||--o{ Hire : agent
   Agent ||--o{ Template : hires
   Workflow ||--o{ Template : workflows
   Skill ||--o{ Agent : skills
   Workflow ||--o{ StepAgent : workflow
-  WorkflowStep ||--o{ StepAgent : step
+  WorkflowNode ||--o{ StepAgent : step
   Agent ||--o{ StepAgent : agent
   TaskId ||--o{ Subscription : task
   Subscription ||--o{ Delivery : name
@@ -435,7 +435,7 @@ erDiagram
   Delivery ||--o{ StoreLine : digest
   Delivery ||--o{ FactoryLine : digest
   Run ||--o{ RunLine : run
-  WorkflowStep ||--o{ RunLine : step
+  WorkflowNode ||--o{ RunLine : step
   Try ||--o{ RunLine : try
   RunLine ||--o| Actor : actor
   StoreLine ||--o| Actor : actor

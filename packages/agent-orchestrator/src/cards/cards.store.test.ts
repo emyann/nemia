@@ -165,7 +165,7 @@ test('a card file that names a File is imported with its `card_files` row, and t
 
 test('a card the store of before indexed no labels of is indexed from its text when a list asks, and selected after', async () => {
   const { root, door } = store();
-  done(door.cards.add(nameOf('a-1'), '---\nlabels: { team: core }\n---\nDo a-1.\n'));
+  done(door.cards.add(nameOf('a-1'), '---\nkind: step\nlabels: { team: core }\n---\nDo a-1.\n'));
   const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(root)));
   await Effect.runPromise(keyspace.within((tx) => tx.rows.run('DELETE FROM labels')));
   assert.deepEqual([...done(door.cards.selected([[{ key: 'team', op: '=', value: 'core' }]], undefined))], ['a-1']);

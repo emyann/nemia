@@ -49,7 +49,7 @@ async function oldRun(kept = false) {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(root, 'workflows', 'carried', 'helper.ts'), `export const x = ${planted};\n`);
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'build.md'), '---\nplace: git\nagent: older-' + planted + '\n---\nBuild.\n');
+  fs.writeFileSync(path.join(dir, 'build.md'), '---\nkind: step\nplace: git\nagent: older-' + planted + '\n---\nBuild.\n');
   fs.writeFileSync(path.join(root, 'workflows', 'agents', `older-${planted}.md`), `---\n---\nYou build ${planted}.\n`);
   const repo = fs.mkdtempSync(path.join(root, 'repo-'));
   stage.place().world.repository(repo, {});

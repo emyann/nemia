@@ -42,7 +42,7 @@ const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_MAX_CONCURRENT: '50', WF_VE
 const FOLDER = path.join(ROOT, 'wf-at-rest');
 fs.mkdirSync(FOLDER, { recursive: true });
 fs.writeFileSync(path.join(FOLDER, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-fs.writeFileSync(path.join(FOLDER, 'work.md'), '---\nplace: git\nharness: codex\n---\nwork it\n');
+fs.writeFileSync(path.join(FOLDER, 'work.md'), '---\nkind: step\nplace: git\nharness: codex\n---\nwork it\n');
 const REPO = path.join(ROOT, 'repo');
 fs.mkdirSync(REPO, { recursive: true });
 const stage = staged({ runWith, main: typed, engineOf, env: ENV });
@@ -97,7 +97,7 @@ const planted = async (cards = false) => {
   const finished: string[] = [];
   for (let n = 0; n < 6; n++) {
     const card = `card-${n}`;
-    if (cards) plantCard(ROOT, card, '---\nworkflow: work\n---\nA card.\n');
+    if (cards) plantCard(ROOT, card, '---\nkind: workflow\nworkflow: work\n---\nA card.\n');
     finished.push(
       (
         await stage.runPlaced(
@@ -112,7 +112,7 @@ const planted = async (cards = false) => {
       ).id,
     );
   }
-  if (cards) plantCard(ROOT, 'waits-a1b2', '---\nworkflow: work\nafter: [card-0]\n---\nA card that waits.\n');
+  if (cards) plantCard(ROOT, 'waits-a1b2', '---\nkind: workflow\nworkflow: work\nafter: [card-0]\n---\nA card that waits.\n');
   const open = (await stage.runPlaced(startRun({ brief: 'open run', repo: REPO, workflowDir: FOLDER, isolate: false }))).id;
   if (cards)
     await stage.runWith(

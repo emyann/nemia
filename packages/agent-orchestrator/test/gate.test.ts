@@ -104,7 +104,7 @@ const planned = (keys: { plan?: string; implement?: string; review?: string } = 
   const write = (name: string, after: string | null, lines = '') => {
     const front = [...(after ? [`after: ${after}`] : []), 'place: git', ...(lines ? [lines] : [])];
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${front.join('\n')}\n---\n${name} it\n`);
+    fs.writeFileSync(path.join(dir, `${name}.md`), `---\nkind: step\n${front.join('\n')}\n---\n${name} it\n`);
   };
   write('plan', null, keys.plan);
   write('implement', 'plan', keys.implement);
@@ -572,7 +572,7 @@ describe('a parent whose last step waits at its gate has not landed, though a pe
   s.test('the parent signs off at its gate, and a person merges its branch', async () => {
     const oneStep = fs.mkdtempSync(path.join(ROOT, 'one-'));
     fs.writeFileSync(path.join(oneStep, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(oneStep, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
+    fs.writeFileSync(path.join(oneStep, 'implement.md'), '---\nkind: step\nplace: git\n---\nimplement it\n');
     parent = (await runPlaced(startRun({ brief: 'the parent', repo, workflowDir: oneStep, gates: ['implement'] }))).id;
     await tick(b.e, parent);
     const wt = runRecord(ROOT, parent).steps.implement.workspace!;
@@ -713,7 +713,7 @@ describe("an inbox card's `gate:` is frozen on the run it starts", () => {
   const s = story(test);
   const card = (name: string, gate: string) => {
     fs.mkdirSync(inboxDir(ROOT), { recursive: true });
-    fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), `---\nworkflow: ${plannedIn(repo)}\ngate: ${gate}\n---\nPlan the flag.\n`);
+    fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), `---\nkind: workflow\nworkflow: ${plannedIn(repo)}\ngate: ${gate}\n---\nPlan the flag.\n`);
   };
   s.test("beside a start's --gate, a step both name once", async () => {
     card('plan-the-flag-a1b2', 'plan');
@@ -740,7 +740,7 @@ describe('`--gate` and a card’s `gate:`, REFUSED before a run is written', () 
     stage.main(['start', 'plan the flag', '--workflows', planned(), '--repo', repo, '--no-worktree', ...flags]);
   const card = (name: string, gate: string) => {
     fs.mkdirSync(inboxDir(ROOT), { recursive: true });
-    fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), `---\nworkflow: ${plannedIn(repo)}\ngate: ${gate}\n---\nPlan the flag.\n`);
+    fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), `---\nkind: workflow\nworkflow: ${plannedIn(repo)}\ngate: ${gate}\n---\nPlan the flag.\n`);
     return name;
   };
   const fromCard = (name: string, gates?: string[]) =>

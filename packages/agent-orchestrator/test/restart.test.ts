@@ -108,7 +108,7 @@ const sessionName = (id: string) => nameFor(id, 1);
 const solo = (() => {
   const dir = scratch('wf-restart-team-');
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'solo.md'), '---\nplace: git\nretries: 1\n---\ndo it\n');
+  fs.writeFileSync(path.join(dir, 'solo.md'), '---\nkind: step\nplace: git\nretries: 1\n---\ndo it\n');
   return dir;
 })();
 const runNaming = async (record: { taskId: string; tries?: Array<{ taskId: string; cause: 'retries' }> }) => {

@@ -32,7 +32,7 @@ export const GraphEdge = Schema.Union([
     from: Schema.String.annotate({ description: 'The condition that routes.' }),
     to: Schema.String.annotate({ description: 'The node that runs on the route.' }),
     kind: Schema.Literal('route').annotate({
-      description: 'route: to runs on the route of from that its when: names, in place of the after edge between them.',
+      description: 'route: to is started by the route of from that the edge names, in place of the after edge between them.',
     }),
     route: Schema.String.annotate({ description: 'The route of the condition on which to runs.' }),
   }),
@@ -46,7 +46,7 @@ export const GraphNode = Schema.Struct({
     description:
       'What the node is: a step, a condition that routes, a workflow node that starts a run of another workflow, a card node that adds, edits or removes cards, a command run with no session, or a wait node.',
   }),
-  ends: Schema.optionalKey(Strings.annotate({ description: 'The routes of a condition on which the run ends.' })),
+  ends: Schema.optionalKey(Strings.annotate({ description: 'The routes of a condition that start no node, so the run ends there.' })),
   workflow: Schema.optionalKey(Schema.String.annotate({ description: 'The workflow a workflow node starts a run of.' })),
   card: Schema.optionalKey(
     Schema.Literals(NODE_CARDS).annotate({ description: 'What a card node does: create, patch or delete; absent on any other node.' }),

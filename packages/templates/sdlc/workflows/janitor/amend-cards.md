@@ -1,4 +1,5 @@
 ---
+kind: card
 after: argus
 place: git
 forEach: argus.amend

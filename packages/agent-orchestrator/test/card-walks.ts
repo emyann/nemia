@@ -22,7 +22,7 @@ const nameOf = (name: string) => CardName.read(name) satisfies CardName;
 /** A card's text as `nemia inbox add` files one (`ideaCard`): its keys as YAML frontmatter, where it has any, then its body. */
 export const aCard = (body: string, keys: Readonly<Record<string, string>> = {}) => {
   const pairs = Object.entries(keys);
-  return pairs.length ? `---\n${pairs.map(([k, v]) => `${k}: ${v}`).join('\n')}\n---\n\n${body}\n` : `${body}\n`;
+  return pairs.length ? `---\nkind: step\n${pairs.map(([k, v]) => `${k}: ${v}`).join('\n')}\n---\n\n${body}\n` : `${body}\n`;
 };
 
 /** `name` filed on `door`, with `text`. */
@@ -152,7 +152,7 @@ export const CARD_WALKS: Readonly<Record<string, readonly Walk[]>> = {
     },
     {
       name: 'REFUSED: a text that does not read as a card is Invalid, nothing filed',
-      walk: ({ door }) => ({ made: act(door.cards.add(nameOf('an-idea'), '---\nworkflow: build\n\nNo end to it\n')), list: listed(door) }),
+      walk: ({ door }) => ({ made: act(door.cards.add(nameOf('an-idea'), '---\nkind: workflow\nworkflow: build\n\nNo end to it\n')), list: listed(door) }),
       says: { made: { refused: 'Invalid' }, list: [] },
     },
     {

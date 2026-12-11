@@ -14,7 +14,7 @@ import { workflowBody, workflowDescription, workflowFolder, workflowPageRefused 
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { stepNameRefusal, workflowPageComposed, workflowPageParts, workflowPageRefusal } from '../src/folder/folder.ts';
 import { stepSetRefusal } from '../src/workflow/index.ts';
-import { CLOSEOUT_FIELDS, outputFields, STEP_KEY_MEANINGS, STEP_KEYS, type StepKey } from '../src/workflow.ts';
+import { CLOSEOUT_FIELDS, outputFields, NODE_KEY_MEANINGS, NODE_KEYS, type NodeKey } from '../src/workflow.ts';
 import { agentsDir, parseFolder, renderStep, type StepDraft } from '../src/workflow.ts';
 import { skillsFor } from '../src/skills/read.store.ts';
 import { loadAgents } from '../src/agents/read.store.ts';
@@ -108,8 +108,8 @@ test("a README or a WORKFLOW.md in a workflow folder is not a step, and the page
   const dir = folder({
     'WORKFLOW.md': '---\ndescription: Implement what was asked, then review it.\n---\n# dev\n\nA body.\n',
     'README.md': '# dev\n\nPeople read this.\n',
-    'implement.md': '---\nplace: git\nharness: claude\n---\nImplement it.\n',
-    'review.md': '---\nafter: implement\nplace: git\n---\nReview it.\n',
+    'implement.md': '---\nkind: step\nplace: git\nharness: claude\n---\nImplement it.\n',
+    'review.md': '---\nkind: step\nafter: implement\nplace: git\n---\nReview it.\n',
   });
   assert.deepEqual(
     loadWorkflows(dir).map((s) => s.name),
@@ -120,7 +120,7 @@ test("a README or a WORKFLOW.md in a workflow folder is not a step, and the page
 
   const lower = folder({
     'workflow.md': '---\ndescription: A change a person will see.\nowner: ui\n---\n',
-    'implement.md': '---\nplace: git\n---\nImplement it.\n',
+    'implement.md': '---\nkind: step\nplace: git\n---\nImplement it.\n',
   });
   assert.deepEqual(
     loadWorkflows(lower).map((s) => s.name),
@@ -130,17 +130,17 @@ test("a README or a WORKFLOW.md in a workflow folder is not a step, and the page
   assert.equal(workflowDescription(lower), 'A change a person will see.');
   assert.equal(workflowBody(lower), null, 'a page with no body has none');
 
-  assert.equal(workflowDescription(folder({ 'implement.md': '---\nplace: git\n---\nImplement it.\n' })), null, 'no page: no description');
+  assert.equal(workflowDescription(folder({ 'implement.md': '---\nkind: step\nplace: git\n---\nImplement it.\n' })), null, 'no page: no description');
   assert.equal(
     workflowDescription(
-      folder({ 'README.md': '# dev\n\nA README is not read.\n', 'implement.md': '---\nplace: git\n---\nImplement it.\n' }),
+      folder({ 'README.md': '# dev\n\nA README is not read.\n', 'implement.md': '---\nkind: step\nplace: git\n---\nImplement it.\n' }),
     ),
     null,
     'a README says nothing of the workflow',
   );
   assert.equal(workflowDescription(path.join(scratch('wf-none-'), 'no-such-folder')), null);
 
-  const frozen = folder({ 'README.md': '# dev\n\nA run began on this folder.\n', 'implement.md': '---\nplace: git\n---\nImplement it.\n' });
+  const frozen = folder({ 'README.md': '# dev\n\nA run began on this folder.\n', 'implement.md': '---\nkind: step\nplace: git\n---\nImplement it.\n' });
   assert.deepEqual(
     loadWorkflows(frozen).map((s) => s.name),
     ['implement'],
@@ -149,7 +149,7 @@ test("a README or a WORKFLOW.md in a workflow folder is not a step, and the page
 });
 
 test('a folder with no page, no description or a description over two lines says so, naming the fix', () => {
-  const step = { 'implement.md': '---\nplace: git\n---\nImplement it.\n' };
+  const step = { 'implement.md': '---\nkind: step\nplace: git\n---\nImplement it.\n' };
   assert.match(workflowPageRefused(folder({ 'README.md': '# dev\n', ...step })) ?? '', /WORKFLOW\.md/);
   assert.match(workflowPageRefused(folder({ 'WORKFLOW.md': '# dev\n', ...step })) ?? '', /description/);
   assert.match(workflowPageRefused(folder({ 'WORKFLOW.md': '---\ndescription: "a\\nb"\n---\n', ...step })) ?? '', /one line/);
@@ -198,22 +198,22 @@ test('REFUSED: a folder with a page and no step, as a folder with no step is —
 });
 
 describe('REFUSED: a command node or a named check the run could not file as written, opening on the step', () => {
-  const IMPLEMENT = '---\nplace: git\n---\nImplement it.\n';
+  const IMPLEMENT = '---\nkind: step\nplace: git\n---\nImplement it.\n';
   const rows: [string, Record<string, string>, string][] = [
     [
       'a command node with an instruction of its own',
-      { 'file-notes.md': '---\nafter: implement\nplace: git\nagent: implementer\nrun: node notes.ts\n---\nFile them.\n' },
+      { 'file-notes.md': '---\nkind: command\nafter: implement\nplace: git\nagent: implementer\nrun: node notes.ts\n---\nFile them.\n' },
       'file-notes:',
     ],
     [
       'a command node that names no agent',
-      { 'file-notes.md': '---\nafter: implement\nplace: git\nrun: node notes.ts\n---\n' },
+      { 'file-notes.md': '---\nkind: command\nafter: implement\nplace: git\nrun: node notes.ts\n---\n' },
       'file-notes:',
     ],
     [
       'a check with a key a check does not take',
       {
-        'review.md': '---\nafter: implement\nplace: git\nchecks:\n  - { name: wait, run: npm run wait, holds: false }\n---\nReview it.\n',
+        'review.md': '---\nkind: step\nafter: implement\nplace: git\nchecks:\n  - { name: wait, run: npm run wait, holds: false }\n---\nReview it.\n',
       },
       'review:',
     ],
@@ -232,8 +232,8 @@ describe('REFUSED: a command node or a named check the run could not file as wri
   test("a step named for another step's named check loads, and no run may take it (`stepSetRefusal`), the refusal opening on it", () => {
     const steps = loadWorkflows(
       folder({
-        'implement.md': '---\nplace: git\nchecks:\n  - { name: probe, run: npm run probe }\n---\nImplement it.\n',
-        'implement-check-probe.md': '---\nafter: implement\nplace: git\n---\nProbe it.\n',
+        'implement.md': '---\nkind: step\nplace: git\nchecks:\n  - { name: probe, run: npm run probe }\n---\nImplement it.\n',
+        'implement-check-probe.md': '---\nkind: step\nafter: implement\nplace: git\n---\nProbe it.\n',
       }),
     );
     names(stepSetRefusal(steps, true) ?? '', 'implement-check-probe:');
@@ -243,8 +243,8 @@ describe('REFUSED: a command node or a named check the run could not file as wri
 test('REFUSED: a folder of workflows is not a workflow, and the refusal names the ones in it', () => {
   const dir = folder({
     'dev/README.md': '# dev\n',
-    'dev/implement.md': '---\nplace: git\n---\nImplement it.\n',
-    'ui/implement.md': '---\nplace: git\n---\nImplement it.\n',
+    'dev/implement.md': '---\nkind: step\nplace: git\n---\nImplement it.\n',
+    'ui/implement.md': '---\nkind: step\nplace: git\n---\nImplement it.\n',
     'notes/README.md': '# notes\n',
   });
   const e = folderRefusal(dir);
@@ -277,12 +277,12 @@ test('the shipped examples are valid workflows too', () => {
 const placed = (lines: string) => (/^(place:|workspace: folder)/m.test(lines) ? lines : `place: git\n${lines}`);
 
 /** A step with this frontmatter and a body, with `place: git` unless it says a place (`placed`), as a folder hands it to the parser. */
-const fm = (name: string, lines: string) => parseWorkflow(name, `---\n${placed(lines)}\n---\nDo the work.\n`);
+const fm = (name: string, lines: string, kind = 'step') => parseWorkflow(name, `---\nkind: ${kind}\n${placed(lines)}\n---\nDo the work.\n`);
 
 test('every key a step has is read — none is accepted and then dropped', () => {
   const values: Record<
     Exclude<
-      StepKey,
+      NodeKey,
       | 'workspace'
       | 'slot'
       | 'agent'
@@ -291,8 +291,6 @@ test('every key a step has is read — none is accepted and then dropped', () =>
       | 'sandbox'
       | 'routes'
       | 'route'
-      | 'when'
-      | 'ends'
       | 'workflow'
       | 'brief'
       | 'forEach'
@@ -304,6 +302,7 @@ test('every key a step has is read — none is accepted and then dropped', () =>
     >,
     string
   > = {
+    kind: 'step',
     after: 'implement',
     resume: 'implement',
     input: 'implement',
@@ -336,7 +335,7 @@ test('every key a step has is read — none is accepted and then dropped', () =>
     loop: 'implement',
     rounds: '2',
   };
-  const text = `---\n${Object.entries(values)
+  const text = `---\nkind: step\n${Object.entries(values)
     .map(([k, v]) => `${k}: ${v}`)
     .join('\n')}\n---\nDo the work.\n`;
   const w = parseWorkflow('review', text, (file) => (file === 'review.schema.json' ? JSON.stringify(LOOPING) : undefined));
@@ -344,7 +343,7 @@ test('every key a step has is read — none is accepted and then dropped', () =>
   assert.equal(watching.slot, 'none', "slot: is read on a step of its own: it is a workflow of one step's");
   const attached = parseWorkflow(
     'build',
-    '---\nplace: git\nagent: implementer\nskills: look\nmcp: docs\n---\nBuild it.\n',
+    '---\nkind: step\nplace: git\nagent: implementer\nskills: look\nmcp: docs\n---\nBuild it.\n',
     undefined,
     new Map([['implementer', { name: 'implementer', keys: {}, body: '', read: () => undefined }]]),
   );
@@ -357,19 +356,19 @@ test('every key a step has is read — none is accepted and then dropped', () =>
   assert.deepEqual(attached.mcp, ['docs'], 'mcp: is read on a step with an agent, and src/agents/agents.test.ts reads it too');
   const fenced = fm('review', 'harness: codex\nsandbox: read-only');
   assert.equal(fenced.sandbox, 'read-only', "sandbox: is read on a step of its own: it is Codex's, and the step above runs on Claude Code");
-  const condition = fm('triage', 'routes: [web, docs]\nroute: judge\nends: [docs]');
-  assert.deepEqual([condition.routes, condition.route, condition.ends], [['web', 'docs'], { kind: 'judge' }, ['docs']]);
-  const routed = fm('to-build', 'after: triage\nwhen: web\nworkflow: build\nbrief: card');
+  const condition = fm('triage', 'routes: { web: to-build, docs: end }\nroute: judge', 'condition');
+  assert.deepEqual([condition.routes, condition.route], [{ web: ['to-build'], docs: [] }, { kind: 'judge' }]);
+  const routed = fm('to-build', 'after: triage\nworkflow: build\nbrief: card', 'workflow');
   assert.deepEqual(
-    [routed.when, routed.workflow, routed.brief],
-    [['web'], 'build', 'card'],
+    [routed.workflow, routed.brief],
+    ['build', 'card'],
     'a node on a route: src/route/route.test.ts reads them too',
   );
-  const sliced = fm('slice', 'after: triage\nworkflow: build\nforEach: plan.parts');
+  const sliced = fm('slice', 'after: triage\nworkflow: build\nforEach: plan.parts', 'workflow');
   assert.equal(sliced.forEach, 'plan.parts', 'a node over a list: test/for-each.test.ts starts it');
-  const filedBack = fm('backlog', 'after: triage\nwhen: docs\ncard: patch\nrelabel: [ready-]');
+  const filedBack = fm('backlog', 'after: triage\ncard: patch\nrelabel: [ready-]', 'card');
   assert.deepEqual([filedBack.card, filedBack.relabel], ['patch', ['ready-']], 'a card node: src/send/send.verb.test.ts reads them too');
-  const waiting = fm('ready', 'after: verify\nwaitsFor: [ready]');
+  const waiting = fm('ready', 'after: verify\nwaitsFor: [ready]', 'wait');
   assert.deepEqual(waiting.waitsFor, ['ready'], 'a wait node: test/wait-node.test.ts walks it');
   const checked = fm('verify', 'checks:\n  - name: lint\n    run: npm run lint\n  - name: tests\n    run: npm test');
   assert.deepEqual(
@@ -388,8 +387,6 @@ test('every key a step has is read — none is accepted and then dropped', () =>
     run: commanded.run,
     routes: condition.routes,
     route: condition.route,
-    ends: condition.ends,
-    when: routed.when,
     workflow: routed.workflow,
     brief: routed.brief,
     forEach: sliced.forEach,
@@ -402,7 +399,7 @@ test('every key a step has is read — none is accepted and then dropped', () =>
     mcp: attached.mcp,
     sandbox: fenced.sandbox,
   };
-  for (const key of STEP_KEYS) assert.notEqual(all[key], undefined, `${key} is on the list and never read`);
+  for (const key of NODE_KEYS) assert.notEqual(all[key], undefined, `${key} is on the list and never read`);
   assert.equal(w.deadlineSeconds, 900);
   assert.equal(w.memory, '4Gi');
   assert.equal(w.retries, 1);
@@ -429,27 +426,27 @@ function meaningsRefusal(keys: readonly string[], meanings: Readonly<Record<stri
 }
 
 test("every key a step has has one line of meaning, in the keys' order — a count's in its refusal's words", () => {
-  assert.equal(meaningsRefusal(STEP_KEYS, STEP_KEY_MEANINGS), null);
+  assert.equal(meaningsRefusal(NODE_KEYS, NODE_KEY_MEANINGS), null);
   for (const [key, bad] of [
     ['retries', '-1'],
     ['deadlineSeconds', '0'],
   ] as const) {
     assert.throws(
       () => fm('review', `${key}: ${bad}`),
-      (e: Error) => e.message.includes(`\`${key}\` is ${STEP_KEY_MEANINGS[key]}:`),
+      (e: Error) => e.message.includes(`\`${key}\` is ${NODE_KEY_MEANINGS[key]}:`),
       `a ${key} refused says its meaning`,
     );
   }
 });
 
 test('REFUSED: a table of meanings with a key missing, one out of order, an extra one, an empty line or one on two lines', () => {
-  const { after, resume, ...rest } = STEP_KEY_MEANINGS;
-  assert.match(String(meaningsRefusal(STEP_KEYS, { resume, ...rest })), /are not after, resume/, 'after missing');
-  assert.match(String(meaningsRefusal(STEP_KEYS, { resume, after, ...rest })), /in that order/, 'out of order');
-  assert.match(String(meaningsRefusal(STEP_KEYS, { ...STEP_KEY_MEANINGS, colour: 'red' })), /are not/, 'a key the step does not have');
-  assert.match(String(meaningsRefusal(STEP_KEYS, { ...STEP_KEY_MEANINGS, model: ' ' })), /^model's meaning is not one line/);
+  const { after, resume, ...rest } = NODE_KEY_MEANINGS;
+  assert.match(String(meaningsRefusal(NODE_KEYS, { resume, ...rest })), /are not after, resume/, 'after missing');
+  assert.match(String(meaningsRefusal(NODE_KEYS, { resume, after, ...rest })), /in that order/, 'out of order');
+  assert.match(String(meaningsRefusal(NODE_KEYS, { ...NODE_KEY_MEANINGS, colour: 'red' })), /are not/, 'a key the step does not have');
+  assert.match(String(meaningsRefusal(NODE_KEYS, { ...NODE_KEY_MEANINGS, model: ' ' })), /^model's meaning is not one line/);
   assert.match(
-    String(meaningsRefusal(STEP_KEYS, { ...STEP_KEY_MEANINGS, model: 'the model\nand more' })),
+    String(meaningsRefusal(NODE_KEYS, { ...NODE_KEY_MEANINGS, model: 'the model\nand more' })),
     /^model's meaning is not one line/,
   );
 });
@@ -461,8 +458,8 @@ test('REFUSED: a table of meanings with a key missing, one out of order, an extr
 const outputFolder = (files: Record<string, string | object | null> = {}) => {
   const dir = scratch('wf-output-');
   const all: Record<string, string | object | null> = {
-    'implement.md': '---\nplace: git\n---\nimplement it\n',
-    'review.md': '---\nafter: implement\nplace: git\noutput: review.schema.json\n---\nreview it\n',
+    'implement.md': '---\nkind: step\nplace: git\n---\nimplement it\n',
+    'review.md': '---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\n---\nreview it\n',
     'review.schema.json': FINDINGS,
     ...files,
   };
@@ -502,7 +499,7 @@ describe('`output:` schema files are read at load, beside the steps: the file as
   const withItems = (changed: object) => ({ ...FINDINGS, properties: { findings: { type: 'array', items: { ...items, ...changed } } } });
   const { additionalProperties: _, ...open } = FINDINGS;
   const outside = path.join(scratch('wf-outside-'), 'review.schema.json');
-  const naming = (file: string) => ({ 'review.md': `---\nafter: implement\nplace: git\noutput: ${file}\n---\nreview it\n` });
+  const naming = (file: string) => ({ 'review.md': `---\nkind: step\nafter: implement\nplace: git\noutput: ${file}\n---\nreview it\n` });
   const up = path.relative(outputFolder(), outside);
   const loose = { type: 'object', properties: { optional: { type: 'string' } } };
   const around = (product: object) => ({
@@ -561,12 +558,12 @@ describe('`output:` schema files are read at load, beside the steps: the file as
     ),
     atLoad(
       'a file that is not there, though a step of its name is',
-      { 'review.schema.json': null, 'review.schema.json.md': '---\nplace: git\n---\nnot the schema\n' },
+      { 'review.schema.json': null, 'review.schema.json.md': '---\nkind: step\nplace: git\n---\nnot the schema\n' },
       'is not there',
     ),
     {
       row: 'REFUSED: a step read without its folder',
-      run: () => parseWorkflow('review', '---\nplace: git\noutput: review.schema.json\n---\nreview it\n'),
+      run: () => parseWorkflow('review', '---\nkind: step\nplace: git\noutput: review.schema.json\n---\nreview it\n'),
       naming: ['review: ', '`output: review.schema.json`', 'without its folder'],
     },
     atLoad('a path that climbs out', naming(up), `\`output: ${up}\``, 'outside the workflow folder', '`output: review.schema.json`'),
@@ -752,12 +749,12 @@ describe("`workflowFolder`: a path from where it is written first, then a name u
 
 describe('a folder whose step or agent is in the former line form does not load: refused naming the file and its line', () => {
   for (const [row, files, file, line] of [
-    ['a step', { 'team/write.md': '---\nplace: git\ncheck: { npm test; npm run lint: x; }\n---\nWrite.\n' }, 'write', 3],
+    ['a step', { 'team/write.md': '---\nkind: step\nplace: git\ncheck: { npm test; npm run lint: x; }\n---\nWrite.\n' }, 'write', 3],
     [
       'an agent a step names',
       {
-        'team/write.md': '---\nplace: git\nagent: writer\n---\nWrite.\n',
-        'agents/writer.md': '---\nmodel: opus\ndisallowedTools: Bash(echo a: b)\n---\nWrite.\n',
+        'team/write.md': '---\nkind: step\nplace: git\nagent: writer\n---\nWrite.\n',
+        'agents/writer.md': '---\nkind: step\nmodel: opus\ndisallowedTools: Bash(echo a: b)\n---\nWrite.\n',
       },
       'agents/writer.md',
       3,
@@ -777,10 +774,10 @@ describe('`nemia start` is told which files of a folder still say a former line,
     [
       'disallow and allow: the steps, then the agents they name',
       {
-        'team/write.md': '---\nplace: git\nagent: writer\ndisallow: SendMessage\n---\n',
-        'team/review.md': '---\nafter: write\nplace: git\n---\nReview.\n',
-        'agents/writer.md': '---\nallow: Edit(**)\noverridable: fence\n---\nWrite.\n',
-        'agents/unused.md': '---\nallow: Edit(**)\n---\nNobody names me.\n',
+        'team/write.md': '---\nkind: step\nplace: git\nagent: writer\ndisallow: SendMessage\n---\n',
+        'team/review.md': '---\nkind: step\nafter: write\nplace: git\n---\nReview.\n',
+        'agents/writer.md': '---\nkind: step\nallow: Edit(**)\noverridable: fence\n---\nWrite.\n',
+        'agents/unused.md': '---\nkind: step\nallow: Edit(**)\n---\nNobody names me.\n',
       },
       'team',
       (root, dir) => [
@@ -790,16 +787,16 @@ describe('`nemia start` is told which files of a folder still say a former line,
     ],
     [
       'the lists on the new names',
-      { 'write.md': '---\nplace: git\nclaude:\n  fence:\n    allowedTools: Edit(**)\n---\nWrite.\n' },
+      { 'write.md': '---\nkind: step\nplace: git\nclaude:\n  fence:\n    allowedTools: Edit(**)\n---\nWrite.\n' },
       '',
       () => [],
     ],
     [
       'the fence keys at the top',
       {
-        'team/write.md': '---\nplace: git\nagent: writer\ncheck: "{ npm test; npm run lint: x; }"\n---\nWrite.\n',
-        'team/review.md': '---\nafter: write\nplace: git\ncheck: "npm test # all of it"\n---\nReview.\n',
-        'agents/writer.md': '---\nmodel: opus\noverridable: fence\ndisallowedTools: "Bash(git push:*), Bash(echo a: b)"\n---\nWrite.\n',
+        'team/write.md': '---\nkind: step\nplace: git\nagent: writer\ncheck: "{ npm test; npm run lint: x; }"\n---\nWrite.\n',
+        'team/review.md': '---\nkind: step\nafter: write\nplace: git\ncheck: "npm test # all of it"\n---\nReview.\n',
+        'agents/writer.md': '---\nkind: step\nmodel: opus\noverridable: fence\ndisallowedTools: "Bash(git push:*), Bash(echo a: b)"\n---\nWrite.\n',
       },
       'team',
       (root) => [formerFenceLine(path.join(root, 'agents', 'writer.md'), 'disallowedTools')],
@@ -807,8 +804,8 @@ describe('`nemia start` is told which files of a folder still say a former line,
     [
       'systemPrompt: an agent a step names, and not one on harnessPrompt or one nobody names',
       {
-        'team/write.md': '---\nplace: git\nagent: writer\n---\n',
-        'team/review.md': '---\nafter: write\nplace: git\nagent: reviewer\n---\n',
+        'team/write.md': '---\nkind: step\nplace: git\nagent: writer\n---\n',
+        'team/review.md': '---\nkind: step\nafter: write\nplace: git\nagent: reviewer\n---\n',
         'agents/writer.md': '---\nsystemPrompt: own\noverridable: fence\n---\nWrite.\n',
         'agents/reviewer.md': '---\nharnessPrompt: no-coding\noverridable: fence\n---\nReview.\n',
         'agents/unused.md': '---\nsystemPrompt: default\n---\nNobody names me.\n',
@@ -819,10 +816,10 @@ describe('`nemia start` is told which files of a folder still say a former line,
     [
       "a codex sandbox as permissionMode: a step's own line or its agent's, and the agent's",
       {
-        'team/review.md': '---\nplace: git\nharness: codex\npermissionMode: read-only\n---\nReview.\n',
-        'team/check.md': '---\nafter: review\nplace: git\nagent: checker\npermissionMode: read-only\n---\nCheck.\n',
-        'team/implement.md': '---\nafter: check\nplace: git\npermissionMode: dontAsk\n---\nImplement.\n',
-        'agents/checker.md': '---\nharness: codex\noverridable: fence\npermissionMode: read-only\n---\nYou check.\n',
+        'team/review.md': '---\nkind: step\nplace: git\nharness: codex\npermissionMode: read-only\n---\nReview.\n',
+        'team/check.md': '---\nkind: step\nafter: review\nplace: git\nagent: checker\npermissionMode: read-only\n---\nCheck.\n',
+        'team/implement.md': '---\nkind: step\nafter: check\nplace: git\npermissionMode: dontAsk\n---\nImplement.\n',
+        'agents/checker.md': '---\nkind: step\nharness: codex\noverridable: fence\npermissionMode: read-only\n---\nYou check.\n',
       },
       'team',
       (root, dir) => [
@@ -837,17 +834,17 @@ describe('`nemia start` is told which files of a folder still say a former line,
     ],
     [
       "a codex sandbox in codex's block",
-      { 'review.md': '---\nplace: git\nharness: codex\ncodex:\n  fence:\n    sandbox: read-only\n---\nReview.\n' },
+      { 'review.md': '---\nkind: step\nplace: git\nharness: codex\ncodex:\n  fence:\n    sandbox: read-only\n---\nReview.\n' },
       '',
       () => [],
     ],
     [
       'workspace: folder',
-      { 'write.md': '---\nworkspace: folder\n---\nWrite.\n', 'review.md': '---\nafter: write\nworkspace: folder\n---\nReview.\n' },
+      { 'write.md': '---\nkind: step\nworkspace: folder\n---\nWrite.\n', 'review.md': '---\nkind: step\nafter: write\nworkspace: folder\n---\nReview.\n' },
       '',
       (_, dir) => [placeLine(path.join(dir, 'review.md')), placeLine(path.join(dir, 'write.md'))],
     ],
-    ['place: folder', { 'write.md': '---\nplace: folder\n---\nWrite.\n' }, '', () => []],
+    ['place: folder', { 'write.md': '---\nkind: step\nplace: folder\n---\nWrite.\n' }, '', () => []],
   ];
   for (const [row, files, sub, lines] of rows)
     test(row, () => {
@@ -857,7 +854,7 @@ describe('`nemia start` is told which files of a folder still say a former line,
       assert.deepEqual(formerKeyLines(dir), lines(root, dir));
     });
   test('the files a line is about, and what it names', () => {
-    assert.deepEqual(formerKeysIn('---\nallow: Edit(**)\n# disallow: Bash\ndisallow : SendMessage\n---\nallow: is in the body\n'), [
+    assert.deepEqual(formerKeysIn('---\nkind: step\nallow: Edit(**)\n# disallow: Bash\ndisallow : SendMessage\n---\nallow: is in the body\n'), [
       'allow',
       'disallow',
     ]);
@@ -885,15 +882,15 @@ test('REFUSED: a date, a card, a finding or a measured version in the words a pe
     codexModeLine('w/review.md', 'read-only'),
     codexModeWritten('w/review.md', 'read-only'),
     cardRetired('agents/builder.md', 'card'),
-    said(() => renderStep({ name: 'write', after: [], body: 'Write.', disallow: ['SendMessage'] } as unknown as StepDraft)),
+    said(() => renderStep({ name: 'write', kind: 'step' as const, after: [], body: 'Write.', disallow: ['SendMessage'] } as unknown as StepDraft)),
     said(() => fm('review', 'harness: codex\npermissionMode: read-only\nsandbox: read-only')),
     said(() => fm('write', 'background: true')),
     said(() => parseAgent('builder', '---\nskills: write-a-note\ntools: Read, Write\n---\nx\n')),
     said(() =>
       parseFolder(
         [
-          ['plan', '---\nplace: git\n---\nPlan.\n'],
-          ['build', '---\nplace: git\nagent: builder\nafter: plan\nresume: plan\n---\n'],
+          ['plan', '---\nkind: step\nplace: git\n---\nPlan.\n'],
+          ['build', '---\nkind: step\nplace: git\nagent: builder\nafter: plan\nresume: plan\n---\n'],
         ],
         undefined,
         builder,

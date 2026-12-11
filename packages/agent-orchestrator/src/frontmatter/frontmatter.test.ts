@@ -154,7 +154,7 @@ describe('the former form is refused at its first line YAML reads otherwise, and
   });
   test('a document marker inside the block', () => {
     assert.throws(
-      () => readFrontmatter('t', '---\n'),
+      () => readFrontmatter('t', '---\nkind: step\n'),
       (e: unknown) => e instanceof WorkflowError && e.message.startsWith('t:2:'),
     );
   });

@@ -84,7 +84,7 @@ describe('a kept folder is read-only throughout, and the sweep still removes it'
 describe("a run's factory's home (runHomeAt), and what a filing finds of it", () => {
   test("the tree's home is kept whole in the store, read-only, and found again for the run's filings", async () => {
     const store = scratch('wf-home-store-');
-    const tree = treeWith({ 'CLAUDE.md': '# home\n', '.claude/skills/steer/SKILL.md': '---\nname: steer\n---\n', '.mcp.json': '{}' });
+    const tree = treeWith({ 'CLAUDE.md': '# home\n', '.claude/skills/steer/SKILL.md': '---\nkind: step\nname: steer\n---\n', '.mcp.json': '{}' });
     const run = { id: 'r-1' };
     const hex = await kept(store, homeFilesOf(tree) ?? assert.fail('the tree holds a home'));
     const copy = runHomeAt(store, { ...run, frozenHome: hex });
@@ -94,7 +94,7 @@ describe("a run's factory's home (runHomeAt), and what a filing finds of it", ()
     assert.equal(fs.statSync(path.join(copy, 'CLAUDE.md')).mode & 0o222, 0, 'no write bit');
     const workspace = scratch('wf-home-ws-');
     fs.mkdirSync(path.join(workspace, '.claude', 'skills', 'repo'), { recursive: true });
-    fs.writeFileSync(path.join(workspace, '.claude', 'skills', 'repo', 'SKILL.md'), '---\nname: repo\n---\n');
+    fs.writeFileSync(path.join(workspace, '.claude', 'skills', 'repo', 'SKILL.md'), '---\nkind: step\nname: repo\n---\n');
     fs.mkdirSync(path.join(workspace, '.claude', 'skills', 'nothing'), { recursive: true });
     const found = startFoundAt(store, { ...run, frozenHome: hex }, workspace).start;
     assert.deepEqual(found, { home: copy, mcp: true, skills: { [copy]: ['steer'], [workspace]: ['repo'] } });
@@ -103,7 +103,7 @@ describe("a run's factory's home (runHomeAt), and what a filing finds of it", ()
     const store = scratch('wf-home-store-');
     const own = formerHomeOf(store, 'r-7', 'abc');
     fs.mkdirSync(path.join(own, '.claude', 'skills', 'old'), { recursive: true });
-    fs.writeFileSync(path.join(own, '.claude', 'skills', 'old', 'SKILL.md'), '---\nname: old\n---\n');
+    fs.writeFileSync(path.join(own, '.claude', 'skills', 'old', 'SKILL.md'), '---\nkind: step\nname: old\n---\n');
     assert.equal(runHomeAt(store, { id: 'r-7', homeFiles: 'abc' }), own);
     assert.deepEqual(startFoundAt(store, { id: 'r-7', homeFiles: 'abc' }, '/wt').start.skills[own], ['old']);
     const tree = treeWith({ 'CLAUDE.md': '# home\n' });
@@ -128,11 +128,11 @@ describe("a run's factory's home (runHomeAt), and what a filing finds of it", ()
       fs.mkdirSync(path.join(volume, 'deps', 'p', 'skills', skill), { recursive: true });
       fs.writeFileSync(
         path.join(volume, 'deps', 'p', 'skills', skill, 'SKILL.md'),
-        '---\nname: ' + skill + '\n' + (skill === 'one' ? 'allowed-tools: Bash(curl *)\n' : '') + '---\n',
+        '---\nkind: step\nname: ' + skill + '\n' + (skill === 'one' ? 'allowed-tools: Bash(curl *)\n' : '') + '---\nkind: step\n',
       );
     }
     fs.mkdirSync(path.join(volume, 'deps', 'q', 'skills', 'two'), { recursive: true });
-    fs.writeFileSync(path.join(volume, 'deps', 'q', 'skills', 'two', 'SKILL.md'), '---\nname: two\n---\n');
+    fs.writeFileSync(path.join(volume, 'deps', 'q', 'skills', 'two', 'SKILL.md'), '---\nkind: step\nname: two\n---\n');
     const files = dependencyFilesOf(dependencySkillsOf(volume, 'v', ['deps/*/skills/*'])) ?? assert.fail('a skill is found');
     assert.deepEqual(
       files.map((f) => f.path),
@@ -144,7 +144,7 @@ describe("a run's factory's home (runHomeAt), and what a filing finds of it", ()
     assert.equal(JSON.parse(fs.readFileSync(path.join(plugin, '.claude-plugin', 'plugin.json'), 'utf8')).name, 'nemia-dependencies');
     assert.equal(
       fs.readFileSync(path.join(plugin, 'skills', 'one', 'SKILL.md'), 'utf8'),
-      '---\nname: one\n---\n',
+      '---\nkind: step\nname: one\n---\n',
       'its allowed-tools is not copied',
     );
     assert.match(
@@ -159,8 +159,8 @@ describe("a run's factory's home (runHomeAt), and what a filing finds of it", ()
   test("a home skill's applies: is read off the run's frozen home, a skill declaring none left out, and a run with no home has none", async () => {
     const store = scratch('wf-home-store-');
     const tree = treeWith({
-      '.claude/skills/a/SKILL.md': '---\nname: a\napplies: ["apps/web/**"]\n---\n',
-      '.claude/skills/b/SKILL.md': '---\nname: b\n---\n',
+      '.claude/skills/a/SKILL.md': '---\nkind: step\nname: a\napplies: ["apps/web/**"]\n---\n',
+      '.claude/skills/b/SKILL.md': '---\nkind: step\nname: b\n---\n',
     });
     const run = { id: 'r-3' };
     const frozenHome = await kept(store, homeFilesOf(tree) ?? assert.fail('the tree holds a home'));

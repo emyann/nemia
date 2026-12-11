@@ -73,7 +73,7 @@ beforeEach(() => {
 const started = async (gates: string[] = []) => {
   const dir = scratch('wf-informer-team-');
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'work.md'), '---\nplace: git\n---\nwork it\n');
+  fs.writeFileSync(path.join(dir, 'work.md'), '---\nkind: step\nplace: git\n---\nwork it\n');
   const repo = scratch('wf-informer-repo-');
   stand().world.repository(repo, {});
   const run = await runPlaced(startRun({ brief: 'inform me', repo, workflowDir: dir, gates }));

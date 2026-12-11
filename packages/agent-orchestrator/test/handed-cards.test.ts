@@ -59,8 +59,8 @@ const aRepo = () => {
 const twoSteps = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
-  fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
+  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\n---\nimplement it\n');
+  fs.writeFileSync(path.join(dir, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nreview it\n');
   return dir;
 };
 
@@ -82,7 +82,7 @@ const refusedAs = (tag: string) => (err: Error & { _tag?: string; exitCode?: num
   return true;
 };
 
-const LQ = '---\nlabels: { area: run-core }\n---\nOne surface for the lists.\n';
+const LQ = '---\nkind: step\nlabels: { area: run-core }\n---\nOne surface for the lists.\n';
 const QE = 'Say which rows a run reads.\n\nA second paragraph, as written.\n';
 
 describe('nemia start --card hands the run inbox cards: copied at start, mounted read-only on every step, named on every brief', () => {

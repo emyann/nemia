@@ -1,10 +1,11 @@
+import { useState, type ReactNode } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { factoriesQuery } from '@/lib/api/factories';
 import type { InboxEntry } from '@/lib/api/inbox';
 import { FACTORY, factoryView, queuedCard, seeded, unstartedCard } from '../../../.storybook/fixtures/proposals';
-import { CARD_LEAST, InboxCard, InboxList, type CardSize } from './InboxCard';
+import { CARD_LEAST, InboxCard, InboxList, LabelFilter, type CardSize } from './InboxCard';
 
 /** A card drawn in `size`, over a store that holds the factory `nemia`, `width` wide. */
 const drawn = (entry: InboxEntry, size: CardSize | undefined, width: number | string = 340) => (
@@ -320,5 +321,65 @@ export const LongestName: Story = {
     await expect(past.map((part) => part.tagName)).toEqual([]);
     const copy = within(card).getByRole('button', { name: 'Copy the card name tools-touched-runs-at-most-h-a599' });
     await expect(copy.getBoundingClientRect().right).toBeLessThanOrEqual(edge);
+  },
+};
+
+/** What it holds, under a page that filters by a label: each label pressed is said, `key=value`, in an output under it. */
+function Filtering({ children }: { children: ReactNode }) {
+  const [pressed, setPressed] = useState<readonly string[]>([]);
+  return (
+    <LabelFilter value={(key, value) => setPressed((before) => [...before, `${key}=${value}`])}>
+      {children}
+      <output data-filtered>{pressed.join(' ')}</output>
+    </LabelFilter>
+  );
+}
+
+/** Refuses unless pressing the label `area: board` in `canvas`, by the pointer and by Enter, filters by it twice and opens no card. */
+async function filtersByLabel(
+  canvas: HTMLElement,
+  userEvent: { click: (el: Element) => Promise<void>; keyboard: (keys: string) => Promise<void> },
+) {
+  const label = within(canvas).getByRole('link', { name: 'Filter by area: board' });
+  await expect(label).toHaveTextContent('board');
+  await expect(label.closest('[title]')).toHaveAttribute('title', 'area: board');
+  await userEvent.click(label);
+  await waitFor(() => expect(canvas.querySelector('[data-filtered]')).toHaveTextContent('area=board'));
+  label.focus();
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() => expect(canvas.querySelector('[data-filtered]')).toHaveTextContent('area=board area=board'));
+  await expect(canvas.querySelector('[data-story-ground]')).toHaveAttribute('data-moves', '0');
+}
+
+/**
+ * A card at the narrowest width the grid gives one, on a page that filters by a label: each label is a link that acts, named for the
+ * filter, its `key: value` on hover; pressing it, or Enter on it, filters by it and does not open the card.
+ */
+export const LabelFilters: Story = {
+  args: { entry: { ...unstartedCard('decode-the-reads', FACTORY), title: 'Decode the reads', labels: { area: 'board', work: 'feature' } } },
+  render: (args) => <Filtering>{drawn(args.entry, args.size, CARD_LEAST)}</Filtering>,
+  play: async ({ canvasElement, userEvent }) => {
+    await expect(within(canvasElement).getByRole('link', { name: 'Filter by work: feature' })).toBeVisible();
+    await filtersByLabel(canvasElement, userEvent);
+  },
+};
+
+/** The list, wide, on a page that filters by a label: pressing a row's label filters by it, and the row does not open its card. */
+export const ListLabelFilters: Story = {
+  args: { entry: started('running', 'working') },
+  render: () => <Filtering>{listed(ROWS, 1040)}</Filtering>,
+  play: async ({ canvasElement, userEvent }) => {
+    await filtersByLabel(canvasElement, userEvent);
+    await expect(pastCardOf(within(canvasElement).getByRole('grid', { name: 'Cards' }))).toEqual([]);
+  },
+};
+
+/** The list, narrow, on a page that filters by a label: the labels wrap inside the Card column, and a press filters as wide. */
+export const ListLabelFiltersNarrow: Story = {
+  args: { entry: started('running', 'working') },
+  render: () => <Filtering>{listed(ROWS, 600)}</Filtering>,
+  play: async ({ canvasElement, userEvent }) => {
+    await filtersByLabel(canvasElement, userEvent);
+    await expect(pastCardOf(within(canvasElement).getByRole('grid', { name: 'Cards' }))).toEqual([]);
   },
 };

@@ -172,6 +172,16 @@ export const suggestedAsk = (view: InboxView, text: string) =>
   }) satisfies InboxAsked;
 
 /**
+ * `selector` with the label `term` (`key=value`) last among its terms; as it was where it holds the term already.
+ * @param selector A label selector, as the address keeps it.
+ * @param term The label to add, `key=value`.
+ */
+export function withLabel(selector: string | undefined, term: string) {
+  const terms = (selector ?? '').split(',').filter((one) => one !== '');
+  return (terms.includes(term) ? terms : [...terms, term]).join(',');
+}
+
+/**
  * `selector` without its `factory=` terms, which keep a read to one factory; undefined where none is left.
  * @param selector A label selector, as the address keeps it.
  */

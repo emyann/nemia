@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { createContext, use, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Paperclip } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
-import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader } from '@/components/ui/ds';
+import { Body, Cell, Column, Label, Link, Row, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import { CopyId, CutFrame, CutTag, FRAMED_ROW, FRAMED_TABLE, MeaningTag, TableAtCut } from '@/components/look';
 import { factoriesQuery } from '@/lib/api/factories';
@@ -49,15 +49,37 @@ function StateTag({ entry }: { entry: InboxEntry }) {
   );
 }
 
-/** A card's labels on one line: each value, and `key: value` on hover. */
+/**
+ * What pressing a card's label does where the page filters by it (`useFilterBy`): given the label's key and value. Outside such a page
+ * a label is plain text.
+ */
+export const LabelFilter = createContext<((key: string, value: string) => void) | null>(null);
+
+/**
+ * A card's labels on one line: each value, and `key: value` on hover. Where the page filters by a label (`LabelFilter`), each is a
+ * link that acts, underlined under the pointer and the keyboard, and pressing it filters the page by that label without opening the card.
+ */
 function LabelValues({ labels }: { labels: Readonly<Record<string, string>> }) {
+  const filterBy = use(LabelFilter);
   const pairs = Object.entries(labels).sort(([a], [b]) => a.localeCompare(b));
   if (pairs.length === 0) return null;
   return (
     <Body size="small" colorRole="on-surface-variant" data-card-labels className="flex flex-wrap gap-x-3">
       {pairs.map(([key, value]) => (
         <span key={key} title={`${key}: ${value}`}>
-          {value}
+          {filterBy === null ? (
+            value
+          ) : (
+            <Link
+              color="inherit"
+              underline="hover"
+              aria-label={`Filter by ${key}: ${value}`}
+              data-card-label={`${key}=${value}`}
+              onPress={() => filterBy(key, value)}
+            >
+              {value}
+            </Link>
+          )}
         </span>
       ))}
     </Body>

@@ -11,7 +11,7 @@ const A = `file_${'a'.repeat(32)}`;
 const B = `file_${'b'.repeat(32)}`;
 
 test("a card's files read back in the order written, and its text written again is the same", () => {
-  const text = `---\nkind: step\nfactory: acme\nfiles:\n  shot.png: ${A}\n  notes.pdf: ${B}\n---\nLook at ![the bug](shot.png).\n`;
+  const text = `---\nfactory: acme\nfiles:\n  shot.png: ${A}\n  notes.pdf: ${B}\n---\nLook at ![the bug](shot.png).\n`;
   const card = parseInboxCard('look.md', text);
   assert.deepEqual(card.files, [
     { name: 'shot.png', file: A },
@@ -33,6 +33,6 @@ for (const [row, block] of [
   ['the key set twice', `files: { a.png: ${A} }\nfiles: { b.png: ${B} }`],
 ] as const) {
   test(`REFUSED: \`files:\` as ${row}`, () => {
-    assert.throws(() => parseInboxCard('look.md', `---\nkind: step\n${block}\n---\nLook.\n`), WorkflowError);
+    assert.throws(() => parseInboxCard('look.md', `---\n${block}\n---\nLook.\n`), WorkflowError);
   });
 }

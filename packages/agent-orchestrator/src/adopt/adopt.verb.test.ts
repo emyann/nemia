@@ -113,7 +113,7 @@ async function aFinished(repo: string, factory: string) {
 
 /** A card filed for the factory `factory` and the workflow `workflow`, its record planted: its name. */
 function card(name: string, factory: string, workflow: string) {
-  plantCard(ROOT, name, `---\nkind: workflow\nworkflow: ${workflow}\nfactory: ${factory}\n---\n\nCache the views.\n`);
+  plantCard(ROOT, name, `---\nworkflow: ${workflow}\nfactory: ${factory}\n---\n\nCache the views.\n`);
   return name;
 }
 

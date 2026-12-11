@@ -74,7 +74,7 @@ const card = (name: string, workflowDir: string, model: string, repo: string) =>
   const workflow = path.basename(workflowDir);
   fs.cpSync(workflowDir, path.join(repo, 'workflows', workflow), { recursive: true });
   fs.mkdirSync(inboxDir(ROOT), { recursive: true });
-  fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), `---\nkind: workflow\nworkflow: ${workflow}\nmodel: ${model}\n---\nPlan the flag.\n`);
+  fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), `---\nworkflow: ${workflow}\nmodel: ${model}\n---\nPlan the flag.\n`);
   return name;
 };
 

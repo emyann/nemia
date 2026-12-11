@@ -434,7 +434,7 @@ test('an old inbox card of a folder team: --repo at its start is refused, as on 
   try {
     const file = path.join(ROOT, 'inbox', 'a-note-on-tides-old.md');
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `---\nkind: workflow\nworkflow: note\nrepo: ${NOT_A_REPO}\n---\na note on tides\n`);
+    fs.writeFileSync(file, `---\nworkflow: note\nrepo: ${NOT_A_REPO}\n---\na note on tides\n`);
     await assert.rejects(
       started({ card: 'a-note-on-tides-old', at: NOT_A_REPO, repo: NOT_A_REPO, repoNamed: true }),
       (err: Error & { exitCode?: number }) => err.exitCode === 2 && err.message.includes('--repo'),
@@ -462,7 +462,7 @@ test("a queued old card of a folder team, started by a tick: its retired repo: i
     const card = (name: string, lines: string) => {
       const file = path.join(ROOT, 'inbox', `${name}.md`);
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, `---\nkind: workflow\nworkflow: note\n${lines}---\na note on tides\n`);
+      fs.writeFileSync(file, `---\nworkflow: note\n${lines}---\na note on tides\n`);
       queueInInbox(name);
       return name;
     };
@@ -633,7 +633,7 @@ test('an old card with a repository queued onto a folder team is queued: its ret
   try {
     const file = path.join(ROOT, 'inbox', 'a-card-with-a-repo.md');
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `---\nkind: workflow\nworkflow: change\nrepo: ${NOT_A_REPO}\n---\na change to make\n`);
+    fs.writeFileSync(file, `---\nworkflow: change\nrepo: ${NOT_A_REPO}\n---\na change to make\n`);
     assert.equal(queueInInbox('a-card-with-a-repo', { workflow: 'note' }).was, 'queued');
     const queued = cardText(ROOT, 'a-card-with-a-repo') ?? '';
     assert.ok(queued.includes('workflow: note') && queued.includes(`repo: ${NOT_A_REPO}`), queued);

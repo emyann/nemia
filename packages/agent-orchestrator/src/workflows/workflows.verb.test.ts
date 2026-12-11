@@ -175,7 +175,7 @@ function runOn(id: string, dir: string, frozen: boolean) {
 function cardOn(name: string, dir: string, queued: boolean) {
   fs.mkdirSync(path.join(ROOT, 'inbox'), { recursive: true });
   const queue = queued ? 'queued: 2026-10-01T00:00:00.000Z\n' : '';
-  fs.writeFileSync(path.join(ROOT, 'inbox', `${name}.md`), `---\nkind: workflow\nworkflow: ${dir}\n${queue}---\nAn idea.\n`);
+  fs.writeFileSync(path.join(ROOT, 'inbox', `${name}.md`), `---\nworkflow: ${dir}\n${queue}---\nAn idea.\n`);
 }
 
 /** A factory's file: its repositories, the workflows it attaches and its hires. */

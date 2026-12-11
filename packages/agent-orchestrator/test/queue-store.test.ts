@@ -775,10 +775,10 @@ describe('a card becomes a run: filed with its factory and its gate, queued, it 
   let file = '';
   s.test('`nemia inbox add <file> --factory` files a card whose gate is in its file, and `nemia get cards` lists both', async () => {
     const idea = path.join(fs.mkdtempSync(path.join(ROOT, 'given-')), 'idea.md');
-    fs.writeFileSync(idea, '---\nkind: workflow\nworkflow: dev\ngate: review\n---\nCache the views between passes\n');
+    fs.writeFileSync(idea, '---\nworkflow: dev\ngate: review\n---\nCache the views between passes\n');
     ({ name } = (await added({ idea: fs.readFileSync(idea, 'utf8'), factory: 'solo' })).card);
     file = path.join(INBOX, `${name}.md`);
-    assert.equal(cardAt(file), '---\nkind: workflow\nworkflow: dev\ngate: review\nfactory: solo\n---\nCache the views between passes\n');
+    assert.equal(cardAt(file), '---\nworkflow: dev\ngate: review\nfactory: solo\n---\nCache the views between passes\n');
     const [listed] = (await listedLines()).filter((l) => l.startsWith(name));
     assert.ok(listed.includes('gate: review') && listed.includes('factory: solo'), listed);
   });
@@ -875,7 +875,7 @@ describe('a card becomes a run: filed with its factory and its gate, queued, it 
       await queuedBy(bare.card.name, '--workflow', 'dev');
       assert.match(cardAt(bare.file), /^---\nworkflow: dev\nqueued: \S+\nfactory: solo\n---\nNo workflow yet\n$/, '--workflow writes both');
       assert.equal((await queuedBy(bare.card.name, '--off')).was, 'taken back');
-      assert.equal(cardAt(bare.file), `---\nkind: workflow\nworkflow: dev\nfactory: solo\n---\nNo workflow yet\n`);
+      assert.equal(cardAt(bare.file), `---\nworkflow: dev\nfactory: solo\n---\nNo workflow yet\n`);
       const runs = listRuns(ROOT).length;
       assert.deepEqual([(await runWith(b.e, tickRun())).queue, listRuns(ROOT).length], [undefined, runs], 'taken back: not started');
       await queuedBy(bare.card.name);
@@ -1112,7 +1112,7 @@ describe("the queue's failures: a card whose start is refused — its workflow g
       assert.match(line, /^loose-card .* — not started at \S+: nemia get card loose-card: this card names no factory, /);
       assert.doesNotMatch(line, /run nemia up in the repository/);
 
-      plantCard(ROOT, 'loose-card', cardAt(file).replace('---\nkind: workflow\nworkflow: dev', '---\nkind: workflow\nworkflow: dev\nfactory: solo'));
+      plantCard(ROOT, 'loose-card', cardAt(file).replace('---\nworkflow: dev', '---\nworkflow: dev\nfactory: solo'));
       const pass = await runWith(b.e, tickRun({ repo: aRepoWith('dev') }));
       const [run] = fromCard('loose-card');
       assert.deepEqual([pass.queue, run?.factory, run?.repo], [{ card: 'loose-card', run: run?.id }, 'solo', solo]);

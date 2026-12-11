@@ -271,7 +271,7 @@ describe('the check of a template folder: the whole folder passes, and each rule
     for (const route of ['judge', '{ script: routes/pick.ts }', '{ from: design.surface, table: { web: web, docs: docs } }']) {
       const routed = {
         'workflows/dev/triage.md': `---\nkind: condition\nafter: design\nroutes: web, docs\nroute: ${route}\nends: docs\n---\n`,
-        'workflows/dev/to-build.md': '---\nkind: workflow\nafter: triage\nwhen: web\nworkflow: build\n---\n',
+        'workflows/dev/to-build.md': '---\nafter: triage\nwhen: web\nworkflow: build\n---\n',
       };
       assert.deepEqual(
         refusalsOf(undefined, (others) => [...others, ...Object.keys(routed)], undefined, routed),

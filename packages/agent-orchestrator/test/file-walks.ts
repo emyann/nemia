@@ -244,8 +244,8 @@ export const FILE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       walk: async ({ door, root }) => {
         const named = await uploaded(door, 'acme', OLD);
         const strayNamed = await uploaded(door, 'acme', OLD);
-        carded(root, 'one.md', `---\nkind: step\nfiles:\n  - file: ${named.id}\n---\nA card.\n`);
-        carded(root, 'broken.md', `---\nkind: step\n: : not yaml [\n---\n${strayNamed.id}\n`);
+        carded(root, 'one.md', `---\nfiles:\n  - file: ${named.id}\n---\nA card.\n`);
+        carded(root, 'broken.md', `---\n: : not yaml [\n---\n${strayNamed.id}\n`);
         const first = await settled(door.files.pruned(NOW));
         fs.rmSync(path.join(root, 'inbox', 'one.md'));
         const second = await settled(door.files.pruned(NOW));

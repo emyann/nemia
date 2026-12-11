@@ -97,7 +97,7 @@ const planted = async (cards = false) => {
   const finished: string[] = [];
   for (let n = 0; n < 6; n++) {
     const card = `card-${n}`;
-    if (cards) plantCard(ROOT, card, '---\nkind: workflow\nworkflow: work\n---\nA card.\n');
+    if (cards) plantCard(ROOT, card, '---\nworkflow: work\n---\nA card.\n');
     finished.push(
       (
         await stage.runPlaced(
@@ -112,7 +112,7 @@ const planted = async (cards = false) => {
       ).id,
     );
   }
-  if (cards) plantCard(ROOT, 'waits-a1b2', '---\nkind: workflow\nworkflow: work\nafter: [card-0]\n---\nA card that waits.\n');
+  if (cards) plantCard(ROOT, 'waits-a1b2', '---\nworkflow: work\nafter: [card-0]\n---\nA card that waits.\n');
   const open = (await stage.runPlaced(startRun({ brief: 'open run', repo: REPO, workflowDir: FOLDER, isolate: false }))).id;
   if (cards)
     await stage.runWith(

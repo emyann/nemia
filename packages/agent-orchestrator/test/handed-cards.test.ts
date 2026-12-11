@@ -82,7 +82,7 @@ const refusedAs = (tag: string) => (err: Error & { _tag?: string; exitCode?: num
   return true;
 };
 
-const LQ = '---\nkind: step\nlabels: { area: run-core }\n---\nOne surface for the lists.\n';
+const LQ = '---\nlabels: { area: run-core }\n---\nOne surface for the lists.\n';
 const QE = 'Say which rows a run reads.\n\nA second paragraph, as written.\n';
 
 describe('nemia start --card hands the run inbox cards: copied at start, mounted read-only on every step, named on every brief', () => {

@@ -21,7 +21,7 @@ import type { Factory } from '../factory/factory.ts';
 import { factoryDoorMemory } from '../factory/door/memory.store.ts';
 
 /** A program run over fresh memory doors, a run `r-1` and a card `cache-a1` planted first: its exit. */
-function over<A, E>(program: Effect.Effect<A, E>, card = '---\nkind: workflow\nworkflow: build\nfrom: a-1x2y\n---\nCache the views.\n') {
+function over<A, E>(program: Effect.Effect<A, E>, card = '---\nworkflow: build\nfrom: a-1x2y\n---\nCache the views.\n') {
   const plant = Effect.gen(function* () {
     yield* (yield* RunDoor).runs.create(aRun('r-1'));
     yield* (yield* CardDoor).cards.add(CardName.read('cache-a1'), card);
@@ -83,7 +83,7 @@ test('`nemia label cards/<name>`: its labels: written, every other key and the b
     ),
   );
   assert.deepEqual(read.done, { kind: 'Card', name: 'cache-a1', labels: { team: 'core', area: 'inbox' }, was: {} });
-  assert.equal(read.text, '---\nkind: workflow\nworkflow: build\nfrom: a-1x2y\nlabels:\n  area: inbox\n  team: core\n---\nCache the views.\n');
+  assert.equal(read.text, '---\nworkflow: build\nfrom: a-1x2y\nlabels:\n  area: inbox\n  team: core\n---\nCache the views.\n');
   assert.deepEqual(read.again.labels, { team: 'core' });
 });
 
@@ -106,7 +106,7 @@ describe('REFUSED: an unknown run, an unknown card, a malformed edit, a reserved
 });
 
 describe('REFUSED: a label its factory does not take, on a run or a card of it, nothing written; a key it names not passes', () => {
-  const card = '---\nkind: workflow\nworkflow: build\nfactory: alpha\n---\nCache the views.\n';
+  const card = '---\nworkflow: build\nfactory: alpha\n---\nCache the views.\n';
   const inAlpha = <A, E>(program: Effect.Effect<A, E>) => {
     const plant = Effect.gen(function* () {
       yield* (yield* FactoryDoor).factories.create(aFactory('alpha', { labelValues: { work: ['feature', 'fix'] } }));
@@ -150,7 +150,7 @@ describe('REFUSED: a label its factory does not take, on a run or a card of it, 
             yield* (yield* FactoryDoor).factories.create(aFactory('alpha', factory));
             yield* (yield* CardDoor).cards.add(
               CardName.read('cache-a1'),
-              '---\nkind: workflow\nworkflow: build\nfactory: alpha\nlabels:\n  team: core\n---\nCache the views.\n',
+              '---\nworkflow: build\nfactory: alpha\nlabels:\n  team: core\n---\nCache the views.\n',
             );
             return yield* labelCard('cache-a1', edits);
           }).pipe(Effect.provide(Layer.mergeAll(runDoorMemory(), cardDoorMemory(), factoryDoorMemory()))),

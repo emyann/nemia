@@ -220,7 +220,7 @@ const refusedNaming =
   };
 
 /** A card's text: its frontmatter keys, and its body. */
-const cardText = (keys: string, body: string) => `---\nkind: step\n${keys}\n---\n${body}\n`;
+const cardText = (keys: string, body: string) => `---\n${keys}\n---\n${body}\n`;
 /** A plan folder holding these files, by name — a function of the folder, so a card can name a workflow by a path from it. */
 const aPlan = (files: (dir: string) => Record<string, string>) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'plan-'));

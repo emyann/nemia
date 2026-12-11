@@ -12,7 +12,7 @@ const AT = '2026-11-21T10:00:00.000Z';
 /** A card routed to `quick`, started as `r-k2q9`, every key it may carry set. */
 const ROUTED = parseInboxCard(
   'r-front-door-routed.md',
-  '---\nkind: workflow\nworkflow: quick\nrepo: /home/me/code/app\ngate: review\nmodel: implement=fable\nfactory: nemia\nfrom: door-a1b2\nlabels: { door: front, team: core }\n---\nCache the views.\n',
+  '---\nworkflow: quick\nrepo: /home/me/code/app\ngate: review\nmodel: implement=fable\nfactory: nemia\nfrom: door-a1b2\nlabels: { door: front, team: core }\n---\nCache the views.\n',
 );
 
 /** The card `resentText` writes, read back. */

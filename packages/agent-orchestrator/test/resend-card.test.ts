@@ -55,7 +55,7 @@ const aRepo = () => {
 
 /** Files the card `name` in the store's inbox, on `deliver`, gated at plan, labelled. */
 const fileCard = (name: string) =>
-  plantCard(ROOT, name, '---\nkind: workflow\nworkflow: deliver\ngate: plan\nlabels: { door: front }\n---\nParse the flag.\n');
+  plantCard(ROOT, name, '---\nworkflow: deliver\ngate: plan\nlabels: { door: front }\n---\nParse the flag.\n');
 
 /** The inbox's cards, by name. */
 const cards = () => [...cardNames(ROOT)].sort() satisfies string[];
@@ -223,7 +223,7 @@ describe('a card of a factory sent on to a workflow its factory does not offer i
     const t = teardowns();
     b = stage.board();
     addFactoryAt(ROOT, { name: 'acme', volumes: [`${aRepo()}:rw`] });
-    plantCard(ROOT, 'tidy-the-docs-m3n8', '---\nkind: step\nfactory: acme\n---\nTidy the docs.\n');
+    plantCard(ROOT, 'tidy-the-docs-m3n8', '---\nfactory: acme\n---\nTidy the docs.\n');
     plantRun(
       ROOT,
       'tidy-the-docs-m3n8-r1',

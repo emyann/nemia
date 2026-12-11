@@ -713,7 +713,7 @@ describe("an inbox card's `gate:` is frozen on the run it starts", () => {
   const s = story(test);
   const card = (name: string, gate: string) => {
     fs.mkdirSync(inboxDir(ROOT), { recursive: true });
-    fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), `---\nkind: workflow\nworkflow: ${plannedIn(repo)}\ngate: ${gate}\n---\nPlan the flag.\n`);
+    fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), `---\nworkflow: ${plannedIn(repo)}\ngate: ${gate}\n---\nPlan the flag.\n`);
   };
   s.test("beside a start's --gate, a step both name once", async () => {
     card('plan-the-flag-a1b2', 'plan');
@@ -740,7 +740,7 @@ describe('`--gate` and a card’s `gate:`, REFUSED before a run is written', () 
     stage.main(['start', 'plan the flag', '--workflows', planned(), '--repo', repo, '--no-worktree', ...flags]);
   const card = (name: string, gate: string) => {
     fs.mkdirSync(inboxDir(ROOT), { recursive: true });
-    fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), `---\nkind: workflow\nworkflow: ${plannedIn(repo)}\ngate: ${gate}\n---\nPlan the flag.\n`);
+    fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), `---\nworkflow: ${plannedIn(repo)}\ngate: ${gate}\n---\nPlan the flag.\n`);
     return name;
   };
   const fromCard = (name: string, gates?: string[]) =>

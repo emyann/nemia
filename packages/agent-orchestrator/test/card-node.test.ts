@@ -53,7 +53,7 @@ const aRepo = (verb: string) => {
 /** Files the card `name`, for the workflow `act`, labelled `area: old`, with the body `body`. */
 const filed = (name: string, body = 'Old body.\n') => {
   fs.mkdirSync(inboxDir(ROOT), { recursive: true });
-  const text = `---\nkind: workflow\nworkflow: act\nlabels:\n  area: old\n---\n${body}`;
+  const text = `---\nworkflow: act\nlabels:\n  area: old\n---\n${body}`;
   fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), text);
   return name;
 };

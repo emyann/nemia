@@ -319,7 +319,7 @@ test('a card the listing read and that no longer parses when its text is read is
   const home = scratch('card-unparsed-');
   const inbox = path.join(home, 'inbox');
   fs.mkdirSync(inbox, { recursive: true });
-  fs.writeFileSync(path.join(inbox, 'alpha.md'), '---\nkind: step\nnot-a-key: 1\n---\nAlpha\n');
+  fs.writeFileSync(path.join(inbox, 'alpha.md'), '---\nnot-a-key: 1\n---\nAlpha\n');
   const read = inboxListing([{ file: 'alpha.md', text: aCard('Alpha') }], [], undefined, undefined, undefined, undefined, new Map());
   const page = valueOf(Effect.runSyncExit(cardListOf(read, {}).pipe(Effect.provide(cardDoorAt(home)), Effect.provide(stand().layer))));
   const [alpha] = page.items;

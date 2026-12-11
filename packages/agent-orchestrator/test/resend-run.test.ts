@@ -125,7 +125,7 @@ describe('a run a card started is refused Invalid, naming the card to send on in
   });
   const s = story(test);
   s.test('nothing is filed, and the run stays as it was', async () => {
-    plantCard(ROOT, 'parse-the-flag-k2q9', '---\nkind: workflow\nworkflow: deliver\n---\nParse the flag.\n');
+    plantCard(ROOT, 'parse-the-flag-k2q9', '---\nworkflow: deliver\n---\nParse the flag.\n');
     const id = (await stage.runPlaced(startFromInbox({ name: 'parse-the-flag-k2q9', callerRepo: repo }))).run.id;
     await pass(b, id);
     const before = [...cardNames(ROOT)];

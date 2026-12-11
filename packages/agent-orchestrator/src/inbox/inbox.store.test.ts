@@ -263,17 +263,17 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
       assert.ok(second && second !== name, 'a second card, not the first written over');
       assert.equal(
         cardAt(second),
-        `---\nkind: workflow\nworkflow: dev\nfactory: shop\n---\nCache the engine's views between passes\n`,
+        `---\nworkflow: dev\nfactory: shop\n---\nCache the engine's views between passes\n`,
         'its keys, written',
       );
 
       const given = path.join(fs.mkdtempSync(path.join(ROOT, 'given-')), 'idea.md');
-      fs.writeFileSync(given, `---\nkind: workflow\nworkflow: ui\nfactory: shop\n---\nShow the flag on the settings page.\n`);
+      fs.writeFileSync(given, `---\nworkflow: ui\nfactory: shop\n---\nShow the flag on the settings page.\n`);
       await added({ idea: fs.readFileSync(given, 'utf8'), factory: 'shop' });
       const third = inInbox().find((f) => f.startsWith('show-the-flag'))!;
       assert.equal(
         cardAt(third),
-        `---\nkind: workflow\nworkflow: ui\nfactory: shop\n---\nShow the flag on the settings page.\n`,
+        `---\nworkflow: ui\nfactory: shop\n---\nShow the flag on the settings page.\n`,
         "a file's card keys are read, its factory the namespace it is filed in",
       );
       const byName = addToInbox({ text: 'Store the flag', workflow: 'dev' });
@@ -281,7 +281,7 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
       writeRecord('show-the-flag-on-the-settin-zz99', { inbox: third.slice(0, -3) });
       writeRecord('an-unrelated-run-yy88');
       fs.mkdirSync(INBOX, { recursive: true });
-      fs.writeFileSync(path.join(INBOX, 'broken-a1b2.md'), '---\nkind: step\nharness: codex\n---\nx\n');
+      fs.writeFileSync(path.join(INBOX, 'broken-a1b2.md'), '---\nharness: codex\n---\nx\n');
       fs.writeFileSync(path.join(INBOX, 'notes.txt'), 'x');
       fs.writeFileSync(path.join(INBOX, '.idea.md.swp'), 'x');
       fs.writeFileSync(path.join(INBOX, 'README.md'), '# ideas\n');
@@ -326,8 +326,8 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
       emptyInbox();
       const { card, file } = addToInbox({ text: 'Build the page', factory: 'shop' });
       assert.equal(card.factory, 'shop');
-      assert.equal(cardAt(file), '---\nkind: step\nfactory: shop\n---\nBuild the page\n');
-      const idea = '---\nkind: workflow\nfactory: nemia\nworkflow: build\n---\nShip it\n';
+      assert.equal(cardAt(file), '---\nfactory: shop\n---\nBuild the page\n');
+      const idea = '---\nfactory: nemia\nworkflow: build\n---\nShip it\n';
       await assert.rejects(added({ idea, factory: 'shop' }), (err: Error & { _tag?: string }) => {
         assert.equal(err._tag, 'Invalid');
         assert.ok(err.message.includes('/api/namespaces/nemia/cards'), err.message);
@@ -488,9 +488,9 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
     const repo = aRepoWith('dev');
     writeRecord('source-a1');
     writeRecord('source-b2');
-    const card = addToInbox({ text: '---\nkind: step\nfrom: source-a1\n---\nRead the sources', workflow: 'dev' });
+    const card = addToInbox({ text: '---\nfrom: source-a1\n---\nRead the sources', workflow: 'dev' });
     assert.match(cardAt(card.file), /^from: source-a1$/m);
-    const again = addToInbox({ text: '---\nkind: step\nfrom: source-a1\n---\nRead the sources again', workflow: 'dev' });
+    const again = addToInbox({ text: '---\nfrom: source-a1\n---\nRead the sources again', workflow: 'dev' });
     card.card.name = again.card.name;
     card.file = again.file;
 
@@ -527,9 +527,9 @@ describe('REFUSED by name at shipped defaults: `nemia inbox add` and `nemia dele
   beforeAll(() => {
     emptyInbox();
     fs.writeFileSync(empty, '\n');
-    fs.writeFileSync(waits, '---\nkind: workflow\nworkflow: dev\nafter: b-1x2y, b-1x2y\n---\nShow the flag.\n');
-    fs.writeFileSync(withRepo, `---\nkind: workflow\nworkflow: dev\nrepo: ${ROOT}\n---\nShow the flag.\n`);
-    fs.writeFileSync(byPath, '---\nkind: workflow\nworkflow: ../workflows/dev\n---\nShow the flag.\n');
+    fs.writeFileSync(waits, '---\nworkflow: dev\nafter: b-1x2y, b-1x2y\n---\nShow the flag.\n');
+    fs.writeFileSync(withRepo, `---\nworkflow: dev\nrepo: ${ROOT}\n---\nShow the flag.\n`);
+    fs.writeFileSync(byPath, '---\nworkflow: ../workflows/dev\n---\nShow the flag.\n');
     addFactoryAt(ROOT, { name: 'f', volumes: [aRepoWith('dev')].map((r) => `${r}:rw`) });
     attachWorkflowAt(ROOT, { factory: 'f', workflow: 'dev' });
   });
@@ -618,12 +618,12 @@ describe('REFUSED by name at shipped defaults: `nemia start` of an inbox card, b
     loose = addToInbox({ text: 'Anywhere at all' });
     nope = addToInbox({ text: 'Store the flag', workflow: 'nope' });
     writeRecord('source-a1');
-    sourced = addToInbox({ text: '---\nkind: step\nfrom: source-a1\n---\nRead the sources', workflow: 'dev' });
+    sourced = addToInbox({ text: '---\nfrom: source-a1\n---\nRead the sources', workflow: 'dev' });
     cards = [...[kept, other, loose, nope, sourced].map((c) => c.card.name), 'hand-written-a1b2'].sort();
     fs.mkdirSync(INBOX, { recursive: true });
     fs.writeFileSync(
       path.join(INBOX, 'hand-written-a1b2.md'),
-      `---\nkind: workflow\nworkflow: dev\nafter: ${kept.card.name}, ${kept.card.name}\n---\nShow the flag\n`,
+      `---\nworkflow: dev\nafter: ${kept.card.name}, ${kept.card.name}\n---\nShow the flag\n`,
     );
     fs.writeFileSync(path.join(INBOX, 'notes.txt'), 'Refactor everything.\n');
     fs.mkdirSync(path.join(INBOX, 'drafts'));
@@ -767,13 +767,13 @@ test("a queued card started has its `queued:` line taken off, every other line k
   const queuedCard = (name: string) => {
     const file = path.join(INBOX, `${name}.md`);
     fs.mkdirSync(INBOX, { recursive: true });
-    fs.writeFileSync(file, `---\nkind: workflow\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views\n`);
+    fs.writeFileSync(file, `---\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views\n`);
     return file;
   };
   const taken = queuedCard('taken-a1b2');
   const started = await runPlaced(startFromInbox({ name: 'taken-a1b2', callerRepo: repo }));
   assert.equal(started.queueLeft, undefined);
-  assert.equal(cardAt(taken), `---\nkind: workflow\nworkflow: dev\n---\nCache the views\n`);
+  assert.equal(cardAt(taken), `---\nworkflow: dev\n---\nCache the views\n`);
   assert.deepEqual(
     (await judgedInbox()).map((l) => [l.name, l.state, l.queued]),
     [['taken-a1b2', 'running', undefined]],
@@ -806,7 +806,7 @@ test('a card gone between its start and the taking off of its `queued:` line is 
   const repo = aRepoWith('dev');
   const file = path.join(INBOX, 'gone-a1b2.md');
   fs.mkdirSync(INBOX, { recursive: true });
-  fs.writeFileSync(file, `---\nkind: workflow\nworkflow: dev\nrepo: ${repo}\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views\n`);
+  fs.writeFileSync(file, `---\nworkflow: dev\nrepo: ${repo}\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views\n`);
   const started = await runPlaced(
     Effect.gen(function* () {
       const door = yield* RunDoor;
@@ -889,7 +889,7 @@ test("a card's labels: filed with --label, inherited from its from: runs, select
   assert.deepEqual(typed.card.labels, { team: 'core', tier: 'one' });
   assert.match(cardAt(typed.file), /\nlabels:\n {2}team: core\n {2}tier: one\n---\n/, 'written as labels:');
 
-  const fromRuns = addToInbox({ text: `---\nkind: step\nfrom: ${a.id}, ${b.id}\n---\nShow the flag\n`, workflow: 'dev' });
+  const fromRuns = addToInbox({ text: `---\nfrom: ${a.id}, ${b.id}\n---\nShow the flag\n`, workflow: 'dev' });
   assert.deepEqual(fromRuns.card.labels, { area: 'inbox' }, 'what its from: runs agree on');
   assert.deepEqual(
     fromRuns.labelsLeftOut?.map((l) => l.key),
@@ -951,7 +951,7 @@ test('REFUSED: a card filed with a label its factory does not take, nothing file
   );
   assert.equal(cards(), 0, 'nothing filed');
   assert.throws(
-    () => addToInbox({ text: '---\nkind: step\nlabels:\n  work: store\n---\nStore it\n', factory: 'lv' }),
+    () => addToInbox({ text: '---\nlabels:\n  work: store\n---\nStore it\n', factory: 'lv' }),
     refusedWith('Invalid', 'work=store'),
     "the text's own labels: are given too",
   );
@@ -980,13 +980,13 @@ test('REFUSED: a card filed with a label its factory does not take, nothing file
   filed.labels.put(parent.id, { work: 'store' });
   const before = cards();
   assert.throws(
-    () => addToInbox({ text: `---\nkind: step\nfrom: ${parent.id}\n---\nFrom a run\n`, factory: 'lv' }),
+    () => addToInbox({ text: `---\nfrom: ${parent.id}\n---\nFrom a run\n`, factory: 'lv' }),
     refusedWith('Invalid', 'work=store'),
     'a label its from: run hands down is judged, a new card having none that stands',
   );
   assert.equal(cards(), before, 'nothing filed');
   assert.deepEqual(
-    addToInbox({ text: `---\nkind: step\nfrom: ${parent.id}\n---\nFrom a run\n`, factory: 'lv', labels: ['work=fix'] }).card.labels,
+    addToInbox({ text: `---\nfrom: ${parent.id}\n---\nFrom a run\n`, factory: 'lv', labels: ['work=fix'] }).card.labels,
     { work: 'fix' },
     'an edit over the inherited value files',
   );

@@ -59,7 +59,7 @@ const filed = (name: string) => {
   fs.mkdirSync(inboxDir(ROOT), { recursive: true });
   fs.writeFileSync(
     path.join(inboxDir(ROOT), `${name}.md`),
-    `---\nkind: workflow\nworkflow: back\nlabels:\n  team.example/stage: sprint\n  team.example/sprint: w48\n  area: board\n---\n${BODY}`,
+    `---\nworkflow: back\nlabels:\n  team.example/stage: sprint\n  team.example/sprint: w48\n  area: board\n---\n${BODY}`,
   );
   return name;
 };

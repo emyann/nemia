@@ -256,7 +256,7 @@ describe('what export writes from a repository and a factory, read back as it wa
       path.join(dev, 'triage.md'),
       `---\nkind: condition\nafter: implement\nroutes: [web, docs]\nroute: ${route}\nends: [docs]\n---\nPick one.\n`,
     );
-    fs.writeFileSync(path.join(dev, 'to-build.md'), '---\nkind: workflow\nafter: triage\nwhen: [web]\nworkflow: build\n---\nFile it.\n');
+    fs.writeFileSync(path.join(dev, 'to-build.md'), '---\nafter: triage\nwhen: [web]\nworkflow: build\n---\nFile it.\n');
     return repo;
   };
   test("a condition's routes:, route:, ends:, a node's when: and a workflow node's workflow: have their places", () => {

@@ -241,7 +241,7 @@ describe("REFUSED at nemia start, before a run is written: a step's first filing
   });
   test('REFUSED: a card whose workflow has a step its harness refuses fails startPlan behind the card', async () => {
     const plan = fs.mkdtempSync(path.join(ROOT, 'plan-'));
-    fs.writeFileSync(path.join(plan, 'card.md'), `---\nkind: workflow\nworkflow: ${ultra}\n---\nadd a flag\n`);
+    fs.writeFileSync(path.join(plan, 'card.md'), `---\nworkflow: ${ultra}\n---\nadd a flag\n`);
     await refused(() => stage.runPlaced(startPlan({ dir: plan, repo: aRepo() })), `card.md: \`workflow: ${ultra}\` — `, ...ultraSaid);
   });
   test('the same folder starts when the refusal startRun reads takes every step: the refusal came from the gate, not the load', async () => {

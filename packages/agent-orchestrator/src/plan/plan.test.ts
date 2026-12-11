@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { WorkflowError } from '../step/step.ts';
 import { CARD_KEYS, cardToStart, parsePlan, planLines, planOrder, planStopped, type PlanFile } from './plan.ts';
 
-const card = (name: string, keys: string, body = `do ${name}`) => ({ file: `${name}.md`, text: `---\nkind: step\n${keys}\n---\n${body}\n` });
+const card = (name: string, keys: string, body = `do ${name}`) => ({ file: `${name}.md`, text: `---\n${keys}\n---\n${body}\n` });
 
 const DIAMOND: readonly PlanFile[] = [
   card('a', 'workflow: dev'),
@@ -121,7 +121,7 @@ const PARSE: Refused[] = [
   ],
   [
     'a frontmatter that never closes',
-    () => parsePlan([{ file: 'a.md', text: '---\nkind: workflow\nworkflow: dev\nParse the flag.\n' }]),
+    () => parsePlan([{ file: 'a.md', text: '---\nworkflow: dev\nParse the flag.\n' }]),
     /^a\.md: the frontmatter opened/,
     'never closes',
   ],
@@ -203,7 +203,7 @@ const PARSE: Refused[] = [
 const START: Refused[] = [
   [
     'a card whose after: names cards, started with no --after, whatever the rest of it says',
-    () => cardToStart('plans/q3/d.md', '---\nkind: workflow\nworkflow: dev\nafter: b, c\n---\nShow the flag.\n', []),
+    () => cardToStart('plans/q3/d.md', '---\nworkflow: dev\nafter: b, c\n---\nShow the flag.\n', []),
     /^plans\/q3\/d\.md: `after: b, c`/,
     'waits on the runs of b and c',
     'given no --after',
@@ -211,68 +211,68 @@ const START: Refused[] = [
     'nemia start plans/q3/d.md',
     "--after <b's run id> --after <c's run id>.",
   ],
-  ['three cards named', () => cardToStart('e.md', '---\nkind: step\nafter: a, b, c\n---\nx\n', []), /waits on the runs of a, b and c,/],
+  ['three cards named', () => cardToStart('e.md', '---\nafter: a, b, c\n---\nx\n', []), /waits on the runs of a, b and c,/],
   [
     'one card named',
-    () => cardToStart('e.md', '---\nkind: step\nafter: a\n---\nx\n', []),
+    () => cardToStart('e.md', '---\nafter: a\n---\nx\n', []),
     /^e\.md: `after: a`/,
     'waits on the run of a,',
     "nemia start e.md --after <a's run id>.",
   ],
-  ['an empty body', () => cardToStart('a.md', '---\nkind: workflow\nworkflow: dev\n---\n', []), /^a\.md: the body is empty\./],
-  ['a key set twice', () => cardToStart('a.md', '---\nkind: workflow\nworkflow: dev\nworkflow: ui\n---\nx\n', []), /^a\.md: `workflow` is set twice/],
-  ['a key set to nothing', () => cardToStart('a.md', '---\nkind: workflow\nworkflow:\n---\nx\n', []), /^a\.md: `workflow` has no value\./],
+  ['an empty body', () => cardToStart('a.md', '---\nworkflow: dev\n---\n', []), /^a\.md: the body is empty\./],
+  ['a key set twice', () => cardToStart('a.md', '---\nworkflow: dev\nworkflow: ui\n---\nx\n', []), /^a\.md: `workflow` is set twice/],
+  ['a key set to nothing', () => cardToStart('a.md', '---\nworkflow:\n---\nx\n', []), /^a\.md: `workflow` has no value\./],
   [
     'a list on `workflow:`, which names one, by its line',
-    () => cardToStart('d.md', '---\nkind: workflow\nworkflow:\n  - dev\n  - ui\n---\nx\n', []),
+    () => cardToStart('d.md', '---\nworkflow:\n  - dev\n  - ui\n---\nx\n', []),
     /^d\.md:2: /,
   ],
-  ['an after: naming no card', () => cardToStart('a.md', '---\nkind: step\nafter: ","\n---\nx\n', ['r-b']), /^a\.md: `after: ,` names no card\./],
-  ['an after: naming one twice', () => cardToStart('a.md', '---\nkind: step\nafter: b, b\n---\nx\n', ['r-b']), /^a\.md: `after: b, b` names b twice\./],
+  ['an after: naming no card', () => cardToStart('a.md', '---\nafter: ","\n---\nx\n', ['r-b']), /^a\.md: `after: ,` names no card\./],
+  ['an after: naming one twice', () => cardToStart('a.md', '---\nafter: b, b\n---\nx\n', ['r-b']), /^a\.md: `after: b, b` names b twice\./],
   [
     'a card carried out of the inbox: a card, not a brief, its `repo:` refused by name',
-    () => cardToStart('idea.md', '---\nkind: workflow\nworkflow: dev\nrepo: /home/me/code/app\n---\nx\n', []),
+    () => cardToStart('idea.md', '---\nworkflow: dev\nrepo: /home/me/code/app\n---\nx\n', []),
     /^idea\.md: `repo` is not a key a plan's card has:/,
     'nemia inbox add idea.md',
   ],
   [
     '`repo:` alone',
-    () => cardToStart('idea.md', '---\nkind: step\nrepo: /home/me/code/app\n---\nx\n', []),
+    () => cardToStart('idea.md', '---\nrepo: /home/me/code/app\n---\nx\n', []),
     /^idea\.md: `repo` is not a key a plan's card has:/,
   ],
   [
     "an inbox card's frontmatter written outside the inbox: refused at its first key a plan's card lacks",
-    () => cardToStart('card.md', '---\nkind: workflow\nworkflow: build\nrepo: /home/me/code/app\nfactory: nemia\n---\nShip the thing.\n', []),
+    () => cardToStart('card.md', '---\nworkflow: build\nrepo: /home/me/code/app\nfactory: nemia\n---\nShip the thing.\n', []),
     /^card\.md: `repo` is not a key a plan's card has: /,
     'nemia inbox add card.md',
   ],
   [
     '`factory:` after `workflow:`',
-    () => cardToStart('card.md', '---\nkind: workflow\nworkflow: build\nfactory: nemia\n---\nShip it.\n', []),
+    () => cardToStart('card.md', '---\nworkflow: build\nfactory: nemia\n---\nShip it.\n', []),
     /^card\.md: `factory` is not a key a plan's card has: /,
     'nemia inbox add card.md',
   ],
   [
     '`factory:` alone',
-    () => cardToStart('card.md', '---\nkind: step\nfactory: nemia\n---\nx\n', []),
+    () => cardToStart('card.md', '---\nfactory: nemia\n---\nx\n', []),
     /^card\.md: `factory` is not a key a plan's card has: /,
     'nemia inbox add card.md',
   ],
   [
     '`gate:`',
-    () => cardToStart('card.md', '---\nkind: step\ngate: plan\n---\nx\n', []),
+    () => cardToStart('card.md', '---\ngate: plan\n---\nx\n', []),
     /^card\.md: `gate` is not a key a plan's card has: /,
     'nemia inbox add card.md',
   ],
   [
     "a document's own frontmatter, naming its key: nemia start takes no block into a brief",
-    () => cardToStart('brief.md', '---\nkind: workflow\ntitle: the flag\nworkflow: dev\n---\nParse it.\n', []),
+    () => cardToStart('brief.md', '---\ntitle: the flag\nworkflow: dev\n---\nParse it.\n', []),
     /^brief\.md: `title` is not a key a plan's card has: /,
     'nemia inbox add brief.md',
   ],
   [
     'a key is a word of letters, digits, _ and -, before a colon',
-    () => cardToStart('brief.md', '---\nkind: step\nTitle-2 : the flag\n---\nParse it.\n', []),
+    () => cardToStart('brief.md', '---\nTitle-2 : the flag\n---\nParse it.\n', []),
     /^brief\.md: `Title-2` is not a key a plan's card has: /,
     'nemia inbox add brief.md',
   ],
@@ -338,7 +338,7 @@ test('a plan stopped part-way says which card refused and why, names the runs th
 });
 
 test('`cardToStart`: a card file starts its body, with its `workflow:` and `after:` — a file with no frontmatter of keys is not a card and is taken whole', () => {
-  assert.deepEqual(cardToStart('plans/q3/c.md', '---\nkind: workflow\nworkflow: ui\nafter: a\n---\nStore the flag.\n\nIn the settings file.\n', ['r-a']), {
+  assert.deepEqual(cardToStart('plans/q3/c.md', '---\nworkflow: ui\nafter: a\n---\nStore the flag.\n\nIn the settings file.\n', ['r-a']), {
     file: 'plans/q3/c.md',
     workflow: 'ui',
     after: ['a'],
@@ -351,17 +351,17 @@ test('`cardToStart`: a card file starts its body, with its `workflow:` and `afte
     body: 'Parse the flag.',
   });
   assert.deepEqual(
-    cardToStart('b.md', '---\nkind: step\nafter: a\n---\nDocument it.\n', ['r-a']),
+    cardToStart('b.md', '---\nafter: a\n---\nDocument it.\n', ['r-a']),
     { file: 'b.md', after: ['a'], body: 'Document it.' },
     'no workflow: — --workflows says, or the default',
   );
   assert.deepEqual(
-    cardToStart('d.md', '---\nkind: workflow\nworkflow: "dev"\nafter:\n  - b\n  - c\n---\nShow the flag.\n', ['r-b', 'r-c']),
+    cardToStart('d.md', '---\nworkflow: "dev"\nafter:\n  - b\n  - c\n---\nShow the flag.\n', ['r-b', 'r-c']),
     { file: 'd.md', workflow: 'dev', after: ['b', 'c'], body: 'Show the flag.' },
     'a YAML card: a quoted value, and `after:` as a block list, read as `after: b, c`',
   );
   assert.deepEqual(
-    cardToStart('d.md', '---\nkind: step\nafter: [b, c]\n---\nShow the flag.\n', ['r-b', 'r-c']),
+    cardToStart('d.md', '---\nafter: [b, c]\n---\nShow the flag.\n', ['r-b', 'r-c']),
     { file: 'd.md', after: ['b', 'c'], body: 'Show the flag.' },
     'and as a flow list',
   );

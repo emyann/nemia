@@ -206,6 +206,10 @@
       "type": "DoorOf"
     },
     {
+      "term": "Gap",
+      "meaning": "what a workflow leaves open between its nodes, which load refuses naming the line to write or delete: a thing a node reads whose producer a route can skip, a thing made that no node reads and the page does not hand back, a thing handed back or taken that no node makes or reads (`gapRefusal`, `packages/agent-orchestrator/src/workflow/gap.ts`; its laws are `packages/agent-orchestrator/contracts/gap.contract.ts`)."
+    },
+    {
       "term": "Gate",
       "meaning": "a property of a step: nothing after it is started until a person approves.",
       "see": {
@@ -214,9 +218,17 @@
       }
     },
     {
+      "term": "Hands back",
+      "meaning": "what a workflow's page lists in its frontmatter's `handsBack:` as made for whoever started it: the things its nodes produce that none of its nodes read, by name (`WorkflowSpec.handsBack`)."
+    },
+    {
       "term": "Recorded model list",
       "meaning": "the models each harness lists, as the daemon last asked the runtime and wrote them (`recordedModels`, `packages/agent-orchestrator/src/harness/models.store.ts`): what a load, a start, a retry and the template lint judge a model by (`modelJudged`, `packages/agent-orchestrator/contracts/model-listed.contract.ts`); a harness with none recorded is not judged.",
       "type": "RecordedModels"
+    },
+    {
+      "term": "Take",
+      "meaning": "a thing a run of a workflow needs from the node that starts it, named in its page's frontmatter `takes:` with what it is and whether it is `optional`; a workflow node hands it by writing it in its `consumes:`, which load checks against the started workflow's page (`handingRefusal`, `packages/agent-orchestrator/src/workflow/gap.ts`)."
     },
     {
       "term": "Timeout",
@@ -638,11 +650,16 @@
         {
           "spelling": "open mark",
           "card": "run-core: store a run once, in the run's tables",
-          "kept": [
-          ]
+          "kept": []
         },
-        { "spelling": "status cache", "card": "run-core: store a run once, in the run's tables" },
-        { "spelling": "stamp index", "card": "run-core: store a run once, in the run's tables" }
+        {
+          "spelling": "status cache",
+          "card": "run-core: store a run once, in the run's tables"
+        },
+        {
+          "spelling": "stamp index",
+          "card": "run-core: store a run once, in the run's tables"
+        }
       ]
     },
     {

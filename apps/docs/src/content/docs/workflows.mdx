@@ -89,6 +89,27 @@ Each route names the node or nodes it starts, or `end`, which ends the run. The 
 
 The folder's WORKFLOW.md is not a step. Its frontmatter holds `description:`, one line saying what the workflow is for (required: a workflow without one does not start), and `needs:`, the machine needs it has, and `settings:`, the settings its files read; the markdown below is its body, which the board shows and a routing agent reads. A `README.md` is never read.
 
+## What a run takes and hands back
+
+A workflow's page, the WORKFLOW.md file in its folder, can say what a run of the workflow takes and what it hands back.
+
+```yaml
+takes:
+  intent:
+    description: The intent an intake run settled.
+    optional: true
+handsBack: [merged-change]
+```
+
+A take is a thing a node reads by name with `consumes:`. Whoever starts the run hands it. A take that is not `optional` must be handed. An
+optional take may be left out, but a node that has the thing before it must hand it. `handsBack:` lists what the workflow's nodes make that
+no node of it reads. A node that starts another workflow hands it what it `consumes:`, and a `forEach:` node hands each item's run the same.
+
+Nemia checks this when it loads the workflow, before any run starts, and each refusal says the line to write or delete. It refuses a node that
+reads something a route can skip, something made that nobody reads and the page does not hand back, a branch answer that goes nowhere, a take
+that no node reads, and a node that hands a workflow too little or too much. The refusal shows on the workflow's page on the board and in
+`nemia get workflows`. A workflow with a required take cannot be started by `nemia start`: start it from a workflow node that hands it.
+
 ## Its settings
 
 A setting is a value the factory holds, so one workflow can serve factories that differ in small ways: the command that checks the work, or whether it lands on GitHub. The page declares each setting its files read, with its type (`string`, `number` or `boolean`), what it is for, and a default:

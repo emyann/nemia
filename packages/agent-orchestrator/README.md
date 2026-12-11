@@ -1346,6 +1346,31 @@ wants a file for a person still writes one, and a picture goes in its files dire
 files*, below). A loop's replies travel on its target's closeout instead, to the next reviewer and to
 `wf decide`.
 
+
+### What a run takes and hands back: `takes:`, `handsBack:` and a workflow node's `consumes:`
+
+A workflow's page, `WORKFLOW.md`, says what a run of it takes and what it hands back, in its frontmatter:
+
+```yaml
+takes:
+  intent:
+    description: The intent an intake run settled.
+    optional: true
+handsBack: [merged-change]
+```
+
+A take is a thing a node of the workflow reads by name (`consumes: [intent]`), made by whoever started the run. A required take must be handed;
+an `optional: true` one may be left out, but a node that has the thing before it must hand it all the same. `handsBack:` lists the things the
+workflow's nodes produce that none of its nodes read. A workflow or card node that starts another workflow hands it what it `consumes:`, and a
+`forEach:` node hands each item's run the same things.
+
+Load refuses a workflow that leaves a gap, naming the line to write or delete: a node that reads a thing whose producer a route can skip; a thing
+produced that no node reads and the page does not hand back; a branch answer that goes nowhere; a taken thing no node reads; and a node that hands
+a workflow too little or too much (`src/workflow/gap.ts`, its laws in `contracts/gap.contract.ts`). A workflow is judged against the page of the
+workflow it starts when that folder sits beside it; one found elsewhere is judged at the start, as the node's `refused`. `nemia start` of a
+workflow with a required take is refused, since nothing named is handed. A workflow's refusal shows on its Workflow object (`status.error`,
+`nemia get workflows`) and on the board; no command checks one workflow alone.
+
 ### What a run that waited is told: `## From run <id>`
 
 A run started after other runs, by `--after` or as a card of a plan, starts from a base that has their work. On

@@ -9,7 +9,8 @@ import { chainsOf, chainsPulled, inboxAskedOf, INBOX_PAGE, TRAIL_MARK, type Inbo
 import { elsewhereLine, everyFactory, scopeOf, suggestedAsk, withoutFactory } from '@/lib/searchBar';
 import { readStored, store } from '@/lib/stored';
 import { CardChain } from './CardChain';
-import { CARD_LEAST, InboxCard, InboxList } from './InboxCard';
+import { CARD_LEAST, InboxCard, InboxList, LabelFilter } from './InboxCard';
+import { useFilterBy } from './InboxSearch';
 import { InboxSides, InboxToolbar, type Layout } from './InboxToolbar';
 
 /** The key the browser keeps the layout under: Grid until a person picks List. */
@@ -101,8 +102,9 @@ function FilterLine({ total }: { total: number }) {
 /**
  * The Inbox: its search bar, its sort and its layout, Open or Closed with how many cards each holds and the state chips of the side
  * shown, the chains of the cards in play pulled out above the cards where nothing filters them, each whole, then one page of the
- * cards, in a grid or a list, and the pager. The address holds the words, the labels, the order, the side, the state and the page; the
- * layout is this browser's. Under a factory's path the page reads that factory's cards alone.
+ * cards, in a grid or a list, where a card's label pressed filters by it as the search's "Filter by" does, and the pager. The address
+ * holds the words, the labels, the order, the side, the state and the page; the layout is this browser's. Under a factory's path the
+ * page reads that factory's cards alone.
  */
 export function InboxPage({ at, onSearch }: { at: InboxView; onSearch: (patch: Partial<InboxView>) => void }) {
   const [layout, setLayout] = useState(keptLayout);
@@ -113,6 +115,7 @@ export function InboxPage({ at, onSearch }: { at: InboxView; onSearch: (patch: P
   const grouped = pulled && chains !== undefined ? chainsOf(chains) : [];
   const filtered = at.search !== undefined || at.l !== undefined || at.phase !== undefined;
   const none = page.entries.length === 0 && grouped.length === 0;
+  const filterBy = useFilterBy(at, onSearch);
   return (
     <article className="flex flex-col gap-6">
       <InboxToolbar
@@ -136,41 +139,43 @@ export function InboxPage({ at, onSearch }: { at: InboxView; onSearch: (patch: P
           ))}
         </section>
       )}
-      <section aria-label="Cards" className="flex flex-col gap-(--frame-gutter)">
-        {page.entries.length > 0 && (
-          <SectionHead
-            count={page.entries.length + trail.length * INBOX_PAGE + page.remaining}
-            word={page.entries.length + trail.length * INBOX_PAGE + page.remaining === 1 ? 'Card' : 'Cards'}
-            tone="rest"
-          />
-        )}
-        {none && (filtered ? <NothingFound at={at} onSearch={onSearch} /> : <NoneShown factory={at.factory} />)}
-        {layout === 'grid' ? (
-          <ul
-            className="grid gap-(--frame-gutter)"
-            style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${CARD_LEAST}), 1fr))` }}
-          >
-            {page.entries.map((entry) => (
-              <li key={entry.file} className="min-w-0">
-                <InboxCard entry={entry} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          page.entries.length > 0 && <InboxList entries={page.entries} />
-        )}
-        {(trail.length > 0 || page.next !== null) && (
-          <Pager
-            noun="Cards"
-            trail={trail}
-            next={page.next === null ? null : `${TRAIL_MARK}${page.next}`}
-            count={page.entries.length}
-            total={trail.length * INBOX_PAGE + page.entries.length + page.remaining}
-            size={INBOX_PAGE}
-            ends={at.sort === 'oldest' ? ['Older', 'Newer'] : ['Newer', 'Older']}
-          />
-        )}
-      </section>
+      <LabelFilter.Provider value={filterBy}>
+        <section aria-label="Cards" className="flex flex-col gap-(--frame-gutter)">
+          {page.entries.length > 0 && (
+            <SectionHead
+              count={page.entries.length + trail.length * INBOX_PAGE + page.remaining}
+              word={page.entries.length + trail.length * INBOX_PAGE + page.remaining === 1 ? 'Card' : 'Cards'}
+              tone="rest"
+            />
+          )}
+          {none && (filtered ? <NothingFound at={at} onSearch={onSearch} /> : <NoneShown factory={at.factory} />)}
+          {layout === 'grid' ? (
+            <ul
+              className="grid gap-(--frame-gutter)"
+              style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${CARD_LEAST}), 1fr))` }}
+            >
+              {page.entries.map((entry) => (
+                <li key={entry.file} className="min-w-0">
+                  <InboxCard entry={entry} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            page.entries.length > 0 && <InboxList entries={page.entries} />
+          )}
+          {(trail.length > 0 || page.next !== null) && (
+            <Pager
+              noun="Cards"
+              trail={trail}
+              next={page.next === null ? null : `${TRAIL_MARK}${page.next}`}
+              count={page.entries.length}
+              total={trail.length * INBOX_PAGE + page.entries.length + page.remaining}
+              size={INBOX_PAGE}
+              ends={at.sort === 'oldest' ? ['Older', 'Newer'] : ['Newer', 'Older']}
+            />
+          )}
+        </section>
+      </LabelFilter.Provider>
     </article>
   );
 }

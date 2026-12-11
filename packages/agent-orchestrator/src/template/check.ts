@@ -121,7 +121,7 @@ function heldOf(folder: ReadFolder, packageSkills: readonly string[], text: (fil
       const page = `workflows/${name}/WORKFLOW.md`;
       const needs = folder.files.includes(page) ? needsOf(text(page)).needs : [];
       const steps = stepFilesOf(folder.files, name).map((step) => readStep(step.file, step.name, text(step.file)));
-      return [name, { file: page, steps, needs: needs.map((need) => ({ ...need })) as Array<Record<string, unknown>> }];
+      return [name, { file: page, steps, needs: needs.map((need) => ({ ...need })) }];
     }),
   );
   const agents = new Map(foldersOf(folder.files, 'agents').map((name) => [name, specOf(folder, `agents/${name}/agent.yaml`)]));

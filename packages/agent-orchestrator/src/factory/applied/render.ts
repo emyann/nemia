@@ -323,7 +323,7 @@ const blankAsked = (key: string, value: unknown) =>
 function filledValue(value: FrontmatterValue, params: Params): FrontmatterValue {
   if (typeof value === 'string') return interpolated(value, params);
   if (Array.isArray(value)) return value.map((item) => filledValue(item as FrontmatterValue, params));
-  return Object.fromEntries(Object.entries(value).map(([key, held]) => [key, filledValue(held as FrontmatterValue, params)]));
+  return Object.fromEntries(Object.entries(value).map(([key, held]) => [key, filledValue(held, params)]));
 }
 
 /**

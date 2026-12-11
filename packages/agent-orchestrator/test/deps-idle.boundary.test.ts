@@ -16,6 +16,7 @@ import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { clearIdleDeps, DEPS_A_SWEEP, DEPS_IDLE } from '../src/forget/prune/deps.verb.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
+import { recordIn, runStatusesWritten } from '../src/run-status/run-status.store.ts';
 import { RunId } from '../src/record/record.model.ts';
 import { freshFreeMemory } from '../src/forget/prune/free.verb.ts';
 import type { Answered } from '../src/forget/prune/prune.ts';
@@ -80,6 +81,27 @@ const closed = (id: string) =>
     }).pipe(storeGiven(ROOT, ENV)),
   );
 
+/** The run `id` observed in `state`, as the run controller writes its status: its row's stamp and its opening stay as they were. */
+const observed = (id: string, state: 'finished' | 'inFlight') =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const doc = recordIn(
+        JSON.stringify({
+          metadata: { name: id, namespace: 'default', creationTimestamp: '2026-09-01T00:00:00.000Z', labels: {} },
+          spec: { steps: [] },
+          status: {
+            phase: state === 'finished' ? 'succeeded' : 'running',
+            state,
+            outcome: state === 'finished' ? 'succeeded' : null,
+            finishedAt: state === 'finished' ? '2026-09-01T01:00:00.000Z' : null,
+          },
+        }),
+      );
+      assert.ok(doc !== null, `${id}'s status reads as one`);
+      return yield* runStatusesWritten(new Map([[id, doc]]));
+    }).pipe(storeGiven(ROOT, ENV)),
+  );
+
 /** The run `id` written again through the door, as a try writes it: its stamp moves and its row opens. */
 const triedAgain = (id: string) =>
   Effect.runPromise(
@@ -113,6 +135,7 @@ describe('a resting run keeps its dependencies for an hour, then they go', () =>
 
   test('a run not at rest keeps its dependencies at any time, and no clock', async () => {
     const worktree = planted('d-busy');
+    await observed('d-busy', 'inFlight');
     const memory = freshFreeMemory();
     const time = { now: 0 };
     await sweep(['d-busy'], memory, time, ENV, false);
@@ -153,6 +176,7 @@ describe('a resting run keeps its dependencies for an hour, then they go', () =>
   test('a run open in the store but not in the pass keeps its dependencies: it may be in flight', async () => {
     const worktree = planted('d-open');
     await triedAgain('d-open');
+    await observed('d-open', 'inFlight');
     assert.equal(await isOpen('d-open'), true);
     const memory = freshFreeMemory();
     const time = { now: 0 };
@@ -160,6 +184,37 @@ describe('a resting run keeps its dependencies for an hour, then they go', () =>
     time.now = HOUR * 2;
     assert.deepEqual(await sweep([], memory, time), []);
     assert.ok(hasModules(worktree));
+  });
+
+  test('a finished run whose row stays open has them cleared an hour after a sweep first finds it, the checkout kept', async () => {
+    const worktree = planted('d-open-finished');
+    await triedAgain('d-open-finished');
+    assert.equal(await observed('d-open-finished', 'finished'), 1);
+    assert.equal(await isOpen('d-open-finished'), true, 'its row stays open: its worktrees are not freed');
+    const memory = freshFreeMemory();
+    const time = { now: 0 };
+    assert.deepEqual(await sweep([], memory, time), []);
+    time.now = HOUR - 1;
+    assert.deepEqual(await sweep([], memory, time), []);
+    assert.ok(hasModules(worktree));
+    time.now = HOUR;
+    assert.deepEqual(await sweep([], memory, time), ['d-open-finished']);
+    assert.equal(hasModules(worktree), false);
+    assert.ok(fs.existsSync(path.join(worktree, 'package.json')), 'the checkout is kept');
+  });
+
+  test('a finished run the pass answers but does not find at rest has them cleared an hour after a sweep first finds it', async () => {
+    const worktree = planted('d-judged-finished');
+    assert.equal(await observed('d-judged-finished', 'finished'), 1);
+    const memory = freshFreeMemory();
+    const time = { now: 0 };
+    assert.deepEqual(await sweep(['d-judged-finished'], memory, time, ENV, false), []);
+    time.now = HOUR - 1;
+    assert.deepEqual(await sweep(['d-judged-finished'], memory, time, ENV, false), []);
+    assert.ok(hasModules(worktree));
+    time.now = HOUR;
+    assert.deepEqual(await sweep(['d-judged-finished'], memory, time, ENV, false), ['d-judged-finished']);
+    assert.equal(hasModules(worktree), false);
   });
 
   test('a finished run tried again keeps its dependencies', async () => {

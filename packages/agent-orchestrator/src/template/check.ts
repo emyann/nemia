@@ -11,7 +11,6 @@ import { DEFAULT_HARNESS, fenceKeyOf, isRemoteHarness, REMOTE_PREFIX } from '../
 import { NEMIA_OPTIONS, NEMIA_VARIABLE_PREFIXES, readKeys, refuseFenceBlock, type FenceBlock } from '../former/former.ts';
 import { MAP_KEYS } from '../frontmatter/frontmatter.ts';
 import { isReadme, isWorkflowPage, splitFrontmatter, type HarnessPassed } from '../step/step.ts';
-import { needsDeclaredIn } from '../folder/needs.ts';
 import { workflowPageParts } from '../folder/folder.ts';
 import { givenSkillOf, PLACES, STORE_READS } from '../keys/index.ts';
 import { harnessModelJudged, HARNESS_PROPERTIES, listedFor, modelWords, OVERRIDABLE, type ModelLists } from '../workflow/index.ts';
@@ -112,12 +111,15 @@ const stepFilesOf = (files: readonly string[], name: string) =>
     return held && leaf.endsWith('.md') && !isReadme(leaf) && !isWorkflowPage(leaf) ? [{ file, name: leaf.slice(0, -'.md'.length) }] : [];
   });
 
+/** The machine needs a page's text declares, and why they do not read where they do not: the store's reader of a page, handed in. */
+export type NeedsOf = (text: string) => { needs: ReadonlyArray<object>; why?: string };
+
 /** What `folder` holds, read off its files and documents; `packageSkills`, Nemia's own, count as skills it holds. */
-function heldOf(folder: ReadFolder, packageSkills: readonly string[], text: (file: string) => string) {
+function heldOf(folder: ReadFolder, packageSkills: readonly string[], text: (file: string) => string, needsOf: NeedsOf) {
   const workflows = new Map(
     foldersOf(folder.files, 'workflows').map((name) => {
       const page = `workflows/${name}/WORKFLOW.md`;
-      const needs = folder.files.includes(page) ? needsDeclaredIn(text(page)).needs : [];
+      const needs = folder.files.includes(page) ? needsOf(text(page)).needs : [];
       const steps = stepFilesOf(folder.files, name).map((step) => readStep(step.file, step.name, text(step.file)));
       return [name, { file: page, steps, needs: needs.map((need) => ({ ...need })) as Array<Record<string, unknown>> }];
     }),
@@ -500,7 +502,7 @@ function needRefusals(held: Held, placeNeeds: readonly string[]) {
  * What a workflow's page (`WORKFLOW.md`) lacks or holds wrongly: a frontmatter that does not read, no one-line `description:`, which is
  * what the workflow is for, and `needs:` that do not read as machine needs.
  */
-function workflowPageRefusals(held: Held, text: (file: string) => string, files: readonly string[]) {
+function workflowPageRefusals(held: Held, text: (file: string) => string, files: readonly string[], needsOf: NeedsOf) {
   return [...held.workflows].flatMap(([, { file }]) => {
     if (!files.includes(file)) return [];
     const words = text(file);
@@ -514,7 +516,7 @@ function workflowPageRefusals(held: Held, text: (file: string) => string, files:
         at: ['description'],
         message: `${file} says no one-line description: add \`description: <what this workflow is for>\` to its frontmatter, on one line.`,
       });
-    const why = needsDeclaredIn(words).why;
+    const why = needsOf(words).why;
     if (why !== undefined)
       refusals.push({
         file,
@@ -808,6 +810,7 @@ const sharedFileRefusals = (folder: ReadFolder, held: Held, lines: (file: string
  * @param packageSkills Nemia's place and builtin skills, each a skill the folder need not carry.
  * @param text The words of one of the folder's files, by its path.
  * @param lines The lines of a file of shared lines, by its path, or undefined where it is no YAML list of strings.
+ * @param needsOf The store's reader of the needs a workflow page declares in its frontmatter.
  * @param placeNeeds The names of the needs the builtin places declare, which a workflow's need may fill.
  * @param lists The models each harness lists, as the store recorded them, which each agent's model is judged against; undefined for none.
  */
@@ -816,10 +819,11 @@ export function checkTemplate(
   packageSkills: readonly string[],
   text: (file: string) => string,
   lines: (file: string) => readonly string[] | undefined,
+  needsOf: NeedsOf,
   placeNeeds: readonly string[] = [],
   lists?: ModelLists,
 ) {
-  const held = heldOf(folder, packageSkills, text);
+  const held = heldOf(folder, packageSkills, text, needsOf);
   const documents = [...folder.documents].flatMap(([file, doc]) =>
     documentFile(file, folder.name) ? documentRefusals(file, doc, folder.name) : [],
   );
@@ -838,7 +842,7 @@ export function checkTemplate(
     ...modelRefusals(held, lists),
     ...stepRefusals(folder, held),
     ...needRefusals(held, placeNeeds),
-    ...workflowPageRefusals(held, text, folder.files),
+    ...workflowPageRefusals(held, text, folder.files, needsOf),
     ...refRefusals(folder, held),
     ...sharedFileRefusals(folder, held, lines),
     ...textRefusals(folder, held, text),

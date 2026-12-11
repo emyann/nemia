@@ -53,7 +53,7 @@ const PLANTED: Record<string, string> = {
   'apps/web': 'a change under apps/web is photographed',
   'America/Montreal': 'nemia apply -f schedule.yaml -n f janitor --cron "0 9 * * 1" --tz America/Montreal',
   '--factory nemia': 'nemia template export out --from . --factory nemia',
-  'mcp: playwright': 'mcp: playwright\n',
+  'mcp: playwright': '\nmcp: playwright\n',
 };
 
 /** The words themselves. */

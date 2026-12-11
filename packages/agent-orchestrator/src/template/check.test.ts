@@ -8,6 +8,7 @@ import { describe, test } from 'vitest';
 import { HARNESS_KNOBS } from 'agent-runtime/vocabulary';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { checkTemplate } from './check.ts';
+import { needsDeclaredIn } from '../folder/needs.model.ts';
 import { sharedLinesOf } from './template.store.ts';
 import type { Refusal } from './layout.ts';
 
@@ -120,6 +121,7 @@ function refusalsOf(
     packageSkills,
     (file) => texts[file] ?? DEV[file] ?? '',
     (file) => sharedLinesOf(texts[file] ?? ''),
+    needsDeclaredIn,
     placeNeeds,
   );
 }
@@ -179,7 +181,7 @@ describe('the check of a template folder: the whole folder passes, and each rule
       [],
     );
     const refusals = refusalsOf(undefined, (others) => [...others, 'POLICY.md', 'agents/RULES.md']);
-    assertRefused(refusals, 'POLICY.md', [], 'A template holds nemia.yaml, NEMIA.md, RULES.md and nemia.lock.yaml at its root');
+    assertRefused(refusals, 'POLICY.md', [], 'nemia.lock.yaml at its root');
     assertRefused(refusals, 'agents/RULES.md', [], 'outside the template');
     assert.deepEqual(
       refusalsOf((docs) => (docs['nemia.yaml'].spec.rules = 'Never push on a Friday.')),
@@ -218,7 +220,7 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assert.deepEqual(
       refusalsOf(undefined, (others) => [...others, 'workflows/dev/notes.md']),
       [],
-      'a step file with no frontmatter is a step with every key unset',
+      'a step file with no frontmatter is a step with no key set',
     );
     assertRefused(
       refusalsOf(undefined, (others) => [...others, 'workflows/dev/extra.yaml']),
@@ -512,7 +514,7 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assertRefused(refusalsOf(declare('string'), undefined, undefined, cased), implement, [], 'flag');
     assert.deepEqual(refusalsOf(declare('boolean'), undefined, undefined, cased), []);
     assertRefused(refusalsOf(undefined, undefined, undefined, cased), implement, [], 'flag');
-    const texts = { 'workflows/dev/review.md': "---\nafter: implement\n---\nWait ${{ case(parameters.flag, 'a', 'b') }}." };
+    const texts = { 'workflows/dev/review.md': "---\nafter: implement\n---\n${{ case(parameters.flag, 'a', 'b') }}" };
     const asString = (d: Record<string, any>) =>
       (d['nemia.yaml'].spec.parameters.flag = { type: 'string', description: 'A flag.', default: 'x' });
     assertRefused(refusalsOf(asString, undefined, ['git'], texts), 'workflows/dev/review.md', [], 'flag');

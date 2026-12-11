@@ -17,6 +17,7 @@ import { LineCounter, parse, parseAllDocuments, stringify, type Document } from 
 import type { Agent, SkillsFound } from '../agents/agents.ts';
 import { outsideRefusal, type Factory, workedOn } from '../factory/factory.ts';
 import { workflowsIn } from '../folder/folder.store.ts';
+import { needsDeclaredIn } from '../folder/needs.model.ts';
 import { stepFiles } from '../folder/folder.ts';
 import { placesOf } from '../folder/lookup.store.ts';
 import { readKeys } from '../former/former.ts';
@@ -209,7 +210,7 @@ export function checkedTree(tree: TemplateTree, packageSkills: readonly string[]
     return found === undefined ? '' : Buffer.from(found.bytes).toString('utf8');
   };
   const refusals: Refusal[] = [
-    ...checkTemplate(folder, [...packageSkills], text, (file) => sharedLinesOf(text(file)), SHIPPED_PLACE_NEEDS, lists),
+    ...checkTemplate(folder, [...packageSkills], text, (file) => sharedLinesOf(text(file)), needsDeclaredIn, SHIPPED_PLACE_NEEDS, lists),
     ...accessSpecRefusals(folder),
   ];
   for (const refusal of refusals) {

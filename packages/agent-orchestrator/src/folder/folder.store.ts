@@ -11,7 +11,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { needsDeclaredIn } from './needs.ts';
+import { needsDeclaredIn } from './needs.model.ts';
 import { firstPiece } from '../piece/piece.ts';
 import { AGENTS_FOLDER, CARRIED_FOLDER, isReadme, isWorkflowPage, SKILLS_FOLDER, WorkflowError, type StepSpec } from '../step/step.ts';
 import {

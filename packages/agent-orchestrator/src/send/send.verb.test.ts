@@ -7,7 +7,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { Run } from '../record/record.ts';
 import { parseWorkflow } from '../workflow/step-file.ts';
-import { childBrief, filesLeftOff } from './send.verb.ts';
+import { childBrief, filesLeftOff, handsRefusal } from './send.verb.ts';
 
 const RUN: Run = {
   id: 'r-door',
@@ -61,4 +61,18 @@ describe("the given card's files, on what a node carries on", () => {
     test(what, () => {
       assert.deepEqual(filesLeftOff(RUN, nodeOf('to', keys), { ...GIVEN, files, namespace }), leftOff);
     });
+});
+
+describe('what a node hands the workflow it starts, judged against the page of that workflow', () => {
+  const page = (takes: string) => `---\ndescription: A workflow.\ntakes:\n${takes}---\n`;
+  test('a required take the node does not hand is refused, naming the take', () => {
+    assert.ok(handsRefusal(nodeOf('to', 'workflow: quick'), page('  y: {}\n'))?.includes('y'));
+  });
+  test('a thing the node hands that the page does not take is refused, naming it', () => {
+    assert.ok(handsRefusal(nodeOf('to', 'workflow: quick\nconsumes: [z]'), page('  y:\n    optional: true\n'))?.includes('z'));
+  });
+  test('what is taken, handed, or optional and left out, is not refused', () => {
+    assert.equal(handsRefusal(nodeOf('to', 'workflow: quick\nconsumes: [y]'), page('  y: {}\n')), undefined);
+    assert.equal(handsRefusal(nodeOf('to', 'workflow: quick'), page('  y:\n    optional: true\n')), undefined);
+  });
 });

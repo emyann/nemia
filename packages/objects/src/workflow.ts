@@ -237,7 +237,7 @@ export const NODE_KIND_KEYS = {
     'output',
     'tally',
   ],
-  workflow: ['after', 'place', 'workflow', 'brief', 'forEach'],
+  workflow: ['after', 'consumes', 'place', 'workflow', 'brief', 'forEach'],
   card: ['after', 'place', 'card', 'relabel', 'forEach'],
   command: [
     'after',
@@ -565,6 +565,18 @@ export const Need = Schema.Struct({
 });
 export type Need = typeof Need.Type;
 
+/** A thing a run of a workflow takes: declared in its WORKFLOW.md's `takes:`, handed by the node that starts the run. */
+export const WorkflowTake = Schema.Struct({
+  name: Schema.String.annotate({ description: 'The thing by name, as a node of the workflow consumes it.' }),
+  description: Schema.String.annotate({
+    description: 'What the thing is, for a reader choosing the workflow; blank where the page says none.',
+  }),
+  optional: Schema.Boolean.annotate({
+    description: 'Whether a run may start without it. A starter that has the thing before it hands it all the same.',
+  }),
+});
+export type WorkflowTake = typeof WorkflowTake.Type;
+
 /**
  * A workflow as its files hold it, the shape a proposal carries: the three parts of its page, `WORKFLOW.md` (its `description`, one line
  * saying what it is for; its machine `needs`; and its `body`, markdown written for a reader choosing a workflow), each step's file
@@ -586,6 +598,18 @@ export const WorkflowSpec = Schema.Struct({
         "The machine needs its WORKFLOW.md's frontmatter declares (`needs:`); given on a write, their whole list, an empty one taking them away.",
     }),
   ),
+  takes: Schema.optionalKey(
+    Schema.Array(WorkflowTake).annotate({
+      description:
+        "What a run of the workflow takes (`takes:` of its WORKFLOW.md's frontmatter): each thing a node that starts it hands it by name; given on a write, their whole list, an empty one taking them away.",
+    }),
+  ),
+  handsBack: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description:
+        "What the workflow hands back (`handsBack:` of its WORKFLOW.md's frontmatter): the things its nodes produce that a run hands back to whoever started it, whether or not a node of it consumes them too, by name; given on a write, their whole list, an empty one taking them away.",
+    }),
+  ),
   body: Schema.optionalKey(
     Text.annotate({
       description:
@@ -602,7 +626,7 @@ export const WorkflowSpec = Schema.Struct({
   ),
 }).annotate({
   description:
-    "The workflow as its files hold it, the shape a proposal carries: its description, needs and body, each step's file in file-name order, and the folder's other text files.",
+    "The workflow as its files hold it, the shape a proposal carries: its description, needs, what a run takes and hands back, and body, each step's file in file-name order, and the folder's other text files.",
 });
 export type WorkflowSpec = typeof WorkflowSpec.Type;
 
@@ -699,6 +723,8 @@ export const WorkflowListed = Schema.Struct({
   spec: WorkflowSpec.mapFields((fields) => ({
     description: fields.description,
     needs: fields.needs,
+    takes: fields.takes,
+    handsBack: fields.handsBack,
     nodes: Schema.Array(ListedStep).annotate({
       description: "Each node's file, in file-name order, by its name and the keys it writes, without its note.",
     }),

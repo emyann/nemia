@@ -229,12 +229,45 @@ function Part({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
+/** What a run of a workflow takes and what it hands back, as two parts of the aside; each is left out where it has nothing to say. */
+function Handing({ takes, handsBack }: { takes: NonNullable<WorkflowListing['takes']>; handsBack: readonly string[] }) {
+  return (
+    <>
+      {takes.length > 0 && (
+        <Part title="Takes">
+          <ul className="space-y-1">
+            {takes.map((take) => (
+              <li key={take.name} className="min-w-0">
+                <span className="font-mono break-all">{take.name}</span>
+                {take.optional && <span className="text-on-surface-variant"> (optional)</span>}
+                {take.description !== '' && <span className="block break-words text-on-surface-variant">{take.description}</span>}
+              </li>
+            ))}
+          </ul>
+        </Part>
+      )}
+      {handsBack.length > 0 && (
+        <Part title="Hands back">
+          <ul className="space-y-0.5 font-mono break-all">
+            {handsBack.map((name) => (
+              <li key={name}>{name}</li>
+            ))}
+          </ul>
+        </Part>
+      )}
+    </>
+  );
+}
+
 /**
- * The aside beside a workflow's steps: what starts it (Trigger, Schedule), what it needs, its changes (the Proposals list filtered to it,
+ * The aside beside a workflow's steps: what starts it (Trigger, Schedule), what it needs, what a run takes and what it hands back (both
+ * stack and wrap, their names breaking, so they hold at a narrow column), its changes (the Proposals list filtered to it,
  * in a named factory's page, `factory`), its files and its folder. A part with nothing to say is left out.
  */
 export function WorkflowAside({ workflow, starts, factory }: { workflow: WorkflowListing; starts: readonly Start[]; factory?: string }) {
   const needs = workflow.needs ?? [];
+  const takes = workflow.takes ?? [];
+  const handsBack = workflow.handsBack ?? [];
   const files = workflow.files ?? [];
   const triggers = starts.filter((one) => one.kind === 'cards');
   const schedules = starts.filter((one) => one.kind === 'time');
@@ -273,6 +306,7 @@ export function WorkflowAside({ workflow, starts, factory }: { workflow: Workflo
             </ul>
           </Part>
         )}
+        <Handing takes={takes} handsBack={handsBack} />
         {factory !== undefined && (
           <Part title="Changes">
             <TextLink to="/factories/$factory/proposals" params={{ factory }} search={{ workflow: workflow.name }}>

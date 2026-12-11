@@ -30,6 +30,7 @@ import {
 import type { Agents } from '../agents/agents.ts';
 import type { Places } from '../skills/read.store.ts';
 import type { Fills, Found } from './folder.ts';
+import { startedPageBeside } from './folder.store.ts';
 import { isDirectory } from '../record/record.store.ts';
 import { NO_KNOWN, knownHolds, type Known } from './known.store.ts';
 
@@ -133,7 +134,7 @@ export function writeWorkflowAt(
   const dropped = droppedOf(at, entries, carried, whole);
   const read = (file: string) =>
     file === 'WORKFLOW.md' && page !== undefined ? page : (carried.get(file) ?? (dropped.includes(file) ? undefined : there(file)));
-  const parsed = parseFolder(texts, read, agents, skills, fills, listedModels(home));
+  const parsed = parseFolder(texts, read, agents, skills, fills, listedModels(home), startedPageBeside(at));
 
   fs.mkdirSync(at, { recursive: true });
   const written: string[] = [];

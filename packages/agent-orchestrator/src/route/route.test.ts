@@ -192,7 +192,8 @@ describe('load takes a workflow whose routes close', () => {
     ['a card node over a field declared with the cards shape', edits('create', 'design.cards')],
     ['a workflow without a condition', [step('implement'), step('review', ['implement'])]],
   ];
-  for (const [name, steps] of rows) test(name, () => validate(steps));
+  const page = (steps: StepSpec[]) => ({ takes: [], handsBack: steps.some((s) => s.produces === 'scope') ? ['scope'] : [] });
+  for (const [name, steps] of rows) test(name, () => validate(steps, page(steps)));
 });
 
 /** A node file of `kind` with `keys` in its frontmatter. */

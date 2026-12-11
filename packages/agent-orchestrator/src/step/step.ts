@@ -636,7 +636,7 @@ export const NODE_KIND_KEYS: typeof SERVED_NODE_KIND_KEYS = {
     'rounds',
   ],
   condition: ['after', 'consumes', 'place', 'gate', 'routes', 'route', ...SESSION_KEYS, 'produces', 'output', 'tally'],
-  workflow: ['after', 'place', 'workflow', 'brief', 'forEach'],
+  workflow: ['after', 'consumes', 'place', 'workflow', 'brief', 'forEach'],
   card: ['after', 'place', 'card', 'relabel', 'forEach'],
   command: [
     'after',
@@ -769,7 +769,8 @@ export const NODE_KEY_MEANINGS: Readonly<Record<NodeKey, string>> = {
     'where each answer of this condition goes: a map from each route to the node it starts, a list of nodes, or `end`, which ends the run',
   route:
     "how this condition answers: a table over a producer's fact field (`{ from: <step>.<field>, table: { <value>: <route> } }`), a script (`{ script: <path> }`), or `judge`, a read-only agent",
-  workflow: 'the workflow this node routes to: it starts a run of it, handed this run as context, and reads `sent`',
+  workflow:
+    'the workflow this node routes to: it starts a run of it, handed this run as context and each thing it `consumes:` by name, and reads `sent`',
   brief:
     "what a `workflow:` node briefs the run it starts with: `title`, its producer's title (the default); `card`, the run's own card as given",
   forEach:

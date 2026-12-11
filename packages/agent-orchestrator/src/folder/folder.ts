@@ -26,6 +26,7 @@ import {
 import { checksOf, checksWritten } from '../check/index.ts';
 import { declarationsOf, SettingError, settingsWritten, type SettingsDeclared, type SettingsHeld } from '../setting/setting.ts';
 import { flowOrdered, orderSteps, parseWorkflow, stepModelRefusal, validate, type ModelLists } from '../workflow/index.ts';
+import type { PageTake } from '../../contracts/workflow-page-written.contract.ts';
 import type { Agents, SkillsFound } from '../agents/agents.ts';
 import type { WorkflowDirRefusal } from '../../contracts/workflow-dir.contract.ts';
 import type { WorkflowVersionRefusal } from '../../contracts/workflow-version.contract.ts';
@@ -234,6 +235,8 @@ export function hireOf(fills: Fills | undefined, step: string) {
  *   setting expressions are written with them when the folder is read (`stepFilled`), against the settings the folder's page declares.
  * @param lists The models each harness lists, as the store recorded them: each step's model, its agent's where it names none, is judged
  *   against its harness's (`stepModelRefusal`); none where not given, and then no model is judged.
+ * @param started The page of a workflow this one may start, by its name, as the folder beside this one holds it; none where not given,
+ *   and then no node's handing is judged against what the workflow it starts takes.
  */
 export function parseFolder(
   files: ReadonlyArray<readonly [name: string, text: string]>,
@@ -242,6 +245,7 @@ export function parseFolder(
   skills?: SkillsFound,
   fills?: Fills,
   lists?: ModelLists,
+  started?: (workflow: string) => string | undefined,
 ) {
   const byFile = [...files].sort(([a], [b]) => (`${a}.md` < `${b}.md` ? -1 : `${a}.md` > `${b}.md` ? 1 : 0));
   const declared = pageSettings(read?.('WORKFLOW.md'));
@@ -252,8 +256,64 @@ export function parseFolder(
     const refused = stepModelRefusal(step, lists);
     if (refused !== undefined) refuse(refused);
   }
-  validate(steps);
+  const page = pageHanding(read?.('WORKFLOW.md'));
+  validate(
+    steps,
+    { takes: page.takes.map(({ name, optional }) => ({ name, optional })), handsBack: page.handsBack },
+    started === undefined
+      ? undefined
+      : (workflow) => {
+          const text = started(workflow);
+          return text === undefined ? undefined : pageHanding(text).takes.map(({ name, optional }) => ({ name, optional }));
+        },
+  );
   return orderSteps(flowOrdered(steps)) satisfies StepSpec[];
+}
+
+/**
+ * What a workflow's page says of the handing: what a run takes (`takes:`, a map from the thing's name to its `description` and whether
+ * it is `optional`) and what it hands back (`handsBack:`, a list of names). A declaration that does not read is refused, naming the key
+ * to mend.
+ * @param page The text of the folder's WORKFLOW.md, or undefined where it has none.
+ */
+export function pageHanding(page: string | undefined) {
+  if (page === undefined) return { takes: [] as PageTake[], handsBack: [] as string[] };
+  const { takes, handsBack } = workflowPageParts(page);
+  return { takes: takesOf(takes), handsBack: handsBackOf(handsBack) };
+}
+
+/** The things a page's `takes:` names, each with its `description:` and `optional:`; a declaration that does not read is refused. */
+function takesOf(takes: unknown) {
+  if (takes === undefined) return [];
+  if (takes === null || typeof takes !== 'object' || Array.isArray(takes)) {
+    refuse(
+      "WORKFLOW.md's `takes:` is a map from each thing's name to its `description:` and `optional:`: write `takes:` then, indented, `<name>:` and its lines.",
+    );
+  }
+  return Object.entries(takes).map(([name, value]) => {
+    const given = value === null ? {} : value;
+    if (typeof given !== 'object' || Array.isArray(given)) {
+      refuse(
+        `WORKFLOW.md's \`takes: ${name}\` is a map of \`description:\` and \`optional:\`: write them indented under ${name}, or leave it blank.`,
+      );
+    }
+    const { description = '', optional = false } = given as { description?: unknown; optional?: unknown };
+    if (typeof description !== 'string' || typeof optional !== 'boolean') {
+      refuse(`WORKFLOW.md's \`takes: ${name}\` says \`description:\` in words and \`optional:\` as true or false: mend the line.`);
+    }
+    return { name, description, optional } satisfies PageTake;
+  });
+}
+
+/** The names a page's `handsBack:` lists; a declaration that does not read is refused. */
+function handsBackOf(handsBack: unknown) {
+  if (handsBack === undefined) return [];
+  if (!Array.isArray(handsBack) || handsBack.some((x) => typeof x !== 'string')) {
+    refuse(
+      "WORKFLOW.md's `handsBack:` is a list of the names of things its nodes produce: write `handsBack: [<name>, …]`, or delete the line.",
+    );
+  }
+  return handsBack as string[];
 }
 
 /** Where a workflow's settings are declared, as a refusal names it. */
@@ -426,6 +486,8 @@ export type WorkflowPageParts = {
   readonly description: string | null;
   readonly needs: unknown;
   readonly settings: unknown;
+  readonly takes: unknown;
+  readonly handsBack: unknown;
   readonly body: string | null;
   readonly others: Readonly<Record<string, unknown>>;
   readonly error?: string;
@@ -442,7 +504,17 @@ export function workflowPageParts(text: string) {
   const m = FRONTMATTER.exec(text);
   const rest = m ? text.slice(m[0].length) : text;
   const body = rest.trim() === '' ? null : rest;
-  if (!m) return { description: null, needs: undefined, settings: undefined, body, others: {} } satisfies WorkflowPageParts;
+  if (!m) {
+    return {
+      description: null,
+      needs: undefined,
+      settings: undefined,
+      takes: undefined,
+      handsBack: undefined,
+      body,
+      others: {},
+    } satisfies WorkflowPageParts;
+  }
   let values: unknown;
   try {
     values = frontmatterValues(m[1] ?? '');
@@ -451,15 +523,17 @@ export function workflowPageParts(text: string) {
       description: null,
       needs: undefined,
       settings: undefined,
+      takes: undefined,
+      handsBack: undefined,
       body,
       others: {},
       error: err instanceof Error ? err.message : String(err),
     } satisfies WorkflowPageParts;
   }
-  const { description, needs, settings, ...others } =
+  const { description, needs, settings, takes, handsBack, ...others } =
     values !== null && typeof values === 'object' && !Array.isArray(values) ? (values as Record<string, unknown>) : {};
   const line = typeof description === 'string' ? description.replace(/\n+$/, '') : '';
-  return { description: line.trim() === '' ? null : line, needs, settings, body, others } satisfies WorkflowPageParts;
+  return { description: line.trim() === '' ? null : line, needs, settings, takes, handsBack, body, others } satisfies WorkflowPageParts;
 }
 
 /**
@@ -467,17 +541,21 @@ export function workflowPageParts(text: string) {
  * where every part it gives says what the disk says already.
  * @param disk The page's parts on disk.
  * @param given The parts the write gives, each left out to keep the disk's.
- * @param needsSame Whether the needs given are the disk's.
+ * @param same For each list given, whether it is the disk's.
  * @public
  */
-export const workflowPageWritten: WorkflowPageWrittenOf = (disk, given, needsSame) => {
+export const workflowPageWritten: WorkflowPageWrittenOf = (disk, given, same) => {
   const descriptionKept = given.description === undefined || given.description === disk.description;
   const bodyKept = given.body === undefined || given.body === disk.body;
-  const needsKept = given.needs === undefined || needsSame;
-  if (descriptionKept && bodyKept && needsKept) return undefined;
+  const needsKept = given.needs === undefined || same.needs;
+  const takesKept = given.takes === undefined || same.takes;
+  const handsBackKept = given.handsBack === undefined || same.handsBack;
+  if (descriptionKept && bodyKept && needsKept && takesKept && handsBackKept) return undefined;
   return {
     description: given.description === undefined ? disk.description : given.description,
     needs: given.needs === undefined ? disk.needs : given.needs,
+    takes: given.takes === undefined ? disk.takes : given.takes,
+    handsBack: given.handsBack === undefined ? disk.handsBack : given.handsBack,
     body: given.body === undefined ? disk.body : given.body,
   };
 };
@@ -491,19 +569,39 @@ export const workflowPageWritten: WorkflowPageWrittenOf = (disk, given, needsSam
  */
 export function workflowPageComposed(
   onDisk: string,
-  given: { readonly description?: string | null; readonly needs?: readonly unknown[]; readonly body?: string | null },
+  given: {
+    readonly description?: string | null;
+    readonly needs?: readonly unknown[];
+    readonly takes?: readonly PageTake[];
+    readonly handsBack?: readonly string[];
+    readonly body?: string | null;
+  },
 ) {
   const parts = workflowPageParts(onDisk);
   const diskNeeds = Array.isArray(parts.needs) ? parts.needs : [];
+  const disk = pageHanding(onDisk);
   const written = workflowPageWritten(
-    { description: parts.description, needs: diskNeeds as never, body: parts.body },
+    { description: parts.description, needs: diskNeeds as never, takes: disk.takes, handsBack: disk.handsBack, body: parts.body },
     { ...given, needs: given.needs as never },
-    given.needs !== undefined && isDeepStrictEqual(given.needs, diskNeeds),
+    {
+      needs: given.needs !== undefined && isDeepStrictEqual(given.needs, diskNeeds),
+      takes: given.takes !== undefined && isDeepStrictEqual(given.takes, disk.takes),
+      handsBack: given.handsBack !== undefined && isDeepStrictEqual(given.handsBack, disk.handsBack),
+    },
   );
   if (written === undefined) return undefined;
   const keys: Record<string, unknown> = {};
   if (written.description !== null) keys.description = written.description;
   if (written.needs.length > 0) keys.needs = written.needs;
+  if (written.takes.length > 0) {
+    keys.takes = Object.fromEntries(
+      written.takes.map((t) => [
+        t.name,
+        { ...(t.description === '' ? {} : { description: t.description }), ...(t.optional ? { optional: true } : {}) },
+      ]),
+    );
+  }
+  if (written.handsBack.length > 0) keys.handsBack = written.handsBack;
   if (parts.settings !== undefined) keys.settings = parts.settings;
   Object.assign(keys, parts.others);
   const head = Object.keys(keys).length > 0 ? `---\n${frontmatterOfValues(keys)}---\n` : '';

@@ -17,6 +17,7 @@ import { budgetUsdFor } from '../status/status.ts';
 import { renderedFlags } from '../agents/agents.ts';
 import { ownOf } from '../tick/told.verb.ts';
 import { isFolderTeam, stepSetRefusal, unallowedRefusal } from '../workflow/index.ts';
+import { pageHanding } from '../folder/folder.ts';
 import { formerModesWritten, workflowDirAt, workflowPageRefused } from '../folder/folder.store.ts';
 import { type Places } from '../skills/read.store.ts';
 import { SkillDoor } from '../skills/skill-door.store.ts';
@@ -873,9 +874,28 @@ const cardlessRefusal = (steps: readonly Pick<StepSpec, 'name' | 'card' | 'forEa
     : `the node ${node} sends the run's own card back to the inbox, and this run has no card: file the idea as a card (nemia inbox add "<idea>") and start the card (nemia start <card>). Nothing was started.`;
 };
 
+/**
+ * Why a run of the workflow at `dir` cannot start with nothing handed: its page takes a thing a run must have (not `optional`), which
+ * only a workflow node that consumes it hands. Undefined where the page takes none that is required, or has no page.
+ * @param dir The workflow's folder.
+ */
+const requiredTakeOf = (dir: string) => {
+  try {
+    const take = pageHanding(fs.readFileSync(path.join(dir, 'WORKFLOW.md'), 'utf8')).takes.find((t) => !t.optional);
+    const workflow = path.basename(path.resolve(dir));
+    return take === undefined
+      ? undefined
+      : `${workflow} takes \`${take.name}\`, which only a workflow node that starts it hands, so no start of it by hand or from a card hands it. Start it from a workflow node that writes \`consumes: [${take.name}]\`, or write \`optional: true\` on it in ${workflow}'s WORKFLOW.md \`takes:\`. Nothing was started.`;
+  } catch {
+    return undefined;
+  }
+};
+
 /** Why the start is refused before anything is made: a gate that names no step, or no card for a send-back node (`cardlessRefusal`). */
-const refusedAtStart = (opts: Pick<StartOptions, 'gates' | 'from'>, steps: readonly StepSpec[]) =>
-  gateRefusal(opts.gates ?? [], steps) ?? cardlessRefusal(steps, opts.from?.inbox ?? null);
+const refusedAtStart = (opts: Pick<StartOptions, 'gates' | 'from' | 'startedBy' | 'workflowDir'>, steps: readonly StepSpec[]) =>
+  gateRefusal(opts.gates ?? [], steps) ??
+  cardlessRefusal(steps, opts.from?.inbox ?? null) ??
+  (opts.startedBy === undefined ? requiredTakeOf(opts.workflowDir) : undefined);
 
 export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
   const home = yield* StoreRoot;

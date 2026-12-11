@@ -338,7 +338,7 @@ const ORDER: Readonly<Record<string, Readonly<Record<string, readonly string[]>>
     land: ['approve-candidates'],
   },
   quick: { implement: [], review: ['implement'], 'approve-candidates': ['review'], land: ['approve-candidates'] },
-  intake: { intake: [], next: ['intake'], 'to-build': ['next'], 'to-quick': ['next'] },
+  intake: { intake: [], next: ['intake'], 'file-cards': ['next'], 'to-build': ['next'], 'to-quick': ['next'] },
   'front-door': {
     door: [],
     answer: ['door'],
@@ -672,23 +672,37 @@ test("each step that writes its own output has its schema beside it, the templat
 });
 
 /** The intake of the factory `name`, parsed with Iris as a run reads it. */
-const intakeOf = (name: string) => {
+const intakeOf = (name: string, changed: (leaf: string, text: string) => string = (_, text) => text) => {
   const folder = path.join(treeOf(name), 'workflows', 'intake');
   const files = fs
     .readdirSync(folder)
     .filter((leaf) => leaf.endsWith('.md') && leaf !== 'README.md' && leaf !== 'WORKFLOW.md')
-    .map((leaf) => [leaf.slice(0, -'.md'.length), fs.readFileSync(path.join(folder, leaf), 'utf8')] as const);
+    .map(
+      (leaf) =>
+        [leaf.slice(0, -'.md'.length), changed(leaf.slice(0, -'.md'.length), fs.readFileSync(path.join(folder, leaf), 'utf8'))] as const,
+    );
   const readIn = (dir: string) => (file: string) => {
     const at = path.join(dir, file);
     return fs.existsSync(at) ? fs.readFileSync(at, 'utf8') : undefined;
   };
   const agents = path.join(treeOf(name), 'workflows', 'agents');
   const iris = parseAgent('iris', fs.readFileSync(path.join(agents, 'iris.md'), 'utf8'), readIn(agents));
-  const steps = parseFolder(files, readIn(folder), new Map([['iris', iris]]), undefined, {
-    factory: name,
-    workflow: 'intake',
-    agents: { intake: 'iris' },
-  });
+  const steps = parseFolder(
+    files,
+    readIn(folder),
+    new Map([['iris', iris]]),
+    undefined,
+    {
+      factory: name,
+      workflow: 'intake',
+      agents: { intake: 'iris' },
+    },
+    undefined,
+    (workflow) => {
+      const at = path.join(treeOf(name), 'workflows', workflow, 'WORKFLOW.md');
+      return fs.existsSync(at) ? fs.readFileSync(at, 'utf8') : undefined;
+    },
+  );
   return steps;
 };
 
@@ -698,17 +712,22 @@ for (const name of ['set', 'plain'])
     const of = (step: string) => steps.find((s) => s.name === step);
     assert.deepEqual(
       steps.map((s) => s.name),
-      ['intake', 'next', 'to-build', 'to-quick'],
+      ['intake', 'next', 'file-cards', 'to-build', 'to-quick'],
     );
     assert.equal(of('intake')?.gate ?? false, false, 'the gate is on the condition, so the intent is approved with its route');
     assert.equal(of('next')?.gate, true);
-    assert.deepEqual(of('next')?.routes, { build: ['to-build'], quick: ['to-quick'], end: [] });
+    assert.deepEqual(of('next')?.routes, {
+      build: ['to-build', 'file-cards'],
+      quick: ['to-quick', 'file-cards'],
+      nothing: ['file-cards'],
+    });
     assert.deepEqual(of('next')?.route, {
       kind: 'table',
       from: 'intent.handsOver',
-      table: { design: 'build', change: 'quick', nothing: 'end' },
+      table: { design: 'build', change: 'quick', nothing: 'nothing' },
     });
-    assert.deepEqual([of('to-build')?.after, of('to-build')?.workflow], [['next'], 'build']);
+    assert.deepEqual([of('to-build')?.after, of('to-build')?.workflow, of('to-build')?.consumes], [['next'], 'build', ['intent']]);
+    assert.deepEqual([of('file-cards')?.kind, of('file-cards')?.forEach], ['card', 'intent.cards']);
     assert.deepEqual([of('to-quick')?.after, of('to-quick')?.workflow], [['next'], 'quick']);
   });
 
@@ -727,7 +746,13 @@ const intakePass = (steps: ReturnType<typeof intakeOf>, handsOver: string, appro
     brief: 'an idea',
     workflowDir: '/wf',
     createdAt: '2026-01-01T00:00:00Z',
-    steps: { intake: { taskId: 't-intake' }, next: { taskId: null }, 'to-build': { taskId: null }, 'to-quick': { taskId: null } },
+    steps: {
+      intake: { taskId: 't-intake' },
+      next: { taskId: null },
+      'file-cards': { taskId: null },
+      'to-build': { taskId: null },
+      'to-quick': { taskId: null },
+    },
     ...(approved ? { approvals: [{ step: 'next', try: 1, at: '2026-01-01T00:00:00Z' }] } : {}),
   };
   const intent = {
@@ -737,6 +762,7 @@ const intakePass = (steps: ReturnType<typeof intakeOf>, handsOver: string, appro
     affected: [],
     constraints: [],
     decisions: [],
+    cards: [],
     open: [],
     workedOut: [],
     handsOver,
@@ -760,13 +786,24 @@ const intakePass = (steps: ReturnType<typeof intakeOf>, handsOver: string, appro
 };
 
 for (const name of ['set', 'plain'])
-  test(`rendered ${name === 'set' ? 'on GitHub' : 'in the checkout'}, an intake whose intent hands over nothing files neither to-build nor to-quick, and the run succeeds once next is approved`, () => {
+  test(`rendered ${name === 'set' ? 'on GitHub' : 'in the checkout'}, an intake whose intent hands over nothing files only its cards, and sends build or quick as well for a change`, () => {
     const steps = intakeOf(name);
     assert.deepEqual(intakePass(steps, 'nothing', false), { ready: [], send: [], status: 'awaiting approval' });
-    assert.deepEqual(intakePass(steps, 'nothing', true), { ready: [], send: [], status: 'succeeded' });
-    assert.deepEqual(intakePass(steps, 'design', true).send, ['to-build'], 'the same pass sends build for an intent that needs a design');
-    assert.deepEqual(intakePass(steps, 'change', true).send, ['to-quick'], 'and quick for one that settles its change');
+    assert.deepEqual(intakePass(steps, 'nothing', true), { ready: [], send: ['file-cards'], status: 'running' });
+    assert.deepEqual(
+      intakePass(steps, 'design', true).send,
+      ['file-cards', 'to-build'],
+      'the same pass sends build for an intent that needs a design',
+    );
+    assert.deepEqual(intakePass(steps, 'change', true).send, ['file-cards', 'to-quick'], 'and quick for one that settles its change');
   });
+
+test('an intake that starts build without handing the intent it has is refused, naming the node and the line to write', () => {
+  assert.throws(
+    () => intakeOf('plain', (leaf, text) => (leaf === 'to-build' ? text.replace('consumes: [intent]\n', '') : text)),
+    (e: unknown) => e instanceof Error && e.message.includes('to-build') && e.message.includes('intent'),
+  );
+});
 
 test('the team is five agents, and Ada is none of them', () => {
   const agents = fs

@@ -48,7 +48,7 @@ export const stepsReadOf: StepsReadOf = (run) => {
   return run.filed ? 'refused' : 'folder';
 };
 
-/** What a refusal of a run whose record once read says of the way on: the run is kept, never removed, since its record is its history. */
+/** What the refusal of a run whose frozen steps once read says of the way on: the run is kept, never removed, its record its history. */
 const KEPT =
   'The run and its history are kept as they are, and it is not advanced: report these words to whoever maintains your nemia, and a release that reads it reads the run again.';
 
@@ -67,12 +67,12 @@ export const unreadSteps = (run: Pick<Run, 'id' | 'workflowDir'>, hex: string, w
 
 /**
  * The refusal of a run that has filed and names no frozen steps: none is read from the folder, which anybody may have edited since. Like
- * a folder that does not load, it leaves that run out of a pass and stops no other, and it says to keep the run (`KEPT`).
+ * a folder that does not load, it leaves that run out of a pass and stops no other.
  * @param run The run, named by its id.
  */
 export const noFrozenSteps = (run: Pick<Run, 'id' | 'workflowDir'>) =>
   new UnloadedFolder(
     run,
     'it has filed, and its record names no frozen steps, so none can be read for it',
-    `run ${run.id}: it has filed, and its record names no frozen steps, so none can be read for it. ${KEPT}`,
+    `run ${run.id}: it has filed, and its record names no frozen steps, so none can be read for it. Remove the run, nemia delete runs/${run.id}, and start it again.`,
   );

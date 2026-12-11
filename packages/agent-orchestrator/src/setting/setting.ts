@@ -7,7 +7,7 @@
  * `case` (no nesting, a boolean only). A shell's `$VAR` and `${VAR}` are no expression, and stay as they are. Pure.
  */
 import type { Expression, ExpressionWritten } from '../../contracts/expression-written.contract.ts';
-import type { SettingDeclared, SettingRead, SettingValue, SettingValueOf } from '../../contracts/setting-value.contract.ts';
+import type { SettingValue, SettingValueOf } from '../../contracts/setting-value.contract.ts';
 
 export type { Expression };
 
@@ -203,17 +203,18 @@ function declarationOf(name: string, raw: unknown, where: string) {
     return { error: `${where}: ${name} has type ${JSON.stringify(type)}: write type: string, number or boolean.` };
   if (typeof own?.description !== 'string' || own.description.trim() === '')
     return { error: `${where}: ${name} has no description: say what it is for, \`description: <words>\`.` };
+  const kind: SettingDeclaration['type'] = type;
   const given = own.default;
-  if (given !== undefined && typeof given !== type)
+  if (given !== undefined && typeof given !== kind)
     return {
       error: `${where}: the default of ${name} is ${JSON.stringify(given)}, which is no ${type}: write a ${type}, or change its type.`,
     };
   return {
     declaration: {
-      type,
+      type: kind,
       description: own.description,
       ...(given === undefined ? {} : { default: given as SettingValue }),
-    } as SettingDeclaration,
+    },
   };
 }
 

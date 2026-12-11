@@ -301,7 +301,7 @@ function takesOf(takes: unknown) {
     if (typeof description !== 'string' || typeof optional !== 'boolean') {
       refuse(`WORKFLOW.md's \`takes: ${name}\` says \`description:\` in words and \`optional:\` as true or false: mend the line.`);
     }
-    return { name, description: description as string, optional: optional as boolean } satisfies PageTake;
+    return { name, description, optional } satisfies PageTake;
   });
 }
 

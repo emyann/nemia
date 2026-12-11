@@ -134,7 +134,12 @@ const adoptRefusalSpec = spec<(factory: Factory, adoption: Adoption) => AdoptRef
 });
 export type AdoptRefusal = Implementation<typeof adoptRefusalSpec>;
 
-const adoptedSpec = spec<(factory: Factory, wiring: Wiring, template: FactoryTemplate, tree: string) => Factory>({
+/** The settings a takeover renders with, each a name to its value: the factory's own overlaid by the takeover's `--set` words, resolved. */
+export type AdoptedSettings = Readonly<Record<string, string | number | boolean>>;
+
+const adoptedSpec = spec<
+  (factory: Factory, wiring: Wiring, template: FactoryTemplate, tree: string, settings: AdoptedSettings) => Factory
+>({
   ensures: {
     keepsItsName: {
       description: 'The factory taken over keeps its name',
@@ -192,8 +197,11 @@ const adoptedSpec = spec<(factory: Factory, wiring: Wiring, template: FactoryTem
         output.template !== undefined &&
         output.template.source === template.source &&
         output.template.version === template.version &&
-        sameDict(output.template.params, template.params) &&
         output.tree === tree,
+    },
+    recordsItsSettings: {
+      description: 'It holds the settings the takeover rendered with as its own, the same for every run of it, template or not',
+      condition: ({ input: [, , , , settings], output }) => sameDict(output.settings ?? {}, settings),
     },
     leavesItsGenerationToTheDoor: {
       description:

@@ -436,14 +436,14 @@ export const FactoryCommands = Schema.Struct({
   }),
   follow: Schema.optionalKey(
     Schema.Struct({
-      host: Schema.String.annotate({ description: 'The host the parameter follows, as its template declares it (whenOrigin).' }),
-      parameter: Schema.String.annotate({ description: "The template's boolean parameter that follows the host." }),
+      host: Schema.String.annotate({ description: 'The host the setting follows, as its template declares it (whenOrigin).' }),
+      parameter: Schema.String.annotate({ description: "The template's boolean setting that follows the host." }),
       line: Schema.String.annotate({
-        description: "The line that previews the factory's parameter set true, which prints the line that files it.",
+        description: "The line that previews the factory's setting set true, which prints the line that files it.",
       }),
     }).annotate({
       description:
-        "How the factory comes to work as a clone of its template's followed host would: absent where its template declares no parameter that follows one.",
+        "How the factory comes to work as a clone of its template's followed host would: absent where its template declares no setting that follows one.",
     }),
   ),
   home: Schema.optionalKey(
@@ -488,7 +488,7 @@ export type TemplateGiven = typeof TemplateGiven.Type;
  * A factory filed (`POST /api/factories`): its name, its volumes, none or several, each a folder of the machine the api runs on by its
  * whole path or a git URL that machine clones under its store, marked `:ro` or `:rw` as `nemia apply -f volume.yaml -n
  * <factory>` spells it, and, with
- * `noTrust`, its writable volumes left untrusted; made from `template` where one is given, its parameters as `--set` words (`sets`). A
+ * `noTrust`, its writable volumes left untrusted; made from `template` where one is given, its settings as `--set` words (`sets`). A
  * volume refused is refused by the verb, in the command line's words.
  */
 export const FactoryCreate = Schema.Struct({
@@ -502,7 +502,7 @@ export const FactoryCreate = Schema.Struct({
   template: Schema.optionalKey(TemplateGiven.annotate({ description: 'The template to make the factory from; none files it by hand.' })),
   sets: Schema.optionalKey(
     Schema.Array(Schema.String).annotate({
-      description: "The template's parameters as `--set` words, `<key>=<value>`; asked only with a template.",
+      description: "The template's settings as `--set` words, `<key>=<value>`; asked only with a template.",
     }),
   ),
   noTrust: Schema.optionalKey(Schema.Boolean.annotate({ description: 'Whether to leave its places untrusted.' })),
@@ -527,13 +527,13 @@ export const FactoryCreated = Schema.Struct({
 export type FactoryCreated = typeof FactoryCreated.Type;
 
 /**
- * A hand-made factory taken over by a template (`POST /api/factories/<factory>/adopt`): the template, its parameters as `--set` words,
+ * A hand-made factory taken over by a template (`POST /api/factories/<factory>/adopt`): the template, its settings as `--set` words,
  * and the digest of the plan its preview printed (`plan`); the template or the plan left out refused by the verb, in its words.
  */
 export const FactoryAdoptWrite = Schema.Struct({
   template: Schema.optionalKey(TemplateGiven.annotate({ description: 'The template that takes the factory over.' })),
   sets: Schema.optionalKey(
-    Schema.Array(Schema.String).annotate({ description: "The template's parameters as `--set` words, `<key>=<value>`." }),
+    Schema.Array(Schema.String).annotate({ description: "The template's settings as `--set` words, `<key>=<value>`." }),
   ),
   plan: Schema.optionalKey(Schema.String.annotate({ description: 'The digest of the plan its preview printed.' })),
 });
@@ -572,7 +572,7 @@ const MergeConflict = Schema.Struct({
 
 /**
  * The preview of a templated factory's upgrade: the factory, the version its base holds (absent where no status names it) and the one
- * wanted, what merges cleanly and from which side, each conflict, the line that files it with the plan's digest and the parameters it
+ * wanted, what merges cleanly and from which side, each conflict, the line that files it with the plan's digest and the settings it
  * drops, and, onto a template of another name, the switch.
  */
 export const FactoryUpgradePlan = Schema.Struct({
@@ -597,8 +597,8 @@ export const FactoryUpgradePlan = Schema.Struct({
   next: Schema.Struct({
     line: Schema.String.annotate({ description: "The line that files the upgrade, with the plan's digest." }),
     digest: Schema.String.annotate({ description: "The plan's digest." }),
-    dropped: Schema.Array(Schema.String).annotate({ description: 'The parameters the upgrade drops.' }),
-  }).annotate({ description: 'The line that files this upgrade, the plan it holds to and the parameters it drops.' }),
+    dropped: Schema.Array(Schema.String).annotate({ description: 'The settings the upgrade drops.' }),
+  }).annotate({ description: 'The line that files this upgrade, the plan it holds to and the settings it drops.' }),
   switched: Schema.optionalKey(
     Schema.Struct({
       from: Schema.String.annotate({ description: 'The name of the template the factory is made from.' }),
@@ -671,7 +671,7 @@ export type FactoryAdoptPlan = typeof FactoryAdoptPlan.Type;
 
 /**
  * An upgrade filed (`POST /api/factories/<factory>/upgrade`): the version wanted, the template where it is read from another, the
- * parameters as `--set` words, the digest of the plan its preview printed (`plan`), and, for a version below the one applied, `downgrade`.
+ * settings as `--set` words, the digest of the plan its preview printed (`plan`), and, for a version below the one applied, `downgrade`.
  */
 export const FactoryUpgradeWrite = Schema.Struct({
   to: Schema.optionalKey(Schema.String.annotate({ description: 'The version wanted.' })),
@@ -679,7 +679,7 @@ export const FactoryUpgradeWrite = Schema.Struct({
     TemplateGiven.annotate({ description: 'The template to read it from, where another than the factory names.' }),
   ),
   sets: Schema.optionalKey(
-    Schema.Array(Schema.String).annotate({ description: "The template's parameters as `--set` words, `<key>=<value>`." }),
+    Schema.Array(Schema.String).annotate({ description: "The template's settings as `--set` words, `<key>=<value>`." }),
   ),
   plan: Schema.optionalKey(Schema.String.annotate({ description: 'The digest of the plan its preview printed.' })),
   downgrade: Schema.optionalKey(Schema.Boolean.annotate({ description: 'Whether to go to a version below the one applied.' })),
@@ -688,14 +688,14 @@ export type FactoryUpgradeWrite = typeof FactoryUpgradeWrite.Type;
 
 /**
  * What an upgrade filed: the factory, the version its base holds (absent where no status names it) and the one wanted, its file, the
- * parameters it drops, and how many conflicts wait for a choice.
+ * settings it drops, and how many conflicts wait for a choice.
  */
 export const FactoryUpgraded = Schema.Struct({
   name: Schema.String.annotate({ description: 'The factory.' }),
   from: Schema.optionalKey(Schema.String.annotate({ description: 'The version its base holds; absent where no status names it.' })),
   to: Schema.String.annotate({ description: 'The version wanted.' }),
   file: Schema.String.annotate({ description: "Its record's key." }),
-  dropped: Schema.Array(Schema.String).annotate({ description: 'The parameters the upgrade drops.' }),
+  dropped: Schema.Array(Schema.String).annotate({ description: 'The settings the upgrade drops.' }),
   conflicts: describedNumber('How many conflicts wait for a choice.'),
 });
 export type FactoryUpgraded = typeof FactoryUpgraded.Type;

@@ -194,7 +194,7 @@ export type Rendered = {
   refusals: string[];
 };
 
-/** A document's spec, its `{param}` values given. */
+/** A document's spec, its setting expressions filled. */
 type Spec = Record<string, unknown>;
 
 /** The tree's folder of workflows, agents and skills, as yours lays them out. */
@@ -356,7 +356,7 @@ const namesOf = (read: TemplateRead, holder: string, leaf: string) =>
     })
     .sort();
 
-/** The spec of the document `file`, its `{param}` values given. */
+/** The spec of the document `file`, its setting expressions filled. */
 const specAt = (read: TemplateRead, file: string, fill: Fill) =>
   substitute((read.folder.documents.get(file) as { spec?: Spec } | null)?.spec ?? {}, fill.declared, fill.held) as Spec;
 
@@ -378,8 +378,8 @@ function renderRules(rules: string | undefined, out: Rendered) {
  * programs, the template's access (`roles/`, `rolebindings/`, `clusterrolebindings/`) copied as it is to the same paths at the tree's
  * root, the template's `home/` carried whole into the tree's `home/` (`HOME_FOLDER`), `NEMIA.md` from the manifest's instruction or
  * the template's own, and `RULES.md` from its rules, as `renderRules` writes them. Refused, each by name, nothing to write: what
- * `renderAgent` or `renderRules` refuses, an expression a page or step file holds that names no declared setting, and a block of a
- * harness the agent does not run on.
+ * `renderAgent` or `renderRules` refuses, an expression in a document, an agent's instructions, `NEMIA.md` or `RULES.md` that names no
+ * setting the manifest declares, and a block of a harness the agent does not run on.
  * @param read The template as read, which passes its check.
  * @param settings The settings' values to render with, by name: the manifest's declared ones are read, the others are the workflows'.
  */

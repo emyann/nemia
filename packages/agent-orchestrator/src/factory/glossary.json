@@ -285,18 +285,8 @@
       "meaning": "`${{ settings.<name> }}`, written in a file that reads a setting: the workflow's files are written with the factory's value when the workflow loads (`stepFilled`, `packages/agent-orchestrator/src/folder/folder.ts`), and a template's own text — a document's strings, an agent's instructions, NEMIA.md, RULES.md — when the factory is rendered (`substitute`, `packages/agent-orchestrator/src/factory/applied/settings.ts`); a carried file (a script, a skill's files, a schema) is copied byte for byte. A name no page or manifest declares is refused, naming the key to declare it under (`settingsWritten`, `packages/agent-orchestrator/src/setting/setting.ts`), and `nemia template lint` refuses it before (`packages/agent-orchestrator/src/template/check.ts`). `${{ case(settings.<boolean>, '<then>', '<otherwise>') }}`, GitHub Actions' `case` with one predicate, is written as its first text where the boolean setting is true and its second where it is false (`expressionWritten`, `packages/agent-orchestrator/src/setting/setting.ts`). A line holding `${{ if settings.<boolean> }}`, `${{ else }}` or `${{ end }}` alone chooses the passage between them. A shell's `$VAR` and `${VAR}` are none. `${{ workspace }}` is no setting: loading leaves it, and a step's filing writes the step's workspace in its place in each rule of its fence (`inWorkspace`).",
       "retired": [
         {
-          "spelling": "${{ parameters.",
-          "card": "factory: a workflow declares the settings it reads",
-          "kept": [
-            {
-              "path": "packages/agent-orchestrator/src/template/check.ts",
-              "why": "refuses the retired spelling, naming the one to write"
-            },
-            {
-              "path": "packages/agent-orchestrator/src/template/check.test.ts",
-              "why": "plants the retired spelling to see it refused"
-            }
-          ]
+          "spelling": "Parameter expression",
+          "card": "factory: a workflow declares the settings it reads"
         }
       ]
     },

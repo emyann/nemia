@@ -143,12 +143,12 @@ export type StepSpec = {
   permissionMode?: string;
   /**
    * Codex's sandbox, `codex exec -s`, which the runtime judges at `nemia start` — `read-only`, `workspace-write`,
-   * `danger-full-access`. Absent: Codex's `workspace-write`. Refused on claude, whose fence is `permissionMode`.
+   * `danger-full-access`. Absent: Codex's `workspace-write`. Refused on claude, whose fence is its permission mode.
    *
-   * On codex the key's former name, `permissionMode:`, is still read in a folder or an agent: a sandbox's word is read as `sandbox:`
+   * On codex the key's former name is still read in a folder or an agent: a sandbox's word is read as `sandbox:`
    * (`codexSandboxNamed`, with `bypassPermissions` as `danger-full-access`), and `nemia start` names the line to rename (`codexModeLine`).
-   * The engine's task calls it `permissionMode`: the tick hands it over under that name (`modeOf`), so a run record that holds a codex
-   * step's sandbox as `permissionMode` is filed with it all the same.
+   * The engine's task calls it the permission mode: the tick hands it over under that name (`modeOf`), so a run record that holds a codex
+   * step's sandbox under it is filed with it all the same.
    */
   sandbox?: string;
   /**
@@ -547,6 +547,30 @@ export type NodeKey = (typeof NODE_KEYS)[number];
 /** What a node may be (`kind:`): objects' `NODE_KINDS`, written again here, typed by it. */
 export const NODE_KINDS: typeof SERVED_NODE_KINDS = ['step', 'condition', 'workflow', 'card', 'command', 'wait'];
 
+/** The keys a node that runs a session takes together: whose agent it acts as, and the harness, fence and caps the session runs on. */
+const SESSION_KEYS = [
+  'agent',
+  'skills',
+  'mcp',
+  'harness',
+  'model',
+  'effort',
+  'context',
+  'codeMode',
+  'tracing',
+  'permissionMode',
+  'sandbox',
+  'tools',
+  'disallowedTools',
+  'allowedTools',
+  'denials',
+  'remote',
+  'deadlineSeconds',
+  'memory',
+  'memoryRequest',
+  'budget',
+] as const;
+
 /**
  * The keys each kind of node takes besides `kind`, objects' `NODE_KIND_KEYS` written again here, typed by it: `nodeKeysRefusal` judges a
  * file's keys against it before any value is read.
@@ -561,26 +585,7 @@ export const NODE_KIND_KEYS: typeof SERVED_NODE_KIND_KEYS = {
     'writable',
     'reads',
     'slot',
-    'agent',
-    'skills',
-    'mcp',
-    'harness',
-    'model',
-    'effort',
-    'context',
-    'codeMode',
-    'tracing',
-    'permissionMode',
-    'sandbox',
-    'tools',
-    'disallowedTools',
-    'allowedTools',
-    'denials',
-    'remote',
-    'deadlineSeconds',
-    'memory',
-    'memoryRequest',
-    'budget',
+    ...SESSION_KEYS,
     'check',
     'checks',
     'checkMemory',
@@ -592,36 +597,7 @@ export const NODE_KIND_KEYS: typeof SERVED_NODE_KIND_KEYS = {
     'loop',
     'rounds',
   ],
-  condition: [
-    'after',
-    'input',
-    'place',
-    'gate',
-    'routes',
-    'route',
-    'agent',
-    'skills',
-    'mcp',
-    'harness',
-    'model',
-    'effort',
-    'context',
-    'codeMode',
-    'tracing',
-    'permissionMode',
-    'sandbox',
-    'tools',
-    'disallowedTools',
-    'allowedTools',
-    'denials',
-    'remote',
-    'deadlineSeconds',
-    'memory',
-    'memoryRequest',
-    'budget',
-    'output',
-    'tally',
-  ],
+  condition: ['after', 'input', 'place', 'gate', 'routes', 'route', ...SESSION_KEYS, 'output', 'tally'],
   workflow: ['after', 'place', 'workflow', 'brief', 'forEach'],
   card: ['after', 'place', 'card', 'relabel', 'forEach'],
   command: [

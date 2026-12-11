@@ -230,7 +230,7 @@ const FENCE_WORDS: Baseline = {
   'packages/agent-orchestrator/src/skills/skills.ts': { count: 1, ...MOVES.fenceFields },
   'packages/agent-orchestrator/src/start/start.verb.ts': { count: 3, ...MOVES.fenceFields },
   'packages/agent-orchestrator/src/stats/discipline.ts': { count: 1, ...MOVES.fenceFields },
-  'packages/agent-orchestrator/src/step/step.ts': { count: 29, ...MOVES.fenceFields },
+  'packages/agent-orchestrator/src/step/step.ts': { count: 28, ...MOVES.fenceFields },
   'packages/agent-orchestrator/src/template/draft.ts': { count: 3, ...MOVES.fenceFields },
   'packages/agent-orchestrator/src/try/try.ts': { count: 14, ...MOVES.fenceFields },
   'packages/agent-orchestrator/src/workflow/fence.ts': { count: 40, ...MOVES.fenceFields },

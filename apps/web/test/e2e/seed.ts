@@ -1339,6 +1339,7 @@ export const WORKFLOWS = {
       items: ['Read the diff against the brief.', 'Run the check yourself.'],
       /** Each key review sets, as the loader reads it: what its page's key table says. */
       keys: {
+        kind: 'step',
         after: 'implement',
         place: 'git',
         harness: 'claude',

@@ -10,7 +10,7 @@ import { type Implementation, spec } from '@emyann/tsverify';
 
 /** The frontmatter keys a wait node takes besides `waitsFor` itself, the step's name and body: the rest of a step's keys mean
  * nothing to it. */
-const WAIT_TAKES: readonly string[] = ['name', 'body', 'after', 'when', 'gate', 'place', 'waitsFor', 'checks'];
+const WAIT_TAKES: readonly string[] = ['name', 'body', 'kind', 'after', 'gate', 'place', 'waitsFor', 'checks'];
 
 /** Whether a key is one a wait node takes. */
 const taken = (key: string) => WAIT_TAKES.includes(key);

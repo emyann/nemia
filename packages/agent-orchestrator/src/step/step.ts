@@ -369,7 +369,7 @@ export type StepAgent = {
   ownPassed?: HarnessPassed;
   keys: NodeKey[];
   body: string;
-  given: Partial<Record<NodeKey, string>>;
+  given: Partial<Record<Exclude<NodeKey, 'kind'>, string>>;
   /**
    * The agent's own instructions, the session's skills and what becomes of Claude Code's own prompt (`harnessPrompt:`), as the step was
    * resolved: what `nemia start` renders for a Claude Code step, which is then told its instructions in Claude Code's prompt and its note

@@ -1054,6 +1054,12 @@ test("followedSteps hands back the frozen step itself where a step takes nothing
     ['a', 'b', 'c'],
     'no step is added',
   );
+  const judge = (routes: Record<string, string[]>) => ({ ...step('j', 'judge', []), kind: 'condition' as const, routes }) satisfies StepSpec;
+  assert.deepEqual(
+    followedSteps([judge({ web: ['a'], docs: [] })], [judge({ web: ['z'], docs: ['a'], more: [] })], ['j'])[0]?.routes,
+    { web: ['a'], docs: [] },
+    'a condition keeps the routes it was frozen with, whatever the folder says now',
+  );
   assert.deepEqual(takenOnFollow(['a', 'b', 'c'], ['a', 'b'], ['b']), ['b', 'c'], 'the step filed now and the one never filed take it');
 });
 

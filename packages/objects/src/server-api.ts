@@ -238,7 +238,8 @@ export const StatsQuery = {
   by: Schema.optionalKey(Schema.String.annotate({ description: 'What the rows go by: agent, step, factory, workflow or repo.' })),
   tally: Schema.optionalKey(
     Schema.String.annotate({
-      description: 'A tally key to answer whole, such as workedOut.topic: every value of it, where each other key keeps its 10 most counted.',
+      description:
+        'A tally key to answer whole, such as workedOut.topic: every value of it, where each other key keeps its 10 most counted.',
     }),
   ),
   agent: Schema.optionalKey(Schema.String.annotate({ description: 'Keep the facts of this agent.' })),

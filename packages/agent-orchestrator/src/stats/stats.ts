@@ -808,11 +808,11 @@ export function statsQueryOf(given: Partial<Record<QueryKey, string>>, nameOf: (
   }
   if (given.from && given.to && given.from > given.to)
     throw new Invalid({ message: `${nameOf('from')} ${given.from} is after ${nameOf('to')} ${given.to}: give the earlier day first.` });
-  if (given.tally === '')
+  const empty = (['tally', ...BY_KEYS] as const).find((key) => given[key] === '');
+  if (empty === 'tally')
     throw new Invalid({ message: `${nameOf('tally')} takes a tally key to answer whole, such as issues.kind; it was given none.` });
-  for (const key of BY_KEYS)
-    if (given[key] === '')
-      throw new Invalid({ message: `${nameOf(key)} takes a value to keep, such as the name of a ${key}; it was given none.` });
+  if (empty !== undefined)
+    throw new Invalid({ message: `${nameOf(empty)} takes a value to keep, such as the name of a ${empty}; it was given none.` });
   const query: StatsQuery = by === undefined ? {} : { by: by as ByKey };
   for (const key of ['from', 'to', 'tally', ...BY_KEYS] as const) if (given[key] !== undefined) query[key] = given[key];
   return query;

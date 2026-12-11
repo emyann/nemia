@@ -237,10 +237,7 @@ function topical(id: string, topics: object[]) {
   );
 }
 
-topical(
-  't-topics',
-  Array.from({ length: 12 }, (_, i) => Array.from({ length: i + 1 }, () => ({ name: `topic-${i + 1}` }))).flat(),
-);
+topical('t-topics', Array.from({ length: 12 }, (_, i) => Array.from({ length: i + 1 }, () => ({ name: `topic-${i + 1}` }))).flat());
 
 await runWith(e, statsRecorded());
 

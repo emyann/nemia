@@ -22,7 +22,9 @@ type TallyCell = { sum: number | null; tries: number; runs: number };
 /** A tally of a step, totalled over a range (`total`) and on each of its days (`days`). */
 export type TallyRow = { step: string; tally: string; total: TallyCell; days: Array<TallyCell & { day: string }> };
 
-/** What a step's tally key left out past the bound: the key, how many of its values, and their sums summed, null where none was measured. */
+/**
+ * What a step's tally key left out past the bound: the key, how many of its values, and their sums summed, null where none was measured.
+ */
 export type TallyLeft = { step: string; key: string; values: number; sum: number | null };
 
 /** How many values of one step's tally key an answer keeps, the most counted, unless the key is asked whole. */

@@ -269,11 +269,7 @@ describe('`boundedTallies` keeps the most counted values of each step and tally 
     assert.equal(TALLY_VALUES_KEPT, 10);
     assert.deepEqual(
       tallies.map((row) => [row.step, row.tally]),
-      [
-        ['triage', 'issues'],
-        ...Array.from({ length: 10 }, (_, i) => ['triage', `topics.name=v${i + 3}`]),
-        ['review', 'topics.name=v1'],
-      ],
+      [['triage', 'issues'], ...Array.from({ length: 10 }, (_, i) => ['triage', `topics.name=v${i + 3}`]), ['review', 'topics.name=v1']],
     );
     assert.deepEqual(talliesLeft, [{ step: 'triage', key: 'topics.name', values: 2, sum: 3 }]);
   });
@@ -284,7 +280,12 @@ describe('`boundedTallies` keeps the most counted values of each step and tally 
     assert.deepEqual(talliesLeft, [{ step: 'triage', key: 'labels.kind', values: 1, sum: 1 }]);
   });
   test('values tied on their count are kept in the order first given, and one nothing measured is ranked last, its sum null', () => {
-    const nulls = Array.from({ length: 11 }, (_, i) => ({ run: `n${i}`, step: 'triage', day: DAYS[0], tallies: [{ tally: `topics.name=n${i}`, value: null }] }));
+    const nulls = Array.from({ length: 11 }, (_, i) => ({
+      run: `n${i}`,
+      step: 'triage',
+      day: DAYS[0],
+      tallies: [{ tally: `topics.name=n${i}`, value: null }],
+    }));
     const { tallies, talliesLeft } = boundedTallies(tallyRowsOf(nulls, DAYS));
     assert.deepEqual(
       tallies.map((row) => row.tally),
@@ -293,7 +294,10 @@ describe('`boundedTallies` keeps the most counted values of each step and tally 
     assert.deepEqual(talliesLeft, [{ step: 'triage', key: 'topics.name', values: 1, sum: null }]);
   });
   test('no key past the bound: every row kept and none left out', () =>
-    assert.deepEqual(boundedTallies(tallyRowsOf(MANY.slice(0, 11), DAYS)), { tallies: tallyRowsOf(MANY.slice(0, 11), DAYS), talliesLeft: [] }));
+    assert.deepEqual(boundedTallies(tallyRowsOf(MANY.slice(0, 11), DAYS)), {
+      tallies: tallyRowsOf(MANY.slice(0, 11), DAYS),
+      talliesLeft: [],
+    }));
 });
 
 /** The words of this repository's build workflow that the counting must never know. */

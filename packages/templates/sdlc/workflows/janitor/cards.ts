@@ -16,9 +16,9 @@
  * A correction of the kind `new-skill` or `retire-skill` carries a `skill` (what it names, where it goes, when to load it, what it
  * covers, the steps, the skill it retires and the signs it cites), and the closeout a `skillWindow`, a `from` and a `to` of
  * `--skill-window-days` days ending on the period's last. Where there is such a card, the check reads `nemia stats --json --factory
- * <the run's factory> --from --to --tally <key>` over the window, once for each tally key a sign is counted by, each answered whole, and holds each to `skillCardVerdict` (`skill-cards.ts`): a skill retired only where
- * a step was offered it and none loaded it in the window, never one of `--kept`; a new skill only on a sign `--sign-runs` runs or
- * more came back in.
+ * <the run's factory> --from --to --tally <key>` over the window, once for each tally key a sign is counted by, each answered
+ * whole, and holds each to `skillCardVerdict` (`skill-cards.ts`): a skill retired only where a step was offered it and none loaded it
+ * in the window, never one of `--kept`; a new skill only on a sign `--sign-runs` runs or more came back in.
  *
  * Prints a line, and exits 0. Exits 1, naming the fix on stderr, when no closeout reached it, the first word is not `check`,
  * `--labels` is not given or holds a rule that is not `<key>=<value>:<label>`, `cards` or `corrections` is not a list of what it

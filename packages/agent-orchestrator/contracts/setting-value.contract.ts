@@ -36,7 +36,11 @@ const gives = (out: SettingRead, value: SettingValue) => out.kind === 'value' &&
 /** Whether `out` is a refusal for `reason`. */
 const refuses = (out: SettingRead, reason: SettingRefusal) => out.kind === 'refused' && out.reason === reason;
 
+/** Whether `value` is a value a setting holds that equals itself: a number that is not NaN, which no law of equality could keep. */
+const comparable = (value: SettingValue | undefined) => value === undefined || value === value;
+
 const settingValueSpec = spec<(declared: SettingDeclared | undefined, held: SettingValue | undefined) => SettingRead>({
+  requires: ({ input: [declared, held] }) => comparable(held) && (declared === undefined || comparable(declared.default)),
   ensures: {
     undeclaredRefused: {
       description: 'A setting nothing declares is refused as undeclared, whatever value the factory holds under its name',

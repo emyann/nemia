@@ -34,6 +34,7 @@ const specKey = (factory: Factory) =>
     factory.workflowRepos ?? null,
     factory.revisions ?? null,
     factory.template ?? null,
+    factory.settings ?? null,
   ]);
 
 /**

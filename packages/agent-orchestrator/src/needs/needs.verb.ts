@@ -242,13 +242,15 @@ const repositoryChecks = (memo: NeedsMemo, factories: readonly FactoryListing[])
 
 /**
  * A factory's workflow: its factory, its folder's name, the folder its live files are in, and its factory's first repository
- * (`factoryRepository`), where its needs of `scope: repository` are checked and fixed, absent for a factory with none.
+ * (`factoryRepository`), where its needs of `scope: repository` are checked and fixed, absent for a factory with none, and the values of
+ * its factory's settings, which its page's `needs:` are written with.
  */
 export type FactoryWorkflow = {
   readonly factory: string;
   readonly workflow: string;
   readonly dir: string;
   readonly repository?: string;
+  readonly settings?: Readonly<Record<string, string | number | boolean>>;
 };
 
 /**
@@ -267,6 +269,7 @@ export const factoryWorkflows = (factories: readonly FactoryListing[]) =>
       workflow,
       dir: path.join(root, 'workflows', workflow),
       ...(repository === undefined ? {} : { repository }),
+      ...(f.settings === undefined ? {} : { settings: f.settings }),
     }));
   });
 
@@ -344,7 +347,7 @@ export const needsOnce = Effect.fn('needsOnce')(function* (memo: NeedsMemo, opti
   for (const at of placeChecks(memo)) targets.set(checkKey(at), at);
   for (const at of harnessChecks(memo)) targets.set(checkKey(at), at);
   for (const at of repositoryChecks(memo, trusted)) targets.set(checkKey(at), at);
-  for (const w of workflows) for (const at of workflowChecks(w, workflowNeedsRead(w.dir).needs)) targets.set(checkKey(at), at);
+  for (const w of workflows) for (const at of workflowChecks(w, workflowNeedsRead(w.dir, w.settings).needs)) targets.set(checkKey(at), at);
   for (const [key, at] of memo.asked) targets.set(key, at);
   memo.asked.clear();
   const read = yield* Effect.forEach(
@@ -413,7 +416,7 @@ export const runNeedNames = (
   run: Run,
   steps: readonly StepSpec[],
 ) => {
-  const own = run.workflowFiles === undefined ? [] : workflowNeedsRead(frozenDir(home, run.workflowFiles)).needs;
+  const own = run.workflowFiles === undefined ? [] : workflowNeedsRead(frozenDir(home, run.workflowFiles), run.settings).needs;
   const placed = isRepositoryRun(run) ? needs.placeNeeds : [];
   return needsOfRun(own, placed, harnessNeedsOfRun(needs.harnessNeeds, steps)).map((need) => need.name);
 };
@@ -434,7 +437,7 @@ export const runNeeds = Effect.fnUntraced(function* (memo: NeedsMemo | undefined
   const workflowFiles = frozenDir(memo.home, run.workflowFiles);
   const carriedFiles = run.carriedFiles === undefined ? {} : { carriedFiles: frozenDir(memo.home, run.carriedFiles) };
   const factory = run.factory === undefined ? {} : { factory: run.factory };
-  const own = workflowNeedsRead(workflowFiles).needs;
+  const own = workflowNeedsRead(workflowFiles, run.settings).needs;
   const repository = isRepositoryRun(run) ? run.repo : undefined;
   const placed = repository === undefined ? [] : memo.placeNeeds;
   const harnessed = needsOfHarnesses(memo.harnessNeeds, harnessesHolding(run, steps));

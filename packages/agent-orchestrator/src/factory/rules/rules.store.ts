@@ -84,17 +84,18 @@ export function rulesVersion(home: string, factory: Pick<Factory, 'name' | 'tree
 
 /**
  * What a read of the folder of `workflow` in `factory` is handed (`Fills`), read now: the agents the factory hires into its steps
- * (`fillsOf`), and its rules where their file reads and is not blank. `error` is why the rules file cannot be told (`readRules`), null
+ * (`fillsOf`), the values of its settings, and its rules where their file reads and is not blank. `error` is why the rules file cannot be told (`readRules`), null
  * where it can or there is none: a start refuses on it, and a read that only loads leaves the rules out. Refused: a name that is no slug
  * (`rulesFolder`, `Invalid`).
  * @param home The store's root ($WF_ROOT).
- * @param factory The factory: its name, its hires, and its tree where it was made from a template.
+ * @param factory The factory: its name, its hires, its settings, and its tree where it was made from a template.
  * @param workflow The name of the workflow whose folder is read, whose hires are handed.
  */
-export function factoryFills(home: string, factory: Pick<Factory, 'name' | 'hires' | 'tree'>, workflow: string) {
+export function factoryFills(home: string, factory: Pick<Factory, 'name' | 'hires' | 'tree' | 'settings'>, workflow: string) {
   const { words, error } = readRules(rulesAt(home, factory));
   const rules = error === null && words !== null ? { rules: words } : {};
-  return { fills: { factory: factory.name, workflow, agents: fillsOf(factory.hires, workflow), ...rules }, error };
+  const settings = factory.settings === undefined ? {} : { settings: factory.settings };
+  return { fills: { factory: factory.name, workflow, agents: fillsOf(factory.hires, workflow), ...rules, ...settings }, error };
 }
 
 /**

@@ -771,7 +771,7 @@ function needPieces(memo: NeedsMemo, workflows: readonly FactoryWorkflow[], untr
   const place = memo.placeNeeds.filter((need) => !isRepositoryNeed(need));
   const out: ReadinessPiece[] = place.map((need) => needPiece(need, 'place', memo.readings.get(checkKey({ check: need.check }))));
   for (const w of workflows) {
-    const read = workflowNeedsRead(w.dir);
+    const read = workflowNeedsRead(w.dir, w.settings);
     const at = { factory: w.factory, workflow: w.workflow };
     if (read.error !== undefined)
       out.push(piece({ name: `${w.workflow}-needs`, area: 'workflow', cost: 'run' }, 'unknown', read.error, [], at));

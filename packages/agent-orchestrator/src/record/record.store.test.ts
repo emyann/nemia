@@ -74,6 +74,7 @@ const agentStep = {
   name: 'review',
   kind: 'step' as const,
   after: ['implement'],
+  produces: 'review',
   body: 'read it',
   harness: 'claude',
   tools: ['Read'],

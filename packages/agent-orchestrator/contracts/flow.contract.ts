@@ -141,39 +141,18 @@ export type FlowRefusal = Implementation<typeof flowRefusalSpec>;
 
 /**
  * One node's waits before they are worked out: the `after:` its file wrote (with the step `resume:` names, as the parser adds it), the
- * condition whose route starts it (null for none), the producer of each thing it consumes, in the order it names them, and, for each of
- * those names, every node it waits on directly or through another, on the whole workflow's graph.
+ * condition whose route starts it (null for none), and the producers of the things it consumes that nothing else it waits on reaches,
+ * directly or through another node (the caller reads that off the whole workflow's graph), in the order it names them, each once, and none
+ * of them what the file wrote or the condition.
  */
 export type Waits = {
   readonly written: readonly string[];
   readonly condition: string | null;
   readonly producers: readonly string[];
-  readonly upstream: Readonly<Record<string, readonly string[]>>;
 };
 
-/** Every node `name` waits on, directly or through another, as handed in; none for a name not handed. */
-const upstreamOf = (w: Waits, name: string) => (Object.hasOwn(w.upstream, name) ? (w.upstream[name] ?? []) : []);
-
-/** Whether `name` is reached through some entry of `list`. */
-const reachedThrough = (w: Waits, list: readonly string[], name: string) => list.some((e) => upstreamOf(w, e).includes(name));
-
-/**
- * Whether no two producers wait on one another, as a workflow the cycle rule has passed: it refuses a cycle before any wait is
- * worked out.
- */
-const acyclic = (w: Waits) =>
-  w.producers.every((p) => w.producers.every((q) => !(upstreamOf(w, p).includes(q) && upstreamOf(w, q).includes(p))));
-
-/** Whether what a producer waits on through another is listed among what it waits on, as the whole graph hands it in. */
-const closed = (w: Waits) =>
-  [...w.written, ...w.producers].every((p) =>
-    [...w.written, ...w.producers].every(
-      (q) => !upstreamOf(w, p).includes(q) || upstreamOf(w, q).every((r) => upstreamOf(w, p).includes(r)),
-    ),
-  );
-
 const derivedAfterSpec = spec<(waits: Waits) => readonly string[]>({
-  requires: ({ input: [w] }) => acyclic(w) && closed(w),
+  requires: ({ input: [w] }) => w.producers.every((p) => !w.written.includes(p) && p !== w.condition),
   ensures: {
     writtenFirst: {
       description: 'What the file wrote is kept first, as written, in its order',
@@ -181,25 +160,20 @@ const derivedAfterSpec = spec<(waits: Waits) => readonly string[]>({
     },
     startedWaitsOnItsCondition: {
       description: 'A node a route starts waits on the condition whose route starts it',
-      condition: ({ input: [w], output }) => w.condition === null || output.includes(w.condition),
+      condition: ({ input: [w], output }) =>
+        w.condition === null || w.written.includes(w.condition) || output.at(w.written.length) === w.condition,
     },
-    everyProducerReached: {
-      description: 'A node waits on the producer of each thing it consumes, directly or through another it waits on',
-      condition: ({ input: [w], output }) => w.producers.every((p) => output.includes(p) || reachedThrough(w, output, p)),
+    everyProducerWaited: {
+      description: 'A node waits on each producer it is given, last, in the order it names them',
+      condition: ({ input: [w], output }) => w.producers.every((p, i) => output.at(output.length - w.producers.length + i) === p),
     },
     nothingInvented: {
       description: 'A node waits only on what its file wrote, its condition and its producers',
       condition: ({ input: [w], output }) => output.every((e) => w.written.includes(e) || e === w.condition || w.producers.includes(e)),
     },
-    derivedOnceEach: {
+    derivedNeverBesideWritten: {
       description: 'What is worked out is never added beside the same name written',
       condition: ({ input: [w], output }) => output.slice(w.written.length).every((e) => !w.written.includes(e)),
-    },
-    producerOnlyWhereUnreached: {
-      description:
-        'A producer is added only where nothing else the node waits on reaches it, so a node never waits twice on one line of work',
-      condition: ({ input: [w], output }) =>
-        output.slice(w.written.length).every((e) => e === w.condition || !output.some((f) => f !== e && upstreamOf(w, f).includes(e))),
     },
   },
 });

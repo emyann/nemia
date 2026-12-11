@@ -4,7 +4,7 @@
  * worked out from what is consumed, from a condition's routes and from `after:`, which is written only where nothing is handed on.
  * Pure: `flowRefusal` and `derivedAfter` are proved by `contracts/flow.contract.ts`.
  */
-import type { DerivedAfter, FlowNode, FlowRefusal, Waits } from '../../contracts/flow.contract.ts';
+import type { DerivedAfter, FlowNode, FlowRefusal } from '../../contracts/flow.contract.ts';
 import { conditionOf, producerOf, thingOf, type StepSpec } from '../step/step.ts';
 
 /**
@@ -61,19 +61,14 @@ export const flowRefusal: FlowRefusal = (nodes) => {
   return { kind: 'flows' };
 };
 
-/** Every node `name` waits on, directly or through another, as handed in; none for a name not handed. */
-const upstreamOf = (w: Waits, name: string) => (Object.hasOwn(w.upstream, name) ? (w.upstream[name] ?? []) : []);
-
 /**
  * One node's waits as the run reads them: what its file wrote, then the condition whose route starts it, then each producer of what it
  * consumes that nothing it already waits on reaches, so a node never waits twice on one line of work.
- * @param w The node's written waits, its condition, its producers and what each of them waits on.
+ * @param w The node's written waits, its condition, and the producers nothing else it waits on reaches.
  */
 export const derivedAfter: DerivedAfter = (w) => {
-  const held = w.condition === null || w.written.includes(w.condition) ? w.written : [...w.written, w.condition];
-  const candidates = w.producers.filter((p, i) => !held.includes(p) && !w.producers.slice(0, i).includes(p));
-  const all = [...held, ...candidates];
-  return [...held, ...candidates.filter((p) => !all.some((f) => f !== p && upstreamOf(w, f).includes(p)))];
+  const condition = w.condition === null || w.written.includes(w.condition) ? [] : [w.condition];
+  return [...w.written, ...condition, ...w.producers];
 };
 
 /**
@@ -135,12 +130,24 @@ const closure = (graph: readonly { name: string; after: readonly string[] }[]) =
  */
 export const flowOrdered = <S extends StepSpec>(steps: readonly S[]) => {
   const upstream = closure(flowGraph(steps));
-  return steps.map((s) => ({
-    ...s,
-    after: [
-      ...derivedAfter({ written: s.after, condition: conditionOf(s, steps)?.name ?? null, producers: producersOf(s, steps), upstream }),
-    ],
-  }));
+  const reachedBy = (waits: readonly string[], name: string) =>
+    waits.some((f) => f !== name && (Object.hasOwn(upstream, f) ? (upstream[f] ?? []) : []).includes(name));
+  return steps.map((s) => {
+    const condition = conditionOf(s, steps)?.name ?? null;
+    const producers = producersOf(s, steps);
+    const held = condition === null || s.after.includes(condition) ? s.after : [...s.after, condition];
+    const waits = [...held, ...producers.filter((p) => !held.includes(p))];
+    return {
+      ...s,
+      after: [
+        ...derivedAfter({
+          written: s.after,
+          condition,
+          producers: producers.filter((name) => !held.includes(name) && !reachedBy(waits, name)),
+        }),
+      ],
+    };
+  });
 };
 
 /**

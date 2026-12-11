@@ -173,6 +173,13 @@ const adoptedSpec = spec<(factory: Factory, wiring: Wiring, template: FactoryTem
       condition: ({ input: [factory], output }) =>
         (output.costLines === undefined) === (factory.costLines === undefined) && sameKeys(output.costLines ?? {}, factory.costLines ?? {}),
     },
+    keepsItsWorkflowParameters: {
+      description:
+        "It keeps the parameter values it sets, for the same workflows, none where it set none: they are the person's, never the template's",
+      condition: ({ input: [factory], output }) =>
+        (output.workflowParameters === undefined) === (factory.workflowParameters === undefined) &&
+        sameKeys(output.workflowParameters ?? {}, factory.workflowParameters ?? {}),
+    },
     offersTheTemplates: {
       description: "Its workflows are the template's wiring's",
       condition: ({ input: [, wiring], output }) =>

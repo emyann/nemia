@@ -1,7 +1,8 @@
 /**
  * A factory's wiring, judged (agent-orchestrator, src/factory/wiring/wiring.ts): why a person's change of what a factory offers, hires and
  * schedules is refused (`wiringRefusal`), and the factory after one it accepts (`rewired`). The refusal's laws are the Factory door's
- * invariant — a factory hires, schedules and sets a cost line only for a workflow it offers — so a change that would break it is refused;
+ * invariant — a factory hires, schedules, sets a cost line and sets parameter values only for a workflow it offers — so a change that
+ * would break it is refused;
  * the rewire's say what each change does, and the door's model decode refuses a factory written that breaks the invariant. The names a
  * change carries are judged by `hireRefusal` and `workflowNameRefusal`, declared pure and nothing more: whether a name is well formed is
  * theirs, and their tests'.
@@ -11,6 +12,7 @@ import {
   costLinedDetachRefusal,
   hiredDetachRefusal,
   hireRefusal,
+  parameteredDetachRefusal,
   scheduledDetachRefusal,
   unattachedDetachRefusal,
   unattachedHireRefusal,
@@ -58,6 +60,7 @@ export const words = [
   assume(hiredDetachRefusal, { pure: true }),
   assume(scheduledDetachRefusal, { pure: true }),
   assume(costLinedDetachRefusal, { pure: true }),
+  assume(parameteredDetachRefusal, { pure: true }),
   assume(unofferedScheduleRefusal, { pure: true }),
   assume(unscheduledRefusal, { pure: true }),
   assume(repoNameRefusal, { pure: true }),
@@ -157,6 +160,15 @@ const wiringRefusalSpec = spec<(factory: Factory, change: WiringChange) => Wirin
         !factory.workflows.includes(change.workflow) ||
         factory.costLines === undefined ||
         !Object.hasOwn(factory.costLines, change.workflow) ||
+        output?.kind === 'Invalid',
+    },
+    detachLeavesNoParameters: {
+      description: 'A detach of a workflow it sets parameter values for is refused, as Invalid',
+      condition: ({ input: [factory, change], output }) =>
+        change.verb !== 'detach' ||
+        !factory.workflows.includes(change.workflow) ||
+        factory.workflowParameters === undefined ||
+        !Object.hasOwn(factory.workflowParameters, change.workflow) ||
         output?.kind === 'Invalid',
     },
     scheduleOnlyOffered: {
@@ -344,6 +356,15 @@ const workflowChangeRefusalSpec = spec<(factory: Factory, change: WorkflowChange
         !Object.hasOwn(factory.costLines, change.workflow) ||
         output?.kind === 'Invalid',
     },
+    detachLeavesNoParameters: {
+      description: 'A detach of a workflow it sets parameter values for is refused, as Invalid',
+      condition: ({ input: [factory, change], output }) =>
+        change.verb !== 'detach' ||
+        !factory.workflows.includes(change.workflow) ||
+        factory.workflowParameters === undefined ||
+        !Object.hasOwn(factory.workflowParameters, change.workflow) ||
+        output?.kind === 'Invalid',
+    },
     detachLeavesNoTrigger: {
       description: 'A detach of a workflow a trigger of the factory targets is refused',
       condition: ({ input: [factory, change], output }) =>
@@ -466,6 +487,7 @@ const rewiredSpec = spec<(factory: Factory, change: WiringChange) => Factory>({
     'output.tree',
     'output.harnessSettings',
     'output.costLines',
+    'output.workflowParameters',
     'output.workflowRepos',
     'output.triggers',
     'output.labelValues',

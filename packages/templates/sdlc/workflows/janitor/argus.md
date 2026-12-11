@@ -32,4 +32,4 @@ Give each card its labels as RULES.md says a card carries them, each `<key>=<val
 ${{ settings.keptSkills }}
 ```
 
-Label a `new-skill` card `work=feature` and a `retire-skill` card `work=cleanup`, where the rules read those values. Write a skill card's lines in its body: the skill and where it goes, when to load it, what it covers, its signs and what it retires (a new skill), or that it is offered and loaded by no step in the skill window and whether the factory wrote it (a retire), and how to keep it: add it to the factory parameter keptSkills. Your check `cards` refuses a card the stats do not support, and nothing is filed.
+Label a `new-skill` card `work=feature` and a `retire-skill` card `work=cleanup`, where the rules read those values. Write a skill card's lines in its body: the skill and where it goes, when to load it, what it covers, its signs and what it retires (a new skill), or that it is offered and loaded by no step in the skill window and whether the factory wrote it (a retire), and how to keep it: add it to the factory setting keptSkills. Your check `cards` refuses a card the stats do not support, and nothing is filed.

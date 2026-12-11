@@ -30,7 +30,7 @@ says so, and a person starts the card with `build`.
 ${{ if settings.github }}
 
 **Nothing ran the suite on this machine.** The implement step's check is the cheap set and CI: `change.ts size`, `probe.ts`, `parts.ts`,
-the factory's own check, its `implementCheck` parameter (`${{ settings.implementCheck }}`; `true` checks nothing), `pull-request.ts push` and `pull-request.ts declares-ci`, in that order, and nothing else — no typecheck, no lint, no test here — then the `ci` condition the factory's `ci-watch` program writes. GitHub's
+the factory's own check, its `implementCheck` setting (`${{ settings.implementCheck }}`; `true` checks nothing), `pull-request.ts push` and `pull-request.ts declares-ci`, in that order, and nothing else — no typecheck, no lint, no test here — then the `ci` condition the factory's `ci-watch` program writes. GitHub's
 `${{ settings.ciCheck }}` context judged the repository's suite on the commit implement pushed, and your brief hands you the check's
 exit and the end of its output, that verdict in it; a check that did not pass is a finding, and so is a round whose suite nothing ran.
 
@@ -44,7 +44,7 @@ the commit you are reviewing. You open, edit, merge and close none: those are re
 ${{ else }}
 
 **The local check judged this round.** This factory has no remote: there is no pull request to read and no CI. The implement step's
-check is `change.ts size`, `probe.ts`, `parts.ts`, the factory's own check, its `implementCheck` parameter (`${{ settings.implementCheck }}`; `true` checks nothing) and the repository's local check (`${{ settings.localCheck }}`), in that order, and nothing
+check is `change.ts size`, `probe.ts`, `parts.ts`, the factory's own check, its `implementCheck` setting (`${{ settings.implementCheck }}`; `true` checks nothing) and the repository's local check (`${{ settings.localCheck }}`), in that order, and nothing
 else, and nothing else ran the suite. Your brief hands you the check's exit and the end of its output; a check that did not pass is a
 finding, and so is a round whose tests nothing ran.
 

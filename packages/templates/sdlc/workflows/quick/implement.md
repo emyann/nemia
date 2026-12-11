@@ -57,7 +57,7 @@ failed job, each as `mcp__github__<tool>`. Your fence refuses its writes (`actio
 logs): the `ci-watch` program re-runs what it re-runs.
 
 **Nothing runs your tests for you.** The check measures the change, proves the probes and the parts, then pushes the branch, and the `ci` condition waits on CI: it
-runs `change.ts size`, `probe.ts`, `parts.ts`, the factory's own check, its `implementCheck` parameter (`${{ settings.implementCheck }}`; `true` checks nothing), `pull-request.ts push` and `pull-request.ts declares-ci`, in that order, and nothing else; where neither the head nor the base branch declares
+runs `change.ts size`, `probe.ts`, `parts.ts`, the factory's own check, its `implementCheck` setting (`${{ settings.implementCheck }}`; `true` checks nothing), `pull-request.ts push` and `pull-request.ts declares-ci`, in that order, and nothing else; where neither the head nor the base branch declares
 a CI workflow under `.github/workflows`, its `local` check runs the local check (`${{ settings.localCheck }}`) in place of the condition, which is then written `True`. Run them yourself
 before you sign off, as the repository's instructions say of a session's checks: the tests of what you changed, the types and the
 lint. CI's `${{ settings.ciCheck }}` context runs the repository's suite on the commit your check pushed, before the review, and that
@@ -71,7 +71,7 @@ This factory has no remote: nothing is pushed and no pull request is opened, and
 
 **The local check is the only judge.** The check measures the change, proves the probes and the parts, then runs the repository's local check
 (`${{ settings.localCheck }}`) on this round's tree, from the workspace's root: it runs `change.ts size`, `probe.ts`, `parts.ts`,
-the factory's own check, its `implementCheck` parameter (`${{ settings.implementCheck }}`; `true` checks nothing) and the local check, in that order, and nothing else. Run the tests of what you changed, the types and the lint yourself before you sign off, as the
+the factory's own check, its `implementCheck` setting (`${{ settings.implementCheck }}`; `true` checks nothing) and the local check, in that order, and nothing else. Run the tests of what you changed, the types and the lint yourself before you sign off, as the
 repository's instructions say of a session's checks; a refusal of the local check comes back to you with the end of its output. The
 landing runs the local check again, on the base with your branch merged into it, before the merge is committed: a merge that conflicts
 or breaks it is taken back, and nothing landed.

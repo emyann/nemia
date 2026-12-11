@@ -1,7 +1,7 @@
 /**
  * sdlc is any software factory's: no file of it (its agents, its workflows' steps, READMEs and scripts, its RULES.md, its skills) says a
  * word of the repository it was taken from (`REPOSITORY_WORDS`): no path of it, no command or tool of its check, no file of its lint,
- * no step of its workflows, none of its owner's settings. What a factory's repository decides is a parameter of `nemia.yaml`, whose
+ * no step of its workflows, none of its owner's settings. What a factory's repository decides is a setting of `nemia.yaml`, whose
  * defaults are not read here; a word of one repository goes in its factory's own overlay.
  *
  * What is let through, and only it (`ALLOWED`): a link to Anthropic's own documentation, whose path is that site's; the run's branch
@@ -83,14 +83,14 @@ const ALLOWED: Array<{ what: string; files: RegExp; pattern: RegExp }> = [
   {
     what: "the store's folder of workflows",
     files: /^agents\/[\w-]+\/agent\.yaml$/,
-    pattern: /\$\{\{\s*parameters\.storeRoot\s*\}\}\/workflows\//g,
+    pattern: /\$\{\{\s*settings\.storeRoot\s*\}\}\/workflows\//g,
   },
   {
     what: "the parser's comment lines",
     files: /^carried\/ci-log\.ts$/,
     pattern: /^\s*\*.*(?:node --test|\btsc\b|oxlint).*$/gm,
   },
-  { what: "the parameters' defaults", files: /^nemia\.yaml$/, pattern: /^\s*default:.*$/gm },
+  { what: "the settings' defaults", files: /^(nemia\.yaml|workflows\/[^/]+\/WORKFLOW\.md)$/, pattern: /^\s*default:.*$/gm },
 ];
 
 /** The text of `file` with what `ALLOWED` lets through where it stands taken out. */

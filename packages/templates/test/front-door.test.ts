@@ -1,5 +1,5 @@
 /**
- * sdlc's front door as a factory gets it: applied with no parameter set, its tree's wiring holds the `front-door` trigger selecting the
+ * sdlc's front door as a factory gets it: applied with no setting set, its tree's wiring holds the `front-door` trigger selecting the
  * cards in the sprint and ready to work by sdlc's own labels (`sdlc/stage=sprint,sdlc/state=ready-to-work`), whatever else a card
  * carries — what that selector selects is `src/watch/selector.test.ts`'s, in the orchestrator; `front-door` loads with Iris hired into
  * its door and its answer — the door a judge whose fence writes nothing, since a judge that writes is refused at load — routing to
@@ -48,7 +48,7 @@ const frontDoorOf = (name: string) => {
   });
 };
 
-test('with no parameter set, the factory has the front-door trigger, selecting the cards in the sprint and ready to work, to front-door', () => {
+test('with no setting set, the factory has the front-door trigger, selecting the cards in the sprint and ready to work, to front-door', () => {
   assert.deepEqual(wiringOf('door').triggers, {
     'front-door': {
       selector: 'sdlc/stage=sprint,sdlc/state=ready-to-work',

@@ -39,7 +39,7 @@ Name its address in your `artifacts` as a value, `{"name": "pull request", "valu
 labels the factory's rules give the run's labels (`${{ settings.pullRequestLabels }}`), each round, and refuses a draft, another base,
 two open pull requests, or a head that is not your commit, however the pull request was opened.
 
-Your check runs `probe.ts`, `parts.ts` and the factory's own check, its `implementCheck` parameter (`${{ settings.implementCheck }}`; `true` checks nothing), then pushes again through the same script, so CI's verdict is for the commit it judges, and runs the repository's round check
+Your check runs `probe.ts`, `parts.ts` and the factory's own check, its `implementCheck` setting (`${{ settings.implementCheck }}`; `true` checks nothing), then pushes again through the same script, so CI's verdict is for the commit it judges, and runs the repository's round check
 (`${{ settings.roundCheck }}`); where neither the head nor the base branch declares a CI workflow under
 `.github/workflows` (`pull-request.ts declares-ci`), its `local` check runs the local check (`${{ settings.localCheck }}`). Otherwise the factory's
 `ci-watch` program writes the `ci` condition your step then waits on: CI runs the repository's suite on that commit, and a red, cancelled or missing
@@ -63,7 +63,7 @@ logs): the check re-runs what it re-runs.
 ${{ else }}
 
 This factory has no remote: nothing is pushed and no pull request is opened, and you open none. Your check runs `probe.ts`,
-`parts.ts` and the factory's own check, its `implementCheck` parameter (`${{ settings.implementCheck }}`; `true` checks nothing), then the repository's local check (`${{ settings.localCheck }}`) on this round's tree, from the workspace's root, and nothing else: a refusal
+`parts.ts` and the factory's own check, its `implementCheck` setting (`${{ settings.implementCheck }}`; `true` checks nothing), then the repository's local check (`${{ settings.localCheck }}`) on this round's tree, from the workspace's root, and nothing else: a refusal
 of it comes back to you with the end of its output (*When your check refuses*, below). That command is the only judge of the change before it
 lands, and the landing runs it again, on the base with your branch merged into it, before the merge is committed.
 

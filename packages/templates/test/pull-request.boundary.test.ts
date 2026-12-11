@@ -6,7 +6,7 @@
  * (`test/origin.ts`), each a bounded subprocess. No verb waits on CI: the watch is `ci-watch.boundary.test.ts`'s. Build's implement check
  * is read off sdlc as a factory gets it, rendered by `nemia factory add --template` and the controller on a scratch store, on GitHub
  * with its round
- * check and its CI context set as parameters, and each clause that runs the script is run as the run runs a check (`checkArgv`); at
+ * check and its CI context set as settings, and each clause that runs the script is run as the run runs a check (`checkArgv`); at
  * sdlc's default, in the checkout, it is run whole, and pushes nothing.
  *
  * Its subject is git and a spawned script: a boundary file.

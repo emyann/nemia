@@ -23,7 +23,8 @@ const templated = {
     ],
     harnessSettings: { claude: { model: 'opus' } },
     revisions: 'follow',
-    template: { source: 'sdlc', version: '1.2.0', params: { repo: '/repo', strict: true, cap: 3 } },
+    settings: { repo: '/repo', strict: true, cap: 3 },
+    template: { source: 'sdlc', version: '1.2.0' },
     costLines: { build: 80 },
     workflowRepos: { build: 'repo' },
   },
@@ -211,7 +212,7 @@ test('a dry run answers an upgrade or a takeover as its plan, told apart by kind
 });
 
 test("a templated filing, a takeover, an upgrade and a conflict's choice, as the Api takes and answers them; REFUSED: a choice's file as a path", () => {
-  const template = { source: '/store/templates-given/ab.tgz', version: '1.0.0', params: { budget: 7 } };
+  const template = { source: '/store/templates-given/ab.tgz', version: '1.0.0' };
   const applied = { name: 'mill', volumes: [], file: '/f', template, place: template.source, tree: '/t', trusts: [] };
   assert.deepEqual(answered('factories', 'create', applied), applied);
   assert.deepEqual(taken('factories', 'adopt', { template: { name: 'sdlc' }, plan: 'sha256:cd' }), {

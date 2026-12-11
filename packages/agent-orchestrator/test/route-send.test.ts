@@ -62,8 +62,8 @@ const folder = () => {
     'plan.md': '---\nkind: step\nplace: git\noutput: plan.schema.json\n---\nplan it\n',
     'plan.schema.json': SCHEMA,
     'triage.md':
-      '---\nkind: condition\nplace: git\nafter: plan\nroutes: [build, docs]\nroute: { from: plan.surface, table: { web: build, docs: docs } }\nends: [docs]\n---\nroute it\n',
-    'ship.md': '---\nkind: workflow\nplace: git\nafter: triage\nwhen: [build]\nworkflow: deliver\n---\nsend it on\n',
+      '---\nkind: condition\nplace: git\nafter: plan\nroutes: { build: ship, docs: end }\nroute: { from: plan.surface, table: { web: build, docs: docs } }\n---\nroute it\n',
+    'ship.md': '---\nkind: workflow\nplace: git\nafter: triage\nworkflow: deliver\n---\nsend it on\n',
   };
   for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
   return dir;

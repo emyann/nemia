@@ -1100,7 +1100,7 @@ describe('a command node takes `retries:`, a failure policy by exit code and `ga
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\nagent: implementer\n---\nimplement it\n');
     const front = ['after: implement', 'place: git', 'agent: implementer', 'run: node notes.ts', ...lines].join('\n');
-    fs.writeFileSync(path.join(dir, 'file-notes.md'), `---\nkind: step\n${front}\n---\n`);
+    fs.writeFileSync(path.join(dir, 'file-notes.md'), `---\nkind: command\n${front}\n---\n`);
     fs.writeFileSync(path.join(dir, 'review.md'), '---\nkind: step\nafter: file-notes\nplace: git\n---\nreview it\n');
     const run = await startedRun(dir);
     await tick(run.id);

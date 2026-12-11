@@ -22,9 +22,9 @@ const step = (head: string, body: string) => `---\nkind: step\nname: review\n${h
 
 describe("a wait node's refused keys, in a workflow's step file: a conflict where only the tree's side holds one", () => {
   const SHIP = 'workflows/dev/ship.md';
-  const file = (head: string) => ({ [SHIP]: `---\nkind: step\n${head}---\n` });
+  const file = (head: string, kind = 'step') => ({ [SHIP]: `---\nkind: ${kind}\n${head}---\n` });
   const base = tree(file('agent: closer\ngate: true\n'));
-  const theirs = tree(file('waitsFor: [shipped]\n'));
+  const theirs = tree(file('waitsFor: [shipped]\n', 'wait'));
   test('the template makes the step a wait node: each key only the tree holds that a wait node refuses is a conflict, with its reason', () => {
     const ours = tree(file('agent: closer\ngate: true\ndisallowedTools: Bash(git push)\nbudget: 3\n'));
     const merge = mergeTrees(base, ours, theirs);
@@ -37,13 +37,17 @@ describe("a wait node's refused keys, in a workflow's step file: a conflict wher
     );
     assert.deepEqual(
       composed(merge, { [`${SHIP}#disallowedTools`]: 'theirs', [`${SHIP}#budget`]: 'theirs' }),
-      file('waitsFor: [shipped]\n'),
+      file('waitsFor: [shipped]\n', 'wait'),
     );
   });
   test('a key a wait node takes, one the template holds too, and a step the template leaves a step, merge cleanly', () => {
     const taken = mergeTrees(base, tree(file('agent: closer\ngate: true\nafter: review\n')), theirs);
     assert.deepEqual(taken.conflicts, []);
-    const both = mergeTrees(base, tree(file('agent: closer\ngate: true\nbudget: 3\n')), tree(file('waitsFor: [shipped]\nbudget: 3\n')));
+    const both = mergeTrees(
+      base,
+      tree(file('agent: closer\ngate: true\nbudget: 3\n')),
+      tree(file('waitsFor: [shipped]\nbudget: 3\n', 'wait')),
+    );
     assert.deepEqual(both.conflicts, []);
     const still = mergeTrees(
       base,

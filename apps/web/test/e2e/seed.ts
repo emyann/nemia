@@ -839,14 +839,11 @@ const ROUTED_FILES: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     'triage.md',
-    '---\nkind: step\nplace: git\nafter: plan\ninput: plan\nroutes: [web, backend, docs]\nroute: { from: plan.surface, table: { web: web, backend: backend, docs: docs } }\nends: [docs]\n---\nSend the change to the surface it is on.\n',
+    '---\nkind: condition\nplace: git\nafter: plan\ninput: plan\nroutes: { web: [build-web, handoff], backend: build-backend, docs: end }\nroute: { from: plan.surface, table: { web: web, backend: backend, docs: docs } }\n---\nSend the change to the surface it is on.\n',
   ],
-  ['build-web.md', '---\nkind: step\nplace: git\nharness: claude\nafter: triage\nwhen: [web]\n---\nMake the change on the board.\n'],
-  [
-    'build-backend.md',
-    '---\nkind: step\nplace: git\nharness: claude\nafter: triage\nwhen: [backend]\n---\nMake the change in the backend.\n',
-  ],
-  ['handoff.md', '---\nkind: step\nplace: git\nafter: triage\nwhen: [web]\nworkflow: dev\n---\nHand the board change to dev.\n'],
+  ['build-web.md', '---\nkind: step\nplace: git\nharness: claude\nafter: triage\n---\nMake the change on the board.\n'],
+  ['build-backend.md', '---\nkind: step\nplace: git\nharness: claude\nafter: triage\n---\nMake the change in the backend.\n'],
+  ['handoff.md', '---\nkind: workflow\nplace: git\nafter: triage\nworkflow: dev\n---\nHand the board change to dev.\n'],
   ['notes.md', '---\nkind: step\nplace: git\nharness: claude\nafter: build-web, build-backend\n---\nWrite the release notes.\n'],
 ];
 

@@ -109,7 +109,10 @@ const folderOf = (steps: Record<string, string[]>, files: Record<string, string>
   fs.mkdirSync(dir, { recursive: true });
   for (const [name, lines] of Object.entries(steps)) {
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, `${name}.md`), `---\nkind: step\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`);
+    fs.writeFileSync(
+      path.join(dir, `${name}.md`),
+      `---\nkind: ${lines.some((l) => l.startsWith('routes:')) ? 'condition' : 'step'}\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`,
+    );
   }
   for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, file), text);
   return dir;
@@ -922,9 +925,9 @@ test('a parent whose script condition answered a route no pass has copied yet ha
   const dir = folderOf(
     {
       implement: [],
-      pick: ['routes: [web, docs]', 'route: { script: pick.ts }'],
-      web: ['after: pick', 'when: [web]'],
-      docs: ['after: pick', 'when: [docs]'],
+      pick: ['routes: { web: web, docs: docs }', 'route: { script: pick.ts }'],
+      web: ['after: pick'],
+      docs: ['after: pick'],
     },
     { 'pick.ts': "console.log('never run on the test engine');\n" },
   );

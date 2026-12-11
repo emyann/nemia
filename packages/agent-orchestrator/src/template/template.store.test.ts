@@ -254,19 +254,19 @@ describe('what export writes from a repository and a factory, read back as it wa
     const dev = path.join(repo, 'workflows', 'dev');
     fs.writeFileSync(
       path.join(dev, 'triage.md'),
-      `---\nkind: condition\nafter: implement\nroutes: [web, docs]\nroute: ${route}\nends: [docs]\n---\nPick one.\n`,
+      `---\nkind: condition\nafter: implement\nroutes: { web: to-build, docs: end }\nroute: ${route}\n---\nPick one.\n`,
     );
-    fs.writeFileSync(path.join(dev, 'to-build.md'), '---\nafter: triage\nwhen: [web]\nworkflow: build\n---\nFile it.\n');
+    fs.writeFileSync(path.join(dev, 'to-build.md'), '---\nkind: workflow\nafter: triage\nworkflow: build\n---\nFile it.\n');
     return repo;
   };
-  test("a condition's routes:, route:, ends:, a node's when: and a workflow node's workflow: have their places", () => {
+  test("a condition's routes: and route:, and a workflow node's workflow:, have their places", () => {
     const dir = target();
     exportTemplate({ dir, from: routedRepo('judge') });
     assert.deepEqual(checkTemplateAt(dir), []);
-    const { routes, route, ends } = stepKeys(dir, 'dev', 'triage');
-    assert.deepEqual({ routes, route, ends }, { routes: ['web', 'docs'], route: 'judge', ends: ['docs'] });
-    const { when, workflow } = stepKeys(dir, 'dev', 'to-build');
-    assert.deepEqual({ when, workflow }, { when: ['web'], workflow: 'build' });
+    const { routes, route } = stepKeys(dir, 'dev', 'triage');
+    assert.deepEqual({ routes, route }, { routes: { web: 'to-build', docs: 'end' }, route: 'judge' });
+    const { kind, workflow } = stepKeys(dir, 'dev', 'to-build');
+    assert.deepEqual({ kind, workflow }, { kind: 'workflow', workflow: 'build' });
   });
   test("a condition's table route: is written as its map", () => {
     const dir = target();

@@ -487,7 +487,7 @@ describe('a wait node (`waitsFor:`): what loads, and what it refuses at load, na
 
   test('refuses an empty list, a name that is no word and a name twice, and `checks:` beside it, as the file is read', () => {
     for (const lines of ['waitsFor: []', 'waitsFor: [Not A Word]', 'waitsFor: [ready, ready]', 'waitsFor: [ready]\ncheck: true'])
-      assert.throws(() => parseWorkflow('ready', `---\nkind: step\nafter: work\n${lines}\n---\n`), WorkflowError, lines);
+      assert.throws(() => parseWorkflow('ready', `---\nkind: wait\nafter: work\n${lines}\n---\n`), WorkflowError, lines);
   });
 
   test('refuses a wait node inside a loop’s span', () => {

@@ -410,22 +410,20 @@ describe('a condition, a node on one of its routes and a workflow node are rende
   const routed = (steps: Record<string, string>) => {
     const { dir } = exported();
     for (const [name, frontmatter] of Object.entries(steps))
-      fs.writeFileSync(path.join(dir, `workflows/dev/${name}.md`), `---\nkind: step\n${frontmatter}---\n`);
+      fs.writeFileSync(path.join(dir, `workflows/dev/${name}.md`), `---\n${frontmatter}---\n`);
     return rendered(dir);
   };
-  const triage = 'after: implement\nroutes: web, docs\nends: docs\n';
+  const triage = 'kind: condition\nafter: implement\nroutes:\n  web: build-web\n  docs: end\n';
   const nodes = {
-    'build-web': 'after: triage\nwhen: web\n',
-    'to-build': 'after: triage\nwhen: web, docs\nworkflow: build\n',
+    'build-web': 'kind: step\nafter: triage\n',
+    'to-build': 'kind: workflow\nafter: triage\nworkflow: build\n',
   };
-  test('routes:, ends:, when: and workflow: are written as the lines a step file says them in', () => {
+  test('routes: and workflow: are written as the lines a step file says them in', () => {
     const { tree, out } = routed({ triage, ...nodes });
     const file = (name: string) => fs.readFileSync(path.join(tree, `workflows/dev/${name}.md`), 'utf8');
     assert.deepEqual(out.refusals, []);
-    assert.match(file('triage'), /^routes: web, docs$/m);
-    assert.match(file('triage'), /^ends: docs$/m);
-    assert.match(file('build-web'), /^when: web$/m);
-    assert.match(file('to-build'), /^when: web, docs$/m);
+    assert.match(file('triage'), /^routes:\n {2}web: build-web\n {2}docs: end$/m);
+    assert.match(file('build-web'), /^kind: step$/m);
     assert.match(file('to-build'), /^workflow: build$/m);
   });
   const routes = [

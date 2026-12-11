@@ -837,11 +837,14 @@ test('a script condition that answered a route no pass has copied yet: prune rea
   const dir = fs.mkdtempSync(path.join(ROOT, 'routed-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   const write = (name: string, lines: string[]) =>
-    fs.writeFileSync(path.join(dir, `${name}.md`), `---\nkind: step\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`);
+    fs.writeFileSync(
+      path.join(dir, `${name}.md`),
+      `---\nkind: ${lines.some((l) => l.startsWith('routes:')) ? 'condition' : 'step'}\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`,
+    );
   write('implement', []);
-  write('pick', ['after: implement', 'routes: [web, docs]', 'route: { script: pick.ts }']);
-  write('web', ['after: pick', 'when: [web]']);
-  write('docs', ['after: pick', 'when: [docs]']);
+  write('pick', ['after: implement', 'routes: { web: web, docs: docs }', 'route: { script: pick.ts }']);
+  write('web', ['after: pick']);
+  write('docs', ['after: pick']);
   fs.writeFileSync(path.join(dir, 'pick.ts'), "console.log('never run on the test engine');\n");
   const run = await runPlaced(startRun({ brief: 'route it', repo: aRepo(), workflowDir: dir }));
   await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));

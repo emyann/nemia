@@ -37,9 +37,9 @@ test('REFUSED: `nemia explain cards.spec.nope` exits 2 naming the fields there a
   assert.equal(refused.out, '');
 });
 
-test('the rows flatten through arrays and $ref: every kind has fields, and a workflow step’s keys are under spec.steps', () => {
+test('the rows flatten through arrays and $ref: every kind has fields, and a workflow step’s keys are under spec.nodes', () => {
   assert.ok(fieldRowsOf('Run').some((r) => r.path === 'status'));
-  assert.ok(fieldRowsOf('Workflow').some((r) => r.path === 'spec.steps.keys' && r.parent === 'spec.steps'));
+  assert.ok(fieldRowsOf('Workflow').some((r) => r.path === 'spec.nodes.keys' && r.parent === 'spec.nodes'));
   for (const kind of [
     'Run',
     'Card',

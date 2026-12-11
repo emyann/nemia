@@ -369,7 +369,7 @@ describe("a step with an agent: what it owns, what its agent gives it, and the k
   test('an agent attached to a step makes what it has its own; taken away, the step keeps what its agent gave it, words and all', () => {
     const plain = draftOf({ steps: [listed('build', { model: 'sonnet', check: 'npm test' }, 'Build it.')] });
     const given = setKey(plain, 'build', 'agent', 'coder');
-    assert.deepEqual([given[0].spec.agent, given[0].own], ['coder', { keys: ['model', 'place', 'check'], body: 'Build it.' }]);
+    assert.deepEqual([given[0].spec.agent, given[0].own], ['coder', { keys: ['kind', 'model', 'place', 'check'], body: 'Build it.' }]);
 
     const taken = setKey(draftOf(attached), 'build', 'agent', null);
     assert.deepEqual(

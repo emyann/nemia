@@ -73,7 +73,13 @@ test('front-door loads with Iris as its judge, routing by card nodes, an answer,
   const of = (step: string) => steps.find((s) => s.name === step);
   assert.deepEqual(steps.map((s) => s.name).sort(), ['answer', 'backlog', 'door', 'to-build', 'to-intake', 'to-quick']);
   assert.deepEqual([of('door')?.route, of('door')?.gate ?? false], [{ kind: 'judge' }, false]);
-  assert.deepEqual(of('door')?.routes, ['intake', 'build', 'quick', 'answer', 'backlog']);
+  assert.deepEqual(of('door')?.routes, {
+    intake: ['to-intake'],
+    build: ['to-build'],
+    quick: ['to-quick'],
+    answer: ['answer'],
+    backlog: ['backlog'],
+  });
   for (const workflow of ['intake', 'build', 'quick'])
     assert.deepEqual([of(`to-${workflow}`)?.workflow, of(`to-${workflow}`)?.brief], [workflow, 'card']);
   assert.deepEqual([of('backlog')?.card, of('backlog')?.workflow, of('backlog')?.relabel], ['patch', undefined, ['sdlc/stage=backlog']]);

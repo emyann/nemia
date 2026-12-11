@@ -287,7 +287,7 @@
     },
     {
       "term": "Card node kind",
-      "meaning": "the kind a node is served with when it adds, edits or removes cards, or sends the run's card back to the inbox, and starts no run (`card:`), apart from a `workflow` node, which starts a run (`NODE_KINDS`, `packages/objects/src/words.ts`; `nodeKind`, `packages/agent-orchestrator/src/route/route.ts`)."
+      "meaning": "the kind a node is served with when it adds, edits or removes cards, or sends the run's card back to the inbox, and starts no run (`card:`), apart from a `workflow` node, which starts a run (`NODE_KINDS`, `packages/objects/src/words.ts`)."
     },
     {
       "term": "Edge kind",

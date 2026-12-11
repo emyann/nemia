@@ -127,7 +127,7 @@ export const Workflow: Story = {
 };
 
 /** A workflow's step: the factory, its workflows, the workflow, which leads to its page, and the step. */
-export const WorkflowNode: Story = {
+export const WorkflowStep: Story = {
   render: () => <WorkflowTrail from="repo" workflow="build" step="review" place={{ factory: FACTORY }} />,
   play: async ({ canvasElement }) => {
     await expectLevels(canvasElement, [FACTORY, 'Workflows', 'build', 'review']);

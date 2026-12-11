@@ -1,0 +1,206 @@
+/**
+ * A setting, the one kind of value a workflow's files and a template's own files read: a name, a type (a string, a number or a boolean),
+ * a default and what it is for, declared next to the file that reads it (a workflow's page, `settings:`; a template's manifest,
+ * `spec.settings`), held by the factory with one value for every run in it, and written into a text with one spelling,
+ * `${{ settings.<name> }}`. A text may choose between written texts by a boolean setting: inline, `${{ case(settings.<name>, '<then>',
+ * '<otherwise>') }}`, or as a block of whole lines, `${{ if settings.<name> }}`, `${{ else }}` and `${{ end }}`, parsed into the same
+ * `case` (no nesting, a boolean only). A shell's `$VAR` and `${VAR}` are no expression, and stay as they are. Pure.
+ */
+import type { Expression, ExpressionWritten } from '../../contracts/expression-written.contract.ts';
+import type { SettingDeclared, SettingRead, SettingValue, SettingValueOf } from '../../contracts/setting-value.contract.ts';
+
+export type { Expression, SettingDeclared, SettingRead, SettingValue };
+
+/** A setting as a page or a manifest declares it: its type, what it is for, and the value taken when the factory holds none. */
+export type SettingDeclaration = {
+  type: 'string' | 'number' | 'boolean';
+  description: string;
+  default?: SettingValue;
+};
+
+/** The settings a page or a manifest declares, by name. */
+export type SettingsDeclared = Readonly<Record<string, SettingDeclaration>>;
+
+/** The values a factory holds, by name. */
+export type SettingsHeld = Readonly<Record<string, SettingValue>>;
+
+/** A refusal of a text's expression, which carries the words that say what to do next. */
+export class SettingError extends Error {}
+
+/**
+ * The value a setting's expression reads (`contracts/setting-value.contract.ts`): the factory's value where it is of the declared type,
+ * else the declaration's default; refused where nothing declares it, where the value is of another type, and where there is neither.
+ * @param declared The setting's declaration, or undefined where nothing declares it.
+ * @param held The factory's value, or undefined where it holds none.
+ * @public
+ */
+export const settingValue: SettingValueOf = (declared, held) => {
+  if (declared === undefined) return { kind: 'refused', reason: 'undeclared' };
+  if (held !== undefined) {
+    if (typeof held === declared.type) return { kind: 'value', value: held };
+    return { kind: 'refused', reason: 'mistyped' };
+  }
+  if (declared.default === undefined) return { kind: 'refused', reason: 'unset' };
+  return { kind: 'value', value: declared.default };
+};
+
+/**
+ * What one expression is written as given its setting's value (`undefined` where nothing declares it): a plain one as the value, a
+ * `case` as its first text where the boolean is true and its second where it is false. Refused: an undeclared setting, and a `case`
+ * over one that is no boolean.
+ * @param expression The expression the parser found.
+ * @param value The setting's value, or `undefined` where there is none.
+ * @public
+ */
+export const expressionWritten: ExpressionWritten = (expression, value) => {
+  if (value === undefined) return { kind: 'refused', reason: 'undeclared' };
+  if (expression.kind === 'plain') {
+    if (typeof value === 'string') return { kind: 'written', text: value };
+    return { kind: 'written', text: typeof value === 'boolean' ? (value ? 'true' : 'false') : `${value}` };
+  }
+  if (typeof value !== 'boolean') return { kind: 'refused', reason: 'not-boolean' };
+  return { kind: 'written', text: value ? expression.then : expression.otherwise };
+};
+
+const INLINE =
+  /\$\{\{\s*(?:settings\.([A-Za-z_][A-Za-z0-9_]*)|case\(\s*settings\.([A-Za-z_][A-Za-z0-9_]*)\s*,\s*'([^']*)'\s*,\s*'([^']*)'\s*\))\s*\}\}/g;
+
+const IF_LINE = /^[ \t]*\$\{\{\s*if\s+settings\.([A-Za-z_][A-Za-z0-9_]*)\s*\}\}[ \t]*$/;
+const ELSE_LINE = /^[ \t]*\$\{\{\s*else\s*\}\}[ \t]*$/;
+const END_LINE = /^[ \t]*\$\{\{\s*end\s*\}\}[ \t]*$/;
+const BLOCK_WORD = /\$\{\{\s*(?:if\b|else\s*\}\}|end\s*\}\})/;
+
+/** The expression a match of `INLINE` is. */
+const expressionOf = (match: RegExpMatchArray) =>
+  match[1] === undefined
+    ? ({ kind: 'case', name: match[2] ?? '', then: match[3] ?? '', otherwise: match[4] ?? '' } satisfies Expression)
+    : ({ kind: 'plain', name: match[1] } satisfies Expression);
+
+/** A block of whole lines read from a text: where it stands (its first character, and the one after its last line) and the `case` it is. */
+type Block = { start: number; end: number; expression: Extract<Expression, { kind: 'case' }> };
+
+const blockMistake = (what: string) =>
+  new SettingError(
+    `${what}: a block is \${{ if settings.<name> }}, then \${{ else }} (optional) and \${{ end }}, each alone on its line, over a boolean setting and not nested. Write it so, or choose the text with \${{ case(settings.<name>, '<then>', '<otherwise>') }}.`,
+  );
+
+/** The blocks of whole lines `text` holds, in order. Refused: a block word not alone on its line, one that opens inside a block, and one never closed. */
+function blocksOf(text: string) {
+  const blocks: Block[] = [];
+  let open: { start: number; name: string; thenFrom: number; elseAt?: number; elseFrom?: number } | undefined;
+  let at = 0;
+  for (const line of text.split('\n')) {
+    const next = at + line.length + 1;
+    const own = line.replace(/\r$/, '');
+    const ifs = IF_LINE.exec(own);
+    if (ifs) {
+      if (open) throw blockMistake('an if inside an if');
+      open = { start: at, name: ifs[1] ?? '', thenFrom: next };
+    } else if (ELSE_LINE.test(own)) {
+      if (!open || open.elseAt !== undefined) throw blockMistake('an else with no if before it, or a second else');
+      open.elseAt = at;
+      open.elseFrom = next;
+    } else if (END_LINE.test(own)) {
+      if (!open) throw blockMistake('an end with no if');
+      const thenTo = open.elseAt ?? at;
+      const expression = {
+        kind: 'case',
+        name: open.name,
+        then: text.slice(open.thenFrom, thenTo),
+        otherwise: open.elseFrom === undefined ? '' : text.slice(open.elseFrom, at),
+      } satisfies Expression;
+      blocks.push({ start: open.start, end: Math.min(next, text.length), expression });
+      open = undefined;
+    } else if (BLOCK_WORD.test(own)) throw blockMistake('an if, else or end that is not alone on its line');
+    at = next;
+  }
+  if (open) throw blockMistake(`an if over ${open.name} that is never closed`);
+  return blocks;
+}
+
+/**
+ * Each expression in `text` with the offset it stands at, in order: the blocks of whole lines (each a `case`) and the inline ones, those
+ * inside a block's texts too.
+ * @param text The text looked in.
+ */
+export const expressionsIn = (text: string) =>
+  [
+    ...blocksOf(text).map((block) => ({ name: block.expression.name, index: block.start, expression: block.expression as Expression })),
+    ...[...text.matchAll(INLINE)].map((match) => {
+      const expression = expressionOf(match);
+      return { name: expression.name, index: match.index, expression };
+    }),
+  ].sort((a, b) => a.index - b.index);
+
+/**
+ * `text` with each expression in it replaced by what `write` gives it: a block first, as its chosen passage, then each inline expression
+ * of what is left.
+ * @param text The text whose expressions are replaced.
+ * @param write What an expression is replaced by, given the expression the parser found.
+ */
+export function writeExpressions(text: string, write: (expression: Expression) => string) {
+  let out = text;
+  for (const block of blocksOf(text).reverse()) out = out.slice(0, block.start) + write(block.expression) + out.slice(block.end);
+  return out.replace(INLINE, (...match: string[]) => write(expressionOf(match as unknown as RegExpMatchArray)));
+}
+
+/**
+ * `text` with each expression in it written with the value `held` gives, or the default `declared` holds (`settingValue`,
+ * `expressionWritten`). Refused, each saying what to do: a setting nothing declares (declare it under `where`), a value of another type
+ * than its declaration's (`nemia edit factories/<factory>`), a setting with neither a value nor a default, and a `case` or block over a
+ * setting that is no boolean.
+ * @param text The text to write.
+ * @param declared The settings the text's reader declares, by name.
+ * @param held The values the factory holds, by name; none where it holds none.
+ * @param where Where a setting is declared for this text, as a refusal names it: `WORKFLOW.md's settings:`, or `nemia.yaml's spec.settings`.
+ */
+export function settingsWritten(text: string, declared: SettingsDeclared, held: SettingsHeld | undefined, where: string) {
+  return writeExpressions(text, (expression) => {
+    const { name } = expression;
+    const own = Object.hasOwn(declared, name) ? declared[name] : undefined;
+    const given = held !== undefined && Object.hasOwn(held, name) ? held[name] : undefined;
+    const read = settingValue(own, given);
+    if (read.kind === 'refused') {
+      if (read.reason === 'undeclared')
+        throw new SettingError(`\${{ settings.${name} }} reads a setting that ${where} does not declare: declare ${name} there (its type, its description and a default), or remove the expression.`);
+      if (read.reason === 'mistyped')
+        throw new SettingError(
+          `the factory holds ${name} as ${JSON.stringify(given)}, and ${where} declares it as a ${own?.type}: set it to a ${own?.type} with \`nemia edit factories/<factory>\` (under spec.settings), or remove it.`,
+        );
+      throw new SettingError(
+        `${name} has no default in ${where} and the factory holds no value for it: give it a default there, or set it with \`nemia edit factories/<factory>\` (under spec.settings).`,
+      );
+    }
+    const written = expressionWritten(expression, read.value);
+    if (written.kind === 'written') return written.text;
+    throw new SettingError(
+      `a case or block over ${name} needs a boolean, and ${where} declares ${name} as a ${own?.type}: declare it as a boolean, or write \${{ settings.${name} }}.`,
+    );
+  });
+}
+
+/**
+ * The settings a page's or a manifest's `settings:` value declares, or why it does not read: a map of name to `{ type, description,
+ * default? }`, the type one of `string`, `number` and `boolean`, the default of that type.
+ * @param value The `settings:` value as YAML read it; undefined where there is none.
+ * @param where Where the declarations stand, as a refusal names it.
+ */
+export function declarationsOf(value: unknown, where: string) {
+  if (value === undefined || value === null) return { declared: {} as SettingsDeclared };
+  if (typeof value !== 'object' || Array.isArray(value))
+    return { error: `${where} is a map of setting names to { type, description, default }: write it so.` };
+  const declared: Record<string, SettingDeclaration> = {};
+  for (const [name, raw] of Object.entries(value)) {
+    const own = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : undefined;
+    const type = own?.type;
+    if (type !== 'string' && type !== 'number' && type !== 'boolean')
+      return { error: `${where}: ${name} has type ${JSON.stringify(type)}: write type: string, number or boolean.` };
+    if (typeof own?.description !== 'string' || own.description.trim() === '')
+      return { error: `${where}: ${name} has no description: say what it is for, \`description: <words>\`.` };
+    const given = own.default;
+    if (given !== undefined && typeof given !== type)
+      return { error: `${where}: the default of ${name} is ${JSON.stringify(given)}, which is no ${type}: write a ${type}, or change its type.` };
+    declared[name] = { type, description: own.description, ...(given === undefined ? {} : { default: given as SettingValue }) };
+  }
+  return { declared: declared as SettingsDeclared };
+}

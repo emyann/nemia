@@ -38,6 +38,9 @@ export type SkillStats = { all?: { steps?: StepStats[]; tallies?: Array<{ step: 
 /** The tally each kind of sign is counted by, as the workflows declare them: its prefix, and the key after `=`. */
 const TALLY_OF = { finding: 'findings.rule=', 'worked-out': 'workedOut.topic=' } as const;
 
+/** The tally keys the signs are counted by, each asked of `nemia stats` whole (`--tally`), since a key keeps only its most counted values else. */
+export const SIGN_TALLY_KEYS = Object.values(TALLY_OF).map((prefix) => prefix.slice(0, -1));
+
 /** The bare name of a skill, as a session loads it: the text after the last `:`. */
 const bareOf = (name: string) => name.slice(name.lastIndexOf(':') + 1);
 

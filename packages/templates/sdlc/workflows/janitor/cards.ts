@@ -16,7 +16,7 @@
  * A correction of the kind `new-skill` or `retire-skill` carries a `skill` (what it names, where it goes, when to load it, what it
  * covers, the steps, the skill it retires and the signs it cites), and the closeout a `skillWindow`, a `from` and a `to` of
  * `--skill-window-days` days ending on the period's last. Where there is such a card, the check reads `nemia stats --json --factory
- * <the run's factory> --from --to` over the window and holds each to `skillCardVerdict` (`skill-cards.ts`): a skill retired only where
+ * <the run's factory> --from --to --tally <key>` over the window, once for each tally key a sign is counted by, each answered whole, and holds each to `skillCardVerdict` (`skill-cards.ts`): a skill retired only where
  * a step was offered it and none loaded it in the window, never one of `--kept`; a new skill only on a sign `--sign-runs` runs or
  * more came back in.
  *
@@ -30,7 +30,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import { skillCardFacts, skillCardVerdict, type SkillOfCard, type SkillStats } from './skill-cards.ts';
+import { SIGN_TALLY_KEYS, skillCardFacts, skillCardVerdict, type SkillOfCard, type SkillStats } from './skill-cards.ts';
 
 /** One card Argus proposes, as a card node's item: its name, its whole body, whose first line is its title, and its labels. */
 type Card = { name: string; body: string; labels: string[] };
@@ -403,9 +403,9 @@ function runFactory() {
   return namespace;
 }
 
-/** `nemia stats --json` of `factory` over the skill window, as `skill-cards.ts` reads it; refuses where the read fails. */
-function statsOf(factory: string, window: Period) {
-  const ran = spawnSync('nemia', ['stats', '--json', '--factory', factory, '--from', window.from, '--to', window.to], {
+/** `nemia stats --json` of `factory` over the skill window with the tally key `key` answered whole; refuses where the read fails. */
+function statsOfKey(factory: string, window: Period, key: string) {
+  const ran = spawnSync('nemia', ['stats', '--json', '--factory', factory, '--from', window.from, '--to', window.to, '--tally', key], {
     cwd: process.env.WF_WORKSPACE || process.cwd(),
     encoding: 'utf8',
     timeout: 120_000,
@@ -413,9 +413,19 @@ function statsOf(factory: string, window: Period) {
   });
   if (ran.status !== 0)
     throw new Refusal(
-      `nemia stats --factory ${factory} failed (${ran.error?.message ?? `exit ${ran.status}`}): ${(ran.stderr ?? '').trim()}; the skill cards are held to it, so the check run again answers once it does`,
+      `nemia stats --factory ${factory} --tally ${key} failed (${ran.error?.message ?? `exit ${ran.status}`}): ${(ran.stderr ?? '').trim()}; the skill cards are held to it, so the check run again answers once it does`,
     );
   return JSON.parse(ran.stdout || '{}') as SkillStats;
+}
+
+/**
+ * The stats of `factory` over the skill window as `skill-cards.ts` reads them: the step rows of the first read, and each sign's tally
+ * rows from the read that asked its key whole (`SIGN_TALLY_KEYS`), since the stats answer one key whole at a time.
+ */
+function statsOf(factory: string, window: Period) {
+  const reads = SIGN_TALLY_KEYS.map((key) => ({ key, stats: statsOfKey(factory, window, key) }));
+  const tallies = reads.flatMap(({ key, stats }) => (stats.all?.tallies ?? []).filter((t) => t.tally.startsWith(`${key}=`)));
+  return { all: { steps: reads[0]?.stats.all?.steps ?? [], tallies } } satisfies SkillStats;
 }
 
 /** Refuses the first card whose labels break the rules, or whose title the factory's inbox already holds. */

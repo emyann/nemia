@@ -43,7 +43,7 @@ import {
   type SkillRow,
 } from './discipline.ts';
 import type { SkillRule } from '../skills/index.ts';
-import { tallyValuesIn, tallyRowsOf, type TallyFact, type TallyRow } from '../tally/tally.ts';
+import { boundedTallies, tallyValuesIn, tallyRowsOf, type TallyFact, type TallyLeft, type TallyRow } from '../tally/tally.ts';
 
 /** What a try's session peaked at in memory and what admission counted it at, in bytes, each null where not said (`TryFact.memory`). */
 type TryMemoryFact = { peakBytes: number | null; askedBytes: number | null };
@@ -60,7 +60,7 @@ export type ByKey = (typeof BY_KEYS)[number];
  * runs whose whole map of labels (`metadataLabels`, the labels read where they live, never from a run's rows) one of them
  * takes, every run's where none is given.
  */
-export type StatsQuery = { from?: string; to?: string; by?: ByKey; selectors?: Selectors } & Partial<Record<ByKey, string>>;
+export type StatsQuery = { from?: string; to?: string; by?: ByKey; tally?: string; selectors?: Selectors } & Partial<Record<ByKey, string>>;
 
 /** The values a run's facts have for the run's own keys: its factory, its workflow's folder, and its repository, null for a folder run. */
 export type RunKeys = { run: string; factory: string; workflow: string; repo: string | null };
@@ -543,7 +543,9 @@ type Tiles = { last: Headline & { from: string; to: string }; before: Headline &
 /**
  * The numbers of a set of facts: over all its days, on each day of the range, per step, and the tiles; the changes to what its runs
  * froze on the days of the range (`Mark`, `marks.ts`), sorted by day, run, kind and name; and a row per step and count it declares
- * (`TallyRow`, `tally.ts`), over the range and on each of its days, its sum null where no try of it was measured.
+ * (`TallyRow`, `tally.ts`), over the range and on each of its days, its sum null where no try of it was measured, the 10 most counted
+ * values of each step and tally key kept unless the key is asked whole, and each key past that bound with what it left out (`talliesLeft`,
+ * `boundedTallies`).
  */
 type Group = {
   total: Headline;
@@ -552,6 +554,7 @@ type Group = {
   tiles: Tiles;
   marks: Mark[];
   tallies: TallyRow[];
+  talliesLeft: TallyLeft[];
   checks: CheckRow[];
   memory: MemoryRow[];
 };
@@ -560,11 +563,13 @@ type Group = {
  * What `nemia stats` and `GET /api/stats` answer: the days asked for, the filters and the key, the numbers of every fact kept (`all`), and,
  * with a key, one group per value of it (`key`, null for a step with no agent or a run with no repository). `unreadable` names each run
  * left out because a journal of it does not read. `health` is the system's over the same days, off the series' hour lines (`Health`).
+ * `tally` is the tally key asked whole, null where every key is bounded.
  */
 export type Stats = {
   from: string | null;
   to: string;
   by: ByKey | null;
+  tally: string | null;
   filters: Partial<Record<ByKey, string>>;
   all: Group;
   groups: Array<Group & { key: string | null }>;
@@ -694,8 +699,11 @@ const within = (f: Kept, from: string, to: string) => ({
   marks: f.marks.filter((m) => m.day >= from && m.day <= to),
 });
 
-/** The numbers of a set of facts and marks (`Group`): the tiles against `today`, the rest over the days from `from` to `to`. */
-function groupOf(f: Kept, from: string | null, to: string, today: string) {
+/**
+ * The numbers of a set of facts and marks (`Group`): the tiles against `today`, the rest over the days from `from` to `to`, the tallies
+ * bounded but the key `whole` names.
+ */
+function groupOf(f: Kept, from: string | null, to: string, today: string, whole: string | undefined) {
   const kept = within(f, from ?? '0000-00-00', to);
   const tile = (a: string, b: string) => ({ ...headlineOf(within(f, a, b)), from: a, to: b });
   return {
@@ -704,7 +712,7 @@ function groupOf(f: Kept, from: string | null, to: string, today: string) {
     steps: stepRowsOf(kept.tries),
     tiles: { last: tile(dayPlus(today, -13), today), before: tile(dayPlus(today, -27), dayPlus(today, -14)) },
     marks: kept.marks,
-    tallies: tallyRowsOf(kept.tries, from ? daysBetween(from, to) : []),
+    ...boundedTallies(tallyRowsOf(kept.tries, from ? daysBetween(from, to) : []), whole),
     checks: checkRowsOf(kept.tries),
     memory: memoryRowsOf(kept.tries),
   };
@@ -736,7 +744,7 @@ const byKey = (a: string | null, b: string | null) => (a === b ? 0 : a === null 
  * kept, unless handed. `taken` says the runs whose facts and marks are kept, of the query's selectors (`statsRun` reads them off the
  * runs' labels): every run's, unless handed — and a run left out is still compared with, as one another key leaves out.
  * @param facts The store's facts and marks.
- * @param query The keys filtered on, the key to go by, and the days kept.
+ * @param query The keys filtered on, the key to go by, the days kept, and the tally key answered whole.
  * @param now The time the stats are as of.
  * @param unreadable The runs left out because a journal of them does not read; none where not given.
  * @param healthOver The system's health over the days answered, from the first, null where there is none, to the last; none kept where not
@@ -767,9 +775,10 @@ export function statsOf(
     from,
     to,
     by: query.by ?? null,
+    tally: query.tally ?? null,
     filters,
-    all: groupOf(kept, from, to, today),
-    groups: by ? keys.map((key) => ({ key, ...groupOf(having(kept, by, key), from, to, today) })) : [],
+    all: groupOf(kept, from, to, today, query.tally),
+    groups: by ? keys.map((key) => ({ key, ...groupOf(having(kept, by, key), from, to, today, query.tally) })) : [],
     unreadable: [...unreadable],
     health: healthOver(from, to),
   };
@@ -779,12 +788,12 @@ export function statsOf(
 const isDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text)) && dayOf(text) === text;
 
 /** A key of what a person gives a query: the days, the key to go by, and a filter per key. */
-export type QueryKey = 'from' | 'to' | 'by' | ByKey;
+export type QueryKey = 'from' | 'to' | 'by' | 'tally' | ByKey;
 
 /**
  * A query off what a person gave, each value under the name its key has where they gave it (`nameOf`: `--by` on the command line, `by` on
  * the api). Refused with `Invalid`: a key to go by that is not one of `BY_KEYS`, a day that is not a real `YYYY-MM-DD`, a `from` after the
- * `to`, and an empty filter.
+ * `to`, an empty tally key, and an empty filter.
  * @param given What the person gave, by the query's key.
  * @param nameOf What the person calls a key, as a refusal names it.
  */
@@ -799,10 +808,12 @@ export function statsQueryOf(given: Partial<Record<QueryKey, string>>, nameOf: (
   }
   if (given.from && given.to && given.from > given.to)
     throw new Invalid({ message: `${nameOf('from')} ${given.from} is after ${nameOf('to')} ${given.to}: give the earlier day first.` });
+  if (given.tally === '')
+    throw new Invalid({ message: `${nameOf('tally')} takes a tally key to answer whole, such as issues.kind; it was given none.` });
   for (const key of BY_KEYS)
     if (given[key] === '')
       throw new Invalid({ message: `${nameOf(key)} takes a value to keep, such as the name of a ${key}; it was given none.` });
   const query: StatsQuery = by === undefined ? {} : { by: by as ByKey };
-  for (const key of ['from', 'to', ...BY_KEYS] as const) if (given[key] !== undefined) query[key] = given[key];
+  for (const key of ['from', 'to', 'tally', ...BY_KEYS] as const) if (given[key] !== undefined) query[key] = given[key];
   return query;
 }

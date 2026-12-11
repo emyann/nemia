@@ -1,5 +1,5 @@
 /**
- * `nemia stats [--from <day>] [--to <day>] [--by <key>] [--agent|--step|--factory|--workflow|--repo <v>] [-l …]… [--line|--json]`:
+ * `nemia stats [--from <day>] [--to <day>] [--by <key>] [--tally <key>] [--agent|--step|--factory|--workflow|--repo <v>] [-l …]… [--line|--json]`:
  * the flow numbers of every run in the store, asked of `GET /api/stats` (`server.stats`), each flag as its query key — `--factory` and
  * `--repo` as `ofFactory` and `ofRepo`, each `-l` a `labelSelector` of its own, so two are either, as on the old path — then printed as
  * JSON (`--json`), one line (`--line`) or in words (`stats-lines.ts`), its groups and health read by `objects`' `StatsGroup` and
@@ -25,6 +25,7 @@ const queryOf = (args: Args) => {
     ...given('from'),
     ...given('to'),
     ...given('by'),
+    ...given('tally'),
     ...given('agent'),
     ...given('step'),
     ...given('workflow'),

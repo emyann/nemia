@@ -381,6 +381,13 @@ describe('`statsLines` and `statsLine`: the stats in words, — where nothing wa
     assert.ok(!words.some((l) => l.startsWith('2026-09-10  triage')), 'a day nothing happened on is left out');
     hasLine(words, /^all\s+triage\s+issues\s+3\s+2$/);
   });
+  test('a tally key the answer bounded says how many values it left out and their sum, after its kept rows', () => {
+    const tallies = [{ step: 'triage', tally: 'topics.name=a', total: { sum: 9, tries: 3, runs: 3 }, days: [] }];
+    const talliesLeft = [{ step: 'triage', key: 'topics.name', values: 14, sum: 17 }];
+    const words = statsLines(stats(group({ tallies, talliesLeft })));
+    hasLine(words, /^all\s+triage\s+topics\.name=a\s+9\s+3$/);
+    hasLine(words, /^all\s+triage\s+topics\.name=… and 14 more\s+17$/);
+  });
   test("each workflow step's memory peaks are said as quantities, — where none was measured, with when a peak is kept", () => {
     const MI = 1024 ** 2;
     const GI = 1024 * MI;

@@ -17,6 +17,7 @@ const QUERY_KEYS: Record<QueryKey, keyof StatsAsked> = {
   from: 'from',
   to: 'to',
   by: 'by',
+  tally: 'tally',
   agent: 'agent',
   step: 'step',
   workflow: 'workflow',
@@ -37,7 +38,9 @@ const QUERY_KEYS: Record<QueryKey, keyof StatsAsked> = {
  *   measured — broken when a refused call matches one of its `breaks` — empty with none declared or measured. A group's `tallies` are
  *   a row per step and field the step's frozen `tally:` names, each a `sum` and the `tries` it was measured on, over the range
  *   (`total`) and on each of its `days`: an array's items, a number's value, or the items whose boolean flag is true; `sum` is null,
- *   never 0, on a day no closeout of the step measured it. Each group carries its `marks`: the days a run froze a step, an agent or a
+ *   never 0, on a day no closeout of the step measured it; of each step and tally key, the 10 values of the highest `sum` are kept, and
+ *   `talliesLeft` says, for each key past that bound, how many values it left out and their sum, unless `tally` names the key, which
+ *   is answered whole. Each group carries its `marks`: the days a run froze a step, an agent or a
  *   rendered skill that differs from the run of the same factory and workflow folder before it. A query the
  *   package refuses (`statsQueryOf`) is a 422 naming the key and what it takes. Each run is answered from its stats
  *   record, which the daemon's recording wrote when the run came to rest: the request opens no journal and writes nothing, and a run

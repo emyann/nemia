@@ -28,6 +28,7 @@ export const StatsInput = Schema.Struct({
   from: Schema.optionalKey(Schema.String),
   to: Schema.optionalKey(Schema.String),
   by: Schema.optionalKey(Schema.String),
+  tally: Schema.optionalKey(Schema.String),
   agent: Schema.optionalKey(Schema.String),
   step: Schema.optionalKey(Schema.String),
   factory: Schema.optionalKey(Schema.String),

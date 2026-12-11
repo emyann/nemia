@@ -775,7 +775,8 @@ export type FormerNode = Omit<StepSpec, 'kind' | 'routes'> & {
  * names it, or that has none and so ran on every route. `when` and `ends` are gone from every step. A record that freezes steps reading
  * one another by name (`input:`, a `forEach:` or a table's `from:` naming a step that produces nothing): `input` becomes
  * `consumes`, and a step with an `output:` that is read so produces a thing of its own name, so each reads as it did. A step no one
- * reads by its name, and a step already in the new shape, is returned as it is. Pure.
+ * reads by its name, and a step already in the new shape, is returned as it is. The agent's keys and given values follow (`agentAsNamed`).
+ * Pure.
  * @param steps The run's frozen steps, each as `asNamed` read it.
  */
 export function nodesAsNamed(steps: readonly FormerNode[]) {
@@ -784,6 +785,7 @@ export function nodesAsNamed(steps: readonly FormerNode[]) {
     const { when: _when, ends: _ends, input, ...held } = step;
     const rest = {
       ...held,
+      ...(held.agent === undefined ? {} : { agent: agentAsNamed(held.agent) }),
       ...(input !== undefined && held.consumes === undefined ? { consumes: [...input] } : {}),
       ...(readByName.has(step.name) && held.output !== undefined && held.produces === undefined ? { produces: step.name } : {}),
     };
@@ -812,6 +814,27 @@ const namesRead = (steps: readonly FormerNode[]) => {
   ]);
   return new Set(heads.filter((head) => !produced.has(head)));
 };
+
+/** The keys a step no longer has and no key took the place of, which an agent of a run frozen before them may still name. */
+const RETIRED_AGENT_KEYS: ReadonlySet<string> = new Set(['when', 'ends', 'background', 'workspace']);
+
+/** The key a frozen agent's key reads as now: `input` as `consumes`, a key retired with nothing in its place as none (`RETIRED_AGENT_KEYS`). */
+const agentKeyNamed = (key: string) => (key === 'input' ? 'consumes' : RETIRED_AGENT_KEYS.has(key) ? undefined : key);
+
+/**
+ * A frozen agent's keys and given values under the keys a node has now (`agentKeyNamed`), so no reader past this one sees a retired key
+ * among them. A value given under `input` beside one given under `consumes` keeps the latter.
+ */
+function agentAsNamed(agent: StepAgent) {
+  const keys = [...new Set(agent.keys.flatMap((key) => agentKeyNamed(key) ?? []))] as NodeKey[];
+  const given = Object.fromEntries(
+    Object.entries(agent.given).flatMap(([key, value]) => {
+      const named = agentKeyNamed(key);
+      return named === undefined || (named !== key && Object.hasOwn(agent.given, named)) ? [] : [[named, value]];
+    }),
+  );
+  return { ...agent, keys, given };
+}
 
 /** The kind a step with none written holds by its keys, in the order the loader once read them. */
 const kindOfKeys = (step: FormerNode) => {

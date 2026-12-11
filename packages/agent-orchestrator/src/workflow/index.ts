@@ -20,6 +20,7 @@ export {
   type Overridable,
 } from './fence.ts';
 export { consumedOf, flowOrdered, writtenAfter } from './flow.ts';
+export { handingRefusal, handingWords } from './gap.ts';
 export { harnessModelJudged, listedFor, modelWords, stepModelJudged, stepModelRefusal, type ModelLists } from './model-words.ts';
 export { headedLayers } from './layers.ts';
 export type { ComposedLayer } from './layers.ts';

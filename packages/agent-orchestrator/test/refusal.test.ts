@@ -213,8 +213,8 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * make and what it refuses: importing nothing but types and `step/step.ts`, and touching no disk.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 239, effect: 15 },
-  'agent-orchestrator/workflow': { all: 175, effect: 15 },
+  'agent-orchestrator/run': { all: 240, effect: 15 },
+  'agent-orchestrator/workflow': { all: 176, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

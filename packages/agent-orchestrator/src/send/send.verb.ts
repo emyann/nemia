@@ -11,7 +11,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { Invalid } from '../refusal/refusal.ts';
 import { pageHanding } from '../folder/folder.ts';
-import { handingRefusal, handingWords } from '../workflow/gap.ts';
+import { handingRefusal, handingWords } from '../workflow/index.ts';
 import type { StepSpec } from '../workflow.ts';
 import { isRepositoryRun, type CloseoutAsked, type Run, type StepRecord, type TaskPhase } from '../record/record.ts';
 import { stepStatus, type SpendOf } from '../status/status.ts';

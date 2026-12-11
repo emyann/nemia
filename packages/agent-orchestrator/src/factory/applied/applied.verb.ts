@@ -26,7 +26,7 @@ import { accessIn, openedTree, packageSkillNames, problemLine, type OpenTemplate
 import { TemplateSource } from '../../template/door/templates.model.ts';
 import { BuiltinTemplates, TemplateDoor, templatePlace } from '../../template/door/templates.store.ts';
 import { builtinPlace, nameOfSource, sourceGiven } from '../../template/door/templates.ts';
-import type { FactorySpec } from '../../template/index.ts';
+import { declaredSettings, type FactorySpec } from '../../template/index.ts';
 import {
   appliedDir,
   digestOf,
@@ -43,7 +43,7 @@ import {
   type Entry,
   type Status,
 } from './applied.store.ts';
-import { overlaid, renderFactory, resolveParams, type Params } from './index.ts';
+import { overlaid, renderFactory, resolveSettings, type Settings } from './index.ts';
 import { transitionedAt } from './condition-time.ts';
 import { generationOf } from '../door/index.ts';
 import {
@@ -79,13 +79,13 @@ import { accessKept, accessSwept } from '../../role/applied.store.ts';
  * parameters it rendered with, the files of a tree, each with its bytes, and the parameters held that it declares none of, dropped (none
  * where nothing was held).
  */
-export type RenderedAt = { name: string; version: string; params: Params; entries: Entry[]; dropped: readonly string[] };
+export type RenderedAt = { name: string; version: string; params: Settings; entries: Entry[]; dropped: readonly string[] };
 
 /**
  * The `--set` words that give `params`, each `<key>=<value>`.
  * @param params The factory's parameters, by name.
  */
-export const setsOf = (params: FactoryTemplate['params']) =>
+export const setsOf = (params: Settings) =>
   Object.entries(params).map(([key, value]) => `${key}=${String(value)}`) satisfies string[];
 
 /** What a render answers where it does not render: every problem a line, with the template's name and version where they were read. */
@@ -95,24 +95,24 @@ export type Unrendered = { problems: string[]; version?: string; name?: string }
  * The template at `source`, a folder or an archive by its whole path or the name of a builtin template (`templatePlace`), read
  * through the Template door and rendered with `sets`, each `<key>=<value>`, over `held` where it is given — a factory's own parameters,
  * those the template declares kept and the others dropped (`overlaid`) — its files read off its tree; or why it is not: its
- * problems (`nemia template lint`), a parameter refused (`resolveParams`) and what the render refuses (`renderFactory`), every one a
+ * problems (`nemia template lint`), a parameter refused (`resolveSettings`) and what the render refuses (`renderFactory`), every one a
  * line, with the template's version where it was read. Nothing is written. Refused as `templatePlace` refuses a name, and as the door
  * refuses a read.
  */
-export const renderedAt = Effect.fn('renderedAt')(function* (source: string, sets: readonly string[], held?: Params) {
+export const renderedAt = Effect.fn('renderedAt')(function* (source: string, sets: readonly string[], held?: Settings) {
   const place = yield* templatePlace(source);
   const tree = yield* (yield* TemplateDoor).templates.read(TemplateSource.read(place));
   return yield* tried(() => renderOpened(openedTree(place, tree, packageSkillNames()), sets, held));
 });
 
 /** The template opened as `read`, rendered with `sets` over `held` where it is given, or why it is not (`renderedAt`). */
-function renderOpened(read: OpenTemplate, given: readonly string[], held: Params | undefined) {
+function renderOpened(read: OpenTemplate, given: readonly string[], held: Settings | undefined) {
   if (read.problems.length)
     return { problems: read.problems.map(problemLine), name: read.name } satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
   const spec = (read.folder.documents.get('nemia.yaml') as { spec: FactorySpec }).spec;
-  const declared = spec.parameters ?? {};
+  const declared = declaredSettings(read.folder, read.text);
   const { sets, dropped } = held === undefined ? { sets: given, dropped: [] } : overlaid(declared, held, given);
-  const { params, refusals } = resolveParams(declared, sets);
+  const { settings: params, refusals } = resolveSettings(declared, sets);
   if (refusals.length)
     return { problems: refusals, version: spec.version, name: read.name } satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
   const rendered = renderFactory(read, params);
@@ -162,7 +162,8 @@ const messageOf = (err: unknown) => (err instanceof Error ? err.message : String
  * builtin's), so a builtin gone or renamed still names the base it rendered.
  */
 const templateNow = Effect.fn('templateNow')(function* (factory: Factory & { template: FactoryTemplate }) {
-  const { source, version, params } = factory.template;
+  const { source, version } = factory.template;
+  const params = factory.settings ?? {};
   const fix = `nemia template lint ${builtinPlace(source, yield* BuiltinTemplates)}`;
   const read = yield* renderedOrNot(renderedAt(source, setsOf(params)));
   return { now: conditionOf(factory, version, fix, read), named: read.name ?? nameOfSource(source) };
@@ -191,7 +192,7 @@ function conditionOf(factory: Factory & { template: FactoryTemplate }, version: 
  * @param a One parameter set, by name.
  * @param b The other parameter set, by name.
  */
-export const sameParams = (a: FactoryTemplate['params'], b: FactoryTemplate['params']) =>
+export const sameParams = (a: Settings, b: Settings) =>
   Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([key, value]) => b[key] === value);
 
 /** The `Applied` condition of a base whose digest is `base`, against the template rendered now (`now`) and the status last written. */
@@ -203,7 +204,7 @@ function appliedOf(factory: Factory & { template: FactoryTemplate }, base: strin
       'Rendered',
       `The base holds ${factory.template.source} at ${now.version}; the tree is yours to change.`,
     ) satisfies Condition;
-  if (last !== undefined && !sameParams(last.params, factory.template.params))
+  if (last !== undefined && !sameParams(last.params, (factory.settings ?? {})))
     return condition(
       'Applied',
       false,
@@ -469,7 +470,7 @@ function upgradePass(
     version: now.version,
     template: now.name,
     digest: digestOf(now.entries),
-    params: template.params,
+    params: factory.settings ?? {},
     conditions: upgraded(factory, now.version),
   };
   return stamped(status, last, at, factory);
@@ -624,7 +625,7 @@ const recordedOf = Effect.fn('recordedOf')(function* (
   now: RenderedAt | Condition,
   last: Status | undefined,
 ) {
-  if ('type' in now || last?.version !== factory.template.version || sameParams(last.params, factory.template.params)) return undefined;
+  if ('type' in now || last?.version !== factory.template.version || sameParams(last.params, (factory.settings ?? {}))) return undefined;
   if (mergeBaseOf(last.template, now.name) === 'none') return undefined;
   const read = yield* renderedOrNot(renderedAt(factory.template.source, setsOf(last.params)));
   return 'problems' in read ? undefined : digestOf(read.entries);
@@ -691,7 +692,7 @@ function observed(
     version,
     ...(template === undefined ? {} : { template }),
     digest,
-    params: current ? factory.template.params : (last?.params ?? factory.template.params),
+    params: current ? (factory.settings ?? {}) : (last?.params ?? (factory.settings ?? {})),
     conditions:
       current && cameByUpgrade(last, now.version)
         ? upgraded(factory, now.version)
@@ -758,11 +759,20 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
         message: `${source} cannot make ${name}, with ${read.problems.length} problem${read.problems.length === 1 ? '' : 's'}:\n${read.problems.join('\n')}\nNothing was filed.`,
       }),
     );
-  const template = { source, version: read.version, params: read.params };
+  const template = { source, version: read.version };
   const tree = treeDir(home, name);
   yield* cloned(clonesOf(volumes));
   yield* writableRooted(volumes, 'Nothing was filed.');
-  const factory: Factory = { name, volumes, workflows: [], hires: {}, schedules: {}, template, tree };
+  const factory: Factory = {
+    name,
+    volumes,
+    workflows: [],
+    hires: {},
+    schedules: {},
+    template,
+    ...(Object.keys(read.params).length ? { settings: read.params } : {}),
+    tree,
+  };
   const file = yield* (yield* FactoryDoor).factories.create(factory);
   yield* skillListsWritten(home, name);
   const place = builtinPlace(source, yield* BuiltinTemplates);

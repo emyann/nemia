@@ -64,8 +64,9 @@ export const adoptRefusal: AdoptRefusal = (factory, adoption) => {
  * @param wiring The render's wiring: its workflows, hires and revisions policy.
  * @param template The template the factory is made from after the takeover.
  * @param tree The folder the factory runs from after the takeover.
+ * @param settings The settings the takeover rendered with, which the factory then holds as its own.
  */
-export const adopted: Adopted = (factory, wiring, template, tree) => ({
+export const adopted: Adopted = (factory, wiring, template, tree, settings) => ({
   name: factory.name,
   volumes: factory.volumes,
   workflows: wiring.workflows,
@@ -74,6 +75,7 @@ export const adopted: Adopted = (factory, wiring, template, tree) => ({
   instruction: factory.instruction,
   revisions: wiring.revisions,
   template,
+  settings,
   tree,
   harnessSettings: factory.harnessSettings,
   costLines: factory.costLines,

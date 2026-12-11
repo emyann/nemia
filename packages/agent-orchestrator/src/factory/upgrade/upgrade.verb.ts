@@ -164,7 +164,7 @@ const renderTo = Effect.fn('renderTo')(function* (
   notDone: string,
   sets?: readonly string[],
 ) {
-  const params = factory.template.params;
+  const params = factory.settings ?? {};
   const read = yield* renderedOrNot(sets === undefined ? renderedAt(source, setsOf(params)) : renderedAt(source, sets, params));
   return yield* judgedTo(verb, factory, source, to, notDone, read);
 });
@@ -235,7 +235,8 @@ const upgradeAsked = Effect.fn('upgradeAsked')(function* (args: Args, verb: stri
  * names it, `nemia up`.
  */
 const unnamedBase = Effect.fn('unnamedBase')(function* (verb: string, factory: Templated, given: string, notDone: string) {
-  const { source, params } = factory.template;
+  const { source } = factory.template;
+  const params = factory.settings ?? {};
   const own = yield* renderedOrNot(renderedAt(source, setsOf(params)));
   const why = `${factory.name}'s status does not name the template its base was rendered from yet, so whether ${given} is another template, to merge with no common base, cannot be told`;
   if ('problems' in own && own.name === undefined && nameOfSource(source) === undefined)
@@ -380,7 +381,7 @@ export const FACTORY_UPGRADE: Served<Upgraded | Planned> = {
           const door = yield* FactoryDoor;
           const now = yield* filedFactory(factory.name, 'upgrade');
           const template = now.template ?? factory.template;
-          const file = yield* door.factories.rewrite({ ...now, template: { ...template, version: to, source, params: render.params } });
+          const file = yield* door.factories.rewrite({ ...now, template: { ...template, version: to, source }, settings: render.params });
           return { name: factory.name, from, to, file, dropped: render.dropped, conflicts };
         }),
 };
@@ -434,7 +435,7 @@ const resolved = Effect.fn('resolved')(function* (args: Args) {
       }),
     );
   const source = factory.template.source;
-  const read = yield* renderedOrNot(renderedAt(source, setsOf(factory.template.params)));
+  const read = yield* renderedOrNot(renderedAt(source, setsOf(factory.settings ?? {})));
   const ahead = read.version !== undefined && read.version !== to ? read.version : undefined;
   const sameTemplate = read.name === undefined || status?.template === undefined || mergeBaseOf(status.template, read.name) === 'common';
   if (ahead !== undefined && to === from && sameTemplate)

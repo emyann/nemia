@@ -74,13 +74,10 @@ const originSets = Effect.fn('originSets')(function* (factory: Factory, volume: 
   return yield* originSetsAt(factory.template.source, [volume]);
 });
 
-/** `template`'s parameters with each boolean `--set` word of `sets` written over them. */
-const withSets = (template: FactoryTemplate, sets: readonly string[]) => ({
-  ...template,
-  params: {
-    ...template.params,
-    ...Object.fromEntries(sets.map((set) => [set.slice(0, set.indexOf('=')), set.slice(set.indexOf('=') + 1) === 'true'])),
-  },
+/** `settings` with each boolean `--set` word of `sets` written over them. */
+const withSets = (settings: Factory['settings'], sets: readonly string[]) => ({
+  ...settings,
+  ...Object.fromEntries(sets.map((set) => [set.slice(0, set.indexOf('=')), set.slice(set.indexOf('=') + 1) === 'true'])),
 });
 
 /**
@@ -183,8 +180,8 @@ export const FACTORY_VOLUME_ADD: Handled<Added> = {
       yield* writableRooted([volume], 'Nothing was changed.');
       const sets = yield* originSets(factory, volume);
       const { volumes, was } = withVolume(factory, volume);
-      const template = factory.template === undefined || !sets.length ? {} : { template: withSets(factory.template, sets) };
-      const file = yield* door.factories.rewrite({ ...factory, volumes, ...template });
+      const settings = factory.template === undefined || !sets.length ? {} : { settings: withSets(factory.settings, sets) };
+      const file = yield* door.factories.rewrite({ ...factory, volumes, ...settings });
       const trusts = yield* volumesTrusted([volume], args.noTrust === true, factory.name);
       const stored = volumes.find((v) => path.resolve(v.path) === volume.path) ?? volume;
       return { file, volume: volumeEntry(stored), was, trusts, ...(sets.length ? { params: sets } : {}) };

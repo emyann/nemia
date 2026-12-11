@@ -18,7 +18,7 @@ import { appliedDir, digestOf, entriesIn, stageFolder, treeDir, treeWiringOf, ty
 import type { Adoption, AdoptedCard } from './adopt.ts';
 
 /** A template rendered with a factory's parameters, as `renderedAt` answers it: its version, its parameters, and its files. */
-type RenderedAt = { version: string; params: FactoryTemplate['params']; entries: readonly Entry[] };
+type RenderedAt = { version: string; params: Readonly<Record<string, string | number | boolean>>; entries: readonly Entry[] };
 
 /** What a takeover of a factory reads besides its judgement's input: its store rules' file, where they say words. */
 type AdoptionRead = { adoption: Adoption; rules: string | null };

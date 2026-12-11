@@ -225,8 +225,8 @@ function treeWiringOf(home: string, name: string) {
  * revisions policy and label values from its tree (`tree`), or why they do not read; its schedules, from its file.
  */
 function factoryOf(home: string, name: string, content: FactoryFile) {
-  const { params: formerSettings, ...template } = content.template ?? { params: undefined };
-  const held = content.settings ?? formerSettings;
+  const held = content.settings ?? content.template?.params;
+  const template = content.template === undefined ? undefined : { source: content.template.source, version: content.template.version };
   const own = {
     ...(content.revisions === undefined ? {} : { revisions: content.revisions }),
     ...(content.workflowRepos === undefined ? {} : { workflowRepos: content.workflowRepos }),
@@ -236,7 +236,7 @@ function factoryOf(home: string, name: string, content: FactoryFile) {
     ...(content.firstWorkflow === undefined ? {} : { firstWorkflow: content.firstWorkflow }),
   };
   const wiring =
-    content.template === undefined ? { workflows: content.workflows ?? [], hires: content.hires ?? {}, ...own } : treeWiringOf(home, name);
+    template === undefined ? { workflows: content.workflows ?? [], hires: content.hires ?? {}, ...own } : treeWiringOf(home, name);
   if ('error' in wiring) return wiring satisfies Factory | { error: string } as Factory | { error: string };
   return {
     name,
@@ -244,7 +244,7 @@ function factoryOf(home: string, name: string, content: FactoryFile) {
     ...wiring,
     schedules: content.schedules ?? {},
     ...(content.instruction === undefined ? {} : { instruction: content.instruction }),
-    ...(content.template === undefined ? {} : { template: template as FactoryTemplate, tree: treeDir(home, name) }),
+    ...(template === undefined ? {} : { template, tree: treeDir(home, name) }),
     ...(held === undefined || Object.keys(held).length === 0 ? {} : { settings: held }),
     ...(content.harnessSettings === undefined ? {} : { harnessSettings: content.harnessSettings }),
     ...(content.costLines === undefined ? {} : { costLines: content.costLines }),

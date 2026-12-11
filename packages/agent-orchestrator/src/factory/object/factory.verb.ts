@@ -30,7 +30,7 @@ import {
   type ObjectMeta,
 } from 'objects';
 import { declaredAt } from '../applied/declared.verb.ts';
-import type { Parameter } from '../../template/index.ts';
+import type { TemplateSetting } from '../../template/index.ts';
 import { commandLine } from '../../command/command.ts';
 import { COMMANDS } from '../../command/commands.verb.ts';
 import { generationOf } from '../door/index.ts';
@@ -182,7 +182,8 @@ const filedOf = Effect.fn('filedOf')(function* (listing: FactoryListing, home: s
     ...(listing.revisions === undefined ? {} : { revisions: listing.revisions }),
     ...(listing.template === undefined
       ? {}
-      : { template: { source: listing.template.source, version: listing.template.version, params: { ...listing.template.params } } }),
+      : { template: { source: listing.template.source, version: listing.template.version } }),
+    ...(listing.settings === undefined ? {} : { settings: { ...listing.settings } }),
     ...(yield* ownAccess(home, listing.name)),
   };
   return { metadata: { ...meta, generation: generationOf(listing) }, spec };
@@ -351,7 +352,7 @@ export const factoryCommandsOf = Effect.fn('factoryCommandsOf')(function* (home:
 const commandsBuilt = <E>(
   factory: Parameters<typeof factoryCommands>[0],
   listing: FactoryListing | undefined,
-  declaredOf: (source: string) => Effect.Effect<Readonly<Record<string, Parameter>>, E>,
+  declaredOf: (source: string) => Effect.Effect<Readonly<Record<string, TemplateSetting>>, E>,
 ) =>
   Effect.gen(function* () {
     const name = factory.metadata.name;
@@ -372,12 +373,12 @@ const commandsBuilt = <E>(
  */
 export const factoryCommandsAll = Effect.fn('factoryCommandsAll')(function* (home: string) {
   const { factories } = yield* factoriesListed(home);
-  const declared = new Map<string, Readonly<Record<string, Parameter>>>();
+  const declared = new Map<string, Readonly<Record<string, TemplateSetting>>>();
   const declaredOnce = (source: string) =>
     Effect.gen(function* () {
       const known = declared.get(source);
       if (known !== undefined) return known;
-      const read: Readonly<Record<string, Parameter>> = yield* declaredAt(source).pipe(Effect.orElseSucceed(() => ({})));
+      const read: Readonly<Record<string, TemplateSetting>> = yield* declaredAt(source).pipe(Effect.orElseSucceed(() => ({})));
       declared.set(source, read);
       return read;
     });
@@ -403,7 +404,7 @@ export const factoryCommandsAll = Effect.fn('factoryCommandsAll')(function* (hom
  * @param version The template's version the factory is applied at.
  * @param declared The parameters its template declares, by name.
  */
-export const followOf = (name: string, version: string, declared: Readonly<Record<string, Parameter>>) => {
+export const followOf = (name: string, version: string, declared: Readonly<Record<string, TemplateSetting>>) => {
   const found = Object.entries(declared)
     .sort(([a], [b]) => byText(a, b))
     .find(([, p]) => p.type === 'boolean' && p.whenOrigin !== undefined);

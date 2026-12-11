@@ -4,8 +4,8 @@
  * time; `get` of cards the cards still in play where the field selector says so, a card a line and never its body; a list of
  * long items is asked a page short enough to fit; `step` reads a closeout narrowly, its output's fields asked by name;
  * and a read that is no page, past the bound, is answered in parts, each naming the next and how to narrow the read, never cut. The
- * bound's own decision is proved by its
- * contract (`contracts/answer-fit.contract.ts`); words are not asserted, only that a refusal's named call answers.
+ * bound's own decision is proved by its contract (`contracts/answer-fit.contract.ts`); words are not asserted, only that a refusal's
+ * named call answers.
  *
  * On the stand-ins: the runtime's test engine, its tasks filed and settled by hand, and the test place, under the records this file
  * seeds; driven by the SDK's own `Client`, as `port.test.ts` drives it.
@@ -355,7 +355,10 @@ test('an answer that changed between parts is an error, and the same call withou
 test('an answerPart that names no part is an error, and the call without it is not', async () => {
   const client = await connected();
   const digest = '0123456789abcdef';
-  for (const part of ['nonsense', `999999999.${digest}`]) {
+  const first = await client.callTool({ name: 'workflows_step', arguments: STEP_ARGS });
+  const real = /answerPart (\d+)\.([0-9a-f]{16})/.exec((first.content as { text: string }[])[0]?.text ?? '');
+  assert.ok(real, 'the first part names the next');
+  for (const part of ['nonsense', `0.${digest}`, `999999999.${real[2]}`]) {
     const bad = await call(client, 'workflows_step', { ...STEP_ARGS, answerPart: part });
     assert.equal(bad.isError, true, `${part} is refused`);
   }
@@ -459,7 +462,7 @@ test('answerPartOf never ends a part between the two halves of a character held 
       if (part.kind !== 'part') return;
       const slice = text.slice(from, part.to);
       assert.ok(slice.length >= 1 && slice.length <= room, 'within the room');
-      assert.equal(slice, Array.from(slice).join(''), 'no lone half of a pair');
+      assert.ok(!/[\u{D800}-\u{DBFF}]$/u.test(slice), 'no part ends on the first half of a pair');
       joined += slice;
       from = part.next;
     }

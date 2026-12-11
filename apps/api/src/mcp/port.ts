@@ -12,7 +12,7 @@
  * What a host reads is held here (`bound.ts`): a list is asked a page of `PORT_PAGE` where a call gives no `limit`, with the defaults its
  * link sends (`PortTool.defaults`); a list that answers a `Table` is asked for it and answered as its lines, printed by `objects`'
  * `tableLines` as `nemia` prints them, the token of the next page on a last line; and no answer passes `ANSWER_BOUND`: a read's page past
- * it is asked again shorter, and any other read past it refused with how to narrow it (`answerFit`), never cut. A write asks its answer
+ * it is asked again shorter, and any other read past it answered in parts (`answerFit`, `answerPartOf`), never cut. A write asks its answer
  * without its files' content (`Prefer: return=minimal`), is sent once, and past the bound is answered as done, naming what it wrote
  * (`writtenPastTheBound`).
  *
@@ -271,11 +271,10 @@ async function answerOf(tool: CalledTool, args: Readonly<Record<string, unknown>
  * A call of `tool` with `args`: a general tool's is handed to the endpoint of the kind it names (`generalCallOf`, general.ts) and
  * answered as that endpoint's tool is; any other is answered by `app`'s own fetch of its endpoint (`answerOf`), sent with its link's
  * defaults and the port's page (`argsSent`), and held under `ANSWER_BOUND` (`answerFit`): a page past it asked again shorter — a list's
- * `limit` halved, a read from a cursor's `last` or `limit` (`countKeyOf`) — any other read past it refused with how to narrow it
- * (`answerPartOf`), sent as its first part, each part naming the `answerPart` of the next; a write sent once and never refused for its
- * answer's size
- * (`writeCalled`). A path name not given is refused before any request, naming it; a
- * card's file given inline is uploaded first (`inlined`, files.ts), and its upload refused is the call's error.
+ * `limit` halved, a read from a cursor's `last` or `limit` (`countKeyOf`) — any other read past it answered in parts (`answerPartOf`),
+ * its first part at first, each part naming the `answerPart` of the next; a write sent once and never refused for its answer's size
+ * (`writeCalled`). A path name not given is refused before any request, naming it; a card's file given inline is uploaded first
+ * (`inlined`, files.ts), and its upload refused is the call's error.
  * @param tool The tool called.
  * @param args The call's arguments, by key.
  * @param from The request to the port that carried the call.
@@ -340,6 +339,12 @@ const textOfResult = (result: CallToolResult) => {
   return item?.type === 'text' ? item.text : '';
 };
 
+/** An error answer's sentence as the tool's error, alone and within `ANSWER_BOUND`: a longer one is cut, and says so. */
+const errorOf = (text: string) =>
+  failed(
+    text.length <= ANSWER_BOUND ? text : `${text.slice(0, ANSWER_BOUND - 100)} … (cut: the error was longer than this port sends)`,
+  ) satisfies CallToolResult as CallToolResult;
+
 /**
  * The part of `result`, `tool`'s answer, that starts at `from`: a note, then the slice of the answer's text, with no
  * `structuredContent`; an error answer past the bound as its sentence alone. Null where `from` starts no part.
@@ -357,7 +362,7 @@ function partOf(
   counted: { readonly key: string; readonly value: unknown } | undefined,
 ) {
   const text = textOfResult(result);
-  if (result.isError === true) return failed(text.slice(0, ANSWER_BOUND)) satisfies CallToolResult as CallToolResult;
+  if (result.isError === true) return errorOf(text);
   const cut = answerPartOf(text, ANSWER_BOUND - PART_NOTE_ROOM, from);
   if (cut.kind === 'refused') return failed(unknownPart(tool.name)) satisfies CallToolResult as CallToolResult;
   const next = cut.next === null ? undefined : partTokenOf(cut.next, answerDigestOf(text));
@@ -391,7 +396,7 @@ async function partCalled(
   const token = partTokenRead(part);
   if (token === undefined) return failed(unknownPart(tool.name)) satisfies CallToolResult as CallToolResult;
   const result: CallToolResult = await answerOf(tool, sent, from, app, signal);
-  if (result.isError === true) return result;
+  if (result.isError === true) return errorOf(textOfResult(result));
   if (sizeOf(result) <= ANSWER_BOUND || answerDigestOf(textOfResult(result)) !== token.digest)
     return failed(answerChanged(tool.name)) satisfies CallToolResult as CallToolResult;
   return partOf(tool, sent, result, token.from, undefined);

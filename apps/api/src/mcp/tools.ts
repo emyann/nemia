@@ -4,9 +4,7 @@
  * and path, which keys fill the path and the query, whether it answers a `Table`, the defaults its link sends, what the endpoint and each
  * key say) and described as `toolDescriptionOf` joins them, which Nemia's verbs skill says to her shell seat too. What is the port's own
  * is added here: the hints of its verb's class and its endpoint's method (`toolHints`), the `answerPart` key of a read of text
- * (`withParts`),
- * and a card's files given inline (`inlineInput`,
- * files.ts). What `toolWordsOf` throws is thrown as the tools are built.
+ * (`withParts`), and a card's files given inline (`inlineInput`, files.ts). What `toolWordsOf` throws is thrown as the tools are built.
  */
 import { type CommandSpec, type GrantReach } from 'agent-orchestrator';
 import { type DescribedApi, type GeneralWords, type LinkWords, READS, REQUEST_ATTRIBUTES, toolDescriptionOf, toolWordsOf } from 'objects';

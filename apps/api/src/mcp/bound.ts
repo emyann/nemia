@@ -121,7 +121,7 @@ export const partNote = (
   counted: { readonly key: string; readonly value: unknown } | undefined,
   keys: readonly string[],
 ) => {
-  const held = `${tool} answered ${size} characters, past the ${ANSWER_BOUND} this port answers at once: this part holds characters ${from} to ${to} of them`;
+  const held = `${tool} answered ${size} characters of text, too long to send at once (this port sends ${ANSWER_BOUND}, its text and structured content together): this part holds characters ${from} to ${to} of them`;
   const more =
     next === undefined
       ? 'This is the last part.'

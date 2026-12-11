@@ -338,6 +338,21 @@ test("REFUSED: a link's task the port could not answer: a follow of a POST, a st
   assert.doesNotThrow(() => portTools([], [{ ...entry, served: [{ endpoint: 'server.wait', task: { ...again, from: 'from' } }] }], Api));
 });
 
+/** An api of one read whose query already takes the key the port keeps for a long answer's parts. */
+const TAKEN = HttpApi.make('taken').add(
+  HttpApiGroup.make('probe').add(
+    HttpApiEndpoint.get('part', '/api/probe/part', {
+      query: Schema.Struct({ answerPart: Schema.optional(Schema.String) }),
+      success: Schema.Struct({}),
+    }).annotate(OpenApi.Description, 'A probe.'),
+  ),
+);
+
+test('REFUSED: a read whose endpoint already takes answerPart, which the port keeps for a long answer', () => {
+  const entry = { name: 'part', usage: '', help: ['a probe'], class: 'read' as const };
+  assert.throws(() => portTools([], [{ ...entry, served: [{ endpoint: 'probe.part' as ApiEndpointName }] }], TAKEN), /answerPart/);
+});
+
 test('every read of text lists answerPart, and no write and no file read does', () => {
   const lists = (t: (typeof TOOLS)[number]) => 'answerPart' in t.inputSchema.properties;
   const reads = TOOLS.filter(lists);

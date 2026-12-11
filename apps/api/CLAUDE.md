@@ -74,7 +74,7 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   the write guard asks for, and `Prefer: return=minimal` (`objects`' `RETURN_MINIMAL`). An answer fits what a host reads
   (`src/mcp/bound.ts`): a link's `query` gives the defaults a call is sent with, a list is asked a page of `PORT_PAGE`, a `Table`
   endpoint is asked for its Table and answered as its lines (`objects`' `tableLines`), and no answer passes `ANSWER_BOUND`: a read's
-  page past it asked again shorter and any other read answered in parts (`answerFit`, `answerPartOf`): a note and a slice, each part within the bound and naming the `answerPart` of the next, which the port cuts from the answer fetched again (it keeps nothing), its digest refusing a part of an answer that changed, never cut; a write is sent once and never refused for its
+  page past it asked again shorter and any other read answered in parts (`answerFit`, `answerPartOf`): a note and a slice, each part within the bound and naming the `answerPart` of the next, which the port cuts from the answer fetched again (it keeps nothing), its digest refusing a part of an answer that changed, never cut; a file link read past the bound is served the same way by `fileRead` (`src/mcp/links.ts`), the token as `answerPart` in the URI's query, stripped before the api is called; a write is sent once and never refused for its
   answer's size, one past the bound answered as done, naming its kind, name, namespace and `resourceVersion` and the `get` that reads it
   whole (`writtenPastTheBound`).
 - **A write asked `Prefer: return=minimal` (RFC 7240) answers an object of a kind as a list serves it** (`src/objects/minimal.ts`, on the

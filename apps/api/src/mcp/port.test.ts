@@ -31,7 +31,8 @@ import { userToken } from '../../test/harness.ts';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
 import { until } from '../../test/waits.ts';
 import { Beats } from '../layer.ts';
-import { Api, type AuditEventList, type Decidable, EventList, QUOTA_STATES, RUN_STATES } from 'objects';
+import { Api, type ApiGetName, type AuditEventList, type Decidable, EventList, QUOTA_STATES, READS, RUN_STATES } from 'objects';
+import { ANSWER_BOUND, ANSWER_PART_KEY, PART_NOTE_ROOM, answerDigestOf, partTokenOf } from './bound.ts';
 import { INSTRUCTIONS_BOUND } from './instructions.ts';
 import { mcpPort, PORT_LIST_TTL_MS, SKILLS_CACHE_HINT } from './port.ts';
 import { portTools } from './tools.ts';
@@ -708,26 +709,148 @@ test("a tool that reads a file hands it over as a resource_link, never its bytes
   await client.close();
 });
 
-test('REFUSED: a link read past the bound answers no content and names the path to read whole; one the api refuses answers its status', async () => {
+test('REFUSED: a link the api refuses answers its status', async () => {
   const id = 'r-port-linked-bound';
+  planted(id);
+  const from = new Request('http://127.0.0.1:8787/mcp', { headers: { authorization: `Bearer ${personToken}` } });
+  const gone = `nemia:///api/runs/${id}/steps/implement/files/gone.md`;
+  const file = fileUriOf(gone) ?? assert.fail(`${gone} names a file the api serves`);
+  const missing = await fileRead(gone, file, from, app());
+  assert.equal(missing.kind, 'refused', 'a file the api does not have is refused, not read');
+  assert.ok(missing.kind === 'refused' && missing.message.includes('404'), "with the api's status");
+});
+
+type Part = { uri: string; mimeType?: string; text?: string; blob?: string };
+
+const plantFile = (id: string, name: string, bytes: Buffer | string) => {
   planted(id);
   const files = path.join(root, 'runs', id, 'artifacts', 'implement');
   fs.mkdirSync(files, { recursive: true });
-  const notes = '# Notes\n\nOne fact a line, and more of them.\n';
-  fs.writeFileSync(path.join(files, 'notes.md'), notes);
-  const uri = `nemia:///api/runs/${id}/steps/implement/files/notes.md`;
-  const filePath = fileUriOf(uri) ?? assert.fail(`${uri} names a file the api serves`);
-  const from = new Request('http://127.0.0.1:8787/mcp', { headers: { authorization: `Bearer ${personToken}` } });
-  const under = await fileRead(uri, filePath, from, app(), notes.length);
-  assert.equal(under.kind, 'read', 'a file of the bound exactly is read');
-  const past = await fileRead(uri, filePath, from, app(), notes.length - 1);
-  assert.equal(past.kind, 'refused');
-  assert.equal('content' in past, false, 'no byte of it answered');
-  assert.ok(past.kind === 'refused' && past.message.includes(`GET ${filePath}`), 'naming the path that reads it whole');
-  const gone = `nemia:///api/runs/${id}/steps/implement/files/gone.md`;
-  const missing = await fileRead(gone, fileUriOf(gone) ?? assert.fail(`${gone} names a file the api serves`), from, app());
-  assert.equal(missing.kind, 'refused', 'a file the api does not have is refused, not read');
-  assert.ok(missing.kind === 'refused' && missing.message.includes('404'), "with the api's status");
+  fs.writeFileSync(path.join(files, name), bytes);
+  return { file: path.join(files, name), uri: `nemia:///api/runs/${id}/steps/implement/files/${name}` };
+};
+
+const longText = (seed: string) =>
+  Array.from({ length: 2_500 }, (_, i) => `${seed} line ${i} ${i % 97 === 0 ? '🙂' : ''}`.padEnd(40, '.')).join('\n');
+
+const nextUriOf = (note: string) => {
+  const last = note.trimEnd().split('\n').at(-1) ?? '';
+  return last.startsWith('nemia://') ? last : undefined;
+};
+
+test('a file of about 100,000 characters read through resources/read comes in parts that join back into the whole', async () => {
+  const body = longText('long');
+  assert.ok(body.length > 90_000, 'the file is long');
+  const { uri } = plantFile('r-port-parts', 'long.md', body);
+  const client = await connected(app);
+  const slices: string[] = [];
+  let at: string | undefined = uri;
+  let reads = 0;
+  while (at !== undefined) {
+    reads += 1;
+    assert.ok(reads < 10, 'the parts end');
+    const read = await client.readResource({ uri: at });
+    const [note, slice] = read.contents as Part[];
+    assert.equal(read.contents.length, 2, 'a note, then the slice');
+    assert.equal(note?.mimeType, 'text/plain');
+    assert.ok((note?.text?.length ?? 0) + (slice?.text?.length ?? 0) <= ANSWER_BOUND, 'a part stays within the bound');
+    slices.push(slice?.text ?? '');
+    at = nextUriOf(note?.text ?? '');
+  }
+  assert.ok(reads >= 3);
+  assert.equal(slices.join(''), body);
+  await client.close();
+});
+
+test('a part of a file with a very long path still stays within the bound', async () => {
+  const { uri } = plantFile('r-port-longpath', `${'長'.repeat(40)}.md`, longText('path'));
+  const client = await connected(app);
+  let at: string | undefined = uri;
+  let reads = 0;
+  while (at !== undefined) {
+    reads += 1;
+    assert.ok(reads < 10, 'the parts end');
+    const [note, slice] = (await client.readResource({ uri: at })).contents as Part[];
+    assert.ok((note?.text?.length ?? 0) + (slice?.text?.length ?? 0) <= ANSWER_BOUND, 'a part stays within the bound');
+    at = nextUriOf(note?.text ?? '');
+  }
+  assert.ok(reads >= 3);
+  await client.close();
+});
+
+test('a binary file past the bound comes in base64 parts that each decode alone, and their bytes join into the file', async () => {
+  const bytes = Buffer.from(Array.from({ length: 60_000 }, (_, i) => (i * 7) % 256));
+  const { uri } = plantFile('r-port-binary', 'big.png', bytes);
+  assert.equal((ANSWER_BOUND - PART_NOTE_ROOM) % 4, 0, 'a part of base64 decodes alone only when it starts on a group of four');
+  const client = await connected(app);
+  const decoded: Buffer[] = [];
+  let at: string | undefined = uri;
+  while (at !== undefined) {
+    const read = await client.readResource({ uri: at });
+    const [note, slice] = read.contents as Part[];
+    assert.equal(slice?.mimeType, 'image/png');
+    decoded.push(Buffer.from(slice?.blob ?? '', 'base64'));
+    at = nextUriOf(note?.text ?? '');
+  }
+  assert.ok(decoded.length >= 2);
+  assert.ok(Buffer.concat(decoded).equals(bytes));
+  await client.close();
+});
+
+test('a file that changes between parts is refused with the words to read it again from the start, and the read from the start answers a new first part', async () => {
+  const { uri, file } = plantFile('r-port-changed', 'long.md', longText('first'));
+  const client = await connected(app);
+  const first = await client.readResource({ uri });
+  const next = nextUriOf((first.contents[0] as Part).text ?? '') ?? assert.fail('the first part names the next');
+  fs.writeFileSync(file, longText('other'));
+  const err = await client.readResource({ uri: next }).then(
+    () => assert.fail('a changed file is refused'),
+    (e: { code?: number; message?: string }) => e,
+  );
+  assert.equal(err.code, -32602);
+  assert.ok(err.message?.includes(uri), 'naming the URI to read from the start');
+  assert.equal(err.message?.includes(`${ANSWER_PART_KEY}=`), false, 'with no answerPart in it');
+  const again = await client.readResource({ uri });
+  assert.notEqual(nextUriOf((again.contents[0] as Part).text ?? ''), next, 'a new first part names a new next');
+  await client.close();
+});
+
+test('an answerPart that names no part of the file is refused, naming the URI to read from the start', async () => {
+  const { uri } = plantFile('r-port-unknown', 'long.md', longText('unknown'));
+  const client = await connected(app);
+  const first = await client.readResource({ uri });
+  const next = nextUriOf((first.contents[0] as Part).text ?? '') ?? assert.fail('the first part names the next');
+  const digest = new URL(next).searchParams.get('answerPart')?.split('.')[1] ?? '';
+  for (const token of ['nonsense', `999999999.${digest}`]) {
+    const err = await client.readResource({ uri: `${uri}?answerPart=${token}` }).then(
+      () => assert.fail('a token that names no part is refused'),
+      (e: { code?: number; message?: string }) => e,
+    );
+    assert.equal(err.code, -32602);
+    assert.ok(err.message?.includes(uri), 'naming the URI to read from the start');
+    assert.equal(err.message?.includes(`${ANSWER_PART_KEY}=`), false, 'with no answerPart in it');
+  }
+  await client.close();
+});
+
+test('fileUriOf takes answerPart out of the path it hands the api, keeping the other keys', () => {
+  const base = 'nemia:///api/runs/r/steps/s/files/a.md';
+  const token = partTokenOf(39_000, answerDigestOf('a file'));
+  assert.deepEqual(fileUriOf(`${base}?from=folder&answerPart=${token}`), {
+    path: '/api/runs/r/steps/s/files/a.md?from=folder',
+    part: token,
+    whole: `${base}?from=folder`,
+  });
+  assert.deepEqual(fileUriOf(`${base}?answerPart=${token}`), { path: '/api/runs/r/steps/s/files/a.md', part: token, whole: base });
+  assert.equal(fileUriOf(base)?.part, undefined);
+});
+
+test("no endpoint that serves a file's bytes takes answerPart in its query", () => {
+  const bytes = portTools(TABLE, CLI_VERBS, Api).flatMap((tool) =>
+    tool.kind === 'link' && READS[tool.endpoint as ApiGetName]?.shape === 'bytes' ? [tool] : [],
+  );
+  assert.ok(bytes.length > 0);
+  for (const tool of bytes) assert.equal(tool.queryKeys.includes(ANSWER_PART_KEY), false, tool.name);
 });
 
 /** The folders of Nemia's skills folder, each a skill: what the port lists. */

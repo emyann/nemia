@@ -132,5 +132,5 @@ test('a factory on two repositories reads its draft with no `?repo=`, as `nemia 
   const res = await post('/api/workflows/read?factory=twofold', { name: 'hired', files: filesOf({}, TWOFOLD) });
   const answer = (await res.json()) as WorkflowCreate;
   assert.equal(res.status, 200, JSON.stringify(answer));
-  assert.deepEqual(answer.spec.steps.find((s) => s.name === 'noted')?.keys.skills, ['tidy'], 'the hired step reads, its skill found');
+  assert.deepEqual(answer.spec.nodes.find((s) => s.name === 'noted')?.keys.skills, ['tidy'], 'the hired step reads, its skill found');
 });

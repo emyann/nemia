@@ -355,10 +355,10 @@ describe('a Workflow is served as its files hold it, what the store works out un
   test("fenced's spec is its files': each step's own keys, in file-name order, no agent's denies nor hire", async () => {
     const fenced = await served('fenced');
     assert.deepEqual(
-      fenced.spec.steps.map((s) => s.name),
+      fenced.spec.nodes.map((s) => s.name),
       ['design', 'review'],
     );
-    const keys = Object.fromEntries(fenced.spec.steps.map((s) => [s.name, s.keys as Record<string, unknown>]));
+    const keys = Object.fromEntries(fenced.spec.nodes.map((s) => [s.name, s.keys as Record<string, unknown>]));
     assert.deepEqual(keys.design?.disallowedTools, ['Bash(rm:*)'], 'the design step its own deny alone');
     assert.equal('agent' in (keys.review ?? {}), false, 'the review step without the agent hired into it');
     const status = Object.fromEntries(fenced.status.steps.map((s) => [s.name, s]));

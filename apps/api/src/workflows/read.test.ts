@@ -93,5 +93,5 @@ test('an install with no repository of its own and no factory named reads a fold
   });
   const answer = (await res.json()) as WorkflowCreate;
   assert.equal(res.status, 200, JSON.stringify(answer));
-  assert.ok(answer.spec.steps.length > 0, 'its steps are read');
+  assert.ok(answer.spec.nodes.length > 0, 'its steps are read');
 });

@@ -178,7 +178,7 @@ async function sentTo(method: 'POST' | 'PUT', url: string, body: unknown, header
     sent = JSON.stringify({
       ...rest,
       metadata: { ...(name !== undefined && { name }), ...(version !== undefined && { resourceVersion: version }) },
-      spec: { steps: written, ...(description !== undefined && { description }), ...(page !== undefined && { body: page }) },
+      spec: { nodes: written, ...(description !== undefined && { description }), ...(page !== undefined && { body: page }) },
       ...(schemas !== undefined && { schemas }),
     });
   }
@@ -196,6 +196,7 @@ async function sentTo(method: 'POST' | 'PUT', url: string, body: unknown, header
 /** A spec with every key unset but `fields` and the `place: git` every step says, as the listing has one. */
 const spec = (fields: Partial<WorkflowStepSpec> = {}) =>
   ({
+    kind: 'step',
     harness: null,
     model: null,
     effort: null,
@@ -236,8 +237,6 @@ const spec = (fields: Partial<WorkflowStepSpec> = {}) =>
     rounds: null,
     routes: null,
     route: null,
-    when: null,
-    ends: null,
     workflow: null,
     brief: null,
     forEach: null,
@@ -1390,6 +1389,7 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
       const drafts = (steps as ListedStep[]).map((s) => ({
         ...Object.fromEntries(Object.entries(s.spec).filter(([, v]) => v !== null)),
         name: s.name,
+        kind: s.spec.kind ?? ('step' as const),
         body: s.body,
         ...(s.spec.output ? { output: { file: s.spec.output } } : {}),
         after: s.spec.after ?? [],

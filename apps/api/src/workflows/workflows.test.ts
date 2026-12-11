@@ -194,39 +194,39 @@ const runFiles = () => [...runFolderNames(root), ...runIds(root)].sort();
 /** The tasks filed with the engine: a journal each. */
 const filedTasks = () => taskIdsOf(root);
 
-test("a condition's keys and a workflow node's are listed on the spec, the route as its line writes it", () => {
+test("a condition's keys and a workflow node's are listed on the spec, the routes and the route as their lines write them", () => {
   const condition = (route: NonNullable<Parameters<typeof specOf>[0]['route']>) =>
-    specOf({ name: 'triage', after: ['plan'], body: '', routes: ['web', 'docs'], route, ends: ['docs'] });
+    specOf({ name: 'triage', kind: 'condition', after: ['plan'], body: '', routes: { web: ['to-web'], docs: [] }, route });
   const table = condition({ kind: 'table', from: 'plan.surface', table: { web: 'web', docs: 'docs' } });
   assert.deepEqual(
-    { routes: table.routes, route: table.route, ends: table.ends, when: table.when, workflow: table.workflow },
+    { kind: table.kind, routes: table.routes, route: table.route, workflow: table.workflow },
     {
-      routes: ['web', 'docs'],
+      kind: 'condition',
+      routes: '{ web: to-web, docs: end }',
       route: '{ from: plan.surface, table: { web: web, docs: docs } }',
-      ends: ['docs'],
-      when: null,
       workflow: null,
     },
   );
   assert.equal(condition({ kind: 'script', script: 'routes/pick.ts' }).route, '{ script: routes/pick.ts }');
   assert.equal(condition({ kind: 'judge' }).route, 'judge');
-  const node = specOf({ name: 'to-build', after: ['triage'], body: '', when: ['web'], workflow: 'build' });
+  const node = specOf({ name: 'to-build', kind: 'workflow', after: ['triage'], body: '', workflow: 'build' });
   assert.deepEqual(
-    { routes: node.routes, route: node.route, when: node.when, workflow: node.workflow },
-    { routes: null, route: null, when: ['web'], workflow: 'build' },
+    { kind: node.kind, routes: node.routes, route: node.route, workflow: node.workflow },
+    { kind: 'workflow', routes: null, route: null, workflow: 'build' },
   );
 });
 
 test("a step's check failure policy is listed on its spec as its line writes it, and null where it says none", () => {
   const policed = specOf({
     name: 'implement',
+    kind: 'step',
     after: [],
     body: '',
     check: 'npm test',
     checkFailurePolicy: { rules: [{ action: 'FailStep', onExitCodes: { operator: 'In', values: [78] } }] },
   });
   assert.equal(policed.checkFailurePolicy, '{ rules: [ { action: FailStep, onExitCodes: { operator: In, values: [78] } } ] }');
-  assert.equal(specOf({ name: 'implement', after: [], body: '', check: 'npm test' }).checkFailurePolicy, null);
+  assert.equal(specOf({ name: 'implement', kind: 'step', after: [], body: '', check: 'npm test' }).checkFailurePolicy, null);
 });
 
 describe("a person reads the workflows on the board, opens a step's page, and is refused a page that is not there", () => {
@@ -992,7 +992,7 @@ describe("a Workflow's spec carries its folder's other text files: served sorted
   test('REFUSED: a file named both in schemas and in spec.files is a 400, and nothing is written', async () => {
     const res = await put({
       metadata: { resourceVersion: read.metadata.resourceVersion },
-      spec: { steps: read.spec.steps, files: [{ path: 'route.schema.json', text: '{}\n' }] },
+      spec: { steps: read.spec.nodes, files: [{ path: 'route.schema.json', text: '{}\n' }] },
       schemas: [{ file: 'route.schema.json', text: '{}\n' }],
     });
     assert.equal(res.status, 400);
@@ -1002,7 +1002,7 @@ describe("a Workflow's spec carries its folder's other text files: served sorted
   test('REFUSED: a spec.files entry whose path is a number is a 400 at that field', async () => {
     const res = await put({
       metadata: { resourceVersion: read.metadata.resourceVersion },
-      spec: { steps: read.spec.steps, files: [{ path: 7, text: 'x\n' }] },
+      spec: { steps: read.spec.nodes, files: [{ path: 7, text: 'x\n' }] },
     });
     assert.equal(res.status, 400);
     assert.match(String(((await res.json()) as { field?: unknown }).field), /spec\.files.*0.*path/);
@@ -1012,7 +1012,7 @@ describe("a Workflow's spec carries its folder's other text files: served sorted
     const res = await put({
       metadata: { resourceVersion: read.metadata.resourceVersion },
       spec: {
-        steps: read.spec.steps,
+        steps: read.spec.nodes,
         files: [
           { path: 'check.ts', text: 'process.exit(1);\n' },
           { path: 'route.schema.json', text: '{"type":"object"}\n' },
@@ -1074,7 +1074,7 @@ describe("a Workflow's spec carries its page's description, needs and body, and 
     const now = await got();
     const res = await put({
       metadata: { resourceVersion: now.metadata.resourceVersion },
-      spec: { steps: now.spec.steps, body: '# Needful, again\n' },
+      spec: { steps: now.spec.nodes, body: '# Needful, again\n' },
     });
     assert.equal(res.status, 200, await res.clone().text());
     const kept = (await res.json()) as import('objects').Workflow;
@@ -1095,7 +1095,7 @@ describe("a Workflow's spec carries its page's description, needs and body, and 
     const now = await got();
     const res = await put({
       metadata: { resourceVersion: now.metadata.resourceVersion },
-      spec: { steps: now.spec.steps, description: 'a\nb' },
+      spec: { steps: now.spec.nodes, description: 'a\nb' },
     });
     assert.equal(res.status, 422);
     assert.equal(fs.readFileSync(path.join(dir, 'WORKFLOW.md'), 'utf8').includes('Builds it again.'), true);
@@ -1125,7 +1125,7 @@ describe("a step's named checks are served as the text a step's key takes, and a
       body: JSON.stringify(body),
     });
   test('GET serves the step, its checks the JSON text of the list its file writes', () => {
-    const [implement] = read.spec.steps;
+    const [implement] = read.spec.nodes;
     assert.equal(implement?.name, 'implement');
     assert.equal(typeof implement?.keys.checks, 'string');
     assert.deepEqual(JSON.parse(String(implement?.keys.checks)), [

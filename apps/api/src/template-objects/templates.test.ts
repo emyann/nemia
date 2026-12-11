@@ -158,7 +158,7 @@ test("a template's workflows are served as Workflows read from its render", asyn
   const press = Schema.decodeUnknownSync(Workflow)(one.body);
   outsideNamespaces(press);
   assert.deepEqual(
-    press.spec.steps.map((step) => step.name),
+    press.spec.nodes.map((step) => step.name),
     ['draft'],
   );
   assert.ok(press.status.dir.startsWith(renders), 'read from the render, under the folder of renders');

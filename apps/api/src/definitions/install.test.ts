@@ -109,7 +109,7 @@ describe('an install with no repository and no factory named: yours is created, 
     });
     const replaced = (await put.json()) as Workflow;
     assert.equal(put.status, 200, JSON.stringify(replaced));
-    assert.equal(replaced.spec.steps[0]?.body.trim(), 'Write the notes again.');
+    assert.equal(replaced.spec.nodes[0]?.body.trim(), 'Write the notes again.');
     const list = await got<{ items: Workflow[] }>(`${D}/workflows`);
     assert.deepEqual(
       list.items.map((w) => [w.metadata.name, w.status.origin]),
@@ -221,7 +221,7 @@ describe('an install with no repository and no factory named: yours is created, 
         {
           kind: 'Workflow',
           metadata: { name: 'dev', resourceVersion: dev.metadata.resourceVersion },
-          spec: { ...dev.spec, steps: dev.spec.steps.map((step) => ({ ...step, body: 'Plan it twice.\n' })) },
+          spec: { ...dev.spec, steps: dev.spec.nodes.map((step) => ({ ...step, body: 'Plan it twice.\n' })) },
         },
       ],
     });

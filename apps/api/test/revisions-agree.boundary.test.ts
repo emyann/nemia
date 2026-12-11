@@ -74,7 +74,7 @@ test('an agent, a skill and a workflow have one resourceVersion, through the orc
 });
 
 test("a workflow written through the orchestrator's verb is served at the revision the verb answered, read and listed", async () => {
-  const draft = [{ name: 'plan', after: [], place: 'git' as const, body: 'Plan it.' }];
+  const draft = [{ name: 'plan', kind: 'step' as const, after: [], place: 'git' as const, body: 'Plan it.' }];
   const written = await verb(WORKFLOWS_WRITE.handler({ from: 'user', name: 'agreed', draft, page: '---\ndescription: Agreed.\n---\n' }));
   assert.match(written.version, /^\d+$/, 'the verb answers a revision');
   const served = (await (await app.request('/api/namespaces/default/workflows/agreed?origin=user')).json()) as Workflow;

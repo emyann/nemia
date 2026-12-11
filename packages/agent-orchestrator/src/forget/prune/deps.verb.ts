@@ -1,8 +1,9 @@
 /**
- * The daemon's retention of installed dependencies: a run at rest — finished, failed, cancelled, waiting on a person or at a gate — keeps
- * its worktrees but not the `node_modules` an install made in them, once it has rested an hour at one stamp (`depsIdle`, one sweep
- * `clearIdleDeps`, which `free` runs beside `freeOnce`). The checkout stays whole, and so does all a person reads to decide the run; the
- * next filing in a worktree installs its dependencies again (`keepWorktreeInstalled`), from the checkout's hardlinks or from npm's cache.
+ * The daemon's retention of installed dependencies: a run at rest — finished, failed, cancelled, waiting on a person or at a gate, or
+ * finished and out of the working set — keeps its worktrees but not the `node_modules` an install made in them, once it has rested an
+ * hour at one stamp (`depsIdle`, one sweep `clearIdleDeps`, which `free` runs beside `freeOnce`). The checkout stays whole, and so
+ * does all a person reads to decide the run; the next filing in a worktree installs its dependencies again (`keepWorktreeInstalled`),
+ * from the checkout's hardlinks or from npm's cache.
  * A verb: it reads the runs a pass answered, the store's worktrees and this user's processes on every sweep; the clocks it keeps
  * (`FreeMemory.resting`) are lost at a restart, which only delays a clear.
  */
@@ -26,6 +27,17 @@ export const DEPS_IDLE = 60 * 60 * 1000;
 /** The most runs one sweep clears the dependencies of: a store with many resting runs is cleared over as many sweeps as that takes. */
 export const DEPS_A_SWEEP = 4;
 
+/** The name of each folder under `<home>/worktrees/` but the hidden ones (`.clearing`): a run's id each, where the store has that run. */
+function runFolders(home: string) {
+  try {
+    return fs
+      .readdirSync(path.join(home, 'worktrees'), { withFileTypes: true })
+      .flatMap((n) => (n.isDirectory() && !n.name.startsWith('.') ? [n.name] : []));
+  } catch {
+    return [];
+  }
+}
+
 /** Each worktree of the run `id` under `<home>/worktrees/<id>/` whose root holds a `node_modules` directory: one `lstat` each. */
 function installedOf(home: string, id: string) {
   const at = path.join(home, 'worktrees', id);
@@ -43,10 +55,43 @@ function installedOf(home: string, id: string) {
 }
 
 /**
+ * The runs one sweep asks about, among what the latest pass answered (`answers`) and the run folders of the store `home`: each
+ * repository run, not pruned, with a `node_modules` in a worktree, the pass's at rest as it found them and those out of the working set
+ * (a closed row, `runs.opened()`) at rest; those out of it (`closed`); and every run's stamp now (`runs.stamps()`).
+ * @param home The store's root folder.
+ * @param answers What the working set holds of each run.
+ */
+const candidatesOf = Effect.fnUntraced(function* (home: string, answers: readonly Answered[]) {
+  const door = (yield* RunDoor).runs;
+  const answered = answers.flatMap((a) => {
+    if (!isRepositoryRun(a.run) || a.run.pruned) return [];
+    const installed = installedOf(home, a.run.id);
+    return installed.length ? [{ id: a.run.id, atRest: a.feed.atRest === true, installed }] : [];
+  });
+  const inPass = new Set(answers.map((a) => a.run.id));
+  const outside = runFolders(home).flatMap((id) => {
+    if (inPass.has(id)) return [];
+    const installed = installedOf(home, id);
+    return installed.length ? [{ id, installed }] : [];
+  });
+  const stamps = answered.length + outside.length > 0 ? yield* door.stamps() : new Map<string, string>();
+  const opened = new Set(outside.length > 0 ? yield* door.opened() : []);
+  const closed: { id: string; atRest: boolean; installed: string[] }[] = [];
+  for (const c of outside) {
+    if (opened.has(c.id) || !stamps.has(c.id)) continue;
+    const run = yield* door.find(RunId.read(c.id));
+    if (run !== undefined && isRepositoryRun(run) && !run.pruned) closed.push({ ...c, atRest: true });
+  }
+  return { candidates: [...answered, ...closed], closed, stamps };
+});
+
+/**
  * One sweep over what the latest pass answered (`answers`), given what this daemon's sweeps remember (`memory`). First, whatever an earlier
  * clearing left to remove is removed (`emptyClearing`). Then nothing more, where the store keeps its worktrees (`keepsWorktrees`). Else:
  *
- * - the candidates are the repository runs, not pruned, with a `node_modules` in a worktree under `worktrees/<id>/`;
+ * - the candidates are the repository runs, not pruned, with a `node_modules` in a worktree under `worktrees/<id>/`: those the pass
+ *   answered, at rest as it found them, and those it did not whose row is closed (`runs.opened()`), at rest: a finished run leaves the
+ *   working set once its worktrees are settled, a failed one at once, and a row opens again when a try writes it;
  * - each is asked `depsIdle`, with the stamp it has now (`runs.stamps()`) and the clock kept of it, and the clock it answers is kept;
  * - of those due, a run with a process of its own, or one working in any of its worktrees, keeps its dependencies this sweep;
  * - up to `DEPS_A_SWEEP` of the rest have each `node_modules` cleared (`clearDeps`), said once (`depsClearedLine`).
@@ -71,23 +116,15 @@ export const clearIdleDeps = Effect.fn('clearIdleDeps')(function* (
     memory.resting.clear();
     return [] as string[];
   }
-  const candidates = answers.flatMap((a) => {
-    if (!isRepositoryRun(a.run) || a.run.pruned) return [];
-    const installed = installedOf(home, a.run.id);
-    return installed.length ? [{ answer: a, installed }] : [];
-  });
-  const standing = new Set(candidates.map((c) => c.answer.run.id));
+  const door = (yield* RunDoor).runs;
+  const { candidates, closed, stamps } = yield* candidatesOf(home, answers);
+  const standing = new Set(candidates.map((c) => c.id));
   for (const id of memory.resting.keys()) if (!standing.has(id)) memory.resting.delete(id);
   if (candidates.length === 0) return [] as string[];
-  const stamps = yield* (yield* RunDoor).runs.stamps();
   const now = yield* Clock.currentTimeMillis;
   const due = candidates.filter((c) => {
-    const id = c.answer.run.id;
-    const asked = depsIdle(
-      { atRest: c.answer.feed.atRest === true, stamp: stamps.get(id) ?? null, seen: memory.resting.get(id) ?? null },
-      now,
-      DEPS_IDLE,
-    );
+    const id = c.id;
+    const asked = depsIdle({ atRest: c.atRest, stamp: stamps.get(id) ?? null, seen: memory.resting.get(id) ?? null }, now, DEPS_IDLE);
     if (asked.seen) memory.resting.set(id, asked.seen);
     else memory.resting.delete(id);
     return asked.clear;
@@ -104,11 +141,9 @@ export const clearIdleDeps = Effect.fn('clearIdleDeps')(function* (
     processesNow(LEFT_MARKS).some(
       (p) => runOfEnvironment(p.env, home) === id || worksIn(p.cwdDeleted ? undefined : p.cwd, path.join(real, id)),
     );
-  const free = due.filter((c) => !holds(c.answer.run.id));
-  const door = (yield* RunDoor).runs;
+  const free = due.filter((c) => !holds(c.id));
   const cleared: string[] = [];
-  for (const { answer, installed } of free.slice(0, DEPS_A_SWEEP)) {
-    const id = answer.run.id;
+  for (const { id, installed } of free.slice(0, DEPS_A_SWEEP)) {
     const outcome = yield* Effect.gen(function* () {
       const modules = installed.flatMap((worktree) => depsFolders(worktree));
       const bytes = (yield* freedBytes(modules)).reduce((sum, n) => sum + n, 0);
@@ -129,6 +164,7 @@ export const clearIdleDeps = Effect.fn('clearIdleDeps')(function* (
   }
   yield* Effect.annotateCurrentSpan({
     candidates: candidates.length,
+    closed: closed.length,
     due: due.length,
     held: due.length - free.length,
     cleared: cleared.length,

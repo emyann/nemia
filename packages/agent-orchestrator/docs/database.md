@@ -10,6 +10,7 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | --- | --- |
 | 13 | `tables` |
 | 14 | `kine_dropped` |
+| 15 | `run_facts_recounted` |
 
 ## access
 

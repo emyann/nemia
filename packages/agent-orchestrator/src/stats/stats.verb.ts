@@ -160,6 +160,10 @@ const runFacts = Effect.fnUntraced(function* (e: Engine, run: Run, steps: StepSp
     appliesOf: (step) => renderedSkillApplies(home, run, step),
     homeApplies,
     closeoutOfTask: (taskId) => taskCloseout(everyTry, taskId),
+    endedOf: (taskId) => {
+      const view = everyTry.get(taskId);
+      return view?.state.settled ? (view.state.attempts.at(-1)?.endedAt ?? null) : null;
+    },
     merged,
     memoryOf: (taskId) => tryMemoryOf(everyTry.get(taskId)?.state.attempts ?? []),
   });

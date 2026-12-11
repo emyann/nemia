@@ -1,28 +1,77 @@
+import { useState, type ReactNode } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { factoriesQuery } from '@/lib/api/factories';
 import type { InboxEntry } from '@/lib/api/inbox';
 import { FACTORY, factoryView, queuedCard, seeded, unstartedCard } from '../../../.storybook/fixtures/proposals';
-import { CARD_LEAST, InboxCard, InboxList, type CardSize } from './InboxCard';
+import { CARD_LEAST, InboxCard, InboxList, LabelFilter, type CardSize } from './InboxCard';
 
-/** A card drawn in `size`, over a store that holds the factory `nemia`, `width` wide. */
+/**
+ * What it holds, under a page that filters by a label, as the Inbox page is: each label pressed is said, `key=value`, in a hidden output
+ * a play reads.
+ */
+function Filtering({ children }: { children: ReactNode }) {
+  const [pressed, setPressed] = useState<readonly string[]>([]);
+  return (
+    <LabelFilter.Provider value={(key, value) => setPressed((before) => [...before, `${key}=${value}`])}>
+      {children}
+      <output hidden data-filtered>
+        {pressed.join(' ')}
+      </output>
+    </LabelFilter.Provider>
+  );
+}
+
+/** A card drawn in `size`, over a store that holds the factory `nemia`, `width` wide, on a page that filters by a label. */
 const drawn = (entry: InboxEntry, size: CardSize | undefined, width: number | string = 340) => (
   <QueryClientProvider client={seeded([[factoriesQuery.queryKey, [factoryView(FACTORY)]]])}>
-    <div style={{ width }}>
-      <InboxCard entry={entry} size={size} />
-    </div>
+    <Filtering>
+      <div style={{ width }}>
+        <InboxCard entry={entry} size={size} />
+      </div>
+    </Filtering>
   </QueryClientProvider>
 );
 
-/** The cards `entries` as the list, in a page column of its own (`@container/page`) `width` wide, over the same store. */
+/** The cards `entries` as the list, in a page column of its own (`@container/page`) `width` wide, over the same store and page. */
 const listed = (entries: readonly InboxEntry[], width: number) => (
   <QueryClientProvider client={seeded([[factoriesQuery.queryKey, [factoryView(FACTORY)]]])}>
-    <div className="@container/page" style={{ width }}>
-      <InboxList entries={entries} />
-    </div>
+    <Filtering>
+      <div className="@container/page" style={{ width }}>
+        <InboxList entries={entries} />
+      </div>
+    </Filtering>
   </QueryClientProvider>
 );
+
+/** What a play does as a person: press, type, move the pointer off. */
+type Person = {
+  click: (el: Element) => Promise<void>;
+  keyboard: (keys: string) => Promise<void>;
+  unhover: (el: Element) => Promise<void>;
+};
+
+/**
+ * Refuses unless the label `area: board` in `card` is a link named for its filter, its `key: value` on hover, and pressing it by the
+ * pointer and by Enter filters by it each time and opens no card. It leaves the label as it found it: no pointer and no focus on it.
+ * @param canvas The story's canvas, which holds the output the presses are said in.
+ * @param card The card or the row the label is pressed in.
+ * @param person The play's `userEvent`.
+ */
+async function filtersByLabel(canvas: HTMLElement, card: HTMLElement, person: Person) {
+  const label = within(card).getByRole('link', { name: 'Filter by area: board' });
+  await expect(label).toHaveTextContent('board');
+  await expect(label.closest('[title]')).toHaveAttribute('title', 'area: board');
+  await person.click(label);
+  await waitFor(() => expect(canvas.querySelector('[data-filtered]')).toHaveTextContent('area=board'));
+  label.focus();
+  await person.keyboard('{Enter}');
+  await waitFor(() => expect(canvas.querySelector('[data-filtered]')).toHaveTextContent('area=board area=board'));
+  await expect(canvas.querySelector('[data-story-ground]')).toHaveAttribute('data-moves', '0');
+  label.blur();
+  await person.unhover(label);
+}
 
 /** A card whose run has been started: its state, phase and the run it was started as. */
 const started = (state: InboxEntry['state'], phase: InboxEntry['phase']) => ({
@@ -45,15 +94,19 @@ export default meta;
 
 type Story = StoryObj<typeof InboxCard>;
 
-/** A card filed and not started: its tag says nothing, its labels show their values, and its one filled-out press is Start. */
+/**
+ * A card filed and not started: its tag says nothing, its labels show their values, each a link that filters the page by it without
+ * opening the card, and its one filled-out press is Start.
+ */
 export const Filed: Story = {
   args: { entry: { ...unstartedCard('decode-the-reads', FACTORY), title: 'Decode the reads', labels: { area: 'board', work: 'feature' } } },
   render: (args) => drawn(args.entry, args.size),
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, userEvent }) => {
     const card = within(canvasElement).getByRole('article', { name: 'Card decode-the-reads' });
     await expect(within(card).getByRole('button', { name: 'Start' })).toBeVisible();
     await expect(within(card).getByRole('button', { name: 'More actions on decode-the-reads' })).toBeVisible();
-    await expect(card.querySelector('[data-card-labels] [title="area: board"]')).toHaveTextContent('board');
+    await expect(within(card).getByRole('link', { name: 'Filter by work: feature' })).toBeVisible();
+    await filtersByLabel(canvasElement, card, userEvent);
   },
 };
 
@@ -210,7 +263,8 @@ const pastCardOf = (root: HTMLElement) =>
 
 /**
  * The cards as the list, wide: one header row of five columns, and every column's content standing at one x down the rows, whatever the
- * tag, the time or the button says. A row lights under the pointer, and a press on it opens the card's page.
+ * tag, the time or the button says. A row's label pressed filters by it and opens nothing; a row lights under the pointer, and a press on
+ * it opens the card's page.
  */
 export const List: Story = {
   args: { entry: started('running', 'working') },
@@ -228,6 +282,7 @@ export const List: Story = {
     await expect(pastCardOf(table)).toEqual([]);
     const row = table.querySelector<HTMLElement>('tr[data-card="decode-the-reads"]');
     if (row === null) throw new Error('the row of decode-the-reads is not drawn');
+    await filtersByLabel(canvasElement, row, userEvent);
     await userEvent.hover(row);
     await waitFor(() => expect(row).toHaveAttribute('data-hovered'));
     const filed = row.querySelector<HTMLElement>('[data-card-filed]');
@@ -286,11 +341,14 @@ export const ListBetween: Story = {
   },
 };
 
-/** The list in a page column under the frame grid's 768-pixel step: Factory / workflow and Filed fold under each title. */
+/**
+ * The list in a page column under the frame grid's 768-pixel step: Factory / workflow and Filed fold under each title, and a row's label
+ * pressed filters by it as wide.
+ */
 export const ListNarrow: Story = {
   args: { entry: started('running', 'working') },
   render: () => listed(ROWS, 600),
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, userEvent }) => {
     const table = within(canvasElement).getByRole('grid', { name: 'Cards' });
     await expect(
       within(table)
@@ -303,6 +361,9 @@ export const ListNarrow: Story = {
     await expect(pastCardOf(table)).toEqual([]);
     const edges = edgesOf(table).filter((column) => column.length > 0);
     await expect(edges.map((column) => new Set(column).size)).toEqual([1, 1, 1]);
+    const row = table.querySelector<HTMLElement>('tr[data-card="decode-the-reads"]');
+    if (row === null) throw new Error('the row of decode-the-reads is not drawn');
+    await filtersByLabel(canvasElement, row, userEvent);
   },
 };
 

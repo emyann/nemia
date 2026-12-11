@@ -52,7 +52,9 @@ const TEAM = [
  * why the try after it was filed, whether its session failed, the calls its session was refused, the skills it loaded (unmeasured
  * unless given), whether it is a recheck, sharing the try before it's session, or answers that session, held open, as a turn of it
  * that ends at its end, and the fields its session's closeout declared, where it made one; and, for its check, how many seconds it ran
- * (an hour unless given) and the deadline in seconds its task was filed with.
+ * (an hour unless given) and the deadline in seconds its task was filed with. A `wait` try is a wait node's: no session, its check laid
+ * as its one condition, which ended with `check` at its end, or is still waiting where it has none; or, given `conditions`, one check
+ * per condition, in that order, each passed at the time given.
  */
 type Try = {
   end: string;
@@ -71,6 +73,8 @@ type Try = {
   checkRan?: number;
   deadline?: number;
   memory?: TryMemory;
+  wait?: true;
+  conditions?: Record<string, string>;
 };
 
 /** A session or a check that ran `ranMs`, an hour unless given, and ended at `end`: succeeded, unless `failed`. */
@@ -132,7 +136,7 @@ function readOf(id: string, steps: readonly StepSpec[], tries: Record<string, Tr
       if (t.answers) {
         ids[i - 1].cause = 'continue';
         views.set(taskId, answeredBy(views.get(taskId)!, sessionEnd));
-      } else {
+      } else if (!t.wait) {
         views.set(taskId, ended(sessionEnd, t.cost === undefined ? 1 : t.cost, t.failed));
         filed.set(taskId, minus(sessionEnd, 70 * MIN));
       }
@@ -149,7 +153,21 @@ function readOf(id: string, steps: readonly StepSpec[], tries: Record<string, Tr
         filed.set(`${own}-check`, minus(t.end, 9 * MIN));
         verdicts.set(`${own}-check`, t.check);
       }
-      ids.push({ taskId, cause: t.cause ?? 'retries', ...(t.check ? { check: { taskId: `${own}-check` } } : {}) });
+      for (const [condition, end] of Object.entries(t.conditions ?? {})) {
+        views.set(`${own}-${condition}`, ended(end, null, false, MIN));
+        filed.set(`${own}-${condition}`, minus(end, 2 * MIN));
+        verdicts.set(`${own}-${condition}`, 'passed');
+      }
+      const tasks = t.conditions
+        ? Object.fromEntries(Object.keys(t.conditions).map((c) => [c, `${own}-${c}`]))
+        : { landed: `${own}-check` };
+      const laid = t.wait ? { check: { taskId: Object.values(tasks)[0], tasks } } : {};
+      ids.push({
+        taskId: t.wait ? null : taskId,
+        cause: t.cause ?? 'retries',
+        ...(t.check ? { check: { taskId: `${own}-check` } } : {}),
+        ...laid,
+      });
     });
     const last = ids.at(-1)!;
     record[name] = { taskId: last.taskId, ...(last.check ? { check: last.check } : {}), tries: ids.slice(0, -1) };
@@ -178,6 +196,10 @@ function readOf(id: string, steps: readonly StepSpec[], tries: Record<string, Tr
     homeApplies: [] as Array<{ skill: string; globs: string[] }>,
     deadlineOf: (taskId: string) => deadlines.get(taskId) ?? null,
     memoryOf: (taskId: string) => memories.get(taskId) ?? { peak: null, askedBytes: null },
+    endedOf: (taskId: string) => {
+      const view = views.get(taskId);
+      return view?.state.settled ? (view.state.attempts.at(-1)?.endedAt ?? null) : null;
+    },
     closeoutOfTask: (taskId: string) => {
       const output = closeouts.get(taskId);
       return output && { outcome: 'done' as const, summary: '', artifacts: [], output };
@@ -318,6 +340,11 @@ const partly = (big: number) =>
     true,
   );
 const declaredSpec = { design: { 'write-a-spec': [readWithRead] } };
+/** A workflow that lands by a wait node (`waitsFor:`): it runs no session and passes once its condition is written True. */
+const waitsToLand = [step('implement', [], { by: 'implementer' }), step('land', ['implement'], { waitsFor: ['landed'] })];
+/** How many runs of `waitsToLand` finish, and on which day, its implement done on `DAY` and its wait node's try `land`. */
+const landedOn = (land: Try) =>
+  factsOf(readOf('w', waitsToLand, { implement: [{ end: at(1) }], land: [{ ...land, wait: true }] })).runs.map((r) => r.day);
 const planner = [step('design', [], { by: 'planner' })];
 
 describe("`factsOf`: one run's timeline and record as a fact per try that ended, and one for the run once it finished", () => {
@@ -411,6 +438,29 @@ describe("`factsOf`: one run's timeline and record as a fact per try that ended,
       check: () => assert.equal(finished({ end: at(2), check: 'unfinished' }), 0),
     },
     { name: 'a failed session waits for nemia retry', check: () => assert.equal(finished({ end: at(2), failed: true }), 0) },
+    {
+      name: 'a wait node whose conditions passed is done: the run finished, on the day they were answered',
+      check: () => assert.deepEqual(landedOn({ end: at(3, '2026-09-11'), check: 'passed' }), ['2026-09-11']),
+    },
+    { name: 'a wait node still waiting on its conditions is no finished run', check: () => assert.deepEqual(landedOn({ end: at(3) }), []) },
+    {
+      name: 'a wait node whose condition was written False is no finished run',
+      check: () => assert.deepEqual(landedOn({ end: at(3), check: 'refused' }), []),
+    },
+    {
+      name: "a wait node's conditions answered on two days: the run finished on the day of the last, not of the first its record names",
+      check: () => assert.deepEqual(landedOn({ end: at(3), conditions: { turn: at(3), landed: at(1, '2026-09-11') } }), ['2026-09-11']),
+    },
+    {
+      name: "a wait node's try, which files no task, is no try fact: the stats' tries count what ran",
+      check: () => {
+        const r = readOf('w', waitsToLand, { implement: [{ end: at(1) }], land: [{ end: at(3), check: 'passed', wait: true }] });
+        assert.deepEqual(
+          factsOf(r).tries.map((t) => t.step),
+          ['implement'],
+        );
+      },
+    },
     {
       name: 'a step that signed off blocked leaves its run waiting, though its session succeeded',
       check: () => {

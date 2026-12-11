@@ -18,6 +18,7 @@ import { medianOf, p90Of } from '../costs/index.ts';
 import type { TryMemory } from '../out-of-memory/index.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { hasChecks, type StepSpec } from '../step/step.ts';
+import { isWaitNode, waitFiled } from '../wait-node/index.ts';
 import type { CheckEnding } from '../check/index.ts';
 import type { Consumed } from '../usage/usage.ts';
 import { askedAgain } from '../status/status.ts';
@@ -256,8 +257,8 @@ export type Facts = { tries: TryFact[]; runs: RunFact[]; frozen: RunFrozen[] };
  * loaded, one per load, null where an end of it does not say (`skillsLoadedOf`), and every file it touched, null where an end does not
  * say (`filesTouchedOf`); the rules each skill a step froze declares, by skill, and the paths each declares (`applies:`), by skill, of the
  * step's own skills (`appliesOf`) and of the run's frozen home (`homeApplies`);
- * the closeout a task's current turn made, undefined where it made none that reads; and the deadline in seconds a task was filed with,
- * null where it was filed with none.
+ * the closeout a task's current turn made, undefined where it made none that reads; when a task ended, null while it has not or where no
+ * view says (`endedOf`); and the deadline in seconds a task was filed with, null where it was filed with none.
  */
 export type RunRead = {
   run: Run;
@@ -277,6 +278,7 @@ export type RunRead = {
   appliesOf: (step: StepSpec) => readonly SkillApplies[];
   homeApplies: readonly SkillApplies[];
   closeoutOfTask: (taskId: string) => Closeout | undefined;
+  endedOf: (taskId: string) => string | null;
   memoryOf: (taskId: string) => TryMemory;
   merged: boolean | null;
 };
@@ -415,7 +417,7 @@ function runCostOf(t: Timeline) {
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it is recursive through `doneStep`, whose type inference cannot give
 function skippedNode(r: RunRead, step: StepSpec): boolean {
   const own = r.run.steps[step.name];
-  if (own?.taskId || own?.sent !== undefined) return false;
+  if (waitFiled(step, own) || own?.sent !== undefined) return false;
   const wordOf = (name: string) => {
     const parent = r.steps.find((s) => s.name === name);
     if (parent === undefined) return 'pending' as const;
@@ -429,35 +431,47 @@ function skippedNode(r: RunRead, step: StepSpec): boolean {
 
 /**
  * Whether a step's current try ended as work that is done: its session succeeded and did not sign off blocked nor, looping, ask for another
- * round nobody accepted (`askedAgain`), and its check, where the step has one, passed.
+ * round nobody accepted (`askedAgain`), and its check, where the step has one, passed. A wait node, which runs no session, is done once
+ * its checks, its conditions, passed.
  */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it is recursive through `skippedNode`, whose type cannot be inferred
 function doneStep(r: RunRead, step: StepSpec): boolean {
   const record = r.run.steps[step.name];
   if (record?.sent !== undefined) return true;
-  if (!record?.taskId) return skippedNode(r, step);
+  if (record === undefined || !waitFiled(step, record)) return skippedNode(r, step);
+  const checked = record.check ? checkTasksOf(record.check).every(([, id]) => r.verdictOf(id) === 'passed') : !hasChecks(step);
+  if (!record.taskId) return checked;
   if (!r.succeeded(record.taskId) || r.closeoutOf(step.name)?.outcome === 'blocked') return false;
   if (askedAgain(step, r.run, r.closeoutOf)) return false;
-  return record.check ? checkTasksOf(record.check).every(([, id]) => r.verdictOf(id) === 'passed') : !hasChecks(step);
+  return checked;
 }
 
 /**
  * Whether a run is finished, and the time it finished: once nothing is in flight, its last task's end when every step's current try is
- * done (`doneStep`). Null for a run cancelled, a run that waits on a person — a check refused, a session failed or blocked, a loop that
- * asked for another round nobody accepted — and a run still going.
+ * done (`doneStep`), the condition checks of a wait node's current try among them (`waitEndsOf`). Null for a run cancelled, a run that
+ * waits on a person — a check refused, a session failed or blocked, a loop that asked for another round nobody accepted — and a run still
+ * going.
  */
 function finishedAt(r: RunRead) {
   if (r.run.cancelledAt) return null;
   if (r.timeline.run.inFlight || !r.steps.every((s) => doneStep(r, s))) return null;
   return (
-    Object.values(r.timeline.steps)
-      .flat()
-      .map(tryEndOf)
+    [...Object.values(r.timeline.steps).flat().map(tryEndOf), ...waitEndsOf(r)]
       .filter((at): at is string => at !== null)
       .sort()
       .at(-1) ?? null
   );
 }
+
+/**
+ * When each condition check of each wait node's current try ended: the timeline holds no try for one, which files no task, and a node
+ * waits on several conditions, each answered at its own time.
+ */
+const waitEndsOf = (r: RunRead) =>
+  r.steps.filter(isWaitNode).flatMap((s) => {
+    const record = r.run.steps[s.name];
+    return record?.check && !record.taskId ? checkTasksOf(record.check).map(([, id]) => r.endedOf(id)) : [];
+  });
 
 /** The fact of a finished run (`RunFact`); none for a run that has not finished. */
 function runFactOf(r: RunRead) {

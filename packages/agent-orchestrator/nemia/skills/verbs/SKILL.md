@@ -75,7 +75,7 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                that step's session output
                                each tool's words: tools.md#logs
                                on the port: logs
-  nemia stats [--from <day>] [--to <day>] [--by agent|step|factory|workflow|repo] [--agent|--step|--factory|--workflow|--repo <v>] [-l <key>=<value>] [--line|--json]
+  nemia stats [--from <day>] [--to <day>] [--by agent|step|factory|workflow|repo] [--tally <key>] [--agent|--step|--factory|--workflow|--repo <v>] [-l <key>=<value>] [--line|--json]
                                what every run in the store adds up to, by UTC day: rounds to
                                acceptance of each loop: step, cost and time per merged run,
                                and each step's

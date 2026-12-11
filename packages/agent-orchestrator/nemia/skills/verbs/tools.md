@@ -705,7 +705,7 @@ Its arguments:
 ## stats
 
 ```text
-  nemia stats [--from <day>] [--to <day>] [--by agent|step|factory|workflow|repo] [--agent|--step|--factory|--workflow|--repo <v>] [-l <key>=<value>] [--line|--json]
+  nemia stats [--from <day>] [--to <day>] [--by agent|step|factory|workflow|repo] [--tally <key>] [--agent|--step|--factory|--workflow|--repo <v>] [-l <key>=<value>] [--line|--json]
     what every run in the store adds up to, by UTC day: rounds to
     acceptance of each loop: step, cost and time per merged run,
     and each step's
@@ -724,6 +724,7 @@ Its arguments:
 - from (--from at a shell): The first UTC day of the range, as YYYY-MM-DD.
 - to (--to at a shell): The last UTC day of the range, as YYYY-MM-DD.
 - by (--by at a shell): What the rows go by: agent, step, factory, workflow or repo.
+- tally (--tally at a shell): A tally key to answer whole, such as workedOut.topic: every value of it, where each other key keeps its 10 most counted.
 - agent (--agent at a shell): Keep the facts of this agent.
 - step (--step at a shell): Keep the facts of this step.
 - workflow (--workflow at a shell): Keep the facts of this workflow.

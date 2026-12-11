@@ -127,11 +127,11 @@ const agentOf = (agent: string, factoryName: string, runId?: string) => {
 /** The `dev` workflow of `factory` as it is, its plan step's body replaced by `body`, at the version it was read. */
 async function devChanged(factoryName: string, body: string) {
   const now = await run(currentOf(PLACE, factoryName, 'Workflow', 'dev'));
-  const spec = now.spec as { steps: { name: string; keys: Record<string, unknown>; body: string }[] };
+  const spec = now.spec as { nodes: { name: string; keys: Record<string, unknown>; body: string }[] };
   return {
     kind: 'Workflow',
     metadata: { name: 'dev', resourceVersion: now.version ?? undefined },
-    spec: { ...spec, steps: spec.steps.map((s) => (s.name === 'plan' ? { ...s, body } : s)) },
+    spec: { ...spec, nodes: spec.nodes.map((s) => (s.name === 'plan' ? { ...s, body } : s)) },
   } satisfies ProposedObject;
 }
 
@@ -194,8 +194,8 @@ describe('the proposal story: an agent proposes, the person approves, it is appl
     assert.match(planIn(tree), /Plan it twice\./);
     assert.equal(applied.status.revisions?.length, 1);
     assert.match(applied.status.revisions?.[0] ?? '', /^workflows\/dev#\d+$/);
-    const before = applied.status.before?.[0]?.spec as { steps: { name: string; body: string }[] };
-    assert.equal(before.steps.find((s) => s.name === 'plan')?.body.trim(), 'Plan the change.');
+    const before = applied.status.before?.[0]?.spec as { nodes: { name: string; body: string }[] };
+    assert.equal(before.nodes.find((s) => s.name === 'plan')?.body.trim(), 'Plan the change.');
   });
   test('undone: a new proposal of the workflow as it stood, approved and applied, the tree back as it was', async () => {
     const undo = await run(undoProgram(OWNER, 'story', applied.metadata.name, PLACE));
@@ -659,7 +659,7 @@ test('REFUSED as it is written: a workflow the Workflow door refuses leaves the 
   const was = planIn(tree);
   const object = await devChanged('failing', 'x\n');
   const spec = object.spec;
-  const placeless = { ...object, spec: { ...spec, steps: spec.steps.map((st) => ({ ...st, keys: { budget: 5 } })) } };
+  const placeless = { ...object, spec: { ...spec, nodes: spec.nodes.map((st) => ({ ...st, keys: { budget: 5 } })) } };
   const p = await run(proposeProgram(OWNER, 'failing', { title: 'A change', objects: [placeless] }, PLACE));
   const after = await run(approveProgram(OWNER, 'failing', p.metadata.name, PLACE));
   assert.equal(after.status.phase, 'failed');
@@ -1062,7 +1062,7 @@ test("REFUSED at propose: another factory's session (Forbidden), the person's se
   const costLines = await refusalOf(proposeProgram(OWNER, 'refuse', { title: 'A change', objects: [lined] }, PLACE));
   assert.equal(costLines._tag, 'Invalid');
   assert.ok(costLines.message?.includes('nemia edit factories/'), costLines.message);
-  const shapeless: ProposedObject = { ...object, spec: { steps: 'none' } };
+  const shapeless: ProposedObject = { ...object, spec: { nodes: 'none' } };
   assert.equal((await refusalOf(proposeProgram(OWNER, 'refuse', { title: 'A change', objects: [shapeless] }, PLACE)))._tag, 'Invalid');
   for (const apart of [{ readme: '# dev\n' }, { description: 'one\ntwo' }]) {
     const resolved: ProposedObject = { ...object, spec: { ...(object.spec as object), ...apart } };

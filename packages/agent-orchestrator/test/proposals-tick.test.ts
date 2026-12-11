@@ -74,11 +74,11 @@ async function approvedAtRunEnd(factoryName: string) {
   const started = await stage.runPlaced(startRun({ brief: 'the proposing run', repo, workflowDir: dir, isolate: false }));
   await tick();
   const now = await run(currentOf(PLACE, factoryName, 'Workflow', 'dev'));
-  const spec = now.spec as { steps: { name: string; body: string }[] };
+  const spec = now.spec as { nodes: { name: string; body: string }[] };
   const object: ProposedObject = {
     kind: 'Workflow',
     metadata: { name: 'dev', resourceVersion: now.version ?? undefined },
-    spec: { ...spec, steps: spec.steps.map((s) => (s.name === 'plan' ? { ...s, body: 'At the end.\n' } : s)) },
+    spec: { ...spec, nodes: spec.nodes.map((s) => (s.name === 'plan' ? { ...s, body: 'At the end.\n' } : s)) },
   };
   const caller = { kind: 'agent', agent: 'implementer', factory: factoryName, run: started.id, step: 'plan' } as const;
   const p = await run(proposeProgram(caller, factoryName, { title: 'A change', objects: [object], applyAt: 'run-end' }, PLACE));
@@ -121,11 +121,11 @@ test('a run-end proposal applies on the tick after its run is judged succeeded, 
   await tick();
 
   const now = await run(currentOf(PLACE, 'ticked', 'Workflow', 'dev'));
-  const spec = now.spec as { steps: { name: string; body: string }[] };
+  const spec = now.spec as { nodes: { name: string; body: string }[] };
   const object: ProposedObject = {
     kind: 'Workflow',
     metadata: { name: 'dev', resourceVersion: now.version ?? undefined },
-    spec: { ...spec, steps: spec.steps.map((s) => (s.name === 'plan' ? { ...s, body: 'At the end.\n' } : s)) },
+    spec: { ...spec, nodes: spec.nodes.map((s) => (s.name === 'plan' ? { ...s, body: 'At the end.\n' } : s)) },
   };
   const caller = { kind: 'agent', agent: 'implementer', factory: 'ticked', run: started.id, step: 'plan' } as const;
   const p = await run(proposeProgram(caller, 'ticked', { title: 'A change', objects: [object], applyAt: 'run-end' }, PLACE));

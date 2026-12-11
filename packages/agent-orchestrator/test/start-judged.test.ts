@@ -174,7 +174,7 @@ describe('nemia start judges what a session may call: a tool no rule names refus
         { design: '---\nkind: step\nplace: git\nagent: implementer\n---\nWrite the spec and its contracts.\n' },
         {
           implementer:
-            '---\nkind: step\nrole: Architect\npermissionMode: dontAsk\ntools: Read, Grep, Glob, Bash, Skill, Agent, WebFetch, WebSearch, Write, Edit\n' +
+            '---\nrole: Architect\npermissionMode: dontAsk\ntools: Read, Grep, Glob, Bash, Skill, Agent, WebFetch, WebSearch, Write, Edit\n' +
             'allowedTools: Bash(git log:*), Agent, WebFetch, WebSearch, Edit(packages/*/contracts/*.contract.ts), ' +
             'Edit(apps/*/contracts/*.contract.ts)\n---\nDesign it.\n',
         },

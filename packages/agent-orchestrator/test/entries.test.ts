@@ -1187,6 +1187,7 @@ const PINNED: Record<string, string[]> = {
     'linkRefusal',
     'loopSpan',
     'modeOf',
+    'nodesAsNamed',
     'orderSteps',
     'outputFields',
     'ownSkill',

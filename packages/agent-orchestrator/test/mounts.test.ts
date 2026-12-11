@@ -395,7 +395,7 @@ const factoryOf = (name: string, repos: string[]) => {
 };
 /** The workflow `coded`, one step whose hired agent `coder` runs on codex with `agent`'s keys, and `code`'s own lines. */
 const coded = (team: string, factory: string, agent: string, own = '') => {
-  fs.writeFileSync(path.join(team, 'agents', 'coder.md'), `---\nkind: step\nharness: codex\n${agent}---\nWrite the code.\n`);
+  fs.writeFileSync(path.join(team, 'agents', 'coder.md'), `---\nharness: codex\n${agent}---\nWrite the code.\n`);
   const dir = workflow(team, 'coded', { code: `---\nkind: step\nplace: git\n${own}---\nCode it.\n` });
   attachWorkflowAt(ROOT, { factory, workflow: 'coded' });
   hireAgentAt(ROOT, { factory, agent: 'coder', step: 'coded/code' });

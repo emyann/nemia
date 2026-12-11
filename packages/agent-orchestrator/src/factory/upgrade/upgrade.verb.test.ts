@@ -72,7 +72,7 @@ function edit(dir: string, file: string, change: (spec: Record<string, any>) => 
 }
 
 /**
- * The tests' team exported as a template at 0.1.0, `budget` a parameter of the review step, applied as `name` and rendered once; with
+ * The tests' team exported as a template at 0.1.0, `budget` a setting of the review step, applied as `name` and rendered once; with
  * `rules`, the template holds them as its `RULES.md`.
  */
 async function applied(name: string, rules?: string) {
@@ -81,9 +81,13 @@ async function applied(name: string, rules?: string) {
   exportTemplate({ dir, from: repo });
   if (rules !== undefined) fs.writeFileSync(path.join(dir, RULES), rules);
   edit(dir, 'nemia.yaml', (spec) => {
-    spec.parameters = { budget: { type: 'number', description: 'dollars for a review' } };
+    spec.settings = { budget: { type: 'number', description: 'dollars for a review' } };
   });
-  setKey(dir, 'workflows/dev/review.md', 'budget', '${{ parameters.budget }}');
+  setKey(dir, 'workflows/dev/WORKFLOW.md', 'settings', '{ budget: { type: number, description: dollars for a review } }');
+  setKey(dir, 'workflows/dev/review.md', 'check', 'go ${{ settings.budget }}');
+  edit(dir, 'agents/reviewer/agent.yaml', (spec) => {
+    spec.description = 'Reviews within ${{ settings.budget }} dollars.';
+  });
   await main(['factory', 'add', name, '--template', dir, '--volume', `${repo}:rw`, '--set', 'budget=7'], noEngine());
   await reconciled(templated(name));
   return { dir, repo };
@@ -123,6 +127,7 @@ const textIn = (folder: string, file: string) => fs.readFileSync(path.join(folde
 
 /** The review step's file, as a factory's tree or base holds it. */
 const REVIEW = 'workflows/dev/review.md';
+const AGENT = 'workflows/agents/reviewer.md';
 const README = 'workflows/dev/WORKFLOW.md';
 
 /** A factory's rules, as its tree, its base and its template hold them. */
@@ -173,7 +178,7 @@ test('upgrade refuses, writing nothing: no template, no render, a --to that is n
   const diff = (name: string, ...rest: string[]) => main(['factory', 'upgrade', name, ...rest, '--dry-run'], noEngine());
   await assert.rejects(diff('plain', '--to', '0.2.0'), refusedWith('Invalid', /--template </));
   edit(dir, 'nemia.yaml', (spec) => {
-    spec.parameters.gated = { type: 'boolean', description: 'a gate before the ship' };
+    spec.settings.gated = { type: 'boolean', description: 'a gate before the ship' };
   });
   await assert.rejects(upgrade('kept', '--to', '0.2.0'), refusedWith('Invalid', /gated has no default/));
   assert.deepEqual(held(), before, 'every refusal writes nothing');
@@ -194,7 +199,7 @@ describe('an upgrade with no conflict, up or down: filed alone, then merged by t
     const { dir } = await applied('clean');
     const file = factoryKey('clean');
     const filedAs = JSON.parse(factoryText(ROOT, 'clean') ?? '');
-    rewrite(treeDir(ROOT, 'clean'), REVIEW, 'budget: 7', 'budget: 9');
+    rewrite(treeDir(ROOT, 'clean'), AGENT, 'within 7 dollars', 'within 9 dollars');
     released(dir, '0.2.0', 5);
     const folder = bytesUnder(path.join(FACTORIES, 'clean'));
     const filed = await main(['factory', 'upgrade', 'clean', '--to', '0.2.0'], noEngine());
@@ -216,10 +221,11 @@ describe('an upgrade with no conflict, up or down: filed alone, then merged by t
     );
     assert.match(
       textIn(treeDir(ROOT, 'clean'), REVIEW),
-      /^budget: 9\nloop: implement\nrounds: 5$/m,
-      "the template's change and the person's",
+      /^rounds: 5$/m,
+      "the template's change",
     );
-    assert.match(textIn(appliedDir(ROOT, 'clean'), REVIEW), /^budget: 7\nloop: implement\nrounds: 5$/m, 'the base is the render');
+    assert.match(textIn(treeDir(ROOT, 'clean'), AGENT), /within 9 dollars/, "the person's change");
+    assert.match(textIn(appliedDir(ROOT, 'clean'), AGENT), /within 7 dollars/, 'the base is the render');
     assert.equal(status.digest, digestOf(entriesIn(appliedDir(ROOT, 'clean'))));
     assert.equal(fs.statSync(path.join(appliedDir(ROOT, 'clean'), REVIEW)).mode & 0o222, 0, 'the base is read-only again');
     const written = recordRevision(ROOT, appliedKey('clean'));
@@ -259,16 +265,20 @@ describe('a switch onto a template of another name is judged by no version: neit
     });
 });
 
-test('an upgrade onto a template that declares other parameters: --set given, the undeclared dropped and named, held to the previewed plan', async () => {
+test('an upgrade onto a template that declares other settings: --set given, the undeclared dropped and named, held to the previewed plan', async () => {
   vi.spyOn(console, 'log');
   const { dir } = await applied('onto');
   const other = path.join(scratch('wf-upgrade-other-'), 'team');
   fs.cpSync(dir, other, { recursive: true });
   released(other, '0.2.0', 5);
   edit(other, 'nemia.yaml', (spec) => {
-    spec.parameters = { cap: { type: 'number', description: 'dollars for a review, capped' } };
+    spec.settings = { cap: { type: 'number', description: 'dollars for a review, capped' } };
   });
-  setKey(other, 'workflows/dev/review.md', 'budget', '${{ parameters.cap }}');
+  setKey(other, 'workflows/dev/WORKFLOW.md', 'settings', '{ cap: { type: number, description: dollars for a review, capped } }');
+  setKey(other, 'workflows/dev/review.md', 'check', 'go ${{ settings.cap }}');
+  edit(other, 'agents/reviewer/agent.yaml', (spec) => {
+    spec.description = 'Reviews within ${{ settings.cap }} dollars.';
+  });
   const filedAs = JSON.parse(factoryText(ROOT, 'onto') ?? '');
   const before = held();
   const onto = ['onto', '--to', '0.2.0', '--template', other];
@@ -285,20 +295,21 @@ test('an upgrade onto a template that declares other parameters: --set given, th
   await assert.rejects(upgrade('--set', 'cap=9', '--plan', stale), refusedWith('Conflict', /nemia factory upgrade onto --to 0\.2\.0/));
   await assert.rejects(
     upgrade('--set', 'cap=9', '--set', 'budget=3', '--plan', digest),
-    refusedWith('Invalid', /declares no parameter budget/),
+    refusedWith('Invalid', /declares no setting budget/),
   );
   const defaulted = path.join(scratch('wf-upgrade-defaulted-'), 'team');
   fs.cpSync(other, defaulted, { recursive: true });
   edit(defaulted, 'nemia.yaml', (spec) => {
-    spec.parameters.cap.default = 5;
+    spec.settings.cap.default = 5;
   });
+  setKey(defaulted, 'workflows/dev/WORKFLOW.md', 'settings', '{ cap: { type: number, description: dollars for a review, capped, default: 5 } }');
   const bare = ['onto', '--to', '0.2.0', '--template', defaulted];
   const dropping = await previewOf(...bare);
   assert.deepEqual(dropping.next.dropped, ['budget']);
   assert.match(
     dropping.next.line,
     new RegExp(`^nemia factory upgrade onto --to 0\\.2\\.0 --template \\S+ --plan sha256:[0-9a-f]{64}$`),
-    'a parameter dropped with no --set given still holds the upgrade to its plan',
+    'a setting dropped with no --set given still holds the upgrade to its plan',
   );
   await assert.rejects(
     main(['factory', 'upgrade', ...bare], noEngine()),
@@ -310,7 +321,8 @@ test('an upgrade onto a template that declares other parameters: --set given, th
   assert.deepEqual(filed.dropped, ['budget']);
   assert.deepEqual(JSON.parse(factoryText(ROOT, 'onto') ?? ''), {
     ...filedAs,
-    template: { source: other, version: '0.2.0', params: { cap: 9 } },
+    template: { source: other, version: '0.2.0' },
+    settings: { cap: 9 },
     generation: 2,
   });
   assert.deepEqual(bytesUnder(path.join(FACTORIES, 'onto')), folder, 'the upgrade writes no tree, base nor status');
@@ -323,7 +335,7 @@ test('an upgrade onto a template that declares other parameters: --set given, th
       ['ConflictsPending', 'False', 'Merged'],
     ],
   );
-  assert.match(textIn(appliedDir(ROOT, 'onto'), REVIEW), /^budget: 9$/m, 'rendered with the --set');
+  assert.match(textIn(appliedDir(ROOT, 'onto'), AGENT), /within 9 dollars/, 'rendered with the --set');
 });
 
 test("a step's own closeout schema carried by an upgrade: its line merged into a step the person changed, its file beside it", async () => {
@@ -421,7 +433,7 @@ test('choices made for another version are not merged, and the next resolve drop
   rewrite(dir, README, '# dev\n', '# dev, theirs\n');
   await main(['factory', 'upgrade', 'stale', '--to', '0.2.0'], noEngine());
   await main(['factory', 'resolve', 'stale', `${REVIEW}#rounds`, '--theirs'], noEngine());
-  await main(['factory', 'resolve', 'stale', `${README}:4-4`, '--ours'], noEngine());
+  await main(['factory', 'resolve', 'stale', `${README}:5-5`, '--ours'], noEngine());
   released(dir, '0.3.0', 6);
   rewrite(dir, README, '# dev, theirs\n', '# dev, three\n');
   await main(['factory', 'upgrade', 'stale', '--to', '0.3.0'], noEngine());
@@ -429,23 +441,23 @@ test('choices made for another version are not merged, and the next resolve drop
   const waiting = await reconciled(templated('stale'));
   assert.deepEqual(
     waiting.upgrade?.conflicts.map((c) => c.at),
-    [`${README}:4-4`, `${REVIEW}#rounds`],
+    [`${README}:5-5`, `${REVIEW}#rounds`],
     'the choices for 0.2.0 answer no conflict of 0.3.0',
   );
   assert.deepEqual(bytesUnder(treeDir(ROOT, 'stale')), tree, 'and nothing is merged with them');
-  await main(['factory', 'resolve', 'stale', `${README}:4-4`, '--theirs'], noEngine());
+  await main(['factory', 'resolve', 'stale', `${README}:5-5`, '--theirs'], noEngine());
   const { seen, ...written } = JSON.parse(fs.readFileSync(resolutionsFile(ROOT, 'stale'), 'utf8'));
-  assert.deepEqual(Object.keys(seen), [`${README}:4-4`], 'the choice records what it was made against, and the dropped ones none');
+  assert.deepEqual(Object.keys(seen), [`${README}:5-5`], 'the choice records what it was made against, and the dropped ones none');
   assert.deepEqual(written, {
     to: '0.3.0',
     template: 'team',
     base: digestOf(entriesIn(appliedDir(ROOT, 'stale'))),
-    choices: { [`${README}:4-4`]: 'theirs' },
+    choices: { [`${README}:5-5`]: 'theirs' },
   });
   assert.deepEqual(
     (await reconciled(templated('stale'))).upgrade?.conflicts.map((c) => [c.at, c.proposal]),
     [
-      [`${README}:4-4`, undefined],
+      [`${README}:5-5`, undefined],
       [`${REVIEW}#rounds`, undefined],
     ],
     "the proposal made for 0.2.0 answers no conflict of 0.3.0, and a choice for a workflow's conflict is a draft until its proposal",
@@ -469,7 +481,7 @@ test("REFUSED Invalid, nothing proposed: a workflow's conflict resolved with tex
 /** The plan's digest `nemia factory upgrade --dry-run` previewed in `preview`, and the line that files it. */
 const planIn = (preview: Previewed) => ({ plan: preview.next.digest, line: preview.next.line });
 
-describe('a parameter set again at the version applied: previewed, filed with its plan, merged with no new version', () => {
+describe('a setting set again at the version applied: previewed, filed with its plan, merged with no new version', () => {
   test("it merges with no conflict, and the factory's file records the new value", async () => {
     vi.spyOn(console, 'log');
     await applied('reset');
@@ -491,7 +503,7 @@ describe('a parameter set again at the version applied: previewed, filed with it
     await upgrade('--plan', plan);
     assert.deepEqual(JSON.parse(factoryText(ROOT, 'reset') ?? ''), {
       ...filedAs,
-      template: { ...filedAs.template, params: { budget: 9 } },
+      settings: { budget: 9 },
       generation: 2,
     });
     assert.deepEqual(bytesUnder(path.join(FACTORIES, 'reset')), folder, 'the upgrade writes no tree, base nor status');
@@ -504,12 +516,10 @@ describe('a parameter set again at the version applied: previewed, filed with it
         ['ConflictsPending', 'False', 'Merged'],
       ],
     );
-    assert.match(
-      textIn(treeDir(ROOT, 'reset'), REVIEW),
-      /^budget: 9\nloop: implement\nrounds: 4$/m,
-      "the new value and the person's change",
-    );
-    assert.match(textIn(appliedDir(ROOT, 'reset'), REVIEW), /^budget: 9\nloop: implement\nrounds: 3$/m, 'the base is the new render');
+    assert.match(textIn(treeDir(ROOT, 'reset'), AGENT), /within 9 dollars/, 'the new value');
+    assert.match(textIn(treeDir(ROOT, 'reset'), REVIEW), /^rounds: 4$/m, "the person's change");
+    assert.match(textIn(appliedDir(ROOT, 'reset'), AGENT), /within 9 dollars/, 'the base is the new render');
+    assert.match(textIn(appliedDir(ROOT, 'reset'), REVIEW), /^rounds: 3$/m);
     await assert.rejects(upgrade(), refusedWith('Conflict', /reset is already applied at 0\.1\.0/));
   });
   test('REFUSED Conflict, nothing written: a --set at the version applied, where the template changed under it', async () => {
@@ -532,38 +542,38 @@ describe('a parameter set again at the version applied: previewed, filed with it
       const { plan } = planIn(await previewOf('clash', ...sets));
       await main(['factory', 'upgrade', 'clash', ...sets, '--plan', plan], noEngine());
     };
-    rewrite(treeDir(ROOT, 'clash'), REVIEW, 'budget: 7', 'budget: 8');
+    rewrite(treeDir(ROOT, 'clash'), AGENT, 'within 7 dollars', 'within 8 dollars');
     await set(9);
     const waiting = await reconciled(templated('clash'));
     assert.deepEqual(
       [waiting.conditions[1].status, waiting.conditions[1].reason, waiting.upgrade?.conflicts.map((c) => c.at)],
-      ['True', 'Conflicts', [`${REVIEW}#budget`]],
+      ['True', 'Conflicts', [`${AGENT}#description`]],
     );
-    assert.match(textIn(treeDir(ROOT, 'clash'), REVIEW), /^budget: 8$/m, 'left as it is while the conflict waits');
-    await main(['factory', 'resolve', 'clash', `${REVIEW}#budget`, '--theirs'], noEngine());
+    assert.match(textIn(treeDir(ROOT, 'clash'), AGENT), /within 8 dollars/, 'left as it is while the conflict waits');
+    await main(['factory', 'resolve', 'clash', `${AGENT}#description`, '--theirs'], noEngine());
     const resolutions = JSON.parse(fs.readFileSync(resolutionsFile(ROOT, 'clash'), 'utf8'));
-    const proposal: string = resolutions.proposals?.['Workflow/dev'] ?? '';
+    const proposal: string = resolutions.proposals?.['Agent/reviewer'] ?? '';
     assert.deepEqual(resolutions, {
       to: '0.1.0',
       template: 'team',
       base: digestOf(entriesIn(appliedDir(ROOT, 'clash'))),
-      choices: { [`${REVIEW}#budget`]: 'theirs' },
-      proposals: { 'Workflow/dev': proposal },
-      seen: { [`${REVIEW}#budget`]: conflictDigest(waiting.upgrade?.conflicts.find((c) => c.at === `${REVIEW}#budget`) as never) },
+      choices: { [`${AGENT}#description`]: 'theirs' },
+      proposals: { 'Agent/reviewer': proposal },
+      seen: { [`${AGENT}#description`]: conflictDigest(waiting.upgrade?.conflicts.find((c) => c.at === `${AGENT}#description`) as never) },
     });
     assert.equal((await reconciled(templated('clash'))).conditions[0].reason, 'UpgradePending', 'the workflow waits on its proposal');
     await runWith(noEngine(), approveProgram(OWNER, 'clash', proposal, { home: ROOT }));
     assert.equal((await reconciled(templated('clash'))).conditions[0].reason, 'Upgraded');
-    assert.match(textIn(treeDir(ROOT, 'clash'), REVIEW), /^budget: 9$/m);
-    rewrite(treeDir(ROOT, 'clash'), REVIEW, 'budget: 9', 'budget: 6');
+    assert.match(textIn(treeDir(ROOT, 'clash'), AGENT), /within 9 dollars/);
+    rewrite(treeDir(ROOT, 'clash'), AGENT, 'within 9 dollars', 'within 6 dollars');
     await set(11);
     const again = await reconciled(templated('clash'));
     assert.deepEqual(
       again.upgrade?.conflicts.map((c) => c.at),
-      [`${REVIEW}#budget`],
+      [`${AGENT}#description`],
       'the choice made before the last merge landed answers no conflict of the next',
     );
-    assert.match(textIn(treeDir(ROOT, 'clash'), REVIEW), /^budget: 6$/m);
+    assert.match(textIn(treeDir(ROOT, 'clash'), AGENT), /within 6 dollars/);
   });
 });
 
@@ -719,7 +729,7 @@ test('a status lost while an upgrade waits leaves the version unknown, and an up
 test("a swap whose new tree cannot be renamed in puts the person's tree back, or keeps it aside and says where", async () => {
   vi.spyOn(console, 'log');
   await applied('stuck');
-  rewrite(treeDir(ROOT, 'stuck'), REVIEW, 'budget: 7', 'budget: 8');
+  rewrite(treeDir(ROOT, 'stuck'), AGENT, 'within 7 dollars', 'within 8 dollars');
   const tree = bytesUnder(treeDir(ROOT, 'stuck'));
   const merge = entriesIn(appliedDir(ROOT, 'stuck'));
   const rename = fs.renameSync;
@@ -797,18 +807,19 @@ test("a conflict's resolution is checked against the tree the upgrade composes: 
     spec.version = '0.2.0';
   });
   setKey(dir, 'workflows/dev/review.md', 'tally', 'findings.missed');
-  rewrite(treeDir(ROOT, 'tallied'), REVIEW, 'budget: 7', 'budget: 8');
+  setKey(dir, 'workflows/dev/review.md', 'rounds', '5');
+  rewrite(treeDir(ROOT, 'tallied'), REVIEW, 'rounds: 3', 'rounds: 8');
   const sets = ['--to', '0.2.0', '--set', 'budget=9'];
   const { plan } = planIn(await previewOf('tallied', ...sets));
   await main(['factory', 'upgrade', 'tallied', ...sets, '--plan', plan], noEngine());
   const waiting = await reconciled(templated('tallied'));
   assert.deepEqual(
     waiting.upgrade?.conflicts.map((c) => c.at),
-    [`${REVIEW}#budget`],
+    [`${REVIEW}#rounds`],
     'the tally and the schema merge cleanly',
   );
   assert.doesNotMatch(textIn(treeDir(ROOT, 'tallied'), schema), /missed/, "the tree holds the schema before the upgrade's");
-  await main(['factory', 'resolve', 'tallied', `${REVIEW}#budget`, '--theirs'], noEngine());
+  await main(['factory', 'resolve', 'tallied', `${REVIEW}#rounds`, '--theirs'], noEngine());
   const proposal: string = JSON.parse(fs.readFileSync(resolutionsFile(ROOT, 'tallied'), 'utf8')).proposals?.['Workflow/dev'] ?? '';
   const approved = await runWith(noEngine(), approveProgram(OWNER, 'tallied', proposal, { home: ROOT }));
   assert.equal(approved?.status.phase, 'applied', approved?.status.message);

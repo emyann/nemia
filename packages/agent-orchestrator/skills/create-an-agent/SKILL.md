@@ -27,7 +27,7 @@ attachment*, for the whole format; this is the procedure, and what it cost to le
 
 Frontmatter, then its instructions. The other keys are how its sessions run — `harness`, `model`, `effort`, `context`, `remote`,
 `output`, and its fence — and a step that names it takes each unless it sets its own. Wiring is the step's and refused here: `after`,
-`input`, `workspace`, `check`, `gate`, `loop`, `budget`, `background`.
+`consumes`, `produces`, `workspace`, `check`, `gate`, `loop`, `budget`, `background`.
 
 - **The fence goes under its harness's block**: `claude: { fence: { permissionMode, tools, allowedTools, disallowedTools } }`, or
   `codex: { fence: { sandbox } }`. The block holds `fence` alone, and a block for another harness than the file's is refused. A fence

@@ -747,7 +747,7 @@
     },
     {
       "term": "Run object",
-      "meaning": "a run as one object in Kubernetes' shape, `apiVersion: nemia/v1`, `kind: Run`: `metadata` (its name, when it was made, its factory and workflow as labels), `spec` (what the record froze: its steps with their `after`, `input` and `loop`, its brief and place) and `status` (the list's judgement of it, its graph, and each step's state, raise and current try in short): all the run's page shows but each step's tries whole, what it was told and where its time went, which are read beside it (`GET /api/runs/<run>/record?include=timeline`, `nemia record <run> --include timeline`). An Effect Schema, exported as an OpenAPI 3.1 document from which the board's run mirror is generated; `nemia get runs/<run>` prints it.",
+      "meaning": "a run as one object in Kubernetes' shape, `apiVersion: nemia/v1`, `kind: Run`: `metadata` (its name, when it was made, its factory and workflow as labels), `spec` (what the record froze: its steps with their `after`, `consumes` and `loop`, its brief and place) and `status` (the list's judgement of it, its graph, and each step's state, raise and current try in short): all the run's page shows but each step's tries whole, what it was told and where its time went, which are read beside it (`GET /api/runs/<run>/record?include=timeline`, `nemia record <run> --include timeline`). An Effect Schema, exported as an OpenAPI 3.1 document from which the board's run mirror is generated; `nemia get runs/<run>` prints it.",
       "type": "Run"
     },
     {

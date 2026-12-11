@@ -26,6 +26,7 @@ export type GraphStep = {
   readonly run?: string;
   readonly waitsFor?: readonly string[];
   readonly forEach?: string;
+  readonly route?: { readonly kind: string; readonly from?: string };
 };
 
 const nodeOfSpec = spec<(step: GraphStep) => GraphNode>({

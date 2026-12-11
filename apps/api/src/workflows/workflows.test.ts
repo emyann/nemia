@@ -216,6 +216,26 @@ test("a condition's keys and a workflow node's are listed on the spec, the route
   );
 });
 
+test('a step is listed with the after: its file writes, never the order worked out, so a save from the board writes no covered line back', () => {
+  const plan = { name: 'plan', kind: 'step' as const, after: [], body: '', produces: 'scope' };
+  const triage = {
+    name: 'triage',
+    kind: 'condition' as const,
+    after: ['plan'],
+    body: '',
+    routes: { web: ['to-web'], docs: [] },
+    route: { kind: 'table' as const, from: 'scope.surface', table: { web: 'web', docs: 'docs' } },
+  };
+  const toWeb = { name: 'to-web', kind: 'step' as const, after: ['triage'], body: '' };
+  const steps = [plan, triage, toWeb];
+  assert.deepEqual(
+    steps.map((s) => specOf(s, steps).after),
+    [[], [], []],
+    'the condition, and the producer of what a node reads, are the order worked out: the file writes neither',
+  );
+  assert.deepEqual([specOf(plan, steps).produces, specOf(triage, steps).produces], ['scope', null]);
+});
+
 test("a step's check failure policy is listed on its spec as its line writes it, and null where it says none", () => {
   const policed = specOf({
     name: 'implement',

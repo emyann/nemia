@@ -100,6 +100,15 @@ test('an old run that read a step by its name (input:, forEach:, a table) reads 
   );
 });
 
+test('a run that reads no step by its name gets no produces, whatever its steps declare', () => {
+  const output = { file: 'review.schema.json', schema: { type: 'object', properties: {}, required: [], additionalProperties: false } };
+  const steps = nodesAsNamed([old('implement'), old('review', { after: ['implement'], output })]);
+  assert.deepEqual(
+    steps.map((step) => step.produces),
+    [undefined, undefined],
+  );
+});
+
 test('a run frozen with produces is read as it is: a step with an output and no produces gets none', () => {
   const output = { file: 'review.schema.json', schema: { type: 'object', properties: {}, required: [], additionalProperties: false } };
   const steps = nodesAsNamed([old('design', { output, produces: 'spec' }), old('review', { output })]);

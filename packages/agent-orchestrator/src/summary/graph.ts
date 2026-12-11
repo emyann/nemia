@@ -60,6 +60,7 @@ export const TRIAGE: readonly GraphStep[] = [
     name: 'triage',
     kind: 'condition',
     after: ['plan'],
+    route: { kind: 'table', from: 'scope.surface' },
     routes: { web: ['build-web', 'handoff'], backend: ['build-backend'], docs: [] },
   },
   { name: 'build-backend', kind: 'step', after: ['triage'] },

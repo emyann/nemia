@@ -394,10 +394,6 @@ function againSection(
 }
 
 /**
- * What a step is handed of the steps before it, in every brief but a resumed try's or round's: what each step it reads declared
- * (`## From <step>`), what each checked step it follows was told by its check (`## What <step>'s check said`), and its loop's findings.
- */
-/**
  * `## From <producer>` for each thing a step consumes: the closeout of the node that produces it, handed as data.
  * @param step The step whose brief is written.
  * @param steps The run's steps.
@@ -410,6 +406,10 @@ function consumedSections(step: StepSpec, steps: readonly StepSpec[], closeoutOf
   });
 }
 
+/**
+ * What a step is handed of the steps before it, in every brief but a resumed try's or round's: what each handoff it consumes declared
+ * (`## From <step>`), what each checked step it follows was told by its check (`## What <step>'s check said`), and its loop's findings.
+ */
 function givenSections(
   step: StepSpec,
   run: Run,

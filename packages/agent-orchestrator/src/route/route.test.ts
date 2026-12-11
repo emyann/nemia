@@ -28,7 +28,6 @@ const TRIAGE = () => [
   {
     ...step('triage'),
     kind: 'condition' as const,
-    input: ['plan'],
     routes: { web: ['build-web'], backend: ['build-backend'], docs: [] as string[] },
     route: TABLE,
   },
@@ -136,10 +135,9 @@ describe('load refuses a workflow whose routes do not close', () => {
       changed('triage', (s) => ({ ...s, route: { ...TABLE, table: { web: 'web', backend: 'backend' } } })),
     ],
     [
-      'a table reading a step the condition does not wait on',
-      changed('triage', (s) => ({ ...s, route: { ...TABLE, from: 'notes.surface' } })),
+      'a table reading a field its producer does not declare',
+      changed('triage', (s) => ({ ...s, route: { ...TABLE, from: 'scope.size' } })),
     ],
-    ['a table reading a field its producer does not declare', changed('triage', (s) => ({ ...s, route: { ...TABLE, from: 'plan.size' } }))],
     [
       'a table over a field with no enum',
       changed('plan', (s) => ({
@@ -158,14 +156,14 @@ describe('load refuses a workflow whose routes do not close', () => {
     [
       'a loop whose span holds a condition other than the looping step',
       [
-        { ...step('plan'), output: { file: 'plan.schema.json', schema: PLAN_SCHEMA } },
+        { ...step('plan'), produces: 'scope', output: { file: 'plan.schema.json', schema: PLAN_SCHEMA } },
         {
-          ...step('triage', ['plan']),
+          ...step('triage'),
           kind: 'condition' as const,
           routes: { web: ['build-web'], docs: [] as string[] },
           route: { ...TABLE, table: { web: 'web', backend: 'web', docs: 'docs' } },
         },
-        step('build-web', ['triage']),
+        step('build-web'),
         { ...step('review', ['build-web']), loop: 'plan', rounds: DEFAULT_ROUNDS },
       ],
     ],

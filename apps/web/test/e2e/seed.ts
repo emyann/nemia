@@ -3180,7 +3180,8 @@ export function writeAsking(root: string, now = Date.now()) {
 
 /**
  * A run of the git place whose last step gave every kind of thing a part draws, written by a page for its visit and taken back before it
- * ends (`writeShaped`): `plan` gave a list its taker is handed (`input`), and `build`, after it, gave a link, a commit, a table and a list,
+ * ends (`writeShaped`): `plan` gave a list its taker is handed (`consumes`), and `build`, after it, gave a link, a commit, a table and a
+ * list,
  * named a picture and a markdown note in its artifacts folder and left a JSON and a log there unnamed, and was told by a person, by `plan`,
  * by `plan`'s check and by another run, each under the heading the run writes for it.
  */

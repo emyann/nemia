@@ -180,3 +180,37 @@ const derivedAfterSpec = spec<(waits: Waits) => readonly string[]>({
 
 /** `derivedAfter`'s type, which `src/workflow/flow.ts` takes. */
 export type DerivedAfter = Implementation<typeof derivedAfterSpec>;
+
+/**
+ * What a node's producers are reduced against: the producers of what it consumes, and, for each node it waits on (what its file wrote,
+ * its condition, its producers), every node that one waits on, directly or through another, on the whole workflow's graph. A node is never
+ * among its own, since the workflow is acyclic (the cycle rule refuses one first).
+ */
+export type Reach = {
+  readonly producers: readonly string[];
+  readonly beyond: readonly (readonly string[])[];
+};
+
+/** Whether some node the node waits on waits on `name`, directly or through another. */
+const reachedIn = (r: Reach, name: string) => r.beyond.some((list) => list.includes(name));
+
+const unreachedProducersSpec = spec<(reach: Reach) => readonly string[]>({
+  ensures: {
+    onlyProducers: {
+      description: 'Only the producers it is given are kept',
+      condition: ({ input: [r], output }) => output.every((e) => r.producers.includes(e)),
+    },
+    keptAreUnreached: {
+      description:
+        'A producer is kept only where nothing else the node waits on reaches it, so a node never waits twice on one line of work',
+      condition: ({ input: [r], output }) => output.every((e) => !reachedIn(r, e)),
+    },
+    unreachedAreKept: {
+      description: 'A producer nothing else the node waits on reaches is kept: the node waits on it',
+      condition: ({ input: [r], output }) => r.producers.every((p) => reachedIn(r, p) || output.includes(p)),
+    },
+  },
+});
+
+/** `unreachedProducers`'s type, which `src/workflow/flow.ts` takes. */
+export type UnreachedProducers = Implementation<typeof unreachedProducersSpec>;

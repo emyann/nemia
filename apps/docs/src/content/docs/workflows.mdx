@@ -116,7 +116,7 @@ Every step ends by signing off with a structured answer, its closeout, in a vers
 - what it `needs`, only when blocked.
 
 A workflow can ask a step for more fields with `output`, on top of its agent's own, each field declared once. A later step reads them
-with `input`, as data. Once a step signs off, the run saves its whole closeout as a file named closeout.json in the step's files
+with `consumes`, as data. Once a step signs off, the run saves its whole closeout as a file named closeout.json in the step's files
 directory, where later steps read it. Claude Code returns the answer through its `StructuredOutput` tool, and Codex through its
 output schema. When a step signs off `blocked`, everything waiting on it stops, and the person is told.
 

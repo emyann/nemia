@@ -2,7 +2,7 @@
  * A run's steps as a graph, its `consumes` edges included (`inputGraphOf`): read by `summary/graph.ts` and by
  * `contracts/workflow-graph.contract.ts`, which proves the graph `graph.ts` builds on it.
  */
-import { DEFAULT_ROUNDS } from '../../step/step.ts';
+import { DEFAULT_ROUNDS, thingOf } from '../../step/step.ts';
 import type { EdgeKind, GraphNode } from 'objects';
 import type { GraphStep, NodeOf } from '../../../contracts/workflow-graph.contract.ts';
 
@@ -64,6 +64,14 @@ const edgesFrom = (from: string, step: GraphStep, conditions: ReadonlyMap<string
   ) satisfies GraphEdge[];
 };
 
+/** What a step consumes: its `consumes:`, then the handoff its `forEach:` and its table's `from:` name, each once. */
+const consumedBy = (step: GraphStep) =>
+  new Set([
+    ...(step.consumes ?? []),
+    ...(step.forEach === undefined ? [] : [thingOf(step.forEach)]),
+    ...(step.route?.kind === 'table' && step.route.from !== undefined ? [thingOf(step.route.from)] : []),
+  ]);
+
 /**
  * The graph of a run's steps, once, for every client to draw: so none derives it from `after` on its own, and a step the
  * api could not read a spec for is not taken for a root.
@@ -86,7 +94,7 @@ export function inputGraphOf(steps: readonly GraphStep[]) {
     const after = [...new Set(step.after)].filter((from) => names.has(from) && from !== step.name);
     if (!after.length) roots.push(step.name);
     for (const from of after) edges.push(...edgesFrom(from, step, conditions));
-    for (const thing of new Set(step.consumes)) {
+    for (const thing of consumedBy(step)) {
       const from = steps.find((s) => s.produces === thing)?.name;
       if (from !== undefined && from !== step.name) edges.push({ from, to: step.name, kind: 'consumes', thing });
     }

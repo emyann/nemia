@@ -409,7 +409,7 @@ Review the changes on this branch. Be specific about correctness, not style.
 **The frontmatter is YAML 1.2**, and so is every frontmatter Nemia reads: a step's, an agent's, a SKILL.md's, an inbox or plan
 card's. One reader reads them all (`readFrontmatter`, `src/frontmatter/frontmatter.ts`, on the `yaml` package), and every scalar
 reads as the text written: `budget: 1.50` is `1.50` and `preload: true` is `true`, and the key's own reader judges the words. A key
-that takes a list (`after`, `input`, `tools`, `disallowedTools`, `allowedTools`, `skills` and the rest of `LIST_KEYS`) takes a comma
+that takes a list (`after`, `consumes`, `tools`, `disallowedTools`, `allowedTools`, `skills` and the rest of `LIST_KEYS`) takes a comma
 string, `tools: Read, Grep`, or a YAML list, `tools: [Read, Grep]`, and reads both as the same list; Nemia's writers write the comma
 string. Quote a value that holds `: ` or ` #`, or that opens on one of YAML's signs (`{ [ * & ! % @ | > - ?` or a backtick), and write
 a long or multi-line one as a literal block, `|-` and the value on the lines below it, indented:
@@ -475,7 +475,7 @@ The run's record is keyed in that order, and `wf get runs`, `wf decide` and the 
 keyed alphabetically, still reads in the order its steps run in `wf get runs` and `wf decide`; one whose order already runs forward
 reads as it was written.
 
-A step's keys are a closed list — `after`, `resume`, `input`, `workspace`, `slot`, `agent`, `harness`, `model`, `effort`, `context`,
+A step's keys are a closed list — `after`, `resume`, `consumes`, `produces`, `workspace`, `slot`, `agent`, `harness`, `model`, `effort`, `context`,
 `permissionMode`, `sandbox`, `tools`, `disallowedTools`, `allowedTools`, `remote`, `deadlineSeconds`, `memory`, `budget`, `check`,
 `retries`, `checkFailurePolicy`, `gate`, `output`, `tally`, `loop`, `rounds` — and a key the parser does not know is refused by name before anything is spent, as is a value
 it cannot use (`src/workflow/step-file.ts`). The fence keys among them (`permissionMode`, `sandbox`, `tools`, `disallowedTools`,
@@ -599,7 +599,7 @@ The interesting decisions in this kind of work — *is this good enough*, *did i
 — are not predicates a workflow language could evaluate. They are judgements, and a judgement
 belongs to a step with an agent in it. **The workflow is a team, not a program.** The prose is the
 logic: `after` orders, `resume` continues, `check` measures, `retries` counts, `gate` waits for a person,
-`output` declares and `input` reads, `loop` is the edge back and `rounds` counts it, `workspace` says which
+`output` declares, `produces` names it and `consumes` reads it, `loop` is the edge back and `rounds` counts it, `workspace` says which
 directory a step works in (`place: git` or `place: folder`; `workspace: base` is refused), `slot` says whether the run is one the cap on runs in flight holds, and the rest say
 who does the work and for how long. Whether the work goes round again is still a judgement: the looping step's own `again`
 (*Going round again*, under the check).

@@ -1,7 +1,7 @@
 /**
  * A run's detail (`src/lib/runView.ts`), the run's one view (`runViewOf`, `src/lib/api/judged.ts`) with each step's tries and what it was
  * told, and the run's lines: a step's closeout is its current try's, its spec the frozen step of its name, its lines the api's, and the
- * graph has no `input` edge. And the stamp a step's tries and told are keyed by (`stepStamp`, `src/lib/lifecyclePath.ts`), which moves
+ * graph has no `consumes` edge. And the stamp a step's tries and told are keyed by (`stepStamp`, `src/lib/lifecyclePath.ts`), which moves
  * when the step moves and with nothing else.
  */
 import type * as RunObject from 'objects';
@@ -284,7 +284,7 @@ describe('runDetailOf: the run object, its sub-resources and its lines, as the r
     assert.deepEqual(v.steps[0]?.timeline, clock().steps[0]?.tries);
     assert.deepEqual(v.steps[1]?.timeline, []);
   });
-  test('the graph holds no `input` edge: the page draws what a step waits on and its loops', () => {
+  test('the graph holds no `consumes` edge: the page draws what a step waits on and its loops', () => {
     assert.deepEqual(view().graph.edges, [{ from: 'implement', to: 'review', kind: 'after' }]);
   });
   test('what a step was told is read off its told, and a step with none read is told nothing, without a throw', () => {

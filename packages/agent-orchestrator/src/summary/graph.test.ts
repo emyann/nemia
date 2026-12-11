@@ -154,6 +154,20 @@ describe('a `consumes` edge per handoff a step consumes, drawn after its `after`
       ],
     );
   });
+  test("a step that consumes through its forEach: or a table's from: draws a `consumes` edge too, once beside a consumes: of the same", () => {
+    assert.deepEqual(
+      inputGraphOf([
+        { name: 'design', kind: 'step' as const, after: [], produces: 'spec' },
+        { name: 'cut', kind: 'workflow' as const, after: [], workflow: 'build', forEach: 'spec.parts', consumes: ['spec'] },
+        { name: 'next', kind: 'condition' as const, after: [], route: { kind: 'table', from: 'spec.handsOver' }, routes: { go: ['cut'] } },
+        { name: 'judged', kind: 'condition' as const, after: [], route: { kind: 'judge' }, routes: { go: ['cut'] } },
+      ]).edges.filter((e) => e.kind === 'consumes'),
+      [
+        { from: 'design', to: 'cut', kind: 'consumes', thing: 'spec' },
+        { from: 'design', to: 'next', kind: 'consumes', thing: 'spec' },
+      ],
+    );
+  });
   test('a thing no step produces, or the step itself produces, draws nothing', () => {
     assert.deepEqual(
       inputGraphOf([{ name: 'review', kind: 'step' as const, after: [], produces: 'verdict', consumes: ['gone', 'verdict'] }]),

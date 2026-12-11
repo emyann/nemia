@@ -4,7 +4,7 @@
  * worked out from what is consumed, from a condition's routes and from `after:`, which is written only where nothing is handed on.
  * Pure: `flowRefusal` and `derivedAfter` are proved by `contracts/flow.contract.ts`.
  */
-import type { DerivedAfter, FlowNode, FlowRefusal } from '../../contracts/flow.contract.ts';
+import type { DerivedAfter, FlowNode, FlowRefusal, UnreachedProducers } from '../../contracts/flow.contract.ts';
 import { conditionOf, producerOf, thingOf, type StepSpec } from '../step/step.ts';
 
 /**
@@ -124,14 +124,18 @@ const closure = (graph: readonly { name: string; after: readonly string[] }[]) =
 };
 
 /**
+ * The producers a node need not wait on by name: those that something else it waits on reaches, directly or through another, are left out.
+ * @param r The node's producers, and for each node it waits on, every node that one waits on.
+ */
+export const unreachedProducers: UnreachedProducers = (r) => r.producers.filter((p) => !r.beyond.some((list) => list.includes(p)));
+
+/**
  * The steps with each one's waits worked out (`derivedAfter`): what its file wrote, its condition and what it consumes. The workflow is
  * acyclic (`validate` refuses a cycle on `flowGraph` first).
  * @param steps The workflow's steps, each as its file wrote it.
  */
 export const flowOrdered = <S extends StepSpec>(steps: readonly S[]) => {
   const upstream = closure(flowGraph(steps));
-  const reachedBy = (waits: readonly string[], name: string) =>
-    waits.some((f) => f !== name && (Object.hasOwn(upstream, f) ? (upstream[f] ?? []) : []).includes(name));
   return steps.map((s) => {
     const condition = conditionOf(s, steps)?.name ?? null;
     const producers = producersOf(s, steps);
@@ -143,7 +147,10 @@ export const flowOrdered = <S extends StepSpec>(steps: readonly S[]) => {
         ...derivedAfter({
           written: s.after,
           condition,
-          producers: producers.filter((name) => !held.includes(name) && !reachedBy(waits, name)),
+          producers: unreachedProducers({
+            producers,
+            beyond: waits.map((f) => (Object.hasOwn(upstream, f) ? (upstream[f] ?? []) : [])),
+          }).filter((name) => !held.includes(name)),
         }),
       ],
     };

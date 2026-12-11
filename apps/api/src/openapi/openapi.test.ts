@@ -40,8 +40,8 @@ plantRun(
     workflowDir: path.join(root, 'no-such-workflow'),
     createdAt: '2026-11-02T06:00:00.000Z',
     stepsFiles: keepSteps(root, [
-      { name: 'design', after: [], body: 'Design it.', harness: 'claude' },
-      { name: 'implement', after: ['design'], input: ['design'], body: 'Implement it.', harness: 'claude' },
+      { name: 'design', after: [], produces: 'spec', body: 'Design it.', harness: 'claude' },
+      { name: 'implement', after: ['design'], consumes: ['spec'], body: 'Implement it.', harness: 'claude' },
     ]),
     steps: { design: { taskId: 't-design' } },
   }),
@@ -78,8 +78,8 @@ test('the OpenAPI document is 3.1.0, defines `Run`, and imports back into a Sche
   assert.ok(!('unjudged' in object), 'the run is judged');
   assert.deepEqual(Schema.decodeUnknownSync(back)(object), object, "the imported Schema decodes the package's object of the run");
   assert.ok(
-    object.status.graph.edges.some((e) => e.kind === 'input'),
-    'the object carries the `input` edge the record declares',
+    object.status.graph.edges.some((e) => e.kind === 'consumes'),
+    'the object carries the `consumes` edge the record declares',
   );
   assert.equal(Schema.decodeUnknownResult(back)({ ...object, kind: 'Step' })._tag, 'Failure', 'the imported Schema keeps the kind closed');
 });

@@ -358,7 +358,7 @@ function ResultSchema({
         <Field
           className="@md/page:col-span-2"
           label="Its fields"
-          hint="What the closeout of each node that names it declares, for a node that reads it with input:. Empty, it declares none."
+          hint="What the closeout of each node that names it declares, for a node that produces a handoff of it. Empty, it declares none."
           value={form.schemaText}
           onChange={(schemaText) => setForm((f) => ({ ...f, schemaText }))}
           readOnly={readOnly}

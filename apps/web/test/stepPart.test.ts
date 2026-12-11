@@ -50,6 +50,7 @@ const design = () =>
     spec: {
       ...step().spec!,
       after: [],
+      produces: 'spec',
       fields: [
         { name: 'verdict', shape: null },
         { name: 'pr', shape: 'link' },
@@ -74,7 +75,7 @@ const implement = () =>
   step({
     name: 'implement',
     ...coded('working'),
-    spec: { ...step().spec!, after: ['design'], input: ['design'], agent: 'implementer' },
+    spec: { ...step().spec!, after: ['design'], consumes: ['spec'], agent: 'implementer' },
     gate: null,
     denied: null,
     closeout: null,

@@ -205,7 +205,8 @@ const spec = (fields: Partial<WorkflowStepSpec> = {}) =>
     tracing: null,
     after: [],
     resume: null,
-    input: [],
+    consumes: [],
+    produces: null,
     place: 'git',
     writable: [],
     reads: [],
@@ -696,8 +697,8 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
       const [plan, build] = (await listedSteps('schemed')) as [ListedStep, ListedStep];
       const res = await put('schemed', {
         steps: [
-          { ...plan, spec: { ...plan.spec, output: 'plan.schema.json' } },
-          { ...build, spec: { ...build.spec, input: ['plan'] } },
+          { ...plan, spec: { ...plan.spec, output: 'plan.schema.json', produces: 'plan' } },
+          { ...build, spec: { ...build.spec, after: [], consumes: ['plan'] } },
         ],
         schemas: [{ file: 'plan.schema.json', text: risks }],
       });
@@ -706,7 +707,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
       assert.ok(saved.workflow.schemas.includes('plan.schema.json'));
       assert.equal(fs.readFileSync(path.join(dir, 'plan.schema.json'), 'utf8'), `${risks}\n`, 'written ending in a line break');
       assert.deepEqual(
-        saved.workflow.steps.map((s) => [s.name, s.spec.output, s.spec.input]),
+        saved.workflow.steps.map((s) => [s.name, s.spec.output, s.spec.consumes]),
         [
           ['plan', 'plan.schema.json', []],
           ['build', null, ['plan']],

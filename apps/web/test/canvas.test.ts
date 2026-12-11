@@ -441,9 +441,9 @@ test("a double click's second click opens the step its first click showed, where
 
 test('packetsOf and edgesOf: an edge whose taker is handed its giver carries the packet, labelled by the giver; an after edge with none carries none', () => {
   const packets = packetsOf([
-    { name: 'design', input: [], fields: 3, files: 2 },
-    { name: 'implement', input: ['design', 'gone'], fields: 0, files: 0 },
-    { name: 'review', input: [], fields: 0, files: 0 },
+    { name: 'design', consumes: [], produces: 'spec', fields: 3, files: 2 },
+    { name: 'implement', consumes: ['spec', 'gone'], produces: null, fields: 0, files: 0 },
+    { name: 'review', consumes: [], produces: null, fields: 0, files: 0 },
   ]);
   assert.deepEqual(
     packets,

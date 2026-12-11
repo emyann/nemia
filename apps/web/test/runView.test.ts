@@ -32,7 +32,8 @@ const frozen = (name: string, after: string[]) =>
   ({
     name,
     after,
-    input: after,
+    consumes: after,
+    produces: null,
     loop: null,
     rounds: null,
     harness: 'claude',
@@ -126,7 +127,7 @@ const object = () =>
         roots: ['implement'],
         edges: [
           { from: 'implement', to: 'review', kind: 'after' },
-          { from: 'implement', to: 'review', kind: 'input' },
+          { from: 'implement', to: 'review', kind: 'consumes', thing: 'change' },
         ],
         nodes: [
           { name: 'implement', kind: 'step' },

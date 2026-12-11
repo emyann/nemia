@@ -23,7 +23,7 @@ A node is one Markdown file. Its frontmatter configures it, and its body is its 
 ```md
 ---
 kind: step
-after: implement
+consumes: implement
 agent: reviewer
 loop: implement
 rounds: 3
@@ -36,7 +36,9 @@ Review the changes on this branch. Be specific about correctness, not style.
 Every file starts with `kind`, which says what the file is: `step` (a session with an agent), `condition` (picks a route), `workflow` (starts a run of another workflow), `card` (acts on cards), `command` (runs a shell line) or `wait` (waits on conditions). A file with no `kind` is refused. Each kind takes its own keys, and any other key is refused by name, before anything is spent (`packages/agent-orchestrator/src/workflow/step-file.ts`). The main keys of a `step`, the kind that runs a session:
 
 - `kind` is the first line of every file, as above.
-- `after` lists the steps that must finish first. Steps run in that order.
+- `produces` names the handoff the step makes: what its `output` schema describes. One step produces each handoff.
+- `consumes` lists the handoffs the step reads. It starts once their producers have finished, so the order of a workflow follows from what its steps hand on.
+- `after` lists steps that must finish first where nothing is handed on. A step that already waits on one through a handoff is refused if it names it too.
 - `agent` names who does the work: an agent defined once, in the `agents` folder next to the workflows (see [Agents](/agents/)).
 - `check` is a command that measures the work.
 - `gate` makes a person approve before anything after the step starts.
@@ -52,7 +54,7 @@ multi-line check as a literal block: `|-`, with the command indented on the line
 ```md
 ---
 kind: step
-after: implement
+consumes: implement
 check: |-
   npm run typecheck &&
   npm test -- --grep "review: findings"
@@ -60,7 +62,7 @@ gate: true
 ---
 ```
 
-A key that takes a list, such as `after`, accepts both `plan, design` and `[plan, design]`.
+A key that takes a list, such as `consumes`, accepts both `plan, design` and `[plan, design]`.
 
 ### The kinds and their keys
 
@@ -78,13 +80,12 @@ A condition's `route` says how it answers, and its `routes` says where each answ
 ```md
 ---
 kind: condition
-after: plan
 routes: { web: build-web, docs: [write-docs, notes], skip: end }
-route: { from: plan.surface, table: { web: web, docs: docs, skip: skip } }
+route: { from: scope.surface, table: { web: web, docs: docs, skip: skip } }
 ---
 ```
 
-Each route names the node or nodes it starts, or `end`, which ends the run. A node a route starts waits on the condition without saying so, and a node no route starts runs whatever the answer.
+Each route names the node or nodes it starts, or `end`, which ends the run. The condition reads the field `scope.surface` of the handoff `scope`, so it waits on the step that produces it. A node a route starts waits on the condition without saying so, and a node no route starts runs whatever the answer.
 
 The folder's WORKFLOW.md is not a step. Its frontmatter holds `description:`, one line saying what the workflow is for (required: a workflow without one does not start), and `needs:`, the machine needs it has, and `settings:`, the settings its files read; the markdown below is its body, which the board shows and a routing agent reads. A `README.md` is never read.
 

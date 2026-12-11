@@ -65,7 +65,7 @@ export const markLayout: MarkLayoutOf = (nodes, edges, size) => {
   const h = g.h;
   const names = nodes.map((node) => node.name);
   const { columns, cycle } = columnsOf(names, edges);
-  const drawn = (edges ?? []).filter((edge) => edge.kind !== 'input' && names.includes(edge.from) && names.includes(edge.to));
+  const drawn = (edges ?? []).filter((edge) => edge.kind !== 'consumes' && names.includes(edge.from) && names.includes(edge.to));
   const standing = columns ?? nodes.map((node) => [node.name]);
   const coordinates = standing.flatMap((column, c) => column.map((name, r) => ({ name, column: c, row: r })));
   const placed = nodes.map((node) => {
@@ -141,7 +141,7 @@ export const markLayout: MarkLayoutOf = (nodes, edges, size) => {
  */
 export const drawnEdges = (graph: Frozen<ObjectGraph> | Frozen<RunGraph> | undefined) =>
   Array.isArray((graph as { edges?: unknown } | undefined)?.edges)
-    ? ((graph as Frozen<ObjectGraph>).edges.filter((edge) => edge.kind !== 'input') as GraphEdge[])
+    ? ((graph as Frozen<ObjectGraph>).edges.filter((edge) => edge.kind !== 'consumes') as GraphEdge[])
     : null;
 
 /**

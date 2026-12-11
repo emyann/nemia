@@ -55,7 +55,7 @@ const object = (own: Partial<StepView>, namespace?: string) => {
     roots: ['plan'],
     edges: [
       { from: 'plan', to: 'land', kind: 'after' as const },
-      { from: 'plan', to: 'land', kind: 'input' as const },
+      { from: 'plan', to: 'land', kind: 'consumes' as const, thing: 'plan' },
     ],
     nodes: [
       { name: 'plan', kind: 'step' as const },
@@ -117,7 +117,7 @@ describe("runViewOf: the one view of a run off its object — its factory from i
     assert.equal(runViewOf(object({}, 'default')).factory, null);
     assert.equal(runViewOf(object({})).factory, null);
   });
-  test("each step's agent is the one its spec froze, none for a step given none; the graph keeps no input edge", () => {
+  test("each step's agent is the one its spec froze, none for a step given none; the graph keeps no consumes edge", () => {
     const row = runViewOf(object({}));
     assert.deepEqual(
       row.steps.map((s) => [s.name, agentOf(s)]),

@@ -1,0 +1,69 @@
+import assert from 'node:assert';
+import { describe, test } from 'vitest';
+import { declarationsOf, expressionsIn, settingsWritten, settingValue, SettingError } from './setting.ts';
+
+const DECLARED = {
+  github: { type: 'boolean', description: 'whether it lands on GitHub', default: true },
+  name: { type: 'string', description: 'a word', default: 'hi' },
+  n: { type: 'number', description: 'a count' },
+} as const;
+
+describe('the expression grammar', () => {
+  const rows: ReadonlyArray<{ say: string; text: string; held?: Record<string, string | number | boolean>; out: string }> = [
+    { say: 'a plain expression', text: 'a ${{ settings.name }} b ${{settings.name}}', out: 'a hi b hi' },
+    { say: 'the factory wins over the default', text: '${{ settings.name }}', held: { name: 'yo' }, out: 'yo' },
+    { say: 'a number and a boolean as words', text: '${{ settings.n }} ${{ settings.github }}', held: { n: 3 }, out: '3 true' },
+    { say: 'a case on true', text: "${{ case(settings.github, 'x', 'y') }}", out: 'x' },
+    { say: 'a case on false', text: "${{ case( settings.github ,'x','y' ) }}", held: { github: false }, out: 'y' },
+    { say: 'a block with an else, true', text: 'a\n${{ if settings.github }}\nT\n${{ else }}\nF\n${{ end }}\nb\n', out: 'a\nT\nb\n' },
+    { say: 'a block with an else, false', text: 'a\n${{ if settings.github }}\nT\n${{ else }}\nF\n${{ end }}\nb\n', held: { github: false }, out: 'a\nF\nb\n' },
+    { say: 'a block with no else, false', text: 'a\n${{ if settings.github }}\nT\n${{ end }}\nb\n', held: { github: false }, out: 'a\nb\n' },
+    { say: 'an expression inside the chosen passage', text: '${{ if settings.github }}\nT ${{ settings.name }}\n${{ end }}', out: 'T hi\n' },
+    { say: 'the retired spelling and a shell word left as they are', text: '${{ parameters.x }} ${HOME} $VAR ${{ workspace }}', out: '${{ parameters.x }} ${HOME} $VAR ${{ workspace }}' },
+  ];
+  for (const row of rows)
+    test(row.say, () => {
+      assert.equal(settingsWritten(row.text, DECLARED, row.held, 'a page'), row.out);
+    });
+
+  for (const text of [
+    'x ${{ if settings.github }} y\n${{ end }}\n',
+    '${{ if settings.github }}\n${{ if settings.github }}\n${{ end }}\n${{ end }}\n',
+    '${{ if settings.github }}\nnever closed\n',
+    '${{ end }}\n',
+    '${{ else }}\n',
+  ])
+    test(`a block that is not whole lines, nested or unclosed is refused: ${JSON.stringify(text)}`, () => {
+      assert.throws(() => expressionsIn(text), SettingError);
+    });
+
+  test('an undeclared, a mistyped, an unset and a non-boolean read are each refused', () => {
+    assert.throws(() => settingsWritten('${{ settings.nope }}', DECLARED, undefined, 'a page'), SettingError);
+    assert.throws(() => settingsWritten('${{ settings.name }}', DECLARED, { name: 3 }, 'a page'), SettingError);
+    assert.throws(() => settingsWritten('${{ settings.n }}', DECLARED, undefined, 'a page'), SettingError);
+    assert.throws(() => settingsWritten("${{ case(settings.name, 'a', 'b') }}", DECLARED, undefined, 'a page'), SettingError);
+    assert.throws(() => settingsWritten('${{ settings.toString }}', DECLARED, undefined, 'a page'), SettingError);
+  });
+
+  test('expressionsIn finds the names a text reads, blocks and inline', () => {
+    const found = expressionsIn("${{ settings.a }}\n${{ if settings.b }}\nx\n${{ end }}\n${{ case(settings.c, '1', '2') }}");
+    assert.deepEqual(found.map((f) => f.name), ['a', 'b', 'c']);
+  });
+});
+
+describe('settingValue', () => {
+  test('reads the factory, then the default', () => {
+    assert.deepEqual(settingValue(DECLARED.name, 'x'), { kind: 'value', value: 'x' });
+    assert.deepEqual(settingValue(DECLARED.name, undefined), { kind: 'value', value: 'hi' });
+  });
+});
+
+describe('declarationsOf', () => {
+  test('reads declarations and says what mends a bad one', () => {
+    assert.ok('declared' in declarationsOf({ a: { type: 'string', description: 'x', default: 'y' } }, 'WORKFLOW.md'));
+    assert.ok('error' in declarationsOf({ a: { type: 'text', description: 'x' } }, 'WORKFLOW.md'));
+    assert.ok('error' in declarationsOf({ a: { type: 'string' } }, 'WORKFLOW.md'));
+    assert.ok('error' in declarationsOf({ a: { type: 'string', description: 'x', default: 3 } }, 'WORKFLOW.md'));
+    assert.ok('error' in declarationsOf([], 'WORKFLOW.md'));
+  });
+});

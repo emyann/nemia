@@ -76,6 +76,8 @@ export function cycleRefusal(steps: readonly Waits[]) {
  * on the harness that made it, never another, and in the one window of its session's whole chain (`sessionContext`). The steps wait on
  * each other when some are left once every step that waits on nothing left is taken away.
  * @param written The workflow's steps, as their files wrote them: a node a route starts waits on its condition without saying so.
+ * @param page What the workflow's page takes and hands back; none where it says none.
+ * @param started What the workflow a node starts takes, by its name, where its folder is found beside this one; none where not given.
  */
 export function validate(written: readonly StepSpec[], page: PageHanding = { takes: [], handsBack: [] }, started?: StartedTakes) {
   refuseStarts(written);

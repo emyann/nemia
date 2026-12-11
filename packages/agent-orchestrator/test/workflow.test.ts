@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fansOut, parseWorkflow, WorkflowError } from '../src/workflow.ts';
 import { workflowBody, workflowDescription, workflowFolder, workflowPageRefused } from '../src/folder/folder.store.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
-import { stepNameRefusal, workflowPageComposed, workflowPageParts, workflowPageRefusal } from '../src/folder/folder.ts';
+import { pageHanding, stepNameRefusal, workflowPageComposed, workflowPageParts, workflowPageRefusal } from '../src/folder/folder.ts';
 import { stepSetRefusal } from '../src/workflow/index.ts';
 import { CLOSEOUT_FIELDS, outputFields, NODE_KEY_MEANINGS, NODE_KEYS, type NodeKey } from '../src/workflow.ts';
 import { agentsDir, parseFolder, renderStep, writtenAfter, type StepDraft } from '../src/workflow.ts';
@@ -188,6 +188,21 @@ test('the parts of a page, read and written: a part given is written, a part lef
     'a folder with no page yet: the given parts',
   );
   assert.equal(workflowPageRefusal({ found: true, description: 'a\nb' })?.reason, 'description-lines');
+});
+
+test('what a run takes and hands back, read from the page and written back item for item, a page read and given back unchanged', () => {
+  const onDisk = '---\ndescription: Plan.\ntakes:\n  intent:\n    description: What to build.\n    optional: true\n  card: {}\nhandsBack: [change]\n---\n# dev\n';
+  const read = pageHanding(onDisk);
+  assert.deepEqual(read.takes, [
+    { name: 'intent', description: 'What to build.', optional: true },
+    { name: 'card', description: '', optional: false },
+  ]);
+  assert.deepEqual(read.handsBack, ['change']);
+  assert.equal(workflowPageComposed(onDisk, read), undefined, 'the parts read and given back: nothing to write');
+  const written = workflowPageComposed(onDisk, { takes: [{ name: 'other', description: '', optional: false }], handsBack: [] }) ?? '';
+  assert.deepEqual(pageHanding(written), { takes: [{ name: 'other', description: '', optional: false }], handsBack: [] });
+  assert.throws(() => pageHanding('---\ndescription: x\ntakes: [intent]\n---\n'), /takes/);
+  assert.throws(() => pageHanding('---\ndescription: x\nhandsBack: {a: b}\n---\n'), /handsBack/);
 });
 
 test("a README or a WORKFLOW.md is never a step's name", () => {

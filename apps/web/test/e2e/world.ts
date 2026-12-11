@@ -267,6 +267,29 @@ export function storeRunAt(root: string, id: string, text: string) {
 }
 
 /**
+ * `text` planted as the run `id`'s marker in the store at `root`, as `storeRunAt` plants a record: what the seed writes before the api
+ * serves it.
+ * @param root The store's root folder.
+ * @param id The run's id.
+ * @param marker Which marker.
+ * @param text What it holds.
+ */
+export function storeMarkerAt(root: string, id: string, marker: StoredMarker, text: string) {
+  inApi('t.plantMarker(input.root, input.id, input.marker, input.text);', { root, id, marker, text });
+}
+
+/**
+ * The ask `name` of the run `id` planted in the store at `root` as `text`: what the seed writes before the api serves it.
+ * @param root The store's root folder.
+ * @param id The run's id.
+ * @param name The ask's name (`approve-plan-1`).
+ * @param text What it holds.
+ */
+export function storeAskAt(root: string, id: string, name: string, text: string) {
+  inApi('t.plantAsk(input.root, input.id, input.name, input.text);', { root, id, name, text });
+}
+
+/**
  * The record of the run `id` taken out of the seeded store, there or not: a run removed as `nemia delete runs` leaves its key.
  * @param id The run's id.
  */

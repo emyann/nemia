@@ -164,15 +164,15 @@ test("DELETE ?whole=true deletes the run's branch merged into its base with dele
 });
 
 test('DELETE ?whole=true of a run with no record forgets what was left under its id, and answers 404 naming what it removed', async () => {
-  const left = path.join(root, 'runs', 'ghost-abcd.asks');
-  write(path.join(left, 'implement.json'), '{}');
+  const left = path.join(root, 'runs', 'ghost-abcd');
+  write(path.join(left, 'artifacts', 'note.txt'), 'left');
   const gone = await app().request('/api/namespaces/default/runs/ghost-abcd?whole=true', {
     method: 'DELETE',
     headers: JSON_TYPE,
     body: '{}',
   });
   assert.equal(gone.status, 404, await gone.clone().text());
-  assert.match(((await gone.json()) as { error: string }).error, /runs\/ghost-abcd\/asks\/implement\.json/);
+  assert.match(((await gone.json()) as { error: string }).error, /removed runs\/ghost-abcd/);
   assert.equal(fs.existsSync(left), false, 'what was left under its id is gone');
   const alone = await app().request('/api/namespaces/default/runs/ghost-abcd', { method: 'DELETE', headers: JSON_TYPE, body: '{}' });
   assert.equal(alone.status, 404, 'a try alone of no record is still no such run');

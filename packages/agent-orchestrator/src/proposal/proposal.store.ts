@@ -16,25 +16,14 @@
  * (`applying`) writes this process as `applyingBy`, and a move out of it drops it. The walks of `test/proposal-walks.ts` hold both
  * doors to one table.
  *
- * A store's proposal records from before the tables (`/registry/proposals/<factory>/<name>` of Kine's table) are moved into them at each
- * open of the keyspace through this door until Kine holds none (`proposalsMoved`), each in a transaction of its own at the revisions it
- * held, so a restart finishes the move and moves nothing twice; nothing reads Kine's proposal rows after they moved.
- *
- * A store's proposal files from before the keyspace (`<store>/factories/<factory>/proposals/<name>.json`) are imported the first time a
- * process opens the store's keyspace through this door, then moved aside to `<store>/imported/proposals/<factory>/<name>.json`, never
- * deleted; a file whose key the keyspace holds already is moved aside too, a file that does not read stays where it is, said in the log,
- * and a file over the ceiling stops the import before anything moves.
- *
- * A record of before titles (its `spec.why`, no `spec.title`) is rewritten the same first time (`proposalsRewritten`, `rewrite.ts`), one
- * transaction a factory, each record at the revision it was read at; a record that already has a title is not written, so a second open
- * writes nothing. A `decline` is refused (`Invalid`) where its status names no `declinedBy`.
+ * A `decline` is refused (`Invalid`) where its status names no `declinedBy`. A store kept before the tables is opened once by the release
+ * that moved its proposals into them, which the keyspace's open asks for (`schema.store.ts`).
  *
  * Every function here takes the store's root as a required `home: string`, as `src/factory/servers/` does.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import path from 'node:path';
-import { Context, Effect, Option, Result, Schema, Semaphore } from 'effect';
+import { Context, Effect, Option, Result, Schema } from 'effect';
 import {
   countedAgainst,
   objectLines,
@@ -47,21 +36,10 @@ import {
 import { PROPOSAL_INITIAL, proposalMove, type ProposalEvent } from './machine.ts';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { factoryNameRefusal } from '../factory/factory.ts';
-import { firstPiece } from '../piece/piece.ts';
 import { bytesKept, bytesRead } from '../start/files.store.ts';
-import { proposalRewritten } from './rewrite.ts';
 import { firstRefusal } from '../record/record.store.ts';
 import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
-import {
-  keyspaceAt,
-  keyspaceFile,
-  KeyRefused,
-  RECORD_CEILING,
-  type KeyRecord,
-  type KeyTxn,
-  type KeyWriteOf,
-  type Keyspace,
-} from '../keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, KeyRefused, RECORD_CEILING, type KeyTxn, type Keyspace } from '../keyspace/keyspace.store.ts';
 
 /** The process that applies a proposal: its pid, and when it started where the machine says, as `thisProcess` names it. */
 export type ProposalHolder = { readonly pid: number; readonly procStart?: number };
@@ -175,12 +153,6 @@ const keyOf = (factory: string, name: string) => `${factoryPrefix(factory)}${nam
 /** A proposal written: as objects' `Proposal` decodes it. */
 const proposalChecked = checked(Proposal, (proposal: Proposal) => `the proposal ${proposal.metadata.name}`);
 
-/** What a record holds of `proposal`: its JSON, but its `resourceVersion`, which the record's revision says. */
-function valueOf(proposal: Proposal) {
-  const { resourceVersion: _revision, ...metadata } = proposal.metadata;
-  return JSON.stringify({ ...proposal, metadata });
-}
-
 /** Why `raw` is no proposal, naming `where` it was read and the fix, or the proposal it decodes to. */
 function decoded(raw: unknown, where: string, fix: string) {
   const read = Schema.decodeUnknownResult(Proposal)(raw);
@@ -194,17 +166,6 @@ function parsed(text: string, where: string, fix: string) {
   const json = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text);
   if (Option.isNone(json)) throw new Invalid({ message: `${where} is not JSON: ${fix}.` });
   return json.value;
-}
-
-/** The proposal a record holds, its `resourceVersion` the record's revision; `Invalid`, naming the key, where it does not read. */
-function proposalOf(record: KeyRecord) {
-  const fix = 'the machinery writes it alone: say so to whoever keeps this nemia';
-  const raw = parsed(record.value, `the record ${record.key}`, fix);
-  const withRevision =
-    typeof raw === 'object' && raw !== null && 'metadata' in raw && typeof raw.metadata === 'object' && raw.metadata !== null
-      ? { ...raw, metadata: { ...raw.metadata, resourceVersion: String(record.revision) } }
-      : raw;
-  return decoded(withRevision, `the record ${record.key}`, fix);
 }
 
 /**
@@ -387,16 +348,8 @@ function rowsListed(rows: readonly ProposalRow[], objects: readonly (ObjectRow &
  * @param proposal The proposal.
  * @param verb Whether the row is made or changed.
  * @param expected The revision the row is changed from, none for a create.
- * @param placed The revisions a row moved from Kine's table keeps, none for a write: the row and its Files are then inserted as they stood.
  */
-const proposalPut = (
-  tx: KeyTxn,
-  home: string,
-  proposal: Proposal,
-  verb: 'create' | 'update',
-  expected: number | null,
-  placed?: { readonly revision: number; readonly createRevision: number },
-) =>
+const proposalPut = (tx: KeyTxn, home: string, proposal: Proposal, verb: 'create' | 'update', expected: number | null) =>
   Effect.gen(function* () {
     const factory = proposal.metadata.namespace ?? '';
     const name = proposal.metadata.name;
@@ -414,7 +367,7 @@ const proposalPut = (
             ? []
             : yield* tx.rows.all<{ digest: string }>('SELECT digest FROM files WHERE namespace = ? AND name = ?', [factory, id]);
         if (id !== undefined && same[0]?.digest === digest) return id;
-        return (yield* bytesKept(tx, home, factory, file, 'application/json', new TextEncoder().encode(json), now, placed?.revision)).id;
+        return (yield* bytesKept(tx, home, factory, file, 'application/json', new TextEncoder().encode(json), now)).id;
       });
     const objectsFile = yield* kept(proposal.spec.objects, `${name}-objects.json`, held[0]?.objects_file);
     const before = proposal.status.before;
@@ -430,22 +383,14 @@ const proposalPut = (
       result_file: resultFile,
       doc,
     };
-    const row =
-      placed === undefined
-        ? yield* tx.put('proposals', {
-            verb,
-            namespace: factory,
-            name,
-            expected,
-            columns,
-            files: resultFile === null ? [objectsFile] : [objectsFile, resultFile],
-          })
-        : { revision: placed.revision };
-    if (placed !== undefined)
-      yield* tx.rows.run(
-        `INSERT INTO proposals (namespace, name, revision, created_revision, ${Object.keys(columns).join(', ')}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [factory, name, placed.revision, placed.createRevision, ...Object.values(columns)],
-      );
+    const row = yield* tx.put('proposals', {
+      verb,
+      namespace: factory,
+      name,
+      expected,
+      columns,
+      files: resultFile === null ? [objectsFile] : [objectsFile, resultFile],
+    });
     yield* objectsRewritten(tx, proposal, factory);
     return row;
   });
@@ -631,238 +576,18 @@ export function proposalDoorOver(records: ProposalRecordsShape) {
   } satisfies ProposalDoorShape;
 }
 
-/** Whether the keyspace holds the proposal `name` of `factory`, in Kine's table or as a row of `proposals`. */
-const proposalHeld = (keyspace: Keyspace, factory: string, name: string) =>
-  Effect.gen(function* () {
-    if ((yield* keyspace.get(keyOf(factory, name))) !== undefined) return true;
-    const rows = yield* keyspace.rows.all<{ readonly one: number }>('SELECT 1 AS one FROM proposals WHERE namespace = ? AND name = ?', [
-      factory,
-      name,
-    ]);
-    return rows.length > 0;
-  });
-
-/** The folder of the factory `factory`'s proposal files, under the store `home`: what the keyspace imports. */
-const proposalsDir = (home: string, factory: string) => path.join(home, 'factories', factory, 'proposals');
-
-/** The names of the entries of `dir`, none where it is not there. */
-const entriesOf = (dir: string) => {
-  try {
-    return fs.readdirSync(dir);
-  } catch {
-    return [];
-  }
-};
-
-/** Each proposal file of the store `home`, by its factory and its name: every one the import reads. */
-const proposalFilesOf = (home: string) =>
-  entriesOf(path.join(home, 'factories'))
-    .filter((f) => factoryNameRefusal(f) === undefined)
-    .sort()
-    .flatMap((factory) =>
-      entriesOf(proposalsDir(home, factory))
-        .filter((n) => n.endsWith('.json'))
-        .map((n) => n.slice(0, -'.json'.length))
-        .filter((name) => proposalNameRefusal(name) === undefined)
-        .sort()
-        .map((name) => ({ factory, name, file: path.join(proposalsDir(home, factory), `${name}.json`) })),
-    );
-
 /**
- * The proposal a file of before the keyspace holds, or undefined where none is. Refused (`Invalid`), naming the file, where it does not
- * read.
- * @param file The proposal's file.
- */
-function readProposal(file: string) {
-  let text: string;
-  try {
-    text = fs.readFileSync(file, 'utf8');
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-    throw err;
-  }
-  const fix = 'the machinery writes it alone: move it aside, and propose again';
-  const raw = parsed(text, file, fix);
-  return decoded(proposalRewritten(raw) ?? raw, file, fix);
-}
-
-/** Where the import moves the file of the proposal `name` of `factory`, under the store `home`. */
-const importedFile = (home: string, factory: string, name: string) => path.join(home, 'imported', 'proposals', factory, `${name}.json`);
-
-/**
- * The store `home`'s proposal files imported into `keyspace`: each factory's whose key it does not hold made in one transaction, then
- * every file read moved aside under `imported/proposals/`; one that does not read stays, said in the log. Refused `Invalid` before
- * anything moves where a file is over the keyspace's ceiling. Safe to run again: what was moved is not read again, and a key held is
- * not written.
- * @param home The store's root folder.
- * @param keyspace The store's keyspace.
- */
-export const proposalsImported = Effect.fnUntraced(function* (home: string, keyspace: Keyspace) {
-  const files = proposalFilesOf(home);
-  if (files.length === 0) return 0;
-  const over = files.find((f) => (fs.statSync(f.file, { throwIfNoEntry: false })?.size ?? 0) > RECORD_CEILING);
-  if (over !== undefined)
-    return yield* Effect.fail(
-      new Invalid({
-        message: `${over.file} is larger than a record of the keyspace holds (${RECORD_CEILING} bytes): nothing was imported or moved; move it aside and run again.`,
-      }),
-    );
-  let made = 0;
-  for (const factory of new Set(files.map((f) => f.factory))) {
-    const read: { name: string; file: string; proposal: Proposal }[] = [];
-    for (const f of files.filter((one) => one.factory === factory)) {
-      const proposal = yield* Effect.result(fromThrow(() => readProposal(f.file)));
-      if (proposal._tag === 'Failure') yield* Effect.logWarning(`${f.file} was not imported: ${proposal.failure.message}`);
-      else if (proposal.success !== undefined) read.push({ name: f.name, file: f.file, proposal: proposal.success });
-    }
-    const absent: typeof read = [];
-    for (const one of read) if (!(yield* proposalHeld(keyspace, factory, one.name))) absent.push(one);
-    yield* keyspace
-      .txn(absent.map((one) => [keyOf(factory, one.name), { verb: 'create', expected: null, value: valueOf(one.proposal) }] as const))
-      .pipe(Effect.mapError((err) => new Conflict({ message: `${err.key} was written while it was imported: run again.` })));
-    made += absent.length;
-    yield* fromThrow(() => {
-      for (const one of read) {
-        const to = importedFile(home, factory, one.name);
-        fs.mkdirSync(path.dirname(to), { recursive: true });
-        fs.renameSync(one.file, to);
-      }
-    });
-  }
-  return made;
-});
-
-/**
- * Every record of the keyspace of before titles rewritten (`proposalRewritten`): one transaction a factory, each record updated at the
- * revision it was read at, so a record written in the meantime is a `Conflict` and nothing of that factory is written. A record with a
- * title, or one that is no proposal's, is left alone. Safe to run again.
- * @param keyspace The store's keyspace.
- */
-export const proposalsRewritten = Effect.fnUntraced(function* (keyspace: Keyspace) {
-  const { records } = yield* keyspace.list(PREFIX);
-  const writes = new Map<string, (readonly [string, KeyWriteOf])[]>();
-  for (const record of records) {
-    const raw = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(record.value);
-    const next = Option.isSome(raw) ? proposalRewritten(raw.value) : undefined;
-    if (next === undefined) continue;
-    const factory = firstPiece(record.key.slice(PREFIX.length), '/');
-    const held = writes.get(factory) ?? [];
-    held.push([record.key, { verb: 'update', expected: record.revision, value: JSON.stringify(next) }]);
-    writes.set(factory, held);
-  }
-  let rewritten = 0;
-  for (const [, batch] of writes) {
-    yield* keyspace
-      .txn(batch)
-      .pipe(
-        Effect.mapError(
-          (err) => new Conflict({ message: `${err.key} was written while the proposals were rewritten: open the store again.` }),
-        ),
-      );
-    rewritten += batch.length;
-  }
-  return rewritten;
-});
-
-/** The end of the keys of every proposal in Kine's table: the first string after every one that begins with `PREFIX`. */
-const PREFIX_END = '/registry/proposals0';
-
-/**
- * Kine's records of proposals moved into the tables: each live record, in a transaction of its own, written as a row of `proposals` at the
- * revisions it held, with the rows of its objects and the Files its objects and result are kept in, and its rows of Kine's table deleted;
- * then, where every record read, the rows of Kine's table left under the prefix (tombstones and versions superseded). A record that does
- * not read stays, said in the log. Level-triggered: it reads what Kine holds each time it runs, so a restart halfway finishes it and a
- * second run moves nothing.
- * @param home The store's root, where the Files' bytes are kept.
- * @param keyspace The store's keyspace.
- */
-export const proposalsMoved = Effect.fnUntraced(function* (home: string, keyspace: Keyspace) {
-  const left = yield* keyspace.rows.all<{ readonly one: number }>('SELECT 1 AS one FROM kine WHERE name >= ? AND name < ? LIMIT 1', [
-    PREFIX,
-    PREFIX_END,
-  ]);
-  if (left.length === 0) return 0;
-  const { records } = yield* keyspace.list(PREFIX);
-  let moved = 0;
-  let kept = 0;
-  for (const record of records) {
-    const read = yield* Effect.result(fromThrow(() => proposalOf(record)));
-    if (read._tag === 'Failure') {
-      yield* Effect.logWarning(`${record.key} was not moved into the proposals table: ${read.failure.message}`);
-      kept += 1;
-      continue;
-    }
-    const proposal = read.success;
-    const factory = record.key.slice(PREFIX.length).split('/')[0] ?? '';
-    yield* keyspace
-      .within((tx) =>
-        Effect.gen(function* () {
-          const held = yield* tx.rows.all<{ readonly one: number }>('SELECT 1 AS one FROM proposals WHERE namespace = ? AND name = ?', [
-            factory,
-            proposal.metadata.name,
-          ]);
-          if (held.length === 0)
-            yield* proposalPut(tx, home, { ...proposal, metadata: { ...proposal.metadata, namespace: factory } }, 'create', null, {
-              revision: record.revision,
-              createRevision: record.createRevision,
-            });
-          yield* tx.rows.run('DELETE FROM kine WHERE name = ?', [record.key]);
-        }),
-      )
-      .pipe(
-        Effect.mapError((err) =>
-          err instanceof KeyRefused ? new Conflict({ message: `${err.key} was written while it was moved: run again.` }) : err,
-        ),
-      );
-    moved += 1;
-  }
-  if (kept === 0)
-    yield* keyspace
-      .within((tx) => tx.rows.run('DELETE FROM kine WHERE name >= ? AND name < ?', [PREFIX, PREFIX_END]))
-      .pipe(Effect.mapError((err) => new Conflict({ message: `${err.key} was written while it was moved: run again.` })));
-  return moved;
-});
-
-/** The stores whose proposal files this process has imported, by root. */
-const IMPORTED = new Set<string>();
-
-/** One import at a time, so two fibers opening one store import it once. */
-const IMPORTING = Semaphore.makeUnsafe(1);
-
-/**
- * The keyspace of the store `home`, its proposal files imported and its proposal records moved into the tables the first time this
- * process opens it (`proposalsImported`, `proposalsMoved`); a failed import or move is not kept, so the next open runs again.
+ * The keyspace of the store `home`: its file, opened and migrated.
  * @param home The store's root folder.
  */
-export const proposalKeyspace = (home: string) =>
-  Effect.flatMap(keyspaceAt(keyspaceFile(home)), (keyspace) =>
-    IMPORTED.has(home)
-      ? Effect.succeed(keyspace)
-      : IMPORTING.withPermits(1)(
-          Effect.suspend(() =>
-            IMPORTED.has(home)
-              ? Effect.succeed(keyspace)
-              : Effect.flatMap(proposalsImported(home, keyspace), () =>
-                  Effect.flatMap(proposalsRewritten(keyspace), () =>
-                    Effect.map(proposalsMoved(home, keyspace), () => {
-                      IMPORTED.add(home);
-                      return keyspace;
-                    }),
-                  ),
-                ),
-          ),
-        ),
-  );
+export const proposalKeyspace = (home: string) => keyspaceAt(keyspaceFile(home));
 
 /**
- * The keyspace of the store `home` a read reads: undefined where the store has no keyspace file and no proposal file to import, so a
- * read makes no file; else `proposalKeyspace`'s.
+ * The keyspace of the store `home` a read reads: undefined where the store has no keyspace file, so a read makes no file.
  * @param home The store's root folder.
  */
 const proposalKeyspaceHeld = (home: string) =>
-  Effect.suspend(() =>
-    !fs.existsSync(keyspaceFile(home)) && proposalFilesOf(home).length === 0 ? Effect.succeed(undefined) : proposalKeyspace(home),
-  );
+  Effect.suspend(() => (fs.existsSync(keyspaceFile(home)) ? proposalKeyspace(home) : Effect.succeed(undefined)));
 
 /** The Proposal door, as the service a program yields: rooted, refused `Invalid` where the program was given no store root. */
 export const ProposalDoor = Context.Reference<ProposalDoorShape>('agent-orchestrator/ProposalDoor', {

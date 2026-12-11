@@ -315,7 +315,6 @@ const keptIn = (open: Effect.Effect<Keyspace, Refusal>, home: string, namespace:
  * @param mediaType The File's media type.
  * @param bytes The File's content.
  * @param now When it is kept, as an ISO 8601 time.
- * @param at The revision a File moved from Kine's table keeps, none for a new File: its row is then inserted as it stood, moving no head.
  */
 export const bytesKept = Effect.fnUntraced(function* (
   tx: KeyTxn,
@@ -325,7 +324,6 @@ export const bytesKept = Effect.fnUntraced(function* (
   mediaType: string,
   bytes: Uint8Array,
   now: string,
-  at?: number,
 ) {
   const id = `${FILE_ID_PREFIX}${crypto.randomBytes(16).toString('hex')}`;
   const file = {
@@ -342,15 +340,7 @@ export const bytesKept = Effect.fnUntraced(function* (
     fs.writeFileSync(path.join(dir, `${id}.part`), bytes);
     fs.renameSync(path.join(dir, `${id}.part`), path.join(dir, id));
   });
-  if (at === undefined)
-    yield* tx.put('files', { verb: 'create', namespace, name: id, expected: null, columns: columnsOf(file), files: [] });
-  else {
-    const columns = columnsOf(file);
-    yield* tx.rows.run(
-      `INSERT INTO files (namespace, name, revision, created_revision, digest, size, created_at, doc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [namespace, id, at, at, columns.digest, columns.size, columns.created_at, columns.doc],
-    );
-  }
+  yield* tx.put('files', { verb: 'create', namespace, name: id, expected: null, columns: columnsOf(file), files: [] });
   return file;
 });
 

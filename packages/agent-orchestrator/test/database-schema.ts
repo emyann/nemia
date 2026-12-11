@@ -8,7 +8,7 @@ import path from 'node:path';
 import { SqliteClient, SqliteMigrator } from '@effect/sql-sqlite-node';
 import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
-import { KEYSPACE_MIGRATIONS } from '../src/keyspace/keyspace.store.ts';
+import { KEYSPACE_MIGRATIONS } from '../src/keyspace/schema.store.ts';
 
 /** The migrations as the keyspace holds them: each an Effect over the SQL client. */
 type Migrations = Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
@@ -73,10 +73,9 @@ export const TABLE_ABOUT: Record<string, string> = {
   task_imports:
     "The imports of the runtime's journal files into the task rows, each with its counts: the latest starts the hold of the copy.",
   files: 'The files the store keeps, one row for each, with their digest, size and document.',
-  kind_moves: 'For each kind of record stored in its own table, the revision at which it moved there.',
-  kine: 'The first table of the store: a row for each version of a record, found by its key.',
-  kine_pointers: 'The records that point at other records, so that a record still in use is never deleted.',
   labels: 'The labels of the rows of the tables that select by label, one row for each label of each row.',
+  run_frozen:
+    'The frozen workflow files each run points at, one row for each run and what it froze, so that what a run uses is never swept.',
   proposal_objects: 'The objects a proposal adds, changes or removes, in order, on each side of it.',
   proposals: 'The proposals, one row for each, with their phase, title and the files they use.',
   run_asks: 'The asks of each run, waiting and spent, one row for each, with the step they are about.',

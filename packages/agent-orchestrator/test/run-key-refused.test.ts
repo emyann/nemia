@@ -32,8 +32,8 @@ test.each(HELPERS)('REFUSED: %s at a key of a run part, in either layout', (_nam
 });
 
 test('a key of no run part is planted, read and dropped', () => {
-  plantRecord(ROOT, '/registry/proposals/acme/kept', '{}');
-  assert.equal(recordText(ROOT, '/registry/proposals/acme/kept'), '{}');
-  dropRecord(ROOT, '/registry/proposals/acme/kept');
-  assert.equal(recordText(ROOT, '/registry/proposals/acme/kept'), undefined);
+  plantRecord(ROOT, '/registry/conversions/kept', '{}');
+  assert.equal(recordText(ROOT, '/registry/conversions/kept'), '{}');
+  dropRecord(ROOT, '/registry/conversions/kept');
+  assert.equal(recordText(ROOT, '/registry/conversions/kept'), undefined);
 });

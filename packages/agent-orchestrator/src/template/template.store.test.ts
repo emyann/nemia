@@ -217,7 +217,7 @@ describe('what export writes from a repository and a factory, read back as it wa
     );
     assert.deepEqual(
       stepKeys(dir, 'dev', 'ship'),
-      { after: 'review', place: 'git', gate: 'true', check: long },
+      { kind: 'step', after: 'review', place: 'git', gate: 'true', check: long },
       'a gated step file is exported with its place, its gate and its check',
     );
     assert.equal(
@@ -226,6 +226,7 @@ describe('what export writes from a repository and a factory, read back as it wa
       'a step with no harness key of its own writes no block',
     );
     assert.deepEqual(stepKeys(dir, 'dev', 'review'), {
+      kind: 'step',
       after: 'implement',
       place: 'git',
       budget: '20',

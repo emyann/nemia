@@ -245,7 +245,7 @@ const routed = (route: StepSpec['route'] = { kind: 'table', from: 'plan.surface'
 ];
 const ROUTED: StepSpec[] = routed();
 /** The same, with build-backend a route to the workflow `build`. */
-const ROUTED_TO_BUILD: StepSpec[] = ROUTED.map((s) => (s.name === 'build-backend' ? { ...s, workflow: 'build' } : s));
+const ROUTED_TO_BUILD: StepSpec[] = ROUTED.map((s) => (s.name === 'build-backend' ? { ...s, kind: 'workflow' as const, workflow: 'build' } : s));
 
 const WALKS: Walk[] = [
   walk('a table condition answered', 'triage', ROUTED, ...works('plan', 'p1', done({ surface: 'web' }))),

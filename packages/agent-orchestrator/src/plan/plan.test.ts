@@ -372,10 +372,10 @@ test('`cardToStart`: a card file starts its body, with its `workflow:` and `afte
     '---\nIn short: parse it\n---\nParse it.\n',
     '---\nThis is a brief, with: a colon\n---\nParse it.\n',
     '---\nA brief in prose, opening on a rule\n\nwith a second paragraph.\n---\nParse it.\n',
-    '---\nkind: step\n- a list, not keys\n---\nParse it.\n',
-    '---\nkind: step\nA brief that opens with a rule, and never closes one.\n',
+    '---\n- a list, not keys\n---\nParse it.\n',
+    '---\nA brief that opens with a rule, and never closes one.\n',
     '---\n---\nParse it.\n',
-    '---\nkind: step\n\n# only a comment\n---\nParse it.\n',
+    '---\n\n# only a comment\n---\nParse it.\n',
   ]) {
     assert.equal(cardToStart('brief.md', text, []), null, `not a card, so the whole text is the brief: ${JSON.stringify(text)}`);
   }

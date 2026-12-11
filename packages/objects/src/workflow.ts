@@ -242,6 +242,7 @@ export const NODE_KIND_KEYS = {
     'agent',
     'run',
     'output',
+    'retries',
     'checkFailurePolicy',
     'deadlineSeconds',
     'memory',

@@ -631,6 +631,7 @@ export const NODE_KIND_KEYS: typeof SERVED_NODE_KIND_KEYS = {
     'agent',
     'run',
     'output',
+    'retries',
     'checkFailurePolicy',
     'deadlineSeconds',
     'memory',
@@ -687,6 +688,7 @@ export const COUNTS = {
  * `test/workflow.test.ts` holds the order and the one line.
  */
 export const NODE_KEY_MEANINGS: Readonly<Record<NodeKey, string>> = {
+  kind: 'what the node is: `step` runs a session, `condition` routes, `workflow` starts a run, `card` acts on cards, `command` runs a script, `wait` waits on conditions',
   after:
     'the steps that must finish first, verified, or unverified where one has no check — the step `resume:` names included; none, and it starts at once',
   resume: 'the step whose session this one continues instead of starting cold, which implies waiting on it',
@@ -746,7 +748,6 @@ export const NODE_KEY_MEANINGS: Readonly<Record<NodeKey, string>> = {
     "what `nemia stats` counts of the step's closeouts, per day: fields its `output:` declares — an array's items, a number's value — or `field.flag`, an array's items whose boolean flag is true",
   loop: "the step to run again when this one's closeout says `again: true`: one it waits on",
   rounds: COUNTS.rounds.counts,
-  kind: 'what the node is: `step` runs a session, `condition` routes, `workflow` starts a run, `card` acts on cards, `command` runs a script, `wait` waits on conditions',
   routes:
     'where each answer of this condition goes: a map from each route to the node it starts, a list of nodes, or `end`, which ends the run',
   route:

@@ -146,12 +146,12 @@ test("a top-level fence key moves into the block of the harness its file runs on
   const read = readFrontmatter(step, splitFrontmatter(step, moved).block!).entries;
   assert.deepEqual(
     read.map((e) => e.key),
-    ['place', 'agent', 'codex'],
+    ['kind', 'place', 'agent', 'codex'],
     "no fence key left at the top level: the block named by its agent's harness",
   );
   assert.deepEqual(
     keysOf(step, moved),
-    { place: 'git', agent: 'reviewer', sandbox: 'danger-full-access' },
+    { kind: 'step', place: 'git', agent: 'reviewer', sandbox: 'danger-full-access' },
     "codex's former mode is its sandbox",
   );
   assert.equal(bodyOf(moved), bodyOf('---\n---\nReview.\n'), 'the body byte for byte');
@@ -173,7 +173,7 @@ test('a step that names no agent: each fence key goes to the harness that takes 
   const moved = fs.readFileSync(step, 'utf8');
   assert.deepEqual(
     readFrontmatter(step, splitFrontmatter(step, moved).block!).entries.map((e) => e.key),
-    ['place', 'permissionMode', 'codex'],
+    ['kind', 'place', 'permissionMode', 'codex'],
     "`sandbox` under codex's block, whatever harness the file's own lines would guess",
   );
   const agents = new Map([['coder', parseAgent('coder', '---\nharness: codex\nmodel: gpt-5\n---\nYou code.\n')]]);

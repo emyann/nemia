@@ -343,7 +343,7 @@ test('every key a step has is read — none is accepted and then dropped', () =>
     loop: 'implement',
     rounds: '2',
   };
-  const text = `---\nkind: step\n${Object.entries(values)
+  const text = `---\n${Object.entries(values)
     .map(([k, v]) => `${k}: ${v}`)
     .join('\n')}\n---\nDo the work.\n`;
   const w = parseWorkflow('review', text, (file) => (file === 'review.schema.json' ? JSON.stringify(LOOPING) : undefined));
@@ -383,7 +383,7 @@ test('every key a step has is read — none is accepted and then dropped', () =>
     ],
     'checks: is read into its plan, and src/check/checks-plan.test.ts reads it too',
   );
-  const commanded = fm('publish', 'after: verify\nrun: npm publish');
+  const commanded = fm('publish', 'after: verify\nrun: npm publish', 'command');
   assert.equal(commanded.run, 'npm publish', 'a command node: src/command-node/command-node.test.ts reads it too');
   const all = {
     ...w,
@@ -445,7 +445,7 @@ test("every key a step has has one line of meaning, in the keys' order — a cou
 
 test('REFUSED: a table of meanings with a key missing, one out of order, an extra one, an empty line or one on two lines', () => {
   const { after, resume, ...rest } = NODE_KEY_MEANINGS;
-  assert.match(String(meaningsRefusal(NODE_KEYS, { resume, ...rest })), /are not after, resume/, 'after missing');
+  assert.match(String(meaningsRefusal(NODE_KEYS, { resume, ...rest })), /are not kind, after, resume/, 'after missing');
   assert.match(String(meaningsRefusal(NODE_KEYS, { resume, after, ...rest })), /in that order/, 'out of order');
   assert.match(String(meaningsRefusal(NODE_KEYS, { ...NODE_KEY_MEANINGS, colour: 'red' })), /are not/, 'a key the step does not have');
   assert.match(String(meaningsRefusal(NODE_KEYS, { ...NODE_KEY_MEANINGS, model: ' ' })), /^model's meaning is not one line/);
@@ -753,7 +753,7 @@ describe("`workflowFolder`: a path from where it is written first, then a name u
 
 describe('a folder whose step or agent is in the former line form does not load: refused naming the file and its line', () => {
   for (const [row, files, file, line] of [
-    ['a step', { 'team/write.md': '---\nkind: step\nplace: git\ncheck: { npm test; npm run lint: x; }\n---\nWrite.\n' }, 'write', 3],
+    ['a step', { 'team/write.md': '---\nkind: step\nplace: git\ncheck: { npm test; npm run lint: x; }\n---\nWrite.\n' }, 'write', 4],
     [
       'an agent a step names',
       {

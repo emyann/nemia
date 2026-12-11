@@ -19,8 +19,8 @@ part cannot be built until another has landed and been used — sign off `handsO
 empty: the person approves the cut at your gate, and each part is then designed, approved and landed on its own. A part has a `name`
 (a lowercase word), a `title` that opens with its area, a `brief` that says what the part asks and why, and `after`, the names of the parts it needs, each listed before it, so a part with no need of another starts at once. Otherwise sign off
 `handsOver: spec` with `parts` empty, and the spec in its fields. Never cut to stay under a budget. When the whole costs more than one run
-of this workflow usually does, say so, and size each step's budget to it; on a cut, `budgets` is empty, since each part's run proposes
-its own.
+of this workflow usually does, say so, and size each step's budget to it; on a cut, `budgets` is empty, since each part's own spec proposes
+them.
 
 Say in the spec how each part shows that what it builds holds, so the implementer's parts carry it: on a rewrite of tests, the source
 line each kept or absorbed assertion guards, broken once and seen failing; on a feature, the test written first and seen failing.

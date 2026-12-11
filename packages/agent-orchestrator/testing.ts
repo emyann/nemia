@@ -699,7 +699,7 @@ const heldAtKey = (root: string, key: string) => {
 
 /**
  * The keys a run's parts are announced under, which name rows of the run's tables and no record of the keyspace, and the old layout's
- * keys of a run's asks, markers and forgetting marker, which the store moves into those rows when it opens.
+ * keys of a run's asks, markers and forgetting marker, which no record of the keyspace holds now: a write there would be read by no one.
  */
 const RUN_ROW_PREFIXES = [
   RUNS_PREFIX,

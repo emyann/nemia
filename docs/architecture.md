@@ -739,10 +739,10 @@ no folder; folders no record names go once a day old. A run written before it is
 content is kept and its pointers written at once, and its own copies are moved aside under `<root>/imported/frozen/<id>/` once no task of it is at work; the store's mark, the row `frozen` of the `conversions` table
 (`/registry/conversions/frozen`), says when none is left, so a later process lists no run folder.
 
-A watch from a revision is served from the keyspace (`Keyspace.since`): each kind the api lists is made of records (`WATCHED_KINDS`,
+A watch from a revision is served from the keyspace (`Keyspace.sinceKind`): each kind the api lists is made of records (`WATCHED_KINDS`,
 `src/list-watch/kind-watch.ts`), an object's `resourceVersion` the highest revision among them and a list's the head it was read at, a
 watch asked after revision R sent the objects whose records moved after R (`objectChange`, proved by `contracts/kind-watch.contract.ts`),
-refused 410 below the compacted revision and 400 above the head. A kind is watched from the change log, in one transaction (`Keyspace.sinceKind`). A definition stays a file and has a row in the definition index
+refused 410 below the compacted revision and 400 above the head. A kind is watched from the change log, in one transaction. A definition stays a file and has a row in the definition index
 (the `definitions` table, named `<scope>/<kind>/<name>`, `src/definition-index/`), which the daemon's sweep writes only where the file's digest
 moved (`recordDue`, `contracts/observed.contract.ts`). Compaction keeps the last 5 minutes at least: each sweep's head and time are rows
 of `sweeps` (a table of the baseline), and a compaction reaches the head of the latest sweep at least 5 minutes old (`compactTo`); it deletes the change log up to that revision and records it in `store_revision`.

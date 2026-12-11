@@ -400,6 +400,32 @@ describe("Kine's end", () => {
     assert.ok(tablesOf(file).includes('kine'));
   });
 
+  test('REFUSED: a file whose Kine still holds a marker or an ask of a run that has a row is Invalid, and Kine is left', async () => {
+    for (const key of ['/registry/runmarks/r/cancelled', '/registry/asks/r/retry-a-1']) {
+      const file = fileOf();
+      const scope0 = Scope.makeUnsafe();
+      const first = await Effect.runPromise(keyspaceIn(file, scope0));
+      await Effect.runPromise(
+        first.within((tx) =>
+          tx.put('runs', {
+            verb: 'create',
+            namespace: '',
+            name: 'r',
+            expected: null,
+            columns: { doc: '{}', run_namespace: '', stamp_revision: 0, open: 0 },
+            files: [],
+          }),
+        ),
+      );
+      await Effect.runPromise(Scope.close(scope0, Exit.void));
+      await releaseBefore(file, (db) => kineRow(db, 1, key));
+      const again = Scope.makeUnsafe();
+      assert.deepEqual(await answered(keyspaceIn(file, again)), { refused: 'Invalid' }, `${key} of a run with a row is refused`);
+      await Effect.runPromise(Scope.close(again, Exit.void));
+      assert.ok(tablesOf(file).includes('kine'), 'and Kine is left');
+    }
+  });
+
   test('a record Kine holds that no table or run names (an ask of a run with no row, an orphan) is dropped with it', async () => {
     const file = fileOf();
     await releaseBefore(file, (db) => {

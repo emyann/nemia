@@ -215,7 +215,7 @@ const loader = Effect.gen(function* () {
       message:
         due.refused === 'newer'
           ? `the keyspace was written by a newer release of nemia (its migration ${file}, where this one knows ${KEYSPACE_SCHEMA}): upgrade this machine's nemia (\`nemia upgrade\`) and run it again`
-          : `the keyspace was last opened by a release of nemia older than the one this one upgrades it from (its migration ${file}, where this one starts at ${KEYSPACE_FLOOR}): open the store once with the release before this one (\`nemia upgrade <the tag before this one>\`, then start the daemon), and upgrade again`,
+          : `the keyspace was last opened by a release of nemia older than the one this one upgrades it from (its migration ${file}, where this one starts at ${KEYSPACE_FLOOR}): open the store once with the release before this one (\`nemia upgrade v1.72.0\`, then start the daemon), and upgrade again`,
     });
   return yield* SqliteMigrator.fromRecord(KEYSPACE_MIGRATIONS);
 });

@@ -552,7 +552,7 @@ const kineDropped = Effect.gen(function* () {
   if (records > 0)
     return yield* new KineNotMoved({
       records,
-      message: `its Kine table still holds ${records} record(s) that the release before this one moves into the tables when it opens the store: open the store once with that release (\`nemia upgrade <the tag before this one>\`, then start the daemon), and upgrade again`,
+      message: `its Kine table still holds ${records} record(s) that the release before this one moves into the tables when it opens the store: open the store once with that release (\`nemia upgrade v1.72.0\`, then start the daemon), and upgrade again`,
     });
   yield* sql`INSERT OR IGNORE INTO run_frozen (run_namespace, run, frozen_namespace, frozen)
     SELECT '', substr(kp.name, 16), '', substr(kp.target, 18) FROM kine_pointers AS kp

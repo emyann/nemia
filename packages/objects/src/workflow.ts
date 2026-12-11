@@ -27,7 +27,7 @@ export const NODE_KEYS = [
   'kind',
   'after',
   'resume',
-  'input',
+  'consumes',
   'place',
   'writable',
   'reads',
@@ -59,6 +59,7 @@ export const NODE_KEYS = [
   'retries',
   'checkFailurePolicy',
   'gate',
+  'produces',
   'output',
   'tally',
   'loop',
@@ -77,7 +78,7 @@ export const NODE_KEYS = [
 export type NodeKey = (typeof NODE_KEYS)[number];
 
 /**
- * How a key is set on a step's form, which is what its value is in JSON: `steps`, a list of the workflow's steps (`after`, `input`);
+ * How a key is set on a step's form, which is what its value is in JSON: `steps`, a list of the workflow's steps (`after`);
  * `step`, one of them (`resume`, `loop`); `choice`, one of the words offered (`harness`); `harness-word`, one of the words the step's
  * harness takes (`effort`, `permissionMode`, `sandbox`); `text`, one line (`model`, `check`); `list`, names (`tools`, `disallowedTools`);
  * `skills`, names of skills a library holds (`skills`); `count`, a whole number, the parser's counts; `dollars`, an amount; `tokens`, a
@@ -112,7 +113,7 @@ export const NODE_KEY_FORM = {
   kind: 'choice',
   after: 'steps',
   resume: 'step',
-  input: 'steps',
+  consumes: 'list',
   place: 'choice',
   writable: 'list',
   reads: 'list',
@@ -144,6 +145,7 @@ export const NODE_KEY_FORM = {
   retries: 'count',
   checkFailurePolicy: 'text',
   gate: 'flag',
+  produces: 'text',
   output: 'schema',
   tally: 'list',
   loop: 'step',
@@ -167,7 +169,7 @@ export const NODE_KIND_KEYS = {
   step: [
     'after',
     'resume',
-    'input',
+    'consumes',
     'place',
     'writable',
     'reads',
@@ -198,6 +200,7 @@ export const NODE_KIND_KEYS = {
     'retries',
     'checkFailurePolicy',
     'gate',
+    'produces',
     'output',
     'tally',
     'loop',
@@ -205,7 +208,7 @@ export const NODE_KIND_KEYS = {
   ],
   condition: [
     'after',
-    'input',
+    'consumes',
     'place',
     'gate',
     'routes',
@@ -230,6 +233,7 @@ export const NODE_KIND_KEYS = {
     'memory',
     'memoryRequest',
     'budget',
+    'produces',
     'output',
     'tally',
   ],
@@ -237,10 +241,11 @@ export const NODE_KIND_KEYS = {
   card: ['after', 'place', 'card', 'relabel', 'forEach'],
   command: [
     'after',
-    'input',
+    'consumes',
     'place',
     'agent',
     'run',
+    'produces',
     'output',
     'retries',
     'checkFailurePolicy',
@@ -268,8 +273,11 @@ const stepKeyFields = {
   resume: Schema.optionalKey(
     Text.annotate({ description: 'The step whose session this one continues instead of starting cold, which implies waiting on it.' }),
   ),
-  input: Schema.optionalKey(
-    Strings.annotate({ description: 'The steps whose declared output this one is handed in its brief, as data; each one it waits on.' }),
+  consumes: Schema.optionalKey(
+    Strings.annotate({
+      description:
+        'The handoffs this node reads, each by the name of the thing and never the node that made it: each is handed in its brief, as data, and this node waits on its producer.',
+    }),
   ),
   place: Schema.optionalKey(
     Schema.NullOr(Schema.Literals(PLACE_KINDS)).annotate({
@@ -419,8 +427,14 @@ const stepKeyFields = {
       description: "true: the step's closeout waits for a person's approval before anything after it is filed.",
     }),
   ),
+  produces: Schema.optionalKey(
+    Text.annotate({
+      description:
+        'The handoff this node produces, a name typed by its output schema, which other nodes consume by that name; one node makes it.',
+    }),
+  ),
   output: Schema.optionalKey(
-    Text.annotate({ description: 'A JSON Schema file beside the step: what its closeout declares, for a step that reads it with input.' }),
+    Text.annotate({ description: 'A JSON Schema file beside the step: what its closeout declares, for a node that produces a handoff.' }),
   ),
   tally: Schema.optionalKey(
     Strings.annotate({ description: "What stats count of the step's closeouts, per day: fields its output declares." }),

@@ -30,8 +30,8 @@ This covers Claude steps only: Codex and A2A steps load no skills.
    - a report under fixed headings;
    - `disable-model-invocation: true`: no step can load it, so name the skill it calls and give the step that one;
    - declared `arguments`: the paragraph says to pass the input as the skill's arguments.
-4. **Draft one paragraph** that, for each item, says where the input is in a run: the brief's *What was asked for*, a step it reads with
-   `input:`, the workspace, the run's base. Where the skill would ask or confirm, the step decides and says so in its closeout; where the
+4. **Draft one paragraph** that, for each item, says where the input is in a run: the brief's *What was asked for*, a handoff it reads with
+   `consumes:`, the workspace, the run's base. Where the skill would ask or confirm, the step decides and says so in its closeout; where the
    step declares a questions field, it signs off blocked with the question. An interview: a round ends the turn. A report: say which
    closeout field each heading fills. Each tool the skill assumes that the step's fence does not allow is named for the person: never
    add it.

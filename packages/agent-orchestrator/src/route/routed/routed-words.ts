@@ -7,7 +7,7 @@ import type { Verdict } from '../../check/index.ts';
 import type { Closeout } from '../../closeout/index.ts';
 import { tryOf, type CloseoutAsked, type Run, type StepStatus, type TaskPhase } from '../../record/record.ts';
 import { satisfiesAfter, stepMeaningOf } from '../../step-meaning/step-meaning.ts';
-import { conditionOf, routesTo, routeWords, type RouteEval, type StepSpec } from '../../step/step.ts';
+import { conditionOf, producerOf, routesTo, routeWords, type RouteEval, type StepSpec } from '../../step/step.ts';
 import { hasGate, standing, type SpendOf } from '../../status/status.ts';
 import { approvalOf } from '../../wait-point/wait-point.ts';
 import { nodeFate, tableRoute } from '../route.ts';
@@ -28,8 +28,10 @@ function tableRead(
   routes: readonly string[],
   closeoutOf: (step: string) => Closeout | undefined,
   wordOf: (step: string) => StepStatus,
+  steps: readonly StepSpec[],
 ) {
-  const [producer = '', ...field] = by.from.split('.');
+  const [thing = '', ...field] = by.from.split('.');
+  const producer = producerOf(steps, thing)?.name ?? thing;
   const said = satisfiesAfter(wordOf(producer)) ? closeoutOf(producer) : undefined;
   return said ? tableRoute(by, routes, said.output?.[field.join('.')]) : undefined;
 }
@@ -61,7 +63,7 @@ export function answeredRoute(
   if (keeps && (kept.by !== 'table' || by?.kind !== 'table' || routeSettled(condition, run, steps)))
     return { kind: 'route', route: kept.route } satisfies { kind: 'route'; route: string } | { kind: 'unsigned' } | undefined;
   if (by?.kind === 'table')
-    return (tableRead(by, routes, closeoutOf, wordOf) ?? (keeps ? { kind: 'route', route: kept.route } : undefined)) satisfies
+    return (tableRead(by, routes, closeoutOf, wordOf, steps) ?? (keeps ? { kind: 'route', route: kept.route } : undefined)) satisfies
       | { kind: 'route'; route: string }
       | { kind: 'unsigned' }
       | undefined;

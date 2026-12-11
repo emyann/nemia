@@ -82,7 +82,8 @@ export const tryShort = (t: StepTry) => ({
 const specStepOf = (s: StepSpec) => ({
   name: s.name,
   after: [...s.after],
-  input: [...(s.input ?? [])],
+  consumes: [...(s.consumes ?? [])],
+  produces: s.produces ?? null,
   loop: s.loop ?? null,
   rounds: s.rounds ?? null,
   harness: s.harness ?? null,
@@ -334,7 +335,7 @@ const restOf = (run: Run, at: RunReading, kinds: readonly Drift[]) => {
  * The run as one object, `nemia/v1`'s `Run`: its name, when it was made and its whole map of labels (`metadataLabels`: its `workflow`,
  * its `factory` but the default, and a person's labels); the record it was started
  * with (`spec`); and what the package judges of it now (`status`) — the runs list's judged fields (`judgedFields`), the graph with its
- * `input` edges (`runInputGraph`), its time as a whole and each step, and the rest the board shows (`restOf`). Off one read of the run
+ * `consumes` edges (`runInputGraph`), its time as a whole and each step, and the rest the board shows (`restOf`). Off one read of the run
  * (`runReading`) — never a sub-resource's verb per step, each of which reads the run again — or, when its steps do not read
  * or a task it reads does not, why it is not judged, in the words the list says it with (`{ unjudged }`). Unless `listed`, one more
  * observation for each blocked session's last line (`lastLineOf`), and the kinds it is behind the files on (`driftNow`) through the

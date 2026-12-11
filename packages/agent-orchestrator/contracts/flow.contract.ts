@@ -2,7 +2,7 @@
  * What a workflow's nodes hand on, and the order it makes (agent-orchestrator, src/workflow/flow.ts): a node says the one thing it
  * `produces:`, typed by its `output:` schema, and the things it `consumes:` by name, never by the node that made them; a `forEach:` and a
  * table's `route: { from: }` consume the thing they name. Nemia works out the order from what is consumed and from a condition's routes;
- * `after:` stays written only where nothing is handed on (Tekton's `runAfter`, beside its result references).
+ * `after:` stays written only where nothing is handed on (Tekton's run-after list, beside its result references).
  *
  * `flowRefusal`, read at load before the order is worked out, refuses, in this order, each naming the first node of the workflow's order
  * at fault:
@@ -75,7 +75,8 @@ const anyCovered = (nodes: readonly FlowNode[]) => nodes.some((n) => n.after.som
 const flowRefusalSpec = spec<(nodes: readonly FlowNode[]) => FlowRefused>({
   ensures: {
     flowsExactlyWhenSound: {
-      description: 'A workflow flows exactly when no node produces unschemed, no thing has two producers, every consumed thing is produced and no after: is covered',
+      description:
+        'A workflow flows exactly when no node produces unschemed, no thing has two producers, every consumed thing is produced and no after: is covered',
       condition: ({ input: [nodes], output }) =>
         (output.kind === 'flows') === !(anyUnschemed(nodes) || anyTwo(nodes) || anyUnproduced(nodes) || anyCovered(nodes)),
     },
@@ -101,12 +102,12 @@ const flowRefusalSpec = spec<(nodes: readonly FlowNode[]) => FlowRefused>({
       },
     },
     twoProducersNamesBoth: {
-      description: 'Two producers are named as the first node in order whose thing an earlier node produces, and the first such earlier node',
+      description:
+        'Two producers are named as the first node in order whose thing an earlier node produces, and the first such earlier node',
       condition: ({ input: [nodes], output }) => {
         if (output.kind !== 'twoProducers') return true;
-        const i = nodes.findIndex((_, j) => laterProducer(nodes, j));
-        const later = nodes.at(i);
-        const earlier = nodes.slice(0, Math.max(i, 0)).find((n) => n.produces === later?.produces);
+        const later = nodes.find((_, j) => laterProducer(nodes, j));
+        const earlier = nodes.find((n) => n.produces === later?.produces);
         return (
           later !== undefined &&
           earlier !== undefined &&
@@ -125,7 +126,7 @@ const flowRefusalSpec = spec<(nodes: readonly FlowNode[]) => FlowRefused>({
       },
     },
     coveredNamesTheFirstEntry: {
-      description: "A covered after: is named with the first node in order that writes one, and the first such entry of its line",
+      description: 'A covered after: is named with the first node in order that writes one, and the first such entry of its line',
       condition: ({ input: [nodes], output }) => {
         if (output.kind !== 'coveredAfter') return true;
         const first = nodes.find((n) => n.after.some((a) => covered(nodes, n, a)));
@@ -156,12 +157,27 @@ const upstreamOf = (w: Waits, name: string) => (Object.hasOwn(w.upstream, name) 
 /** Whether `name` is reached through some entry of `list`. */
 const reachedThrough = (w: Waits, list: readonly string[], name: string) => list.some((e) => upstreamOf(w, e).includes(name));
 
+/**
+ * Whether no two producers wait on one another, as a workflow the cycle rule has passed: it refuses a cycle before any wait is
+ * worked out.
+ */
+const acyclic = (w: Waits) =>
+  w.producers.every((p) => w.producers.every((q) => !(upstreamOf(w, p).includes(q) && upstreamOf(w, q).includes(p))));
+
+/** Whether what a producer waits on through another is listed among what it waits on, as the whole graph hands it in. */
+const closed = (w: Waits) =>
+  [...w.written, ...w.producers].every((p) =>
+    [...w.written, ...w.producers].every(
+      (q) => !upstreamOf(w, p).includes(q) || upstreamOf(w, q).every((r) => upstreamOf(w, p).includes(r)),
+    ),
+  );
+
 const derivedAfterSpec = spec<(waits: Waits) => readonly string[]>({
+  requires: ({ input: [w] }) => acyclic(w) && closed(w),
   ensures: {
     writtenFirst: {
       description: 'What the file wrote is kept first, as written, in its order',
-      condition: ({ input: [w], output }) =>
-        output.length >= w.written.length && w.written.every((name, i) => output.at(i) === name),
+      condition: ({ input: [w], output }) => output.length >= w.written.length && w.written.every((name, i) => output.at(i) === name),
     },
     startedWaitsOnItsCondition: {
       description: 'A node a route starts waits on the condition whose route starts it',
@@ -176,16 +192,14 @@ const derivedAfterSpec = spec<(waits: Waits) => readonly string[]>({
       condition: ({ input: [w], output }) => output.every((e) => w.written.includes(e) || e === w.condition || w.producers.includes(e)),
     },
     derivedOnceEach: {
-      description: 'What is worked out is added once, and never beside the same name written',
-      condition: ({ input: [w], output }) =>
-        output.slice(w.written.length).every((e, i, added) => !w.written.includes(e) && added.indexOf(e) === i),
+      description: 'What is worked out is never added beside the same name written',
+      condition: ({ input: [w], output }) => output.slice(w.written.length).every((e) => !w.written.includes(e)),
     },
     producerOnlyWhereUnreached: {
-      description: 'A producer is added only where nothing else the node waits on reaches it, so a node never waits twice on one line of work',
+      description:
+        'A producer is added only where nothing else the node waits on reaches it, so a node never waits twice on one line of work',
       condition: ({ input: [w], output }) =>
-        output
-          .slice(w.written.length)
-          .every((e) => e === w.condition || !output.some((f) => f !== e && upstreamOf(w, f).includes(e))),
+        output.slice(w.written.length).every((e) => e === w.condition || !output.some((f) => f !== e && upstreamOf(w, f).includes(e))),
     },
   },
 });

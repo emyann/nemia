@@ -66,7 +66,7 @@ const frozenStepFields = {
   body: Schema.String,
   after: Strings,
   resume: Schema.optionalKey(Schema.String),
-  input: Schema.optionalKey(Strings),
+  consumes: Schema.optionalKey(Strings),
   place: Schema.optionalKey(Schema.Literals(PLACES)),
   writable: Schema.optionalKey(Strings),
   reads: Schema.optionalKey(Strings),
@@ -122,6 +122,7 @@ const frozenStepFields = {
       Rest,
     ),
   ),
+  produces: Schema.optionalKey(Schema.String),
   gate: Schema.optionalKey(Schema.Literal(true)),
   output: Schema.optionalKey(
     Schema.StructWithRest(
@@ -167,6 +168,7 @@ const formerStepFields = { disallow: frozenStepFields.disallowedTools, allow: fr
  * measured.
  */
 const retiredStepFields = {
+  input: Schema.optionalKey(Strings),
   background: Schema.optionalKey(Schema.Boolean),
   workspace: Schema.optionalKey(Schema.String),
   when: Schema.optionalKey(Strings),

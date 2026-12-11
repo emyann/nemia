@@ -573,10 +573,8 @@ export function stepFrom(
     retries: countOf(name, 'retries', meta.retries),
     checkFailurePolicy: checkPolicyOf(name, meta.checkFailurePolicy, meta.check ?? meta.checks ?? meta.run),
     gate: gateOf(name, meta.gate),
-    input: meta.input
-      ?.split(',')
-      .map((s) => s.trim())
-      .filter(Boolean),
+    consumes: consumesOf(name, meta.consumes),
+    produces: producesOf(name, meta.produces),
     output,
     tally: tallyOf(name, meta.tally, output),
     loop: loopOf(name, meta.loop, output),
@@ -630,7 +628,7 @@ export type StepDraft = Omit<StepSpec, 'output' | 'agent'> & { output?: Pick<Ste
  */
 const EMPTY_IS_UNSET: readonly NodeKey[] = [
   'after',
-  'input',
+  'consumes',
   'writable',
   'reads',
   'skills',
@@ -663,7 +661,7 @@ const EMPTY_IS_UNSET: readonly NodeKey[] = [
  *
  * It judges nothing the parser judges: a value the parser would refuse is written as given, and the parser refuses it in its own words
  * (`writeWorkflow` parses what it rendered before it writes). Refused here is only what a file cannot hold, which the parser would never
- * see: a key no step has, in the parser's words, since it would be dropped; a comma inside a step's name in `after:` or `input:`, which
+ * see: a key no step has, in the parser's words, since it would be dropped; a comma inside a step's name in `after:` or `consumes:`, which
  * would be read as two names. A line break in a value is no refusal: it is written
  * as a literal block, which holds it.
  *
@@ -723,7 +721,7 @@ function writtenValue(step: string, key: NodeKey, value: unknown) {
   if (Array.isArray(value)) {
     if (!value.length && EMPTY_IS_UNSET.includes(key)) return undefined;
     const entries = value.map(String);
-    const split = key === 'after' || key === 'input' ? entries.find((entry) => entry.includes(',')) : undefined;
+    const split = key === 'after' || key === 'consumes' ? entries.find((entry) => entry.includes(',')) : undefined;
     if (split !== undefined) {
       refuse(
         `${step}: \`${key}\` lists \`${split}\`, and a list is split on every comma, so it would be read as ${split
@@ -746,6 +744,42 @@ function writtenValue(step: string, key: NodeKey, value: unknown) {
     text = String(value);
   }
   return text;
+}
+
+/**
+ * The things a node consumes: a comma list of names, none with a dot, which is how a field of a thing is reached (`forEach:` and
+ * a table's `from:`).
+ * @param step The node's name.
+ * @param consumes The line's value, undefined where it has none.
+ */
+function consumesOf(step: string, consumes: string | undefined) {
+  const names = consumes
+    ?.split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const dotted = names?.find((n) => n.includes('.'));
+  if (dotted !== undefined) {
+    refuse(
+      `${step}: \`consumes: ${dotted}\` names a field, and a handoff is consumed whole, by its name. Write \`consumes: ${dotted.split('.', 1)[0]}\`; a \`forEach:\` or a route table reaches a field of it.`,
+    );
+  }
+  return names;
+}
+
+/**
+ * The one thing a node produces: a single name with no comma or dot.
+ * @param step The node's name.
+ * @param produces The line's value, undefined where it has none.
+ */
+function producesOf(step: string, produces: string | undefined) {
+  const name = produces?.trim();
+  if (name === undefined) return undefined;
+  if (name === '' || /[,.\s]/.test(name)) {
+    refuse(
+      `${step}: \`produces: ${produces}\` is not one name. A node produces one thing, named with no comma, dot or space: \`produces: spec\`.`,
+    );
+  }
+  return name;
 }
 
 /**

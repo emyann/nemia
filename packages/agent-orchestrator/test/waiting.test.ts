@@ -926,8 +926,8 @@ test('a parent whose script condition answered a route no pass has copied yet ha
     {
       implement: [],
       pick: ['routes: { web: web, docs: docs }', 'route: { script: pick.ts }'],
-      web: ['after: pick'],
-      docs: ['after: pick'],
+      web: [],
+      docs: [],
     },
     { 'pick.ts': "console.log('never run on the test engine');\n" },
   );

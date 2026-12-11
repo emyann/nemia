@@ -18,7 +18,7 @@
  * what was asked — are not predicates a workflow language could evaluate. They are judgements, and a
  * judgement belongs to a step with an agent in it, not to a keyword. The workflow is a team, not a
  * program: `after` orders, `resume` continues, `check` measures, `retries` counts, `output` declares
- * what a step's closeout says for the steps after it and `input` reads it, `loop` is the edge back and
+ * what a step's closeout says, `produces` names it and `consumes` reads it by that name, `loop` is the edge back and
  * `rounds` counts it, `gate` waits for a person, and the rest say who does the work, for how long and for how much.
  *
  * `loop` is the one edge that points backwards, and it is still not a condition: whether the work goes
@@ -122,6 +122,7 @@ export {
   terminalSteps,
   upstreamOf,
   validate,
+  writtenAfter,
 } from './workflow/index.ts';
 export type { StepDraft } from './workflow/index.ts';
 export {

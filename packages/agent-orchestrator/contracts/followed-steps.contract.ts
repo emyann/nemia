@@ -32,7 +32,8 @@ const sameOptional = (a: readonly string[] | undefined, b: readonly string[] | u
 const sameEdges = (a: StepSpec, b: StepSpec) =>
   a.kind === b.kind &&
   sameList(a.after, b.after) &&
-  sameOptional(a.input, b.input) &&
+  sameOptional(a.consumes, b.consumes) &&
+  a.produces === b.produces &&
   a.resume === b.resume &&
   a.loop === b.loop &&
   a.forEach === b.forEach;

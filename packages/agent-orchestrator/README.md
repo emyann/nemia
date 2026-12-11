@@ -378,7 +378,7 @@ Definition of done — a closed list, so there is a finish line:
 - [x] **the check** — a step's `check:` is executed by the run after the step signs off, and its
       exit code, not the agent's word, decides whether what follows is filed.
 - [x] **declared outputs** — a step's `output:` schema adds fields to its closeout, and a step that
-      names it in `input:` is handed those fields as data. The review travels this way, not as a file.
+      names it in `consumes:` is handed those fields as data. The review travels this way, not as a file.
 - [x] **rounds** — `loop:` on a step runs an earlier step again while the step's closeout says
       `again: true`, at most `rounds:` times, then a person, whose `nemia retry --round` is the once more and
       whose `nemia approve` is enough.
@@ -617,7 +617,7 @@ a step its check refused (*Trying again*, under the check).
 ### An agent is a node's attachment, and we pass it a brief: `agent:`
 
 A step is a node of its workflow: a place, with its wiring (`after`, `loop`, `gate`, `workspace`, `check`), and typed data
-handed in (`input:`) and out (`output:`). What is attached to the node does the work, and the run passes it a brief. Today
+handed in (`consumes:`) and out (`produces:`, typed by `output:`). What is attached to the node does the work, and the run passes it a brief. Today
 the one attachment is an agent; a script, an HTTP call or a remote agent may be others later, and none is built. `agent:`
 is never required, and a step without it is read exactly as before: its keys and its words are all its own.
 
@@ -1224,7 +1224,7 @@ it is between two engineers. A later step is told:
   the run with it (`wf start --input`), by name, in one line under it
 - what its workspace is, as its run's place says it (`PlaceDeclared.contract`), under `## Your workspace`: a fact of the run, told to every step that starts a session of its own and never to a remote agent
 - where to look: `git diff <baseRef>`, and who was there before it
-- what a step it waits on declared in its closeout — **only if it asks**, with `input:` (below)
+- what a step it waits on declared in its closeout — **only if it asks**, with `consumes:` (below)
 - in a round of a loop, what the loop hands on: the reviewer's findings to the step it loops back to,
   and that step's replies to the next reviewer (*Going round again*)
 - on the first steps of a run that waited on runs (`--after`, or a card of `wf start <folder>`): what those runs
@@ -1261,14 +1261,15 @@ envelope, as `closeout.json` in its files directory; the name is the run's, and 
 brief names each earlier step's folder and says once what `closeout.json` holds, listing a folder's files only where it holds none, as a
 folder handed before the file was written does.
 
-### Declared output: `output:` and `input:`
+### Handoffs: `output:`, `produces:` and `consumes:`
 
-Two keys, neither control flow — one declares, one reads. Two steps of a workflow for a change to a web app:
+A node says what it makes and what it reads; the run works out the order. `output:` declares the fields, `produces:` names the handoff they make up, and `consumes:` names the handoffs a node reads. Two steps of a workflow for a change to a web app:
 
 ```md
 ---
 harness: claude
 check: npm test && npm run typecheck && npm run build && if [ -n "${WF_BASE_REF:-}" ]; then echo "wf check: no e2e in a round's check; it runs once, on the merged tree, where no WF_BASE_REF is set"; else npm run e2e; fi
+produces: implement
 output: implement.schema.json   # screenshots, pages
 ---
 Implement what was asked, in this repository. It changes what a person sees in the web app. …
@@ -1277,8 +1278,7 @@ Implement what was asked, in this repository. It changes what a person sees in t
 ```md
 ---
 harness: claude
-after: implement
-input: implement
+consumes: implement
 output: review.schema.json      # findings, and again: boolean
 loop: implement
 rounds: 3
@@ -1313,11 +1313,17 @@ Review the change in this workspace as a second engineer would, and look at it a
   value missing or outside the key's `enum` where it declares one, an entry with more than one dot or
   one `=`, or an empty part, and an entry given twice. It is frozen with the step, and counted by what
   each run froze.
-- **`input: <step>`** hands this step the producer's declared fields, under `## From <step>` in its
+- **`produces: <handoff>`** names what the node makes: one word, typed by its `output:` schema, and a node that produces one has
+  an `output:` (its own or its agent's). A handoff has one producer: two nodes that produce the same name are refused at load.
+- **`consumes: <handoff>, …`** hands this step the producers' declared fields, under `## From <handoff>` in its
   brief, as JSON labelled as data. Its summary, body, needs and artifacts are in the producer's folder's
-  `closeout.json` (*The closeout's envelope*), never inline. The producer must be a step this one waits on — directly, through the steps between, or
-  through `resume` — and must declare an `output:`. Anything else is refused at load: a step cannot read the product of work that
-  has not finished.
+  `closeout.json` (*The closeout's envelope*), never inline. A handoff nothing produces is refused at load, and so is a
+  cycle through the handoffs. `forEach: <handoff>.<field>` and a table's `route: { from: <handoff>.<field> }` consume the
+  handoff they name, so they need no `consumes:` of their own.
+- **The order is worked out from the handoffs.** A node runs after the producers of what it consumes, after the node a
+  condition's routes read, and after each node its `after:` names. `after:` is written only where nothing is handed on
+  (a gate's `review`, a landing that waits on the run before it); an `after:` the handoffs already say is refused, naming
+  the entry to delete. `loop:` stays written.
 - **A producer whose closeout lacks a declared field, or cannot be read, is `unsigned`.** It did not
   say what it was asked to say, and nothing that waits on it is filed.
 
@@ -1652,7 +1658,7 @@ it.
 **`summary` goes to the decider and nowhere else.** The reviewer still gets the diff and no account of
 the work — *read the change, not an account of it* is unchanged. An agent kanban we compared with injects the
 parent's summary into the child's prompt; this is the one place worth diverging. The only part of a closeout that
-reaches another step is what its `output:` declares, and only a step that asks with `input:` gets it.
+reaches another step is what its `output:` declares, and only a step that asks with `consumes:` gets it.
 
 **At a gate, the closeout is what a person approves.** A gated step's `done` does not file what follows:
 its closeout — the summary, what it declares, on `wf decide` — waits for `wf approve`, and the words given
@@ -2199,8 +2205,8 @@ A **condition** is a node of `kind: condition` with `routes:`: a map from each a
 (`routes: { web: build-web, backend: [build-backend, notify], docs: end }`). The answers are at least two, each a word
 (`[a-z][a-z0-9-]*`). `route:` says how it picks, one of three kinds, each answering one name of the list:
 
-- **A table**, the default: `route: { from: plan.surface, table: { web: web, backend: backend, docs: docs } }`. It reads a field of a
-  producer's signed closeout — a fact the producer's `output:` declares as an enum (*the surface it changes*), never a route — and
+- **A table**, the default: `route: { from: scope.surface, table: { web: web, backend: backend, docs: docs } }`. It reads a field of a
+  handoff, `from: <handoff>.<field>`, the producer's signed closeout — a fact the producer's `output:` declares as an enum (*the surface it changes*), never a route — and
   looks it up. It runs nowhere: the pass reads it. Load refuses a table that is not closed: a key outside the field's enum, a value of the
   enum with no row, a row whose route is not in `routes:`. A value the table answers no route for reads `unsigned`.
 - **A script**: `route: { script: routes/pick.ts }`, the author's code, read from the run's frozen workflow files and filed as the
@@ -2542,7 +2548,7 @@ it files the step.
   and a file in the workspace that was not collected. Then it lists the directory, each file by absolute path with its size.
 
 A file reaches a later step by its path, declared: an `implement` that declares `screenshots`, the absolute paths
-of its PNGs, hands them to a `review` that reads them with `input: implement`.
+of its PNGs, hands them to a `review` that reads them with `consumes: implement`.
 
 ### A change a person will see: pictures, declared and read
 
@@ -2555,6 +2561,7 @@ implement ⇄ review → ship   (review: the diff, and implement's screenshots a
 ```md
 ---
 check: npm test && npm run typecheck && npm run build && if [ -n "${WF_BASE_REF:-}" ]; then echo "no e2e in a round"; else npm run e2e; fi
+produces: implement
 output: implement.schema.json   # screenshots, pages
 ---
 ```
@@ -2773,7 +2780,7 @@ agent: note-writer
 - **Each step works in a folder of its own**, `runs/<id>/work/<step>`, made as it is filed — except a step that
   continues another's session (a chain, `inherit`), which works in that step's folder, since a harness session belongs to
   its directory. A fork and a fan-in start with nothing of their own: nothing is merged, and what came before reaches them
-  as declared output (`input:`), collected artifacts, and the copies below.
+  as declared output (`consumes:`), collected artifacts, and the copies below.
 - **What a step is told to read is in its own folder: `given/`.** A folder team's steps run as jobs, fenced to their
   directory: a read outside it that their mode would ask about is denied with no prompt, and the session carries on none the
   wiser. So the run copies in what its brief names, as it makes the folder — the files given with
@@ -2833,7 +2840,7 @@ Read the note and say whether it is right.
   here would hold it. The board's form leaves those keys off such a step (`KeyForm.remote`).
 - **What it is sent.** The step is filed with no harness arguments, no closing statement's schema and no session to continue, and its
   brief names nothing of this machine: its note (with its agent's instructions), what was asked for, what the runs it waited on concluded, what the steps it reads
-  declared (`input:`), what a person approved or accepted, and the names — never the paths — of files given with `--input`, which stay here. A try is a
+  declared (`consumes:`), what a person approved or accepted, and the names — never the paths — of files given with `--input`, which stay here. A try is a
   new Task, told which try it is.
 - **How it ends.** A Task the agent completes is the step's sign-off. With no data part on its reply, the step reads `unverified`,
   as a signed step with nothing to verify; a data part is read as a closeout, so `{"outcome": "blocked", "needs": …}` reads blocked.
@@ -4879,7 +4886,7 @@ holding a concurrency slot forever.
 | `src/former/former.ts` | a key under the name it had before — pure: `FORMER_KEYS`, and an agent's own `FORMER_OWN_KEYS` with its words (`harnessPromptNamed`), read in a file (`readKeys`) and on a frozen record (`asNamed`), written back in the form the file has (`formerKeyWritten`), and the fence a step asks for under either key (`modeOf`) |
 | `src/frontmatter/frontmatter.ts`, `frontmatter.verb.ts` | a frontmatter block as YAML 1.2 — pure: the one reader of every step, agent, skill and card (`readFrontmatter`, `frontmatterOrNull`), the former line form refused at its line, the YAML to write named (`inFormerForm`), a list key's value as its one string (`flatValue`), the one writer (`renderFrontmatter`), a key set or taken out (`withKey`), a former file rewritten (`rewriteFormer`); and `nemia frontmatter rewrite` (`FRONTMATTER_REWRITE`) |
 | `src/workflow/step-file.ts` | one step file — pure: read into a `Workflow` through each key's reader, an unknown key refused (`parseWorkflow`), and written back, the parser run backwards (`renderStep`) |
-| `src/workflow/validate.ts` | a folder's steps checked together — pure: a cycle, a dangling `after`, an `input:` on work that has not finished, a workspace, a mode or a loop the team cannot run (`validate`), and the graph the `after` edges draw (`orderSteps`, `upstreamOf`, `fansOut`, `terminalSteps`) |
+| `src/workflow/validate.ts` | a folder's steps checked together — pure: a cycle, a dangling `after`, a covered `after`, two producers of one handoff, a handoff nothing produces, a workspace, a mode or a loop the team cannot run (`validate`), and the graph the `after` edges draw (`orderSteps`, `upstreamOf`, `fansOut`, `terminalSteps`) |
 | `src/folder/folder.ts` | a folder of markdown from its text — pure: its step files (`stepFiles`), the names a step and the folders beside it may take, and every step read and checked together (`parseFolder`) |
 | `src/agents/agents.ts` | an agent — pure: its keys (`AGENT_KEYS`), read and written back (`parseAgent`, `renderAgent`), the skills it names and what they cost a turn (`skillTurnCost`), and its card (`agentCard`); and the agent rendered for Claude Code, kept in the frozen store (`frozen/<hex>/`, `agentFilesAt`): its prompt (`renderedPrompt`), its plugin (`pluginOf`), its flags (`renderedFlags`) and the brief it leaves (`briefBody`) |
 | `src/skills/skills.ts` | a skill on an agent — pure: the entry its card lists (`skillEntryOf`), a SKILL.md written back from a draft (`renderSkill`, `skillDraftOf`), and its `preload:` line (`withPreload`) |

@@ -100,8 +100,8 @@ instructions say what holds for the role everywhere, and nothing about one workf
 - **Reserved:** `outcome`, `summary`, `artifacts`, `needs` are the run's own on every closeout; the loader refuses a schema that declares
   one. (Iris's intent says `proposedOutcome` for that reason.)
 - Keep a schema the same across the tries of a session: a continued session given a changed schema rebuilds its whole prompt cache.
-- A step reads a closeout with `input: <step>` from any step it waits on, through the steps between too; a step that loops (`loop:`)
-  may wait on one step only, so it reads what came before the loop that way (a reviewing step reads the spec so).
+- A step reads a closeout with `consumes: <handoff>`, the handoff another step `produces:` (its closeout fields, typed by that step's `output:`); the order follows, so no `after:` is written for it. A step that loops (`loop:`)
+  reads what came before the loop that way too (a reviewing step consumes the spec).
 
 ## Its skills
 

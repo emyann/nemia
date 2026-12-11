@@ -16,7 +16,8 @@ export type GraphStep = {
   readonly name: string;
   readonly kind: NodeKind;
   readonly after: readonly string[];
-  readonly input?: readonly string[];
+  readonly consumes?: readonly string[];
+  readonly produces?: string;
   readonly loop?: string;
   readonly rounds?: number;
   readonly routes?: Readonly<Record<string, readonly string[]>>;

@@ -276,7 +276,8 @@ const METADATA: Shape = {
 export const TEMPLATE_STEP_KEYS: readonly string[] = [
   'kind',
   'after',
-  'input',
+  'consumes',
+  'produces',
   'place',
   'gate',
   'budget',

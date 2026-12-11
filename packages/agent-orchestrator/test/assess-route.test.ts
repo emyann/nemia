@@ -28,13 +28,12 @@ const PLAN_SCHEMA = {
 
 /** plan → triage (a table over plan's surface; docs ends the run) → build-web | build-backend, and log on every route → notes. */
 const TRIAGE: StepSpec[] = [
-  { ...step('plan'), output: { file: 'plan.schema.json', schema: PLAN_SCHEMA } },
+  { ...step('plan'), produces: 'scope', output: { file: 'plan.schema.json', schema: PLAN_SCHEMA } },
   {
     ...step('triage', ['plan']),
     kind: 'condition' as const,
-    input: ['plan'],
     routes: { web: ['build-web', 'log'], backend: ['build-backend', 'log'], docs: [] },
-    route: { kind: 'table', from: 'plan.surface', table: { web: 'web', backend: 'backend', docs: 'docs' } },
+    route: { kind: 'table', from: 'scope.surface', table: { web: 'web', backend: 'backend', docs: 'docs' } },
   },
   step('build-web', ['triage']),
   step('build-backend', ['triage']),

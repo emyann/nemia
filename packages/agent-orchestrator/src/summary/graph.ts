@@ -17,12 +17,12 @@ export {
 } from './input-graph/input-graph.ts';
 
 /**
- * `inputGraphOf` without its `input` edges: the graph the list and the run page draw. Pure.
+ * `inputGraphOf` without its `consumes` edges: the graph the list and the run page draw. Pure.
  * @param steps The workflow's steps, in its order.
  */
 export function graphOf(steps: readonly GraphStep[]) {
   const { edges, ...rest } = inputGraphOf(steps);
-  return { ...rest, edges: edges.filter((e): e is GraphEdge => e.kind !== 'input') } satisfies RunGraph;
+  return { ...rest, edges: edges.filter((e): e is GraphEdge => e.kind !== 'consumes') } satisfies RunGraph;
 }
 
 const withShown = (steps: readonly GraphStep[], names: readonly string[]) => [
@@ -42,7 +42,7 @@ export function runGraph(steps: readonly GraphStep[], names: readonly string[]) 
 }
 
 /**
- * `runGraph` with the `input` edges: the run object's graph. Pure.
+ * `runGraph` with the `consumes` edges: the run object's graph. Pure.
  * @param steps The steps the run is judged by.
  * @param names The names of the steps the run shows, in their order.
  */
@@ -55,12 +55,11 @@ export function runInputGraph(steps: readonly GraphStep[], names: readonly strin
  * `graph.test.ts` holds it equal to the folder, so the drawing below cannot drift from the folder.
  */
 export const TRIAGE: readonly GraphStep[] = [
-  { name: 'plan', kind: 'step', after: [] },
+  { name: 'plan', kind: 'step', after: [], produces: 'scope' },
   {
     name: 'triage',
     kind: 'condition',
     after: ['plan'],
-    input: ['plan'],
     routes: { web: ['build-web', 'handoff'], backend: ['build-backend'], docs: [] },
   },
   { name: 'build-backend', kind: 'step', after: ['triage'] },

@@ -290,48 +290,73 @@ const ROWS: Row[] = [
     naming: ['review says `place: folder`', 'write works on a repository'],
   },
   {
-    row: 'input: a step it waits on',
-    run: () => assert.deepEqual(folderOf('', respond('after: review\ninput: review')).find((s) => s.name === 'respond')?.input, ['review']),
+    row: 'consumes: the order follows from the thing consumed, with no after: written',
+    run: () => {
+      const respondStep = folderOf('produces: findings', respond('consumes: findings')).find((s) => s.name === 'respond');
+      assert.deepEqual([respondStep?.consumes, respondStep?.after], [['findings'], ['review']]);
+    },
   },
   {
-    row: 'input: a step it resumes',
-    run: () =>
-      assert.deepEqual(folderOf('', respond('resume: review\ninput: review')).find((s) => s.name === 'respond')?.input, ['review']),
+    row: 'consumes: a step it resumes, which produces what it consumes',
+    run: () => {
+      const respondStep = folderOf('produces: findings', respond('resume: review\nconsumes: findings')).find((s) => s.name === 'respond');
+      assert.deepEqual(respondStep?.after, ['review']);
+    },
   },
   {
-    row: 'input: a step two back, through the steps between',
+    row: 'consumes: a producer two back is reached through the steps between, so it is not waited on twice',
+    run: () => {
+      const files = {
+        implement: '---\nkind: step\nplace: git\nproduces: change\noutput: review.schema.json\n---\nimplement it\n',
+        ...respond('after: review\nconsumes: change'),
+      };
+      assert.deepEqual(folderOf('', files).find((s) => s.name === 'respond')?.after, ['review']);
+    },
+  },
+  {
+    row: 'consumes: REFUSED, a thing no node produces',
+    run: () => folderOf('', respond('consumes: nothing-here')),
+    naming: ['respond: ', '`nothing-here`', 'produces'],
+  },
+  {
+    row: 'produces: REFUSED, a node with no output to type it',
+    run: () => folderOf('', respond('produces: findings')),
+    naming: ['respond: ', '`produces: findings`', 'declares no `output:`'],
+  },
+  {
+    row: 'produces: REFUSED, a thing two nodes produce',
     run: () =>
-      folderOf('', {
-        implement: '---\nkind: step\nplace: git\noutput: review.schema.json\n---\nimplement it\n',
-        ...respond('after: review\ninput: implement'),
+      folderOf('produces: spec', {
+        implement: '---\nkind: step\nplace: git\nproduces: spec\noutput: review.schema.json\n---\nimplement it\n',
       }),
+    naming: ['review: ', 'spec', 'implement'],
   },
   {
-    row: 'input: a resume handed without the after the parser adds',
+    row: 'consumes: REFUSED, nodes that consume what each other produces wait on each other',
+    run: () => {
+      const made = (name: string, produces: string, consumes: string) => ({
+        ...step(name),
+        produces,
+        consumes: [consumes],
+        output: { file: `${name}.json`, schema: FINDINGS as never },
+      });
+      return validate([made('a', 'at', 'bt'), made('b', 'bt', 'at')]);
+    },
+    naming: ['these steps', 'a, b'],
+  },
+  {
+    row: 'after: REFUSED, a producer of a thing the node consumes',
+    run: () => folderOf('produces: findings', respond('after: review\nconsumes: findings')),
+    naming: ['respond: ', '`after: review`', 'Delete review'],
+  },
+  {
+    row: 'after: REFUSED, the condition whose route starts the node',
     run: () =>
       validate([
-        step('implement'),
-        { ...step('review', ['implement']), output: { file: 'r.json', schema: FINDINGS as never } },
-        { name: 'respond', kind: 'step' as const, after: [], resume: 'review', input: ['review'], body: 'x' },
+        { ...step('c'), kind: 'condition' as const, routes: { go: ['d'] }, route: { kind: 'script', script: 'x.sh' } },
+        step('d', ['c']),
       ]),
-  },
-  ...['after: implement\ninput: review', 'input: review'].map(
-    (keys) =>
-      ({
-        row: `input: REFUSED, a step it does not wait on — ${keys.replace(/\n/g, ', ')}`,
-        run: () => folderOf('', respond(keys)),
-        naming: ['respond: ', '`input: review`', 'does not wait on review', 'Add review to `after:`', 'delete the line'],
-      }) satisfies Row,
-  ),
-  {
-    row: 'input: REFUSED, a step not here',
-    run: () => folderOf('', respond('after: review\ninput: reveiw')),
-    naming: ['respond: ', '`input: reveiw`', 'names a step that is not here', 'delete the line'],
-  },
-  {
-    row: 'input: REFUSED, a step that declares no output',
-    run: () => folderOf('', respond('after: implement\ninput: implement')),
-    naming: ['respond: ', '`input: implement`', 'implement declares no `output:`', 'implement.md'],
+    naming: ['d: ', '`after: c`', 'Delete c'],
   },
 ];
 

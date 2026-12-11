@@ -202,9 +202,9 @@ describe('a declared output travels to the step that reads it', () => {
     dir = folderOf({
       'implement.md': '---\nkind: step\nplace: git\noutput: implement.schema.json\n---\nimplement it\n',
       'implement.schema.json': JSON.stringify(NOTES),
-      'review.md': '---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\n---\nreview it\n',
+      'review.md': '---\nkind: step\nafter: implement\nplace: git\nproduces: findings\noutput: review.schema.json\n---\nreview it\n',
       'review.schema.json': JSON.stringify(FINDINGS, null, 2),
-      'respond.md': '---\nkind: step\nafter: review\nplace: git\ninput: review\n---\nanswer it\n',
+      'respond.md': '---\nkind: step\nplace: git\nconsumes: findings\n---\nanswer it\n',
       'tidy.md': '---\nkind: step\nafter: review\nplace: git\n---\ntidy it\n',
     });
     id = (await started(dir)).id;
@@ -801,9 +801,9 @@ describe('REFUSED at `nemia start`, before a run is written — exit 2, by kind 
   const rows: Array<[string, () => Promise<unknown>, string[]]> = [
     ['an `output:` file that is not there', starting(noSchema), ['review:', '`output: review.schema.json`', 'not there']],
     [
-      'an `input:` on a step not after its producer',
-      starting(declaring('after: implement\ninput: review')),
-      ['respond: `input: review`', 'does not wait on review', 'Add review to `after:`'],
+      'a `consumes:` of a thing no node produces',
+      starting(declaring('consumes: nothing-here')),
+      ['respond:', '`nothing-here`', 'produces'],
     ],
     [
       'an --input that is not there',

@@ -88,7 +88,7 @@ const LOOPING: OutputSchema = {
 };
 /** implement, checked → review, looping back to it with `rounds: 3` as the parser sets it — and ship, after the loop. */
 const LOOP: StepSpec[] = [
-  { ...step('implement'), check: 'npm test' },
+  { ...step('implement'), produces: 'change', check: 'npm test' },
   { ...step('review', ['implement']), output: { file: 'review.schema.json', schema: LOOPING }, loop: 'implement', rounds: 3 },
   step('ship', ['review']),
 ];
@@ -652,7 +652,7 @@ describe("composeBrief of round 1's empty replies: handed to nobody", () => {
     assert.doesNotMatch(second, /"replies"/);
   });
   test("a step that reads implement's output is handed nothing of it", () => {
-    const reader: StepSpec = { ...step('ship', ['review']), input: ['implement'] };
+    const reader: StepSpec = { ...step('ship', ['review']), consumes: ['change'] };
     assert.doesNotMatch(composeBrief(reader, inRound(1), [LOOP[0], LOOP[1], reader], reads, FILES), /"replies"|IMPLEMENTER-SUMMARY/);
   });
   test("the target's own round-1 brief says to answer `[]`; a step no loop comes back to is told nothing", () => {

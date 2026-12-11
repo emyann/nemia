@@ -59,11 +59,11 @@ const folder = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   const files: Record<string, string> = {
-    'plan.md': '---\nkind: step\nplace: git\noutput: plan.schema.json\n---\nplan it\n',
+    'plan.md': '---\nkind: step\nplace: git\nproduces: scope\noutput: plan.schema.json\n---\nplan it\n',
     'plan.schema.json': SCHEMA,
     'triage.md':
-      '---\nkind: condition\nplace: git\nafter: plan\nroutes: { build: ship, docs: end }\nroute: { from: plan.surface, table: { web: build, docs: docs } }\n---\nroute it\n',
-    'ship.md': '---\nkind: workflow\nplace: git\nafter: triage\nworkflow: deliver\n---\nsend it on\n',
+      '---\nkind: condition\nplace: git\nroutes: { build: ship, docs: end }\nroute: { from: scope.surface, table: { web: build, docs: docs } }\n---\nroute it\n',
+    'ship.md': '---\nkind: workflow\nplace: git\nworkflow: deliver\n---\nsend it on\n',
   };
   for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
   return dir;

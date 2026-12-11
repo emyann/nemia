@@ -237,18 +237,15 @@ describe('what export writes from a repository and a factory, read back as it wa
       mcp: 'docs',
     });
   });
-  test("a step's input:, reads: and tally: are written as lists, and the check passes", () => {
+  test("a step's reads: and tally: are written as lists, and the check passes", () => {
     const repo = repoWithTeam();
     const review = path.join(repo, 'workflows', 'dev', 'review.md');
-    fs.writeFileSync(
-      review,
-      fs.readFileSync(review, 'utf8').replace('budget: 20', 'budget: 20\ninput: implement\nreads: inbox\ntally: findings'),
-    );
+    fs.writeFileSync(review, fs.readFileSync(review, 'utf8').replace('budget: 20', 'budget: 20\nreads: inbox\ntally: findings'));
     const dir = target();
     exportTemplate({ dir, from: repo });
     assert.deepEqual(checkTemplateAt(dir), []);
     const step = stepKeys(dir, 'dev', 'review');
-    assert.deepEqual([step.input, step.reads, step.tally], ['implement', 'inbox', 'findings']);
+    assert.deepEqual([step.reads, step.tally], ['inbox', 'findings']);
   });
   const routedRepo = (route: string) => {
     const repo = repoWithTeam();

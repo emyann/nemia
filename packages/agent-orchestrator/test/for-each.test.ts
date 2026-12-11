@@ -39,9 +39,9 @@ const folder = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   const written: Record<string, string> = {
-    'plan.md': '---\nkind: step\nplace: git\noutput: plan.schema.json\n---\nplan it\n',
+    'plan.md': '---\nkind: step\nplace: git\nproduces: plan\noutput: plan.schema.json\n---\nplan it\n',
     'plan.schema.json': SCHEMA,
-    'ship.md': '---\nkind: workflow\nplace: git\nafter: plan\nworkflow: deliver\nforEach: plan.parts\n---\nsend each on\n',
+    'ship.md': '---\nkind: workflow\nplace: git\nworkflow: deliver\nforEach: plan.parts\n---\nsend each on\n',
   };
   for (const [name, text] of Object.entries(written)) fs.writeFileSync(path.join(dir, name), text);
   return dir;

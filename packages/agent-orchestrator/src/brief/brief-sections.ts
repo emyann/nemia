@@ -569,7 +569,7 @@ function repliesSection(step: StepSpec, closeoutOf: (step: string) => Closeout |
 }
 
 /**
- * `## From <step>`: what a step this one reads (`input:`) declared in its closeout, as data.
+ * `## From <step>`: what a node this one consumes (`consumes:`) declared in its closeout, as data.
  *
  * The declared fields, inline — not the summary, needs or artifacts, which are in the producer's folder's `closeout.json`
  * (`HANDED_CLOSEOUT`), whose summary and body the step is told are the producer's own account, to check against the change. JSON in a
@@ -590,7 +590,7 @@ export function fromSection(
   from: string,
   steps: readonly StepSpec[],
   closeoutOf: (step: string) => Closeout | undefined,
-  read: { because: string; omit: readonly string[] } = { because: `this step reads it (\`input: ${from}\`)`, omit: [] },
+  read: { because: string; omit: readonly string[] } = { because: `this step consumes it (\`consumes:\`)`, omit: [] },
 ) {
   const producer = steps.find((s) => s.name === from);
   const fields = producer ? outputFields(producer).filter((f) => !read.omit.includes(f)) : [];

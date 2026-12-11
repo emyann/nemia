@@ -506,8 +506,8 @@ export const NODE_KINDS = ['step', 'condition', 'workflow', 'card', 'command', '
 /** One of `NODE_KINDS`. */
 export type NodeKind = (typeof NODE_KINDS)[number];
 
-/** What an edge of a workflow's graph says: a wait (`after`), an input handed on, a loop back, or a condition's route. */
-export const EDGE_KINDS = ['after', 'input', 'loop', 'route'] as const;
+/** What an edge of a workflow's graph says: a wait (`after`), a handoff consumed, a loop back, or a condition's route. */
+export const EDGE_KINDS = ['after', 'consumes', 'loop', 'route'] as const;
 
 /** One of `EDGE_KINDS`. */
 export type EdgeKind = (typeof EDGE_KINDS)[number];

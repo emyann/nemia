@@ -291,7 +291,7 @@
     },
     {
       "term": "Edge kind",
-      "meaning": "what an edge of a workflow's graph says: `after`, a wait; `input`, an output handed on; `loop`, a round run again; `route`, a condition's route (`EDGE_KINDS`, `packages/objects/src/words.ts`).",
+      "meaning": "what an edge of a workflow's graph says: `after`, a wait; `consumes`, a handoff read; `loop`, a round run again; `route`, a condition's route (`EDGE_KINDS`, `packages/objects/src/words.ts`).",
       "type": "EdgeKind"
     },
     {

@@ -50,8 +50,8 @@ const planted = () => {
     );
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: a run that routes by a script\n---\n');
   write('pick', ['routes: { web: web, docs: docs }', 'route: { script: pick.ts }']);
-  write('web', ['after: pick']);
-  write('docs', ['after: pick']);
+  write('web', []);
+  write('docs', []);
   fs.writeFileSync(
     path.join(dir, 'pick.ts'),
     [

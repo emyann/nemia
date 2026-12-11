@@ -38,6 +38,9 @@ const JUDGED: StepSpec[] = [
 
 const NAMES = JUDGED.map((s) => s.name);
 
+/** The steps as their files write them: a node a route starts says no `after:`, since the order is worked out from the route. */
+const WRITTEN = JUDGED.map((s) => (s.name === 'build-web' || s.name === 'to-backend' ? { ...s, after: [] } : s));
+
 /** One pass: plan and triage filed in `filed`, triage signed with `output` when it succeeded. */
 const passOf = (filed: Record<string, TaskPhase>, output?: Record<string, unknown>) => {
   const r = run(Object.fromEntries(NAMES.map((n) => [n, n in filed ? `t-${n}` : null])));
@@ -54,7 +57,7 @@ const passOf = (filed: Record<string, TaskPhase>, output?: Record<string, unknow
 };
 
 describe('a judge is filed as a step, and its signed route routes the nodes after it', () => {
-  test('the workflow loads', () => validate(JUDGED));
+  test('the workflow loads', () => validate(WRITTEN));
   test('plan signed: the judge is filed, as a step is', () => {
     assert.deepEqual(passOf({ plan: 'succeeded' }).a.ready, ['triage']);
   });
@@ -120,7 +123,7 @@ test("a judge's brief describes a workflow it routes to by that workflow's descr
 
 test('a judge load left to a hire is refused at start while nothing hired it, and taken once a read-only agent is', () => {
   const unhired = JUDGED.map((s) => (s.name === 'triage' ? { ...s, agent: undefined, permissionMode: undefined } : s));
-  validate(unhired);
+  validate(WRITTEN.map((s) => (s.name === 'triage' ? { ...s, agent: undefined, permissionMode: undefined } : s)));
   assert.notEqual(stepSetRefusal(unhired, true), undefined);
   assert.equal(stepSetRefusal(JUDGED, true), undefined);
 });

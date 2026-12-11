@@ -319,9 +319,9 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
     );
     const ok = parseWorkflow(
       'ask',
-      '---\nkind: step\nplace: git\nharness: a2a:reviewer\nafter: plan\ninput: plan\ngate: true\nretries: 1\ndeadlineSeconds: 600\n---\nReview the plan.\n',
+      '---\nkind: step\nplace: git\nharness: a2a:reviewer\nafter: plan\ngate: true\nretries: 1\ndeadlineSeconds: 600\n---\nReview the plan.\n',
     );
-    assert.equal(ok.harness, 'a2a:reviewer', 'a remote step may say where it sits, its gate, its tries, its deadline, what it reads');
+    assert.equal(ok.harness, 'a2a:reviewer', 'a remote step may say where it sits, its gate, its tries, its deadline, what it waits on');
   });
   test("a key a remote step's agent gives is refused as the step's own is, and so are its skills and its harness prompt", async () => {
     const refused = loadRefusal(() =>

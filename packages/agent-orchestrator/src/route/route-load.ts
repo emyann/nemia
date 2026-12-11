@@ -1,10 +1,9 @@
 /**
  * What load refuses of a workflow's routing (the design's §1): `routeRefusal`, which `validate` calls beside its loops' rules. Pure.
  */
-import { conditionOf, type StepSpec } from '../step/step.ts';
+import { producerOf, type StepSpec } from '../step/step.ts';
 import { partFields } from '../parts/parts.ts';
 import { cardFields } from '../card-node/index.ts';
-import { downstreamOf } from '../workspace/workspace.ts';
 import { judgeRefusal, type JudgeFence } from './judge.ts';
 import { END } from './route-keys.ts';
 
@@ -81,17 +80,6 @@ export function startsRefusal(steps: readonly StepSpec[]) {
   return undefined;
 }
 
-/**
- * The steps with each node's condition added to its `after:`: a route that starts a node implies it waits on the condition, as `resume:`
- * implies it waits on the step it continues. A step already waiting on it keeps its list.
- * @param steps The workflow's steps, each as its file wrote it.
- */
-export const routedAfter = <S extends Pick<StepSpec, 'name' | 'after' | 'routes'>>(steps: readonly S[]) =>
-  steps.map((s) => {
-    const condition = conditionOf(s, steps);
-    return condition === undefined || s.after.includes(condition.name) ? s : { ...s, after: [...s.after, condition.name] };
-  });
-
 /** Why a condition does not close: a key it cannot use, or a table not closed. */
 function conditionRefusal(c: StepSpec, byName: ReadonlyMap<string, StepSpec>) {
   return conditionKeyRefusal(c) ?? (c.route?.kind === 'table' ? tableRefusal(c, c.route, byName) : undefined);
@@ -103,14 +91,13 @@ function conditionRefusal(c: StepSpec, byName: ReadonlyMap<string, StepSpec>) {
  */
 function forEachRefusal(s: StepSpec, steps: readonly StepSpec[]) {
   if (s.forEach === undefined) return undefined;
-  const [producer = '', field = ''] = s.forEach.split('.');
-  const made = steps.find((p) => p.name === producer);
-  if (made === undefined || !downstreamOf(steps, producer).has(s.name)) {
-    return `${s.name}: \`forEach: ${s.forEach}\` reads ${producer}, which is no step ${s.name} waits on, directly or through another. Add ${producer} to ${s.name}'s \`after:\` chain, or name a step it waits on.`;
-  }
+  const [thing = '', field = ''] = s.forEach.split('.');
+  const made = producerOf(steps, thing);
+  if (made === undefined) return undefined;
+  const producer = made.name;
   const shape = s.card === undefined ? 'parts' : 'cards';
   if (!(shape === 'parts' ? partFields(made) : cardFields(made)).includes(field)) {
-    return `${s.name}: \`forEach: ${s.forEach}\` reads \`${field}\`, which ${producer}'s \`output:\` does not declare as ${shape}. Declare it there as \`${field}: { "x-shape": "${shape}" }\`, or name a field it declares so.`;
+    return `${s.name}: \`forEach: ${s.forEach}\` reads \`${field}\`, which ${thing}'s producer, ${producer}, does not declare in its \`output:\` as ${shape}. Declare it there as \`${field}: { "x-shape": "${shape}" }\`, or name a field it declares so.`;
   }
   return undefined;
 }
@@ -130,7 +117,7 @@ function conditionKeyRefusal(c: StepSpec) {
 }
 
 /**
- * Why a table is not closed: its producer is not one the condition waits on or reads, or its rows and the field's enum and the routes
+ * Why a table is not closed: its rows and the field's enum and the routes
  * differ.
  */
 function tableRefusal(
@@ -138,13 +125,13 @@ function tableRefusal(
   table: { from: string; table: Readonly<Record<string, string>> },
   byName: ReadonlyMap<string, StepSpec>,
 ) {
-  const [producer = '', ...rest] = table.from.split('.');
+  const [thing = '', ...rest] = table.from.split('.');
   const field = rest.join('.');
   const named = `${c.name}: \`route: { from: ${table.from} }\``;
-  if (!c.after.includes(producer) && !c.input?.includes(producer)) {
-    return `${named} reads ${producer}, which ${c.name} does not wait on. Add ${producer} to \`after:\` and \`input:\`, or read a field of a step it waits on.`;
-  }
-  const schema = byName.get(producer)?.output?.schema;
+  const made = producerOf([...byName.values()], thing);
+  if (made === undefined) return undefined;
+  const producer = made.name;
+  const schema = made.output?.schema;
   const property = schema?.properties[field];
   if (property === undefined) {
     return `${named} reads \`${field}\`, which ${producer} declares no \`output:\` field of. Declare it in ${producer}'s output schema, with its values as an \`enum\`, or name a field it declares.`;

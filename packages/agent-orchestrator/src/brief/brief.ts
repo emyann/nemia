@@ -2,7 +2,7 @@
  * What a step is told: its brief (`composeBrief`) or, on a remote A2A agent, its remote brief (`remoteBrief`), with what the runs it waited
  * on or was handed as context concluded (`ParentCloseout`). Pure; the sections a brief is made of are `brief-sections.ts`'s.
  */
-import { stepChecks, type StepSpec } from '../step/step.ts';
+import { producerOf, stepChecks, type StepSpec } from '../step/step.ts';
 import { fenced, isRepositoryRun, placeOf, type RepositoryRun, type Run } from '../record/record.ts';
 import type { FiledFolders } from '../filed/filed.ts';
 import { closeoutContract, isLoopTarget, type Closeout } from '../closeout/index.ts';
@@ -163,7 +163,7 @@ function filesSaid(step: Pick<StepSpec, 'harness'>, run: Run, inputsDir: string 
  * verifiable evidence.
  *
  * So: intent and artifacts travel, process does not. If a step wants to say something to the next
- * one, it declares it — an `output:` the next step reads with `input:`, handed on under
+ * one, it declares it — an `output:` the next node consumes, handed on under
  * `## From <step>` — or writes a file, deliberately, like a person would. A declared output is the
  * producer's deliberate product, like the file; its summary is its account, and stays with the person.
  *
@@ -205,7 +205,7 @@ function filesSaid(step: Pick<StepSpec, 'harness'>, run: Run, inputsDir: string 
  * @param step The step told.
  * @param run The run.
  * @param steps The run's steps.
- * @param closeoutOf How each step signed off. Read only for the steps this one names in `input:`.
+ * @param closeoutOf How each step signed off. Read only for the producers of what this one consumes.
  * @param artifactsDir The directory the run made for this step's files (`artifactsDir` in record.store.ts).
  * @param deps What the run made of this worktree's `node_modules` when it cut it (`provisionDeps` in worktree.store.ts), or before this
  *   try or round (`keepWorktreeInstalled`): said to a session continued too, since its tree changed under it.
@@ -397,6 +397,19 @@ function againSection(
  * What a step is handed of the steps before it, in every brief but a resumed try's or round's: what each step it reads declared
  * (`## From <step>`), what each checked step it follows was told by its check (`## What <step>'s check said`), and its loop's findings.
  */
+/**
+ * `## From <producer>` for each thing a step consumes: the closeout of the node that produces it, handed as data.
+ * @param step The step whose brief is written.
+ * @param steps The run's steps.
+ * @param closeoutOf How each step signed off.
+ */
+function consumedSections(step: StepSpec, steps: readonly StepSpec[], closeoutOf: (step: string) => Closeout | undefined) {
+  return (step.consumes ?? []).flatMap((thing) => {
+    const from = producerOf(steps, thing)?.name;
+    return from === undefined ? [] : [fromSection(from, steps, closeoutOf, { because: `this step consumes \`${thing}\``, omit: [] })];
+  });
+}
+
 function givenSections(
   step: StepSpec,
   run: Run,
@@ -406,7 +419,7 @@ function givenSections(
   say?: PlaceSay,
 ) {
   return (
-    (step.input ?? []).map((from) => fromSection(from, steps, closeoutOf)).join('\n') +
+    consumedSections(step, steps, closeoutOf).join('\n') +
     checked.map((c) => checkHandedSection(c)).join('') +
     (step.loop
       ? merged(run.steps[step.name])
@@ -463,7 +476,7 @@ export function remoteBrief(
     acceptedSection(step, run, steps, closeoutOf),
     gatesAfterSection(step, run, steps),
   ].filter(Boolean);
-  const given = (step.input ?? []).map((from) => fromSection(from, steps, closeoutOf));
+  const given = consumedSections(step, steps, closeoutOf);
   return [
     ...opening,
     headingOf('What was asked for'),

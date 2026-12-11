@@ -23,7 +23,7 @@ import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { firstPiece } from '../piece/piece.ts';
 import { answeredRoute } from '../route/routed/index.ts';
-import { conditionOf } from '../step/step.ts';
+import { conditionOf, producerOf, thingOf } from '../step/step.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { found } from '../tick/told.verb.ts';
 import type { Verdict } from '../check/index.ts';
@@ -58,7 +58,10 @@ export const wordReader = (run: Run, reads: SendReads) => (name: string) => {
  * condition itself, a judge or a script whose own closeout said the route.
  * @param condition The condition whose route was read.
  */
-const routeProducer = (condition: StepSpec) => (condition.route?.kind === 'table' ? firstPiece(condition.route.from, '.') : condition.name);
+const routeProducer = (condition: StepSpec, steps: readonly StepSpec[]) =>
+  condition.route?.kind === 'table'
+    ? (producerOf(steps, thingOf(condition.route.from))?.name ?? thingOf(condition.route.from))
+    : condition.name;
 
 /**
  * The title the run a node starts opens with: the first line of the `title` its condition's producer signed off on, where its
@@ -161,7 +164,7 @@ const storedLabels = Effect.fnUntraced(function* (run: Run) {
 const whyOf = (run: Run, reads: SendReads, node: StepSpec, wordOf: ReturnType<typeof wordReader>) => {
   const condition = conditionOf(node, reads.steps);
   const answer = condition ? answeredRoute(condition, run, reads.signedOff, wordOf, reads.steps) : undefined;
-  const producer = condition ? reads.signedOff(routeProducer(condition)) : undefined;
+  const producer = condition ? reads.signedOff(routeProducer(condition, reads.steps)) : undefined;
   const why = { condition: condition?.name ?? '', route: answer?.kind === 'route' ? answer.route : undefined, reason: producer?.summary };
   return { why, title: sentCardTitle(run, producer) };
 };
@@ -325,7 +328,8 @@ const startPart = Effect.fnUntraced(function* (
 
 /** The parts a `forEach:` node starts now: its producer's list as the closeout holds it, or what is wrong with it. */
 function partsOfNode(node: StepSpec, reads: SendReads) {
-  const [producer = '', field = ''] = (node.forEach ?? '').split('.');
+  const [thing = '', field = ''] = (node.forEach ?? '').split('.');
+  const producer = producerOf(reads.steps, thing)?.name ?? thing;
   const said = reads.signedOff(producer);
   if (!said || 'error' in said) return { error: `${producer} has no closeout to read the parts of ${field} from` };
   const why = partsProblem(said.output?.[field]);

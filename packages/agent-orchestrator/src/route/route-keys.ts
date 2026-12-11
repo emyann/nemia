@@ -140,7 +140,7 @@ function forEachOf(step: string, written: string | undefined, brief: string | un
       `${step}: \`forEach:\` and \`brief: ${brief}\` are both set, and each part briefs the run it starts. Delete the \`brief:\` line.`,
     );
   if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(list))
-    refuse(`${step}: \`forEach: ${list}\` names no list: write the step and its field, \`forEach: design.parts\`.`);
+    refuse(`${step}: \`forEach: ${list}\` names no list: write the handoff and its field, \`forEach: spec.parts\`.`);
   return list;
 }
 

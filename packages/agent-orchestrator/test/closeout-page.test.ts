@@ -216,7 +216,7 @@ describe('what a step was told: its task cut back into the sections the run comp
     gate: true,
     output: { file: 'd.json', schema: { type: 'object', properties: { findings }, required: ['findings'], additionalProperties: false } },
   } as unknown as StepSpec;
-  const implement = { name: 'implement', kind: 'step' as const, after: ['design'], input: ['design'], body: 'i' } as unknown as StepSpec;
+  const implement = { name: 'implement', kind: 'step' as const, after: ['design'], consumes: ['design'], body: 'i' } as unknown as StepSpec;
   const steps = [design, implement];
   const said = { outcome: 'done' as const, summary: 's', artifacts: [], output: { findings: ['one'] } };
   const parent = { run: 'parent-a1', asked: 'Lay the ground.', steps: [], how: 'waited' as const, succeeded: true };

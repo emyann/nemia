@@ -76,7 +76,7 @@ const DEV: Readonly<Record<string, string>> = {
   'workflows/dev/WORKFLOW.md': `---\ndescription: "An accepted intent to main: design → implement ⇄ review → land."\n${CHECK_SETTING}---\nDesign, implement, review, land.\n`,
   'workflows/dev/design.md': '---\nkind: step\ngate: true\nbudget: 4\n---\nDesign it.\n',
   'workflows/dev/implement.md':
-    "---\nkind: step\nafter: design\ninput: design\nplace: git\nbudget: 40\ncheck: ${{ settings.check }}\noutput: implement.schema.json\nskills: change-the-board\nclaude:\n  fence:\n    disallowedTools: ['Bash(npm publish:*)']\n---\nBuild it.\n",
+    "---\nkind: step\nafter: design\nplace: git\nbudget: 40\ncheck: ${{ settings.check }}\noutput: implement.schema.json\nskills: change-the-board\nclaude:\n  fence:\n    disallowedTools: ['Bash(npm publish:*)']\n---\nBuild it.\n",
   'workflows/dev/review.md': '---\nkind: step\nafter: implement\nloop: implement\nrounds: 3\nbudget: 16\nmodel: sonnet\n---\nReview it.\n',
   'workflows/dev/land.md': '---\nkind: step\nafter: review\ngate: true\ncheck: ${{ settings.check }}\n---\n',
 };
@@ -378,7 +378,7 @@ describe('the check of a template folder: the whole folder passes, and each rule
       'skill git',
     );
   });
-  test('after:, input: and loop: naming no sibling step are refused', () => {
+  test('after: and loop: naming no sibling step are refused', () => {
     const review = 'workflows/dev/review.md';
     const step = (key: string, value: string) =>
       refusalsOf(
@@ -388,7 +388,6 @@ describe('the check of a template folder: the whole folder passes, and each rule
         stepText('review', (lines) => [...lines.filter((l) => !l.startsWith(`${key}:`)), `${key}: ${value}`]),
       );
     assertRefused(step('after', 'nope'), review, ['after', 0], 'no other step');
-    assertRefused(step('input', 'nope'), review, ['input', 0], 'no other step');
     assertRefused(step('loop', 'nope'), review, ['loop'], 'no other step');
     assertRefused(step('loop', 'review'), review, ['loop'], 'no other step');
     assertRefused(step('after', 'ghost'), review, ['after', 0], 'name a sibling');

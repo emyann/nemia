@@ -53,6 +53,10 @@ runtime's.
 **Above the runtime by design**: run slots, worktrees, where a run's branch stands, what a check means, budgets across tries, gates, the
 inbox, factories, stats, agent definitions.
 
+**A workflow's parameters and a factory's values for them are the orchestrator's** (`src/folder/parameters.ts`, `workflowParameters` on a factory): a
+workflow declares them in its page, a factory sets them in its spec, and the load of the folder writes each value into a step's text
+(`${{ workflow.parameters.<name> }}`) before the step is parsed. The runtime sees only the command it is given: no field is added to its task.
+
 **A machine's needs, the readiness read, fixes and tickets are the orchestrator's** (`src/needs/`, `src/pairing/`): whether a need
 holds a run is a meaning, decided in `assess` beside a person's hold (`needsHolding`), its checks run by a sweep beside the passes
 (`src/needs/needs.verb.ts`, `src/needs/sweep.verb.ts`) and handed to the pass level-triggered; a fix is filed on the runtime as a

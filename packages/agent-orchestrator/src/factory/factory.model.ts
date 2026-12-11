@@ -78,7 +78,7 @@ const workflowOf = (step: string) => step.slice(0, step.indexOf('/'));
  * A factory as its store reads it (`Factory`): its volumes, none or several, its hires by `<workflow>/<step>`, its schedules by workflow.
  * Its invariants are the door's: it names only the harness settings a factory may set (`harnessSettingsRefusal`), names no volume twice,
  * and it hires and schedules only into a workflow it offers, and sets a
- * cost line only for one (`costLines`, dollars above zero) — a hire, a schedule or a line of one it has not attached is refused, and a
+ * cost line or parameter values (`workflowParameters`) only for one (`costLines`, dollars above zero) — a hire, a schedule or a line of one it has not attached is refused, and a
  * workflow it still hires into, schedules or sets a line for is not
  * detached (`wiringRefusal`, `wiring.ts`, whose contract proves those refusals); this struct's own checks refuse a factory the door
  * writes that breaks them. Its `generation`, the count of changes to its spec, is the door's to count (`generationWritten`), never a
@@ -101,6 +101,9 @@ export const Factory = Schema.Struct({
    * workflow it no longer offers (an upgrade of its template dropped it) names nothing anyone starts, and refusing it would leave the
    * factory unreadable; a name no repository has is refused at the attach (`wiringRefusal`) and at a start.
    */
+  workflowParameters: Schema.optional(
+    Schema.Record(WorkflowName.OnRead, Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]))),
+  ),
   workflowRepos: Schema.optional(Schema.Record(WorkflowName.OnRead, Schema.String)),
   triggers: Schema.optional(Schema.Record(Schema.String, CardTrigger)),
   labelValues: Schema.optional(Schema.Record(Schema.String, Schema.Array(Schema.String))),
@@ -132,6 +135,14 @@ export const Factory = Schema.Struct({
       return (
         unoffered === undefined ||
         `it sets a cost line for ${unoffered}, which it does not offer: nemia edit factories/${factory.name}, or nemia edit factories/${factory.name}`
+      );
+    }),
+    Schema.makeFilter((factory) => {
+      const offered: ReadonlyArray<string> = factory.workflows;
+      const unoffered = Object.keys(factory.workflowParameters ?? {}).find((workflow) => !offered.includes(workflow));
+      return (
+        unoffered === undefined ||
+        `it sets parameter values for ${unoffered}, which it does not offer: nemia edit factories/${factory.name}, or nemia edit factories/${factory.name}`
       );
     }),
     Schema.makeFilter((factory) => {

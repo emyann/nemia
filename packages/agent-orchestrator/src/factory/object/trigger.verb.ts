@@ -25,19 +25,33 @@ import { fromThrow } from '../../door/door.store.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 
 /**
+ * Where a start finds the folder of the workflow `workflow` of `factory`: the factory's tree, else the repository its wiring names for
+ * it. Undefined where the factory has neither, so no folder can be looked for. `dir` is the lookup itself, which refuses where the folder
+ * is not there; `repo` is the repository, where the wiring names one.
+ * @param factory The factory, its tree and wiring.
+ * @param workflow The workflow's name.
+ */
+export function offeredFolder(factory: Factory, workflow: string) {
+  const of = wiredRepo(factory, workflow);
+  const repo = 'repo' in of ? of.repo : undefined;
+  const from = factory.tree ?? repo;
+  if (from === undefined) return undefined;
+  return { repo, dir: () => workflowFolder(workflow, path.join(from, 'workflows'), repo ?? from, factory.tree) };
+}
+
+/**
  * The steps of the workflow `workflow` of `factory`, read where a start finds its folder; undefined where it cannot be read.
  * @param factory The factory, its tree and wiring.
  * @param workflow The workflow's name.
  */
 const stepsOf = Effect.fnUntraced(function* (factory: Factory, workflow: string) {
   const home = yield* StoreRoot;
-  const of = wiredRepo(factory, workflow);
-  const repo = 'repo' in of ? of.repo : undefined;
-  const from = factory.tree ?? repo;
-  if (from === undefined) return undefined;
+  const found = offeredFolder(factory, workflow);
+  if (found === undefined) return undefined;
+  const { repo } = found;
   const read = yield* Effect.exit(
     Effect.gen(function* () {
-      const dir = yield* fromThrow(() => workflowFolder(workflow, path.join(from, 'workflows'), repo ?? from, factory.tree));
+      const dir = yield* fromThrow(found.dir);
       return yield* (yield* WorkflowDoor).workflows.read(dir, { home, ...(repo === undefined ? {} : { repo }) });
     }),
   );

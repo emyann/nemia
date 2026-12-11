@@ -88,13 +88,15 @@ export function rulesVersion(home: string, factory: Pick<Factory, 'name' | 'tree
  * where it can or there is none: a start refuses on it, and a read that only loads leaves the rules out. Refused: a name that is no slug
  * (`rulesFolder`, `Invalid`).
  * @param home The store's root ($WF_ROOT).
- * @param factory The factory: its name, its hires, and its tree where it was made from a template.
+ * @param factory The factory: its name, its hires, the parameter values it sets, and its tree where it was made from a template.
  * @param workflow The name of the workflow whose folder is read, whose hires are handed.
  */
-export function factoryFills(home: string, factory: Pick<Factory, 'name' | 'hires' | 'tree'>, workflow: string) {
+export function factoryFills(home: string, factory: Pick<Factory, 'name' | 'hires' | 'tree' | 'workflowParameters'>, workflow: string) {
   const { words, error } = readRules(rulesAt(home, factory));
   const rules = error === null && words !== null ? { rules: words } : {};
-  return { fills: { factory: factory.name, workflow, agents: fillsOf(factory.hires, workflow), ...rules }, error };
+  const set = factory.workflowParameters?.[workflow];
+  const parameters = set === undefined ? {} : { parameters: set };
+  return { fills: { factory: factory.name, workflow, agents: fillsOf(factory.hires, workflow), ...rules, ...parameters }, error };
 }
 
 /**

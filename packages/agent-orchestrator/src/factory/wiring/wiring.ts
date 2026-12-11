@@ -19,6 +19,7 @@ import type {
 } from '../../../contracts/wiring.contract.ts';
 import {
   costLinedDetachRefusal,
+  parameteredDetachRefusal,
   hiredDetachRefusal,
   hireRefusal,
   scheduledDetachRefusal,
@@ -150,7 +151,7 @@ function attachRefused(factory: Parameters<WiringRefusal>[0], workflow: string, 
 }
 
 /**
- * Why `factory` cannot be relieved of `workflow`: it does not offer it (`Missing`), or still hires into, schedules or sets a cost line for
+ * Why `factory` cannot be relieved of `workflow`: it does not offer it (`Missing`), or still hires into, schedules sets a cost line or parameter values for
  * it (`Invalid`).
  */
 function detachRefusal(factory: Parameters<WiringRefusal>[0], workflow: string) {
@@ -160,6 +161,8 @@ function detachRefusal(factory: Parameters<WiringRefusal>[0], workflow: string) 
   if (holds(factory.schedules, workflow)) return invalid(scheduledDetachRefusal(factory.name, workflow)) satisfies WiringRefused | null;
   if (factory.costLines !== undefined && holds(factory.costLines, workflow))
     return invalid(costLinedDetachRefusal(factory.name, workflow)) satisfies WiringRefused | null;
+  if (factory.workflowParameters !== undefined && holds(factory.workflowParameters, workflow))
+    return invalid(parameteredDetachRefusal(factory.name, workflow)) satisfies WiringRefused | null;
   const triggers = triggersOn(factory.triggers, workflow);
   if (triggers.length) return invalid(triggeredDetachRefusal(factory.name, workflow, triggers)) satisfies WiringRefused | null;
   return null;

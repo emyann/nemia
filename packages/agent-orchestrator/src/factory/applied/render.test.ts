@@ -15,6 +15,7 @@ import { loadWorkflows } from '../../workflows/workflows.store.ts';
 import { renderFactory, resolveParams } from './index.ts';
 import { workflowBody, workflowDescription, workflowNeeds } from '../../folder/folder.store.ts';
 import { parseAgent } from '../../agents/agents.ts';
+import { parametersDeclaredIn } from '../../folder/folder.ts';
 
 const ROOT = scratch('wf-render-');
 const { exportTemplate, openTemplate } = templated(ROOT);
@@ -336,6 +337,23 @@ describe("what a render writes into a factory's tree, read back as today's folde
     assert.equal(workflowDescription(folder), workflowDescription(path.join(repo, 'workflows/dev')));
     assert.equal(workflowBody(folder), workflowBody(path.join(repo, 'workflows/dev')));
     assert.equal(fs.existsSync(path.join(folder, 'README.md')), false, 'no README is rendered');
+  });
+  test("a workflow's declared parameters are written into its page, a template parameter feeding a default, and its expression is left in the step", () => {
+    const { dir } = exported();
+    edit(dir, 'nemia.yaml', (spec) => {
+      spec.parameters = { p: { type: 'number', description: 'the days', default: 30 } };
+    });
+    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
+      spec.parameters = { days: { type: 'number', description: 'the window', default: { param: 'p' } } };
+      spec.steps.find((step: { name: string }) => step.name === 'implement').check = 'go --days ${{ workflow.parameters.days }}';
+    });
+    const { tree, out } = rendered(dir, ['p=7']);
+    assert.deepEqual(out.refusals, []);
+    const folder = path.join(tree, 'workflows', 'dev');
+    assert.deepEqual(parametersDeclaredIn(fs.readFileSync(path.join(folder, 'WORKFLOW.md'), 'utf8')).declared, {
+      days: { type: 'number', description: 'the window', default: 7 },
+    });
+    assert.match(fs.readFileSync(path.join(folder, 'implement.md'), 'utf8'), /^check: go --days \$\{\{ workflow\.parameters\.days \}\}$/m);
   });
   test('a ${{ parameters.<name> }} is written with its value in a check, a step, an agent, NEMIA.md and RULES.md, and a carried file is left as it is', () => {
     const { dir } = exported();

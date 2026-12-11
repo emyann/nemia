@@ -51,6 +51,7 @@ const ENV: CheckEnv = {
   WF_WORKSPACE: '/wt',
   WF_ARTIFACTS: '/wf/runs/r-1/artifacts/implement',
   WF_LABELS: '{}',
+  WF_FACTORY: 'default',
 };
 
 describe('checkArgv: the line the run froze, run by sh', () => {
@@ -79,6 +80,14 @@ describe("checkEnvOf: every check is told the run's copy of its workflow folder,
     const { workflowFiles: _, ...none } = told;
     assert.equal('WF_WORKFLOW_FILES' in checkEnvOf(run({}), { name: 'implement' }, none), false);
   });
+});
+
+describe("checkEnvOf: every check is told its run's factory, as a Pod is told its namespace", () => {
+  const told = { workspace: '/wt', files: '/wf/runs/r-1/artifacts/implement', closeout: undefined };
+  test('a run in a factory is told its name', () =>
+    assert.equal(checkEnvOf(run({}, { factory: 'acme' }), { name: 'implement' }, told).WF_FACTORY, 'acme'));
+  test('a run in none is told the default factory', () =>
+    assert.equal(checkEnvOf(run({}), { name: 'implement' }, told).WF_FACTORY, 'default'));
 });
 
 test("checkEnvOf: a check is told the run's copy of its carried files where the record names one, and nothing where it does not", () => {

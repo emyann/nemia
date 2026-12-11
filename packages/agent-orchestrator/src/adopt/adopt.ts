@@ -77,6 +77,7 @@ export const adopted: Adopted = (factory, wiring, template, tree) => ({
   tree,
   harnessSettings: factory.harnessSettings,
   costLines: factory.costLines,
+  workflowParameters: factory.workflowParameters,
   workflowRepos: factory.workflowRepos,
 });
 

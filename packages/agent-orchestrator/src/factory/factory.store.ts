@@ -104,7 +104,7 @@ const VolumeEntrySchema = Schema.StructWithRest(
  * store, when it says; whether its runs follow merged revisions, `follow` or `pinned`, when it says (a templated factory says it in its
  * tree's wiring, and this key is not read); the settings of a harness its
  * runs' sessions are given (`harnessSettings`), kept here for the same reason and judged by the model at the door, not on read; the cost
- * line it sets for each workflow it offers (`costLines`), kept here for the same reason; the repository each workflow works on, by folder
+ * line it sets for each workflow it offers (`costLines`), and the value of each workflow parameter it sets (`workflowParameters`), kept here for the same reason; the repository each workflow works on, by folder
  * name (`workflowRepos`), where it is made from no
  * template (one made from a template keeps it in its tree's wiring, as an attach writes it); and the template it was made from, when it was
  * (`nemia factory add --template`): its folder, its version and the parameters given; its `generation`, the count of changes to its
@@ -124,6 +124,9 @@ const FactoryFileSchema = Schema.StructWithRest(
     revisions: Schema.optionalKey(Schema.Literals(REVISIONS_POLICIES)),
     harnessSettings: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
     costLines: Schema.optionalKey(Schema.Record(Schema.String, Schema.Number)),
+    workflowParameters: Schema.optionalKey(
+      Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean]))),
+    ),
     workflowRepos: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
     triggers: Schema.optionalKey(Schema.Record(Schema.String, CardTriggerSchema)),
     labelValues: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),
@@ -245,6 +248,7 @@ function factoryOf(home: string, name: string, content: FactoryFile) {
     ...(template === undefined ? {} : { template, tree: treeDir(home, name) }),
     ...(content.harnessSettings === undefined ? {} : { harnessSettings: content.harnessSettings }),
     ...(content.costLines === undefined ? {} : { costLines: content.costLines }),
+    ...(content.workflowParameters === undefined ? {} : { workflowParameters: content.workflowParameters }),
     ...(content.triggers === undefined ? {} : { triggers: content.triggers }),
     ...(content.generation === undefined ? {} : { generation: content.generation }),
   } satisfies Factory | { error: string } as Factory | { error: string };
@@ -384,6 +388,7 @@ function fileContentOf(content: FactoryFile | undefined, factory: Factory) {
   kept('instruction', factory.instruction);
   kept('harnessSettings', factory.harnessSettings);
   kept('costLines', factory.costLines);
+  kept('workflowParameters', factory.workflowParameters);
   kept('triggers', factory.triggers !== undefined && Object.keys(factory.triggers).length ? factory.triggers : undefined);
   kept('template', factory.template === undefined ? undefined : { ...content?.template, ...factory.template });
   if (factory.generation !== undefined) next.generation = factory.generation;

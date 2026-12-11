@@ -131,6 +131,23 @@ nemia edit factories/pipao   # take the line out again
 - Rejected: a workflow the factory doesn't offer, an amount that isn't a dollar amount above zero, and the default factory. A workflow
   with a line can't be detached until its line is removed.
 
+## Its workflow parameters
+
+A workflow can declare settings of its own ([its parameters](/workflows/#its-parameters)). A factory sets their values for each workflow it
+offers:
+
+```sh
+nemia edit factories/pipao   # workflowParameters: { review: { windowDays: 14 } }
+```
+
+- A parameter the factory sets nothing for takes the workflow's default.
+- A run reads the values when its workflow is loaded, so a change only affects steps loaded after it.
+- Values are yours. They live in the factory's own file (`"workflowParameters": { "review": { "windowDays": 14 } }`), never in a template,
+  and `nemia factory adopt` and `nemia factory upgrade` keep them.
+- Rejected: a parameter the workflow doesn't declare, a value of another type than the parameter's, a text value holding a quote, a backslash,
+  a dollar sign or a line break, and a workflow the factory doesn't offer. A workflow with values can't be detached until they are removed.
+- Every step's check is told its run's factory in `WF_FACTORY`.
+
 ## Attached workflows
 
 A factory offers only the workflows attached to it, and none until you attach one. Attaching records the workflow's folder name in

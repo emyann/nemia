@@ -1707,7 +1707,7 @@ nothing that waits on the step ever runs. A step with no `check:` has nothing ru
   step's files directory, where a check that takes screenshots puts them (*A step's files*, below) — and
   `WF_CLOSEOUT`: the step's closeout as a JSON file, flat, its declared fields beside the four, the check's own data
   to read (`checks/<task>.closeout.json`), and `WF_LABELS`: the run's labels as a JSON object of strings, `{}` where it has
-  none, as Kubernetes' Downward API gives a container its Pod's labels; every session of the run's steps is told `WF_LABELS`
+  none, as Kubernetes' Downward API gives a container its Pod's labels, and `WF_FACTORY`: the run's factory, `default` for the default factory, as the Downward API gives a container its namespace (`checkEnvOf`); every session of the run's steps is told `WF_LABELS`
   too, beside `WF_STEP_FILES`, read when the session is filed (`RUN_LABELS`, `src/filed/filed.ts`). Its stdout and its stderr are the runtime's, each kept whole beside its
   attempt and read through the engine's `output` (`ae output <task> stdout`), since the engine's log of a task keeps
   only its last 8,000 characters.
@@ -4120,6 +4120,18 @@ lasts and again if it clears and comes back (`refusalLines`), rather than every 
 
 `wf tick` prints every refusal of its one pass. Nothing is observed for it that the pass did not already observe, and a settled
 task is never refused, however many passes read it.
+
+## A workflow's parameters: settings its factory gives it
+
+A workflow declares settings of its own in its WORKFLOW.md's frontmatter (`parameters:`; a template's `spec.parameters` in its `workflow.yaml`,
+rendered there, a `{ param: <name> }` default taking a template parameter's value), each a `type` (`string`, `number` or `boolean`), a
+`description` and a `default`. A step's text reads one as `${{ workflow.parameters.<name> }}`, which a template render leaves alone and which
+the load of the folder writes with the factory's value, else the default, in every step file before it is parsed (`parametersWritten`,
+`parseFolder`), so a check line and the body see the same value. A factory sets values in `workflowParameters` of its spec, by workflow then
+parameter (`nemia edit factories/<factory>`), kept in its own file, never a template's. The door refuses a value for a parameter the
+workflow does not declare, a value of another type, a string holding a quote, backquote, backslash, dollar sign or line break (it would end
+a quoted line of the step), a key for a workflow the factory does not offer, and a detach while values are set; a step naming a parameter
+the page does not declare is refused at load. `contracts/workflow-parameters.contract.ts` proves which value wins and what is refused.
 
 ## A machine's needs: what a run waits on before its first session
 

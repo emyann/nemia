@@ -64,6 +64,7 @@ const PERSONS_SETTINGS: Readonly<Record<string, string>> = {
   volumes: 'nemia apply -f volume.yaml -n <factory> and nemia delete volumes/<name> -n <factory>',
   harnessSettings: 'nemia edit factories/<factory>',
   costLines: 'nemia edit factories/<factory>',
+  workflowParameters: 'nemia edit factories/<factory>',
   revisions: 'nemia edit factories/<factory>',
   template: 'nemia factory upgrade <factory>',
   hires: 'a Hire object, named <workflow>.<step>, in the proposal',

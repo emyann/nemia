@@ -27,6 +27,7 @@ import { isRepositoryRun, refusedCheck, type Run, type StepRecord, type TaskPhas
 import { type CheckSpec, type StepSpec } from '../step/step.ts';
 import { outOfMemoryWords } from '../out-of-memory/index.ts';
 import type { OutOfMemoryKill } from '../../contracts/out-of-memory.contract.ts';
+import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { checksPhase } from './checks-due.ts';
 import type { CheckEnding, CheckEndingOf, CheckVerdict, CheckVerdictOf, Verdict } from '../../contracts/check-verdict.contract.ts';
 
@@ -133,14 +134,19 @@ export type CheckEnv = {
    * container of its own Pod's labels, so a check can act on what its run is, such as labelling the pull request it pushes.
    */
   WF_LABELS: string;
+  /**
+   * The run's factory, `default` for the default factory: what Kubernetes' Downward API gives a container of its own Pod's namespace, so
+   * a check can read the settings of the factory its run is in.
+   */
+  WF_FACTORY: string;
 };
 
 /**
  * What a step's check is told (`CheckEnv`): its run, its step, the workspace it judges and the step's artifacts folder (`t.files`), the
  * run's base commit where the step works on a branch of a repository run, the file of the step's closeout (`t.closeout`) where it
  * signed off one, the run's copy of its workflow folder (`t.workflowFiles`) wherever the record names one — a repository run's step
- * and ending and a folder run's alike — and of its carried files (`t.carriedFiles`) the same way, and the run's labels.
- * @param run The run's record: its id, its base commit and its labels.
+ * and ending and a folder run's alike — and of its carried files (`t.carriedFiles`) the same way, and the run's labels and factory.
+ * @param run The run's record: its id, its base commit, its labels and its factory.
  * @param step The checked step: its name and its workspace.
  * @param t The paths the check is told: the workspace, the artifacts folder, the closeout's file (undefined where the step signed off
  * none), and the run's copies of its workflow and carried files where the record names them.
@@ -159,6 +165,7 @@ export const checkEnvOf = (
   ...(t.workflowFiles ? { WF_WORKFLOW_FILES: t.workflowFiles } : {}),
   ...(t.carriedFiles ? { WF_CARRIED_FILES: t.carriedFiles } : {}),
   WF_LABELS: JSON.stringify(run.labels ?? {}),
+  WF_FACTORY: run.factory ?? DEFAULT_NAMESPACE,
 });
 
 /**

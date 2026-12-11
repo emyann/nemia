@@ -14,6 +14,7 @@ import path from 'node:path';
 import { Schema } from 'effect';
 import { frontmatterValues } from '../frontmatter/frontmatter.ts';
 import { Need } from 'objects';
+import type { ParametersDeclared } from '../../contracts/workflow-parameters.contract.ts';
 import { firstPiece } from '../piece/piece.ts';
 import {
   AGENTS_FOLDER,
@@ -42,6 +43,7 @@ import {
   parseFolder,
   stepFiles,
   workflowPageComposed,
+  parametersDeclaredIn,
   workflowPageParts,
   workflowPageRefusal,
   workflowPageRefusalMessage,
@@ -80,6 +82,8 @@ export function loadWorkflowsWith(dir: string, found: Found, fills?: Fills, list
       return undefined;
     }
   };
+  const parameters = workflowParametersRead(dir);
+  if ('error' in parameters) throw new WorkflowError(parameters.error);
   return parseFolder(
     files.map((f) => [path.basename(f, '.md'), fs.readFileSync(path.join(dir, f), 'utf8')]),
     read,
@@ -87,6 +91,7 @@ export function loadWorkflowsWith(dir: string, found: Found, fills?: Fills, list
     found.skills,
     fills,
     lists,
+    parameters.declared,
   ) satisfies StepSpec[];
 }
 
@@ -353,6 +358,23 @@ export function workflowNeedsRead(dir: string) {
   return {
     needs: [],
     error: `${path.join(dir, 'WORKFLOW.md')}'s frontmatter declares no needs that read (${firstPiece(why, '\n')}): mend its \`needs:\` list — each a name, a message and a check.`,
+  };
+}
+
+/**
+ * The parameters the workflow of the folder `dir` declares in its page's frontmatter (`parameters:`, each a type, a description and a
+ * default), and why they could not be read (`error`, naming the file and what to mend), none then. None for a folder with no page, or one
+ * whose frontmatter names none.
+ * @param dir The workflow's folder.
+ */
+export function workflowParametersRead(dir: string): { declared: ParametersDeclared } | { declared: ParametersDeclared; error: string } {
+  const text = workflowPageText(dir);
+  if (text === null) return { declared: {} };
+  const { declared, why } = parametersDeclaredIn(text);
+  if (why === undefined) return { declared };
+  return {
+    declared: {},
+    error: `${path.join(dir, 'WORKFLOW.md')}'s frontmatter declares no parameters that read (${firstPiece(why, '\n')}): mend its \`parameters:\` — each a name with a type (string, number or boolean), a description and a default.`,
   };
 }
 

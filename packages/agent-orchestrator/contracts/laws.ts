@@ -29,7 +29,7 @@ export const approvedBefore = (run: Run, name: string) => (run.approvedFirst ?? 
  * of a trigger (`takesWhatItCanOfATrigger`) and of a workflow (`takesWhatItCanOfAWorkflow`) state, as its parts' laws do.
  */
 export const accepted = (
-  factory: Pick<Factory, 'volumes' | 'workflows' | 'hires' | 'schedules' | 'costLines' | 'triggers'>,
+  factory: Pick<Factory, 'volumes' | 'workflows' | 'hires' | 'schedules' | 'costLines' | 'workflowParameters' | 'triggers'>,
   change: WiringChange,
 ) => {
   if (change.verb === 'hire') return factory.workflows.includes(change.step.slice(0, change.step.indexOf('/')));
@@ -52,7 +52,7 @@ export const triggerAccepted = (
 
 /** `accepted` of an attach, a detach, a schedule or an unschedule, as `accepted` says of each. */
 export const workflowAccepted = (
-  factory: Pick<Factory, 'volumes' | 'workflows' | 'hires' | 'schedules' | 'costLines' | 'triggers'>,
+  factory: Pick<Factory, 'volumes' | 'workflows' | 'hires' | 'schedules' | 'costLines' | 'workflowParameters' | 'triggers'>,
   change: Extract<WiringChange, { readonly verb: 'attach' | 'detach' | 'schedule' | 'unschedule' }>,
 ) => {
   if (change.verb === 'schedule') return factory.workflows.includes(change.workflow);
@@ -62,6 +62,7 @@ export const workflowAccepted = (
       !hiresInto(factory.hires, change.workflow) &&
       !Object.hasOwn(factory.schedules, change.workflow) &&
       !(factory.costLines !== undefined && Object.hasOwn(factory.costLines, change.workflow)) &&
+      !(factory.workflowParameters !== undefined && Object.hasOwn(factory.workflowParameters, change.workflow)) &&
       !targets(factory, change.workflow)
     );
   if (change.verb === 'unschedule') return Object.hasOwn(factory.schedules, change.workflow);

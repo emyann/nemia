@@ -122,6 +122,7 @@ export type Factory = {
   tree?: string;
   harnessSettings?: SettingsAsRead;
   costLines?: Readonly<Record<string, number>>;
+  workflowParameters?: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>>;
   workflowRepos?: Readonly<Record<string, string>>;
   triggers?: Readonly<Record<string, CardTrigger>>;
   labelValues?: Readonly<Record<string, readonly string[]>>;
@@ -959,6 +960,14 @@ export const scheduledDetachRefusal = (factory: string, workflow: string) =>
  */
 export const costLinedDetachRefusal = (factory: string, workflow: string) =>
   `${factory} sets a cost line for ${workflow}: take it back first — nemia edit factories/${factory} — then detach it. Nothing was detached.`;
+
+/**
+ * Why `factory` cannot be relieved of `workflow` while it sets parameter values for it: the values taken back, then the detach.
+ * @param factory The factory's name.
+ * @param workflow The workflow's folder name.
+ */
+export const parameteredDetachRefusal = (factory: string, workflow: string) =>
+  `${factory} sets parameter values for ${workflow}: take them back first — nemia edit factories/${factory} — then detach it. Nothing was detached.`;
 
 /**
  * Why `factory` fires no one from `step`: it hires no one there, naming the steps it hires into.

@@ -127,6 +127,12 @@ export const FactorySpec = Schema.Struct({
         "The dollars a run of each workflow should stay under, all tries and rounds included, by the workflow's name; absent where it sets none.",
     }),
   ),
+  workflowParameters: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]))).annotate({
+      description:
+        "The value of each parameter a workflow declares, by the workflow's name then the parameter's; a parameter it sets none for takes the workflow's default; absent where it sets none.",
+    }),
+  ),
   workflowRepos: Schema.optionalKey(
     Schema.Record(Schema.String, Schema.String).annotate({
       description:

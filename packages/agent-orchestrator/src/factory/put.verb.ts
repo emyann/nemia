@@ -3,7 +3,7 @@
  * where no command's words say it. It reads the served factory (`factoryObject`) to judge a write against what is held, which is why it
  * is a file of its own: the served object's reader reads the command table, which lists the factory's entries (`factory.verb.ts`).
  */
-import { Effect, Schema } from 'effect';
+import { Effect, Exit, Schema } from 'effect';
 import { FactorySpec } from 'objects';
 import { tried } from '../runtime-client.ts';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
@@ -15,6 +15,10 @@ import { requiredLabelsRefusal } from '../label-spelling/label-spelling.ts';
 import { harnessSettingsRefusal } from '../harness-settings/harness-settings.ts';
 import { costLineRefusal } from './cost-line/cost-line.ts';
 import { factoryObject } from './object/factory.verb.ts';
+import { offeredFolder } from './object/trigger.verb.ts';
+import { workflowParametersRead } from '../folder/folder.store.ts';
+import { parameterValuesRefusal } from '../folder/parameters.ts';
+import { fromThrow } from '../door/door.store.ts';
 import { factoryApplyRefusal } from './apply/factory-apply.ts';
 
 /** What a factory's write takes: the factory, its spec as it is to be, and the `resourceVersion` it was read at. */
@@ -54,6 +58,7 @@ const wired = (was: Factory, spec: FactorySpec, lines: ReadonlyArray<readonly [s
       harnessSettings: _s,
       revisions: _r,
       costLines: _c,
+      workflowParameters: _p,
       labelValues: _l,
       requiredLabels: _q,
       radius: _d,
@@ -78,7 +83,7 @@ const wired = (was: Factory, spec: FactorySpec, lines: ReadonlyArray<readonly [s
 
 /**
  * A factory written whole (`PUT /api/factories/<name>`): its workflows and the repository each works on, its harness settings,
- * revisions policy, cost lines, label values, radius and first workflow, in one write of its record, at the `resourceVersion` it was read
+ * revisions policy, cost lines, workflow parameter values (each judged against what the workflow declares), label values, radius and first workflow, in one write of its record, at the `resourceVersion` it was read
  * at. Refused before anything is written: `Missing` for a name no factory has (`factoryApplyRefusal`), `Invalid` for a change of its
  * hires, volumes or template, or a part the wiring or the settings refuse, `Conflict` for a record that moved since it was read.
  */
@@ -101,12 +106,29 @@ export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null },
         const refused = costLineRefusal(base, workflow, usd);
         if (refused !== undefined) return yield* Effect.fail(new Invalid({ message: refused }));
       }
+      const parameters = Object.entries(spec.workflowParameters ?? {}).filter(([, set]) => Object.keys(set).length > 0);
+      for (const [workflow, set] of parameters) {
+        if (!base.workflows.includes(workflow)) continue;
+        const found = offeredFolder(base, workflow);
+        const looked = found === undefined ? undefined : yield* Effect.exit(fromThrow(found.dir));
+        const dir = looked !== undefined && Exit.isSuccess(looked) ? looked.value : undefined;
+        if (dir === undefined)
+          return yield* Effect.fail(
+            new Invalid({
+              message: `${name} sets parameter values for ${workflow}, whose folder cannot be found where a start looks: take workflowParameters.${workflow} out with nemia edit factories/${name}, or attach the workflow's folder. Nothing was changed.`,
+            }),
+          );
+        const read = workflowParametersRead(dir);
+        const refused = 'error' in read ? read.error : parameterValuesRefusal(name, workflow, read.declared, set);
+        if (refused !== null) return yield* Effect.fail(new Invalid({ message: refused }));
+      }
       const harnessSettings = spec.harnessSettings;
       const refusedSettings = harnessSettings === undefined ? undefined : harnessSettingsRefusal(harnessSettings, name);
       if (refusedSettings) return yield* Effect.fail(new Invalid({ message: `${refusedSettings}. Nothing was changed.` }));
       const next: Factory = {
         ...base,
         ...(lines.length ? { costLines: Object.fromEntries(lines) } : {}),
+        ...(parameters.length ? { workflowParameters: Object.fromEntries(parameters) } : {}),
         ...(harnessSettings === undefined || Object.keys(harnessSettings).length === 0 ? {} : { harnessSettings }),
         ...(spec.revisions === undefined ? {} : { revisions: spec.revisions }),
         ...(spec.labelValues === undefined ? {} : { labelValues: spec.labelValues }),

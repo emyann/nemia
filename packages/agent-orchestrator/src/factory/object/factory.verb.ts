@@ -162,6 +162,13 @@ const filedOf = Effect.fn('filedOf')(function* (listing: FactoryListing, home: s
     })),
     ...harnessSettingsOf(listing.harnessSettings),
     ...(listing.costLines === undefined || Object.keys(listing.costLines).length === 0 ? {} : { costLines: { ...listing.costLines } }),
+    ...(listing.workflowParameters === undefined || Object.keys(listing.workflowParameters).length === 0
+      ? {}
+      : {
+          workflowParameters: Object.fromEntries(
+            Object.entries(listing.workflowParameters).map(([workflow, values]) => [workflow, { ...values }]),
+          ),
+        }),
     ...(listing.workflowRepos === undefined || Object.keys(listing.workflowRepos).length === 0
       ? {}
       : { workflowRepos: { ...listing.workflowRepos } }),

@@ -20,6 +20,8 @@ import {
   hireOf,
   linkRefusal,
   noStepsRefusal,
+  parameterWriter,
+  parametersDeclaredIn,
   parseFolder,
   stepNameRefusal,
   textIn,
@@ -132,7 +134,12 @@ export function writeWorkflowAt(
   const carried = new Map(files.map((file) => [file.path, file.text] as const));
   const dropped = droppedOf(at, entries, carried, whole);
   const read = (file: string) => carried.get(file) ?? (dropped.includes(file) ? undefined : there(file));
-  const parsed = parseFolder(texts, read, agents, skills, fills, listedModels(home));
+  const pageText = page ?? read(WORKFLOW_PAGE);
+  const declaration = pageText === undefined ? { declared: {} } : parametersDeclaredIn(pageText);
+  if (declaration.why !== undefined)
+    refuse(`the page's frontmatter declares no parameters that read (${declaration.why.split('\n')[0]}): mend its \`parameters:\` — each a name with a type (string, number or boolean), a description and a default.`);
+  const parameterized = parameterWriter(declaration.declared, fills);
+  const parsed = parseFolder(texts, read, agents, skills, fills, listedModels(home), declaration.declared);
 
   fs.mkdirSync(at, { recursive: true });
   const written: string[] = [];
@@ -152,7 +159,7 @@ export function writeWorkflowAt(
     const step = parsed.find((s) => s.name === name);
     put(`${name}.md`, text, (now) => {
       try {
-        return isDeepStrictEqual(parseWorkflow(name, now, read, agents, skills, hireOf(fills, name), fills?.rules), step);
+        return isDeepStrictEqual(parseWorkflow(name, parameterized(name, now), read, agents, skills, hireOf(fills, name), fills?.rules), step);
       } catch {
         return false;
       }

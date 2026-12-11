@@ -412,7 +412,7 @@ function agentHarness(specs: ReadonlyMap<string, Spec>, name: string | undefined
 
 /**
  * The workflow `name`'s step files and carried files, into `out`, and its page, `WORKFLOW.md` (`pageOf`), since `workflow.yaml` is
- * not carried into a factory: its one-line description and machine needs as the frontmatter, the template's own body below.
+ * not carried into a factory: its one-line description, machine needs and declared parameters as the frontmatter, the template's own body below.
  */
 function renderWorkflow(
   name: string,
@@ -425,7 +425,7 @@ function renderWorkflow(
   const folder = `${WORKFLOWS}/${name}`;
   const document = read.folder.documents.get(`${folder}/workflow.yaml`) as {
     metadata?: { description?: unknown };
-    spec?: { steps?: Spec[] };
+    spec?: { steps?: Spec[]; parameters?: unknown };
   } | null;
   const spec = document?.spec;
   for (const step of spec?.steps ?? []) {
@@ -436,10 +436,11 @@ function renderWorkflow(
   }
   carryWorkflowFiles(folder, read, out);
   const needs = (spec as { needs?: unknown } | undefined)?.needs;
+  const parameters = spec?.parameters;
   const description = document?.metadata?.description;
   out.files.push({
     path: `${folder}/WORKFLOW.md`,
-    text: pageOf(folder, typeof description === 'string' ? description : undefined, needs, read),
+    text: pageOf(folder, typeof description === 'string' ? description : undefined, needs, parameters, read),
   });
 }
 
@@ -454,10 +455,12 @@ function carryWorkflowFiles(folder: string, read: TemplateRead, out: Rendered) {
 
 /**
  * The page of the workflow at `folder`: its `description` (the document's `metadata.description`) and `needs` (its `spec.needs`, each
- * `${{ parameters.<name> }}` already written with its value) as the frontmatter, which `workflowDescription` and `workflowNeeds` read back,
+ * `${{ parameters.<name> }}` already written with its value) and `parameters` (its `spec.parameters`, a template parameter feeding a default
+ * the same way, each step's `${{ workflow.parameters.<name> }}` left for the load) as the frontmatter, which `workflowDescription`,
+ * `workflowNeeds` and `workflowParametersRead` read back,
  * and the template's own `WORKFLOW.md` below it, its body.
  */
-function pageOf(folder: string, description: string | undefined, needs: unknown, read: TemplateRead) {
+function pageOf(folder: string, description: string | undefined, needs: unknown, parameters: unknown, read: TemplateRead) {
   const own = read.folder.files.find((file) => file.startsWith(`${folder}/`) && /^workflow\.md$/i.test(file.slice(folder.length + 1)));
   const body =
     own === undefined
@@ -469,6 +472,7 @@ function pageOf(folder: string, description: string | undefined, needs: unknown,
   const keys: Record<string, unknown> = {};
   if (description !== undefined) keys.description = description;
   if (Array.isArray(needs) && needs.length > 0) keys.needs = needs;
+  if (isMap(parameters) && Object.keys(parameters).length > 0) keys.parameters = parameters;
   return Object.keys(keys).length > 0 ? `---\n${frontmatterOfValues(keys)}---\n${body}` : body;
 }
 

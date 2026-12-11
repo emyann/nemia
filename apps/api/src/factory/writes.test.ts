@@ -11,6 +11,8 @@
 import { root } from '../../test/harness.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { addFactory, attachWorkflow, factoryText } from 'agent-orchestrator/testing';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
@@ -23,6 +25,13 @@ type FactoryRemoved = import('objects').FactoryRemoved;
 const repo = scratch('nemia-api-factory-writes-');
 for (const name of ['mill', 'gone', 'kept']) addFactory({ name, volumes: [repo].map((r) => `${r}:rw`) });
 attachWorkflow({ factory: 'mill', workflow: 'alpha' });
+const alpha = path.join(repo, 'workflows', 'alpha');
+fs.mkdirSync(alpha, { recursive: true });
+fs.writeFileSync(path.join(alpha, 'work.md'), '---\ncheck: echo ${{ workflow.parameters.days }}\n---\nDo the work.\n');
+fs.writeFileSync(
+  path.join(alpha, 'WORKFLOW.md'),
+  '---\ndescription: Does the work.\nparameters:\n  days:\n    type: number\n    description: The window, in days.\n    default: 30\n---\n# alpha\n',
+);
 
 const json = { 'content-type': 'application/json' };
 const send = (method: string, url: string, body: unknown = {}) => app.request(url, { method, headers: json, body: JSON.stringify(body) });
@@ -78,6 +87,41 @@ describe('a person writes a factory whole by PUT, at the version it was read at;
     );
     assert.deepEqual(put.spec.costLines, { alpha: 5 });
     assert.deepEqual((JSON.parse(fileOf('mill') ?? '{}') as { costLines?: unknown }).costLines, { alpha: 5 });
+  });
+  s.test('a PUT setting a value for a parameter the workflow declares is written in its file and moves its generation', async () => {
+    const was = await read('mill');
+    const put = await answered<Factory>(
+      send('PUT', '/api/factories/mill', {
+        metadata: { resourceVersion: was.metadata.resourceVersion },
+        spec: { ...was.spec, workflowParameters: { alpha: { days: 7 } } },
+      }),
+    );
+    assert.deepEqual(put.spec.workflowParameters, { alpha: { days: 7 } });
+    assert.deepEqual((JSON.parse(fileOf('mill') ?? '{}') as { workflowParameters?: unknown }).workflowParameters, { alpha: { days: 7 } });
+    assert.ok((put.metadata.generation ?? 0) > (was.metadata.generation ?? 0));
+  });
+  s.test('REFUSED: a value for a parameter the workflow does not declare, or of another type, is a 422 naming the command; the file is left', async () => {
+    const was = await read('mill');
+    const put = (workflowParameters: object) => () =>
+      send('PUT', '/api/factories/mill', {
+        metadata: { resourceVersion: was.metadata.resourceVersion },
+        spec: { ...was.spec, workflowParameters },
+      });
+    await refused('mill', put({ alpha: { nope: 1 } }), 422);
+    await refused('mill', put({ alpha: { days: 'seven' } }), 422);
+    await refused('mill', put({ elsewhere: { days: 7 } }), 422);
+  });
+  s.test('REFUSED: a detach of a workflow it sets values for is a 422', async () => {
+    const was = await read('mill');
+    await refused(
+      'mill',
+      () =>
+        send('PUT', '/api/factories/mill', {
+          metadata: { resourceVersion: was.metadata.resourceVersion },
+          spec: { ...was.spec, workflows: [] },
+        }),
+      422,
+    );
   });
   s.test(
     'REFUSED: a factory not filed is a 404, a changed hire or volume a 422, a version read before another write a 409; each leaves its file',

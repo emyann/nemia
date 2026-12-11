@@ -392,7 +392,17 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
     },
     required: ['version', 'hires'],
   },
-  Workflow: { fields: { steps: { list: STEP }, needs: { list: NEED } }, required: ['steps'] },
+  Workflow: {
+    fields: {
+      steps: { list: STEP },
+      needs: { list: NEED },
+      parameters: {
+        fields: {},
+        rest: { fields: { type: 'string', description: 'string', default: 'any' }, required: ['type', 'description'] },
+      },
+    },
+    required: ['steps'],
+  },
   Agent: {
     fields: {
       role: 'string',

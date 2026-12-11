@@ -140,7 +140,7 @@ function factorySent(name: string, text: string) {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
     throw new Invalid({ message: `the factory sent is no factory's file. ${again}` });
   const sent: object = { volumes: [], workflows: [], hires: {}, schedules: {}, ...oneList(raw), name };
-  const { schedules: _schedules, costLines: _costLines, ...wiringFree } = sent as Factory;
+  const { schedules: _schedules, costLines: _costLines, workflowParameters: _parameters, ...wiringFree } = sent as Factory;
   const broken = brokenBy(FactoryModel, 'template' in sent ? { ...wiringFree, schedules: {} } : sent);
   if (broken !== null) throw new Invalid({ message: `the factory sent: ${broken}. ${again}` });
   return sent as Factory;
@@ -325,13 +325,18 @@ export const factoryImported = Effect.fn('factoryImported')(function* (
   const filed = yield* Effect.gen(function* () {
     yield* door.folder.place(id, placed);
     wrote.folder = true;
-    const { schedules, costLines, ...unscheduled } = factory;
+    const { schedules, costLines, workflowParameters, ...unscheduled } = factory;
     const file = yield* door.factories.create(factory.template === undefined ? factory : { ...unscheduled, schedules: {} });
     wrote.file = true;
     yield* skillListsWritten(home, name);
-    if (factory.template !== undefined && (Object.keys(schedules).length || costLines !== undefined)) {
+    if (factory.template !== undefined && (Object.keys(schedules).length || costLines !== undefined || workflowParameters !== undefined)) {
       const read = yield* door.factories.read(id);
-      if (!isDefaultFactory(read)) yield* door.factories.rewrite({ ...read, schedules, ...(costLines === undefined ? {} : { costLines }) });
+      if (!isDefaultFactory(read)) yield* door.factories.rewrite({
+          ...read,
+          schedules,
+          ...(costLines === undefined ? {} : { costLines }),
+          ...(workflowParameters === undefined ? {} : { workflowParameters }),
+        });
     }
     const named: Array<{ name: string; was: string }> = [];
     for (const card of cards) {

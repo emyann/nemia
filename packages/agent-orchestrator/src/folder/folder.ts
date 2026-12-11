@@ -17,6 +17,10 @@ import {
 import { frontmatterOfValues, frontmatterValues } from '../frontmatter/frontmatter.ts';
 import { orderSteps, parseWorkflow, stepModelRefusal, validate, type ModelLists } from '../workflow/index.ts';
 import type { Agents, SkillsFound } from '../agents/agents.ts';
+import type { ParametersDeclared, ParametersSet } from '../../contracts/workflow-parameters.contract.ts';
+import { Schema } from 'effect';
+import { TEMPLATE_PARAMETER_TYPES } from 'objects';
+import { parametersDeclaredRefusal, parametersWritten, parameterValues, parameterValuesRefusal } from './parameters.ts';
 import type { WorkflowDirRefusal } from '../../contracts/workflow-dir.contract.ts';
 import type { WorkflowVersionRefusal } from '../../contracts/workflow-version.contract.ts';
 import type { WorkflowPageWrittenOf } from '../../contracts/workflow-page-written.contract.ts';
@@ -161,7 +165,65 @@ export const stepFiles = (entries: readonly string[]) =>
  * hire names it) and the agent each step is hired, by step — and its rules, the words every step with an agent is told (`rules`), none
  * when it keeps none.
  */
-export type Fills = { factory: string; workflow: string; agents: Readonly<Record<string, string>>; rules?: string };
+export type Fills = {
+  factory: string;
+  workflow: string;
+  agents: Readonly<Record<string, string>>;
+  rules?: string;
+  parameters?: ParametersSet;
+};
+
+/** The parameters a page's frontmatter declares, as a Schema reads them: each a type, a description and a default. */
+const ParametersDeclaredSchema = Schema.Struct({
+  parameters: Schema.optionalKey(
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({
+        type: Schema.Literals(TEMPLATE_PARAMETER_TYPES),
+        description: Schema.String,
+        default: Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]),
+      }),
+    ),
+  ),
+});
+
+/**
+ * The parameters a page's `text` declares in its frontmatter (`parameters:`), none where it has no frontmatter or names none; and why
+ * they do not read (`why`, the decoder's words), none then. Pure.
+ * @param text The page's text, frontmatter and all.
+ */
+export function parametersDeclaredIn(text: string): { declared: ParametersDeclared; why?: string } {
+  const block = FRONTMATTER.exec(text.replace(/^\u{FEFF}/u, '').replace(/\r\n/g, '\n'))?.[1];
+  if (block === undefined) return { declared: {} };
+  try {
+    return { declared: Schema.decodeUnknownSync(ParametersDeclaredSchema)(frontmatterValues(block) ?? {}).parameters ?? {} };
+  } catch (err) {
+    return { declared: {}, why: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/**
+ * What writes a workflow's parameters into a step's text: each `${{ workflow.parameters.<name> }}` becomes the value the parameter takes,
+ * the factory's in `fills.parameters` where it sets one, else the declared default. Refuses a declaration, or values, that
+ * `parametersDeclaredRefusal` and `parameterValuesRefusal` refuse, and an expression naming a parameter the workflow does not declare.
+ * @param declared The parameters the workflow declares in its page's frontmatter; where not given, a step's text is left as it is.
+ * @param fills What a factory gives the workflow's steps; its `parameters` are the values it sets.
+ */
+export function parameterWriter(declared: ParametersDeclared | undefined, fills: Fills | undefined) {
+  if (declared === undefined) return (_name: string, text: string) => text;
+  const parameters = declared;
+  const badDeclaration = parametersDeclaredRefusal(parameters);
+  if (badDeclaration !== null) refuse(badDeclaration);
+  const set = fills?.parameters ?? {};
+  const badValues = parameterValuesRefusal(fills?.factory ?? '', fills?.workflow ?? '', parameters, set);
+  if (badValues !== null) refuse(badValues);
+  const values = parameterValues(parameters, set);
+  return (name: string, text: string) => {
+    const written = parametersWritten(`${name}.md`, text, values);
+    if (written.error !== undefined) refuse(written.error);
+    return written.text ?? text;
+  };
+}
 
 /**
  * The agents a workflow's steps may name and the skills they may be given, found where a run of the folder looks: what its steps are
@@ -217,6 +279,8 @@ export function hireOf(fills: Fills | undefined, step: string) {
  * @param fills The agents a factory hires into the steps and its rules; none where not given.
  * @param lists The models each harness lists, as the store recorded them: each step's model, its agent's where it names none, is judged
  *   against its harness's (`stepModelRefusal`); none where not given, and then no model is judged.
+ * @param declared The parameters the workflow declares in its page (`parameterWriter`), written into each step's text before it is
+ *   parsed; where not given, none is.
  */
 export function parseFolder(
   files: ReadonlyArray<readonly [name: string, text: string]>,
@@ -225,9 +289,11 @@ export function parseFolder(
   skills?: SkillsFound,
   fills?: Fills,
   lists?: ModelLists,
+  declared?: ParametersDeclared,
 ) {
   const byFile = [...files].sort(([a], [b]) => (`${a}.md` < `${b}.md` ? -1 : `${a}.md` > `${b}.md` ? 1 : 0));
-  const steps = byFile.map(([name, text]) => parseWorkflow(name, text, read, agents, skills, hireOf(fills, name), fills?.rules));
+  const written = parameterWriter(declared, fills);
+  const steps = byFile.map(([name, text]) => parseWorkflow(name, written(name, text), read, agents, skills, hireOf(fills, name), fills?.rules));
   for (const step of steps) {
     const refused = stepModelRefusal(step, lists);
     if (refused !== undefined) refuse(refused);

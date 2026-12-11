@@ -178,6 +178,25 @@ with. At a gate with budgets, the most the run can cost is what it has already s
 exceeds the line, the gate says so, on the board and in `nemia decide`, and Nemia at `auto` never approves that gate on her own. With
 no line set, or with caps at or under it, nothing is shown. The line doesn't cut anything: a step's own cap still ends its session.
 
+## Its parameters
+
+A workflow can declare settings of its own in its `WORKFLOW.md`, each with a type (`string`, `number` or `boolean`), a description and a default:
+
+```yaml
+---
+description: Reviews what the runs learned.
+parameters:
+  windowDays:
+    type: number
+    description: How many days of runs it reads.
+    default: 30
+---
+```
+
+A step reads one as `${{ workflow.parameters.windowDays }}`, in its text or in its check. The factory's value is used where it sets one
+([its workflow parameters](/factories/#its-workflow-parameters)), and the default where it sets none. A step that names a parameter the
+page doesn't declare is refused when the workflow loads.
+
 ## An example
 
 The `sdlc` template's `build` is a workflow, `packages/templates/sdlc/workflows/build/`: design, then implement, then review (which

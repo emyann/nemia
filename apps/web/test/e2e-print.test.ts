@@ -105,15 +105,23 @@ function cardsWith(root: string, rows: readonly (readonly [string, string, boole
   }
 }
 
-/** The keyspace of `root`, laid out as the orchestrator lays it, with `rows` appended: each a key, its value, and if a tombstone. */
+/**
+ * The keyspace of `root`, laid out as the orchestrator lays it, with `rows` appended to its `proposals`: each a key, its value, and
+ * if it is taken back.
+ */
 function keyspaceWith(root: string, rows: readonly (readonly [string, string, boolean])[]) {
   fs.mkdirSync(path.join(root, 'db'), { recursive: true });
   const db = new DatabaseSync(path.join(root, 'db', 'state.db'));
   try {
     db.exec('PRAGMA journal_mode = WAL');
-    db.exec('CREATE TABLE IF NOT EXISTS kine (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, deleted INTEGER, value BLOB)');
-    for (const [name, value, deleted] of rows)
-      db.prepare('INSERT INTO kine (name, deleted, value) VALUES (?, ?, ?)').run(name, deleted ? 1 : 0, value);
+    db.exec(
+      'CREATE TABLE IF NOT EXISTS proposals (namespace TEXT NOT NULL, name TEXT NOT NULL, doc TEXT NOT NULL, PRIMARY KEY (namespace, name))',
+    );
+    for (const [key, doc, removed] of rows) {
+      const [namespace = '', name = ''] = key.slice('/registry/proposals/'.length).split('/');
+      if (removed) db.prepare('DELETE FROM proposals WHERE namespace = ? AND name = ?').run(namespace, name);
+      else db.prepare('INSERT OR REPLACE INTO proposals (namespace, name, doc) VALUES (?, ?, ?)').run(namespace, name, doc);
+    }
   } finally {
     db.close();
   }

@@ -6,7 +6,6 @@
  */
 import type { ChangeWasOf } from '../../contracts/change-was.contract.ts';
 import type { ObjectChangeOf, OwnRow } from '../../contracts/kind-watch.contract.ts';
-import type { KindWatchStartOf } from '../../contracts/kind-watch-start.contract.ts';
 import type { TableName } from '../keyspace/index.ts';
 
 export type { OwnRow } from '../../contracts/kind-watch.contract.ts';
@@ -21,20 +20,6 @@ export const objectChange: ObjectChangeOf = (after, own) => {
   if (own === null) return 'MODIFIED';
   if (own.createRevision > after) return own.deleted ? 'unseen' : 'ADDED';
   return own.deleted ? 'DELETED' : 'MODIFIED';
-};
-
-/**
- * Where a watch of a kind from `from` starts: refused `gone` from a revision compacted away or from before the kind moved into its own
- * table (the change log holds nothing of it from before), `ahead` from one past the head, else replaying everything after `from`.
- * @param from The revision the watch asks to start after.
- * @param compacted The revision the store has compacted up to.
- * @param movedAt The highest revision any of the kind's tables moved at, 0 for a kind that never moved.
- * @param head The store's highest revision.
- */
-export const kindWatchStart: KindWatchStartOf = (from, compacted, movedAt, head) => {
-  if (from < compacted || from < movedAt) return { refused: 'gone' };
-  if (from > head) return { refused: 'ahead' };
-  return { replayAfter: from };
 };
 
 /**

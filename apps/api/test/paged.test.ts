@@ -12,7 +12,9 @@
  * runner, a read of the templates or the library costing a few seconds a page.
  */
 import { root } from './harness.ts';
-import { keepSteps, plantAccess, plantRun } from 'agent-orchestrator/testing';
+import { ProposalDoor } from 'agent-orchestrator';
+import { atStore, keepSteps, plantAccess, plantRun } from 'agent-orchestrator/testing';
+import { Effect } from 'effect';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -114,17 +116,20 @@ write(
 );
 
 const PROPOSALS = names('p-paged');
-for (const name of PROPOSALS)
-  write(
-    path.join(root, 'factories', FACTORY, 'proposals', `${name}.json`),
-    JSON.stringify({
-      apiVersion: 'nemia/v1',
-      kind: 'Proposal',
-      metadata: { name, namespace: FACTORY, creationTimestamp: '2026-11-02T06:00:00.000Z', resourceVersion: '1' },
-      spec: { objects: [], title: 'A change' },
-      status: { phase: 'waiting', proposedBy: {}, changes: [], widens: false },
-    }),
-  );
+await atStore(
+  root,
+  Effect.gen(function* () {
+    const door = yield* ProposalDoor;
+    for (const name of PROPOSALS)
+      yield* door.proposals.create({
+        apiVersion: 'nemia/v1',
+        kind: 'Proposal',
+        metadata: { name, namespace: FACTORY, creationTimestamp: '2026-11-02T06:00:00.000Z', resourceVersion: '' },
+        spec: { objects: [], title: 'A change' },
+        status: { phase: 'waiting', proposedBy: {}, changes: [], widens: false },
+      } as never);
+  }),
+);
 
 const SUBSCRIPTIONS = names('s-paged');
 

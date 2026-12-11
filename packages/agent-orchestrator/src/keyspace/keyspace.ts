@@ -1,18 +1,18 @@
 /**
  * The keyspace's decisions, proved law by law (contracts/keyspace.contract.ts), each asked by the store (`keyspace.store.ts`) inside the
  * SQLite transaction that read what it is handed: what a write does to its key (`keyspaceWrite`), where a watch starts (`watchStart`),
- * how far a compaction reaches (`compactTo`), what opening a file asks of its table (`schemaDue`), and whether a write's pointers hold
- * (`pointersHold`). Pure.
+ * how far a compaction reaches (`compactTo`), what opening a file asks of its tables (`schemaDue`), whether a write's pointers hold
+ * (`pointersHold`), and when the file is rebuilt (`shrinkDue`). Pure.
  */
-import type { CompactTo, KeyspaceWrite, PointersHold, SchemaDueOf, WatchStartOf } from '../../contracts/keyspace.contract.ts';
+import type { CompactTo, KeyspaceWrite, PointersHold, SchemaDueOf, ShrinkDue, WatchStartOf } from '../../contracts/keyspace.contract.ts';
 
-export type { Held, PointerRefusal, WriteRefusal, WriteVerb } from '../../contracts/keyspace.contract.ts';
+export type { FileSpace, Held, PointerRefusal, WriteRefusal, WriteVerb } from '../../contracts/keyspace.contract.ts';
 
 /**
  * The tables whose rows are one text, `doc`, a cluster-scoped record kept as it was: the factories' records, the frozen store's, the
  * conversions' marks and the definition index.
  */
-export const DOC_TABLES = ['factories', 'access', 'servers', 'applied', 'frozen', 'conversions', 'definitions'] as const;
+const DOC_TABLES = ['factories', 'access', 'servers', 'applied', 'frozen', 'conversions', 'definitions'] as const;
 
 /** A table of `DOC_TABLES`. */
 export type DocTable = (typeof DOC_TABLES)[number];
@@ -23,7 +23,7 @@ export type DocTable = (typeof DOC_TABLES)[number];
  */
 export const isDocTable = (table: TableName): table is DocTable => DOC_TABLES.some((doc) => doc === table);
 
-/** The tables the keyspace holds besides Kine's, each a kind's rows written by one shared write (`tables.store.ts`). */
+/** The tables the keyspace holds, each a kind's rows written by one shared write (`tables.store.ts`). */
 export type TableName = 'files' | 'proposals' | DocTable | RunTable | RowTable | AccessTable;
 
 /**
@@ -60,13 +60,13 @@ const TABLE_NAMES: readonly TableName[] = [
 ];
 
 /**
- * The table a key or a prefix of keys belongs to, where it is under `/registry/<table>/` of a table that has moved out of Kine's.
+ * The table a key or a prefix of keys belongs to, where it is under `/registry/<table>/` of one of the keyspace's tables.
  * @param key The key, or a prefix of keys.
  */
 export const tableOfKey = (key: string) => TABLE_NAMES.find((table) => key.startsWith(`/registry/${table}/`));
 
 /**
- * The key a table's row is published under to the process's `StoreWrites` hub, as Kine's keys are.
+ * The key a table's row is published under to the process's `StoreWrites` hub.
  * @param table The table.
  * @param namespace The row's namespace, empty for a cluster-scoped row.
  * @param name The row's name.
@@ -75,7 +75,7 @@ export const tableKeyOf = (table: TableName, namespace: string, name: string) =>
   `/registry/${table}/${namespace === '' ? '' : `${namespace}/`}${name}`;
 
 /**
- * The row a key under a moved table's prefix names: its table, its namespace (empty for a cluster-scoped table) and its name; undefined
+ * The row a key under a table's prefix names: its table, its namespace (empty for a cluster-scoped table) and its name; undefined
  * for any other key, and for a key of a namespaced table that names no row. The inverse of `tableKeyOf`.
  * @param key The key.
  */
@@ -89,19 +89,18 @@ export const tableRowOf = (key: string) => {
 };
 
 /**
- * A write of a key decided against the latest row it holds and the store's head.
- * @param held The latest row the keyspace holds of the key, its tombstone included, or null where it holds none.
+ * A write of a row decided against the row its place holds and the store's head.
+ * @param held The row the table holds at the write's place, or null where it holds none.
  * @param write The write: its verb, the revision it names, and its record's size in bytes.
  * @param head The store's highest revision.
  * @param ceiling The largest record the store holds, in bytes.
  */
 export const keyspaceWrite: KeyspaceWrite = (held, write, head, ceiling) => {
   if (write.verb !== 'delete' && write.size > ceiling) return { refused: 'too-large' };
-  const live = held !== null && !held.deleted;
   if (write.verb === 'create') {
-    if (live) return { refused: 'exists' };
+    if (held !== null) return { refused: 'exists' };
   } else {
-    if (!live) return { refused: 'missing' };
+    if (held === null) return { refused: 'missing' };
     if (write.expected !== null && write.expected !== held.modRevision) return { refused: 'stale' };
   }
   const revision = head + 1;
@@ -109,8 +108,6 @@ export const keyspaceWrite: KeyspaceWrite = (held, write, head, ceiling) => {
     written: {
       revision,
       createRevision: write.verb === 'create' || held === null ? revision : held.createRevision,
-      prevRevision: held === null ? 0 : held.modRevision,
-      created: write.verb === 'create',
       deleted: write.verb === 'delete',
     },
   };
@@ -137,11 +134,20 @@ export const watchStart: WatchStartOf = (from, compacted, head) => {
 export const compactTo: CompactTo = (head, compacted, seen) => Math.max(compacted, Math.min(seen, head));
 
 /**
- * The migrations opening a file applies, or its refusal where a newer release wrote it.
+ * The migrations opening a file applies, or its refusal where a newer release wrote it or it stops below the oldest the code upgrades from.
  * @param file The highest migration the file has recorded, 0 for a new file.
  * @param code The highest migration the code knows.
+ * @param floor The oldest migration a file may stop at and still be upgraded.
  */
-export const schemaDue: SchemaDueOf = (file, code) => (file > code ? { refused: 'newer' } : { from: file, to: code });
+export const schemaDue: SchemaDueOf = (file, code, floor) =>
+  file > code ? { refused: 'newer' } : file > 0 && file < floor ? { refused: 'older' } : { from: file, to: code };
+
+/**
+ * Whether the file is rebuilt now: a quarter of it or more is free and the free space reaches the floor.
+ * @param file The file's size and the space its free pages hold, in bytes.
+ * @param floor The least free space a rebuild is worth, in bytes.
+ */
+export const shrinkDue: ShrinkDue = (file, floor) => file.free >= floor && file.free * 4 >= file.size;
 
 /**
  * Whether a write's pointers hold: a delete holds where no live record of another key points to its key, and a create or an update

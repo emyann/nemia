@@ -25,7 +25,7 @@ import { app } from '../app.ts';
 import { engine, passStanding, prune, prunedKept, prunedWords } from 'agent-orchestrator';
 import {
   keepSteps,
-  keysUnder,
+  storeRows,
   markerText,
   plantRun,
   runFolderNames,
@@ -369,11 +369,11 @@ describe('POST /api/namespaces/:namespace/runs/:runId/prune refuses, touching no
   });
   test('REFUSED at shipped defaults: a prune of a run the store has not — none by that id, an id no run can have — is a 404, and nothing is written', async () => {
     for (const id of ['no-such-run', 'Not_A_Run']) {
-      const before = [...runFolderNames(root), ...keysUnder(root, '/registry/')].sort();
+      const before = { folders: runFolderNames(root).sort(), rows: storeRows(root) };
       const res = await pruneOn(id, { artifacts: true });
       assert.equal(res.status, 404, id);
       assert.match(((await res.json()) as { error: string }).error, new RegExp(`^No run '${id}' in this store`), id);
-      assert.deepEqual([...runFolderNames(root), ...keysUnder(root, '/registry/')].sort(), before, id);
+      assert.deepEqual({ folders: runFolderNames(root).sort(), rows: storeRows(root) }, before, id);
     }
   });
   test('REFUSED at shipped defaults: a body `RunPrune` does not read is a 400 naming the key, before the run is read, and nothing is touched', async () => {

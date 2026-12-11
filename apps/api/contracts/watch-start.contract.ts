@@ -4,7 +4,7 @@
  * sends no state, so a reader that kept the `resourceVersion` of the last event, BOOKMARK or list it was sent resumes there and loses no
  * change across a restart. Of a list whose objects are the feed's own lines (`follows`, the Event lists) the version is a cursor of the
  * feed, opaque, and the watch follows the feed from it, the word passed on as it was asked; of every other list it is a revision of the
- * keyspace, and the watch replays the rows written after it (`Keyspace.since`), then follows the head. A word that is no revision is
+ * keyspace, and the watch replays the changes logged after it (`Keyspace.sinceKind`), then follows the head. A word that is no revision is
  * refused before anything is read, of a list that does not follow the feed.
  *
  * The api reads the asked word as a revision (`version`: a decimal with no sign and no leading zero, as every revision is written, else

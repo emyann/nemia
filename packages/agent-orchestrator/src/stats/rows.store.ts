@@ -1,5 +1,5 @@
 /**
- * The stats' and the costs' one reader of a run's rows (`tries`, `checks`, `run_facts`, migration `0009_tries`) in the keyspace of the
+ * The stats' and the costs' one reader of a run's rows (`tries`, `checks`, `run_facts`) in the keyspace of the
  * store `StoreRoot` names, and the pass's read of what the rows of one run hold. It only reads: no journal is opened and nothing is
  * written. A run's facts come back as `statsOf` takes them (`factsOfRows`); only a run whose `run_facts` row is there, one that is over,
  * counts.

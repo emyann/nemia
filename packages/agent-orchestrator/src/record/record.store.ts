@@ -247,21 +247,6 @@ const cancelledByRead = (value: unknown) => {
  * @param home The store's root folder.
  */
 export const runsDir = (home: string) => path.join(home, 'runs');
-/**
- * The file of a run's record: `runs/<id>.json`.
- * @param home The store's root folder.
- * @param id The run's id.
- */
-export const runFile = (home: string, id: string) => path.join(runsDir(home), `${id}.json`);
-
-/**
- * The folder a store kept a run's asks in before they were records of its keyspace, `runs/<id>.asks`: what an import reads, then moves
- * aside (`runFilesOf`, runs/records.store.ts).
- * @param home The store's root folder.
- * @param id The run's id.
- */
-export const asksDir = (home: string, id: string) => path.join(runsDir(home), `${id}.asks`);
-
 /** An ask as the Run door hands it to a reader: its name (`retry-<step>-<n>`, …), what it holds, and where a person finds it, its key. */
 export type AskEntry = { readonly name: string; readonly text: string; readonly where: string };
 

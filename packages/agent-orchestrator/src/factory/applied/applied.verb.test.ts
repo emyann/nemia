@@ -121,7 +121,7 @@ function edit(dir: string, file: string, change: (spec: Record<string, any>) => 
 const filed = () =>
   [
     ...(fs.existsSync(FACTORIES) ? (fs.readdirSync(FACTORIES, { recursive: true }) as string[]) : []),
-    ...['factories', 'levels', 'servers', 'applied'].flatMap((kind) =>
+    ...['factories', 'servers', 'applied'].flatMap((kind) =>
       keysUnder(ROOT, `/registry/${kind}/`).map((key) => `${key}=${recordText(ROOT, key)}`),
     ),
   ].sort();

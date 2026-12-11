@@ -29,7 +29,7 @@ const UNPRINTED: readonly RegExp[] = [/^engine\/quiet\//, /^feed\.jsonl$/, /^db\
 const KEYSPACE = 'db/state.db';
 
 /**
- * The tables of the kinds that moved out of Kine's whose rows a page's take-back is judged by: not `definitions`, the index a pass keeps
+ * The tables of the kinds whose rows a page's take-back is judged by: not `definitions`, the index a pass keeps
  * and writes whatever a page does.
  */
 const HELD_TABLES = [
@@ -48,7 +48,10 @@ const HELD_TABLES = [
   'catalogs',
 ] as const;
 
-/** The rows of the keyspace's tables of the kinds that moved out of Kine's (`HELD_TABLES`), none of a table a file of before them lacks. */
+/**
+ * The rows of the keyspace's tables of the kinds a page's take-back is judged by (`HELD_TABLES`), none of a table a file of before
+ * them lacks.
+ */
 function tablesHeld(db: DatabaseSync) {
   const held: Record<string, unknown>[] = [];
   for (const table of HELD_TABLES) {
@@ -62,23 +65,16 @@ function tablesHeld(db: DatabaseSync) {
 }
 
 /**
- * The digest of the live records of the keyspace `file`: each key's last row that is
- * no tombstone, by key, with its value; undefined where it holds none, so a keyspace whose every
+ * The digest of the rows of the keyspace `file`'s tables (`HELD_TABLES`); undefined where it holds none, so a keyspace whose every
  * write was taken back prints as no keyspace at all.
  * @param file The keyspace's SQLite file.
  */
 function liveRecords(file: string) {
   const db = new DatabaseSync(file, { readOnly: true });
   try {
-    const rows = db
-      .prepare(
-        "SELECT k.name, k.value FROM kine k JOIN (SELECT name, MAX(id) AS id FROM kine WHERE name != 'compact_rev_key' GROUP BY name) last ON last.id = k.id WHERE k.deleted = 0 ORDER BY k.name",
-      )
-      .all();
     const held = tablesHeld(db);
-    if (!rows.length && !held.length) return undefined;
+    if (!held.length) return undefined;
     const hash = createHash('sha1');
-    for (const row of rows) hash.update(`${String(row.name)}\0${String(row.value)}\0`);
     for (const row of held) hash.update(`${String(row.kind)}\0${String(row.namespace)}/${String(row.name)}\0${String(row.doc)}\0`);
     return `records ${hash.digest('hex')}`;
   } finally {

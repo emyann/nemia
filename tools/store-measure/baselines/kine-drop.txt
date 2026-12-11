@@ -1,0 +1,19 @@
+What dropping Kine's table gives back, and what the rebuild of the file costs.
+
+Measured on a throwaway file in a temp folder (never the live store): a keyspace at the baseline (`0013_tables`) with Kine's three tables added and filled with
+superseded rows, opened by this tree (migration `0014_kine_dropped`), then one sweep's rebuild (`shrunkOnce`: `shrinkDue` asks a quarter of the file free and at
+least 10 MiB). The tables of every kind hold nothing but the empty baseline here, so the file after is the empty keyspace's size. A real store's file after the
+rebuild is the live tables and the change log's size: what is left of it is the operator's to read.
+
+| Kine's rows | bytes a row | file before | free after the drop | open (drop) | rebuilt | rebuild | file after |
+|---|---|---|---|---|---|---|---|
+| 20 | 1,000,000 | 20,500,480 | 20,058,112 | 12 ms | yes | 4 ms | 454,656 |
+| 30,000 | 3,000 | 125,718,528 | 125,276,160 | 55 ms | yes | 5 ms | 454,656 |
+| 100,000 | 3,000 | 418,193,408 | 417,751,040 | 162 ms | yes | 4 ms | 454,656 |
+
+What the drop frees is the whole of Kine's pages: the file does not shrink at the drop, only at the rebuild, which the daemon's sweep (every 5 minutes) does
+once the free space reaches the rule; a second sweep does not rebuild a file with none free (`src/keyspace/keyspace.store.test.ts`, *the file rebuilt once the drop freed its space*).
+
+The operator's own file is not read here (no step may read the live store). Its size before is the one the intake and the operator gave, db/state.db at
+775,057,408 bytes (739 MB, 633 runs, v1.65.0, `baselines/seed2.txt`); the figure after the release that drops the table is for the operator to read on
+the server, with `ls -l ~/.agent-workflows/db/state.db` before the upgrade and after the sweep's rebuild (docs/playbook-operator.md, step 8).

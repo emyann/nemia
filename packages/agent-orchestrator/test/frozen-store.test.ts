@@ -11,13 +11,7 @@ import { steeredClock } from './steered.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { StoreWrites } from '../src/pace/pace.store.ts';
 import { FrozenDoor, frozenRecords } from '../src/frozen/frozen.store.ts';
-import {
-  FROZEN_CONVERTED_KEY,
-  FROZEN_KEPT_FOR,
-  frozenKey as frozenKeyOf,
-  HOME_CONVERTED_KEY,
-  STEPS_CONVERTED_KEY,
-} from '../src/frozen/frozen-keys.ts';
+import { FROZEN_CONVERTED_KEY, FROZEN_KEPT_FOR, frozenKey as frozenKeyOf, HOME_CONVERTED_KEY } from '../src/frozen/frozen-keys.ts';
 import { tableKeyOf } from '../src/keyspace/index.ts';
 import { frozenSweep, frozenSweepOnce } from '../src/frozen/sweep.verb.ts';
 import { trustRunHome } from '../src/trust/home.verb.ts';
@@ -82,13 +76,11 @@ const aRepo = () => {
 
 const started = (dir: string) => runPlaced(startRun({ brief: 'build a thing', repo: aRepo(), workflowDir: dir, isolate: false }));
 
-/** What the keyspace says of deleting `key`: the refusal's name, or `deleted` where it was. */
+/** What the keyspace says of deleting the doc row `key` names: the refusal's name, or `deleted` where it was. */
 const deleting = async (key: string) => {
   const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)));
   const gone = { verb: 'delete', expected: null, value: '' } as const;
-  const result = await Effect.runPromise(
-    Effect.result(key.startsWith('/registry/frozen/') ? keyspace.docWrite(key, gone) : keyspace.write(key, gone)),
-  );
+  const result = await Effect.runPromise(Effect.result(keyspace.docWrite(key, gone)));
   return result._tag === 'Success' ? 'deleted' : result.failure.refusal;
 };
 
@@ -343,6 +335,5 @@ describe('the sweep removes frozen content no run names', () => {
 test('a frozen record and each conversion mark are the rows of their tables their keys name', () => {
   assert.equal(frozenKeyOf('ab12'), tableKeyOf('frozen', '', 'ab12'));
   assert.equal(FROZEN_CONVERTED_KEY, tableKeyOf('conversions', '', 'frozen'));
-  assert.equal(STEPS_CONVERTED_KEY, tableKeyOf('conversions', '', 'steps'));
   assert.equal(HOME_CONVERTED_KEY, tableKeyOf('conversions', '', 'home'));
 });

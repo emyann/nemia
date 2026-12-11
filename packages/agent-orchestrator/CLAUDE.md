@@ -141,14 +141,12 @@ of its kind, never from an older file that looks alike:
 - **A level-triggered ask cannot simply be deleted once acted on**: the verb it would let through refuses the state the deletion makes.
 - **A fake closeout is flat, as a harness writes it** (`parseCloseout` nests fields under `output`); one written by hand carries every
   field its agent's `output:` schema requires.
-- **A run's tries are rows, and the pass writes them as they settle** (`tries`, `checks` and `run_facts`, migration `0009_tries` in `src/keyspace/tables.store.ts`): the write of a run's record makes a row for each try and check it names (`triesFiled`, `src/runs/tries.store.ts`, as `filedDue` decides), and the first pass that reads a try settled fills in its figures (`rowsDue`, `src/stats/try-rows.verb.ts`, as `settleDue` decides, through the Run door's settle), the run's own row once it is over. The stats and the costs read the rows (`src/stats/rows.store.ts`) and open no journal; a run with no `run_facts` row is not counted yet. A new figure is a column or a field of a row's `doc` and a migration of the tables, never a version of a record. `statsRecorded` writes every run's rows from its journals at once, for a test that plants finished runs. The stats records a store held before (`/registry/runstats/<id>`) move into rows at open (`triesMoved`, `src/runs/tries-moved.store.ts`). A task a run never filed counts as settled once the run is over.
+- **A run's tries are rows, and the pass writes them as they settle** (`tries`, `checks` and `run_facts`, in the baseline `0013_tables`, `src/keyspace/schema.store.ts`): the write of a run's record makes a row for each try and check it names (`triesFiled`, `src/runs/tries.store.ts`, as `filedDue` decides), and the first pass that reads a try settled fills in its figures (`rowsDue`, `src/stats/try-rows.verb.ts`, as `settleDue` decides, through the Run door's settle), the run's own row once it is over. The stats and the costs read the rows (`src/stats/rows.store.ts`) and open no journal; a run with no `run_facts` row is not counted yet. A new figure is a column or a field of a row's `doc` and a migration of the tables, never a version of a record. `statsRecorded` writes every run's rows from its journals at once, for a test that plants finished runs. A task a run never filed counts as settled once the run is over.
 - **A seeded finished step with a worktree on disk owes a hand-off until its record says `handedOff`** (`handOffOwed`).
 - **A run is read and written through the Run door (`RunDoor`, `src/runs/runs.store.ts`), a `Context.Reference` whose default is
   the keyspace**: a run, its card's claim and its asks are rows (`runs`, `card_claims`, `run_asks`), named `runs/<id>`, `cards/<card>/claim` and
   `runs/<id>/asks/<name>` where the door answers a name (`src/runs/run-names.ts`), and a test reads and plants them through `testing.ts` (`runRecord`, `recordText`, `plantRecord`,
-  `askNames`, `runsNow` for a door run at once), never as files under `runs/`. A file a test plants there (`runs/<id>.json`, a file
-  under `runs/<id>.asks/`, `started/<card>.json`) is imported by the next open and moved aside under `imported/`, so it reads back
-  nowhere: read the record. A test that only needs a run to exist gives its programs one `runDoorMemory()`
+  `askNames`, `runsNow` for a door run at once), never as files under `runs/`. A test that only needs a run to exist gives its programs one `runDoorMemory()`
   (`src/runs/memory.store.ts`, imported by path) and plants the run through it. A write breaking the model's `Run` is refused
   `Invalid`: build a fixture's task ids with `stepTaskId`. A run from a card is refused `Conflict` while another run from it stands,
   its claim written with its record and removed with it (`runs.forget`). An ask's refusal names the ask's name, not a path.
@@ -208,34 +206,29 @@ of its kind, never from an older file that looks alike:
   one that plants a record writes it (`plantRecord`, `plantCard`). A run's markers and the factory's record stay files until a card of their own moves them.
 - **A proposal is read and written through the Proposal door (`ProposalDoor`, `src/proposal/proposal.store.ts`), over the keyspace**
   (`src/keyspace/keyspace.store.ts`, `<root>/db/state.db`, one SQLite file), rooted as the Factory door is. A proposal is a row of the
-  `proposals` table (the first kind to leave Kine's table, with Files), its objects (`spec.objects`) and what it replaced
+  `proposals` table (with Files), its objects (`spec.objects`) and what it replaced
   (`status.before`) Files of its factory named by the columns `objects_file` and `result_file` (foreign keys to `files`), and the rows
   of `proposal_objects` listing each object without its spec with the lines an applied proposal added and removed, stored when it
   applied. A list reads rows alone and `inPhases` filters on the `phase` column, so only a read of one proposal (`read`, `inPhases`'s
   matches) opens its Files. A row is written by the shared table write (`tableWrite`, `src/keyspace/tables.store.ts`, reached as
   `KeyTxn.put`): decided by `keyspaceWrite` against the row's revision, its Files judged by `pointersHold`, one row added to `changes`
-  (the log a watch of the kind replays), `store_revision`'s head moved, all in the caller's transaction; one counter serves Kine's table
-  and the tables. A kind that moved has its revision in `kind_moves`, and a watch of it from before is refused `gone` (410): a watch is
-  asked by `Keyspace.sinceKind` with `kindWatchStart`. Kine's proposal records are moved into the tables at each open of the door until
-  none is left (`proposalsMoved`); its Files' records by migration `0005_files`. Its
+  (the log a watch of the kind replays), `store_revision`'s head moved, all in the caller's transaction; one counter serves every table, and a
+  watch is asked by `Keyspace.sinceKind` and refused `gone` (410) below the compacted revision. Its
   methods answer Effects that may suspend, with no synchronous layer: a test runs a program that reaches it with `runPromise`
   (`walkedOn`, `acted` and `settled` in `test/door-walks.ts`; `reconciled` in `test/templated.ts`), given a root or
   `proposalDoorMemory(root)`, a keyspace in memory, its Files' bytes under the root. A write back's `resourceVersion` is the revision it read, refused `Conflict` where the
-  proposal moved since; an empty one overwrites. A change of the keyspace's table is a migration appended to `KEYSPACE_MIGRATIONS`, never
+  proposal moved since; an empty one overwrites. A change of the keyspace's tables is a migration appended to `KEYSPACE_MIGRATIONS` (`src/keyspace/schema.store.ts`, after the baseline `0013_tables` and `0014_kine_dropped`), never
   an edit of one there; then write `docs/database.md` again (`node packages/agent-orchestrator/test/database-schema.ts`, from the repository's root) and give a new table its sentence in `TABLE_ABOUT`, or CI refuses the stale document. A test that opens a second client of one file, or closes one, uses `keyspaceIn` with a scope of its own, and
   never races two clients of one process on a file: `node:sqlite` waits for a lock on the event loop.
 - **The factories' records, the frozen store's records, the conversion marks and the definition index are rows of doc tables** (`factories`,
-  `access`, `servers`, `applied`, `frozen`, `conversions`, `definitions`: `namespace`, `name`, the two revisions and a `doc` text, migration
-  `0007_factories`), each named after the segment of the key it was under, so every key a hub, a controller or a pointer says is as it was
+  `access`, `servers`, `applied`, `frozen`, `conversions`, `definitions`: `namespace`, `name`, the two revisions and a `doc` text), each named after the segment of the key it was under, so every key a hub, a controller or a pointer says is as it was
   (`tableKeyOf`, and `tableRowOf` its inverse, in `keyspace.ts`). A door reads one by `docGet`, `docList` (a prefix of the name is a range of the
-  primary key) and writes it by `docWrite`, or in a transaction by `KeyTxn.put`; Kine's own reads and writes die on a key under one of these tables,
-  so no code reads or writes a row nobody else sees. The index is only rebuilt by the sweep from the files; a definition stays a file in git.
-  The ledger `/registry/revisions/` of an earlier release is deleted by the migration. The tests reach a row through `testing.ts`, which routes such
+  primary key) and writes it by `docWrite`, or in a transaction by `KeyTxn.put`; a key under no table dies, so no code reads or writes a row nobody else sees. The index is only rebuilt by the sweep from the files; a definition stays a file in git.
+  The tests reach a row through `testing.ts`, which routes such
   a key (`plantKey`, `recordText`, `keysUnder`, `dropRecord`).
 - **A File is read and written through the File door (`FileDoor`, `src/start/files.store.ts`), over the keyspace**, rooted as the
   Proposal door is: a test gives a program `fileDoorMemory(root, keyspace?)` (`src/start/memory.store.ts`), its bytes under the root it
-  is given, and walks it with `test/file-walks.ts`. A File is a row of `files`. A card that names a File says its key in its write's `points` (`fileKey`), judged
-  against the `files` table; a proposal names one by a column; the keyspace refuses a write whose points name no live key (`KeyRefused`, `dangling`) and the delete of a key a live record points to
+  is given, and walks it with `test/file-walks.ts`. A File is a row of `files`. A card or a proposal names one by a column that is a foreign key to `files`; the keyspace refuses a write whose row names no live File (`KeyRefused`, `dangling`) and the delete of a File a live row names
   (`referenced`), each naming the key at fault in `pointer`. Cards keep their Files through the prune's inbox scan until they are records.
 - **A file written back is decoded by a `StructWithRest`**: a `Struct` strips the keys it does not name, and a record written by a newer
   tick keeps them. `Struct({})` accepts an array; a struct with a key refuses one. A frozen step is decoded by `FrozenStepSchema`

@@ -8,19 +8,8 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 
 | Id | Name |
 | --- | --- |
-| 1 | `kine` |
-| 2 | `pointers` |
-| 3 | `sweeps` |
-| 4 | `tables` |
-| 5 | `files` |
-| 6 | `proposals` |
-| 7 | `factories` |
-| 8 | `runs` |
-| 9 | `tries` |
-| 10 | `cards` |
-| 11 | `feed` |
-| 12 | `access` |
-| 13 | `task_events` |
+| 13 | `tables` |
+| 14 | `kine_dropped` |
 
 ## access
 
@@ -372,63 +361,6 @@ What runs froze, kept once under the digest of its content, which each run that 
 | `created_revision` | INTEGER | no |  |  |
 | `doc` | TEXT | no |  |  |
 
-## kind_moves
-
-For each kind of record stored in its own table, the revision at which it moved there.
-
-### Columns
-
-| Column | Type | Null | Default | Key |
-| --- | --- | --- | --- | --- |
-| `kind` | TEXT | yes |  | primary key |
-| `revision` | INTEGER | no |  |  |
-
-## kine
-
-The first table of the store: a row for each version of a record, found by its key.
-
-### Columns
-
-| Column | Type | Null | Default | Key |
-| --- | --- | --- | --- | --- |
-| `id` | INTEGER | no |  | primary key, autoincrement |
-| `name` | TEXT | yes |  |  |
-| `created` | INTEGER | yes |  |  |
-| `deleted` | INTEGER | yes |  |  |
-| `create_revision` | INTEGER | yes |  |  |
-| `prev_revision` | INTEGER | yes |  |  |
-| `lease` | INTEGER | yes |  |  |
-| `value` | BLOB | yes |  |  |
-| `old_value` | BLOB | yes |  |  |
-
-### Indexes
-
-| Name | Columns | Unique | Condition |
-| --- | --- | --- | --- |
-| `kine_id_compact_rev_key_with_prev_revision_index` | `id`, `name`, `prev_revision` | no | `name != 'compact_rev_key' AND prev_revision != 0` |
-| `kine_id_deleted_index` | `id`, `deleted` | no |  |
-| `kine_name_id_index` | `name`, `id` | no |  |
-| `kine_name_index` | `name` | no |  |
-| `kine_name_prev_revision_uindex` | `name`, `prev_revision` | yes |  |
-| `kine_prev_revision_index` | `prev_revision` | no |  |
-
-## kine_pointers
-
-The records that point at other records, so that a record still in use is never deleted.
-
-### Columns
-
-| Column | Type | Null | Default | Key |
-| --- | --- | --- | --- | --- |
-| `name` | TEXT | no |  | primary key (1) |
-| `target` | TEXT | no |  | primary key (2) |
-
-### Indexes
-
-| Name | Columns | Unique | Condition |
-| --- | --- | --- | --- |
-| `kine_pointers_target_index` | `target` | no |  |
-
 ## labels
 
 The labels of the rows of the tables that select by label, one row for each label of each row.
@@ -614,6 +546,32 @@ The runs that are being forgotten, one row for each, so that a forget cut short 
 | `revision` | INTEGER | no |  |  |
 | `created_revision` | INTEGER | no |  |  |
 | `doc` | TEXT | no |  |  |
+
+## run_frozen
+
+The frozen workflow files each run points at, one row for each run and what it froze, so that what a run uses is never swept.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `run_namespace` | TEXT | no | '' | primary key (1) |
+| `run` | TEXT | no |  | primary key (2) |
+| `frozen_namespace` | TEXT | no | '' | primary key (3) |
+| `frozen` | TEXT | no |  | primary key (4) |
+
+### Foreign keys
+
+| Columns | References | On delete |
+| --- | --- | --- |
+| `frozen_namespace`, `frozen` | `frozen` (`namespace`, `name`) | no action |
+| `run_namespace`, `run` | `runs` (`namespace`, `name`) | cascade |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `run_frozen_frozen_index` | `frozen_namespace`, `frozen` | no |  |
 
 ## run_said
 

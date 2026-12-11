@@ -47,7 +47,7 @@ import {
   dropAsk,
   dropMarker,
   keepSteps,
-  keysUnder,
+  storeRows,
   markerText,
   plantAsk,
   plantMarker,
@@ -641,11 +641,11 @@ describe('DELETE /api/namespaces/:namespace/runs/:runId/hold refuses, writing no
   test('REFUSED at shipped defaults: a lift of a run the store has not — none by that id, one removed with its hold file left behind, an id no run can have — is a 404, and nothing is written', async () => {
     plantMarker(root, 'h-removed', 'hold', JSON.stringify({ at: HELD_AT, until: ['p-live'] }));
     for (const id of ['no-such-run', 'h-removed', 'Not_A_Run']) {
-      const before = [...runFolderNames(root), ...keysUnder(root, '/registry/')].sort();
+      const before = { folders: runFolderNames(root).sort(), rows: storeRows(root) };
       const res = await lift(id);
       assert.equal(res.status, 404, id);
       assert.match(((await res.json()) as { error: string }).error, new RegExp(`^No run '${id}' in this store`), id);
-      assert.deepEqual([...runFolderNames(root), ...keysUnder(root, '/registry/')].sort(), before, id);
+      assert.deepEqual({ folders: runFolderNames(root).sort(), rows: storeRows(root) }, before, id);
     }
     assert.ok(
       holdText('h-removed') !== undefined,
@@ -806,11 +806,11 @@ describe('POST /api/namespaces/:namespace/runs/:runId/hold refuses, writing noth
     }
   });
   test('REFUSED at shipped defaults: a hold of a run the store does not have is a 404, and nothing is written', async () => {
-    const before = [...runFolderNames(root), ...keysUnder(root, '/registry/')].sort();
+    const before = { folders: runFolderNames(root).sort(), rows: storeRows(root) };
     const res = await put('h-nope', { until: ['p-live'] });
     assert.equal(res.status, 404);
     assert.match(((await res.json()) as { error: string }).error, /^No run 'h-nope' in this store/);
-    assert.deepEqual([...runFolderNames(root), ...keysUnder(root, '/registry/')].sort(), before);
+    assert.deepEqual({ folders: runFolderNames(root).sort(), rows: storeRows(root) }, before);
   });
   test("REFUSED at shipped defaults: a hold `hold` refuses — a run already held, a cancelled run, a run to wait on the store does not have, the run itself, a run that waits on this one — is a 409 in `nemia hold`'s words, and nothing is written", async () => {
     const cases: Array<[string, string[], string]> = [

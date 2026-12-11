@@ -1,5 +1,5 @@
 /**
- * The pass's write of a run's rows (`tries`, `checks`, `run_facts`; migration `0009_tries`): `rowsDue` reads what the rows of the run
+ * The pass's write of a run's rows (`tries`, `checks`, `run_facts`): `rowsDue` reads what the rows of the run
  * hold, asks `settleDue` which tries the views now give a fact the rows lack (a session ended, a check's verdict, a gate's wait), and
  * only then reads the run's facts (`factsRead`, over `everyTryOf`'s views) and builds the rows the pass hands the Run door's settle, in
  * the transaction of the record write it already makes. A quiet pass reads no journal. Once the run is over its `run_facts` row is

@@ -8,21 +8,17 @@
  * onto each run read; `nemia delete runs`'s marker is a row of `run_forgetting`, since it outlives the run's row. What a write moves of the
  * row's stamp is `runWriteMoves`' (`run-status/run-row.ts`).
  *
- * A store kept before its runs were records has its run files, ask files and claims imported the first time a process opens it
- * (`runsImported`, `runKeyspace`): each run's in one transaction, a key already held never written over, every file read then moved
- * aside under `<root>/imported/`, never deleted; and a store kept before the tables has its run records moved into them at each open until
- * Kine holds none (`runsMoved`, `moved.store.ts`). Level-triggered: an import or a move cut short by a crash is taken up by the next open.
- * The markers' files are imported by their own kind (`RUN_MARK_FILES`), taken up on each open after the run files.
+ * The door opens the store's keyspace (`markedKeyspace`) and nothing else: a store kept before the tables is opened once by the release
+ * that moved its records into them, which the keyspace's open asks for (`schema.store.ts`).
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect, Option, Schema, Semaphore } from 'effect';
-import { KeyRefused } from '../keyspace/keyspace.store.ts';
+import { Effect, Schema } from 'effect';
 import { fromThrow, type DoorOf } from '../door/door.store.ts';
-import { keyspaceAt, keyspaceFile, RECORD_CEILING, type Keyspace } from '../keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { mergeSpent } from '../merge/merge.ts';
 import { readPause } from '../pause/pause.store.ts';
-import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
+import { Conflict, Missing } from '../refusal/refusal.ts';
 import { spentAsks, type RetryAsk } from '../retry/index.ts';
 import { spentRoundAsks } from '../round/round.ts';
 import { routeAsk } from '../route/index.ts';
@@ -30,8 +26,7 @@ import { conditionAsk, personConditions } from '../condition/condition.ts';
 import { spentAcceptances, type RoundAsk } from '../status/status.ts';
 import { spentApprovals } from '../wait-point/wait-point.ts';
 import { paused } from '../record/files.store.ts';
-import { create, markerMethods, ownKey, raced, racedOn, RUN_MARK_FILES, type Held, type Opened } from './marks.store.ts';
-import { kindKeyspace, kindKeyspaceHeld } from '../keyspace/import.store.ts';
+import { markerMethods, ownKey, raced, racedOn, type Held, type Opened } from './marks.store.ts';
 import {
   acceptanceIn,
   answersIn,
@@ -57,21 +52,17 @@ import { SHARED_TEXT_CHARS, sharedTexts } from '../shared-text/shared-text.ts';
 import type { AskKey, AskWritten, PersonRequest, Run, RunStore } from '../record/record.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
 import { claimOnStart } from '../inbox/index.ts';
-import { cardIn, claimedBy, claimsHeld, releasedClaim } from './claims.store.ts';
+import { claimsHeld, releasedClaim } from './claims.store.ts';
 import type { RunId } from '../record/record.model.ts';
-import { asksPrefix, ASKS_PREFIX, runKey, runMarksPrefix, RUN_MARKERS } from './run-keys.ts';
-import { ASK_WORDS, askName, askNamed, cardClaimNamed, childClaimNamed, runNamed, runPartNamed, spentAskNamed } from './run-names.ts';
-import { runsMoved } from './moved.store.ts';
+import { runKey, RUN_MARKERS } from './run-keys.ts';
+import { askName, askNamed, cardClaimNamed, childClaimNamed, runNamed, runPartNamed, spentAskNamed } from './run-names.ts';
 import { triesFiled, triesForgotten, triesSettled } from './tries.store.ts';
-import { triesMoved } from './tries-moved.store.ts';
 import { askWritten, asksOf, asksSetAside, runPut, runPutIfThere, runRemoved, runRow, type AskRow } from './rows.store.ts';
 import { runRowColumns } from '../run-status/index.ts';
 import { claimPut, claimRowOf } from './claims.store.ts';
 import { runListsOf } from './run-lists.store.ts';
 import { pointing } from '../frozen/frozen-keys.ts';
 import { frozenStepsAt } from '../frozen/steps.store.ts';
-import { stepsConverted } from '../frozen/steps-converted.store.ts';
-import { runFilesOf, startedDir, type Planted } from './run-files.store.ts';
 import { keptDeclared } from '../pinned/pinned.ts';
 
 /** The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`. */
@@ -495,10 +486,6 @@ const namesOfParts = (id: string, asks: readonly AskRow[], marks: readonly strin
   ].sort(),
 ];
 
-/** The name of a leftover ask or marker the old layout still holds at `key`, of the run `id`. */
-const strayNamed = (id: string, key: string) =>
-  key.startsWith(asksPrefix(id)) ? askNamed(id, key.slice(asksPrefix(id).length)) : runPartNamed(id, key.slice(runMarksPrefix(id).length));
-
 /** The run's row removed with its claim, its asks and its markers in one transaction of `ks`, answering the name of each row removed. */
 const forgottenRows = (ks: Keyspace, id: string) =>
   racedOn(
@@ -515,7 +502,6 @@ const forgottenRows = (ks: Keyspace, id: string) =>
           'SELECT parent, node, part FROM run_children WHERE child = ?',
           [id],
         );
-        const strays = [...(yield* tx.list(asksPrefix(id))), ...(yield* tx.list(runMarksPrefix(id)))].map((r) => r.key);
         const asks = yield* asksOf(tx, id);
         const [words] = yield* tx.rows.all<{ readonly n: number }>('SELECT COUNT(*) AS n FROM run_said WHERE run = ?', [id]);
         const children = yield* tx.rows.all<{ readonly node: string; readonly part: string }>(
@@ -523,10 +509,6 @@ const forgottenRows = (ks: Keyspace, id: string) =>
           [id],
         );
         const marks = row === undefined ? [] : RUN_MARKERS.filter((m) => row[m] !== null && row[m] !== undefined);
-        for (const key of strays) {
-          yield* tx.write(key, { verb: 'delete', expected: null, value: '' });
-          removed.push(strayNamed(id, key));
-        }
         if (row !== undefined) removed.push(runNamed(id));
         if (place !== undefined) removed.push(childClaimNamed(place.parent, place.node, place.part === '' ? undefined : place.part));
         if (card !== undefined && claim !== undefined && claim.run === id) removed.push(cardClaimNamed(card));
@@ -753,219 +735,15 @@ export function runRecords(home: string, open: Opened, held: Held) {
   } satisfies Shape;
 }
 
-/** The text of `file`, or undefined where it is gone. */
-const textOf = (file: string) => {
-  try {
-    return fs.readFileSync(file, 'utf8');
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-    throw err;
-  }
-};
-
-/** Move `file` to `aside`, never over a file there: the first of `aside`, `aside.2`, … no file holds. One gone already is passed over. */
-const moveAside = (file: string, aside: string) => {
-  fs.mkdirSync(path.dirname(aside), { recursive: true });
-  let to = aside;
-  for (let k = 2; fs.existsSync(to) && k < 1000; k++) to = `${aside}.${k}`;
-  try {
-    fs.renameSync(file, to);
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-  }
-};
-
-/** Whether `text` reads as JSON: an ask that does not is left where it is. */
-const isJson = (text: string) => Option.isSome(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text));
-
-/** An import's own write raced by another, as a refusal. */
-const importRaced = (err: KeyRefused) =>
-  new Conflict({ message: `${err.key} was written while it was imported: run again.` }) satisfies Refusal as Refusal;
-
 /**
- * Why the waiting ask at `key` is no ask of the kind its name says, read as the tick reads it (`strayOf`): null where it reads as one, is
- * spent, or has a name no kind of ask has, which nothing reads and so blocks no ask.
- */
-const strayPlanted = (key: string, text: string) => {
-  const name = key.slice(key.indexOf('/', ASKS_PREFIX.length) + 1);
-  const [, word, step, n] = /^([a-z]+)-(.+)-(\d+)$/.exec(name) ?? [];
-  const of = (Object.keys(ASK_WORDS) as PersonRequest['of'][]).find((kind) => ASK_WORDS[kind] === word);
-  if (of === undefined || step === undefined || n === undefined) return null;
-  const read = ASK_READERS[of](text, step, Number(n));
-  return typeof read === 'string' ? read : null;
-};
-
-/**
- * Each of a run's files that reads as it should, with its text: an ask that does not read as JSON, or as the ask its name says, left where
- * it is and said in the log, so no stray ask is ever a record that holds its name.
- */
-const plantedTexts = (planted: readonly Planted[], record: Planted | undefined) =>
-  Effect.gen(function* () {
-    const read: { planted: Planted; text: string }[] = [];
-    for (const one of planted) {
-      const text = yield* fromThrow(() => textOf(one.file));
-      if (text === undefined) continue;
-      const stray = one === record ? null : !isJson(text) ? 'it is no JSON, so it is no ask' : strayPlanted(one.key, text);
-      if (stray !== null) yield* Effect.logWarning(`${one.file} was not imported: ${stray}; remove it (rm ${one.file}), and ask again`);
-      else read.push({ planted: one, text });
-    }
-    return read;
-  });
-
-/** Write each `read` file at its key in one transaction of `keyspace`, a key already held left as it is; answers how many it wrote. */
-const writtenOnce = (keyspace: Keyspace, read: readonly { planted: Planted; text: string }[]) =>
-  keyspace
-    .within((tx) =>
-      Effect.gen(function* () {
-        let wrote = 0;
-        for (const { planted, text } of read) {
-          if ((yield* tx.get(planted.key)) !== undefined) continue;
-          yield* tx.write(planted.key, create(text));
-          wrote++;
-        }
-        return wrote;
-      }),
-    )
-    .pipe(Effect.catchTag('KeyRefused', (err) => Effect.fail(importRaced(err))));
-
-/** One run's record and asks imported in one transaction, then each file moved aside and its emptied folders removed. */
-const runImported = (home: string, keyspace: Keyspace, run: ReturnType<typeof runFilesOf>['runs'][number]) =>
-  Effect.gen(function* () {
-    const read = yield* plantedTexts([...(run.record ? [run.record] : []), ...run.asks], run.record);
-    const made = yield* writtenOnce(keyspace, read);
-    yield* fromThrow(() => {
-      for (const { planted } of read) moveAside(planted.file, planted.aside);
-      for (const dir of [path.join(runsDir(home), `${run.id}.asks`, 'done'), path.join(runsDir(home), `${run.id}.asks`)])
-        try {
-          fs.rmdirSync(dir);
-        } catch {}
-    });
-    return made;
-  });
-
-/** One claim imported where its run's record says it was started from its card, then moved aside, a stale one unimported. */
-const claimImported = (keyspace: Keyspace, claim: ReturnType<typeof runFilesOf>['claims'][number]) =>
-  Effect.gen(function* () {
-    const text = yield* fromThrow(() => textOf(claim.file));
-    if (text === undefined) return 0;
-    const by = claimedBy(text);
-    const record = by === undefined ? undefined : yield* keyspace.get(runKey(by));
-    const made = record !== undefined && cardIn(record.value) === claim.card ? yield* writtenOnce(keyspace, [{ planted: claim, text }]) : 0;
-    yield* fromThrow(() => moveAside(claim.file, claim.aside));
-    return made;
-  });
-
-/**
- * Import a store's run files into its keyspace, once: each run's record and asks in one transaction, a key already held left as it is, then
- * every file read moved aside under `<root>/imported/`, never deleted; then each claim whose run's record holds that it was started from
- * its card, a stale one (its run gone, or from another card) moved aside unimported. An ask that does not read as JSON, or as the ask its
- * name says, stays where it is, and is said in the log. A record or an ask larger than a record holds stops the import before anything
- * moves: `Invalid`, naming the file. Answers how many records it made.
- * @param home The store's root folder.
- * @param keyspace The store's keyspace.
- */
-export const runsImported = Effect.fnUntraced(function* (home: string, keyspace: Keyspace) {
-  const { runs, claims } = runFilesOf(home);
-  const every = [...runs.flatMap((r) => [...(r.record ? [r.record] : []), ...r.asks]), ...claims];
-  const over = every.find((f) => (fs.statSync(f.file, { throwIfNoEntry: false })?.size ?? 0) > RECORD_CEILING);
-  if (over !== undefined)
-    return yield* new Invalid({
-      message: `${over.file} is larger than a record of the keyspace holds (${RECORD_CEILING} bytes): nothing was imported or moved; move it aside and run again.`,
-    });
-  let made = 0;
-  for (const run of runs) made += yield* runImported(home, keyspace, run);
-  for (const claim of claims) made += yield* claimImported(keyspace, claim);
-  return made;
-});
-
-/**
- * Where the store `home` keeps its run files stands, as the folders that hold them say it: the change time of `runs/` and of `started/`,
- * which a file made, renamed or removed in either moves. Read before each open, so a file planted since the last import is imported too.
- */
-const plantedMark = (home: string) =>
-  [runsDir(home), startedDir(home)].map((dir) => String(fs.statSync(dir, { bigint: true, throwIfNoEntry: false })?.mtimeNs ?? 0)).join(':');
-
-/** The mark of each store's run folders as this process last imported them, by root. */
-const IMPORTED = new Map<string, string>();
-
-/** One import at a time, so two fibers opening one store import it once. */
-const IMPORTING = Semaphore.makeUnsafe(1);
-
-/**
- * The keyspace of the store `home`, its run files imported whenever the folders that hold them moved since this process last imported
- * them (`runsImported`): level-triggered, so a file an older process writes beside the keyspace is imported on the next open, and a file
- * already imported is gone from its folder, moved aside. The mark is read before the import, so a file planted while it runs is imported
- * by the next open, and the import's own moves cost one more pass that finds nothing. A failed import is not kept, so the next open
- * imports again.
+ * The keyspace of the store `home` the Run door's writes write: its file, opened and migrated.
  * @param home The store's root folder.
  */
-const runKeyspace = (home: string) =>
-  Effect.flatMap(keyspaceAt(keyspaceFile(home)), (keyspace) => {
-    const due = () => IMPORTED.get(home) !== plantedMark(home);
-    return Effect.flatMap(fromThrow(due), (stale) =>
-      !stale
-        ? Effect.succeed(keyspace)
-        : IMPORTING.withPermits(1)(
-            Effect.flatMap(fromThrow(due), (still) =>
-              !still
-                ? Effect.succeed(keyspace)
-                : Effect.flatMap(
-                    fromThrow(() => plantedMark(home)),
-                    (mark) =>
-                      Effect.map(
-                        Effect.flatMap(runsImported(home, keyspace), (made) => stepsConverted(home, keyspace, made)),
-                        () => {
-                          IMPORTED.set(home, mark);
-                          return keyspace;
-                        },
-                      ),
-                  ),
-            ),
-          ),
-    );
-  });
-
-/** Whether the store `home` keeps a run file to import: a record, an asks folder or a claim. */
-const runFilesPlanted = (home: string) => {
-  const planted = (dir: string, end: string) => {
-    try {
-      return fs.readdirSync(dir).some((n) => n.endsWith(end));
-    } catch {
-      return false;
-    }
-  };
-  return planted(runsDir(home), '.json') || planted(runsDir(home), '.asks') || planted(startedDir(home), '.json');
-};
+export const markedKeyspace = (home: string) => keyspaceAt(keyspaceFile(home));
 
 /**
- * The keyspace of the store `home` a read reads: undefined where the store has no keyspace file and no run file to import, so a read
- * makes no file; else `runKeyspace`'s.
- * @param home The store's root folder.
- */
-const runKeyspaceHeld = (home: string) =>
-  Effect.suspend(() => (!fs.existsSync(keyspaceFile(home)) && !runFilesPlanted(home) ? Effect.succeed(undefined) : runKeyspace(home)));
-
-/**
- * The keyspace of the store `home` with its run files and then its run's marker files imported (`runKeyspace`, `RUN_MARK_FILES`) and its
- * run records moved into the tables (`runsMoved`).
- * @param home The store's root folder.
- */
-export const markedKeyspace = (home: string) =>
-  Effect.flatMap(runKeyspace(home), () =>
-    Effect.flatMap(kindKeyspace(home, RUN_MARK_FILES), (keyspace) =>
-      Effect.as(Effect.andThen(runsMoved(keyspace), triesMoved(keyspace)), keyspace),
-    ),
-  );
-
-/**
- * The keyspace of the store `home` a read reads: undefined where the store has no keyspace file and no run or marker file to import.
+ * The keyspace of the store `home` a read reads: undefined where the store has no keyspace file, so a read makes no file.
  * @param home The store's root folder.
  */
 export const markedKeyspaceHeld = (home: string) =>
-  Effect.flatMap(
-    Effect.flatMap(runKeyspaceHeld(home), (ks) =>
-      ks === undefined ? kindKeyspaceHeld(home, RUN_MARK_FILES) : kindKeyspace(home, RUN_MARK_FILES),
-    ),
-    (keyspace) =>
-      keyspace === undefined ? Effect.succeed(keyspace) : Effect.as(Effect.andThen(runsMoved(keyspace), triesMoved(keyspace)), keyspace),
-  );
+  Effect.suspend(() => (fs.existsSync(keyspaceFile(home)) ? markedKeyspace(home) : Effect.succeed(undefined)));

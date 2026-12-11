@@ -1731,9 +1731,7 @@ nothing that waits on the step ever runs. A step with no `check:` has nothing ru
 - **A run's steps are kept once, by digest**: the parsed steps (each with its agent's text) are one file, `steps.json`, in the frozen
   store (`frozen/<hex>/`), and the run's record names them as `stepsFiles` and holds no step: runs of one workflow share the file, and
   the keyspace refuses to delete it while a run names it. A reader asks `stepsOf`, which reads by the digest and remembers what it read.
-  A run that has filed names its steps, always; one that has filed nothing and names none takes its folder as it stands. A store kept
-  before is converted when it is first opened by this release: a copy of the file is made first (`db/state.db.before-steps`), each
-  record is rewritten with the digest, and the file is rebuilt (`VACUUM`) once the compaction has passed the conversion; the row `steps` of the `conversions` table says when, and `shrunk: true` once the file is rebuilt.
+  A run that has filed names its steps, always; one that has filed nothing and names none takes its folder as it stands.
 - The run commits what a step left **before** filing its check and never after, so what a suite leaves
   behind is not committed under the step's name.
 - **The step filed after a checked step is handed what the check said**, in its brief, under

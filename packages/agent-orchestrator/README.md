@@ -395,6 +395,7 @@ slip in with an example. For now a person reads `PLAN.md` and starts a run per p
 
 ```md
 ---
+kind: step                 # what the node is: step, condition, workflow, card, command or wait; the first line of every file
 harness: codex             # claude (default) | codex | a2a:<name>, a remote agent
 after: implement           # what must finish first: verified, or unverified if it has no check
 output: review.schema.json # what its closeout declares for a later step: a JSON Schema beside it

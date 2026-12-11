@@ -4680,7 +4680,8 @@ restart included. No pass waits on it: the place is asked off the daemon's loop.
   10 minutes (`FREE_AGAIN`), and the sweep then judges again the one judged longest ago (`freeTurn`,
   proved by `contracts/free-turn.contract.ts`). A restart judges every run once.
 - **A run at rest for an hour has its installed dependencies cleared** (`clearIdleDeps`, `src/forget/prune/deps.verb.ts`, run by the same sweep
-  after `freeOnce`): failed, waiting on a person or at a gate included. Each of its worktrees' `node_modules` goes (`DEPS_IDLE`, an hour at one
+  after `freeOnce`): failed, waiting on a person or at a gate included, and a finished run that has left the working set, whatever its
+  outcome. Each of its worktrees' `node_modules` goes (`DEPS_IDLE`, an hour at one
   stamp, proved by `contracts/deps-idle.contract.ts`; 4 runs a sweep, `DEPS_A_SWEEP`); the checkout, the branches and everything a person reads to
   decide the run stay. The next step, try, round or approval installs them again before it runs, from the main checkout's hardlinks or by
   `npm ci`, and the run's log says how long that took. A process working in a worktree keeps its run's dependencies, and

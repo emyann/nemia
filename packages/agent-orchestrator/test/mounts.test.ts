@@ -95,7 +95,7 @@ function fresh() {
     implement: '---\nkind: step\nplace: git\nagent: implementer\n---\nBuild what was asked.\n',
     review: '---\nkind: step\nafter: implement\nplace: git\nagent: reviewer\n---\nReview it.\n',
   });
-  const notes = workflow(team, 'notes', { write: '---\nworkspace: folder\nagent: implementer\n---\nWrite it.\n' });
+  const notes = workflow(team, 'notes', { write: '---\nkind: step\nworkspace: folder\nagent: implementer\n---\nWrite it.\n' });
   const repos = [aRepo(), aRepo(), aRepo()].sort();
   addFactoryAt(ROOT, { name: 'trio', volumes: repos.map((r) => `${r}:rw`) });
   attachWorkflowAt(ROOT, { factory: 'trio', workflow: 'plain', repo: path.basename(repos[0]) });

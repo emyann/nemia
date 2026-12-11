@@ -19,7 +19,7 @@ const page = (extra: Partial<WorkflowStepPage> = {}) =>
     dir: '/store/workflows/release',
     step: 'review',
     body: 'Review the change.',
-    source: '---\nworkspace: main\n---\nReview the change.\n',
+    source: '---\nkind: step\nworkspace: main\n---\nReview the change.\n',
     keys: [],
     agentSkills: [],
     factory: FACTORY,

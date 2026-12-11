@@ -128,7 +128,7 @@ describe("a run's factory's home (runHomeAt), and what a filing finds of it", ()
       fs.mkdirSync(path.join(volume, 'deps', 'p', 'skills', skill), { recursive: true });
       fs.writeFileSync(
         path.join(volume, 'deps', 'p', 'skills', skill, 'SKILL.md'),
-        '---\nkind: step\nname: ' + skill + '\n' + (skill === 'one' ? 'allowed-tools: Bash(curl *)\n' : '') + '---\nkind: step\n',
+        '---\nname: ' + skill + '\n' + (skill === 'one' ? 'allowed-tools: Bash(curl *)\n' : '') + '---\n',
       );
     }
     fs.mkdirSync(path.join(volume, 'deps', 'q', 'skills', 'two'), { recursive: true });

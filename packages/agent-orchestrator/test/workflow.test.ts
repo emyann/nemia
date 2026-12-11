@@ -992,7 +992,19 @@ test('`renderStep` is the parser run backwards: every step of every folder there
   const review = loadWorkflows(TEAM_DEV).find((s) => s.name === 'review')!;
   assert.equal(
     renderStep(review),
-    ['---', 'after: implement', 'place: git', 'agent: reviewer', 'budget: 20', 'loop: implement', 'rounds: 3', '---', '', ''].join('\n'),
+    [
+      '---',
+      'kind: step',
+      'after: implement',
+      'place: git',
+      'agent: reviewer',
+      'budget: 20',
+      'loop: implement',
+      'rounds: 3',
+      '---',
+      '',
+      '',
+    ].join('\n'),
     "a step of the team rendered: the keys it sets in the keys' order, no comments, then its own note, none; the keys its agent gives it " +
       "are the agent's file's, and are not written into the step's",
   );

@@ -64,7 +64,7 @@ fs.writeFileSync(path.join(CHECKED, 'work.md'), '---\nkind: step\nplace: git\nha
 const UNPLACED = path.join(ROOT, 'wf-unplaced');
 fs.mkdirSync(UNPLACED);
 fs.writeFileSync(path.join(UNPLACED, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-fs.writeFileSync(path.join(UNPLACED, 'work.md'), '---\nharness: codex\n---\nwork it\n');
+fs.writeFileSync(path.join(UNPLACED, 'work.md'), '---\nkind: step\nharness: codex\n---\nwork it\n');
 const REPO = path.join(ROOT, 'repo');
 fs.mkdirSync(REPO);
 

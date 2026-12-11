@@ -408,7 +408,7 @@ describe('a2a-agents.json, the secrets a remote step is given and the keys it ma
     assert.equal(inside.find((s) => s.name === 'ask')!.harness, 'a2a:second-opinion');
   });
   test('nemia start refuses a step whose remote agent a2a-agents.json does not declare, before a run is written, with the entry to add', async () => {
-    const dir = team('undeclared', { ask: `---\n${FOLDER}harness: a2a:reviewer\n---\nReview it.\n` });
+    const dir = team('undeclared', { ask: `---\nkind: step\n${FOLDER}harness: a2a:reviewer\n---\nReview it.\n` });
     const before = runIds(ROOT).length;
     const none = await rejection(() => runPlaced(startRun({ brief: 'a review', repo: HERE, workflowDir: dir })));
     assert.equal(
@@ -492,7 +492,7 @@ test('the tick files a remote step with no harness arguments, schema, hold or se
   try {
     const dir = team('remote', {
       draft: `---\nkind: step\n${FOLDER}---\nDraft a note on tides.\n`,
-      ask: `---\n${FOLDER}after: draft\nharness: a2a:reviewer\n---\nReview the draft.\n`,
+      ask: `---\nkind: step\n${FOLDER}after: draft\nharness: a2a:reviewer\n---\nReview the draft.\n`,
     });
     const input = path.join(ROOT, 'tides.csv');
     fs.writeFileSync(input, 'hour,height\n');

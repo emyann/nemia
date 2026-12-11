@@ -197,7 +197,7 @@ export const stepPage = (extra: Partial<WorkflowStepPage> = {}) =>
     dir: '/work/workflows/build',
     step: 'ship',
     body: 'Land it.',
-    source: '---\nplace: git\ngate: true\n---\nLand it.\n',
+    source: '---\nkind: step\nplace: git\ngate: true\n---\nLand it.\n',
     keys: [
       { key: 'gate', value: 'true', meaning: 'Whether a person approves first.' },
       { key: 'model', value: null, meaning: 'The model.' },

@@ -91,7 +91,11 @@ const SKILL = (name: string, extra = '') =>
 /** A team of one step `build` naming `agent: builder` in `<dir>/workflows/team`, the agent and skills beside it as `files` gives them. */
 const team = (builder: string, files: Record<string, string>, step = "---\nkind: step\nagent: builder\n---\nThe step's own note.\n") =>
   path.join(
-    tree({ 'workflows/team/build.md': step.replace(/^---\n/, '---\nplace: git\n'), 'workflows/agents/builder.md': builder, ...files }),
+    tree({
+      'workflows/team/build.md': step.replace(/^---\nkind: step\n/, '---\nkind: step\nplace: git\n'),
+      'workflows/agents/builder.md': builder,
+      ...files,
+    }),
     'workflows',
     'team',
   );

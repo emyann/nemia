@@ -1923,7 +1923,7 @@ function seedDecisions(root: string, repo: string, base: string, now: number) {
   commit(
     LANDED.branch,
     'Say what shipping is',
-    [['workflows/dev/ship.md', '---\ngate: true\n---\nMerge it onto the base branch.\n']],
+    [['workflows/dev/ship.md', '---\nkind: step\ngate: true\n---\nMerge it onto the base branch.\n']],
     true,
   );
   git('merge', '-q', '--no-ff', '-m', `Merge ${LANDED.id}`, LANDED.branch);

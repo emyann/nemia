@@ -19,7 +19,7 @@ const store = await servedStore('nemia-cli-get-', (root) => {
   write(path.join(root, 'inbox', 'sweep-the-quay.md'), '---\nfactory: harbour\n---\nSweep the quay.\n');
   write(path.join(root, 'workflows', 'agents', 'archivist.md'), '---\ndescription: Files it away.\n---\nFile it away.\n');
   write(path.join(root, 'workflows', 'errand', 'WORKFLOW.md'), '---\ndescription: Runs an errand.\n---\n');
-  write(path.join(root, 'workflows', 'errand', 'go.md'), '---\nplace: git\n---\nGo.\n');
+  write(path.join(root, 'workflows', 'errand', 'go.md'), '---\nkind: step\nplace: git\n---\nGo.\n');
 });
 afterAll(() => store.stop());
 

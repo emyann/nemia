@@ -77,7 +77,7 @@ describe('expandShapes and budgetFields: the `budgets` shape of a step’s `outp
     names(read.error, '`open`', '"poll"', '`questions`', '`budgets`', '`link`', '`commit`');
     assert.throws(
       () =>
-        parseWorkflow('design', '---\noutput: d.json\n---\nx\n', () =>
+        parseWorkflow('design', '---\nkind: step\noutput: d.json\n---\nx\n', () =>
           JSON.stringify({ type: 'object', properties: { open: { 'x-shape': 'poll' } }, required: ['open'], additionalProperties: false }),
         ),
       (err: unknown) => err instanceof Invalid && err.exitCode === 2,

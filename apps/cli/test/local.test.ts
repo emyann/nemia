@@ -60,8 +60,11 @@ function seedGated(root: string) {
   const at = new Date(Date.now() - 60_000).toISOString();
   const folder = path.join(root, 'workflow-gate');
   fs.mkdirSync(folder, { recursive: true });
-  fs.writeFileSync(path.join(folder, 'plan.md'), '---\nplace: git\nharness: claude\n---\nPlan it.\n');
-  fs.writeFileSync(path.join(folder, 'implement.md'), '---\nplace: git\nharness: claude\nafter: plan\n---\nImplement the plan.\n');
+  fs.writeFileSync(path.join(folder, 'plan.md'), '---\nkind: step\nplace: git\nharness: claude\n---\nPlan it.\n');
+  fs.writeFileSync(
+    path.join(folder, 'implement.md'),
+    '---\nkind: step\nplace: git\nharness: claude\nafter: plan\n---\nImplement the plan.\n',
+  );
   const task = `${GATED.id}-plan`;
   const lane = path.join(root, 'worktrees', GATED.id, 'plan');
   const run = {

@@ -134,12 +134,15 @@ function volumeWritten(volume: string) {
       `workflows/${PROBE_WORKFLOW}/WORKFLOW.md`,
       '---\ndescription: Run a command that returns at once, for the measure to time a start.\n---\n',
     ],
-    [`workflows/${PROBE_WORKFLOW}/probe.md`, `---\nrun: "true # ${NODE_TEXT.trim()}"\nagent: measurer\nplace: folder\n---\n`],
+    [
+      `workflows/${PROBE_WORKFLOW}/probe.md`,
+      `---\nkind: command\nrun: "true # ${NODE_TEXT.trim()}"\nagent: measurer\nplace: folder\n---\n`,
+    ],
     [
       `workflows/${SEED_WORKFLOW}/WORKFLOW.md`,
       '---\ndescription: Hold a session for an hour, for the measure to read a run in flight.\n---\n',
     ],
-    [`workflows/${SEED_WORKFLOW}/hold.md`, '---\nrun: sleep 3600\nagent: measurer\nplace: folder\n---\n'],
+    [`workflows/${SEED_WORKFLOW}/hold.md`, '---\nkind: command\nrun: sleep 3600\nagent: measurer\nplace: folder\n---\n'],
   ];
   for (const [file, text] of files) {
     fs.mkdirSync(path.dirname(path.join(volume, file)), { recursive: true });

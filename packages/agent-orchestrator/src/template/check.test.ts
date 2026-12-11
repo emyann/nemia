@@ -80,9 +80,9 @@ const DEV: Readonly<Record<string, string>> = {
 
 /** The text of the step `step` of `dev` with its frontmatter lines `edit` gives, as a texts entry. */
 const stepText = (step: string, edit: (lines: string[]) => string[]) => {
-  const [, block = '', ...rest] = (DEV[`workflows/dev/${step}.md`] ?? '').split('---\nkind: step\n');
+  const [, block = '', ...rest] = (DEV[`workflows/dev/${step}.md`] ?? '').split('---\n');
   return {
-    [`workflows/dev/${step}.md`]: `---\nkind: step\n${edit(block.split('\n').filter(Boolean)).join('\n')}\n---\n${rest.join('---\nkind: step\n')}`,
+    [`workflows/dev/${step}.md`]: `---\n${edit(block.split('\n').filter(Boolean)).join('\n')}\n---\n${rest.join('---\n')}`,
   };
 };
 
@@ -269,11 +269,11 @@ describe('the check of a template folder: the whole folder passes, and each rule
       'no `role`',
     );
   });
-  test("a condition's routes, its route of each eval and its ends, a node's when and a workflow node are keys a step file may hold", () => {
+  test("a condition's routes and its route of each eval, and a workflow node are keys a step file may hold", () => {
     for (const route of ['judge', '{ script: routes/pick.ts }', '{ from: design.surface, table: { web: web, docs: docs } }']) {
       const routed = {
-        'workflows/dev/triage.md': `---\nkind: condition\nafter: design\nroutes: web, docs\nroute: ${route}\nends: docs\n---\n`,
-        'workflows/dev/to-build.md': '---\nafter: triage\nwhen: web\nworkflow: build\n---\n',
+        'workflows/dev/triage.md': `---\nkind: condition\nafter: design\nroutes: { web: to-build, docs: end }\nroute: ${route}\n---\n`,
+        'workflows/dev/to-build.md': '---\nkind: workflow\nafter: triage\nworkflow: build\n---\n',
       };
       assert.deepEqual(
         refusalsOf(undefined, (others) => [...others, ...Object.keys(routed)], undefined, routed),

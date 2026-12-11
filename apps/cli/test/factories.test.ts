@@ -26,7 +26,7 @@ afterAll(store.stop);
 /** The folder a person types in: the factory's repository, `mill`, one workflow `make` of one step, and a folder `notes` to mount. */
 const here = scratch('nemia-factories-here-');
 const repo = path.join(here, 'mill');
-write(path.join(repo, 'workflows', 'make', 'code.md'), '---\nplace: git\n---\nDo code.\n');
+write(path.join(repo, 'workflows', 'make', 'code.md'), '---\nkind: step\nplace: git\n---\nDo code.\n');
 execFileSync('git', ['init', '-q'], { cwd: repo });
 fs.mkdirSync(path.join(here, 'notes'));
 execFileSync('git', ['init', '-q'], { cwd: path.join(here, 'notes') });

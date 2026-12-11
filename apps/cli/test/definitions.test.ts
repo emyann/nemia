@@ -33,7 +33,7 @@ write(path.join(LOOSE, 'critic.md'), '---\ndescription: Critiques it.\n---\nCrit
 /** The store: an agent of yours, a factory on `THEIRS`, and a workflow of yours to remove. */
 const seed = (root: string) => {
   write(path.join(root, 'workflows', 'agents', 'archivist.md'), '---\ndescription: Files it away.\n---\nFile it away.\n');
-  write(path.join(root, 'workflows', 'errand', 'go.md'), '---\nplace: git\n---\nGo.\n');
+  write(path.join(root, 'workflows', 'errand', 'go.md'), '---\nkind: step\nplace: git\n---\nGo.\n');
   write(path.join(root, 'workflows', 'skills', 'tidy', 'SKILL.md'), '---\nname: tidy\ndescription: Tidies a folder.\n---\nTidy it.\n');
   write(path.join(root, 'factories', 'elsewhere.json'), JSON.stringify({ volumes: [{ path: THEIRS, readOnly: false }] }));
 };

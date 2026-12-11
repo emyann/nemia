@@ -332,7 +332,11 @@ describe("a step's own `skills:` line, read beside its agent's: what it adds, wh
     const text = renderStep(step);
     assert.equal(text, '---\nkind: step\nplace: git\nagent: writer\nskills: beta, gamma\n---\nDo it.\n');
     assert.ok(isDeepStrictEqual(parseWorkflow('build', text, undefined, AGENTS), step), text);
-    assert.equal(renderStep(stepOf(AGENTS, 'agent: writer')), '---\nplace: git\nagent: writer\n---\nDo it.\n', 'none added, no line');
+    assert.equal(
+      renderStep(stepOf(AGENTS, 'agent: writer')),
+      '---\nkind: step\nplace: git\nagent: writer\n---\nDo it.\n',
+      'none added, no line',
+    );
   });
   test('a frozen step with its own line reads back by the schema, an older one without too; a line not a list is refused', () => {
     const step = stepOf(AGENTS, 'agent: writer\nskills: beta, gamma');
@@ -362,7 +366,9 @@ describe("a step's own `skills:` line, read beside its agent's: what it adds, wh
   });
   test('REFUSED: the same skill added over a factory hire, and through writeWorkflow, which writes nothing', () => {
     fenced(
-      refusal(() => parseWorkflow('build', '---\nplace: git\nskills: look\n---\nDo it.\n', undefined, AGENTS, undefined, hire('tooled'))),
+      refusal(() =>
+        parseWorkflow('build', '---\nkind: step\nplace: git\nskills: look\n---\nDo it.\n', undefined, AGENTS, undefined, hire('tooled')),
+      ),
       'tooled',
     );
     const dir = written(fs.mkdtempSync(path.join(ROOT, 'workflows-')), {
@@ -388,7 +394,14 @@ describe("a step's own `skills:` line, read beside its agent's: what it adds, wh
       '`skills: look`',
       '`agent: <name>`',
     );
-    const hired = parseWorkflow('build', '---\nplace: git\nskills: look\n---\nDo it.\n', undefined, AGENTS, undefined, hire('writer'));
+    const hired = parseWorkflow(
+      'build',
+      '---\nkind: step\nplace: git\nskills: look\n---\nDo it.\n',
+      undefined,
+      AGENTS,
+      undefined,
+      hire('writer'),
+    );
     assert.deepEqual(hired.agent?.skills, ['alpha', 'beta', 'look']);
   });
   for (const [what, lines, fact] of [

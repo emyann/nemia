@@ -14,7 +14,7 @@ import type {
   HandingRefused,
 } from '../../contracts/gap.contract.ts';
 import { consumedOf } from './flow.ts';
-import { conditionOf, producerOf, thingOf, type StepSpec } from '../step/step.ts';
+import { conditionOf, producerOf, thingOf, WorkflowError, type StepSpec } from '../step/step.ts';
 
 /** A thing a workflow's page takes: its name, and whether a run may start without it. */
 export type Taken = { readonly name: string; readonly optional: boolean };
@@ -66,7 +66,7 @@ export const handingRefusal: HandingRefusal = (h) => {
   return { kind: 'hands' };
 };
 
-/** The most routes' answers worked through together: past it no route is judged to skip anything. */
+/** The most combinations of routes' answers worked through together: past it a workflow is refused, since no route could be judged. */
 const SCENARIOS = 4096;
 
 /** A step with its waits worked out. */
@@ -82,7 +82,11 @@ function runnings(steps: readonly Ordered[]) {
   const byName = new Map(steps.map((s) => [s.name, s]));
   const conditions = steps.filter((s) => s.routes !== undefined && Object.keys(s.routes).length > 0);
   const total = conditions.reduce((n, c) => n * Object.keys(c.routes ?? {}).length, 1);
-  if (total > SCENARIOS) return [];
+  if (total > SCENARIOS) {
+    throw new WorkflowError(
+      `this workflow's conditions answer in ${total} combinations, more than the ${SCENARIOS} a load can judge whether a route skips a node over. Split it into workflows, one for each part of its routing, handed what the next consumes.`,
+    );
+  }
   const answers: Record<string, string>[] = [{}];
   for (const c of conditions) {
     const each = Object.keys(c.routes ?? {});

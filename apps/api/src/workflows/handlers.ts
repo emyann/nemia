@@ -86,7 +86,7 @@ type Folder = { from: WorkflowSource; dir: string };
 
 /** What a write sends, said by its refusals. */
 const SHAPE =
-  '`{ "metadata": { "resourceVersion": "<as the Workflow was read>" }, "spec": { "nodes": [{ "name", "keys", "body" }], "description"?, "needs"?, "body"?, "files"?: [{ "path", "text" }] }, "schemas"?: [{ "file", "text" }] }`';
+  '`{ "metadata": { "resourceVersion": "<as the Workflow was read>" }, "spec": { "nodes": [{ "name", "keys", "body" }], "description"?, "needs"?, "takes"?: [{ "name", "description", "optional" }], "handsBack"?: ["<name>"], "body"?, "files"?: [{ "path", "text" }] }, "schemas"?: [{ "file", "text" }] }`';
 
 /**
  * A write's `spec.files`, refused 400 where one names a file `schemas` pastes too: a file holds one text, and either says it. Given, they

@@ -73,6 +73,26 @@ const parsedHeld = (held: ReadonlyMap<string, Held>, dir: string, found: Found, 
     (workflow) => startedPage(held, dir, workflow),
   );
 
+/** The steps of a folder about to be held, `files` with its `page` and `carried` files, read beside the folders `held` holds. */
+const parsedDraft = (
+  held: ReadonlyMap<string, Held>,
+  dir: string,
+  files: ReadonlyMap<string, string>,
+  carried: ReadonlyMap<string, string>,
+  page: string | undefined,
+  found: Found,
+  fills?: Fills,
+) =>
+  parseFolder(
+    [...files],
+    (file) => (file === 'WORKFLOW.md' ? page : carried.get(file)),
+    found.agents,
+    found.skills,
+    fills,
+    undefined,
+    (workflow) => startedPage(held, dir, workflow),
+  );
+
 /**
  * A fresh Workflow door over a map: no workflow held. Its agents and skills found through `defs`, the Agent and Skill doors given, else
  * through those the program is given.
@@ -110,7 +130,7 @@ export function workflowDoorMemory(defs?: WorkflowDefs) {
           : [];
         const carried = new Map([...(before?.carried ?? [])].filter(([file]) => !dropped.includes(file)));
         for (const [file, text] of given) carried.set(file, text);
-        const steps = parseFolder([...files], (file) => carried.get(file), found.agents, found.skills, fills);
+        const steps = parsedDraft(workflows, dir, files, carried, page.text, found, fills);
         const held: Held = { files, carried, ...(page.text !== undefined && { page: page.text }) };
         const carriedKept = (draft.files ?? []).filter((f) => before?.carried?.get(f.path) === f.text).map((f) => f.path);
         const carriedWritten = (draft.files ?? []).map((f) => f.path).filter((file) => !carriedKept.includes(file));

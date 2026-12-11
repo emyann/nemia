@@ -236,6 +236,24 @@ const startChild = Effect.fnUntraced(function* (
  * judged it where the workflow sat beside this one. A workflow found elsewhere is judged here, at the start, so a start that hands
  * too little or too much is the node's `refused`, tried again on each pass.
  */
+/**
+ * Why the node does not hand the workflow it starts what that workflow's page, `pageText`, takes: a required take it does not hand, or a
+ * thing it hands that is not taken, in words naming the line to write; undefined where it hands what is taken. A page that does not read
+ * is refused in its own words.
+ * @param node The workflow node that starts the run.
+ * @param pageText The text of the started workflow's WORKFLOW.md.
+ */
+export function handsRefusal(node: Pick<StepSpec, 'name' | 'workflow' | 'consumes'>, pageText: string) {
+  const page = pageHanding(pageText);
+  const hands = node.consumes ?? [];
+  const refused = handingRefusal({
+    hands: hands.map((thing) => ({ thing, taken: page.takes.some((t) => t.name === thing) })),
+    takes: page.takes.map((t) => ({ ...t, handed: hands.includes(t.name), had: false })),
+  });
+  return refused.kind === 'missing' || refused.kind === 'unwanted' ? handingWords(node.name, node.workflow ?? '', refused) : undefined;
+}
+
+/** Refuse, as the node's `refused`, a start that hands the workflow at `workflowDir` too little or too much (`handsRefusal`). */
 const handsWhatIsTaken = Effect.fnUntraced(function* (node: StepSpec, workflowDir: string) {
   const text = yield* Effect.sync(() => {
     try {
@@ -245,17 +263,11 @@ const handsWhatIsTaken = Effect.fnUntraced(function* (node: StepSpec, workflowDi
     }
   });
   if (text === undefined) return;
-  const page = yield* Effect.try({
-    try: () => pageHanding(text),
+  const message = yield* Effect.try({
+    try: () => handsRefusal(node, text),
     catch: (e) => new Invalid({ message: e instanceof Error ? e.message : String(e) }),
   });
-  const refused = handingRefusal({
-    hands: (node.consumes ?? []).map((thing) => ({ thing, taken: page.takes.some((t) => t.name === thing) })),
-    takes: page.takes.map((t) => ({ ...t, handed: (node.consumes ?? []).includes(t.name), had: false })),
-  });
-  if (refused.kind === 'missing' || refused.kind === 'unwanted') {
-    return yield* Effect.fail(new Invalid({ message: handingWords(node.name, node.workflow ?? '', refused) }));
-  }
+  if (message !== undefined) return yield* Effect.fail(new Invalid({ message }));
 });
 
 type Sending = { run: Run; reads: SendReads; notes: string[] };

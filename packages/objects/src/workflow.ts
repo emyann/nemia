@@ -607,7 +607,7 @@ export const WorkflowSpec = Schema.Struct({
   handsBack: Schema.optionalKey(
     Schema.Array(Schema.String).annotate({
       description:
-        "What the workflow hands back (`handsBack:` of its WORKFLOW.md's frontmatter): the things its nodes produce that no node of it consumes, by name; given on a write, their whole list, an empty one taking them away.",
+        "What the workflow hands back (`handsBack:` of its WORKFLOW.md's frontmatter): the things its nodes produce that a run hands back to whoever started it, whether or not a node of it consumes them too, by name; given on a write, their whole list, an empty one taking them away.",
     }),
   ),
   body: Schema.optionalKey(

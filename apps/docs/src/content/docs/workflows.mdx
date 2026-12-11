@@ -102,8 +102,8 @@ handsBack: [merged-change]
 ```
 
 A take is a thing a node reads by name with `consumes:`. Whoever starts the run hands it. A take that is not `optional` must be handed. An
-optional take may be left out, but a node that has the thing before it must hand it. `handsBack:` lists what the workflow's nodes make that
-no node of it reads. A node that starts another workflow hands it what it `consumes:`, and a `forEach:` node hands each item's run the same.
+optional take may be left out, but a node that has the thing before it must hand it. `handsBack:` lists what a run of the workflow hands back to
+whoever started it, things its nodes make, whether or not a node of it reads them too. A thing a node makes that nobody reads must be listed there. A node that starts another workflow hands it what it `consumes:`, and a `forEach:` node hands each item's run the same.
 
 Nemia checks this when it loads the workflow, before any run starts, and each refusal says the line to write or delete. It refuses a node that
 reads something a route can skip, something made that nobody reads and the page does not hand back, a branch answer that goes nowhere, a take

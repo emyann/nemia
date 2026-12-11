@@ -314,7 +314,12 @@ describe('composeBrief of declared fields: `output:` and `consumes:`', () => {
   test('a step that consumes a thing the run does not make is told it is handed by the node that started the run', () => {
     const takes: StepSpec = { ...READS, consumes: ['intent'] };
     const brief = composeBrief(takes, run({ respond: null }), [takes], () => undefined);
-    assert.match(brief, /## Handed: intent\n\n`intent` is not made in this run/);
+    assert.match(brief, /## Handed: intent\n\n`intent` was not handed: no workflow node started this run/);
+    const started = { ...run({ respond: null }), startedBy: { run: 'r-parent', node: 'to-build' } };
+    assert.match(
+      composeBrief(takes, started, [takes], () => undefined),
+      /node to-build of run r-parent started it and hands it/,
+    );
     assert.ok(brief.indexOf('## Handed: intent') < brief.indexOf('## When you are finished'));
   });
   test('a step that reads another is handed exactly its declared fields, as data — not its summary, needs or artifacts', () => {

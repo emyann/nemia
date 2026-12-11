@@ -394,18 +394,33 @@ function againSection(
 }
 
 /**
+ * `## Handed: <thing>` for a thing this run does not make but its page takes: said to be handed by the node that started the run, whose run
+ * closeouts are under `## From run`, or not handed where nothing started the run.
+ * @param thing The thing the step consumes.
+ * @param by The run and node that started this run, if one did.
+ */
+const handedThing = (thing: string, by: { readonly run: string; readonly node: string } | undefined) =>
+  by === undefined
+    ? `\n## Handed: ${thing}\n\n\`${thing}\` was not handed: no workflow node started this run, so it has none. Work without it.\n`
+    : `\n## Handed: ${thing}\n\n\`${thing}\` is not made in this run: the node ${by.node} of run ${by.run} started it and hands it where it had it. Read it in that run's closeouts (\`## From run ${by.run}\`); where none says it, that run did not have it and it was not handed.\n`;
+
+/**
  * `## From <producer>` for each thing a step consumes: the closeout of the node that produces it, handed as data.
  * @param step The step whose brief is written.
  * @param steps The run's steps.
  * @param closeoutOf How each step signed off.
+ * @param by The run and node that started this run, if one did.
  */
-function consumedSections(step: StepSpec, steps: readonly StepSpec[], closeoutOf: (step: string) => Closeout | undefined) {
+function consumedSections(
+  step: StepSpec,
+  steps: readonly StepSpec[],
+  closeoutOf: (step: string) => Closeout | undefined,
+  by: { readonly run: string; readonly node: string } | undefined,
+) {
   return (step.consumes ?? []).flatMap((thing) => {
     const from = producerOf(steps, thing)?.name;
     return from === undefined
-      ? [
-          `\n## Handed: ${thing}\n\n\`${thing}\` is not made in this run: the workflow node that started it hands it, where it had it. Read it in the closeouts of the run that started this one (\`## From run\`); where none says it, it was not handed.\n`,
-        ]
+      ? [handedThing(thing, by)]
       : [fromSection(from, steps, closeoutOf, { because: `this step consumes \`${thing}\``, omit: [] })];
   });
 }
@@ -423,7 +438,7 @@ function givenSections(
   say?: PlaceSay,
 ) {
   return (
-    consumedSections(step, steps, closeoutOf).join('\n') +
+    consumedSections(step, steps, closeoutOf, run.startedBy).join('\n') +
     checked.map((c) => checkHandedSection(c)).join('') +
     (step.loop
       ? merged(run.steps[step.name])
@@ -480,7 +495,7 @@ export function remoteBrief(
     acceptedSection(step, run, steps, closeoutOf),
     gatesAfterSection(step, run, steps),
   ].filter(Boolean);
-  const given = consumedSections(step, steps, closeoutOf);
+  const given = consumedSections(step, steps, closeoutOf, run.startedBy);
   return [
     ...opening,
     headingOf('What was asked for'),

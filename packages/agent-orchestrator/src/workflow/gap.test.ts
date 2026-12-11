@@ -6,6 +6,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { parseFolder } from '../folder/folder.ts';
 import { WorkflowError } from '../step/step.ts';
+import { gapWorkflow } from './gap.ts';
 
 const SCHEMA = JSON.stringify({
   type: 'object',
@@ -90,6 +91,18 @@ describe('a gap in what a workflow hands on is refused at load', () => {
   test('a node cannot produce what the page takes', () => {
     refused(() => load({ one: reads(['x'], 'x') }, page('takes:\n  x: {}\n')), 'takes:', 'x');
   });
+});
+
+test('a workflow whose conditions answer in more combinations than a load can judge is refused, naming the fix', () => {
+  const conditions = Array.from({ length: 13 }, (_, i) => ({
+    name: `c${i}`,
+    after: [],
+    routes: { a: [], b: [] },
+  }));
+  assert.throws(
+    () => gapWorkflow(conditions, { takes: [], handsBack: [] }),
+    (e: unknown) => e instanceof WorkflowError && e.message.includes('Split it into workflows'),
+  );
 });
 
 describe('a workflow node hands the workflow it starts what its page takes', () => {

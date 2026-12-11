@@ -184,6 +184,27 @@ test('upgrade refuses, writing nothing: no template, no render, a --to that is n
   assert.deepEqual(held(), before, 'every refusal writes nothing');
 });
 
+test('a setting only a workflow page declares has no default: the upgrade refuses it unset, and takes it by --set into the settings', async () => {
+  vi.spyOn(console, 'log');
+  const { dir } = await applied('paged');
+  released(dir, '0.2.0', 5);
+  setKey(
+    dir,
+    'workflows/dev/WORKFLOW.md',
+    'settings',
+    '{ budget: { type: number, description: dollars for a review }, ceiling: { type: number, description: dollars in all } }',
+  );
+  const before = held();
+  await assert.rejects(
+    main(['factory', 'upgrade', 'paged', '--to', '0.2.0'], noEngine()),
+    refusedWith('Invalid', /ceiling has no default/),
+  );
+  assert.deepEqual(held(), before, 'the refusal writes nothing');
+  const plan = (await previewOf('paged', '--to', '0.2.0', '--set', 'ceiling=4')).next.digest;
+  await main(['factory', 'upgrade', 'paged', '--to', '0.2.0', '--set', 'ceiling=4', '--plan', plan], noEngine());
+  assert.deepEqual(templated('paged').settings, { budget: 7, ceiling: 4 });
+});
+
 describe('an upgrade with no conflict, up or down: filed alone, then merged by the controller', () => {
   test('a downgrade asked with --downgrade is filed, and merged as an upgrade is', async () => {
     vi.spyOn(console, 'log');

@@ -478,6 +478,31 @@ describe('the check of a template folder: the whole folder passes, and each rule
     const page = { 'workflows/dev/WORKFLOW.md': pageDeclaring('spend: { type: number, description: Dollars a try., default: 3 }') };
     assert.deepEqual(refusalsOf(undefined, undefined, undefined, { ...spent, ...page }), []);
   });
+  test("a workflow's files are judged against its page alone, an agent's against the manifest alone, and a { param } value is refused", () => {
+    const design = 'workflows/dev/design.md';
+    const spent = stepText('design', (lines) => [...lines.filter((l) => !l.startsWith('budget:')), 'budget: ${{ settings.spend }}']);
+    const manifestOnly = (d: Record<string, any>) => {
+      d['nemia.yaml'].spec.settings.spend = { type: 'number', description: 'Dollars a try.', default: 3 };
+    };
+    assertRefused(refusalsOf(manifestOnly, undefined, undefined, spent), design, [], 'spend');
+    const pageOnly = {
+      'workflows/dev/WORKFLOW.md': pageDeclaring('only: { type: string, description: Page only., default: x }'),
+      'agents/reviewer/instructions.md': 'Read ${{ settings.only }}.',
+    };
+    assertRefused(
+      refusalsOf(undefined, (others) => [...others, 'RULES.md'], ['git'], pageOnly),
+      'agents/reviewer/instructions.md',
+      [],
+      'only',
+    );
+    const retired = refusalsOf((d) => {
+      d['agents/designer/agent.yaml'].spec.description = { param: 'spend' };
+    });
+    assert.ok(
+      retired.some((r) => r.file === 'agents/designer/agent.yaml' && /spend/.test(r.message)),
+      JSON.stringify(retired),
+    );
+  });
   test('the retired spelling of a setting, ${{ parameters.x }}, is refused with the one to write', () => {
     const implement = 'workflows/dev/implement.md';
     const old = stepText('implement', (lines) => [...lines.filter((l) => !l.startsWith('check:')), 'check: ${{ parameters.check }}']);

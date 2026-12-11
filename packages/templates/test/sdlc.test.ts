@@ -124,6 +124,29 @@ const branchOn = (github: boolean) => `if [ "${github}" = true ]; then `;
 const answer = (github: boolean) =>
   github ? /^\*\*Open the pull request before you sign off\*\*/ : /^This factory has no remote: nothing is pushed/;
 
+/** The words each review step's note opens its passage with, by workflow, on GitHub and in the checkout. */
+const REVIEW_OPENS = {
+  build: {
+    github: /The implement step's check ran the repository's round check/,
+    checkout: /This factory has no remote: there is no pull request/,
+  },
+  quick: { github: /\*\*Nothing ran the suite on this machine\.\*\*/, checkout: /\*\*The local check judged this round\.\*\*/ },
+} as const;
+
+/** Asserts each implement and review note of `tree` holds the passage of the way `github` and not the other. */
+function keepsOneWay(tree: string, github: boolean) {
+  for (const [workflow, step] of WAYS) {
+    const body = stepIn(tree, workflow, step).body;
+    assert.match(body, answer(github), `${workflow}/${step}'s note opens with the way`);
+    assert.doesNotMatch(body, answer(!github), `${workflow}/${step}'s note holds no passage of the other way`);
+  }
+  for (const [workflow, opens] of Object.entries(REVIEW_OPENS)) {
+    const body = stepIn(tree, workflow, 'review').body;
+    assert.match(body, github ? opens.github : opens.checkout, `${workflow}/review keeps the passage that applies`);
+    assert.doesNotMatch(body, github ? opens.checkout : opens.github, `${workflow}/review keeps no passage of the other way`);
+  }
+}
+
 /** `--check` with the CI context `name`, quoted or bare. */
 const ciCheck = (name: string) => new RegExp(`--check "?${name}"?(?=[\\s;]|$)`, 'm');
 
@@ -167,8 +190,8 @@ test('applied with every setting set, each is written where the template says, a
     const check = checkOf(tree, workflow, step);
     assert.ok(check.includes(branchOn(true)), `${workflow}/${step} branches on GitHub:\n${check}`);
     assert.ok(check.includes('; else { echo local; }; fi'), `and its other way is the local check the factory set:\n${check}`);
-    assert.match(stepIn(tree, workflow, step).body, answer(true), `${workflow}/${step}'s note opens with the way`);
   }
+  keepsOneWay(tree, true);
   assert.ok(fs.readFileSync(path.join(tree, 'RULES.md'), 'utf8').includes('a, b'));
   assert.deepEqual(
     filesUnder(tree)
@@ -253,8 +276,8 @@ test('applied with no --set, each setting takes its default', () => {
       check.includes('; else { node "$WF_CARRIED_FILES/local-check.ts" --runner npm; }; fi'),
       `and the local check it runs there is the carried local-check.ts:\n${check}`,
     );
-    assert.match(stepIn(tree, workflow, step).body, answer(false), `${workflow}/${step}'s note opens with the way`);
   }
+  keepsOneWay(tree, false);
   assert.ok(fs.readFileSync(path.join(tree, 'RULES.md'), 'utf8').includes('the top-level folders of the repository'));
 });
 

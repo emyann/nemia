@@ -233,13 +233,21 @@ const SURFACE: OutputSchema = {
 /** plan → triage, a condition whose table reads plan's surface → build-web | build-backend. */
 const routed = (route: StepSpec['route'] = { kind: 'table', from: 'plan.surface', table: { web: 'web', backend: 'backend' } }) => [
   { ...step('plan'), output: { file: 'plan.schema.json', schema: SURFACE } },
-  { ...step('triage', ['plan']), input: ['plan'], routes: ['web', 'backend'], route },
-  { ...step('build-web', ['triage']), when: ['web'] },
-  { ...step('build-backend', ['triage']), when: ['backend'] },
+  {
+    ...step('triage', ['plan']),
+    kind: 'condition' as const,
+    input: ['plan'],
+    routes: { web: ['build-web'], backend: ['build-backend'] },
+    route,
+  },
+  step('build-web', ['triage']),
+  step('build-backend', ['triage']),
 ];
 const ROUTED: StepSpec[] = routed();
 /** The same, with build-backend a route to the workflow `build`. */
-const ROUTED_TO_BUILD: StepSpec[] = ROUTED.map((s) => (s.name === 'build-backend' ? { ...s, workflow: 'build' } : s));
+const ROUTED_TO_BUILD: StepSpec[] = ROUTED.map((s) =>
+  s.name === 'build-backend' ? { ...s, kind: 'workflow' as const, workflow: 'build' } : s,
+);
 
 const WALKS: Walk[] = [
   walk('a table condition answered', 'triage', ROUTED, ...works('plan', 'p1', done({ surface: 'web' }))),

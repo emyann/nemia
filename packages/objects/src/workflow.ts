@@ -13,17 +13,18 @@ import { Schema, Struct } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
 import { ObjectGraph } from './graph.ts';
 import { CardSkill, WriteMeta, definitionStatus } from './definition.ts';
-import { FIX_KINDS, NEED_SCOPES, NODE_CARDS, PLACE_KINDS } from './words.ts';
+import { FIX_KINDS, NEED_SCOPES, NODE_CARDS, NODE_KINDS, type NodeKind, PLACE_KINDS } from './words.ts';
 
 const Strings = Schema.Array(Schema.String);
 const Text = Schema.NullOr(Schema.String);
 
 /**
  * Every key a step has, in the order a step's file writes them and a refusal names them: the one list of them. The orchestrator's parser
- * holds its copy typed by this one (`STEP_KEYS` in its `src/step/step.ts`, which the entries a pure reader loads read without loading
+ * holds its copy typed by this one (`NODE_KEYS` in its `src/step/step.ts`, which the entries a pure reader loads read without loading
  * effect), so the two cannot drift; every other list of the keys reads this, held by `tools/guards/test/step-keys.test.ts`.
  */
-export const STEP_KEYS = [
+export const NODE_KEYS = [
+  'kind',
   'after',
   'resume',
   'input',
@@ -64,8 +65,6 @@ export const STEP_KEYS = [
   'rounds',
   'routes',
   'route',
-  'when',
-  'ends',
   'workflow',
   'brief',
   'forEach',
@@ -74,8 +73,8 @@ export const STEP_KEYS = [
   'waitsFor',
 ] as const;
 
-/** One of `STEP_KEYS`. */
-export type StepKey = (typeof STEP_KEYS)[number];
+/** One of `NODE_KEYS`. */
+export type NodeKey = (typeof NODE_KEYS)[number];
 
 /**
  * How a key is set on a step's form, which is what its value is in JSON: `steps`, a list of the workflow's steps (`after`, `input`);
@@ -85,7 +84,7 @@ export type StepKey = (typeof STEP_KEYS)[number];
  * number of tokens, which the form writes as a person does (`context`,
  * `200k`); `flag`, `true` or `false` (`remote`, `gate`); `schema`, a file beside the step (`output`).
  */
-export const STEP_KEY_FORMS = [
+export const NODE_KEY_FORMS = [
   'steps',
   'step',
   'choice',
@@ -100,16 +99,17 @@ export const STEP_KEY_FORMS = [
   'schema',
 ] as const;
 
-/** One of `STEP_KEY_FORMS`. */
-export type StepKeyForm = (typeof STEP_KEY_FORMS)[number];
+/** One of `NODE_KEY_FORMS`. */
+export type NodeKeyForm = (typeof NODE_KEY_FORMS)[number];
 
 /**
- * Each key's form (`STEP_KEY_FORMS`), in `STEP_KEYS`' order: a key added to `STEP_KEYS` without one does not typecheck. `place` is a
+ * Each key's form (`NODE_KEY_FORMS`), in `NODE_KEYS`' order: a key added to `NODE_KEYS` without one does not typecheck. `place` is a
  * `choice` of its words, `git` and `folder`; `slot` of one, `none`, and `denials` of one, `fail`, since a
  * step either says it or says nothing; `agent` a `choice` of the agents offered. The `count`s are the parser's counts, whose keys are
  * typed by these.
  */
-export const STEP_KEY_FORM = {
+export const NODE_KEY_FORM = {
+  kind: 'choice',
   after: 'steps',
   resume: 'step',
   input: 'steps',
@@ -148,20 +148,118 @@ export const STEP_KEY_FORM = {
   tally: 'list',
   loop: 'step',
   rounds: 'count',
-  routes: 'list',
+  routes: 'text',
   route: 'text',
-  when: 'list',
-  ends: 'list',
   workflow: 'text',
   brief: 'choice',
   forEach: 'text',
   card: 'choice',
   relabel: 'list',
   waitsFor: 'list',
-} as const satisfies { readonly [K in StepKey]: StepKeyForm };
+} as const satisfies { readonly [K in NodeKey]: NodeKeyForm };
 
-/** Each key a step has as the loader reads it, every one optional: a key added to `STEP_KEYS` without one does not typecheck. */
+/**
+ * The keys each kind of node takes, besides `kind` itself, which every kind takes: load refuses a key its kind does not take, naming the
+ * key and the kinds that do (`nodeKeysRefusal`, in the orchestrator, which holds its copy typed by this table). A condition takes a judge's
+ * session keys as well, which load refuses on one that is no judge. The board's builder offers a kind only these.
+ */
+export const NODE_KIND_KEYS = {
+  step: [
+    'after',
+    'resume',
+    'input',
+    'place',
+    'writable',
+    'reads',
+    'slot',
+    'agent',
+    'skills',
+    'mcp',
+    'harness',
+    'model',
+    'effort',
+    'context',
+    'codeMode',
+    'tracing',
+    'permissionMode',
+    'sandbox',
+    'tools',
+    'disallowedTools',
+    'allowedTools',
+    'denials',
+    'remote',
+    'deadlineSeconds',
+    'memory',
+    'memoryRequest',
+    'budget',
+    'check',
+    'checks',
+    'checkMemory',
+    'retries',
+    'checkFailurePolicy',
+    'gate',
+    'output',
+    'tally',
+    'loop',
+    'rounds',
+  ],
+  condition: [
+    'after',
+    'input',
+    'place',
+    'gate',
+    'routes',
+    'route',
+    'agent',
+    'skills',
+    'mcp',
+    'harness',
+    'model',
+    'effort',
+    'context',
+    'codeMode',
+    'tracing',
+    'permissionMode',
+    'sandbox',
+    'tools',
+    'disallowedTools',
+    'allowedTools',
+    'denials',
+    'remote',
+    'deadlineSeconds',
+    'memory',
+    'memoryRequest',
+    'budget',
+    'output',
+    'tally',
+  ],
+  workflow: ['after', 'place', 'workflow', 'brief', 'forEach'],
+  card: ['after', 'place', 'card', 'relabel', 'forEach'],
+  command: [
+    'after',
+    'input',
+    'place',
+    'agent',
+    'run',
+    'output',
+    'retries',
+    'checkFailurePolicy',
+    'deadlineSeconds',
+    'memory',
+    'memoryRequest',
+    'gate',
+  ],
+  wait: ['after', 'place', 'waitsFor'],
+} as const satisfies { readonly [K in NodeKind]: readonly Exclude<NodeKey, 'kind'>[] };
+
+/** Each key a step has as the loader reads it, every one optional: a key added to `NODE_KEYS` without one does not typecheck. */
 const stepKeyFields = {
+  kind: Schema.optionalKey(
+    Schema.NullOr(Schema.Literals(NODE_KINDS)).annotate({
+      description:
+        'What the node is: step runs a session, condition routes, workflow starts a run, card acts on cards, command runs a script, wait waits on conditions.',
+    }),
+  ),
   after: Schema.optionalKey(
     Strings.annotate({
       description: 'The steps that must finish first, verified, or unverified where one has no check; none, and it starts at once.',
@@ -331,19 +429,16 @@ const stepKeyFields = {
     Text.annotate({ description: "The step to run again when this one's closeout says again: true; one it waits on." }),
   ),
   rounds: Schema.optionalKey(Schema.NullOr(Schema.Number).annotate({ description: 'How many rounds loop may run, the first included.' })),
-  routes: Schema.optionalKey(Schema.NullOr(Strings).annotate({ description: 'The routes this condition may answer, a closed list.' })),
+  routes: Schema.optionalKey(
+    Text.annotate({
+      description:
+        'Where each answer of this condition goes, as its line is written: a map from each route to the node it starts, a list of nodes, or end, which ends the run.',
+    }),
+  ),
   route: Schema.optionalKey(
     Text.annotate({
       description: "How this condition answers: a table over a producer's fact field, a script, or judge, a read-only agent.",
     }),
-  ),
-  when: Schema.optionalKey(
-    Schema.NullOr(Strings).annotate({
-      description: 'The routes of the condition this node waits on that it runs on; on any other it reads skipped.',
-    }),
-  ),
-  ends: Schema.optionalKey(
-    Schema.NullOr(Strings).annotate({ description: 'The routes of this condition on which the run ends, nothing after it running.' }),
   ),
   workflow: Schema.optionalKey(
     Text.annotate({ description: 'The workflow this node routes to: it starts a run of it, handed this run as context.' }),
@@ -376,7 +471,7 @@ const stepKeyFields = {
       description: 'The conditions a wait node waits on: it runs no session and passes once each is written True for its try.',
     }),
   ),
-} satisfies { readonly [K in StepKey]: Schema.Top };
+} satisfies { readonly [K in NodeKey]: Schema.Top };
 
 /**
  * A step's keys, each as the loader reads it, every one optional: in `spec` only those its own file writes, as it writes them (never its
@@ -384,16 +479,16 @@ const stepKeyFields = {
  * `null` where it is unset. `route` is its line as written (`judge`, `{ script: … }`, `{ from: …, table: … }`). A key no step has is kept
  * as it was sent, never dropped, so a write of one is refused in the package's words rather than lost unsaid.
  */
-export const StepKeys = Schema.StructWithRest(Schema.Struct(stepKeyFields), [Schema.Record(Schema.String, Schema.Unknown)]);
-export type StepKeys = typeof StepKeys.Type;
+export const NodeKeys = Schema.StructWithRest(Schema.Struct(stepKeyFields), [Schema.Record(Schema.String, Schema.Unknown)]);
+export type NodeKeys = typeof NodeKeys.Type;
 
 /** A step as its file writes it: its name, the keys its file sets, and its note — all of its body for a step with no agent. */
-export const WorkflowStep = Schema.Struct({
+export const WorkflowNode = Schema.Struct({
   name: Schema.String.annotate({ description: "The step's name." }),
-  keys: StepKeys.annotate({ description: 'The keys its file sets.' }),
+  keys: NodeKeys.annotate({ description: 'The keys its file sets.' }),
   body: Schema.String.annotate({ description: "The step's note: all of its body for a step with no agent." }),
 });
-export type WorkflowStep = typeof WorkflowStep.Type;
+export type WorkflowNode = typeof WorkflowNode.Type;
 
 /** A text file directly in a workflow's folder that is no markdown — a script, a schema, a table: its name in the folder and its text. */
 export const WorkflowFile = Schema.Struct({
@@ -483,8 +578,8 @@ export const WorkflowSpec = Schema.Struct({
         "The markdown below its WORKFLOW.md's frontmatter, written for a reader choosing a workflow: what it takes and refuses, what it costs and what it hands on; null for none.",
     }),
   ),
-  steps: Schema.Array(WorkflowStep).annotate({
-    description: "Each step's file, in file-name order, with the keys its own file writes.",
+  nodes: Schema.Array(WorkflowNode).annotate({
+    description: "Each node's file, in file-name order, with the keys its own file writes.",
   }),
   files: Schema.optionalKey(
     Schema.Array(WorkflowFile).annotate({
@@ -526,7 +621,7 @@ export type StepLayers = typeof StepLayers.Type;
  */
 export const WorkflowStepStatus = Schema.Struct({
   name: Schema.String.annotate({ description: "The step's name." }),
-  spec: StepKeys.annotate({ description: "The step's keys with its agent's, every key resolved, null where unset." }),
+  spec: NodeKeys.annotate({ description: "The step's keys with its agent's, every key resolved, null where unset." }),
   body: Schema.String.annotate({ description: "What its agent is told: the step's body with the agent's." }),
   own: Schema.NullOr(
     Schema.Struct({
@@ -574,7 +669,7 @@ export const Workflow = Schema.Struct({
 export type Workflow = typeof Workflow.Type;
 
 /** A step as a list serves it: its name and the keys its file sets, without its note. */
-const ListedStep = WorkflowStep.mapFields(Struct.omit(['body']));
+const ListedStep = WorkflowNode.mapFields(Struct.omit(['body']));
 
 /** A step resolved as a list serves it: its keys, the agent hired into it and its MCP servers, without what it is told. */
 const ListedStepStatus = WorkflowStepStatus.mapFields((fields) => ({
@@ -590,8 +685,8 @@ export const WorkflowListed = Schema.Struct({
   spec: WorkflowSpec.mapFields((fields) => ({
     description: fields.description,
     needs: fields.needs,
-    steps: Schema.Array(ListedStep).annotate({
-      description: "Each step's file, in file-name order, by its name and the keys it writes, without its note.",
+    nodes: Schema.Array(ListedStep).annotate({
+      description: "Each node's file, in file-name order, by its name and the keys it writes, without its note.",
     }),
     files: Schema.optionalKey(
       Schema.Array(
@@ -664,9 +759,9 @@ export type DefinitionFiles = typeof DefinitionFiles.Type;
  * set to where there are some, and, for a key whose words are the harness's, those of each harness.
  */
 export const KeyField = Schema.Struct({
-  key: Schema.Literals(STEP_KEYS).annotate({ description: 'The key.' }),
+  key: Schema.Literals(NODE_KEYS).annotate({ description: 'The key.' }),
   meaning: Schema.String.annotate({ description: "The package's line of what the key means." }),
-  kind: Schema.Literals(STEP_KEY_FORMS).annotate({ description: 'How the key is set on a form.' }),
+  kind: Schema.Literals(NODE_KEY_FORMS).annotate({ description: 'How the key is set on a form.' }),
   choices: Schema.NullOr(Strings).annotate({ description: 'The words it may be set to; null where it takes any.' }),
   byHarness: Schema.NullOr(Schema.Record(Schema.String, Strings)).annotate({
     description: "For a key whose words are the harness's, the words of each harness by its name; null otherwise.",
@@ -687,7 +782,7 @@ const FenceWord = Schema.Struct({
 const HarnessNote = Schema.Struct({
   harness: Schema.String.annotate({ description: "The harness's name." }),
   note: Schema.String.annotate({ description: 'What it is, in one line a person reads.' }),
-  key: Schema.NullOr(Schema.Literals(STEP_KEYS)).annotate({ description: 'The key a step sets its fence by; null where it has none.' }),
+  key: Schema.NullOr(Schema.Literals(NODE_KEYS)).annotate({ description: 'The key a step sets its fence by; null where it has none.' }),
   fence: Schema.Array(FenceWord).annotate({
     description: 'Each word of its fence, most guarded first, with what it means and its rank; none for a harness with no fence.',
   }),
@@ -707,16 +802,16 @@ export const KeyForm = Schema.Struct({
   harnesses: Schema.Array(HarnessNote).annotate({
     description: 'What each harness a step may run on is, in one line, and what each word of its fence means, most guarded first.',
   }),
-  roleKeys: Schema.Array(Schema.Literals(STEP_KEYS)).annotate({ description: 'The keys an agent may set.' }),
-  policyKeys: Schema.Array(Schema.Literals(STEP_KEYS)).annotate({
+  roleKeys: Schema.Array(Schema.Literals(NODE_KEYS)).annotate({ description: 'The keys an agent may set.' }),
+  policyKeys: Schema.Array(Schema.Literals(NODE_KEYS)).annotate({
     description: "The keys a step's file sets as its policy over its agent.",
   }),
-  agents: Schema.Record(Schema.String, StepKeys).annotate({
+  agents: Schema.Record(Schema.String, NodeKeys).annotate({
     description: 'The role values each agent of the user library gives a step it is attached to, by its name.',
   }),
   remote: Schema.Struct({
     prefix: Schema.String.annotate({ description: 'The prefix the harness: line gives a remote A2A agent, a2a:.' }),
-    refuses: Schema.Array(Schema.Literals(STEP_KEYS)).annotate({ description: 'The keys a step naming a remote agent may not set.' }),
+    refuses: Schema.Array(Schema.Literals(NODE_KEYS)).annotate({ description: 'The keys a step naming a remote agent may not set.' }),
   }).annotate({
     description: 'How a step names a remote A2A agent: the prefix its harness: line gives (a2a:), and the keys such a step may not set.',
   }),

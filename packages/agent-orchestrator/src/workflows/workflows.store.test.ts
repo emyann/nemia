@@ -65,7 +65,7 @@ test('a former spelling the files still hold is read, and its hint names the fix
   const { root, side } = store();
   const dir = path.join(root, 'workflows', 'old');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'only.md'), '---\nworkspace: folder\n---\nDo it.\n');
+  fs.writeFileSync(path.join(dir, 'only.md'), '---\nkind: step\nworkspace: folder\n---\nDo it.\n');
   assert.deepEqual(
     done(side.door.workflows.read(yoursOn(side, 'old'))).map((s) => [s.name, s.place]),
     [['only', 'folder']],
@@ -118,7 +118,10 @@ const heldApart = () => {
 /** A step file of `dev` that names its agent, and the skills it adds where given. */
 const plantStep = (dir: string, skills?: string) => {
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'build.md'), `---\nplace: git\nagent: scribe\n${skills ? `skills: ${skills}\n` : ''}---\nBuild it.\n`);
+  fs.writeFileSync(
+    path.join(dir, 'build.md'),
+    `---\nkind: step\nplace: git\nagent: scribe\n${skills ? `skills: ${skills}\n` : ''}---\nBuild it.\n`,
+  );
 };
 
 test('a files workflow whose step names an agent only the agent door holds reads resolved with its keys', () => {
@@ -136,7 +139,10 @@ test('a files workflow written naming an agent only the agent door holds is writ
   const saved = done(
     over(
       Effect.flatMap(WorkflowDoor, (door) =>
-        door.workflows.write(dir, aWorkflow([{ name: 'build', after: [], place: 'git', agent: 'scribe', body: 'Build it.' }])),
+        door.workflows.write(
+          dir,
+          aWorkflow([{ name: 'build', kind: 'step' as const, after: [], place: 'git', agent: 'scribe', body: 'Build it.' }]),
+        ),
       ),
     ),
   );
@@ -213,7 +219,10 @@ test("the door's version moves with an agent the folder names, and a write answe
   fs.mkdirSync(agents, { recursive: true });
   fs.writeFileSync(path.join(agents, 'scribe.md'), '---\ndescription: Writes notes.\n---\nWrite them.\n');
   const saved = done(
-    side.door.workflows.write(dir, aWorkflow([{ name: 'build', after: [], place: 'git', agent: 'scribe', body: 'Build.' }])),
+    side.door.workflows.write(
+      dir,
+      aWorkflow([{ name: 'build', kind: 'step' as const, after: [], place: 'git', agent: 'scribe', body: 'Build.' }]),
+    ),
   );
   const there = done(side.door.workflows.there(dir));
   assert.deepEqual(there, { kind: 'folder', version: saved.version }, 'the write answers what the door reads after it');

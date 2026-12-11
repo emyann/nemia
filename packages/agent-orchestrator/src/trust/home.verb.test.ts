@@ -24,7 +24,7 @@ test("a run's home in the store is trusted in its factory's harness folder, and 
   const dir = frozenDir(home, HEX);
   fs.mkdirSync(dir, { recursive: true });
   const folder = harnessFolderOf(home, 'design', 'claude');
-  const step = parseWorkflow('look', '---\nplace: git\n---\nLook.\n');
+  const step = parseWorkflow('look', '---\nkind: step\nplace: git\n---\nLook.\n');
 
   assert.equal(trustRunHome(home, run, [step]), undefined);
   const real = fs.realpathSync(dir);
@@ -43,7 +43,7 @@ test("a run's own copy of before is trusted, and every folder is cleaned when th
   const dir = formerHomeOf(home, run.id, run.homeFiles);
   fs.mkdirSync(dir, { recursive: true });
   const folder = harnessFolderOf(home, 'design', 'claude');
-  const step = parseWorkflow('look', '---\nplace: git\n---\nLook.\n');
+  const step = parseWorkflow('look', '---\nkind: step\nplace: git\n---\nLook.\n');
 
   assert.equal(trustRunHome(home, run, [step]), undefined);
   assert.equal(trustedFolder('claude', fs.realpathSync(dir), undefined, undefined, folder), true);

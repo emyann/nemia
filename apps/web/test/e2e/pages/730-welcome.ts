@@ -255,8 +255,8 @@ function rendered(name: string, workflows: readonly string[]) {
   const quick = path.join(tree, 'workflows', FIRST_WORKFLOW);
   fs.mkdirSync(quick, { recursive: true });
   fs.writeFileSync(path.join(quick, 'WORKFLOW.md'), '---\ndescription: Build a change a card settles.\n---\n');
-  fs.writeFileSync(path.join(quick, 'implement.md'), '---\nplace: git\nharness: claude\n---\nBuild the change.\n');
-  fs.writeFileSync(path.join(quick, 'land.md'), '---\nafter: implement\nwaitsFor: [landed]\n---\n');
+  fs.writeFileSync(path.join(quick, 'implement.md'), '---\nkind: step\nplace: git\nharness: claude\n---\nBuild the change.\n');
+  fs.writeFileSync(path.join(quick, 'land.md'), '---\nkind: wait\nafter: implement\nwaitsFor: [landed]\n---\n');
 }
 
 /**

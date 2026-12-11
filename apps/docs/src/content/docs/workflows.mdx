@@ -16,12 +16,13 @@ condition in the workflow.
 its root, the same way it keeps its CI. Your own workflows live under `~/.agent-workflows/workflows/` (`WF_ROOT`). Nemia ships no
 built-in workflow: a factory's workflows belong to it, written by the people who run it.
 
-## A step
+## A node
 
-A step is one Markdown file. Its frontmatter configures it, and its body is its brief: what the step is asked to do.
+A node is one Markdown file. Its frontmatter configures it, and its body is its brief: what the step is asked to do.
 
 ```md
 ---
+kind: step
 after: implement
 agent: reviewer
 loop: implement
@@ -32,15 +33,16 @@ budget: 16
 Review the changes on this branch. Be specific about correctness, not style.
 ```
 
-The keys are a fixed list. Before anything is spent, the orchestrator rejects any key it doesn't know, by name
-(`packages/agent-orchestrator/src/workflow/step-file.ts`). The main ones:
+Every file starts with `kind`, which says what the file is: `step` (a session with an agent), `condition` (picks a route), `workflow` (starts a run of another workflow), `card` (acts on cards), `command` (runs a shell line) or `wait` (waits on conditions). A file with no `kind` is refused. Each kind takes its own keys, and any other key is refused by name, before anything is spent (`packages/agent-orchestrator/src/workflow/step-file.ts`). The main keys of a `step`, the kind that runs a session:
 
+- `kind` is the first line of every file, as above.
 - `after` lists the steps that must finish first. Steps run in that order.
 - `agent` names who does the work: an agent defined once, in the `agents` folder next to the workflows (see [Agents](/agents/)).
 - `check` is a command that measures the work.
 - `gate` makes a person approve before anything after the step starts.
 - `loop` and `rounds` send the work back for another round.
 - `budget` caps what all of the step's tries may cost together.
+- `routes`, on a condition, maps each answer to the node or nodes it starts, or to `end` to end the run: `routes: { web: build-web, docs: end }`. A node a route starts waits on the condition without saying so.
 - `workspace` sets which folder the step works in: by default, a worktree of the run's own, or else the repository's checkout.
 
 The frontmatter is YAML, and every value is read as the text you wrote. Quote a value that contains `: ` or ` #`, or that starts with
@@ -49,6 +51,7 @@ multi-line check as a literal block: `|-`, with the command indented on the line
 
 ```md
 ---
+kind: step
 after: implement
 check: |-
   npm run typecheck &&
@@ -58,6 +61,30 @@ gate: true
 ```
 
 A key that takes a list, such as `after`, accepts both `plan, design` and `[plan, design]`.
+
+### The kinds and their keys
+
+Every kind takes `after` and `place`; the rest depend on the kind.
+
+- `step`: the session keys (`agent`, `harness`, `model`, `budget`, `tools` and the like), `check`, `checks`, `retries`, `gate`, `output`, `loop` and `rounds`.
+- `condition`: `routes` and `route`, the session keys a judge needs, `gate` and `output`.
+- `workflow`: `workflow`, `brief` and `forEach`.
+- `card`: `card` and `relabel`, and `forEach`.
+- `command`: `run`, `agent` (the caller it acts as), `retries`, `gate` and `output`.
+- `wait`: `waitsFor`.
+
+A condition's `route` says how it answers, and its `routes` says where each answer goes, in the same file:
+
+```md
+---
+kind: condition
+after: plan
+routes: { web: build-web, docs: [write-docs, notes], skip: end }
+route: { from: plan.surface, table: { web: web, docs: docs, skip: skip } }
+---
+```
+
+Each route names the node or nodes it starts, or `end`, which ends the run. A node a route starts waits on the condition without saying so, and a node no route starts runs whatever the answer.
 
 The folder's WORKFLOW.md is not a step. Its frontmatter holds `description:`, one line saying what the workflow is for (required: a workflow without one does not start), and `needs:`, the machine needs it has, and `settings:`, the settings its files read; the markdown below is its body, which the board shows and a routing agent reads. A `README.md` is never read.
 
@@ -75,9 +102,7 @@ settings:
 
 A step file reads one as `${{ settings.github }}`, in its frontmatter or its body. The factory's value is written in when the workflow loads, so a run you start takes the values the factory holds then, and a run keeps the values it started with. A setting the page doesn't declare is refused, and so is a factory value of another type: `nemia edit factories/<factory>` mends it. To choose written text, `${{ case(settings.github, 'github', '') }}` gives its first text where the boolean is true and its second where it is false, and the lines `${{ if settings.github }}`, `${{ else }}` and `${{ end }}`, each alone on its line, keep only the passage between them that applies.
 
-**No key is control flow.** A setting fills in a value or chooses a passage of text, and that is all: there are no conditions on what a run does. "Is this good enough?" isn't something a
-workflow language can evaluate. It is a judgment, and a judgment belongs to a step with an agent in it. A workflow describes a team,
-not a program.
+**A setting is not control flow.** A setting fills in a value or chooses a passage of text, and that is all. What a run does next is decided by a `condition` node, which routes on a fact a step signed off with, on a script's answer, or on a judge's word, never on a test the workflow language evaluates itself. "Is this good enough?" isn't something a workflow language can evaluate. It is a judgment, and a judgment belongs to a step with an agent in it. A workflow describes a team, not a program.
 
 ## The closeout
 

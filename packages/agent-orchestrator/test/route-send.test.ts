@@ -59,11 +59,11 @@ const folder = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   const files: Record<string, string> = {
-    'plan.md': '---\nplace: git\noutput: plan.schema.json\n---\nplan it\n',
+    'plan.md': '---\nkind: step\nplace: git\noutput: plan.schema.json\n---\nplan it\n',
     'plan.schema.json': SCHEMA,
     'triage.md':
-      '---\nplace: git\nafter: plan\nroutes: [build, docs]\nroute: { from: plan.surface, table: { web: build, docs: docs } }\nends: [docs]\n---\nroute it\n',
-    'ship.md': '---\nplace: git\nafter: triage\nwhen: [build]\nworkflow: deliver\n---\nsend it on\n',
+      '---\nkind: condition\nplace: git\nafter: plan\nroutes: { build: ship, docs: end }\nroute: { from: plan.surface, table: { web: build, docs: docs } }\n---\nroute it\n',
+    'ship.md': '---\nkind: workflow\nplace: git\nafter: triage\nworkflow: deliver\n---\nsend it on\n',
   };
   for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
   return dir;
@@ -75,14 +75,17 @@ const started = async (inputs: readonly string[] = [], deeper = false) => {
   const deliver = path.join(repo, 'workflows', 'deliver');
   fs.mkdirSync(deliver, { recursive: true });
   fs.writeFileSync(path.join(deliver, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(deliver, 'implement.md'), '---\nplace: git\n---\nbuild it\n');
-  fs.writeFileSync(path.join(deliver, 'review.md'), '---\nplace: git\nafter: implement\n---\nreview it\n');
+  fs.writeFileSync(path.join(deliver, 'implement.md'), '---\nkind: step\nplace: git\n---\nbuild it\n');
+  fs.writeFileSync(path.join(deliver, 'review.md'), '---\nkind: step\nplace: git\nafter: implement\n---\nreview it\n');
   if (deeper) {
-    fs.writeFileSync(path.join(deliver, 'hand.md'), '---\nplace: git\nafter: implement\nworkflow: finish\n---\nhand it on\n');
+    fs.writeFileSync(
+      path.join(deliver, 'hand.md'),
+      '---\nkind: workflow\nplace: git\nafter: implement\nworkflow: finish\n---\nhand it on\n',
+    );
     const finish = path.join(repo, 'workflows', 'finish');
     fs.mkdirSync(finish, { recursive: true });
     fs.writeFileSync(path.join(finish, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(finish, 'check.md'), '---\nplace: git\n---\ncheck it\n');
+    fs.writeFileSync(path.join(finish, 'check.md'), '---\nkind: step\nplace: git\n---\ncheck it\n');
   }
   return stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: folder(), inputs }));
 };
@@ -217,7 +220,10 @@ describe('nemia route: refused off the list and on a step that is no condition, 
 describe('a start the repository refuses is written on the node as refused, left alone while it is the same, and started once it is fixed', () => {
   let id!: string;
   let deliver!: string;
-  const files = { 'implement.md': '---\nplace: git\n---\nbuild it\n', 'review.md': '---\nplace: git\nafter: implement\n---\nreview it\n' };
+  const files = {
+    'implement.md': '---\nkind: step\nplace: git\n---\nbuild it\n',
+    'review.md': '---\nkind: step\nplace: git\nafter: implement\n---\nreview it\n',
+  };
   beforeAll(async () => {
     const t = teardowns();
     id = await planned('web');
@@ -383,7 +389,7 @@ describe("a gated table condition on the tests' team: its producer signs off, a 
     const dev = path.join(repo, 'workflows', 'dev');
     fs.mkdirSync(dev, { recursive: true });
     fs.writeFileSync(path.join(dev, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dev, 'implement.md'), '---\nplace: git\n---\nbuild it\n');
+    fs.writeFileSync(path.join(dev, 'implement.md'), '---\nkind: step\nplace: git\n---\nbuild it\n');
     run = await stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: path.join(TEAM, 'triage'), gates: ['triage'] }));
     id = run.id;
     return t.end;

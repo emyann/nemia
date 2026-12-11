@@ -45,7 +45,7 @@ const aRepo = () => {
   stage.place().world.repository(repo, { 'a.txt': 'one\n' });
   fs.mkdirSync(path.join(repo, 'workflows', 'look'), { recursive: true });
   fs.writeFileSync(path.join(repo, 'workflows', 'look', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(repo, 'workflows', 'look', 'look.md'), '---\nplace: git\n---\nlook at it\n');
+  fs.writeFileSync(path.join(repo, 'workflows', 'look', 'look.md'), '---\nkind: step\nplace: git\n---\nlook at it\n');
   return repo;
 };
 

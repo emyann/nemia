@@ -1,11 +1,12 @@
 ---
+kind: condition
 place: git
 claude:
   fence:
     tools: Read, Grep, Glob, Skill
 memoryRequest: ${{ settings.lightMemoryRequest }}
 output: door.schema.json
-routes: intake, build, quick, answer, backlog
+routes: { intake: to-intake, build: to-build, quick: to-quick, answer: answer, backlog: backlog }
 route: judge
 ---
 You are the front door: a card was filed raw, with a label that sends it here, and you choose where it goes. Read the card — your goal

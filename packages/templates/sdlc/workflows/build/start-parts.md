@@ -1,7 +1,6 @@
 ---
-after: next
+kind: workflow
 place: git
-when: cut
 workflow: build
 forEach: design.parts
 ---

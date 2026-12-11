@@ -35,8 +35,8 @@ const runPlaced = runGiven(() => stand().layer, ENV);
 
 /** The steps of the planted workflow: implement, whose check waits on `ci-green` and may be tried twice, then a review. */
 const STEPS: Readonly<Record<string, string>> = {
-  'implement.md': '---\nplace: git\nagent: implementer\nretries: 1\nchecks:\n  - name: ci\n    condition: ci-green\n---\n',
-  'review.md': '---\nafter: implement\nplace: git\nagent: reviewer\n---\n',
+  'implement.md': '---\nkind: step\nplace: git\nagent: implementer\nretries: 1\nchecks:\n  - name: ci\n    condition: ci-green\n---\n',
+  'review.md': '---\nkind: step\nafter: implement\nplace: git\nagent: reviewer\n---\n',
 };
 
 /** A copy of the tests' team with the workflow planted beside its `dev/`: its folder. */

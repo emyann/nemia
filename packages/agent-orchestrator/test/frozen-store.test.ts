@@ -57,7 +57,7 @@ function team(note = "The step's own note.") {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(ROOT, 'workflows', 'carried', 'helper.ts'), `export const team = ${teams};\n`);
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'build.md'), `---\nplace: git\nagent: ${agent}\n---\n${note}\n`);
+  fs.writeFileSync(path.join(dir, 'build.md'), `---\nkind: step\nplace: git\nagent: ${agent}\n---\n${note}\n`);
   const agentFile = path.join(ROOT, 'workflows', 'agents', `${agent}.md`);
   fs.writeFileSync(agentFile, `---\nskills: ${skill}\n---\nYou build.\n`);
   fs.writeFileSync(
@@ -223,7 +223,7 @@ describe('the sweep removes frozen content no run names', () => {
     const dir = frozenDir(ROOT, hex);
     fs.mkdirSync(path.join(dir, 'sub'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'sub', 'CLAUDE.md'), '# home\n');
-    const step = parseWorkflow('look', '---\nplace: git\n---\nLook.\n');
+    const step = parseWorkflow('look', '---\nkind: step\nplace: git\n---\nLook.\n');
     assert.equal(trustRunHome(ROOT, { id: 'r-sweep', frozenHome: hex, factory: 'design' }, [step]), undefined);
     const folder = harnessFolderOf(ROOT, 'design', 'claude');
     const real = fs.realpathSync(dir);

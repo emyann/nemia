@@ -22,7 +22,7 @@ const store = () => {
   fs.mkdirSync(skill, { recursive: true });
   fs.writeFileSync(path.join(skill, 'SKILL.md'), '---\nname: tidy\ndescription: Tidies notes.\n---\nTidy.\n');
   fs.mkdirSync(path.join(home, 'workflows', 'notes'), { recursive: true });
-  fs.writeFileSync(path.join(home, 'workflows', 'notes', 'write.md'), '---\nplace: git\nskills: tidy\n---\nWrite the notes.\n');
+  fs.writeFileSync(path.join(home, 'workflows', 'notes', 'write.md'), '---\nkind: step\nplace: git\nskills: tidy\n---\nWrite the notes.\n');
   return home;
 };
 

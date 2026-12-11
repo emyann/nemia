@@ -282,7 +282,7 @@ export const judgedSteps = (run: Run, steps: readonly StepSpec[] | null) => step
  * A step nothing defines: all the record says of it is its name, with no `after`, `check:` or `output:`.
  * @param name The step's name on the record.
  */
-export const bare = (name: string) => ({ name, after: [], body: '' }) satisfies StepSpec as StepSpec;
+export const bare = (name: string) => ({ name, kind: 'step', after: [], body: '' }) satisfies StepSpec as StepSpec;
 
 /**
  * The agent a run tried, when it is a try: started from a folder directly under `tries/`. Null for every other run.

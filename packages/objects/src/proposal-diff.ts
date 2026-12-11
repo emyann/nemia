@@ -8,7 +8,7 @@
  */
 import type { CountedAgainst } from '../contracts/proposal-lines.contract.ts';
 import type { ListItemsOf, SetChange, SetChangeOf } from '../contracts/tool-sets.contract.ts';
-import { STEP_KEY_FORM, STEP_KEYS } from './workflow.ts';
+import { NODE_KEY_FORM, NODE_KEYS } from './workflow.ts';
 import { PROPOSAL_NOT_YET_APPLIED, PROPOSAL_PUT_ASIDE, type ChangeVerb } from './words.ts';
 
 /** A run of a line's text, and whether it is lit as a change inside its line. */
@@ -32,7 +32,7 @@ export const CONTEXT_LINES = 3;
  * The keys whose value is a list of tools, read as a set: the list keys `objects` names for a step whose name ends in `tools` (the tools a
  * session has, may use and may not). A step's are arrays, an agent's a string with a comma between tools.
  */
-const TOOL_KEYS: readonly string[] = STEP_KEYS.filter((key) => STEP_KEY_FORM[key] === 'list' && key.toLowerCase().endsWith('tools'));
+const TOOL_KEYS: readonly string[] = NODE_KEYS.filter((key) => NODE_KEY_FORM[key] === 'list' && key.toLowerCase().endsWith('tools'));
 
 /**
  * A tool list read as a set: what entered it, what left it, and how many tools stayed, with the rows that say so (an added row for each

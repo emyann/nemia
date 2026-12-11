@@ -25,6 +25,7 @@ import {
 } from '../frontmatter/frontmatter.ts';
 import { checksOf, checksWritten } from '../check/index.ts';
 import { declarationsOf, SettingError, settingsWritten, type SettingsDeclared, type SettingsHeld } from '../setting/setting.ts';
+import { routedAfter } from '../route/index.ts';
 import { orderSteps, parseWorkflow, stepModelRefusal, validate, type ModelLists } from '../workflow/index.ts';
 import type { Agents, SkillsFound } from '../agents/agents.ts';
 import type { WorkflowDirRefusal } from '../../contracts/workflow-dir.contract.ts';
@@ -253,7 +254,7 @@ export function parseFolder(
     if (refused !== undefined) refuse(refused);
   }
   validate(steps);
-  return orderSteps(steps) satisfies StepSpec[];
+  return orderSteps(routedAfter(steps)) satisfies StepSpec[];
 }
 
 /** Where a workflow's settings are declared, as a refusal names it. */

@@ -24,7 +24,7 @@ const write = (file: string, text: string) => {
 };
 
 const FROZEN = 'the steps, their spec, prose and graph are the workflow the run froze at `nemia start`, which is what it is judged by.';
-const HIRED_STEP = '---\nplace: git\nskills: spec-it\n---\nDesign it.\n';
+const HIRED_STEP = '---\nkind: step\nplace: git\nskills: spec-it\n---\nDesign it.\n';
 
 /** A repository holding the workflow `build`, whose `design` names no agent and adds the skill `spec-it`, the agent `seldon` beside it. */
 function repository() {
@@ -87,7 +87,7 @@ test("the factory's rules are read with its hires, as a start reads them", () =>
 test('REFUSED: a folder truly broken after the start warns in the same words, with one full stop', () => {
   const { repo, folder } = repository();
   hiring('broken', repo);
-  write(path.join(folder, 'design.md'), '---\nplace: git\nsomeNewerKey: 1\n---\nDesign it.\n');
+  write(path.join(folder, 'design.md'), '---\nkind: step\nplace: git\nsomeNewerKey: 1\n---\nDesign it.\n');
   const why = loaderWords(folder, repo);
   assert.match(why, /someNewerKey/);
   const stopped = /[.!?]$/.test(why) ? why : `${why}.`;
@@ -145,7 +145,7 @@ test('REFUSED: a run of a factory since removed is quiet while its folder reads,
     `The workflow folder ${folder} is not read as this run's start read it: the factory removed it started in is gone. Nothing here is read from it: ${FROZEN}`,
   );
   assert.doesNotMatch(warning, /this step has none/);
-  write(path.join(folder, 'design.md'), '---\nplace: git\n---\nDesign it.\n');
+  write(path.join(folder, 'design.md'), '---\nkind: step\nplace: git\n---\nDesign it.\n');
   assert.equal(Effect.runSync(workflowsOf(runOf(repo, folder, 'removed'), ROOT)).warning, null);
 });
 
@@ -161,7 +161,7 @@ test('REFUSED: a run of a factory whose file no longer reads names the factory, 
 
 test('a run in no factory, or in the default one, is read with its places and no hires, and no factory file is asked for', () => {
   const { repo, folder } = repository();
-  write(path.join(folder, 'design.md'), '---\nplace: git\nagent: seldon\nskills: spec-it\n---\nDesign it.\n');
+  write(path.join(folder, 'design.md'), '---\nkind: step\nplace: git\nagent: seldon\nskills: spec-it\n---\nDesign it.\n');
   for (const factory of [undefined, DEFAULT_NAMESPACE]) {
     const read = Effect.runSync(workflowsOf(runOf(repo, folder, factory), ROOT));
     assert.equal(read.warning, null);

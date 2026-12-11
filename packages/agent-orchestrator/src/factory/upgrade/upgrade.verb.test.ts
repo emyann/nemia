@@ -629,14 +629,17 @@ describe('an upgrade that removes an agent and turns a step it fills into a wait
     vi.spyOn(console, 'log');
     const dir = await appliedWithHire('wait');
     const tree = treeDir(ROOT, 'wait');
-    fs.writeFileSync(path.join(tree, SHIP), textIn(tree, SHIP).replace(/^---\n/, '---\ndisallowedTools: Bash(git push)\n'));
+    fs.writeFileSync(
+      path.join(tree, SHIP),
+      textIn(tree, SHIP).replace(/^---\nkind: step\n/, '---\nkind: step\ndisallowedTools: Bash(git push)\n'),
+    );
     fs.appendFileSync(path.join(tree, CLOSER), '\nMine, kept by the person.\n');
     fs.rmSync(path.join(dir, 'agents/closer'), { recursive: true });
     edit(dir, 'nemia.yaml', (spec) => {
       spec.version = '0.2.0';
       delete spec.hires['dev/ship'];
     });
-    fs.writeFileSync(path.join(dir, 'workflows/dev/ship.md'), '---\nafter: review\nwaitsFor: shipped\n---\n');
+    fs.writeFileSync(path.join(dir, 'workflows/dev/ship.md'), '---\nkind: wait\nafter: review\nwaitsFor: shipped\n---\n');
     const preview = (await previewOf('wait', '--to', '0.2.0')) as Previewed & {
       merge: { conflicts: { at: string; message?: string }[] };
     };
@@ -674,13 +677,16 @@ describe('an upgrade that removes an agent and turns a step it fills into a wait
     vi.spyOn(console, 'log');
     const dir = await appliedWithHire('tidy');
     const tree = treeDir(ROOT, 'tidy');
-    fs.writeFileSync(path.join(tree, SHIP), textIn(tree, SHIP).replace(/^---\n/, '---\ndisallowedTools: Bash(git push)\n'));
+    fs.writeFileSync(
+      path.join(tree, SHIP),
+      textIn(tree, SHIP).replace(/^---\nkind: step\n/, '---\nkind: step\ndisallowedTools: Bash(git push)\n'),
+    );
     rewrite(tree, REVIEW, 'rounds: 3', 'rounds: 4');
     edit(dir, 'nemia.yaml', (spec) => {
       spec.version = '0.2.0';
     });
     setKey(dir, 'workflows/dev/review.md', 'rounds', '2');
-    fs.writeFileSync(path.join(dir, 'workflows/dev/ship.md'), '---\nafter: review\nwaitsFor: shipped\n---\n');
+    fs.writeFileSync(path.join(dir, 'workflows/dev/ship.md'), '---\nkind: wait\nafter: review\nwaitsFor: shipped\n---\n');
     await main(['factory', 'upgrade', 'tidy', '--to', '0.2.0'], noEngine());
     const at = [`${SHIP}#disallowedTools`, `${REVIEW}#rounds`];
     const waiting = await reconciled(templated('tidy'));

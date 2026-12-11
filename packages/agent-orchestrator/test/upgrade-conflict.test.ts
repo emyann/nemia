@@ -321,7 +321,7 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
       object.spec.files.filter((f: { path: string }) => f.path === 'check.ts'),
       [{ path: 'check.ts', text: SCRIPT_AT.composed }],
     );
-    const review = object.spec.steps.find((step: { name: string }) => step.name === 'review');
+    const review = object.spec.nodes.find((step: { name: string }) => step.name === 'review');
     assert.deepEqual([review.keys.rounds, review.keys.budget], [5, 9], "the template's rounds and the person's budget");
     assert.deepEqual(bytesUnder(tree()), waitingTree, 'the tree is left as it is: the proposal writes it once applied');
     const recorded = fs.readFileSync(resolutionsFile(ROOT, 'crew'), 'utf8');
@@ -570,10 +570,10 @@ describe('a workflow whose step writes checkFailurePolicy as a block map: a conf
     await printedBy(t, 'factory', 'resolve', name, SCRIPT_LINE, '--file', scriptChoice());
     proposed = recordedFor(name, 'Workflow/dev') ?? '';
     assert.deepEqual(await proposalsOf(name), [proposed]);
-    const implement = (await proposalIn(name, proposed)).spec.objects[0].spec.steps.find(
+    const implement = (await proposalIn(name, proposed)).spec.objects[0].spec.nodes.find(
       (step: { name: string }) => step.name === 'implement',
     );
-    assert.equal(typeof implement.keys.checkFailurePolicy, 'string', "StepKeys' text, as readKeys keeps it");
+    assert.equal(typeof implement.keys.checkFailurePolicy, 'string', "NodeKeys' text, as readKeys keeps it");
     assert.deepEqual(JSON.parse(implement.keys.checkFailurePolicy), {
       rules: [{ action: 'FailStep', onExitCodes: { operator: 'In', values: ['78'] } }],
     });
@@ -623,10 +623,10 @@ describe("an upgrade onto a version whose step writes named checks: the tree's o
     await printedBy(t, 'factory', 'resolve', name, CHECK, '--theirs');
     proposed = recordedFor(name, 'Workflow/dev') ?? '';
     assert.deepEqual(await proposalsOf(name), [proposed]);
-    const implement = (await proposalIn(name, proposed)).spec.objects[0].spec.steps.find(
+    const implement = (await proposalIn(name, proposed)).spec.objects[0].spec.nodes.find(
       (step: { name: string }) => step.name === 'implement',
     );
-    assert.equal(typeof implement.keys.checks, 'string', "StepKeys' text, as readKeys keeps it");
+    assert.equal(typeof implement.keys.checks, 'string', "NodeKeys' text, as readKeys keeps it");
     assert.equal('check' in implement.keys, false, "the tree's `check:` gone, as the template's side has it");
   });
   s.test("approved, the upgrade applies, and the applied implement runs the template's checks", async () => {
@@ -697,7 +697,7 @@ describe("a tree edited after its apply: the resolution is proposed on the tree 
     proposed = recordedFor(name, 'Workflow/dev') ?? '';
     assert.deepEqual(await proposalsOf(name), [proposed]);
     const spec = (await proposalIn(name, proposed)).spec.objects[0].spec;
-    const implement = spec.steps.find((step: { name: string }) => step.name === 'implement');
+    const implement = spec.nodes.find((step: { name: string }) => step.name === 'implement');
     assert.deepEqual([implement.keys.check, implement.keys.skills], ['npm test && npm run typecheck', ['look']]);
     assert.deepEqual(
       spec.files.filter((f: { path: string }) => f.path === 'pictures.ts'),
@@ -747,7 +747,7 @@ describe("a tree whose step carries a harness's block: the resolution's proposal
     await printedBy(t, 'factory', 'resolve', name, SCRIPT_LINE, '--file', scriptChoice());
     proposed = recordedFor(name, 'Workflow/dev') ?? '';
     const spec = (await proposalIn(name, proposed)).spec.objects[0].spec;
-    const implement = spec.steps.find((step: { name: string }) => step.name === 'implement');
+    const implement = spec.nodes.find((step: { name: string }) => step.name === 'implement');
     assert.deepEqual(implement.keys.disallowedTools, ['Bash(*:4318*)', 'Bash(*:4317*)']);
   });
   s.test('approved, the upgrade applies, and the applied implement keeps its block', async () => {

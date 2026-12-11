@@ -6,11 +6,11 @@ import {
   contextText,
   listOf,
   listUnsetWords,
+  offeredAs,
   removeStep,
   setBody,
   setKey,
   setSchema,
-  takes,
   tokensOf,
   type DraftStep,
 } from '../../lib/builder';
@@ -142,6 +142,9 @@ function StepHead({
   );
 }
 
+/** The keys whose line is code, set in the mono face: a check's shell line and a condition's routes map. */
+const MONO_KEYS: readonly string[] = ['check', 'routes'];
+
 /**
  * One key's field: its name, the control its kind is set with, and what it means. A key the step's agent gives it is shown as the agent's,
  * in place of none: the field is empty until the step sets it itself. A fence the step's harness does not have — `sandbox` on Claude Code,
@@ -173,7 +176,7 @@ function KeyInput({
   const set = <K extends keyof WorkflowStepSpec>(k: K, v: WorkflowStepSpec[K]) => update((all) => setKey(all, step.name, k, v, form));
   const harness = step.spec.harness ?? form.defaultHarness;
   const unset = value === null || (Array.isArray(value) && value.length === 0);
-  if (!takes(form, field, harness) && unset && given === null) return null;
+  if (!offeredAs(form, field, harness, step.spec.kind) && unset && given === null) return null;
 
   let control: ReactNode;
   switch (kind) {
@@ -242,7 +245,7 @@ function KeyInput({
         <Typed
           label={key}
           value={(value as string | null) ?? ''}
-          mono={key === 'check'}
+          mono={MONO_KEYS.includes(key)}
           placeholder={given ?? undefined}
           canon={(typed) => typed.trim()}
           commit={(typed) => set(key, (typed.trim() || null) as never)}

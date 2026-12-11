@@ -30,7 +30,7 @@
  * which finished steps hand their work off on a pass (`handOffDue`).
  */
 import path from 'node:path';
-import type { StepSpec } from '../step/step.ts';
+import { conditionOf, routesTo, type StepSpec } from '../step/step.ts';
 import { placeOf, type Run, type TaskPhase } from '../record/record.ts';
 import type { CheckoutInstallOf } from '../../contracts/checkout-install.contract.ts';
 import type { WorktreeDepsOf } from '../../contracts/worktree-deps.contract.ts';
@@ -474,19 +474,19 @@ export function workspacePlan(steps: readonly StepSpec[], step: StepSpec) {
 }
 
 /**
- * Whether two followers can never both run in one run: both run on routes of one and the same condition, and no route is one both run
- * on. A run takes one route of a condition, so such followers are no siblings at work beside each other. A follower that names no
- * route runs on every one, and is apart from none. Pure, proved by `contracts/routed-apart.contract.ts`.
- * @param a One follower: the condition it waits on and the routes it runs on.
+ * Whether two followers can never both run in one run: routes of one and the same condition start both, and no route starts
+ * both. A run takes one route of a condition, so such followers are no siblings at work beside each other. A follower no route
+ * starts is apart from none. Pure, proved by `contracts/routed-apart.contract.ts`.
+ * @param a One follower: the condition whose routes start it and the routes that do.
  * @param b The other follower.
  * @public
  */
 export const routedApart: RoutedApart = (a, b) =>
   a.condition !== null &&
   a.condition === b.condition &&
-  a.when !== null &&
-  b.when !== null &&
-  !a.when.some((route) => b.when?.includes(route));
+  a.routes !== null &&
+  b.routes !== null &&
+  !a.routes.some((route) => b.routes?.includes(route));
 
 /** The leaf a run's own line of work is cut under: `worktrees/<run>/run`, on the branch its place names for that leaf. */
 export const LINE_NAME = 'run';
@@ -534,10 +534,10 @@ export function ranShape(run: Pick<Run, 'steps'>, steps: readonly StepSpec[], st
     return first === undefined ? [] : through(first, new Set([...seen, name]));
   };
   const parents = (s: StepSpec) => [...new Set(s.after.flatMap((a) => through(a)))];
-  const routedOf = (s: StepSpec) => ({
-    condition: s.after.find((a) => byName.get(a)?.routes !== undefined) ?? null,
-    when: s.when ?? null,
-  });
+  const routedOf = (s: StepSpec) => {
+    const condition = conditionOf(s, steps);
+    return { condition: condition?.name ?? null, routes: condition === undefined ? null : routesTo(condition, s.name) };
+  };
   const shaped = steps
     .filter((s) => s.routes === undefined && (s.name === step.name || !routedApart(routedOf(s), routedOf(step))))
     .map((s) => ({ ...s, after: parents(s) }));

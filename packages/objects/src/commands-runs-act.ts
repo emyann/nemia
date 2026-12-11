@@ -175,7 +175,7 @@ export const ROUTE_WORDS = {
   help: [
     'route a condition by hand: the next tick takes your route over the',
     "condition's own answer, for the try it is on, and files the nodes",
-    'whose when: names it. Refused once a node after it is filed or sent:',
+    'that route starts in its routes. Refused once a node after it is filed or sent:',
     'nemia cancel <runId>, and start again.',
   ],
   spec: {

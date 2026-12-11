@@ -1,5 +1,5 @@
 ---
-after: next
+kind: step
 input: design
 place: git
 mcp: "${{ case(settings.github, 'github', '') }}"
@@ -15,7 +15,6 @@ checkFailurePolicy:
         values:
           - 78
 tally: workedOut.topic=*
-when: spec
 ---
 ${{ if settings.github }}
 

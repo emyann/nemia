@@ -58,7 +58,7 @@ function folder(name: string, steps: Record<string, string>, agents: Record<stri
 
 /** A folder of one step, `implement`, with `own` among its keys, and `agents` beside it. */
 const lone = (name: string, own: string, agents: Record<string, string> = {}) =>
-  folder(name, { implement: `---\nplace: git\n${own}\n---\nBuild it.\n` }, agents);
+  folder(name, { implement: `---\nkind: step\nplace: git\n${own}\n---\nBuild it.\n` }, agents);
 
 /** The repository's own harness settings, allowing `allow` and nothing else. */
 function settings(repo: string, allow: readonly string[]) {
@@ -122,7 +122,7 @@ describe('nemia start judges what a session may call: a tool no rule names refus
     const t = teardowns();
     held = folder(
       'held',
-      { design: '---\nplace: git\nagent: architect\n---\nWrite the spec.\n' },
+      { design: '---\nkind: step\nplace: git\nagent: architect\n---\nWrite the spec.\n' },
       { architect: '---\nrole: Architect\npermissionMode: dontAsk\ntools: Read, Grep, Glob, WebFetch\n---\nDesign it.\n' },
     );
     return t.end;
@@ -171,7 +171,7 @@ describe('nemia start judges what a session may call: a tool no rule names refus
     async () => {
       const contracts = folder(
         'contracts',
-        { design: '---\nplace: git\nagent: implementer\n---\nWrite the spec and its contracts.\n' },
+        { design: '---\nkind: step\nplace: git\nagent: implementer\n---\nWrite the spec and its contracts.\n' },
         {
           implementer:
             '---\nrole: Architect\npermissionMode: dontAsk\ntools: Read, Grep, Glob, Bash, Skill, Agent, WebFetch, WebSearch, Write, Edit\n' +
@@ -192,8 +192,8 @@ describe("configRefused: the runtime asked of each local step's first filing, re
   let steps!: import('../src/workflow.ts').StepSpec[];
   beforeAll(() => {
     gated = folder('gated', {
-      implement: '---\nplace: git\neffort: high\n---\nBuild it.\n',
-      ship: '---\nafter: implement\nplace: git\ngate: true\ncheck: npm test\n---\nShip it.\n',
+      implement: '---\nkind: step\nplace: git\neffort: high\n---\nBuild it.\n',
+      ship: '---\nkind: step\nafter: implement\nplace: git\ngate: true\ncheck: npm test\n---\nShip it.\n',
     });
     steps = loadWorkflows(gated, PLACES);
   });
@@ -321,7 +321,7 @@ const storeRefused = async (dir: string, step: string, what: string, opts: Param
   assert.doesNotMatch(said, /Mount a folder|is not a list of permission rules/, "the runtime's words about a mount or a rule list");
 };
 const lines = (steps: Record<string, string>) =>
-  Object.fromEntries(Object.entries(steps).map(([name, front]) => [name, `---\nplace: git\n${front}\n---\n${name} it\n`]));
+  Object.fromEntries(Object.entries(steps).map(([name, front]) => [name, `---\nkind: step\nplace: git\n${front}\n---\n${name} it\n`]));
 
 describe("REFUSED at nemia start: a store whose path holds a `(`, which no permission rule carries, in the store's words before anything is written", () => {
   test('REFUSED: a later step, handed the artifacts folders of the steps before it', async () => {
@@ -340,7 +340,7 @@ describe("REFUSED at nemia start: a store whose path holds a `(`, which no permi
     assert.ok(written(await started(folder('one', lines({ implement: 'harness: claude' })), { isolate: false })));
   });
   test('a start reads its agent through the Agent door it is given: rendered and pinned from memory, the agent on no disk', async () => {
-    const dir = folder('remembered', { implement: '---\nplace: git\nagent: scribe\n---\nBuild it.\n' });
+    const dir = folder('remembered', { implement: '---\nkind: step\nplace: git\nagent: scribe\n---\nBuild it.\n' });
     const at = { dir: path.join(dir, '..', 'agents'), anywhere: true };
     const { run, version } = await Effect.runPromise(
       Effect.gen(function* () {

@@ -9,7 +9,7 @@
  * `writable:` is the one key that reaches past the fence's directory, and it widens where a step's writes reach, never what it may do:
  * `refuseUnwritable` refuses it over a fence that writes nothing.
  */
-import { AGENTS_FOLDER, refuse, type StepAgent, type StepKey, type StepSpec } from '../step/step.ts';
+import { AGENTS_FOLDER, refuse, type StepAgent, type NodeKey, type StepSpec } from '../step/step.ts';
 import { DEFAULT_HARNESS, isRemoteHarness } from '../harness/harness.ts';
 import { bareSkillOf, rulesOf, toolsOf } from '../keys/index.ts';
 import type { Agent } from '../agents/agents.ts';
@@ -101,7 +101,7 @@ export const FENCE_KEYS = ['tools', 'allowedTools', 'disallowedTools', 'permissi
  * (`fenceRefusal`), and `skills:` and `mcp:`, which add to the agent's (`addedSkillsRefusal`; a server loaded allows no tool). Every
  * other key is the step's wiring, or one of its agent's role keys it sets in the agent's place.
  */
-export const OVERRIDE_KEYS = [...FENCE_KEYS, 'skills', 'mcp'] as const satisfies readonly StepKey[];
+export const OVERRIDE_KEYS = [...FENCE_KEYS, 'skills', 'mcp'] as const satisfies readonly NodeKey[];
 
 /**
  * The properties of the harness an agent runs on: the model, the effort, the context window, Code Mode, tracing and the harness itself.
@@ -204,7 +204,7 @@ function narrowerThan(reach: FenceReach, asked: string, own: string) {
  * @param own The keys the step writes itself, the sandbox under its own name.
  * @param resolved The step as read with its agent's keys.
  */
-export function fenceRefusal(step: string, agent: Agent, own: Partial<Record<StepKey, string>>, resolved: StepSpec) {
+export function fenceRefusal(step: string, agent: Agent, own: Partial<Record<NodeKey, string>>, resolved: StepSpec) {
   const harness = resolved.harness ?? DEFAULT_HARNESS;
   if (isRemoteHarness(harness)) return undefined;
   const file = `${AGENTS_FOLDER}/${agent.name}.md`;

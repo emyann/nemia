@@ -93,7 +93,7 @@ const listing = (name: string, from: 'repo' | 'user', dir: string, error: string
 
 const WORKFLOWS = [
   listing('dev', 'repo', '/code/app/workflows/dev'),
-  listing('broken', 'repo', '/code/app/workflows/broken', 'review: `afer` is not a key a step has.'),
+  listing('broken', 'repo', '/code/app/workflows/broken', 'review: `afer` is not a key a node has.'),
   listing('dev', 'user', '/home/me/.agent-workflows/workflows/dev'),
   listing('mine', 'user', '/home/me/.agent-workflows/workflows/mine'),
 ];

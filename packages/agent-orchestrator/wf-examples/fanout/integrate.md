@@ -1,4 +1,5 @@
 ---
+kind: step
 place: git
 harness: claude
 after: docs, tests

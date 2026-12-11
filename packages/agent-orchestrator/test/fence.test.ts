@@ -24,7 +24,7 @@ const agentsOf = (files: Record<string, string>) => new Map(Object.entries(files
 
 /** The step `name` written with `lines` as its frontmatter, resolved with `agents`. */
 const stepOf = (agents: Agents, lines: string, name = 'build') =>
-  parseWorkflow(name, `---\nplace: git\n${lines}\n---\nDo it.\n`, undefined, agents);
+  parseWorkflow(name, `---\nkind: step\nplace: git\n${lines}\n---\nDo it.\n`, undefined, agents);
 
 /** What `fn` was refused with: a `WorkflowError`'s message, or a failed assertion when it was not refused. */
 function refusal(fn: () => unknown) {
@@ -158,7 +158,7 @@ describe("a step may narrow its agent's fence and never widen it, key by key, as
   test('REFUSED: the same widening on an agent a factory hires, and through writeWorkflow, which writes nothing', () => {
     const agents = agentsOf({ builder: '---\ntools: Read, Grep\n---\nWork.\n' });
     const hired = refusal(() =>
-      parseWorkflow('build', '---\nplace: git\ntools: Read, Bash\n---\nDo it.\n', undefined, agents, undefined, {
+      parseWorkflow('build', '---\nkind: step\nplace: git\ntools: Read, Bash\n---\nDo it.\n', undefined, agents, undefined, {
         agent: 'builder',
         factory: 'acme',
         step: 'dev/build',
@@ -170,15 +170,23 @@ describe("a step may narrow its agent's fence and never widen it, key by key, as
     fs.mkdirSync(path.join(dir, 'dev'));
     fs.writeFileSync(path.join(dir, 'agents', 'builder.md'), '---\ntools: Read, Grep\n---\nWork.\n');
     const file = path.join(dir, 'dev', 'build.md');
-    fs.writeFileSync(file, '---\nplace: git\nagent: builder\n---\n');
-    const step = { name: 'build', after: [], place: 'git' as const, agent: 'builder', tools: ['Read', 'Bash'], body: '' };
+    fs.writeFileSync(file, '---\nkind: step\nplace: git\nagent: builder\n---\n');
+    const step = {
+      name: 'build',
+      kind: 'step' as const,
+      after: [],
+      place: 'git' as const,
+      agent: 'builder',
+      tools: ['Read', 'Bash'],
+      body: '',
+    };
     holds(
       refusal(() => writeWorkflow(ROOT, path.join(dir, 'dev'), [step], undefined, { anywhere: true })),
       'tools: Read, Bash',
       '`Bash`',
       'builder',
     );
-    assert.equal(fs.readFileSync(file, 'utf8'), '---\nplace: git\nagent: builder\n---\n', 'nothing written');
+    assert.equal(fs.readFileSync(file, 'utf8'), '---\nkind: step\nplace: git\nagent: builder\n---\n', 'nothing written');
   });
   const cases: [string | undefined, string | undefined, ReturnType<typeof directoryFence>][] = [
     [undefined, 'Bash', { permissionMode: 'dontAsk', allowedTools: ['Edit(**)'] }],
@@ -214,7 +222,12 @@ describe("a step may narrow its agent's fence and never widen it, key by key, as
     });
   test('a step that names no mode is filed none, the runtime giving its default; its instructions, skills and harnessPrompt render three flags', () => {
     const scribe = parseAgent('scribe', '---\nharnessPrompt: no-coding\nskills: write-a-note, mind-the-tone\n---\nYou write.\n');
-    const step = parseWorkflow('write', '---\nplace: git\nagent: scribe\n---\nWrite.\n', undefined, new Map([['scribe', scribe]]));
+    const step = parseWorkflow(
+      'write',
+      '---\nkind: step\nplace: git\nagent: scribe\n---\nWrite.\n',
+      undefined,
+      new Map([['scribe', scribe]]),
+    );
     assert.equal(step.permissionMode, undefined);
     const agents = path.join(scratch('wf-fence-auto-'), 'agents', 'write');
     fs.mkdirSync(path.join(agents, 'nemia-scribe'), { recursive: true });

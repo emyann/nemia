@@ -15,7 +15,7 @@
  */
 import { Document, isMap, isScalar, isSeq, LineCounter, parseDocument, Scalar, stringify, YAMLSeq, type Node, type Pair } from 'yaml';
 import { firstPiece } from '../piece/piece.ts';
-import { LIST_KEYS, refuse, STEP_KEYS } from '../step/step.ts';
+import { LIST_KEYS, refuse, NODE_KEYS } from '../step/step.ts';
 
 /** A value a frontmatter key holds: text, a list, or a map, each scalar the string written. */
 export type FrontmatterValue = string | readonly FrontmatterValue[] | { readonly [key: string]: FrontmatterValue };
@@ -43,12 +43,12 @@ const FORMER_LINE = /^[A-Za-z_][\w.-]*[ \t]*:/;
  * the former form wrote, never a list or a map the key could take. Not the keys that hold a map (`MAP_KEYS`).
  */
 /**
- * The step keys whose value is a map: `route:`, a condition's eval, `checkFailurePolicy:`, a check's failure policy, and `checks:`, a list
- * of maps, the step's named checks.
+ * The step keys whose value is a map: `routes:`, where a condition's answers go, `route:`, a condition's eval,
+ * `checkFailurePolicy:`, a check's failure policy, and `checks:`, a list of maps, the step's named checks.
  */
-export const MAP_KEYS: readonly string[] = ['route', 'checkFailurePolicy', 'checks'];
+export const MAP_KEYS: readonly string[] = ['routes', 'route', 'checkFailurePolicy', 'checks'];
 
-const ONE_VALUE: readonly string[] = STEP_KEYS.filter((key) => !LIST_KEYS.includes(key) && !MAP_KEYS.includes(key));
+const ONE_VALUE: readonly string[] = NODE_KEYS.filter((key) => !LIST_KEYS.includes(key) && !MAP_KEYS.includes(key));
 
 /** The options every parse here is read with. */
 const parsed = (block: string, lineCounter?: LineCounter) =>

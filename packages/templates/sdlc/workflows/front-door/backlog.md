@@ -1,7 +1,6 @@
 ---
-after: door
+kind: card
 place: git
-when: backlog
 card: patch
 relabel: sdlc/stage=backlog
 ---

@@ -82,8 +82,8 @@ const folderOf = (files: Record<string, string>) => {
 /** `implement`, with the frontmatter lines it is given, then `review` after it. */
 const twoSteps = (...implement: string[]) =>
   folderOf({
-    'implement.md': `---\n${['place: git', ...implement].join('\n')}\n---\nimplement it\n`,
-    'review.md': '---\nafter: implement\nplace: git\n---\nreview it\n',
+    'implement.md': `---\nkind: step\n${['place: git', ...implement].join('\n')}\n---\nimplement it\n`,
+    'review.md': '---\nkind: step\nafter: implement\nplace: git\n---\nreview it\n',
   });
 
 /** A run of `dir` started on a fresh repository of the stage's place. */
@@ -200,12 +200,12 @@ describe('a declared output travels to the step that reads it', () => {
   const reviewTask = () => `${id}-review`;
   s.test('`nemia start` freezes the schemas; implement is filed with the closeout and its declared fields, merged', async () => {
     dir = folderOf({
-      'implement.md': '---\nplace: git\noutput: implement.schema.json\n---\nimplement it\n',
+      'implement.md': '---\nkind: step\nplace: git\noutput: implement.schema.json\n---\nimplement it\n',
       'implement.schema.json': JSON.stringify(NOTES),
-      'review.md': '---\nafter: implement\nplace: git\noutput: review.schema.json\n---\nreview it\n',
+      'review.md': '---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\n---\nreview it\n',
       'review.schema.json': JSON.stringify(FINDINGS, null, 2),
-      'respond.md': '---\nafter: review\nplace: git\ninput: review\n---\nanswer it\n',
-      'tidy.md': '---\nafter: review\nplace: git\n---\ntidy it\n',
+      'respond.md': '---\nkind: step\nafter: review\nplace: git\ninput: review\n---\nanswer it\n',
+      'tidy.md': '---\nkind: step\nafter: review\nplace: git\n---\ntidy it\n',
     });
     id = (await started(dir)).id;
     assert.deepEqual((await pass(id)).filed, ['implement']);
@@ -690,8 +690,8 @@ describe("what a run accepts of a closeout's files, and what it refuses", () => 
   });
   test('a step that resumes another is told where its files go, a directory the run made for it', async () => {
     const dir = folderOf({
-      'implement.md': '---\nplace: git\n---\nimplement it\n',
-      'respond.md': '---\nresume: implement\nplace: git\n---\nanswer it\n',
+      'implement.md': '---\nkind: step\nplace: git\n---\nimplement it\n',
+      'respond.md': '---\nkind: step\nresume: implement\nplace: git\n---\nanswer it\n',
     });
     const { id, task } = await filed(dir);
     stage.board().settle(task, 'succeeded', signed());
@@ -784,10 +784,10 @@ describe('REFUSED at `nemia start`, before a run is written — exit 2, by kind 
   const a = path.join(given, 'a', 'notes.md');
   const declaring = (respond: string) =>
     folderOf({
-      'implement.md': '---\nplace: git\n---\nimplement it\n',
-      'review.md': '---\nafter: implement\nplace: git\noutput: review.schema.json\n---\nreview it\n',
+      'implement.md': '---\nkind: step\nplace: git\n---\nimplement it\n',
+      'review.md': '---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\n---\nreview it\n',
       'review.schema.json': JSON.stringify(FINDINGS),
-      'respond.md': `---\n${respond}\nplace: git\n---\nanswer it\n`,
+      'respond.md': `---\nkind: step\n${respond}\nplace: git\n---\nanswer it\n`,
     });
   const noSchema = declaring('after: review');
   const starting =
@@ -878,14 +878,14 @@ const when: Question = {
 const askingPlan = () => {
   const question = { 'x-shape': 'questions' };
   return folderOf({
-    'plan.md': '---\nplace: git\noutput: plan.schema.json\n---\nplan it\n',
+    'plan.md': '---\nkind: step\nplace: git\noutput: plan.schema.json\n---\nplan it\n',
     'plan.schema.json': JSON.stringify({
       type: 'object',
       properties: { open: question, later: question },
       required: ['open', 'later'],
       additionalProperties: false,
     }),
-    'implement.md': '---\nafter: plan\nplace: git\n---\nimplement it\n',
+    'implement.md': '---\nkind: step\nafter: plan\nplace: git\n---\nimplement it\n',
   });
 };
 

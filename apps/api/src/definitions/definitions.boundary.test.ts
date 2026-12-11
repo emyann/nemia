@@ -34,15 +34,15 @@ const write = (file: string, text: string) => {
 };
 const STORE = path.join(root, 'workflows');
 write(path.join(repo, 'workflows', 'make', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-write(path.join(repo, 'workflows', 'make', 'implement.md'), '---\nplace: git\n---\nImplement it.\n');
+write(path.join(repo, 'workflows', 'make', 'implement.md'), '---\nkind: step\nplace: git\n---\nImplement it.\n');
 write(path.join(repo, 'workflows', 'shared', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-write(path.join(repo, 'workflows', 'shared', 'go.md'), '---\nplace: git\n---\nThe repository says go.\n');
+write(path.join(repo, 'workflows', 'shared', 'go.md'), '---\nkind: step\nplace: git\n---\nThe repository says go.\n');
 write(path.join(repo, 'workflows', 'agents', 'rex.md'), '---\nharness: claude\n---\nYou review.\n');
 write(path.join(STORE, 'shared', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-write(path.join(STORE, 'shared', 'go.md'), '---\nplace: git\n---\nYours says go.\n');
+write(path.join(STORE, 'shared', 'go.md'), '---\nkind: step\nplace: git\n---\nYours says go.\n');
 write(path.join(STORE, 'mine', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-write(path.join(STORE, 'mine', 'plan.md'), '---\nplace: git\nharness: claude\n---\nWrite PLAN.md.\n');
-write(path.join(STORE, 'mine', 'make.md'), '---\nafter: plan\nplace: git\nagent: implementer\n---\nBuild it.\n');
+write(path.join(STORE, 'mine', 'plan.md'), '---\nkind: step\nplace: git\nharness: claude\n---\nWrite PLAN.md.\n');
+write(path.join(STORE, 'mine', 'make.md'), '---\nkind: step\nafter: plan\nplace: git\nagent: implementer\n---\nBuild it.\n');
 write(path.join(STORE, 'agents', 'implementer.md'), '---\nharness: claude\nmodel: opus\n---\nYou make what the plan says.\n');
 addFactory({ name: 'works', volumes: [repo].map((r) => `${r}:rw`) });
 attachWorkflow({ factory: 'works', workflow: 'make' });
@@ -50,7 +50,7 @@ addFactory({ name: 'treed', volumes: [repo].map((r) => `${r}:rw`), template: { s
 const tree = path.join(root, 'factories', 'treed', 'tree');
 write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['make', 'shared'], hires: {} }));
 write(path.join(tree, 'workflows', 'make', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-write(path.join(tree, 'workflows', 'make', 'implement.md'), '---\nplace: git\n---\nImplement it, as the tree says.\n');
+write(path.join(tree, 'workflows', 'make', 'implement.md'), '---\nkind: step\nplace: git\n---\nImplement it, as the tree says.\n');
 write(path.join(tree, 'workflows', 'agents', 'drafter.md'), '---\nharness: claude\nskills: [outline]\n---\nYou draft, as the tree says.\n');
 write(
   path.join(tree, 'workflows', 'skills', 'outline', 'SKILL.md'),
@@ -61,7 +61,7 @@ const json = { 'content-type': 'application/json' };
 type Obj = {
   kind: string;
   metadata: { name: string; resourceVersion: string; continue?: string };
-  spec: Record<string, unknown> & { steps?: Array<{ name: string; keys: Record<string, unknown>; body: string }> };
+  spec: Record<string, unknown> & { nodes?: Array<{ name: string; keys: Record<string, unknown>; body: string }> };
   status: Record<string, unknown> & { origin: string; shadowedBy?: string };
 };
 type List = { kind: string; metadata: { continue?: string; remainingItemCount?: number }; items: Obj[] };
@@ -152,14 +152,14 @@ test("a factory's own agent finds its tree's skill as a start there finds it, an
 test("a factory's own workflow, a make in a factory and yours outside default are refused, each its way, nothing written", async () => {
   const file = path.join(tree, 'workflows', 'make', 'implement.md');
   const before = fs.readFileSync(file, 'utf8');
-  const own = await send('PUT', '/api/namespaces/treed/workflows/make', { metadata: { resourceVersion: 'x' }, spec: { steps: [] } });
+  const own = await send('PUT', '/api/namespaces/treed/workflows/make', { metadata: { resourceVersion: 'x' }, spec: { nodes: [] } });
   assert.deepEqual([own.status, own.body.way], [422, 'factory']);
   assert.match(String(own.body.error), /nemia propose/);
   assert.equal(fs.readFileSync(file, 'utf8'), before);
-  const made = await send('POST', '/api/namespaces/works/workflows', { metadata: { name: 'fresh' }, spec: { steps: [] } });
+  const made = await send('POST', '/api/namespaces/works/workflows', { metadata: { name: 'fresh' }, spec: { nodes: [] } });
   assert.deepEqual([made.status, made.body.way], [422, 'factory']);
   assert.equal(fs.existsSync(path.join(STORE, 'fresh')), false);
-  const away = await send('PUT', '/api/namespaces/works/workflows/mine', { metadata: { resourceVersion: 'x' }, spec: { steps: [] } });
+  const away = await send('PUT', '/api/namespaces/works/workflows/mine', { metadata: { resourceVersion: 'x' }, spec: { nodes: [] } });
   assert.deepEqual([away.status, away.body.way], [422, 'library']);
   const rex = await send('PUT', '/api/namespaces/default/agents/rex', { metadata: { resourceVersion: 'x' }, spec: {} });
   assert.equal(rex.status, 422, "the repository's agent is no write of the api's");
@@ -167,24 +167,27 @@ test("a factory's own workflow, a make in a factory and yours outside default ar
 
 test("a builder's save round-trips its spec, the step files keep only their own keys, a stale version is a 409 and a cycle a 422 naming its steps", async () => {
   const read = (await get<Obj>(`${W}/mine?origin=user`)).body;
-  const steps = read.spec.steps ?? [];
+  const steps = read.spec.nodes ?? [];
   assert.deepEqual(
     steps.map((s) => [s.name, s.keys]),
     [
-      ['make', { after: ['plan'], place: 'git', agent: 'implementer' }],
-      ['plan', { place: 'git', harness: 'claude' }],
+      ['make', { kind: 'step', after: ['plan'], place: 'git', agent: 'implementer' }],
+      ['plan', { kind: 'step', place: 'git', harness: 'claude' }],
     ],
   );
-  const saved = await send('PUT', `${L}/mine`, { metadata: { resourceVersion: read.metadata.resourceVersion }, spec: { steps } });
+  const saved = await send('PUT', `${L}/mine`, { metadata: { resourceVersion: read.metadata.resourceVersion }, spec: { nodes: steps } });
   assert.equal(saved.status, 200, JSON.stringify(saved.body));
   assert.equal(saved.body.kind, 'Workflow');
-  assert.deepEqual(saved.body.spec.steps, steps);
+  assert.deepEqual(saved.body.spec.nodes, steps);
   assert.doesNotMatch(fs.readFileSync(path.join(STORE, 'mine', 'make.md'), 'utf8'), /model:/, "the agent's keys stay its own");
-  const stale = await send('PUT', `${L}/mine`, { metadata: { resourceVersion: read.metadata.resourceVersion + 'x' }, spec: { steps } });
+  const stale = await send('PUT', `${L}/mine`, {
+    metadata: { resourceVersion: read.metadata.resourceVersion + 'x' },
+    spec: { nodes: steps },
+  });
   assert.equal(stale.status, 409);
   const now = (await get<Obj>(`${W}/mine?origin=user`)).body.metadata.resourceVersion;
   const cycle = steps.map((s) => (s.name === 'plan' ? { ...s, keys: { ...s.keys, after: ['make'] } } : s));
-  const refused = await send('PUT', `${L}/mine`, { metadata: { resourceVersion: now }, spec: { steps: cycle } });
+  const refused = await send('PUT', `${L}/mine`, { metadata: { resourceVersion: now }, spec: { nodes: cycle } });
   assert.equal(refused.status, 422);
   assert.deepEqual(refused.body.steps, ['make', 'plan']);
 });
@@ -192,7 +195,7 @@ test("a builder's save round-trips its spec, the step files keep only their own 
 test('a workflow of yours made with its first step (200), then removed at the version read', async () => {
   const made = await send('PUT', `${L}/fresh`, {
     metadata: { name: 'fresh' },
-    spec: { description: 'Does it.', steps: [{ name: 'only', keys: { place: 'git' }, body: 'Do it.' }] },
+    spec: { description: 'Does it.', nodes: [{ name: 'only', keys: { kind: 'step', place: 'git' }, body: 'Do it.' }] },
   });
   assert.equal(made.status, 200, JSON.stringify(made.body));
   assert.equal(made.body.status.origin, 'user');
@@ -275,7 +278,7 @@ test("each served resourceVersion is the number a run's start pins: past the fir
     path.join(STORE, 'agents', 'implementer.md'),
     '---\nharness: claude\nmodel: opus\nskills: notes\n---\nYou make what the plan says.\n',
   );
-  write(path.join(STORE, 'mine', 'plan.md'), '---\nplace: git\nagent: implementer\n---\nWrite PLAN.md.\n');
+  write(path.join(STORE, 'mine', 'plan.md'), '---\nkind: step\nplace: git\nagent: implementer\n---\nWrite PLAN.md.\n');
   attachWorkflow({ factory: 'works', workflow: 'mine' });
   execFileSync('git', ['-c', 'user.name=dev', '-c', 'user.email=dev@acme.test', 'commit', '-q', '--allow-empty', '-m', 'start'], {
     cwd: repo,
@@ -298,7 +301,7 @@ test("each served resourceVersion is the number a run's start pins: past the fir
   });
   const first = kinds(await pinnedAtStart());
   assert.deepEqual(await served(), first, 'the first start pins each kind at the revision it is served at');
-  write(path.join(STORE, 'mine', 'plan.md'), '---\nplace: git\nagent: implementer\n---\nWrite PLAN.md, and say why.\n');
+  write(path.join(STORE, 'mine', 'plan.md'), '---\nkind: step\nplace: git\nagent: implementer\n---\nWrite PLAN.md, and say why.\n');
   write(
     path.join(STORE, 'agents', 'implementer.md'),
     '---\nharness: claude\nmodel: opus\nskills: notes\n---\nYou make what the plan says, tested.\n',

@@ -10,7 +10,13 @@ import { commandCloseout } from './command-node.ts';
 import type { StepSpec } from '../step/step.ts';
 import { run } from '../../test/assessed.ts';
 
-const NODE = { name: 'file-notes', after: ['implementer'], body: '', run: 'node notes.ts file' } as unknown as StepSpec & { run: string };
+const NODE = {
+  name: 'file-notes',
+  kind: 'step' as const,
+  after: ['implementer'],
+  body: '',
+  run: 'node notes.ts file',
+} as unknown as StepSpec & { run: string };
 
 /** An answer read as the pass reads one (`script.store.ts`): its fields where it is one JSON object, else none. */
 const answerOf = (text: string) =>

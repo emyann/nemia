@@ -1,4 +1,5 @@
 ---
+kind: step
 after: implement
 place: git
 mcp: "${{ case(settings.github, 'github', '') }}"

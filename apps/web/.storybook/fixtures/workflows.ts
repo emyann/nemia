@@ -35,11 +35,11 @@ export const BUILD = {
   files: ['notes.md', 'schemas/plan.json'],
   steps: [
     step('design', { agent: 'seldon', model: 'opus', effort: 'high', gate: true, budget: 6 }),
-    step('next', { routes: ['spec', 'cut'], after: ['design'] }),
-    step('implement', { agent: 'grace', model: 'sonnet', effort: 'medium', after: ['next'], when: ['spec'], budget: 24 }),
+    step('next', { kind: 'condition', routes: '{ spec: implement, cut: start-parts }', after: ['design'] }),
+    step('implement', { agent: 'grace', model: 'sonnet', effort: 'medium', after: ['next'], budget: 24 }),
     step('review', { agent: 'agora', model: 'opus', after: ['implement'], loop: 'implement', rounds: 5, budget: 7 }),
     step('land', { after: ['review'], waitsFor: ['ci', 'turn'] }),
-    step('start-parts', { after: ['next'], when: ['cut'], forEach: 'next.parts' }),
+    step('start-parts', { after: ['next'], forEach: 'next.parts' }),
   ],
   graph: {
     roots: ['design'],

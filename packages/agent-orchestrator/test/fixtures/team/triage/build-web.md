@@ -1,6 +1,5 @@
 ---
-after: triage
-when: [web]
+kind: step
 place: git
 agent: implementer
 ---

@@ -1,4 +1,5 @@
 ---
+kind: step
 place: git
 reads: inbox
 memoryRequest: ${{ settings.lightMemoryRequest }}

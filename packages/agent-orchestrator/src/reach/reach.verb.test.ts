@@ -37,7 +37,10 @@ function repoWithWorkflows() {
   const workflows = path.join(repo, 'workflows');
   fs.cpSync(TEAM, workflows, { recursive: true });
   fs.mkdirSync(path.join(workflows, 'plain'));
-  fs.writeFileSync(path.join(workflows, 'plain', 'draft.md'), '---\nplace: git\nagent: implementer\ngate: true\n---\nDraft it.\n');
+  fs.writeFileSync(
+    path.join(workflows, 'plain', 'draft.md'),
+    '---\nkind: step\nplace: git\nagent: implementer\ngate: true\n---\nDraft it.\n',
+  );
   return repo;
 }
 
@@ -116,8 +119,8 @@ describe('`nemia policy reach`: which steps at their gate her rules can approve 
   });
   test("a run's own gates, one added at its start among them, with what keeps a rule that reaches one now", async () => {
     const workflow = [
-      { name: 'build', after: [], body: 'Build it.', harness: 'codex', check: 'true' },
-      { name: 'ship', after: ['build'], body: 'Ship it.', harness: 'codex', gate: true },
+      { name: 'build', kind: 'step' as const, after: [], body: 'Build it.', harness: 'codex', check: 'true' },
+      { name: 'ship', kind: 'step' as const, after: ['build'], body: 'Ship it.', harness: 'codex', gate: true },
     ];
     await Effect.runPromise(
       Effect.provide(

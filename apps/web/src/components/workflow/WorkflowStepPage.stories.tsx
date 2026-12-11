@@ -16,7 +16,7 @@ const REVIEW: StepRead = {
   dir: '/src/shop/flows/build',
   step: 'review',
   body: 'Read the change against its plan, and pass it or ask for another round.',
-  source: '---\nagent: reviewer\n---\nRead the change against its plan, and pass it or ask for another round.\n',
+  source: '---\nkind: step\nagent: reviewer\n---\nRead the change against its plan, and pass it or ask for another round.\n',
   keys: [
     { key: 'agent', value: 'reviewer', meaning: 'what is attached to this node to do its work' },
     { key: 'after', value: 'implement', meaning: 'the steps that must finish first' },

@@ -395,6 +395,7 @@ slip in with an example. For now a person reads `PLAN.md` and starts a run per p
 
 ```md
 ---
+kind: step                 # what the node is: step, condition, workflow, card, command or wait; the first line of every file
 harness: codex             # claude (default) | codex | a2a:<name>, a remote agent
 after: implement           # what must finish first: verified, or unverified if it has no check
 output: review.schema.json # what its closeout declares for a later step: a JSON Schema beside it
@@ -1425,7 +1426,7 @@ The rule is git's, and `assess` decides it as a pure function:
 | one of several siblings that can run beside it | **fork** — its own worktree, branched from where it starts |
 | waiting on several steps | **merge** — its own worktree with all of their branches merged in |
 
-Followers that a condition routes apart are not siblings: when two steps wait on one condition and name routes of it with none in common (`when: a` and `when: b`), a run takes one of them, so the one it takes is its parent's only follower and **inherits** (`routedApart`, applied by `ranShape`). A follower with no `when:` runs on every route and still forks beside a routed one.
+Followers that a condition routes apart are not siblings: when two steps wait on one condition and are started by routes of it with none in common, a run takes one of them, so the one it takes is its parent's only follower and **inherits** (`routedApart`, applied by `ranShape`).
 
 **`after: a, b` already meant "wait for both". It now also means "and give me both."** No new key:
 the thing the author asked for is the thing they get.
@@ -2189,9 +2190,13 @@ round: a round is new work, and its check may refuse it afresh.
 The tests' team (`test/fixtures/team/dev/`) is implement ⇄ review → ship: its `review.md` loops back to
 `implement` with `rounds: 3`. A `respond` step is not needed: its three answers are the loop contract.
 
-### Routes: a condition — `routes:`, `route:`, `when:` and `ends:`
+### Routes: a condition — `kind: condition`, `routes:` and `route:`
 
-A **condition** is a step with `routes:`: the closed list of names it picks among, at least two, each a word
+Every node file says its **`kind:`**: `step`, `condition`, `workflow`, `card`, `command` or `wait`. Each kind takes its own keys
+(`NODE_KIND_KEYS` in `objects`), and load refuses any other key, naming it and the kinds that take it; a file with no `kind:` is refused.
+
+A **condition** is a node of `kind: condition` with `routes:`: a map from each answer to the node or nodes it starts, or to `end`
+(`routes: { web: build-web, backend: [build-backend, notify], docs: end }`). The answers are at least two, each a word
 (`[a-z][a-z0-9-]*`). `route:` says how it picks, one of three kinds, each answering one name of the list:
 
 - **A table**, the default: `route: { from: plan.surface, table: { web: web, backend: backend, docs: docs } }`. It reads a field of a
@@ -2212,13 +2217,12 @@ Any kind may answer `unsure` with its reason instead: the condition reads `block
 condition names no `agent:`. No condition has a workspace of its own: it cuts no worktree and commits nothing, and a step after it takes
 its workspace as if it followed the condition's first parent; load refuses `workspace:`, `check:`, `retries:` and `resume:` on it.
 
-A node after a condition says the route it runs on: **`when: [web]`** (or `when: [web, docs]`) beside `after: [triage]`, the
-condition among its parents and no other. A node after a condition with no `when:` runs on every route. **`ends: [docs]`** on the
-condition ends the run on that route, which succeeds. Load refuses a `when:` naming a route the condition does not declare, a `when:`
-on a node that waits on no condition or on two, and a route nobody takes and no `ends:` names. A route never goes back: an edge back is
-a `loop:` and nothing else, and a loop's span holds no condition but the looping step and no `when:` node but its target.
+A route names the nodes it starts, so a node needs no key to say which route it runs on: the condition adds itself to the `after:` of
+each node its routes name. `end` is the reserved target: the run ends on that route, which succeeds, and no node is named `end`. Load
+refuses a route naming no node, a node two conditions start, `after: <condition>` on a node no route starts, and a node named `end`. A route never goes back: an edge back is a `loop:` and nothing else, and a loop's
+span holds no condition but the looping step and no node a route starts but its target.
 
-A **workflow node** is a route to another workflow: `workflow: dev` beside its `when:` and `after:`, and no agent, workspace, check or
+A **workflow node** is a route to another workflow: `workflow: dev` beside its `kind: workflow` and `after:`, and no agent, workspace, check or
 gate. Once it is due it **starts a run** of the named workflow directly (a bare name, resolved through the factory as a card's start
 resolves it, `workflowPlace`) and files no card, and reads **`sent`**, which satisfies `after`: the caller goes on, or ends. **A started
 run does not wait for its caller to land**: it is handed its caller as context (*Context without a wait*), never `--after`, and waits for
@@ -2441,7 +2445,7 @@ The node files no task. When its parents have passed, the pass lays its record w
 first parent's workspace, and stands on its checks alone: `pending`, `checking`, `verified`, or `failed (check)` where a condition is
 written False. A False refuses it as any failed check does and the run waits on a person: `retries:` is refused at load, and
 `nemia retry --recheck` is a new try, whose conditions are written afresh, since a condition belongs to the try it was written for.
-It takes `after:`, `when:`, `gate:` and `place:`; load refuses any other key, an instruction, an empty or repeated list, `check:`
+It takes `kind:`, `after:`, `gate:` and `place:`; load refuses any other key, an instruction, an empty or repeated list, `check:`
 beside it, and the node inside a loop's span. A factory hires no agent into it.
 
 ## Files a person gives the run: `wf start --input`
@@ -4868,7 +4872,7 @@ holding a concurrency slot forever.
 | file | |
 |---|---|
 | `src/workflow.ts` | the format — pure, the entry `agent-orchestrator/workflow`: each name it exports re-exported by name from the folders below, and nothing else |
-| `src/step/step.ts` | a step's shape — pure: what a step file is once read (`Workflow`), its closed list of keys (`STEP_KEYS`, `STEP_KEY_MEANINGS`), the fields every closeout carries (`CLOSEOUT_FIELDS`, `outputFields`), and what every reader of a markdown file shares (`WorkflowError`, `splitFrontmatter`) |
+| `src/step/step.ts` | a step's shape — pure: what a step file is once read (`Workflow`), its closed list of keys (`NODE_KEYS`, `NODE_KEY_MEANINGS`), the fields every closeout carries (`CLOSEOUT_FIELDS`, `outputFields`), and what every reader of a markdown file shares (`WorkflowError`, `splitFrontmatter`) |
 | `src/harness/harness.ts` | the harnesses — pure: `HARNESSES`, `DEFAULT_HARNESS`, and a step on a remote agent, how it is named (`remoteNameOf`) and the keys it may not set (`REMOTE_REFUSED_KEYS`) |
 | `src/keys/keys.ts` | a step's keys read one each — pure: a value as written, the value the step carries, or the refusal that names the fix (`wordOf`, `contextOf`, `budgetOf`, `gateOf`, `slotOf`, `outputOf`), and skills or a system prompt a step's sessions cannot reach (`composedRefusal`) |
 | `src/keys/tools.ts` | a step's tool rules — pure: its `tools` (`toolsOf`), its allow and deny rules, a write named as anything but `Edit` refused (`rulesOf`), and the rule offered for a call a fenced step was denied (`allowRuleOf`, `disallowedBy`) |

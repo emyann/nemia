@@ -438,7 +438,13 @@ describe('composeBrief: what a step is told of the request, the work before it a
     assert.doesNotMatch(brief, /Where to look/);
   });
   test('a resumed step is told only its own prose — it already has the context', () => {
-    const respond: StepSpec = { name: 'respond', after: ['implement'], body: 'answer the review', resume: 'implement' };
+    const respond: StepSpec = {
+      name: 'respond',
+      kind: 'step' as const,
+      after: ['implement'],
+      body: 'answer the review',
+      resume: 'implement',
+    };
     const brief = composeBrief(respond, run({ implement: 't1', respond: null }), [step('implement'), respond]);
     assert.ok(brief.startsWith(`${PRECEDENCE}\n\nanswer the review`), brief);
     assert.doesNotMatch(brief, /What was asked for/, 'it was there when the request came in');
@@ -450,7 +456,7 @@ describe('composeBrief: what a step is told of the request, the work before it a
     );
   });
   test("a fan-in step is told it is holding merged work, and the conflicts its place's merge left, with the place's words for seeing them", () => {
-    const merge: StepSpec = { name: 'integrate', after: ['a', 'b'], body: 'combine them' };
+    const merge: StepSpec = { name: 'integrate', kind: 'step' as const, after: ['a', 'b'], body: 'combine them' };
     const steps = [step('a'), step('b'), merge];
     const r = run({ a: 't1', b: 't2', integrate: null });
     const told = (conflicts: string[]) =>

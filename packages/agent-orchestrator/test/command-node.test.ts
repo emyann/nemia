@@ -39,8 +39,11 @@ const nodeFiled = async () => {
   const dir = path.join(teamCopy(), 'notes');
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\nagent: implementer\n---\nimplement it\n');
-  fs.writeFileSync(path.join(dir, 'file-notes.md'), '---\nafter: implement\nplace: git\nagent: reviewer\nrun: node notes.ts file\n---\n');
+  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\nagent: implementer\n---\nimplement it\n');
+  fs.writeFileSync(
+    path.join(dir, 'file-notes.md'),
+    '---\nkind: command\nafter: implement\nplace: git\nagent: reviewer\nrun: node notes.ts file\n---\n',
+  );
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, {});
   const run = await stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: dir, isolate: false }));

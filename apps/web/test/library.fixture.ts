@@ -105,6 +105,7 @@ const skillDetail = (extra: Partial<SkillDetail> = {}) =>
 /** A step's keys, one that ends a run in the repository's checkout and takes no run slot. */
 export const stepSpec = (extra: Partial<WorkflowStepSpec> = {}) =>
   ({
+    kind: 'step',
     harness: 'claude',
     model: 'opus',
     effort: 'high',
@@ -145,8 +146,6 @@ export const stepSpec = (extra: Partial<WorkflowStepSpec> = {}) =>
     rounds: null,
     routes: null,
     route: null,
-    when: null,
-    ends: null,
     workflow: null,
     brief: null,
     forEach: null,
@@ -198,7 +197,7 @@ export const stepPage = (extra: Partial<WorkflowStepPage> = {}) =>
     dir: '/work/workflows/build',
     step: 'ship',
     body: 'Land it.',
-    source: '---\nplace: git\ngate: true\n---\nLand it.\n',
+    source: '---\nkind: step\nplace: git\ngate: true\n---\nLand it.\n',
     keys: [
       { key: 'gate', value: 'true', meaning: 'Whether a person approves first.' },
       { key: 'model', value: null, meaning: 'The model.' },
@@ -254,7 +253,7 @@ export const workflowObject = (listing: WorkflowListing = workflow(), namespace 
     spec: {
       ...(listing.description === null ? {} : { description: listing.description }),
       ...(listing.body === null ? {} : { body: listing.body }),
-      steps: listing.steps.map(writtenStepOf),
+      nodes: listing.steps.map(writtenStepOf),
     },
     status: {
       origin: listing.from,

@@ -274,6 +274,7 @@ const METADATA: Shape = {
  * place for.
  */
 export const TEMPLATE_STEP_KEYS: readonly string[] = [
+  'kind',
   'after',
   'input',
   'place',
@@ -288,8 +289,6 @@ export const TEMPLATE_STEP_KEYS: readonly string[] = [
   'rounds',
   'routes',
   'route',
-  'ends',
-  'when',
   'workflow',
   'brief',
   'forEach',

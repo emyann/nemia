@@ -14,7 +14,7 @@ import type { Run } from '../../record/record.ts';
 const WS = '/wt/run';
 const HOME = '/runs/r/home/abc';
 
-const stepOf = (lines = '') => parseWorkflow('design', `---\nplace: git\n${lines}---\nDesign.\n`);
+const stepOf = (lines = '') => parseWorkflow('design', `---\nkind: step\nplace: git\n${lines}---\nDesign.\n`);
 
 /** A step that writes contracts alone, in `dontAsk`, as a design step of a factory does. */
 const DESIGN = stepOf('permissionMode: dontAsk\nallowedTools: ["Edit(packages/*/contracts/*.contract.ts)", "Bash(cd ${{ workspace }})"]\n');

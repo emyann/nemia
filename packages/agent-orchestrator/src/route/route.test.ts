@@ -1,6 +1,7 @@
 /**
- * What load refuses of a workflow's routing (`routeRefusal`, called by `validate`), one row per refusal of the design's §1, each a
- * `WorkflowError` (an `Invalid`, exit code 2) — never its sentence; then the shapes of `route:` a step file reads (`parseWorkflow`).
+ * What load refuses of a workflow's routing (`routeRefusal` and `startsRefusal`, called by `validate`), one row per refusal, each a
+ * `WorkflowError` (an `Invalid`, exit code 2) — never its sentence; then the shapes of `routes:` and `route:` a node file reads
+ * (`parseWorkflow`), and the keys a kind does not take.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -10,7 +11,7 @@ import { PARTS_SCHEMA } from '../parts/parts.ts';
 import { CARDS_SCHEMA } from '../card-node/index.ts';
 import { DEFAULT_ROUNDS, WorkflowError, type StepSpec } from '../step/step.ts';
 
-const step = (name: string, after: string[] = []) => ({ name, after, body: `do ${name}` });
+const step = (name: string, after: string[] = []) => ({ name, kind: 'step' as const, after, body: `do ${name}` });
 
 /** `plan` declares `surface`, a fact: the surface the change touches, one of three. */
 const PLAN_SCHEMA = {
@@ -24,9 +25,15 @@ const TABLE = { kind: 'table' as const, from: 'plan.surface', table: { web: 'web
 /** plan → triage (a table over plan's surface, docs ends the run) → build-web | build-backend → notes. */
 const TRIAGE = () => [
   { ...step('plan'), output: { file: 'plan.schema.json', schema: PLAN_SCHEMA } },
-  { ...step('triage', ['plan']), input: ['plan'], routes: ['web', 'backend', 'docs'], route: TABLE, ends: ['docs'] },
-  { ...step('build-web', ['triage']), when: ['web'] },
-  { ...step('build-backend', ['triage']), when: ['backend'] },
+  {
+    ...step('triage', ['plan']),
+    kind: 'condition' as const,
+    input: ['plan'],
+    routes: { web: ['build-web'], backend: ['build-backend'], docs: [] as string[] },
+    route: TABLE,
+  },
+  step('build-web', ['triage']),
+  step('build-backend', ['triage']),
   step('notes', ['build-web', 'build-backend']),
 ];
 
@@ -69,13 +76,13 @@ const CARDS_OUT = {
 /** design → a card node of `card` over `forEach`, a step of `design`'s. */
 const edits = (card: 'create' | 'patch' | 'delete', forEach: string) => [
   { ...step('design'), output: CARDS_OUT },
-  { ...step('edit', ['design']), card, forEach },
+  { ...step('edit', ['design']), kind: 'card' as const, card, forEach },
 ];
 
 /** design → a node starting a run of `build` for each part of `forEach`, a step of `design`'s. */
 const cut = (forEach: string, keys: Partial<StepSpec> = {}, after = ['design']) => [
   { ...step('design'), output: PARTS_OUT },
-  { ...step('to-build', after), workflow: 'build', forEach, ...keys },
+  { ...step('to-build', after), kind: 'workflow' as const, workflow: 'build', forEach, ...keys },
 ];
 
 const refusedAtLoad = (steps: StepSpec[]) => {
@@ -86,6 +93,13 @@ const refusedAtLoad = (steps: StepSpec[]) => {
 };
 
 describe('load refuses a workflow whose routes do not close', () => {
+  const another = {
+    ...step('again', ['plan']),
+    kind: 'condition' as const,
+    input: ['plan'],
+    routes: { web: ['build-web'], docs: [] as string[] },
+    route: TABLE,
+  };
   const rows: Array<[string, StepSpec[]]> = [
     ['a judge whose agent runs in a mode that writes', judged({ permissionMode: 'acceptEdits' })],
     ['a judge whose agent writes with its tools, unasked', judged({ permissionMode: 'auto', tools: ['Read', 'Edit'] })],
@@ -95,29 +109,14 @@ describe('load refuses a workflow whose routes do not close', () => {
       'a judge whose output declares route, which the run owes it',
       judged({ output: { file: 'o.json', schema: { ...PLAN_SCHEMA, properties: { route: { type: 'string' } }, required: ['route'] } } }),
     ],
-    ['a when: naming a route the condition does not declare', changed('build-web', (s) => ({ ...s, when: ['mobile'] }))],
-    ['a when: on a node that waits on no condition', changed('notes', (s) => ({ ...s, when: ['web'] }))],
+    ['a route that starts no node of the workflow', changed('triage', (s) => ({ ...s, routes: { ...s.routes, web: ['mobile'] } }))],
+    ['a node that waits on a condition no route of it starts', changed('notes', (s) => ({ ...s, after: ['build-web', 'triage'] }))],
+    ['a node that two conditions start', [...TRIAGE(), another]],
+    ['a node named end, the word a route ends the run by', [...TRIAGE(), step('end')]],
     [
-      'a when: on a node that waits on two conditions',
-      changed('build-web', (s) => ({ ...s, after: ['triage', 'again'] }), [
-        ...TRIAGE(),
-        { ...step('again', ['plan']), input: ['plan'], routes: ['web', 'backend', 'docs'], route: TABLE, ends: ['backend', 'docs'] },
-      ]),
+      'a table row whose route is not in routes:',
+      changed('triage', (s) => ({ ...s, route: { ...TABLE, table: { ...TABLE.table, docs: 'mobile' } } })),
     ],
-    ['a when: naming a route the condition ends on', changed('build-web', (s) => ({ ...s, when: ['web', 'docs'] }))],
-    ['a route nobody takes and not in ends:', changed('triage', (s) => ({ ...s, ends: [] }))],
-    ['an ends: naming no route of the condition', changed('triage', (s) => ({ ...s, ends: ['docs', 'mobile'] }))],
-    [
-      'a workflow: node with an agent',
-      changed('to-build', (s) => ({
-        ...s,
-        after: ['notes'],
-        workflow: 'build',
-        agent: { name: 'implementer', keys: [], body: '', given: {} },
-      })),
-    ],
-    ['a workflow: node with a check', changed('to-build', (s) => ({ ...s, after: ['notes'], workflow: 'build', check: 'npm test' }))],
-    ['a workflow: node with a gate', changed('to-build', (s) => ({ ...s, after: ['notes'], workflow: 'build', gate: true }))],
     ['a forEach: reading a step the node does not wait on', cut('design.parts', {}, [])],
     ['a forEach: reading a field its step does not declare', cut('design.cut')],
     ['a forEach: reading a field declared with another shape', cut('design.note')],
@@ -125,7 +124,7 @@ describe('load refuses a workflow whose routes do not close', () => {
       'a workflow node over a field declared with the cards shape',
       [
         { ...step('design'), output: CARDS_OUT },
-        { ...step('to-build', ['design']), workflow: 'build', forEach: 'design.cards' },
+        { ...step('to-build', ['design']), kind: 'workflow' as const, workflow: 'build', forEach: 'design.cards' },
       ],
     ],
     ['a card node over a field declared with the parts shape', edits('patch', 'design.parts')],
@@ -136,10 +135,6 @@ describe('load refuses a workflow whose routes do not close', () => {
     [
       'a value of the field’s enum with no row',
       changed('triage', (s) => ({ ...s, route: { ...TABLE, table: { web: 'web', backend: 'backend' } } })),
-    ],
-    [
-      'a row whose route is not in routes:',
-      changed('triage', (s) => ({ ...s, route: { ...TABLE, table: { ...TABLE.table, docs: 'mobile' } } })),
     ],
     [
       'a table reading a step the condition does not wait on',
@@ -167,12 +162,12 @@ describe('load refuses a workflow whose routes do not close', () => {
         { ...step('plan'), output: { file: 'plan.schema.json', schema: PLAN_SCHEMA } },
         {
           ...step('triage', ['plan']),
+          kind: 'condition' as const,
           input: ['plan'],
-          routes: ['web', 'docs'],
+          routes: { web: ['build-web'], docs: [] as string[] },
           route: { ...TABLE, table: { web: 'web', backend: 'web', docs: 'docs' } },
-          ends: ['docs'],
         },
-        { ...step('build-web', ['triage']), when: ['web'] },
+        step('build-web', ['triage']),
         { ...step('review', ['build-web']), loop: 'plan', rounds: DEFAULT_ROUNDS },
       ],
     ],
@@ -183,9 +178,9 @@ describe('load refuses a workflow whose routes do not close', () => {
 describe('load takes a workflow whose routes close', () => {
   const rows: Array<[string, StepSpec[]]> = [
     ['the triage workflow', TRIAGE()],
-    ['a node after a condition with no when:, on every route', changed('log', (s) => ({ ...s, after: ['triage'] }))],
+    ['a node that two routes of one condition start', changed('triage', (s) => ({ ...s, routes: { ...s.routes, docs: ['build-web'] } }))],
     [
-      'a loop on one route, its target saying when:',
+      'a loop on one route, its target started by it',
       changed(
         'review',
         (s) => ({ ...s, after: ['build-web'], loop: 'build-web', rounds: DEFAULT_ROUNDS }),
@@ -196,107 +191,131 @@ describe('load takes a workflow whose routes close', () => {
     ['a judge on an agent whose tools write nothing', judged({ permissionMode: 'auto', tools: ['Read', 'Grep'] })],
     ['a judge on codex, read-only', judged({ harness: 'codex', permissionMode: undefined, sandbox: 'read-only' })],
     ['a judge with no agent nor fence of its own, which a factory hires into', judged({ agent: undefined, permissionMode: undefined })],
-    ['a workflow node on a route', changed('build-backend', (s) => ({ ...s, workflow: 'build' }))],
+    ['a workflow node on a route', changed('build-backend', (s) => ({ ...s, kind: 'workflow' as const, workflow: 'build' }))],
     ['a forEach: over a field declared with the parts shape', cut('design.parts')],
     ['a card node over a field declared with the cards shape', edits('create', 'design.cards')],
-    ['a workflow without the routing keys', [step('implement'), step('review', ['implement'])]],
+    ['a workflow without a condition', [step('implement'), step('review', ['implement'])]],
   ];
   for (const [name, steps] of rows) test(name, () => validate(steps));
 });
 
-/** A step file with `keys` in its frontmatter. */
-const file = (keys: string) => `---\nplace: git\n${keys}\n---\nroute the change\n`;
+/** A node file of `kind` with `keys` in its frontmatter. */
+const file = (keys: string, kind = 'step') => `---\nkind: ${kind}\nplace: git\n${keys}\n---\nroute the change\n`;
 
-describe('a step file reads route: in its three shapes, and refuses any other', () => {
+/** A node file of `kind`, which has no key but the ones `keys` says. */
+const bare = (kind: string, keys: string) => parseWorkflow('n', file(keys, kind));
+
+describe('a node file reads routes: and route: in their shapes, and refuses any other', () => {
+  const SAYS = 'routes: { web: build-web, docs: end }';
   test('a table', () => {
     const s = parseWorkflow(
       'triage',
-      file('after: plan\nroutes: [web, docs]\nroute: { from: plan.surface, table: { web: web, docs: docs } }'),
+      file(
+        'after: plan\nroutes: { web: build-web, docs: end }\nroute: { from: plan.surface, table: { web: web, docs: docs } }',
+        'condition',
+      ),
     );
     assert.deepEqual(s.route, { kind: 'table', from: 'plan.surface', table: { web: 'web', docs: 'docs' } });
-    assert.deepEqual(s.routes, ['web', 'docs']);
+    assert.deepEqual(s.routes, { web: ['build-web'], docs: [] });
+    assert.equal(s.kind, 'condition');
   });
   test('a script', () => {
-    const s = parseWorkflow('triage', file('routes: [web, docs]\nroute: { script: routes/pick.ts }'));
+    const s = parseWorkflow('triage', file(`${SAYS}\nroute: { script: routes/pick.ts }`, 'condition'));
     assert.deepEqual(s.route, { kind: 'script', script: 'routes/pick.ts' });
   });
   test('a judge', () => {
-    assert.deepEqual(parseWorkflow('triage', file('routes: [web, docs]\nroute: judge')).route, { kind: 'judge' });
+    assert.deepEqual(parseWorkflow('triage', file(`${SAYS}\nroute: judge`, 'condition')).route, { kind: 'judge' });
   });
-  test('when:, ends: and workflow:', () => {
-    const s = parseWorkflow('w', file('after: triage\nwhen: [web, docs]\nworkflow: build'));
-    assert.deepEqual([s.when, s.workflow], [['web', 'docs'], 'build']);
-    const c = parseWorkflow('triage', file('routes: [web, docs]\nroute: judge\nends: [docs]'));
-    assert.deepEqual(c.ends, ['docs']);
+  test('a route that starts several nodes, and one that ends the run', () => {
+    const s = parseWorkflow('triage', file('routes: { web: [build-web, handoff], docs: end }\nroute: judge', 'condition'));
+    assert.deepEqual(s.routes, { web: ['build-web', 'handoff'], docs: [] });
   });
-  test('brief: on a workflow node; card: and relabel:, a patch node that edits labels, with a list or none, and create and delete with their list; a blank relabel: is refused as any blank key, since a template renders an empty parameter as no line', () => {
-    const briefed = parseWorkflow('w', file('after: triage\nwhen: [web]\nworkflow: build\nbrief: card'));
+  test('workflow:, brief:, card: and relabel: on their own kinds, with a list or none', () => {
+    const briefed = bare('workflow', 'workflow: build\nbrief: card');
     assert.deepEqual([briefed.workflow, briefed.brief, briefed.card], ['build', 'card', undefined]);
-    const back = parseWorkflow('b', file('after: triage\nwhen: [docs]\ncard: patch\nrelabel: [team.example/stage=backlog, ready-]'));
+    const back = bare('card', 'card: patch\nrelabel: [team.example/stage=backlog, ready-]');
     assert.deepEqual(
       [back.card, back.workflow, back.relabel, back.forEach],
       ['patch', undefined, ['team.example/stage=backlog', 'ready-'], undefined],
     );
-    assert.throws(() => parseWorkflow('b', file("after: triage\nwhen: [docs]\ncard: patch\nrelabel: ''")), WorkflowError);
-    const listed = parseWorkflow('l', file('after: plan\ncard: patch\nforEach: plan.cards'));
+    assert.throws(() => bare('card', "card: patch\nrelabel: ''"), WorkflowError);
+    const listed = bare('card', 'after: plan\ncard: patch\nforEach: plan.cards');
     assert.deepEqual([listed.card, listed.forEach], ['patch', 'plan.cards']);
-    for (const verb of ['create', 'delete'])
-      assert.equal(parseWorkflow('l', file(`after: plan\ncard: ${verb}\nforEach: plan.cards`)).card, verb);
+    for (const verb of ['create', 'delete']) assert.equal(bare('card', `after: plan\ncard: ${verb}\nforEach: plan.cards`).card, verb);
   });
-  const refused: Array<[string, string]> = [
-    ['a word that is no eval', 'routes: [web, docs]\nroute: table'],
-    ['a map with neither from and table nor script', 'routes: [web, docs]\nroute: { judge: true }'],
-    ['a table with no field', 'routes: [web, docs]\nroute: { from: plan, table: { web: web } }'],
-    ['a table that is no map', 'routes: [web, docs]\nroute: { from: plan.surface, table: web }'],
-    ['a script naming no file', "routes: [web, docs]\nroute: { script: '' }"],
-    ['routes: with one route', 'routes: [web]\nroute: judge'],
-    ['routes: with no route:', 'routes: [web, docs]'],
-    ['route: with no routes:', 'route: judge'],
-    ['ends: on a step that is no condition', 'ends: [docs]'],
-    ['a route that is no word', 'routes: [Web, docs]\nroute: judge'],
-    ['a workflow: that is no name', 'workflow: ../build'],
-    ['a card: that is no word of its list', 'workflow: build\ncard: copied'],
-    ['a card node that names a workflow', 'workflow: build\ncard: patch'],
-    ['the retired card: backlog, which card: patch says now', 'card: backlog\nrelabel: [ready-]'],
-    ['card: create with no forEach:', 'card: create'],
-    ['card: delete with no forEach:', 'card: delete'],
-    ['relabel: on card: create', 'card: create\nforEach: plan.cards\nrelabel: [ready-]'],
-    ['relabel: on card: delete', 'card: delete\nforEach: plan.cards\nrelabel: [ready-]'],
-    ['relabel: beside the forEach: of a patch over a list', 'card: patch\nforEach: plan.cards\nrelabel: [ready-]'],
-    ['the retired card: given, which brief: card says now', 'workflow: build\ncard: given'],
-    ['the retired card: routed, which is the default now', 'workflow: build\ncard: routed'],
-    ['a brief: that is no word of its list', 'workflow: build\nbrief: copied'],
-    ['a brief: on a step with no workflow', 'brief: card'],
-    ['a forEach: on a step with no workflow', 'forEach: design.parts'],
-    ['a forEach: beside a brief:', 'workflow: build\nforEach: design.parts\nbrief: card'],
-    ['a forEach: that names no field', 'workflow: build\nforEach: design'],
-    ['relabel: on a node that is no card node', 'workflow: build\nrelabel: [ready-]'],
-    ['relabel: with an item that is no edit', 'card: patch\nrelabel: [ready]'],
-    ['relabel: editing one key twice', 'card: patch\nrelabel: [a=b, a-]'],
-    ['relabel: setting a key Nemia sets itself', 'card: patch\nrelabel: [workflow=build]'],
-    ['unlabel:, the key relabel: took the place of', 'card: patch\nunlabel: [ready]'],
+  const refused: Array<[string, string, string]> = [
+    ['a word that is no eval', 'condition', `${SAYS}\nroute: table`],
+    ['a map with neither from and table nor script', 'condition', `${SAYS}\nroute: { judge: true }`],
+    ['a table with no field', 'condition', `${SAYS}\nroute: { from: plan, table: { web: web } }`],
+    ['a table that is no map', 'condition', `${SAYS}\nroute: { from: plan.surface, table: web }`],
+    ['a script naming no file', 'condition', `${SAYS}\nroute: { script: '' }`],
+    ['routes: with one route', 'condition', 'routes: { web: build-web }\nroute: judge'],
+    ['routes: as the former list of words', 'condition', 'routes: [web, docs]\nroute: judge'],
+    ['routes: starting a node a route cannot name', 'condition', 'routes: { web: "a b", docs: end }\nroute: judge'],
+    ['a route that starts nodes and ends the run', 'condition', 'routes: { web: [a, end], docs: end }\nroute: judge'],
+    ['a route that starts one node twice', 'condition', 'routes: { web: [a, a], docs: end }\nroute: judge'],
+    ['a condition with routes: and no route:', 'condition', SAYS],
+    ['a condition with route: and no routes:', 'condition', 'route: judge'],
+    ['a route that is no word', 'condition', 'routes: { Web: a, docs: end }\nroute: judge'],
+    ['a workflow: that is no name', 'workflow', 'workflow: ../build'],
+    ['a card: that is no word of its list', 'card', 'card: copied'],
+    ['the retired card: backlog, which card: patch says now', 'card', 'card: backlog\nrelabel: [ready-]'],
+    ['card: create with no forEach:', 'card', 'card: create'],
+    ['card: delete with no forEach:', 'card', 'card: delete'],
+    ['relabel: on card: create', 'card', 'card: create\nforEach: plan.cards\nrelabel: [ready-]'],
+    ['relabel: on card: delete', 'card', 'card: delete\nforEach: plan.cards\nrelabel: [ready-]'],
+    ['relabel: beside the forEach: of a patch over a list', 'card', 'card: patch\nforEach: plan.cards\nrelabel: [ready-]'],
+    ['the retired card: given, which brief: card says now', 'workflow', 'workflow: build\ncard: given'],
+    ['a brief: that is no word of its list', 'workflow', 'workflow: build\nbrief: copied'],
+    ['a forEach: beside a brief:', 'workflow', 'workflow: build\nforEach: design.parts\nbrief: card'],
+    ['a forEach: that names no field', 'workflow', 'workflow: build\nforEach: design'],
+    ['relabel: with an item that is no edit', 'card', 'card: patch\nrelabel: [ready]'],
+    ['relabel: editing one key twice', 'card', 'card: patch\nrelabel: [a=b, a-]'],
+    ['relabel: setting a key Nemia sets itself', 'card', 'card: patch\nrelabel: [workflow=build]'],
+    ['unlabel:, the key relabel: took the place of', 'card', 'card: patch\nunlabel: [ready]'],
+    ['a workflow node that lacks workflow:', 'workflow', 'after: plan'],
+    ['a node that says no kind', '', 'after: plan'],
+    ['a kind that is no kind of node', 'branch', 'after: plan'],
   ];
-  for (const [name, keys] of refused) {
+  for (const [name, kind, keys] of refused) {
     test(`REFUSED: ${name}`, () =>
       assert.throws(
-        () => parseWorkflow('triage', file(keys)),
+        () => parseWorkflow('triage', kind === '' ? `---\nplace: git\n${keys}\n---\nroute the change\n` : file(keys, kind)),
         (e: unknown) => e instanceof WorkflowError && e.exitCode === 2,
       ));
   }
 });
 
-describe('a step file with the routing keys renders to a file that reads back as the same step', () => {
-  for (const keys of [
-    'after: plan\nroutes: [web, docs]\nroute: { from: plan.surface, table: { web: web, docs: docs } }\nends: [docs]',
-    'routes: [web, docs]\nroute: { script: routes/pick.ts }',
-    'routes: [web, docs]\nroute: judge',
-    'after: triage\nwhen: [web]\nworkflow: build',
-    'after: triage\nwhen: [web]\nworkflow: build\nbrief: card',
-    'after: triage\nwhen: [web]\ncard: patch\nrelabel: [team.example/stage=backlog, ready-]',
-    'after: plan\ncard: create\nforEach: plan.cards',
-  ]) {
-    test(keys.split('\n').join('; '), () => {
-      const read = parseWorkflow('triage', file(keys));
+describe('a node file refuses a key its kind does not take, naming the key and the kinds that take it', () => {
+  const rows: Array<[string, string, string, string]> = [
+    ['an agent on a workflow node', 'workflow', 'workflow: build\nagent: implementer', 'agent'],
+    ['a check on a wait node', 'wait', 'waitsFor: [ci]\ncheck: npm test', 'check'],
+    ['routes on a card node', 'card', 'card: patch\nrelabel: [ready-]\nroutes: { a: b, c: end }', 'routes'],
+    ['a workflow on a step', 'step', 'workflow: build', 'workflow'],
+    ['a run on a step', 'step', 'run: ls', 'run'],
+    ['a forEach on a condition', 'condition', 'forEach: a.b\nroutes: { a: b, c: end }\nroute: judge', 'forEach'],
+  ];
+  for (const [name, kind, keys, key] of rows) {
+    test(`REFUSED: ${name}`, () =>
+      assert.throws(
+        () => parseWorkflow('n', file(keys, kind)),
+        (e: unknown) => e instanceof WorkflowError && e.exitCode === 2 && e.message.includes(`\`${key}:\``),
+      ));
+  }
+});
+
+describe('a node file with the routing keys renders to a file that reads back as the same node', () => {
+  for (const [kind, keys] of [
+    ['condition', 'after: plan\nroutes: { web: build-web, docs: end }\nroute: { from: plan.surface, table: { web: web, docs: docs } }'],
+    ['condition', 'routes: { web: [a, b], docs: end }\nroute: { script: routes/pick.ts }'],
+    ['condition', 'routes: { web: a, docs: end }\nroute: judge'],
+    ['workflow', 'after: triage\nworkflow: build'],
+    ['workflow', 'after: triage\nworkflow: build\nbrief: card'],
+    ['card', 'after: triage\ncard: patch\nrelabel: [team.example/stage=backlog, ready-]'],
+    ['card', 'after: plan\ncard: create\nforEach: plan.cards'],
+  ] as const) {
+    test(`${kind}: ${keys.split('\n').join('; ')}`, () => {
+      const read = parseWorkflow('triage', file(keys, kind));
       assert.deepEqual(parseWorkflow('triage', renderStep(read)), read);
     });
   }

@@ -24,7 +24,7 @@ attachWorkflow({ factory: 'mill', workflow: 'make' });
 const stepIn = (dir: string, workflow: string, step: string) => {
   const file = path.join(dir, 'workflows', workflow, `${step}.md`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `---\nplace: git\n---\nDo ${step}.\n`);
+  fs.writeFileSync(file, `---\nkind: step\nplace: git\n---\nDo ${step}.\n`);
 };
 const WORKFLOW = 'make';
 stepIn(folder, WORKFLOW, 'code');
@@ -99,7 +99,7 @@ describe('a person hires an agent into a step, replaces it, and fires it', () =>
 const naming = (dir: string, step: string, agent: string) => {
   const file = path.join(dir, 'workflows', 'make', `${step}.md`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `---\nagent: ${agent}\n---\nDo it.\n`);
+  fs.writeFileSync(file, `---\nkind: step\nagent: ${agent}\n---\nDo it.\n`);
   return file;
 };
 

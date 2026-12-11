@@ -646,15 +646,14 @@ for (const name of ['set', 'plain'])
     );
     assert.equal(of('intake')?.gate ?? false, false, 'the gate is on the condition, so the intent is approved with its route');
     assert.equal(of('next')?.gate, true);
-    assert.deepEqual(of('next')?.routes, ['build', 'quick', 'end']);
+    assert.deepEqual(of('next')?.routes, { build: ['to-build'], quick: ['to-quick'], end: [] });
     assert.deepEqual(of('next')?.route, {
       kind: 'table',
       from: 'intake.handsOver',
       table: { design: 'build', change: 'quick', nothing: 'end' },
     });
-    assert.deepEqual(of('next')?.ends, ['end']);
-    assert.deepEqual([of('to-build')?.when, of('to-build')?.workflow], [['build'], 'build']);
-    assert.deepEqual([of('to-quick')?.when, of('to-quick')?.workflow], [['quick'], 'quick']);
+    assert.deepEqual([of('to-build')?.after, of('to-build')?.workflow], [['next'], 'build']);
+    assert.deepEqual([of('to-quick')?.after, of('to-quick')?.workflow], [['next'], 'quick']);
   });
 
 /** One pass of a rendered intake whose Iris signed off with `handsOver`, `next` approved or not: what `assess` files and sends. */

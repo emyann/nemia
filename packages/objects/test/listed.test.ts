@@ -28,11 +28,11 @@ test('a parent that is null or absent names nothing beneath it', () => {
 });
 
 test('a path through an array names a key any of its items lacks, and none where every item holds it', () => {
-  const paths = ['spec.steps[].body'];
+  const paths = ['spec.nodes[].body'];
   assert.deepEqual(
     filesLeftOut(paths, {
       spec: {
-        steps: [
+        nodes: [
           { name: 'a', body: '' },
           { name: 'b', body: 'x' },
         ],
@@ -40,8 +40,8 @@ test('a path through an array names a key any of its items lacks, and none where
     }),
     [],
   );
-  assert.deepEqual(filesLeftOut(paths, { spec: { steps: [{ name: 'a', body: '' }, { name: 'b' }] } }), paths);
-  assert.deepEqual(filesLeftOut(paths, { spec: { steps: [] } }), []);
+  assert.deepEqual(filesLeftOut(paths, { spec: { nodes: [{ name: 'a', body: '' }, { name: 'b' }] } }), paths);
+  assert.deepEqual(filesLeftOut(paths, { spec: { nodes: [] } }), []);
 });
 
 test('every kind says what its list leaves out, each path under its spec or its status', () => {
@@ -52,10 +52,10 @@ test('every kind says what its list leaves out, each path under its spec or its 
 
 test('an object a list served holds none of its files; one written by hand holds those it has, and a whole one every one', () => {
   const paths = LISTED_WITHOUT.Workflow;
-  const listed = { spec: { steps: [{ name: 'a', keys: {} }], files: [{ path: 'check.ts' }] }, status: { steps: [] } };
+  const listed = { spec: { nodes: [{ name: 'a', keys: {} }], files: [{ path: 'check.ts' }] }, status: { steps: [] } };
   assert.deepEqual(filesHeld(paths, listed), []);
-  const byHand = { spec: { steps: [{ name: 'a', keys: {}, body: 'Do it.' }] } };
-  assert.deepEqual(filesHeld(paths, byHand), ['spec.steps[].body']);
+  const byHand = { spec: { nodes: [{ name: 'a', keys: {}, body: 'Do it.' }] } };
+  assert.deepEqual(filesHeld(paths, byHand), ['spec.nodes[].body']);
   assert.deepEqual(filesHeld(LISTED_WITHOUT.Agent, whole), LISTED_WITHOUT.Agent);
 });
 
@@ -114,7 +114,7 @@ test('every write whose success is an object of a kind admits it without the pat
   const [workflow] = [...groups.workflows.endpoints.get.success];
   assert.ok(workflow, 'the workflow read answers a Workflow');
   assert.equal(
-    admitsWithout(workflow.ast, ['spec', 'steps[]', 'body']),
+    admitsWithout(workflow.ast, ['spec', 'nodes[]', 'body']),
     false,
     "a whole Workflow, which a read answers, holds its steps' notes",
   );

@@ -69,7 +69,8 @@ for (const name of FACTORIES) write(path.join(root, 'factories', `${name}.json`)
 
 const WORKFLOWS = names('wf-paged', SOME);
 const STEPS = WORKFLOWS.map((wf) => `${wf}/implement`);
-for (const wf of WORKFLOWS) write(path.join(repo, 'workflows', wf, 'implement.md'), '---\nharness: claude\n---\nImplement it.\n');
+for (const wf of WORKFLOWS)
+  write(path.join(repo, 'workflows', wf, 'implement.md'), '---\nkind: step\nharness: claude\n---\nImplement it.\n');
 const AGENTS = names('agent-paged', SOME);
 /** Your agents, planted once your skills are read and taken away: see `SKILLS`. */
 const agentsPlanted = () => {

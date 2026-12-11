@@ -235,12 +235,12 @@ test("a loop's target that declares an `output:` of its own keeps one schema too
   };
   fs.writeFileSync(
     path.join(dir, 'implement.md'),
-    '---\nplace: git\ncheck: npm test\nmodel: opus\neffort: high\noutput: implement.schema.json\n---\nimplement it\n',
+    '---\nkind: step\nplace: git\ncheck: npm test\nmodel: opus\neffort: high\noutput: implement.schema.json\n---\nimplement it\n',
   );
   fs.writeFileSync(path.join(dir, 'implement.schema.json'), JSON.stringify(notes));
   fs.writeFileSync(
     path.join(dir, 'review.md'),
-    '---\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\n---\nreview it\n',
+    '---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\n---\nreview it\n',
   );
   fs.writeFileSync(path.join(dir, 'review.schema.json'), JSON.stringify(looping));
   const { filed } = await walk(dir);
@@ -262,10 +262,13 @@ test("a loop's target with a context window keeps it on every try — a nudge, a
     additionalProperties: false,
   };
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\ncheck: npm test\nmodel: opus\ncontext: 200k\n---\nimplement it\n');
+  fs.writeFileSync(
+    path.join(dir, 'implement.md'),
+    '---\nkind: step\nplace: git\ncheck: npm test\nmodel: opus\ncontext: 200k\n---\nimplement it\n',
+  );
   fs.writeFileSync(
     path.join(dir, 'review.md'),
-    '---\nafter: implement\nplace: git\ncontext: 150000\noutput: review.schema.json\nloop: implement\n---\nreview it\n',
+    '---\nkind: step\nafter: implement\nplace: git\ncontext: 150000\noutput: review.schema.json\nloop: implement\n---\nreview it\n',
   );
   fs.writeFileSync(path.join(dir, 'review.schema.json'), JSON.stringify(looping));
   for (const first of [{ mode: 'continue' as const }, { mode: 'fresh' as const, model: 'sonnet' }]) {
@@ -286,8 +289,8 @@ test("a loop's target with a context window keeps it on every try — a nudge, a
 });
 
 test('REFUSED by the check: a chain that changes its schema — round 1 without `replies`, round 2 with them, as it was filed before — or its model, effort, tools, fence or mode', () => {
-  const target: StepSpec = { name: 'implement', after: [], body: 'implement it' };
-  const steps: StepSpec[] = [target, { name: 'review', after: ['implement'], body: 'review it', loop: 'implement' }];
+  const target: StepSpec = { name: 'implement', kind: 'step' as const, after: [], body: 'implement it' };
+  const steps: StepSpec[] = [target, { name: 'review', kind: 'step' as const, after: ['implement'], body: 'review it', loop: 'implement' }];
   const was = { ...closeoutSchemaOf(target, steps), properties: CLOSEOUT_SCHEMA.properties, required: CLOSEOUT_SCHEMA.required };
   const chain: Filed[] = [
     { id: 'r-implement', closeoutSchema: was, config: { model: 'opus', effort: 'high' } },

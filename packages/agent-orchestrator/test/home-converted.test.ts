@@ -53,7 +53,7 @@ async function oldRun(storeConverted = true) {
   const dir = path.join(ROOT, 'workflows', `old-${planted}`);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'build.md'), '---\nplace: git\n---\nBuild.\n');
+  fs.writeFileSync(path.join(dir, 'build.md'), '---\nkind: step\nplace: git\n---\nBuild.\n');
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, {});
   const run = await stage.runPlaced(startRun({ brief: 'build', repo, workflowDir: dir, isolate: false }));
@@ -66,7 +66,7 @@ async function oldRun(storeConverted = true) {
   const { agentFiles, ...unconverted } = runRecord(ROOT, run.id);
   assert.ok(rewriteRun(ROOT, { ...(storeConverted ? { ...unconverted, agentFiles } : unconverted), homeFiles: hex }));
   const record = runRecord(ROOT, run.id);
-  const step = parseWorkflow('build', '---\nplace: git\n---\nBuild.\n');
+  const step = parseWorkflow('build', '---\nkind: step\nplace: git\n---\nBuild.\n');
   assert.equal(trustRunHome(ROOT, { ...record, factory: 'design' }, [step]), undefined);
   const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)));
   const converting = await freshConversion();

@@ -81,7 +81,7 @@ const folder = (...steps: string[]) => {
   steps.forEach((name, k) =>
     fs.writeFileSync(
       path.join(dir, `${name}.md`),
-      `---\nplace: git\nharness: codex\n${k ? `after: ${steps[k - 1]}\n` : ''}---\n${name} it\n`,
+      `---\nkind: step\nplace: git\nharness: codex\n${k ? `after: ${steps[k - 1]}\n` : ''}---\n${name} it\n`,
     ),
   );
   return dir;

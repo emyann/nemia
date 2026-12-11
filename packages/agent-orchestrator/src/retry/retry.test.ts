@@ -162,7 +162,7 @@ describe('nextTry: the try a step moves behind', () => {
   });
 });
 
-const IMPLEMENT: StepSpec = { name: 'implement', after: [], body: 'do it', check: 'npm test' };
+const IMPLEMENT: StepSpec = { name: 'implement', kind: 'step' as const, after: [], body: 'do it', check: 'npm test' };
 
 /** A run whose implement is on its first try: its session `taskId`, and its check's where one is given. */
 const pauseRun = (taskId: string, check?: string) =>

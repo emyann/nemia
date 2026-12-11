@@ -12,7 +12,7 @@ import {
   type HarnessPassed,
   type PassedOption,
   type StepAgent,
-  type StepKey,
+  type NodeKey,
   type StepSpec,
 } from '../step/step.ts';
 import {
@@ -53,7 +53,7 @@ export type FenceBlock = { harness: string; line: number; keys: string[]; passed
  * nothing writes one (`renderStep`, `renderAgent`); and a run record whose steps hold the former fields is read under the current ones
  * (`asNamed`). A key renamed adds its line here, and `asNamed` carries it.
  */
-export const FORMER_KEYS: Readonly<Record<string, StepKey & RoleKey>> = { disallow: 'disallowedTools', allow: 'allowedTools' };
+export const FORMER_KEYS: Readonly<Record<string, NodeKey & RoleKey>> = { disallow: 'disallowedTools', allow: 'allowedTools' };
 
 /**
  * An agent's own key's former name, and the name it has now: `systemPrompt:` is the former name of `harnessPrompt:`, what becomes of
@@ -668,7 +668,11 @@ export const harnessPromptLine = (file: string, word: string) =>
  * may still hold its harness prompt as `systemPrompt` (`FORMER_OWN_KEYS`), in a former word, and whose place may still be `workspace:
  * 'folder'` (`placeSpelled`).
  */
-export type FrozenStep = Omit<StepSpec, 'agent' | 'card'> & {
+export type FrozenStep = Omit<StepSpec, 'agent' | 'card' | 'kind' | 'routes'> & {
+  kind?: StepSpec['kind'];
+  routes?: readonly string[] | Readonly<Record<string, string[]>>;
+  when?: readonly string[];
+  ends?: readonly string[];
   workspace?: string;
   card?: StepSpec['card'] | 'backlog' | 'given' | 'routed';
   agent?: Omit<StepAgent, 'keys'> & { keys: string[]; systemPrompt?: string };
@@ -745,10 +749,58 @@ export function asNamed(step: FrozenStep) {
   const { keys, given } = step.agent;
   const agent = {
     ...harnessPromptAsNamed(step.agent),
-    keys: [...new Set(keys.map((key) => (key === 'workspace' && step.workspace === 'folder' ? 'place' : (keyNamed(key) as StepKey))))],
+    keys: [...new Set(keys.map((key) => (key === 'workspace' && step.workspace === 'folder' ? 'place' : (keyNamed(key) as NodeKey))))],
     given: renamedFields(given),
   };
   return { ...fields, agent } satisfies StepSpec as StepSpec;
+}
+
+/**
+ * A node frozen before a file said its kind and a condition said where its routes go: a step with no `kind`, a condition whose `routes` are
+ * a list, its followers' `when` and its `ends`.
+ */
+export type FormerNode = Omit<StepSpec, 'kind' | 'routes'> & {
+  kind?: StepSpec['kind'];
+  routes?: readonly string[] | Readonly<Record<string, string[]>>;
+  when?: readonly string[];
+  ends?: readonly string[];
+};
+
+/**
+ * The steps of a run frozen before the nodes said their kind, read as the nodes are now, so no reader past this one sees the old shape.
+ * The kind is worked out from the keys the step holds, in the order the loader once did (a condition, a workflow node, a card node, a
+ * command, a wait node, else a step): the one place that still reads a kind off keys, since a record frozen then holds no other word of it.
+ * A condition's list of routes becomes the map: a route in its `ends` starts no node, and any other starts each follower whose `when`
+ * names it, or that has none and so ran on every route. `when` and `ends` are gone from every step. A step already in the new shape is
+ * returned as it is. Pure.
+ * @param steps The run's frozen steps, each as `asNamed` read it.
+ */
+export function nodesAsNamed(steps: readonly FormerNode[]) {
+  return steps.map((step) => {
+    const { when: _when, ends: _ends, ...rest } = step;
+    const kind: StepSpec['kind'] =
+      step.kind ??
+      (step.routes !== undefined
+        ? 'condition'
+        : step.workflow !== undefined
+          ? 'workflow'
+          : step.card !== undefined
+            ? 'card'
+            : step.run !== undefined
+              ? 'command'
+              : step.waitsFor !== undefined
+                ? 'wait'
+                : 'step');
+    if (!Array.isArray(step.routes)) return { ...rest, kind } as StepSpec;
+    const followers = steps.filter((f) => f.after.includes(step.name));
+    const routes = Object.fromEntries(
+      step.routes.map((route) => [
+        route,
+        step.ends?.includes(route) ? [] : followers.filter((f) => f.when === undefined || f.when.includes(route)).map((f) => f.name),
+      ]),
+    );
+    return { ...rest, kind, routes };
+  });
 }
 
 /**

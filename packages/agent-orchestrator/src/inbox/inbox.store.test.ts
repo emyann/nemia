@@ -202,7 +202,7 @@ const aRepoWith = (...workflows: string[]) => {
   for (const name of workflows) {
     fs.mkdirSync(path.join(repo, 'workflows', name), { recursive: true });
     fs.writeFileSync(path.join(repo, 'workflows', name, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(repo, 'workflows', name, 'implement.md'), `---\nplace: git\n---\nimplement it, on ${name}\n`);
+    fs.writeFileSync(path.join(repo, 'workflows', name, 'implement.md'), `---\nkind: step\nplace: git\n---\nimplement it, on ${name}\n`);
   }
   return repo;
 };

@@ -73,16 +73,18 @@ const folder = (files: Record<string, string>) => {
 
 /** `plan` (gated) → `implement` (checked, one retry) → `review` (looping, its findings tallied) → `ship` (gated, checked). */
 const MEASURED = {
-  'plan.md': '---\nplace: git\ngate: true\n---\nPlan it.\n',
-  'implement.md': '---\nafter: plan\nplace: git\ncheck: npm test\nretries: 1\n---\nBuild it.\n',
-  'review.md': '---\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\ntally: findings\n---\nReview it.\n',
+  'plan.md': '---\nkind: step\nplace: git\ngate: true\n---\nPlan it.\n',
+  'implement.md': '---\nkind: step\nafter: plan\nplace: git\ncheck: npm test\nretries: 1\n---\nBuild it.\n',
+  'review.md':
+    '---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\ntally: findings\n---\nReview it.\n',
   'review.schema.json': JSON.stringify({
     type: 'object',
     properties: { findings: { type: 'array', items: { type: 'string' } }, again: { type: 'boolean' } },
     required: ['findings', 'again'],
     additionalProperties: false,
   }),
-  'ship.md': '---\nafter: review\nplace: git\ngate: true\ncheck: npm test\n---\nSay what the run changed, and sign off with its message.\n',
+  'ship.md':
+    '---\nkind: step\nafter: review\nplace: git\ngate: true\ncheck: npm test\n---\nSay what the run changed, and sign off with its message.\n',
 };
 
 /** A daemon's life: its working set, and the spans its passes leave, kept by a tracer of the test's own. */
@@ -601,11 +603,11 @@ describe('A run measured as its record says: a lone gate approved, a run called 
   const s = story(test);
   const start = (files: Record<string, string>) =>
     stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: folder(files), isolate: false }));
-  const ONE = { 'work.md': '---\nplace: git\n---\nDo it.\n' };
+  const ONE = { 'work.md': '---\nkind: step\nplace: git\n---\nDo it.\n' };
   s.test(
     'a gate approved with nothing after it, on a pass that files nothing and hands over no timeline, is timed once and marked on disk',
     async () => {
-      const { id } = await start({ 'intake.md': '---\nplace: git\ngate: true\n---\nAsk.\n' });
+      const { id } = await start({ 'intake.md': '---\nkind: step\nplace: git\ngate: true\n---\nAsk.\n' });
       const { runTimed: _, ...unmarked } = runRecord(ROOT, id);
       rewriteRun(ROOT, unmarked);
       await tick();

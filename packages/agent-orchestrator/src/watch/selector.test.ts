@@ -49,7 +49,7 @@ const agentless = ({ run, factory, workflow, name }: { run: string; factory: str
     step: name,
     word: 'running',
     involved: { kind: 'Step', name: `${run}/${name}` },
-    labels: stepLabels({ id: run, factory, workflowDir: `/workflows/${workflow}` }, { name, after: [], body: '' }),
+    labels: stepLabels({ id: run, factory, workflowDir: `/workflows/${workflow}` }, { name, kind: 'step' as const, after: [], body: '' }),
   });
 
 /** A run's own line, which carries no step and no agent. */

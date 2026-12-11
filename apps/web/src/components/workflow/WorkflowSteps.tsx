@@ -18,14 +18,23 @@ const COLUMNS = '@3xl/page:grid @3xl/page:grid-cols-[minmax(0,3fr)_minmax(0,2fr)
 const NAME = cn('font-mono font-semibold underline decoration-outline underline-offset-2 hover:decoration-on-surface', focusRing());
 
 /**
- * A tag said as the step's file says it: that it waits for your approval, the routes a condition answers, the routes it runs only on, the
+ * The route words of a condition's `routes:` line, `{ build: to-build, end: end }`: what comes before each colon, in order, or
+ * null where it has none.
+ * @param line The line as the listing serves it.
+ */
+const routeWordsOf = (line: string | null | undefined) => {
+  const words = [...(line ?? '').matchAll(/[{,]\s*([^\s:,{}[\]]+)\s*:/g)].map((match) => match[1] ?? '');
+  return words.length > 0 ? words : null;
+};
+
+/**
+ * A tag said as the step's file says it: that it waits for your approval, the routes a condition answers, the
  * step it goes back to and its rounds, what it waits on, and the list it runs once for each item of.
  * @param tag One tag of `stepTags`.
  */
 const tagWords = (tag: StepTag) => {
   if (tag.kind === 'gate') return 'waits for your approval';
   if (tag.kind === 'routes') return `routes: ${tag.routes.join(' · ')}`;
-  if (tag.kind === 'only') return `only on ${tag.routes.join(' · ')}`;
   if (tag.kind === 'loop') return tag.rounds === null ? `back to ${tag.to}` : `back to ${tag.to}, up to ${tag.rounds} rounds`;
   if (tag.kind === 'waits') return `waits on ${tag.on.join(' · ')}`;
   return `once for each item of ${tag.of}`;
@@ -144,8 +153,7 @@ function StepRow({
   const kind = node?.kind ?? 'step';
   const tags = stepTags({
     gate: step.spec.gate ?? null,
-    routes: step.spec.routes ?? null,
-    when: step.spec.when ?? null,
+    routes: routeWordsOf(step.spec.routes),
     loop: step.spec.loop ?? null,
     rounds: step.spec.rounds ?? null,
     waitsFor: step.spec.waitsFor ?? null,

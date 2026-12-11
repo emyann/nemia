@@ -189,8 +189,8 @@ describe('filesHanded', () => {
 });
 
 const STEPS = [
-  { name: 'implement', after: [] },
-  { name: 'review', after: ['implement'], loop: 'implement' },
+  { name: 'implement', kind: 'step' as const, after: [] },
+  { name: 'review', kind: 'step' as const, after: ['implement'], loop: 'implement' },
 ] as unknown as StepSpec[];
 
 /** A run whose `implement` is on task `t1`, with `settlesCounted` as given (none for `null`). */

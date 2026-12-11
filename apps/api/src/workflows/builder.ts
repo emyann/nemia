@@ -43,18 +43,18 @@ import {
   REMOTE_PREFIX,
   REMOTE_REFUSED_KEYS,
   renderStep,
-  STEP_KEY_MEANINGS,
-  STEP_KEYS,
+  NODE_KEY_MEANINGS,
+  NODE_KEYS,
   stepNameRefusal,
   WorkflowError,
   type Agents,
   type SkillsFound,
   type StepDraft,
-  type StepKey,
+  type NodeKey,
 } from 'agent-orchestrator/workflow';
 import { type Refusal } from '../guard.ts';
 import type { Served } from '../layer.ts';
-import { STEP_KEY_FORM, type WorkflowFile } from 'objects';
+import { NODE_KEY_FORM, type WorkflowFile } from 'objects';
 import { schemaNameRefusal, WORDS, type KeyKind } from './words.ts';
 import { listed, loadedAt, loadedOf, placesOf, specOf, type WorkflowListing, type WorkflowStepSpec } from './workflows.ts';
 
@@ -63,7 +63,7 @@ import { listed, loadedAt, loadedOf, placesOf, specOf, type WorkflowListing, typ
  * and what becomes of Claude Code's own prompt, none of which a step has. A key added to `AGENT_KEYS` that is not a role key joins that
  * list, or the cast fails.
  */
-const ROLE_KEYS: readonly StepKey[] = AGENT_KEYS.filter(
+const ROLE_KEYS: readonly NodeKey[] = AGENT_KEYS.filter(
   (key): key is Exclude<typeof key, (typeof AGENT_OWN_KEYS)[number]> => !(AGENT_OWN_KEYS as readonly string[]).includes(key),
 );
 
@@ -96,7 +96,7 @@ function agentValues(agents: Agents) {
     if (agent instanceof WorkflowError) continue;
     let spec: WorkflowStepSpec;
     try {
-      spec = specOf(parseWorkflow(name, `---\nplace: folder\nagent: ${name}\n---\n`, undefined, agents));
+      spec = specOf(parseWorkflow(name, `---\nkind: step\nplace: folder\nagent: ${name}\n---\n`, undefined, agents));
     } catch (err) {
       if (err instanceof WorkflowError) continue;
       throw err;
@@ -137,10 +137,10 @@ function harnessChoices(home: string) {
  * @param home The store's root folder, read for the harnesses offered.
  */
 export const keyForm = (yours: YourAgents, home: string) => ({
-  keys: STEP_KEYS.map((key) => ({
+  keys: NODE_KEYS.map((key) => ({
     key,
-    meaning: STEP_KEY_MEANINGS[key],
-    kind: STEP_KEY_FORM[key],
+    meaning: NODE_KEY_MEANINGS[key],
+    kind: NODE_KEY_FORM[key],
     choices: key === 'harness' ? harnessChoices(home) : key === 'agent' ? [...yours.names] : (WORDS[key] ?? null),
     byHarness: key === 'effort' || key === 'permissionMode' || key === 'sandbox' ? HARNESS_CHOICES[key] : null,
   })),
@@ -182,7 +182,7 @@ export function stepsNamed(message: string, names: readonly string[]) {
 
 /**
  * A step as a request sends it, its keys in the order they are refused. Each key of `spec` is typed by its form (objects'
- * `STEP_KEY_FORM`, in `draftOf`), and a key no step has is passed on as it came, for the package to refuse in its words.
+ * `NODE_KEY_FORM`, in `draftOf`), and a key no step has is passed on as it came, for the package to refuse in its words.
  */
 const STEP_BODY = Schema.Struct({
   name: Schema.String,
@@ -202,6 +202,7 @@ const TYPES: Readonly<Record<KeyKind, { is: (value: unknown) => boolean; said: s
   const number = { is: (v: unknown) => typeof v === 'number', said: 'a number' };
   return {
     steps: strings,
+    routes: string,
     list: strings,
     skills: strings,
     step: string,
@@ -237,7 +238,7 @@ export function draftOf(step: StepBody, at: string, route: string, shape: string
   const mine = spec.agent != null ? (own ?? null) : null;
   for (const [key, value] of Object.entries(spec)) {
     if (value === null || value === undefined) continue;
-    const kind = (STEP_KEY_FORM as Record<string, KeyKind | undefined>)[key];
+    const kind = (NODE_KEY_FORM as Record<string, KeyKind | undefined>)[key];
     if (kind && !TYPES[kind].is(value)) {
       return {
         status: 400,

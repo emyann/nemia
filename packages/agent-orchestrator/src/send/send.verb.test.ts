@@ -26,7 +26,7 @@ const WHY = { condition: 'door', route: 'quick', reason: 'It settles its change.
 const GIVEN = { body: 'Make the list sort by name.', labels: { ready: 'yes', area: 'board' } };
 
 /** The node `name` after the condition, its frontmatter `keys`. */
-const nodeOf = (name: string, keys: string) => parseWorkflow(name, `---\nplace: git\nafter: door\n${keys}\n---\nfile it\n`);
+const nodeOf = (name: string, keys: string) => parseWorkflow(name, `---\nkind: workflow\nplace: git\nafter: door\n${keys}\n---\nfile it\n`);
 
 describe('the brief of the run a workflow node starts, by its brief:', () => {
   test("title, the default: the producer's title, then why it was started, with no reason", () => {

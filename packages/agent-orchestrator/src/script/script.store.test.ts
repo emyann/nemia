@@ -35,6 +35,7 @@ test('an answer file decodes to a route or to unsure, and to nothing with both, 
 test("a command node's answer is held to its output schema: one it refuses signs nothing, one it takes is the node's output", () => {
   const node = {
     name: 'file-notes',
+    kind: 'step' as const,
     after: [],
     body: '',
     run: 'node notes.ts file',

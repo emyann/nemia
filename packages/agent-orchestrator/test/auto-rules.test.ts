@@ -100,7 +100,7 @@ function refusal(fn: () => unknown) {
 const plantRun = (
   id: string,
   factory?: string,
-  workflow: object[] = [{ name: 'build', after: [], body: 'Build it.', harness: 'codex' }],
+  workflow: object[] = [{ name: 'build', kind: 'step' as const, after: [], body: 'Build it.', harness: 'codex' }],
   steps = {},
   rest: Partial<Run> = {},
 ) =>
@@ -203,7 +203,7 @@ describe('Auto rules decide an approval: proposed, confirmed beside the default,
   });
   s.test('an approval the default allows is given unasked; on a refused check, an unread run, or a cap raised, asked', async () => {
     factory('auto');
-    const GATED = [{ name: 'build', after: [], body: 'Build it.', harness: 'codex', gate: true, check: 'npm test' }];
+    const GATED = [{ name: 'build', kind: 'step' as const, after: [], body: 'Build it.', harness: 'codex', gate: true, check: 'npm test' }];
     for (const [id, at] of [
       ['g-auto', 'auto'],
       ['g-refused', 'auto'],
@@ -216,7 +216,7 @@ describe('Auto rules decide an approval: proposed, confirmed beside the default,
     assert.equal(await decidedAtAuto('nemia approve g-auto build'), undefined);
     assert.equal(await decidedAtAuto('nemia approve g-refused build'), 'ask', 'its check refused');
     assert.equal(await decidedAtAuto('nemia approve g-gone build'), 'ask', 'a run that does not read');
-    const IMPLEMENT = { name: 'implement', after: [], body: 'Build it.', harness: 'codex', check: 'npm test' };
+    const IMPLEMENT = { name: 'implement', kind: 'step' as const, after: [], body: 'Build it.', harness: 'codex', check: 'npm test' };
     await plantRun('g-tries', 'auto', [{ ...IMPLEMENT, gate: true }], {
       implement: { taskId: 'g-tries-implement', check: { taskId: 'g-tries-check' } },
     });
@@ -241,6 +241,7 @@ describe('Auto rules decide an approval: proposed, confirmed beside the default,
     const PROPOSING = [
       {
         name: 'build',
+        kind: 'step' as const,
         after: [],
         body: 'Build it.',
         harness: 'codex',
@@ -248,7 +249,7 @@ describe('Auto rules decide an approval: proposed, confirmed beside the default,
         check: 'npm test',
         output: { file: 'b.json', schema },
       },
-      { name: 'land', after: ['build'], body: 'Land it.', harness: 'codex', budget: 40 },
+      { name: 'land', kind: 'step' as const, after: ['build'], body: 'Land it.', harness: 'codex', budget: 40 },
     ];
     for (const [id, usd] of [
       ['g-above', 60],
@@ -266,6 +267,7 @@ describe('Auto rules decide an approval: proposed, confirmed beside the default,
     const PROPOSING = [
       {
         name: 'build',
+        kind: 'step' as const,
         after: [],
         body: 'Build it.',
         harness: 'codex',
@@ -273,7 +275,7 @@ describe('Auto rules decide an approval: proposed, confirmed beside the default,
         check: 'npm test',
         output: { file: 'b.json', schema },
       },
-      { name: 'land', after: ['build'], body: 'Land it.', harness: 'codex', budget: 40 },
+      { name: 'land', kind: 'step' as const, after: ['build'], body: 'Land it.', harness: 'codex', budget: 40 },
     ];
     for (const [id, costLine] of [
       ['g-past', 25],

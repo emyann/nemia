@@ -88,8 +88,8 @@ const checked = async (t: Waiter, id: string) => {
 const handed = async (id: string, engine = e) => {
   const run = { id: 'r-1', steps: { implement: { taskId: 'r-1-implement', check: { taskId: id } } } } as unknown as Run;
   const steps = [
-    { name: 'implement', after: [], check: COMMAND },
-    { name: 'review', after: ['implement'] },
+    { name: 'implement', kind: 'step' as const, after: [], check: COMMAND },
+    { name: 'review', kind: 'step' as const, after: ['implement'] },
   ] as unknown as StepSpec[];
   const [said] = await runWith(engine, checksHandedRead(run, steps, steps[1]));
   return said;

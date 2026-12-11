@@ -24,7 +24,7 @@ const stored = () => {
   fs.writeFileSync(path.join(home, 'workflows', 'agents', 'coder.md'), '---\nrole: coder\ndescription: Writes code.\n---\nWrite it.\n');
   const dir = path.join(home, 'workflows', 'dev');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'build.md'), '---\nplace: git\nagent: coder\n---\nBuild it.\n');
+  fs.writeFileSync(path.join(dir, 'build.md'), '---\nkind: step\nplace: git\nagent: coder\n---\nBuild it.\n');
   const run = <A, E>(effect: Effect.Effect<A, E, StoreRoot>) => Effect.runPromise(effect.pipe(Effect.provide(StoreRoot.layer(home))));
   const folder = { workflowDir: dir };
   const steps = Effect.flatMap(WorkflowDoor, (door) => door.workflows.read(WorkflowDir.read(dir), { home }));

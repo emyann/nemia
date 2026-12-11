@@ -29,7 +29,7 @@ import { skillSpecOf } from './skill-spec.ts';
 import { textIn } from '../folder/folder.ts';
 import { stepFilesOf } from '../folder/write.store.ts';
 import { WorkflowError } from '../step/step.ts';
-import type { WorkflowStep } from 'objects';
+import type { WorkflowNode } from 'objects';
 import { FactoryDoor, factoryOrNone, templatedOf } from '../factory/door/factories.store.ts';
 import { FactoryName, isDefaultFactory } from '../factory/factory.model.ts';
 import { factoryObject } from '../factory/object/factory.verb.ts';
@@ -136,14 +136,14 @@ export function workflowSpecAt(dir: string) {
  * @param name The Workflow's name.
  * @param steps The steps proposed, as the Workflow object says them.
  */
-export const workflowStepsWritten = (place: ProposalPlace, factory: string, name: string, steps: readonly WorkflowStep[]) =>
+export const workflowStepsWritten = (place: ProposalPlace, factory: string, name: string, steps: readonly WorkflowNode[]) =>
   Effect.gen(function* () {
     const holder = yield* treeDir(place.home, factory, 'workflows');
     const dir = yield* tried(() => workflowDirAt(path.join(holder, name)));
     const { places, fills } = yield* factoryWriteOf(place.home, factory, name);
     const agents = yield* (yield* AgentDoor).agents.found({ dir, places });
     const files = renderedOrNone(() => stepFilesOf(steps.map(stepDraftOf), agents, fills));
-    return files === undefined ? undefined : workflowSpecOf(files.map(([step, text]) => ({ name: `${step}.md`, text }))).steps;
+    return files === undefined ? undefined : workflowSpecOf(files.map(([step, text]) => ({ name: `${step}.md`, text }))).nodes;
   });
 
 /** What `render` answers, or undefined where it refuses a step (`WorkflowError`); anything else it throws, thrown. */

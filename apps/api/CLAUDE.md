@@ -53,7 +53,7 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   serve by path), and leaves out only what the run itself put there (`GIVEN`).
 - **The list's `toDecide` is not the package's decision**: `decision` answers `awaiting` where `toDecide` says nothing.
 - **A remote step's wait is answered with `wf say`** (`answerIn` in the package's `needsOf`), never in Claude Code.
-- **A new key in `STEP_KEYS` or `AGENT_KEYS` has sites here**: see `packages/agent-orchestrator/CLAUDE.md`.
+- **A new key in `NODE_KEYS` or `AGENT_KEYS` has sites here**: see `packages/agent-orchestrator/CLAUDE.md`.
 - **`objects`' `Api` is the one route table** (`docs/architecture.md`): every route the api serves is an endpoint there, served by the
   mount (`src/objects/serve.ts`, `.all(MOUNT, mount(runtime))` in `app.ts`), and Hono is the host alone — its middleware, the three
   OpenAPI routes, the MCP port and the 404. A route is added to the `Api` and handled in its group's folder (`runs/`, `steps/`, `decide/`, `server/`,

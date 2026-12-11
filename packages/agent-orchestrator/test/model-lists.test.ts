@@ -19,7 +19,7 @@ const OPUS: ListedModel = { id: 'claude-opus-5-5', aliases: ['opus'], name: 'Opu
 const HAIKU: ListedModel = { id: 'claude-haiku-4-5', aliases: ['haiku'], name: 'Haiku 4.5', keepsAuto: false, efforts: undefined };
 const LISTS = { claude: [OPUS, HAIKU] };
 
-const step = (lines: string) => [['implement', `---\nplace: git\n${lines}---\nBuild it.\n`]] as Array<[string, string]>;
+const step = (lines: string) => [['implement', `---\nkind: step\nplace: git\n${lines}---\nBuild it.\n`]] as Array<[string, string]>;
 
 /** What loading `lines` as a step refuses with, or undefined where it loads. */
 const loadRefusal = (lines: string, lists?: typeof LISTS) => {

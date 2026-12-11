@@ -74,11 +74,11 @@ const CHECK_SETTING =
 /** The files of workflow `dev`, a factory's folder: its page, and each step's keys in the frontmatter of its file. */
 const DEV: Readonly<Record<string, string>> = {
   'workflows/dev/WORKFLOW.md': `---\ndescription: "An accepted intent to main: design → implement ⇄ review → land."\n${CHECK_SETTING}---\nDesign, implement, review, land.\n`,
-  'workflows/dev/design.md': '---\ngate: true\nbudget: 4\n---\nDesign it.\n',
+  'workflows/dev/design.md': '---\nkind: step\ngate: true\nbudget: 4\n---\nDesign it.\n',
   'workflows/dev/implement.md':
-    "---\nafter: design\ninput: design\nplace: git\nbudget: 40\ncheck: ${{ settings.check }}\noutput: implement.schema.json\nskills: change-the-board\nclaude:\n  fence:\n    disallowedTools: ['Bash(npm publish:*)']\n---\nBuild it.\n",
-  'workflows/dev/review.md': '---\nafter: implement\nloop: implement\nrounds: 3\nbudget: 16\nmodel: sonnet\n---\nReview it.\n',
-  'workflows/dev/land.md': '---\nafter: review\ngate: true\ncheck: ${{ settings.check }}\n---\n',
+    "---\nkind: step\nafter: design\ninput: design\nplace: git\nbudget: 40\ncheck: ${{ settings.check }}\noutput: implement.schema.json\nskills: change-the-board\nclaude:\n  fence:\n    disallowedTools: ['Bash(npm publish:*)']\n---\nBuild it.\n",
+  'workflows/dev/review.md': '---\nkind: step\nafter: implement\nloop: implement\nrounds: 3\nbudget: 16\nmodel: sonnet\n---\nReview it.\n',
+  'workflows/dev/land.md': '---\nkind: step\nafter: review\ngate: true\ncheck: ${{ settings.check }}\n---\n',
 };
 
 /** The page of `dev` declaring `check` and the settings `flow` (one flow-style `name: {…}` entry) gives. */
@@ -88,7 +88,9 @@ const pageDeclaring = (flow: string) =>
 /** The text of the step `step` of `dev` with its frontmatter lines `edit` gives, as a texts entry. */
 const stepText = (step: string, edit: (lines: string[]) => string[]) => {
   const [, block = '', ...rest] = (DEV[`workflows/dev/${step}.md`] ?? '').split('---\n');
-  return { [`workflows/dev/${step}.md`]: `---\n${edit(block.split('\n').filter(Boolean)).join('\n')}\n---\n${rest.join('---\n')}` };
+  return {
+    [`workflows/dev/${step}.md`]: `---\n${edit(block.split('\n').filter(Boolean)).join('\n')}\n---\n${rest.join('---\n')}`,
+  };
 };
 
 /** The files of `software-team/` that are no document. */
@@ -274,11 +276,11 @@ describe('the check of a template folder: the whole folder passes, and each rule
       'no `role`',
     );
   });
-  test("a condition's routes, its route of each eval and its ends, a node's when and a workflow node are keys a step file may hold", () => {
+  test("a condition's routes and its route of each eval, and a workflow node are keys a step file may hold", () => {
     for (const route of ['judge', '{ script: routes/pick.ts }', '{ from: design.surface, table: { web: web, docs: docs } }']) {
       const routed = {
-        'workflows/dev/triage.md': `---\nafter: design\nroutes: web, docs\nroute: ${route}\nends: docs\n---\n`,
-        'workflows/dev/to-build.md': '---\nafter: triage\nwhen: web\nworkflow: build\n---\n',
+        'workflows/dev/triage.md': `---\nkind: condition\nafter: design\nroutes: { web: to-build, docs: end }\nroute: ${route}\n---\n`,
+        'workflows/dev/to-build.md': '---\nkind: workflow\nafter: triage\nworkflow: build\n---\n',
       };
       assert.deepEqual(
         refusalsOf(undefined, (others) => [...others, ...Object.keys(routed)], undefined, routed),
@@ -553,7 +555,7 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assert.equal(inStep.find((r) => r.file === implement)?.line, written.split('\n').findIndex((l) => l.startsWith('check:')) + 1);
     const texts = {
       'RULES.md': 'A card says what it is.\nIts areas: ${{settings.nope}}.\n',
-      'workflows/dev/review.md': '---\nafter: implement\n---\nWait on ${{ settings.nope }}.',
+      'workflows/dev/review.md': '---\nkind: step\nafter: implement\n---\nWait on ${{ settings.nope }}.',
       'workflows/dev/WORKFLOW.md': '---\ndescription: Builds.\n---\nPage ${{ settings.nope }}.\n',
       'agents/reviewer/instructions.md': 'Read ${{ settings.nope }}.',
       'NEMIA.md': 'Operate ${{ settings.nope }}.',
@@ -592,7 +594,7 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assertRefused(refusalsOf(undefined, undefined, undefined, { ...cased, ...declare('string') }), implement, [], 'flag');
     assert.deepEqual(refusalsOf(undefined, undefined, undefined, { ...cased, ...declare('boolean') }), []);
     assertRefused(refusalsOf(undefined, undefined, undefined, cased), implement, [], 'flag');
-    const texts = { 'workflows/dev/review.md': "---\nafter: implement\n---\n${{ case(settings.flag, 'a', 'b') }}" };
+    const texts = { 'workflows/dev/review.md': "---\nkind: step\nafter: implement\n---\n${{ case(settings.flag, 'a', 'b') }}" };
     assertRefused(refusalsOf(undefined, undefined, ['git'], { ...texts, ...declare('string') }), 'workflows/dev/review.md', [], 'flag');
   });
   test("an effort, a fence key or word, a context and an option the harness lacks are refused, through the runtime's knobs", () => {

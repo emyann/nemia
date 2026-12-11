@@ -27,7 +27,7 @@ function folderOf(name: string, settings: string, step: string) {
 const GREETING =
   'settings:\n  greeting:\n    type: string\n    description: the word it greets with\n    default: hi\n  loud:\n    type: boolean\n    description: whether it shouts\n    default: false\n';
 const STEP =
-  "---\nplace: folder\nchecks: [ { name: say, run: 'echo ${{ settings.greeting }}' } ]\n---\nSay ${{ settings.greeting }}.\n${{ if settings.loud }}\nLOUDLY\n${{ else }}\nquietly\n${{ end }}\n";
+  "---\nkind: step\nplace: folder\nchecks: [ { name: say, run: 'echo ${{ settings.greeting }}' } ]\n---\nSay ${{ settings.greeting }}.\n${{ if settings.loud }}\nLOUDLY\n${{ else }}\nquietly\n${{ end }}\n";
 
 /** What a plain factory (no template) gives `workflow`'s steps, holding `settings`. */
 const fillsOf = (workflow: string, settings: Record<string, string | number | boolean> | undefined) =>
@@ -74,7 +74,7 @@ describe('a workflow declares its settings and the factory holds their values', 
     const dir = folderOf(
       'blank',
       GREETING,
-      STEP.replace('---\nplace: folder', "---\nmcp: \"${{ case(settings.loud, 'github', '') }}\"\nplace: folder"),
+      STEP.replace('---\nkind: step\nplace: folder', "---\nkind: step\nmcp: \"${{ case(settings.loud, 'github', '') }}\"\nplace: folder"),
     );
     assert.equal(loadWorkflowsWith(dir, FOUND, fillsOf('blank', { loud: false }))[0]?.mcp, undefined);
     assert.throws(() => loadWorkflowsWith(dir, FOUND, fillsOf('blank', { loud: true })), WorkflowError);

@@ -49,8 +49,8 @@ const WORKFLOW = path.join(ROOT, 'workflow');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
 fs.mkdirSync(WORKFLOW, { recursive: true });
 fs.writeFileSync(path.join(WORKFLOW, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-fs.writeFileSync(path.join(WORKFLOW, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
-fs.writeFileSync(path.join(WORKFLOW, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
+fs.writeFileSync(path.join(WORKFLOW, 'implement.md'), '---\nkind: step\nplace: git\n---\nimplement it\n');
+fs.writeFileSync(path.join(WORKFLOW, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nreview it\n');
 
 const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_VERIFY_REST: '1', WF_MAX_CONCURRENT: undefined, WF_MAX_RUNS: undefined };
 const runWith = runOver(runEngine, gitPlaceLayer, ENV);
@@ -213,8 +213,11 @@ const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null 
 const folder = (implementKeys = '') => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), `---\nplace: git\n${implementKeys ? `${implementKeys}\n` : ''}---\nimplement it\n`);
-  fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
+  fs.writeFileSync(
+    path.join(dir, 'implement.md'),
+    `---\nkind: step\nplace: git\n${implementKeys ? `${implementKeys}\n` : ''}---\nimplement it\n`,
+  );
+  fs.writeFileSync(path.join(dir, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nreview it\n');
   return dir;
 };
 
@@ -352,8 +355,8 @@ const USAGE = { responses: 29, toolCalls: 93, inputTokens: 6_350_000, outputToke
 const checked = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\ncheck: npm test\n---\nimplement it\n');
-  fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
+  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\ncheck: npm test\n---\nimplement it\n');
+  fs.writeFileSync(path.join(dir, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nreview it\n');
   return dir;
 };
 
@@ -364,9 +367,9 @@ describe("what a step is told and what it shows, in the git place's words: a fan
     async () => {
       const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
       fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-      fs.writeFileSync(path.join(dir, 'left.md'), '---\nplace: git\n---\nthe left half\n');
-      fs.writeFileSync(path.join(dir, 'right.md'), '---\nplace: git\n---\nthe right half\n');
-      fs.writeFileSync(path.join(dir, 'join.md'), '---\nafter: left, right\nplace: git\n---\njoin them\n');
+      fs.writeFileSync(path.join(dir, 'left.md'), '---\nkind: step\nplace: git\n---\nthe left half\n');
+      fs.writeFileSync(path.join(dir, 'right.md'), '---\nkind: step\nplace: git\n---\nthe right half\n');
+      fs.writeFileSync(path.join(dir, 'join.md'), '---\nkind: step\nafter: left, right\nplace: git\n---\njoin them\n');
       const joined = async (left: [string, string], right: [string, string]) => {
         const run = await radiused(runPlaced(startRun({ brief: 'two halves', repo: aRepo(), workflowDir: dir })));
         const b = board();
@@ -578,7 +581,7 @@ describe('the whole decisions of a run in the checkout, on master, by how its st
   s.test('the whole decision of a run whose every step passed its check', async () => {
     const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\ncheck: true\n---\nimplement it\n');
+    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\ncheck: true\n---\nimplement it\n');
     const run = await started(dir);
     const b = board();
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
@@ -767,7 +770,7 @@ describe("a run waiting on you, on git: its whole decisions, what its branches t
     };
     const oneStep = fs.mkdtempSync(path.join(ROOT, 'wf-'));
     fs.writeFileSync(path.join(oneStep, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(oneStep, 'work.md'), '---\nplace: git\n---\nwork it\n');
+    fs.writeFileSync(path.join(oneStep, 'work.md'), '---\nkind: step\nplace: git\n---\nwork it\n');
     const first = (await runPlaced(startRun({ brief: 'first', repo: a.repo, workflowDir: oneStep, isolate: true }))).id;
     await runWith(e, advanceRun(runRecord(ROOT, first)));
     settle(`${first}-work`, 'succeeded', SIGNED);
@@ -886,8 +889,8 @@ describe('the whole decisions of a run through its tries and on two branches', (
     async () => {
       const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
       fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-      fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
-      fs.writeFileSync(path.join(dir, 'docs.md'), '---\nplace: git\n---\nwrite it down\n');
+      fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\n---\nimplement it\n');
+      fs.writeFileSync(path.join(dir, 'docs.md'), '---\nkind: step\nplace: git\n---\nwrite it down\n');
       const run = await radiused(runPlaced(startRun({ brief: 'add sub', repo: aPackage(), workflowDir: dir })));
       const { e, settle } = timed();
       await runWith(e, advanceRun(runRecord(ROOT, run.id)));

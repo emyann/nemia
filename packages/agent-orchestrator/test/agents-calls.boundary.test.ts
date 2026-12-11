@@ -47,7 +47,7 @@ git(REPO, 'commit', '-q', '--allow-empty', '-m', 'base');
 const folder = (keys = '') => {
   const dir = scratch('wf-agents-calls-folder-');
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'work.md'), `---\nplace: git\nharness: claude\n${keys}---\nwork it\n`);
+  fs.writeFileSync(path.join(dir, 'work.md'), `---\nkind: step\nplace: git\nharness: claude\n${keys}---\nwork it\n`);
   return dir;
 };
 

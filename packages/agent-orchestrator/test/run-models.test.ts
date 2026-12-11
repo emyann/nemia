@@ -58,7 +58,7 @@ const planned = (keys: { plan?: string; implement?: string; review?: string } = 
   const write = (name: string, after: string | null, lines = 'model: opus') => {
     const front = [...(after ? [`after: ${after}`] : []), 'place: git', lines];
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${front.join('\n')}\n---\n${name} it\n`);
+    fs.writeFileSync(path.join(dir, `${name}.md`), `---\nkind: step\n${front.join('\n')}\n---\n${name} it\n`);
   };
   write('plan', null, keys.plan);
   write('implement', 'plan', keys.implement);

@@ -1,4 +1,5 @@
 ---
+kind: step
 place: git
 mcp: "${{ case(settings.github, 'github', '') }}"
 context: 400k

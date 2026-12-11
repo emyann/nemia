@@ -27,7 +27,7 @@ export function graphOf(steps: readonly GraphStep[]) {
 
 const withShown = (steps: readonly GraphStep[], names: readonly string[]) => [
   ...steps,
-  ...names.filter((name) => !steps.some((s) => s.name === name)).map((name) => ({ name, after: [] })),
+  ...names.filter((name) => !steps.some((s) => s.name === name)).map((name) => ({ name, kind: 'step' as const, after: [] })),
 ];
 
 /**
@@ -55,12 +55,18 @@ export function runInputGraph(steps: readonly GraphStep[], names: readonly strin
  * `graph.test.ts` holds it equal to the folder, so the drawing below cannot drift from the folder.
  */
 export const TRIAGE: readonly GraphStep[] = [
-  { name: 'plan', after: [] },
-  { name: 'triage', after: ['plan'], input: ['plan'], routes: ['web', 'backend', 'docs'], ends: ['docs'] },
-  { name: 'build-backend', after: ['triage'], when: ['backend'] },
-  { name: 'build-web', after: ['triage'], when: ['web'] },
-  { name: 'handoff', after: ['triage'], when: ['web'], workflow: 'dev' },
-  { name: 'notes', after: ['build-web', 'build-backend'] },
+  { name: 'plan', kind: 'step', after: [] },
+  {
+    name: 'triage',
+    kind: 'condition',
+    after: ['plan'],
+    input: ['plan'],
+    routes: { web: ['build-web', 'handoff'], backend: ['build-backend'], docs: [] },
+  },
+  { name: 'build-backend', kind: 'step', after: ['triage'] },
+  { name: 'build-web', kind: 'step', after: ['triage'] },
+  { name: 'handoff', kind: 'workflow', after: ['triage'], workflow: 'dev' },
+  { name: 'notes', kind: 'step', after: ['build-web', 'build-backend'] },
 ];
 
 const stateId = (name: string) => name.replace(/[^\w]/g, '_');
@@ -79,7 +85,10 @@ const edgeLine = (e: GraphEdge) => {
   return e.kind === 'route' ? `${head}: ${e.route}` : e.kind === 'loop' ? `${head}: again (rounds ${e.rounds})` : head;
 };
 
-/** How a node ends the run: a condition on each route in `ends:`, a workflow or card node once its card is filed, a leaf once it ran. */
+/**
+ * How a node ends the run: a condition on each route that starts no node, a workflow or card node once its card is filed, a leaf
+ * once it ran.
+ */
 const endLines = (node: GraphNode, edges: readonly GraphEdge[]) => {
   const id = stateId(node.name);
   const ends = (node.ends ?? []).map((route) => `  ${id} --> [*]: ${route} (ends)`);

@@ -162,8 +162,11 @@ test('REFUSED: a step whose check names a script the folder its variable names d
   const root = path.join(scratch('nemia-check-scripts-'), 'sdlc');
   fs.cpSync(SDLC, root, { recursive: true });
   const dir = path.join(root, 'workflows', 'janitor');
-  fs.writeFileSync(path.join(dir, 'planted.md'), `---\ncheck: node "\${WF_CARRIED_FILES:?run it in a run}/missing.ts" receipt\n---\n`);
-  fs.writeFileSync(path.join(dir, 'own.md'), '---\ncheck: node "$WF_WORKFLOW_FILES/landing.ts" receipt\n---\n');
+  fs.writeFileSync(
+    path.join(dir, 'planted.md'),
+    `---\nkind: step\ncheck: node "\${WF_CARRIED_FILES:?run it in a run}/missing.ts" receipt\n---\n`,
+  );
+  fs.writeFileSync(path.join(dir, 'own.md'), '---\nkind: step\ncheck: node "$WF_WORKFLOW_FILES/landing.ts" receipt\n---\n');
   assert.deepEqual(strays(root), ['janitor/own: workflows/janitor/landing.ts', 'janitor/planted: carried/missing.ts']);
 });
 

@@ -11,7 +11,8 @@ import type { ListingInput } from '../src/list/list.ts';
 import type { Closeout } from '../src/closeout/closeout.ts';
 
 /** A step of a workflow, waiting on `after`. */
-export const step = (name: string, after: string[] = []) => ({ name, after, body: `do ${name}` }) satisfies StepSpec;
+export const step = (name: string, after: string[] = []) =>
+  ({ name, kind: 'step', after, body: `do ${name}` }) satisfies StepSpec as StepSpec;
 
 /** `implement → review`, the workflow most rows read. */
 export const STEPS = [step('implement'), step('review', ['implement'])];

@@ -27,17 +27,17 @@ export type WorkflowDir = Id<'WorkflowDir'>;
 
 /**
  * One step of a workflow, its file `<name>.md` in the folder: its name, the steps it waits on, and the keys that shape the graph — the
- * step it loops back to, whether a person approves it, the command that checks it. Its other keys are its file's (`STEP_KEYS`).
+ * step it loops back to, whether a person approves it, the command that checks it. Its other keys are its file's (`NODE_KEYS`).
  */
-const WorkflowStep = Schema.Struct({
+const WorkflowNode = Schema.Struct({
   name: StepName.OnRead,
   after: Schema.Array(StepName.OnRead),
   loop: Schema.optional(Schema.NullOr(StepName.OnRead)),
   gate: Schema.optional(Schema.NullOr(Schema.Boolean)),
   check: Schema.optional(Schema.NullOr(Schema.String)),
-}).annotate({ identifier: 'WorkflowStep' });
+}).annotate({ identifier: 'WorkflowNode' });
 /** @public */
-export type WorkflowStep = typeof WorkflowStep.Type;
+export type WorkflowNode = typeof WorkflowNode.Type;
 
 /** The folder's own name: its path's last segment. */
 const folderName = (dir: string) => dir.slice(dir.lastIndexOf('/') + 1);
@@ -50,7 +50,7 @@ const folderName = (dir: string) => dir.slice(dir.lastIndexOf('/') + 1);
 export const Workflow = Schema.Struct({
   dir: WorkflowDir.OnRead,
   name: WorkflowName.OnRead,
-  steps: Schema.Array(WorkflowStep),
+  steps: Schema.Array(WorkflowNode),
 })
   .check(
     Schema.makeFilter((w) => w.steps.length > 0 || noStepsRefusal(w.dir)),
@@ -69,6 +69,6 @@ export type Workflow = typeof Workflow.Type;
 
 /** A definition's part of the orchestrator's diagram (`model/diagram.model.ts`): its entities, and the ids it owns. */
 export const folderModel = {
-  entities: [Workflow, WorkflowStep],
-  ids: { WorkflowDir: 'Workflow', WorkflowName: 'Workflow', StepName: 'WorkflowStep' },
+  entities: [Workflow, WorkflowNode],
+  ids: { WorkflowDir: 'Workflow', WorkflowName: 'Workflow', StepName: 'WorkflowNode' },
 } satisfies ErModel;

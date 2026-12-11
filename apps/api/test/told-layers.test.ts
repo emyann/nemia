@@ -45,7 +45,10 @@ fs.mkdirSync(path.dirname(CUSTOM), { recursive: true });
 fs.writeFileSync(CUSTOM, 'Be terse.\n');
 fs.mkdirSync(TEAM, { recursive: true });
 fs.writeFileSync(path.join(TEAM, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-fs.writeFileSync(STEP, '---\nworkspace: folder\nagent: layered\nskills: alpha, gamma\ndisallowedTools: WebFetch\n---\nWrite the note.\n');
+fs.writeFileSync(
+  STEP,
+  '---\nkind: step\nworkspace: folder\nagent: layered\nskills: alpha, gamma\ndisallowedTools: WebFetch\n---\nWrite the note.\n',
+);
 
 /** What the step `write` of the run `id` was told (`…/steps/write?include=told`): `toldOf` throws unless it answers 200. */
 const toldWrite = (id: string) => toldOf(app(), id, 'write');
@@ -58,7 +61,7 @@ describe('what a step was told reads, layer by layer, as the run froze it: no la
       const run = await runWith(engine(), startRun({ brief: 'Write a note.', repo: '', workflowDir: TEAM }));
       fs.writeFileSync(AGENT, '---\ndescription: Use this to write.\n---\nYou are someone else now.\n');
       fs.writeFileSync(CUSTOM, 'Be verbose.\n');
-      fs.writeFileSync(STEP, '---\nworkspace: folder\nagent: layered\n---\nWrite an essay.\n');
+      fs.writeFileSync(STEP, '---\nkind: step\nworkspace: folder\nagent: layered\n---\nWrite an essay.\n');
       const write = await toldWrite(run.id);
       assert.deepEqual(write.layers && { ...write.layers, task: undefined }, {
         agent: 'layered',
@@ -83,7 +86,7 @@ describe('what a step was told reads, layer by layer, as the run froze it: no la
   s.test(
     'a run started in a factory with rules answers them as a layer of their own, as it froze them: an edit or a removal since reaches none',
     async () => {
-      fs.writeFileSync(STEP, '---\nworkspace: folder\nagent: layered\n---\nWrite the note.\n');
+      fs.writeFileSync(STEP, '---\nkind: step\nworkspace: folder\nagent: layered\n---\nWrite the note.\n');
       addFactory({ name: 'ruled', volumes: [scratch('nemia-api-layers-ruled-')].map((r) => `${r}:rw`) });
       attachWorkflow({ factory: 'ruled', workflow: 'layers' });
       const rules = (words: string | null) =>

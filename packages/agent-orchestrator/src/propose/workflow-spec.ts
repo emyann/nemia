@@ -9,7 +9,7 @@
 import { isReadme, isWorkflowPage, splitFrontmatter } from '../step/step.ts';
 import { isMarkdown, workflowPageParts } from '../folder/folder.ts';
 import { frontmatterValues, MAP_KEYS, readFrontmatter } from '../frontmatter/frontmatter.ts';
-import { STEP_KEY_FORM, type Need, type WorkflowStep } from 'objects';
+import { NODE_KEY_FORM, type Need, type WorkflowNode } from 'objects';
 import type { StepDraft } from '../workflow/index.ts';
 import { tokensOf } from '../keys/index.ts';
 import { isHarnessBlock, keptAsJson } from '../former/former.ts';
@@ -23,7 +23,7 @@ export type WorkflowSpecRead = {
   description?: string;
   needs?: Need[];
   body?: string;
-  steps: { name: string; keys: Record<string, unknown>; body: string }[];
+  nodes: { name: string; keys: Record<string, unknown>; body: string }[];
   files?: { path: string; text: string }[];
 };
 
@@ -70,14 +70,14 @@ const mapTexts = (name: string, block: string | null) =>
       );
 
 /**
- * A step's keys as its frontmatter reads them put in the form a Workflow's spec carries them (objects' `STEP_KEY_FORM`): a
+ * A step's keys as its frontmatter reads them put in the form a Workflow's spec carries them (objects' `NODE_KEY_FORM`): a
  * list of steps, of names or of skills, which a file writes `a, b`, as its names; a context window written `200k` as its tokens. Any
  * other value as it reads, the proposal's check judging it; a map on a key the loader reads as text is `mapTexts`'.
  */
 const servedKeys = (keys: Readonly<Record<string, unknown>>) =>
   Object.fromEntries(
     Object.entries(keys).map(([key, value]) => {
-      const form = (STEP_KEY_FORM as Readonly<Record<string, string>>)[key];
+      const form = (NODE_KEY_FORM as Readonly<Record<string, string>>)[key];
       if (typeof value !== 'string') return [key, value];
       if (form === 'steps' || form === 'list' || form === 'skills')
         return [
@@ -123,7 +123,7 @@ export function workflowSpecOf(files: readonly FolderText[]) {
     ...(parts?.description != null && { description: parts.description }),
     ...(Array.isArray(parts?.needs) && parts.needs.length > 0 && { needs: parts.needs as Need[] }),
     ...(parts?.body != null && { body: parts.body }),
-    steps,
+    nodes: steps,
     ...(others.length > 0 && { files: others }),
   };
 }
@@ -132,7 +132,7 @@ export function workflowSpecOf(files: readonly FolderText[]) {
  * A step as the object says it, as the Workflow door takes it: its keys, `output` as the file it names, and its body.
  * @param step The step as the Workflow object says it.
  */
-export const stepDraftOf = (step: WorkflowStep) => {
+export const stepDraftOf = (step: WorkflowNode) => {
   const draft: Record<string, unknown> = { after: [] };
   for (const [key, value] of Object.entries(step.keys)) {
     if (value === null || value === undefined) continue;

@@ -34,6 +34,7 @@ function review(
   };
   return {
     name: 'review',
+    kind: 'step' as const,
     after: [],
     body: instructions === null ? note : `${instructions}\n\n${note}`,
     ...(more.model ? { model: more.model } : {}),
@@ -42,7 +43,7 @@ function review(
   };
 }
 
-const implement: StepSpec = { name: 'implement', after: [], body: 'Do it.' };
+const implement: StepSpec = { name: 'implement', kind: 'step' as const, after: [], body: 'Do it.' };
 
 /** What run `run`, created at `at` in `dir`, froze of `steps`, its review's skill rendered at `version` (none where null). */
 function frozen(run: string, at: string, steps: StepSpec[], version: string | null = 'v1', dir = BUILD) {

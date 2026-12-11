@@ -132,7 +132,7 @@ function factoryOnTeam(name: string) {
   const repo = repoWithTeam();
   fs.mkdirSync(path.join(repo, 'workflows', 'solo'));
   fs.writeFileSync(path.join(repo, 'workflows', 'solo', 'WORKFLOW.md'), '---\ndescription: Do the work.\n---\n');
-  fs.writeFileSync(path.join(repo, 'workflows', 'solo', 'work.md'), '---\nplace: git\n---\nDo the work.\n');
+  fs.writeFileSync(path.join(repo, 'workflows', 'solo', 'work.md'), '---\nkind: step\nplace: git\n---\nDo the work.\n');
   addFactoryAt(ROOT, { name, volumes: [repo].map((r) => `${r}:rw`) });
   attachWorkflowAt(ROOT, { factory: name, workflow: 'solo' });
   hireAgentAt(ROOT, { factory: name, agent: 'implementer', step: 'solo/work' });
@@ -157,7 +157,7 @@ describe('what export writes from a repository and a factory, read back as it wa
     const repo = scratch('wf-template-repo-');
     fs.mkdirSync(path.join(repo, 'workflows', 'solo'), { recursive: true });
     fs.writeFileSync(path.join(repo, 'workflows', 'solo', 'WORKFLOW.md'), '---\ndescription: Do the work.\n---\n');
-    fs.writeFileSync(path.join(repo, 'workflows', 'solo', 'work.md'), '---\nplace: git\nagent: scribe\n---\nDo the work.\n');
+    fs.writeFileSync(path.join(repo, 'workflows', 'solo', 'work.md'), '---\nkind: step\nplace: git\nagent: scribe\n---\nDo the work.\n');
     const agents = path.join(repo, 'workflows', 'agents');
     const dir = target();
     run(
@@ -217,7 +217,7 @@ describe('what export writes from a repository and a factory, read back as it wa
     );
     assert.deepEqual(
       stepKeys(dir, 'dev', 'ship'),
-      { after: 'review', place: 'git', gate: 'true', check: long },
+      { kind: 'step', after: 'review', place: 'git', gate: 'true', check: long },
       'a gated step file is exported with its place, its gate and its check',
     );
     assert.equal(
@@ -226,6 +226,7 @@ describe('what export writes from a repository and a factory, read back as it wa
       'a step with no harness key of its own writes no block',
     );
     assert.deepEqual(stepKeys(dir, 'dev', 'review'), {
+      kind: 'step',
       after: 'implement',
       place: 'git',
       budget: '20',
@@ -254,19 +255,19 @@ describe('what export writes from a repository and a factory, read back as it wa
     const dev = path.join(repo, 'workflows', 'dev');
     fs.writeFileSync(
       path.join(dev, 'triage.md'),
-      `---\nafter: implement\nroutes: [web, docs]\nroute: ${route}\nends: [docs]\n---\nPick one.\n`,
+      `---\nkind: condition\nafter: implement\nroutes: { web: to-build, docs: end }\nroute: ${route}\n---\nPick one.\n`,
     );
-    fs.writeFileSync(path.join(dev, 'to-build.md'), '---\nafter: triage\nwhen: [web]\nworkflow: build\n---\nFile it.\n');
+    fs.writeFileSync(path.join(dev, 'to-build.md'), '---\nkind: workflow\nafter: triage\nworkflow: build\n---\nFile it.\n');
     return repo;
   };
-  test("a condition's routes:, route:, ends:, a node's when: and a workflow node's workflow: have their places", () => {
+  test("a condition's routes: and route:, and a workflow node's workflow:, have their places", () => {
     const dir = target();
     exportTemplate({ dir, from: routedRepo('judge') });
     assert.deepEqual(checkTemplateAt(dir), []);
-    const { routes, route, ends } = stepKeys(dir, 'dev', 'triage');
-    assert.deepEqual({ routes, route, ends }, { routes: ['web', 'docs'], route: 'judge', ends: ['docs'] });
-    const { when, workflow } = stepKeys(dir, 'dev', 'to-build');
-    assert.deepEqual({ when, workflow }, { when: ['web'], workflow: 'build' });
+    const { routes, route } = stepKeys(dir, 'dev', 'triage');
+    assert.deepEqual({ routes, route }, { routes: { web: 'to-build', docs: 'end' }, route: 'judge' });
+    const { kind, workflow } = stepKeys(dir, 'dev', 'to-build');
+    assert.deepEqual({ kind, workflow }, { kind: 'workflow', workflow: 'build' });
   });
   test("a condition's table route: is written as its map", () => {
     const dir = target();
@@ -591,8 +592,8 @@ function repoWithFolder() {
   const w = path.join(repo, 'workflows', 'w');
   fs.mkdirSync(w, { recursive: true });
   fs.writeFileSync(path.join(w, 'WORKFLOW.md'), '---\ndescription: Does a thing.\n---\nA page.\n');
-  fs.writeFileSync(path.join(w, 'a.md'), '---\nplace: git\nbudget: 4\noutput: a.schema.json\n---\nDo it.\n');
-  fs.writeFileSync(path.join(w, 'b.md'), '---\nafter: a\nrun: echo hi\n---\n\n');
+  fs.writeFileSync(path.join(w, 'a.md'), '---\nkind: step\nplace: git\nbudget: 4\noutput: a.schema.json\n---\nDo it.\n');
+  fs.writeFileSync(path.join(w, 'b.md'), '---\nkind: command\nafter: a\nrun: echo hi\n---\n\n');
   fs.writeFileSync(path.join(w, 'a.schema.json'), '{ "type": "object" }\n');
   fs.writeFileSync(path.join(w, 'tool.sh'), '#!/bin/sh\n', { mode: 0o755 });
   return repo;
@@ -644,16 +645,19 @@ describe("a template's workflow is a factory's folder: export copies it, render 
     const w = path.join(repo, 'workflows', 'w');
     fs.mkdirSync(path.join(repo, 'workflows', 'agents'));
     fs.writeFileSync(path.join(repo, 'workflows', 'agents', 'critic.md'), '---\nrole: Critic\ndescription: Reads.\n---\nCriticise.\n');
-    fs.writeFileSync(path.join(w, 'a.md'), '---\nplace: git\nagent: critic\n# kept\nbudget: 4\n---\nDo it.\n');
+    fs.writeFileSync(path.join(w, 'a.md'), '---\nkind: step\nplace: git\nagent: critic\n# kept\nbudget: 4\n---\nDo it.\n');
     const dir = target();
     exportTemplate({ dir, from: repo });
-    assert.equal(fs.readFileSync(path.join(dir, 'workflows/w/a.md'), 'utf8'), '---\nplace: git\n# kept\nbudget: 4\n---\nDo it.\n');
+    assert.equal(
+      fs.readFileSync(path.join(dir, 'workflows/w/a.md'), 'utf8'),
+      '---\nkind: step\nplace: git\n# kept\nbudget: 4\n---\nDo it.\n',
+    );
     assert.deepEqual(readBack(dir, 'nemia.yaml').spec.hires, { 'w/a': 'critic' });
   });
 
   test('a step file with a key a template has no place for is refused by name, and nothing is written', () => {
     const repo = repoWithFolder();
-    fs.writeFileSync(path.join(repo, 'workflows', 'w', 'a.md'), '---\nwritable: app\n---\nDo it.\n');
+    fs.writeFileSync(path.join(repo, 'workflows', 'w', 'a.md'), '---\nkind: step\nwritable: app\n---\nDo it.\n');
     const dir = target();
     assert.throws(() => exportTemplate({ dir, from: repo }), refusedWith('Invalid', 'writable'));
     assert.equal(fs.existsSync(dir), false);

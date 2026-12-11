@@ -14,8 +14,8 @@ import { scratch } from 'test-kit/scratch';
 type Keys = Readonly<Record<string, string>>;
 
 /** The frontmatter of `keys` and a line of body, as a step file or an agent file is written. */
-const fileOf = (keys: Keys, body: string) =>
-  `---\n${Object.entries(keys)
+const fileOf = (keys: Keys, body: string, kind = false) =>
+  `---\n${kind ? 'kind: step\n' : ''}${Object.entries(keys)
     .map(([key, value]) => `${key}: ${value}`)
     .join('\n')}\n---\n\n${body}\n`;
 
@@ -31,7 +31,7 @@ function stepsOf(step: Keys, agent?: Keys) {
     fs.mkdirSync(path.join(holder, 'agents'), { recursive: true });
     fs.writeFileSync(path.join(holder, 'agents', 'seldon.md'), fileOf({ role: 'Architect', ...agent }, 'Design the change.'));
   }
-  fs.writeFileSync(path.join(dir, 'design.md'), fileOf({ place: 'git', ...step }, 'Write the spec.'));
+  fs.writeFileSync(path.join(dir, 'design.md'), fileOf({ place: 'git', ...step }, 'Write the spec.', true));
   return loadWorkflows(dir, {});
 }
 
@@ -136,8 +136,8 @@ test('the first step of the set is the one refused, and a set whose every step i
   fs.mkdirSync(path.join(holder, 'agents'), { recursive: true });
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(holder, 'agents', 'seldon.md'), fileOf({ role: 'Architect', ...HELD }, 'Design.'));
-  fs.writeFileSync(path.join(dir, 'design.md'), fileOf({ place: 'git', agent: 'seldon' }, 'Write the spec.'));
-  fs.writeFileSync(path.join(dir, 'implement.md'), fileOf({ place: 'git', after: 'design', agent: 'seldon' }, 'Build it.'));
+  fs.writeFileSync(path.join(dir, 'design.md'), fileOf({ place: 'git', agent: 'seldon' }, 'Write the spec.', true));
+  fs.writeFileSync(path.join(dir, 'implement.md'), fileOf({ place: 'git', after: 'design', agent: 'seldon' }, 'Build it.', true));
   const steps = loadWorkflows(dir, {});
   assert.equal(steps.length, 2);
   assert.match(unallowedRefusal(steps, NO_WEB) ?? '', /^design: /);

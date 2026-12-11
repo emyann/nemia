@@ -58,7 +58,7 @@ test('REFUSED: a rename or a removal of an agent a step beside it still names is
   const { root, side } = store();
   const { version } = done(side.door.agents.write(scribe, anAgent(), undefined, yoursAt(side)));
   fs.mkdirSync(path.join(root, 'workflows', 'dev'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'workflows', 'dev', 'notes.md'), '---\nplace: git\nagent: scribe\n---\nTake the notes.\n');
+  fs.writeFileSync(path.join(root, 'workflows', 'dev', 'notes.md'), '---\nkind: step\nplace: git\nagent: scribe\n---\nTake the notes.\n');
   const users = (answer: unknown) => answer;
   const renamed = Effect.runSyncExit(side.door.agents.write(scribe, anAgent('notary'), version, yoursAt(side)));
   const removed = Effect.runSyncExit(side.door.agents.remove(scribe, version, yoursAt(side)));

@@ -100,13 +100,13 @@ export class Failed extends Schema.Class<Failed>('Failed')({ error: ErrorSentenc
 
 /**
  * A request the api reads and refuses before the package is asked — a body that is no JSON, a name no run can have, a key its endpoint's
- * Schema does not decode: a 400, with the key refused (`field`, as `payload.spec.steps` or `query.limit`) where a decode refused one.
+ * Schema does not decode: a 400, with the key refused (`field`, as `payload.spec.nodes` or `query.limit`) where a decode refused one.
  */
 export class BadRequest extends Schema.Class<BadRequest>('BadRequest')(
   {
     error: ErrorSentence,
     field: Schema.optionalKey(
-      Schema.String.annotate({ description: 'The key a decode refused, as payload.spec.steps or query.limit; absent where none was.' }),
+      Schema.String.annotate({ description: 'The key a decode refused, as payload.spec.nodes or query.limit; absent where none was.' }),
     ),
   },
   { httpApiStatus: 400 },

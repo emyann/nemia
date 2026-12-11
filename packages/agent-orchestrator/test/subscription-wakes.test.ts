@@ -714,7 +714,7 @@ const plantRun = (door: Layer.Layer<never>, id: string, factory: string) =>
           createdAt: '2026-10-06T08:00:00.000Z',
           workflowDir: path.join(ROOT, 'no-such-workflow'),
           place: { kind: 'folder' },
-          stepsFiles: keepSteps(ROOT, [{ name: 'build', after: [], body: 'Build it.', harness: 'codex' }]),
+          stepsFiles: keepSteps(ROOT, [{ name: 'build', kind: 'step' as const, after: [], body: 'Build it.', harness: 'codex' }]),
           steps: {},
           factory,
         }),

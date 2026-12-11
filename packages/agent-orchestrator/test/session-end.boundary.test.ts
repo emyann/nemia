@@ -44,11 +44,14 @@ const planted = () => {
   fs.rmSync(STAMP, { force: true });
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   const write = (name: string, lines: string[]) =>
-    fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`);
+    fs.writeFileSync(
+      path.join(dir, `${name}.md`),
+      `---\nkind: ${lines.some((l) => l.startsWith('routes:')) ? 'condition' : 'step'}\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`,
+    );
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: a run that routes by a script\n---\n');
-  write('pick', ['routes: [web, docs]', 'route: { script: pick.ts }']);
-  write('web', ['after: pick', 'when: [web]']);
-  write('docs', ['after: pick', 'when: [docs]']);
+  write('pick', ['routes: { web: web, docs: docs }', 'route: { script: pick.ts }']);
+  write('web', ['after: pick']);
+  write('docs', ['after: pick']);
   fs.writeFileSync(
     path.join(dir, 'pick.ts'),
     [

@@ -92,10 +92,10 @@ function fresh() {
   clearFactories(ROOT);
   const team = teamCopy();
   const plain = workflow(team, 'plain', {
-    implement: '---\nplace: git\nagent: implementer\n---\nBuild what was asked.\n',
-    review: '---\nafter: implement\nplace: git\nagent: reviewer\n---\nReview it.\n',
+    implement: '---\nkind: step\nplace: git\nagent: implementer\n---\nBuild what was asked.\n',
+    review: '---\nkind: step\nafter: implement\nplace: git\nagent: reviewer\n---\nReview it.\n',
   });
-  const notes = workflow(team, 'notes', { write: '---\nworkspace: folder\nagent: implementer\n---\nWrite it.\n' });
+  const notes = workflow(team, 'notes', { write: '---\nkind: step\nworkspace: folder\nagent: implementer\n---\nWrite it.\n' });
   const repos = [aRepo(), aRepo(), aRepo()].sort();
   addFactoryAt(ROOT, { name: 'trio', volumes: repos.map((r) => `${r}:rw`) });
   attachWorkflowAt(ROOT, { factory: 'trio', workflow: 'plain', repo: path.basename(repos[0]) });
@@ -105,7 +105,10 @@ function fresh() {
 
 /** `plain`'s implement step, rewritten to say `writable: <names>`. */
 const writing = (plain: string, names: string) =>
-  fs.writeFileSync(path.join(plain, 'implement.md'), `---\nplace: git\nagent: implementer\nwritable: ${names}\n---\nBuild it.\n`);
+  fs.writeFileSync(
+    path.join(plain, 'implement.md'),
+    `---\nkind: step\nplace: git\nagent: implementer\nwritable: ${names}\n---\nBuild it.\n`,
+  );
 
 const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null };
 /** A review's closeout, as its agent's schema asks: findings, and whether implement goes round again. */
@@ -163,9 +166,9 @@ describe('mounts on every filing: a factory run whose implement writes one folde
     ({ repos, team } = fresh());
     [own, web, docs] = repos;
     wide = workflow(team, 'wide', {
-      implement: `---\nplace: git\nagent: implementer\nwritable: ${path.basename(web)}\nreads: inbox\n---\nBuild what was asked.\n`,
-      review: '---\nafter: implement\nplace: git\nagent: reviewer\nloop: implement\nrounds: 2\n---\nReview it.\n',
-      ship: '---\nafter: review\nplace: git\nagent: shipper\ngate: true\n---\nShip it.\n',
+      implement: `---\nkind: step\nplace: git\nagent: implementer\nwritable: ${path.basename(web)}\nreads: inbox\n---\nBuild what was asked.\n`,
+      review: '---\nkind: step\nafter: implement\nplace: git\nagent: reviewer\nloop: implement\nrounds: 2\n---\nReview it.\n',
+      ship: '---\nkind: step\nafter: review\nplace: git\nagent: shipper\ngate: true\n---\nShip it.\n',
     });
     attachWorkflowAt(ROOT, { factory: 'trio', workflow: 'wide', repo: path.basename(own) });
     given = path.join(ROOT, 'template-draft.md');
@@ -348,7 +351,7 @@ describe('where a run mounts less: the default factory and a factory of one repo
   );
   s.test('a step on a remote agent is filed no mounts, and its brief names none, a round of it included', async () => {
     fs.writeFileSync(path.join(ROOT, 'a2a-agents.json'), JSON.stringify({ peer: { url: 'https://peer.example' } }));
-    const asked = workflow(team, 'asked', { ask: '---\nplace: git\nharness: a2a:peer\n---\nAsk it.\n' });
+    const asked = workflow(team, 'asked', { ask: '---\nkind: step\nplace: git\nharness: a2a:peer\n---\nAsk it.\n' });
     const [own, other] = [aRepo(), aRepo()];
     addFactoryAt(ROOT, { name: 'peers', volumes: [own, other].map((r) => `${r}:rw`) });
     attachWorkflowAt(ROOT, { factory: 'peers', workflow: 'asked' });
@@ -393,7 +396,7 @@ const factoryOf = (name: string, repos: string[]) => {
 /** The workflow `coded`, one step whose hired agent `coder` runs on codex with `agent`'s keys, and `code`'s own lines. */
 const coded = (team: string, factory: string, agent: string, own = '') => {
   fs.writeFileSync(path.join(team, 'agents', 'coder.md'), `---\nharness: codex\n${agent}---\nWrite the code.\n`);
-  const dir = workflow(team, 'coded', { code: `---\nplace: git\n${own}---\nCode it.\n` });
+  const dir = workflow(team, 'coded', { code: `---\nkind: step\nplace: git\n${own}---\nCode it.\n` });
   attachWorkflowAt(ROOT, { factory, workflow: 'coded' });
   hireAgentAt(ROOT, { factory, agent: 'coder', step: 'coded/code' });
   return dir;
@@ -525,7 +528,7 @@ describe("REFUSED at nemia start: a factory's folder a step cannot be filed, eac
 
 /** The steps of `fronts`, each by its name and frontmatter, parsed as a folder hands them to the parser. */
 const stepsOf = (fronts: Record<string, string>) =>
-  Object.entries(fronts).map(([name, front]) => parseWorkflow(name, `---\nplace: git\n${front}\n---\n${name} it\n`));
+  Object.entries(fronts).map(([name, front]) => parseWorkflow(name, `---\nkind: step\nplace: git\n${front}\n---\n${name} it\n`));
 
 describe('the folders a step is filed, read by their pure functions and by the model a fence test holds a filing to', () => {
   let team!: import('../src/workflow.ts').StepSpec[];
@@ -706,7 +709,7 @@ describe('the folders a step is filed, read by their pure functions and by the m
 });
 
 /** A step `review` with this frontmatter and a body, as a folder hands it to the parser. */
-const fm = (lines: string) => parseWorkflow('review', `---\nplace: git\n${lines}\n---\nDo the work.\n`);
+const fm = (lines: string) => parseWorkflow('review', `---\nkind: step\nplace: git\n${lines}\n---\nDo the work.\n`);
 
 /** The fix every refusal over a fence that writes nothing names. */
 const FIX = ['never what it may do', 'Delete the line', 'allows `Edit(**)`'];
@@ -782,7 +785,7 @@ describe('`writable:`: the folders a step may write, read, refused, and mounted'
         const copy = teamCopy();
         fs.writeFileSync(path.join(copy, 'agents', 'planner.md'), '---\npermissionMode: plan\n---\nPlan it.\n');
         const agents = loadAgents(agentsDir(path.join(copy, 'dev')));
-        return parseWorkflow('plan', '---\nplace: git\nagent: planner\nwritable: web\n---\n', undefined, agents);
+        return parseWorkflow('plan', '---\nkind: step\nplace: git\nagent: planner\nwritable: web\n---\n', undefined, agents);
       },
       naming: ['plan: `writable: web`', "with agents/planner.md's, runs in `plan`", 'Delete the line', 'allows `Edit(**)`'],
     },

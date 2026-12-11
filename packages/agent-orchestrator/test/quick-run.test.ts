@@ -34,9 +34,9 @@ const runPlaced = runGiven(() => stand().layer, ENV);
 
 /** The steps of the planted `quick/`: implement, a review that can send it back, and an ending in the checkout nobody gates. */
 const QUICK: Readonly<Record<string, string>> = {
-  'implement.md': '---\nplace: git\nagent: implementer\ncheck: npm test\n---\n',
-  'review.md': '---\nafter: implement\nplace: git\nagent: reviewer\nloop: implement\nrounds: 3\n---\n',
-  'land.md': '---\nafter: review\nplace: git\nagent: shipper\ncheck: npm test\n---\nLand the change.\n',
+  'implement.md': '---\nkind: step\nplace: git\nagent: implementer\ncheck: npm test\n---\n',
+  'review.md': '---\nkind: step\nafter: implement\nplace: git\nagent: reviewer\nloop: implement\nrounds: 3\n---\n',
+  'land.md': '---\nkind: step\nafter: review\nplace: git\nagent: shipper\ncheck: npm test\n---\nLand the change.\n',
 };
 
 /** A copy of the tests' team with `quick/` planted beside its `dev/`, which `edit` may change: its `quick` folder. */

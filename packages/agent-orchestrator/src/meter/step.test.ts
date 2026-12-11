@@ -154,7 +154,7 @@ const CLOCKED = new Map([
 ]);
 
 const PLAN = { name: 'plan', gate: true, after: [] } as unknown as StepSpec;
-const BUILD = { name: 'build', after: ['plan'] } as unknown as StepSpec;
+const BUILD = { name: 'build', kind: 'step' as const, after: ['plan'] } as unknown as StepSpec;
 const GATED = {
   id: 'r-2',
   workflowDir: '/w/build',
@@ -172,7 +172,7 @@ const GATED_VIEWS = new Map([
 ]);
 
 const SHIP = { name: 'ship', gate: true, after: ['plan'] } as unknown as StepSpec;
-const UNGATED_PLAN = { name: 'plan', after: [] } as unknown as StepSpec;
+const UNGATED_PLAN = { name: 'plan', kind: 'step' as const, after: [] } as unknown as StepSpec;
 const PRE_APPROVED = {
   id: 'r-3',
   workflowDir: '/w/build',
@@ -267,8 +267,8 @@ const timed = (filed: string, spawned: string, ended: string | null) =>
     },
   }) satisfies FactView;
 
-const TL_WORK = { name: 'work', after: [], agent: { name: 'worker' }, check: 'npm test' } as unknown as StepSpec;
-const TL_REVIEW = { name: 'review', after: ['work'], loop: 'work', rounds: 3 } as unknown as StepSpec;
+const TL_WORK = { name: 'work', kind: 'step' as const, after: [], agent: { name: 'worker' }, check: 'npm test' } as unknown as StepSpec;
+const TL_REVIEW = { name: 'review', kind: 'step' as const, after: ['work'], loop: 'work', rounds: 3 } as unknown as StepSpec;
 const TL_STEPS = [TL_WORK, TL_REVIEW];
 const TL_RUN = {
   id: 'r-1',

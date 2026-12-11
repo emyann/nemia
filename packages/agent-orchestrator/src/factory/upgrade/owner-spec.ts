@@ -78,7 +78,7 @@ function workflowOf(factory: string, owner: ResolutionOwner, texts: Texts) {
   const files = under(texts, `workflows/${owner.name}/`, true).map(({ path, text }) => ({ name: path, text }));
   if (files.length === 0) return undefined;
   const spec = readOrRefused(factory, owner, () => workflowSpecOf(files));
-  if (spec.steps.length === 0)
+  if (spec.nodes.length === 0)
     throw new Invalid({
       message: `nemia factory resolve: your choices leave the workflow ${owner.name} with no step, and a workflow has one at least: keep a step's file, --ours or --theirs on its conflict. ${keptLine(factory, owner)}`,
     });

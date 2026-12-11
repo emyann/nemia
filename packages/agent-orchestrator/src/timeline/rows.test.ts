@@ -35,8 +35,8 @@ const task = (spawned: string, ended: string | null, costUsd?: number) =>
   }) satisfies TaskClock;
 
 const PLAN = { name: 'plan', gate: true, after: [] } as unknown as StepSpec;
-const BUILD = { name: 'build', after: ['plan'], check: 'npm test' } as unknown as StepSpec;
-const REVIEW = { name: 'review', after: ['build'], loop: 'build', rounds: 3 } as unknown as StepSpec;
+const BUILD = { name: 'build', kind: 'step' as const, after: ['plan'], check: 'npm test' } as unknown as StepSpec;
+const REVIEW = { name: 'review', kind: 'step' as const, after: ['build'], loop: 'build', rounds: 3 } as unknown as StepSpec;
 const STEPS = [PLAN, BUILD, REVIEW];
 
 /** A run of `plan`, approved at its gate, then two rounds of `build`, checked, and `review`. */
@@ -157,7 +157,9 @@ describe("`timelineRows`: a run's timeline as rows, each the timeline's own fiel
   });
   test("the rows' names, sorted as text, are the workflow's order with each check under its step", () => {
     const names = ['k', 'j', 'i', 'h', 'g', 'f', 'e', 'd', 'c', 'b', 'a'];
-    const steps = names.map((name, i) => ({ name, after: i ? [names[i - 1]] : [], check: 'npm test' }) as unknown as StepSpec);
+    const steps = names.map(
+      (name, i) => ({ name, kind: 'step' as const, after: i ? [names[i - 1]] : [], check: 'npm test' }) as unknown as StepSpec,
+    );
     const run = {
       id: 'r-2',
       workflowDir: '/w/long',

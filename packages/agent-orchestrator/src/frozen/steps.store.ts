@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Schema } from 'effect';
 import { FrozenStepSchema } from '../folder/frozen-step.model.ts';
-import { asNamed, orderSteps } from '../workflow.ts';
+import { asNamed, nodesAsNamed, orderSteps } from '../workflow.ts';
 import { frozenDir } from '../record/places.store.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { WorkflowFile } from './files.store.ts';
@@ -38,7 +38,7 @@ export const frozenStepsAt = (home: string, hex: string) => {
   const known = remembered.get(key);
   if (known !== undefined) return known;
   const frozen = decode(fs.readFileSync(path.join(frozenDir(home, hex), STEPS_FILE), 'utf8'));
-  const steps = orderSteps(frozen.map((step) => asNamed(step)));
+  const steps = orderSteps(nodesAsNamed(frozen.map((step) => asNamed(step))));
   remembered.set(key, steps);
   return steps;
 };

@@ -4,7 +4,7 @@
  * (`remoteRefusal`, `REMOTE_REFUSED_KEYS`). The words each harness takes are the runtime's, asked at `nemia start` (`configRefused` in
  * start.verb.ts).
  */
-import { refuse, STEP_KEYS, type StepKey, type StepSpec } from '../step/step.ts';
+import { refuse, NODE_KEYS, type NodeKey, type StepSpec } from '../step/step.ts';
 import { DEFAULT_HARNESS, HARNESS_DECLARATIONS, HARNESS_KNOBS } from 'agent-runtime/vocabulary';
 
 /** The harness a step runs on when it names none: the runtime's. */
@@ -79,7 +79,7 @@ const FENCED_THERE =
  * Refused rather than dropped, since a line the run does not read is a constraint nobody enforces — `permissionMode: plan` would read as a
  * fence.
  */
-const REMOTE_REFUSED: Partial<Record<StepKey, string>> = {
+const REMOTE_REFUSED: Partial<Record<NodeKey, string>> = {
   model: RUNS_AS_CONFIGURED,
   effort: RUNS_AS_CONFIGURED,
   context: RUNS_AS_CONFIGURED,
@@ -125,10 +125,10 @@ export function remoteRetryRefusal(step: StepSpec, flag: 'model' | 'budget', val
 }
 
 /**
- * The keys a step on a remote A2A agent may not set (`REMOTE_REFUSED`), in `STEP_KEYS`' order: what the board's form leaves off such a
+ * The keys a step on a remote A2A agent may not set (`REMOTE_REFUSED`), in `NODE_KEYS`' order: what the board's form leaves off such a
  * step.
  */
-export const REMOTE_REFUSED_KEYS: readonly StepKey[] = STEP_KEYS.filter((key) => REMOTE_REFUSED[key] !== undefined);
+export const REMOTE_REFUSED_KEYS: readonly NodeKey[] = NODE_KEYS.filter((key) => REMOTE_REFUSED[key] !== undefined);
 
 /**
  * Refused: a key a step on a remote agent may not set (`REMOTE_REFUSED`), from the step or from its agent. Nothing else is judged
@@ -137,12 +137,12 @@ export const REMOTE_REFUSED_KEYS: readonly StepKey[] = STEP_KEYS.filter((key) =>
  * @param meta The step's lines, by key, its agent's given among them.
  * @param harness The step's harness, a remote agent's.
  */
-export function remoteRefusal(step: string, meta: Partial<Record<StepKey, string>>, harness: string) {
+export function remoteRefusal(step: string, meta: Partial<Record<NodeKey, string>>, harness: string) {
   const said = (key: string, why: string) =>
     refuse(
-      `${step}: \`${key}: ${meta[key as StepKey]}\` ${why}, and \`harness: ${harness}\` is a remote A2A agent. Delete the line — from the step, or from the agent it names if the agent gives it.`,
+      `${step}: \`${key}: ${meta[key as NodeKey]}\` ${why}, and \`harness: ${harness}\` is a remote A2A agent. Delete the line — from the step, or from the agent it names if the agent gives it.`,
     );
-  for (const key of STEP_KEYS) {
+  for (const key of NODE_KEYS) {
     const why = REMOTE_REFUSED[key];
     if (why !== undefined && meta[key] !== undefined) said(key, why);
   }

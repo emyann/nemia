@@ -101,7 +101,7 @@ async function madeByHand(name: string, repo: string) {
 async function aFinished(repo: string, factory: string) {
   const steps = scratch('wf-adopt-once-');
   fs.writeFileSync(path.join(steps, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(steps, 'work.md'), '---\nplace: git\n---\nname it\n');
+  fs.writeFileSync(path.join(steps, 'work.md'), '---\nkind: step\nplace: git\n---\nname it\n');
   const board = stage.board();
   const { id } = await stage.runPlaced(startRun({ brief: 'Name it', repo, workflowDir: steps, isolate: false }));
   plantRun(ROOT, id, `${JSON.stringify({ ...JSON.parse(runText(ROOT, id) ?? ''), factory }, null, 2)}\n`);

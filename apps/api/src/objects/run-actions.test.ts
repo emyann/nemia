@@ -52,7 +52,7 @@ const BLOCKED = { outcome: 'blocked', summary: 'Half of it.', needs: 'Which data
 /** The workflow folder the runs were started from, each step a file of it, so a refresh has a revision to read. */
 const FLOW = path.join(root, 'ra-flow');
 for (const name of ['plan', 'implement', 'nudged', 'talk', 'review'])
-  write(path.join(FLOW, `${name}.md`), `---\nplace: git\n---\n${name} it.\n`);
+  write(path.join(FLOW, `${name}.md`), `---\nkind: step\nplace: git\n---\n${name} it.\n`);
 
 /**
  * A run's record: its steps, each its task or none, `gate: true` on `gated`'s, in `factory` where one is named, started from the inbox card

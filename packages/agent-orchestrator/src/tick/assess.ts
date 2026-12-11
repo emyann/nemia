@@ -6,7 +6,7 @@ import { retriesDue, type CheckKillOf, type Retry, type RetryAsk, type TipOf } f
 import { holdOf } from '../wait-point/wait-point.ts';
 import { roundSpans, standing, type BranchStanding, type Round, type RoundAsk, type SpendOf } from '../status/status.ts';
 import { toDecide, type ToDecide } from '../ending/ending.ts';
-import type { StepSpec } from '../step/step.ts';
+import { conditionOf, routesTo, type StepSpec } from '../step/step.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import { honoursAsks, type CloseoutAsked, type Run, type StepStatus, type TaskPhase } from '../record/record.ts';
 import { breaksRun, satisfiesAfter, stepMeaningOf, stopsFollowers } from '../step-meaning/step-meaning.ts';
@@ -14,7 +14,7 @@ import type { Closeout } from '../closeout/index.ts';
 import { closeoutRefusals } from '../question/index.ts';
 import type { Verdict } from '../check/index.ts';
 import { roundsDue } from '../round/round.ts';
-import { conditionOf, isSendNode, nodeFate } from '../route/index.ts';
+import { nodeFate } from '../route/index.ts';
 import { answeredRoute, routedWords } from '../route/routed/index.ts';
 import type { RunStatusWord } from 'objects';
 import { hasStarted } from '../wait/wait.ts';
@@ -202,6 +202,20 @@ export function assess(read: AssessRead) {
   return underPause(run, assessed) satisfies Assessment;
 }
 
+/** What a node's route and its parents' words make of it (`nodeFate`): the route its condition answered, off the run's closeouts. */
+function fateOf(
+  step: StepSpec,
+  steps: readonly StepSpec[],
+  run: Run,
+  closeoutOf: (step: string) => Closeout | undefined,
+  wordOf: (name: string) => StepStatus,
+) {
+  const condition = conditionOf(step, steps);
+  const answered = condition ? answeredRoute(condition, run, closeoutOf, wordOf, steps) : undefined;
+  const taken = answered?.kind === 'route' ? answered.route : undefined;
+  return nodeFate(condition ? routesTo(condition, step.name) : undefined, taken, step.after.map(wordOf));
+}
+
 /**
  * What of the run's steps is due on this pass, off each step's word: a check nobody has filed, a node whose fate is ready (`nodeFate`, its
  * condition's route and its parents' words) filed as a session, or sent its card where it is a workflow node —
@@ -221,12 +235,10 @@ function dueSteps(
     if (atWork === 'check' && (!run.steps[step.name]?.check || stepChecksDue(run, step, phaseOf).file.length > 0))
       due.check.push(step.name);
     if (atWork !== 'unfiled') continue;
-    const condition = conditionOf(step, steps);
-    const answered = condition ? answeredRoute(condition, run, closeoutOf, wordOf, steps) : undefined;
-    const fate = nodeFate(step.when, answered?.kind === 'route' ? answered.route : undefined, step.after.map(wordOf));
+    const fate = fateOf(step, steps, run, closeoutOf, wordOf);
     if (fate === 'unreachable') due.unreachable.push(step.name);
     else if (fate !== 'ready' || step.route?.kind === 'table') continue;
-    else if (isSendNode(step)) due.send.push(step.name);
+    else if (step.kind === 'workflow' || step.kind === 'card') due.send.push(step.name);
     else due.ready.push(step.name);
   }
   return due;

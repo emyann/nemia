@@ -6,7 +6,7 @@
  * `advance.verb.ts` files each step with `closeoutSchemaOf`, and the verbs read the engine's record with `parseCloseout`; nothing
  * here reads a disk or calls the engine.
  */
-import { JUDGE_ROUTE, LOOP_REPLIES, outputFields, type StepSpec } from '../step/step.ts';
+import { JUDGE_ROUTE, LOOP_REPLIES, outputFields, routeWords, type StepSpec } from '../step/step.ts';
 import { digestOf } from '../revisions/revisions.ts';
 import type { Outcome } from 'objects';
 import { isObject } from 'effect/Predicate';
@@ -71,7 +71,7 @@ export function closeoutSchemaOf(step: StepSpec, steps: readonly StepSpec[]) {
 
 /** What the run adds to a judge's closeout schema (`route: judge`): `route`, one of its routes. Empty for any other step. */
 const judgeRouteSchema = (step: StepSpec) =>
-  (step.route?.kind === 'judge' ? { [JUDGE_ROUTE]: { type: 'string', enum: [...(step.routes ?? [])] } } : {}) satisfies Record<
+  (step.route?.kind === 'judge' ? { [JUDGE_ROUTE]: { type: 'string', enum: routeWords(step) } } : {}) satisfies Record<
     string,
     object
   > as Record<string, object>;

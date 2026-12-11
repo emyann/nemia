@@ -36,7 +36,7 @@ const aRun = (id: string, more: Partial<RepositoryRun> = {}) => ({
 });
 
 const ours = aRun(`ours-${process.pid}`, {
-  stepsFiles: keepSteps(STORE, [{ name: 'implement', after: [], body: 'Build it.' }]),
+  stepsFiles: keepSteps(STORE, [{ name: 'implement', kind: 'step' as const, after: [], body: 'Build it.' }]),
 });
 /** In flight beside ours, froze no steps, and its folder is gone: its steps fail `UnloadedFolder` when read. */
 const theirs = aRun(`theirs-${process.pid}`);

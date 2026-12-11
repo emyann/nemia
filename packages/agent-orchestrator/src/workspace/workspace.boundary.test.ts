@@ -238,8 +238,8 @@ test('the brief says a tree was installed, under Where to look and before the cl
     steps: { implement: { taskId: 't1' }, review: { taskId: null } },
     createdAt: '2026-01-01T00:00:00Z',
   };
-  const implement: StepSpec = { name: 'implement', after: [], body: 'do implement' };
-  const review: StepSpec = { name: 'review', after: ['implement'], body: 'do review' };
+  const implement: StepSpec = { name: 'implement', kind: 'step' as const, after: [], body: 'do implement' };
+  const review: StepSpec = { name: 'review', kind: 'step' as const, after: ['implement'], body: 'do review' };
   const steps = [implement, review];
 
   const first = composeBrief(implement, { ...run, steps: { implement: { taskId: null } } }, [implement], undefined, undefined, {

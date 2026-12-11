@@ -36,7 +36,14 @@ const minus = (at: string, ms: number) => new Date(Date.parse(at) - ms).toISOStr
 /** A step of a fixture workflow, filled by `agent` where one is named. */
 const step = (name: string, after: string[], more: Partial<StepSpec> & { by?: string } = {}) => {
   const { by, ...keys } = more;
-  return { name, after, body: '', ...(by ? { agent: { name: by, keys: [], body: '', given: {} } } : {}), ...keys } satisfies StepSpec;
+  return {
+    name,
+    kind: 'step' as const,
+    after,
+    body: '',
+    ...(by ? { agent: { name: by, keys: [], body: '', given: {} } } : {}),
+    ...keys,
+  } satisfies StepSpec;
 };
 
 /** The team's shape: a design, the work, a review that loops back to it, and an ending in the checkout. */

@@ -1,5 +1,5 @@
 /**
- * The step's shape: what a step file is once read (`StepSpec`, `StepAgent`), the closed list of its keys (`STEP_KEYS`) with a line
+ * The step's shape: what a step file is once read (`StepSpec`, `StepAgent`), the closed list of its keys (`NODE_KEYS`) with a line
  * of meaning each, the fields every closeout carries, and the pieces every reader of a markdown file shares: the refusal a wrong file is
  * thrown as (`WorkflowError`), its frontmatter split from its body (`splitFrontmatter`), and the names of the folders beside the steps.
  *
@@ -8,7 +8,16 @@
 import { Invalid } from '../refusal/refusal.ts';
 import type { HarnessPrompt } from '../agents/agents.ts';
 import type { CheckFailurePolicy } from '../../contracts/check-failure-policy.contract.ts';
-import type { FieldShape, NodeCard, PlaceKind, STEP_KEY_FORM, STEP_KEYS as SERVED_STEP_KEYS } from 'objects';
+import type {
+  FieldShape,
+  NodeCard,
+  NodeKind,
+  PlaceKind,
+  NODE_KEY_FORM,
+  NODE_KEYS as SERVED_NODE_KEYS,
+  NODE_KIND_KEYS as SERVED_NODE_KIND_KEYS,
+  NODE_KINDS as SERVED_NODE_KINDS,
+} from 'objects';
 
 /**
  * One of a step's named checks, as the loader resolved it: its name (`[a-z][a-z0-9-]*`), the checks it waits on, each by name, none
@@ -29,9 +38,29 @@ export const checkLine = (check: CheckSpec) => (check.condition === undefined ? 
 /** The name `check: <line>` is read under: the step's one check, whose task keeps the id it always had (`checkTaskId`). */
 export const SHORTHAND_CHECK = 'check';
 
+/**
+ * The condition one of whose routes starts a node (load holds there is one at most); undefined on a node no condition starts.
+ * @param step The node read.
+ * @param steps The workflow's steps, among which the condition is.
+ */
+export const conditionOf = <S extends Pick<StepSpec, 'routes'>>(step: Pick<StepSpec, 'name'>, steps: readonly S[]) =>
+  steps.find((s) => s.routes !== undefined && Object.values(s.routes).some((nodes) => nodes.includes(step.name)));
+
+/**
+ * The routes of a condition that start a node: the answers on which it runs.
+ * @param condition The condition, with its routes.
+ * @param node The node's name.
+ */
+export const routesTo = (condition: Pick<StepSpec, 'routes'>, node: string) =>
+  Object.entries(condition.routes ?? {})
+    .filter(([, nodes]) => nodes.includes(node))
+    .map(([route]) => route);
+
 export type StepSpec = {
   /** The step's name — the file's, minus `.md`. What `after` refers to. */
   name: string;
+  /** What the node is, as its file says it (`kind:`): never worked out from the keys it holds. */
+  kind: NodeKind;
   /** What must have SUCCEEDED before this may run. `[]` means it starts at once. */
   after: string[];
   /**
@@ -132,12 +161,12 @@ export type StepSpec = {
   permissionMode?: string;
   /**
    * Codex's sandbox, `codex exec -s`, which the runtime judges at `nemia start` — `read-only`, `workspace-write`,
-   * `danger-full-access`. Absent: Codex's `workspace-write`. Refused on claude, whose fence is `permissionMode`.
+   * `danger-full-access`. Absent: Codex's `workspace-write`. Refused on claude, whose fence is its permission mode.
    *
-   * On codex the key's former name, `permissionMode:`, is still read in a folder or an agent: a sandbox's word is read as `sandbox:`
+   * On codex the key's former name is still read in a folder or an agent: a sandbox's word is read as `sandbox:`
    * (`codexSandboxNamed`, with `bypassPermissions` as `danger-full-access`), and `nemia start` names the line to rename (`codexModeLine`).
-   * The engine's task calls it `permissionMode`: the tick hands it over under that name (`modeOf`), so a run record that holds a codex
-   * step's sandbox as `permissionMode` is filed with it all the same.
+   * The engine's task calls it the permission mode: the tick hands it over under that name (`modeOf`), so a run record that holds a codex
+   * step's sandbox under it is filed with it all the same.
    */
   sandbox?: string;
   /**
@@ -292,17 +321,14 @@ export type StepSpec = {
   /** How many rounds a `loop:` may run, the first included — then a person decides. Set to `DEFAULT_ROUNDS` when a loop does not say. */
   rounds?: number;
   /**
-   * `routes: [build, quick]`: this step is a condition node, and these are the routes it may answer, a closed list. A condition has no
-   * session of its own where its eval is a table or a script; only a judge (`route: judge`) runs an agent. Load closes every `when:` and
-   * `ends:` over the list (`routeRefusal`, `src/workflow/validate.ts`).
+   * `routes: { build: to-build, quick: [to-quick, notify], end: end }`: this node is a condition, and each of its routes, a
+   * closed list, maps to the nodes it starts, none where the run ends on it (`end`). A condition has no session of its own where
+   * its eval is a table or a script; only a judge (`route: judge`) runs an agent. Load closes the map (`routeRefusal`,
+   * `src/route/route-load.ts`).
    */
-  routes?: string[];
+  routes?: Record<string, string[]>;
   /** How a condition answers (`RouteEval`): a closed table over a producer's fact field, a script, or a read-only judge. */
   route?: RouteEval;
-  /** `when: [web]`: the routes of the condition in `after:` on which this node runs. On any other route it reads `skipped`. */
-  when?: string[];
-  /** `ends: [docs]`: the routes of this condition on which the run ends, nothing after it running. */
-  ends?: string[];
   /** `workflow: build`: this node is a route to a workflow, and starts a run of it handed this run as context, then reads `sent`. */
   workflow?: string;
   /**
@@ -359,9 +385,9 @@ export type StepAgent = {
   name: string;
   /** What the step's own file passes through, apart from its agent's (`StepSpec.passed`): what `renderStep` writes back. */
   ownPassed?: HarnessPassed;
-  keys: StepKey[];
+  keys: NodeKey[];
   body: string;
-  given: Partial<Record<StepKey, string>>;
+  given: Partial<Record<Exclude<NodeKey, 'kind'>, string>>;
   /**
    * The agent's own instructions, the session's skills and what becomes of Claude Code's own prompt (`harnessPrompt:`), as the step was
    * resolved: what `nemia start` renders for a Claude Code step, which is then told its instructions in Claude Code's prompt and its note
@@ -481,11 +507,12 @@ export type OutputSchema = {
 };
 
 /**
- * Every key a step may set, in the order a person reads them. Anything else is refused by name. Typed by objects' `STEP_KEYS`, the one
+ * Every key a step may set, in the order a person reads them. Anything else is refused by name. Typed by objects' `NODE_KEYS`, the one
  * list, whose copy this is: the entries a pure reader loads (`agent-orchestrator/workflow`, `/run`) must not load `objects`, which loads
  * effect (`test/refusal.test.ts`), so the list is written here again, and its type refuses any key, order or length that differs.
  */
-export const STEP_KEYS: typeof SERVED_STEP_KEYS = [
+export const NODE_KEYS: typeof SERVED_NODE_KEYS = [
+  'kind',
   'after',
   'resume',
   'input',
@@ -526,8 +553,6 @@ export const STEP_KEYS: typeof SERVED_STEP_KEYS = [
   'rounds',
   'routes',
   'route',
-  'when',
-  'ends',
   'workflow',
   'brief',
   'forEach',
@@ -535,7 +560,79 @@ export const STEP_KEYS: typeof SERVED_STEP_KEYS = [
   'relabel',
   'waitsFor',
 ];
-export type StepKey = (typeof STEP_KEYS)[number];
+export type NodeKey = (typeof NODE_KEYS)[number];
+
+/** What a node may be (`kind:`): objects' `NODE_KINDS`, written again here, typed by it. */
+export const NODE_KINDS: typeof SERVED_NODE_KINDS = ['step', 'condition', 'workflow', 'card', 'command', 'wait'];
+
+/** The keys a node that runs a session takes together: whose agent it acts as, and the harness, fence and caps the session runs on. */
+const SESSION_KEYS = [
+  'agent',
+  'skills',
+  'mcp',
+  'harness',
+  'model',
+  'effort',
+  'context',
+  'codeMode',
+  'tracing',
+  'permissionMode',
+  'sandbox',
+  'tools',
+  'disallowedTools',
+  'allowedTools',
+  'denials',
+  'remote',
+  'deadlineSeconds',
+  'memory',
+  'memoryRequest',
+  'budget',
+] as const;
+
+/**
+ * The keys each kind of node takes besides `kind`, objects' `NODE_KIND_KEYS` written again here, typed by it: `nodeKeysRefusal` judges a
+ * file's keys against it before any value is read.
+ */
+export const NODE_KIND_KEYS: typeof SERVED_NODE_KIND_KEYS = {
+  step: [
+    'after',
+    'resume',
+    'input',
+    'place',
+    'writable',
+    'reads',
+    'slot',
+    ...SESSION_KEYS,
+    'check',
+    'checks',
+    'checkMemory',
+    'retries',
+    'checkFailurePolicy',
+    'gate',
+    'output',
+    'tally',
+    'loop',
+    'rounds',
+  ],
+  condition: ['after', 'input', 'place', 'gate', 'routes', 'route', ...SESSION_KEYS, 'output', 'tally'],
+  workflow: ['after', 'place', 'workflow', 'brief', 'forEach'],
+  card: ['after', 'place', 'card', 'relabel', 'forEach'],
+  command: [
+    'after',
+    'input',
+    'place',
+    'agent',
+    'run',
+    'output',
+    'retries',
+    'checkFailurePolicy',
+    'deadlineSeconds',
+    'memory',
+    'memoryRequest',
+    'gate',
+  ],
+  wait: ['after', 'place', 'waitsFor'],
+};
 
 /**
  * The keys whose value is a list, written as a comma string (`tools: Read, Grep`) or a YAML list (`tools: [Read, Grep]`), each read as
@@ -553,9 +650,6 @@ export const LIST_KEYS: readonly string[] = [
   'disallowedTools',
   'allowedTools',
   'tally',
-  'routes',
-  'when',
-  'ends',
   'relabel',
   'waitsFor',
   'from',
@@ -564,12 +658,12 @@ export const LIST_KEYS: readonly string[] = [
   'allow',
 ];
 
-/** The keys whose form is a count in objects' `STEP_KEY_FORM`, the keys `COUNTS` is typed by. */
-type CountKey = { [K in StepKey]: (typeof STEP_KEY_FORM)[K] extends 'count' ? K : never }[StepKey];
+/** The keys whose form is a count in objects' `NODE_KEY_FORM`, the keys `COUNTS` is typed by. */
+type CountKey = { [K in NodeKey]: (typeof NODE_KEY_FORM)[K] extends 'count' ? K : never }[NodeKey];
 
 /**
  * The keys that are counts: what each counts, the least that means anything, and an example. Its keys are exactly the `count`s of
- * objects' `STEP_KEY_FORM`: one left out, or one more, does not typecheck.
+ * objects' `NODE_KEY_FORM`: one left out, or one more, does not typecheck.
  */
 export const COUNTS = {
   deadlineSeconds: { least: 1, counts: 'the seconds the engine lets the step run before stopping it', example: 900 },
@@ -582,11 +676,12 @@ export const COUNTS = {
 } as const satisfies { readonly [K in CountKey]: { least: number; counts: string; example: number } };
 
 /**
- * What each key means, in one line, in `STEP_KEYS`' order: what the board shows beside a step's value, in the README's sense of the key.
+ * What each key means, in one line, in `NODE_KEYS`' order: what the board shows beside a step's value, in the README's sense of the key.
  * A count's line is `COUNTS`' own, the words its refusal uses. A key without a line does not typecheck, and
  * `test/workflow.test.ts` holds the order and the one line.
  */
-export const STEP_KEY_MEANINGS: Readonly<Record<StepKey, string>> = {
+export const NODE_KEY_MEANINGS: Readonly<Record<NodeKey, string>> = {
+  kind: 'what the node is: `step` runs a session, `condition` routes, `workflow` starts a run, `card` acts on cards, `command` runs a script, `wait` waits on conditions',
   after:
     'the steps that must finish first, verified, or unverified where one has no check — the step `resume:` names included; none, and it starts at once',
   resume: 'the step whose session this one continues instead of starting cold, which implies waiting on it',
@@ -646,11 +741,10 @@ export const STEP_KEY_MEANINGS: Readonly<Record<StepKey, string>> = {
     "what `nemia stats` counts of the step's closeouts, per day: fields its `output:` declares — an array's items, a number's value — or `field.flag`, an array's items whose boolean flag is true",
   loop: "the step to run again when this one's closeout says `again: true`: one it waits on",
   rounds: COUNTS.rounds.counts,
-  routes: 'the routes this condition may answer, a closed list: what follows it says which it takes (`when:`)',
+  routes:
+    'where each answer of this condition goes: a map from each route to the node it starts, a list of nodes, or `end`, which ends the run',
   route:
     "how this condition answers: a table over a producer's fact field (`{ from: <step>.<field>, table: { <value>: <route> } }`), a script (`{ script: <path> }`), or `judge`, a read-only agent",
-  when: 'the routes of the condition this node waits on that it runs on: on any other it reads `skipped`',
-  ends: 'the routes of this condition on which the run ends, nothing after it running',
   workflow: 'the workflow this node routes to: it starts a run of it, handed this run as context, and reads `sent`',
   brief:
     "what a `workflow:` node briefs the run it starts with: `title`, its producer's title (the default); `card`, the run's own card as given",
@@ -736,10 +830,16 @@ export function refuse(why: string): never {
 }
 
 /**
- * Whether `key` is a key a step's frontmatter takes (`STEP_KEYS`).
+ * The routes a condition may answer, its `routes:` map's keys in the order its file writes them: none for a node that is no condition.
+ * @param step The node read.
+ */
+export const routeWords = (step: Pick<StepSpec, 'routes'>) => Object.keys(step.routes ?? {});
+
+/**
+ * Whether `key` is a key a step's frontmatter takes (`NODE_KEYS`).
  * @param key A frontmatter key, as written.
  */
-export const isStepKey = (key: string): key is StepKey => (STEP_KEYS as readonly string[]).includes(key);
+export const isStepKey = (key: string): key is NodeKey => (NODE_KEYS as readonly string[]).includes(key);
 
 export const FRONTMATTER = /^---[ \t]*\n([\s\S]*?\n)?---[ \t]*(?:\n|$)/;
 

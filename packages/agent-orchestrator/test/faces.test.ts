@@ -130,15 +130,18 @@ const aRepo = () => {
 const folder = (implementKeys = '') => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), `---\nplace: git\n${implementKeys ? `${implementKeys}\n` : ''}---\nimplement it\n`);
-  fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
+  fs.writeFileSync(
+    path.join(dir, 'implement.md'),
+    `---\nkind: step\nplace: git\n${implementKeys ? `${implementKeys}\n` : ''}---\nimplement it\n`,
+  );
+  fs.writeFileSync(path.join(dir, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nreview it\n');
   return dir;
 };
 /** A workflow of one step, `implement`: its branch is the run's result. */
 const oneStep = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'one-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
+  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\n---\nimplement it\n');
   return dir;
 };
 /** A strict findings schema with the loop's word, as the tests' team's review has it. */
@@ -164,10 +167,10 @@ const FOUND = [{ file: 'src/flag.ts', line: 12, what: 'the flag is read before i
 const looped = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\ncheck: npm test\n---\nimplement it\n');
+  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\ncheck: npm test\n---\nimplement it\n');
   fs.writeFileSync(
     path.join(dir, 'review.md'),
-    '---\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\n---\nreview it\n',
+    '---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\n---\nreview it\n',
   );
   fs.writeFileSync(path.join(dir, 'review.schema.json'), JSON.stringify(LOOPING, null, 2));
   return dir;
@@ -176,7 +179,7 @@ const looped = () => {
 const loopedThenShip = () => {
   const dir = looped();
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'ship.md'), '---\nafter: review\nplace: git\ngate: true\n---\nship it\n');
+  fs.writeFileSync(path.join(dir, 'ship.md'), '---\nkind: step\nafter: review\nplace: git\ngate: true\n---\nship it\n');
   return dir;
 };
 const REPLIES = [{ finding: 'src/flag.ts:12', answer: 'fixed', why: 'the flag is parsed before it is read' }];
@@ -228,8 +231,14 @@ const folderTeam = () => {
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(root, 'agents', 'writer.md'), '---\nrole: Writer\ndescription: Writes the note.\n---\nWrite the note.\n');
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'write.md'), '---\nagent: writer\nworkspace: folder\npermissionMode: dontAsk\n---\nwrite the note\n');
-  fs.writeFileSync(path.join(dir, 'review.md'), '---\nworkspace: folder\npermissionMode: dontAsk\nafter: write\n---\nreview the note\n');
+  fs.writeFileSync(
+    path.join(dir, 'write.md'),
+    '---\nkind: step\nagent: writer\nworkspace: folder\npermissionMode: dontAsk\n---\nwrite the note\n',
+  );
+  fs.writeFileSync(
+    path.join(dir, 'review.md'),
+    '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nafter: write\n---\nreview the note\n',
+  );
   return dir;
 };
 /** The views' programs, and the standing of `ids` read off the test place. */
@@ -248,7 +257,7 @@ describe("each verb's program, given its services, answers what its plain face a
     const repo = aRepo();
     const work = fs.mkdtempSync(path.join(ROOT, 'wf-'));
     fs.writeFileSync(path.join(work, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(work, 'work.md'), '---\nplace: git\nharness: codex\n---\nwork it\n');
+    fs.writeFileSync(path.join(work, 'work.md'), '---\nkind: step\nplace: git\nharness: codex\n---\nwork it\n');
     const run = await runPlaced(startRun({ brief: 'one run', repo, workflowDir: work }));
     await runWith(e, tickRun({ repo: ROOT }));
     b.settle(`${run.id}-work`, 'succeeded', SIGNED);
@@ -672,8 +681,8 @@ describe("each verb's program, given its services, answers what its plain face a
     const repo = aRepo();
     const fan = fs.mkdtempSync(path.join(ROOT, 'fan-'));
     fs.writeFileSync(path.join(fan, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(fan, 'a.md'), '---\nplace: git\n---\nside a\n');
-    fs.writeFileSync(path.join(fan, 'b.md'), '---\nplace: git\n---\nside b\n');
+    fs.writeFileSync(path.join(fan, 'a.md'), '---\nkind: step\nplace: git\n---\nside a\n');
+    fs.writeFileSync(path.join(fan, 'b.md'), '---\nkind: step\nplace: git\n---\nside b\n');
     const cases: Array<[string, Parameters<typeof startRun>[0]]> = [
       ['--repo on a folder team', { brief: 'x', repo, repoNamed: true, workflowDir: folderTeam() }],
       ['a gate naming no step', { brief: 'x', repo, workflowDir: folder(), gates: ['nowhere'] }],

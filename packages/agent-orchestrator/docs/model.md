@@ -204,7 +204,7 @@ erDiagram
     WorkflowDir dir PK
     WorkflowName name PK
   }
-  WorkflowStep {
+  WorkflowNode {
     StepName name PK
     list after FK
     StepName loop PK "optional"
@@ -389,8 +389,8 @@ erDiagram
   Workflow ||--o{ RepositoryRun : workflowDir
   Run ||--o{ RepositoryRun : after
   Run ||--o{ RepositoryRun : context
-  WorkflowStep ||--o{ RepositoryRun : gates
-  WorkflowStep ||--o{ RepositoryRun : approvedFirst
+  WorkflowNode ||--o{ RepositoryRun : gates
+  WorkflowNode ||--o{ RepositoryRun : approvedFirst
   Factory ||--o{ RepositoryRun : factory
   RepositoryRun ||--o| Actor : cancelledBy
   RepositoryRun ||--o{ Step : steps
@@ -398,8 +398,8 @@ erDiagram
   Workflow ||--o{ FolderRun : workflowDir
   Run ||--o{ FolderRun : after
   Run ||--o{ FolderRun : context
-  WorkflowStep ||--o{ FolderRun : gates
-  WorkflowStep ||--o{ FolderRun : approvedFirst
+  WorkflowNode ||--o{ FolderRun : gates
+  WorkflowNode ||--o{ FolderRun : approvedFirst
   Factory ||--o{ FolderRun : factory
   FolderRun ||--o| Actor : cancelledBy
   FolderRun ||--o{ Step : steps
@@ -407,11 +407,11 @@ erDiagram
   Step ||--o{ Try : tries
   TaskId ||--o{ Step : handedOff
   TaskId ||--o{ Try : taskId
-  WorkflowStep ||--o{ Round : step
-  Workflow ||--o{ WorkflowStep : steps
-  WorkflowStep ||--o{ WorkflowStep : after
+  WorkflowNode ||--o{ Round : step
+  Workflow ||--o{ WorkflowNode : steps
+  WorkflowNode ||--o{ WorkflowNode : after
   Inbox ||--o{ Card : cards
-  WorkflowStep ||--o{ Card : gate
+  WorkflowNode ||--o{ Card : gate
   Factory ||--o{ Card : factory
   Run ||--o{ Card : from
   Card ||--o{ Card : after
@@ -422,13 +422,13 @@ erDiagram
   Template ||--o{ AppliedTemplate : source
   Factory ||--o{ Hire : factory
   Workflow ||--o{ Hire : workflow
-  WorkflowStep ||--o{ Hire : step
+  WorkflowNode ||--o{ Hire : step
   Agent ||--o{ Hire : agent
   Agent ||--o{ Template : hires
   Workflow ||--o{ Template : workflows
   Skill ||--o{ Agent : skills
   Workflow ||--o{ StepAgent : workflow
-  WorkflowStep ||--o{ StepAgent : step
+  WorkflowNode ||--o{ StepAgent : step
   Agent ||--o{ StepAgent : agent
   TaskId ||--o{ Subscription : task
   Subscription ||--o{ Delivery : name
@@ -437,7 +437,7 @@ erDiagram
   Delivery ||--o{ StoreLine : digest
   Delivery ||--o{ FactoryLine : digest
   Run ||--o{ RunLine : run
-  WorkflowStep ||--o{ RunLine : step
+  WorkflowNode ||--o{ RunLine : step
   Try ||--o{ RunLine : try
   RunLine ||--o| Actor : actor
   StoreLine ||--o| Actor : actor
@@ -448,8 +448,8 @@ erDiagram
 
 A workflow is a machine of its own: its steps are the states, and `after`, a condition's routes, a loop and the ways a run ends are
 its moves. The graph every client draws (`graphOf`, `src/summary/graph.ts`) carries a `route` edge from a condition to each node that
-runs on one of its routes (`when:`), in place of the `after` edge between them, and, on every workflow,
-each node with its kind: `step`, `condition` (with the routes in its `ends:`), `workflow` (with the workflow it starts a run of, and
+runs on one of its routes (its `routes:`), in place of the `after` edge between them, and, on every workflow,
+each node with its kind: `step`, `condition` (with the routes that end the run), `workflow` (with the workflow it starts a run of, and
 `forEach` where it starts one for each part), `card`, `command` or `wait`.
 Gates are a property of a node, not an edge. Below is the tests' `triage` workflow (`test/fixtures/team/triage`), printed by
 `routedDiagram`; `src/summary/graph.test.ts` holds the data it is drawn from equal to that folder. On `web`, `build-backend` is skipped

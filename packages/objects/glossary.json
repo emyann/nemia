@@ -204,7 +204,7 @@
     },
     {
       "term": "Workflow",
-      "meaning": "a folder of steps a factory resolves, served in the factory's namespace: its `spec` its steps as their files write them and the folder's other text files (`spec.files`), its `status` its origin, its typed graph, each step resolved (`Workflow`, `packages/objects/src/workflow.ts`).",
+      "meaning": "a folder of steps a factory resolves, served in the factory's namespace: its `spec` its nodes as their files write them (`spec.nodes`, each saying its `kind:`) and the folder's other text files (`spec.files`), its `status` its origin, its typed graph, each step resolved (`Workflow`, `packages/objects/src/workflow.ts`).",
       "type": "Workflow"
     },
     {
@@ -287,7 +287,7 @@
     },
     {
       "term": "Card node kind",
-      "meaning": "the kind a node is served with when it adds, edits or removes cards, or sends the run's card back to the inbox, and starts no run (`card:`), apart from a `workflow` node, which starts a run (`NODE_KINDS`, `packages/objects/src/words.ts`; `nodeKind`, `packages/agent-orchestrator/src/route/route.ts`)."
+      "meaning": "the kind a node is served with when it adds, edits or removes cards, or sends the run's card back to the inbox, and starts no run (`card:`), apart from a `workflow` node, which starts a run (`NODE_KINDS`, `packages/objects/src/words.ts`)."
     },
     {
       "term": "Edge kind",

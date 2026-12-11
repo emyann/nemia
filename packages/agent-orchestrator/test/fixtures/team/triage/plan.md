@@ -1,4 +1,5 @@
 ---
+kind: step
 place: git
 # Who does the work is agents/reviewer.md; this step adds the one field triage reads.
 agent: reviewer

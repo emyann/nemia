@@ -58,7 +58,7 @@ test('a folder sent as its files reads as the spec a GET of the same files in yo
 
 test('REFUSED: a step file whose frontmatter does not read, named; a folder sent with no name; a file named by a path', async () => {
   const files = filesIn(path.join(TEAM, 'dev'));
-  const broken = [...files, { path: 'broken.md', text: '---\nplace: [git\n---\nDo it.\n' }];
+  const broken = [...files, { path: 'broken.md', text: '---\nkind: step\nplace: [git\n---\nDo it.\n' }];
   for (const [what, body, names] of [
     ['a step that does not read', { name: 'broken', files: broken }, 'broken'],
     ['no name', { files }, 'name'],
@@ -93,5 +93,5 @@ test('an install with no repository of its own and no factory named reads a fold
   });
   const answer = (await res.json()) as WorkflowCreate;
   assert.equal(res.status, 200, JSON.stringify(answer));
-  assert.ok(answer.spec.steps.length > 0, 'its steps are read');
+  assert.ok(answer.spec.nodes.length > 0, 'its steps are read');
 });

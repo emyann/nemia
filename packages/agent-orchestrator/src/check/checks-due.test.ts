@@ -12,6 +12,7 @@ import { run } from '../../test/assessed.ts';
 
 const CHAIN: StepSpec = {
   name: 'implement',
+  kind: 'step' as const,
   after: [],
   body: '',
   checks: [

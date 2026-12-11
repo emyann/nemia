@@ -3310,7 +3310,7 @@ What was built:
   address the operator gave in approving the plan, from its block on the Workflows canvas and from a line of step links under each graph:
   the same, for every key a step may set, its value as the loader reads it, which the page says (`after` names the step `resume:` names; a
   loop that sets no `rounds` runs 3). Neither page writes. The menu lights the Inbox and Workflows on them.
-- **The package's lines of meaning**, the one thing added to the package: `STEP_KEY_MEANINGS` beside `STEP_KEYS` in `step/step.ts`, a
+- **The package's lines of meaning**, the one thing added to the package: `NODE_KEY_MEANINGS` beside `NODE_KEYS` in `step/step.ts`, a
   count's line being `COUNTS`' own (so `COUNTS` moved up beside the keys), and `INBOX_KEY_MEANINGS` beside `INBOX_KEYS` in `inbox.ts`,
   re-exported from runner.ts. A key without a line does not typecheck.
 - **The api**, a route per page, each finding what it reads among what the package lists and never by a path joined from the request.
@@ -3382,7 +3382,7 @@ handoff is the gate, not a step of its own. The package first; the board's half 
 
 What was built, four commits:
 
-- **`gate: true` on a step**, in `STEP_KEYS` after `retries` with its line in `STEP_KEY_MEANINGS`; `gate: false` and any other word
+- **`gate: true` on a step**, in `NODE_KEYS` after `retries` with its line in `NODE_KEY_MEANINGS`; `gate: false` and any other word
   refused with the fix. **`wf start --gate <step>`**, once per step, and **`gate: <step>` on an inbox card**, in `INBOX_KEYS` (last) with
   its line, one step — a list and a step's `true` refused — carried by the listing, `wf get cards`'s line, `wf inbox queue` and
   `wf inbox add <file>`. Both freeze into `gates` on the record (`start({ gates })`, `startFromInbox({ gates })` with the card's first);
@@ -3570,7 +3570,7 @@ first (`renderStep`, `writeWorkflow`), then the api and the board in the apps ru
 ### The package half
 
 
-- **`renderStep(step)`**, pure, in workflow/step-file.ts. It writes the frontmatter with only the keys the step sets, in `STEP_KEYS` order, each
+- **`renderStep(step)`**, pure, in workflow/step-file.ts. It writes the frontmatter with only the keys the step sets, in `NODE_KEYS` order, each
   as the parser reads it: a list as `a, b`, a count or a budget as its number, `output:` as the file it names. The body follows.
   `undefined` and `null` are unset, and so is an empty `after`, `input` or `disallow` list, since no line says the same thing. An empty
   `tools` list is written, and the parser refuses it: no tools reads as every tool to one person and as none to another. `rounds:` is
@@ -3619,7 +3619,7 @@ first (`renderStep`, `writeWorkflow`), then the api and the board in the apps ru
 ### The board half
 
 A person builds a workflow of theirs on the Workflows page, and Save writes the folder through `writeWorkflow`. Apps only: nothing in
-`packages/` changed but this file. Read first: the apps/web lines of CLAUDE.md, the package half above, `STEP_KEYS`, `STEP_KEY_MEANINGS`
+`packages/` changed but this file. Read first: the apps/web lines of CLAUDE.md, the package half above, `NODE_KEYS`, `NODE_KEY_MEANINGS`
 and `COUNTS` in step/step.ts, `listWorkflows` and `folderOf` in `apps/api/src/workflows/workflows.ts`, and `WorkflowCanvas.tsx`.
 
 **The decision made in the request: the builder writes yours only**, the store's `workflows/`. A write to the repository's is refused with a
@@ -3665,12 +3665,12 @@ What was built:
   writes: `… refuses to write the repository's workflows (<repo>/workflows): the builder writes only yours, in <store>/workflows,
   and the api writes nothing into a checkout. Build the workflow in yours — cp -r <repo>/workflows/<name> <store>/workflows/ starts from
   this one — then copy the folder into <repo>/workflows by hand, where git shows it as a change to commit.` Any other source is a 400.
-- **`GET /api/workflows/keys`**, what a step's form is drawn from. It lists every key in `STEP_KEYS` order with its `STEP_KEY_MEANINGS`
+- **`GET /api/workflows/keys`**, what a step's form is drawn from. It lists every key in `NODE_KEYS` order with its `NODE_KEY_MEANINGS`
   line and a kind (`steps`, `step`, `choice`, `harness-word`, `text`, `list`, `count`, `dollars`, `flag`, `schema`). It gives the words a key
   may take: `HARNESSES`, `EFFORTS` and `PERMISSION_MODES` by harness, `remote`'s true and false, `gate`'s true. And it gives the default
   harness. `COUNTS` and the default harness are not exported, so the api keeps copies, and a test holds each to the parser. The parser
   refuses exactly the `count` keys as "not a count". It takes each flag word, and refuses `gate: false`. With no harness named, it takes
-  every mode of the default harness and none only codex takes. `KINDS` is a `Record<StepKey, …>`, so a key added to the package does not
+  every mode of the default harness and none only codex takes. `KINDS` is a `Record<NodeKey, …>`, so a key added to the package does not
   typecheck until the api says how it is set.
 - **`guard.ts`** counts nine writes.
 - **The board.** A card of yours has **Build**, which puts the builder where the graph, the step links and the start were
@@ -3848,7 +3848,7 @@ the look skill, and a step that signs off `blocked` and is answered — which is
 
 What was built, four commits:
 
-- **`slot: none` on a step**, in `STEP_KEYS` after `workspace` with its line in `STEP_KEY_MEANINGS`: the run of that workflow is not
+- **`slot: none` on a step**, in `NODE_KEYS` after `workspace` with its line in `NODE_KEY_MEANINGS`: the run of that workflow is not
   one the cap on runs in flight (`WF_MAX_RUNS`) counts or holds. `takesNoSlot` is the one judgement, and `slotNeed`, `runAdmitted` and
   the pass's own count all read it, so a run that watches files its step at a full cap, counts against nothing and holds nobody behind
   it. Refused by the parser on any other word, on no value and on the line twice; refused at load on a step of a workflow that has
@@ -3907,7 +3907,7 @@ What was measured:
   pinned `spec()` fixtures in the api's tests each gained a `slot: null` row, which is the fourth and fifth obligation a new key has
   outside the package beside CLAUDE.md's three. `npm run typecheck` clean in all four.
 - New tests. `workflow.test.ts`: `slot: none` read, and another word, no value and the line twice refused; the key refused at load on
-  every shape of a workflow that has another step, and allowed on one step; the key rendered back in `STEP_KEYS` order, and read back
+  every shape of a workflow that has another step, and allowed on one step; the key rendered back in `NODE_KEYS` order, and read back
   as the step. `run.test.ts`: `slotNeed` and `runAdmitted` on the same run judged with the workflow and without it, and `heldRuns`
   admitting the work a counted watcher would have held; the brief of a step in the checkout whose run cut no branch, and the one place
   its files go. `supervisor.test.ts`, new, on disk with a board a test settles: the folder held to its keys and its brief; the step
@@ -4322,7 +4322,7 @@ run, and the e2e seldom changed a review's verdict between rounds.
   `dev-planned-build`, `ui` and the package's `ui` after an unconditional build. A round's check, which the run gives `WF_BASE_REF` on
   every git run, builds and says why no e2e ran; the shipper's run of the line, mid-merge with nothing set, runs it.
 - **Keyed on that variable, not on `WF_STEP` or a key on `ship.md`.** The ship has no `check:`; it runs `workChecks`' line by hand, so
-  the run never executes a check as `ship` and `WF_STEP=ship` never occurs. A ship-only key would be a `STEP_KEYS` change with its three
+  the run never executes a check as `ship` and `WF_STEP=ship` never occurs. A ship-only key would be a `NODE_KEYS` change with its three
   obligations outside the package, and would not reach `ui`, which has no ship. The line stays in the frozen folder and says both halves,
   and anything that runs it without the run's environment — the shipper, a person merging a ui run by hand — runs the whole of it.
 - **The screenshots the ui reviewer reads are implement's own run** into its files directory, after its last commit each round; the
@@ -4826,7 +4826,7 @@ them under. The sections above keep the words they were written in.
   name, for a `wf up` daemon started before the rename, which files a step's lists from `disallow` and `allow` alone. No daemon from
   before 2026-09-23 runs any more, and the copies went; `store.test.ts` reads a record after `wf start` and after a pass and finds
   none.
-- **Outside the package**, as CLAUDE.md's `STEP_KEYS` obligations say: the builder's `KINDS`, `WorkflowStepSpec` and `specOf`, the
+- **Outside the package**, as CLAUDE.md's `NODE_KEYS` obligations say: the builder's `KINDS`, `WorkflowStepSpec` and `specOf`, the
   board's mirror with `UNSET`, the agent form's role keys, and the capabilities page, which names the lists as a step writes them.
 
 **What it leaves.** The note is printed by `wf start` alone: a run started from a card by the daemon, or from the board, starts under
@@ -5308,7 +5308,7 @@ Next: 2c, a workflow that marks a mount writable on purpose.
 board's *Reach* row (2026-10-06). Its registration, its measurement of 2026-09-16 and what it needed are in this file's history
 before 2026-10-23.
 
-- **`remote: true` on a step**, in `STEP_KEYS` after `disallow`, with its line in `STEP_KEY_MEANINGS`. It is carried as `remoteControl`
+- **`remote: true` on a step**, in `NODE_KEYS` after `disallow`, with its line in `NODE_KEY_MEANINGS`. It is carried as `remoteControl`
   on every filing of the step's session — the first, each try `retries:` or `wf retry` files, each round, the looping step's and its
   target's — and never on its check, which is the run's own. `remote: false` is kept as written and filed as it is: the engine takes
   false on any harness. Any other word is refused at load by name (`remote: yes`), as are an empty value and the line twice.

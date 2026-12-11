@@ -1,10 +1,10 @@
 /**
  * The words the builder writes by. The names, judged before a byte is written: a workflow's, one folder directly in the store's
  * `workflows/`, and a schema's, a `.json` file directly in that folder, each refusal a sentence naming the fix (400). And the words a
- * key of a fixed list may be set to (`WORDS`); how each key is set is objects' (`STEP_KEY_FORM`).
+ * key of a fixed list may be set to (`WORDS`); how each key is set is objects' (`NODE_KEY_FORM`).
  */
-import { AGENTS_FOLDER, DENIALS, NODE_BRIEFS, NODE_CARDS, SLOTS, type StepKey } from 'agent-orchestrator/workflow';
-import { PLACE_KINDS, type StepKeyForm } from 'objects';
+import { AGENTS_FOLDER, DENIALS, NODE_BRIEFS, NODE_CARDS, SLOTS, type NodeKey } from 'agent-orchestrator/workflow';
+import { NODE_KINDS, PLACE_KINDS, type NodeKeyForm } from 'objects';
 
 /**
  * Why `name` cannot be a folder of yours (400), or undefined: a name the listing would show, one folder directly in the store's
@@ -44,8 +44,8 @@ export function schemaNameRefusal(file: string) {
   return undefined;
 }
 
-/** How a key is set on a step's form: objects' word (`StepKeyForm`, each key's in `STEP_KEY_FORM`), under the name the board reads. */
-export type KeyKind = StepKeyForm;
+/** How a key is set on a step's form: objects' word (`NodeKeyForm`, each key's in `NODE_KEY_FORM`), under the name the board reads. */
+export type KeyKind = NodeKeyForm;
 
 /** A flag that says either word. */
 const EITHER = ['true', 'false'] as const;
@@ -54,11 +54,12 @@ const EITHER = ['true', 'false'] as const;
  * What a flag may be set to, as the parser reads it: `remote:` says either, and `gate:` only `true`, since `false` is a
  * step without the line.
  */
-const FLAGS: Readonly<Partial<Record<StepKey, readonly string[]>>> = { remote: EITHER, codeMode: EITHER, tracing: EITHER, gate: ['true'] };
+const FLAGS: Readonly<Partial<Record<NodeKey, readonly string[]>>> = { remote: EITHER, codeMode: EITHER, tracing: EITHER, gate: ['true'] };
 
 /** The words a key of a fixed list may be set to, the flags' among them; the harness and the agent are offered as the store has them. */
-export const WORDS: Readonly<Partial<Record<StepKey, readonly string[]>>> = {
+export const WORDS: Readonly<Partial<Record<NodeKey, readonly string[]>>> = {
   ...FLAGS,
+  kind: NODE_KINDS,
   place: PLACE_KINDS,
   slot: SLOTS,
   denials: DENIALS,

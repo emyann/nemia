@@ -60,7 +60,7 @@ function template(folder: string, name: string, parameters?: string) {
   const at = path.join(folder, name);
   write(path.join(at, 'nemia.yaml'), manifest(name, parameters));
   write(path.join(at, 'workflows', 'press', 'WORKFLOW.md'), '---\ndescription: Press a draft.\n---\nPress a draft.\n');
-  write(path.join(at, 'workflows', 'press', 'draft.md'), '---\nplace: git\n---\nDraft the page.\n');
+  write(path.join(at, 'workflows', 'press', 'draft.md'), '---\nkind: step\nplace: git\n---\nDraft the page.\n');
   write(
     path.join(at, 'agents', 'drafter', 'agent.yaml'),
     [
@@ -158,7 +158,7 @@ test("a template's workflows are served as Workflows read from its render", asyn
   const press = Schema.decodeUnknownSync(Workflow)(one.body);
   outsideNamespaces(press);
   assert.deepEqual(
-    press.spec.steps.map((step) => step.name),
+    press.spec.nodes.map((step) => step.name),
     ['draft'],
   );
   assert.ok(press.status.dir.startsWith(renders), 'read from the render, under the folder of renders');

@@ -12,7 +12,7 @@ import { Effect } from 'effect';
 import { asked, type Engine, type TaskView } from '../runtime-client.ts';
 import { CHECK_DEADLINE_SECONDS, CHECK_NICENESS, checkEnvOf, type Verdict } from '../check/index.ts';
 import { stepTaskId, tryOf, type CloseoutAsked, type Run, type TaskPhase } from '../record/record.ts';
-import type { StepSpec } from '../step/step.ts';
+import { routeWords, type StepSpec } from '../step/step.ts';
 import { MOMENTUM, stepStatus, type SpendOf } from '../status/status.ts';
 import { answeredRoute, routeSettled } from '../route/routed/index.ts';
 import type { Closeout } from '../closeout/index.ts';
@@ -95,7 +95,7 @@ export const fileScripts = Effect.fn('fileScripts')(function* (f: ScriptFiling, 
 });
 
 /** File one script condition, or adopt the task a pass before this one filed under its id: answers with whether it is on the record. */
-const fileScript = Effect.fnUntraced(function* (f: ScriptFiling, step: StepSpec & { routes: string[] }) {
+const fileScript = Effect.fnUntraced(function* (f: ScriptFiling, step: StepSpec & { routes: Record<string, string[]> }) {
   const home = yield* StoreRoot;
   const { e, run } = f;
   const script = step.route?.kind === 'script' ? step.route.script : '';
@@ -112,7 +112,7 @@ const fileScript = Effect.fnUntraced(function* (f: ScriptFiling, step: StepSpec 
     const request = path.join(files, REQUEST_FILE);
     const answer = path.join(files, ANSWER_FILE);
     const closeouts = Object.fromEntries(step.after.map((p) => [p, f.reads.signedOff(p)?.output ?? {}]));
-    fs.writeFileSync(request, `${JSON.stringify({ v: 1, step: step.name, routes: step.routes, closeouts }, null, 2)}\n`);
+    fs.writeFileSync(request, `${JSON.stringify({ v: 1, step: step.name, routes: routeWords(step), closeouts }, null, 2)}\n`);
     fs.rmSync(answer, { force: true });
     const parent = [...step.after].sort()[0];
     const workspace = (parent === undefined ? undefined : run.steps[parent]?.workspace) ?? run.workspace;

@@ -1,7 +1,6 @@
 ---
-after: door
+kind: workflow
 place: git
-when: intake
 workflow: intake
 brief: card
 ---

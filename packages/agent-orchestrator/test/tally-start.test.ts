@@ -26,7 +26,7 @@ function triage(name: string, tally: string) {
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(
     path.join(dir, 'triage.md'),
-    `---\nworkspace: folder\noutput: triage.schema.json\ntally: ${tally}\n---\nSort the issues.\n`,
+    `---\nkind: step\nworkspace: folder\noutput: triage.schema.json\ntally: ${tally}\n---\nSort the issues.\n`,
   );
   fs.writeFileSync(
     path.join(dir, 'triage.schema.json'),

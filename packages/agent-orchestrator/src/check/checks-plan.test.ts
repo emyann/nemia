@@ -9,7 +9,7 @@ import { parseWorkflow, renderStep } from '../workflow/step-file.ts';
 import { stepChecks, WorkflowError } from '../step/step.ts';
 
 /** A step file of `lines`, with a place and a body. */
-const step = (lines: string) => `---\nplace: git\n${lines}\n---\nDo the work.\n`;
+const step = (lines: string) => `---\nkind: step\nplace: git\n${lines}\n---\nDo the work.\n`;
 
 /** The plan a step file's `checks:` resolves to. */
 const planOf = (lines: string) => stepChecks(parseWorkflow('implement', step(lines)));

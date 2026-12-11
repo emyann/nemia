@@ -84,7 +84,7 @@ function homedFactory(name: string) {
   const plain = path.join(team, 'plain');
   fs.mkdirSync(plain, { recursive: true });
   fs.writeFileSync(path.join(plain, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(plain, 'implement.md'), '---\nplace: git\nagent: implementer\n---\nBuild what was asked.\n');
+  fs.writeFileSync(path.join(plain, 'implement.md'), '---\nkind: step\nplace: git\nagent: implementer\n---\nBuild what was asked.\n');
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, { 'README.md': 'x\n' });
   addFactoryAt(ROOT, { name, volumes: [`${repo}:rw`] });

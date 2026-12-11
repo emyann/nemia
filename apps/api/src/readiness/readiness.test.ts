@@ -161,7 +161,7 @@ test("REFUSED: a fix a person types is objects' Invalid, and a removal a run sti
   stand().world.repository(repo, { 'README.md': 'readme\n' });
   const workflowDir = scratch('nemia-api-readiness-workflow-');
   fs.writeFileSync(path.join(workflowDir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(workflowDir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
+  fs.writeFileSync(path.join(workflowDir, 'implement.md'), '---\nkind: step\nplace: git\n---\nimplement it\n');
   const run = await runOver(placed)(engineFor(engine()), startRun({ brief: 'Build it.', repo, workflowDir }));
   const held = await send('POST', '/api/readiness/fixes', { need: 'identity', index: 1 });
   assert.equal(held.status, statusOf(Conflict), await held.clone().text());

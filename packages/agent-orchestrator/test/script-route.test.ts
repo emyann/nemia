@@ -50,11 +50,14 @@ const folder = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   const write = (name: string, lines: string[]) =>
-    fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`);
+    fs.writeFileSync(
+      path.join(dir, `${name}.md`),
+      `---\nkind: ${lines.some((l) => l.startsWith('routes:')) ? 'condition' : 'step'}\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`,
+    );
   write('plan', []);
-  write('pick', ['after: plan', 'routes: [web, docs]', 'route: { script: pick.ts }']);
-  write('web', ['after: pick', 'when: [web]']);
-  write('docs', ['after: pick', 'when: [docs]']);
+  write('pick', ['after: plan', 'routes: { web: web, docs: docs }', 'route: { script: pick.ts }']);
+  write('web', ['after: pick']);
+  write('docs', ['after: pick']);
   fs.writeFileSync(path.join(dir, 'pick.ts'), "console.log('never run on the test engine');\n");
   return dir;
 };

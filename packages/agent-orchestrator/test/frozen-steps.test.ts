@@ -29,7 +29,7 @@ const team = () => {
   const dir = path.join(ROOT, 'workflows', 'steps-team');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'build.md'), `---\nplace: git\n---\n${SENTENCE}\n`);
+  fs.writeFileSync(path.join(dir, 'build.md'), `---\nkind: step\nplace: git\n---\n${SENTENCE}\n`);
   return dir;
 };
 
@@ -63,7 +63,7 @@ describe('a run record holds its steps by digest, never their text', () => {
 });
 
 describe("a test plants a run's steps as the store keeps them", () => {
-  const STEPS = [{ name: 'build', after: [], body: 'Build it.' }];
+  const STEPS = [{ name: 'build', kind: 'step' as const, after: [], body: 'Build it.' }];
   const record = (id: string) => ({
     id,
     place: { kind: 'folder' },
@@ -103,7 +103,7 @@ describe("a test plants a run's steps as the store keeps them", () => {
 
   test("the keyspace refuses to let go of a planted record's kept agents, as of its steps, as the Run door points to every digest it names", async () => {
     const root = scratch('wf-frozen-steps-planted-');
-    const agents = keepSteps(root, [{ name: 'agents', after: [], body: 'Kept as an agent folder.' }]);
+    const agents = keepSteps(root, [{ name: 'agents', kind: 'step' as const, after: [], body: 'Kept as an agent folder.' }]);
     plantRun(
       root,
       'r-agents',

@@ -39,18 +39,18 @@ const ON_REPO = `repo=${encodeURIComponent(repoR)}`;
 const repoS = scratch('nemia-api-fills-s-');
 const STORE = path.join(root, 'workflows');
 
-write(path.join(repoR, 'workflows', 'alpha', 'implement.md'), '---\nplace: git\n---\nImplement it.\n');
-write(path.join(repoR, 'workflows', 'alpha', 'review.md'), '---\nplace: git\nagent: iris\n---\nReview it.\n');
-write(path.join(repoR, 'workflows', 'gamma', 'plan.md'), '---\nplace: git\nagent: cleo\n---\nPlan it.\n');
-write(path.join(repoR, 'workflows', 'delta', 'ship.md'), '---\nplace: git\n---\nShip it.\n');
-write(path.join(repoR, 'workflows', 'broken', 'named.md'), '---\nplace: git\nagent: bo\n---\nDo it.\n');
-write(path.join(repoR, 'workflows', 'broken', 'bad.md'), '---\nplace: git\nnotakey: 1\n---\nDo it.\n');
-write(path.join(repoR, 'workflows', 'broken', 'stray.md'), '---\nplace: git\nagent: ../agents/cleo\n---\nDo it.\n');
+write(path.join(repoR, 'workflows', 'alpha', 'implement.md'), '---\nkind: step\nplace: git\n---\nImplement it.\n');
+write(path.join(repoR, 'workflows', 'alpha', 'review.md'), '---\nkind: step\nplace: git\nagent: iris\n---\nReview it.\n');
+write(path.join(repoR, 'workflows', 'gamma', 'plan.md'), '---\nkind: step\nplace: git\nagent: cleo\n---\nPlan it.\n');
+write(path.join(repoR, 'workflows', 'delta', 'ship.md'), '---\nkind: step\nplace: git\n---\nShip it.\n');
+write(path.join(repoR, 'workflows', 'broken', 'named.md'), '---\nkind: step\nplace: git\nagent: bo\n---\nDo it.\n');
+write(path.join(repoR, 'workflows', 'broken', 'bad.md'), '---\nkind: step\nplace: git\nnotakey: 1\n---\nDo it.\n');
+write(path.join(repoR, 'workflows', 'broken', 'stray.md'), '---\nkind: step\nplace: git\nagent: ../agents/cleo\n---\nDo it.\n');
 for (const name of ['ada', 'iris', 'cleo', 'bo'])
   write(path.join(repoR, 'workflows', 'agents', `${name}.md`), agentText(`You are ${name}.`));
 write(path.join(repoR, '.claude', 'agents', 'max.md'), agentText('You are the repository max.'));
 for (const name of ['ada', 'max', 'zed']) write(path.join(STORE, 'agents', `${name}.md`), agentText(`You are your ${name}.`));
-write(path.join(STORE, 'omega', 'step.md'), '---\nplace: git\n---\nStep it.\n');
+write(path.join(STORE, 'omega', 'step.md'), '---\nkind: step\nplace: git\n---\nStep it.\n');
 
 for (const [name, repo, workflow] of [
   ['hired', repoR, 'alpha'],
@@ -67,7 +67,7 @@ hireAgent({ factory: 'other', agent: 'zed', step: 'omega/step' });
 addFactory({ name: 'treed', volumes: [repoS].map((r) => `${r}:rw`), template: { source: '/t/team', version: '0.1.0' } });
 const TREE = path.join(root, 'factories', 'treed', 'tree');
 write(path.join(TREE, 'factory.json'), JSON.stringify({ workflows: ['press'], hires: { 'press/review': 'proof' } }));
-write(path.join(TREE, 'workflows', 'press', 'review.md'), '---\nplace: git\n---\nReview it.\n');
+write(path.join(TREE, 'workflows', 'press', 'review.md'), '---\nkind: step\nplace: git\n---\nReview it.\n');
 write(path.join(TREE, 'workflows', 'agents', 'proof.md'), agentText('You review, as the tree says.'));
 
 /** The agents of the namespace `ns`, every origin's, as the Agents page reads them: in the default factory, on `repoR`. */

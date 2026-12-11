@@ -63,7 +63,7 @@ const folder = (steps: Record<string, string | null>) => {
   const dir = scratch('wf-runlist-team-');
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   for (const [name, after] of Object.entries(steps))
-    fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${after ? `after: ${after}\n` : ''}place: git\n---\n${name} it\n`);
+    fs.writeFileSync(path.join(dir, `${name}.md`), `---\nkind: step\n${after ? `after: ${after}\n` : ''}place: git\n---\n${name} it\n`);
   return dir;
 };
 

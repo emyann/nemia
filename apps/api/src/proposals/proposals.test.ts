@@ -34,7 +34,7 @@ const bounded = eachTest(() => appOver(standIn(), stand(), Layer.succeed(AnswerB
 const FACTORY = 'pmill';
 const RUN = 'pr-run';
 const TASK = 't-pr-design';
-const STEP = '---\nplace: folder\nbudget: 5\n---\nPlan the change.\n';
+const STEP = '---\nkind: step\nplace: folder\nbudget: 5\n---\nPlan the change.\n';
 
 /**
  * The workflow `fenced` and the agents it runs, by file (an agent's under the tree's `workflows/agents/`): `design` names `writer`,
@@ -47,8 +47,10 @@ const FENCED: Readonly<Record<string, string>> = {
   'workflows/agents/reader.md':
     '---\nrole: Reader\ndescription: Reads the change.\nclaude:\n  fence:\n    disallowedTools: Bash(git push:*), Bash(git commit:*)\n---\nRead it.\n',
   'WORKFLOW.md': '---\ndescription: Write, then read.\n---\n',
-  'design.md': '---\nplace: folder\nagent: writer\nbudget: 5\nclaude:\n  fence:\n    disallowedTools: Bash(rm:*)\n---\nDesign it.\n',
-  'review.md': '---\nafter: design\nplace: folder\nbudget: 3\nclaude:\n  fence:\n    disallowedTools: Bash(curl:*)\n---\nReview it.\n',
+  'design.md':
+    '---\nkind: step\nplace: folder\nagent: writer\nbudget: 5\nclaude:\n  fence:\n    disallowedTools: Bash(rm:*)\n---\nDesign it.\n',
+  'review.md':
+    '---\nkind: step\nafter: design\nplace: folder\nbudget: 3\nclaude:\n  fence:\n    disallowedTools: Bash(curl:*)\n---\nReview it.\n',
 };
 
 /** `dev`'s README: a frontmatter with a comment and a need, then the instruction. */
@@ -140,12 +142,12 @@ async function devChanged(body: string) {
   assert.equal(res.status, 200, 'the workflow reads');
   const now = (await res.json()) as {
     metadata: { resourceVersion?: string };
-    spec: { readme?: string | null; steps: { name: string; keys: Record<string, unknown>; body: string }[] };
+    spec: { readme?: string | null; nodes: { name: string; keys: Record<string, unknown>; body: string }[] };
   };
   return {
     kind: 'Workflow',
     metadata: { name: 'dev', resourceVersion: now.metadata.resourceVersion },
-    spec: { ...now.spec, steps: now.spec.steps.map((s) => (s.name === 'plan' ? { ...s, body } : s)) },
+    spec: { ...now.spec, nodes: now.spec.nodes.map((s) => (s.name === 'plan' ? { ...s, body } : s)) },
   };
 }
 
@@ -160,11 +162,11 @@ async function fencedChanged(change: (step: ServedStep) => ServedStep) {
   await definitionsIndexed(root);
   const res = await app().request(`${ns}/workflows/fenced`);
   assert.equal(res.status, 200, 'the workflow reads');
-  const now = (await res.json()) as { metadata: { resourceVersion?: string }; spec: { steps: ServedStep[] } };
+  const now = (await res.json()) as { metadata: { resourceVersion?: string }; spec: { nodes: ServedStep[] } };
   return {
     kind: 'Workflow',
     metadata: { name: 'fenced', resourceVersion: now.metadata.resourceVersion },
-    spec: { ...now.spec, steps: now.spec.steps.map(change) },
+    spec: { ...now.spec, nodes: now.spec.nodes.map(change) },
   };
 }
 
@@ -355,10 +357,10 @@ describe('a Workflow is served as its files hold it, what the store works out un
   test("fenced's spec is its files': each step's own keys, in file-name order, no agent's denies nor hire", async () => {
     const fenced = await served('fenced');
     assert.deepEqual(
-      fenced.spec.steps.map((s) => s.name),
+      fenced.spec.nodes.map((s) => s.name),
       ['design', 'review'],
     );
-    const keys = Object.fromEntries(fenced.spec.steps.map((s) => [s.name, s.keys as Record<string, unknown>]));
+    const keys = Object.fromEntries(fenced.spec.nodes.map((s) => [s.name, s.keys as Record<string, unknown>]));
     assert.deepEqual(keys.design?.disallowedTools, ['Bash(rm:*)'], 'the design step its own deny alone');
     assert.equal('agent' in (keys.review ?? {}), false, 'the review step without the agent hired into it');
     const status = Object.fromEntries(fenced.status.steps.map((s) => [s.name, s]));

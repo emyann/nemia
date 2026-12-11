@@ -117,7 +117,7 @@ test("an unrecorded factory's adds are agents only: a skill a step names is a ro
   fs.mkdirSync(skill, { recursive: true });
   fs.writeFileSync(path.join(skill, 'SKILL.md'), '---\nname: tidy\ndescription: Tidies notes.\n---\nTidy.\n');
   fs.mkdirSync(path.join(home, 'workflows', 'notes'), { recursive: true });
-  fs.writeFileSync(path.join(home, 'workflows', 'notes', 'write.md'), '---\nplace: git\nskills: tidy\n---\nWrite the notes.\n');
+  fs.writeFileSync(path.join(home, 'workflows', 'notes', 'write.md'), '---\nkind: step\nplace: git\nskills: tidy\n---\nWrite the notes.\n');
   assert.equal(
     factoriesNow(home, factoryAdds(home, 'default')).adds.some((a) => a.name === 'tidy'),
     false,

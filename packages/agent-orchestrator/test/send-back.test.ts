@@ -44,10 +44,10 @@ const aRepo = () => {
   const dir = path.join(repo, 'workflows', 'back');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'plan.md'), '---\nplace: git\n---\nplan it\n');
+  fs.writeFileSync(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\n---\nplan it\n');
   fs.writeFileSync(
     path.join(dir, 'back.md'),
-    '---\nplace: git\nafter: plan\ncard: patch\nrelabel: [team.example/stage=backlog]\n---\nsend it back\n',
+    '---\nkind: card\nplace: git\nafter: plan\ncard: patch\nrelabel: [team.example/stage=backlog]\n---\nsend it back\n',
   );
   return repo;
 };
@@ -154,7 +154,14 @@ describe('a pass that released the claim and died before writing sent adopts it 
 
 describe('a run frozen with the retired card: backlog reads as a patch node and still sends its card back', () => {
   test('the frozen step reads as card: patch with its relabel and no list', () => {
-    const named = asNamed({ name: 'back', after: ['plan'], body: '', card: 'backlog', relabel: ['team.example/stage=backlog'] });
+    const named = asNamed({
+      name: 'back',
+      kind: 'step' as const,
+      after: ['plan'],
+      body: '',
+      card: 'backlog',
+      relabel: ['team.example/stage=backlog'],
+    });
     assert.deepEqual([named.card, named.relabel, named.forEach], ['patch', ['team.example/stage=backlog'], undefined]);
   });
 });

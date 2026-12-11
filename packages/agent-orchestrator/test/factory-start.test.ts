@@ -104,9 +104,9 @@ function aTeam() {
   const build = path.join(team, 'build');
   fs.mkdirSync(build);
   fs.writeFileSync(path.join(build, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(build, 'implement.md'), '---\nplace: git\n---\nBuild what was asked.\n');
-  fs.writeFileSync(path.join(build, 'review.md'), '---\nafter: implement\nplace: git\n---\nReview it.\n');
-  fs.writeFileSync(path.join(build, 'named.md'), '---\nafter: review\nplace: git\nagent: reviewer\n---\nSay what you found.\n');
+  fs.writeFileSync(path.join(build, 'implement.md'), '---\nkind: step\nplace: git\n---\nBuild what was asked.\n');
+  fs.writeFileSync(path.join(build, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nReview it.\n');
+  fs.writeFileSync(path.join(build, 'named.md'), '---\nkind: step\nafter: review\nplace: git\nagent: reviewer\n---\nSay what you found.\n');
   return { build, dev: path.join(team, 'dev') } satisfies { build: string; dev: string };
 }
 
@@ -600,7 +600,7 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
     const notes = path.join(path.dirname(build), 'notes');
     fs.mkdirSync(notes);
     fs.writeFileSync(path.join(notes, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(notes, 'write.md'), '---\nworkspace: folder\nagent: implementer\n---\nWrite it.\n');
+    fs.writeFileSync(path.join(notes, 'write.md'), '---\nkind: step\nworkspace: folder\nagent: implementer\n---\nWrite it.\n');
     const folder = await runPlaced(startRun({ brief: 'a note', repo: ROOT, workflowDir: notes, factory: 'pipao' }));
     assert.deepEqual([folder.place?.kind, folder.factory, runRecord(ROOT, folder.id).repo], ['folder', 'pipao', undefined]);
   });
@@ -883,8 +883,11 @@ describe('an inbox card started in its factory, or refused with the card kept', 
       const skilled = path.join(repo, 'workflows', 'skilled');
       fs.mkdirSync(skilled);
       fs.writeFileSync(path.join(skilled, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-      fs.writeFileSync(path.join(skilled, 'implement.md'), '---\nplace: git\nskills: review-a-change\n---\nBuild what was asked.\n');
-      fs.writeFileSync(path.join(skilled, 'review.md'), '---\nafter: implement\nplace: git\n---\nReview it.\n');
+      fs.writeFileSync(
+        path.join(skilled, 'implement.md'),
+        '---\nkind: step\nplace: git\nskills: review-a-change\n---\nBuild what was asked.\n',
+      );
+      fs.writeFileSync(path.join(skilled, 'review.md'), '---\nkind: step\nafter: implement\nplace: git\n---\nReview it.\n');
       addFactoryAt(ROOT, { name: 'acme', volumes: [repo].map((r) => `${r}:rw`) });
       attachWorkflowAt(ROOT, { factory: 'acme', workflow: 'skilled' });
       hireAgentAt(ROOT, { factory: 'acme', agent: 'implementer', step: 'skilled/implement' });

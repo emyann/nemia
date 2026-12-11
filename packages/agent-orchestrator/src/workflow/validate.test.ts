@@ -7,12 +7,11 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { fansOut, isFolderTeam, loopSpan, orderSteps, terminalSteps, validate } from './validate.ts';
 import { parseWorkflow } from './step-file.ts';
-import { nodeKind } from '../route/route.ts';
 import { parseFolder } from '../folder/folder.ts';
 import { sessionContext } from '../keys/index.ts';
 import { DEFAULT_ROUNDS, stepPlace, WorkflowError, type StepSpec } from '../step/step.ts';
 
-const step = (name: string, after: string[] = []) => ({ name, after, body: 'do a thing' }) satisfies StepSpec;
+const step = (name: string, after: string[] = []) => ({ name, kind: 'step' as const, after, body: 'do a thing' }) satisfies StepSpec;
 
 /** A strict output schema: `findings`, each a file, a line and what would go wrong. */
 const FINDINGS = {
@@ -50,10 +49,10 @@ const looping = (name: string, after: string[], target: string) =>
  */
 const folderOf = (reviewKeys: string | null, files: Record<string, string | object | null> = {}) => {
   const all: Record<string, string | object | null> = {
-    implement: '---\nplace: git\n---\nimplement it\n',
+    implement: '---\nkind: step\nplace: git\n---\nimplement it\n',
     ...(reviewKeys === null
       ? {}
-      : { review: `---\nafter: implement\nplace: git\noutput: review.schema.json\n${reviewKeys}\n---\nreview it\n` }),
+      : { review: `---\nkind: step\nafter: implement\nplace: git\noutput: review.schema.json\n${reviewKeys}\n---\nreview it\n` }),
     'review.schema.json': LOOPING,
     ...files,
   };
@@ -68,12 +67,13 @@ const folderOf = (reviewKeys: string | null, files: Record<string, string | obje
 };
 
 /** The text of a step file: its frontmatter `lines`, and a body. */
-const fileOf = (lines: string) => `---\n${lines}\n---\nDo the work.\n`;
+const fileOf = (lines: string) => `---\nkind: step\n${lines}\n---\nDo the work.\n`;
 
 /** A team of steps in a line, each with the place `words` gives it: none is a step frozen before. */
 const team = (...words: Array<'folder' | 'git' | undefined>) => {
   const made: StepSpec[] = words.map((word, i) => ({
     name: `s${i}`,
+    kind: 'step' as const,
     after: i ? [`s${i - 1}`] : [],
     body: 'x',
     permissionMode: 'dontAsk',
@@ -82,17 +82,17 @@ const team = (...words: Array<'folder' | 'git' | undefined>) => {
   return made;
 };
 
-const watcher = { name: 'supervise', after: [], body: 'x', slot: 'none' } as StepSpec;
+const watcher = { name: 'supervise', kind: 'step' as const, after: [], body: 'x', slot: 'none' } as StepSpec;
 const replies = { type: 'object', properties: { replies: { type: 'string' } }, required: ['replies'], additionalProperties: false };
-const docs = { docs: '---\nafter: implement\nplace: git\n---\ndocument it\n' };
+const docs = { docs: '---\nkind: step\nafter: implement\nplace: git\n---\ndocument it\n' };
 /** implement and `respond` continuing its session, `extra` beside them. */
 const resumed = (implement: string, respond: string, extra: Array<[string, string]> = []) =>
   parseFolder([
-    ['implement', `---\nplace: git\n${implement}\n---\nimplement it\n`],
-    ['respond', `---\nresume: implement\nplace: git\n${respond}\n---\nanswer it\n`],
+    ['implement', `---\nkind: step\nplace: git\n${implement}\n---\nimplement it\n`],
+    ['respond', `---\nkind: step\nresume: implement\nplace: git\n${respond}\n---\nanswer it\n`],
     ...extra,
   ]);
-const respond = (keys: string) => ({ respond: `---\nplace: git\n${keys}\n---\nanswer it\n` });
+const respond = (keys: string) => ({ respond: `---\nkind: step\nplace: git\n${keys}\n---\nanswer it\n` });
 
 /** A row: what it reads, and the step its refusal opens on with what it names — or nothing, for a structure that loads. */
 type Row = { row: string; run: () => unknown; naming?: [at: string, ...named: string[]] };
@@ -111,15 +111,15 @@ const ROWS: Row[] = [
   },
   {
     row: 'resume: REFUSED, a step not here',
-    run: () => validate([{ name: 'a', after: [], body: 'x', resume: 'ghost' }]),
+    run: () => validate([{ name: 'a', kind: 'step' as const, after: [], body: 'x', resume: 'ghost' }]),
     naming: ['a', 'resumes "ghost"'],
   },
   {
     row: 'resume: REFUSED, on a different harness',
     run: () =>
       validate([
-        { name: 'implement', after: [], body: 'x', harness: 'claude' },
-        { name: 'respond', after: ['implement'], body: 'y', harness: 'codex', resume: 'implement' },
+        { name: 'implement', kind: 'step' as const, after: [], body: 'x', harness: 'claude' },
+        { name: 'respond', kind: 'step' as const, after: ['implement'], body: 'y', harness: 'codex', resume: 'implement' },
       ]),
     naming: ['respond', 'different harness'],
   },
@@ -135,7 +135,8 @@ const ROWS: Row[] = [
   },
   {
     row: 'resume: REFUSED, a window other than the one a chain continues',
-    run: () => resumed('context: 200k', 'harness: claude', [['more', '---\nresume: respond\nplace: git\ncontext: 300k\n---\nmore\n']]),
+    run: () =>
+      resumed('context: 200k', 'harness: claude', [['more', '---\nkind: step\nresume: respond\nplace: git\ncontext: 300k\n---\nmore\n']]),
     naming: ['more: ', '`context: 300k`', "respond's session", '`context: 200k`'],
   },
   {
@@ -164,7 +165,7 @@ const ROWS: Row[] = [
   },
   {
     row: 'loop: REFUSED, a step after it',
-    run: () => folderOf('loop: ship', { ship: '---\nafter: review\nplace: git\n---\nship it\n' }),
+    run: () => folderOf('loop: ship', { ship: '---\nkind: step\nafter: review\nplace: git\n---\nship it\n' }),
     naming: ['review: ', '`loop: ship`', 'does not wait on ship'],
   },
   { row: 'loop: REFUSED, itself', run: () => folderOf('loop: review'), naming: ['review: ', '`loop: review`', 'names this step'] },
@@ -181,7 +182,7 @@ const ROWS: Row[] = [
   },
   {
     row: 'loop: REFUSED, no output',
-    run: () => folderOf(null, { review: '---\nafter: implement\nplace: git\nloop: implement\n---\nreview it\n' }),
+    run: () => folderOf(null, { review: '---\nkind: step\nafter: implement\nplace: git\nloop: implement\n---\nreview it\n' }),
     naming: ['review: ', '`loop: implement`', 'declares no `output:`', '`again`'],
   },
   ...(['string', ['boolean', 'null']] as const).map(
@@ -236,7 +237,7 @@ const ROWS: Row[] = [
     row: 'loop: REFUSED, a target that declares `replies`',
     run: () =>
       folderOf('loop: implement', {
-        implement: '---\nplace: git\noutput: implement.schema.json\n---\nimplement it\n',
+        implement: '---\nkind: step\nplace: git\noutput: implement.schema.json\n---\nimplement it\n',
         'implement.schema.json': replies,
       }),
     naming: ['implement: ', '`output: implement.schema.json` declares `replies`', '(`loop: implement`)', 'Rename the field'],
@@ -283,8 +284,8 @@ const ROWS: Row[] = [
     row: 'place: REFUSED, from a folder of files',
     run: () =>
       parseFolder([
-        ['write', '---\nplace: git\npermissionMode: dontAsk\n---\nWrite.\n'],
-        ['review', '---\nafter: write\nplace: folder\n---\nReview.\n'],
+        ['write', '---\nkind: step\nplace: git\npermissionMode: dontAsk\n---\nWrite.\n'],
+        ['review', '---\nkind: step\nafter: write\nplace: folder\n---\nReview.\n'],
       ]),
     naming: ['review says `place: folder`', 'write works on a repository'],
   },
@@ -301,7 +302,7 @@ const ROWS: Row[] = [
     row: 'input: a step two back, through the steps between',
     run: () =>
       folderOf('', {
-        implement: '---\nplace: git\noutput: review.schema.json\n---\nimplement it\n',
+        implement: '---\nkind: step\nplace: git\noutput: review.schema.json\n---\nimplement it\n',
         ...respond('after: review\ninput: implement'),
       }),
   },
@@ -311,7 +312,7 @@ const ROWS: Row[] = [
       validate([
         step('implement'),
         { ...step('review', ['implement']), output: { file: 'r.json', schema: FINDINGS as never } },
-        { name: 'respond', after: [], resume: 'review', input: ['review'], body: 'x' },
+        { name: 'respond', kind: 'step' as const, after: [], resume: 'review', input: ['review'], body: 'x' },
       ]),
   },
   ...['after: implement\ninput: review', 'input: review'].map(
@@ -359,8 +360,8 @@ test("`orderSteps`: every step after each step its `after` names, and otherwise 
   );
   assert.deepEqual(
     folderOf('loop: implement', {
-      implement: '---\nafter: plan\nplace: git\n---\nImplement it.\n',
-      plan: '---\nplace: git\n---\nPlan it.\n',
+      implement: '---\nkind: step\nafter: plan\nplace: git\n---\nImplement it.\n',
+      plan: '---\nkind: step\nplace: git\n---\nPlan it.\n',
     }).map((s) => s.name),
     ['plan', 'implement', 'review'],
     "and so a folder of them loads, not in its files' order",
@@ -440,8 +441,8 @@ test('`isFolderTeam` and `stepPlace`: a team works in folders when every step sa
 });
 
 describe('a wait node (`waitsFor:`): what loads, and what it refuses at load, naming its step', () => {
-  const work = parseWorkflow('work', '---\nplace: git\n---\ndo it\n');
-  const ready = parseWorkflow('ready', '---\nafter: work\nwaitsFor: [ready, approved]\n---\n');
+  const work = parseWorkflow('work', '---\nkind: step\nplace: git\n---\ndo it\n');
+  const ready = parseWorkflow('ready', '---\nkind: wait\nafter: work\nwaitsFor: [ready, approved]\n---\n');
 
   test('loads with no instruction and no place, its conditions laid as checks that wait on nothing', () => {
     validate([work, ready]);
@@ -453,8 +454,8 @@ describe('a wait node (`waitsFor:`): what loads, and what it refuses at load, na
   });
 
   test('is a node of kind wait, and not a step that runs', () => {
-    assert.equal(nodeKind(ready), 'wait');
-    assert.equal(nodeKind(work), 'step');
+    assert.equal(ready.kind, 'wait');
+    assert.equal(work.kind, 'step');
   });
 
   const REFUSED: ReadonlyArray<[string, Partial<StepSpec>]> = [
@@ -466,7 +467,7 @@ describe('a wait node (`waitsFor:`): what loads, and what it refuses at load, na
     ['retries', { retries: 1 }],
     ['budget', { budget: 1 }],
     ['loop', { loop: 'work' }],
-    ['routes', { routes: ['a', 'b'] }],
+    ['routes', { routes: { a: [], b: [] } }],
     ['output', { output: { file: 'x.json', schema: {} as never } }],
     ['body', { body: 'wait for it' }],
   ];
@@ -486,7 +487,7 @@ describe('a wait node (`waitsFor:`): what loads, and what it refuses at load, na
 
   test('refuses an empty list, a name that is no word and a name twice, and `checks:` beside it, as the file is read', () => {
     for (const lines of ['waitsFor: []', 'waitsFor: [Not A Word]', 'waitsFor: [ready, ready]', 'waitsFor: [ready]\ncheck: true'])
-      assert.throws(() => parseWorkflow('ready', `---\nafter: work\n${lines}\n---\n`), WorkflowError, lines);
+      assert.throws(() => parseWorkflow('ready', `---\nkind: wait\nafter: work\n${lines}\n---\n`), WorkflowError, lines);
   });
 
   test('refuses a wait node inside a loop’s span', () => {

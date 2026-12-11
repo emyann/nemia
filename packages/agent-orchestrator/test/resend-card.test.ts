@@ -48,8 +48,8 @@ const aRepo = () => {
   const dir = path.join(repo, 'workflows', 'deliver');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(dir, 'plan.md'), '---\nplace: git\n---\nplan it\n');
-  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\nafter: plan\n---\nimplement it\n');
+  fs.writeFileSync(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\n---\nplan it\n');
+  fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\nafter: plan\n---\nimplement it\n');
   return repo;
 };
 
@@ -237,7 +237,7 @@ describe('a card of a factory sent on to a workflow its factory does not offer i
         brief: 'Tidy the docs.',
         workflowDir: '/code/app/workflows',
         createdAt: '2026-11-05T00:00:00.000Z',
-        stepsFiles: keepSteps(ROOT, [{ name: 'implement', after: [], body: 'Implement it.' }]),
+        stepsFiles: keepSteps(ROOT, [{ name: 'implement', kind: 'step' as const, after: [], body: 'Implement it.' }]),
         steps: { implement: { taskId: null } },
         from: { inbox: 'tidy-the-docs-m3n8' },
       }),

@@ -102,7 +102,10 @@ const folder = (steps: readonly string[], more: (name: string) => string = () =>
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   steps.forEach((name, k) =>
-    fs.writeFileSync(path.join(dir, `${name}.md`), `---\nplace: git\n${k ? `after: ${steps[k - 1]}\n` : ''}${more(name)}---\n${name} it\n`),
+    fs.writeFileSync(
+      path.join(dir, `${name}.md`),
+      `---\nkind: step\nplace: git\n${k ? `after: ${steps[k - 1]}\n` : ''}${more(name)}---\n${name} it\n`,
+    ),
   );
   return dir;
 };
@@ -174,7 +177,7 @@ describe("the store paused, then paused at once, then resumed: nothing new start
       assert.deepEqual(b.sessionDrains.at(-1), { graceMs: 0 }, "the sessions' drain put at no timeout: every call in flight is cut");
       const team = fs.mkdtempSync(path.join(ROOT, 'wf-'));
       fs.writeFileSync(path.join(team, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-      fs.writeFileSync(path.join(team, 'work.md'), '---\nplace: folder\n---\nwork it\n');
+      fs.writeFileSync(path.join(team, 'work.md'), '---\nkind: step\nplace: folder\n---\nwork it\n');
       const loose = await begun(team, { isolate: true });
       assert.equal(loose.place?.kind, 'folder');
       filings = [...b.filings];
@@ -405,7 +408,7 @@ test("a warm read of what a pause at once would stop reads the live runs' record
         createdAt: '2026-10-04T12:00:00.000Z',
         workflowDir: path.join(ROOT, 'no-such-workflow'),
         place: { kind: 'folder' },
-        stepsFiles: keepSteps(ROOT, [{ name: 'implement', after: [], body: 'Implement it.' }]),
+        stepsFiles: keepSteps(ROOT, [{ name: 'implement', kind: 'step' as const, after: [], body: 'Implement it.' }]),
         steps: { implement: { taskId } },
       }),
     );

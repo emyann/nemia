@@ -4,7 +4,7 @@
  */
 import { firstLine } from '../record/record.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
-import { JUDGE_ROUTE, type StepSpec } from '../step/step.ts';
+import { JUDGE_ROUTE, routeWords, type StepSpec } from '../step/step.ts';
 
 /**
  * Whether `step` is a judge: a condition whose eval is `route: judge`.
@@ -63,7 +63,7 @@ function described(target: StepSpec, targets: JudgeTargets) {
 
 /**
  * What a judge's brief says of its routes: each with what it reaches — each node after the judge that takes it, by its first line, a
- * workflow node by its workflow's description (`targets`) — or that it ends the run (`ends:`), then each workflow reached by its
+ * workflow node by its workflow's description (`targets`) — or that it ends the run (`end`), then each workflow reached by its
  * body, under its name, where it has one, and the field its closeout owes. Empty for any other step.
  * @param step The step whose brief is written: a judge, or any other, which gets nothing.
  * @param steps The workflow's steps: the nodes after the judge that take each route.
@@ -72,9 +72,9 @@ function described(target: StepSpec, targets: JudgeTargets) {
 export function judgeSection(step: StepSpec, steps: readonly StepSpec[], targets: JudgeTargets = {}) {
   if (!isJudge(step)) return '';
   const followers = steps.filter((s) => s.after.includes(step.name));
-  const lines = (step.routes ?? []).map((route) => {
-    if (step.ends?.includes(route)) return `- \`${route}\`: ends the run; nothing after ${step.name} runs.`;
-    const reached = followers.filter((f) => f.when === undefined || f.when.includes(route)).map((f) => described(f, targets));
+  const lines = Object.entries(step.routes ?? {}).map(([route, started]) => {
+    if (started.length === 0) return `- \`${route}\`: ends the run; nothing after ${step.name} runs.`;
+    const reached = followers.filter((f) => started.includes(f.name)).map((f) => described(f, targets));
     return `- \`${route}\`: ${reached.join('; ')}.`;
   });
   const bodies = [
@@ -89,7 +89,9 @@ export function judgeSection(step: StepSpec, steps: readonly StepSpec[], targets
     ...lines,
     '',
     ...(bodies.length > 0 ? ['## What each workflow says of itself', '', ...bodies] : []),
-    `Give the one you choose as \`${JUDGE_ROUTE}\` in your closeout, one of ${(step.routes ?? []).map((r) => `\`${r}\``).join(', ')}. A closeout without it is unsigned, and nothing after ${step.name} starts. Change nothing: you only choose.`,
+    `Give the one you choose as \`${JUDGE_ROUTE}\` in your closeout, one of ${routeWords(step)
+      .map((r) => `\`${r}\``)
+      .join(', ')}. A closeout without it is unsigned, and nothing after ${step.name} starts. Change nothing: you only choose.`,
     '',
   ].join('\n');
 }

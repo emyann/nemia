@@ -17,7 +17,7 @@ import { app } from '../app.ts';
 
 const FACTORY = 'hirer';
 /** The hired step as the writer renders it, so a write of it unchanged leaves its file as it was. */
-const STEP = '---\nplace: git\nskills: tidy\n---\nDo it.\n';
+const STEP = '---\nkind: step\nplace: git\nskills: tidy\n---\nDo it.\n';
 
 /**
  * The factory `name`, made from a template on the repositories `repos`, the first holding the skill `tidy`: its tree the workflow
@@ -132,5 +132,5 @@ test('a factory on two repositories reads its draft with no `?repo=`, as `nemia 
   const res = await post('/api/workflows/read?factory=twofold', { name: 'hired', files: filesOf({}, TWOFOLD) });
   const answer = (await res.json()) as WorkflowCreate;
   assert.equal(res.status, 200, JSON.stringify(answer));
-  assert.deepEqual(answer.spec.steps.find((s) => s.name === 'noted')?.keys.skills, ['tidy'], 'the hired step reads, its skill found');
+  assert.deepEqual(answer.spec.nodes.find((s) => s.name === 'noted')?.keys.skills, ['tidy'], 'the hired step reads, its skill found');
 });

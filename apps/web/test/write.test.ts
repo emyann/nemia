@@ -333,10 +333,10 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
       saveWorkflow('w', save),
       unread('PUT /api/workflows/w', 'status', 'is null, where the board reads', 'before writing it again.'),
     );
-    const { spec, metadata } = JSON.parse(String(sent[0]?.init?.body)) as { spec: { steps: unknown[] }; metadata: unknown };
+    const { spec, metadata } = JSON.parse(String(sent[0]?.init?.body)) as { spec: { nodes: unknown[] }; metadata: unknown };
     assert.deepEqual(metadata, { resourceVersion: 'v1' }, 'the version it was read at');
     assert.deepEqual(
-      spec.steps,
+      spec.nodes,
       [
         { name: 'ship', keys: { agent: own?.spec.agent, place: 'git', slot: 'none', gate: true }, body: 'Land it.' },
         {

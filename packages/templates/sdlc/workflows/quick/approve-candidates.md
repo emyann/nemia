@@ -1,4 +1,5 @@
 ---
+kind: command
 after: review
 place: git
 run: |-

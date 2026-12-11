@@ -35,7 +35,7 @@ const TWIN = { name: 'twin', repos: ['one', 'two'] };
 const GONE = 'gone';
 
 /** A step file with no agent, told `body`. */
-const stepFile = (body: string) => `---\nharness: claude\nmodel: sonnet\nplace: git\n---\n${body}\n`;
+const stepFile = (body: string) => `---\nkind: step\nharness: claude\nmodel: sonnet\nplace: git\n---\n${body}\n`;
 
 /** Writes TREED's file and its tree, and TWIN's file; returns what takes them back. */
 function written() {
@@ -52,8 +52,8 @@ function written() {
   put(path.join(workflows, good.name, 'WORKFLOW.md'), `---\ndescription: ${SHADOW.description}\n---\n`);
   put(path.join(workflows, good.name, `${SHADOW.step}.md`), stepFile('Draft it.'));
   put(path.join(workflows, OWN.name, 'WORKFLOW.md'), '---\ndescription: A workflow only this factory has.\n---\n');
-  put(path.join(workflows, OWN.name, `${OWN.step}.md`), `---\nagent: ${TREE_AGENT.name}\nplace: git\n---\nDo the one thing.\n`);
-  put(path.join(workflows, OWN.name, `${OWN.hired}.md`), '---\nplace: git\n---\nDo the hired thing.\n');
+  put(path.join(workflows, OWN.name, `${OWN.step}.md`), `---\nkind: step\nagent: ${TREE_AGENT.name}\nplace: git\n---\nDo the one thing.\n`);
+  put(path.join(workflows, OWN.name, `${OWN.hired}.md`), '---\nkind: step\nplace: git\n---\nDo the hired thing.\n');
   put(
     path.join(workflows, 'agents', `${TREE_AGENT.name}.md`),
     `---\nharness: claude\nmodel: sonnet\nskills: [${TREE_SKILL.name}]\n---\n${TREE_AGENT.body}\n`,

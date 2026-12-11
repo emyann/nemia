@@ -70,8 +70,8 @@ test('a folder written from its steps through the entry is the folder its list a
   const onMemory = memoryOver();
   const dir = path.join(ROOT, 'workflows', 'written');
   const draft = [
-    { name: 'plan', after: [], place: 'git' as const, body: 'Plan it.' },
-    { name: 'build', after: ['plan'], place: 'git' as const, body: 'Build it.' },
+    { name: 'plan', kind: 'step' as const, after: [], place: 'git' as const, body: 'Plan it.' },
+    { name: 'build', kind: 'step' as const, after: ['plan'], place: 'git' as const, body: 'Build it.' },
   ];
   const done = await runWith(
     e(),
@@ -97,7 +97,7 @@ test('a folder written from its steps through the entry is the folder its list a
 test('a step the folder does not have is none, with the names of those it has', async () => {
   const onMemory = memoryOver();
   const dir = path.join(ROOT, 'workflows', 'one-step');
-  const draft = [{ name: 'only', after: [], place: 'git' as const, body: 'Do it.' }];
+  const draft = [{ name: 'only', kind: 'step' as const, after: [], place: 'git' as const, body: 'Do it.' }];
   await runWith(
     e(),
     onMemory(WORKFLOWS_WRITE.handler({ from: 'user', name: 'one-step', draft, page: '---\ndescription: A test workflow.\n---\n' })),
@@ -107,8 +107,8 @@ test('a step the folder does not have is none, with the names of those it has', 
 });
 
 test("REFUSED: a folder that does not load is listed with the loader's words whole, and the folder beside it still loads", async () => {
-  const good = folder('good', { 'only.md': '---\nplace: git\n---\nDo it.\n' });
-  const bad = folder('bad', { 'only.md': '---\nafter: nowhere\nplace: git\n---\nDo it.\n' });
+  const good = folder('good', { 'only.md': '---\nkind: step\nplace: git\n---\nDo it.\n' });
+  const bad = folder('bad', { 'only.md': '---\nkind: step\nafter: nowhere\nplace: git\n---\nDo it.\n' });
   const listed = await runWith(e(), listedOf([bad, good]));
   assert.deepEqual(listed[bad], { error: 'only: waits on "nowhere", which is not a step here' });
   assert.deepEqual(Object.keys(listed), [bad, good]);
@@ -118,8 +118,8 @@ test("REFUSED: a folder that does not load is listed with the loader's words who
 test("REFUSED: a draft the model's Workflow refuses is thrown as the door's Invalid, naming the file, and nothing is written", async () => {
   const dir = path.join(ROOT, 'workflows', 'twice');
   const draft = [
-    { name: 'plan', after: [], place: 'git' as const, body: 'Plan it.' },
-    { name: 'plan', after: [], place: 'git' as const, body: 'Plan it again.' },
+    { name: 'plan', kind: 'step' as const, after: [], place: 'git' as const, body: 'Plan it.' },
+    { name: 'plan', kind: 'step' as const, after: [], place: 'git' as const, body: 'Plan it again.' },
   ];
   await assert.rejects(runWith(e(), WORKFLOWS_WRITE.handler({ from: 'user', name: 'twice', draft })), (err: Error) => {
     assert.deepEqual([(err as { _tag?: string })._tag, (err as { exitCode?: number }).exitCode], ['Invalid', 2]);
@@ -165,7 +165,7 @@ function runOn(id: string, dir: string, frozen: boolean) {
     isolate: false,
     brief: 'do it',
     workflowDir: dir,
-    ...(frozen && { stepsFiles: keepSteps(ROOT, [{ name: 'only', after: [], body: 'Do it.', harness: 'claude' }]) }),
+    ...(frozen && { stepsFiles: keepSteps(ROOT, [{ name: 'only', kind: 'step' as const, after: [], body: 'Do it.', harness: 'claude' }]) }),
     steps: { only: { taskId: null } },
     createdAt: '2026-10-01T00:00:00.000Z',
   });
@@ -185,8 +185,8 @@ function factoryOf(name: string, repos: string[], workflows: string[], hires: Re
 
 test('a folder of yours removed through the entry is gone, with every file it held named', async () => {
   const dir = folder('gone', {
-    'plan.md': '---\nplace: git\n---\nPlan it.\n',
-    'build.md': '---\nafter: plan\nplace: git\n---\nBuild it.\n',
+    'plan.md': '---\nkind: step\nplace: git\n---\nPlan it.\n',
+    'build.md': '---\nkind: step\nafter: plan\nplace: git\n---\nBuild it.\n',
     'README.md': 'What it is for.\n',
     'plan.schema.json': '{}',
   });
@@ -205,7 +205,7 @@ test("REFUSED: a repository's workflow is not removed here, nor a folder nested 
   const theirs = path.join(repo, 'workflows', 'shared');
   fs.mkdirSync(theirs, { recursive: true });
   fs.writeFileSync(path.join(theirs, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(theirs, 'only.md'), '---\nplace: git\n---\nDo it.\n');
+  fs.writeFileSync(path.join(theirs, 'only.md'), '---\nkind: step\nplace: git\n---\nDo it.\n');
   const yours = path.join(ROOT, 'workflows');
   const fromRepo = WORKFLOWS_REMOVE.handler({ from: 'repo', name: 'shared', version: 'v1', repo });
   await assert.rejects(runWith(e(), fromRepo), (err: Error) => {
@@ -217,7 +217,7 @@ test("REFUSED: a repository's workflow is not removed here, nor a folder nested 
     return true;
   });
   assert.ok(fs.existsSync(theirs));
-  const nested = folder(path.join('outer', 'inner'), { 'only.md': '---\nplace: git\n---\nDo it.\n' });
+  const nested = folder(path.join('outer', 'inner'), { 'only.md': '---\nkind: step\nplace: git\n---\nDo it.\n' });
   await refused(
     nested,
     Invalid,
@@ -243,7 +243,7 @@ test('REFUSED: the folders of agents and of skills are no workflow, and both are
 test("REFUSED, by the remover itself: a folder outside yours, one nested in it and the agents' folder, each kept", () => {
   const theirs = path.join(scratch('wf-remove-outside-'), 'workflows', 'shared');
   fs.mkdirSync(theirs, { recursive: true });
-  const nested = folder(path.join('deep', 'inner'), { 'only.md': '---\nplace: git\n---\nDo it.\n' });
+  const nested = folder(path.join('deep', 'inner'), { 'only.md': '---\nkind: step\nplace: git\n---\nDo it.\n' });
   const yours = path.join(ROOT, 'workflows');
   for (const dir of [theirs, nested]) {
     assert.throws(
@@ -270,7 +270,7 @@ test("REFUSED, by the remover itself: a folder outside yours, one nested in it a
 test('REFUSED: a folder that is a link is not removed, nor what it points at', async () => {
   const target = scratch('wf-remove-target-');
   fs.writeFileSync(path.join(target, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.writeFileSync(path.join(target, 'only.md'), '---\nplace: git\n---\nDo it.\n');
+  fs.writeFileSync(path.join(target, 'only.md'), '---\nkind: step\nplace: git\n---\nDo it.\n');
   const link = path.join(ROOT, 'workflows', 'linked');
   fs.mkdirSync(path.dirname(link), { recursive: true });
   fs.symlinkSync(target, link);
@@ -297,7 +297,7 @@ test('REFUSED: a name not there, or a file of that name, is missing', async () =
 });
 
 test('REFUSED: a run that froze no workflow reads it from the folder, and one that froze it does not stop the removal', async () => {
-  const dir = folder('run-reads', { 'only.md': '---\nplace: git\n---\nDo it.\n' });
+  const dir = folder('run-reads', { 'only.md': '---\nkind: step\nplace: git\n---\nDo it.\n' });
   runOn('r-reads', dir, false);
   await refused(
     dir,
@@ -312,8 +312,8 @@ test('REFUSED: a run that froze no workflow reads it from the folder, and one th
 });
 
 test('REFUSED: a card queued on the folder, freed by the commands its refusal names, and a card not queued does not stop the removal', async () => {
-  const dir = folder('card-on', { 'only.md': '---\nplace: git\n---\nDo it.\n' });
-  const other = folder('card-elsewhere', { 'only.md': '---\nplace: git\n---\nDo it.\n' });
+  const dir = folder('card-on', { 'only.md': '---\nkind: step\nplace: git\n---\nDo it.\n' });
+  const other = folder('card-elsewhere', { 'only.md': '---\nkind: step\nplace: git\n---\nDo it.\n' });
   cardOn('queued-idea', dir, true);
   await refused(
     dir,
@@ -330,7 +330,7 @@ test('REFUSED: a card queued on the folder, freed by the commands its refusal na
   await assert.rejects(remove(other), Conflict, 'a card queued by the folder name, as a card names its workflow now, holds it too');
   await remove(dir);
   assert.equal(fs.existsSync(dir), false);
-  const idle = folder('card-idle', { 'only.md': '---\nplace: git\n---\nDo it.\n' });
+  const idle = folder('card-idle', { 'only.md': '---\nkind: step\nplace: git\n---\nDo it.\n' });
   cardOn('idle-idea', idle, false);
   await remove(idle);
   assert.equal(fs.existsSync(idle), false);
@@ -338,7 +338,7 @@ test('REFUSED: a card queued on the folder, freed by the commands its refusal na
 });
 
 test('REFUSED: a factory offering the name with nothing else to give under it, and neither one whose repository has the workflow nor one offering another name does', async () => {
-  const dir = folder('offered', { 'review.md': '---\nplace: git\n---\nRead it.\n' });
+  const dir = folder('offered', { 'review.md': '---\nkind: step\nplace: git\n---\nRead it.\n' });
   const repo = scratch('wf-remove-factory-repo-');
   factoryOf('shop', [repo], ['offered'], { 'offered/review': 'reader', 'other/plan': 'planner' });
   factoryOf('elsewhere', [scratch('wf-remove-elsewhere-repo-')], ['other'], { 'other/plan': 'planner' });

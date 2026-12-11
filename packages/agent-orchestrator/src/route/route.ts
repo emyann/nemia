@@ -8,8 +8,6 @@ import type { ScriptRoute } from '../../contracts/route-answer.contract.ts';
 import type { TableRoute } from '../../contracts/route-table.contract.ts';
 import { stepMeaningOf, stopsFollowers } from '../step-meaning/step-meaning.ts';
 import type { StepStatus } from '../record/record.ts';
-import type { StepSpec } from '../step/step.ts';
-import type { NodeKind } from 'objects';
 
 export type { ScriptAnswer } from '../../contracts/route-answer.contract.ts';
 
@@ -41,58 +39,18 @@ export const scriptRoute: ScriptRoute = (verdict, answer, routes) => {
 };
 
 /**
- * What a node not yet filed does on this pass, from its `when:`, its condition's answer and its parents' words.
- * @param when The node's `when:` routes, or undefined on a node with none.
+ * What a node not yet filed does on this pass, from the routes of its condition that start it, its condition's answer and its parents'
+ * words.
+ * @param routes The routes of its condition that start it (`routesTo`), or undefined on a node no condition starts.
  * @param answered The route its condition answered, or undefined where it has not.
  * @param parents The words of the node's parents (`StepStatus`), as this pass reads them.
  */
-export const nodeFate: NodeFate = (when, answered, parents) => {
-  if (when !== undefined && answered !== undefined && !when.includes(answered)) return 'skipped';
+export const nodeFate: NodeFate = (routes, answered, parents) => {
+  if (routes !== undefined && answered !== undefined && !routes.includes(answered)) return 'skipped';
   if (parents.length > 0 && parents.every((p) => stepMeaningOf(p).follows === 'passes')) return 'skipped';
   if (parents.some((p) => stopsFollowers(p))) return 'unreachable';
-  if (when !== undefined && answered === undefined) return 'waits';
+  if (routes !== undefined && answered === undefined) return 'waits';
   const satisfied = (p: StepStatus) => stepMeaningOf(p).follows === 'satisfies';
   if (!parents.every((p) => satisfied(p) || stepMeaningOf(p).follows === 'passes')) return 'waits';
   return parents.length === 0 || parents.some(satisfied) ? 'ready' : 'waits';
 };
-
-/** What kind of node a step is: a condition (`routes:`), a card node (`workflow:` or `card:`), a command (`run:`), or a step. */
-export type { NodeKind };
-
-/**
- * What kind of node a step is: a condition (`routes:`), a route to a workflow (`workflow:`), a card node (`card:`), a command
- * (`run:`), a wait (`waitsFor:`), or a step.
- * @param step The step read: its `routes`, its `workflow` and `card`, its `run` and its `waitsFor`.
- */
-export const nodeKind = (step: Pick<StepSpec, 'routes' | 'workflow' | 'card' | 'run' | 'waitsFor'>) => {
-  const kind: NodeKind =
-    step.routes !== undefined
-      ? 'condition'
-      : step.workflow !== undefined
-        ? 'workflow'
-        : step.card !== undefined
-          ? 'card'
-          : step.run !== undefined
-            ? 'command'
-            : step.waitsFor !== undefined
-              ? 'wait'
-              : 'step';
-  return kind;
-};
-
-/**
- * Whether a step is a node that sends and runs no session: a `workflow:` node or a `card:` node.
- * @param step The step read: its `routes`, its `workflow` and `card`, its `run` and its `waitsFor`.
- */
-export const isSendNode = (step: Pick<StepSpec, 'routes' | 'workflow' | 'card' | 'run' | 'waitsFor'>) => {
-  const kind = nodeKind(step);
-  return kind === 'workflow' || kind === 'card';
-};
-
-/**
- * The one condition among a `when:` node's parents (load holds there is exactly one); undefined on a node with no `when:`.
- * @param step The node read: its `when:` and its parents.
- * @param steps The workflow's steps, among which its parents are.
- */
-export const conditionOf = (step: StepSpec, steps: readonly StepSpec[]) =>
-  step.when === undefined ? undefined : steps.find((s) => step.after.includes(s.name) && s.routes !== undefined);

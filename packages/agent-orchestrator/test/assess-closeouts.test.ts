@@ -115,7 +115,7 @@ describe('composeBrief of a closeout: what finishing means, and who commits', ()
         'nothing to write into the workspace: a closeout written there travels down the git branch and pre-finishes the next step',
       );
     }
-    const resumed: StepSpec = { name: 'respond', after: ['implement'], body: 'answer', resume: 'implement' };
+    const resumed: StepSpec = { name: 'respond', kind: 'step' as const, after: ['implement'], body: 'answer', resume: 'implement' };
     assert.match(composeBrief(resumed, run({ implement: 't1', respond: null }), [step('implement'), resumed]), /When you are finished/);
   });
   test('a step is told the run commits for it — being unable to commit is not being blocked', () => {
@@ -488,7 +488,14 @@ describe('a declared field named `__proto__`', () => {
 describe("composeBrief of a step's files", () => {
   test('a step is told where its files go, before its closeout — a fresh step, a fan-in and a resumed one alike', () => {
     const fanIn = step('integrate', ['a', 'b']);
-    const resumed: StepSpec = { name: 'respond', after: ['implement'], body: 'answer', resume: 'implement', check: 'npm test' };
+    const resumed: StepSpec = {
+      name: 'respond',
+      kind: 'step' as const,
+      after: ['implement'],
+      body: 'answer',
+      resume: 'implement',
+      check: 'npm test',
+    };
     const briefs = [
       composeBrief(step('implement'), run({ implement: null }), STEPS, undefined, FILES),
       composeBrief(fanIn, run({ a: 't1', b: 't2', integrate: null }), [step('a'), step('b'), fanIn], undefined, FILES),
@@ -610,7 +617,7 @@ describe("inputsLine, inputsNote and composeBrief of a run's inputs", () => {
         'after the request, under its heading',
       );
     }
-    const resumed: StepSpec = { name: 'respond', after: ['implement'], resume: 'implement', body: 'answer it' };
+    const resumed: StepSpec = { name: 'respond', kind: 'step' as const, after: ['implement'], resume: 'implement', body: 'answer it' };
     assert.doesNotMatch(
       brief(resumed, run({ implement: 't1', respond: null }, { inputs }), [step('implement'), resumed]),
       /nemia start --input/,

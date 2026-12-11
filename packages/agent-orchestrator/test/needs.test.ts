@@ -62,7 +62,7 @@ const workflow = (readme: string, head = 'place: git') => {
       ? readme.replace('---\n', '---\ndescription: A test workflow.\n')
       : `---\ndescription: A test workflow.\n---\n${readme}`,
   );
-  fs.writeFileSync(path.join(dir, 'implement.md'), `---\n${head}\n---\nimplement it\n`);
+  fs.writeFileSync(path.join(dir, 'implement.md'), `---\nkind: step\n${head}\n---\nimplement it\n`);
   return dir;
 };
 

@@ -156,8 +156,8 @@ const workflowFolder = (files: Record<string, string>) => {
 
 /** Two steps, the second reviewing the first. */
 const workflowDir = workflowFolder({
-  'implement.md': '---\nplace: git\nharness: codex\nmodel: gpt-5\ndeadlineSeconds: 600\n---\nImplement the thing.\n',
-  'review.md': '---\nafter: implement\nplace: git\n---\nReview what implement did.\n',
+  'implement.md': '---\nkind: step\nplace: git\nharness: codex\nmodel: gpt-5\ndeadlineSeconds: 600\n---\nImplement the thing.\n',
+  'review.md': '---\nkind: step\nafter: implement\nplace: git\n---\nReview what implement did.\n',
 });
 
 const blocked = { outcome: 'blocked', summary: 'Half of it is done.', needs: 'Which database?', artifacts: ['NOTES.md'] };
@@ -953,8 +953,8 @@ describe('a run whose workflow folder changes or vanishes after it starts is rea
     'a run that froze its workflow draws from it when its folder does not read: spec, prose, what a step would be told, and the graph',
     async () => {
       const newer = workflowFolder({
-        'implement.md': '---\nplace: git\nharness: claude\nsomeNewerKey: yes\n---\nImplement it.\n',
-        'review.md': '---\nafter: implement\nplace: git\nloop: implement\n---\nReview it.\n',
+        'implement.md': '---\nkind: step\nplace: git\nharness: claude\nsomeNewerKey: yes\n---\nImplement it.\n',
+        'review.md': '---\nkind: step\nafter: implement\nplace: git\nloop: implement\n---\nReview it.\n',
       });
       writeRun({
         ...r2,
@@ -1036,8 +1036,8 @@ describe('a run whose workflow folder changes or vanishes after it starts is rea
   });
   s.test('a run that froze its workflow is drawn from it, not from a folder that reads and says something else', async () => {
     const edited = workflowFolder({
-      'implement.md': '---\nplace: git\nharness: codex\n---\nImplement it, edited.\n',
-      'review.md': '---\nplace: git\nharness: claude\n---\nReview it, edited.\n',
+      'implement.md': '---\nkind: step\nplace: git\nharness: codex\n---\nImplement it, edited.\n',
+      'review.md': '---\nkind: step\nplace: git\nharness: claude\n---\nReview it, edited.\n',
     });
     writeRun({
       ...r2,
@@ -1075,9 +1075,9 @@ describe('a run whose workflow folder changes or vanishes after it starts is rea
     'a run that froze its workflow shows only its steps: one its folder gained since is named in the warning, and neither listed nor drawn',
     async () => {
       const grown = workflowFolder({
-        'implement.md': '---\nplace: git\n---\nImplement it.\n',
-        'review.md': '---\nafter: implement\nplace: git\n---\nReview it.\n',
-        'docs.md': '---\nplace: git\n---\nWrite it down.\n',
+        'implement.md': '---\nkind: step\nplace: git\n---\nImplement it.\n',
+        'review.md': '---\nkind: step\nafter: implement\nplace: git\n---\nReview it.\n',
+        'docs.md': '---\nkind: step\nplace: git\n---\nWrite it down.\n',
       });
       writeRun({
         ...r2,
@@ -1400,7 +1400,10 @@ function seedChecks() {
      */
     workflowDir: workflowFolder(
       Object.fromEntries(
-        r20Steps.map((s) => [`${s.name}.md`, `---\n${s.after.length ? `after: ${s.after.join(', ')}\n` : ''}place: git\n---\n${s.body}\n`]),
+        r20Steps.map((s) => [
+          `${s.name}.md`,
+          `---\nkind: step\n${s.after.length ? `after: ${s.after.join(', ')}\n` : ''}place: git\n---\n${s.body}\n`,
+        ]),
       ),
     ),
     steps: {

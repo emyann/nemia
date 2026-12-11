@@ -35,11 +35,11 @@ import {
   checkFailurePolicyLine,
   contextText,
   isFolderTeam,
-  STEP_KEY_MEANINGS,
-  STEP_KEYS,
+  NODE_KEY_MEANINGS,
+  NODE_KEYS,
   type Agents,
   type SkillsFound,
-  type StepKey,
+  type NodeKey,
   type StepSpec,
 } from 'agent-orchestrator/workflow';
 import { toldLayers, type ToldLayers } from 'agent-orchestrator/run';
@@ -47,7 +47,7 @@ import type { Refusal } from '../guard.ts';
 import { StoreRoot, type Engine, type RunsOn } from '../store.ts';
 import { definitionRevisionsNow, graphOf, type RunGraph } from 'agent-orchestrator';
 import { runPlaced } from '../store.ts';
-import type { DefinitionOrigin, StepKeys, WorkflowFile } from 'objects';
+import type { DefinitionOrigin, NodeKeys, WorkflowFile } from 'objects';
 
 /** Where a workflow is read from: the repository's `workflows/`, or yours, in the store. */
 export type WorkflowSource = Extract<DefinitionOrigin, 'repo' | 'user'>;
@@ -56,11 +56,11 @@ export type WorkflowSource = Extract<DefinitionOrigin, 'repo' | 'user'>;
 type Writable<T> = T extends readonly (infer U)[] ? U[] : T;
 
 /**
- * A step's frontmatter as the loader read it, before any run has frozen it: every key of objects' `StepKeys`, each its value as that
+ * A step's frontmatter as the loader read it, before any run has frozen it: every key of objects' `NodeKeys`, each its value as that
  * Schema reads it, `null` where the step does not set it (a list's empty where its unset is no list). The run object has its steps'
  * frozen spec (`spec.steps`), the keys a run shows; this has every key, since choosing a workflow is reading them.
  */
-export type WorkflowStepSpec = { -readonly [K in StepKey]-?: Writable<Exclude<StepKeys[K], undefined>> };
+export type WorkflowStepSpec = { -readonly [K in NodeKey]-?: Writable<Exclude<NodeKeys[K], undefined>> };
 
 /**
  * A workflow as the board lists it. `name` is its folder's. Each step is its name, its keys (`spec`) and its `body`, what its agent is
@@ -133,14 +133,14 @@ export type ListedStep = {
 /**
  * What a step with an agent sets itself: the keys its file writes, and its own note (empty where the agent's instructions are all of it).
  */
-type StepOwn = { keys: StepKey[]; body: string };
+type StepOwn = { keys: NodeKey[]; body: string };
 
 /**
  * A step's value for `key`, as a row says it: a list joined, a count in digits, a context window in the package's one form (`200k`, as
  * `renderStep` writes it), `output:` as the file it names, `route:` as its line (`routeLine`), `checkFailurePolicy:` as its line
  * (`checkFailurePolicyLine`), and null for none.
  */
-function keyValue(step: StepSpec, key: StepKey) {
+function keyValue(step: StepSpec, key: NodeKey) {
   const value = key === 'output' ? step.output?.file : key === 'agent' ? step.agent?.name : step[key];
   if (value === undefined) return null;
   if (key === 'context' && typeof value === 'number') return contextText(value);
@@ -151,11 +151,11 @@ function keyValue(step: StepSpec, key: StepKey) {
 }
 
 /**
- * Every key a step may set, a row each, in `STEP_KEYS`' order: set or not, so a person reads what the step could say as well as what it
+ * Every key a step may set, a row each, in `NODE_KEYS`' order: set or not, so a person reads what the step could say as well as what it
  * does.
  * @param step The step, as the loader read it.
  */
-export const keyRows = (step: StepSpec) => STEP_KEYS.map((key) => ({ key, value: keyValue(step, key), meaning: STEP_KEY_MEANINGS[key] }));
+export const keyRows = (step: StepSpec) => NODE_KEYS.map((key) => ({ key, value: keyValue(step, key), meaning: NODE_KEY_MEANINGS[key] }));
 
 /**
  * The file of the step `name` in the workflow folder `dir`, as written: frontmatter and all.
@@ -398,6 +398,7 @@ const boundsOf = (step: StepSpec) => ({
  * @param step The step, as the loader read it.
  */
 export const specOf = (step: StepSpec) => ({
+  kind: step.kind,
   ...listsOf(step),
   ...wiringOf(step),
   harness: step.harness ?? null,
@@ -436,10 +437,8 @@ const checkingOf = (step: StepSpec) => ({
 
 /** A condition's keys and a node's, each null where the step does not say it. */
 const routingOf = (step: StepSpec) => ({
-  routes: step.routes ?? null,
+  routes: step.routes ? routesLine(step.routes) : null,
   route: step.route ? routeLine(step.route) : null,
-  when: step.when ?? null,
-  ends: step.ends ?? null,
   workflow: step.workflow ?? null,
   brief: step.brief ?? null,
   forEach: step.forEach ?? null,
@@ -462,13 +461,23 @@ const checksLine = (checks: NonNullable<StepSpec['checks']>) =>
   );
 
 /**
- * A key whose value is an object, as its line writes it in YAML flow: `route:`, `checkFailurePolicy:` and `checks:`; null for any other.
+ * A key whose value is an object, as its line writes it in YAML flow: `routes:`, `route:`, `checkFailurePolicy:` and `checks:`;
+ * null for any other.
  */
-const objectLine = (step: StepSpec, key: StepKey) => {
+const objectLine = (step: StepSpec, key: NodeKey) => {
   if (key === 'checks' && step.checks) return checksLine(step.checks);
+  if (key === 'routes' && step.routes) return routesLine(step.routes);
   if (key === 'route' && step.route) return routeLine(step.route);
   if (key === 'checkFailurePolicy' && step.checkFailurePolicy) return checkFailurePolicyLine(step.checkFailurePolicy);
   return null;
+};
+
+/** A condition's `routes:` as its line writes it, in YAML flow: each route to its node, its list of nodes, or `end`. */
+const routesLine = (routes: NonNullable<StepSpec['routes']>) => {
+  const rows = Object.entries(routes).map(
+    ([route, nodes]) => `${route}: ${nodes.length === 0 ? 'end' : nodes.length === 1 ? nodes[0] : `[${nodes.join(', ')}]`}`,
+  );
+  return `{ ${rows.join(', ')} }`;
 };
 
 /** A condition's `route:` as its line writes it, in YAML flow. */
@@ -511,7 +520,7 @@ export function folderOf(name: string, from: WorkflowSource | undefined, repo: s
   return {
     status: 404,
     error: there.length
-      ? `No workflow '${name}' in ${where}. The workflows there are: ${there.join(', ')}. GET /api/namespaces/<namespace>/workflows lists them, each Workflow's steps in its \`spec.steps\`: the namespace \`default\`, or the factory's name.`
+      ? `No workflow '${name}' in ${where}. The workflows there are: ${there.join(', ')}. GET /api/namespaces/<namespace>/workflows lists them, each Workflow's steps in its \`spec.nodes\`: the namespace \`default\`, or the factory's name.`
       : `No workflow '${name}': there is no workflow at all, in ${sources.map((s) => s.dir).join(' or ')}. A workflow is a folder of steps: add one there, such as workflows/dev/implement.md.`,
   } satisfies { dir: string } | Refusal as { dir: string } | Refusal;
 }

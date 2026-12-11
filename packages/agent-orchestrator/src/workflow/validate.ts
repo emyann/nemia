@@ -4,11 +4,11 @@
  * read the graph the `after` edges draw.
  */
 import type { WaitRefused } from '../../contracts/upgrade-apply.contract.ts';
-import { hasChecks, LOOP_REPLIES, stepChecks, stepPlace, STEP_KEYS, type StepSpec, WorkflowError } from '../step/step.ts';
+import { conditionOf, hasChecks, LOOP_REPLIES, stepChecks, stepPlace, NODE_KEYS, type StepSpec, WorkflowError } from '../step/step.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import { contextText, sessionContext } from '../keys/index.ts';
 import { LINE_NAME } from '../workspace/workspace.ts';
-import { judgeRefusal, routeRefusal, type JudgeFence } from '../route/index.ts';
+import { judgeRefusal, routedAfter, routeRefusal, startsRefusal, type JudgeFence } from '../route/index.ts';
 import { fencedItself, writesNothing } from './fence.ts';
 
 /**
@@ -73,9 +73,11 @@ export function cycleRefusal(steps: readonly Waits[]) {
  * A step reads an `input:` it waits on through `after:` or through `resume:`, which the parser adds to `after`. A step resumes a session
  * on the harness that made it, never another, and in the one window of its session's whole chain (`sessionContext`). The steps wait on
  * each other when some are left once every step that waits on nothing left is taken away.
- * @param steps The workflow's steps.
+ * @param written The workflow's steps, as their files wrote them: a node a route starts waits on its condition without saying so.
  */
-export function validate(steps: readonly StepSpec[]) {
+export function validate(written: readonly StepSpec[]) {
+  refuseStarts(written);
+  const steps = routedAfter(written);
   const names = new Set(steps.map((s) => s.name));
   for (const s of steps) {
     const waits = waitRefusal(s, names);
@@ -122,6 +124,12 @@ export function validate(steps: readonly StepSpec[]) {
   validateCommands(steps);
 }
 
+/** Refuse a workflow whose routes start what cannot run (`startsRefusal`). */
+function refuseStarts(written: readonly StepSpec[]) {
+  const started = startsRefusal(written);
+  if (started !== undefined) throw new WorkflowError(started);
+}
+
 /**
  * The keys a command node (`run:`) cannot take, each with why: it runs no session, so it has no instruction of its own and no
  * workspace or session of its own to resume, it is judged by its own exit rather than by checks, and it is a node that runs, not one that
@@ -144,7 +152,7 @@ const COMMAND_REFUSED: readonly [key: keyof StepSpec, why: string][] = [
  * The keys a wait node (`waitsFor:`) takes: when it waits, what it waits on, where it stands and whether a person approves it. `checks` is
  * its conditions, laid by the loader.
  */
-const WAIT_TAKES: readonly string[] = ['name', 'body', 'after', 'when', 'gate', 'place', 'waitsFor', 'checks'];
+const WAIT_TAKES: readonly string[] = ['name', 'body', 'kind', 'after', 'gate', 'place', 'waitsFor', 'checks'];
 
 /**
  * The keys of a step's frontmatter that a wait node cannot take, in the order the step names them, each once as the frontmatter
@@ -196,7 +204,7 @@ function validateWaits(steps: readonly StepSpec[]) {
   const inLoop = new Set(steps.filter((s) => s.loop).flatMap((s) => loopSpan(steps, s)));
   for (const s of steps) {
     if (s.waitsFor === undefined) continue;
-    const [refused] = waitRefused(STEP_KEYS.filter((key) => s[key] !== undefined));
+    const [refused] = waitRefused(NODE_KEYS.filter((key) => s[key] !== undefined));
     if (refused !== undefined) throw new WorkflowError(waitKeyRefusal(s.name, refused));
     if (s.body.trim())
       throw new WorkflowError(
@@ -384,7 +392,7 @@ function validateLoops(steps: readonly StepSpec[]) {
 
 /**
  * Why a loop crosses a condition, or `undefined`: a round files its whole span again (`loopSpan`), and a condition in it would be asked
- * again after its followers were filed. So a span holds no condition but its looping step, and no `when:` node but its target.
+ * again after its followers were filed. So a span holds no condition but its looping step, and no node a route starts but its target.
  */
 function loopRouteRefusal(steps: readonly StepSpec[]) {
   for (const looping of steps) {
@@ -393,8 +401,8 @@ function loopRouteRefusal(steps: readonly StepSpec[]) {
       if (name !== looping.name && s?.routes !== undefined) {
         return `${looping.name}: \`loop: ${looping.loop}\` files ${name} again each round, and ${name} is a condition: a round would ask it again after its followers were filed. Loop back to a step after ${name}, or move the condition out of the loop.`;
       }
-      if (name !== looping.loop && s?.when !== undefined) {
-        return `${looping.name}: \`loop: ${looping.loop}\` files ${name} again each round, and ${name} runs on a route (\`when:\`): only a loop's target may. Loop back to ${name}, or move it out of the loop.`;
+      if (name !== looping.loop && conditionOf(s ?? { name }, steps) !== undefined) {
+        return `${looping.name}: \`loop: ${looping.loop}\` files ${name} again each round, and ${name} is started by a route: only a loop's target may. Loop back to ${name}, or move it out of the loop.`;
       }
     }
   }

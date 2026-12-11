@@ -45,7 +45,7 @@ const runFrom = (id: string, card: string) =>
       brief: 'From a card',
       workflowDir: path.join(ROOT, 'no-such-workflow'),
       createdAt: '2026-11-04T06:00:00.000Z',
-      stepsFiles: keepSteps(ROOT, [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }]),
+      stepsFiles: keepSteps(ROOT, [{ name: 'implement', kind: 'step' as const, after: [], body: 'Implement it.', harness: 'claude' }]),
       steps: { implement: { taskId: `t-${id}` } },
       from: { inbox: card },
     }),

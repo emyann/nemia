@@ -185,7 +185,7 @@ describe("what a render writes into a factory's tree, read back as today's folde
     const repo = scratch('wf-render-repo-');
     fs.renameSync(teamCopy(), path.join(repo, 'workflows'));
     const step = path.join(repo, 'workflows', 'dev', 'review.md');
-    fs.writeFileSync(step, fs.readFileSync(step, 'utf8').replace('---\n', '---\nmcp: docs, playwright\n'));
+    fs.writeFileSync(step, fs.readFileSync(step, 'utf8').replace('---\nkind: step\n', '---\nkind: step\nmcp: docs, playwright\n'));
     const reviewer = path.join(repo, 'workflows', 'agents', 'reviewer.md');
     fs.writeFileSync(
       reviewer,
@@ -355,19 +355,17 @@ describe('a condition, a node on one of its routes and a workflow node are rende
       fs.writeFileSync(path.join(dir, `workflows/dev/${name}.md`), `---\n${frontmatter}---\n`);
     return rendered(dir);
   };
-  const triage = 'after: implement\nroutes: web, docs\nends: docs\n';
+  const triage = 'kind: condition\nafter: implement\nroutes:\n  web: build-web\n  docs: end\n';
   const nodes = {
-    'build-web': 'after: triage\nwhen: web\n',
-    'to-build': 'after: triage\nwhen: web, docs\nworkflow: build\n',
+    'build-web': 'kind: step\nafter: triage\n',
+    'to-build': 'kind: workflow\nafter: triage\nworkflow: build\n',
   };
-  test('routes:, ends:, when: and workflow: are written as the lines a step file says them in', () => {
+  test('routes: and workflow: are written as the lines a step file says them in', () => {
     const { tree, out } = routed({ triage, ...nodes });
     const file = (name: string) => fs.readFileSync(path.join(tree, `workflows/dev/${name}.md`), 'utf8');
     assert.deepEqual(out.refusals, []);
-    assert.match(file('triage'), /^routes: web, docs$/m);
-    assert.match(file('triage'), /^ends: docs$/m);
-    assert.match(file('build-web'), /^when: web$/m);
-    assert.match(file('to-build'), /^when: web, docs$/m);
+    assert.match(file('triage'), /^routes:\n {2}web: build-web\n {2}docs: end$/m);
+    assert.match(file('build-web'), /^kind: step$/m);
     assert.match(file('to-build'), /^workflow: build$/m);
   });
   const routes = [
@@ -575,8 +573,8 @@ function folderTemplate(frontmatter: string, body = 'Do it.\n', page = '---\ndes
       },
     }),
     'workflows/w/WORKFLOW.md': page,
-    'workflows/w/a.md': `---\n${frontmatter}---\n${body}`,
-    'workflows/w/b.md': '---\nafter: a\nrun: echo hi\n---\n\n',
+    'workflows/w/a.md': `---\nkind: step\n${frontmatter}---\n${body}`,
+    'workflows/w/b.md': '---\nkind: command\nafter: a\nrun: echo hi\n---\n\n',
     'workflows/w/a.schema.json': '{ "type": "object", "x": "${{ settings.q }}" }\n',
     'workflows/w/tool.ts': 'export const t = "${{ settings.q }}";\n',
   };

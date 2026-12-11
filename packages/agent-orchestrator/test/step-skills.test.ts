@@ -90,7 +90,7 @@ function implementerGiving(line: string) {
 }
 
 /** A step of the team's `implement`, its own `skills:` line `line`. */
-const implementAdding = (line: string) => `---\nplace: git\nagent: implementer\nskills: ${line}\n---\n`;
+const implementAdding = (line: string) => `---\nkind: step\nplace: git\nagent: implementer\nskills: ${line}\n---\n`;
 
 /** The folder of skills the run froze for its step `step`, whose agent is `agent`. */
 const frozen = (run: { id: string }, step: string, agent: string) => path.join(agentDirOf(ROOT, run.id, step), pluginOf(agent), 'skills');
@@ -269,7 +269,7 @@ describe('a step given skills from four places: frozen as files under bare names
     }
   });
   s.test('a later edit of the step and of its skills changes nothing the run froze', () => {
-    fs.writeFileSync(path.join(dev, 'implement.md'), '---\nplace: git\nagent: implementer\n---\n');
+    fs.writeFileSync(path.join(dev, 'implement.md'), '---\nkind: step\nplace: git\nagent: implementer\n---\n');
     assert.deepEqual(stepsOfRecord(ROOT, run.id), record);
     assert.deepEqual(entriesOf(agentDirOf(ROOT, run.id, 'implement')), files);
   });
@@ -279,7 +279,8 @@ describe('a step given skills from four places: frozen as files under bare names
 const agentsOf = (files: Record<string, string>) => new Map(Object.entries(files).map(([name, text]) => [name, parseAgent(name, text)]));
 
 /** The step `build` written with `lines` as its frontmatter, resolved with `agents`. */
-const stepOf = (agents: Agents, lines: string) => parseWorkflow('build', `---\nplace: git\n${lines}\n---\nDo it.\n`, undefined, agents);
+const stepOf = (agents: Agents, lines: string) =>
+  parseWorkflow('build', `---\nkind: step\nplace: git\n${lines}\n---\nDo it.\n`, undefined, agents);
 
 /** What `fn` was refused with: a `WorkflowError`'s message, or a failed assertion when it was not refused. */
 function refusal(fn: () => unknown) {
@@ -329,9 +330,13 @@ describe("a step's own `skills:` line, read beside its agent's: what it adds, wh
   test("a step is written back with its own line, never its agent's, and reads back as the same step", () => {
     const step = stepOf(AGENTS, 'agent: writer\nskills: beta, gamma');
     const text = renderStep(step);
-    assert.equal(text, '---\nplace: git\nagent: writer\nskills: beta, gamma\n---\nDo it.\n');
+    assert.equal(text, '---\nkind: step\nplace: git\nagent: writer\nskills: beta, gamma\n---\nDo it.\n');
     assert.ok(isDeepStrictEqual(parseWorkflow('build', text, undefined, AGENTS), step), text);
-    assert.equal(renderStep(stepOf(AGENTS, 'agent: writer')), '---\nplace: git\nagent: writer\n---\nDo it.\n', 'none added, no line');
+    assert.equal(
+      renderStep(stepOf(AGENTS, 'agent: writer')),
+      '---\nkind: step\nplace: git\nagent: writer\n---\nDo it.\n',
+      'none added, no line',
+    );
   });
   test('a frozen step with its own line reads back by the schema, an older one without too; a line not a list is refused', () => {
     const step = stepOf(AGENTS, 'agent: writer\nskills: beta, gamma');
@@ -361,29 +366,42 @@ describe("a step's own `skills:` line, read beside its agent's: what it adds, wh
   });
   test('REFUSED: the same skill added over a factory hire, and through writeWorkflow, which writes nothing', () => {
     fenced(
-      refusal(() => parseWorkflow('build', '---\nplace: git\nskills: look\n---\nDo it.\n', undefined, AGENTS, undefined, hire('tooled'))),
+      refusal(() =>
+        parseWorkflow('build', '---\nkind: step\nplace: git\nskills: look\n---\nDo it.\n', undefined, AGENTS, undefined, hire('tooled')),
+      ),
       'tooled',
     );
     const dir = written(fs.mkdtempSync(path.join(ROOT, 'workflows-')), {
       'agents/tooled.md': '---\ntools: Read, Bash\n---\nWork.\n',
-      'dev/build.md': '---\nplace: git\nagent: tooled\n---\n',
+      'dev/build.md': '---\nkind: step\nplace: git\nagent: tooled\n---\n',
     });
     const folder = path.join(dir, 'dev');
-    const steps = [{ name: 'build', after: [], place: 'git' as const, agent: 'tooled', skills: ['look'], body: '' }];
+    const steps = [{ name: 'build', kind: 'step' as const, after: [], place: 'git' as const, agent: 'tooled', skills: ['look'], body: '' }];
     fenced(
       refusal(() => writeWorkflow(ROOT, folder, steps, undefined, { anywhere: true })),
       'tooled',
     );
-    assert.equal(fs.readFileSync(path.join(folder, 'build.md'), 'utf8'), '---\nplace: git\nagent: tooled\n---\n', 'nothing written');
+    assert.equal(
+      fs.readFileSync(path.join(folder, 'build.md'), 'utf8'),
+      '---\nkind: step\nplace: git\nagent: tooled\n---\n',
+      'nothing written',
+    );
   });
   test('REFUSED: `skills:` on a step with no agent, naming the fix; the same file over a factory hire loads', () => {
     names(
-      refusal(() => parseWorkflow('build', '---\nplace: git\nskills: look\n---\nDo it.\n')),
+      refusal(() => parseWorkflow('build', '---\nkind: step\nplace: git\nskills: look\n---\nDo it.\n')),
       'build',
       '`skills: look`',
       '`agent: <name>`',
     );
-    const hired = parseWorkflow('build', '---\nplace: git\nskills: look\n---\nDo it.\n', undefined, AGENTS, undefined, hire('writer'));
+    const hired = parseWorkflow(
+      'build',
+      '---\nkind: step\nplace: git\nskills: look\n---\nDo it.\n',
+      undefined,
+      AGENTS,
+      undefined,
+      hire('writer'),
+    );
     assert.deepEqual(hired.agent?.skills, ['alpha', 'beta', 'look']);
   });
   for (const [what, lines, fact] of [

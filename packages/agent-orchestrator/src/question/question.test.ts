@@ -102,7 +102,7 @@ describe('questionsOf', () => {
 
 /** A step whose `output:` schema holds `properties`, read as the loader reads it. */
 const stepWith = (properties: Record<string, unknown>) =>
-  parseWorkflow('design', '---\nplace: git\noutput: design.schema.json\n---\nDesign it.\n', () =>
+  parseWorkflow('design', '---\nkind: step\nplace: git\noutput: design.schema.json\n---\nDesign it.\n', () =>
     JSON.stringify({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false }),
   );
 

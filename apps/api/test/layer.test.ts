@@ -70,7 +70,10 @@ describe("appOf: a mounted router reads the engine and the store's root of the a
     const home = scratch('nemia-api-layer-home-');
     seatPerson(home);
     fs.mkdirSync(path.join(home, 'workflows', 'elsewhere'), { recursive: true });
-    fs.writeFileSync(path.join(home, 'workflows', 'elsewhere', 'plan.md'), '---\nplace: git\nharness: codex\n---\nWrite PLAN.md.\n');
+    fs.writeFileSync(
+      path.join(home, 'workflows', 'elsewhere', 'plan.md'),
+      '---\nkind: step\nplace: git\nharness: codex\n---\nWrite PLAN.md.\n',
+    );
     const { app: own } = appOf(Layer.merge(liveOf(), Layer.succeed(StoreRoot)(home)));
     assert.deepEqual(await yoursOn(own), ['elsewhere'], "yours, read under the layer's root");
     assert.deepEqual(await yoursOn(app), [], "the process's app reads yours under WF_ROOT, which has none");

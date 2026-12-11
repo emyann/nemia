@@ -17,13 +17,13 @@ import { checkTasksOf, tryOf, type Run } from '../record/record.ts';
 import { medianOf, p90Of } from '../costs/index.ts';
 import type { TryMemory } from '../out-of-memory/index.ts';
 import type { Closeout } from '../closeout/index.ts';
-import { hasChecks, type StepSpec } from '../step/step.ts';
+import { conditionOf, hasChecks, routesTo, type StepSpec } from '../step/step.ts';
 import { isWaitNode, waitFiled } from '../wait-node/index.ts';
 import type { CheckEnding } from '../check/index.ts';
 import type { Consumed } from '../usage/usage.ts';
 import { askedAgain } from '../status/status.ts';
 import { answeredRoute } from '../route/routed/index.ts';
-import { conditionOf, nodeFate } from '../route/index.ts';
+import { nodeFate } from '../route/index.ts';
 import { gateWaitOf, tryEndOf, type Timeline, type TimelineTry } from '../timeline/index.ts';
 import { healthOf, type Health } from '../series/series.ts';
 import { marksOf, type Mark, type RunFrozen } from './marks.ts';
@@ -411,7 +411,7 @@ function runCostOf(t: Timeline) {
 }
 
 /**
- * Whether a node never filed is skipped (`nodeFate`): off the route its condition took (`when:`), or every node it follows skipped, so
+ * Whether a node never filed is skipped (`nodeFate`): off the route its condition took, or every node it follows skipped, so
  * there is nothing of it to be done.
  */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it is recursive through `doneStep`, whose type inference cannot give
@@ -426,7 +426,13 @@ function skippedNode(r: RunRead, step: StepSpec): boolean {
   };
   const condition = conditionOf(step, r.steps);
   const said = condition ? answeredRoute(condition, r.run, r.closeoutOf, wordOf, r.steps) : undefined;
-  return nodeFate(step.when, said?.kind === 'route' ? said.route : undefined, step.after.map(wordOf)) === 'skipped';
+  return (
+    nodeFate(
+      condition ? routesTo(condition, step.name) : undefined,
+      said?.kind === 'route' ? said.route : undefined,
+      step.after.map(wordOf),
+    ) === 'skipped'
+  );
 }
 
 /**

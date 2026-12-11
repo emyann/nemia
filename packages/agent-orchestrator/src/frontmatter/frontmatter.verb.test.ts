@@ -17,8 +17,8 @@ import { parseAgent, parseWorkflow } from '../workflow.ts';
 import { storeGiven } from '../../test/config-given.ts';
 
 const FORMER = fs.readFileSync(path.join(import.meta.dirname, '../../test/fixtures/former-frontmatter/build-land.md'), 'utf8');
-const TAIL = '---\ncheck: npm test # every file\nbudget: 2\n---\nThe body.\n';
-const NEITHER = '---\nafter: [review\nthis line is prose\n---\nThe body.\n';
+const TAIL = '---\nkind: step\ncheck: npm test # every file\nbudget: 2\n---\nThe body.\n';
+const NEITHER = '---\nkind: step\nafter: [review\nthis line is prose\n---\nThe body.\n';
 
 /** `text` written at `file`, its folders made. */
 const put = (file: string, text: string, mode = 0o644) => {
@@ -113,7 +113,7 @@ test('a folder given: a file in neither form refused at its line, a ` #` tail li
 
   const found = rewriteFolders([dir], false);
   assert.deepEqual(found.rewritten, [former]);
-  assert.deepEqual(found.tails, [`${tail}:2`], 'the line YAML ends at " #"');
+  assert.deepEqual(found.tails, [`${tail}:3`], 'the line YAML ends at " #"');
   assert.deepEqual(
     found.refused.map((r) => r.file),
     [neither],
@@ -129,7 +129,7 @@ test('a folder given: a file in neither form refused at its line, a ` #` tail li
   fs.rmSync(neither);
   const clean = await rewrite(home, { folders: [dir], check: true });
   assert.equal(clean.failed, undefined, 'a tail alone is no rewrite due');
-  assert.deepEqual(clean.found?.tails, [`${tail}:2`]);
+  assert.deepEqual(clean.found?.tails, [`${tail}:3`]);
 });
 
 test("a top-level fence key moves into the block of the harness its file runs on, its agent's where it names none, every value kept", async () => {
@@ -137,7 +137,7 @@ test("a top-level fence key moves into the block of the harness its file runs on
   const dir = path.join(home, 'team');
   const step = put(
     path.join(dir, 'dev', 'review.md'),
-    '---\nplace: git\nagent: reviewer\npermissionMode: bypassPermissions\n---\nReview.\n',
+    '---\nkind: step\nplace: git\nagent: reviewer\npermissionMode: bypassPermissions\n---\nReview.\n',
   );
   const agent = put(path.join(dir, 'agents', 'reviewer.md'), '---\nharness: codex\nmodel: gpt-5\n---\nYou review.\n');
   assert.equal((await rewrite(home, { folders: [dir], check: true })).failed?.exitCode, 1, '--check ends with exit 1: a move is due');
@@ -146,12 +146,12 @@ test("a top-level fence key moves into the block of the harness its file runs on
   const read = readFrontmatter(step, splitFrontmatter(step, moved).block!).entries;
   assert.deepEqual(
     read.map((e) => e.key),
-    ['place', 'agent', 'codex'],
+    ['kind', 'place', 'agent', 'codex'],
     "no fence key left at the top level: the block named by its agent's harness",
   );
   assert.deepEqual(
     keysOf(step, moved),
-    { place: 'git', agent: 'reviewer', sandbox: 'danger-full-access' },
+    { kind: 'step', place: 'git', agent: 'reviewer', sandbox: 'danger-full-access' },
     "codex's former mode is its sandbox",
   );
   assert.equal(bodyOf(moved), bodyOf('---\n---\nReview.\n'), 'the body byte for byte');
@@ -162,7 +162,7 @@ test("a top-level fence key moves into the block of the harness its file runs on
 test('a step that names no agent: each fence key goes to the harness that takes it, and a `permissionMode` it cannot place is kept and said', async () => {
   const home = scratch('wf-frontmatter-hired-');
   const dir = path.join(home, 'factories', 'acme', 'applied', 'workflows', 'dev');
-  const step = put(path.join(dir, 'review.md'), '---\nplace: git\nsandbox: read-only\npermissionMode: plan\n---\nReview.\n');
+  const step = put(path.join(dir, 'review.md'), '---\nkind: step\nplace: git\nsandbox: read-only\npermissionMode: plan\n---\nReview.\n');
   const found = (await rewrite(home, { folders: [dir] })).found;
   assert.deepEqual(found?.rewritten, [step]);
   assert.deepEqual(found?.kept, [{ file: step, key: 'permissionMode' }], 'its harness is not known here: the line is kept');
@@ -173,7 +173,7 @@ test('a step that names no agent: each fence key goes to the harness that takes 
   const moved = fs.readFileSync(step, 'utf8');
   assert.deepEqual(
     readFrontmatter(step, splitFrontmatter(step, moved).block!).entries.map((e) => e.key),
-    ['place', 'permissionMode', 'codex'],
+    ['kind', 'place', 'permissionMode', 'codex'],
     "`sandbox` under codex's block, whatever harness the file's own lines would guess",
   );
   const agents = new Map([['coder', parseAgent('coder', '---\nharness: codex\nmodel: gpt-5\n---\nYou code.\n')]]);

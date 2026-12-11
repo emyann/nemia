@@ -1,8 +1,8 @@
 /**
- * The keys a step has are listed once, in objects (`STEP_KEYS`, with each key's Schema in `StepKeys` and its form in `STEP_KEY_FORM`,
+ * The keys a step has are listed once, in objects (`NODE_KEYS`, with each key's Schema in `NodeKeys` and its form in `NODE_KEY_FORM`,
  * `packages/objects/src/workflow.ts`), and every other list of them reads that one. The orchestrator's parser holds the one copy, typed by
- * objects' list (`STEP_KEYS` in `packages/agent-orchestrator/src/step/step.ts`), since the entries a pure reader loads must not load
- * objects; its other per-key tables are typed by that copy's `StepKey`, so a key added to objects without them does not compile.
+ * objects' list (`NODE_KEYS` in `packages/agent-orchestrator/src/step/step.ts`), since the entries a pure reader loads must not load
+ * objects; its other per-key tables are typed by that copy's `NodeKey`, so a key added to objects without them does not compile.
  *
  * Everywhere else — the api, the board, the client, their source and not their tests — a list of the keys written again is refused: an
  * array naming six of them or more as strings, or an object or a type naming twenty of them or more as its members (a form's kind per
@@ -12,11 +12,11 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
-import { STEP_KEYS } from 'agent-orchestrator/workflow';
+import { NODE_KEYS } from 'agent-orchestrator/workflow';
 import { files, textOf } from 'test-kit/repo';
 
 /** The step keys, as objects lists them (the orchestrator's copy is typed by that list). */
-const KEYS: ReadonlySet<string> = new Set(STEP_KEYS);
+const KEYS: ReadonlySet<string> = new Set(NODE_KEYS);
 
 /** The fewest keys an array names, and an object or a type, for it to be a list of the keys written again. */
 const AT_LEAST = { array: 6, members: 20 } as const;
@@ -100,14 +100,14 @@ test('no source outside objects and the parser lists the step keys again, but th
   assert.deepEqual(
     over.map(([file, lists]) => `${file}: ${lists.join(', ')}`),
     [],
-    "read objects' STEP_KEYS, StepKeys or STEP_KEY_FORM (from 'objects') rather than listing the keys again",
+    "read objects' NODE_KEYS, NodeKeys or NODE_KEY_FORM (from 'objects') rather than listing the keys again",
   );
   const paid = Object.entries(DEBT).filter(([file, count]) => (found[file]?.length ?? 0) < count);
   assert.deepEqual(paid, [], 'a list counted in DEBT is gone: lower its count, or take its file out of DEBT');
 });
 
 test('REFUSED: a list of the keys as an array, an object per key, and a type per key; a few keys named are no list', () => {
-  const keys = [...STEP_KEYS];
+  const keys = [...NODE_KEYS];
   const array = `export const ORDER = [${keys
     .slice(0, AT_LEAST.array)
     .map((k) => `'${k}'`)
@@ -121,7 +121,7 @@ test('REFUSED: a list of the keys as an array, an object per key, and a type per
   assert.deepEqual(listsIn('a.ts', few), [], 'a few keys named for what they say');
 });
 
-test("the parser's copy of the list is typed by objects' list, so the two cannot differ", () => {
+test.each(['NODE_KEYS', 'NODE_KIND_KEYS'])("the parser's copy of %s is typed by objects' list, so the two cannot differ", (name) => {
   const file = 'packages/agent-orchestrator/src/step/step.ts';
   const text = textOf(file);
   assert.ok(text !== undefined, `${file} is read`);
@@ -133,17 +133,17 @@ test("the parser's copy of the list is typed by objects' list, so the two cannot
       s.moduleSpecifier.text === 'objects' &&
       s.importClause?.namedBindings !== undefined &&
       ts.isNamedImports(s.importClause.namedBindings)
-        ? s.importClause.namedBindings.elements.filter((e) => (e.propertyName ?? e.name).text === 'STEP_KEYS').map((e) => e.name.text)
+        ? s.importClause.namedBindings.elements.filter((e) => (e.propertyName ?? e.name).text === name).map((e) => e.name.text)
         : [],
     ),
   );
   const declared = source.statements
     .filter(ts.isVariableStatement)
     .flatMap((s) => [...s.declarationList.declarations])
-    .find((d) => ts.isIdentifier(d.name) && d.name.text === 'STEP_KEYS');
+    .find((d) => ts.isIdentifier(d.name) && d.name.text === name);
   const typed = declared?.type;
   assert.ok(
     typed !== undefined && ts.isTypeQueryNode(typed) && ts.isIdentifier(typed.exprName) && fromObjects.has(typed.exprName.text),
-    `${file}'s STEP_KEYS is typed \`typeof\` objects' STEP_KEYS, imported from 'objects': type it so, as \`STEP_KEYS: typeof SERVED_STEP_KEYS\``,
+    `${file}'s ${name} is typed \`typeof\` objects' ${name}, imported from 'objects': type it so, as \`${name}: typeof SERVED_${name}\``,
   );
 });

@@ -53,7 +53,7 @@ function runOn(id: string, repo: string) {
       brief: 'b',
       createdAt: '2026-10-05T00:00:00.000Z',
       workflowDir: path.join(repo, 'no-such-workflow'),
-      stepsFiles: keepSteps(ROOT, [{ name: 'implement', after: [], body: 'Do it.', harness: 'codex' }]),
+      stepsFiles: keepSteps(ROOT, [{ name: 'implement', kind: 'step' as const, after: [], body: 'Do it.', harness: 'codex' }]),
       steps: {},
     }),
   );

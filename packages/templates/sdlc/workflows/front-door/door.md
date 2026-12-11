@@ -1,3 +1,13 @@
+---
+place: git
+claude:
+  fence:
+    tools: Read, Grep, Glob, Skill
+memoryRequest: ${{ parameters.lightMemoryRequest }}
+output: door.schema.json
+routes: intake, build, quick, answer, backlog
+route: judge
+---
 You are the front door: a card was filed raw, with a label that sends it here, and you choose where it goes. Read the card — your goal
 is its body — and the repository as far as you need to tell what it asks, then choose one route by the *Routing* rules of the
 factory's rules and by what each workflow below says of itself, and say why in `reason`, a sentence or two the routed run carries.

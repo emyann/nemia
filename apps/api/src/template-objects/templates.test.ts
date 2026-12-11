@@ -59,22 +59,8 @@ const manifest = (name: string, parameters?: string) =>
 function template(folder: string, name: string, parameters?: string) {
   const at = path.join(folder, name);
   write(path.join(at, 'nemia.yaml'), manifest(name, parameters));
-  write(
-    path.join(at, 'workflows', 'press', 'workflow.yaml'),
-    [
-      'apiVersion: nemia.dev/v1alpha1',
-      'kind: Workflow',
-      'metadata:',
-      '  name: press',
-      '  description: Press a draft.',
-      'spec:',
-      '  steps:',
-      '    - name: draft',
-      '      place: git',
-      '',
-    ].join('\n'),
-  );
-  write(path.join(at, 'workflows', 'press', 'draft.md'), 'Draft the page.\n');
+  write(path.join(at, 'workflows', 'press', 'WORKFLOW.md'), '---\ndescription: Press a draft.\n---\nPress a draft.\n');
+  write(path.join(at, 'workflows', 'press', 'draft.md'), '---\nplace: git\n---\nDraft the page.\n');
   write(
     path.join(at, 'agents', 'drafter', 'agent.yaml'),
     [

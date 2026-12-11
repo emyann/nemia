@@ -2,13 +2,19 @@
  * `nemia template lint`'s judgement of a folder already read (`ReadFolder`): the layout's and each document's rules (`layout.ts`), then
  * what the folder's parts say of each other — a hire, a trigger's target or its selector, a skill, a sibling step, a parameter or a file
  * named that the folder lacks, a step's own schema outside its workflow's folder, a `${{ parameters.<name> }}` naming no declared parameter
- * in a document's string or in a text the render writes (`renderedTexts`) — and each harness's block against the words the runtime gives
+ * in a document's string or in a text the render fills in (`renderedTexts`: a workflow's page and each step file, frontmatter and all) —
+ * and each harness's block against the words the runtime gives
  * that harness (`HARNESS_KNOBS`). Pure: every problem comes back at once, the texts read through the function the store hands in.
  */
 import { HARNESS_KNOBS, passRefusal } from 'agent-runtime/vocabulary';
 import { DEFAULT_HARNESS, fenceKeyOf, isRemoteHarness, REMOTE_PREFIX } from '../harness/harness.ts';
-import { NEMIA_OPTIONS, NEMIA_VARIABLE_PREFIXES } from '../former/former.ts';
-import { givenSkillOf, PLACES, STORE_READS } from '../keys/index.ts';
+import { NEMIA_OPTIONS, NEMIA_VARIABLE_PREFIXES, readKeys, refuseFenceBlock, type FenceBlock } from '../former/former.ts';
+import { MAP_KEYS } from '../frontmatter/frontmatter.ts';
+import { isReadme, isWorkflowPage, splitFrontmatter, type HarnessPassed } from '../step/step.ts';
+import { workflowPageParts } from '../folder/folder.ts';
+import { budgetOf, countOf, gateOf, givenSkillOf, PLACES, STORE_READS } from '../keys/index.ts';
+import { routeOf } from '../route/index.ts';
+import { checkFailurePolicyOf, checksOf } from '../check/index.ts';
 import { harnessModelJudged, HARNESS_PROPERTIES, listedFor, modelWords, OVERRIDABLE, type ModelLists } from '../workflow/index.ts';
 import { selectorsRefusal } from '../watch/selector.ts';
 import { labelValuesOf, requiredLabelsOf } from '../label-spelling/label-spelling.ts';
@@ -23,6 +29,7 @@ import {
   layoutRefusals,
   PROFILE_KEYS,
   spelled,
+  TEMPLATE_STEP_KEYS,
   type ReadFolder,
   type Refusal,
 } from './layout.ts';
@@ -30,8 +37,21 @@ import {
 /** A key path into a document. */
 type At = ReadonlyArray<string | number>;
 
-/** A workflow of the folder: its file, its steps' data by index, and its machine needs' (`spec.needs`) by index. */
-type ReadWorkflow = { file: string; steps: ReadonlyArray<Record<string, unknown>>; needs: ReadonlyArray<Record<string, unknown>> };
+/**
+ * A step of a workflow, read from its file `<step>.md`: its name (the file's), its keys as the loader names them, what its block passes
+ * through, and why the file does not read (`error`), none then.
+ */
+type ReadStep = {
+  name: string;
+  file: string;
+  keys: Readonly<Record<string, string>>;
+  passed?: HarnessPassed;
+  block?: FenceBlock;
+  error?: string;
+};
+
+/** A workflow of the folder: its page, its steps by file name, and its machine needs' (`needs:` of its page) by index. */
+type ReadWorkflow = { file: string; steps: readonly ReadStep[]; needs: ReadonlyArray<Record<string, unknown>> };
 
 /** What the folder holds, by name: its workflows, its agents' specs, its skills, the manifest's spec and its parameters. */
 type Held = {
@@ -59,14 +79,55 @@ const foldersOf = (files: readonly string[], holder: string) => [
   ),
 ];
 
+/** Why `key`, written in the step file `file`, has no place in a template: a hire fills a step, and the rest are a factory's alone. */
+const unplacedKey = (file: string, key: string) =>
+  key === 'agent'
+    ? `${file}: \`agent:\` has no place in a template's step file: the manifest's \`hires\` say who fills a step (\`spec.hires: { <workflow>/<step>: <agent> }\`). Remove the line, and hire the agent there.`
+    : `${file}: \`${key}:\` has no place in a template's step file, which holds a step's wiring, reads, own closeout schema and tally, and its harness's keys. Remove the line.`;
+
+/** The step `name` of the workflow folder, read from its file's `text`. */
+function readStep(file: string, name: string, text: string) {
+  try {
+    const { block } = splitFrontmatter(file, text);
+    if (block !== null && /^\s*-\s*\{\s*path\s*:/m.test(block))
+      throw new Error(
+        `${file}: a step file's list takes no \`{ path: <file> }\` item: only an agent's fence list does. Write the lines in the step file, or move them to the agent's list.`,
+      );
+    const read =
+      block === null
+        ? undefined
+        : readKeys<string>(file, block, (key) => (TEMPLATE_STEP_KEYS.includes(key) ? undefined : unplacedKey(file, key)), MAP_KEYS);
+    return {
+      name,
+      file,
+      keys: (read?.meta ?? {}) as Record<string, string>,
+      ...(read?.block?.passed && { passed: read.block.passed }),
+      ...(read?.block && { block: read.block }),
+    } satisfies ReadStep;
+  } catch (err) {
+    return { name, file, keys: {}, error: err instanceof Error ? err.message : String(err) } satisfies ReadStep;
+  }
+}
+
+/** The step files of the workflow folder `workflows/<name>`: the `.md` files directly in it that are neither its page nor a README. */
+const stepFilesOf = (files: readonly string[], name: string) =>
+  files.flatMap((file) => {
+    const [, , leaf, ...more] = file.split('/');
+    const held = file.startsWith(`workflows/${name}/`) && leaf !== undefined && !more.length;
+    return held && leaf.endsWith('.md') && !isReadme(leaf) && !isWorkflowPage(leaf) ? [{ file, name: leaf.slice(0, -'.md'.length) }] : [];
+  });
+
+/** The machine needs a page's text declares, and why they do not read where they do not: the store's reader of a page, handed in. */
+export type NeedsOf = (text: string) => { needs: ReadonlyArray<object>; why?: string };
+
 /** What `folder` holds, read off its files and documents; `packageSkills`, Nemia's own, count as skills it holds. */
-function heldOf(folder: ReadFolder, packageSkills: readonly string[]) {
+function heldOf(folder: ReadFolder, packageSkills: readonly string[], text: (file: string) => string, needsOf: NeedsOf) {
   const workflows = new Map(
     foldersOf(folder.files, 'workflows').map((name) => {
-      const file = `workflows/${name}/workflow.yaml`;
-      const { steps, needs } = specOf(folder, file);
-      const maps = (list: unknown) => (Array.isArray(list) ? list.map((item) => (isMap(item) ? item : {})) : []);
-      return [name, { file, steps: maps(steps), needs: maps(needs) }];
+      const page = `workflows/${name}/WORKFLOW.md`;
+      const needs = folder.files.includes(page) ? needsOf(text(page)).needs : [];
+      const steps = stepFilesOf(folder.files, name).map((step) => readStep(step.file, step.name, text(step.file)));
+      return [name, { file: page, steps, needs: needs.map((need) => ({ ...need })) }];
     }),
   );
   const agents = new Map(foldersOf(folder.files, 'agents').map((name) => [name, specOf(folder, `agents/${name}/agent.yaml`)]));
@@ -158,7 +219,7 @@ function triggerRefusals(held: Held) {
       refusals.push(`trigger ${name} targets a ${String(target.kind)}, and a trigger targets a Workflow: write target.kind: Workflow.`);
     else if (typeof target.name !== 'string' || !held.workflows.has(target.name))
       refusals.push(
-        `trigger ${name} targets ${String(target.name)}, no workflow of workflows/: name one there is, or carry workflows/${String(target.name)}/workflow.yaml.`,
+        `trigger ${name} targets ${String(target.name)}, no workflow of workflows/: name one there is, or carry workflows/${String(target.name)}/WORKFLOW.md.`,
       );
     const selector = typeof t.selector === 'string' ? t.selector : '';
     const unread = selector.includes('${{') || !selector.trim() ? undefined : selectorsRefusal([selector]);
@@ -328,47 +389,124 @@ function wordRefusals(file: string, at: At, step: Record<string, unknown>) {
   return refusals;
 }
 
+/** The words of a comma list, each trimmed, the empty ones dropped. */
+const listOf = (written: string | undefined) =>
+  (written ?? '')
+    .split(',')
+    .map((word) => word.trim())
+    .filter(Boolean);
+
 /**
- * What a step's own closeout schema (`output.path`) names that is no file of its workflow's folder: one of another folder, or a step's or
- * the workflow's own `.md` or `.yaml`, as the loader holds it (`outputOf`). A file the template lacks, and a path absolute or through `..`,
- * are `refRefusals`'.
+ * What a step's own closeout schema (`output:`) names that is no file of its workflow's folder: a path leaving it, a step's or the
+ * workflow's own `.md` or `.yaml`, as the loader holds it (`outputOf`), or a file the template lacks.
  */
-function outputRefusals(file: string, at: At, workflow: string, step: Record<string, unknown>) {
-  const named = isMap(step.output) ? step.output.path : undefined;
-  if (typeof named !== 'string') return [];
-  const folder = `workflows/${workflow}/`;
-  if (named.startsWith(folder) && named.length > folder.length && !/\.(md|yaml)$/.test(named)) return [];
-  const where = [...at, 'output', 'path'];
+function outputRefusals(folder: ReadFolder, step: ReadStep, workflow: string) {
+  const named = step.keys.output;
+  if (named === undefined) return [];
+  const dir = `workflows/${workflow}/`;
+  const inside = !named.startsWith('/') && !named.split('/').includes('..') && named !== '' && !/\.(md|yaml)$/.test(named);
+  if (inside && folder.files.includes(`${dir}${named}`)) return [];
   return [
     {
-      file,
-      at: where,
-      message: `${spelled(where)} is ${named}, no schema of ${folder}: carry the step's schema beside it, as ${folder}${String(step.name)}.schema.json, and name that.`,
+      file: step.file,
+      at: ['output'],
+      message: `output is ${named}, no schema of ${dir}: carry the step's schema beside it, as ${dir}${step.name}.schema.json, and name that, relative to the folder.`,
     },
-  ];
+  ] satisfies Refusal[];
 }
 
-/** What each step of each workflow breaks: a name used twice, a sibling it lacks, its words, its schema, its skills and its blocks. */
-function stepRefusals(held: Held) {
-  return [...held.workflows].flatMap(([workflow, { file, steps }]) => {
+/** The profile of the block a step file writes for the harness it runs on: its model, effort, context, fence and what it passes through. */
+function profileOf(step: ReadStep) {
+  const profile: Record<string, unknown> = {};
+  for (const key of ['model', 'effort', 'context', 'codeMode', 'tracing']) if (step.keys[key] !== undefined) profile[key] = step.keys[key];
+  const fence = Object.fromEntries(HARNESS_FENCE_KEYS.flatMap((key) => (step.keys[key] === undefined ? [] : [[key, step.keys[key]]])));
+  if (Object.keys(fence).length) profile.fence = fence;
+  if (step.passed?.env !== undefined) profile.env = step.passed.env;
+  if (step.passed?.options !== undefined) profile.options = step.passed.options;
+  return profile;
+}
+
+/** The refusal of a step file's harness block where it is not the harness the step runs on (`refuseFenceBlock`), as the loader does. */
+function blockRefusals(step: ReadStep, runsOn: string) {
+  try {
+    refuseFenceBlock(step.file, step.block, runsOn);
+    return [];
+  } catch (err) {
+    return [{ file: step.file, at: [], message: err instanceof Error ? err.message : String(err) }] satisfies Refusal[];
+  }
+}
+
+/** What each step of each workflow breaks: its file, a sibling it lacks, its words, its schema, its skills and its block. */
+function stepRefusals(folder: ReadFolder, held: Held) {
+  return [...held.workflows].flatMap(([workflow, { steps }]) => {
     const names = steps.map((step) => step.name);
-    return steps.flatMap((step, i) => {
-      const at = ['spec', 'steps', i];
-      const twice = names.indexOf(step.name) !== i;
-      const overrides = isMap(step.overrides) ? step.overrides : {};
+    return steps.flatMap((step) => {
+      if (step.error !== undefined) return [{ file: step.file, at: [], message: step.error }] satisfies Refusal[];
       const hired = hiredOf(held, workflow, step.name);
+      const inherited = typeof hired.harness === 'string' ? hired.harness : undefined;
+      const harness = step.keys.harness ?? inherited ?? DEFAULT_HARNESS;
+      const profile = profileOf(step);
+      const checked = {
+        name: step.name,
+        after: listOf(step.keys.after),
+        input: listOf(step.keys.input),
+        loop: step.keys.loop,
+        place: step.keys.place,
+        reads: listOf(step.keys.reads),
+        tally: listOf(step.keys.tally),
+      };
       return [
-        ...(twice
-          ? [{ file, at: [...at, 'name'], message: `step ${String(step.name)} is named twice in ${workflow}: name each once.` }]
-          : []),
-        ...siblingRefusals(file, at, step, names),
-        ...wordRefusals(file, at, step),
-        ...outputRefusals(file, at, workflow, step),
-        ...skillRefusals(file, [...at, 'overrides', 'skills'], overrides.skills, held),
-        ...harnessRefusals(file, [...at, 'overrides'], overrides, typeof hired.harness === 'string' ? hired.harness : undefined),
+        ...siblingRefusals(step.file, [], checked, names),
+        ...wordRefusals(step.file, [], checked),
+        ...valueRefusals(step),
+        ...blockRefusals(step, harness),
+        ...outputRefusals(folder, step, workflow),
+        ...skillRefusals(step.file, ['skills'], listOf(step.keys.skills), held),
+        ...harnessRefusals(
+          step.file,
+          [],
+          {
+            ...(step.keys.harness !== undefined && { harness: step.keys.harness }),
+            ...(Object.keys(profile).length > 0 && { [isRemoteHarness(harness) ? DEFAULT_HARNESS : harness]: profile }),
+          },
+          inherited,
+        ),
       ] satisfies Refusal[];
     });
   }) satisfies Refusal[];
+}
+
+/**
+ * The values of a step file's keys that hold no expression, read by the loader's own readers: a budget, a count, a gate, a route, a
+ * failure policy and the checks, each refused at its key where the loader would refuse it when a run loads the workflow.
+ * @param step The step as read.
+ */
+function valueRefusals(step: ReadStep) {
+  const keys = step.keys;
+  const held = (key: string) => {
+    const value = keys[key];
+    return value !== undefined && !value.includes('${{') ? value : undefined;
+  };
+  const readers: Array<[string, (value: string) => unknown]> = [
+    ['budget', (v) => budgetOf(step.name, v)],
+    ['gate', (v) => gateOf(step.name, v)],
+    ['route', (v) => routeOf(step.name, v)],
+    ['checkFailurePolicy', (v) => checkFailurePolicyOf(step.name, v)],
+    ['rounds', (v) => countOf(step.name, 'rounds', v)],
+    ['retries', (v) => countOf(step.name, 'retries', v)],
+    ['deadlineSeconds', (v) => countOf(step.name, 'deadlineSeconds', v)],
+    ['checks', (v) => checksOf(step.name, held('check'), v)],
+  ];
+  return readers.flatMap(([key, read]) => {
+    const value = held(key);
+    if (value === undefined) return [];
+    try {
+      read(value);
+      return [];
+    } catch (err) {
+      return [{ file: step.file, at: [key], message: err instanceof Error ? err.message : String(err) }] satisfies Refusal[];
+    }
+  });
 }
 
 /**
@@ -379,7 +517,7 @@ function needRefusals(held: Held, placeNeeds: readonly string[]) {
   return [...held.workflows].flatMap(([workflow, { file, needs }]) => {
     const names = needs.map((need) => need.name);
     return needs.flatMap((need, i) => {
-      const at = ['spec', 'needs', i];
+      const at = ['needs', i];
       const twice = names.indexOf(need.name) !== i;
       const fills = need.fills;
       return [
@@ -401,46 +539,31 @@ function needRefusals(held: Held, placeNeeds: readonly string[]) {
 }
 
 /**
- * What a workflow's page lacks: a `workflow.yaml` with no one-line `metadata.description`, which is what the workflow is for, and a
- * template's
- * `WORKFLOW.md` with a frontmatter of its own, since the description and the needs live in `workflow.yaml` and a render writes them
- * into the page.
+ * What a workflow's page (`WORKFLOW.md`) lacks or holds wrongly: a frontmatter that does not read, no one-line `description:`, which is
+ * what the workflow is for, and `needs:` that do not read as machine needs.
  */
-function workflowPageRefusals(folder: ReadFolder, text: (file: string) => string) {
-  const described = [...folder.documents].flatMap(([file, doc]) => {
-    if (!/^workflows\/[^/]+\/workflow\.yaml$/.test(file)) return [];
-    const description = isMap(doc) && isMap(doc.metadata) ? doc.metadata.description : undefined;
-    if (typeof description === 'string' && description.trim() !== '' && !description.includes('\n')) return [];
-    return [
-      {
+function workflowPageRefusals(held: Held, text: (file: string) => string, files: readonly string[], needsOf: NeedsOf) {
+  return [...held.workflows].flatMap(([, { file }]) => {
+    if (!files.includes(file)) return [];
+    const words = text(file);
+    const parts = workflowPageParts(words);
+    const refusals: Refusal[] = [];
+    if (parts.error !== undefined)
+      refusals.push({ file, at: [], message: `${file}'s frontmatter does not read: ${parts.error}. Mend it, as YAML.` });
+    else if (parts.description === null || parts.description.includes('\n'))
+      refusals.push({
         file,
-        at: ['metadata', 'description'],
-        message: `${file} says no one-line description: add \`metadata.description: <what this workflow is for>\`, one line, which a render writes into the workflow's WORKFLOW.md.`,
-      },
-    ];
-  });
-  const pages = folder.files.flatMap((file) => {
-    if (!/^workflows\/[^/]+\/workflow\.md$/i.test(file) || !/^---[ \t]*\r?\n/.test(text(file).replace(/^\u{FEFF}/u, ''))) return [];
-    return [
-      {
+        at: ['description'],
+        message: `${file} says no one-line description: add \`description: <what this workflow is for>\` to its frontmatter, on one line.`,
+      });
+    const why = needsOf(words).why;
+    if (why !== undefined)
+      refusals.push({
         file,
-        at: [],
-        message: `${file} opens with a frontmatter, and a template's WORKFLOW.md is its body alone: move its \`description\` to the workflow.yaml's metadata and its \`needs\` to its spec.`,
-      },
-    ];
-  });
-  return [...described, ...pages];
-}
-
-/** What a workflow's folder holds as a step's file (`<step>.md`) that names no step of it. */
-function stepFileRefusals(folder: ReadFolder, held: Held) {
-  return folder.files.flatMap((file) => {
-    const [holder, workflow, leaf, ...more] = file.split('/');
-    if (holder !== 'workflows' || workflow === undefined || more.length || !leaf?.endsWith('.md') || /^(readme|workflow)\.md$/i.test(leaf))
-      return [];
-    const step = leaf.slice(0, -'.md'.length);
-    if (held.workflows.get(workflow)?.steps.some((s) => s.name === step)) return [];
-    return [{ file, at: [], message: `${file} names no step of ${workflow}: name the step in its workflow.yaml, or remove the file.` }];
+        at: ['needs'],
+        message: `${file}'s frontmatter declares no needs that read (${why}): mend its \`needs:\` list, each a name, a message and a check.`,
+      });
+    return refusals;
   });
 }
 
@@ -647,14 +770,13 @@ const textFile = (value: unknown, file: string) =>
   value === undefined ? file : isMap(value) && typeof value.path === 'string' ? value.path : undefined;
 
 /**
- * The files of `folder` the render writes as text, each expression in it written with its value: each step's instruction, each agent's,
- * `NEMIA.md` and `RULES.md`, or the file each names in its place. A carried file (a script, a skill's files, a schema) is none.
+ * The files of `folder` the render fills expressions into, each expression written with its value: each workflow's page and step files
+ * (frontmatter and body), each agent's instruction, `NEMIA.md` and `RULES.md`, or the file each names in its place. A carried file (a
+ * script, a skill's files, a schema) is none.
  */
 function renderedTexts(folder: ReadFolder, held: Held) {
   const named = [
-    ...[...held.workflows].flatMap(([workflow, { steps }]) =>
-      steps.map((step) => textFile(step.instruction, `workflows/${workflow}/${String(step.name)}.md`)),
-    ),
+    ...[...held.workflows].flatMap(([, { file, steps }]) => [file, ...steps.map((step) => step.file)]),
     ...[...held.agents].map(([name, spec]) => textFile(spec.instructions, `agents/${name}/instructions.md`)),
     textFile(held.manifest.instruction, 'NEMIA.md'),
     textFile(held.manifest.rules, 'RULES.md'),
@@ -685,20 +807,16 @@ function textRefusals(folder: ReadFolder, held: Held, text: (file: string) => st
   });
 }
 
-/** The harness blocks of `holder`, an agent's spec or a step's overrides: each key a harness's name, whose value is a map. */
+/** The harness blocks of `holder`, an agent's spec: each key a harness's name, whose value is a map. */
 const blocksIn = (holder: Record<string, unknown>) =>
   Object.keys(HARNESS_KNOBS).flatMap((name) => {
     const block = holder[name];
     return isMap(block) ? [block] : [];
   });
 
-/** The files the `{ path }` items of every harness block's fence lists name, an agent's and a step's overrides', each once. */
+/** The files the `{ path }` items of every harness block's fence lists name, an agent's, each once. */
 function sharedFiles(held: Held) {
-  const holders = [
-    ...held.agents.values(),
-    ...[...held.workflows.values()].flatMap(({ steps }) => steps.map((step) => (isMap(step.overrides) ? step.overrides : {}))),
-  ];
-  const named = holders
+  const named = [...held.agents.values()]
     .flatMap(blocksIn)
     .flatMap((block) =>
       Object.values(isMap(block.fence) ? block.fence : {}).flatMap((list) =>
@@ -732,6 +850,7 @@ const sharedFileRefusals = (folder: ReadFolder, held: Held, lines: (file: string
  * @param packageSkills Nemia's place and builtin skills, each a skill the folder need not carry.
  * @param text The words of one of the folder's files, by its path.
  * @param lines The lines of a file of shared lines, by its path, or undefined where it is no YAML list of strings.
+ * @param needsOf The store's reader of the needs a workflow page declares in its frontmatter.
  * @param placeNeeds The names of the needs the builtin places declare, which a workflow's need may fill.
  * @param lists The models each harness lists, as the store recorded them, which each agent's model is judged against; undefined for none.
  */
@@ -740,10 +859,11 @@ export function checkTemplate(
   packageSkills: readonly string[],
   text: (file: string) => string,
   lines: (file: string) => readonly string[] | undefined,
+  needsOf: NeedsOf,
   placeNeeds: readonly string[] = [],
   lists?: ModelLists,
 ) {
-  const held = heldOf(folder, packageSkills);
+  const held = heldOf(folder, packageSkills, text, needsOf);
   const documents = [...folder.documents].flatMap(([file, doc]) =>
     documentFile(file, folder.name) ? documentRefusals(file, doc, folder.name) : [],
   );
@@ -760,10 +880,9 @@ export function checkTemplate(
     ...originRefusals(held),
     ...agentRefusals(held),
     ...modelRefusals(held, lists),
-    ...stepRefusals(held),
+    ...stepRefusals(folder, held),
     ...needRefusals(held, placeNeeds),
-    ...stepFileRefusals(folder, held),
-    ...workflowPageRefusals(folder, text),
+    ...workflowPageRefusals(held, text, folder.files, needsOf),
     ...refRefusals(folder, held),
     ...sharedFileRefusals(folder, held, lines),
     ...textRefusals(folder, held, text),

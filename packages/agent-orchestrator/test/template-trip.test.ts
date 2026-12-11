@@ -19,6 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Clock, Effect } from 'effect';
 import { parse, stringify } from 'yaml';
+import { setKey } from './step-key.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
 import { teamCopy } from './team.ts';
@@ -172,9 +173,7 @@ describe("a template's round trip: the team exported, checked, packed, unpacked,
         model: { type: 'string', description: 'the reviewer model', default: 'opus' },
       };
     });
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.steps[1].budget = { param: 'budget' };
-    });
+    setKey(dir, 'workflows/dev/review.md', 'budget', '${{ parameters.budget }}');
     edit(dir, 'agents/reviewer/agent.yaml', (spec) => {
       spec.claude.model = { param: 'model' };
     });
@@ -309,9 +308,7 @@ describe("a template's round trip: the team exported, checked, packed, unpacked,
     edit(dir, 'nemia.yaml', (spec) => {
       spec.version = '0.2.0';
     });
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.steps[1].rounds = 5;
-    });
+    setKey(dir, 'workflows/dev/review.md', 'rounds', '5');
     fs.rmSync(archive);
     await printedBy(t, 'template', 'pack', dir, '--out', archive);
     const status = await reconciled(factory('trip'));

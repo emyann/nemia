@@ -1,3 +1,20 @@
+---
+place: git
+mcp: "${{ case(parameters.github, 'github', '') }}"
+context: 400k
+budget: 20
+checks: [ { name: size, run: 'node "${WF_WORKFLOW_FILES:?nemia check: change.ts is read from the frozen workflow files of a run, which sets this: run this check in a run}/change.ts" size', after: [] }, { name: probe, run: 'node "${WF_CARRIED_FILES:?nemia check: probe.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/probe.ts" check', after: [ size ] }, { name: parts, run: 'node "${WF_CARRIED_FILES:?nemia check: parts.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/parts.ts" check', after: [ probe ] }, { name: own, run: "{ ${{ parameters.implementCheck }}; }", after: [ parts ] }, { name: push, run: 'if [ "${{ parameters.github }}" = true ]; then node "${WF_CARRIED_FILES:?nemia check: pull-request.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/pull-request.ts" push --labels "${{ parameters.pullRequestLabels }}"; fi', after: [ own ] }, { name: local, run: "if [ \"${{ parameters.github }}\" = true ] && node \"${WF_CARRIED_FILES:?nemia check: pull-request.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/pull-request.ts\" declares-ci; then echo 'nemia ci: the CI context judges this head'; else { ${{ parameters.localCheck }}; }; fi", after: [ push ] }, { name: ci, condition: ci, after: [ local ], enabled: "${{ parameters.github }}" } ]
+retries: 2
+checkFailurePolicy:
+  rules:
+    - action: FailStep
+      onExitCodes:
+        operator: In
+        values:
+          - 78
+output: implement.schema.json
+tally: workedOut.topic=*
+---
 Does this factory judge and land its work on GitHub? **${{ parameters.github }}**. Follow the part below headed with that answer,
 and only it, then the part headed *Either way*.
 

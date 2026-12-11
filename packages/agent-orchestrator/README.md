@@ -577,7 +577,7 @@ keys as before, so nothing past it changed. Refused at load, each naming the fil
 two blocks, a block for a harness the file does not run on (its own `harness:` line, its agent's, or `claude` without one), and the
 same key written both at the top level and in the block. `renderStep` and `renderAgent` write the block alone.
 
-**A template's tool list may take lines from a file of the template**: an item `{ path: <file> }` in an agent's or a step's fence list
+**A template's tool list may take lines from a file of the template**: an item `{ path: <file> }` in an agent's fence list
 (`allowedTools`, `disallowedTools`, `tools`) names a YAML list of strings in the template, each line with a comment saying why it is
 there, so lines several agents share are written once. `nemia template lint` refuses an item whose file is missing, outside the
 template, or no list of strings; the render writes the full list into the factory's tree, each item in its place and each line once
@@ -936,8 +936,7 @@ A step with an agent may write `mcp:` as well: servers of its checkout's `.mcp.j
 an agent's file need name nothing of one repository. The session loads the agent's servers, then the step's, each once (frozen with
 the step at `wf start` as one list), and the line only adds: no step takes a server of its agent's away. Loading one allows none of
 its tools, so the line asks nothing of the fence. Refused at load as the agent's line is — no server, an empty name, a name twice, a
-step a remote agent runs — and on a step with no agent, which has no servers to add to. `renderStep` writes the step's own line
-back, a template carries it in the step's `overrides.mcp`, and the board's step form shows it as a plain list beside `skills:`.
+step a remote agent runs — and on a step with no agent, which has no servers to add to. A template carries the line as the step file's own `mcp:`, which the render fills, and the board's step form shows it as a plain list beside `skills:`.
 
 A subagent Claude Code's `/agents` wizard wrote into `.claude/agents/` runs as it is: its `name`, `description`, `tools` and `model`
 are the run's keys, and its `color` is read and ignored (`CLAUDE_CODE_IGNORED`) — it colours a name in Claude Code and holds nothing
@@ -4123,7 +4122,7 @@ task is never refused, however many passes read it.
 
 ## A machine's needs: what a run waits on before its first session
 
-A workflow declares the machine needs it has in its WORKFLOW.md's frontmatter (`needs:`; a template's `spec.needs` in its `workflow.yaml`,
+A workflow declares the machine needs it has in its WORKFLOW.md's frontmatter (`needs:`, which a template's page holds the same way,
 rendered there), and a builtin place declares its own (`PlaceDeclared.needs`: the git place's `git-identity`). A need is a shell
 `check`, exit 0 met, any other exit missing, no answer in its time `unknown`; its `fixes`, each a command, the answers it `asks`
 (given to it as `NEMIA_ANSWER_<NAME>`) and the pattern of a `code` its output shows; and `fills`, a place need whose fixes its own go

@@ -72,7 +72,7 @@ factory hires the agent into. An agent with no `overridable` line allows everyth
 
 Claude Code has an experimental Code Mode. A session in it has a `REPL` tool: the agent writes one JavaScript program that makes many
 tool calls, and only the program's output returns to its context. It suits a step that reads or edits many files. Turn it on with
-`codeMode: true` in an agent's `claude:` block, in a step's `overrides.claude`, or on a step's own line. It needs Claude Code 2.1.333
+`codeMode: true` in an agent's `claude:` block, or on a step's own line. It needs Claude Code 2.1.333
 or later, and a model and account that take it. Left unset, a session is exactly as it was.
 
 Every call a program makes passes the same rules as a direct call: the agent's and the step's allow and deny rules, and the factory's

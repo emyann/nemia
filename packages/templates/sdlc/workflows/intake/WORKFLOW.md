@@ -1,3 +1,6 @@
+---
+description: Turn a loose idea into an intent someone can build from, by interviewing the person who had it.
+---
 **Takes:** an idea still loose: who it is for, what becomes true or what is in scope is not settled.
 
 **Refuses:** a settled change (build or quick), a question.

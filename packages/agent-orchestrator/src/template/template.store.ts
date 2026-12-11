@@ -16,7 +16,8 @@ import path from 'node:path';
 import { LineCounter, parse, parseAllDocuments, stringify, type Document } from 'yaml';
 import type { Agent, SkillsFound } from '../agents/agents.ts';
 import { outsideRefusal, type Factory, workedOn } from '../factory/factory.ts';
-import { workflowBody, workflowDescription, workflowNeeds, workflowsIn } from '../folder/folder.store.ts';
+import { workflowsIn } from '../folder/folder.store.ts';
+import { needsDeclaredIn } from '../folder/needs.model.ts';
 import { stepFiles } from '../folder/folder.ts';
 import { placesOf } from '../folder/lookup.store.ts';
 import { readKeys } from '../former/former.ts';
@@ -209,7 +210,7 @@ export function checkedTree(tree: TemplateTree, packageSkills: readonly string[]
     return found === undefined ? '' : Buffer.from(found.bytes).toString('utf8');
   };
   const refusals: Refusal[] = [
-    ...checkTemplate(folder, [...packageSkills], text, (file) => sharedLinesOf(text(file)), SHIPPED_PLACE_NEEDS, lists),
+    ...checkTemplate(folder, [...packageSkills], text, (file) => sharedLinesOf(text(file)), needsDeclaredIn, SHIPPED_PLACE_NEEDS, lists),
     ...accessSpecRefusals(folder),
   ];
   for (const refusal of refusals) {
@@ -262,13 +263,12 @@ function folderTreeOf(name: string, files: TreeFile[]) {
   return { name, files, problems, digest: problems.length ? undefined : contentDigest(name, files) };
 }
 
-/** The files of the workflow folder `dir` but its steps, by path from it; a link refused by name. */
-function othersOf(dir: string, refusals: string[]) {
+/** The files of the workflow folder `dir`, by path from it; a link refused by name. */
+function filesOf(dir: string, refusals: string[]) {
   const problems: Problem[] = [];
-  const steps = new Set(stepFiles(entriesOf(dir)));
-  const others = walkFolder(dir, problems).filter((file) => !steps.has(file));
+  const files = walkFolder(dir, problems);
   refusals.push(...problems.map((p) => `${path.join(dir, p.file)}: ${p.message}`));
-  return others satisfies string[];
+  return files satisfies string[];
 }
 
 /** The step `file` of a workflow as its file writes it, its own keys by the names the parser reads; or why it does not read. */
@@ -276,15 +276,16 @@ function stepSource(dir: string, file: string, refusals: string[]) {
   const at = path.join(dir, file);
   try {
     if (fs.lstatSync(at).isSymbolicLink()) throw new Error(`${at} is a link, and a step's file is its own: copy what it points at here.`);
-    const { block, body } = splitFrontmatter(at, fs.readFileSync(at, 'utf8'));
+    const text = fs.readFileSync(at, 'utf8');
+    const { block } = splitFrontmatter(at, text);
     const read = block === null ? undefined : readKeys<string>(at, block, () => undefined, MAP_KEYS);
     const passed = read?.block?.passed;
     return [
       {
         name: path.basename(file, '.md'),
         keys: (read?.meta ?? {}) as Record<string, string>,
-        body: body.trim(),
         file: at,
+        text,
         ...(passed && { passed }),
       },
     ];
@@ -306,17 +307,7 @@ function workflowSources(root: string, names: readonly string[], factory: string
     }
     const dir = path.join(root, name);
     const steps = stepFiles(entriesOf(dir)).flatMap((file) => stepSource(dir, file, refusals));
-    return [
-      {
-        name,
-        dir,
-        description: workflowDescription(dir),
-        needs: workflowNeeds(dir),
-        body: workflowBody(dir),
-        steps,
-        others: othersOf(dir, refusals),
-      },
-    ];
+    return [{ name, dir, steps, files: filesOf(dir, refusals) }];
   });
 }
 

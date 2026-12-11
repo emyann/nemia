@@ -5,8 +5,8 @@
  * defaults are not read here; a word of one repository goes in its factory's own overlay.
  *
  * What is let through, and only it (`ALLOWED`): a link to Anthropic's own documentation, whose path is that site's; the run's branch
- * prefix `wf/`, which Nemia's machinery names; the layout's own path of a step's schema in a `workflow.yaml` (`path:
- * workflows/<w>/…`) and the store's folder of workflows in a fence (`${{ parameters.storeRoot }}/workflows/**`); and the comment lines
+ * prefix `wf/`, which Nemia's machinery names; the store's folder of workflows in a fence
+ * (`${{ parameters.storeRoot }}/workflows/**`); and the comment lines
  * of `ci-log.ts`, in the carried folder beside `pull-request.ts`, that say what its generic parser reads of node:test's, tsc's and
  * oxlint's output. An agent names only its own skills, the place's and the interview (`ROLE_SKILLS`), and no MCP server, which the
  * step that needs one names.
@@ -53,7 +53,7 @@ const PLANTED: Record<string, string> = {
   'apps/web': 'a change under apps/web is photographed',
   'America/Montreal': 'nemia apply -f schedule.yaml -n f janitor --cron "0 9 * * 1" --tz America/Montreal',
   '--factory nemia': 'nemia template export out --from . --factory nemia',
-  'mcp: playwright': 'overrides:\n  mcp: [playwright]\n',
+  'mcp: playwright': '\nmcp: playwright\n',
 };
 
 /** The words themselves. */
@@ -80,7 +80,6 @@ const ALLOWED: Array<{ what: string; files: RegExp; pattern: RegExp }> = [
     pattern: /https:\/\/(?:(?:code|docs|platform)\.claude\.com|docs\.anthropic\.com)\/\S*/g,
   },
   { what: "the run's branch prefix", files: /./, pattern: /(?<![\w$])wf\\?\//g },
-  { what: "the layout's path of a step's schema", files: /^workflows\/[\w-]+\/workflow\.yaml$/, pattern: /^(\s*path:\s*)workflows\//gm },
   {
     what: "the store's folder of workflows",
     files: /^agents\/[\w-]+\/agent\.yaml$/,
@@ -113,6 +112,9 @@ const ROLE_SKILLS = [...OWN_SKILLS, 'git', 'grilling'];
 /** What each step's body must hold, by the step's name. */
 const STEP_HOLDS: Record<string, string> = {
   design: 'spec',
+  'approve-candidates': 'approve.ts',
+  land: 'waitsFor',
+  intake: 'route.schema.json',
   implement: 'pull request',
   review: 'diff',
   argus: 'nemia stats',
@@ -142,7 +144,6 @@ const HOLDS: Array<[RegExp, (file: string) => string]> = [
   [/^skills\/[\w-]+\/rules\.json$/, () => '"breaks"'],
   [/^skills\/[\w-]+\/traps\.md$/, () => '# Traps of a test\n'],
   [/^workflows\/[\w-]+\/WORKFLOW\.md$/, () => 'Takes'],
-  [/^workflows\/[\w-]+\/workflow\.yaml$/, () => 'kind: Workflow'],
   [/^programs\/[\w-]+\/program\.yaml$/, () => 'kind: Program'],
   [/^roles\/[\w-]+\/role\.yaml$/, () => 'kind: Role\n'],
   [/^rolebindings\/[\w-]+\/rolebinding\.yaml$/, () => 'kind: RoleBinding'],
@@ -183,7 +184,7 @@ test("REFUSED: each of this repository's words, planted in an agent, a step, a w
     const files = new Map([
       ['agents/x/agent.yaml', `kind: Agent\nspec:\n  description: ${says}\n`],
       ['agents/x/instructions.md', `You are X.\n${says}\n`],
-      ['workflows/w/workflow.yaml', `kind: Workflow\nspec:\n  steps:\n    - name: s\n${says}\n`],
+      ['workflows/w/WORKFLOW.md', `---\ndescription: x\n---\n${says}\n`],
       ['workflows/w/s.md', `Do it. ${says}\n`],
       ['carried/ci-log.ts', `const said = ${JSON.stringify(says)};\n${says}\n`],
       ['skills/x/SKILL.md', `---\nname: x\n---\n1. ${says}\n`],
@@ -202,7 +203,7 @@ test('REFUSED: each allowance outside its place lets nothing through', () => {
   const files = new Map([
     ['workflows/w/s.md', `Read ${link}, then docs/architecture.md. Read https://example.test/docs/architecture.md.`],
     ['workflows/w/WORKFLOW.md', 'path: workflows/w/s.schema.json'],
-    ['workflows/w/workflow.yaml', 'check: node workflows/w/x.ts'],
+    ['workflows/w/s.yaml', 'check: node workflows/w/x.ts'],
     ['agents/x/instructions.md', 'never write ${{ parameters.storeRoot }}/workflows/x'],
     ['carried/landing.ts', ' * a TypeScript error, as tsc prints it, and oxlint'],
     ['workflows/w/ci-log.ts', ' * a TypeScript error, as tsc prints it'],
@@ -212,7 +213,7 @@ test('REFUSED: each allowance outside its place lets nothing through', () => {
   assert.deepEqual(oursIn(files), [
     'workflows/w/s.md: docs/',
     'workflows/w/WORKFLOW.md: workflows/',
-    'workflows/w/workflow.yaml: workflows/',
+    'workflows/w/s.yaml: workflows/',
     'agents/x/instructions.md: workflows/',
     'carried/landing.ts: oxlint',
     'carried/landing.ts: tsc',
@@ -225,7 +226,6 @@ test('REFUSED: each allowance outside its place lets nothing through', () => {
 test('each allowance lets through what stands in its place, and the matcher takes a word whole', () => {
   const files = new Map([
     ['workflows/w/s.md', `Read https://code.claude.com/docs/en/overview. A branch of wf/<run>/<leaf>, \`wf\\/x\`; $WF_RUN.`],
-    ['workflows/w/workflow.yaml', 'output:\n  path: workflows/w/s.schema.json\n'],
     ['agents/x/agent.yaml', '- Edit(${{ parameters.storeRoot }}/workflows/**)\n- mcp__playwright__browser_click\n'],
     ['carried/ci-log.ts', ' * oxlint draws its rule; tsc prints `error TS`; node --test prints `not ok`\n'],
     ['nemia.yaml', '      default: npm run --if-present lint\n'],

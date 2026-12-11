@@ -238,7 +238,7 @@ describe('a switch onto another template: previewed with no common base, held to
     edit(copy, 'nemia.yaml', (doc) => {
       doc.spec.version = '1.1.0';
     });
-    rewrite(copy, 'workflows/dev/workflow.yaml', 'rounds: 3', 'rounds: 4');
+    rewrite(copy, 'workflows/dev/review.md', 'rounds: 3', 'rounds: 4');
     rewrite(tree(), RULES, 'Never touch the database.', 'Never touch the database, nor deploy.');
     const preview = await previewOf('crew', '--to', '1.1.0', '--template', copy);
     assert.deepEqual(headOf(preview), [undefined, '1.0.0', undefined, '1.1.0'], 'no switch: the same template, read from elsewhere');

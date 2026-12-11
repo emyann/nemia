@@ -379,8 +379,11 @@ function rewriteBlock(name: string, block: string, eol = '\n') {
   return text;
 }
 
-/** A file's frontmatter where its bytes are: an optional byte order mark, the opening `---` and its line break, the block, the close. */
-const FRONTMATTER_AT = /^(﻿?---[ \t]*(\r?\n))([\s\S]*?\r?\n)?(---[ \t]*(?:\r?\n|$))/;
+/**
+ * A file's frontmatter where its bytes are (exported for a render that fills a file's block and body apart): an optional byte order
+ * mark, the opening `---` and its line break, the block, the close.
+ */
+export const FRONTMATTER_AT = /^(﻿?---[ \t]*(\r?\n))([\s\S]*?\r?\n)?(---[ \t]*(?:\r?\n|$))/;
 
 /**
  * A file's text with its frontmatter in YAML, where it is in the former line form (`inFormerForm`), and `changed`: each

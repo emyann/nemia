@@ -1360,7 +1360,7 @@
     },
     {
       "term": "Need",
-      "meaning": "a machine need a workflow declares in its WORKFLOW.md's frontmatter (`spec.needs` of a template's workflow.yaml, rendered there) or a builtin place declares (`PlaceDeclared.needs`, the git place's `git-identity`): a shell check whose exit 0 says it is in place, the fixes that put it there, and `fills`, a place need whose fixes its own go before (`packages/agent-orchestrator/src/needs/`).",
+      "meaning": "a machine need a workflow declares in its WORKFLOW.md's frontmatter (a template's page holds it the same way, rendered there) or a builtin place declares (`PlaceDeclared.needs`, the git place's `git-identity`): a shell check whose exit 0 says it is in place, the fixes that put it there, and `fills`, a place need whose fixes its own go before (`packages/agent-orchestrator/src/needs/`).",
       "type": "NeedState"
     },
     {

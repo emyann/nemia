@@ -7,6 +7,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { setKey } from '../../../test/step-key.ts';
 import { parse, stringify } from 'yaml';
 import { scratch } from 'test-kit/scratch';
 import { plantStepOutput, STEP_OUTPUT_SCHEMA, teamCopy } from '../../../test/team.ts';
@@ -15,6 +16,8 @@ import { loadWorkflows } from '../../workflows/workflows.store.ts';
 import { renderFactory, resolveParams } from './index.ts';
 import { workflowBody, workflowDescription, workflowNeeds } from '../../folder/folder.store.ts';
 import { parseAgent } from '../../agents/agents.ts';
+import { readFrontmatter } from '../../frontmatter/frontmatter.ts';
+import { splitFrontmatter } from '../../step/step.ts';
 
 const ROOT = scratch('wf-render-');
 const { exportTemplate, openTemplate } = templated(ROOT);
@@ -158,10 +161,7 @@ describe("what a render writes into a factory's tree, read back as today's folde
     edit(dir, 'nemia.yaml', (spec) => {
       spec.parameters = { asks: { type: 'string', description: 'what the check asks', default: '' } };
     });
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      const step = spec.steps.find((one: { name: string }) => one.name === 'ship');
-      step.checkMemory = '${{ parameters.asks }}';
-    });
+    setKey(dir, 'workflows/dev/ship.md', 'checkMemory', '${{ parameters.asks }}');
     const blank = rendered(dir);
     assert.deepEqual(blank.out.refusals, []);
     assert.doesNotMatch(fs.readFileSync(path.join(blank.tree, 'workflows/dev/ship.md'), 'utf8'), /^checkMemory:/m);
@@ -175,10 +175,7 @@ describe("what a render writes into a factory's tree, read back as today's folde
     edit(dir, 'nemia.yaml', (spec) => {
       spec.parameters = { asks: { type: 'string', description: 'what the sessions ask', default: '' } };
     });
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      const step = spec.steps.find((one: { name: string }) => one.name === 'review');
-      step.memoryRequest = '${{ parameters.asks }}';
-    });
+    setKey(dir, 'workflows/dev/review.md', 'memoryRequest', '${{ parameters.asks }}');
     const fills = { factory: 'team', workflow: 'dev', agents: { implement: 'implementer', review: 'reviewer', ship: 'shipper' } };
     const blank = rendered(dir);
     assert.deepEqual(blank.out.refusals, []);
@@ -227,9 +224,8 @@ describe("what a render writes into a factory's tree, read back as today's folde
     );
     const dir = path.join(scratch('wf-render-out-'), 'team');
     exportTemplate({ dir, from: repo });
-    const yaml = path.join(dir, 'workflows/dev/workflow.yaml');
-    const steps = parse(fs.readFileSync(yaml, 'utf8')).spec.steps as Array<{ name: string; overrides?: { mcp?: string[] } }>;
-    assert.deepEqual(steps.find((s) => s.name === 'review')?.overrides?.mcp, ['docs', 'playwright']);
+    const stepFile = path.join(dir, 'workflows/dev/review.md');
+    assert.match(fs.readFileSync(stepFile, 'utf8'), /^mcp: docs, playwright$/m);
     assert.equal(Object.hasOwn(parse(fs.readFileSync(path.join(dir, 'agents/reviewer/agent.yaml'), 'utf8')).spec, 'mcp'), false);
     const { tree, out } = rendered(dir);
     assert.deepEqual(out.refusals, []);
@@ -244,7 +240,7 @@ describe("what a render writes into a factory's tree, read back as today's folde
         ['docs', 'playwright'],
       ],
     );
-    fs.writeFileSync(yaml, fs.readFileSync(yaml, 'utf8').replace('- docs', '- docs server'));
+    setKey(dir, 'workflows/dev/review.md', 'mcp', 'docs server, playwright');
     assert.throws(
       () => loadWorkflows(path.join(rendered(dir).tree, 'workflows', 'dev'), {}, fills),
       (err: Error) =>
@@ -260,10 +256,7 @@ describe("what a render writes into a factory's tree, read back as today's folde
     edit(dir, 'agents/reviewer/agent.yaml', (spec) => {
       spec.overridable = ['output', 'skills', 'mcp'];
     });
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      const step = spec.steps.find((one: { name: string }) => one.name === 'review');
-      step.overrides = { ...step.overrides, mcp: ['${{ parameters.server }}'] };
-    });
+    setKey(dir, 'workflows/dev/review.md', 'mcp', '${{ parameters.server }}');
     const fills = { factory: 'team', workflow: 'dev', agents: { implement: 'implementer', review: 'reviewer', ship: 'shipper' } };
     const blank = rendered(dir);
     assert.deepEqual(blank.out.refusals, []);
@@ -311,9 +304,7 @@ describe("what a render writes into a factory's tree, read back as today's folde
     edit(dir, 'agents/reviewer/agent.yaml', (spec) => {
       spec.claude.model = { param: 'model' };
     });
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.steps[1].budget = { param: 'budget' };
-    });
+    setKey(dir, 'workflows/dev/review.md', 'budget', '${{ parameters.budget }}');
     const { tree } = rendered(dir, ['budget=7']);
     assert.match(fs.readFileSync(path.join(tree, 'workflows/agents/reviewer.md'), 'utf8'), /^model: sonnet$/m);
     assert.match(fs.readFileSync(path.join(tree, 'workflows/dev/review.md'), 'utf8'), /^budget: 7$/m);
@@ -326,9 +317,16 @@ describe("what a render writes into a factory's tree, read back as today's folde
     edit(dir, 'nemia.yaml', (spec) => {
       spec.parameters = { tool: { type: 'string', description: 'the tool', default: 'make' } };
     });
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.needs = [{ name: 'tool', message: 'the tool is installed', check: 'command -v ${{ parameters.tool }}' }];
-    });
+    const page = path.join(dir, 'workflows/dev/WORKFLOW.md');
+    fs.writeFileSync(
+      page,
+      fs
+        .readFileSync(page, 'utf8')
+        .replace(
+          '\n---\n',
+          () => '\nneeds:\n  - name: tool\n    message: the tool is installed\n    check: command -v ${{ parameters.tool }}\n---\n',
+        ),
+    );
     const { tree, out } = rendered(dir, ['tool=just']);
     assert.deepEqual(out.refusals, []);
     const folder = path.join(tree, 'workflows', 'dev');
@@ -343,9 +341,7 @@ describe("what a render writes into a factory's tree, read back as today's folde
     edit(dir, 'nemia.yaml', (spec) => {
       spec.parameters = { c: { type: 'string', description: 'the check', default: 'ci' } };
     });
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.steps.find((step: { name: string }) => step.name === 'implement').check = `go --check ${expression}`;
-    });
+    setKey(dir, 'workflows/dev/implement.md', 'check', `go --check ${expression}`);
     const append = (file: string, words: string) => fs.appendFileSync(path.join(dir, file), words);
     append('workflows/dev/review.md', `\nWait on ${expression}.\n`);
     append('agents/reviewer/instructions.md', `\nRead ${expression}.\n`);
@@ -411,18 +407,19 @@ describe("what a render writes into a factory's tree, read back as today's folde
 });
 
 describe('a condition, a node on one of its routes and a workflow node are rendered as their lines', () => {
-  const routed = (steps: Array<Record<string, unknown>>) => {
+  const routed = (steps: Record<string, string>) => {
     const { dir } = exported();
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => spec.steps.push(...steps));
+    for (const [name, frontmatter] of Object.entries(steps))
+      fs.writeFileSync(path.join(dir, `workflows/dev/${name}.md`), `---\n${frontmatter}---\n`);
     return rendered(dir);
   };
-  const triage = { name: 'triage', after: ['implement'], routes: ['web', 'docs'], ends: ['docs'] };
-  const nodes = [
-    { name: 'build-web', after: ['triage'], when: ['web'] },
-    { name: 'to-build', after: ['triage'], when: ['web', 'docs'], workflow: 'build' },
-  ];
+  const triage = 'after: implement\nroutes: web, docs\nends: docs\n';
+  const nodes = {
+    'build-web': 'after: triage\nwhen: web\n',
+    'to-build': 'after: triage\nwhen: web, docs\nworkflow: build\n',
+  };
   test('routes:, ends:, when: and workflow: are written as the lines a step file says them in', () => {
-    const { tree, out } = routed([triage, ...nodes]);
+    const { tree, out } = routed({ triage, ...nodes });
     const file = (name: string) => fs.readFileSync(path.join(tree, `workflows/dev/${name}.md`), 'utf8');
     assert.deepEqual(out.refusals, []);
     assert.match(file('triage'), /^routes: web, docs$/m);
@@ -432,16 +429,16 @@ describe('a condition, a node on one of its routes and a workflow node are rende
     assert.match(file('to-build'), /^workflow: build$/m);
   });
   const routes = [
-    ['judge', /^route: judge$/m],
-    [{ script: 'routes/pick.ts' }, /^route:\n {2}script: routes\/pick\.ts$/m],
+    ['route: judge\n', /^route: judge$/m],
+    ['route:\n  script: routes/pick.ts\n', /^route:\n {2}script: routes\/pick\.ts$/m],
     [
-      { from: 'implement.surface', table: { web: 'web', docs: 'docs' } },
+      'route:\n  from: implement.surface\n  table:\n    web: web\n    docs: docs\n',
       /^route:\n {2}from: implement\.surface\n {2}table:\n {4}web: web\n {4}docs: docs$/m,
     ],
   ] as const;
   for (const [route, line] of routes)
-    test(`route: ${JSON.stringify(route)} is written as its word or its map`, () => {
-      const { tree, out } = routed([{ ...triage, route }, ...nodes]);
+    test(`${JSON.stringify(route)} is copied as it is written`, () => {
+      const { tree, out } = routed({ triage: triage + route, ...nodes });
       assert.deepEqual(out.refusals, []);
       assert.match(fs.readFileSync(path.join(tree, 'workflows/dev/triage.md'), 'utf8'), line);
     });
@@ -544,16 +541,6 @@ describe('what a render refuses by name, with nothing of it to write', () => {
     assert.deepEqual([filed.radius, filed.firstWorkflow], [radius, 'dev']);
     assert.deepEqual(rendered(dir, ['g=']).out.wiring.radius?.agentFacing, [], 'an empty string renders an empty list');
   });
-  test("REFUSED by name: a step's output.path outside its workflow's folder", () => {
-    const { dir } = exported();
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.steps.find((step: { name: string }) => step.name === 'implement').output = { path: 'agents/implementer/output.schema.json' };
-    });
-    const out = renderFactory(openTemplate(dir), {});
-    assert.equal(out.refusals.length, 1, out.refusals.join('\n'));
-    assert.ok(out.refusals[0].startsWith('workflows/dev/workflow.yaml, step implement:'), out.refusals[0]);
-    assert.ok(out.refusals[0].includes('`output.path`'), out.refusals[0]);
-  });
   test("a block's variables and flags are written into the agent's file, and the loader reads them back", () => {
     const { dir } = exported();
     edit(dir, 'agents/reviewer/agent.yaml', (spec) => {
@@ -572,21 +559,17 @@ describe('what a render refuses by name, with nothing of it to write', () => {
       },
     );
   });
-  test('a block of a harness the step or agent does not run on is refused by name', () => {
+  test('a block of a harness the agent does not run on is refused by name', () => {
     const { dir } = exported();
     edit(dir, 'agents/reviewer/agent.yaml', (spec) => {
       spec.codex = { model: 'gpt-5' };
     });
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.steps[0].overrides = { codex: { model: 'gpt-5' } };
-    });
     const { out } = rendered(dir);
-    assert.equal(out.refusals.length, 2, out.refusals.join('\n'));
+    assert.equal(out.refusals.length, 1, out.refusals.join('\n'));
     const said = (prefix: string, ...tokens: string[]) =>
       out.refusals.some((r) => r.startsWith(prefix) && tokens.every((token) => r.includes(token)));
     const block = ['a block for codex', 'runs on claude', 'Remove the block'];
     assert.ok(said('agents/reviewer/agent.yaml: `codex:`', ...block), out.refusals.join('\n'));
-    assert.ok(said('workflows/dev/workflow.yaml, step implement: `codex:`', ...block), out.refusals.join('\n'));
   });
 });
 
@@ -623,13 +606,83 @@ describe("a template's carried folder and its shared lines, as the render writes
   test('a workflow named carried is refused by name, since carried/ beside the workflows is the carried folder', () => {
     const { dir } = exported();
     fs.cpSync(path.join(dir, 'workflows/triage'), path.join(dir, 'workflows/carried'), { recursive: true });
-    const doc = parse(fs.readFileSync(path.join(dir, 'workflows/carried/workflow.yaml'), 'utf8'));
-    doc.metadata.name = 'carried';
-    fs.writeFileSync(path.join(dir, 'workflows/carried/workflow.yaml'), stringify(doc, { lineWidth: 0 }));
     const { out } = rendered(dir);
     assert.ok(
-      out.refusals.some((r) => r.startsWith('workflows/carried/workflow.yaml: ')),
+      out.refusals.some((r) => r.startsWith('workflows/carried/WORKFLOW.md: ')),
       out.refusals.join('\n'),
     );
+  });
+});
+
+/** A template folder whose one workflow `w` is a folder in a factory's format, its step files holding `frontmatter` of the step `a`. */
+function folderTemplate(frontmatter: string, body = 'Do it.\n', page = '---\ndescription: Does a thing.\n---\nA page.\n') {
+  const dir = path.join(scratch('wf-render-folder-'), 'team');
+  const files: Record<string, string> = {
+    'nemia.yaml': stringify({
+      apiVersion: 'nemia.dev/v1alpha1',
+      kind: 'FactoryTemplate',
+      metadata: { name: 'team' },
+      spec: {
+        version: '1.0.0',
+        hires: {},
+        parameters: {
+          m: { type: 'string', description: 'memory', default: '' },
+          gh: { type: 'boolean', description: 'github', default: false },
+          q: { type: 'string', description: 'text', default: 'x' },
+        },
+      },
+    }),
+    'workflows/w/WORKFLOW.md': page,
+    'workflows/w/a.md': `---\n${frontmatter}---\n${body}`,
+    'workflows/w/b.md': '---\nafter: a\nrun: echo hi\n---\n\n',
+    'workflows/w/a.schema.json': '{ "type": "object", "x": "${{ parameters.q }}" }\n',
+    'workflows/w/tool.ts': 'export const t = "${{ parameters.q }}";\n',
+  };
+  for (const [file, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  }
+  return dir;
+}
+
+/** The text of `file` of the workflow `w` of `dir` rendered with `sets`. */
+const renderedFile = (dir: string, file: string, sets: string[] = []) =>
+  fs.readFileSync(path.join(rendered(dir, sets).tree, 'workflows/w', file), 'utf8');
+
+describe("a template's workflow is a factory's folder: copied, with parameters filled in its page and step files", () => {
+  test('a workflow folder with no expression in it is rendered byte for byte, under the same paths', () => {
+    const dir = folderTemplate('output: a.schema.json\nbudget: 4\n');
+    const { out } = rendered(dir);
+    assert.deepEqual(out.refusals, []);
+    const written = [...out.files.map((f) => f.path), ...out.copies.map((c) => c.path)].filter((p) => p.startsWith('workflows/w/')).sort();
+    assert.deepEqual(written, [
+      'workflows/w/WORKFLOW.md',
+      'workflows/w/a.md',
+      'workflows/w/a.schema.json',
+      'workflows/w/b.md',
+      'workflows/w/tool.ts',
+    ]);
+    for (const file of ['WORKFLOW.md', 'a.md', 'b.md', 'a.schema.json', 'tool.ts'])
+      assert.equal(renderedFile(dir, file), fs.readFileSync(path.join(dir, 'workflows/w', file), 'utf8'));
+  });
+
+  test("a step file's frontmatter is filled in as values, a blank key dropped, and its body and page filled in as text; a carried file is not", () => {
+    const dir = folderTemplate(
+      "memoryRequest: ${{ parameters.m }}\nmcp: ${{ case(parameters.gh, 'github', '') }}\nchecks:\n  - name: c\n    run: 'echo \"${{ parameters.q }}\"'\n",
+      'Body ${{ parameters.q }}.\n',
+      '---\ndescription: Does ${{ parameters.q }}.\n---\nPage.\n',
+    );
+    const blank = renderedFile(dir, 'a.md', ['q=say: "hi"']);
+    assert.doesNotMatch(blank, /^memoryRequest:/m);
+    assert.doesNotMatch(blank, /^mcp:/m);
+    const checks = readFrontmatter('a.md', splitFrontmatter('a.md', blank).block ?? '').entries.find((e) => e.key === 'checks');
+    assert.deepEqual(checks?.value, [{ name: 'c', run: 'echo "say: "hi""', after: [] }]);
+    assert.match(blank, /\nBody say: "hi"\.\n$/);
+    assert.match(renderedFile(dir, 'WORKFLOW.md'), /^---\ndescription: Does x\.\n---\nPage\.\n$/);
+    assert.equal(renderedFile(dir, 'tool.ts'), 'export const t = "${{ parameters.q }}";\n');
+    assert.equal(renderedFile(dir, 'a.schema.json'), '{ "type": "object", "x": "${{ parameters.q }}" }\n');
+    const set = renderedFile(dir, 'a.md', ['m=1Gi', 'gh=true']);
+    assert.match(set, /^memoryRequest: 1Gi$/m);
+    assert.match(set, /^mcp: github$/m);
   });
 });

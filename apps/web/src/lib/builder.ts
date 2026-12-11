@@ -7,6 +7,7 @@ import type { GraphEdge } from './api/graph.ts';
 import type { KeyField, KeyForm } from './api/builder.ts';
 import type { ListedStep, StepWritten, WorkflowListing, WorkflowRow } from './api/workflows.ts';
 import type { WorkflowStepSpec } from './api/library.ts';
+import { NODE_KIND_KEYS, type NodeKind } from 'objects';
 import { COLUMN_WIDTH, layout, stepsOf } from './layout.ts';
 
 /**
@@ -23,6 +24,22 @@ export function takes(form: Pick<KeyForm, 'keys' | 'remote'>, field: Pick<KeyFie
   if (!field.byHarness || Object.hasOwn(field.byHarness, harness)) return true;
   return !(form.keys.find((k) => k.key === 'harness')?.choices ?? []).includes(harness);
 }
+
+/**
+ * Whether a node of this kind takes a key: `kind` itself, which every kind takes, and each key the kind takes (`NODE_KIND_KEYS`), so a
+ * `workflow` node is offered `workflow`, `brief` and `forEach` and none of a session's keys.
+ * @param kind What the node is.
+ * @param key The key asked about.
+ */
+export const offeredAs = (
+  form: Pick<KeyForm, 'keys' | 'remote'>,
+  field: Pick<KeyField, 'key' | 'byHarness'>,
+  harness: string,
+  kind: NodeKind | null,
+) => takes(form, field, harness) && offeredBy(kind, field.key);
+
+export const offeredBy = (kind: NodeKind | null, key: string) =>
+  kind === null || key === 'kind' || (NODE_KIND_KEYS[kind] as readonly string[]).includes(key);
 
 /**
  * Whether `harness` names a remote A2A agent, on which the package refuses `key` (`KeyForm.remote`).

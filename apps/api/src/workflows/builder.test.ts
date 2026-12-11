@@ -157,7 +157,7 @@ const writtenOf = ({ name, spec: keys = {}, body, own }: SentStep) => {
     ([key, value]) =>
       value !== null &&
       value !== undefined &&
-      !(Array.isArray(value) && value.length === 0 && !['tools', 'routes', 'when', 'ends'].includes(key)) &&
+      !(Array.isArray(value) && value.length === 0 && !['tools'].includes(key)) &&
       (!mine || !isRoleKey(key) || mine.keys.includes(key)),
   );
   return { name, keys: Object.fromEntries(set), body: mine ? mine.body : body };

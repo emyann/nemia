@@ -6,11 +6,11 @@ import {
   contextText,
   listOf,
   listUnsetWords,
+  offeredAs,
   removeStep,
   setBody,
   setKey,
   setSchema,
-  takes,
   tokensOf,
   type DraftStep,
 } from '../../lib/builder';
@@ -176,7 +176,7 @@ function KeyInput({
   const set = <K extends keyof WorkflowStepSpec>(k: K, v: WorkflowStepSpec[K]) => update((all) => setKey(all, step.name, k, v, form));
   const harness = step.spec.harness ?? form.defaultHarness;
   const unset = value === null || (Array.isArray(value) && value.length === 0);
-  if (!takes(form, field, harness) && unset && given === null) return null;
+  if (!offeredAs(form, field, harness, step.spec.kind) && unset && given === null) return null;
 
   let control: ReactNode;
   switch (kind) {

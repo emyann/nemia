@@ -593,7 +593,6 @@ const SESSION_KEYS = [
  * The keys each kind of node takes besides `kind`, objects' `NODE_KIND_KEYS` written again here, typed by it: `nodeKeysRefusal` judges a
  * file's keys against it before any value is read.
  */
-
 export const NODE_KIND_KEYS: typeof SERVED_NODE_KIND_KEYS = {
   step: [
     'after',

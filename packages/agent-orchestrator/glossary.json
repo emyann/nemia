@@ -453,8 +453,8 @@
         ]
       },
       "see": {
-        "label": "A step",
-        "href": "/workflows/#a-step"
+        "label": "A node",
+        "href": "/workflows/#a-node"
       }
     },
     {
@@ -532,7 +532,7 @@
       "type": "StepReason",
       "see": {
         "label": "A step",
-        "href": "/workflows/#a-step"
+        "href": "/workflows/#a-node"
       }
     },
     {
@@ -856,11 +856,11 @@
     },
     {
       "term": "Step",
-      "meaning": "one markdown file of a workflow: who does it, what it may do, and what must finish first. The model's `WorkflowNode`, which owns `StepName`; the run's record of one is a step record.",
+      "meaning": "the kind of node that runs a session with an agent (`kind: step`): who does it, what it may do, and what must finish first. A file of a workflow is a node, and its kind says what it is (`WorkflowNode`, which owns `StepName`); the run's record of a node is a step record.",
       "type": "Step",
       "see": {
         "label": "A step",
-        "href": "/workflows/#a-step"
+        "href": "/workflows/#a-node"
       }
     },
     {
@@ -899,7 +899,7 @@
       },
       "see": {
         "label": "A step",
-        "href": "/workflows/#a-step"
+        "href": "/workflows/#a-node"
       }
     },
     {

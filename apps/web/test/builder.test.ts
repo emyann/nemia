@@ -21,6 +21,7 @@ import {
   listOf,
   listUnsetWords,
   nameRefusal,
+  offeredBy,
   orderOf,
   placesOf,
   removeStep,
@@ -485,4 +486,17 @@ test('described: a draft whose description is blank, or only spaces, is not one 
   assert.equal(described('Plan and ship.'), true);
   assert.equal(described(''), false);
   assert.equal(described('   '), false);
+});
+
+describe('the keys a node is offered, by its kind', () => {
+  test('a workflow node is offered its own keys and kind, and none of a session or a condition', () => {
+    const offered = ['kind', 'after', 'place', 'workflow', 'brief', 'forEach'];
+    for (const key of offered) assert.equal(offeredBy('workflow', key), true, key);
+    for (const key of ['agent', 'check', 'routes', 'budget']) assert.equal(offeredBy('workflow', key), false, key);
+  });
+  test('a condition is offered routes, and a step is not', () => {
+    assert.equal(offeredBy('condition', 'routes'), true);
+    assert.equal(offeredBy('step', 'routes'), false);
+    assert.equal(offeredBy('step', 'check'), true);
+  });
 });

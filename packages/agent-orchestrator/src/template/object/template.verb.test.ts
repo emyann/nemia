@@ -193,8 +193,8 @@ describe('the builtin templates as objects, and their renders', () => {
     assert.deepEqual(
       templateDocumentsOf([
         'nemia.yaml',
-        'workflows/b/workflow.yaml',
-        'workflows/a/workflow.yaml',
+        'workflows/b/WORKFLOW.md',
+        'workflows/a/WORKFLOW.md',
         'workflows/a/README.md',
         'agents/z/agent.yaml',
         'agents/z/instructions.md',

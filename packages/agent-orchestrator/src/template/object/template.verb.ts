@@ -106,7 +106,7 @@ export function templateDocumentsOf(files: readonly string[]) {
       .filter((parts) => parts.length === 3 && parts[0] === holder && parts[2] === leaf)
       .map((parts) => parts[1] ?? '')
       .sort();
-  return { workflows: named('workflows', 'workflow.yaml'), agents: named('agents', 'agent.yaml'), skills: named('skills', 'SKILL.md') };
+  return { workflows: named('workflows', 'WORKFLOW.md'), agents: named('agents', 'agent.yaml'), skills: named('skills', 'SKILL.md') };
 }
 
 /** The keys a manifest gives the spec in, in the order they are read: `description` from its `metadata`, the rest from its `spec`. */

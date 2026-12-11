@@ -10,6 +10,7 @@ import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { setKey } from '../../../test/step-key.ts';
 import { parse, stringify } from 'yaml';
 import { scratch } from 'test-kit/scratch';
 import { testEngine } from 'agent-runtime/testing';
@@ -82,9 +83,7 @@ async function applied(name: string, rules?: string) {
   edit(dir, 'nemia.yaml', (spec) => {
     spec.parameters = { budget: { type: 'number', description: 'dollars for a review' } };
   });
-  edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-    spec.steps[1].budget = { param: 'budget' };
-  });
+  setKey(dir, 'workflows/dev/review.md', 'budget', '${{ parameters.budget }}');
   await main(['factory', 'add', name, '--template', dir, '--volume', `${repo}:rw`, '--set', 'budget=7'], noEngine());
   await reconciled(templated(name));
   return { dir, repo };
@@ -95,9 +94,7 @@ function released(dir: string, version: string, rounds: number) {
   edit(dir, 'nemia.yaml', (spec) => {
     spec.version = version;
   });
-  edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-    spec.steps[1].rounds = rounds;
-  });
+  setKey(dir, 'workflows/dev/review.md', 'rounds', String(rounds));
 }
 
 /** The factory `name`, read as the controller reads it. */
@@ -165,9 +162,7 @@ test('upgrade refuses, writing nothing: no template, no render, a --to that is n
     refusedWith('Conflict', /is at version 0\.1\.0, not 0\.2\.0: /, /--template <name\|folder\|archive>/),
   );
   await assert.rejects(upgrade('kept', '--to', '0.1.0'), refusedWith('Conflict', /kept is already applied at 0\.1\.0/));
-  edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-    spec.steps[1].rounds = 5;
-  });
+  setKey(dir, 'workflows/dev/review.md', 'rounds', '5');
   await assert.rejects(
     upgrade('kept', '--to', '0.1.0'),
     refusedWith('Conflict', /the template at 0\.1\.0 now renders other content: /, /give it a new version/),
@@ -273,9 +268,7 @@ test('an upgrade onto a template that declares other parameters: --set given, th
   edit(other, 'nemia.yaml', (spec) => {
     spec.parameters = { cap: { type: 'number', description: 'dollars for a review, capped' } };
   });
-  edit(other, 'workflows/dev/workflow.yaml', (spec) => {
-    spec.steps[1].budget = { param: 'cap' };
-  });
+  setKey(other, 'workflows/dev/review.md', 'budget', '${{ parameters.cap }}');
   const filedAs = JSON.parse(factoryText(ROOT, 'onto') ?? '');
   const before = held();
   const onto = ['onto', '--to', '0.2.0', '--template', other];
@@ -341,9 +334,7 @@ test("a step's own closeout schema carried by an upgrade: its line merged into a
   assert.doesNotMatch(textIn(treeDir(ROOT, 'schemed'), IMPLEMENT), /^output:/m, 'the template at 0.1.0 names no schema of the step');
   fs.appendFileSync(path.join(treeDir(ROOT, 'schemed'), IMPLEMENT), '\nKeep the commits small.\n');
   released(dir, '0.2.0', 5);
-  edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-    spec.steps[0].output = { path: SCHEMA };
-  });
+  setKey(dir, 'workflows/dev/implement.md', 'output', 'implement.schema.json');
   fs.writeFileSync(path.join(dir, SCHEMA), STEP_OUTPUT_SCHEMA);
   await main(['factory', 'upgrade', 'schemed', '--to', '0.2.0'], noEngine());
   const status = await reconciled(templated('schemed'));
@@ -524,9 +515,7 @@ describe('a parameter set again at the version applied: previewed, filed with it
   test('REFUSED Conflict, nothing written: a --set at the version applied, where the template changed under it', async () => {
     vi.spyOn(console, 'log');
     const { dir } = await applied('edited');
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.steps[1].rounds = 5;
-    });
+    setKey(dir, 'workflows/dev/review.md', 'rounds', '5');
     const before = held();
     for (const words of [['--dry-run'], []])
       await assert.rejects(
@@ -595,9 +584,6 @@ async function appliedWithHire(name: string) {
   const agentDoc = parse(fs.readFileSync(agentFile, 'utf8'));
   agentDoc.metadata.name = 'closer';
   fs.writeFileSync(agentFile, stringify(agentDoc, { lineWidth: 0 }));
-  edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-    delete spec.steps[2].agent;
-  });
   edit(dir, 'nemia.yaml', (spec) => {
     spec.hires = { ...spec.hires, 'dev/ship': 'closer' };
   });
@@ -618,10 +604,7 @@ describe('an upgrade that removes an agent and turns a step it fills into a wait
       spec.version = '0.2.0';
       delete spec.hires['dev/ship'];
     });
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.steps[2] = { name: 'ship', after: ['review'], waitsFor: ['shipped'] };
-    });
-    fs.writeFileSync(path.join(dir, 'workflows/dev/ship.md'), '');
+    fs.writeFileSync(path.join(dir, 'workflows/dev/ship.md'), '---\nafter: review\nwaitsFor: shipped\n---\n');
     const preview = (await previewOf('wait', '--to', '0.2.0')) as Previewed & {
       merge: { conflicts: { at: string; message?: string }[] };
     };
@@ -664,11 +647,8 @@ describe('an upgrade that removes an agent and turns a step it fills into a wait
     edit(dir, 'nemia.yaml', (spec) => {
       spec.version = '0.2.0';
     });
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.steps[1].rounds = 2;
-      spec.steps[2] = { name: 'ship', after: ['review'], waitsFor: ['shipped'] };
-    });
-    fs.writeFileSync(path.join(dir, 'workflows/dev/ship.md'), '');
+    setKey(dir, 'workflows/dev/review.md', 'rounds', '2');
+    fs.writeFileSync(path.join(dir, 'workflows/dev/ship.md'), '---\nafter: review\nwaitsFor: shipped\n---\n');
     await main(['factory', 'upgrade', 'tidy', '--to', '0.2.0'], noEngine());
     const at = [`${SHIP}#disallowedTools`, `${REVIEW}#rounds`];
     const waiting = await reconciled(templated('tidy'));
@@ -816,9 +796,7 @@ test("a conflict's resolution is checked against the tree the upgrade composes: 
   edit(dir, 'nemia.yaml', (spec) => {
     spec.version = '0.2.0';
   });
-  edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-    spec.steps[1].tally = ['findings.missed'];
-  });
+  setKey(dir, 'workflows/dev/review.md', 'tally', 'findings.missed');
   rewrite(treeDir(ROOT, 'tallied'), REVIEW, 'budget: 7', 'budget: 8');
   const sets = ['--to', '0.2.0', '--set', 'budget=9'];
   const { plan } = planIn(await previewOf('tallied', ...sets));

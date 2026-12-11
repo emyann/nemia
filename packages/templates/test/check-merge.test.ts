@@ -16,8 +16,11 @@ import { copyOf, handled, rendered, SDLC, storeEnv } from './template.ts';
 /** The template the factories are applied from, which the test then moves to its next version in place. */
 const TEMPLATE = copyOf(SDLC);
 
-/** The end of the parts check in a workflow.yaml's checks, its quotes escaped as the YAML string writes them, up to the next check. */
-const PARTS_END = '/parts.ts\\" check"\n';
+/** The end of the parts check in a step file's flow list of checks, up to the next check. */
+const PARTS_END = `/parts.ts" check', after: [ probe ] }, `;
+
+/** The own check's end and the next check's start, whose `after:` names the check the next version adds after parts. */
+const OWN_END = 'after: [ parts ] }, { name: push';
 
 /** Where the probe check ends in a rendered step file's flow list of checks: first in build's, after size in quick's. */
 const PROBE_END: Record<string, string> = {
@@ -62,7 +65,7 @@ function leftByOperators() {
 }
 leftByOperators();
 
-/** The template's next version: its patch bumped, a script added to both check lines after parts.ts, and named where the note lists
+/** The template's next version: its patch bumped, a check added to both check lines after parts.ts, and named where the note lists
  * them. */
 const NEXT = (() => {
   const manifest = path.join(TEMPLATE, 'nemia.yaml');
@@ -70,13 +73,11 @@ const NEXT = (() => {
   assert.ok(version, 'nemia.yaml says its version');
   const next = `${version[1]}.${version[2]}.${Number(version[3]) + 1}`;
   rewrite(TEMPLATE, 'nemia.yaml', version[0], `  version: ${next}`);
-  for (const workflow of ['build', 'quick'])
-    rewrite(
-      TEMPLATE,
-      `workflows/${workflow}/workflow.yaml`,
-      PARTS_END,
-      `${PARTS_END}        - name: added\n          run: "{ echo added; }"\n`,
-    );
+  for (const workflow of ['build', 'quick']) {
+    const file = `workflows/${workflow}/implement.md`;
+    rewrite(TEMPLATE, file, PARTS_END, `${PARTS_END}{ name: added, run: "{ echo added; }", after: [ parts ] }, `);
+    rewrite(TEMPLATE, file, OWN_END, OWN_END.replace('parts', 'added'));
+  }
   rewrite(TEMPLATE, 'workflows/build/implement.md', LISTED, LISTED.replace('`parts.ts`', '`parts.ts`, `added.ts`'));
   return next;
 })();

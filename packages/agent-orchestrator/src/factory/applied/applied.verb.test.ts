@@ -11,6 +11,7 @@ import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { setKey } from '../../../test/step-key.ts';
 import { parse, stringify } from 'yaml';
 import { scratch } from 'test-kit/scratch';
 import { testEngine, until, WAITED } from 'agent-runtime/testing';
@@ -101,9 +102,7 @@ function template() {
       model: { type: 'string', description: 'the reviewer model', default: 'opus' },
     };
   });
-  edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-    spec.steps[1].budget = { param: 'budget' };
-  });
+  setKey(dir, 'workflows/dev/review.md', 'budget', '${{ parameters.budget }}');
   edit(dir, 'agents/reviewer/agent.yaml', (spec) => {
     spec.claude.model = { param: 'model' };
   });
@@ -162,22 +161,6 @@ describe('what apply and a start of a templated factory refuse, by kind and exit
     await assert.rejects(
       main(['factory', 'add', 'handmade', '--set', 'budget=3', '--volume', `${repo}:rw`], noEngine()),
       refusedNaming('Invalid', '--set', '--template'),
-    );
-    assert.deepEqual(filed(), before);
-  });
-  test("REFUSED: apply of a template whose step names its own `output:` as a bare file, not the {path:} from the template's root it takes", async () => {
-    const { dir, repo } = template();
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.steps[2].output = 'own.schema.json';
-    });
-    fs.writeFileSync(
-      path.join(dir, 'workflows', 'dev', 'own.schema.json'),
-      JSON.stringify({ type: 'object', properties: { message: { type: 'string' } }, required: ['message'], additionalProperties: false }),
-    );
-    const before = filed();
-    await assert.rejects(
-      apply('owned', dir, repo, '--set', 'budget=3'),
-      refusedWith('Invalid', /spec\.steps\[2\]\.output is a map of keys/),
     );
     assert.deepEqual(filed(), before);
   });
@@ -253,9 +236,7 @@ describe('what the controller says of a template or parameters moved since the r
     edit(dir, 'nemia.yaml', (spec) => {
       spec.version = '0.2.0';
     });
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.steps[1].rounds = 5;
-    });
+    setKey(dir, 'workflows/dev/review.md', 'rounds', '5');
     const listed = () => readFactoriesAt(ROOT).find((f) => f.name === 'drifted') as { status?: unknown };
     assert.deepEqual(listed().status, { applied: '0.1.0', conditions: first.conditions }, 'the listing reads what the controller wrote');
     const status = await reconciled(templated('drifted'));
@@ -285,11 +266,9 @@ describe('what the controller says of a template or parameters moved since the r
     assert.deepEqual([merged.version, merged.conditions[0].reason, merged.params.budget], ['0.1.0', 'Upgraded', 9]);
     assert.match(review(appliedDir(ROOT, 'moved')), /^budget: 9$/m);
     assert.match(review(treeDir(ROOT, 'moved')), /^budget: 9$/m);
-    const workflow = path.join(dir, 'workflows/dev/workflow.yaml');
+    const workflow = path.join(dir, 'workflows/dev/review.md');
     const released = fs.readFileSync(workflow, 'utf8');
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.steps[1].rounds = 5;
-    });
+    setKey(dir, 'workflows/dev/review.md', 'rounds', '5');
     params(11);
     const both = await reconciled(templated('moved'));
     const { message: moved, lastTransitionTime: _movedAt, ...together } = both.conditions[0];
@@ -307,9 +286,7 @@ describe('what the controller says of a template or parameters moved since the r
       "the template's files put back, the parameters merge",
     );
     assert.match(review(treeDir(ROOT, 'moved')), /^budget: 11$/m);
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.steps[1].rounds = 5;
-    });
+    setKey(dir, 'workflows/dev/review.md', 'rounds', '5');
     const edited = await reconciled(templated('moved'));
     const { message: changedWords, lastTransitionTime: _editedAt, ...contentChanged } = edited.conditions[0];
     assert.deepEqual(contentChanged, { type: 'Applied', status: 'False', reason: 'ContentChanged' });
@@ -350,9 +327,7 @@ describe("the controller stamps each condition with when its status last moved, 
     assert.equal(recordText(ROOT, appliedKey('stamped')), before);
   });
   test("a condition whose status flips is stamped with the pass's time, the other keeps its own", async () => {
-    edit(dir, 'workflows/dev/workflow.yaml', async (spec) => {
-      spec.steps[1].rounds = 5;
-    });
+    setKey(dir, 'workflows/dev/review.md', 'rounds', '5');
     assert.deepEqual(times(await reconciledAt(templated('stamped'), at[2])), [
       ['Applied', 'False', at[2]],
       ['ConflictsPending', 'False', at[0]],
@@ -397,9 +372,7 @@ describe('the controller names the template a base holds, even where the base is
     const { dir, repo } = template();
     await apply('content', dir, repo, '--set', 'budget=7');
     await reconciled(templated('content'));
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.steps[1].rounds = 5;
-    });
+    setKey(dir, 'workflows/dev/review.md', 'rounds', '5');
     unnamed('content');
     const status = await reconciled(templated('content'));
     assert.deepEqual([status.conditions[0].reason, status.template], ['ContentChanged', 'team']);
@@ -422,9 +395,7 @@ describe('the controller names the template a base holds, even where the base is
     const { dir, repo } = template();
     await apply('params', dir, repo, '--set', 'budget=7');
     await reconciled(templated('params'));
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.steps[1].rounds = 5;
-    });
+    setKey(dir, 'workflows/dev/review.md', 'rounds', '5');
     const content = recordOf('params');
     content.template.params.budget = 9;
     rewrite('params', content);
@@ -437,9 +408,7 @@ describe('the controller names the template a base holds, even where the base is
     const { dir, repo } = template();
     await apply('under-way', dir, repo, '--set', 'budget=7');
     await reconciled(templated('under-way'));
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.steps[1].rounds = 5;
-    });
+    setKey(dir, 'workflows/dev/review.md', 'rounds', '5');
     unnamed('under-way', (status) => {
       status.upgrade = { from: '0.1.0', to: '0.2.0', conflicts: [] };
     });
@@ -568,9 +537,7 @@ describe('a builtin template, named: applied, recorded by its name, read whereve
     edit(dir, 'nemia.yaml', (spec) => {
       spec.version = '0.2.0';
     });
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.steps[1].rounds = 5;
-    });
+    setKey(dir, 'workflows/dev/review.md', 'rounds', '5');
     const drift = await programsAt(ROOT, s.builtins).reconciled(templated('named'));
     assert.equal(drift.conditions[0].reason, 'VersionDrift');
     const volumes = [{ path: scratch('wf-applied-kept-'), readOnly: false }];

@@ -1,3 +1,22 @@
+---
+after: next
+input: design
+place: git
+mcp: "${{ case(parameters.github, 'github', '') }}"
+context: 400k
+budget: 50
+checks: [ { name: probe, run: 'node "${WF_CARRIED_FILES:?nemia check: probe.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/probe.ts" check', after: [] }, { name: parts, run: 'node "${WF_CARRIED_FILES:?nemia check: parts.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/parts.ts" check', after: [ probe ] }, { name: own, run: "{ ${{ parameters.implementCheck }}; }", after: [ parts ] }, { name: push, run: 'if [ "${{ parameters.github }}" = true ]; then node "${WF_CARRIED_FILES:?nemia check: pull-request.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/pull-request.ts" push --labels "${{ parameters.pullRequestLabels }}"; fi', after: [ own ] }, { name: round, run: 'if [ "${{ parameters.github }}" = true ]; then { ${{ parameters.roundCheck }}; }; fi', after: [ push ] }, { name: local, run: "if [ \"${{ parameters.github }}\" = true ] && node \"${WF_CARRIED_FILES:?nemia check: pull-request.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/pull-request.ts\" declares-ci; then echo 'nemia ci: the CI context judges this head'; else { ${{ parameters.localCheck }}; }; fi", after: [ round ] }, { name: ci, condition: ci, after: [ local ], enabled: "${{ parameters.github }}" } ]
+retries: 2
+checkFailurePolicy:
+  rules:
+    - action: FailStep
+      onExitCodes:
+        operator: In
+        values:
+          - 78
+tally: workedOut.topic=*
+when: spec
+---
 Does this factory judge and land its work on GitHub? **${{ parameters.github }}**. Follow the part below headed with that answer,
 and only it, then the part headed *Either way*.
 

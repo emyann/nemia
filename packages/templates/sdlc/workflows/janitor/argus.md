@@ -1,3 +1,10 @@
+---
+place: git
+reads: inbox
+memoryRequest: ${{ parameters.lightMemoryRequest }}
+checks: [ { name: cards, run: 'node "${WF_WORKFLOW_FILES:?nemia check: cards.ts is read from the frozen workflow files of a run, which sets this: run this check in a run}/cards.ts" check "${WF_CLOSEOUT:-}" --labels "${{ parameters.pullRequestLabels }}" --sign-runs "${{ parameters.skillSignRuns }}" --skill-window-days "${{ parameters.skillWindowDays }}" --kept "${{ parameters.keptSkills }}"', after: [] }, { name: groom, run: 'node "${WF_WORKFLOW_FILES:?nemia check: groom.ts is read from the frozen workflow files of a run, which sets this: run this check in a run}/groom.ts" "${WF_CLOSEOUT:-}"', after: [ cards ] } ]
+gate: true
+---
 Read the factory's stats since the janitor's last run, against the same length of time before it, and propose what to correct.
 
 **Run each read bare**: `nemia stats --json --workflow janitor`, `nemia stats --json --by agent --from <day> --to <day>`,

@@ -23,6 +23,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parse, stringify } from 'yaml';
+import { setKey } from './step-key.ts';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
@@ -187,9 +188,7 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
     edit(dir, 'nemia.yaml', (spec) => {
       spec.parameters = { budget: { type: 'number', description: 'dollars for a review' } };
     });
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.steps[1].budget = { param: 'budget' };
-    });
+    setKey(dir, 'workflows/dev/review.md', 'budget', '${{ parameters.budget }}');
     await printedBy(t, 'factory', 'add', 'crew', '--template', dir, '--volume', `${repo}:rw`, '--set', 'budget=7');
     assert.equal((await reconciled(factory('crew'))).conditions[0].reason, 'Rendered');
     run = ((await stage.main(['start', 'Cache the views', '--factory', 'crew', '--workflows', 'dev'])) as StartedAnswer).id;
@@ -202,9 +201,7 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
     edit(dir, 'nemia.yaml', (spec) => {
       spec.version = '0.2.0';
     });
-    edit(dir, 'workflows/dev/workflow.yaml', (spec) => {
-      spec.steps[1].rounds = 5;
-    });
+    setKey(dir, 'workflows/dev/review.md', 'rounds', '5');
     rewrite(dir, RULES, 'Never push on a Friday.', 'Never push on a weekend.');
     rewrite(dir, RULES, 'Write the tests first.', 'Write the tests first, always.');
     fs.writeFileSync(path.join(dir, SCRIPT), SCRIPT_AT.theirs);
@@ -590,10 +587,6 @@ describe("an upgrade onto a version whose step writes named checks: the tree's o
   const name = 'checked';
   const IMPLEMENT_FILE = 'workflows/dev/implement.md';
   const CHECK = `${IMPLEMENT_FILE}#check`;
-  const CHECKS = [
-    { name: 'test', run: 'npm test' },
-    { name: 'lint', run: 'npm run lint', after: ['test'] },
-  ];
   let proposed = '';
   s.test("a factory whose tree changes implement's `check:`, upgraded onto a template that replaces it with `checks:`", async (t) => {
     const repo = scratch(`wf-upgrade-conflict-${name}-repo-`);
@@ -608,11 +601,12 @@ describe("an upgrade onto a version whose step writes named checks: the tree's o
     edit(at, 'nemia.yaml', (spec) => {
       spec.version = '0.2.0';
     });
-    edit(at, 'workflows/dev/workflow.yaml', (spec) => {
-      const implement = spec.steps.find((step: { name: string }) => step.name === 'implement');
-      delete implement.check;
-      implement.checks = CHECKS;
-    });
+    rewrite(
+      at,
+      IMPLEMENT_FILE,
+      'check: npm test && npm run typecheck && npm run lint',
+      `checks: [ { name: test, run: 'npm test', after: [] }, { name: lint, run: 'npm run lint', after: [ test ] } ]`,
+    );
     await printedBy(t, 'factory', 'upgrade', name, '--to', '0.2.0');
     assert.deepEqual(
       (await reconciled(factory(name))).upgrade?.conflicts.map((c) => c.at),

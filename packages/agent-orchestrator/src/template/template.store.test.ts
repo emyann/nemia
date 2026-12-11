@@ -20,8 +20,11 @@ import { anAgent } from '../../test/agent-walks.ts';
 import { Cause, Effect, Exit } from 'effect';
 import type { StoreRoot as Root } from '../config/root.store.ts';
 import { packArchive } from '../archive/archive.ts';
-import { workflowBody, workflowDescription } from '../folder/folder.store.ts';
-import { checkedTree, packageSkillNames, problemLine } from './template.store.ts';
+import { workflowDescription } from '../folder/folder.store.ts';
+import { readFrontmatter } from '../frontmatter/frontmatter.ts';
+import { splitFrontmatter } from '../step/step.ts';
+import { checkedTree, openedTree, packageSkillNames, problemLine } from './template.store.ts';
+import { renderFactory } from '../factory/applied/index.ts';
 import { TemplateDoor } from './door/templates.store.ts';
 import { TemplateSource } from './door/templates.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -92,10 +95,11 @@ const target = (name = 'team') => path.join(scratch('wf-template-out-'), name);
 /** The document at `file` of the folder `dir`, read back. */
 const readBack = (dir: string, file: string) => parse(fs.readFileSync(path.join(dir, file), 'utf8'));
 
-/** The steps of the workflow `name` exported to `dir`, by name. */
-const stepsOf = (dir: string, name: string) => {
-  const spec = readBack(dir, `workflows/${name}/workflow.yaml`).spec as { steps: Array<Record<string, unknown>> };
-  return new Map(spec.steps.map((step) => [step.name as string, step]));
+/** The keys of the step `step` of the workflow `workflow` exported to `dir`, as the frontmatter of its file reads. */
+const stepKeys = (dir: string, workflow: string, step: string) => {
+  const file = `workflows/${workflow}/${step}.md`;
+  const { block } = splitFrontmatter(file, fs.readFileSync(path.join(dir, file), 'utf8'));
+  return Object.fromEntries(readFrontmatter(file, block ?? '').entries.map(({ key, value }) => [key, value]));
 };
 
 /** A repository holding the tests' team, its step `implement` given the skill `x`, a link of `.claude/skills/` to the folder `to`. */
@@ -191,7 +195,7 @@ describe('what export writes from a repository and a factory, read back as it wa
     );
     const carried = (fs.readdirSync(dir, { recursive: true }) as string[]).filter((entry) => /(^|\/)(y|app|app:y)(\/|$)/.test(entry));
     assert.deepEqual(carried, []);
-    assert.deepEqual(stepsOf(dir, 'dev').get('implement')?.overrides, { skills: ['app:y'] });
+    assert.equal(stepKeys(dir, 'dev', 'implement').skills, 'app:y');
     assert.deepEqual(checkTemplateAt(dir), []);
   });
   test('what export writes reads back as it was written, a long line whole, and a step with no fence of its own writes no overrides fence', () => {
@@ -207,24 +211,29 @@ describe('what export writes from a repository and a factory, read back as it wa
     const dir = target();
     exportTemplate({ dir, from: repo });
     assert.deepEqual(checkTemplateAt(dir), []);
-    const steps = stepsOf(dir, 'dev');
-    assert.equal(steps.get('ship')?.check, long);
-    assert.ok(fs.readFileSync(path.join(dir, 'workflows/dev/workflow.yaml'), 'utf8').includes(`check: "${long.replace(/"/g, '\\"')}"`));
+    assert.equal(
+      fs.readFileSync(path.join(dir, 'workflows/dev/ship.md'), 'utf8'),
+      fs.readFileSync(ship, 'utf8').replace(/^agent: .*\n/m, ''),
+    );
     assert.deepEqual(
-      steps.get('ship'),
-      { name: 'ship', after: ['review'], place: 'git', gate: true, check: long },
+      stepKeys(dir, 'dev', 'ship'),
+      { after: 'review', place: 'git', gate: 'true', check: long },
       'a gated step file is exported with its place, its gate and its check',
     );
-    assert.equal(steps.get('implement')?.overrides, undefined, 'a step with no harness key of its own writes no overrides');
-    assert.deepEqual(steps.get('review')?.overrides, { skills: ['review-a-change'], mcp: ['docs'], claude: { effort: 'low' } });
-    assert.deepEqual(steps.get('review'), {
-      name: 'review',
-      after: ['implement'],
+    assert.equal(
+      Object.hasOwn(stepKeys(dir, 'dev', 'implement'), 'claude'),
+      false,
+      'a step with no harness key of its own writes no block',
+    );
+    assert.deepEqual(stepKeys(dir, 'dev', 'review'), {
+      after: 'implement',
       place: 'git',
-      budget: 20,
+      budget: '20',
       loop: 'implement',
-      rounds: 3,
-      overrides: { skills: ['review-a-change'], mcp: ['docs'], claude: { effort: 'low' } },
+      rounds: '3',
+      effort: 'low',
+      skills: 'review-a-change',
+      mcp: 'docs',
     });
   });
   test("a step's input:, reads: and tally: are written as lists, and the check passes", () => {
@@ -237,8 +246,8 @@ describe('what export writes from a repository and a factory, read back as it wa
     const dir = target();
     exportTemplate({ dir, from: repo });
     assert.deepEqual(checkTemplateAt(dir), []);
-    const step = stepsOf(dir, 'dev').get('review');
-    assert.deepEqual([step?.input, step?.reads, step?.tally], [['implement'], ['inbox'], ['findings']]);
+    const step = stepKeys(dir, 'dev', 'review');
+    assert.deepEqual([step.input, step.reads, step.tally], ['implement', 'inbox', 'findings']);
   });
   const routedRepo = (route: string) => {
     const repo = repoWithTeam();
@@ -254,23 +263,22 @@ describe('what export writes from a repository and a factory, read back as it wa
     const dir = target();
     exportTemplate({ dir, from: routedRepo('judge') });
     assert.deepEqual(checkTemplateAt(dir), []);
-    const steps = stepsOf(dir, 'dev');
-    const { routes, route, ends } = steps.get('triage') ?? {};
+    const { routes, route, ends } = stepKeys(dir, 'dev', 'triage');
     assert.deepEqual({ routes, route, ends }, { routes: ['web', 'docs'], route: 'judge', ends: ['docs'] });
-    const { when, workflow } = steps.get('to-build') ?? {};
+    const { when, workflow } = stepKeys(dir, 'dev', 'to-build');
     assert.deepEqual({ when, workflow }, { when: ['web'], workflow: 'build' });
   });
   test("a condition's table route: is written as its map", () => {
     const dir = target();
     exportTemplate({ dir, from: routedRepo('{ from: implement.surface, table: { web: web, docs: docs } }') });
-    assert.deepEqual(stepsOf(dir, 'dev').get('triage')?.route, { from: 'implement.surface', table: { web: 'web', docs: 'docs' } });
+    assert.deepEqual(stepKeys(dir, 'dev', 'triage').route, { from: 'implement.surface', table: { web: 'web', docs: 'docs' } });
   });
-  test("a step's own output: is written as a {path:} from the template's root, its schema carried beside it", () => {
+  test("a step's own output: is carried as it is written, its schema beside it", () => {
     const repo = repoWithTeam();
     plantStepOutput(path.join(repo, 'workflows'));
     const dir = target();
     exportTemplate({ dir, from: repo });
-    assert.deepEqual(stepsOf(dir, 'dev').get('implement')?.output, { path: 'workflows/dev/implement.schema.json' });
+    assert.equal(stepKeys(dir, 'dev', 'implement').output, 'implement.schema.json');
     assert.equal(fs.readFileSync(path.join(dir, 'workflows/dev/implement.schema.json'), 'utf8'), STEP_OUTPUT_SCHEMA);
     assert.deepEqual(checkTemplateAt(dir), []);
   });
@@ -286,11 +294,14 @@ describe('what export writes from a repository and a factory, read back as it wa
     assert.deepEqual(checkTemplateAt(dir), []);
     assert.equal(fs.statSync(path.join(dir, 'workflows/dev/tools/gate.sh')).mode & 0o777, 0o755);
     assert.equal(fs.statSync(path.join(dir, 'skills/review-a-change/look.sh')).mode & 0o777, 0o750);
-    assert.equal(fs.readFileSync(path.join(dir, 'workflows/dev/WORKFLOW.md'), 'utf8'), workflowBody(path.join(repo, 'workflows/dev')));
     assert.equal(
-      (readBack(dir, 'workflows/dev/workflow.yaml').metadata as { description?: string }).description,
+      fs.readFileSync(path.join(dir, 'workflows/dev/WORKFLOW.md'), 'utf8'),
+      fs.readFileSync(path.join(repo, 'workflows/dev/WORKFLOW.md'), 'utf8'),
+    );
+    assert.equal(
+      workflowDescription(path.join(dir, 'workflows/dev')),
       workflowDescription(path.join(repo, 'workflows/dev')),
-      'the description moves to the template as its metadata',
+      'the page is copied whole',
     );
   });
   test("with --factory, the draft holds that factory's attached workflows only, its hires, its revisions policy and its instruction", () => {
@@ -518,13 +529,15 @@ describe('each problem of a folder stands at its file and line, every one at onc
     assert.match(problems[2].message, /does not parse/);
     assert.match(problems[3].message, /outside the template's layout/);
   });
-  test("an undeclared ${{ parameters.<name> }} stands at its line, in a step's check and in RULES.md", () => {
+  test("an undeclared ${{ parameters.<name> }} stands at its line, in a step file's frontmatter and in RULES.md", () => {
     const dir = target();
     exportTemplate({ dir, from: repoWithTeam() });
-    const workflow = path.join(dir, 'workflows', 'dev', 'workflow.yaml');
-    const lines = fs.readFileSync(workflow, 'utf8').split('\n');
+    const workflow = path.join(dir, 'workflows', 'dev', 'ship.md');
+    const lines = fs
+      .readFileSync(workflow, 'utf8')
+      .replace(/^gate: true$/m, 'gate: true\ncheck: go --check ${{ parameters.nope }}')
+      .split('\n');
     const check = lines.findIndex((line) => line.trim().startsWith('check: '));
-    lines[check] = lines[check].replace(/check: .*/, 'check: go --check ${{ parameters.nope }}');
     fs.writeFileSync(workflow, lines.join('\n'));
     fs.writeFileSync(path.join(dir, 'RULES.md'), 'A card says what it is.\nIts areas:  ${{parameters.nope}}.\n');
     const problems = checkTemplateAt(dir);
@@ -532,7 +545,7 @@ describe('each problem of a folder stands at its file and line, every one at onc
       problems.map((p) => [p.file, p.line, p.col]),
       [
         ['RULES.md', 2, 13],
-        ['workflows/dev/workflow.yaml', check + 1, lines[check].indexOf('check: ') + 8],
+        ['workflows/dev/ship.md', check + 1, lines[check].indexOf('${{') + 1],
       ],
     );
     assert.ok(
@@ -544,18 +557,90 @@ describe('each problem of a folder stands at its file and line, every one at onc
     const dir = target();
     exportTemplate({ dir, from: repoWithTeam() });
     fs.symlinkSync(path.join(dir, 'nemia.yaml'), path.join(dir, 'workflows', 'dev', 'linked.sh'));
-    const workflow = path.join(dir, 'workflows', 'dev', 'workflow.yaml');
-    const text = fs.readFileSync(workflow, 'utf8');
-    fs.writeFileSync(workflow, `${text}---\nkind: Workflow\n`);
+    const agent = path.join(dir, 'agents', 'reviewer', 'agent.yaml');
+    const text = fs.readFileSync(agent, 'utf8');
+    fs.writeFileSync(agent, `${text}---\nkind: Agent\n`);
     const problems = checkTemplateAt(dir);
     assert.deepEqual(
       problems.map((p) => [p.file, p.line]),
       [
+        ['agents/reviewer/agent.yaml', text.split('\n').length],
         ['workflows/dev/linked.sh', undefined],
-        ['workflows/dev/workflow.yaml', text.split('\n').length],
       ],
     );
-    assert.match(problems[0].message, /is a link/);
-    assert.match(problems[1].message, /a second document/);
+    assert.match(problems[0].message, /a second document/);
+    assert.match(problems[1].message, /is a link/);
+  });
+});
+
+/** Every file under `dir`, by its path, with its mode and bytes. */
+const treeOf = (dir: string) =>
+  Object.fromEntries(
+    (fs.readdirSync(dir, { recursive: true }) as string[])
+      .filter((entry) => fs.statSync(path.join(dir, entry)).isFile())
+      .sort()
+      .map((entry) => [
+        entry,
+        { mode: fs.statSync(path.join(dir, entry)).mode & 0o777, text: fs.readFileSync(path.join(dir, entry), 'utf8') },
+      ]),
+  );
+
+/** A repository whose one workflow `w` is a folder in a factory's format: a page, two steps, a schema and a script of mode 0755. */
+function repoWithFolder() {
+  const repo = scratch('wf-template-folder-');
+  const w = path.join(repo, 'workflows', 'w');
+  fs.mkdirSync(w, { recursive: true });
+  fs.writeFileSync(path.join(w, 'WORKFLOW.md'), '---\ndescription: Does a thing.\n---\nA page.\n');
+  fs.writeFileSync(path.join(w, 'a.md'), '---\nplace: git\nbudget: 4\noutput: a.schema.json\n---\nDo it.\n');
+  fs.writeFileSync(path.join(w, 'b.md'), '---\nafter: a\nrun: echo hi\n---\n\n');
+  fs.writeFileSync(path.join(w, 'a.schema.json'), '{ "type": "object" }\n');
+  fs.writeFileSync(path.join(w, 'tool.sh'), '#!/bin/sh\n', { mode: 0o755 });
+  return repo;
+}
+
+describe("a template's workflow is a factory's folder: export copies it, render copies it back", () => {
+  test('a template rendered into a factory, then exported, comes back byte for byte, and holds no workflow.yaml', () => {
+    const first = target();
+    exportTemplate({ dir: first, from: repoWithFolder() });
+    const held = treeOf(first);
+    assert.deepEqual(
+      Object.keys(held).filter((file) => file.endsWith('workflow.yaml')),
+      [],
+    );
+    const read = openedTree(first, readTemplate(first), packageSkillNames());
+    const out = renderFactory(read, {});
+    assert.deepEqual(out.refusals, []);
+    const tree = scratch('wf-template-rendered-');
+    for (const file of out.files) {
+      fs.mkdirSync(path.dirname(path.join(tree, file.path)), { recursive: true });
+      fs.writeFileSync(path.join(tree, file.path), file.text);
+    }
+    for (const copy of out.copies) {
+      fs.mkdirSync(path.dirname(path.join(tree, copy.path)), { recursive: true });
+      fs.cpSync(path.join(first, copy.from), path.join(tree, copy.path));
+    }
+    const second = path.join(scratch('wf-template-again-'), 'team');
+    exportTemplate({ dir: second, from: tree });
+    assert.deepEqual(treeOf(second), held);
+  });
+
+  test("a step file's agent: line is taken out of the exported file and becomes the manifest's hire, every other line kept", () => {
+    const repo = repoWithFolder();
+    const w = path.join(repo, 'workflows', 'w');
+    fs.mkdirSync(path.join(repo, 'workflows', 'agents'));
+    fs.writeFileSync(path.join(repo, 'workflows', 'agents', 'critic.md'), '---\nrole: Critic\ndescription: Reads.\n---\nCriticise.\n');
+    fs.writeFileSync(path.join(w, 'a.md'), '---\nplace: git\nagent: critic\n# kept\nbudget: 4\n---\nDo it.\n');
+    const dir = target();
+    exportTemplate({ dir, from: repo });
+    assert.equal(fs.readFileSync(path.join(dir, 'workflows/w/a.md'), 'utf8'), '---\nplace: git\n# kept\nbudget: 4\n---\nDo it.\n');
+    assert.deepEqual(readBack(dir, 'nemia.yaml').spec.hires, { 'w/a': 'critic' });
+  });
+
+  test('a step file with a key a template has no place for is refused by name, and nothing is written', () => {
+    const repo = repoWithFolder();
+    fs.writeFileSync(path.join(repo, 'workflows', 'w', 'a.md'), '---\nwritable: app\n---\nDo it.\n');
+    const dir = target();
+    assert.throws(() => exportTemplate({ dir, from: repo }), refusedWith('Invalid', 'writable'));
+    assert.equal(fs.existsSync(dir), false);
   });
 });

@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 import { HARNESS_KNOBS } from 'agent-runtime/vocabulary';
+import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { checkTemplate } from './check.ts';
 import { sharedLinesOf } from './template.store.ts';
 import type { Refusal } from './layout.ts';
@@ -63,27 +64,24 @@ const documents = () => ({
     description: 'Turns an accepted intent into a spec.',
     skills: ['write-a-spec'],
   }),
-  'workflows/dev/workflow.yaml': {
-    ...doc('Workflow', 'dev', {
-      steps: [
-        { name: 'design', gate: true, budget: 4 },
-        {
-          name: 'implement',
-          after: ['design'],
-          input: ['design'],
-          place: 'git',
-          budget: 40,
-          check: { param: 'check' },
-          output: { path: 'workflows/dev/implement.schema.json' },
-          overrides: { skills: ['change-the-board'], claude: { fence: { disallowedTools: ['Bash(npm publish:*)'] } } },
-        },
-        { name: 'review', after: ['implement'], loop: 'implement', rounds: 3, budget: 16, overrides: { claude: { model: 'sonnet' } } },
-        { name: 'land', after: ['review'], gate: true, check: { param: 'check' } },
-      ],
-    }),
-    metadata: { name: 'dev', description: 'An accepted intent to main: design → implement ⇄ review → land.' },
-  },
 });
+
+/** The files of workflow `dev`, a factory's folder: its page, and each step's keys in the frontmatter of its file. */
+const DEV: Readonly<Record<string, string>> = {
+  'workflows/dev/WORKFLOW.md':
+    '---\ndescription: "An accepted intent to main: design → implement ⇄ review → land."\n---\nDesign, implement, review, land.\n',
+  'workflows/dev/design.md': '---\ngate: true\nbudget: 4\n---\nDesign it.\n',
+  'workflows/dev/implement.md':
+    "---\nafter: design\ninput: design\nplace: git\nbudget: 40\ncheck: ${{ parameters.check }}\noutput: implement.schema.json\nskills: change-the-board\nclaude:\n  fence:\n    disallowedTools: ['Bash(npm publish:*)']\n---\nBuild it.\n",
+  'workflows/dev/review.md': '---\nafter: implement\nloop: implement\nrounds: 3\nbudget: 16\nmodel: sonnet\n---\nReview it.\n',
+  'workflows/dev/land.md': '---\nafter: review\ngate: true\ncheck: ${{ parameters.check }}\n---\n',
+};
+
+/** The text of the step `step` of `dev` with its frontmatter lines `edit` gives, as a texts entry. */
+const stepText = (step: string, edit: (lines: string[]) => string[]) => {
+  const [, block = '', ...rest] = (DEV[`workflows/dev/${step}.md`] ?? '').split('---\n');
+  return { [`workflows/dev/${step}.md`]: `---\n${edit(block.split('\n').filter(Boolean)).join('\n')}\n---\n${rest.join('---\n')}` };
+};
 
 /** The files of `software-team/` that are no document. */
 const OTHER_FILES = [
@@ -99,6 +97,7 @@ const OTHER_FILES = [
   'skills/land-a-branch/SKILL.md',
   'skills/review-a-change/SKILL.md',
   'skills/write-a-spec/SKILL.md',
+  'workflows/dev/WORKFLOW.md',
   'workflows/dev/design.md',
   'workflows/dev/implement.md',
   'workflows/dev/implement.schema.json',
@@ -119,7 +118,7 @@ function refusalsOf(
   return checkTemplate(
     { name: 'software-team', files: [...Object.keys(docs), ...files([...OTHER_FILES])].sort(), documents: new Map(Object.entries(docs)) },
     packageSkills,
-    (file) => texts[file] ?? '',
+    (file) => texts[file] ?? DEV[file] ?? '',
     (file) => sharedLinesOf(texts[file] ?? ''),
     placeNeeds,
   );
@@ -163,6 +162,17 @@ describe('the check of a template folder: the whole folder passes, and each rule
       'has no nemia.yaml',
     );
   });
+  test("a workflow's folder holds its WORKFLOW.md, and a workflow.yaml of the former layout is refused with where its keys go", () => {
+    assertRefused(
+      refusalsOf(undefined, (others) => others.filter((f) => f !== 'workflows/dev/WORKFLOW.md')),
+      'workflows/dev',
+      [],
+      'holds no WORKFLOW.md',
+    );
+    const former = refusalsOf(undefined, (others) => [...others, 'workflows/dev/workflow.yaml']);
+    assertRefused(former, 'workflows/dev/workflow.yaml', [], '<step>.md');
+    assertRefused(former, 'workflows/dev/workflow.yaml', [], 'WORKFLOW.md');
+  });
   test("RULES.md at the root is a file of the layout, the factory's rules; another .md there, or RULES.md further down, is outside it", () => {
     assert.deepEqual(
       refusalsOf(undefined, (others) => [...others, 'RULES.md']),
@@ -178,26 +188,37 @@ describe('the check of a template folder: the whole folder passes, and each rule
     );
   });
   test("a workflow's needs: each declared once, and a need that fills one fills a need a shipped place declares", () => {
-    const workflow = 'workflows/dev/workflow.yaml';
+    const page = 'workflows/dev/WORKFLOW.md';
     const tool = { name: 'tool', message: 'the tool', check: 'command -v tool' };
     const filling = { name: 'from-host', message: 'from the host', check: 'true', fills: 'git-identity' };
-    const withNeeds = (needs: unknown[]) => (docs: Record<string, any>) => (docs[workflow].spec.needs = needs);
-    assert.deepEqual(refusalsOf(withNeeds([tool, filling]), undefined, undefined, undefined, ['git-identity']), []);
-    const twice = refusalsOf(withNeeds([tool, tool]), undefined, undefined, undefined, ['git-identity']);
-    assertRefused(twice, workflow, ['spec', 'needs', 1, 'name'], 'twice');
-    assertRefused(refusalsOf(withNeeds([filling])), workflow, ['spec', 'needs', 0, 'fills'], 'git-identity');
-    assert.ok(refusalsOf(withNeeds([{ name: 'tool' }])).some((r) => r.file === workflow && r.at[1] === 'needs'));
+    const withNeeds = (needs: unknown[]) => ({
+      [page]: `---\ndescription: Builds.\nneeds: ${JSON.stringify(needs)}\n---\nPage.\n`,
+    });
+    assert.deepEqual(refusalsOf(undefined, undefined, undefined, withNeeds([tool, filling]), ['git-identity']), []);
+    const twice = refusalsOf(undefined, undefined, undefined, withNeeds([tool, tool]), ['git-identity']);
+    assertRefused(twice, page, ['needs', 1, 'name'], 'twice');
+    assertRefused(refusalsOf(undefined, undefined, undefined, withNeeds([filling])), page, ['needs', 0, 'fills'], 'git-identity');
+    assert.ok(
+      refusalsOf(undefined, undefined, undefined, withNeeds([{ name: 'tool' }])).some((r) => r.file === page && r.at[0] === 'needs'),
+    );
   });
-  test("a workflow's README and its files that are no .md or .yaml are carried, and a .md that names no step is refused", () => {
+  test("a workflow's page holds a one-line description, and a frontmatter that reads", () => {
+    const page = 'workflows/dev/WORKFLOW.md';
+    const refused = (text: string) => refusalsOf(undefined, undefined, undefined, { [page]: text });
+    assertRefused(refused('Just a body.\n'), page, ['description'], 'one-line description');
+    assertRefused(refused('---\nneeds: []\n---\nPage.\n'), page, ['description'], 'one-line description');
+    assertRefused(refused('---\ndescription: |\n  Two\n  lines\n---\nPage.\n'), page, ['description'], 'one-line description');
+    assertRefused(refused('---\ndescription: [unclosed\n---\nPage.\n'), page, [], 'does not read');
+  });
+  test("a workflow's README and its files that are no .md or .yaml are carried, and any other .md is a step's file", () => {
     assert.deepEqual(
       refusalsOf(undefined, (others) => [...others, 'workflows/dev/README.md', 'workflows/dev/coverage.ts']),
       [],
     );
-    assertRefused(
+    assert.deepEqual(
       refusalsOf(undefined, (others) => [...others, 'workflows/dev/notes.md']),
-      'workflows/dev/notes.md',
       [],
-      'names no step',
+      'a step file with no frontmatter is a step with every key unset',
     );
     assertRefused(
       refusalsOf(undefined, (others) => [...others, 'workflows/dev/extra.yaml']),
@@ -212,13 +233,6 @@ describe('the check of a template folder: the whole folder passes, and each rule
       AGENT,
       ['apiVersion'],
       'write nemia.dev/v1alpha1',
-    );
-    const workflow = 'workflows/dev/workflow.yaml';
-    assertRefused(
-      refusalsOf((d) => (d[workflow].kind = 'Agent')),
-      workflow,
-      ['kind'],
-      'write kind: Workflow',
     );
     assertRefused(
       refusalsOf((d) => (d[AGENT].metadata.name = 'other')),
@@ -239,18 +253,6 @@ describe('the check of a template folder: the whole folder passes, and each rule
       'no key of spec',
     );
     assertRefused(
-      refusalsOf((d) => (d[workflow].spec.steps[0].budget = 'four')),
-      workflow,
-      ['spec', 'steps', 0, 'budget'],
-      'a number or {param',
-    );
-    assertRefused(
-      refusalsOf((d) => (d[workflow].spec.steps[0].rounds = '3')),
-      workflow,
-      ['spec', 'steps', 0, 'rounds'],
-      'a number',
-    );
-    assertRefused(
       refusalsOf((d) => (d['nemia.yaml'].spec.revisions = 'always')),
       'nemia.yaml',
       ['spec', 'revisions'],
@@ -263,29 +265,18 @@ describe('the check of a template folder: the whole folder passes, and each rule
       'no `role`',
     );
   });
-  test("a condition's routes, its route of each eval and its ends, a node's when and a workflow node have their places", () => {
-    const workflow = 'workflows/dev/workflow.yaml';
-    for (const route of ['judge', { script: 'routes/pick.ts' }, { from: 'design.surface', table: { web: 'web', docs: 'docs' } }]) {
-      const routed = (d: Record<string, any>) =>
-        d[workflow].spec.steps.push(
-          { name: 'triage', after: ['design'], routes: ['web', 'docs'], route, ends: ['docs'] },
-          { name: 'to-build', after: ['triage'], when: ['web'], workflow: 'build' },
-        );
-      assert.deepEqual(refusalsOf(routed), [], JSON.stringify(route));
-    }
-    for (const route of ['vote', { script: 3 }, { from: 'design.surface' }, { from: 'design.surface', table: { web: 1 } }])
-      assertRefused(
-        refusalsOf((d) => (d[workflow].spec.steps[0].route = route)),
-        workflow,
-        ['spec', 'steps', 0, 'route'],
-        '`judge`',
+  test("a condition's routes, its route of each eval and its ends, a node's when and a workflow node are keys a step file may hold", () => {
+    for (const route of ['judge', '{ script: routes/pick.ts }', '{ from: design.surface, table: { web: web, docs: docs } }']) {
+      const routed = {
+        'workflows/dev/triage.md': `---\nafter: design\nroutes: web, docs\nroute: ${route}\nends: docs\n---\n`,
+        'workflows/dev/to-build.md': '---\nafter: triage\nwhen: web\nworkflow: build\n---\n',
+      };
+      assert.deepEqual(
+        refusalsOf(undefined, (others) => [...others, ...Object.keys(routed)], undefined, routed),
+        [],
+        route,
       );
-    assertRefused(
-      refusalsOf((d) => (d[workflow].spec.steps[0].when = 'web')),
-      workflow,
-      ['spec', 'steps', 0, 'when'],
-      'a list of strings',
-    );
+    }
   });
   test("an agent's overridable words are what a step may override: one that is none is refused at its place", () => {
     assert.deepEqual(
@@ -351,19 +342,12 @@ describe('the check of a template folder: the whole folder passes, and each rule
       ['spec', 'skills', 2],
       'skill nope is not in skills/',
     );
-    const workflow = 'workflows/dev/workflow.yaml';
-    const at = ['spec', 'steps', 1, 'overrides', 'skills', 1];
-    assertRefused(
-      refusalsOf((d) => d[workflow].spec.steps[1].overrides.skills.push('nope')),
-      workflow,
-      at,
-      'skill nope',
-    );
+    const implement = 'workflows/dev/implement.md';
+    const skills = (words: string) =>
+      stepText('implement', (lines) => [...lines.filter((l) => !l.startsWith('skills:')), `skills: ${words}`]);
+    assertRefused(refusalsOf(undefined, undefined, undefined, skills('change-the-board, nope')), implement, ['skills', 1], 'skill nope');
     assert.deepEqual(
-      refusalsOf((d) => {
-        d[AGENT].spec.skills.push('app:y');
-        d[workflow].spec.steps[1].overrides.skills.push('apps/web:ds-build');
-      }),
+      refusalsOf((d) => d[AGENT].spec.skills.push('app:y'), undefined, undefined, skills('change-the-board, apps/web:ds-build')),
       [],
       'named with its folder: named, never carried',
     );
@@ -387,95 +371,79 @@ describe('the check of a template folder: the whole folder passes, and each rule
       'skill git',
     );
   });
-  test('after:, input: and loop: naming no sibling step are refused, and a step named twice', () => {
-    const workflow = 'workflows/dev/workflow.yaml';
-    const step = (edit: (s: any) => void) => refusalsOf((d) => edit(d[workflow].spec.steps[2]));
-    assertRefused(
-      step((s) => (s.after = ['nope'])),
-      workflow,
-      ['spec', 'steps', 2, 'after', 0],
-      'no other step',
-    );
-    assertRefused(
-      step((s) => (s.input = ['nope'])),
-      workflow,
-      ['spec', 'steps', 2, 'input', 0],
-      'no other step',
-    );
-    assertRefused(
-      step((s) => (s.loop = 'nope')),
-      workflow,
-      ['spec', 'steps', 2, 'loop'],
-      'no other step',
-    );
-    assertRefused(
-      step((s) => (s.loop = 'review')),
-      workflow,
-      ['spec', 'steps', 2, 'loop'],
-      'no other step',
-    );
-    assertRefused(
-      step((s) => (s.name = 'design')),
-      workflow,
-      ['spec', 'steps', 2, 'name'],
-      'named twice',
-    );
+  test('after:, input: and loop: naming no sibling step are refused', () => {
+    const review = 'workflows/dev/review.md';
+    const step = (key: string, value: string) =>
+      refusalsOf(
+        undefined,
+        undefined,
+        undefined,
+        stepText('review', (lines) => [...lines.filter((l) => !l.startsWith(`${key}:`)), `${key}: ${value}`]),
+      );
+    assertRefused(step('after', 'nope'), review, ['after', 0], 'no other step');
+    assertRefused(step('input', 'nope'), review, ['input', 0], 'no other step');
+    assertRefused(step('loop', 'nope'), review, ['loop'], 'no other step');
+    assertRefused(step('loop', 'review'), review, ['loop'], 'no other step');
+    assertRefused(step('after', 'ghost'), review, ['after', 0], 'name a sibling');
+  });
+  test("a step file's agent: and writable: have no place in a template, which hires an agent and writes no folder", () => {
+    const design = 'workflows/dev/design.md';
+    const refused = (line: string) =>
+      refusalsOf(
+        undefined,
+        undefined,
+        undefined,
+        stepText('design', (lines) => [...lines, line]),
+      );
+    assertRefused(refused('agent: designer'), design, [], 'hires');
+    assertRefused(refused('writable: app'), design, [], 'no place in a template');
+    assertRefused(refused('resume: design'), design, [], 'no place in a template');
+  });
+  test("a step file's harness block is the block of the harness it runs on", () => {
+    const design = 'workflows/dev/design.md';
+    const codex = stepText('design', (lines) => [...lines, 'codex:', '  fence:', '    sandbox: read-only']);
+    assertRefused(refusalsOf(undefined, undefined, undefined, codex), design, [], 'codex');
+    const on = stepText('design', (lines) => [...lines, 'harness: codex', 'codex:', '  fence:', '    sandbox: read-only']);
+    assert.deepEqual(refusalsOf(undefined, undefined, undefined, on), []);
   });
   test("a step's place, workspace, reads and tally are today's words", () => {
-    const workflow = 'workflows/dev/workflow.yaml';
-    const step = (edit: (s: any) => void) => refusalsOf((d) => edit(d[workflow].spec.steps[0]));
-    assert.deepEqual(
-      step((s) => Object.assign(s, { reads: ['costs'], tally: ['findings', 'findings.kind=placement', 'findings.fixed'] })),
-      [],
-    );
-    assertRefused(
-      step((s) => (s.reads = ['secrets'])),
-      workflow,
-      ['spec', 'steps', 0, 'reads', 0],
-      'reads is one of',
-    );
-    assertRefused(
-      step((s) => (s.tally = ['a.b.c'])),
-      workflow,
-      ['spec', 'steps', 0, 'tally', 0],
-      'none of a field',
-    );
-    assertRefused(
-      step((s) => (s.place = 'cloud')),
-      workflow,
-      ['spec', 'steps', 0, 'place'],
-      'place is one of',
-    );
+    const design = 'workflows/dev/design.md';
+    const step = (extra: string) =>
+      refusalsOf(
+        undefined,
+        undefined,
+        undefined,
+        stepText('design', (lines) => [...lines, ...extra.split('\n')]),
+      );
+    assert.deepEqual(step('reads: costs\ntally: findings, findings.kind=placement, findings.fixed'), []);
+    assertRefused(step('reads: secrets'), design, ['reads', 0], 'reads is one of');
+    assertRefused(step('tally: a.b.c'), design, ['tally', 0], 'none of a field');
+    assertRefused(step('place: cloud'), design, ['place'], 'place is one of');
   });
-  test("a step's own closeout schema is a {path:} to a file of its workflow's folder, refused anywhere else and as a bare file name", () => {
-    const workflow = 'workflows/dev/workflow.yaml';
-    const at = ['spec', 'steps', 1, 'output', 'path'];
-    const output = (value: unknown) => refusalsOf((d) => (d[workflow].spec.steps[1].output = value));
-    assertRefused(output({ path: 'workflows/dev/missing.schema.json' }), workflow, at.slice(0, -1), 'is not in the template');
-    assertRefused(output({ path: 'agents/implementer/output.schema.json' }), workflow, at, 'workflows/dev/');
-    assertRefused(output({ path: 'workflows/dev/implement.md' }), workflow, at, 'workflows/dev/');
-    assertRefused(output('implement.schema.json'), workflow, ['spec', 'steps', 1, 'output'], 'is a map');
+  test("a step's own closeout schema is a file of its workflow's folder, named from it, refused anywhere else", () => {
+    const implement = 'workflows/dev/implement.md';
+    const output = (value: string) =>
+      refusalsOf(
+        undefined,
+        undefined,
+        undefined,
+        stepText('implement', (lines) => [...lines.filter((l) => !l.startsWith('output:')), `output: ${value}`]),
+      );
+    assert.deepEqual(output('implement.schema.json'), []);
+    assertRefused(output('missing.schema.json'), implement, ['output'], 'no schema of workflows/dev/');
+    assertRefused(output('../implementer.schema.json'), implement, ['output'], 'no schema of workflows/dev/');
+    assertRefused(output('/etc/x.json'), implement, ['output'], 'no schema of workflows/dev/');
+    assertRefused(output('implement.md'), implement, ['output'], 'no schema of workflows/dev/');
+    assertRefused(output('x.md'), implement, ['output'], 'no schema of workflows/dev/');
   });
-  test('a {param:} nemia.yaml does not declare is refused, a budget or a check, and a declared one passes', () => {
-    const workflow = 'workflows/dev/workflow.yaml';
-    const at = (i: number, key: string) => ['spec', 'steps', i, key];
-    assertRefused(
-      refusalsOf((d) => (d[workflow].spec.steps[0].budget = { param: 'missing' })),
-      workflow,
-      at(0, 'budget'),
-      'parameter missing',
-    );
-    assertRefused(
-      refusalsOf((d) => (d[workflow].spec.steps[1].check = { param: 'missing' })),
-      workflow,
-      at(1, 'check'),
-      'parameter missing',
-    );
+  test('a parameter nemia.yaml does not declare is refused in a step key, and a declared one passes', () => {
+    const design = 'workflows/dev/design.md';
+    const spent = stepText('design', (lines) => [...lines.filter((l) => !l.startsWith('budget:')), 'budget: ${{ parameters.spend }}']);
+    assertRefused(refusalsOf(undefined, undefined, undefined, spent), design, [], 'spend');
     const declared = (d: Record<string, any>) => {
       d['nemia.yaml'].spec.parameters.spend = { type: 'number', description: 'Dollars a try.' };
-      d[workflow].spec.steps[0].budget = { param: 'spend' };
     };
-    assert.deepEqual(refusalsOf(declared), []);
+    assert.deepEqual(refusalsOf(declared, undefined, undefined, spent), []);
   });
   test("a parameter's whenOrigin is a bare lower-case host on a boolean, refused on another type or as a URL", () => {
     const at = ['spec', 'parameters', 'follow', 'whenOrigin'];
@@ -501,13 +469,20 @@ describe('the check of a template folder: the whole folder passes, and each rule
       'ask: yes is refused by the layout at the parameter',
     );
   });
-  test('a ${{ parameters.<name> }} nemia.yaml does not declare is refused, in a check at its key and in a text the render writes at its file, and a declared one passes', () => {
-    const workflow = 'workflows/dev/workflow.yaml';
-    const named = (d: Record<string, any>) => (d[workflow].spec.steps[1].check = 'go --check ${{ parameters.nope }}');
-    assertRefused(refusalsOf(named), workflow, ['spec', 'steps', 1, 'check'], 'nope');
+  test('a ${{ parameters.<name> }} nemia.yaml does not declare is refused, in a step file at its line and in a text the render writes at its file, and a declared one passes', () => {
+    const implement = 'workflows/dev/implement.md';
+    const named = stepText('implement', (lines) => [
+      ...lines.filter((l) => !l.startsWith('check:')),
+      'check: go --check ${{ parameters.nope }}',
+    ]);
+    const inStep = refusalsOf(undefined, undefined, undefined, named);
+    assertRefused(inStep, implement, [], 'nope');
+    const written = named[implement] ?? '';
+    assert.equal(inStep.find((r) => r.file === implement)?.line, written.split('\n').findIndex((l) => l.startsWith('check:')) + 1);
     const texts = {
       'RULES.md': 'A card says what it is.\nIts areas: ${{parameters.nope}}.\n',
-      'workflows/dev/review.md': 'Wait on ${{ parameters.nope }}.',
+      'workflows/dev/review.md': '---\nafter: implement\n---\nWait on ${{ parameters.nope }}.',
+      'workflows/dev/WORKFLOW.md': '---\ndescription: Builds.\n---\nPage ${{ parameters.nope }}.\n',
       'agents/reviewer/instructions.md': 'Read ${{ parameters.nope }}.',
       'NEMIA.md': 'Operate ${{ parameters.nope }}.',
     };
@@ -517,25 +492,27 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assert.deepEqual([inTexts.find((r) => r.file === 'RULES.md')?.line, inTexts.find((r) => r.file === 'RULES.md')?.col], [2, 12]);
     const carried = refusalsOf(undefined, withRules, ['git'], {
       'skills/implement-a-change/scripts/coverage.ts': '${{ parameters.nope }}',
+      'workflows/dev/coverage.ts': '${{ parameters.nope }}',
     });
     assert.deepEqual(carried, [], 'a carried file is copied as it is, and the check reads none of it');
     const declared = (d: Record<string, any>) => {
-      named(d);
       d['nemia.yaml'].spec.parameters.nope = { type: 'string', description: 'Declared now.', default: 'ci' };
     };
-    assert.deepEqual(refusalsOf(declared, withRules, ['git'], texts), []);
+    assert.deepEqual(refusalsOf(declared, withRules, ['git'], { ...texts, ...named }), []);
   });
-  test('a case over a parameter nemia.yaml declares with a type other than boolean is refused, in a check and in a text, and over a boolean it passes', () => {
-    const workflow = 'workflows/dev/workflow.yaml';
-    const cased = (d: Record<string, any>) => (d[workflow].spec.steps[1].check = "go ${{ case(parameters.flag, 'a', '') }}");
+  test('a case over a parameter nemia.yaml declares with a type other than boolean is refused, in a step file and in a text, and over a boolean it passes', () => {
+    const implement = 'workflows/dev/implement.md';
+    const cased = stepText('implement', (lines) => [
+      ...lines.filter((l) => !l.startsWith('check:')),
+      "check: go ${{ case(parameters.flag, 'a', '') }}",
+    ]);
     const declare = (type: string) => (d: Record<string, any>) => {
-      cased(d);
       d['nemia.yaml'].spec.parameters.flag = { type, description: 'A flag.', default: type === 'boolean' ? true : 'x' };
     };
-    assertRefused(refusalsOf(declare('string')), workflow, ['spec', 'steps', 1, 'check'], 'flag');
-    assert.deepEqual(refusalsOf(declare('boolean')), []);
-    assertRefused(refusalsOf(cased), workflow, ['spec', 'steps', 1, 'check'], 'flag');
-    const texts = { 'workflows/dev/review.md': "Wait ${{ case(parameters.flag, 'a', 'b') }}." };
+    assertRefused(refusalsOf(declare('string'), undefined, undefined, cased), implement, [], 'flag');
+    assert.deepEqual(refusalsOf(declare('boolean'), undefined, undefined, cased), []);
+    assertRefused(refusalsOf(undefined, undefined, undefined, cased), implement, [], 'flag');
+    const texts = { 'workflows/dev/review.md': "---\nafter: implement\n---\nWait ${{ case(parameters.flag, 'a', 'b') }}." };
     const asString = (d: Record<string, any>) =>
       (d['nemia.yaml'].spec.parameters.flag = { type: 'string', description: 'A flag.', default: 'x' });
     assertRefused(refusalsOf(asString, undefined, ['git'], texts), 'workflows/dev/review.md', [], 'flag');
@@ -604,14 +581,20 @@ describe('the check of a template folder: the whole folder passes, and each rule
   test('an a2a: agent carrying a block is refused, and a step overriding onto one with a block', () => {
     const remote = refusalsOf((d) => (d[AGENT].spec.harness = 'a2a:remote'));
     assertRefused(remote, AGENT, ['spec', LISTED], 'a remote agent picks its own model');
-    const bare = refusalsOf((d) => {
-      d[AGENT].spec = { role: 'r', description: 'd', harness: 'a2a:remote', skills: ['implement-a-change'] };
-      d['workflows/dev/workflow.yaml'].spec.steps[1].overrides = { skills: ['change-the-board'] };
-    });
+    const unblocked = stepText('implement', (lines) => lines.filter((l) => !/^(claude:|\s)/.test(l)));
+    const bare = refusalsOf(
+      (d) => {
+        d[AGENT].spec = { role: 'r', description: 'd', harness: 'a2a:remote', skills: ['implement-a-change'] };
+      },
+      undefined,
+      undefined,
+      unblocked,
+    );
     assert.deepEqual(bare, []);
-    const workflow = 'workflows/dev/workflow.yaml';
-    const step = refusalsOf((d) => (d[workflow].spec.steps[2].overrides = { harness: 'a2a:remote', [LISTED]: { model: 'x' } }));
-    assertRefused(step, workflow, ['spec', 'steps', 2, 'overrides', LISTED], 'a remote agent picks its own model');
+    const review = 'workflows/dev/review.md';
+    const remoteStep = stepText('review', (lines) => [...lines.filter((l) => !l.startsWith('model:')), 'harness: a2a:remote', 'model: x']);
+    const step = refusalsOf(undefined, undefined, undefined, remoteStep);
+    assertRefused(step, review, [DEFAULT_HARNESS], 'a remote agent picks its own model');
   });
   test('a git or url source is refused as not yet, wherever it stands', () => {
     const at = (...keys: Array<string | number>) => keys;
@@ -727,14 +710,18 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assertRefused(bound, 'rolebindings/readers/rolebinding.yaml', ['spec', 'roleRef', 'name'], 'carry roles/absent/role.yaml');
   });
   test('every refusal comes back at once, sorted by file', () => {
-    const refusals = refusalsOf((d) => {
-      d['workflows/dev/workflow.yaml'].spec.steps[3].after = ['nope'];
-      d[AGENT].apiVersion = 'v0';
-      d['nemia.yaml'].spec.hires['dev/nope'] = 'implementer';
-    });
+    const refusals = refusalsOf(
+      (d) => {
+        d[AGENT].apiVersion = 'v0';
+        d['nemia.yaml'].spec.hires['dev/nope'] = 'implementer';
+      },
+      undefined,
+      undefined,
+      stepText('land', (lines) => [...lines.filter((l) => !l.startsWith('after:')), 'after: nope']),
+    );
     assert.deepEqual(
       refusals.map((r) => r.file),
-      [AGENT, 'nemia.yaml', 'workflows/dev/workflow.yaml'],
+      [AGENT, 'nemia.yaml', 'workflows/dev/land.md'],
     );
   });
 });

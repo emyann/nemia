@@ -11,20 +11,9 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { Schema } from 'effect';
-import { frontmatterValues } from '../frontmatter/frontmatter.ts';
-import { Need } from 'objects';
+import { needsDeclaredIn } from './needs.ts';
 import { firstPiece } from '../piece/piece.ts';
-import {
-  AGENTS_FOLDER,
-  CARRIED_FOLDER,
-  FRONTMATTER,
-  isReadme,
-  isWorkflowPage,
-  SKILLS_FOLDER,
-  WorkflowError,
-  type StepSpec,
-} from '../step/step.ts';
+import { AGENTS_FOLDER, CARRIED_FOLDER, isReadme, isWorkflowPage, SKILLS_FOLDER, WorkflowError, type StepSpec } from '../step/step.ts';
 import {
   codexModeLine,
   formerKeyLine,
@@ -318,24 +307,6 @@ export function workflowPageRefused(dir: string) {
   const text = workflowPageText(dir);
   const refused = workflowPageRefusal({ found: text !== null, description: text === null ? null : workflowPageParts(text).description });
   return refused === undefined ? undefined : workflowPageRefusalMessage(dir, refused.reason);
-}
-
-/** The needs a page's frontmatter declares, as a Schema reads them. */
-const NeedsDeclared = Schema.Struct({ needs: Schema.optionalKey(Schema.Array(Need)) });
-
-/**
- * The machine needs a page's `text` declares in its frontmatter (`needs:`), none where it has no frontmatter or names none; and why they
- * do not read (`why`, the decoder's words), none then. Pure.
- * @param text The page's text, frontmatter and all.
- */
-function needsDeclaredIn(text: string) {
-  const block = FRONTMATTER.exec(text.replace(/^\u{FEFF}/u, '').replace(/\r\n/g, '\n'))?.[1];
-  if (block === undefined) return { needs: [] };
-  try {
-    return { needs: Schema.decodeUnknownSync(NeedsDeclared)(frontmatterValues(block) ?? {}).needs ?? [] };
-  } catch (err) {
-    return { needs: [], why: err instanceof Error ? err.message : String(err) };
-  }
 }
 
 /**

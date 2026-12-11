@@ -11,7 +11,6 @@ import { REVISIONS_POLICIES, type RevisionsPolicy } from '../factory/factory.ts'
 import type { TemplateParameterType } from 'objects';
 import type { InLayout } from '../../contracts/template-layout.contract.ts';
 import type { Expression } from '../../contracts/expression-written.contract.ts';
-import { checkFailurePolicyOf } from '../check/index.ts';
 
 /** The version of the template layout, the schema every document of a template is written in: no `apiVersion` objects serve. */
 export const TEMPLATE_LAYOUT_VERSION = 'nemia.dev/v1alpha1';
@@ -88,13 +87,12 @@ type TemplateTrigger = { selector: string; target: { kind: 'Workflow'; name: str
 
 /** What each of a template's YAML files is, and the name its document must carry: its folder's, or the template's for the manifest. */
 export type DocumentFile = {
-  kind: 'FactoryTemplate' | 'Workflow' | 'Agent' | 'Skill' | 'Program' | 'Role' | 'RoleBinding' | 'ClusterRoleBinding' | 'Lock';
+  kind: 'FactoryTemplate' | 'Agent' | 'Skill' | 'Program' | 'Role' | 'RoleBinding' | 'ClusterRoleBinding' | 'Lock';
   name: string | undefined;
 };
 
 /** The document each folder of a template holds: its holder, its file, and the kind it is. */
 const DOCUMENT_FILES = [
-  ['workflows', 'workflow.yaml', 'Workflow'],
   ['agents', 'agent.yaml', 'Agent'],
   ['skills', 'skill.yaml', 'Skill'],
   ['programs', 'program.yaml', 'Program'],
@@ -126,17 +124,17 @@ const ROOT_FILES = ['nemia.yaml', 'NEMIA.md', 'RULES.md', 'nemia.lock.yaml'];
 
 /** The layout, said once for every refusal of a file outside it. */
 const LAYOUT =
-  "A template holds nemia.yaml, NEMIA.md, RULES.md and nemia.lock.yaml at its root; workflows/<workflow>/workflow.yaml, its steps' <step>.md, " +
-  'WORKFLOW.md (its body) and any file that is not .md or .yaml; agents/<agent>/agent.yaml, instructions.md and output.schema.json; ' +
+  "A template holds nemia.yaml, NEMIA.md, RULES.md and nemia.lock.yaml at its root; workflows/<workflow>/WORKFLOW.md (its description and needs), each step's <step>.md (its keys in the frontmatter) " +
+  'and any file that is not .md or .yaml; agents/<agent>/agent.yaml, instructions.md and output.schema.json; ' +
   'skills/<skill>/SKILL.md and anything beside it; programs/<program>/program.yaml; roles/<role>/role.yaml, rolebindings/<binding>/rolebinding.yaml and clusterrolebindings/<binding>/clusterrolebinding.yaml, the access its factory is given; carried/ and any file in it, the files its workflows share; home/ and any file in it, the home its sessions start in; and a file a {path:} names';
 
 /**
- * Whether `rest`, a file's path in a workflow's folder after the folder's name, is one the layout gives it: the workflow's document and a
- * step's note directly in it, and any file that is no `.md` or `.yaml`, at any depth.
+ * Whether `rest`, a file's path in a workflow's folder after the folder's name, is one the layout gives it: a `.md` directly in it (the
+ * page and each step's file), and any file that is no `.md` or `.yaml`, at any depth.
  */
 const inWorkflow = (rest: string) => {
   const direct = !rest.includes('/');
-  return (direct && (rest === 'workflow.yaml' || rest.endsWith('.md'))) || !(rest.endsWith('.md') || rest.endsWith('.yaml'));
+  return (direct && rest.endsWith('.md')) || !(rest.endsWith('.md') || rest.endsWith('.yaml'));
 };
 
 /**
@@ -180,7 +178,7 @@ export const inLayout: InLayout = (file, named) => {
 
 /** The file each folder of a kind must hold, and what the folder is. */
 const HOLDS = {
-  workflows: ['workflow.yaml', 'a workflow'],
+  workflows: ['WORKFLOW.md', 'a workflow'],
   agents: ['agent.yaml', 'an agent'],
   skills: ['SKILL.md', 'a skill'],
   programs: ['program.yaml', 'a program'],
@@ -213,6 +211,12 @@ function folderRefusals(files: readonly string[]) {
   });
 }
 
+/** Why `file` is outside the layout, and the fix: for a `workflow.yaml` of the former layout, where each of its keys goes. */
+const outsideWords = (file: string) =>
+  /^workflows\/[^/]+\/workflow\.yaml$/.test(file)
+    ? `${file} is the former layout of a workflow, which a template no longer reads. Move each step of it into its own file, workflows/<workflow>/<step>.md, its keys in the frontmatter as they are written there (an \`overrides:\` block's keys flat: \`skills:\`, \`mcp:\`, \`harness:\`, \`model:\`, and its fence under \`<harness>: { fence: … }\`) and its instruction as the body; move its description and its needs into the frontmatter of WORKFLOW.md; then delete it.`
+    : `${file} is outside the template's layout. ${LAYOUT}. Move it there, or remove it.`;
+
 /**
  * What the layout refuses of `folder`'s files: one outside it, a folder of workflows/, agents/ or skills/ without its file or not a name,
  * and a template with no nemia.yaml. `named` are the files a `{ path }` names, each in the layout.
@@ -220,9 +224,7 @@ function folderRefusals(files: readonly string[]) {
  * @param named The files a `{ path }` of a document names.
  */
 export function layoutRefusals(folder: Pick<ReadFolder, 'files'>, named: ReadonlySet<string>) {
-  const outside = folder.files
-    .filter((file) => !inLayout(file, named))
-    .map((file) => ({ file, at: [], message: `${file} is outside the template's layout. ${LAYOUT}. Move it there, or remove it.` }));
+  const outside = folder.files.filter((file) => !inLayout(file, named)).map((file) => ({ file, at: [], message: outsideWords(file) }));
   const manifest = folder.files.includes('nemia.yaml')
     ? []
     : [{ file: 'nemia.yaml', at: [], message: 'the template has no nemia.yaml, its manifest: write one, of kind FactoryTemplate.' }];
@@ -233,22 +235,7 @@ export function layoutRefusals(folder: Pick<ReadFolder, 'files'>, named: Readonl
  * A value's leaf kinds: what it must be, a `{ param }` allowed for `words` and `count`, a string for a `flag` (a boolean a parameter
  * writes), and `not-yet` for a git or url source.
  */
-type Leaf =
-  | 'string'
-  | 'number'
-  | 'boolean'
-  | 'flag'
-  | 'strings'
-  | 'lines'
-  | 'text'
-  | 'words'
-  | 'count'
-  | 'option'
-  | 'revisions'
-  | 'route'
-  | 'policy'
-  | 'any'
-  | 'not-yet';
+type Leaf = 'string' | 'number' | 'boolean' | 'flag' | 'strings' | 'lines' | 'text' | 'words' | 'option' | 'revisions' | 'any' | 'not-yet';
 
 /** A document's shape: a leaf, a list of one shape, or named fields, some required, and the shape of any other key (`rest`). */
 type Shape =
@@ -288,78 +275,48 @@ const METADATA: Shape = {
   required: ['name'],
 };
 
-const OVERRIDES: Shape = { fields: { harness: 'string', skills: 'strings', mcp: 'strings', ...BLOCKS } };
-
-const STEP: Shape = {
-  fields: {
-    name: 'string',
-    instruction: 'text',
-    after: 'strings',
-    input: 'strings',
-    place: 'string',
-    gate: 'boolean',
-    budget: 'count',
-    check: 'words',
-    checks: {
-      list: {
-        fields: { name: 'string', run: 'words', condition: 'string', after: 'strings', enabled: 'flag' },
-        required: ['name'],
-      },
-    },
-    run: 'words',
-    checkMemory: 'string',
-    memoryRequest: 'string',
-    loop: 'string',
-    rounds: 'number',
-    routes: 'strings',
-    route: 'route',
-    ends: 'strings',
-    when: 'strings',
-    workflow: 'string',
-    brief: 'string',
-    forEach: 'string',
-    card: 'string',
-    relabel: 'strings',
-    waitsFor: 'strings',
-    retries: 'number',
-    checkFailurePolicy: 'policy',
-    deadlineSeconds: 'number',
-    memory: 'string',
-    reads: 'strings',
-    output: { fields: { path: 'string' }, required: ['path'] },
-    tally: 'strings',
-    overrides: OVERRIDES,
-  },
-  required: ['name'],
-};
-
 /**
- * A machine need a workflow declares (`spec.needs`): its name, what it is, the shell command whose exit 0 says it is in place, the fixes
- * that put it there, each with the answers it asks, the pattern of a code its output shows and its kind (objects' `FIX_KINDS`), the
- * place need it `fills`, and where it is checked (`scope`, objects' `NEED_SCOPES`): the words of both are refused where the need is read.
+ * The keys a template's step file holds, in the frontmatter of its `<step>.md`, as a factory's step file writes them: its wiring, its
+ * place in the store, its checks, its routes, its own closeout schema (`output:`), the harness it runs on and its block's keys. Not
+ * `agent` (a hire fills a step, in `nemia.yaml`), nor `resume`, `writable`, `slot`, `denials` and `remote`, which a template has no
+ * place for.
  */
-const NEED: Shape = {
-  fields: {
-    name: 'string',
-    message: 'string',
-    check: 'string',
-    fixes: {
-      list: {
-        fields: {
-          command: 'string',
-          message: 'string',
-          asks: { list: { fields: { name: 'string', message: 'string' }, required: ['name', 'message'] } },
-          code: 'string',
-          kind: 'string',
-        },
-        required: ['command', 'message'],
-      },
-    },
-    fills: 'string',
-    scope: 'string',
-  },
-  required: ['name', 'message', 'check'],
-};
+export const TEMPLATE_STEP_KEYS: readonly string[] = [
+  'after',
+  'input',
+  'place',
+  'gate',
+  'budget',
+  'check',
+  'checks',
+  'run',
+  'checkMemory',
+  'memoryRequest',
+  'loop',
+  'rounds',
+  'routes',
+  'route',
+  'ends',
+  'when',
+  'workflow',
+  'brief',
+  'forEach',
+  'card',
+  'relabel',
+  'waitsFor',
+  'retries',
+  'checkFailurePolicy',
+  'deadlineSeconds',
+  'memory',
+  'reads',
+  'output',
+  'tally',
+  'harness',
+  'skills',
+  'mcp',
+  ...PROFILE_KEYS.filter((key) => key !== 'fence' && key !== 'options' && key !== 'env'),
+  ...HARNESS_FENCE_KEYS,
+];
 
 /** Each kind's spec. */
 const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
@@ -392,7 +349,6 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
     },
     required: ['version', 'hires'],
   },
-  Workflow: { fields: { steps: { list: STEP }, needs: { list: NEED } }, required: ['steps'] },
   Agent: {
     fields: {
       role: 'string',
@@ -502,31 +458,6 @@ export const isPathItem = (value: unknown): value is { path: string } =>
 /** Whether `value` is a harness's tool list: lines, each a string or a `{ path }` naming a file of the template that holds more. */
 const isLines = (value: unknown) => Array.isArray(value) && value.every((item) => typeof item === 'string' || isPathItem(item));
 
-/** Whether `value` is a `route:`. */
-const isRoute = (value: unknown) => {
-  if (value === 'judge') return true;
-  if (!isMap(value)) return false;
-  const keys = Object.keys(value).sort().join(',');
-  if (keys === 'script') return typeof value.script === 'string';
-  return (
-    keys === 'from,table' &&
-    typeof value.from === 'string' &&
-    isMap(value.table) &&
-    Object.values(value.table).every((route) => typeof route === 'string')
-  );
-};
-
-/** Whether `value` is a `checkFailurePolicy:` the step's parser reads (`checkFailurePolicyOf`). */
-const isPolicy = (value: unknown) => {
-  if (!isMap(value)) return false;
-  try {
-    checkFailurePolicyOf('checkFailurePolicy', JSON.stringify(value));
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 /** What each plain leaf must be, and how it is said. */
 const LEAVES: Readonly<Record<Exclude<Leaf, 'text' | 'not-yet'>, [(value: unknown) => boolean, string]>> = {
   string: [(v) => typeof v === 'string', 'a string'],
@@ -536,11 +467,8 @@ const LEAVES: Readonly<Record<Exclude<Leaf, 'text' | 'not-yet'>, [(value: unknow
   strings: [isStrings, 'a list of strings'],
   lines: [isLines, 'a list of strings and {path: <file>} items, each file a YAML list of strings'],
   words: [(v) => typeof v === 'string' || isParam(v), 'a string or {param: <name>}'],
-  count: [(v) => typeof v === 'number' || isParam(v), 'a number or {param: <name>}'],
   option: [(v) => ['string', 'number'].includes(typeof v) || v === true || isStrings(v), 'a string, a number, true or a list of strings'],
   revisions: [(v) => REVISIONS_POLICIES.some((p) => p === v), REVISIONS_POLICIES.join(' or ')],
-  route: [isRoute, '`judge`, {script: <file>} or {from: <step>.<field>, table: {<value>: <route>}}'],
-  policy: [isPolicy, '{rules: [{action: FailStep|Count, onExitCodes: {operator: In|NotIn, values: [<exit code 1-255>, …]}}, …]}'],
   any: [() => true, 'anything'],
 };
 

@@ -1,3 +1,10 @@
+---
+place: git
+reads: costs
+budget: 12
+gate: true
+tally: workedOut.topic=*
+---
 Your brief says what recent runs of this workflow cost, per step and whole (*What runs of this workflow cost*): propose each later
 step's budget from those figures, not from a guess: put it in your closeout's `budgets`, one item a step, with the dollars in `usd` and
 in `why` the figures you went by, never only in the spec's prose. The approval of your gate makes them those steps' caps, with any

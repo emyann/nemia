@@ -33,11 +33,8 @@ write(
   path.join(builtins, 'mill', 'nemia.yaml'),
   'apiVersion: nemia.dev/v1alpha1\nkind: FactoryTemplate\nmetadata:\n  name: mill\n  description: A mill.\nspec:\n  version: 0.1.0\n  hires: {}\n',
 );
-write(
-  path.join(builtins, 'mill', 'workflows', 'press', 'workflow.yaml'),
-  'apiVersion: nemia.dev/v1alpha1\nkind: Workflow\nmetadata:\n  name: press\n  description: Press a page.\nspec:\n  steps:\n    - name: draft\n      place: folder\n',
-);
-write(path.join(builtins, 'mill', 'workflows', 'press', 'draft.md'), 'Draft the page.\n');
+write(path.join(builtins, 'mill', 'workflows', 'press', 'WORKFLOW.md'), '---\ndescription: Press a page.\n---\nPress a page.\n');
+write(path.join(builtins, 'mill', 'workflows', 'press', 'draft.md'), '---\nplace: folder\n---\nDraft the page.\n');
 
 /**
  * The factory `pmill` filed by hand in the store `home`, as `nemia factory add --template` files one: on a folder of its own, its tree

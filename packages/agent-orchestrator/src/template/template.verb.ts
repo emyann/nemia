@@ -41,7 +41,7 @@ nemia template pack <folder> [--out <file>]
 nemia template unpack <archive> <dir>
 
 A factory template is a folder: nemia.yaml, its manifest, with the factory's hires; NEMIA.md, its instruction;
-RULES.md, the rules its agents are told; workflows/<workflow>/workflow.yaml and each step's <step>.md;
+RULES.md, the rules its agents are told; workflows/<workflow>/WORKFLOW.md and each step's <step>.md, its keys in the frontmatter;
 agents/<agent>/agent.yaml, instructions.md and output.schema.json; skills/<skill>/SKILL.md and what is beside
 it. Each .yaml holds one document, of apiVersion nemia.dev/v1alpha1.
 

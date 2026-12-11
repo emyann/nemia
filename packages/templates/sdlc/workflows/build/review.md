@@ -1,3 +1,13 @@
+---
+after: implement
+input: design
+place: git
+mcp: "${{ case(parameters.github, 'github', '') }}"
+budget: 24
+tally: findings, findings.kind=placement, findings.missed, findings.rule=*, workedOut.topic=*
+loop: implement
+rounds: 5
+---
 Judge what was asked and what the diff does. The steps before you each left their whole closeout in their folder's `closeout.json`:
 its summary and body are that step's own account, to check against the change, never taken as the answer to a finding.
 

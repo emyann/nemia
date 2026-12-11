@@ -1,26 +1,34 @@
 /**
- * A checked template rendered into a factory's own folder, in today's format (`renderFactory`): the inverse of `nemia template export`'s
- * `draftOf`. Each workflow's steps become step files (`renderStep`), a step's own closeout schema named beside it, each agent an agent
- * file (`renderAgent`) with its output schema beside it, its fence lists written whole with the lines their `{ path }` items name
- * (`withSharedLines`), each skill's folder and the template's `carried/` are carried as they are, and the manifest's hires, its revisions
- * policy and the workflows become the factory's wiring (`factory.json`), its instruction `NEMIA.md`, its rules `RULES.md`. The tree is
- * laid out as yours is: `workflows/<workflow>/`, `workflows/agents/` and `workflows/skills/`, so today's readers load it unchanged. Pure:
- * the store reads the folder and the files a document names, and writes what comes back. A key today's format has no place for is refused
- * by name, never dropped. A parameter's value reaches inside text: each `${{ parameters.<name> }}` is written with it in every string of a
- * document (`substitute`) and in every text the render writes — a step's and an agent's instructions, `NEMIA.md`, `RULES.md`
- * (`interpolated`) — while a carried file (a script, a skill's files, a schema) is copied byte for byte.
+ * A checked template rendered into a factory's own folder (`renderFactory`): the inverse of `nemia template export`'s `draftOf`. A
+ * workflow of the template is already a factory's folder, its page and one file for each step, and is copied as it is, its parameters
+ * filled in its page and step files; each agent becomes an agent file (`renderAgent`) with its output schema beside it, its fence lists
+ * written whole with the lines their `{ path }` items name (`withSharedLines`), each skill's folder and the template's `carried/` are
+ * carried as they are, and the manifest's hires, its revisions policy and the workflows become the factory's wiring (`factory.json`), its
+ * instruction `NEMIA.md`, its rules `RULES.md`. The tree is laid out as yours is: `workflows/<workflow>/`, `workflows/agents/` and
+ * `workflows/skills/`. Pure: the store reads the folder and the files a document names, and writes what comes back. A parameter's value
+ * reaches inside text: each `${{ parameters.<name> }}` is written with it in every string of a document (`substitute`), in the frontmatter
+ * values and the body of a workflow's page and step files, and in an agent's instructions, `NEMIA.md` and `RULES.md`
+ * (`interpolated`) — while every other file (a script, a skill's files, a schema, a README) is copied byte for byte.
  */
+import path from 'node:path';
 import { renderAgent, type AgentDraft } from '../../agents/agents.ts';
+import { checksOf, checksWritten } from '../../check/index.ts';
 import type { HarnessPassed, PassedOption } from '../../step/step.ts';
 import { DEFAULT_HARNESS } from '../../harness/harness.ts';
 import { REVISIONS_POLICIES, type RevisionsPolicy } from '../factory.ts';
 import { FACTORY_RULES_FILE, factoryRulesRefusal } from '../rules/rules.ts';
-import { frontmatterOfValues } from '../../frontmatter/frontmatter.ts';
-import { AGENTS_FOLDER, CARRIED_FOLDER, HOME_FOLDER, SKILLS_FOLDER, type RouteEval } from '../../step/step.ts';
+import {
+  FRONTMATTER_AT,
+  frontmatterOfValues,
+  frontmatterValues,
+  readFrontmatter,
+  renderFrontmatter,
+  type FrontmatterPair,
+  type FrontmatterValue,
+} from '../../frontmatter/frontmatter.ts';
+import { AGENTS_FOLDER, CARRIED_FOLDER, HOME_FOLDER, isReadme, isWorkflowPage, SKILLS_FOLDER } from '../../step/step.ts';
 import { isMap, listItemsOf, withSharedLines, type ReadFolder } from '../../template/index.ts';
-import { renderStep } from '../../workflow/index.ts';
 import { interpolated, substitute, type Params } from './params.ts';
-import { checkFailurePolicyOf, checksOf } from '../../check/index.ts';
 import { selectorsRefusal } from '../../watch/selector.ts';
 import { labelValuesOf, requiredLabelsOf } from '../../label-spelling/label-spelling.ts';
 
@@ -301,48 +309,6 @@ function blockKeys(where: string, blocks: Spec, harness: string, read: TemplateR
 /** The blocks of a spec: every key but `known`, each a harness's. */
 const blocksOf = (spec: Spec, known: readonly string[]) => Object.fromEntries(Object.entries(spec).filter(([key]) => !known.includes(key)));
 
-/** The step keys copied from the template as a line writes them. */
-const STEP_WORDS = [
-  'after',
-  'input',
-  'place',
-  'budget',
-  'check',
-  'run',
-  'checkMemory',
-  'loop',
-  'rounds',
-  'routes',
-  'ends',
-  'when',
-  'workflow',
-  'brief',
-  'forEach',
-  'card',
-  'relabel',
-  'waitsFor',
-  'retries',
-  'deadlineSeconds',
-  'memory',
-  'memoryRequest',
-  'reads',
-  'tally',
-];
-
-/** A template's `route:` as the parser's `RouteEval`, which the step's file writes as YAML flow; undefined for none. */
-function routeEvalOf(route: unknown) {
-  if (route === 'judge') return { kind: 'judge' } satisfies RouteEval | undefined;
-  if (!isMap(route)) return undefined;
-  if (typeof route.script === 'string') return { kind: 'script', script: route.script } satisfies RouteEval | undefined;
-  if (typeof route.from === 'string' && isMap(route.table))
-    return {
-      kind: 'table',
-      from: route.from,
-      table: Object.fromEntries(Object.entries(route.table).map(([k, v]) => [k, String(v)])),
-    } satisfies RouteEval | undefined;
-  return undefined;
-}
-
 /**
  * Whether `key` is a step's `checkMemory:`, `memoryRequest:`, `relabel:` or `mcp:` that renders blank, as an empty parameter writes it:
  * no line, so the check or the sessions ask the daemon's default request, the node edits no label and the step adds no server to its
@@ -352,124 +318,69 @@ const blankAsked = (key: string, value: unknown) =>
   (key === 'checkMemory' || key === 'memoryRequest' || key === 'relabel' || key === 'mcp') &&
   lineOf(value).replaceAll(',', '').trim() === '';
 
-/** A step's `mcp:` override as its line, none where it says none or renders blank (`blankAsked`). */
-const mcpLineOf = (mcp: unknown) => (mcp === undefined || blankAsked('mcp', mcp) ? {} : { mcp: lineOf(mcp) });
-
-/** A template's `checkFailurePolicy:` as the parser reads it, refused as a step's line would be; nothing for none. */
-const policyOf = (step: string, policy: unknown) =>
-  policy === undefined ? {} : { checkFailurePolicy: checkFailurePolicyOf(step, JSON.stringify(policy)) };
-
-/** A template's `checks:` as the parser reads them, refused as a step's lines would be (`checksOf`); nothing for none. */
-const checksOfTemplate = (step: string, checks: unknown) =>
-  checks === undefined ? {} : { checks: checksOf(step, undefined, JSON.stringify(checks)) };
-
-/**
- * The step `step` of `workflow` as its file: its wiring, its overrides on
- * the harness it runs on (`harness`), and its instruction.
- */
-function stepFile(workflow: string, step: Spec, harness: string, read: TemplateRead, params: Params, refusals: string[]) {
-  const name = String(step.name);
-  const where = `${WORKFLOWS}/${workflow}/workflow.yaml, step ${name}`;
-  const keys: Record<string, string> = {};
-  for (const key of STEP_WORDS) if (step[key] !== undefined && !blankAsked(key, step[key])) keys[key] = lineOf(step[key]);
-  if (step.gate === true) keys.gate = 'true';
-  const output = isMap(step.output) ? step.output.path : undefined;
-  const folder = `${WORKFLOWS}/${workflow}/`;
-  if (typeof output === 'string' && output.startsWith(folder)) keys.output = output.slice(folder.length);
-  else if (output !== undefined)
-    refusals.push(
-      `${where}: \`output.path\` is ${JSON.stringify(output)}, no file of ${folder}: carry the schema there, name it from the template's root, and apply again.`,
-    );
-  const overrides = isMap(step.overrides) ? step.overrides : {};
-  if (typeof overrides.harness === 'string') keys.harness = overrides.harness;
-  if (overrides.skills !== undefined) keys.skills = lineOf(overrides.skills);
-  Object.assign(keys, mcpLineOf(overrides.mcp));
-  const block = blockKeys(where, blocksOf(overrides, ['harness', 'skills', 'mcp']), harness, read, refusals);
-  Object.assign(keys, block.keys);
-  const body = textOr(step.instruction, `${WORKFLOWS}/${workflow}/${name}.md`, read, params) ?? '';
-  const route = routeEvalOf(step.route);
-  try {
-    return renderStep({
-      name,
-      body,
-      ...keys,
-      ...(Object.keys(block.passed).length > 0 && { passed: block.passed }),
-      ...(route ? { route } : {}),
-      ...policyOf(name, step.checkFailurePolicy),
-      ...checksOfTemplate(name, step.checks),
-    } as never);
-  } catch (err) {
-    refusals.push(`${where}: ${(err as Error).message}`);
-    return undefined;
-  }
-}
-
-/** The harness the agent `name` runs on, as its document says, or the default. */
-function agentHarness(specs: ReadonlyMap<string, Spec>, name: string | undefined) {
-  const harness = name === undefined ? undefined : specs.get(name)?.harness;
-  return typeof harness === 'string' ? harness : DEFAULT_HARNESS;
+/** `value`, a frontmatter value, with each expression in each of its strings written with its value (`interpolated`). */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
+function filledValue(value: FrontmatterValue, params: Params): FrontmatterValue {
+  if (typeof value === 'string') return interpolated(value, params);
+  if (Array.isArray(value)) return value.map((item) => filledValue(item as FrontmatterValue, params));
+  return Object.fromEntries(Object.entries(value).map(([key, held]) => [key, filledValue(held as FrontmatterValue, params)]));
 }
 
 /**
- * The workflow `name`'s step files and carried files, into `out`, and its page, `WORKFLOW.md` (`pageOf`), since `workflow.yaml` is
- * not carried into a factory: its one-line description and machine needs as the frontmatter, the template's own body below.
+ * The frontmatter `block` of the step file `file`, its values filled in and written again as a factory's writer writes a step's block
+ * (`renderFrontmatter`): each key in the order it stands, a key of `blankAsked` that comes out blank left out, and the `checks:` as the
+ * loader resolves them (`checksOf`): one an expression turned off (`enabled: false`) is taken out, with the waits handed on.
  */
-function renderWorkflow(
-  name: string,
-  read: TemplateRead,
-  params: Params,
-  specs: ReadonlyMap<string, Spec>,
-  hires: Wiring['hires'],
-  out: Rendered,
-) {
-  const folder = `${WORKFLOWS}/${name}`;
-  const document = read.folder.documents.get(`${folder}/workflow.yaml`) as {
-    metadata?: { description?: unknown };
-    spec?: { steps?: Spec[] };
-  } | null;
-  const spec = document?.spec;
-  for (const step of spec?.steps ?? []) {
-    const overrides = isMap(step.overrides) ? step.overrides : {};
-    const harness = typeof overrides.harness === 'string' ? overrides.harness : agentHarness(specs, hires[`${name}/${String(step.name)}`]);
-    const text = stepFile(name, step, harness, read, params, out.refusals);
-    if (text !== undefined) out.files.push({ path: `${folder}/${String(step.name)}.md`, text });
-  }
-  carryWorkflowFiles(folder, read, out);
-  const needs = (spec as { needs?: unknown } | undefined)?.needs;
-  const description = document?.metadata?.description;
-  out.files.push({
-    path: `${folder}/WORKFLOW.md`,
-    text: pageOf(folder, typeof description === 'string' ? description : undefined, needs, read),
+function filledStepBlock(file: string, block: string, params: Params) {
+  const step = path.posix.basename(file, '.md');
+  const pairs = readFrontmatter(file, block).entries.flatMap(({ key, value }) => {
+    const filled = filledValue(value, params);
+    if (blankAsked(key, filled)) return [];
+    const kept = key === 'checks' ? checksWritten(checksOf(step, undefined, JSON.stringify(filled)) ?? []) : filled;
+    return [[key, kept] satisfies FrontmatterPair];
   });
+  return renderFrontmatter(pairs);
 }
 
-/** The files of the workflow at `folder` a render carries as they are, into `out`: every file that is no .md or .yaml. */
-function carryWorkflowFiles(folder: string, read: TemplateRead, out: Rendered) {
-  for (const file of read.folder.files) {
-    const rest = file.slice(folder.length + 1);
-    if (!file.startsWith(`${folder}/`) || rest === 'workflow.yaml') continue;
-    if (!/\.(md|yaml)$/.test(rest)) out.copies.push({ path: file, from: file });
+/** The frontmatter `block` of a workflow's page, its values filled in and written again as YAML writes them (`frontmatterOfValues`). */
+function filledPageBlock(block: string, params: Params) {
+  const values = frontmatterValues(block) as Record<string, unknown>;
+  return frontmatterOfValues(substitute(values, params) as Record<string, unknown>);
+}
+
+/**
+ * The page or step file `file` of a workflow, `text` with its parameters filled in: a frontmatter holding an expression read, filled in
+ * value by value and written again, one holding none kept as it was written, and the body below it filled in as text. The reason, where
+ * an expression names a parameter the template does not declare, is added to `refusals`, and the file is left as it was.
+ */
+function filledFile(file: string, text: string, page: boolean, params: Params, refusals: string[]) {
+  try {
+    const found = FRONTMATTER_AT.exec(text);
+    const head = found?.[0] ?? '';
+    const body = interpolated(text.slice(head.length), params);
+    const block = (found?.[3] ?? '').replace(/\r\n/g, '\n');
+    if (!found || !block.includes('${{')) return `${head}${body}`;
+    const written = page ? filledPageBlock(block, params) : filledStepBlock(file, block, params);
+    return `---\n${written}---\n${body}`;
+  } catch (err) {
+    refusals.push(`${file}: ${(err as Error).message}`);
+    return text;
   }
 }
 
 /**
- * The page of the workflow at `folder`: its `description` (the document's `metadata.description`) and `needs` (its `spec.needs`, each
- * `${{ parameters.<name> }}` already written with its value) as the frontmatter, which `workflowDescription` and `workflowNeeds` read back,
- * and the template's own `WORKFLOW.md` below it, its body.
+ * The workflow `name`'s folder, into `out`: its page and step files with their parameters filled in (`filledFile`), every other file
+ * (a README, a schema, a script) carried as it is.
  */
-function pageOf(folder: string, description: string | undefined, needs: unknown, read: TemplateRead) {
-  const own = read.folder.files.find((file) => file.startsWith(`${folder}/`) && /^workflow\.md$/i.test(file.slice(folder.length + 1)));
-  const body =
-    own === undefined
-      ? ''
-      : read
-          .text(own)
-          .replace(/^\u{FEFF}/u, '')
-          .replace(/\r\n/g, '\n');
-  const keys: Record<string, unknown> = {};
-  if (description !== undefined) keys.description = description;
-  if (Array.isArray(needs) && needs.length > 0) keys.needs = needs;
-  return Object.keys(keys).length > 0 ? `---\n${frontmatterOfValues(keys)}---\n${body}` : body;
+function renderWorkflow(name: string, read: TemplateRead, params: Params, out: Rendered) {
+  const folder = `${WORKFLOWS}/${name}/`;
+  for (const file of read.folder.files) {
+    if (!file.startsWith(folder)) continue;
+    const rest = file.slice(folder.length);
+    const filled = !rest.includes('/') && rest.endsWith('.md') && !isReadme(rest);
+    if (filled) out.files.push({ path: file, text: filledFile(file, read.text(file), isWorkflowPage(rest), params, out.refusals) });
+    else out.copies.push({ path: file, from: file });
+  }
 }
 
 /** The agent `name` as its file, and its output schema beside it, into `out`. */
@@ -540,14 +451,15 @@ function renderRules(rules: string | undefined, out: Rendered) {
  * programs, the template's access (`roles/`, `rolebindings/`, `clusterrolebindings/`) copied as it is to the same paths at the tree's
  * root, the template's `home/` carried whole into the tree's `home/` (`HOME_FOLDER`), `NEMIA.md` from the manifest's instruction or
  * the template's own, and `RULES.md` from its rules, as `renderRules` writes them. Refused, each by name, nothing to write: what
- * `renderStep`, `renderAgent` or `renderRules` refuses, and a block of a harness the step or agent does not run on.
+ * `renderAgent` or `renderRules` refuses, an expression a page or step file holds that names no declared parameter, and a block of a
+ * harness the agent does not run on.
  * @param read The template as read, which passes its check.
  * @param params The parameters' values to render with, by name.
  */
 export function renderFactory(read: TemplateRead, params: Params) {
   const manifest = specAt(read, 'nemia.yaml', params);
   const hires = Object.fromEntries(Object.entries(isMap(manifest.hires) ? manifest.hires : {}).map(([k, v]) => [k, String(v)]));
-  const workflows = namesOf(read, WORKFLOWS, 'workflow.yaml');
+  const workflows = namesOf(read, WORKFLOWS, 'WORKFLOW.md');
   const revisions = REVISIONS_POLICIES.find((p) => p === manifest.revisions);
   const writtenSpec = (read.folder.documents.get('nemia.yaml') as { spec?: Spec } | null)?.spec;
   const triggers = renderedTriggers(manifest.triggers, writtenSpec?.triggers);
@@ -582,9 +494,9 @@ export function renderFactory(read: TemplateRead, params: Params) {
   out.refusals.push(...programs.refused);
   if (workflows.includes(CARRIED_FOLDER))
     out.refusals.push(
-      `${WORKFLOWS}/${CARRIED_FOLDER}/workflow.yaml: ${CARRIED_FOLDER}/ beside the workflows is the folder of carried files, the template's own ${CARRIED_FOLDER}/ rendered, and no workflow has its name. Rename the workflow's folder, and apply again.`,
+      `${WORKFLOWS}/${CARRIED_FOLDER}/WORKFLOW.md: ${CARRIED_FOLDER}/ beside the workflows is the folder of carried files, the template's own ${CARRIED_FOLDER}/ rendered, and no workflow has its name. Rename the workflow's folder, and apply again.`,
     );
-  for (const workflow of workflows) renderWorkflow(workflow, substituted, params, agents, hires, out);
+  for (const workflow of workflows) renderWorkflow(workflow, read, params, out);
   for (const [name, spec] of agents) renderAgentOf(name, spec, read, params, out);
   for (const file of read.folder.files) out.copies.push(...copiesOf(file));
   const instruction = textOr(manifest.instruction, 'NEMIA.md', read, params);

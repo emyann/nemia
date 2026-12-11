@@ -1,4 +1,4 @@
-import { useDeferredValue, useState } from 'react';
+import { useDeferredValue, useState, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { CutSearch, type CutSearchItem, type CutSearchSection } from '@/components/look';
@@ -17,6 +17,7 @@ import {
   suggestedAsk,
   viewOfRecent,
   withoutFactory,
+  withLabel,
   type Offer,
 } from '@/lib/searchBar';
 import { cn } from '@/lib/utils';
@@ -24,8 +25,46 @@ import { cn } from '@/lib/utils';
 /** The key the browser keeps Recent under: the last filter sets used, newest first. */
 const RECENT_KEY = 'nemia.inbox.recent';
 
-/** The sets Recent held in this browser, one a line: none where nothing is kept, none empty and none twice. */
-const keptSets = () => readStored<string[]>(RECENT_KEY, (raw) => [...new Set(raw.split('\n').filter((one) => one !== ''))], []);
+/** The text Recent was last read from, and its sets: one a line, none empty and none twice. */
+let kept: { raw: string; sets: readonly string[] } = { raw: '', sets: [] };
+
+/** Whoever draws Recent, told when a filter set is kept. */
+const told = new Set<() => void>();
+
+/** The sets Recent holds in this browser, newest first: the same list while what is kept is the same text. */
+function keptSets() {
+  const raw = readStored(RECENT_KEY, (text) => text, '');
+  if (raw !== kept.raw) kept = { raw, sets: [...new Set(raw.split('\n').filter((one) => one !== ''))] };
+  return kept.sets;
+}
+
+/** Tells `redraw` each time a filter set is kept, until the function it gives back is called. */
+const hearRecent = (redraw: () => void) => {
+  told.add(redraw);
+  return () => void told.delete(redraw);
+};
+
+/** Keeps the filters of `view` first in Recent, and tells whoever draws it; a view with no filter is not kept. */
+function keepRecent(view: InboxView) {
+  const used = recentOf(view);
+  if (used === '') return;
+  store(RECENT_KEY, keptRecent(keptSets(), used).join('\n'));
+  for (const redraw of told) redraw();
+}
+
+/**
+ * What picking a label in the search's "Filter by" does, for a part outside the search: the label joins the address's labels, once, the
+ * page leaves the pages before it, and Recent keeps the filters.
+ * @param view What the page reads of its address.
+ * @param onSearch Writes the address's filters.
+ */
+export function useFilterBy(view: InboxView, onSearch: (patch: Partial<InboxView>) => void) {
+  return (key: string, value: string) => {
+    const l = withLabel(view.l, `${key}=${value}`);
+    onSearch({ l, older: undefined });
+    keepRecent({ ...view, l });
+  };
+}
 
 /** How a filter is said in the panel: the key and its value, a state by its word. */
 const wordOf = (key: string, value: string) =>
@@ -185,7 +224,7 @@ export function InboxSearch({
 }) {
   const navigate = useNavigate();
   const [text, setText] = useState('');
-  const [recent, setRecent] = useState<readonly string[]>(keptSets);
+  const recent = useSyncExternalStore(hearRecent, keptSets);
   const typed = useDeferredValue(text.trim());
   const keys = searchKeys(labels, counts);
   const chips = barChips(view);
@@ -193,14 +232,9 @@ export function InboxSearch({
   const asking = typed !== '' && !keyed(typed, keys);
   const found = useQuery({ ...searchQuery(suggestedAsk(view, typed), view.factory), enabled: asking }).data;
   const filters = (patch: Partial<InboxView>) => {
-    const next = { ...view, ...patch };
-    const used = recentOf(next);
     setText('');
     onSearch({ ...patch, older: undefined });
-    if (used === '') return;
-    const kept = keptRecent(recent, used);
-    setRecent(kept);
-    store(RECENT_KEY, kept.join('\n'));
+    keepRecent({ ...view, ...patch });
   };
   const wordsWith = (words: string) => [view.search, words].filter(Boolean).join(' ');
   const submit = (words: string) => filters({ search: wordsWith(words) });
@@ -223,7 +257,7 @@ export function InboxSearch({
       return filters({ search: set.search, l: set.l, cards: set.cards, phase: set.phase });
     }
     if (id.startsWith('state=')) return filters(pickedPhase(id.slice('state='.length) as NonNullable<InboxView['phase']>));
-    return filters({ l: [...(view.l?.split(',') ?? []), id].filter(Boolean).join(',') });
+    return filters({ l: withLabel(view.l, id) });
   };
   const remove = (id: string) => {
     if (id === 'q') return onSearch({ search: undefined, older: undefined });

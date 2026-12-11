@@ -5,7 +5,17 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { barChips, barOffers, elsewhereLine, keptRecent, pickedPhase, recentOf, searchKeys, viewOfRecent } from '../src/lib/searchBar.ts';
+import {
+  barChips,
+  barOffers,
+  elsewhereLine,
+  keptRecent,
+  pickedPhase,
+  recentOf,
+  searchKeys,
+  viewOfRecent,
+  withLabel,
+} from '../src/lib/searchBar.ts';
 
 const counts = { notStarted: 1, blocked: 0, waiting: 2, working: 3, done: 4, failed: 0, cancelled: 0 };
 const labels = [
@@ -101,6 +111,16 @@ describe('keptRecent', () => {
   });
   test('five are kept, the oldest let go', () => {
     assert.deepEqual(keptRecent(['b', 'c', 'd', 'e', 'f'], 'a'), ['a', 'b', 'c', 'd', 'e']);
+  });
+});
+
+describe('withLabel', () => {
+  test('a label joins the selector last', () => {
+    assert.equal(withLabel(undefined, 'area=board'), 'area=board');
+    assert.equal(withLabel('work=fix', 'area=board'), 'work=fix,area=board');
+  });
+  test('a label the selector holds is not added twice', () => {
+    assert.equal(withLabel('area=board,work=fix', 'area=board'), 'area=board,work=fix');
   });
 });
 

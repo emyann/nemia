@@ -5,7 +5,7 @@ import { answered, cardsPath, photograph, snackbarSaying, themeOf } from '../boa
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { CARDS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredCard, OUT, storedCard, storedCardNames } from '../world.ts';
+import { dropStoredCard, OUT, storeCard, storedCard, storedCardNames } from '../world.ts';
 
 /** The idea this page files from the New card sheet and takes back with Remove. */
 const TITLE = 'Give the inbox a keyboard shortcut';
@@ -147,6 +147,56 @@ async function slash(page: Page) {
   await page.keyboard.press('Escape');
 }
 
+/** The cards this page plants to press a label on, each with the one label it carries. */
+const LABELLED = [
+  { name: 'press-a-label-e2e1', label: 'team=core' },
+  { name: 'press-a-label-e2e2', label: 'team=web' },
+] as const;
+
+/**
+ * Refuses unless the address filters by `team=core` alone, its chip is in the search once, the list keeps only its card, and no card
+ * opened.
+ */
+async function filteredByLabel(page: Page, how: string) {
+  await page.waitForURL((url) => url.searchParams.get('l') === 'team=core', { timeout: WAIT_MS });
+  await idle(page);
+  if (new URL(page.url()).pathname !== '/inbox') throw new Refused(`${how} does not open the card — the page went to ${page.url()}`);
+  await expectCount(page.getByRole('button', { name: 'Take off team: core' }), 1, `${how} puts the label's chip in the search, once`);
+  await expectCount(cardsOf(page), 1, 'and the list keeps only the card that carries it');
+  await expectVisible(cardIn(page, LABELLED[0].name), `${LABELLED[0].name}, the card that carries it`);
+}
+
+/**
+ * A card's label pressed in the grid fills the search with it and narrows the list, as "Filter by" does, without opening the card; pressed
+ * again, it is not added twice; and in the List layout Enter on it does the same. The cards planted are taken back, and the page is left
+ * in Grid with no filter.
+ */
+async function labelPressed(page: Page) {
+  try {
+    for (const { name, label } of LABELLED) {
+      const [key, value] = label.split('=');
+      storeCard(name, `---\nlabels:\n  ${key}: ${value}\n---\nPress a label ${value}\n\nA card whose label filters the inbox.\n`);
+    }
+    await open(page);
+    const label = () => cardIn(page, LABELLED[0].name).getByRole('link', { name: 'Filter by team: core' });
+    await label().click();
+    await filteredByLabel(page, 'a label pressed in the grid');
+    await label().click();
+    await filteredByLabel(page, 'the same label pressed again');
+    await open(page);
+    await page.getByRole('radio', { name: /^List/ }).click();
+    await expectVisible(page.locator(`tr[data-card="${LABELLED[0].name}"]`), 'List draws the planted card as a row');
+    await label().focus();
+    await page.keyboard.press('Enter');
+    await filteredByLabel(page, 'Enter on a label in the list');
+  } finally {
+    for (const { name } of LABELLED) dropStoredCard(name);
+  }
+  await open(page);
+  await page.getByRole('radio', { name: /^Grid/ }).click();
+  await expectVisible(page.locator('article[data-card]'), 'Grid draws the frames again');
+}
+
 /** A card filed from New card, listed at once, and taken off with Remove from its menu; the store is as it was after. */
 async function filedAndRemoved(page: Page, theme: string) {
   const before = storedCardNames();
@@ -187,8 +237,8 @@ async function filedAndRemoved(page: Page, theme: string) {
 export default {
   /**
    * The Inbox: its counts as the api counts them, its search, a state picked in the bar, its sort, its layout kept in the browser,
-   * Closed in the address, `/` into the search bar, and a card filed from New card and taken off with Remove. Every write is taken
-   * back, so every page after this one, in either theme, reads the store as seeded.
+   * Closed in the address, `/` into the search bar, a card's label pressed into the search, and a card filed from New card and taken off
+   * with Remove. Every write is taken back, so every page after this one, in either theme, reads the store as seeded.
    */
   name: 'inbox',
   route: '/inbox',
@@ -205,6 +255,7 @@ export default {
     await sorted(page);
     await laidOut(page);
     await slash(page);
+    await labelPressed(page);
     await filedAndRemoved(page, theme);
     await idle(page);
     const seen = problems();

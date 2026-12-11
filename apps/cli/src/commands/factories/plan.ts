@@ -49,7 +49,7 @@ function headLines({ name, from, to, switched }: FactoryUpgradePlan) {
 /**
  * What `nemia factory upgrade --dry-run` prints of a templated factory's upgrade: where it is a switch, both templates; what merges
  * cleanly, then
- * each conflict, its base side where it has one, the parameters the upgrade drops where any, the plan's digest, and the line that files
+ * each conflict, its base side where it has one, the settings the upgrade drops where any, the plan's digest, and the line that files
  * it; then, where there are conflicts, the line that resolves each, after the upgrade's, since a resolve is taken for a filed upgrade.
  * @param plan The upgrade's plan as the api answers it: the factory, the merge and what the upgrade files.
  */

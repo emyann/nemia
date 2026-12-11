@@ -37,13 +37,13 @@ const servedAs = (endpoints: string) =>
     why: `the api serves it as the Factory's ${endpoints} of \`objects\`' Api, calling this handler: a template travels there packed, or by a builtin template's name`,
   }) satisfies { readonly side: 'cli'; readonly why: string };
 
-/** `--set <key>=<value>`, once per parameter of the template. */
+/** `--set <key>=<value>`, once per setting of the template. */
 export const SET: Flag = {
   flag: '--set',
   kind: 'text',
   key: 'sets',
   many: true,
-  takes: '--set takes a parameter of the template and its value: --set <key>=<value>',
+  takes: '--set takes a setting of the template and its value: --set <key>=<value>',
 };
 
 /** `nemia factory adopt --help`: the takeover's manual. */
@@ -54,7 +54,7 @@ nemia factory adopt takes a factory you made by hand over by a template, in plac
 previews the takeover and writes nothing: it prints the plan and the digest --plan takes. Then
 nemia factory adopt <name> --template <name|folder|archive> [--set ...] --plan <digest> carries the
 digest the preview printed, and a plan that changed since — the factory's file, the template, its version,
-its parameters or its render — is refused. It writes the render into factories/<name>/applied/
+its settings or its render — is refused. It writes the render into factories/<name>/applied/
 and tree/, then names the template in the factory's file: the tree's workflows, hires and
 revisions policy are read from then on, the file's own left in it, unread. Its name,
 repositories, schedules, instruction, cards, runs and stats stay; a run in flight keeps the
@@ -64,7 +64,7 @@ already (upgrade it), a card filed and not started or a schedule naming a workfl
 template does not offer, and a base or tree already there that is not the render.
 `;
 
-/** `nemia factory adopt`'s spec: the factory, `--template`, a `--set` per parameter, `--plan` and `--dry-run`. */
+/** `nemia factory adopt`'s spec: the factory, `--template`, a `--set` per setting, `--plan` and `--dry-run`. */
 const ADOPT_SPEC: Spec = {
   positionals: [{ key: 'factory', takes: 'required', kind: 'name' }],
   flags: [
@@ -88,7 +88,7 @@ const ADOPT_SPEC: Spec = {
   ],
   unknown: (arg) =>
     arg.startsWith('-')
-      ? `nemia factory adopt does not take ${arg}. It takes the factory, --template <name|folder|archive>, --set <key>=<value> once per parameter, --plan <digest> and --dry-run.`
+      ? `nemia factory adopt does not take ${arg}. It takes the factory, --template <name|folder|archive>, --set <key>=<value> once per setting, --plan <digest> and --dry-run.`
       : `nemia factory adopt takes one factory over, and ${arg} is a second: nemia factory adopt <name> --template <name|folder|archive> --plan <digest>.`,
   missing:
     'nemia factory adopt takes the factory to take over: nemia factory adopt <name> --template <name|folder|archive> --dry-run previews it, then nemia factory adopt <name> --template <name|folder|archive> --plan <digest>.',
@@ -141,7 +141,7 @@ const FROM_TEMPLATE: Flag = {
   twice: 'take --template once: a factory is made from one template.',
 };
 
-/** `nemia factory upgrade`'s spec: the factory, `--to`, `--template`, a `--set` per parameter, `--plan`, `--downgrade` and `--dry-run`. */
+/** `nemia factory upgrade`'s spec: the factory, `--to`, `--template`, a `--set` per setting, `--plan`, `--downgrade` and `--dry-run`. */
 const UPGRADE_SPEC: Spec = {
   positionals: [{ key: 'factory', takes: 'required', kind: 'name' }],
   flags: [
@@ -160,7 +160,7 @@ const UPGRADE_SPEC: Spec = {
   ],
   unknown: (arg) =>
     arg.startsWith('-')
-      ? `nemia factory upgrade does not take ${arg}. It takes the factory, --to <x.y.z>, --template <name|folder|archive>, --set <key>=<value> once per parameter, --plan <digest>, --downgrade and --dry-run.`
+      ? `nemia factory upgrade does not take ${arg}. It takes the factory, --to <x.y.z>, --template <name|folder|archive>, --set <key>=<value> once per setting, --plan <digest>, --downgrade and --dry-run.`
       : `nemia factory upgrade upgrades one factory, and ${arg} is a second: nemia factory upgrade <name> --to <x.y.z>.`,
   missing:
     'nemia factory upgrade takes the factory to upgrade: nemia factory upgrade <name> --to <x.y.z> [--template <name|folder|archive>] [--dry-run].',
@@ -177,7 +177,7 @@ export const FACTORY_UPGRADE_WORDS = {
   help: [
     'upgrade a templated factory: its file wants --to, and the daemon merges',
     "the template's change into its tree once each conflict is resolved;",
-    'with --to the version applied and --set, a change of its parameters',
+    'with --to the version applied and --set, a change of its settings',
     'alone, filed with the --plan --dry-run printed for it; --dry-run',
     'previews the merge, each conflict with its sides, and writes nothing',
   ],

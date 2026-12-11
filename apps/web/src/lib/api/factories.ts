@@ -326,7 +326,7 @@ export const createFactory = (name: string) => factories.create({ name });
  * cannot read, a parameter's value it refuses.
  * @param name The factory's name.
  * @param template The builtin template's name.
- * @param sets The template's parameters as `--set` words, `<key>=<value>`.
+ * @param sets The template's settings as `--set` words, `<key>=<value>`.
  */
 export const applyTemplate = (name: string, template: string, sets: readonly string[] = []) =>
   factories.create(sets.length === 0 ? { name, template: { name: template } } : { name, template: { name: template }, sets: [...sets] });

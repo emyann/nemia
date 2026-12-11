@@ -5,13 +5,12 @@ import type { StepTagKeys, StepTagsOf } from '../../contracts/step-tags.contract
 const listed = (list: readonly string[] | null): list is readonly string[] => list !== null && list.length > 0;
 
 /**
- * The tags of a step, each said once and in reading order: gate, routes, only, loop, waits and each.
+ * The tags of a step, each said once and in reading order: gate, routes, loop, waits and each.
  * @param keys The keys of the step the table reads.
  */
 export const stepTags: StepTagsOf = (keys: StepTagKeys) => [
   ...(keys.gate === true ? [{ kind: 'gate' as const }] : []),
   ...(listed(keys.routes) ? [{ kind: 'routes' as const, routes: keys.routes }] : []),
-  ...(listed(keys.when) ? [{ kind: 'only' as const, routes: keys.when }] : []),
   ...(keys.loop !== null ? [{ kind: 'loop' as const, to: keys.loop, rounds: keys.rounds }] : []),
   ...(listed(keys.waitsFor) ? [{ kind: 'waits' as const, on: keys.waitsFor }] : []),
   ...(keys.forEach !== null ? [{ kind: 'each' as const, of: keys.forEach }] : []),

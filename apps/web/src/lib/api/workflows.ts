@@ -17,7 +17,7 @@ import type { GraphEdge, RunGraph } from './graph.ts';
 import type { StepLayers } from './layers.ts';
 import { files, runs, workflows as served, type Refuse, type StartFiles } from './objects.ts';
 import { namespaceOf } from './namespace.ts';
-import { sourceOf, type SchemaFile, StepKeySchema, WorkflowStepSpecSchema, type NodeKey, type WorkflowStepSpec } from './library.ts';
+import { sourceOf, type SchemaFile, NodeKeySchema, WorkflowStepSpecSchema, type NodeKey, type WorkflowStepSpec } from './library.ts';
 
 /**
  * A step as the board reads it, off a Workflow's `status.steps`: `spec` and `body` are the step resolved; `own` is what a step with an
@@ -91,7 +91,7 @@ type StepRow = Omit<ListedStep, 'body' | 'own' | 'layers'> & { own: Omit<StepOwn
 export type WorkflowRow = Omit<WorkflowListing, 'body' | 'steps'> & { steps: StepRow[] };
 
 /** Whether `key` is a key a step may set. */
-const isStepKey = (key: string): key is NodeKey => (StepKeySchema.literals as readonly string[]).includes(key);
+const isNodeKey = (key: string): key is NodeKey => (NodeKeySchema.literals as readonly string[]).includes(key);
 
 /** A list copied, as the board's plain types hold one: mutable. */
 const copied = <T>(list: readonly T[]) => [...list];
@@ -104,7 +104,7 @@ const stepRowOf = (step: WorkflowList['items'][number]['status']['steps'][number
   ({
     name: step.name,
     spec: specOf(step.spec),
-    own: step.own === null ? null : { keys: step.own.keys.filter(isStepKey) },
+    own: step.own === null ? null : { keys: step.own.keys.filter(isNodeKey) },
     hired: step.hired,
     mcp: copied(step.mcp),
   }) satisfies StepRow as StepRow;
@@ -114,7 +114,7 @@ const stepOf = (step: WorkflowStepStatus) =>
   ({
     ...stepRowOf(step),
     body: step.body,
-    own: step.own === null ? null : { keys: step.own.keys.filter(isStepKey), body: step.own.body },
+    own: step.own === null ? null : { keys: step.own.keys.filter(isNodeKey), body: step.own.body },
     layers:
       step.layers === null
         ? null
@@ -160,14 +160,14 @@ const workflowViewOf = (workflow: Workflow) =>
   }) satisfies WorkflowListing;
 
 /** The keys whose unset value is null, so a list of none (`tools: []`) is a line the file writes. */
-const LISTS_OF_NONE: readonly string[] = ['tools', 'routes', 'when', 'ends'];
+const LISTS_OF_NONE: readonly string[] = ['tools'];
 
 /** Whether a step's file writes `key`'s line: a value set, an empty list only where unset is null. */
 const isSet = (key: string, value: unknown) =>
   value !== null && value !== undefined && !(Array.isArray(value) && !value.length && !LISTS_OF_NONE.includes(key));
 
 /**
- * A step as its file writes it, which a save sends (`spec.steps`): a step with an agent, its `agent`, the keys it sets itself (`own.keys`,
+ * A step as its file writes it, which a save sends (`spec.nodes`): a step with an agent, its `agent`, the keys it sets itself (`own.keys`,
  * which leave `agent` out) and its own note; one with none, every key it sets and all of its body.
  * @param step The step as the builder holds it.
  */
@@ -377,7 +377,7 @@ export const saveWorkflow = async (
       {
         metadata: { resourceVersion: save.version },
         spec: {
-          steps: save.steps.map(writtenStepOf),
+          nodes: save.steps.map(writtenStepOf),
           ...(save.description === undefined ? {} : { description: save.description }),
           ...(save.body === undefined ? {} : { body: save.body }),
         },
@@ -395,7 +395,7 @@ export const saveWorkflow = async (
  * @param description What the workflow is for, in one line: its page's `description`.
  */
 export const createWorkflow = async (name: string, step: StepWritten, description: string) =>
-  workflowViewOf(await served.replace(name, { metadata: { name }, spec: { description, steps: [writtenStepOf(step)] } }, refused));
+  workflowViewOf(await served.replace(name, { metadata: { name }, spec: { description, nodes: [writtenStepOf(step)] } }, refused));
 
 /**
  * Remove a folder of yours whole, against the version it was read at (`DELETE /api/namespaces/default/workflows/<name>`): answers the

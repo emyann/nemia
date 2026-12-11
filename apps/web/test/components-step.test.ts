@@ -950,6 +950,7 @@ async function specMarkup(spec: WorkflowStepSpec, build?: { unsaved: boolean; re
 }
 
 const unset: WorkflowStepSpec = {
+  kind: 'step',
   harness: null,
   model: null,
   effort: null,
@@ -990,8 +991,6 @@ const unset: WorkflowStepSpec = {
   rounds: null,
   routes: null,
   route: null,
-  when: null,
-  ends: null,
   workflow: null,
   brief: null,
   forEach: null,

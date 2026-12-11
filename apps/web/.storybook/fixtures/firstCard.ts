@@ -109,7 +109,7 @@ const workflowFixture = (name: string) => ({
   apiVersion: 'nemia/v1',
   kind: 'Workflow',
   metadata: { name, namespace: ACME, creationTimestamp: '2026-11-01T00:00:00.000Z', resourceVersion: `${name}-1` },
-  spec: { steps: [] },
+  spec: { nodes: [] },
   status: {
     origin: 'factory',
     dir: `/home/you/.agent-workflows/factories/${ACME}/tree/workflows/${name}`,

@@ -237,12 +237,13 @@ function KeyInput({
         />
       );
       break;
+    case 'routes':
     case 'text':
       control = (
         <Typed
           label={key}
           value={(value as string | null) ?? ''}
-          mono={key === 'check'}
+          mono={key === 'check' || key === 'routes'}
           placeholder={given ?? undefined}
           canon={(typed) => typed.trim()}
           commit={(typed) => set(key, (typed.trim() || null) as never)}

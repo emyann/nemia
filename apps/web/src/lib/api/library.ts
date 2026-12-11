@@ -80,7 +80,7 @@ export type WorkflowStepSpec = typeof WorkflowStepSpecSchema.Type;
 export type { NodeKey } from 'objects';
 
 /** Decodes a `NodeKey`: `objects`' `NODE_KEYS`, in their order. */
-export const StepKeySchema = Schema.Literals(NODE_KEYS);
+export const NodeKeySchema = Schema.Literals(NODE_KEYS);
 
 /**
  * Decodes a `WorkflowStepSpec`: `objects`' `NodeKeys`, every key required, since a workflow's status resolves every key a step sets

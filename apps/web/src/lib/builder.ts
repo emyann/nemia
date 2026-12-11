@@ -44,6 +44,7 @@ export const DEFAULT_ROUNDS = 3;
 
 /** A step that sets nothing, as the listing has one. */
 export const UNSET: Readonly<WorkflowStepSpec> = {
+  kind: 'step',
   harness: null,
   model: null,
   effort: null,
@@ -89,8 +90,6 @@ export const UNSET: Readonly<WorkflowStepSpec> = {
   waitsFor: null,
   routes: null,
   route: null,
-  when: null,
-  ends: null,
   workflow: null,
 };
 

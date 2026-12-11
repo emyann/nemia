@@ -344,10 +344,10 @@ export const factoryCommandsOf = Effect.fn('factoryCommandsOf')(function* (home:
 });
 
 /**
- * The lines of one factory, off its filed parts and its listing, the parameters its template declares read by `declaredOf`.
+ * The lines of one factory, off its filed parts and its listing, the settings its template declares read by `declaredOf`.
  * @param factory The factory's name and its volumes.
  * @param listing The factory's listing in the store, none for the default factory.
- * @param declaredOf Reads the parameters the template at a source declares, by name.
+ * @param declaredOf Reads the settings the template at a source declares, by name.
  */
 const commandsBuilt = <E>(
   factory: Parameters<typeof factoryCommands>[0],
@@ -368,7 +368,7 @@ const commandsBuilt = <E>(
 
 /**
  * The lines of every factory (`AllFactoryCommands`), read now at the store `home`: the default factory and each of the store's
- * factories, by name as `factoryList` gives them, the store listed once and each template's declared parameters read once however many
+ * factories, by name as `factoryList` gives them, the store listed once and each template's declared settings read once however many
  * factories it makes. Each factory's lines are what `factoryCommandsOf` answers for it.
  */
 export const factoryCommandsAll = Effect.fn('factoryCommandsAll')(function* (home: string) {
@@ -398,11 +398,11 @@ export const factoryCommandsAll = Effect.fn('factoryCommandsAll')(function* (hom
 });
 
 /**
- * The first parameter of `declared` that follows a host (`whenOrigin`), with the line that previews the factory `name` at `version` with it
+ * The first setting of `declared` that follows a host (`whenOrigin`), with the line that previews the factory `name` at `version` with it
  * set true (`nemia factory upgrade --dry-run`), which prints the upgrade's line to type; none where no boolean of it follows one.
  * @param name The factory's name.
  * @param version The template's version the factory is applied at.
- * @param declared The parameters its template declares, by name.
+ * @param declared The settings its template declares, by name.
  */
 export const followOf = (name: string, version: string, declared: Readonly<Record<string, TemplateSetting>>) => {
   const found = Object.entries(declared)

@@ -1,5 +1,5 @@
 /**
- * The parameters a templated factory's first writable volume sets (`originParams`, typed by `contracts/origin-params.contract.ts`): each
+ * The settings a templated factory's first writable volume sets (`originParams`, typed by `contracts/origin-params.contract.ts`): each
  * boolean the template declares with `whenOrigin: <host>` (a bare lower-case host, as the template's check holds it), true where the
  * volume was cloned from that host, false otherwise; nothing once the factory works on a writable volume already. And the host of a git
  * URL (`originHostOf`), which it is asked with.
@@ -7,9 +7,9 @@
 import type { OriginParams } from '../../../contracts/origin-params.contract.ts';
 
 /**
- * The `--set` words the volume described by `volume` gives the parameters `declared` declares: one per boolean that follows a host, on
+ * The `--set` words the volume described by `volume` gives the settings `declared` declares: one per boolean that follows a host, on
  * the factory's first writable volume alone.
- * @param declared The template's parameters, by name, as far as the rule reads them.
+ * @param declared The template's settings, by name, as far as the rule reads them.
  * @param volume Whether the volume is the factory's first writable one, and the host it was cloned from, where it was.
  */
 export const originParams: OriginParams = (declared, volume) =>

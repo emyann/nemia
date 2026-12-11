@@ -66,7 +66,7 @@ const pathsOf = (args: Args | VolumeSetInput) => {
 type Added = { file: string; volume: Volume; was: boolean | null; trusts: readonly PlaceTrust[]; params?: readonly string[] };
 
 /**
- * The template parameters of `factory` the volume `volume` sets (`originSetsAt`): where it is the factory's first writable volume and the
+ * The template settings of `factory` the volume `volume` sets (`originSetsAt`): where it is the factory's first writable volume and the
  * factory is made from a template, each boolean that follows a host; none otherwise.
  */
 const originSets = Effect.fn('originSets')(function* (factory: Factory, volume: Volume) {
@@ -148,7 +148,7 @@ const workedOnStill = Effect.fn('workedOnStill')(function* (factory: Factory, at
  * factory, each `Invalid`; a writable one given again read-only while it is still worked on (`workedOnStill`, `Conflict`); a folder that
  * is no directory, a writable one inside another or holding one, or one that reaches the store (`volumeRefusal`, `Invalid`); then a
  * clone the place does not make, and a writable one in no git repository. A templated factory's first writable volume also sets the
- * template's booleans that follow a host (`originSets`), filed as its parameters at the same version, which the controller renders.
+ * template's booleans that follow a host (`originSets`), filed as its settings at the same version, which the controller renders.
  */
 export const FACTORY_VOLUME_ADD: Handled<Added> = {
   handler: (args, kept) => {

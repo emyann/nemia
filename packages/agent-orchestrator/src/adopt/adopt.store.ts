@@ -17,7 +17,7 @@ import { readRules, rulesAtHome } from '../factory/rules/rules.store.ts';
 import { appliedDir, digestOf, entriesIn, stageFolder, treeDir, treeWiringOf, type Entry } from '../factory/applied/applied.store.ts';
 import type { Adoption, AdoptedCard } from './adopt.ts';
 
-/** A template rendered with a factory's parameters, as `renderedAt` answers it: its version, its parameters, and its files. */
+/** A template rendered with a factory's settings, as `renderedAt` answers it: its version, its settings, and its files. */
 type RenderedAt = { version: string; params: Readonly<Record<string, string | number | boolean>>; entries: readonly Entry[] };
 
 /** What a takeover of a factory reads besides its judgement's input: its store rules' file, where they say words. */
@@ -78,12 +78,12 @@ export const adoptionAt = Effect.fn('adoptionAt')(function* (home: string, facto
 });
 
 /**
- * The digest of a takeover's plan: the factory's record as it is now, the template's source, its version and parameters, and its render.
+ * The digest of a takeover's plan: the factory's record as it is now, the template's source, its version and settings, and its render.
  * Any of them changed between the preview and the takeover changes it. The cards and runs, which change by the minute, are judged again
  * at the takeover instead. An upgrade's plan gives `from`, the name of the template its base holds, where it is a switch onto another,
  * hashed after the rest only then: a takeover's digest, and a same-template upgrade's, are the bytes they were.
  * @param factory The factory as the Factory door reads it now, its record hashed as it is.
- * @param render The template rendered with the factory's parameters: its version, its parameters and its files.
+ * @param render The template rendered with the factory's settings: its version, its settings and its files.
  * @param source The template's source as the person named it: a folder, an archive or a builtin's name.
  * @param from The name of the template the base holds, given only on an upgrade that switches onto another; undefined otherwise.
  */

@@ -1,6 +1,6 @@
 /**
  * A factory made from a template. `nemia factory add --template`, an entry of the command table, served on the api as the Factory's
- * `create`, files `factories/<name>.json` with the template it was made from, its parameters given with `--set`, and nothing else
+ * `create`, files `factories/<name>.json` with the template it was made from, its settings given with `--set`, and nothing else
  * (`filedFromTemplate`). The factory controller (`factoryController`, in `controller/factory.verb.ts`, which runs `reconcileOnce` here): on
  * each pass, level-triggered, each factory made from a template is read against its template, its base (`applied/`) rendered once where
  * it is absent, its tree seeded once from the base where it is absent, an upgrade to the version its file wants merged three ways once
@@ -75,15 +75,15 @@ import { skillListsWritten } from '../../skills/skill-list.verb.ts';
 import { accessKept, accessSwept } from '../../role/applied.store.ts';
 
 /**
- * A template rendered with a factory's parameters: its name (its tree's, which the lint holds equal to its manifest's), its version, the
- * parameters it rendered with, the files of a tree, each with its bytes, and the parameters held that it declares none of, dropped (none
+ * A template rendered with a factory's settings: its name (its tree's, which the lint holds equal to its manifest's), its version, the
+ * settings it rendered with, the files of a tree, each with its bytes, and the settings held that it declares none of, dropped (none
  * where nothing was held).
  */
 export type RenderedAt = { name: string; version: string; params: Settings; entries: Entry[]; dropped: readonly string[] };
 
 /**
  * The `--set` words that give `params`, each `<key>=<value>`.
- * @param params The factory's parameters, by name.
+ * @param params The factory's settings, by name.
  */
 export const setsOf = (params: Settings) =>
   Object.entries(params).map(([key, value]) => `${key}=${String(value)}`) satisfies string[];
@@ -93,9 +93,9 @@ export type Unrendered = { problems: string[]; version?: string; name?: string }
 
 /**
  * The template at `source`, a folder or an archive by its whole path or the name of a builtin template (`templatePlace`), read
- * through the Template door and rendered with `sets`, each `<key>=<value>`, over `held` where it is given — a factory's own parameters,
+ * through the Template door and rendered with `sets`, each `<key>=<value>`, over `held` where it is given — a factory's own settings,
  * those the template declares kept and the others dropped (`overlaid`) — its files read off its tree; or why it is not: its
- * problems (`nemia template lint`), a parameter refused (`resolveSettings`) and what the render refuses (`renderFactory`), every one a
+ * problems (`nemia template lint`), a setting refused (`resolveSettings`) and what the render refuses (`renderFactory`), every one a
  * line, with the template's version where it was read. Nothing is written. Refused as `templatePlace` refuses a name, and as the door
  * refuses a read.
  */
@@ -188,9 +188,9 @@ function conditionOf(factory: Factory & { template: FactoryTemplate }, version: 
 }
 
 /**
- * Whether two parameter sets give the same value to every name.
- * @param a One parameter set, by name.
- * @param b The other parameter set, by name.
+ * Whether two setting sets give the same value to every name.
+ * @param a One setting set, by name.
+ * @param b The other setting set, by name.
  */
 export const sameParams = (a: Settings, b: Settings) =>
   Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([key, value]) => b[key] === value);
@@ -209,7 +209,7 @@ function appliedOf(factory: Factory & { template: FactoryTemplate }, base: strin
       'Applied',
       false,
       'ParamsChanged',
-      `The parameters in ${factory.name}'s file differ from those its base was rendered with, and the template's files changed under version ${now.version} too: its base and tree are left as they are. Give the template a new version for its change and upgrade with the parameters, nemia factory upgrade ${factory.name} --to <version> --dry-run --set <key>=<value>, then the line it prints; or put the template's files back, and the next pass merges the parameters.`,
+      `The settings in ${factory.name}'s file differ from those its base was rendered with, and the template's files changed under version ${now.version} too: its base and tree are left as they are. Give the template a new version for its change and upgrade with the parameters, nemia factory upgrade ${factory.name} --to <version> --dry-run --set <key>=<value>, then the line it prints; or put the template's files back, and the next pass merges the parameters.`,
     ) satisfies Condition;
   return condition(
     'Applied',
@@ -371,7 +371,7 @@ function waiting(
     switched !== undefined
       ? `switched from ${switched.from} ${from} to ${switched.to} ${template.version}, another template, with no common base`
       : from === template.version
-        ? `given its new parameters at ${from}`
+        ? `given its new settings at ${from}`
         : `upgraded from ${from} to ${template.version}`;
   const diff = `nemia factory upgrade ${name} --to ${template.version}${switched === undefined ? '' : ` --template ${template.source}`} --dry-run`;
   return [
@@ -393,7 +393,7 @@ function waiting(
 /**
  * Whether an upgrade is due: the base was applied at a known version, does not hold the template now, and the version wanted is
  * another, or the template now is another than the one the base holds (a switch, whatever the versions), or, at the same version, the
- * base is still the template rendered with the parameters it was recorded with (`recorded`), so the parameters alone changed
+ * base is still the template rendered with the settings it was recorded with (`recorded`), so the settings alone changed
  * (`sameVersionChange`).
  */
 const upgradeDue = (
@@ -616,9 +616,9 @@ export const phasesNamed = Effect.fn('phasesNamed')(function* (factory: string, 
 });
 
 /**
- * The digest of the template rendered now (`now`) at the version `last` names, with the parameters `last` recorded rather than the
- * file's: read only where the file wants that version of that template with other parameters, so a pass can tell a change of the
- * parameters alone from a template changed under its version (`sameVersionChange`); none where it is not read or does not render.
+ * The digest of the template rendered now (`now`) at the version `last` names, with the settings `last` recorded rather than the
+ * file's: read only where the file wants that version of that template with other settings, so a pass can tell a change of the
+ * settings alone from a template changed under its version (`sameVersionChange`); none where it is not read or does not render.
  */
 const recordedOf = Effect.fn('recordedOf')(function* (
   factory: Factory & { template: FactoryTemplate },
@@ -673,7 +673,7 @@ function reconciledWith(
 
 /**
  * The status of a pass that merges nothing, written where it changed: the version and the template its base holds, its digest, its
- * parameters and its conditions (`reconciledWith`).
+ * settings and its conditions (`reconciledWith`).
  */
 function observed(
   home: string,
@@ -739,9 +739,9 @@ const manyOf = (args: Args, key: string) => {
 type Applied = { name: string; volumes: readonly Volume[]; file: string; template: FactoryTemplate; place: string; tree: string };
 
 /**
- * The factory `args` name, made from the template `given` with `--set`'s parameters, after those its first writable volume sets
+ * The factory `args` name, made from the template `given` with `--set`'s settings, after those its first writable volume sets
  * (`originSetsAt`), so a person's own win. Refused, before anything is written: the volumes (`volumesGiven`); a template that does not
- * pass its check, a parameter not declared, of the wrong type or required and not given, and what the render refuses (`Invalid`, every one
+ * pass its check, a setting not declared, of the wrong type or required and not given, and what the render refuses (`Invalid`, every one
  * at once); then as `addFactory` refuses.
  */
 const applied = Effect.fn('applied')(function* (args: Args, given: string) {

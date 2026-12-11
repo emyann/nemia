@@ -96,7 +96,7 @@ function renderedPrograms(read: TemplateRead, names: readonly string[]) {
     const run = typeof spec.run === 'string' ? spec.run.trim() : '';
     if (!run) {
       refused.push(
-        `${file}: the program ${name}'s run, as rendered, is empty: set the parameter it reads, or write a command, and apply again.`,
+        `${file}: the program ${name}'s run, as rendered, is empty: set the setting it reads, or write a command, and apply again.`,
       );
       continue;
     }
@@ -110,7 +110,7 @@ function unreadTriggerRefusal(name: string, selector: string, unread: string, wr
   const raw = isMap(written) && typeof written.selector === 'string' ? written.selector : '';
   const named = expressionsIn(raw).map((found) => found.name);
   const fix = named.length
-    ? `set ${named.map((p) => `--set ${p}=<value>`).join(' and ')} to what makes it a selector, as the parameter's description says`
+    ? `set ${named.map((p) => `--set ${p}=<value>`).join(' and ')} to what makes it a selector, as the setting's description says`
     : "mend the trigger's selector in nemia.yaml";
   return `nemia.yaml: trigger ${name}'s selector, as rendered, is refused: ${unread}. It would queue no card: ${fix}, and apply again.`;
 }
@@ -136,7 +136,7 @@ function renderedSettings(manifest: Spec) {
 
 /**
  * The values each label key takes that a template's manifest states, its settings rendered (`labelValuesOf`): none where it renders
- * empty. A word that renders as no label is refused naming the parameters the manifest's text reads, never dropped.
+ * empty. A word that renders as no label is refused naming the settings the manifest's text reads, never dropped.
  * @param labelValues The manifest's `labelValues`, settings substituted.
  * @param written The manifest's `labelValues` as the template writes it, which names the settings it read.
  */
@@ -146,7 +146,7 @@ function renderedLabelValues(labelValues: unknown, written: unknown) {
     const raw = typeof written === 'string' ? written : '';
     const named = expressionsIn(raw).map((found) => found.name);
     const fix = named.length
-      ? `set ${named.map((p) => `--set ${p}=<value>`).join(' and ')} to key=value words apart by spaces, as the parameter's description says`
+      ? `set ${named.map((p) => `--set ${p}=<value>`).join(' and ')} to key=value words apart by spaces, as the setting's description says`
       : 'mend spec.labelValues in nemia.yaml to key=value words apart by spaces';
     const out: { wiring: Pick<Wiring, 'labelValues'>; refused: string[] } = {
       wiring: {},
@@ -163,7 +163,7 @@ function renderedLabelValues(labelValues: unknown, written: unknown) {
 
 /**
  * The label keys every card of a factory made from a template carries, its settings rendered (`requiredLabelsOf`): none where it
- * renders empty. A word that is no key a person's label can take is refused naming the parameters the manifest's text reads.
+ * renders empty. A word that is no key a person's label can take is refused naming the settings the manifest's text reads.
  * @param requiredLabels The manifest's `requiredLabels`, settings substituted.
  * @param written The manifest's `requiredLabels` as the template writes it, which names the settings it read.
  */
@@ -174,7 +174,7 @@ function renderedRequiredLabels(requiredLabels: unknown, written: unknown) {
     const raw = typeof written === 'string' ? written : '';
     const named = expressionsIn(raw).map((found) => found.name);
     const fix = named.length
-      ? `set ${named.map((p) => `--set ${p}=<value>`).join(' and ')} to label keys apart by spaces, as the parameter's description says`
+      ? `set ${named.map((p) => `--set ${p}=<value>`).join(' and ')} to label keys apart by spaces, as the setting's description says`
       : 'mend spec.requiredLabels in nemia.yaml to label keys apart by spaces';
     out.refused.push(`nemia.yaml: requiredLabels, as rendered, is refused: ${parsed.refused}. ${fix}, and apply again.`);
     return out;
@@ -378,7 +378,7 @@ function renderRules(rules: string | undefined, out: Rendered) {
  * programs, the template's access (`roles/`, `rolebindings/`, `clusterrolebindings/`) copied as it is to the same paths at the tree's
  * root, the template's `home/` carried whole into the tree's `home/` (`HOME_FOLDER`), `NEMIA.md` from the manifest's instruction or
  * the template's own, and `RULES.md` from its rules, as `renderRules` writes them. Refused, each by name, nothing to write: what
- * `renderAgent` or `renderRules` refuses, an expression a page or step file holds that names no declared parameter, and a block of a
+ * `renderAgent` or `renderRules` refuses, an expression a page or step file holds that names no declared setting, and a block of a
  * harness the agent does not run on.
  * @param read The template as read, which passes its check.
  * @param settings The settings' values to render with, by name: the manifest's declared ones are read, the others are the workflows'.

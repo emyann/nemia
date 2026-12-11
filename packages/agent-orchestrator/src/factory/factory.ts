@@ -1022,7 +1022,7 @@ export const triggeredDetachRefusal = (factory: string, workflow: string, trigge
  * @param triggers The names of its template's triggers on it.
  */
 export const templateTriggeredDetachRefusal = (factory: string, workflow: string, triggers: readonly string[]) =>
-  `${factory}'s template triggers ${workflow} by ${triggers.join(', ')}, which would queue cards on a workflow it no longer offers: set the parameter each trigger's selector reads empty, at the version applied — nemia factory upgrade ${factory} --to <its version> --set <parameter>= --plan <the digest nemia factory upgrade --dry-run prints> — then detach it. Nothing was detached.`;
+  `${factory}'s template triggers ${workflow} by ${triggers.join(', ')}, which would queue cards on a workflow it no longer offers: set the setting each trigger's selector reads empty, at the version applied — nemia factory upgrade ${factory} --to <its version> --set <parameter>= --plan <the digest nemia factory upgrade --dry-run prints> — then detach it. Nothing was detached.`;
 
 /**
  * Why `factory` cannot name a trigger `name`: its schedule of the workflow so named is the trigger of the time kind by that name.

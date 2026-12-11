@@ -6,7 +6,8 @@
     "packages/agent-orchestrator/src/factory",
     "packages/agent-orchestrator/src/template",
     "packages/agent-orchestrator/src/adopt",
-    "packages/agent-orchestrator/src/harness-settings"
+    "packages/agent-orchestrator/src/harness-settings",
+    "packages/agent-orchestrator/src/setting"
   ],
   "terms": [
     {
@@ -212,7 +213,7 @@
     },
     {
       "term": "Template",
-      "meaning": "a factory made portable: a folder whose manifest, nemia.yaml, declares its version, parameters and hires, beside its workflows, agents and skills, or an archive of one `nemia template pack` wrote; keyed by its source, as `Template` in `packages/agent-orchestrator/src/template/door/templates.model.ts`.",
+      "meaning": "a factory made portable: a folder whose manifest, nemia.yaml, declares its version, settings and hires, beside its workflows, agents and skills, or an archive of one `nemia template pack` wrote; keyed by its source, as `Template` in `packages/agent-orchestrator/src/template/door/templates.model.ts`.",
       "type": "Template"
     },
     {
@@ -227,7 +228,7 @@
     },
     {
       "term": "Applied template",
-      "meaning": "the template a factory was made from by `nemia factory add --template`, or taken over by `nemia factory adopt`, as its file records it under `template`: the template's source (a folder or archive by its whole path, or the name of a builtin template, resolved on every read), the version the factory wants, and the parameters given with `--set`.",
+      "meaning": "the template a factory was made from by `nemia factory add --template`, or taken over by `nemia factory adopt`, as its file records it under `template`: the template's source (a folder or archive by its whole path, or the name of a builtin template, resolved on every read), and the version the factory wants; the values given with `--set` are the factory's own `settings`.",
       "type": "AppliedTemplate",
       "retired": [
         {
@@ -241,9 +242,18 @@
       "meaning": "a factory's rules, told to every agent hired into it, and its instruction, what Nemia is to know of it: read together by `nemia factory words <name>` and written one part a call, by a flag each (`--rules`, `--instruction`, and `--path`, `--store` or `--clear-place` for where the instruction is kept; `--clear-rules` and `--clear-instruction` take a part off). An agent never writes the rules or the instruction's words, and proposes them instead (`PROPOSED_INSTEAD`); where the instruction is kept it asks the person to set.",
       "type": "FactoryWords",
       "retired": [
-        { "spelling": "factory rules", "card": "tool-reduction: One read and one write for a factory's words" },
-        { "spelling": "factory instruction", "card": "tool-reduction: One read and one write for a factory's words" },
-        { "spelling": "factory instruct", "card": "tool-reduction: One read and one write for a factory's words" }
+        {
+          "spelling": "factory rules",
+          "card": "tool-reduction: One read and one write for a factory's words"
+        },
+        {
+          "spelling": "factory instruction",
+          "card": "tool-reduction: One read and one write for a factory's words"
+        },
+        {
+          "spelling": "factory instruct",
+          "card": "tool-reduction: One read and one write for a factory's words"
+        }
       ]
     },
     {
@@ -266,8 +276,29 @@
       "type": "BuiltinTemplates"
     },
     {
-      "term": "Parameter expression",
-      "meaning": "`${{ parameters.<name> }}`, written in a template's text: a render writes it with the parameter's value in every string of a document and in every text it writes — a step's and an agent's instructions, NEMIA.md, RULES.md (`substitute` and `interpolated` in `packages/agent-orchestrator/src/factory/applied/params.ts`) — and copies a carried file (a script, a skill's files, a schema) byte for byte; `nemia template lint` refuses a name nemia.yaml does not declare (`packages/agent-orchestrator/src/template/check.ts`). `${{ case(parameters.<boolean>, '<then>', '<otherwise>') }}`, GitHub Actions' `case` with one predicate, is written as its first text where the boolean parameter is true and its second where it is false (`expressionWritten`, `packages/agent-orchestrator/src/factory/applied/params.ts`), and the lint refuses one over a parameter declared with another type. A shell's `$VAR` and `${VAR}` are none. `${{ workspace }}` is no parameter: a render leaves it, and a step's filing writes the step's workspace in its place in each rule of its fence (`inWorkspace`)."
+      "term": "Setting",
+      "type": "SettingDeclaration",
+      "meaning": "a value that a workflow's files or a template's own files read, declared once by name with its type, what it is for and a default: by the workflow's page (`settings:` in its WORKFLOW.md) for what its files read, and by the template's manifest (`spec.settings` in nemia.yaml) for what the template's files outside the workflows read (`SettingDeclaration`, `packages/agent-orchestrator/src/setting/setting.ts`). A factory holds one value for each name, kept in its file as `settings`, the same for every run, whether it was made from a template or not; a run keeps the values it started with."
+    },
+    {
+      "term": "Setting expression",
+      "meaning": "`${{ settings.<name> }}`, written in a file that reads a setting: the workflow's files are written with the factory's value when the workflow loads (`stepFilled`, `packages/agent-orchestrator/src/folder/folder.ts`), and a template's own text — a document's strings, an agent's instructions, NEMIA.md, RULES.md — when the factory is rendered (`substitute`, `packages/agent-orchestrator/src/factory/applied/settings.ts`); a carried file (a script, a skill's files, a schema) is copied byte for byte. A name no page or manifest declares is refused, naming the key to declare it under (`settingsWritten`, `packages/agent-orchestrator/src/setting/setting.ts`), and `nemia template lint` refuses it before (`packages/agent-orchestrator/src/template/check.ts`). `${{ case(settings.<boolean>, '<then>', '<otherwise>') }}`, GitHub Actions' `case` with one predicate, is written as its first text where the boolean setting is true and its second where it is false (`expressionWritten`, `packages/agent-orchestrator/src/setting/setting.ts`). A line holding `${{ if settings.<boolean> }}`, `${{ else }}` or `${{ end }}` alone chooses the passage between them. A shell's `$VAR` and `${VAR}` are none. `${{ workspace }}` is no setting: loading leaves it, and a step's filing writes the step's workspace in its place in each rule of its fence (`inWorkspace`).",
+      "retired": [
+        {
+          "spelling": "${{ parameters.",
+          "card": "factory: a workflow declares the settings it reads",
+          "kept": [
+            {
+              "path": "packages/agent-orchestrator/src/template/check.ts",
+              "why": "refuses the retired spelling, naming the one to write"
+            },
+            {
+              "path": "packages/agent-orchestrator/src/template/check.test.ts",
+              "why": "plants the retired spelling to see it refused"
+            }
+          ]
+        }
+      ]
     },
     {
       "term": "Default factory",
@@ -338,8 +369,8 @@
     },
     {
       "term": "Asked parameter",
-      "meaning": "a template's parameter declared with `ask: true`: the template asks it of a person applying it, so the board's welcome draws its field open, where every other parameter no volume sets is folded under More parameters; never a followed parameter, which the volume sets (`Parameter`, `packages/agent-orchestrator/src/template/layout.ts`, served as `objects`' `TemplateParameter`, `packages/objects/src/template.ts`, refused with `whenOrigin` by `packages/agent-orchestrator/src/template/check.ts`, drawn by `apps/web/src/lib/templateParameters.ts`).",
-      "type": "Parameter"
+      "meaning": "a template's parameter declared with `ask: true`: the template asks it of a person applying it, so the board's welcome draws its field open, where every other parameter no volume sets is folded under More parameters; never a followed parameter, which the volume sets (`TemplateSetting`, `packages/agent-orchestrator/src/template/layout.ts`, served as `objects`' `TemplateParameter`, `packages/objects/src/template.ts`, refused with `whenOrigin` by `packages/agent-orchestrator/src/template/check.ts`, drawn by `apps/web/src/lib/templateParameters.ts`).",
+      "type": "TemplateSetting"
     },
     {
       "term": "Card trigger",

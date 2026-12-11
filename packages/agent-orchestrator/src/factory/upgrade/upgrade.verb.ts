@@ -1,8 +1,8 @@
 /**
  * A templated factory's upgrade, as the command line asks it: `nemia factory upgrade --dry-run` previews the merge of its tree with the
  * template at
- * another version, rendered with the factory's parameters overlaid by each `--set`, and writes nothing (`previewed`); `nemia factory
- * upgrade` writes the version wanted, the template's source where `--template` names one, and the parameters it rendered with, into the
+ * another version, rendered with the factory's settings overlaid by each `--set`, and writes nothing (`previewed`); `nemia factory
+ * upgrade` writes the version wanted, the template's source where `--template` names one, and the settings it rendered with, into the
  * factory's file alone (`FACTORY_UPGRADE`), and the factory controller merges it; `nemia factory resolve` writes the person's choice for
  * one conflict into `resolutions.json` (`FACTORY_RESOLVE`), and, for a conflict an object of the tree owns (`resolvedBy`: a Workflow, an
  * Agent, a Skill, a Hire or the Factory), once each conflict of that owner has one, proposes the owner as the choices compose it
@@ -97,7 +97,7 @@ type Asked = {
 
 /**
  * What wanting `render`, at the version the base `base` holds, of the same template, asks (`sameVersionChange`): judged against the
- * template rendered with the parameters `status` recorded, read again only where they are not `render`'s; none where it is another
+ * template rendered with the settings `status` recorded, read again only where they are not `render`'s; none where it is another
  * version, a switch, or no status names the version.
  */
 const sameVersionOf = Effect.fn('sameVersionOf')(function* (
@@ -152,7 +152,7 @@ function rendered(home: string, factory: Factory, status: Status | undefined, ve
 }
 
 /**
- * The template at `source` rendered with `factory`'s parameters: as its file holds them where `sets` is not given, as the controller
+ * The template at `source` rendered with `factory`'s settings: as its file holds them where `sets` is not given, as the controller
  * renders it; else those the template declares overlaid by `sets`, the others dropped (`overlaid`). Refused where it is at another
  * version than `to`, or does not render.
  */
@@ -197,7 +197,7 @@ const judgedTo = Effect.fn('judgedTo')(function* (
  * The upgrade of the factory `args` name to `--to`, as `verb` asks it, refused in order before anything is written: the factory, one made
  * from no template (`Invalid`) and one not rendered (`Conflict`); a `--to` that is no `x.y.z` (`Invalid`); a `--template` naming no
  * builtin template (`Missing`, `templatePlace`); a template at another version
- * than `--to` (`Conflict`, naming `--template`); a template that does not render with the factory's parameters overlaid by each
+ * than `--to` (`Conflict`, naming `--template`); a template that does not render with the factory's settings overlaid by each
  * `--set` (`Invalid`, a `--set` of a key it declares none of among them); a `--template` while the status names a version but not yet
  * the template the base holds, no upgrade waiting (`Conflict`, naming `nemia up`, whose next pass names it); the version its base holds
  * asked again, the same content or another (`Conflict`); and a downgrade without `--downgrade` where `downgrades` (`Conflict`). A switch
@@ -248,7 +248,7 @@ const unnamedBase = Effect.fn('unnamedBase')(function* (verb: string, factory: T
 
 /**
  * The upgrade `asked`, refused where it asks the version its base holds again — already applied, or a template changed under it — rather
- * than a change of its parameters alone, or a downgrade not asked for (`upgradeAsked`).
+ * than a change of its settings alone, or a downgrade not asked for (`upgradeAsked`).
  */
 function upgradeChecked(asked: Asked, verb: string, notDone: string, downgrades: boolean, args: Args) {
   const { factory, from, to } = asked;
@@ -268,9 +268,9 @@ function upgradeChecked(asked: Asked, verb: string, notDone: string, downgrades:
 }
 
 /**
- * What files the upgrade `asked` as `args` give it: the line, the plan's digest, and the parameters it drops. The line carries
- * `--template` where one was given, each `--set`, `--plan` where the upgrade changes the factory's parameters — a `--set` given or a
- * parameter dropped — or is a switch (`planRequired`), and `--downgrade` where it is one of the same template.
+ * What files the upgrade `asked` as `args` give it: the line, the plan's digest, and the settings it drops. The line carries
+ * `--template` where one was given, each `--set`, `--plan` where the upgrade changes the factory's settings — a `--set` given or a
+ * setting dropped — or is a switch (`planRequired`), and `--downgrade` where it is one of the same template.
  */
 function nextOf(home: string, asked: Asked, args: Args) {
   const { factory, from, to, source, render } = asked;
@@ -288,7 +288,7 @@ function nextOf(home: string, asked: Asked, args: Args) {
 }
 
 /**
- * Whether the upgrade `asked` as `args` give it changes the factory's parameters, or is a switch, whose every line asks a choice, so is
+ * Whether the upgrade `asked` as `args` give it changes the factory's settings, or is a switch, whose every line asks a choice, so is
  * held to its preview's `--plan`.
  */
 const planRequired = (asked: Asked, args: Args) =>
@@ -308,7 +308,7 @@ const previewLine = (asked: Asked, args: Args) =>
     .join(' ')}`;
 
 /**
- * The upgrade `asked`, held to the plan a person previewed: refused where it changes the factory's parameters and no `--plan` is given
+ * The upgrade `asked`, held to the plan a person previewed: refused where it changes the factory's settings and no `--plan` is given
  * (`Invalid`), and where a `--plan` given is not the plan of the upgrade now (`Conflict`); each naming the preview to run.
  */
 function planHeld(home: string, asked: Asked, args: Args, verb: string, notDone: string) {
@@ -317,7 +317,7 @@ function planHeld(home: string, asked: Asked, args: Args, verb: string, notDone:
   if (plan === undefined) {
     if (!planRequired(asked, args)) return asked;
     throw new Invalid({
-      message: `${verb}: this upgrade ${asked.switched === undefined ? `rewrites ${asked.factory.name}'s parameters` : `switches ${asked.factory.name} from ${asked.switched.from} onto ${asked.switched.to}, another template, with no common base`}, so it files only a plan a person previewed: ${preview} prints it and the line to type, which carries --plan <digest>. ${notDone}`,
+      message: `${verb}: this upgrade ${asked.switched === undefined ? `rewrites ${asked.factory.name}'s settings` : `switches ${asked.factory.name} from ${asked.switched.from} onto ${asked.switched.to}, another template, with no common base`}, so it files only a plan a person previewed: ${preview} prints it and the line to type, which carries --plan <digest>. ${notDone}`,
     });
   }
   if (plan !== planDigest(asked.factory, asked.render, asked.source, asked.switched?.from))
@@ -345,7 +345,7 @@ type Planned = {
 };
 
 /**
- * `nemia factory upgrade --dry-run`: the merge an upgrade would make, what merges cleanly and each conflict, the parameters it drops, the
+ * `nemia factory upgrade --dry-run`: the merge an upgrade would make, what merges cleanly and each conflict, the settings it drops, the
  * plan's digest and the upgrade line that files it. Nothing written. Refused as `upgradeAsked` refuses: a factory made by hand is
  * refused naming the takeover's own preview, `nemia factory adopt --dry-run`.
  */
@@ -358,12 +358,12 @@ const previewed = Effect.fn('previewed')(function* (args: Args) {
   return { kind: 'upgrade', name: factory.name, from, to, merge, next, ...(switched ? { switched } : {}) } satisfies Planned;
 });
 
-/** What `nemia factory upgrade` filed: the factory, the versions, its file, the parameters dropped, and the conflicts it waits on. */
+/** What `nemia factory upgrade` filed: the factory, the versions, its file, the settings dropped, and the conflicts it waits on. */
 type Upgraded = { name: string; from: string | undefined; to: string; file: string; dropped: readonly string[]; conflicts: number };
 
 /**
- * `nemia factory upgrade`: the version wanted, the template's source and the parameters it renders with written into the factory's
- * file; the daemon merges it. One that changes the parameters, a `--set` given or one dropped, is held to its preview's `--plan`
+ * `nemia factory upgrade`: the version wanted, the template's source and the settings it renders with written into the factory's
+ * file; the daemon merges it. One that changes the settings, a `--set` given or one dropped, is held to its preview's `--plan`
  * (`planHeld`).
  */
 export const FACTORY_UPGRADE: Served<Upgraded | Planned> = {

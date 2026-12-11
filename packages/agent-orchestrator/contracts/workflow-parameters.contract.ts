@@ -36,8 +36,7 @@ const UNSAFE = ['"', "'", '`', '\\', '$', '\n', '\r'];
 const unsafe = (value: ParameterValue | undefined) => typeof value === 'string' && UNSAFE.some((c) => value.includes(c));
 
 /** Whether `value` is there and of the parameter type `type`, as JavaScript's `typeof` names it. */
-const typed = (value: ParameterValue | undefined, type: TemplateParameterType | undefined) =>
-  value !== undefined && typeof value === type;
+const typed = (value: ParameterValue | undefined, type: TemplateParameterType | undefined) => value !== undefined && typeof value === type;
 
 /** Whether the default `declared` gives the parameter `name` is of its own type and safe. */
 const soundDefault = (declared: ParametersDeclared, name: string) =>
@@ -61,8 +60,7 @@ const parametersDeclaredRefusalSpec = spec<(declared: ParametersDeclared) => str
     },
     takesWhatItCan: {
       description: 'A declaration whose every default is of its type and safe is never refused',
-      condition: ({ input: [declared], output }) =>
-        !Object.keys(declared).every((name) => soundDefault(declared, name)) || output === null,
+      condition: ({ input: [declared], output }) => !Object.keys(declared).every((name) => soundDefault(declared, name)) || output === null,
     },
   },
 });
@@ -84,8 +82,7 @@ const parameterValuesRefusalSpec = spec<
     ofItsType: {
       description: "A value not of its parameter's declared type is refused",
       condition: ({ input: [, , declared, set], output }) =>
-        Object.keys(set).every((name) => !Object.hasOwn(declared, name) || typed(set[name], declared[name]?.type)) ||
-        output !== null,
+        Object.keys(set).every((name) => !Object.hasOwn(declared, name) || typed(set[name], declared[name]?.type)) || output !== null,
     },
     safe: {
       description: 'A string value holding a quote, a backslash, a dollar or a line break is refused',

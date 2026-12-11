@@ -100,17 +100,20 @@ describe('a person writes a factory whole by PUT, at the version it was read at;
     assert.deepEqual((JSON.parse(fileOf('mill') ?? '{}') as { workflowParameters?: unknown }).workflowParameters, { alpha: { days: 7 } });
     assert.ok((put.metadata.generation ?? 0) > (was.metadata.generation ?? 0));
   });
-  s.test('REFUSED: a value for a parameter the workflow does not declare, or of another type, is a 422 naming the command; the file is left', async () => {
-    const was = await read('mill');
-    const put = (workflowParameters: object) => () =>
-      send('PUT', '/api/factories/mill', {
-        metadata: { resourceVersion: was.metadata.resourceVersion },
-        spec: { ...was.spec, workflowParameters },
-      });
-    await refused('mill', put({ alpha: { nope: 1 } }), 422);
-    await refused('mill', put({ alpha: { days: 'seven' } }), 422);
-    await refused('mill', put({ elsewhere: { days: 7 } }), 422);
-  });
+  s.test(
+    'REFUSED: a value for a parameter the workflow does not declare, or of another type, is a 422 naming the command; the file is left',
+    async () => {
+      const was = await read('mill');
+      const put = (workflowParameters: object) => () =>
+        send('PUT', '/api/factories/mill', {
+          metadata: { resourceVersion: was.metadata.resourceVersion },
+          spec: { ...was.spec, workflowParameters },
+        });
+      await refused('mill', put({ alpha: { nope: 1 } }), 422);
+      await refused('mill', put({ alpha: { days: 'seven' } }), 422);
+      await refused('mill', put({ elsewhere: { days: 7 } }), 422);
+    },
+  );
   s.test('REFUSED: a detach of a workflow it sets values for is a 422', async () => {
     const was = await read('mill');
     await refused(

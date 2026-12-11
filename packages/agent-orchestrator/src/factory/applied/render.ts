@@ -412,7 +412,8 @@ function agentHarness(specs: ReadonlyMap<string, Spec>, name: string | undefined
 
 /**
  * The workflow `name`'s step files and carried files, into `out`, and its page, `WORKFLOW.md` (`pageOf`), since `workflow.yaml` is
- * not carried into a factory: its one-line description, machine needs and declared parameters as the frontmatter, the template's own body below.
+ * not carried into a factory: its one-line description, machine needs and declared parameters as the frontmatter, the template's own body
+ * below.
  */
 function renderWorkflow(
   name: string,
@@ -455,7 +456,8 @@ function carryWorkflowFiles(folder: string, read: TemplateRead, out: Rendered) {
 
 /**
  * The page of the workflow at `folder`: its `description` (the document's `metadata.description`) and `needs` (its `spec.needs`, each
- * `${{ parameters.<name> }}` already written with its value) and `parameters` (its `spec.parameters`, a template parameter feeding a default
+ * `${{ parameters.<name> }}` already written with its value) and `parameters` (its `spec.parameters`, a template parameter feeding a
+ * default
  * the same way, each step's `${{ workflow.parameters.<name> }}` left for the load) as the frontmatter, which `workflowDescription`,
  * `workflowNeeds` and `workflowParametersRead` read back,
  * and the template's own `WORKFLOW.md` below it, its body.

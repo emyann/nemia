@@ -8,7 +8,6 @@ import type {
   ParameterValue,
   ParameterValues,
   ParameterValuesRefusal,
-  ParametersDeclared,
   ParametersDeclaredRefusal,
 } from '../../contracts/workflow-parameters.contract.ts';
 
@@ -53,7 +52,9 @@ export const parameterValuesRefusal: ParameterValuesRefusal = (factory, workflow
   const undeclared = Object.keys(set).find((name) => !Object.hasOwn(declared, name));
   if (undeclared !== undefined)
     return `${workflow} declares no parameter ${undeclared}. ${declares} Take ${undeclared} out of workflowParameters.${workflow} with ${fix}. Nothing was changed.`;
-  const mistyped = Object.entries(set).find(([name, value]) => !typed(value, Object.hasOwn(declared, name) ? declared[name]?.type : undefined));
+  const mistyped = Object.entries(set).find(
+    ([name, value]) => !typed(value, Object.hasOwn(declared, name) ? declared[name]?.type : undefined),
+  );
   if (mistyped !== undefined)
     return `the parameter ${mistyped[0]} of ${workflow} has another type than the value given: set workflowParameters.${workflow}.${mistyped[0]} to a value of the type the workflow declares with ${fix}. Nothing was changed.`;
   const holding = Object.entries(set).find(([, value]) => unsafe(value));
@@ -67,12 +68,12 @@ export const parameterValuesRefusal: ParameterValuesRefusal = (factory, workflow
  * @param declared The parameters the workflow declares, by name.
  * @param set The values the factory sets, by parameter name; each for a declared parameter.
  */
-export const parameterValues: ParameterValues = (declared, set) =>
-  {
-    const values: Record<string, ParameterValue> = {};
-    for (const [name, parameter] of Object.entries(declared)) values[name] = Object.hasOwn(set, name) ? (set[name] ?? parameter.default) : parameter.default;
-    return values;
-  };
+export const parameterValues: ParameterValues = (declared, set) => {
+  const values: Record<string, ParameterValue> = {};
+  for (const [name, parameter] of Object.entries(declared))
+    values[name] = Object.hasOwn(set, name) ? (set[name] ?? parameter.default) : parameter.default;
+  return values;
+};
 
 /** An expression naming a workflow's parameter, spaces inside optional: `${{ workflow.parameters.<name> }}`. */
 const EXPRESSION = /\$\{\{\s*workflow\.parameters\.([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g;

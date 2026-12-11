@@ -329,14 +329,10 @@ export const factoryImported = Effect.fn('factoryImported')(function* (
     const file = yield* door.factories.create(factory.template === undefined ? factory : { ...unscheduled, schedules: {} });
     wrote.file = true;
     yield* skillListsWritten(home, name);
-    if (factory.template !== undefined && (Object.keys(schedules).length || costLines !== undefined || workflowParameters !== undefined)) {
+    const kept = { ...(costLines === undefined ? {} : { costLines }), ...(workflowParameters === undefined ? {} : { workflowParameters }) };
+    if (factory.template !== undefined && (Object.keys(schedules).length || Object.keys(kept).length)) {
       const read = yield* door.factories.read(id);
-      if (!isDefaultFactory(read)) yield* door.factories.rewrite({
-          ...read,
-          schedules,
-          ...(costLines === undefined ? {} : { costLines }),
-          ...(workflowParameters === undefined ? {} : { workflowParameters }),
-        });
+      if (!isDefaultFactory(read)) yield* door.factories.rewrite({ ...read, schedules, ...kept });
     }
     const named: Array<{ name: string; was: string }> = [];
     for (const card of cards) {

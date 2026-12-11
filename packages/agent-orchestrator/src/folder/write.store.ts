@@ -22,6 +22,7 @@ import {
   noStepsRefusal,
   parameterWriter,
   parametersDeclaredIn,
+  parametersUnreadMessage,
   parseFolder,
   stepNameRefusal,
   textIn,
@@ -51,6 +52,21 @@ type WorkflowWriteOptions = {
   whole?: boolean;
   fills?: Fills;
 };
+
+/**
+ * The parameters the page of the folder `at` declares, in the `text` it is to have, none where it has no page; refused, naming the page,
+ * where its frontmatter's `parameters:` do not read.
+ * @param at The workflow's folder.
+ * @param page The text of the page to write, or undefined to leave it as it is.
+ * @param read The text of a file of the folder as it will be, by its name, or undefined where there is none.
+ */
+function pageDeclared(at: string, page: string | undefined, read: (file: string) => string | undefined) {
+  const text = page ?? read(WORKFLOW_PAGE);
+  if (text === undefined) return {};
+  const { declared, why } = parametersDeclaredIn(text);
+  if (why !== undefined) throw new WorkflowError(parametersUnreadMessage(path.join(at, WORKFLOW_PAGE), why));
+  return declared;
+}
 
 /**
  * A workflow folder written from its steps: what the board's builder saves, and the inverse of `loadWorkflows`.
@@ -134,12 +150,9 @@ export function writeWorkflowAt(
   const carried = new Map(files.map((file) => [file.path, file.text] as const));
   const dropped = droppedOf(at, entries, carried, whole);
   const read = (file: string) => carried.get(file) ?? (dropped.includes(file) ? undefined : there(file));
-  const pageText = page ?? read(WORKFLOW_PAGE);
-  const declaration = pageText === undefined ? { declared: {} } : parametersDeclaredIn(pageText);
-  if (declaration.why !== undefined)
-    refuse(`the page's frontmatter declares no parameters that read (${declaration.why.split('\n')[0]}): mend its \`parameters:\` — each a name with a type (string, number or boolean), a description and a default.`);
-  const parameterized = parameterWriter(declaration.declared, fills);
-  const parsed = parseFolder(texts, read, agents, skills, fills, listedModels(home), declaration.declared);
+  const declared = pageDeclared(at, page, read);
+  const parameterized = parameterWriter(declared, fills);
+  const parsed = parseFolder(texts, read, agents, skills, fills, listedModels(home), declared);
 
   fs.mkdirSync(at, { recursive: true });
   const written: string[] = [];
@@ -159,7 +172,10 @@ export function writeWorkflowAt(
     const step = parsed.find((s) => s.name === name);
     put(`${name}.md`, text, (now) => {
       try {
-        return isDeepStrictEqual(parseWorkflow(name, parameterized(name, now), read, agents, skills, hireOf(fills, name), fills?.rules), step);
+        return isDeepStrictEqual(
+          parseWorkflow(name, parameterized(name, now), read, agents, skills, hireOf(fills, name), fills?.rules),
+          step,
+        );
       } catch {
         return false;
       }

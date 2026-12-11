@@ -39,7 +39,8 @@ const specKey = (factory: Factory) =>
 
 /**
  * Whether `now` changes the spec of `was`: its workflows, hires, volumes (each by its path, its mark and its origin, in order: a name
- * given changes no mount), harness settings, cost lines, workflow parameters, workflows' repositories, revisions policy or template. Its schedules, its
+ * given changes no mount), harness settings, cost lines, workflow parameters, workflows' repositories, revisions policy or template. Its
+ * schedules, its
  * instruction's
  * place and its name are no part of it;
  * @param was The factory as its file held it.

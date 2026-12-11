@@ -33,7 +33,10 @@ describe('parametersWritten: an expression naming a parameter is replaced by its
 describe('a workflow that declares a parameter loads with its default where its factory sets none, and with its factory value where it sets one', () => {
   const dir = path.join(scratch('wf-parameters-'), 'alpha');
   fs.mkdirSync(dir);
-  fs.writeFileSync(path.join(dir, 'work.md'), '---\nplace: folder\ncheck: echo ${{ workflow.parameters.days }}\n---\nLook back ${{ workflow.parameters.days }} days.\n');
+  fs.writeFileSync(
+    path.join(dir, 'work.md'),
+    '---\nplace: folder\ncheck: echo ${{ workflow.parameters.days }}\n---\nLook back ${{ workflow.parameters.days }} days.\n',
+  );
   const page = (extra: string) =>
     fs.writeFileSync(
       path.join(dir, 'WORKFLOW.md'),

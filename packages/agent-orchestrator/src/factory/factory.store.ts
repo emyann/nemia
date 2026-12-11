@@ -104,7 +104,8 @@ const VolumeEntrySchema = Schema.StructWithRest(
  * store, when it says; whether its runs follow merged revisions, `follow` or `pinned`, when it says (a templated factory says it in its
  * tree's wiring, and this key is not read); the settings of a harness its
  * runs' sessions are given (`harnessSettings`), kept here for the same reason and judged by the model at the door, not on read; the cost
- * line it sets for each workflow it offers (`costLines`), and the value of each workflow parameter it sets (`workflowParameters`), kept here for the same reason; the repository each workflow works on, by folder
+ * line it sets for each workflow it offers (`costLines`), and the value of each workflow parameter it sets (`workflowParameters`), kept
+ * here for the same reason; the repository each workflow works on, by folder
  * name (`workflowRepos`), where it is made from no
  * template (one made from a template keeps it in its tree's wiring, as an attach writes it); and the template it was made from, when it was
  * (`nemia factory add --template`): its folder, its version and the parameters given; its `generation`, the count of changes to its

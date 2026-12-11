@@ -19,6 +19,7 @@ import { orderSteps, parseWorkflow, stepModelRefusal, validate, type ModelLists 
 import type { Agents, SkillsFound } from '../agents/agents.ts';
 import type { ParametersDeclared, ParametersSet } from '../../contracts/workflow-parameters.contract.ts';
 import { Schema } from 'effect';
+import { firstPiece } from '../piece/piece.ts';
 import { TEMPLATE_PARAMETER_TYPES } from 'objects';
 import { parametersDeclaredRefusal, parametersWritten, parameterValues, parameterValuesRefusal } from './parameters.ts';
 import type { WorkflowDirRefusal } from '../../contracts/workflow-dir.contract.ts';
@@ -192,15 +193,24 @@ const ParametersDeclaredSchema = Schema.Struct({
  * they do not read (`why`, the decoder's words), none then. Pure.
  * @param text The page's text, frontmatter and all.
  */
-export function parametersDeclaredIn(text: string): { declared: ParametersDeclared; why?: string } {
+export function parametersDeclaredIn(text: string) {
   const block = FRONTMATTER.exec(text.replace(/^\u{FEFF}/u, '').replace(/\r\n/g, '\n'))?.[1];
-  if (block === undefined) return { declared: {} };
+  if (block === undefined) return { declared: {} satisfies ParametersDeclared, why: undefined };
   try {
-    return { declared: Schema.decodeUnknownSync(ParametersDeclaredSchema)(frontmatterValues(block) ?? {}).parameters ?? {} };
+    const decoded = Schema.decodeUnknownSync(ParametersDeclaredSchema)(frontmatterValues(block) ?? {});
+    return { declared: (decoded.parameters ?? {}) satisfies ParametersDeclared, why: undefined };
   } catch (err) {
-    return { declared: {}, why: err instanceof Error ? err.message : String(err) };
+    return { declared: {} satisfies ParametersDeclared, why: err instanceof Error ? err.message : String(err) };
   }
 }
+
+/**
+ * Why the parameters the page of `file` declares do not read, and what to mend.
+ * @param file The page's path, as the message names it.
+ * @param why The decoder's words.
+ */
+export const parametersUnreadMessage = (file: string, why: string) =>
+  `${file}'s frontmatter declares no parameters that read (${firstPiece(why, '\n')}): mend its \`parameters:\` — each a name with a type (string, number or boolean), a description and a default.`;
 
 /**
  * What writes a workflow's parameters into a step's text: each `${{ workflow.parameters.<name> }}` becomes the value the parameter takes,
@@ -293,7 +303,9 @@ export function parseFolder(
 ) {
   const byFile = [...files].sort(([a], [b]) => (`${a}.md` < `${b}.md` ? -1 : `${a}.md` > `${b}.md` ? 1 : 0));
   const written = parameterWriter(declared, fills);
-  const steps = byFile.map(([name, text]) => parseWorkflow(name, written(name, text), read, agents, skills, hireOf(fills, name), fills?.rules));
+  const steps = byFile.map(([name, text]) =>
+    parseWorkflow(name, written(name, text), read, agents, skills, hireOf(fills, name), fills?.rules),
+  );
   for (const step of steps) {
     const refused = stepModelRefusal(step, lists);
     if (refused !== undefined) refuse(refused);

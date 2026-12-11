@@ -151,7 +151,8 @@ function attachRefused(factory: Parameters<WiringRefusal>[0], workflow: string, 
 }
 
 /**
- * Why `factory` cannot be relieved of `workflow`: it does not offer it (`Missing`), or still hires into, schedules sets a cost line or parameter values for
+ * Why `factory` cannot be relieved of `workflow`: it does not offer it (`Missing`), or still hires into, schedules, sets a cost line or
+ * parameter values for
  * it (`Invalid`).
  */
 function detachRefusal(factory: Parameters<WiringRefusal>[0], workflow: string) {

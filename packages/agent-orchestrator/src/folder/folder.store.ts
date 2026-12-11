@@ -44,6 +44,7 @@ import {
   stepFiles,
   workflowPageComposed,
   parametersDeclaredIn,
+  parametersUnreadMessage,
   workflowPageParts,
   workflowPageRefusal,
   workflowPageRefusalMessage,
@@ -83,7 +84,7 @@ export function loadWorkflowsWith(dir: string, found: Found, fills?: Fills, list
     }
   };
   const parameters = workflowParametersRead(dir);
-  if ('error' in parameters) throw new WorkflowError(parameters.error);
+  if (parameters.error !== undefined) throw new WorkflowError(parameters.error);
   return parseFolder(
     files.map((f) => [path.basename(f, '.md'), fs.readFileSync(path.join(dir, f), 'utf8')]),
     read,
@@ -367,15 +368,12 @@ export function workflowNeedsRead(dir: string) {
  * whose frontmatter names none.
  * @param dir The workflow's folder.
  */
-export function workflowParametersRead(dir: string): { declared: ParametersDeclared } | { declared: ParametersDeclared; error: string } {
+export function workflowParametersRead(dir: string) {
   const text = workflowPageText(dir);
-  if (text === null) return { declared: {} };
+  if (text === null) return { declared: {} satisfies ParametersDeclared, error: undefined };
   const { declared, why } = parametersDeclaredIn(text);
-  if (why === undefined) return { declared };
-  return {
-    declared: {},
-    error: `${path.join(dir, 'WORKFLOW.md')}'s frontmatter declares no parameters that read (${firstPiece(why, '\n')}): mend its \`parameters:\` — each a name with a type (string, number or boolean), a description and a default.`,
-  };
+  if (why === undefined) return { declared, error: undefined };
+  return { declared: {} satisfies ParametersDeclared, error: parametersUnreadMessage(path.join(dir, 'WORKFLOW.md'), why) };
 }
 
 /**

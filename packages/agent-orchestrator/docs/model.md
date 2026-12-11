@@ -236,6 +236,7 @@ erDiagram
     string tree "optional"
     object harnessSettings "optional"
     object costLines "optional"
+    object workflowParameters "optional"
     object workflowRepos "optional"
     object triggers "optional"
     object labelValues "optional"

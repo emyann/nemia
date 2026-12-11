@@ -18,9 +18,7 @@ import { frontmatterOfValues, frontmatterValues } from '../frontmatter/frontmatt
 import { orderSteps, parseWorkflow, stepModelRefusal, validate, type ModelLists } from '../workflow/index.ts';
 import type { Agents, SkillsFound } from '../agents/agents.ts';
 import type { ParametersDeclared, ParametersSet } from '../../contracts/workflow-parameters.contract.ts';
-import { Schema } from 'effect';
 import { firstPiece } from '../piece/piece.ts';
-import { TEMPLATE_PARAMETER_TYPES } from 'objects';
 import { parametersDeclaredRefusal, parametersWritten, parameterValues, parameterValuesRefusal } from './parameters.ts';
 import type { WorkflowDirRefusal } from '../../contracts/workflow-dir.contract.ts';
 import type { WorkflowVersionRefusal } from '../../contracts/workflow-version.contract.ts';
@@ -173,36 +171,6 @@ export type Fills = {
   rules?: string;
   parameters?: ParametersSet;
 };
-
-/** The parameters a page's frontmatter declares, as a Schema reads them: each a type, a description and a default. */
-const ParametersDeclaredSchema = Schema.Struct({
-  parameters: Schema.optionalKey(
-    Schema.Record(
-      Schema.String,
-      Schema.Struct({
-        type: Schema.Literals(TEMPLATE_PARAMETER_TYPES),
-        description: Schema.String,
-        default: Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]),
-      }),
-    ),
-  ),
-});
-
-/**
- * The parameters a page's `text` declares in its frontmatter (`parameters:`), none where it has no frontmatter or names none; and why
- * they do not read (`why`, the decoder's words), none then. Pure.
- * @param text The page's text, frontmatter and all.
- */
-export function parametersDeclaredIn(text: string) {
-  const block = FRONTMATTER.exec(text.replace(/^\u{FEFF}/u, '').replace(/\r\n/g, '\n'))?.[1];
-  if (block === undefined) return { declared: {} satisfies ParametersDeclared, why: undefined };
-  try {
-    const decoded = Schema.decodeUnknownSync(ParametersDeclaredSchema)(frontmatterValues(block) ?? {});
-    return { declared: (decoded.parameters ?? {}) satisfies ParametersDeclared, why: undefined };
-  } catch (err) {
-    return { declared: {} satisfies ParametersDeclared, why: err instanceof Error ? err.message : String(err) };
-  }
-}
 
 /**
  * Why the parameters the page of `file` declares do not read, and what to mend.

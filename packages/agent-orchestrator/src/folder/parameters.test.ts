@@ -13,11 +13,11 @@ import { parametersWritten } from './parameters.ts';
 import { loadWorkflows } from '../workflows/workflows.store.ts';
 
 describe('parametersWritten: an expression naming a parameter is replaced by its value, any other is left', () => {
-  const values = { n: 5, who: 'ada' };
+  const values = { n: 5, who: 'zed' };
   const rows: Array<[string, string, string | undefined]> = [
     ['an expression', 'go ${{ workflow.parameters.n }} now', 'go 5 now'],
     ['an expression with no spaces', 'go ${{workflow.parameters.n}}', 'go 5'],
-    ['two expressions', '${{ workflow.parameters.who }} ${{ workflow.parameters.n }}', 'ada 5'],
+    ['two expressions', '${{ workflow.parameters.who }} ${{ workflow.parameters.n }}', 'zed 5'],
     ['a template parameter, left as it is', 'go ${{ parameters.n }}', 'go ${{ parameters.n }}'],
     ['another expression, left as it is', 'in ${{ workspace }}', 'in ${{ workspace }}'],
     ['REFUSED: a parameter no value is given for', 'go ${{ workflow.parameters.nope }}', undefined],

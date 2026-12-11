@@ -111,11 +111,11 @@ describe('a factory names the harness settings a factory may set, and one naming
 });
 
 describe('a factory sets parameter values for a workflow it offers, and for one it does not offer is refused', () => {
-  const mill = { name: 'mill', volumes: [{ path: '/r', readOnly: false }], workflows: ['build'], hires: {}, schedules: {} };
-  test('a value for build, which it offers', () =>
-    assert.equal(Schema.is(Factory)({ ...mill, workflowParameters: { build: { days: 7, who: 'ada', on: true } } }), true));
+  const mill = { name: 'mill', volumes: [{ path: '/r', readOnly: false }], workflows: ['press'], hires: {}, schedules: {} };
+  test('a value for press, which it offers', () =>
+    assert.equal(Schema.is(Factory)({ ...mill, workflowParameters: { press: { days: 7, who: 'zed', on: true } } }), true));
   test('REFUSED: a value for a workflow it does not offer', () =>
-    assert.equal(Schema.is(Factory)({ ...mill, workflowParameters: { intake: { days: 7 } } }), false));
+    assert.equal(Schema.is(Factory)({ ...mill, workflowParameters: { weave: { days: 7 } } }), false));
 });
 
 describe('a factory sets a cost line for a workflow it offers, and one for a workflow it does not offer, or of no dollars, is refused', () => {

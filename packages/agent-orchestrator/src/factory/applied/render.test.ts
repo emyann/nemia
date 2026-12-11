@@ -13,9 +13,8 @@ import { plantStepOutput, STEP_OUTPUT_SCHEMA, teamCopy } from '../../../test/tea
 import { templated } from '../../../test/templated.ts';
 import { loadWorkflows } from '../../workflows/workflows.store.ts';
 import { renderFactory, resolveParams } from './index.ts';
-import { workflowBody, workflowDescription, workflowNeeds } from '../../folder/folder.store.ts';
+import { parametersDeclaredIn, workflowBody, workflowDescription, workflowNeeds } from '../../folder/folder.store.ts';
 import { parseAgent } from '../../agents/agents.ts';
-import { parametersDeclaredIn } from '../../folder/folder.ts';
 
 const ROOT = scratch('wf-render-');
 const { exportTemplate, openTemplate } = templated(ROOT);

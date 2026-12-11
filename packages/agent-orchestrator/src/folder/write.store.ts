@@ -21,7 +21,6 @@ import {
   linkRefusal,
   noStepsRefusal,
   parameterWriter,
-  parametersDeclaredIn,
   parametersUnreadMessage,
   parseFolder,
   stepNameRefusal,
@@ -34,6 +33,7 @@ import type { Agents } from '../agents/agents.ts';
 import type { Places } from '../skills/read.store.ts';
 import type { Fills, Found } from './folder.ts';
 import { isDirectory } from '../record/record.store.ts';
+import { parametersDeclaredIn } from './folder.store.ts';
 import { NO_KNOWN, knownHolds, type Known } from './known.store.ts';
 
 /**

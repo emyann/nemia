@@ -100,7 +100,8 @@ export const GUIDANCE: readonly Guidance[] = [
     id: 'answers',
     port: [
       'Each tool says the nemia command it is and the endpoint it calls. A list answers a page at a time: its last line names the',
-      'continue token of the next. A refusal says what to do next.',
+      'continue token of the next. An answer too long to send at once comes in parts, each naming the answerPart of the next.',
+      'A refusal says what to do next.',
     ].join('\n'),
     shell: [
       "Each verb below names its tool on the port. That tool's section in `tools.md`, beside this file, says the endpoint it calls, what",

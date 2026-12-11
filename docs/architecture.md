@@ -455,7 +455,7 @@ endpoint's Schema and its call that endpoint, made in-process with the caller's 
 reads off the `Api` (`objects`' `kindRouteOf`, proved by its contract), and calls it as that endpoint's own tool, so the floor and every
 bound judge it as they do the endpoint's. What it answers fits what a host
 reads: a list that prints a `Table` is answered as its lines (`objects`' `tableLines`, the client's printer), every list pages (a link's
-`query` gives a key's default, `limit` the port's page), and no answer passes the port's bound (`answerFit`). It serves Nemia's skills
+`query` gives a key's default, `limit` the port's page), and no answer passes the port's bound (`answerFit`): a longer one is sent in parts (`answerPartOf`). It serves Nemia's skills
 too, by MCP's Skills extension through the SDK's own catalog: her skills folder (`NEMIA_SKILLS`, read once by the entry, `app.ts`),
 `operate` among them, generated from her definition. Who a request is from is judged
 before any router (`callerGate`) by the route's need of a token (`TokenNeed`): the port needs a standing token (`nemia token add`); every

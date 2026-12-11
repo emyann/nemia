@@ -198,7 +198,7 @@ const inputKeys = (input: (typeof TOOLS)[number]['inputSchema']) => [
 
 test('every tool says every key of its input, with its words', () => {
   for (const each of TOOLS) {
-    const keys = inputKeys(each.inputSchema);
+    const keys = inputKeys(each.inputSchema).filter((key) => key !== 'answerPart');
     assert.deepEqual([...keysSaidBy(each.description, keys)].sort(), [...keys].sort(), `${each.name} says each key it takes`);
   }
 });
@@ -336,4 +336,22 @@ test("REFUSED: a link's task the port could not answer: a follow of a POST, a st
     Error,
   );
   assert.doesNotThrow(() => portTools([], [{ ...entry, served: [{ endpoint: 'server.wait', task: { ...again, from: 'from' } }] }], Api));
+});
+
+test('every read of text lists answerPart, and no write and no file read does', () => {
+  const lists = (t: (typeof TOOLS)[number]) => 'answerPart' in t.inputSchema.properties;
+  const reads = TOOLS.filter(lists);
+  assert.ok(
+    reads.some((t) => t.kind === 'general' && t.name === 'get'),
+    'get lists it',
+  );
+  assert.ok(
+    reads.some((t) => t.name === 'workflows_step'),
+    'workflows_step lists it',
+  );
+  for (const t of TOOLS) {
+    if (t.method !== 'GET') assert.ok(!lists(t), `${t.name} writes, and takes no answerPart`);
+    if (t.kind === 'link' && (t.endpoint === 'steps.file' || t.endpoint === 'files.content'))
+      assert.ok(!lists(t), `${t.name} hands over a file`);
+  }
 });

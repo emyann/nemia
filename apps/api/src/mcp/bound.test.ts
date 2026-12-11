@@ -3,8 +3,9 @@
  * stays under the port's bound (`ANSWER_BOUND`); `get` of runs answers a run a line, as `nemia get runs -o wide` prints them, a page at a
  * time; `get` of cards the cards still in play where the field selector says so, a card a line and never its body; a list of
  * long items is asked a page short enough to fit; `step` reads a closeout narrowly, its output's fields asked by name;
- * and a read that is no page, past the bound, is refused with how to narrow it, never cut. The bound's own decision is proved by its
- * contract (`contracts/answer-fit.contract.ts`); refusal words are not asserted, only that they name a way.
+ * and a read that is no page, past the bound, is answered in parts, each naming the next and how to narrow the read, never cut. The
+ * bound's own decision is proved by its
+ * contract (`contracts/answer-fit.contract.ts`); words are not asserted, only that a refusal's named call answers.
  *
  * On the stand-ins: the runtime's test engine, its tasks filed and settled by hand, and the test place, under the records this file
  * seeds; driven by the SDK's own `Client`, as `port.test.ts` drives it.
@@ -21,7 +22,7 @@ import { addFactoryAt, keepSteps, plantRun, testPlace } from 'agent-orchestrator
 import { CLI_VERBS, Informer, informerMemo, TABLE, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { Api } from 'objects';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
-import { ANSWER_BOUND, PORT_PAGE } from './bound.ts';
+import { ANSWER_BOUND, answerPartOf, PORT_PAGE } from './bound.ts';
 import { portTools } from './tools.ts';
 import { called } from './port.ts';
 
@@ -274,16 +275,41 @@ test('get of agents answers an agent a line, its name, origin and description am
   assert.ok(!answer.text.includes('agent 0 agent 0'), 'nothing of its instructions');
 });
 
-test('REFUSED: a closeout whose body alone is past the bound is an error naming its body page, never the fields it was sent none of', async () => {
+/** The notes and slices of a long answer read in turn: each call after the first gives the `answerPart` the note before it names. */
+async function readInParts(client: Client, name: string, args: Record<string, unknown>) {
+  const slices: string[] = [];
+  const sizes: number[] = [];
+  let part: string | undefined;
+  do {
+    const result = await client.callTool({ name, arguments: part === undefined ? args : { ...args, answerPart: part } });
+    const content = (result.content as { type: string; text?: string }[]).map((c) => c.text ?? '');
+    assert.notEqual(result.isError, true, `a part: ${content.join('')}`);
+    assert.equal(result.structuredContent, undefined, 'a part carries no structured content');
+    assert.equal(content.length, 2, 'a note, then the slice');
+    sizes.push(content.join('').length);
+    slices.push(content[1] ?? '');
+    part = /answerPart (\d+\.[0-9a-f]{16})/.exec(content[0] ?? '')?.[1];
+  } while (part !== undefined);
+  return { slices, sizes, joined: slices.join('') };
+}
+
+test('a closeout whose body alone is past the bound is read whole in parts, each naming the next and the keys that narrow it', async () => {
   settled();
   const client = await connected();
-  const answer = await call(client, 'step', { runId: LONG_CLOSEOUT, step: 'step-0', try: '1', bodyLimit: '60000' });
-  assert.equal(answer.isError, true, `refused: ${answer.size} ${answer.text.slice(0, 400)}`);
-  assert.ok(answer.text.length < 2_000, `${answer.text.length} characters of refusal`);
-  assert.equal(answer.structured, undefined, 'no body carried');
-  assert.ok(!answer.text.includes('a long account'), 'nothing of the answer');
-  for (const key of ['bodyFrom', 'bodyLimit']) assert.ok(answer.text.includes(key), `it names ${key}`);
-  assert.ok(!answer.text.includes('fields'), 'never the fields, which the call sent naming none, the least it asks');
+  const args = { runId: LONG_CLOSEOUT, step: 'step-0', try: '1', bodyLimit: '60000' };
+  const first = await client.callTool({ name: 'step', arguments: args });
+  assert.notEqual(first.isError, true, JSON.stringify(first.content).slice(0, 400));
+  const note = (first.content as { text: string }[])[0]?.text ?? '';
+  for (const key of ['answerPart', 'bodyFrom', 'bodyLimit']) assert.ok(note.includes(key), `it names ${key}`);
+  assert.ok(!note.includes('fields'), 'never the fields, which the call sent naming none, the least it asks');
+  const read = await readInParts(client, 'step', args);
+  assert.ok(read.slices.length > 1, 'more than one part');
+  for (const size of read.sizes) assert.ok(size <= ANSWER_BOUND, `a part of ${size} characters`);
+  const direct = await app().request(`/api/runs/${LONG_CLOSEOUT}/steps/step-0?try=1&bodyLimit=60000`, {
+    headers: { authorization: `Bearer ${personToken}` },
+  });
+  assert.equal(direct.status, 200);
+  assert.deepEqual(JSON.parse(read.joined), JSON.parse(await direct.text()), 'every character of the answer, in order');
   const paged = await call(client, 'step', { runId: LONG_CLOSEOUT, step: 'step-0', try: '1', bodyLimit: '10000' });
   assert.equal(paged.isError, false, 'its body read by a page as it says fits');
   assert.equal(
@@ -291,6 +317,49 @@ test('REFUSED: a closeout whose body alone is past the bound is an error naming 
     10_000,
     'the page after it is named',
   );
+});
+
+const LONG_FLOW = 'longflow';
+const LONG_STEP_BODY = words(60_000, 'a long step body');
+const stepFile = path.join(root, 'workflows', LONG_FLOW, 'review.md');
+write(path.join(root, 'workflows', LONG_FLOW, 'WORKFLOW.md'), '---\ndescription: A long flow.\n---\n');
+write(stepFile, `---\nharness: claude\nplace: git\n---\n${LONG_STEP_BODY}\n`);
+const STEP_ARGS = { namespace: 'default', name: LONG_FLOW, step: 'review', origin: 'user' };
+
+test("a workflow's step whose page is past the bound is read whole in parts: its body is every character it was planted with", async () => {
+  const client = await connected();
+  const read = await readInParts(client, 'workflows_step', STEP_ARGS);
+  assert.ok(read.slices.length > 1, 'more than one part');
+  for (const size of read.sizes) assert.ok(size <= ANSWER_BOUND, `a part of ${size} characters`);
+  const page = JSON.parse(read.joined) as { body: string };
+  assert.equal(page.body.trim(), LONG_STEP_BODY.trim());
+});
+
+test('an answer that changed between parts is an error, and the same call without answerPart answers a new first part', async () => {
+  const client = await connected();
+  const first = await client.callTool({ name: 'workflows_step', arguments: STEP_ARGS });
+  const part = /answerPart (\d+\.[0-9a-f]{16})/.exec((first.content as { text: string }[])[0]?.text ?? '')?.[1];
+  assert.ok(part, 'the first part names the next');
+  try {
+    write(stepFile, `---\nharness: claude\nplace: git\n---\n${words(60_000, 'a changed step body')}\n`);
+    const stale = await call(client, 'workflows_step', { ...STEP_ARGS, answerPart: part });
+    assert.equal(stale.isError, true, 'the part of an answer that moved is refused');
+    const again = await call(client, 'workflows_step', STEP_ARGS);
+    assert.equal(again.isError, false, 'the call the refusal names answers');
+    assert.ok(again.text.includes('a changed step body'), 'a new first part, of the new answer');
+  } finally {
+    write(stepFile, `---\nharness: claude\nplace: git\n---\n${LONG_STEP_BODY}\n`);
+  }
+});
+
+test('an answerPart that names no part is an error, and the call without it is not', async () => {
+  const client = await connected();
+  const digest = '0123456789abcdef';
+  for (const part of ['nonsense', `999999999.${digest}`]) {
+    const bad = await call(client, 'workflows_step', { ...STEP_ARGS, answerPart: part });
+    assert.equal(bad.isError, true, `${part} is refused`);
+  }
+  assert.equal((await call(client, 'workflows_step', STEP_ARGS)).isError, false);
 });
 
 test('a step transcript past the bound is asked again with its last halved, as a list is asked again with its limit halved', async () => {
@@ -378,4 +447,23 @@ test("step answers a closeout narrowly, its output's fields named and left out, 
     const named = { closeout: firstCloseout(asked.structured) };
     assert.deepEqual([named.closeout.output, named.closeout.outputLeftOut], [{ budget: 30 }, ['plan']], `${tool}: a field asked by name`);
   }
+});
+
+test('answerPartOf never ends a part between the two halves of a character held as a pair, and the parts join to the text', () => {
+  const text = 'a😀b😀😀c'.repeat(20);
+  for (const room of [2, 3, 4, 5, 7]) {
+    let joined = '';
+    for (let from: number | null = 0; from !== null;) {
+      const part = answerPartOf(text, room, from);
+      assert.equal(part.kind, 'part');
+      if (part.kind !== 'part') return;
+      const slice = text.slice(from, part.to);
+      assert.ok(slice.length >= 1 && slice.length <= room, 'within the room');
+      assert.equal(slice, Array.from(slice).join(''), 'no lone half of a pair');
+      joined += slice;
+      from = part.next;
+    }
+    assert.equal(joined, text);
+  }
+  assert.equal(answerPartOf(text, 5, text.length).kind, 'refused');
 });

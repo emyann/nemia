@@ -157,7 +157,7 @@
     },
     {
       "term": "Answer bound",
-      "meaning": "the most characters a port tool answers at once, `ANSWER_BOUND` (`apps/api/src/mcp/bound.ts`), its text and any `structuredContent`'s JSON counted together, under the 50,000 characters past which Claude Code saves a tool's result to a file: a read's page past it is asked again at most half as long, and any other read past it is refused with how to narrow it, never cut (`answerFit`, proved by `apps/api/contracts/answer-fit.contract.ts`); a write is sent once, asking `Prefer: return=minimal`, and past it is answered as done, never as an error, naming what it wrote and the `get` that reads it whole (`writtenPastTheBound`)."
+      "meaning": "the most characters a port tool answers at once, `ANSWER_BOUND` (`apps/api/src/mcp/bound.ts`), its text and any `structuredContent`'s JSON counted together, under the 50,000 characters past which Claude Code saves a tool's result to a file: a read's page past it is asked again at most half as long, and any other read past it is answered in parts, each within the bound and naming the `answerPart` of the next, never cut (`answerFit`, proved by `apps/api/contracts/answer-fit.contract.ts`, `answerPartOf`, by `apps/api/contracts/answer-part.contract.ts`); a write is sent once, asking `Prefer: return=minimal`, and past it is answered as done, never as an error, naming what it wrote and the `get` that reads it whole (`writtenPastTheBound`)."
     },
     {
       "term": "Open route",

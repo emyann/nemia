@@ -3,13 +3,16 @@
  * general verb, their words read once in `objects` for both of Nemia's seats (`toolWordsOf`: the name, the input, the endpoint's method
  * and path, which keys fill the path and the query, whether it answers a `Table`, the defaults its link sends, what the endpoint and each
  * key say) and described as `toolDescriptionOf` joins them, which Nemia's verbs skill says to her shell seat too. What is the port's own
- * is added here: the hints of its verb's class and its endpoint's method (`toolHints`), and a card's files given inline (`inlineInput`,
+ * is added here: the hints of its verb's class and its endpoint's method (`toolHints`), the `answerPart` key of a read of text
+ * (`withParts`),
+ * and a card's files given inline (`inlineInput`,
  * files.ts). What `toolWordsOf` throws is thrown as the tools are built.
  */
 import { type CommandSpec, type GrantReach } from 'agent-orchestrator';
-import { type DescribedApi, type GeneralWords, type LinkWords, REQUEST_ATTRIBUTES, toolDescriptionOf, toolWordsOf } from 'objects';
+import { type DescribedApi, type GeneralWords, type LinkWords, READS, REQUEST_ATTRIBUTES, toolDescriptionOf, toolWordsOf } from 'objects';
 import type { ToolHints } from '../../contracts/tool-hints.contract.ts';
 import { fileKeysOf, inlineInput } from './files.ts';
+import { ANSWER_PART_KEY } from './bound.ts';
 import { classWordOf, toolHints } from './hints.ts';
 
 /** A verb of a table as the port reads it: its name, usage and help, class, and the endpoints it links or the general verb it is. */
@@ -32,6 +35,37 @@ export type PortGeneralTool = Omit<GeneralWords, 'said' | 'keys'> & { readonly d
 export type PortTool = PortLinkTool | PortGeneralTool;
 
 /**
+ * A tool's input with the `answerPart` key added.
+ * @param name The tool's name, which a clash is thrown for.
+ * @param input The tool's input, which must not take that key already.
+ */
+function withParts<I extends { readonly properties: Readonly<Record<string, unknown>> }>(name: string, input: I) {
+  if (ANSWER_PART_KEY in input.properties)
+    throw new Error(`${name} takes a key ${ANSWER_PART_KEY} of its own, which the port keeps for a long answer's parts: rename it`);
+  const properties = {
+    ...input.properties,
+    [ANSWER_PART_KEY]: {
+      type: 'string',
+      description:
+        'Which part of an answer too long to send at once to read: the token its first part names. Give it with the same other arguments.',
+    },
+  };
+  return { inputSchema: { ...input, properties } };
+}
+
+/**
+ * Whether `tool` answers JSON or lines that can be too long: a GET that is not a file's bytes, or the general `get`.
+ * @param tool The tool, as `toolWordsOf` words it.
+ */
+const readsText = (
+  tool: { readonly kind: 'link'; readonly method: string; readonly endpoint: string } | { readonly kind: 'general'; readonly verb: string },
+) =>
+  tool.kind === 'general'
+    ? tool.verb === 'get'
+    : tool.method === 'GET' &&
+      (READS as Readonly<Record<string, { readonly shape: string } | undefined>>)[tool.endpoint]?.shape !== 'bytes';
+
+/**
  * The port's tools: one per link of `table`'s verbs then of `verbs`' (the verbs the CLI runs by hand, `CLI_VERBS`), in their order, each
  * its endpoint of `api` read by reflection (`toolWordsOf`), and one for each verb that is a general verb, whose endpoint is found at call
  * time. Thrown where a link names no endpoint of `api`, one that streams, or one that says nothing of what it does.
@@ -43,10 +77,12 @@ export function portTools(table: readonly PortVerb[], verbs: readonly PortVerb[]
   return toolWordsOf(table, verbs, api).map(({ verb, words }) => {
     const { said: _said, keys: _keys, ...tool } = words;
     const described = { description: toolDescriptionOf(verb, words), annotations: toolHints(classWordOf(verb.class), words.method) };
-    if (tool.kind === 'general') return { ...tool, inputSchema: inlineInput(tool.inputSchema), ...described } satisfies PortGeneralTool;
+    const parted = readsText(tool) ? withParts(tool.name, tool.inputSchema) : undefined;
+    const input = parted?.inputSchema ?? tool.inputSchema;
+    if (tool.kind === 'general') return { ...tool, inputSchema: inlineInput(input), ...described } satisfies PortGeneralTool;
     return {
       ...tool,
-      inputSchema: inlineInput(tool.inputSchema),
+      inputSchema: inlineInput(input),
       fileKeys: fileKeysOf(tool.inputSchema),
       ...described,
     } satisfies PortLinkTool;

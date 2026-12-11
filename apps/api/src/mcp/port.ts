@@ -58,7 +58,23 @@ import {
 import type { SkillCatalog } from '@modelcontextprotocol/server/ext/skills';
 import { boundGrantsEverywhere, CLI_VERBS, grantedSomewhere, TABLE } from 'agent-orchestrator';
 import { Api, type ReadBound, READS, RETURN_MINIMAL, TABLE_ACCEPT, type Table, tableLines } from 'objects';
-import { ANSWER_BOUND, answerFit, narrowingOf, PAGE_MOST, PORT_PAGE, pastTheBound, writtenPastTheBound } from './bound.ts';
+import {
+  ANSWER_BOUND,
+  ANSWER_PART_KEY,
+  answerChanged,
+  answerDigestOf,
+  answerFit,
+  answerPartOf,
+  narrowingOf,
+  PAGE_MOST,
+  PART_NOTE_ROOM,
+  PORT_PAGE,
+  partNote,
+  partTokenOf,
+  partTokenRead,
+  unknownPart,
+  writtenPastTheBound,
+} from './bound.ts';
 import { FILES_EXTENSION, inlined } from './files.ts';
 import { fileRead, fileUriOf, linkOf } from './links.ts';
 import { PORT_INSTRUCTIONS } from './instructions.ts';
@@ -256,7 +272,8 @@ async function answerOf(tool: CalledTool, args: Readonly<Record<string, unknown>
  * answered as that endpoint's tool is; any other is answered by `app`'s own fetch of its endpoint (`answerOf`), sent with its link's
  * defaults and the port's page (`argsSent`), and held under `ANSWER_BOUND` (`answerFit`): a page past it asked again shorter — a list's
  * `limit` halved, a read from a cursor's `last` or `limit` (`countKeyOf`) — any other read past it refused with how to narrow it
- * (`pastTheBound`, the read's own keys in `READS`), its body left out; a write sent once and never refused for its answer's size
+ * (`answerPartOf`), sent as its first part, each part naming the `answerPart` of the next; a write sent once and never refused for its
+ * answer's size
  * (`writeCalled`). A path name not given is refused before any request, naming it; a
  * card's file given inline is uploaded first (`inlined`, files.ts), and its upload refused is the call's error.
  * @param tool The tool called.
@@ -266,10 +283,12 @@ async function answerOf(tool: CalledTool, args: Readonly<Record<string, unknown>
  * @param signal What aborts the call, where one is given.
  */
 export async function called(tool: PortTool, args: Readonly<Record<string, unknown>>, from: Request, app: Fetching, signal?: AbortSignal) {
-  if (tool.kind !== 'general') return calledLink(tool, args, from, app, signal);
-  const call = generalCallOf(tool, args);
+  const { [ANSWER_PART_KEY]: part, ...rest } = args;
+  const token = typeof part === 'string' ? part : undefined;
+  if (tool.kind !== 'general') return calledLink(tool, rest, from, app, signal, token);
+  const call = generalCallOf(tool, rest);
   if (call.kind === 'refused') return failed(call.message) satisfies CallToolResult as CallToolResult;
-  return calledLink(call.tool, call.args, from, app, signal);
+  return calledLink(call.tool, call.args, from, app, signal, token);
 }
 
 /**
@@ -280,8 +299,16 @@ export async function called(tool: PortTool, args: Readonly<Record<string, unkno
  * @param from The request to the port that carried the call.
  * @param app The app whose fetch answers the call.
  * @param signal What aborts the call, where one is given.
+ * @param part The `answerPart` the call gave, which names the part of a long answer to read, where it gave one.
  */
-async function calledLink(tool: CalledTool, args: Readonly<Record<string, unknown>>, from: Request, app: Fetching, signal?: AbortSignal) {
+async function calledLink(
+  tool: CalledTool,
+  args: Readonly<Record<string, unknown>>,
+  from: Request,
+  app: Fetching,
+  signal?: AbortSignal,
+  part?: string,
+) {
   const missing = tool.pathKeys.filter((key) => args[key] === undefined || args[key] === null || args[key] === '');
   if (missing.length > 0)
     return failed(
@@ -291,18 +318,83 @@ async function calledLink(tool: CalledTool, args: Readonly<Record<string, unknow
   if ('refused' in given) return failed(`${tool.name} was not called: ${given.refused}`) satisfies CallToolResult as CallToolResult;
   let sent = argsSent(tool, given.args);
   if (tool.method !== 'GET') return writeCalled(tool, sent, from, app, signal);
+  if (part !== undefined) return partCalled(tool, sent, part, from, app, signal);
+  const first = sent;
   for (;;) {
     const result = await answerOf(tool, sent, from, app, signal);
     const size = sizeOf(result);
     const fit = answerFit(size, ANSWER_BOUND, pageOf(tool, sent));
     if (fit.kind === 'answer') return result satisfies CallToolResult as CallToolResult;
     const key = countKeyOf(tool, sent);
-    if (fit.kind === 'refuse' || key === null)
-      return failed(
-        pastTheBound(tool.name, size, ANSWER_BOUND, narrowingOf(readOf(tool)?.narrow, tool.queryKeys, sent)),
-      ) satisfies CallToolResult as CallToolResult;
+    if (fit.kind === 'parts' || key === null) {
+      const counted = key !== null && sent[key] !== first[key] ? { key, value: sent[key] } : undefined;
+      return partOf(tool, sent, result, 0, counted);
+    }
     sent = { ...sent, [key]: fit.limit };
   }
+}
+
+/** The text of `result`'s first item: the answer's JSON, a `Table`'s lines, or an error's sentence. */
+const textOfResult = (result: CallToolResult) => {
+  const item = result.content[0];
+  return item?.type === 'text' ? item.text : '';
+};
+
+/**
+ * The part of `result`, `tool`'s answer, that starts at `from`: a note, then the slice of the answer's text, with no
+ * `structuredContent`; an error answer past the bound as its sentence alone. Null where `from` starts no part.
+ * @param tool The tool called.
+ * @param sent The arguments it was sent with.
+ * @param result The answer, past the bound.
+ * @param from Where the part starts.
+ * @param counted The count the page was halved to, where it was, for the note to name.
+ */
+function partOf(
+  tool: CalledTool,
+  sent: Readonly<Record<string, unknown>>,
+  result: CallToolResult,
+  from: number,
+  counted: { readonly key: string; readonly value: unknown } | undefined,
+) {
+  const text = textOfResult(result);
+  if (result.isError === true) return failed(text.slice(0, ANSWER_BOUND)) satisfies CallToolResult as CallToolResult;
+  const cut = answerPartOf(text, ANSWER_BOUND - PART_NOTE_ROOM, from);
+  if (cut.kind === 'refused') return failed(unknownPart(tool.name)) satisfies CallToolResult as CallToolResult;
+  const next = cut.next === null ? undefined : partTokenOf(cut.next, answerDigestOf(text));
+  const keys = narrowingOf(readOf(tool)?.narrow, tool.queryKeys, sent);
+  return {
+    content: [
+      { type: 'text', text: partNote(tool.name, text.length, from, cut.to, next, counted, keys) },
+      { type: 'text', text: text.slice(from, cut.to) },
+    ],
+  } satisfies CallToolResult as CallToolResult;
+}
+
+/**
+ * A call of a read with an `answerPart`: the answer fetched once again, as sent, and the part its token names cut from it; an error where
+ * the answer is no longer the one the token was cut from, or the token names no part, each saying to call again without it.
+ * @param tool The tool called.
+ * @param sent The arguments it is sent with.
+ * @param part The `answerPart` the call gave.
+ * @param from The request to the port that carried the call.
+ * @param app The app whose fetch answers the call.
+ * @param signal What aborts the call, where one is given.
+ */
+async function partCalled(
+  tool: CalledTool,
+  sent: Readonly<Record<string, unknown>>,
+  part: string,
+  from: Request,
+  app: Fetching,
+  signal?: AbortSignal,
+) {
+  const token = partTokenRead(part);
+  if (token === undefined) return failed(unknownPart(tool.name)) satisfies CallToolResult as CallToolResult;
+  const result: CallToolResult = await answerOf(tool, sent, from, app, signal);
+  if (result.isError === true) return result;
+  if (sizeOf(result) <= ANSWER_BOUND || answerDigestOf(textOfResult(result)) !== token.digest)
+    return failed(answerChanged(tool.name)) satisfies CallToolResult as CallToolResult;
+  return partOf(tool, sent, result, token.from, undefined);
 }
 
 /**

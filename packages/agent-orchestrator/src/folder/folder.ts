@@ -25,8 +25,7 @@ import {
 } from '../frontmatter/frontmatter.ts';
 import { checksOf, checksWritten } from '../check/index.ts';
 import { declarationsOf, SettingError, settingsWritten, type SettingsDeclared, type SettingsHeld } from '../setting/setting.ts';
-import { routedAfter } from '../route/index.ts';
-import { orderSteps, parseWorkflow, stepModelRefusal, validate, type ModelLists } from '../workflow/index.ts';
+import { flowOrdered, orderSteps, parseWorkflow, stepModelRefusal, validate, type ModelLists } from '../workflow/index.ts';
 import type { Agents, SkillsFound } from '../agents/agents.ts';
 import type { WorkflowDirRefusal } from '../../contracts/workflow-dir.contract.ts';
 import type { WorkflowVersionRefusal } from '../../contracts/workflow-version.contract.ts';
@@ -37,7 +36,7 @@ export type { WorkflowThere, VersionRefused } from '../../contracts/workflow-ver
 
 /**
  * Why `name` cannot be a step's name, or `undefined` when it can. A step is its file, `<name>.md`, in its workflow's folder, and other
- * steps name it in `after:`, `input:`, `resume:` and `loop:`: so a name is one file's in that folder, not hidden, not the page's or
+ * steps name it in `after:`, `consumes:`, `resume:` and `loop:`: so a name is one file's in that folder, not hidden, not the page's or
  * a README's, and one a list can hold. What `writeWorkflow` refuses a step with before it writes; a folder read from disk has its
  * names from its files already.
  * @param name The name asked for, as given: anything, since a writer's draft is not typed.
@@ -55,7 +54,7 @@ export function stepNameRefusal(name: unknown) {
     return `${as} a name that starts with a dot is a hidden file, which a person listing the folder does not see. ${fix}`;
   if (name !== name.trim())
     return `${as} \`after:\` trims every name it lists, so no step could wait on it. Write it without the spaces around it.`;
-  if (name.includes(',')) return `${as} \`after:\` and \`input:\` split on every comma, so no step could wait on it. ${fix}`;
+  if (name.includes(',')) return `${as} \`after:\` and \`consumes:\` split on every comma, so no step could wait on it. ${fix}`;
   if (/\.md$/i.test(name)) return `${as} it is a file's name, and a step is named without its .md: \`${name.slice(0, -3)}\`.`;
   if (isReadme(`${name}.md`) || isWorkflowPage(`${name}.md`))
     return `${as} ${name}.md is not a step: WORKFLOW.md says what the workflow is for, and a README is people's documentation, never read. ${fix}`;
@@ -254,7 +253,7 @@ export function parseFolder(
     if (refused !== undefined) refuse(refused);
   }
   validate(steps);
-  return orderSteps(routedAfter(steps)) satisfies StepSpec[];
+  return orderSteps(flowOrdered(steps)) satisfies StepSpec[];
 }
 
 /** Where a workflow's settings are declared, as a refusal names it. */

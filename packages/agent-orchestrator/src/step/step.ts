@@ -47,6 +47,21 @@ export const conditionOf = <S extends Pick<StepSpec, 'routes'>>(step: Pick<StepS
   steps.find((s) => s.routes !== undefined && Object.values(s.routes).some((nodes) => nodes.includes(step.name)));
 
 /**
+ * The name of a produced thing a reference reads: a `forEach:` or a table's `from:` is `<thing>.<field>`, and the thing is what
+ * comes before the first dot.
+ * @param ref The reference, `<thing>` or `<thing>.<field>`.
+ */
+export const thingOf = (ref: string) => ref.split('.', 1)[0] ?? ref;
+
+/**
+ * The node that produces a thing: its single producer, load holding there is one at most; undefined where none does.
+ * @param steps The workflow's steps.
+ * @param thing The name of the thing.
+ */
+export const producerOf = <S extends Pick<StepSpec, 'produces'>>(steps: readonly S[], thing: string) =>
+  steps.find((s) => s.produces === thing);
+
+/**
  * The routes of a condition that start a node: the answers on which it runs.
  * @param condition The condition, with its routes.
  * @param node The node's name.
@@ -287,13 +302,16 @@ export type StepSpec = {
    */
   gate?: true;
   /**
-   * The steps whose declared output this step is handed, in its brief under `## From <step>`, as data.
-   *
-   * Only what the producer's `output:` declares travels — never its summary, needs or artifacts — and
-   * only to a step that names it here. Each must be a step this one waits on: you cannot read the
-   * product of work that has not finished. Like `after` it is a relationship, not control flow.
+   * The handoffs this node reads, each by the name of the thing and never the node that made it, handed in its brief under
+   * `## From <producer>`, as data. Only what the producer's `output:` declares travels — never its summary, needs or artifacts. The
+   * node waits on each producer (`derivedAfter`, `src/workflow/flow.ts`), so `after:` is written only where nothing is handed on.
    */
-  input?: string[];
+  consumes?: string[];
+  /**
+   * The one handoff this node produces: a name, typed by its `output:`, which other nodes consume by that name. A thing has exactly one
+   * producer in a workflow.
+   */
+  produces?: string;
   /**
    * What this step's closeout says beyond the four fields every closeout has, for a step that reads it.
    *
@@ -337,9 +355,10 @@ export type StepSpec = {
    */
   brief?: NodeBrief;
   /**
-   * `forEach: design.parts`: a `workflow:` node that starts one run of its workflow for each part of the list a step signed off with, as
-   * `<step>.<field>`, the field declared with the parts shape. Each run is briefed by its part and waits on the runs of the parts it needs.
-   * On a card node (`card:`) it names the list of cards the node acts on, a field declared with the cards shape (`design.cards`).
+   * `forEach: spec.parts`: a `workflow:` node that starts one run of its workflow for each part of the list a node signed off with, as
+   * `<handoff>.<field>`, the field declared with the parts shape; the node consumes the handoff. Each run is briefed by its part
+   * and waits on the runs of the parts it needs.
+   * On a card node (`card:`) it names the list of cards the node acts on, a field declared with the cards shape (`cleanup.cards`).
    */
   forEach?: string;
   /**
@@ -515,7 +534,7 @@ export const NODE_KEYS: typeof SERVED_NODE_KEYS = [
   'kind',
   'after',
   'resume',
-  'input',
+  'consumes',
   'place',
   'writable',
   'reads',
@@ -547,6 +566,7 @@ export const NODE_KEYS: typeof SERVED_NODE_KEYS = [
   'retries',
   'checkFailurePolicy',
   'gate',
+  'produces',
   'output',
   'tally',
   'loop',
@@ -597,7 +617,7 @@ export const NODE_KIND_KEYS: typeof SERVED_NODE_KIND_KEYS = {
   step: [
     'after',
     'resume',
-    'input',
+    'consumes',
     'place',
     'writable',
     'reads',
@@ -609,20 +629,22 @@ export const NODE_KIND_KEYS: typeof SERVED_NODE_KIND_KEYS = {
     'retries',
     'checkFailurePolicy',
     'gate',
+    'produces',
     'output',
     'tally',
     'loop',
     'rounds',
   ],
-  condition: ['after', 'input', 'place', 'gate', 'routes', 'route', ...SESSION_KEYS, 'output', 'tally'],
+  condition: ['after', 'consumes', 'place', 'gate', 'routes', 'route', ...SESSION_KEYS, 'produces', 'output', 'tally'],
   workflow: ['after', 'place', 'workflow', 'brief', 'forEach'],
   card: ['after', 'place', 'card', 'relabel', 'forEach'],
   command: [
     'after',
-    'input',
+    'consumes',
     'place',
     'agent',
     'run',
+    'produces',
     'output',
     'retries',
     'checkFailurePolicy',
@@ -641,7 +663,7 @@ export const NODE_KIND_KEYS: typeof SERVED_NODE_KIND_KEYS = {
  */
 export const LIST_KEYS: readonly string[] = [
   'after',
-  'input',
+  'consumes',
   'writable',
   'reads',
   'skills',
@@ -685,7 +707,8 @@ export const NODE_KEY_MEANINGS: Readonly<Record<NodeKey, string>> = {
   after:
     'the steps that must finish first, verified, or unverified where one has no check — the step `resume:` names included; none, and it starts at once',
   resume: 'the step whose session this one continues instead of starting cold, which implies waiting on it',
-  input: 'the steps whose declared output (`output:`) this one is handed in its brief, as data: each one it waits on',
+  consumes:
+    'the handoffs this node reads, each by the name of the thing and never the node that made it: handed in its brief, as data, and the node waits on each producer',
   place:
     '`folder`: the step works in a folder the run makes, and the run needs no git repository — said by every step of the team, or by none. `git`: on branches of a repository. Every step says one; none is the default',
   writable:
@@ -736,7 +759,8 @@ export const NODE_KEY_MEANINGS: Readonly<Record<NodeKey, string>> = {
   checkFailurePolicy:
     'which exit codes of its check a person answers: `{ rules: [ { action: FailStep, onExitCodes: { operator: In, values: [78] } } ] }`, read in order, the first that holds deciding — on `FailStep` the run tries nothing on its own and waits on you',
   gate: "`true`: the step's closeout waits for a person — `nemia approve` — before anything after it is filed, verified first where it has a check",
-  output: 'a JSON Schema file beside the step: what its closeout declares, for a step that reads it with `input:`',
+  produces: 'the one handoff this node produces: a name typed by its `output:`, which other nodes consume by that name',
+  output: 'a JSON Schema file beside the step: what its closeout declares, for a node that produces a handoff',
   tally:
     "what `nemia stats` counts of the step's closeouts, per day: fields its `output:` declares — an array's items, a number's value — or `field.flag`, an array's items whose boolean flag is true",
   loop: "the step to run again when this one's closeout says `again: true`: one it waits on",
@@ -796,6 +820,9 @@ export const outputFields = (step: StepSpec) => Object.keys(step.output?.schema.
  * work, and "not a key a step has" would be a worse answer than the truth.
  */
 export const REFUSED: Record<string, string> = {
+  input:
+    "a step's brief is handed what it `consumes:` by the name of the thing, not the step that made it. Delete the line, give the" +
+    ' producing step `produces: <name>` beside its `output:`, and write `consumes: <name>` here: the order follows from it',
   workspace:
     "every step of a run works in a worktree of its own, and a run ends with a branch, so no step runs in the repository's own checkout:" +
     ' `workspace: base` is gone, and `workspace: worktree` is what a step without the line already is. Delete the line: `nemia decide <run>`' +

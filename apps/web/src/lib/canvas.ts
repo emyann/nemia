@@ -73,18 +73,18 @@ type CanvasEdge = {
   label: string | null;
   /** A route edge its condition answered another route than: drawn thin and faint (`StateEdge`). False on every other edge. */
   untaken: boolean;
-  /** What passed along it: on an edge whose taker is handed its giver's declared output (`input`), that packet; absent on any other. */
+  /** What passed along it: on an edge whose taker is handed its giver's declared output (`consumes`), that packet; absent on any other. */
   packet?: Packet;
 };
 
 /**
- * What a step hands the step that takes its declared output (`input`): the giver and the taker, its label, the giver's name, which the
+ * What a step hands the step that consumes the handoff it produces: the giver and the taker, its label, the giver's name, which the
  * graph's edge, the giver's Gave and the taker's Got all say, and how many fields and files the giver's shown try gave.
  */
 export type Packet = { from: string; to: string; label: string; fields: number; files: number };
 
-/** A step as its packets read it: its name, the steps whose declared output it is handed, and what its shown try gave. */
-type PacketStep = { name: string; input: readonly string[]; fields: number; files: number };
+/** A step as its packets read it: its name, the handoffs it consumes and the one it produces, and what its shown try gave. */
+type PacketStep = { name: string; consumes: readonly string[]; produces: string | null; fields: number; files: number };
 
 /**
  * A packet's label: the name of the step that gave it.
@@ -93,15 +93,14 @@ type PacketStep = { name: string; input: readonly string[]; fields: number; file
 export const packetLabel = (giver: string) => giver;
 
 /**
- * Every packet of a run: one for each step its taker's `input` names among the run's steps, in the takers' order, then the input's.
+ * Every packet of a run: one for each handoff its taker consumes that a step of the run produces, in the takers' order, then the consumes'.
  * @param steps The run's steps, each with the steps it is handed and what its shown try gave.
  */
 export function packetsOf(steps: readonly PacketStep[]) {
-  const of = new Map(steps.map((s) => [s.name, s]));
   return steps.flatMap((taker) =>
-    taker.input.flatMap((name) => {
-      const giver = of.get(name);
-      return giver ? [{ from: name, to: taker.name, label: packetLabel(name), fields: giver.fields, files: giver.files }] : [];
+    taker.consumes.flatMap((thing) => {
+      const giver = steps.find((s) => s.produces === thing);
+      return giver ? [{ from: giver.name, to: taker.name, label: packetLabel(giver.name), fields: giver.fields, files: giver.files }] : [];
     }),
   );
 }

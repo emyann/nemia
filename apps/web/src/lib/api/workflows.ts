@@ -127,7 +127,7 @@ const stepOf = (step: WorkflowStepStatus) =>
   }) satisfies ListedStep as ListedStep;
 
 /** A graph's edge the board draws: an input's is not drawn, as a run's page draws none (`runView.ts`). */
-const drawnEdge = (edge: Workflow['status']['graph']['edges'][number]): edge is GraphEdge => edge.kind !== 'input';
+const drawnEdge = (edge: Workflow['status']['graph']['edges'][number]): edge is GraphEdge => edge.kind !== 'consumes';
 
 /** A Workflow of a list, as the board lists it (`WorkflowRow`). */
 const workflowRowOf = (workflow: WorkflowList['items'][number]) =>

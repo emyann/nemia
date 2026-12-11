@@ -20,20 +20,19 @@ const PLAN_SCHEMA = {
   required: ['surface'],
   additionalProperties: false as const,
 };
-const TABLE = { kind: 'table' as const, from: 'plan.surface', table: { web: 'web', backend: 'backend', docs: 'docs' } };
+const TABLE = { kind: 'table' as const, from: 'scope.surface', table: { web: 'web', backend: 'backend', docs: 'docs' } };
 
 /** plan → triage (a table over plan's surface, docs ends the run) → build-web | build-backend → notes. */
 const TRIAGE = () => [
-  { ...step('plan'), output: { file: 'plan.schema.json', schema: PLAN_SCHEMA } },
+  { ...step('plan'), produces: 'scope', output: { file: 'plan.schema.json', schema: PLAN_SCHEMA } },
   {
-    ...step('triage', ['plan']),
+    ...step('triage'),
     kind: 'condition' as const,
-    input: ['plan'],
     routes: { web: ['build-web'], backend: ['build-backend'], docs: [] as string[] },
     route: TABLE,
   },
-  step('build-web', ['triage']),
-  step('build-backend', ['triage']),
+  step('build-web'),
+  step('build-backend'),
   step('notes', ['build-web', 'build-backend']),
 ];
 
@@ -75,14 +74,14 @@ const CARDS_OUT = {
 
 /** design → a card node of `card` over `forEach`, a step of `design`'s. */
 const edits = (card: 'create' | 'patch' | 'delete', forEach: string) => [
-  { ...step('design'), output: CARDS_OUT },
-  { ...step('edit', ['design']), kind: 'card' as const, card, forEach },
+  { ...step('design'), produces: 'design', output: CARDS_OUT },
+  { ...step('edit'), kind: 'card' as const, card, forEach },
 ];
 
 /** design → a node starting a run of `build` for each part of `forEach`, a step of `design`'s. */
-const cut = (forEach: string, keys: Partial<StepSpec> = {}, after = ['design']) => [
-  { ...step('design'), output: PARTS_OUT },
-  { ...step('to-build', after), kind: 'workflow' as const, workflow: 'build', forEach, ...keys },
+const cut = (forEach: string, keys: Partial<StepSpec> = {}) => [
+  { ...step('design'), produces: 'design', output: PARTS_OUT },
+  { ...step('to-build'), kind: 'workflow' as const, workflow: 'build', forEach, ...keys },
 ];
 
 const refusedAtLoad = (steps: StepSpec[]) => {
@@ -94,9 +93,8 @@ const refusedAtLoad = (steps: StepSpec[]) => {
 
 describe('load refuses a workflow whose routes do not close', () => {
   const another = {
-    ...step('again', ['plan']),
+    ...step('again'),
     kind: 'condition' as const,
-    input: ['plan'],
     routes: { web: ['build-web'], docs: [] as string[] },
     route: TABLE,
   };
@@ -117,14 +115,14 @@ describe('load refuses a workflow whose routes do not close', () => {
       'a table row whose route is not in routes:',
       changed('triage', (s) => ({ ...s, route: { ...TABLE, table: { ...TABLE.table, docs: 'mobile' } } })),
     ],
-    ['a forEach: reading a step the node does not wait on', cut('design.parts', {}, [])],
+    ['a forEach: reading a thing no node produces', cut('nothing.parts')],
     ['a forEach: reading a field its step does not declare', cut('design.cut')],
     ['a forEach: reading a field declared with another shape', cut('design.note')],
     [
       'a workflow node over a field declared with the cards shape',
       [
-        { ...step('design'), output: CARDS_OUT },
-        { ...step('to-build', ['design']), kind: 'workflow' as const, workflow: 'build', forEach: 'design.cards' },
+        { ...step('design'), produces: 'design', output: CARDS_OUT },
+        { ...step('to-build'), kind: 'workflow' as const, workflow: 'build', forEach: 'design.cards' },
       ],
     ],
     ['a card node over a field declared with the parts shape', edits('patch', 'design.parts')],
@@ -137,10 +135,9 @@ describe('load refuses a workflow whose routes do not close', () => {
       changed('triage', (s) => ({ ...s, route: { ...TABLE, table: { web: 'web', backend: 'backend' } } })),
     ],
     [
-      'a table reading a step the condition does not wait on',
-      changed('triage', (s) => ({ ...s, route: { ...TABLE, from: 'notes.surface' } })),
+      'a table reading a field its producer does not declare',
+      changed('triage', (s) => ({ ...s, route: { ...TABLE, from: 'scope.size' } })),
     ],
-    ['a table reading a field its producer does not declare', changed('triage', (s) => ({ ...s, route: { ...TABLE, from: 'plan.size' } }))],
     [
       'a table over a field with no enum',
       changed('plan', (s) => ({
@@ -159,15 +156,14 @@ describe('load refuses a workflow whose routes do not close', () => {
     [
       'a loop whose span holds a condition other than the looping step',
       [
-        { ...step('plan'), output: { file: 'plan.schema.json', schema: PLAN_SCHEMA } },
+        { ...step('plan'), produces: 'scope', output: { file: 'plan.schema.json', schema: PLAN_SCHEMA } },
         {
-          ...step('triage', ['plan']),
+          ...step('triage'),
           kind: 'condition' as const,
-          input: ['plan'],
           routes: { web: ['build-web'], docs: [] as string[] },
           route: { ...TABLE, table: { web: 'web', backend: 'web', docs: 'docs' } },
         },
-        step('build-web', ['triage']),
+        step('build-web'),
         { ...step('review', ['build-web']), loop: 'plan', rounds: DEFAULT_ROUNDS },
       ],
     ],

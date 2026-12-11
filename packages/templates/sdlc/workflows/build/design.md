@@ -1,6 +1,7 @@
 ---
 kind: step
 place: git
+produces: spec
 reads: costs
 budget: 12
 gate: true

@@ -27,7 +27,7 @@ const BUILD = {
     { from: 'review', to: 'implement', kind: 'loop' },
     { from: 'review', to: 'land', kind: 'after' },
     { from: 'next', to: 'start-parts', kind: 'route' },
-    { from: 'design', to: 'implement', kind: 'input' },
+    { from: 'design', to: 'implement', kind: 'consumes' },
   ] satisfies MarkEdge[],
 };
 
@@ -109,14 +109,14 @@ describe('markLayout on the graphs the board draws', () => {
         const layout = markLayout(graph.nodes, graph.edges, size);
         const at = (node: string) => layout.points.find((point) => point.name === node)!;
         for (const edge of graph.edges) {
-          if (edge.kind === 'input') continue;
+          if (edge.kind === 'consumes') continue;
           assert.ok(
             layout.lines.some((line) => line.from === edge.from && line.to === edge.to && line.kind === edge.kind),
             edge.from + edge.to,
           );
           if (edge.kind !== 'loop') assert.ok(at(edge.from).column < at(edge.to).column, `${edge.from} before ${edge.to}`);
         }
-        assert.equal(layout.lines.length, graph.edges.filter((edge) => edge.kind !== 'input').length);
+        assert.equal(layout.lines.length, graph.edges.filter((edge) => edge.kind !== 'consumes').length);
         const loop = layout.lines.find((line) => line.kind === 'loop');
         if (loop) {
           const top = Math.min(...[...loop.path.matchAll(/[VH]\s?([\d.]+)/g)].filter((m) => m[0].startsWith('V')).map((m) => Number(m[1])));

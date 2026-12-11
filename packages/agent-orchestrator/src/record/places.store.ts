@@ -97,8 +97,8 @@ function ownGiven(workspace: string) {
 /**
  * The `folder` kind. Each step gets `runs/<id>/work/<step>`, except a step that continues another's session (`inherit`), which works in
  * that step's folder, since a harness session is tied to the directory it ran in. A fork and a fan-in each get a folder of their own, and
- * nothing is merged into it: what the steps before it made reaches it as their declared output (`input:`), their collected artifacts, and
- * a copy of each of their folders under `given/from/<step>`.
+ * nothing is merged into it: what the steps before it made reaches it as their declared output (`consumes:`), their collected artifacts,
+ * and a copy of each of their folders under `given/from/<step>`.
  *
  * `make` copies in what the step's brief tells it to read (`givenPlan`, which words the brief off the same plan): a folder team runs in
  * `dontAsk`, where a path outside its directory is denied without a prompt. With nothing to copy, the folder is left as it was.

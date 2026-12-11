@@ -47,7 +47,7 @@ it. Each .yaml holds one document, of apiVersion nemia.dev/v1alpha1.
 
   nemia template lint   reads the folder and refuses every problem at once, each at its file and line,
                  sorted by file: a file outside the layout, a document that does not parse, a wrong apiVersion,
-                 kind or name, a hire, a skill, an after:, input: or loop: naming nothing the folder holds, a
+                 kind or name, a hire, a skill, an after: or loop: naming nothing the folder holds, a
                  a setting its page or nemia.yaml does not declare, a harness block's key, word or option its harness lacks
                  or the runtime sets itself, any block on an a2a: agent, and a git or url source, not yet read.
                  A folder with none prints that it passes, and the digest of its content. An archive is

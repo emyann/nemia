@@ -27,7 +27,7 @@ attachment*, for the whole format; this is the procedure, and what it cost to le
 
 Frontmatter, then its instructions. The other keys are how its sessions run — `harness`, `model`, `effort`, `context`, `remote`,
 `output`, and its fence — and a step that names it takes each unless it sets its own. Wiring is the step's and refused here: `after`,
-`input`, `workspace`, `check`, `gate`, `loop`, `budget`, `background`.
+`consumes`, `produces`, `workspace`, `check`, `gate`, `loop`, `budget`, `background`.
 
 - **The fence goes under its harness's block**: `claude: { fence: { permissionMode, tools, allowedTools, disallowedTools } }`, or
   `codex: { fence: { sandbox } }`. The block holds `fence` alone, and a block for another harness than the file's is refused. A fence
@@ -100,8 +100,8 @@ instructions say what holds for the role everywhere, and nothing about one workf
 - **Reserved:** `outcome`, `summary`, `artifacts`, `needs` are the run's own on every closeout; the loader refuses a schema that declares
   one. (Iris's intent says `proposedOutcome` for that reason.)
 - Keep a schema the same across the tries of a session: a continued session given a changed schema rebuilds its whole prompt cache.
-- A step reads a closeout with `input: <step>` from any step it waits on, through the steps between too; a step that loops (`loop:`)
-  may wait on one step only, so it reads what came before the loop that way (a reviewing step reads the spec so).
+- A step reads a closeout with `consumes: <handoff>`, the handoff another step `produces:` (its closeout fields, typed by that step's `output:`); the order follows, so no `after:` is written for it. A step that loops (`loop:`)
+  reads what came before the loop that way too (a reviewing step consumes the spec).
 
 ## Its skills
 

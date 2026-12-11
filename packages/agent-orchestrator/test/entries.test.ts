@@ -1226,6 +1226,7 @@ const PINNED: Record<string, string[]> = {
     'validate',
     'withKey',
     'withPreload',
+    'writtenAfter',
   ],
 };
 

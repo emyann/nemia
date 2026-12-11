@@ -48,7 +48,7 @@ const spec = (fields: Partial<WorkflowStepSpec> = {}) =>
     ...UNSET,
     place: 'git',
     after: [],
-    input: [],
+    consumes: [],
     disallowedTools: [],
     allowedTools: [],
     ...fields,
@@ -68,7 +68,7 @@ const listed = (name: string, fields: Partial<WorkflowStepSpec> = {}, body = `${
 const folder: Pick<WorkflowListing, 'steps'> = {
   steps: [
     listed('implement', { check: 'npm test' }),
-    listed('review', { after: ['implement'], output: 'review.schema.json', loop: 'implement', rounds: 3 }),
+    listed('review', { after: ['implement'], produces: 'verdict', output: 'review.schema.json', loop: 'implement', rounds: 3 }),
   ],
 };
 
@@ -159,13 +159,15 @@ describe('draftOf, connect, disconnect, addStep, removeStep, setKey, setSchema: 
     assert.equal(firstStep('plan', 'Write PLAN.md.', 'git')?.spec.place, 'git');
   });
   test('a step removed takes every key of another step that names it, and the draft is unsaved though no step left changed', () => {
-    const draft = setKey(setKey(addStep(draftOf(folder), 'ship', 'Ship it.'), 'ship', 'after', ['review']), 'ship', 'input', ['review']);
+    const draft = setKey(setKey(addStep(draftOf(folder), 'ship', 'Ship it.'), 'ship', 'after', ['review']), 'ship', 'consumes', [
+      'verdict',
+    ]);
     const gone = removeStep(draft, 'review');
     assert.deepEqual(
       gone.map((s) => s.name),
       ['implement', 'ship'],
     );
-    assert.deepEqual([specOf(gone, 'ship').after, specOf(gone, 'ship').input], [[], []]);
+    assert.deepEqual([specOf(gone, 'ship').after, specOf(gone, 'ship').consumes], [[], []]);
     const loopGone = removeStep(draftOf(folder), 'implement');
     assert.deepEqual(
       [specOf(loopGone, 'review').after, specOf(loopGone, 'review').loop, specOf(loopGone, 'review').rounds],

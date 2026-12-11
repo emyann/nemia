@@ -371,11 +371,10 @@ const hiredOf = (held: Held, workflow: string, step: unknown) => {
   return (typeof agent === 'string' && held.agents.get(agent)) || {};
 };
 
-/** What a step's sibling names (`after:`, `input:`, `loop:`) name that its workflow lacks. */
+/** What a step's sibling names (`after:`, `loop:`) name that its workflow lacks. */
 function siblingRefusals(file: string, at: At, step: Record<string, unknown>, names: readonly unknown[]) {
   const named = [
     ...stringsOf(step.after).map(([name, i]) => [name, [...at, 'after', i]] satisfies [string, At]),
-    ...stringsOf(step.input).map(([name, i]) => [name, [...at, 'input', i]] satisfies [string, At]),
     ...(typeof step.loop === 'string' ? [[step.loop, [...at, 'loop']] as [string, At]] : []),
   ];
   return named
@@ -468,7 +467,6 @@ function stepRefusals(folder: ReadFolder, held: Held) {
       const checked = {
         name: step.name,
         after: listOf(step.keys.after),
-        input: listOf(step.keys.input),
         loop: step.keys.loop,
         place: step.keys.place,
         reads: listOf(step.keys.reads),

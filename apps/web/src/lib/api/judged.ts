@@ -20,14 +20,18 @@ export type AtWork = NonNullable<RunStatusAnswer['atWork']>;
 /** What a run's sessions read and wrote, in tokens, and the sentence that says it. */
 export type RunTokens = NonNullable<RunStatusAnswer['tokens']>;
 
-/** An edge of the run's graph as its pages draw it: what a step waits on, and a loop; never what it is handed (`input`). */
-type RunViewEdge = Exclude<RunStatusAnswer['graph']['edges'][number], { kind: 'input' }>;
+/** An edge of the run's graph as its pages draw it: what a step waits on, and a loop; never what it is handed (`consumes`). */
+type RunViewEdge = Exclude<RunStatusAnswer['graph']['edges'][number], { kind: 'consumes' }>;
 
 /**
- * A step as the run froze it. Null where the run froze none of it. `input`, the steps whose declared output it is handed, is what puts a
+ * A step as the run froze it. Null where the run froze none of it. `consumes`, the handoffs it is handed, and `produces`, the one
+ * it makes, are what put a
  * packet on an edge into it (`packetsOf`, canvas.ts); optional for a step built with none, as the board's test fixtures build one.
  */
-export type StepSpecView = Omit<RunSpecStep, 'name' | 'input'> & { readonly input?: RunSpecStep['input'] };
+export type StepSpecView = Omit<RunSpecStep, 'name' | 'consumes' | 'produces'> & {
+  readonly consumes?: RunSpecStep['consumes'];
+  readonly produces?: RunSpecStep['produces'];
+};
 
 /** What the engine filed a step's current try with. */
 export type StepFiledView = NonNullable<RunStepStatus['filed']>;
@@ -107,7 +111,7 @@ export const runViewOf = (object: Run) => {
     ...(spec.startedBy ? { startedBy: spec.startedBy } : {}),
     graph: {
       roots: graph.roots,
-      edges: graph.edges.filter((e): e is RunViewEdge => e.kind !== 'input'),
+      edges: graph.edges.filter((e): e is RunViewEdge => e.kind !== 'consumes'),
       nodes: graph.nodes,
     },
     steps: steps.map(({ status: _word, ...step }) => ({ ...step, spec: specOf(spec.steps.find((s) => s.name === step.name)) })),

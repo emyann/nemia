@@ -102,7 +102,8 @@ export const RunMetadata = Schema.Struct({
 export type RunMetadata = typeof RunMetadata.Type;
 
 /**
- * One step as the run froze it: what it waits on (`after`), whose declared output it is handed (`input`), and on a looping step the step
+ * One step as the run froze it: what it waits on (`after`), the handoffs it is handed (`consumes`) and the one it makes
+ * (`produces`), and on a looping step the step
  * a round runs again and how many rounds it may run (`loop`, `rounds`; null on any other); then the rest of its frontmatter the board
  * shows, each null where the step does not set it: `fence` is the fence word the run froze for its session, said in this layer's word; and
  * the agent it is given, by name, absent for a step given none.
@@ -110,7 +111,8 @@ export type RunMetadata = typeof RunMetadata.Type;
 export const RunSpecStep = Schema.Struct({
   name: Schema.String.annotate({ description: "The step's name in its workflow." }),
   after: Strings.annotate({ description: 'The steps that must finish first (after:); empty where it starts at once.' }),
-  input: Strings.annotate({ description: 'The steps whose declared output it is handed in its brief, as data (input:).' }),
+  consumes: Strings.annotate({ description: 'The handoffs it is handed in its brief, as data, by name (consumes:).' }),
+  produces: NullString.annotate({ description: 'The handoff it makes, typed by its output schema (produces:); null where it makes none.' }),
   loop: NullString.annotate({
     description: 'On a looping step, the step a round runs again when its closeout says again: true (loop:); null on any other.',
   }),

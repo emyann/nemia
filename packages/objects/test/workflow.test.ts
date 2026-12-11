@@ -74,7 +74,7 @@ test('REFUSED: a node without its kind, a kind outside the words, a graph withou
 });
 
 test('every edge kind of EDGE_KINDS is one GraphEdge reads, and no other', () => {
-  const edge = (kind: string) => ({ from: 'a', to: 'b', kind, rounds: 2, route: 'r' });
+  const edge = (kind: string) => ({ from: 'a', to: 'b', kind, rounds: 2, route: 'r', thing: 't' });
   for (const kind of EDGE_KINDS) assert.doesNotThrow(() => Schema.decodeUnknownSync(GraphEdge)(edge(kind)), kind);
   assert.throws(() => Schema.decodeUnknownSync(GraphEdge)(edge('gate')));
 });

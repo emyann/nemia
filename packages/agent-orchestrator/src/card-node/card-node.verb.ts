@@ -7,7 +7,7 @@
 import { Effect } from 'effect';
 import { DEFAULT_NAMESPACE, type CardAct, type CardWrite, type NodeCard } from 'objects';
 import type { StepSpec } from '../workflow.ts';
-import { FRONTMATTER } from '../step/step.ts';
+import { FRONTMATTER, producerOf } from '../step/step.ts';
 import type { Run, StepRecord } from '../record/record.ts';
 import { RunId } from '../record/record.model.ts';
 import type { CardDoorShape } from '../cards/cards.store.ts';
@@ -28,7 +28,11 @@ type Standing = { card: InboxCard | undefined; filed: boolean; versionNow: strin
 type CardNameOf = ReturnType<typeof CardName.read>;
 
 /** What a card node's pass reads of the run: the run, the notes the pass leaves, and the closeouts its list is read from. */
-export type CardPass = { run: Run; notes: string[]; reads: { signedOff: (step: string) => Closeout | undefined } };
+export type CardPass = {
+  run: Run;
+  notes: string[];
+  reads: { signedOff: (step: string) => Closeout | undefined; steps: readonly StepSpec[] };
+};
 
 /** `labels` after the edits of `edits`, each taken with overwrite since the workflow's author wrote it; checked at load. */
 const relabelled = (labels: Labels, edits: readonly string[]) => {
@@ -269,7 +273,8 @@ const actOnList = Effect.fnUntraced(function* (f: CardPass, door: CardDoorShape,
     f.notes.push(`${message}. The next pass tries again.`);
     return true;
   };
-  const [producer = '', field = ''] = (node.forEach ?? '').split('.');
+  const [thing = '', field = ''] = (node.forEach ?? '').split('.');
+  const producer = producerOf(f.reads.steps, thing)?.name ?? thing;
   const closeout = f.reads.signedOff(producer);
   if (!closeout || 'error' in closeout) return refuse(`${node.name}: ${producer} has no closeout to read the cards of ${field} from`);
   const items = cardsOf(closeout.output?.[field]);

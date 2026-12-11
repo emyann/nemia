@@ -35,6 +35,7 @@ import {
   checkFailurePolicyLine,
   contextText,
   isFolderTeam,
+  writtenAfter,
   NODE_KEY_MEANINGS,
   NODE_KEYS,
   type Agents,
@@ -299,7 +300,7 @@ export function listed(name: string, from: WorkflowSource, dir: string, loaded: 
     from,
     dir,
     description,
-    steps: steps.map(listedStep(new Map(factory ? Object.entries(fillsOf(factory.hires, name)) : []))),
+    steps: steps.map(listedStep(new Map(factory ? Object.entries(fillsOf(factory.hires, name)) : []), steps)),
     graph: graphOf(steps),
     schemas,
     files,
@@ -314,10 +315,11 @@ export function listed(name: string, from: WorkflowSource, dir: string, loaded: 
  * A step as the listing has it, in a factory whose hires into its workflow are `hires`, by step: resolved, what its file sets itself where
  * an agent gives it the rest, and the agent hired into it.
  * @param hires The agent hired into each step, by step.
+ * @param steps The workflow's steps, whose order the loader worked out.
  */
-const listedStep = (hires: ReadonlyMap<string, string>) => (step: StepSpec) => ({
+const listedStep = (hires: ReadonlyMap<string, string>, steps: readonly StepSpec[]) => (step: StepSpec) => ({
   name: step.name,
-  spec: specOf(step),
+  spec: specOf(step, steps),
   body: step.body,
   own: step.agent ? { keys: step.agent.keys.filter((key) => key !== 'agent'), body: step.agent.body } : null,
   hired: hires.get(step.name) ?? null,
@@ -367,7 +369,7 @@ function filesIn(dir: string) {
 
 /** The keys of a step that are lists, each empty where the step leaves it unset. */
 const listsOf = (step: StepSpec) => ({
-  input: step.input ?? [],
+  consumes: step.consumes ?? [],
   writable: step.writable ?? [],
   reads: step.reads ?? [],
   skills: step.skills ?? [],
@@ -377,9 +379,13 @@ const listsOf = (step: StepSpec) => ({
   tally: step.tally ?? [],
 });
 
-/** Where a step works and what it waits on, each null where the step does not say it. */
-const wiringOf = (step: StepSpec) => ({
-  after: step.after,
+/**
+ * Where a step works and what it waits on, each null where the step does not say it: the `after:` its file writes, not the order
+ * worked out.
+ */
+const wiringOf = (step: StepSpec, steps: readonly StepSpec[]) => ({
+  after: writtenAfter(step, steps),
+  produces: step.produces ?? null,
   resume: step.resume ?? null,
   place: step.place ?? null,
   slot: step.slot ?? null,
@@ -396,11 +402,12 @@ const boundsOf = (step: StepSpec) => ({
 /**
  * A step's spec as the listing has it: each key it sets, null where it sets none.
  * @param step The step, as the loader read it.
+ * @param steps The workflow's steps, as the loader read them: what the step's `after:` is written as is worked out against them.
  */
-export const specOf = (step: StepSpec) => ({
+export const specOf = (step: StepSpec, steps: readonly StepSpec[] = [step]) => ({
   kind: step.kind,
   ...listsOf(step),
-  ...wiringOf(step),
+  ...wiringOf(step, steps),
   harness: step.harness ?? null,
   model: step.model ?? null,
   effort: step.effort ?? null,

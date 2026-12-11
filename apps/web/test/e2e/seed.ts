@@ -827,7 +827,10 @@ export const ROUTED = {
 /** ROUTED's workflow as its step files say it, each file's name and text: the run's steps, with `place: git` each, which load asks. */
 const ROUTED_FILES: ReadonlyArray<readonly [string, string]> = [
   ['WORKFLOW.md', '---\ndescription: Routes a change to the surface it is on.\n---\n'],
-  ['plan.md', '---\nkind: step\nplace: git\nharness: claude\noutput: plan.schema.json\n---\nSay which surface the change is on.\n'],
+  [
+    'plan.md',
+    '---\nkind: step\nplace: git\nharness: claude\nproduces: scope\noutput: plan.schema.json\n---\nSay which surface the change is on.\n',
+  ],
   [
     'plan.schema.json',
     JSON.stringify({
@@ -839,11 +842,11 @@ const ROUTED_FILES: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     'triage.md',
-    '---\nkind: condition\nplace: git\nafter: plan\ninput: plan\nroutes: { web: [build-web, handoff], backend: build-backend, docs: end }\nroute: { from: plan.surface, table: { web: web, backend: backend, docs: docs } }\n---\nSend the change to the surface it is on.\n',
+    '---\nkind: condition\nplace: git\nroutes: { web: [build-web, handoff], backend: build-backend, docs: end }\nroute: { from: scope.surface, table: { web: web, backend: backend, docs: docs } }\n---\nSend the change to the surface it is on.\n',
   ],
-  ['build-web.md', '---\nkind: step\nplace: git\nharness: claude\nafter: triage\n---\nMake the change on the board.\n'],
-  ['build-backend.md', '---\nkind: step\nplace: git\nharness: claude\nafter: triage\n---\nMake the change in the backend.\n'],
-  ['handoff.md', '---\nkind: workflow\nplace: git\nafter: triage\nworkflow: dev\n---\nHand the board change to dev.\n'],
+  ['build-web.md', '---\nkind: step\nplace: git\nharness: claude\n---\nMake the change on the board.\n'],
+  ['build-backend.md', '---\nkind: step\nplace: git\nharness: claude\n---\nMake the change in the backend.\n'],
+  ['handoff.md', '---\nkind: workflow\nplace: git\nworkflow: dev\n---\nHand the board change to dev.\n'],
   ['notes.md', '---\nkind: step\nplace: git\nharness: claude\nafter: build-web, build-backend\n---\nWrite the release notes.\n'],
 ];
 
@@ -3177,7 +3180,8 @@ export function writeAsking(root: string, now = Date.now()) {
 
 /**
  * A run of the git place whose last step gave every kind of thing a part draws, written by a page for its visit and taken back before it
- * ends (`writeShaped`): `plan` gave a list its taker is handed (`input`), and `build`, after it, gave a link, a commit, a table and a list,
+ * ends (`writeShaped`): `plan` gave a list its taker is handed (`consumes`), and `build`, after it, gave a link, a commit, a table and a
+ * list,
  * named a picture and a markdown note in its artifacts folder and left a JSON and a log there unnamed, and was told by a person, by `plan`,
  * by `plan`'s check and by another run, each under the heading the run writes for it.
  */
@@ -3310,10 +3314,13 @@ export function writeShaped(root: string, { now = Date.now(), tried }: { now?: n
     additionalProperties: false,
   };
   const shapes = { pr: 'link', head: 'commit' } as const;
-  write(path.join(dir, `${giver}.md`), `---\nkind: step\nplace: git\nharness: claude\noutput: ${giver}.schema.json\n---\nDo ${giver}.\n`);
+  write(
+    path.join(dir, `${giver}.md`),
+    `---\nkind: step\nplace: git\nharness: claude\nproduces: ${giver}\noutput: ${giver}.schema.json\n---\nDo ${giver}.\n`,
+  );
   write(
     path.join(dir, `${step}.md`),
-    `---\nkind: step\nplace: git\nharness: claude\nafter: [${giver}]\ninput: [${giver}]\noutput: ${step}.schema.json\n---\nDo ${step}.\n`,
+    `---\nkind: step\nplace: git\nharness: claude\nconsumes: [${giver}]\noutput: ${step}.schema.json\n---\nDo ${step}.\n`,
   );
   write(path.join(dir, `${giver}.schema.json`), `${JSON.stringify(planSchema, null, 2)}\n`);
   const marked = {
@@ -3338,11 +3345,18 @@ export function writeShaped(root: string, { now = Date.now(), tried }: { now?: n
         brief: `${SHAPED.title}\n\nA run written by the run page's pages of npm run e2e, and taken back when they leave.`,
         workflowDir: dir,
         stepsFiles: keptStepsAt(root, [
-          { name: giver, after: [], body: `Do ${giver}.`, harness: 'claude', output: { file: `${giver}.schema.json`, schema: planSchema } },
+          {
+            name: giver,
+            after: [],
+            produces: giver,
+            body: `Do ${giver}.`,
+            harness: 'claude',
+            output: { file: `${giver}.schema.json`, schema: planSchema },
+          },
           {
             name: step,
             after: [giver],
-            input: [giver],
+            consumes: [giver],
             body: `Do ${step}.`,
             harness: 'claude',
             output: { file: `${step}.schema.json`, schema: buildSchema, shapes },

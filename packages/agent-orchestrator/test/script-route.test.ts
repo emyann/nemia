@@ -56,8 +56,8 @@ const folder = () => {
     );
   write('plan', []);
   write('pick', ['after: plan', 'routes: { web: web, docs: docs }', 'route: { script: pick.ts }']);
-  write('web', ['after: pick']);
-  write('docs', ['after: pick']);
+  write('web', []);
+  write('docs', []);
   fs.writeFileSync(path.join(dir, 'pick.ts'), "console.log('never run on the test engine');\n");
   return dir;
 };

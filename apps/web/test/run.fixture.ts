@@ -676,7 +676,7 @@ export function readsOf(view: RunDetail) {
     kind: 'Run',
     metadata: { name: id, ...(factory === null ? {} : { namespace: factory }), creationTimestamp: createdAt, labels: { workflow: '' } },
     spec: {
-      steps: steps.flatMap((s) => (s.spec ? [{ ...s.spec, name: s.name, input: [] }] : [])),
+      steps: steps.flatMap((s) => (s.spec ? [{ ...s.spec, name: s.name, consumes: [], produces: null }] : [])),
       brief,
       place,
       repo,

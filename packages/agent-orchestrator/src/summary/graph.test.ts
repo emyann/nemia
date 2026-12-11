@@ -1,6 +1,7 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { DEFAULT_ROUNDS, parseWorkflow, validate } from '../workflow.ts';
+import { flowOrdered } from '../workflow/index.ts';
 import path from 'node:path';
 import { loadWorkflows } from '../workflows/workflows.store.ts';
 import { graphOf, inputGraphOf, routedDiagram, runGraph, runInputGraph, TRIAGE } from './graph.ts';
@@ -14,7 +15,7 @@ const workflow = (files: Record<string, string>, schemas: Record<string, string>
     `---\nkind: step\nplace: git\n${text.startsWith('---\nkind: step\n') ? text.slice('---\nkind: step\n'.length) : `---\n${text}`}`;
   const steps = Object.entries(files).map(([name, text]) => parseWorkflow(name, placed(text), (file) => schemas[file]));
   validate(steps);
-  return steps;
+  return flowOrdered(steps);
 };
 
 const again = JSON.stringify({
@@ -139,47 +140,64 @@ test("a run's graph: the judged steps' edges, and a root for each step the run s
   );
 });
 
-describe('an `input` edge per step a step reads the output of, drawn after its `after` edges and before its `loop` edge', () => {
-  test('a step reading a step it waits on draws one `input` edge beside its `after` edge', () => {
+describe('a `consumes` edge per handoff a step consumes, drawn after its `after` edges and before its `loop` edge', () => {
+  test('a step consuming what a step it waits on produces draws one `consumes` edge beside its `after` edge', () => {
     assert.deepEqual(
       inputGraphOf([
-        { name: 'design', kind: 'step' as const, after: [] },
-        { name: 'implement', kind: 'step' as const, after: ['design'], input: ['design', 'design'], loop: 'design', rounds: 2 },
+        { name: 'design', kind: 'step' as const, after: [], produces: 'spec' },
+        { name: 'implement', kind: 'step' as const, after: ['design'], consumes: ['spec', 'spec'], loop: 'design', rounds: 2 },
       ]).edges,
       [
         { from: 'design', to: 'implement', kind: 'after' },
-        { from: 'design', to: 'implement', kind: 'input' },
+        { from: 'design', to: 'implement', kind: 'consumes', thing: 'spec' },
         { from: 'implement', to: 'design', kind: 'loop', rounds: 2 },
       ],
     );
   });
-  test('an `input` naming a step not given, or the step itself, draws nothing', () => {
-    assert.deepEqual(inputGraphOf([{ name: 'review', kind: 'step' as const, after: [], input: ['gone', 'review'] }]), {
-      roots: ['review'],
-      nodes: [{ name: 'review', kind: 'step' }],
-      edges: [],
-    });
+  test("a step that consumes through its forEach: or a table's from: draws a `consumes` edge too, once beside a consumes: of the same", () => {
+    assert.deepEqual(
+      inputGraphOf([
+        { name: 'design', kind: 'step' as const, after: [], produces: 'spec' },
+        { name: 'cut', kind: 'workflow' as const, after: [], workflow: 'build', forEach: 'spec.parts', consumes: ['spec'] },
+        { name: 'next', kind: 'condition' as const, after: [], route: { kind: 'table', from: 'spec.handsOver' }, routes: { go: ['cut'] } },
+        { name: 'judged', kind: 'condition' as const, after: [], route: { kind: 'judge' }, routes: { go: ['cut'] } },
+      ]).edges.filter((e) => e.kind === 'consumes'),
+      [
+        { from: 'design', to: 'cut', kind: 'consumes', thing: 'spec' },
+        { from: 'design', to: 'next', kind: 'consumes', thing: 'spec' },
+      ],
+    );
   });
-  test('the page and the list draw no `input` edge', () => {
+  test('a thing no step produces, or the step itself produces, draws nothing', () => {
+    assert.deepEqual(
+      inputGraphOf([{ name: 'review', kind: 'step' as const, after: [], produces: 'verdict', consumes: ['gone', 'verdict'] }]),
+      {
+        roots: ['review'],
+        nodes: [{ name: 'review', kind: 'step' }],
+        edges: [],
+      },
+    );
+  });
+  test('the page and the list draw no `consumes` edge', () => {
     assert.deepEqual(
       graphOf([
-        { name: 'design', kind: 'step' as const, after: [] },
-        { name: 'implement', kind: 'step' as const, after: [], input: ['design'] },
+        { name: 'design', kind: 'step' as const, after: [], produces: 'spec' },
+        { name: 'implement', kind: 'step' as const, after: [], consumes: ['spec'] },
       ]).edges,
       [],
     );
   });
-  test('a workflow read from its files draws the edge its `input:` says', () => {
+  test('a workflow read from its files draws the edge its `consumes:` says', () => {
     const steps = workflow(
       {
-        design: '---\nkind: step\noutput: plan.json\n---\nDesign it.\n',
-        implement: '---\nkind: step\nafter: design\ninput: design\n---\nImplement it.\n',
+        design: '---\nkind: step\nproduces: plan\noutput: plan.json\n---\nDesign it.\n',
+        implement: '---\nkind: step\nconsumes: plan\n---\nImplement it.\n',
       },
       { 'plan.json': again },
     );
     assert.deepEqual(
       inputGraphOf(steps).edges.map((e) => `${e.from} ${e.kind} ${e.to}`),
-      ['design after implement', 'design input implement'],
+      ['design after implement', 'design consumes implement'],
     );
   });
 });

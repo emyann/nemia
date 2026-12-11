@@ -764,6 +764,7 @@ export type FormerNode = Omit<StepSpec, 'kind' | 'routes'> & {
   routes?: readonly string[] | Readonly<Record<string, string[]>>;
   when?: readonly string[];
   ends?: readonly string[];
+  input?: readonly string[];
 };
 
 /**
@@ -771,26 +772,22 @@ export type FormerNode = Omit<StepSpec, 'kind' | 'routes'> & {
  * The kind is worked out from the keys the step holds, in the order the loader once did (a condition, a workflow node, a card node, a
  * command, a wait node, else a step): the one place that still reads a kind off keys, since a record frozen then holds no other word of it.
  * A condition's list of routes becomes the map: a route in its `ends` starts no node, and any other starts each follower whose `when`
- * names it, or that has none and so ran on every route. `when` and `ends` are gone from every step. A step already in the new shape is
- * returned as it is. Pure.
+ * names it, or that has none and so ran on every route. `when` and `ends` are gone from every step. A record that freezes steps reading
+ * one another by name (`input:`, a `forEach:` or a table's `from:` naming a step that produces nothing): `input` becomes
+ * `consumes`, and a step with an `output:` that is read so produces a thing of its own name, so each reads as it did. A step no one
+ * reads by its name, and a step already in the new shape, is returned as it is. Pure.
  * @param steps The run's frozen steps, each as `asNamed` read it.
  */
 export function nodesAsNamed(steps: readonly FormerNode[]) {
+  const readByName = namesRead(steps);
   return steps.map((step) => {
-    const { when: _when, ends: _ends, ...rest } = step;
-    const kind: StepSpec['kind'] =
-      step.kind ??
-      (step.routes !== undefined
-        ? 'condition'
-        : step.workflow !== undefined
-          ? 'workflow'
-          : step.card !== undefined
-            ? 'card'
-            : step.run !== undefined
-              ? 'command'
-              : step.waitsFor !== undefined
-                ? 'wait'
-                : 'step');
+    const { when: _when, ends: _ends, input, ...held } = step;
+    const rest = {
+      ...held,
+      ...(input !== undefined && held.consumes === undefined ? { consumes: [...input] } : {}),
+      ...(readByName.has(step.name) && held.output !== undefined && held.produces === undefined ? { produces: step.name } : {}),
+    };
+    const kind = step.kind ?? kindOfKeys(step);
     if (!Array.isArray(step.routes)) return { ...rest, kind } as StepSpec;
     const followers = steps.filter((f) => f.after.includes(step.name));
     const routes = Object.fromEntries(
@@ -802,6 +799,28 @@ export function nodesAsNamed(steps: readonly FormerNode[]) {
     return { ...rest, kind, routes };
   });
 }
+
+/**
+ * The names of the steps another step reads by name: its `input:`, a `forEach:` or a table's `from:` that names a step no step produces.
+ */
+const namesRead = (steps: readonly FormerNode[]) => {
+  const produced = new Set(steps.flatMap((step) => step.produces ?? []));
+  const heads = steps.flatMap((step) => [
+    ...(step.input ?? []),
+    ...(step.forEach === undefined ? [] : [step.forEach.split('.')[0] ?? '']),
+    ...(step.route?.kind === 'table' ? [step.route.from.split('.')[0] ?? ''] : []),
+  ]);
+  return new Set(heads.filter((head) => !produced.has(head)));
+};
+
+/** The kind a step with none written holds by its keys, in the order the loader once read them. */
+const kindOfKeys = (step: FormerNode) => {
+  if (step.routes !== undefined) return 'condition' satisfies StepSpec['kind'];
+  if (step.workflow !== undefined) return 'workflow' satisfies StepSpec['kind'];
+  if (step.card !== undefined) return 'card' satisfies StepSpec['kind'];
+  if (step.run !== undefined) return 'command' satisfies StepSpec['kind'];
+  return step.waitsFor !== undefined ? ('wait' satisfies StepSpec['kind']) : ('step' satisfies StepSpec['kind']);
+};
 
 /**
  * The gated steps a record froze as the old ending (`workspace: base`, retired), with those it already keeps (`approvedFirst`): a step

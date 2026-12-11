@@ -4,7 +4,7 @@
  *
  * The layout reads the graph alone, never a run's states, so a workflow and a run of it are drawn on one layout. Nothing is hidden to
  * fit: every node is drawn once, at the graph's natural width, and no column or lane is folded into a count. A node stands right of
- * every node its `after` and `route` edges come from; a loop orders nothing; an input edge is never drawn. A graph listed without its
+ * every node its `after` and `route` edges come from; a loop orders nothing; a consumes edge is never drawn. A graph listed without its
  * edges, or whose edges hold a cycle, is drawn in its nodes' order, a column each, with no line.
  *
  * A line says whether it has happened: a walked edge is solid, a choice not made yet dashed, a lane not taken dashed and faded, a loop
@@ -22,8 +22,8 @@ export type MarkSize = 'xs' | 's' | 'm';
 /** A node of the graph: its name, its kind, and the word it is named by (its name, or the workflow a workflow node starts). */
 export type MarkNode = { name: string; kind: NodeKind; word: string };
 
-/** An edge of the graph as it is served, input edges among them. */
-export type MarkEdge = { from: string; to: string; kind: 'after' | 'input' | 'loop' | 'route' };
+/** An edge of the graph as it is served, consumes edges among them. */
+export type MarkEdge = { from: string; to: string; kind: 'after' | 'consumes' | 'loop' | 'route' };
 
 /** Where a node's name is written: nowhere (`xs`), under its node, or at its side (an end of the graph, at `s`). */
 export type MarkLabel = 'none' | 'below' | 'side';
@@ -38,7 +38,7 @@ export type MarkLine = { from: string; to: string; kind: 'after' | 'loop' | 'rou
 export type MarkLayout = { points: MarkPoint[]; lines: MarkLine[]; width: number; height: number; cycle: string | null };
 
 const drawnEdge = (nodes: readonly MarkNode[], edge: MarkEdge) =>
-  edge.kind !== 'input' && nodes.some((node) => node.name === edge.from) && nodes.some((node) => node.name === edge.to);
+  edge.kind !== 'consumes' && nodes.some((node) => node.name === edge.from) && nodes.some((node) => node.name === edge.to);
 
 const ordering = (edge: MarkEdge) => edge.kind === 'after' || edge.kind === 'route';
 
@@ -152,7 +152,7 @@ const markLayoutSpec = spec<(nodes: readonly MarkNode[], edges: readonly MarkEdg
         ),
     },
     everyEdgeButInputIsALine: {
-      description: 'Laid out by its edges, every edge between two of its nodes is a line, but an input edge, which is never drawn',
+      description: 'Laid out by its edges, every edge between two of its nodes is a line, but a consumes edge, which is never drawn',
       condition: ({ input: [nodes, edges], output }) =>
         unordered(edges, output) ||
         (edges ?? []).every(

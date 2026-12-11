@@ -2,14 +2,13 @@
  * A gate, from a person's side: the words refused with an approval (`approvalWordsRefusal`), why `nemia approve` will not approve a step
  * (`approvalRefusal`), and whether a step's task, held open, waits for a person's word on this pass (`holdsOpen`). Pure.
  */
-import type { StepSpec } from '../step/step.ts';
+import { producerOf, thingOf, type StepSpec } from '../step/step.ts';
 import { tryOf, type Approval, type Run, type StepStatus } from '../record/record.ts';
 import { heard, modeWord, retryable } from '../retry/index.ts';
 import { approvedBefore, gatesOf, hasGate, standing } from '../status/status.ts';
 import { approvalOf } from '../wait-point/wait-point.ts';
 import { heldRefusal, prunedRefusal } from '../forget/prune/prune.ts';
 import { routeLine, runWords } from '../route/routed/index.ts';
-import { firstPiece } from '../piece/piece.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { ApprovalRefusal } from '../../contracts/gate.contract.ts';
 import type { TakeBackStopOf } from '../../contracts/take-back.contract.ts';
@@ -121,7 +120,7 @@ export const approvalRefusal: ApprovalRefusal = (
     () => standing(step, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf, verdictOf).status,
   );
   if (stepMeaningOf(status).atGate) return null;
-  return notAtItsGate(step, run, filed, status);
+  return notAtItsGate(step, run, filed, status, steps);
 };
 
 /**
@@ -139,13 +138,13 @@ function gateWord(filed: boolean, word: StepStatus | undefined, stood: () => Ste
  * to do instead; a step of the old ending approved before it was filed (`approvedBefore`) says so first. A table condition never filed
  * (`filed` false) says it in a condition's words: its producer not signed off, its table answering no route, off the route taken. Pure.
  */
-function notAtItsGate(step: StepSpec, run: Run, filed: boolean, status: StepStatus) {
+function notAtItsGate(step: StepSpec, run: Run, filed: boolean, status: StepStatus, steps: readonly StepSpec[]) {
   const { name } = step;
   if (approvedBefore(run, name)) {
     return `${name} was approved before it was filed: the run froze it as the old ending, whose gate held before the step ran, so there is nothing to approve. See where the run stands: nemia get runs ${run.id}.`;
   }
   if (step.route?.kind === 'table' && !filed) {
-    const producer = firstPiece(step.route.from, '.');
+    const producer = producerOf(steps, thingOf(step.route.from))?.name ?? thingOf(step.route.from);
     const said: Partial<Record<StepStatus, string>> = {
       pending: `${name} routes off what ${producer} says, and ${producer} has not signed off on it yet: its gate holds once its table answers a route. Approve it then (nemia get runs ${run.id}).`,
       unsigned: `${name}'s table answers no route for what ${producer} said, so there is nothing to approve. Route it yourself: ${routeLine(run, step)}.`,

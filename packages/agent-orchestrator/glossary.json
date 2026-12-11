@@ -290,9 +290,20 @@
       "retired": []
     },
     {
-      "term": "Input edge",
-      "meaning": "an edge of the run object's graph from a step to one that is handed its declared output (`input:`), beside its `after` and `loop` edges. The list and the run page draw no input edge.",
-      "type": "InputEdge"
+      "term": "Consumes edge",
+      "meaning": "an edge of the run object's graph from the node that produces a handoff to one that consumes it (`produces:`, `consumes:`), beside its `after` and `loop` edges. The list and the run page draw no consumes edge.",
+      "type": "ConsumesEdge",
+      "retired": [
+        {
+          "spelling": "Input edge",
+          "card": "run-core: Nodes say what they consume and produce"
+        }
+      ]
+    },
+    {
+      "term": "Handoff",
+      "meaning": "what a node produces and another consumes: a name, typed by the producing node's `output:` schema, written `produces: <handoff>` on one node alone and `consumes: <handoff>, …` on the nodes that read it. `forEach: <handoff>.<field>` and a table's `route: { from: <handoff>.<field> }` consume the handoff they name. The order of a workflow is worked out from its handoffs; `after:` is written only where nothing is handed on.",
+      "type": "StepSpec"
     },
     {
       "term": "Label",
@@ -736,7 +747,7 @@
     },
     {
       "term": "Run object",
-      "meaning": "a run as one object in Kubernetes' shape, `apiVersion: nemia/v1`, `kind: Run`: `metadata` (its name, when it was made, its factory and workflow as labels), `spec` (what the record froze: its steps with their `after`, `input` and `loop`, its brief and place) and `status` (the list's judgement of it, its graph, and each step's state, raise and current try in short): all the run's page shows but each step's tries whole, what it was told and where its time went, which are read beside it (`GET /api/runs/<run>/record?include=timeline`, `nemia record <run> --include timeline`). An Effect Schema, exported as an OpenAPI 3.1 document from which the board's run mirror is generated; `nemia get runs/<run>` prints it.",
+      "meaning": "a run as one object in Kubernetes' shape, `apiVersion: nemia/v1`, `kind: Run`: `metadata` (its name, when it was made, its factory and workflow as labels), `spec` (what the record froze: its steps with their `after`, `consumes` and `loop`, its brief and place) and `status` (the list's judgement of it, its graph, and each step's state, raise and current try in short): all the run's page shows but each step's tries whole, what it was told and where its time went, which are read beside it (`GET /api/runs/<run>/record?include=timeline`, `nemia record <run> --include timeline`). An Effect Schema, exported as an OpenAPI 3.1 document from which the board's run mirror is generated; `nemia get runs/<run>` prints it.",
       "type": "Run"
     },
     {

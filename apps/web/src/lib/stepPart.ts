@@ -662,10 +662,11 @@ export type StepPartModel = {
   detail: PartDetail | None;
 };
 
-/** A step as its packets count it: its input, and what its shown try gave (its output's fields and its files). */
+/** A step as its packets count it: what it consumes and produces, and what its shown try gave (its output's fields and its files). */
 const packetStepOf = (step: StepView) => ({
   name: step.name,
-  input: step.spec?.input ?? [],
+  consumes: step.spec?.consumes ?? [],
+  produces: step.spec?.produces ?? null,
   fields: Object.keys(step.closeout?.output ?? {}).length,
   files: step.closeout?.artifacts.length ?? 0,
 });

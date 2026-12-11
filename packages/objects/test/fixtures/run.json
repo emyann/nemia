@@ -14,7 +14,8 @@
       {
         "name": "build",
         "after": [],
-        "input": [],
+        "consumes": [],
+        "produces": null,
         "loop": null,
         "rounds": null,
         "harness": "claude",
@@ -33,9 +34,10 @@
         "after": [
           "build"
         ],
-        "input": [
+        "consumes": [
           "build"
         ],
+        "produces": null,
         "loop": "build",
         "rounds": 3,
         "harness": null,
@@ -114,7 +116,8 @@
         {
           "from": "build",
           "to": "review",
-          "kind": "input"
+          "kind": "consumes",
+          "thing": "build"
         },
         {
           "from": "review",

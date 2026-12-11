@@ -165,7 +165,8 @@ export const refused = [http.get('/api/runs', () => HttpResponse.json({ error: R
 const frozen = (name: string, agent: string, rounds: number | null = null) => ({
   name,
   after: [],
-  input: [],
+  consumes: [],
+  produces: null,
   loop: null,
   rounds,
   harness: null,

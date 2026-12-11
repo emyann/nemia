@@ -19,7 +19,15 @@ import { factoryText } from 'agent-orchestrator/testing';
 import path from 'node:path';
 import yaml from 'js-yaml';
 import { FACTORY_ADD, loadWorkflows } from 'agent-orchestrator';
-import { pageSettings, parseAgent, parseFolder, parseWorkflow, splitFrontmatter, stepFilled } from 'agent-orchestrator/workflow';
+import {
+  pageSettings,
+  parseAgent,
+  parseFolder,
+  parseWorkflow,
+  splitFrontmatter,
+  stepFilled,
+  writtenAfter,
+} from 'agent-orchestrator/workflow';
 import { assess, ranShape, workspacePlan } from 'agent-orchestrator/run';
 import { PERSONS_EXIT } from '../sdlc/carried/exec.ts';
 import { scratch } from 'test-kit/scratch';
@@ -302,16 +310,64 @@ test('the janitor waits at Argus for one approval, and three card nodes act on h
     const tree = treeOf(name);
     assert.equal(String(stepIn(tree, 'janitor', 'argus').front.gate), 'true', `${name}: Argus is gated`);
     for (const [step, card, forEach] of [
-      ['file-cards', 'create', 'argus.cards'],
-      ['remove-cards', 'delete', 'argus.remove'],
-      ['amend-cards', 'patch', 'argus.amend'],
+      ['file-cards', 'create', 'cleanup.cards'],
+      ['remove-cards', 'delete', 'cleanup.remove'],
+      ['amend-cards', 'patch', 'cleanup.amend'],
     ] as const) {
       const front = stepIn(tree, 'janitor', step).front;
       assert.equal(front.card, card, `${name}: ${step} is card: ${card}`);
       assert.equal(front.forEach, forEach, `${name}: ${step} acts on ${forEach}`);
-      assert.deepEqual([front.after].flat(), ['argus'], `${name}: ${step} comes after Argus alone`);
+      assert.equal(front.after, undefined, `${name}: ${step} writes no after:, the order following from what it acts on`);
       assert.equal(front.run, undefined, `${name}: ${step} runs no command`);
     }
+  }
+});
+
+/**
+ * What each workflow of sdlc waits on, step by step, in the order the loader works out: the order the hand-written `after:` lines
+ * gave before.
+ */
+const ORDER: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  build: {
+    design: [],
+    next: ['design'],
+    implement: ['next'],
+    'start-parts': ['next'],
+    review: ['implement'],
+    'approve-candidates': ['review'],
+    land: ['approve-candidates'],
+  },
+  quick: { implement: [], review: ['implement'], 'approve-candidates': ['review'], land: ['approve-candidates'] },
+  intake: { intake: [], next: ['intake'], 'to-build': ['next'], 'to-quick': ['next'] },
+  'front-door': {
+    door: [],
+    answer: ['door'],
+    backlog: ['door'],
+    'to-build': ['door'],
+    'to-intake': ['door'],
+    'to-quick': ['door'],
+  },
+  janitor: { argus: [], 'file-cards': ['argus'], 'remove-cards': ['argus'], 'amend-cards': ['argus'] },
+};
+
+test("each workflow's order is worked out from what its nodes consume and from its routes, and is the order its after: lines gave", () => {
+  for (const name of ['set', 'plain'] as const) {
+    for (const [workflow, order] of Object.entries(ORDER)) {
+      const steps = loaded(name, workflow);
+      assert.deepEqual(
+        Object.fromEntries(steps.map((s) => [s.name, s.after])),
+        order,
+        `${name}: ${workflow} waits as it did when its \`after:\` lines were written by hand`,
+      );
+    }
+  }
+});
+
+test('after: is written only where nothing is handed on: the reviews, the approval and the landing of build and quick', () => {
+  for (const workflow of ['build', 'quick', 'intake', 'front-door', 'janitor']) {
+    const steps = loaded('plain', workflow);
+    const written = steps.filter((s) => writtenAfter(s, steps).length > 0).map((s) => s.name);
+    assert.deepEqual(written, workflow === 'build' || workflow === 'quick' ? ['review', 'approve-candidates', 'land'] : [], workflow);
   }
 });
 
@@ -649,7 +705,7 @@ for (const name of ['set', 'plain'])
     assert.deepEqual(of('next')?.routes, { build: ['to-build'], quick: ['to-quick'], end: [] });
     assert.deepEqual(of('next')?.route, {
       kind: 'table',
-      from: 'intake.handsOver',
+      from: 'intent.handsOver',
       table: { design: 'build', change: 'quick', nothing: 'end' },
     });
     assert.deepEqual([of('to-build')?.after, of('to-build')?.workflow], [['next'], 'build']);
@@ -766,8 +822,8 @@ test("build's design, read with Seldon, hands the review the outside pages its s
   assert.equal(sources?.type, 'array');
   assert.equal(sources?.items?.additionalProperties, false, 'each source is strict');
   assert.deepEqual(sources?.items?.required, ['url', 'read', 'excerpt', 'claims']);
-  const input = stepIn(tree, 'build', 'review').front.input;
-  assert.ok([input].flat().includes('design'), "build's review reads design's declared fields");
+  const consumes = stepIn(tree, 'build', 'review').front.consumes;
+  assert.ok([consumes].flat().includes('spec'), "build's review consumes the spec design produces");
 });
 
 /** The variables a check reads a frozen folder by, one of which names where each of sdlc's scripts is read from. */

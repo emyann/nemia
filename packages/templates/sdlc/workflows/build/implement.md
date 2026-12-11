@@ -1,6 +1,6 @@
 ---
 kind: step
-input: design
+consumes: spec
 place: git
 mcp: "${{ case(settings.github, 'github', '') }}"
 context: 400k

@@ -2,7 +2,7 @@
 export { nodeFate, scriptRoute } from './route.ts';
 export type { ScriptAnswer } from './route.ts';
 export { END, routeOf, routesFrom, routesOf, routeWritten, routesWritten, routingOf } from './route-keys.ts';
-export { routedAfter, routeRefusal, startsRefusal } from './route-load.ts';
+export { routeRefusal, startsRefusal } from './route-load.ts';
 export { isJudge, judgeRefusal, judgeSection } from './judge.ts';
 export type { JudgeFence, JudgeTargets } from './judge.ts';
 export { personRoutes, routeAsk, unrouted, withRoutes } from './person-route.ts';

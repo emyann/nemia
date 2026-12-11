@@ -11,8 +11,8 @@
  * `**` and its slash cross none as well, so the root's `package.json` is in the list — and a trailing
  * `/` takes everything below.
  */
-import { conditionOf, type StepSpec } from '../step/step.ts';
-import { terminalSteps } from '../workflow/index.ts';
+import { conditionOf, producerOf, type StepSpec } from '../step/step.ts';
+import { consumedOf, terminalSteps } from '../workflow/index.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import type { Assessment } from '../tick/assess.ts';
 import type { BranchStood } from '../place/place.ts';
@@ -34,7 +34,8 @@ export function resultSteps(steps: readonly StepSpec[], run?: Run) {
 
 /**
  * The result of a run that routed on to another workflow: for each workflow node that started its run or filed its card
- * (`StepRecord.sent`), what its condition read — its `input:`, or the steps it waits on where it names none. What the routed run is
+ * (`StepRecord.sent`), what its condition read — the producers of what it consumes, or the steps it waits on where it consumes
+ * none. What the routed run is
  * handed. Empty for any other run.
  * @param steps The run's steps.
  * @param run The run, whose step records say which workflow node filed its card.
@@ -42,7 +43,8 @@ export function resultSteps(steps: readonly StepSpec[], run?: Run) {
 function routedResult(steps: readonly StepSpec[], run: Run) {
   const read = steps.flatMap((s) => {
     const condition = (s.kind === 'workflow' || s.kind === 'card') && run.steps[s.name]?.sent ? conditionOf(s, steps) : undefined;
-    const names = condition ? (condition.input ?? condition.after) : [];
+    const read = condition ? consumedOf(condition).flatMap((thing) => producerOf(steps, thing)?.name ?? []) : [];
+    const names = condition ? (read.length ? read : condition.after) : [];
     return steps.filter((x) => names.includes(x.name));
   });
   return [...new Set(read)];

@@ -8,7 +8,8 @@ import { conditionOf, hasChecks, LOOP_REPLIES, stepChecks, stepPlace, NODE_KEYS,
 import { isRemoteHarness } from '../harness/harness.ts';
 import { contextText, sessionContext } from '../keys/index.ts';
 import { LINE_NAME } from '../workspace/workspace.ts';
-import { judgeRefusal, routedAfter, routeRefusal, startsRefusal, type JudgeFence } from '../route/index.ts';
+import { flowGraph, flowNodes, flowOrdered, flowRefusal } from './flow.ts';
+import { judgeRefusal, routeRefusal, startsRefusal, type JudgeFence } from '../route/index.ts';
 import { fencedItself, writesNothing } from './fence.ts';
 
 /**
@@ -70,33 +71,24 @@ export function cycleRefusal(steps: readonly Waits[]) {
  * wait on each other, or a step reads the output of one that has not finished or declares none. All
  * are caught here, before anything is spent.
  *
- * A step reads an `input:` it waits on through `after:` or through `resume:`, which the parser adds to `after`. A step resumes a session
+ * A step's order is worked out from what it consumes, from its condition and from `after:` (`flowOrdered`). A step resumes a session
  * on the harness that made it, never another, and in the one window of its session's whole chain (`sessionContext`). The steps wait on
  * each other when some are left once every step that waits on nothing left is taken away.
  * @param written The workflow's steps, as their files wrote them: a node a route starts waits on its condition without saying so.
  */
 export function validate(written: readonly StepSpec[]) {
   refuseStarts(written);
-  const steps = routedAfter(written);
-  const names = new Set(steps.map((s) => s.name));
-  for (const s of steps) {
-    const waits = waitRefusal(s, names);
+  const writtenNames = new Set(written.map((s) => s.name));
+  for (const s of written) {
+    const waits = waitRefusal(s, writtenNames);
     if (waits !== undefined) throw new WorkflowError(waits);
-    for (const from of s.input ?? []) {
-      const producer = steps.find((x) => x.name === from);
-      if (!producer)
-        throw new WorkflowError(`${s.name}: \`input: ${from}\` names a step that is not here. Correct the name, or delete the line.`);
-      if (!upstreamOf(steps, s.name).has(from) && s.resume !== from) {
-        throw new WorkflowError(
-          `${s.name}: \`input: ${from}\`, but ${s.name} does not wait on ${from}, directly or through the steps between — a step cannot read the product of work that has not finished. Add ${from} to \`after:\`, or delete the line.`,
-        );
-      }
-      if (!producer.output) {
-        throw new WorkflowError(
-          `${s.name}: \`input: ${from}\`, but ${from} declares no \`output:\`, so nothing of its closeout travels — its summary goes to the person who decides, never to a step. Give ${from}.md an \`output:\` schema, or delete the line.`,
-        );
-      }
-    }
+  }
+  const flow = flowRefusal(flowNodes(written));
+  if (flow.kind !== 'flows') throw new WorkflowError(flowWords(flow));
+  const cycle = cycleRefusal(flowGraph(written));
+  if (cycle !== undefined) throw new WorkflowError(cycle);
+  const steps = flowOrdered(written);
+  for (const s of steps) {
     if (s.resume) {
       const target = steps.find((x) => x.name === s.resume);
       if (!target) throw new WorkflowError(`${s.name}: resumes "${s.resume}", which is not a step here`);
@@ -115,13 +107,27 @@ export function validate(written: readonly StepSpec[]) {
   validateFolder(steps);
   validateSlot(steps);
 
-  const cycle = cycleRefusal(steps);
-  if (cycle !== undefined) throw new WorkflowError(cycle);
-
   validateWaits(steps);
   validateLoops(steps);
   validateRoutes(steps);
   validateCommands(steps);
+}
+
+/**
+ * The words that refuse a workflow whose handing on does not flow, naming the line to write or delete (`flowRefusal`).
+ * @param refused The fault, with the node and the thing it names.
+ */
+function flowWords(refused: Exclude<ReturnType<typeof flowRefusal>, { kind: 'flows' }>) {
+  switch (refused.kind) {
+    case 'unschemed':
+      return `${refused.node}: \`produces: ${refused.thing}\`, but ${refused.node} declares no \`output:\`, so nothing types ${refused.thing} and nothing of its closeout travels. Give ${refused.node}.md an \`output:\` schema, or delete the line.`;
+    case 'twoProducers':
+      return `${refused.later}: \`produces: ${refused.thing}\`, and ${refused.earlier} produces ${refused.thing} too: a thing has one producer. Give one of them another name, or delete the line.`;
+    case 'unproduced':
+      return `${refused.node}: reads \`${refused.thing}\`, which no node produces. Write \`produces: ${refused.thing}\` on the node that makes it, or name a thing a node produces.`;
+    case 'coveredAfter':
+      return `${refused.node}: \`after: ${refused.after}\` says what the order already works out (${refused.after} is its condition, or produces something it consumes). Delete ${refused.after} from \`after:\`; write \`after:\` only where nothing is handed on.`;
+  }
 }
 
 /** Refuse a workflow whose routes start what cannot run (`startsRefusal`). */

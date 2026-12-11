@@ -1,12 +1,10 @@
 ---
 kind: condition
-after: intake
-input: intake
 place: git
 gate: true
 routes: { build: to-build, quick: to-quick, end: end }
 route:
-  from: intake.handsOver
+  from: intent.handsOver
   table:
     design: build
     change: quick

@@ -1,8 +1,8 @@
 /**
- * A run's steps as a graph, its `input` edges included (`inputGraphOf`): read by `summary/graph.ts` and by
+ * A run's steps as a graph, its `consumes` edges included (`inputGraphOf`): read by `summary/graph.ts` and by
  * `contracts/workflow-graph.contract.ts`, which proves the graph `graph.ts` builds on it.
  */
-import { DEFAULT_ROUNDS } from '../../step/step.ts';
+import { DEFAULT_ROUNDS, thingOf } from '../../step/step.ts';
 import type { EdgeKind, GraphNode } from 'objects';
 import type { GraphStep, NodeOf } from '../../../contracts/workflow-graph.contract.ts';
 
@@ -20,18 +20,19 @@ export type GraphEdge =
 export type { GraphNode } from 'objects';
 
 /**
- * `input`: `to` is handed `from`'s declared output (its `input:`). Drawn on the run object's graph alone until the board draws it.
+ * `consumes`: `to` is handed `from`'s declared output, the handoff `thing` (its `consumes:`). Drawn on the run object's graph
+ * alone until the board draws it.
  * @public
  */
-export type InputEdge = { from: string; to: string; kind: Extract<EdgeKind, 'input'> };
+export type ConsumesEdge = { from: string; to: string; kind: Extract<EdgeKind, 'consumes'>; thing: string };
 
 /**
  * A run's steps as a graph: where the run's card leads, every edge between its steps, and each step as a node with its kind.
  */
 export type RunGraph = { roots: string[]; edges: GraphEdge[]; nodes: GraphNode[] };
 
-/** The run object's graph (`RunGraph`), its `input` edges beside `after`, `loop` and `route`. */
-export type ObjectGraph = { roots: string[]; edges: Array<GraphEdge | InputEdge>; nodes: GraphNode[] };
+/** The run object's graph (`RunGraph`), its `consumes` edges beside `after`, `loop` and `route`. */
+export type ObjectGraph = { roots: string[]; edges: Array<GraphEdge | ConsumesEdge>; nodes: GraphNode[] };
 
 export type { GraphStep };
 
@@ -63,14 +64,22 @@ const edgesFrom = (from: string, step: GraphStep, conditions: ReadonlyMap<string
   ) satisfies GraphEdge[];
 };
 
+/** What a step consumes: its `consumes:`, then the handoff its `forEach:` and its table's `from:` name, each once. */
+const consumedBy = (step: GraphStep) =>
+  new Set([
+    ...(step.consumes ?? []),
+    ...(step.forEach === undefined ? [] : [thingOf(step.forEach)]),
+    ...(step.route?.kind === 'table' && step.route.from !== undefined ? [thingOf(step.route.from)] : []),
+  ]);
+
 /**
  * The graph of a run's steps, once, for every client to draw: so none derives it from `after` on its own, and a step the
  * api could not read a spec for is not taken for a root.
  *
  * `roots` are the steps with no `after`, in the workflow's order. An `after` edge per step a step waits on (a `route` edge per route
- * of the condition it waits on that starts it), an `input` edge per step it is handed the output of, a `loop` edge from each looping
+ * of the condition it waits on that starts it), a `consumes` edge per handoff it is handed, a `loop` edge from each looping
  * step back to its target, in that order per step; and `nodes`, every step with its kind (`nodeOf`). Only
- * between the steps given: an `after`, `input:` or `loop:` naming anything else, or the step itself, draws nothing and makes no
+ * between the steps given: an `after`, `consumes:` or `loop:` naming anything else, or the step itself, draws nothing and makes no
  * root of the step — which on a workflow `validate` accepts never happens, and on a record edited by hand keeps every step
  * reachable from the card. A loop that does not say how many rounds runs the default (`DEFAULT_ROUNDS`), as `capOf` in
  * status/status.ts reads it. Pure.
@@ -85,8 +94,9 @@ export function inputGraphOf(steps: readonly GraphStep[]) {
     const after = [...new Set(step.after)].filter((from) => names.has(from) && from !== step.name);
     if (!after.length) roots.push(step.name);
     for (const from of after) edges.push(...edgesFrom(from, step, conditions));
-    for (const from of new Set(step.input)) {
-      if (names.has(from) && from !== step.name) edges.push({ from, to: step.name, kind: 'input' });
+    for (const thing of consumedBy(step)) {
+      const from = steps.find((s) => s.produces === thing)?.name;
+      if (from !== undefined && from !== step.name) edges.push({ from, to: step.name, kind: 'consumes', thing });
     }
     if (step.loop && names.has(step.loop) && step.loop !== step.name) {
       edges.push({ from: step.name, to: step.loop, kind: 'loop', rounds: step.rounds ?? DEFAULT_ROUNDS });

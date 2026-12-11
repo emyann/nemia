@@ -89,8 +89,8 @@ test(
         `---\nkind: ${lines.some((l) => l.startsWith('routes:')) ? 'condition' : 'step'}\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`,
       );
     write('pick', ['routes: { web: web, docs: docs }', 'route: { script: pick.ts }']);
-    write('web', ['after: pick']);
-    write('docs', ['after: pick']);
+    write('web', []);
+    write('docs', []);
     fs.writeFileSync(
       path.join(dir, 'pick.ts'),
       "import fs from 'node:fs';\nfs.writeFileSync(process.env.WF_ANSWER ?? '', JSON.stringify({ route: 'docs', why: 'a page of docs' }));\n",

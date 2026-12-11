@@ -15,7 +15,7 @@ import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { stepNameRefusal, workflowPageComposed, workflowPageParts, workflowPageRefusal } from '../src/folder/folder.ts';
 import { stepSetRefusal } from '../src/workflow/index.ts';
 import { CLOSEOUT_FIELDS, outputFields, NODE_KEY_MEANINGS, NODE_KEYS, type NodeKey } from '../src/workflow.ts';
-import { agentsDir, parseFolder, renderStep, type StepDraft } from '../src/workflow.ts';
+import { agentsDir, parseFolder, renderStep, writtenAfter, type StepDraft } from '../src/workflow.ts';
 import { skillsFor } from '../src/skills/read.store.ts';
 import { loadAgents } from '../src/agents/read.store.ts';
 import {
@@ -313,7 +313,7 @@ test('every key a step has is read — none is accepted and then dropped', () =>
     kind: 'step',
     after: 'implement',
     resume: 'implement',
-    input: 'implement',
+    consumes: 'change',
     place: 'folder',
     writable: 'web, docs',
     reads: 'inbox',
@@ -338,6 +338,7 @@ test('every key a step has is read — none is accepted and then dropped', () =>
     checkFailurePolicy: '{ rules: [ { action: FailStep, onExitCodes: { operator: In, values: [78] } } ] }',
     retries: '1',
     gate: 'true',
+    produces: 'verdict',
     output: 'review.schema.json',
     tally: 'findings',
     loop: 'implement',
@@ -407,7 +408,8 @@ test('every key a step has is read — none is accepted and then dropped', () =>
   assert.equal(w.deadlineSeconds, 900);
   assert.equal(w.memory, '4Gi');
   assert.equal(w.retries, 1);
-  assert.deepEqual(w.input, ['implement']);
+  assert.deepEqual(w.consumes, ['change']);
+  assert.equal(w.produces, 'verdict');
   assert.deepEqual(w.output, { file: 'review.schema.json', schema: LOOPING });
   assert.deepEqual(w.tally, ['findings']);
   assert.deepEqual([w.loop, w.rounds], ['implement', 2]);
@@ -969,7 +971,8 @@ test('`renderStep` is the parser run backwards: every step of every folder there
     const steps = loadWorkflows(dir);
     const read = readIn(dir);
     const agents = loadAgents(agentsDir(dir));
-    for (const step of steps) {
+    const filed = steps.map((step) => ({ ...step, after: writtenAfter(step, steps) }));
+    for (const step of filed) {
       const text = renderStep(step);
       assert.deepEqual(
         parseWorkflow(step.name, text, read, agents),
@@ -980,7 +983,7 @@ test('`renderStep` is the parser run backwards: every step of every folder there
     }
     assert.deepEqual(
       parseFolder(
-        steps.map((step) => [step.name, renderStep(step)]),
+        filed.map((step) => [step.name, renderStep(step)]),
         read,
         agents,
         skillsFor(dir),

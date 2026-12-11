@@ -18,9 +18,12 @@ export const GraphEdge = Schema.Union([
     kind: Schema.Literal('after').annotate({ description: 'after: to waits on from.' }),
   }),
   Schema.Struct({
-    from: Schema.String.annotate({ description: 'The step whose declared output is handed on.' }),
-    to: Schema.String.annotate({ description: 'The step handed that output in its brief.' }),
-    kind: Schema.Literal('input').annotate({ description: 'input: to is handed the declared output of from.' }),
+    from: Schema.String.annotate({ description: 'The step that produces the handoff.' }),
+    to: Schema.String.annotate({ description: 'The step handed that handoff in its brief.' }),
+    kind: Schema.Literal('consumes').annotate({
+      description: 'consumes: to is handed the declared output of from, by the name of the handoff.',
+    }),
+    thing: Schema.String.annotate({ description: 'The name of the handoff to consumes.' }),
   }),
   Schema.Struct({
     from: Schema.String.annotate({ description: 'The looping step.' }),

@@ -77,7 +77,7 @@ export const UNSET: Readonly<WorkflowStepSpec> = {
   tracing: null,
   after: [],
   resume: null,
-  input: [],
+  consumes: [],
   place: null,
   writable: [],
   reads: [],
@@ -103,6 +103,7 @@ export const UNSET: Readonly<WorkflowStepSpec> = {
   retries: null,
   checkFailurePolicy: null,
   gate: null,
+  produces: null,
   output: null,
   tally: [],
   loop: null,
@@ -141,7 +142,7 @@ export const draftOf = (workflow: Pick<WorkflowListing, 'steps'>) => {
     spec: {
       ...spec,
       after: [...spec.after],
-      input: [...spec.input],
+      consumes: [...spec.consumes],
       skills: [...spec.skills],
       mcp: [...spec.mcp],
       writable: [...spec.writable],
@@ -249,7 +250,7 @@ export function addStep(steps: readonly DraftStep[], name: string, body: string)
         ...UNSET,
         place,
         after: [],
-        input: [],
+        consumes: [],
         skills: [],
         mcp: [],
         writable: [],
@@ -278,23 +279,26 @@ export function firstStep(name: string, body: string, place: WorkflowStepSpec['p
 }
 
 /**
- * A step removed, and every key of another step that names it: `after`, `input`, `resume`, and `loop` with its rounds.
+ * A step removed, and every key of another step that names it: `after`, `resume`, and `loop` with its rounds, and the handoff it
+ * produced from what the others consume.
  * @param steps The draft's steps.
  * @param name The name of the step to remove.
  */
 export function removeStep(steps: readonly DraftStep[], name: string) {
+  const produced = steps.find((s) => s.name === name)?.spec.produces ?? null;
   return steps
     .filter((s) => s.name !== name)
     .map((step) => {
       const { spec } = step;
-      const names = spec.after.includes(name) || spec.input.includes(name) || spec.resume === name || spec.loop === name;
+      const names =
+        spec.after.includes(name) || (produced !== null && spec.consumes.includes(produced)) || spec.resume === name || spec.loop === name;
       if (!names) return step;
       return {
         ...step,
         spec: {
           ...spec,
           after: without(spec.after, name),
-          input: without(spec.input, name),
+          consumes: produced === null ? spec.consumes : without(spec.consumes, produced),
           resume: spec.resume === name ? null : spec.resume,
           ...(spec.loop === name ? { loop: null, rounds: null } : {}),
         },

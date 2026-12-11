@@ -31,12 +31,13 @@ const TITLE = 'block w-fit max-w-full truncate font-medium';
 /**
  * A run in flight the list could not judge, a task it reads having a journal that does not read: its id for its title, a link, with a
  * copy control and its factory; nothing at work and no cost, since nothing of it is judged; and what it does now, the list's sentence
- * of why. The row opens the run's page, as its title does, on a press or Enter, through the board's router.
+ * of why, on one line cut to the room it has, the whole of it in its `title` and on the run's page. The row opens the run's page, as its
+ * title does, on a press or Enter, through the board's router.
  */
 function UnjudgedRow({ run, stacked }: { run: UnjudgedRun; stacked: boolean }) {
   const navigate = useNavigate();
   const why = (
-    <Body size="small" component="span" data-now-unreadable className={`block break-words ${ink.failure}`}>
+    <Body size="small" component="span" data-now-unreadable title={run.unjudged} className={`block truncate ${ink.failure}`}>
       {run.unjudged}
     </Body>
   );

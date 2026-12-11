@@ -239,7 +239,7 @@ describe("the factories are read as objects and made the pages' view: the Factor
       'the line that opens its home, where the api answers one; null where it answers none (millView)',
     );
     const templated = factoryObject({
-      spec: { template: { source: 'sdlc', version: '1.0.0', params: {} }, workflows: undefined },
+      spec: { template: { source: 'sdlc', version: '1.0.0' }, settings: {}, workflows: undefined },
       status: {
         applied: '1.0.0',
         conditions: [{ type: 'Applied', status: 'True', reason: 'Rendered', message: 'rendered at 1.0.0' }],
@@ -251,7 +251,7 @@ describe("the factories are read as objects and made the pages' view: the Factor
     assert.deepEqual(view.template, {
       source: 'sdlc',
       version: '1.0.0',
-      params: {},
+      settings: {},
       applied: '1.0.0',
       conditions: [{ type: 'Applied', status: 'True', reason: 'Rendered', message: 'rendered at 1.0.0' }],
     });

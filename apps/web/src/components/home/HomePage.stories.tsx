@@ -18,7 +18,7 @@ const made = (name: string, extra: Partial<Factory> = {}) =>
   ({
     ...factoryView(name),
     worksOn: [`/work/${name}`],
-    template: { source: 'builtin:sdlc', version: '3.11.0', params: {}, applied: '3.11.0', conditions: [] },
+    template: { source: 'builtin:sdlc', version: '3.11.0', settings: {}, applied: '3.11.0', conditions: [] },
     ...extra,
   }) satisfies Factory;
 

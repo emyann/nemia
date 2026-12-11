@@ -191,7 +191,8 @@ test('the parts of a page, read and written: a part given is written, a part lef
 });
 
 test('what a run takes and hands back, read from the page and written back item for item, a page read and given back unchanged', () => {
-  const onDisk = '---\ndescription: Plan.\ntakes:\n  intent:\n    description: What to build.\n    optional: true\n  card: {}\nhandsBack: [change]\n---\n# dev\n';
+  const onDisk =
+    '---\ndescription: Plan.\ntakes:\n  intent:\n    description: What to build.\n    optional: true\n  card: {}\nhandsBack: [change]\n---\n# dev\n';
   const read = pageHanding(onDisk);
   assert.deepEqual(read.takes, [
     { name: 'intent', description: 'What to build.', optional: true },

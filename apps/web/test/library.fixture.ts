@@ -182,6 +182,8 @@ export const workflow = (extra: Partial<WorkflowListing> = {}) =>
     },
     schemas: ['ship.schema.json'],
     needs: [],
+    takes: [],
+    handsBack: [],
     files: [],
     folderTeam: false,
     version: 'v-3',

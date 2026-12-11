@@ -32,7 +32,10 @@ function taking(optional: boolean) {
     path.join(dir, 'WORKFLOW.md'),
     `---\ndescription: A test workflow.\ntakes:\n  intent:\n    optional: ${optional}\nhandsBack: [made]\n---\n`,
   );
-  fs.writeFileSync(path.join(dir, 'make.md'), '---\nkind: step\nworkspace: folder\nconsumes: [intent]\nproduces: made\noutput: made.schema.json\n---\nMake it.\n');
+  fs.writeFileSync(
+    path.join(dir, 'make.md'),
+    '---\nkind: step\nworkspace: folder\nconsumes: [intent]\nproduces: made\noutput: made.schema.json\n---\nMake it.\n',
+  );
   fs.writeFileSync(
     path.join(dir, 'made.schema.json'),
     JSON.stringify({ type: 'object', properties: { done: { type: 'string' } }, required: ['done'], additionalProperties: false }),

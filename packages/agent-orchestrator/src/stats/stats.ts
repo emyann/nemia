@@ -18,6 +18,7 @@ import { medianOf, p90Of } from '../costs/index.ts';
 import type { TryMemory } from '../out-of-memory/index.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { hasChecks, type StepSpec } from '../step/step.ts';
+import { waitFiled } from '../wait-node/index.ts';
 import type { CheckEnding } from '../check/index.ts';
 import type { Consumed } from '../usage/usage.ts';
 import { askedAgain } from '../status/status.ts';
@@ -415,7 +416,7 @@ function runCostOf(t: Timeline) {
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it is recursive through `doneStep`, whose type inference cannot give
 function skippedNode(r: RunRead, step: StepSpec): boolean {
   const own = r.run.steps[step.name];
-  if (own?.taskId || own?.sent !== undefined) return false;
+  if (waitFiled(step, own) || own?.sent !== undefined) return false;
   const wordOf = (name: string) => {
     const parent = r.steps.find((s) => s.name === name);
     if (parent === undefined) return 'pending' as const;
@@ -429,16 +430,19 @@ function skippedNode(r: RunRead, step: StepSpec): boolean {
 
 /**
  * Whether a step's current try ended as work that is done: its session succeeded and did not sign off blocked nor, looping, ask for another
- * round nobody accepted (`askedAgain`), and its check, where the step has one, passed.
+ * round nobody accepted (`askedAgain`), and its check, where the step has one, passed. A wait node, which runs no session, is done once
+ * its checks, its conditions, passed.
  */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it is recursive through `skippedNode`, whose type cannot be inferred
 function doneStep(r: RunRead, step: StepSpec): boolean {
   const record = r.run.steps[step.name];
   if (record?.sent !== undefined) return true;
-  if (!record?.taskId) return skippedNode(r, step);
+  if (record === undefined || !waitFiled(step, record)) return skippedNode(r, step);
+  const checked = record.check ? checkTasksOf(record.check).every(([, id]) => r.verdictOf(id) === 'passed') : !hasChecks(step);
+  if (!record.taskId) return checked;
   if (!r.succeeded(record.taskId) || r.closeoutOf(step.name)?.outcome === 'blocked') return false;
   if (askedAgain(step, r.run, r.closeoutOf)) return false;
-  return record.check ? checkTasksOf(record.check).every(([, id]) => r.verdictOf(id) === 'passed') : !hasChecks(step);
+  return checked;
 }
 
 /**

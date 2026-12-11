@@ -198,7 +198,7 @@ const inputKeys = (input: (typeof TOOLS)[number]['inputSchema']) => [
 
 test('every tool says every key of its input, with its words', () => {
   for (const each of TOOLS) {
-    const keys = inputKeys(each.inputSchema);
+    const keys = inputKeys(each.inputSchema).filter((key) => key !== 'answerPart');
     assert.deepEqual([...keysSaidBy(each.description, keys)].sort(), [...keys].sort(), `${each.name} says each key it takes`);
   }
 });
@@ -336,4 +336,37 @@ test("REFUSED: a link's task the port could not answer: a follow of a POST, a st
     Error,
   );
   assert.doesNotThrow(() => portTools([], [{ ...entry, served: [{ endpoint: 'server.wait', task: { ...again, from: 'from' } }] }], Api));
+});
+
+/** An api of one read whose query already takes the key the port keeps for a long answer's parts. */
+const TAKEN = HttpApi.make('taken').add(
+  HttpApiGroup.make('probe').add(
+    HttpApiEndpoint.get('part', '/api/probe/part', {
+      query: Schema.Struct({ answerPart: Schema.optional(Schema.String) }),
+      success: Schema.Struct({}),
+    }).annotate(OpenApi.Description, 'A probe.'),
+  ),
+);
+
+test('REFUSED: a read whose endpoint already takes answerPart, which the port keeps for a long answer', () => {
+  const entry = { name: 'part', usage: '', help: ['a probe'], class: 'read' as const };
+  assert.throws(() => portTools([], [{ ...entry, served: [{ endpoint: 'probe.part' as ApiEndpointName }] }], TAKEN), /answerPart/);
+});
+
+test('every read of text lists answerPart, and no write and no file read does', () => {
+  const lists = (t: (typeof TOOLS)[number]) => 'answerPart' in t.inputSchema.properties;
+  const reads = TOOLS.filter(lists);
+  assert.ok(
+    reads.some((t) => t.kind === 'general' && t.name === 'get'),
+    'get lists it',
+  );
+  assert.ok(
+    reads.some((t) => t.name === 'workflows_step'),
+    'workflows_step lists it',
+  );
+  for (const t of TOOLS) {
+    if (t.method !== 'GET') assert.ok(!lists(t), `${t.name} writes, and takes no answerPart`);
+    if (t.kind === 'link' && (t.endpoint === 'steps.file' || t.endpoint === 'files.content'))
+      assert.ok(!lists(t), `${t.name} hands over a file`);
+  }
 });

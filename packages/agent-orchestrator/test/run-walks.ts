@@ -428,6 +428,17 @@ const RUNS: Record<string, Walk[]> = {
       says: [true, false],
     },
   ],
+  'runs.finished': [
+    {
+      name: 'a run made, its status never observed, is not finished, open as it is',
+      walk: ({ door }) => {
+        made(door, 'w-finished-unseen');
+        const open = (act(door.runs.opened()) as string[]).includes('w-finished-unseen');
+        return [open, (act(door.runs.finished()) as string[]).includes('w-finished-unseen')];
+      },
+      says: [true, false],
+    },
+  ],
   'runs.close': [
     {
       name: 'a run closed at the stamp it was read at is no longer open',

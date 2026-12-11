@@ -8,6 +8,8 @@
  * its own table, and is refused `older` (`KEYSPACE_FLOOR`). `0014_kine_dropped` ends Kine: it carries a run's pointers to the
  * frozen records it froze into `run_frozen`, folds the revisions each kind moved at into the revision compacted up to, and drops
  * `kine`, `kine_pointers` and `kind_moves`, refusing a file whose `kine` still holds a record a release before this one would have moved.
+ * `0015_run_facts_recounted` has each run that succeeded but whose `run_facts` row says it never finished counted again: the release
+ * before read a wait node, which files no task, as never done.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -570,10 +572,29 @@ const kineDropped = Effect.gen(function* () {
   );
 });
 
+/** A run's `run_facts` row that says the run never finished, though a journal of it read: the release before wrote it with no fact. */
+const UNFINISHED_FACTS = "SELECT run FROM run_facts WHERE unreadable = 0 AND json_extract(doc, '$.run') IS NULL";
+
+/** A run whose observed status says it finished and succeeded. */
+const SUCCEEDED_RUNS = "SELECT name FROM runs WHERE namespace = '' AND state = 'finished' AND outcome = 'succeeded'";
+
+/**
+ * Each run that succeeded but whose `run_facts` row says it never finished counted again: the release before read a wait node, which
+ * files no task, as never done, so no run that lands by one was counted. Its row is removed and the run opened again, so the daemon
+ * loads it, its pass writes the row from its journals as for any run that is over (`rowsDue`), and the run leaves the working set
+ * again. The stats count it once the row is there.
+ */
+const runFactsRecounted = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql.unsafe(`UPDATE runs SET open = 1 WHERE namespace = '' AND name IN (${UNFINISHED_FACTS}) AND name IN (${SUCCEEDED_RUNS})`);
+  yield* sql.unsafe(`DELETE FROM run_facts WHERE run IN (${UNFINISHED_FACTS}) AND run IN (${SUCCEEDED_RUNS})`);
+});
+
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0013_tables': tables,
   '0014_kine_dropped': kineDropped,
+  '0015_run_facts_recounted': runFactsRecounted,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

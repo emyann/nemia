@@ -703,7 +703,9 @@ the head, so the check and the write are one step; the file is in write-ahead-lo
 Effect's Migrator (`KEYSPACE_MIGRATIONS`, `src/keyspace/schema.store.ts`): a baseline, `0013_tables`, holds every table as the last
 release that kept Kine's table (the keyspace's first layout, one table of versioned rows) wrote it, and `0014_kine_dropped` drops that
 table with its pointers and the record of each kind's move, after it carries a run's pointers to its frozen records into `run_frozen`
-and refuses the file, naming the release to open it with first, where a record of a kind that had not yet moved is still in it. A file
+and refuses the file, naming the release to open it with first, where a record of a kind that had not yet moved is still in it;
+`0015_run_facts_recounted` opens again each run that succeeded but whose `run_facts` row says it never finished, its row removed, so
+the daemon's pass counts it again. A file
 of a migration below the baseline is refused `older` and one a newer release wrote `newer`, each by the Migrator's loader inside the
 Migrator's transaction, naming the command to type; a new migration is appended there, never an edit of one. A file that dropped its
 first table is rebuilt once (`VACUUM`), by the sweep's rule on free space: a quarter of it or more, and at least 10 MiB (`shrinkDue`).

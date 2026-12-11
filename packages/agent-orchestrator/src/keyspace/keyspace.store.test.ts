@@ -326,7 +326,7 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
       raw(file, 'SELECT migration_id FROM effect_sql_migrations ORDER BY migration_id').map((r) => r.migration_id),
       Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)),
     );
-    assert.equal(KEYSPACE_SCHEMA, 14);
+    assert.equal(KEYSPACE_SCHEMA, 15);
     assert.ok(tablesOf(file).includes('run_frozen'));
     for (const gone of ['kine', 'kine_pointers', 'kind_moves']) assert.ok(!tablesOf(file).includes(gone), `${gone} is not made`);
     await Effect.runPromise(Scope.close(scope, Exit.void));
@@ -381,6 +381,48 @@ describe("the keyspace's tables, migrated by Effect's Migrator", () => {
     );
     assert.equal(await Effect.runPromise(ks.tableRevision('catalogs', '', 'c')), 3, 'a row removed is at the revision that removed it');
     await Effect.runPromise(Scope.close(scope, Exit.void));
+  });
+});
+
+/** A finished run's row, closed, with the outcome given, and its `run_facts` row holding the fact given, null for none. */
+function planted(db: DatabaseSync, name: string, outcome: string, fact: unknown, unreadable = 0) {
+  db.prepare(
+    "INSERT INTO runs (namespace, name, revision, created_revision, doc, run_namespace, stamp_revision, open, state, outcome) VALUES ('', ?, 1, 1, '{}', '', 1, 0, 'finished', ?)",
+  ).run(name, outcome);
+  db.prepare(
+    "INSERT INTO run_facts (run, workflow, created_at, day, unreadable, doc) VALUES (?, 'quick', '2026-12-01T00:00:00.000Z', '2026-12-01', ?, ?)",
+  ).run(name, unreadable, JSON.stringify({ frozen: {}, run: fact }));
+}
+
+describe('the runs that succeeded with no fact, counted again', () => {
+  test('a run that succeeded whose row has no fact loses the row and is opened again; every other run is left as it was', async () => {
+    const file = fileOf();
+    const scope = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, scope));
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    const db = new DatabaseSync(file);
+    try {
+      db.exec(`DELETE FROM effect_sql_migrations WHERE migration_id > 14`);
+      planted(db, 'landed', 'succeeded', null);
+      planted(db, 'counted', 'succeeded', { day: '2026-12-01', steps: [], agents: [], rounds: [] });
+      planted(db, 'failed', 'failed', null);
+      planted(db, 'unread', 'succeeded', null, 1);
+    } finally {
+      db.close();
+    }
+    const again = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, again));
+    await Effect.runPromise(Scope.close(again, Exit.void));
+    assert.deepEqual(raw(file, 'SELECT name, open FROM runs ORDER BY name'), [
+      { name: 'counted', open: 0 },
+      { name: 'failed', open: 0 },
+      { name: 'landed', open: 1 },
+      { name: 'unread', open: 0 },
+    ]);
+    assert.deepEqual(
+      raw(file, 'SELECT run FROM run_facts ORDER BY run').map((r) => r.run),
+      ['counted', 'failed', 'unread'],
+    );
   });
 });
 

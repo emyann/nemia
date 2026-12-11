@@ -67,7 +67,8 @@ async function served(t: TestContext, env: NodeJS.ProcessEnv) {
 /**
  * A scratch world: its store's environment, served by the api, with `nemia` first on the PATH as a factory has it — the client, which
  * files a card through the api under this machine's context, its daemon never started on demand. `nemia stats` answers the file
- * `NEMIA_STATS_FIXTURE` names where the test sets it, so a card is held to stats the test writes.
+ * `NEMIA_STATS_FIXTURE` names where the test sets it, so a card is held to stats the test writes: its tallies only those of the key
+ * `--tally` asks whole, and none where none is asked, as a bounded answer may leave any value out.
  */
 export async function world(t: TestContext) {
   const at = scratch('nemia-janitor-');
@@ -76,9 +77,20 @@ export async function world(t: TestContext) {
   env.NEMIA_DAEMON_START = 'off';
   const bin = path.join(at, 'bin');
   fs.mkdirSync(bin);
+  const stats = path.join(bin, 'stats.mjs');
+  fs.writeFileSync(
+    stats,
+    [
+      "import fs from 'node:fs';",
+      "const args = process.argv.slice(2), at = args.indexOf('--tally'), key = at < 0 ? undefined : args[at + 1];",
+      "const answer = JSON.parse(fs.readFileSync(process.env.NEMIA_STATS_FIXTURE, 'utf8'));",
+      "if (answer.all) answer.all.tallies = key === undefined ? [] : (answer.all.tallies ?? []).filter((t) => t.tally.startsWith(key + '='));",
+      'process.stdout.write(JSON.stringify(answer));',
+    ].join('\n'),
+  );
   fs.writeFileSync(
     path.join(bin, 'nemia'),
-    `#!/bin/sh\nif [ "$1" = stats ] && [ -n "$NEMIA_STATS_FIXTURE" ]; then cat "$NEMIA_STATS_FIXTURE"; exit 0; fi\n` +
+    `#!/bin/sh\nif [ "$1" = stats ] && [ -n "$NEMIA_STATS_FIXTURE" ]; then exec ${JSON.stringify(process.execPath)} ${JSON.stringify(stats)} "$@"; fi\n` +
       `exec ${JSON.stringify(process.execPath)} ${JSON.stringify(CLIENT)} "$@"\n`,
     { mode: 0o755 },
   );

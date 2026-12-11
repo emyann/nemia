@@ -236,6 +236,12 @@ export const StatsQuery = {
   from: Schema.optionalKey(Schema.String.annotate({ description: 'The first UTC day of the range, as YYYY-MM-DD.' })),
   to: Schema.optionalKey(Schema.String.annotate({ description: 'The last UTC day of the range, as YYYY-MM-DD.' })),
   by: Schema.optionalKey(Schema.String.annotate({ description: 'What the rows go by: agent, step, factory, workflow or repo.' })),
+  tally: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        'A tally key to answer whole, such as workedOut.topic: every value of it, where each other key keeps its 10 most counted.',
+    }),
+  ),
   agent: Schema.optionalKey(Schema.String.annotate({ description: 'Keep the facts of this agent.' })),
   step: Schema.optionalKey(Schema.String.annotate({ description: 'Keep the facts of this step.' })),
   workflow: Schema.optionalKey(Schema.String.annotate({ description: 'Keep the facts of this workflow.' })),
@@ -257,6 +263,7 @@ export const Stats = Schema.Struct({
   from: OrNull(Schema.String, 'The first day of the range, as YYYY-MM-DD; null where it has none.'),
   to: Schema.String.annotate({ description: 'The last day of the range, as YYYY-MM-DD.' }),
   by: OrNull(Schema.Literals(STATS_BY), 'What the rows go by; null where they go by nothing.'),
+  tally: OrNull(Schema.String, 'The tally key answered whole; null where each key keeps its 10 most counted values.'),
   filters: Schema.Record(Schema.String, Schema.String).annotate({
     description: 'The filters the facts were kept by, each a name and its value.',
   }),

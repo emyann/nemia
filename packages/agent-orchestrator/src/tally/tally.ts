@@ -7,7 +7,8 @@
  * A tally is a field of the step's closeout: an array counts its items, an integer or a number is its value, and `field.flag` counts the
  * items of an array `field` whose boolean `flag` is `true`, and `field.key=value` the items of an array `field` whose string `key` is
  * exactly `value`, and `field.key=*` the items of an array `field` counted by each distinct non-empty string `key` they have, one tally
- * per value (`field.key=<value>`). A value with nothing measured under it is null, never 0. Pure.
+ * per value (`field.key=<value>`). A value with nothing measured under it is null, never 0. `boundedTallies` keeps the
+ * `TALLY_VALUES_KEPT` most counted values of each step and tally key, and counts and sums the values it leaves out. Pure.
  */
 import { refuse, type StepOutput } from '../step/step.ts';
 import { isObject } from 'effect/Predicate';
@@ -20,6 +21,14 @@ type TallyCell = { sum: number | null; tries: number; runs: number };
 
 /** A tally of a step, totalled over a range (`total`) and on each of its days (`days`). */
 export type TallyRow = { step: string; tally: string; total: TallyCell; days: Array<TallyCell & { day: string }> };
+
+/**
+ * What a step's tally key left out past the bound: the key, how many of its values, and their sums summed, null where none was measured.
+ */
+export type TallyLeft = { step: string; key: string; values: number; sum: number | null };
+
+/** How many values of one step's tally key an answer keeps, the most counted, unless the key is asked whole. */
+export const TALLY_VALUES_KEPT = 10;
 
 /** The JSON-Schema types a schema entry says, `type` being a word or a list of words; none where it says none. */
 const typesOf = (entry: unknown) => {
@@ -196,4 +205,38 @@ export function tallyRowsOf(tries: readonly Tallied[], days: readonly string[]) 
     total: cellOf(of),
     days: days.map((day) => ({ day, ...cellOf(of.filter((o) => o.day === day)) })),
   }));
+}
+
+/** A tally's key: its name before `=`, which the values of a `field.key=*` entry share; the whole name where it has none. */
+const tallyKeyOf = (tally: string) => tally.split('=')[0] ?? tally;
+
+/** A row's count, as the bound ranks it: its total's sum, a row nothing measured ranked below every measured one. */
+const countOf = (row: TallyRow) => row.total.sum ?? Number.NEGATIVE_INFINITY;
+
+/**
+ * The rows `tallyRowsOf` gave, bounded: of each step and tally key (`tallyKeyOf`), the `TALLY_VALUES_KEPT` values with the highest sum
+ * over the range, ties in the order first given, every row kept in the order given (`tallies`); and, for each step and key past the
+ * bound, how many values were left out and their sums summed (`TallyLeft`), in the order the keys were first given (`talliesLeft`).
+ * @param rows The rows, in the order `tallyRowsOf` gives them.
+ * @param whole A tally key asked whole: every value of it kept, on every step; none where every key is bounded.
+ */
+export function boundedTallies(rows: readonly TallyRow[], whole?: string) {
+  const byKey = new Map<string, { step: string; key: string; rows: TallyRow[] }>();
+  for (const row of rows) {
+    const key = tallyKeyOf(row.tally);
+    const id = JSON.stringify([row.step, key]);
+    const was = byKey.get(id) ?? { step: row.step, key, rows: [] };
+    was.rows.push(row);
+    byKey.set(id, was);
+  }
+  const left = new Set<TallyRow>();
+  const talliesLeft: TallyLeft[] = [];
+  for (const { step, key, rows: of } of byKey.values()) {
+    if (key === whole || of.length <= TALLY_VALUES_KEPT) continue;
+    const out = [...of].sort((a, b) => countOf(b) - countOf(a) || of.indexOf(a) - of.indexOf(b)).slice(TALLY_VALUES_KEPT);
+    for (const row of out) left.add(row);
+    const sums = out.flatMap((row) => (row.total.sum === null ? [] : [row.total.sum]));
+    talliesLeft.push({ step, key, values: out.length, sum: sums.length ? sums.reduce((n, s) => n + s, 0) : null });
+  }
+  return { tallies: rows.filter((row) => !left.has(row)), talliesLeft };
 }

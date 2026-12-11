@@ -150,6 +150,19 @@ export const StatsGroup = Schema.Struct({
       days: Schema.Array(Schema.Struct({ ...TallyCell.fields, day: Schema.String })),
     }),
   ),
+  talliesLeft: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        step: Schema.String.annotate({ description: 'The step whose tally key it is.' }),
+        key: Schema.String.annotate({ description: 'The tally key, its values named <key>=<value> in tallies.' }),
+        values: Schema.Number.annotate({ description: 'How many of its values tallies leaves out.' }),
+        sum: Measured.annotate({ description: 'The sums of the values left out, added up; null where none was measured.' }),
+      }),
+    ).annotate({
+      description:
+        'Each step and tally key with more values than tallies keeps (its 10 most counted): how many it leaves out and their sum. Ask the key with tally to get every value.',
+    }),
+  ),
   checks: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({

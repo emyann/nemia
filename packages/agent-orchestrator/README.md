@@ -323,7 +323,11 @@ wf stats --json                            # what GET /api/stats answers
   closeout that holds an empty list measured 0. Only what the run froze at `wf start` counts: a `tally:`
   added to the folder later counts no run before it. In JSON, each group's `tallies` give a row per step
   and tally, its `total` over the range and a cell per day of it; in words, a row per day a try ended or
-  a run finished, and an `all` row per tally.
+  a run finished, and an `all` row per tally. Of each step and tally key (the name before `=`, which the
+  values of a `field.key=*` entry share), only the 10 values with the highest sum over the range are
+  kept, and `talliesLeft` says, for each key past that bound, how many values it left out and their
+  summed sum (in words, a row `<key>=… and N more`); `--tally <key>` (`tally` on the api) answers that
+  one key whole, the others still bounded, so no answer grows with every new value a closeout writes.
 - **A run whose journal does not read is left out whole**, and named on the last line.
 - **A change is marked on the day a run froze it**: a step (its keys and its own note), an agent's
   instructions, skills and harness prompt, or a skill as `wf start` rendered it, that differs from what

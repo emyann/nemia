@@ -195,7 +195,10 @@ const tallyCells = (c: { readonly sum: number | null; readonly tries: number }) 
   String(c.tries),
 ];
 
-/** A row per day something happened on and count a step declares, then a row per count over the whole range; none where none. */
+/**
+ * A row per day something happened on and count a step declares, then a row per count over the whole range, and a row per step and tally
+ * key the answer kept only the most counted values of, saying how many more it left out and their sum; none where none.
+ */
 function tallyLines(g: StatsGroup) {
   if (!g.tallies.length) return [];
   const days = g.days.filter((d) => d.tries || d.runs).map((d) => d.day);
@@ -205,6 +208,13 @@ function tallyLines(g: StatsGroup) {
       g.tallies.map((row) => [day, row.step, row.tally, ...tallyCells(row.days.find((d) => d.day === day) ?? { sum: null, tries: 0 })]),
     ),
     ...g.tallies.map((row) => ['all', row.step, row.tally, ...tallyCells(row.total)]),
+    ...(g.talliesLeft ?? []).map((left) => [
+      'all',
+      left.step,
+      `${left.key}=… and ${left.values} more`,
+      or(left.sum, (n) => String(Math.round(n * 100) / 100)),
+      '',
+    ]),
   ]);
 }
 

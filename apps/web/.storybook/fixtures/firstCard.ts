@@ -64,6 +64,7 @@ const statsOf = (merged: number) => ({
   from: null,
   to: '2026-11-18',
   by: null,
+  tally: null,
   filters: {},
   all: { total: { runs: merged, merged, costPerMerged: merged ? 3.2 : null, timePerMerged: merged ? 14 * 60_000 : null } },
   groups: [],

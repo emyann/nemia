@@ -193,6 +193,52 @@ function tallied(id: string, issues?: object[]) {
 tallied('t-signed', [{ open: true }, { open: false }, { open: true }]);
 tallied('t-unsigned');
 
+const TOPIC_DAY = '2026-09-20';
+
+/** A run of the step `note` in the factory `tallies`, on `TOPIC_DAY`, counting each topic its closeout names (`topics.name=*`). */
+function topical(id: string, topics: object[]) {
+  const hour = (h: number) => `${TOPIC_DAY}T${String(h).padStart(2, '0')}:00:00.000Z`;
+  taskJournalWritten(
+    root,
+    `${id}-note`,
+    jsonl([
+      { kind: 'filed', at: hour(10), brief: 'Note them.', cwd: root, maxAttempts: 1, harness: 'codex' },
+      { kind: 'starting', at: hour(10), attempt: 1 },
+      { kind: 'spawned', at: hour(10), attempt: 1 },
+      {
+        kind: 'ended',
+        at: hour(11),
+        attempt: 1,
+        sessionId: `ae/${id}-note/1`,
+        observed: 'done',
+        reason: 'harness',
+        closeout: { outcome: 'done', summary: 'Noted.', needs: null, artifacts: [], topics },
+      },
+      { kind: 'settled', at: hour(11), outcome: 'succeeded' },
+    ]),
+  );
+  plantRun(
+    root,
+    id,
+    JSON.stringify({
+      id,
+      repo: '/repos/triage',
+      baseRef: 'abc',
+      workspace: '/repos/triage',
+      branch: 'main',
+      isolate: true,
+      brief: `The brief of ${id}`,
+      createdAt: hour(9),
+      workflowDir: '/repos/triage/workflows/notes',
+      stepsFiles: keepSteps(root, [{ name: 'note', after: [], body: 'Note them.', harness: 'codex', tally: ['topics.name=*'] }]),
+      steps: { note: { taskId: `${id}-note` } },
+      factory: 'tallies',
+    }),
+  );
+}
+
+topical('t-topics', Array.from({ length: 12 }, (_, i) => Array.from({ length: i + 1 }, () => ({ name: `topic-${i + 1}` }))).flat());
+
 await runWith(e, statsRecorded());
 
 const asked = async (query: string) => {
@@ -289,6 +335,26 @@ describe('GET /api/stats: what it counts over a store of several factories, null
     assert.equal(body.all.total.tries, 2, 'the run whose closeout signed no issues is a try, and measured no tally');
     const none = await asked('?ofFactory=other');
     assert.deepEqual(none.body.all.tallies, [], 'a step that declares no tally has no row');
+  });
+  test('GET /api/stats keeps the 10 most counted values of a tally key by default, and says how many it left out and their sum', async () => {
+    const { status, body } = await asked(`?ofFactory=tallies&from=${TOPIC_DAY}&to=${TOPIC_DAY}`);
+    assert.equal(status, 200, body.error);
+    assert.equal(body.tally, null);
+    assert.deepEqual(
+      body.all.tallies.map((row) => [row.step, row.tally, row.total.sum]),
+      Array.from({ length: 10 }, (_, i) => ['note', `topics.name=topic-${i + 3}`, i + 3]),
+    );
+    assert.deepEqual(body.all.talliesLeft, [{ step: 'note', key: 'topics.name', values: 2, sum: 3 }]);
+  });
+  test('GET /api/stats answers a tally key asked whole with every value of it, and none left out', async () => {
+    const { status, body } = await asked(`?ofFactory=tallies&from=${TOPIC_DAY}&to=${TOPIC_DAY}&by=workflow&tally=topics.name`);
+    assert.equal(status, 200, body.error);
+    assert.equal(body.tally, 'topics.name');
+    for (const group of [body.all, ...body.groups.filter((g) => g.key === 'notes')]) {
+      assert.equal(group.tallies.length, 12);
+      assert.deepEqual(group.talliesLeft, []);
+    }
+    assert.equal((await asked('?tally=')).status, 422, 'an empty tally key is refused');
   });
   test('GET /api/stats refuses a key to go by it does not know, and a day that is not one, with a 422 naming what it takes', async () => {
     const colour = await asked('?by=colour');

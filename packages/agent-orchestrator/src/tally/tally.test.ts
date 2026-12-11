@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Invalid } from '../refusal/refusal.ts';
 import type { OutputSchema, StepOutput } from '../step/step.ts';
-import { tallyOf, tallyRowsOf, tallyValuesIn } from './tally.ts';
+import { boundedTallies, TALLY_VALUES_KEPT, tallyOf, tallyRowsOf, tallyValuesIn } from './tally.ts';
 
 const schema = (properties: OutputSchema['properties']) =>
   ({
@@ -251,6 +251,53 @@ const TALLY_ROWS: Array<{ name: string; tries: Parameters<typeof tallyRowsOf>[0]
 
 describe("`tallyRowsOf` totals a step's tries per tally, over the range and on each of its days", () => {
   for (const row of TALLY_ROWS) test(row.name, () => assert.deepEqual(tallyRowsOf(row.tries, DAYS), row.rows));
+});
+
+/** A try of `step` in run `run` that measured `value` of the tally named `tally`. */
+const measured = (run: string, step: string, tally: string, value: number) => ({ run, step, day: DAYS[0], tallies: [{ tally, value }] });
+
+/** Twelve values of `topics.name` on the step `triage`, the nth counted n times, one run each, and its plain count `issues`. */
+const MANY = [
+  measured('r0', 'triage', 'issues', 4),
+  ...Array.from({ length: 12 }, (_, i) => measured(`r${i + 1}`, 'triage', `topics.name=v${i + 1}`, i + 1)),
+];
+
+describe('`boundedTallies` keeps the most counted values of each step and tally key, and says what it left out', () => {
+  test('by default a key keeps its 10 most counted values, in the order first given, and the values left out are counted and summed', () => {
+    const rows = tallyRowsOf([...MANY, measured('r9', 'review', 'topics.name=v1', 1)], DAYS);
+    const { tallies, talliesLeft } = boundedTallies(rows);
+    assert.equal(TALLY_VALUES_KEPT, 10);
+    assert.deepEqual(
+      tallies.map((row) => [row.step, row.tally]),
+      [['triage', 'issues'], ...Array.from({ length: 10 }, (_, i) => ['triage', `topics.name=v${i + 3}`]), ['review', 'topics.name=v1']],
+    );
+    assert.deepEqual(talliesLeft, [{ step: 'triage', key: 'topics.name', values: 2, sum: 3 }]);
+  });
+  test('a key asked whole keeps every value of it on every step, and the other keys stay bounded', () => {
+    const rows = tallyRowsOf([...MANY, ...Array.from({ length: 11 }, (_, i) => measured(`s${i}`, 'triage', `labels.kind=k${i}`, 1))], DAYS);
+    const { tallies, talliesLeft } = boundedTallies(rows, 'topics.name');
+    assert.equal(tallies.filter((row) => row.tally.startsWith('topics.name=')).length, 12);
+    assert.deepEqual(talliesLeft, [{ step: 'triage', key: 'labels.kind', values: 1, sum: 1 }]);
+  });
+  test('values tied on their count are kept in the order first given, and one nothing measured is ranked last, its sum null', () => {
+    const nulls = Array.from({ length: 11 }, (_, i) => ({
+      run: `n${i}`,
+      step: 'triage',
+      day: DAYS[0],
+      tallies: [{ tally: `topics.name=n${i}`, value: null }],
+    }));
+    const { tallies, talliesLeft } = boundedTallies(tallyRowsOf(nulls, DAYS));
+    assert.deepEqual(
+      tallies.map((row) => row.tally),
+      Array.from({ length: 10 }, (_, i) => `topics.name=n${i}`),
+    );
+    assert.deepEqual(talliesLeft, [{ step: 'triage', key: 'topics.name', values: 1, sum: null }]);
+  });
+  test('no key past the bound: every row kept and none left out', () =>
+    assert.deepEqual(boundedTallies(tallyRowsOf(MANY.slice(0, 11), DAYS)), {
+      tallies: tallyRowsOf(MANY.slice(0, 11), DAYS),
+      talliesLeft: [],
+    }));
 });
 
 /** The words of this repository's build workflow that the counting must never know. */

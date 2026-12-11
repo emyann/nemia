@@ -206,7 +206,7 @@ const aCard = (name: string, keys: Record<string, string>, body: string) => {
   const file = path.join(INBOX, `${name}.md`);
   fs.writeFileSync(
     file,
-    `---\nkind: step\n${Object.entries(keys)
+    `---\n${Object.entries(keys)
       .map(([k, v]) => `${k}: ${v}`)
       .join('\n')}\n---\n${body}\n`,
   );

@@ -122,7 +122,7 @@ test('an inbox card is its file: the name without .md, `workflow:` and `repo:` f
     'saved on Windows, with a comment and a blank line in the frontmatter',
   );
   assert.deepEqual(
-    read('---\nkind: step\n# no keys\n---\n---\ntitle: a brief that opens with a rule\n---\nx\n'),
+    read('---\n# no keys\n---\n---\ntitle: a brief that opens with a rule\n---\nx\n'),
     {
       name: 'cache-the-views-k2q9',
       file: 'cache-the-views-k2q9.md',
@@ -257,7 +257,7 @@ test("`inboxListing`: each card by file name, with the runs whose record's `from
     { file: 'README.md', text: '# ideas\n' },
     { file: '.cache-the-views-k2q9.md.swp', text: '' },
     { file: 'cache-the-views-k2q9.md', text: '---\nrepo: /home/me/code/app\n---\n# Cache the views between passes.\n' },
-    { file: 'broken-a1b2.md', text: '---\nkind: step\nafter: broken-a1b2\n---\nx\n' },
+    { file: 'broken-a1b2.md', text: '---\nafter: broken-a1b2\n---\nx\n' },
     { file: 'notes.txt', text: '' },
     { file: 'drafts/', text: '' },
   ];
@@ -491,14 +491,14 @@ test("`ideaCard`: a note is the body; a file whose frontmatter is an inbox card'
   const kept = ideaCard('./brief.md', `${brief}\n`, {});
   assert.deepEqual(
     kept,
-    { text: `---\nkind: step\n# the idea below opens with a rule of its own\n---\n${brief}\n`, body: brief },
+    { text: `---\n# the idea below opens with a rule of its own\n---\n${brief}\n`, body: brief },
     "not a card's frontmatter, so the text is the body whole, kept from being read as frontmatter by a comment before it",
   );
   assert.equal(parseInboxCard('brief-ab12.md', kept.text).body, brief, 'the card it writes reads back as the text it was given');
   assert.equal(ideaCard('./brief.md', brief, { workflow: 'dev' }).text, `---\nworkflow: dev\n---\n${brief}\n`);
   assert.equal(
-    ideaCard('the idea', '---\nkind: step\nA note that opens with a rule.\n', {}).body,
-    '---\nkind: step\nA note that opens with a rule.',
+    ideaCard('the idea', '---\nA note that opens with a rule.\n', {}).body,
+    '---\nA note that opens with a rule.',
     'a rule that never closes is the body',
   );
 });
@@ -614,7 +614,7 @@ test('`queuedText` writes `queued:` on a card, or takes it off, with `--workflow
   );
   const queued = read('---\n# mine\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views.\n');
   assert.equal(queuedText(queued, null), '---\nworkflow: dev\n---\nCache the views.\n', 'taken off, its comment with it');
-  const ruled = read('---\nkind: step\n# no keys\n---\n---\ntitle: a rule of its own\n---\nx\n');
+  const ruled = read('---\n# no keys\n---\n---\ntitle: a rule of its own\n---\nx\n');
   assert.equal(
     parseInboxCard('x-ab12.md', queuedText({ ...ruled, workflow: 'dev', queued: '2026-09-16T10:00:00.000Z' }, null, undefined)).body,
     ruled.body,
@@ -1110,8 +1110,8 @@ describe('`after:` names the cards a card waits on: read, written back, listed w
     assert.deepEqual(missing[0].waits, [{ card: 'a-1x2y', kind: 'missing', stalled: true }]);
 
     const cycle = [
-      { file: 'a-1x2y.md', text: '---\nkind: step\nafter: b-3z4w\n---\nFirst.\n' },
-      { file: 'b-3z4w.md', text: '---\nkind: step\nafter: a-1x2y\n---\nSecond.\n' },
+      { file: 'a-1x2y.md', text: '---\nafter: b-3z4w\n---\nFirst.\n' },
+      { file: 'b-3z4w.md', text: '---\nafter: a-1x2y\n---\nSecond.\n' },
     ];
     const both = inboxListing(cycle, [], new Map(), new Map(), undefined, waitingOver({ 'a-1x2y': {}, 'b-3z4w': {} }), new Map());
     assert.deepEqual(
@@ -1222,10 +1222,10 @@ describe("REFUSED by name at shipped defaults: `parseInboxCard` refuses a card's
     '`after:` naming the card itself': ['---\nafter: cache-the-views-k2q9\n---\nx\n', [F, 'names the card itself', 'cache-the-views-k2q9']],
     '`workflow:` with no value': ['---\nworkflow:\n---\nx\n', [F, '`workflow` has no value', 'Delete the line']],
     '`repo:` with nothing but spaces': ['---\nrepo:   \n---\nx\n', [F, '`repo` has no value']],
-    '`gate:` with no value': ['---\nkind: step\ngate:\n---\nx\n', [F, '`gate` has no value']],
+    '`gate:` with no value': ['---\ngate:\n---\nx\n', [F, '`gate` has no value']],
     '`factory:` with no value': ['---\nfactory:\n---\nx\n', [F, '`factory` has no value']],
     '`repo:` twice': ['---\nrepo: /home/me/code/app\nrepo: /home/me/code/other\n---\nx\n', [F, '`repo` is set twice']],
-    '`gate:` twice': ['---\nkind: step\ngate: plan\ngate: review\n---\nx\n', [F, '`gate` is set twice']],
+    '`gate:` twice': ['---\ngate: plan\ngate: review\n---\nx\n', [F, '`gate` is set twice']],
     '`factory:` twice': ['---\nfactory: shop\nfactory: nemia\n---\nx\n', [F, '`factory` is set twice']],
     '`queued:` twice': [
       '---\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\nqueued: 2026-09-16T11:00:00.000Z\n---\nx\n',

@@ -22,7 +22,7 @@ const workflow = {
   apiVersion: API_VERSION,
   kind: 'Workflow',
   metadata: { name: 'dev', namespace: 'acme', creationTimestamp: '2026-11-05T00:00:00.000Z', resourceVersion: 'sha256:1' },
-  spec: { description: 'An intent to main.', needs: [], body: null, steps: [{ name: 'design', keys: { agent: 'architect' }, body: '' }] },
+  spec: { description: 'An intent to main.', needs: [], body: null, nodes: [{ name: 'design', keys: { agent: 'architect' }, body: '' }] },
   status: {
     origin: 'factory',
     dir: '/store/factories/acme/tree/workflows/dev',
@@ -82,7 +82,7 @@ test('every edge kind of EDGE_KINDS is one GraphEdge reads, and no other', () =>
 test('the write bodies: a whole spec with the version it was read at, and a create of one step by its name', () => {
   const write = { metadata: { resourceVersion: 'sha256:1' }, spec: workflow.spec, schemas: [{ file: 'design.json', text: '{}' }] };
   assert.deepEqual(taken('workflows', 'replace', write), write);
-  const create = { metadata: { name: 'mine' }, spec: { steps: [{ name: 'only', keys: { harness: 'claude' }, body: 'Do it.' }] } };
+  const create = { metadata: { name: 'mine' }, spec: { nodes: [{ name: 'only', keys: { harness: 'claude' }, body: 'Do it.' }] } };
   assert.deepEqual(taken('workflows', 'create', create), create);
   assert.throws(() => Schema.decodeUnknownSync(WorkflowCreate)({ spec: create.spec }), 'a create names its workflow');
   assert.equal(taken('workflows', 'create', write), undefined, 'a whole write is no create');

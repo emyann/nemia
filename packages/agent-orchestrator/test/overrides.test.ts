@@ -110,7 +110,7 @@ describe('REFUSED at load: a fence block the file cannot hold', () => {
 /** An agent that offers what `offers` says on its `overridable:` line, or everything with no line. */
 const offering = (offers?: string) =>
   agentsOf({
-    reviewer: `---\nkind: step\n${offers === undefined ? '' : `overridable: ${offers}\n`}model: opus\nclaude:\n  fence:\n    permissionMode: dontAsk\n    allowedTools: Bash(git log:*), Bash(git diff:*)\n---\nYou review.\n`,
+    reviewer: `---\n${offers === undefined ? '' : `overridable: ${offers}\n`}model: opus\nclaude:\n  fence:\n    permissionMode: dontAsk\n    allowedTools: Bash(git log:*), Bash(git diff:*)\n---\nYou review.\n`,
   });
 
 describe('what a step may override is what its agent offers: anything else is refused at load, naming the key and the agent', () => {

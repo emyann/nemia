@@ -39,7 +39,7 @@ describe('a write that changes a held field is Invalid, naming it', () => {
       ['volumes'],
     ],
     ['the template version changed', { template: { ...served.template, version: '2.0.0' } }, ['template']],
-    ['a template parameter changed', { template: { ...served.template, params: { x: 'z' } } }, ['template']],
+    ['a setting changed, which a person edits', { settings: { x: 'z' } }, []],
     ['the template taken off', { template: undefined }, ['template']],
     ['several at once, in the order a refusal names them', { template: undefined, hires: {} }, ['hires', 'template']],
   ];

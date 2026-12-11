@@ -186,9 +186,11 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
     fs.writeFileSync(path.join(dir, RULES), 'Never push on a Friday.\n\nWrite the tests first.\n');
     fs.writeFileSync(path.join(dir, SCRIPT), SCRIPT_AT.base);
     edit(dir, 'nemia.yaml', (spec) => {
-      spec.parameters = { budget: { type: 'number', description: 'dollars for a review' } };
+      spec.settings = { budget: { type: 'number', description: 'dollars for a review' } };
     });
-    setKey(dir, 'workflows/dev/review.md', 'budget', '${{ parameters.budget }}');
+    setKey(dir, 'workflows/dev/WORKFLOW.md', 'settings', '{ budget: { type: number, description: dollars for a review } }');
+    setKey(dir, 'workflows/dev/review.md', 'check', 'go ${{ settings.budget }}');
+    setKey(dir, 'workflows/dev/review.md', 'budget', '7');
     await printedBy(t, 'factory', 'add', 'crew', '--template', dir, '--volume', `${repo}:rw`, '--set', 'budget=7');
     assert.equal((await reconciled(factory('crew'))).conditions[0].reason, 'Rendered');
     run = ((await stage.main(['start', 'Cache the views', '--factory', 'crew', '--workflows', 'dev'])) as StartedAnswer).id;
@@ -390,7 +392,7 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
       assert.equal(merged.version, '0.2.0');
       assert.equal(merged.conditions[0].reason, 'Upgraded');
       assert.equal(merged.upgrade, undefined, 'no conflict is said once merged');
-      assert.match(textIn(tree(), REVIEW), /^budget: 9\nloop: implement\nrounds: 5$/m, "the template's rounds and the person's budget");
+      assert.match(textIn(tree(), REVIEW), /^budget: 9\ncheck: go .*\nloop: implement\nrounds: 5$/m, "the template's rounds and the person's budget");
       assert.equal(textIn(tree(), RULES), 'Never push on a Friday, nor on a weekend.\n\nWrite the tests first, always.\n');
       assert.equal(textIn(appliedDir(ROOT, 'crew'), RULES), 'Never push on a weekend.\n\nWrite the tests first, always.\n');
       assert.equal(fs.statSync(path.join(appliedDir(ROOT, 'crew'), REVIEW)).mode & 0o222, 0, 'the base is read-only again');

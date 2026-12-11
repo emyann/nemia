@@ -5,7 +5,7 @@
  * `metadata.description`; its `status` where it is read from, its content's digest, the names of its workflows, agents and skills, and
  * every problem, a key left out of the spec among them. A template that does not read is listed all the same, its problems saying why.
  *
- * And a template's render (`templateTree`): rendered with its parameters' defaults (`renderedAt`, which writes nothing), then written
+ * And a template's render (`templateTree`): rendered with its settings' defaults (`renderedAt`, which writes nothing), then written
  * once per content digest under the folder of renders (`TemplateRenders`, `<tmpdir>/nemia-templates-<uid>`), laid out as a factory's
  * tree is, so the api reads its workflows, agents and skills as it reads a factory's. A write outside the store on a read: staged beside
  * its place and renamed into it (`stageFolder`). The folder of renders is this user's own (`RenderOwner`), made `0700`; a folder in it
@@ -23,6 +23,7 @@ import { StoreRoot } from '../../config/root.store.ts';
 import { atRevisions, bornAt, objectsListed, type AtRevisions, type ObjectQuery } from '../../object/listed.verb.ts';
 import { Conflict, Invalid, Missing } from '../../refusal/refusal.ts';
 import { checkedTree, packageSkillNames, problemLine } from '../template.store.ts';
+import { declaredSettings } from '../declared.ts';
 import { isMap } from '../index.ts';
 import { TemplateSource } from '../door/templates.model.ts';
 import { BuiltinTemplates, builtinTemplatesIn, TemplateDoor } from '../door/templates.store.ts';
@@ -116,14 +117,14 @@ const SPEC_KEYS = ['version', 'description', 'instruction', 'rules', 'parameters
 const NO_SPEC: TemplateSpec = { parameters: {}, hires: {} };
 
 /** The spec the manifest `doc` writes, each key kept where it decodes as `TemplateSpec`'s; each other a problem of `place`'s manifest. */
-function servedSpec(doc: unknown, place: string) {
+function servedSpec(doc: unknown, place: string, declared: Readonly<Record<string, unknown>>) {
   const manifest = isMap(doc) ? doc : {};
   const written = isMap(manifest.spec) ? manifest.spec : {};
   const metadata = isMap(manifest.metadata) ? manifest.metadata : {};
   let spec = NO_SPEC;
   const problems: string[] = [];
   for (const key of SPEC_KEYS) {
-    const value = key === 'description' ? metadata.description : written[key];
+    const value = key === 'description' ? metadata.description : key === 'parameters' ? declared : written[key];
     if (value === undefined) continue;
     const decoded = Schema.decodeUnknownResult(TemplateSpec)({ ...spec, [key]: value });
     if (Result.isSuccess(decoded)) spec = decoded.success;
@@ -145,7 +146,9 @@ const templateAt = Effect.fn('templateAt')(function* (name: string, place: strin
     return object(at, meta, NO_SPEC, status);
   }
   const checked = checkedTree(read.success, packageSkillNames());
-  const { spec, problems } = servedSpec(checked.folder.documents.get('nemia.yaml'), place);
+  const bytesOf = new Map(checked.files.map((file) => [file.path, Buffer.from(file.bytes).toString('utf8')]));
+  const declared = declaredSettings(checked.folder, (file) => bytesOf.get(file) ?? '');
+  const { spec, problems } = servedSpec(checked.folder.documents.get('nemia.yaml'), place, declared);
   const every = [...checked.problems.map(problemLine), ...problems];
   const status: TemplateStatus = {
     source: place,
@@ -194,7 +197,7 @@ export const templateObject = Effect.fn('templateObject')(function* (name: strin
 });
 
 /**
- * The builtin template `name` rendered with its parameters' defaults, written once into `<TemplateRenders>/<digest>/<name>` as a
+ * The builtin template `name` rendered with its settings' defaults, written once into `<TemplateRenders>/<digest>/<name>` as a
  * factory's tree is laid out (`workflows/<workflow>/`, `workflows/agents/`, `workflows/skills/`, `factory.json`, `NEMIA.md`, `RULES.md`),
  * reused untouched where it is there as this user's with the render's content (`renderStaged`); its workflows and hires. `Missing` where
  * no builtin template has that name, `Invalid` where it does not render, its problems named, `Conflict` where the folder of renders, or
@@ -209,7 +212,7 @@ export const templateTree = Effect.fn('templateTree')(function* (name: string) {
     const problems = 'problems' in read ? read.problems : wiring !== undefined && 'error' in wiring ? [wiring.error] : [];
     return yield* Effect.fail(
       new Invalid({
-        message: `the template ${name} does not render with its parameters' defaults${problems.length ? `:\n${problems.join('\n')}\n` : '. '}Give each parameter a default in its nemia.yaml and fix each problem; nemia template lint ${place} checks it.`,
+        message: `the template ${name} does not render with its parameters' defaults${problems.length ? `:\n${problems.join('\n')}\n` : '. '}Give each setting a default in its nemia.yaml and fix each problem; nemia template lint ${place} checks it.`,
       }),
     );
   }

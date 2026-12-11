@@ -497,7 +497,7 @@ const FILE_TEMPLATE = {
   uriTemplate: `${SCHEME}://{+path}`,
   name: 'files',
   title: 'A file a tool handed over',
-  description: `A file the api serves, as a tool hands it over as a resource_link (${SCHEME}:///api/...): read it with resources/read.`,
+  description: `A file the api serves, as a tool hands it over as a resource_link (${SCHEME}:///api/...): read it with resources/read. A file past ${ANSWER_BOUND} characters comes in parts, each naming the URI of the next.`,
 } as const;
 
 /**
@@ -514,7 +514,7 @@ async function feedRead(uri: string, ctx: ServerContext, views: FeedViews, appOf
   if (file !== undefined) {
     const read = await fileRead(uri, file, from, appOf());
     if (read.kind === 'refused') throw new ProtocolError(INVALID_PARAMS, read.message);
-    return { contents: [read.content] };
+    return { contents: read.contents };
   }
   if (named.kind === 'none') throw new ResourceNotFoundError(uri, named.message);
   const text = await views.read(named.view, from);

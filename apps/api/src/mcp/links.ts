@@ -3,10 +3,21 @@
  * MCP port hands it over: never its bytes in a tool's answer, but an MCP `resource_link` to `nemia://<its path>` with its media type and
  * size (`linkOf`), so a list or a read of one stays data and the file is reached by a path of its own. `resources/read` of such a URI
  * (`fileUriOf`) answers the file, read through the app with the caller's own `Authorization` (`fileRead`): a text type as its text,
- * any other as base64, refused past `ANSWER_BOUND` naming the api's path, which a client fetches whole.
+ * any other as base64. Past `ANSWER_BOUND` the file is served in parts, each a note and a slice, the note naming the URI of the next:
+ * the part rides in the URI as `answerPart` (a read takes nothing but a URI), which the port takes out before it calls the api, and the
+ * port keeps nothing between parts: each read fetches the file again and cuts the part its token names (`bound.ts`'s `answerPartOf`).
  */
 import { Api, type ApiGetName, READS } from 'objects';
-import { ANSWER_BOUND } from './bound.ts';
+import {
+  ANSWER_BOUND,
+  ANSWER_PART_KEY,
+  PART_NOTE_ROOM,
+  answerDigestOf,
+  answerFit,
+  answerPartOf,
+  partTokenOf,
+  partTokenRead,
+} from './bound.ts';
 import { SCHEME } from './resources.ts';
 import type { Fetching } from './port.ts';
 
@@ -53,7 +64,8 @@ export const linkOf = (url: URL, headers: Headers) => {
 };
 
 /**
- * The api's path and query a `nemia://` URI names, where it names a file the api serves as its bytes; undefined where it does not.
+ * What a `nemia://` URI names, where it names a file the api serves as its bytes: the api's path and query without `answerPart`, the
+ * part token it held (undefined where none), and the URI without it; undefined where it names no such file.
  * @param uri The URI a read names.
  */
 export const fileUriOf = (uri: string) => {
@@ -64,19 +76,65 @@ export const fileUriOf = (uri: string) => {
     return undefined;
   }
   if (url.protocol !== `${SCHEME}:` || url.host !== '') return undefined;
-  return BYTES_PATHS.some((pattern) => pattern.test(url.pathname)) ? `${url.pathname}${url.search}` : undefined;
+  if (!BYTES_PATHS.some((pattern) => pattern.test(url.pathname))) return undefined;
+  const part = url.searchParams.get(ANSWER_PART_KEY) ?? undefined;
+  url.searchParams.delete(ANSWER_PART_KEY);
+  const path = `${url.pathname}${url.search}`;
+  return { path, part, whole: `${SCHEME}://${path}` };
 };
 
 /**
- * The file at `path` read through `app` with `from`'s `Authorization`, as `resources/read` answers it: its text for a text type, else its
- * bytes as base64; a refusal in words where the api refuses it or it passes `bound`, naming the path to fetch it whole.
- * @param uri The URI the read names, answered beside the content.
- * @param path The api's path and query of the file (`fileUriOf`).
+ * The URI of the part of a file that `token` names: `whole` with `answerPart` set in its query, its other keys kept.
+ * @param whole The file's URI without `answerPart` (`fileUriOf`).
+ * @param token The part's token.
+ */
+const partUriOf = (whole: string, token: string) => {
+  const url = new URL(whole);
+  url.searchParams.set(ANSWER_PART_KEY, token);
+  return `${SCHEME}://${url.pathname}${url.search}`;
+};
+
+/**
+ * The note that opens a part of a long file: which characters it holds, of how many, and where the next part is read; the next URI is
+ * alone on the last line and never cut.
+ * @param size The file's length as sent, in characters.
+ * @param from Where the part starts.
+ * @param to Where the part ends, exclusive.
+ * @param next The URI of the next part, undefined where this is the last.
+ * @param path The api's path and query of the file, which reads it whole over HTTP.
+ */
+const filePartNote = (size: number, from: number, to: number, next: string | undefined, path: string) => {
+  const held = `This file is ${size} characters, too long to send at once (this port sends ${ANSWER_BOUND}, note and part together): this part holds characters ${from} to ${to} of them.`;
+  if (next === undefined) return `${held} This is the last part.`;
+  const more = ` Read the next part with resources/read of the URI on the last line, or GET ${path} with your token for the whole.`;
+  return `${`${held}${more}`.slice(0, PART_NOTE_ROOM)}\n${next}`;
+};
+
+/**
+ * The words of the refusal of a part cut from a file that has since changed: how to read it again from its start.
+ * @param whole The file's URI without `answerPart`.
+ */
+const fileChanged = (whole: string) =>
+  `That file changed since the part was read: read ${whole} with resources/read again, with no ${ANSWER_PART_KEY}, which answers its first part.`;
+
+/**
+ * The words of the refusal of an `answerPart` that names no part of the file.
+ * @param whole The file's URI without `answerPart`.
+ */
+const unknownFilePart = (whole: string) =>
+  `That ${ANSWER_PART_KEY} names no part of the file: read ${whole} with resources/read, with no ${ANSWER_PART_KEY}, which answers its first part.`;
+
+/**
+ * The file read through `app` with `from`'s `Authorization`, as `resources/read` answers it: its text for a text type, else its bytes as
+ * base64, in one content within `ANSWER_BOUND`, else in parts (a note, then a slice); a refusal in words where the api refuses it, the
+ * file changed since the part's token was cut, or the token names no part.
+ * @param uri The URI the read names, answered beside each content.
+ * @param file What `fileUriOf` read from the URI.
  * @param from The request to the port that carried the read, whose `Authorization` the read presents.
  * @param app The app whose fetch reads the file.
- * @param bound The most characters a read answers; ANSWER_BOUND by default.
  */
-export async function fileRead(uri: string, path: string, from: Request, app: Fetching, bound = ANSWER_BOUND) {
+export async function fileRead(uri: string, file: NonNullable<ReturnType<typeof fileUriOf>>, from: Request, app: Fetching) {
+  const { path, part, whole } = file;
   const headers = new Headers();
   const authorization = from.headers.get('authorization');
   if (authorization !== null) headers.set('authorization', authorization);
@@ -87,14 +145,20 @@ export async function fileRead(uri: string, path: string, from: Request, app: Fe
   }
   const mimeType = res.headers.get('content-type') ?? 'application/octet-stream';
   const bytes = Buffer.from(await res.arrayBuffer());
-  const text = isText(mimeType) ? bytes.toString('utf8') : undefined;
-  const blob = text === undefined ? bytes.toString('base64') : undefined;
-  const content = text !== undefined ? { uri, mimeType, text } : { uri, mimeType, blob: blob ?? '' };
-  const size = (text ?? blob ?? '').length;
-  if (size > bound)
-    return {
-      kind: 'refused' as const,
-      message: `${uri} is ${size} characters, past the ${bound} a read answers: read it whole over HTTP, GET ${path} with your token`,
-    };
-  return { kind: 'read' as const, content };
+  const asText = isText(mimeType);
+  const payload = asText ? bytes.toString('utf8') : bytes.toString('base64');
+  const slice = (text: string) => (asText ? { uri, mimeType, text } : { uri, mimeType, blob: text });
+  const token = part === undefined ? undefined : partTokenRead(part);
+  if (part !== undefined && token === undefined) return { kind: 'refused' as const, message: unknownFilePart(whole) };
+  const digest = answerDigestOf(payload);
+  if (token === undefined && answerFit(payload.length, ANSWER_BOUND, null).kind === 'answer')
+    return { kind: 'read' as const, contents: [slice(payload)] };
+  if (token !== undefined && (payload.length <= ANSWER_BOUND || digest !== token.digest))
+    return { kind: 'refused' as const, message: fileChanged(whole) };
+  const start = token?.from ?? 0;
+  const cut = answerPartOf(payload, ANSWER_BOUND - PART_NOTE_ROOM, start);
+  if (cut.kind === 'refused') return { kind: 'refused' as const, message: unknownFilePart(whole) };
+  const next = cut.next === null ? undefined : partUriOf(whole, partTokenOf(cut.next, digest));
+  const note = { uri, mimeType: 'text/plain', text: filePartNote(payload.length, start, cut.to, next, path) };
+  return { kind: 'read' as const, contents: [note, slice(payload.slice(start, cut.to))] };
 }

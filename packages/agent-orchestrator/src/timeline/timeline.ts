@@ -11,7 +11,6 @@ import { durationWord, rebuiltCache, sumUsage, type Consumed } from '../usage/us
 import { hasStarted } from '../wait/wait.ts';
 import type { StepSpec } from '../step/step.ts';
 import { loopSpan } from '../workflow/index.ts';
-import { waitFiled } from '../wait-node/index.ts';
 import { answerWaitOf, turnOf, turnSpanOf, type TurnSpan, type TurnTry } from './turns.ts';
 import { loadedRowsOf, skillReadsOf } from '../skills/index.ts';
 import type { AttemptEnd, EngineOutcome, SpanAt } from 'objects';
@@ -196,8 +195,7 @@ export type Timeline = { steps: Record<string, TimelineTry[]>; rounds: TimelineT
  *
  * `views` must hold every task of every try — the tries behind the current one too, and each try's check; a task it does not hold reads as
  * one the engine has no record of. Each task's filing time is its view's (`State.filedAt`); a task without one has its queue time `not
- * known`. A step not filed has no try on the clock; a wait node's try, which files no task, is on it once its checks are laid
- * (`waitFiled`), with no session.
+ * known`. A step not filed has no try on the clock.
  *
  * `steps` are the workflow the run is judged by — the one it froze (`stepsOf`) — whose loops its rounds are of. Without them no round is
  * totalled. A round counts the steps its loop files again (`loopSpan`), and a step before the loop or after it is in no round. The rounds
@@ -222,13 +220,10 @@ export function timeline(run: Run, views: ReadonlyMap<string, TaskClock>, steps:
         round: roundIn({ taskId: null, tries: earlier.slice(0, i) }),
         cause: t.cause,
       })),
-      ...(waitFiled(
-        steps.find((s) => s.name === name),
-        record,
-      )
+      ...(record.taskId
         ? [
             {
-              taskId: record.taskId ?? null,
+              taskId: record.taskId,
               check: record.check?.taskId,
               named: record.check?.tasks ? checkTasksOf(record.check) : [],
               round: roundIn(record),

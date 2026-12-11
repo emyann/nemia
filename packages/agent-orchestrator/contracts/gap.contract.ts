@@ -13,6 +13,9 @@
  * Whether a route can skip a producer is worked out by the caller on the workflow's worked-out order (`skippable` on each read): a walk
  * from the nodes that wait on nothing that reaches the reader with the producer taken away.
  *
+ * Each decision reads facts worked out by its caller one thing at a time (who produces or reads a thing, whether a route can skip it,
+ * whether a take is handed), so each law reads one fact and none compares two lists.
+ *
  * `handingRefusal`, asked of each workflow or `forEach:` node whose started workflow's page is found, refuses, in this order:
  * - `missing`: a thing the started workflow takes, not optional, that the node does not hand;
  * - `unwanted`: a thing the node hands that the started workflow does not take;
@@ -33,18 +36,31 @@ export type GapRead = {
   readonly field: boolean;
 };
 
-/** A node as `gapRefusal` reads it: its name, the thing it produces (null for none) and every thing it reads, each once. */
+/**
+ * A node as `gapRefusal` reads it: its name, the thing it produces (null for none), whether that thing is one no node reads and the page
+ * does not hand back, and every thing it reads, each once.
+ */
 export type GapNode = {
   readonly name: string;
   readonly produces: string | null;
+  readonly unread: boolean;
   readonly reads: readonly GapRead[];
 };
 
-/** A workflow as `gapRefusal` reads it: its nodes in its order, and what its page takes and hands back. */
+/** A thing the page hands back, and whether some node produces it. */
+export type GapBack = { readonly thing: string; readonly produced: boolean };
+
+/** A thing the page takes, and whether some node reads it. */
+export type GapTake = { readonly thing: string; readonly read: boolean };
+
+/**
+ * A workflow as `gapRefusal` reads it: its nodes in its order, and what its page hands back and takes. The facts that compare lists (who
+ * produces a thing, who reads it) are worked out by the caller, one for each thing, so each law reads one fact at a time.
+ */
 export type GapWorkflow = {
   readonly nodes: readonly GapNode[];
-  readonly takes: readonly string[];
-  readonly handsBack: readonly string[];
+  readonly takes: readonly GapTake[];
+  readonly handsBack: readonly GapBack[];
 };
 
 /** What a workflow's handing on comes to: it closes, or the first gap. */
@@ -56,29 +72,18 @@ export type GapRefused =
   | { readonly kind: 'unread'; readonly node: string; readonly thing: string }
   | { readonly kind: 'takenUnread'; readonly thing: string };
 
-/** Whether some node produces `thing`. */
-const producedBy = (w: GapWorkflow, thing: string) => w.nodes.some((n) => n.produces === thing);
-
-/** Whether some node reads `thing`. */
-const readBy = (w: GapWorkflow, thing: string) => w.nodes.some((n) => n.reads.some((r) => r.thing === thing));
-
-/** Whether the page hands back `thing` and no node produces it. */
-const unproducedBack = (w: GapWorkflow, thing: string) => !producedBy(w, thing);
-
 /** Whether a read takes a field of a taken thing. */
 const fieldOfTaken = (r: GapRead) => r.producer === null && r.field;
 
-/** Whether a node produces a thing no node reads and the page does not hand back. */
-const unreadNode = (w: GapWorkflow, n: GapNode) => n.produces !== null && !readBy(w, n.produces) && !w.handsBack.includes(n.produces);
-
-const anyBack = (w: GapWorkflow) => w.handsBack.some((t) => unproducedBack(w, t));
+const anyBack = (w: GapWorkflow) => w.handsBack.some((b) => !b.produced);
 const anyField = (w: GapWorkflow) => w.nodes.some((n) => n.reads.some(fieldOfTaken));
 const anySkippable = (w: GapWorkflow) => w.nodes.some((n) => n.reads.some((r) => r.skippable));
-const anyUnread = (w: GapWorkflow) => w.nodes.some((n) => unreadNode(w, n));
-const anyTakenUnread = (w: GapWorkflow) => w.takes.some((t) => !readBy(w, t));
+const anyUnread = (w: GapWorkflow) => w.nodes.some((n) => n.unread);
+const anyTakenUnread = (w: GapWorkflow) => w.takes.some((t) => !t.read);
 
 const gapRefusalSpec = spec<(w: GapWorkflow) => GapRefused>({
-  requires: ({ input: [w] }) => w.nodes.every((n) => n.reads.every((r) => r.producer !== null || !r.skippable)),
+  requires: ({ input: [w] }) =>
+    w.nodes.every((n) => (!n.unread || n.produces !== null) && n.reads.every((r) => r.producer !== null || !r.skippable)),
   ensures: {
     closedExactlyWhenNoGap: {
       description:
@@ -106,7 +111,7 @@ const gapRefusalSpec = spec<(w: GapWorkflow) => GapRefused>({
     handsBackNamesTheFirst: {
       description: 'An unproduced thing handed back is named as the first such in the page',
       condition: ({ input: [w], output }) =>
-        output.kind !== 'handsBackUnproduced' || output.thing === w.handsBack.find((t) => unproducedBack(w, t)),
+        output.kind !== 'handsBackUnproduced' || output.thing === w.handsBack.find((b) => !b.produced)?.thing,
     },
     fieldOfTakenNamesTheFirst: {
       description: 'A field of a taken thing is named with the first node in order that reads one, and the first such thing it reads',
@@ -135,13 +140,13 @@ const gapRefusalSpec = spec<(w: GapWorkflow) => GapRefused>({
       description: 'An unread product is named with the first node in order that makes one, and the thing it makes',
       condition: ({ input: [w], output }) => {
         if (output.kind !== 'unread') return true;
-        const first = w.nodes.find((n) => unreadNode(w, n));
+        const first = w.nodes.find((n) => n.unread);
         return first !== undefined && output.node === first.name && output.thing === first.produces;
       },
     },
     takenUnreadNamesTheFirst: {
       description: 'A taken thing nothing reads is named as the first such in the page',
-      condition: ({ input: [w], output }) => output.kind !== 'takenUnread' || output.thing === w.takes.find((t) => !readBy(w, t)),
+      condition: ({ input: [w], output }) => output.kind !== 'takenUnread' || output.thing === w.takes.find((t) => !t.read)?.thing,
     },
   },
 });
@@ -149,18 +154,29 @@ const gapRefusalSpec = spec<(w: GapWorkflow) => GapRefused>({
 /** `gapRefusal`'s type, which `src/workflow/gap.ts` takes. */
 export type GapRefusal = Implementation<typeof gapRefusalSpec>;
 
-/** A thing a workflow's page takes: its name, and whether a run may start without it. */
-export type HandingTake = { readonly name: string; readonly optional: boolean };
+/**
+ * A thing a workflow's page takes, as a node that starts the workflow sees it: its name, whether a run may start without it, whether the
+ * node hands it, and whether the node's own workflow has it before the node (produced on every route that reaches it, or taken by its
+ * own run).
+ */
+export type HandingTake = {
+  readonly name: string;
+  readonly optional: boolean;
+  readonly handed: boolean;
+  readonly had: boolean;
+};
+
+/** A thing a node hands, and whether the started workflow's page takes it. */
+export type HandingHanded = { readonly thing: string; readonly taken: boolean };
 
 /**
- * What a workflow or `forEach:` node hands the run it starts, as `handingRefusal` reads it: the things it consumes, in its order, each
- * once; what the started workflow's page takes, in its order; and what the node's own workflow has before it (each thing whose producer
- * no route can skip on the way to the node, and each thing its own run takes).
+ * What a workflow or `forEach:` node hands the run it starts, as `handingRefusal` reads it: what the started workflow's page takes, in
+ * its order, and what the node hands, in its order, each once. A `forEach:` node hands each item's run the same things: the item is that
+ * run's brief, never a taken thing.
  */
 export type Handing = {
-  readonly hands: readonly string[];
+  readonly hands: readonly HandingHanded[];
   readonly takes: readonly HandingTake[];
-  readonly had: readonly string[];
 };
 
 /** What a node's handing comes to: it hands what the started workflow takes, or the first fault. */
@@ -171,17 +187,14 @@ export type HandingRefused =
   | { readonly kind: 'withheld'; readonly take: string };
 
 /** Whether a take is required and not handed. */
-const missingTake = (h: Handing, t: HandingTake) => !t.optional && !h.hands.includes(t.name);
-
-/** Whether a handed thing is not taken. */
-const unwantedThing = (h: Handing, thing: string) => !h.takes.some((t) => t.name === thing);
+const missingTake = (t: HandingTake) => !t.optional && !t.handed;
 
 /** Whether an optional take is not handed though the node's workflow has it. */
-const withheldTake = (h: Handing, t: HandingTake) => t.optional && !h.hands.includes(t.name) && h.had.includes(t.name);
+const withheldTake = (t: HandingTake) => t.optional && !t.handed && t.had;
 
-const anyMissing = (h: Handing) => h.takes.some((t) => missingTake(h, t));
-const anyUnwanted = (h: Handing) => h.hands.some((thing) => unwantedThing(h, thing));
-const anyWithheld = (h: Handing) => h.takes.some((t) => withheldTake(h, t));
+const anyMissing = (h: Handing) => h.takes.some(missingTake);
+const anyUnwanted = (h: Handing) => h.hands.some((x) => !x.taken);
+const anyWithheld = (h: Handing) => h.takes.some(withheldTake);
 
 const handingRefusalSpec = spec<(h: Handing) => HandingRefused>({
   ensures: {
@@ -200,16 +213,15 @@ const handingRefusalSpec = spec<(h: Handing) => HandingRefused>({
     },
     missingNamesTheFirst: {
       description: 'A missing take is named as the first required take in the page that the node does not hand',
-      condition: ({ input: [h], output }) => output.kind !== 'missing' || output.take === h.takes.find((t) => missingTake(h, t))?.name,
+      condition: ({ input: [h], output }) => output.kind !== 'missing' || output.take === h.takes.find(missingTake)?.name,
     },
     unwantedNamesTheFirst: {
       description: 'An unwanted thing is named as the first the node hands that the page does not take',
-      condition: ({ input: [h], output }) =>
-        output.kind !== 'unwanted' || output.thing === h.hands.find((thing) => unwantedThing(h, thing)),
+      condition: ({ input: [h], output }) => output.kind !== 'unwanted' || output.thing === h.hands.find((x) => !x.taken)?.thing,
     },
     withheldNamesTheFirst: {
       description: 'A withheld take is named as the first optional take in the page the node has and does not hand',
-      condition: ({ input: [h], output }) => output.kind !== 'withheld' || output.take === h.takes.find((t) => withheldTake(h, t))?.name,
+      condition: ({ input: [h], output }) => output.kind !== 'withheld' || output.take === h.takes.find(withheldTake)?.name,
     },
   },
 });

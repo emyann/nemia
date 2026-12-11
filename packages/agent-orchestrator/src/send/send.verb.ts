@@ -249,7 +249,10 @@ const handsWhatIsTaken = Effect.fnUntraced(function* (node: StepSpec, workflowDi
     try: () => pageHanding(text),
     catch: (e) => new Invalid({ message: e instanceof Error ? e.message : String(e) }),
   });
-  const refused = handingRefusal({ hands: node.consumes ?? [], takes: page.takes, had: [] });
+  const refused = handingRefusal({
+    hands: (node.consumes ?? []).map((thing) => ({ thing, taken: page.takes.some((t) => t.name === thing) })),
+    takes: page.takes.map((t) => ({ ...t, handed: (node.consumes ?? []).includes(t.name), had: false })),
+  });
   if (refused.kind === 'missing' || refused.kind === 'unwanted') {
     return yield* Effect.fail(new Invalid({ message: handingWords(node.name, node.workflow ?? '', refused) }));
   }

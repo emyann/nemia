@@ -5,7 +5,6 @@
  * facts they judge. Nothing is evaluated while a run moves: a declaration is read at load.
  */
 import type {
-  GapNode,
   GapRead,
   GapRefusal,
   GapRefused,
@@ -13,37 +12,30 @@ import type {
   Handing,
   HandingRefusal,
   HandingRefused,
-  HandingTake,
 } from '../../contracts/gap.contract.ts';
 import { consumedOf } from './flow.ts';
 import { conditionOf, producerOf, thingOf, type StepSpec } from '../step/step.ts';
 
+/** A thing a workflow's page takes: its name, and whether a run may start without it. */
+export type Taken = { readonly name: string; readonly optional: boolean };
+
 /** What a workflow's page says of the handing: what a run takes and what it hands back, by name. */
-export type PageHanding = { readonly takes: readonly HandingTake[]; readonly handsBack: readonly string[] };
+export type PageHanding = { readonly takes: readonly Taken[]; readonly handsBack: readonly string[] };
 
 /** The reader of a started workflow's page: what a run of it takes, or undefined where the workflow is not found beside this one. */
-export type StartedTakes = (workflow: string) => readonly HandingTake[] | undefined;
+export type StartedTakes = (workflow: string) => readonly Taken[] | undefined;
 
 /** Whether a read takes a field of a taken thing. */
 const fieldOfTaken = (r: GapRead) => r.producer === null && r.field;
 
-/** Whether some node produces `thing`. */
-const producedBy = (w: GapWorkflow, thing: string) => w.nodes.some((n) => n.produces === thing);
-
-/** Whether some node reads `thing`. */
-const readBy = (w: GapWorkflow, thing: string) => w.nodes.some((n) => n.reads.some((r) => r.thing === thing));
-
-/** Whether a node produces a thing no node reads and the page does not hand back. */
-const unreadNode = (w: GapWorkflow, n: GapNode) => n.produces !== null && !readBy(w, n.produces) && !w.handsBack.includes(n.produces);
-
 /**
  * The first gap in a workflow's handing on, or that it closes: a thing handed back that no node produces, a field of a taken thing read,
  * a read whose producer a route can skip, a product nothing reads and the page does not hand back, a taken thing nothing reads.
- * @param w The workflow's nodes in its order, each with what it reads, and its page's takes and what it hands back.
+ * @param w The workflow's nodes in its order, each with what it reads, and its page's takes and what it hands back, each with its facts.
  */
 export const gapRefusal: GapRefusal = (w) => {
-  const back = w.handsBack.find((t) => !producedBy(w, t));
-  if (back !== undefined) return { kind: 'handsBackUnproduced', thing: back };
+  const back = w.handsBack.find((b) => !b.produced);
+  if (back !== undefined) return { kind: 'handsBackUnproduced', thing: back.thing };
   const field = w.nodes.find((n) => n.reads.some(fieldOfTaken));
   const fieldRead = field?.reads.find(fieldOfTaken);
   if (field !== undefined && fieldRead !== undefined) return { kind: 'fieldOfTaken', node: field.name, thing: fieldRead.thing };
@@ -52,24 +44,24 @@ export const gapRefusal: GapRefusal = (w) => {
   if (skipping !== undefined && skipped !== undefined) {
     return { kind: 'skippable', node: skipping.name, thing: skipped.thing, producer: skipped.producer ?? '' };
   }
-  const unread = w.nodes.find((n) => unreadNode(w, n));
+  const unread = w.nodes.find((n) => n.unread);
   if (unread !== undefined) return { kind: 'unread', node: unread.name, thing: unread.produces ?? '' };
-  const idle = w.takes.find((t) => !readBy(w, t));
-  if (idle !== undefined) return { kind: 'takenUnread', thing: idle };
+  const idle = w.takes.find((t) => !t.read);
+  if (idle !== undefined) return { kind: 'takenUnread', thing: idle.thing };
   return { kind: 'closed' };
 };
 
 /**
  * What a node's handing comes to: it hands what the started workflow takes, or the first fault: a required take not handed, a thing
  * handed that is not taken, an optional take the node's workflow has and does not hand.
- * @param h What the node hands, what the started workflow takes, and what the node's workflow has before it.
+ * @param h What the node hands, and what the started workflow takes, each with its facts.
  */
 export const handingRefusal: HandingRefusal = (h) => {
-  const missing = h.takes.find((t) => !t.optional && !h.hands.includes(t.name));
+  const missing = h.takes.find((t) => !t.optional && !t.handed);
   if (missing !== undefined) return { kind: 'missing', take: missing.name };
-  const unwanted = h.hands.find((thing) => !h.takes.some((t) => t.name === thing));
-  if (unwanted !== undefined) return { kind: 'unwanted', thing: unwanted };
-  const withheld = h.takes.find((t) => t.optional && !h.hands.includes(t.name) && h.had.includes(t.name));
+  const unwanted = h.hands.find((x) => !x.taken);
+  if (unwanted !== undefined) return { kind: 'unwanted', thing: unwanted.thing };
+  const withheld = h.takes.find((t) => t.optional && !t.handed && t.had);
   if (withheld !== undefined) return { kind: 'withheld', take: withheld.name };
   return { kind: 'hands' };
 };
@@ -145,10 +137,13 @@ export function gapWorkflow(steps: readonly Ordered[], page: PageHanding) {
   const running = runnings(steps);
   const skippable = (producer: string, reader: string) => running.some((r) => r.has(reader) && !r.has(producer));
   const taken = page.takes.map((t) => t.name);
+  const readThings = new Set(steps.flatMap((s) => consumedOf(s)));
+  const madeThings = new Set(steps.flatMap((s) => s.produces ?? []));
   return {
     nodes: steps.map((s) => ({
       name: s.name,
       produces: s.produces ?? null,
+      unread: s.produces !== undefined && !readThings.has(s.produces) && !page.handsBack.includes(s.produces),
       reads: consumedOf(s).map((thing) => {
         const producer = taken.includes(thing) ? undefined : producerOf(steps, thing);
         return {
@@ -161,8 +156,8 @@ export function gapWorkflow(steps: readonly Ordered[], page: PageHanding) {
         } satisfies GapRead;
       }),
     })),
-    takes: taken,
-    handsBack: [...page.handsBack],
+    takes: taken.map((thing) => ({ thing, read: readThings.has(thing) })),
+    handsBack: page.handsBack.map((thing) => ({ thing, produced: madeThings.has(thing) })),
   } satisfies GapWorkflow;
 }
 
@@ -186,7 +181,11 @@ export function handings(steps: readonly Ordered[], page: PageHanding, started: 
         p.produces !== undefined && before.has(p.name) && !running.some((r) => r.has(s.name) && !r.has(p.name)) ? [p.produces] : [],
       ),
     ];
-    const refused = handingRefusal({ hands: s.consumes ?? [], takes, had } satisfies Handing);
+    const hands = s.consumes ?? [];
+    const refused = handingRefusal({
+      hands: hands.map((thing) => ({ thing, taken: takes.some((t) => t.name === thing) })),
+      takes: takes.map((t) => ({ ...t, handed: hands.includes(t.name), had: had.includes(t.name) })),
+    } satisfies Handing);
     if (refused.kind !== 'hands') return { node: s, workflow: s.workflow, refused };
   }
   return undefined;

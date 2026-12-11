@@ -72,7 +72,7 @@ export type AnswerPartOf = Implementation<typeof answerPartSpec>;
  * comparison between two strings. It is imported from `src/mcp/pair.ts`, a file of its own that imports no contract.
  *
  * What the verifier therefore does not hold, and `src/mcp/bound.test.ts` does (a part is well formed text, so none ends between the two
- * halves of a pair): design's law `aPartSplitsNoCharacter`; `aPartIsAsLongAsTheRoomGives` allows a part one unit short of the room without
+ * halves of a pair): design's law that no part splits a pair; `aPartIsAsLongAsTheRoomGives` allows a part one unit short of the room without
  * saying that only a pair makes it so; and a `from` inside a pair is not refused (`readExactlyFromWithinTheText`), its part opening with a
  * lone half. A token this port wrote never names one.
  */

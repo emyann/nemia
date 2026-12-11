@@ -66,7 +66,6 @@ const CardTrigger = Schema.Struct({
 const AppliedTemplate = Schema.Struct({
   source: TemplateSource.OnRead,
   version: Schema.String,
-  params: Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean])),
 }).annotate({ identifier: 'AppliedTemplate' });
 /** @public */
 export type AppliedTemplate = typeof AppliedTemplate.Type;
@@ -93,6 +92,7 @@ export const Factory = Schema.Struct({
   instruction: Schema.optional(Schema.Union([Schema.Struct({ path: Schema.String }), Schema.Struct({ store: Schema.Literal(true) })])),
   revisions: Schema.optional(Schema.Literals(REVISIONS_POLICIES)),
   template: Schema.optional(AppliedTemplate),
+  settings: Schema.optional(Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean]))),
   tree: Schema.optional(Schema.String),
   harnessSettings: Schema.optional(HarnessSettings),
   costLines: Schema.optional(Schema.Record(WorkflowName.OnRead, Schema.Finite.check(Schema.isGreaterThan(0)))),

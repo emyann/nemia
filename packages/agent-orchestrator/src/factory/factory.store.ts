@@ -137,12 +137,13 @@ const FactoryFileSchema = Schema.StructWithRest(
     ),
     firstWorkflow: Schema.optionalKey(Schema.String),
     generation: Schema.optionalKey(Schema.Number),
+    settings: Schema.optionalKey(Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean]))),
     template: Schema.optionalKey(
       Schema.StructWithRest(
         Schema.Struct({
           source: Schema.String,
           version: Schema.String,
-          params: Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean])),
+          params: Schema.optionalKey(Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean]))),
         }),
         [Schema.Record(Schema.String, Schema.Unknown)],
       ),
@@ -224,7 +225,8 @@ function treeWiringOf(home: string, name: string) {
  * revisions policy and label values from its tree (`tree`), or why they do not read; its schedules, from its file.
  */
 function factoryOf(home: string, name: string, content: FactoryFile) {
-  const template = content.template;
+  const { params: formerSettings, ...template } = content.template ?? { params: undefined };
+  const held = content.settings ?? formerSettings;
   const own = {
     ...(content.revisions === undefined ? {} : { revisions: content.revisions }),
     ...(content.workflowRepos === undefined ? {} : { workflowRepos: content.workflowRepos }),
@@ -234,7 +236,7 @@ function factoryOf(home: string, name: string, content: FactoryFile) {
     ...(content.firstWorkflow === undefined ? {} : { firstWorkflow: content.firstWorkflow }),
   };
   const wiring =
-    template === undefined ? { workflows: content.workflows ?? [], hires: content.hires ?? {}, ...own } : treeWiringOf(home, name);
+    content.template === undefined ? { workflows: content.workflows ?? [], hires: content.hires ?? {}, ...own } : treeWiringOf(home, name);
   if ('error' in wiring) return wiring satisfies Factory | { error: string } as Factory | { error: string };
   return {
     name,
@@ -242,7 +244,8 @@ function factoryOf(home: string, name: string, content: FactoryFile) {
     ...wiring,
     schedules: content.schedules ?? {},
     ...(content.instruction === undefined ? {} : { instruction: content.instruction }),
-    ...(template === undefined ? {} : { template, tree: treeDir(home, name) }),
+    ...(content.template === undefined ? {} : { template: template as FactoryTemplate, tree: treeDir(home, name) }),
+    ...(held === undefined || Object.keys(held).length === 0 ? {} : { settings: held }),
     ...(content.harnessSettings === undefined ? {} : { harnessSettings: content.harnessSettings }),
     ...(content.costLines === undefined ? {} : { costLines: content.costLines }),
     ...(content.triggers === undefined ? {} : { triggers: content.triggers }),
@@ -385,7 +388,9 @@ function fileContentOf(content: FactoryFile | undefined, factory: Factory) {
   kept('harnessSettings', factory.harnessSettings);
   kept('costLines', factory.costLines);
   kept('triggers', factory.triggers !== undefined && Object.keys(factory.triggers).length ? factory.triggers : undefined);
-  kept('template', factory.template === undefined ? undefined : { ...content?.template, ...factory.template });
+  kept('settings', factory.settings !== undefined && Object.keys(factory.settings).length ? factory.settings : undefined);
+  const { params: _formerSettings, ...templateKept } = content?.template ?? {};
+  kept('template', factory.template === undefined ? undefined : { ...templateKept, ...factory.template });
   if (factory.generation !== undefined) next.generation = factory.generation;
   return next as FactoryFile;
 }

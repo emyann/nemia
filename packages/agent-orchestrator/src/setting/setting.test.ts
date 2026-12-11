@@ -60,10 +60,10 @@ describe('settingValue', () => {
 
 describe('declarationsOf', () => {
   test('reads declarations and says what mends a bad one', () => {
-    assert.ok('declared' in declarationsOf({ a: { type: 'string', description: 'x', default: 'y' } }, 'WORKFLOW.md'));
-    assert.ok('error' in declarationsOf({ a: { type: 'text', description: 'x' } }, 'WORKFLOW.md'));
-    assert.ok('error' in declarationsOf({ a: { type: 'string' } }, 'WORKFLOW.md'));
-    assert.ok('error' in declarationsOf({ a: { type: 'string', description: 'x', default: 3 } }, 'WORKFLOW.md'));
-    assert.ok('error' in declarationsOf([], 'WORKFLOW.md'));
+    assert.equal(declarationsOf({ a: { type: 'string', description: 'x', default: 'y' } }, 'WORKFLOW.md').error, undefined);
+    assert.notEqual(declarationsOf({ a: { type: 'text', description: 'x' } }, 'WORKFLOW.md').error, undefined);
+    assert.notEqual(declarationsOf({ a: { type: 'string' } }, 'WORKFLOW.md').error, undefined);
+    assert.notEqual(declarationsOf({ a: { type: 'string', description: 'x', default: 3 } }, 'WORKFLOW.md').error, undefined);
+    assert.notEqual(declarationsOf([], 'WORKFLOW.md').error, undefined);
   });
 });

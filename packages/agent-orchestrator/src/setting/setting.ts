@@ -186,21 +186,21 @@ export function settingsWritten(text: string, declared: SettingsDeclared, held: 
  * @param where Where the declarations stand, as a refusal names it.
  */
 export function declarationsOf(value: unknown, where: string) {
-  if (value === undefined || value === null) return { declared: {} as SettingsDeclared };
+  if (value === undefined || value === null) return { declared: {} as SettingsDeclared, error: undefined };
   if (typeof value !== 'object' || Array.isArray(value))
-    return { error: `${where} is a map of setting names to { type, description, default }: write it so.` };
+    return { declared: {} as SettingsDeclared, error: `${where} is a map of setting names to { type, description, default }: write it so.` };
   const declared: Record<string, SettingDeclaration> = {};
   for (const [name, raw] of Object.entries(value)) {
     const own = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : undefined;
     const type = own?.type;
     if (type !== 'string' && type !== 'number' && type !== 'boolean')
-      return { error: `${where}: ${name} has type ${JSON.stringify(type)}: write type: string, number or boolean.` };
+      return { declared: {} as SettingsDeclared, error: `${where}: ${name} has type ${JSON.stringify(type)}: write type: string, number or boolean.` };
     if (typeof own?.description !== 'string' || own.description.trim() === '')
-      return { error: `${where}: ${name} has no description: say what it is for, \`description: <words>\`.` };
+      return { declared: {} as SettingsDeclared, error: `${where}: ${name} has no description: say what it is for, \`description: <words>\`.` };
     const given = own.default;
     if (given !== undefined && typeof given !== type)
-      return { error: `${where}: the default of ${name} is ${JSON.stringify(given)}, which is no ${type}: write a ${type}, or change its type.` };
+      return { declared: {} as SettingsDeclared, error: `${where}: the default of ${name} is ${JSON.stringify(given)}, which is no ${type}: write a ${type}, or change its type.` };
     declared[name] = { type, description: own.description, ...(given === undefined ? {} : { default: given as SettingValue }) };
   }
-  return { declared: declared as SettingsDeclared };
+  return { declared: declared as SettingsDeclared, error: undefined };
 }

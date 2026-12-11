@@ -119,6 +119,7 @@ export type Factory = {
   instruction?: InstructionAt;
   revisions?: RevisionsPolicy;
   template?: FactoryTemplate;
+  settings?: Readonly<Record<string, string | number | boolean>>;
   tree?: string;
   harnessSettings?: SettingsAsRead;
   costLines?: Readonly<Record<string, number>>;
@@ -230,10 +231,9 @@ export const volumeMark = (v: Pick<Volume, 'readOnly'>) => (v.readOnly ? ':ro' :
 export const revisionsOf = (factory: Pick<Factory, 'revisions'> | undefined) => factory?.revisions ?? DEFAULT_REVISIONS;
 
 /**
- * The template a factory was made from (`nemia factory add --template`): its folder, its version then, and the parameters given, by
- * name.
+ * The template a factory was made from (`nemia factory add --template`): its folder and its version then.
  */
-export type FactoryTemplate = { source: string; version: string; params: Readonly<Record<string, string | number | boolean>> };
+export type FactoryTemplate = { source: string; version: string };
 
 /**
  * Where a factory's instruction is read: a file in its first folder (`folder`, `path` its path there), or the store's file for it.

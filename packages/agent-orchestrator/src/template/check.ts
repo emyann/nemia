@@ -1,8 +1,9 @@
 /**
  * `nemia template lint`'s judgement of a folder already read (`ReadFolder`): the layout's and each document's rules (`layout.ts`), then
- * what the folder's parts say of each other — a hire, a trigger's target or its selector, a skill, a sibling step, a parameter or a file
- * named that the folder lacks, a step's own schema outside its workflow's folder, a `${{ parameters.<name> }}` naming no declared parameter
- * in a document's string or in a text the render fills in (`renderedTexts`: a workflow's page and each step file, frontmatter and all) —
+ * what the folder's parts say of each other — a hire, a trigger's target or its selector, a skill, a sibling step, a setting or a file
+ * named that the folder lacks, a step's own schema outside its workflow's folder, a `${{ settings.<name> }}` naming no setting its reader
+ * declares (a workflow's files, the page's `settings:`; every other file, the manifest's `spec.settings`), two declarations of one name
+ * that disagree, and the retired `${{ parameters.<name> }}` and `{param: <name>}` spellings —
  * and each harness's block against the words the runtime gives
  * that harness (`HARNESS_KNOBS`). Pure: every problem comes back at once, the texts read through the function the store hands in.
  */
@@ -15,16 +16,15 @@ import { workflowPageParts } from '../folder/folder.ts';
 import { budgetOf, countOf, gateOf, givenSkillOf, PLACES, STORE_READS } from '../keys/index.ts';
 import { routeOf } from '../route/index.ts';
 import { checkFailurePolicyOf, checksOf } from '../check/index.ts';
+import { declarationsOf, expressionsIn, SettingError } from '../setting/setting.ts';
 import { harnessModelJudged, HARNESS_PROPERTIES, listedFor, modelWords, OVERRIDABLE, type ModelLists } from '../workflow/index.ts';
 import { selectorsRefusal } from '../watch/selector.ts';
 import { labelValuesOf, requiredLabelsOf } from '../label-spelling/label-spelling.ts';
 import {
   documentFile,
   documentRefusals,
-  expressionsIn,
   HARNESS_FENCE_KEYS,
   isMap,
-  isParam,
   isPathItem,
   layoutRefusals,
   PROFILE_KEYS,
@@ -51,16 +51,22 @@ type ReadStep = {
 };
 
 /** A workflow of the folder: its page, its steps by file name, and its machine needs' (`needs:` of its page) by index. */
-type ReadWorkflow = { file: string; steps: readonly ReadStep[]; needs: ReadonlyArray<Record<string, unknown>> };
+type ReadWorkflow = {
+  file: string;
+  steps: readonly ReadStep[];
+  needs: ReadonlyArray<Record<string, unknown>>;
+  settings: ReadonlyMap<string, { type: unknown; default?: unknown }>;
+  settingsError?: string;
+};
 
-/** What the folder holds, by name: its workflows, its agents' specs, its skills, the manifest's spec and its parameters. */
+/** What the folder holds, by name: its workflows, its agents' specs, its skills, the manifest's spec and its settings. */
 type Held = {
   workflows: ReadonlyMap<string, ReadWorkflow>;
   agents: ReadonlyMap<string, Record<string, unknown>>;
   skills: ReadonlySet<string>;
   programs: ReadonlyMap<string, Record<string, unknown>>;
   manifest: Record<string, unknown>;
-  parameters: ReadonlyMap<string, unknown>;
+  settings: ReadonlyMap<string, unknown>;
 };
 
 /** The spec of the document in `file`, a map, or an empty one where it is not. */
@@ -127,7 +133,9 @@ function heldOf(folder: ReadFolder, packageSkills: readonly string[], text: (fil
       const page = `workflows/${name}/WORKFLOW.md`;
       const needs = folder.files.includes(page) ? needsOf(text(page)).needs : [];
       const steps = stepFilesOf(folder.files, name).map((step) => readStep(step.file, step.name, text(step.file)));
-      return [name, { file: page, steps, needs: needs.map((need) => ({ ...need })) }];
+      const declared = folder.files.includes(page) ? declarationsOf(workflowPageParts(text(page)).settings, `${page}'s settings:`) : undefined;
+      const settings = new Map(Object.entries(declared?.declared ?? {}).map(([key, setting]) => [key, setting]));
+      return [name, { file: page, steps, needs: needs.map((need) => ({ ...need })), settings, ...(declared?.error === undefined ? {} : { settingsError: declared.error }) }];
     }),
   );
   const agents = new Map(foldersOf(folder.files, 'agents').map((name) => [name, specOf(folder, `agents/${name}/agent.yaml`)]));
@@ -138,9 +146,9 @@ function heldOf(folder: ReadFolder, packageSkills: readonly string[], text: (fil
     skills: new Set([...foldersOf(folder.files, 'skills'), ...packageSkills]),
     programs: new Map(foldersOf(folder.files, 'programs').map((name) => [name, specOf(folder, `programs/${name}/program.yaml`)])),
     manifest,
-    parameters: new Map(
-      isMap(manifest.parameters)
-        ? Object.entries(manifest.parameters).map(([name, declared]) => [name, isMap(declared) ? declared.type : undefined])
+    settings: new Map(
+      isMap(manifest.settings)
+        ? Object.entries(manifest.settings).map(([name, declared]) => [name, isMap(declared) ? declared.type : undefined])
         : [],
     ),
   };
@@ -156,24 +164,24 @@ const stringsOf = (value: unknown) =>
 const BARE_HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/;
 
 /**
- * Each parameter's `whenOrigin` that is not a bare lower-case host on a boolean, and each that the template also asks (`ask: true`),
+ * Each setting's `whenOrigin` that is not a bare lower-case host on a boolean, and each that the template also asks (`ask: true`),
  * which the volume sets rather than the person.
  */
 function originRefusals(held: Held) {
-  const parameters = isMap(held.manifest.parameters) ? held.manifest.parameters : {};
-  return Object.entries(parameters).flatMap(([name, parameter]) => {
+  const settings = isMap(held.manifest.settings) ? held.manifest.settings : {};
+  return Object.entries(settings).flatMap(([name, parameter]) => {
     if (!isMap(parameter) || parameter.whenOrigin === undefined) return [];
     const asked =
       parameter.ask === true
         ? [
             {
               file: 'nemia.yaml',
-              at: ['spec', 'parameters', name, 'ask'],
+              at: ['spec', 'settings', name, 'ask'],
               message: `${name} is set by the factory's first writable volume (whenOrigin), so it asks nothing of a person: remove ask, or remove whenOrigin.`,
             },
           ]
         : [];
-    const at = ['spec', 'parameters', name, 'whenOrigin'];
+    const at = ['spec', 'settings', name, 'whenOrigin'];
     const host = typeof parameter.whenOrigin === 'string' ? parameter.whenOrigin : JSON.stringify(parameter.whenOrigin);
     const messages = [
       ...(parameter.type === 'boolean'
@@ -707,14 +715,19 @@ function variableRefusal(knobs: Knobs, name: string) {
   return passRefusal(knobs, 'env', name)?.message;
 }
 
-/** Every `{ param }`, every `${{ parameters.<name> }}` of a string and every `{ path }` in `value`, each where it stands. */
-function refsIn(value: unknown, at: At, found: { params: Array<[string, At]>; paths: Array<[string, At]>; cases: Array<[string, At]> }) {
-  if (typeof value === 'string')
+/** Every `${{ settings.<name> }}` of a string and every `{ path }` in `value`, each where it stands, and each retired `{ param }` and `${{ parameters.<name> }}`. */
+function refsIn(
+  value: unknown,
+  at: At,
+  found: { params: Array<[string, At]>; paths: Array<[string, At]>; cases: Array<[string, At]>; retired: Array<[string, At]> },
+) {
+  if (typeof value === 'string') {
     for (const { name, expression } of expressionsIn(value)) {
       found.params.push([name, at]);
       if (expression.kind === 'case') found.cases.push([name, at]);
     }
-  else if (isParam(value)) found.params.push([value.param, at]);
+    for (const match of value.matchAll(/\$\{\{\s*(?:case\(\s*)?parameters\.([A-Za-z_][A-Za-z0-9_]*)/g)) found.retired.push([match[1] ?? '', at]);
+  } else if (isMap(value) && Object.keys(value).length === 1 && typeof value.param === 'string') found.retired.push([value.param, at]);
   else if (isMap(value) && Object.keys(value).length === 1 && typeof value.path === 'string') found.paths.push([value.path, at]);
   else if (Array.isArray(value)) value.forEach((item, i) => refsIn(item, [...at, i], found));
   else if (isMap(value)) for (const [key, held] of Object.entries(value)) refsIn(held, [...at, key], found);
@@ -724,7 +737,7 @@ function refsIn(value: unknown, at: At, found: { params: Array<[string, At]>; pa
 const namedPaths = (folder: ReadFolder) =>
   new Set(
     [...folder.documents.values()].flatMap((doc) => {
-      const found = { params: [], paths: [] as Array<[string, At]>, cases: [] };
+      const found = { params: [], paths: [] as Array<[string, At]>, cases: [], retired: [] };
       refsIn(doc, [], found);
       return found.paths.map(([path]) => path).filter((path) => !pathRefusal(path));
     }),
@@ -736,32 +749,42 @@ const pathRefusal = (path: string) =>
     ? `${path} is not a file of the template: a path is relative to its root, never absolute, never through ..`
     : undefined;
 
-/** The refusal of a `case` at `where` over the parameter `name`, which nemia.yaml declares with a type other than boolean. */
-const notBoolean = (name: string, where: string) =>
-  `${where}: case(parameters.${name}, ...) reads ${name}, which nemia.yaml does not declare as a boolean: declare it type: boolean, or write \${{ parameters.${name} }}.`;
+/** The refusal of a `case` or block at `where` over the setting `name`, which is declared with a type other than boolean. */
+const notBoolean = (name: string, where: string, declaredIn: string) =>
+  `${where}: case(settings.${name}, ...) reads ${name}, which ${declaredIn} does not declare as a boolean: declare it type: boolean, or write \${{ settings.${name} }}.`;
 
-/** What each document's `{ param }` and `{ path }` name that the folder lacks: a parameter the manifest does not declare, or a file. */
+/** The refusal of the retired spelling of a setting `name` at `where`. */
+const retiredSpelling = (name: string, where: string) =>
+  `${where}: the spelling of a setting as a parameter is retired: write \${{ settings.${name} }} in the text, and declare ${name} under settings.`;
+
+/** What each document's `{ param }` and `{ path }` name that the folder lacks: a setting the manifest does not declare, or a file. */
 function refRefusals(folder: ReadFolder, held: Held) {
   return [...folder.documents].flatMap(([file, doc]) => {
-    const found = { params: [] as Array<[string, At]>, paths: [] as Array<[string, At]>, cases: [] as Array<[string, At]> };
+    const found = {
+      params: [] as Array<[string, At]>,
+      paths: [] as Array<[string, At]>,
+      cases: [] as Array<[string, At]>,
+      retired: [] as Array<[string, At]>,
+    };
     refsIn(doc, [], found);
+    const retired = found.retired.map(([name, at]) => ({ file, at, message: retiredSpelling(name, spelled(at)) }));
     const params = found.params
-      .filter(([name]) => !held.parameters.has(name))
+      .filter(([name]) => !held.settings.has(name))
       .map(([name, at]) => ({
         file,
         at,
-        message: `${spelled(at)} names the parameter ${name}, which nemia.yaml does not declare: declare it under spec.parameters.`,
+        message: `${spelled(at)} names the setting ${name}, which nemia.yaml does not declare: declare it under spec.settings.`,
       }));
     const cases = found.cases
-      .filter(([name]) => held.parameters.has(name) && held.parameters.get(name) !== 'boolean')
-      .map(([name, at]) => ({ file, at, message: notBoolean(name, spelled(at)) }));
+      .filter(([name]) => held.settings.has(name) && held.settings.get(name) !== 'boolean')
+      .map(([name, at]) => ({ file, at, message: notBoolean(name, spelled(at), 'nemia.yaml') }));
     const paths = found.paths.flatMap(([path, at]) => {
       const why =
         pathRefusal(path) ??
         (folder.files.includes(path) ? undefined : `${path} is not in the template: carry the file, or name one there is.`);
       return why === undefined ? [] : [{ file, at, message: `${spelled(at)}: ${why}` }];
     });
-    return [...params, ...cases, ...paths];
+    return [...retired, ...params, ...cases, ...paths];
   });
 }
 
@@ -770,41 +793,91 @@ const textFile = (value: unknown, file: string) =>
   value === undefined ? file : isMap(value) && typeof value.path === 'string' ? value.path : undefined;
 
 /**
- * The files of `folder` the render fills expressions into, each expression written with its value: each workflow's page and step files
- * (frontmatter and body), each agent's instruction, `NEMIA.md` and `RULES.md`, or the file each names in its place. A carried file (a
- * script, a skill's files, a schema) is none.
+ * The files of `folder` that read settings, each with the declarations of its reader: each workflow's page and step files (frontmatter
+ * and body, read when the workflow loads, against its page's `settings:`), each agent's instruction, `NEMIA.md` and `RULES.md` (read when
+ * the template is rendered, against the manifest's `spec.settings`), or the file each names in its place. A carried file (a script, a
+ * skill's files, a schema) is none.
  */
-function renderedTexts(folder: ReadFolder, held: Held) {
-  const named = [
-    ...[...held.workflows].flatMap(([, { file, steps }]) => [file, ...steps.map((step) => step.file)]),
+function readingTexts(folder: ReadFolder, held: Held) {
+  const present = (file: string | undefined) => file !== undefined && folder.files.includes(file);
+  const workflows = [...held.workflows].flatMap(([name, workflow]) =>
+    [workflow.file, ...workflow.steps.map((step) => step.file)]
+      .filter(present)
+      .map((file) => ({ file, settings: workflow.settings, in: `workflows/${name}/WORKFLOW.md's settings:` })),
+  );
+  const own = [
     ...[...held.agents].map(([name, spec]) => textFile(spec.instructions, `agents/${name}/instructions.md`)),
     textFile(held.manifest.instruction, 'NEMIA.md'),
     textFile(held.manifest.rules, 'RULES.md'),
-  ];
-  return [...new Set(named.filter((file): file is string => file !== undefined && folder.files.includes(file)))];
+  ]
+    .filter((file): file is string => present(file))
+    .map((file) => ({ file, settings: held.settings as ReadonlyMap<string, unknown>, in: "nemia.yaml's spec.settings" }));
+  return [...workflows, ...own.filter((text) => !workflows.some((w) => w.file === text.file))];
 }
 
-/** Each `${{ parameters.<name> }}` of the texts the render writes that names no parameter the manifest declares, at its line. */
+/** The type a declaration of a setting holds, whether a page's or the manifest's. */
+const typeOf = (declared: unknown) => (isMap(declared) ? declared.type : declared);
+
+/**
+ * Each `${{ settings.<name> }}` of the texts that read settings that names no setting its reader declares, each `case` or block over one
+ * that is no boolean, each block that is not whole lines, and each retired `${{ parameters.<name> }}`, at its line.
+ */
 function textRefusals(folder: ReadFolder, held: Held, text: (file: string) => string) {
-  return renderedTexts(folder, held).flatMap((file) => {
+  return readingTexts(folder, held).flatMap((reader) => {
+    const { file } = reader;
     const words = text(file);
-    return expressionsIn(words).flatMap(({ name, index, expression }) => {
-      const declared = held.parameters.has(name);
-      if (declared && (expression.kind === 'plain' || held.parameters.get(name) === 'boolean')) return [];
+    const at = (index: number) => {
       const before = words.slice(0, index).split('\n');
+      return { file, at: [], line: before.length, col: (before.at(-1)?.length ?? 0) + 1 };
+    };
+    let found: ReturnType<typeof expressionsIn>;
+    try {
+      found = expressionsIn(words);
+    } catch (err) {
+      if (!(err instanceof SettingError)) throw err;
+      return [{ file, at: [], message: err.message }];
+    }
+    const retired = [...words.matchAll(/\$\{\{\s*(?:case\(\s*)?parameters\.([A-Za-z_][A-Za-z0-9_]*)/g)].map((match) => ({
+      ...at(match.index),
+      message: retiredSpelling(match[1] ?? '', 'a text'),
+    }));
+    const reads = found.flatMap(({ name, index, expression }) => {
+      const declared = reader.settings.has(name);
+      if (declared && (expression.kind === 'plain' || typeOf(reader.settings.get(name)) === 'boolean')) return [];
       return [
         {
-          file,
-          at: [],
-          line: before.length,
-          col: (before.at(-1)?.length ?? 0) + 1,
+          ...at(index),
           message: declared
-            ? notBoolean(name, 'a text')
-            : `\${{ parameters.${name} }} names the parameter ${name}, which nemia.yaml does not declare: declare it under spec.parameters, or remove the expression.`,
+            ? notBoolean(name, 'a text', reader.in)
+            : `\${{ settings.${name} }} names the setting ${name}, which ${reader.in} does not declare: declare it there (its type, its description and a default), or remove the expression.`,
         },
       ];
     });
+    return [...retired, ...reads];
   });
+}
+
+/** Each page whose `settings:` does not read, and each setting two declarations hold with another type or default. */
+function declarationRefusals(held: Held) {
+  const manifest = isMap(held.manifest.settings) ? held.manifest.settings : {};
+  const seen = new Map<string, { type: unknown; default?: unknown; where: string }>();
+  for (const [name, declared] of Object.entries(manifest))
+    if (isMap(declared)) seen.set(name, { type: declared.type, default: declared.default, where: 'nemia.yaml' });
+  const refusals: Refusal[] = [];
+  for (const [name, workflow] of held.workflows) {
+    if (workflow.settingsError !== undefined) refusals.push({ file: workflow.file, at: ['settings'], message: workflow.settingsError });
+    for (const [key, declared] of workflow.settings) {
+      const before = seen.get(key);
+      if (before === undefined) seen.set(key, { ...declared, where: workflow.file });
+      else if (before.type !== declared.type || before.default !== declared.default)
+        refusals.push({
+          file: workflow.file,
+          at: ['settings', key],
+          message: `${key} is declared here with type ${String(declared.type)} and default ${JSON.stringify(declared.default)}, and in ${before.where} with type ${String(before.type)} and default ${JSON.stringify(before.default)}: a factory holds one value for a name, so declare it alike in every place (workflows/${name}).`,
+        });
+    }
+  }
+  return refusals;
 }
 
 /** The harness blocks of `holder`, an agent's spec: each key a harness's name, whose value is a map. */
@@ -841,8 +914,8 @@ const sharedFileRefusals = (folder: ReadFolder, held: Held, lines: (file: string
 
 /**
  * Every problem of the template `folder`, by file in order: the layout's and each document's (`layout.ts`), a hire, skill, sibling step,
- * parameter or file named that the folder lacks, a `whenOrigin` that is no bare host on a boolean or is asked (`ask`), a step's words, each
- * harness's block against the runtime's knobs for it, and an undeclared parameter's expression in a text the render writes, at its line.
+ * setting or file named that the folder lacks, a `whenOrigin` that is no bare host on a boolean or is asked (`ask`), a step's words, each
+ * harness's block against the runtime's knobs for it, and an undeclared setting's expression in a text that reads settings, at its line.
  * `packageSkills`: Nemia's place and builtin skills, each a skill the folder need not carry; `text`, the words of one of its files, by its
  * path; `lines`, the lines of a file of shared lines, or undefined where it is no YAML list of strings; `placeNeeds`, the names of the
  * needs the builtin places declare, which a workflow's need may fill. None for a template that passes.
@@ -883,6 +956,7 @@ export function checkTemplate(
     ...stepRefusals(folder, held),
     ...needRefusals(held, placeNeeds),
     ...workflowPageRefusals(held, text, folder.files, needsOf),
+    ...declarationRefusals(held),
     ...refRefusals(folder, held),
     ...sharedFileRefusals(folder, held, lines),
     ...textRefusals(folder, held, text),

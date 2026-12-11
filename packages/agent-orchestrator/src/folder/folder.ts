@@ -14,7 +14,17 @@ import {
   SKILLS_FOLDER,
   type StepSpec,
 } from '../step/step.ts';
-import { frontmatterOfValues, frontmatterValues } from '../frontmatter/frontmatter.ts';
+import {
+  FRONTMATTER_AT,
+  frontmatterOfValues,
+  frontmatterValues,
+  readFrontmatter,
+  renderFrontmatter,
+  type FrontmatterPair,
+  type FrontmatterValue,
+} from '../frontmatter/frontmatter.ts';
+import { checksOf, checksWritten } from '../check/index.ts';
+import { declarationsOf, SettingError, settingsWritten, type SettingsDeclared, type SettingsHeld } from '../setting/setting.ts';
 import { orderSteps, parseWorkflow, stepModelRefusal, validate, type ModelLists } from '../workflow/index.ts';
 import type { Agents, SkillsFound } from '../agents/agents.ts';
 import type { WorkflowDirRefusal } from '../../contracts/workflow-dir.contract.ts';
@@ -161,7 +171,13 @@ export const stepFiles = (entries: readonly string[]) =>
  * hire names it) and the agent each step is hired, by step — and its rules, the words every step with an agent is told (`rules`), none
  * when it keeps none.
  */
-export type Fills = { factory: string; workflow: string; agents: Readonly<Record<string, string>>; rules?: string };
+export type Fills = {
+  factory: string;
+  workflow: string;
+  agents: Readonly<Record<string, string>>;
+  rules?: string;
+  settings?: Readonly<Record<string, string | number | boolean>>;
+};
 
 /**
  * The agents a workflow's steps may name and the skills they may be given, found where a run of the folder looks: what its steps are
@@ -214,7 +230,8 @@ export function hireOf(fills: Fills | undefined, step: string) {
  * @param read The text of a file beside the steps by its path, or undefined where it cannot be read; none where not given.
  * @param agents The agents `agent:` may name; none where not given.
  * @param skills The skills those agents may be given; none where not given.
- * @param fills The agents a factory hires into the steps and its rules; none where not given.
+ * @param fills The agents a factory hires into the steps, its rules and the values of its settings; none where not given. A step's
+ *   setting expressions are written with them when the folder is read (`stepFilled`), against the settings the folder's page declares.
  * @param lists The models each harness lists, as the store recorded them: each step's model, its agent's where it names none, is judged
  *   against its harness's (`stepModelRefusal`); none where not given, and then no model is judged.
  */
@@ -227,13 +244,91 @@ export function parseFolder(
   lists?: ModelLists,
 ) {
   const byFile = [...files].sort(([a], [b]) => (`${a}.md` < `${b}.md` ? -1 : `${a}.md` > `${b}.md` ? 1 : 0));
-  const steps = byFile.map(([name, text]) => parseWorkflow(name, text, read, agents, skills, hireOf(fills, name), fills?.rules));
+  const declared = pageSettings(read?.('WORKFLOW.md'));
+  const steps = byFile.map(([name, text]) =>
+    parseWorkflow(name, stepFilled(name, text, declared, fills?.settings), read, agents, skills, hireOf(fills, name), fills?.rules),
+  );
   for (const step of steps) {
     const refused = stepModelRefusal(step, lists);
     if (refused !== undefined) refuse(refused);
   }
   validate(steps);
   return orderSteps(steps) satisfies StepSpec[];
+}
+
+/** Where a workflow's settings are declared, as a refusal names it. */
+const PAGE_SETTINGS = "WORKFLOW.md's settings:";
+
+/**
+ * The settings a workflow's page declares, none where it has no page or none declared. A declaration that does not read is refused,
+ * naming the key to mend.
+ * @param page The text of the folder's WORKFLOW.md, or undefined where it has none.
+ */
+export function pageSettings(page: string | undefined) {
+  if (page === undefined) return {} as SettingsDeclared;
+  const given = workflowPageParts(page).settings;
+  const read = declarationsOf(given, PAGE_SETTINGS);
+  if (read.error !== undefined) refuse(read.error);
+  return read.declared;
+}
+
+/** Whether a step key that renders blank is no line at all: a blank `checkMemory:`, `memoryRequest:`, `relabel:` or `mcp:`. */
+const blankAsked = (key: string, value: unknown) =>
+  (key === 'checkMemory' || key === 'memoryRequest' || key === 'relabel' || key === 'mcp') &&
+  (Array.isArray(value) ? value.map(String).join(', ') : String(value)).replaceAll(',', '').trim() === '';
+
+/** `value`, a frontmatter value, with each expression in each of its strings written. */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
+function valueFilled(value: FrontmatterValue, declared: SettingsDeclared, held: SettingsHeld | undefined): FrontmatterValue {
+  if (typeof value === 'string') return settingsWritten(value, declared, held, PAGE_SETTINGS);
+  if (Array.isArray(value)) return value.map((item) => valueFilled(item as FrontmatterValue, declared, held));
+  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, valueFilled(inner as FrontmatterValue, declared, held)]));
+}
+
+/**
+ * The step file `name`, `text` with each setting expression written: the frontmatter filled value by value and written again as a
+ * factory's writer writes a step's block (a blank `checkMemory:`, `memoryRequest:`, `relabel:` or `mcp:` left out; `checks:` as the loader
+ * resolves them, one turned off by an expression taken out), and a frontmatter holding no expression kept as written; the body filled as
+ * text. A setting the page does not declare, of another type than the factory's value, or unset is refused naming the file.
+ * @param name The step's name.
+ * @param text The step's file, as written.
+ * @param declared The settings the workflow's page declares.
+ * @param held The values the factory holds; none where it holds none.
+ */
+export function stepFilled(name: string, text: string, declared: SettingsDeclared, held: SettingsHeld | undefined) {
+  try {
+    const found = FRONTMATTER_AT.exec(text);
+    const head = found?.[0] ?? '';
+    const body = settingsWritten(text.slice(head.length), declared, held, PAGE_SETTINGS);
+    const block = (found?.[3] ?? '').replace(/\r\n/g, '\n');
+    if (!found || !block.includes('${{')) return `${head}${body}`;
+    const file = `${name}.md`;
+    const pairs = readFrontmatter(file, block).entries.flatMap(({ key, value }) => {
+      const written = valueFilled(value, declared, held);
+      if (blankAsked(key, written)) return [];
+      const kept = key === 'checks' ? checksWritten(checksOf(path.posix.basename(file, '.md'), undefined, JSON.stringify(written)) ?? []) : written;
+      return [[key, kept] satisfies FrontmatterPair];
+    });
+    return `---\n${renderFrontmatter(pairs)}---\n${body}`;
+  } catch (err) {
+    if (err instanceof SettingError) refuse(`${name}.md: ${err.message}`);
+    throw err;
+  }
+}
+
+/**
+ * The page `text` with each setting expression written, for the part of it a reader takes whole (its `needs:`). Undeclared and mistyped
+ * are refused as a step's are.
+ * @param text The page's text.
+ * @param held The values the factory holds; none where it holds none.
+ */
+export function pageFilled(text: string, held: SettingsHeld | undefined) {
+  try {
+    return settingsWritten(text, pageSettings(text), held, PAGE_SETTINGS);
+  } catch (err) {
+    if (err instanceof SettingError) refuse(`WORKFLOW.md: ${err.message}`);
+    throw err;
+  }
 }
 
 /**
@@ -329,6 +424,7 @@ export function textIn(bytes: Uint8Array) {
 export type WorkflowPageParts = {
   readonly description: string | null;
   readonly needs: unknown;
+  readonly settings: unknown;
   readonly body: string | null;
   readonly others: Readonly<Record<string, unknown>>;
   readonly error?: string;
@@ -345,7 +441,7 @@ export function workflowPageParts(text: string) {
   const m = FRONTMATTER.exec(text);
   const rest = m ? text.slice(m[0].length) : text;
   const body = rest.trim() === '' ? null : rest;
-  if (!m) return { description: null, needs: undefined, body, others: {} } satisfies WorkflowPageParts;
+  if (!m) return { description: null, needs: undefined, settings: undefined, body, others: {} } satisfies WorkflowPageParts;
   let values: unknown;
   try {
     values = frontmatterValues(m[1] ?? '');
@@ -353,15 +449,16 @@ export function workflowPageParts(text: string) {
     return {
       description: null,
       needs: undefined,
+      settings: undefined,
       body,
       others: {},
       error: err instanceof Error ? err.message : String(err),
     } satisfies WorkflowPageParts;
   }
-  const { description, needs, ...others } =
+  const { description, needs, settings, ...others } =
     values !== null && typeof values === 'object' && !Array.isArray(values) ? (values as Record<string, unknown>) : {};
   const line = typeof description === 'string' ? description.replace(/\n+$/, '') : '';
-  return { description: line.trim() === '' ? null : line, needs, body, others } satisfies WorkflowPageParts;
+  return { description: line.trim() === '' ? null : line, needs, settings, body, others } satisfies WorkflowPageParts;
 }
 
 /**
@@ -406,6 +503,7 @@ export function workflowPageComposed(
   const keys: Record<string, unknown> = {};
   if (written.description !== null) keys.description = written.description;
   if (written.needs.length > 0) keys.needs = written.needs;
+  if (parts.settings !== undefined) keys.settings = parts.settings;
   Object.assign(keys, parts.others);
   const head = Object.keys(keys).length > 0 ? `---\n${frontmatterOfValues(keys)}---\n` : '';
   return head + (written.body ?? '');

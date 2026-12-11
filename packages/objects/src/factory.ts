@@ -66,13 +66,10 @@ export const FactoryVolume = Schema.Struct({
 });
 export type FactoryVolume = typeof FactoryVolume.Type;
 
-/** The template a factory was applied from: its source (a path, or a builtin template's name), the version wanted, its parameters. */
+/** The template a factory was applied from: its source (a path, or a builtin template's name) and the version wanted. */
 export const FactoryTemplate = Schema.Struct({
   source: Schema.String.annotate({ description: "The template's source: a path, or a builtin template's name." }),
   version: Schema.String.annotate({ description: 'The version of the template wanted.' }),
-  params: Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean])).annotate({
-    description: "The template's parameters, each a name to its string, number or boolean value.",
-  }),
 });
 export type FactoryTemplate = typeof FactoryTemplate.Type;
 
@@ -111,6 +108,12 @@ export const FactorySpec = Schema.Struct({
   revisions: Schema.optionalKey(
     Schema.Literals(REVISIONS_POLICIES).annotate({
       description: 'Whether its runs follow merged revisions or keep the ones they started on; absent where its record names none.',
+    }),
+  ),
+  settings: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Number, Schema.Boolean])).annotate({
+      description:
+        'The values of its settings, each a name to its string, number or boolean value, the same for every run in it; a setting it holds no value for takes its declared default; absent where it holds none.',
     }),
   ),
   template: Schema.optionalKey(

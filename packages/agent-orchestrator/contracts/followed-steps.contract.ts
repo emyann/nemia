@@ -27,11 +27,21 @@ const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.
 const sameOptional = (a: readonly string[] | undefined, b: readonly string[] | undefined) =>
   a === undefined ? b === undefined : b !== undefined && sameList(a, b);
 
-/** The keys of a step that name other steps of its run: the run's shape, which a revision never moves. */
+/** Two conditions' routes the same: both absent, or the same routes in the same order, each starting the same nodes in the same order. */
+const sameRoutes = (
+  a: Readonly<Record<string, readonly string[]>> | undefined,
+  b: Readonly<Record<string, readonly string[]>> | undefined,
+) =>
+  a === undefined
+    ? b === undefined
+    : b !== undefined && sameList(Object.keys(a), Object.keys(b)) && Object.keys(a).every((r) => sameList(a[r] ?? [], b[r] ?? []));
+
+/** The keys of a node that say what it is and name other nodes of its run: the run's shape, which a revision never moves. */
 const sameEdges = (a: StepSpec, b: StepSpec) =>
+  a.kind === b.kind &&
   sameList(a.after, b.after) &&
   sameOptional(a.input, b.input) &&
-  sameOptional(a.when, b.when) &&
+  sameRoutes(a.routes, b.routes) &&
   a.resume === b.resume &&
   a.loop === b.loop &&
   a.forEach === b.forEach;
@@ -72,7 +82,7 @@ const followedStepsSpec = spec<(frozen: readonly StepSpec[], folder: readonly St
     },
     theShapeStays: {
       description:
-        'Every step waits on, is handed, continues and loops on what the run froze, whatever the folder names now: a node the run never filed is waited on by none',
+        'Every node keeps its kind, and waits on, is handed, is started by the routes of, continues and loops on what the run froze, whatever the folder names now: a node the run never filed is waited on by none',
       condition: ({ input: [frozen], output }) =>
         output.every((s, i) => {
           const was = frozen[i];

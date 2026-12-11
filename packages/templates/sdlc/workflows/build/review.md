@@ -1,7 +1,7 @@
 ---
 kind: step
 after: implement
-input: design
+consumes: spec
 place: git
 mcp: "${{ case(settings.github, 'github', '') }}"
 budget: 24

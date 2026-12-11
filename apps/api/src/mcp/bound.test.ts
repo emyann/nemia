@@ -323,7 +323,7 @@ const LONG_FLOW = 'longflow';
 const LONG_STEP_BODY = words(60_000, 'a long step body');
 const stepFile = path.join(root, 'workflows', LONG_FLOW, 'review.md');
 write(path.join(root, 'workflows', LONG_FLOW, 'WORKFLOW.md'), '---\ndescription: A long flow.\n---\n');
-write(stepFile, `---\nharness: claude\nplace: git\n---\n${LONG_STEP_BODY}\n`);
+write(stepFile, `---\nkind: step\nharness: claude\nplace: git\n---\n${LONG_STEP_BODY}\n`);
 const STEP_ARGS = { namespace: 'default', name: LONG_FLOW, step: 'review', origin: 'user' };
 
 test("a workflow's step whose page is past the bound is read whole in parts: its body is every character it was planted with", async () => {
@@ -341,14 +341,14 @@ test('an answer that changed between parts is an error, and the same call withou
   const part = /answerPart (\d+\.[0-9a-f]{16})/.exec((first.content as { text: string }[])[0]?.text ?? '')?.[1];
   assert.ok(part, 'the first part names the next');
   try {
-    write(stepFile, `---\nharness: claude\nplace: git\n---\n${words(60_000, 'a changed step body')}\n`);
+    write(stepFile, `---\nkind: step\nharness: claude\nplace: git\n---\n${words(60_000, 'a changed step body')}\n`);
     const stale = await call(client, 'workflows_step', { ...STEP_ARGS, answerPart: part });
     assert.equal(stale.isError, true, 'the part of an answer that moved is refused');
     const again = await call(client, 'workflows_step', STEP_ARGS);
     assert.equal(again.isError, false, 'the call the refusal names answers');
     assert.ok(again.text.includes('a changed step body'), 'a new first part, of the new answer');
   } finally {
-    write(stepFile, `---\nharness: claude\nplace: git\n---\n${LONG_STEP_BODY}\n`);
+    write(stepFile, `---\nkind: step\nharness: claude\nplace: git\n---\n${LONG_STEP_BODY}\n`);
   }
 });
 

@@ -277,7 +277,7 @@ describe('REFUSED at shipped defaults, with the folder as it was, before a byte 
       row: 'a key a step does not have, in the words of a folder on disk',
       dir: () => devIn('refused-key'),
       write: (dir) => writeWorkflow(ROOT, dir, [devSteps(dir)[0], { ...devSteps(dir)[1], afer: ['implement'] } as StepDraft]),
-      naming: ['review: ', '`afer` is not a key a step has', 'after, resume'],
+      naming: ['review: ', '`afer` is not a key a node has', 'after, resume'],
       asLoaded: () => loadRefusal('review.md', '---\nkind: step\nafer: implement\n---\nreview it\n'),
     },
     {

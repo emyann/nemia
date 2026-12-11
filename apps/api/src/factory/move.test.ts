@@ -66,7 +66,7 @@ function mill(folder: string, version: string, instructions: string) {
     `apiVersion: nemia.dev/v1alpha1\nkind: FactoryTemplate\nmetadata:\n  name: mill\n  description: A mill that presses drafts.\nspec:\n  version: ${version}\n  hires:\n    press/draft: drafter\n`,
   );
   write(path.join(at, 'workflows', 'press', 'WORKFLOW.md'), '---\ndescription: Press a draft.\n---\nPress a draft.\n');
-  write(path.join(at, 'workflows', 'press', 'draft.md'), '---\nplace: git\n---\nDraft the page.\n');
+  write(path.join(at, 'workflows', 'press', 'draft.md'), '---\nkind: step\nplace: git\n---\nDraft the page.\n');
   write(
     path.join(at, 'agents', 'drafter', 'agent.yaml'),
     'apiVersion: nemia.dev/v1alpha1\nkind: Agent\nmetadata:\n  name: drafter\nspec:\n  role: Drafter\n  description: Drafts a page.\n  harness: claude\n',

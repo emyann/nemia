@@ -169,7 +169,7 @@ settled('t-merged', { outcome: 'done', summary: 'Built it.', needs: null, artifa
 oneStepRun('r-unread', 't-unread', {}, { branch: 'wf/r-unread/build' });
 taskJournalWritten(root, 't-unread', '{ this is no journal\n');
 const asker = path.join(root, 'asker');
-write(path.join(asker, 'plan.md'), '---\nworkspace: folder\nharness: codex\noutput: plan.schema.json\n---\nPlan it.\n');
+write(path.join(asker, 'plan.md'), '---\nkind: step\nworkspace: folder\nharness: codex\noutput: plan.schema.json\n---\nPlan it.\n');
 write(
   path.join(asker, 'plan.schema.json'),
   JSON.stringify({

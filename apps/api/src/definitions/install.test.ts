@@ -34,7 +34,7 @@ write(
   'apiVersion: nemia.dev/v1alpha1\nkind: FactoryTemplate\nmetadata:\n  name: mill\n  description: A mill.\nspec:\n  version: 0.1.0\n  hires: {}\n',
 );
 write(path.join(builtins, 'mill', 'workflows', 'press', 'WORKFLOW.md'), '---\ndescription: Press a page.\n---\nPress a page.\n');
-write(path.join(builtins, 'mill', 'workflows', 'press', 'draft.md'), '---\nplace: folder\n---\nDraft the page.\n');
+write(path.join(builtins, 'mill', 'workflows', 'press', 'draft.md'), '---\nkind: step\nplace: folder\n---\nDraft the page.\n');
 
 /**
  * The factory `pmill` filed by hand in the store `home`, as `nemia factory add --template` files one: on a folder of its own, its tree
@@ -50,7 +50,7 @@ function pmillIn(home: string) {
   const tree = path.join(home, 'factories', 'pmill', 'tree');
   write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['dev'], hires: {} }));
   write(path.join(tree, 'workflows', 'dev', 'README.md'), '# dev\n\nPlan.\n');
-  write(path.join(tree, 'workflows', 'dev', 'plan.md'), '---\nplace: folder\n---\nPlan the change.\n');
+  write(path.join(tree, 'workflows', 'dev', 'plan.md'), '---\nkind: step\nplace: folder\n---\nPlan the change.\n');
 }
 
 /** An app as an install serves it: unpacked from an archive, its source an address, no repository of its own, over the store `home`. */
@@ -95,7 +95,7 @@ describe('an install with no repository and no factory named: yours is created, 
   test('a workflow of yours', async () => {
     const made = await send('PUT', `/api/workflows/notes`, {
       metadata: { name: 'notes' },
-      spec: { description: 'Write the notes.', steps: [{ name: 'write', keys: { place: 'folder' }, body: 'Write the notes.' }] },
+      spec: { description: 'Write the notes.', nodes: [{ name: 'write', keys: { kind: 'step', place: 'folder' }, body: 'Write the notes.' }] },
     });
     const created = (await made.json()) as Workflow;
     assert.equal(made.status, 200, JSON.stringify(created));
@@ -105,7 +105,7 @@ describe('an install with no repository and no factory named: yours is created, 
     assert.equal(read.metadata.resourceVersion, created.metadata.resourceVersion, 'read back as written');
     const put = await send('PUT', `/api/workflows/notes`, {
       metadata: { resourceVersion: read.metadata.resourceVersion },
-      spec: { steps: [{ name: 'write', keys: { place: 'folder' }, body: 'Write the notes again.' }] },
+      spec: { nodes: [{ name: 'write', keys: { kind: 'step', place: 'folder' }, body: 'Write the notes again.' }] },
     });
     const replaced = (await put.json()) as Workflow;
     assert.equal(put.status, 200, JSON.stringify(replaced));
@@ -221,7 +221,7 @@ describe('an install with no repository and no factory named: yours is created, 
         {
           kind: 'Workflow',
           metadata: { name: 'dev', resourceVersion: dev.metadata.resourceVersion },
-          spec: { ...dev.spec, steps: dev.spec.nodes.map((step) => ({ ...step, body: 'Plan it twice.\n' })) },
+          spec: { ...dev.spec, nodes: dev.spec.nodes.map((step) => ({ ...step, body: 'Plan it twice.\n' })) },
         },
       ],
     });

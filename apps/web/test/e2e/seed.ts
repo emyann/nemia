@@ -1353,7 +1353,7 @@ export const WORKFLOWS = {
       },
     },
   },
-  broken: { name: 'broken', error: 'review: `afer` is not a key a step has.' },
+  broken: { name: 'broken', error: 'review: `afer` is not a key a node has.' },
   yours: { name: 'mine', steps: ['plan'] },
 } as const;
 

@@ -21,13 +21,13 @@ const folder = scratch('nemia-api-triggers-folder-');
 const stepIn = (workflow: string, step: string, keys: string) => {
   const file = path.join(folder, 'workflows', workflow, `${step}.md`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `---\nplace: git\n${keys}---\nDo ${step}.\n`);
+  fs.writeFileSync(file, `---\n${keys}---\nDo ${step}.\n`);
 };
-stepIn('sort', 'pick', 'routes: [make, later]\nroute: { script: pick.ts }\n');
-stepIn('sort', 'to-make', 'after: pick\nwhen: make\nworkflow: make\nbrief: card\n');
-stepIn('sort', 'back', 'after: pick\nwhen: later\ncard: patch\nrelabel: ready-\n');
-stepIn('tidy', 'sweep', 'routes: [a, b]\nroute: { script: sweep.ts }\nends: [a, b]\n');
-stepIn('make', 'code', '');
+stepIn('sort', 'pick', 'kind: condition\nplace: git\nroutes: { make: to-make, later: back }\nroute: { script: pick.ts }\n');
+stepIn('sort', 'to-make', 'kind: workflow\nplace: git\nworkflow: make\nbrief: card\n');
+stepIn('sort', 'back', 'kind: card\nplace: git\ncard: patch\nrelabel: ready-\n');
+stepIn('tidy', 'sweep', 'kind: condition\nplace: git\nroutes: { a: end, b: end }\nroute: { script: sweep.ts }\n');
+stepIn('make', 'code', 'kind: step\nplace: git\n');
 for (const [workflow, script] of [
   ['sort', 'pick.ts'],
   ['tidy', 'sweep.ts'],

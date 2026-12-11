@@ -156,7 +156,7 @@ const summary = async (id = R) => (await listedOf(app(), id)).status;
 
 /** A step declaring `open` as questions in its schema, as the loader reads it and the run freezes it. */
 const asking = (name: string, after: string[]) => ({
-  ...parseWorkflow(name, '---\nplace: git\noutput: spec.schema.json\n---\nDesign it.\n', () =>
+  ...parseWorkflow(name, '---\nkind: step\nplace: git\noutput: spec.schema.json\n---\nDesign it.\n', () =>
     JSON.stringify({
       type: 'object',
       properties: { open: { 'x-shape': 'questions', description: 'What is undecided.' } },

@@ -90,7 +90,7 @@ const planted = (id: string) => {
  * takes several: it waits at its gate.
  */
 const askingAtGate = (id: string) => {
-  const design = parseWorkflow('design', '---\nplace: git\noutput: spec.schema.json\n---\nDesign it.\n', () =>
+  const design = parseWorkflow('design', '---\nkind: step\nplace: git\noutput: spec.schema.json\n---\nDesign it.\n', () =>
     JSON.stringify({
       type: 'object',
       properties: { open: { 'x-shape': 'questions', description: 'What is undecided.' } },

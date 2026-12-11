@@ -517,7 +517,7 @@ export function folderOf(name: string, from: WorkflowSource | undefined, repo: s
   return {
     status: 404,
     error: there.length
-      ? `No workflow '${name}' in ${where}. The workflows there are: ${there.join(', ')}. GET /api/namespaces/<namespace>/workflows lists them, each Workflow's steps in its \`spec.steps\`: the namespace \`default\`, or the factory's name.`
+      ? `No workflow '${name}' in ${where}. The workflows there are: ${there.join(', ')}. GET /api/namespaces/<namespace>/workflows lists them, each Workflow's steps in its \`spec.nodes\`: the namespace \`default\`, or the factory's name.`
       : `No workflow '${name}': there is no workflow at all, in ${sources.map((s) => s.dir).join(' or ')}. A workflow is a folder of steps: add one there, such as workflows/dev/implement.md.`,
   } satisfies { dir: string } | Refusal as { dir: string } | Refusal;
 }

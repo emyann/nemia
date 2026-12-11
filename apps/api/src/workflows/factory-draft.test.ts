@@ -17,7 +17,7 @@ import { app } from '../app.ts';
 
 const FACTORY = 'hirer';
 /** The hired step as the writer renders it, so a write of it unchanged leaves its file as it was. */
-const STEP = '---\nplace: git\nskills: tidy\n---\nDo it.\n';
+const STEP = '---\nkind: step\nplace: git\nskills: tidy\n---\nDo it.\n';
 
 /**
  * The factory `name`, made from a template on the repositories `repos`, the first holding the skill `tidy`: its tree the workflow

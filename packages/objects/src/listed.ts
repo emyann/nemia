@@ -4,7 +4,7 @@
  * proposal's objects' specs, a card's idea — and its `<Kind>List` serves its items without them (each kind's `<Kind>Listed`, beside its
  * object). A read of one object answers it whole, and each file is reached by a path of its own. Typed over every kind, as `READS` is, so a
  * kind the api gains does not compile until it says what it leaves out. A path is dotted from the object's root, `[]` standing for each
- * item of an array (`spec.steps[].body`).
+ * item of an array (`spec.nodes[].body`).
  */
 import { KINDS, type Kind } from './words.ts';
 
@@ -22,7 +22,7 @@ export const LISTED_WITHOUT: { readonly [K in Kind]: readonly string[] } = {
   Volume: [],
   Workflow: [
     'spec.body',
-    'spec.steps[].body',
+    'spec.nodes[].body',
     'spec.files[].text',
     'status.steps[].body',
     'status.steps[].own.body',

@@ -76,6 +76,7 @@ export const tryText = (name: string, version: string, fence: TryFence) =>
     `${VERSION_LINE}${version}`,
     renderFrontmatter(
       fencedPairs([
+        ['kind', 'step'],
         ['place', 'folder'],
         ['agent', name],
         ['budget', String(TRY_BUDGET)],

@@ -23,7 +23,7 @@ const write = (file: string, text: string) => {
 
 const repo = scratch('nemia-api-hired-folder-');
 const folder = path.join(repo, 'workflows', 'build');
-write(path.join(folder, 'design.md'), '---\nplace: git\nskills: spec-it\n---\nDesign it.\n');
+write(path.join(folder, 'design.md'), '---\nkind: step\nplace: git\nskills: spec-it\n---\nDesign it.\n');
 write(path.join(repo, 'workflows', 'agents', 'seldon.md'), '---\nharness: claude\n---\nYou design.\n');
 write(path.join(repo, 'workflows', 'skills', 'spec-it', 'SKILL.md'), '---\nname: spec-it\ndescription: Write a spec.\n---\nSpec it.\n');
 addFactory({ name: 'hires', volumes: [repo].map((r) => `${r}:rw`) });
@@ -62,11 +62,11 @@ describe('a run of a factory that hires an agent into a step reads its folder wi
     },
   );
   s.test('the same folder truly broken after the start warns in the same words, with one full stop', async () => {
-    write(path.join(folder, 'design.md'), '---\nplace: git\nskills: spec-it\nsomeNewerKey: 1\n---\nDesign it.\n');
+    write(path.join(folder, 'design.md'), '---\nkind: step\nplace: git\nskills: spec-it\nsomeNewerKey: 1\n---\nDesign it.\n');
     const warning = await warningOf();
     assert.ok(warning);
     assert.ok(
-      warning.startsWith(`The workflow folder ${folder} no longer reads as a workflow: design: \`someNewerKey\` is not a key a step has.`),
+      warning.startsWith(`The workflow folder ${folder} no longer reads as a workflow: design: \`someNewerKey\` is not a key a node has.`),
     );
     assert.match(warning, /nobody enforces\. Nothing here is read from it: .*the workflow the run froze at `nemia start`/);
     assert.ok(!warning.includes('..'), warning);

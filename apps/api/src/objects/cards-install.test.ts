@@ -36,7 +36,7 @@ const { app } = appOf(Layer.merge(liveOf(env), ApiConfig.layer(env, running)));
 /** The one repository of the factory `mill`, with a workflow `dev` a card in it names. */
 const millRepo = scratch('nemia-api-cards-install-repo-');
 fs.mkdirSync(path.join(millRepo, 'workflows', 'dev'), { recursive: true });
-fs.writeFileSync(path.join(millRepo, 'workflows', 'dev', 'implement.md'), '---\nplace: git\n---\nImplement it.\n');
+fs.writeFileSync(path.join(millRepo, 'workflows', 'dev', 'implement.md'), '---\nkind: step\nplace: git\n---\nImplement it.\n');
 addFactory({ name: 'mill', volumes: [millRepo].map((r) => `${r}:rw`) });
 attachWorkflow({ factory: 'mill', workflow: 'dev' });
 

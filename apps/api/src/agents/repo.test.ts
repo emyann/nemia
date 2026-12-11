@@ -88,7 +88,7 @@ test('a removal answers, beside the object as it was, the files it removed (`sta
   assert.equal(fs.existsSync(path.join(root, 'workflows', 'agents', 'courier.md')), false);
 
   fs.mkdirSync(path.join(root, 'workflows', 'errand'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'workflows', 'errand', 'go.md'), '---\nplace: git\n---\nGo.\n');
+  fs.writeFileSync(path.join(root, 'workflows', 'errand', 'go.md'), '---\nkind: step\nplace: git\n---\nGo.\n');
   const workflow = (await (await app.request('/api/namespaces/default/workflows/errand')).json()) as Workflow;
   const folder = await app.request(`/api/workflows/errand?resourceVersion=${encodeURIComponent(workflow.metadata.resourceVersion ?? '')}`, {
     method: 'DELETE',

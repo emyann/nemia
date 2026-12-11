@@ -403,7 +403,7 @@ describe('a person reads the agents: both places listed, one read by name, the c
 
 describe('the listing of an agent that does not read: its refusal, and its lines as written or nothing it points at — and a card it cannot have', () => {
   test('an agent that does not read is listed with its refusal, and its lines as written', async () => {
-    fs.writeFileSync(path.join(AGENTS, 'broken.md'), '---\nmodel: opus\ncheck: npm test\n---\nDo it.\n');
+    fs.writeFileSync(path.join(AGENTS, 'broken.md'), '---\nkind: step\nmodel: opus\ncheck: npm test\n---\nDo it.\n');
     try {
       const broken = (await listed()).find((a) => a.name === 'broken')!;
       assert.match(broken.error ?? '', /^agents\/broken\.md: `check` is wiring/);
@@ -453,7 +453,7 @@ describe('the listing of an agent that does not read: its refusal, and its lines
     } finally {
       fs.rmSync(path.join(AGENTS, 'nameless.md'));
     }
-    fs.writeFileSync(path.join(AGENTS, 'unread.md'), '---\nloop: build\n---\nWired wrong.\n');
+    fs.writeFileSync(path.join(AGENTS, 'unread.md'), '---\nkind: step\nloop: build\n---\nWired wrong.\n');
     try {
       const res = await readAt('/api/agents/user/unread/card');
       assert.equal(res.status, 422, 'an agent the load refuses is there, and answered in the load’s words, not as one missing');
@@ -470,7 +470,7 @@ describe('a former key — `disallow:`, `allow:`, a codex `permissionMode:`, `ca
       path.join(AGENTS, 'former.md'),
       '---\ndescription: Writes under the old names.\ndisallow: SendMessage\nallow: Edit(**)\n---\nDo it.\n',
     );
-    fs.writeFileSync(path.join(AGENTS, 'former-broken.md'), '---\ndisallow: SendMessage\nallow: Edit(**)\ncheck: npm test\n---\nDo it.\n');
+    fs.writeFileSync(path.join(AGENTS, 'former-broken.md'), '---\nkind: step\ndisallow: SendMessage\nallow: Edit(**)\ncheck: npm test\n---\nDo it.\n');
     try {
       const agents = await listed();
       const former = agents.find((a) => a.name === 'former')!;
@@ -519,9 +519,9 @@ describe('a former key — `disallow:`, `allow:`, a codex `permissionMode:`, `ca
     );
     fs.writeFileSync(
       path.join(AGENTS, 'fenced-broken.md'),
-      '---\nharness: codex\npermissionMode: read-only\ncheck: npm test\n---\nReview it.\n',
+      '---\nkind: step\nharness: codex\npermissionMode: read-only\ncheck: npm test\n---\nReview it.\n',
     );
-    fs.writeFileSync(path.join(AGENTS, 'moded-broken.md'), '---\nharness: claude\npermissionMode: dontAsk\ncheck: npm test\n---\nDo it.\n');
+    fs.writeFileSync(path.join(AGENTS, 'moded-broken.md'), '---\nkind: step\nharness: claude\npermissionMode: dontAsk\ncheck: npm test\n---\nDo it.\n');
     try {
       const agents = await listed();
       const fenced = agents.find((a) => a.name === 'fenced')!;
@@ -597,7 +597,7 @@ describe('a former key — `disallow:`, `allow:`, a codex `permissionMode:`, `ca
   });
   test('an agent still on the former `systemPrompt:` line is listed with its `harnessPrompt` in the word it is now, read or not', async () => {
     fs.writeFileSync(path.join(AGENTS, 'prompted.md'), '---\ndescription: Says own.\nsystemPrompt: own\n---\nYou are the whole prompt.\n');
-    fs.writeFileSync(path.join(AGENTS, 'prompted-broken.md'), '---\nsystemPrompt: own\ncheck: npm test\n---\nDo it.\n');
+    fs.writeFileSync(path.join(AGENTS, 'prompted-broken.md'), '---\nkind: step\nsystemPrompt: own\ncheck: npm test\n---\nDo it.\n');
     try {
       const agents = await listed();
       const prompted = agents.find((a) => a.name === 'prompted')!;
@@ -746,7 +746,7 @@ describe('a write of an agent the api or the package refuses — the repository�
     fs.writeFileSync(path.join(AGENTS, 'lender.md'), '---\ndescription: Lent to the repository.\n---\nDo it.\n');
     const lent = path.join(repo, 'workflows', 'lent');
     fs.mkdirSync(lent, { recursive: true });
-    fs.writeFileSync(path.join(lent, 'borrow.md'), '---\nplace: git\nagent: lender\n---\nBorrow it.\n');
+    fs.writeFileSync(path.join(lent, 'borrow.md'), '---\nkind: step\nplace: git\nagent: lender\n---\nBorrow it.\n');
     const own = path.join(repo, '.claude', 'agents', 'lender.md');
     try {
       const lender = (await listed()).find((a) => a.from === 'user' && a.name === 'lender')!;

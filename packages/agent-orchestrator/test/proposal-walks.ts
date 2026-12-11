@@ -28,7 +28,7 @@ export const aProposal = (name: string, factory = 'acme') =>
     kind: 'Proposal',
     metadata: { name, namespace: factory, creationTimestamp: '2026-11-01T00:00:00.000Z', resourceVersion: '' },
     spec: {
-      objects: [{ kind: 'Workflow', metadata: { name: 'dev', resourceVersion: 'abc' }, spec: { steps: [] } }],
+      objects: [{ kind: 'Workflow', metadata: { name: 'dev', resourceVersion: 'abc' }, spec: { nodes: [] } }],
       title: 'Change the dev workflow',
     },
     status: {

@@ -77,22 +77,22 @@ write(
   path.join(good, 'WORKFLOW.md'),
   '---\ndescription: Implement it, then review it, two rounds at most.\n---\n# good\n\nMore about it.\n',
 );
-write(path.join(good, 'implement.md'), '---\nplace: git\nharness: claude\nmodel: opus\ncheck: npm test\n---\nImplement it.\n');
+write(path.join(good, 'implement.md'), '---\nkind: step\nplace: git\nharness: claude\nmodel: opus\ncheck: npm test\n---\nImplement it.\n');
 write(
   path.join(good, 'review.md'),
-  '---\nplace: git\nharness: claude\nafter: implement\ntools: Read, Grep\npermissionMode: dontAsk\noutput: review.json\nloop: implement\nrounds: 2\n---\nReview it.\n',
+  '---\nkind: step\nplace: git\nharness: claude\nafter: implement\ntools: Read, Grep\npermissionMode: dontAsk\noutput: review.json\nloop: implement\nrounds: 2\n---\nReview it.\n',
 );
 write(path.join(good, 'review.json'), again);
 
 /** A reviewer whose `after` is misspelt, which the loader refuses by name. */
 const broken = path.join(repo, 'workflows', 'broken');
 write(path.join(broken, 'WORKFLOW.md'), '---\ndescription: A reviewer with a misspelt key.\n---\n');
-write(path.join(broken, 'implement.md'), '---\nplace: git\n---\nImplement it.\n');
-write(path.join(broken, 'review.md'), '---\nplace: git\nafer: implement\n---\nReview it.\n');
+write(path.join(broken, 'implement.md'), '---\nkind: step\nplace: git\n---\nImplement it.\n');
+write(path.join(broken, 'review.md'), '---\nkind: step\nplace: git\nafer: implement\n---\nReview it.\n');
 
 write(path.join(repo, 'workflows', 'NOTES.txt'), 'Ideas for workflows.\n');
 write(path.join(repo, 'workflows', '.vscode', 'settings.json'), '{}\n');
-write(path.join(repo, 'workflows', '.draft', 'implement.md'), '---\nplace: git\n---\nImplement it.\n');
+write(path.join(repo, 'workflows', '.draft', 'implement.md'), '---\nkind: step\nplace: git\n---\nImplement it.\n');
 write(path.join(repo, 'workflows', 'agents', 'implementer.md'), '---\nharness: claude\n---\nImplement what you are asked.\n');
 
 addFactory({ name: 'bench', volumes: [repo].map((r) => `${r}:rw`) });
@@ -108,12 +108,13 @@ const benchHires = () => {
 
 /** Yours, in the store: one step and a one-line page — kept in git, as a person's own workflows may be. */
 const mine = path.join(root, 'workflows', 'mine');
-write(path.join(mine, 'plan.md'), '---\nplace: git\nharness: codex\ncheck: test -f PLAN.md\nretries: 1\n---\nWrite PLAN.md.\n');
+write(path.join(mine, 'plan.md'), '---\nkind: step\nplace: git\nharness: codex\ncheck: test -f PLAN.md\nretries: 1\n---\nWrite PLAN.md.\n');
 write(path.join(mine, 'WORKFLOW.md'), '---\ndescription: Write PLAN.md.\n---\n');
 write(path.join(root, 'workflows', '.git', 'HEAD'), 'ref: refs/heads/main\n');
 
 /** A spec with every key unset but `fields` and the `place: git` every step says. */
 const spec = (fields: Partial<WorkflowStepSpec>) => ({
+  kind: 'step',
   harness: null,
   model: null,
   effort: null,
@@ -155,8 +156,6 @@ const spec = (fields: Partial<WorkflowStepSpec>) => ({
   rounds: null,
   routes: null,
   route: null,
-  when: null,
-  ends: null,
   workflow: null,
   forEach: null,
   card: null,
@@ -235,7 +234,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
     "GET /api/namespaces/default/workflows lists each folder, the repository's then yours (each by its ?origin=): its description, its steps' specs and bodies, its graph, the schemas beside its steps and its other text files — and a folder the loader refuses, with the refusal and no steps",
     async () => {
       const refused = loaderRefusal(broken);
-      assert.match(refused, /review: `afer` is not a key a step has/);
+      assert.match(refused, /review: `afer` is not a key a node has/);
 
       const listing = await everyOrigin<WorkflowListing>(app, 'workflows', 'default', ON_REPO);
       for (const w of listing)
@@ -410,7 +409,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
       const plan = (await (await stepPage('user', 'mine', 'plan')).json()) as WorkflowStepPage;
       assert.deepEqual(
         [plan.from, plan.dir, plan.body, plan.source],
-        ['user', mine, 'Write PLAN.md.', '---\nplace: git\nharness: codex\ncheck: test -f PLAN.md\nretries: 1\n---\nWrite PLAN.md.\n'],
+        ['user', mine, 'Write PLAN.md.', '---\nkind: step\nplace: git\nharness: codex\ncheck: test -f PLAN.md\nretries: 1\n---\nWrite PLAN.md.\n'],
       );
       assert.deepEqual(
         plan.keys,
@@ -418,7 +417,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
         'yours, and a step that sets counts: each in digits',
       );
 
-      write(path.join(mine, 'notes.md'), '---\nplace: git\n---\nTake notes.\n');
+      write(path.join(mine, 'notes.md'), '---\nkind: step\nplace: git\n---\nTake notes.\n');
       const notes = (await (await stepPage('user', 'mine', 'notes')).json()) as WorkflowStepPage;
       assert.deepEqual(
         [notes.body, notes.keys],
@@ -427,7 +426,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
       );
       fs.rmSync(path.join(mine, 'notes.md'));
 
-      write(path.join(mine, 'notes.md'), '---\nplace: git\ncontext: 150000\n---\nTake notes.\n');
+      write(path.join(mine, 'notes.md'), '---\nkind: step\nplace: git\ncontext: 150000\n---\nTake notes.\n');
       const windowed = (await (await stepPage('user', 'mine', 'notes')).json()) as WorkflowStepPage;
       assert.deepEqual(
         windowed.keys,
@@ -445,7 +444,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
         path.join(root, 'workflows', 'skills', 'take-notes', 'SKILL.md'),
         '---\nname: take-notes\ntitle: Take notes\ndescription: Writes down what was decided.\ntags: ["notes", "writing"]\n---\nWrite it.\n',
       );
-      write(path.join(mine, 'notes.md'), '---\nplace: git\nagent: scribe\n---\nTake notes.\n');
+      write(path.join(mine, 'notes.md'), '---\nkind: step\nplace: git\nagent: scribe\n---\nTake notes.\n');
       const attached = (await (await stepPage('user', 'mine', 'notes')).json()) as WorkflowStepPage;
       assert.deepEqual(
         attached.agentSkills,
@@ -463,14 +462,14 @@ describe("a person reads the workflows on the board, opens a step's page, and is
         [{ name: 'take-notes', from: 'user', foundIn: null, description: 'Writes down what was decided.' }],
         "each skill of its layers, with where it is found: in your library, so its page is yours'",
       );
-      write(path.join(mine, 'notes.md'), '---\nplace: git\n---\nTake notes.\n');
+      write(path.join(mine, 'notes.md'), '---\nkind: step\nplace: git\n---\nTake notes.\n');
       assert.equal(
         ((await (await stepPage('user', 'mine', 'notes')).json()) as WorkflowStepPage).agentSkills,
         null,
         'the same step with the line taken off: the agent is not named, so the page says nothing it can do',
       );
       fs.rmSync(path.join(mine, 'notes.md'));
-      write(path.join(mine, 'notes.md'), '---\nplace: git\nagent: scribe\n---\nTake notes.\n');
+      write(path.join(mine, 'notes.md'), '---\nkind: step\nplace: git\nagent: scribe\n---\nTake notes.\n');
       fs.rmSync(path.join(root, 'workflows', 'skills'), { recursive: true });
       const lost = await stepPage('user', 'mine', 'notes');
       assert.equal(
@@ -529,8 +528,8 @@ describe("a person reads the workflows on the board, opens a step's page, and is
     "a step that names a server its agent does not is listed with its own line in `spec.mcp`, and in `mcp` what its sessions load: the agent's, then its own",
     async (t) => {
       const dir = path.join(repo, 'workflows', 'served');
-      write(path.join(dir, 'look.md'), '---\nplace: git\nagent: looker\nmcp: docs, browser\n---\nLook.\n');
-      write(path.join(dir, 'plain.md'), '---\nplace: git\nagent: looker\n---\nLook.\n');
+      write(path.join(dir, 'look.md'), '---\nkind: step\nplace: git\nagent: looker\nmcp: docs, browser\n---\nLook.\n');
+      write(path.join(dir, 'plain.md'), '---\nkind: step\nplace: git\nagent: looker\n---\nLook.\n');
       write(path.join(repo, 'workflows', 'agents', 'looker.md'), '---\nharness: claude\nmcp: browser\n---\nYou look.\n');
       t.onTestFinished(() => {
         fs.rmSync(dir, { recursive: true });
@@ -558,7 +557,7 @@ const stepPage = (from: string, name: string, step: string) =>
 const rows = (set: Record<string, string | null>) =>
   NODE_KEYS.map((key) => ({
     key,
-    value: ({ place: 'git', ...set } as Record<string, string | null>)[key] ?? null,
+    value: ({ kind: 'step', place: 'git', ...set } as Record<string, string | null>)[key] ?? null,
     meaning: NODE_KEY_MEANINGS[key],
   }));
 
@@ -810,8 +809,8 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
 
     const clash = path.join(root, 'workflows', 'clash');
     write(path.join(clash, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    write(path.join(clash, 'build.md'), '---\nplace: git\ncheck: npm run build\n---\nBuild it.\n');
-    write(path.join(clash, 'build-check.md'), '---\nafter: build\nplace: git\n---\nCheck the build by hand.\n');
+    write(path.join(clash, 'build.md'), '---\nkind: step\nplace: git\ncheck: npm run build\n---\nBuild it.\n');
+    write(path.join(clash, 'build-check.md'), '---\nkind: step\nafter: build\nplace: git\n---\nCheck the build by hand.\n');
     const yoursImplementer = path.join(root, 'workflows', 'agents', 'implementer.md');
     write(yoursImplementer, '---\nharness: claude\n---\nImplement what you are asked.\n');
     t.onTestFinished(() => fs.rmSync(yoursImplementer));
@@ -903,7 +902,7 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
   test('REFUSED: a name both the repository and yours have is a 409 until `from` says which, and then starts that one', async (t) => {
     const yours = path.join(root, 'workflows', 'good');
     write(path.join(yours, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    write(path.join(yours, 'implement.md'), '---\nplace: git\n---\nImplement it my way.\n');
+    write(path.join(yours, 'implement.md'), '---\nkind: step\nplace: git\n---\nImplement it my way.\n');
     const yoursImplementer = path.join(root, 'workflows', 'agents', 'implementer.md');
     write(yoursImplementer, '---\nharness: claude\n---\nImplement what you are asked.\n');
     t.onTestFinished(() => fs.rmSync(yoursImplementer));
@@ -962,7 +961,7 @@ describe("a Workflow's spec carries its folder's other text files: served sorted
     const t = teardowns();
     dir = path.join(root, 'workflows', 'scripted');
     write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: Plan it.\n---\n');
-    write(path.join(dir, 'plan.md'), '---\nplace: git\n---\nPlan it.\n');
+    write(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\n---\nPlan it.\n');
     write(path.join(dir, 'route.schema.json'), '{"type":"object"}\n');
     write(path.join(dir, 'check.ts'), 'process.exit(0);\n');
     write(path.join(dir, 'old.sh'), 'exit 0\n');
@@ -992,7 +991,7 @@ describe("a Workflow's spec carries its folder's other text files: served sorted
   test('REFUSED: a file named both in schemas and in spec.files is a 400, and nothing is written', async () => {
     const res = await put({
       metadata: { resourceVersion: read.metadata.resourceVersion },
-      spec: { steps: read.spec.nodes, files: [{ path: 'route.schema.json', text: '{}\n' }] },
+      spec: { nodes: read.spec.nodes, files: [{ path: 'route.schema.json', text: '{}\n' }] },
       schemas: [{ file: 'route.schema.json', text: '{}\n' }],
     });
     assert.equal(res.status, 400);
@@ -1002,7 +1001,7 @@ describe("a Workflow's spec carries its folder's other text files: served sorted
   test('REFUSED: a spec.files entry whose path is a number is a 400 at that field', async () => {
     const res = await put({
       metadata: { resourceVersion: read.metadata.resourceVersion },
-      spec: { steps: read.spec.nodes, files: [{ path: 7, text: 'x\n' }] },
+      spec: { nodes: read.spec.nodes, files: [{ path: 7, text: 'x\n' }] },
     });
     assert.equal(res.status, 400);
     assert.match(String(((await res.json()) as { field?: unknown }).field), /spec\.files.*0.*path/);
@@ -1012,7 +1011,7 @@ describe("a Workflow's spec carries its folder's other text files: served sorted
     const res = await put({
       metadata: { resourceVersion: read.metadata.resourceVersion },
       spec: {
-        steps: read.spec.nodes,
+        nodes: read.spec.nodes,
         files: [
           { path: 'check.ts', text: 'process.exit(1);\n' },
           { path: 'route.schema.json', text: '{"type":"object"}\n' },
@@ -1042,7 +1041,7 @@ describe("a Workflow's spec carries its page's description, needs and body, and 
   beforeAll(async () => {
     const t = teardowns();
     dir = path.join(root, 'workflows', 'needful');
-    write(path.join(dir, 'plan.md'), '---\nplace: git\n---\nPlan it.\n');
+    write(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\n---\nPlan it.\n');
     write(path.join(dir, 'WORKFLOW.md'), PAGE);
     t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
     read = await got();
@@ -1074,7 +1073,7 @@ describe("a Workflow's spec carries its page's description, needs and body, and 
     const now = await got();
     const res = await put({
       metadata: { resourceVersion: now.metadata.resourceVersion },
-      spec: { steps: now.spec.nodes, body: '# Needful, again\n' },
+      spec: { nodes: now.spec.nodes, body: '# Needful, again\n' },
     });
     assert.equal(res.status, 200, await res.clone().text());
     const kept = (await res.json()) as import('objects').Workflow;
@@ -1095,7 +1094,7 @@ describe("a Workflow's spec carries its page's description, needs and body, and 
     const now = await got();
     const res = await put({
       metadata: { resourceVersion: now.metadata.resourceVersion },
-      spec: { steps: now.spec.nodes, description: 'a\nb' },
+      spec: { nodes: now.spec.nodes, description: 'a\nb' },
     });
     assert.equal(res.status, 422);
     assert.equal(fs.readFileSync(path.join(dir, 'WORKFLOW.md'), 'utf8').includes('Builds it again.'), true);
@@ -1104,7 +1103,7 @@ describe("a Workflow's spec carries its page's description, needs and body, and 
 
 describe("a step's named checks are served as the text a step's key takes, and a read then a write keeps them as the file wrote them", () => {
   const STEP =
-    '---\nplace: git\nchecks:\n  - name: test\n    run: npm test\n  - name: lint\n    run: npm run lint\n    after: [test]\n---\nBuild it.\n';
+    '---\nkind: step\nplace: git\nchecks:\n  - name: test\n    run: npm test\n  - name: lint\n    run: npm run lint\n    after: [test]\n---\nBuild it.\n';
   let dir!: string;
   let read!: Awaited<ReturnType<typeof got>>;
   beforeAll(async () => {

@@ -46,8 +46,8 @@ const write = (file: string, text: string) => {
 function planned(name: string) {
   const dir = path.join(STORE, name);
   write(path.join(dir, 'README.md'), `# ${name}\n`);
-  write(path.join(dir, 'plan.md'), '---\nplace: git\nharness: claude\n---\nWrite PLAN.md.\n');
-  write(path.join(dir, 'build.md'), '---\nafter: plan\nplace: git\n---\nBuild what PLAN.md says.\n');
+  write(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\nharness: claude\n---\nWrite PLAN.md.\n');
+  write(path.join(dir, 'build.md'), '---\nkind: step\nafter: plan\nplace: git\n---\nBuild what PLAN.md says.\n');
   write(path.join(dir, 'build.schema.json'), '{ "type": "object" }\n');
   return dir;
 }
@@ -91,7 +91,7 @@ describe("a person removes a folder of theirs: refused while it is stale, unsaid
   s.test('REFUSED: a removal of a folder changed since it was read is a 409 naming both versions, and nothing is removed', async () => {
     await definitionsIndexed(root);
     const read = await revisionOf('done');
-    write(path.join(dir, 'ship.md'), '---\nafter: build\nplace: git\n---\nShip it.\n');
+    write(path.join(dir, 'ship.md'), '---\nkind: step\nafter: build\nplace: git\n---\nShip it.\n');
     const before = snapshot(dir);
     const res = await remove('done', read);
     assert.equal(res.status, 409);
@@ -127,7 +127,7 @@ describe("a person removes a folder of theirs: refused while it is stale, unsaid
     "REFUSED: the repository's workflow is not removed (404, none in the library), nor a name not there (404), and the folder of yours is kept",
     async () => {
       const theirs = path.join(repo, 'workflows', 'theirs');
-      write(path.join(theirs, 'implement.md'), '---\nplace: git\nmodel: opus\n---\nImplement it.\n');
+      write(path.join(theirs, 'implement.md'), '---\nkind: step\nplace: git\nmodel: opus\n---\nImplement it.\n');
       const before = snapshot(theirs);
       const res = await remove('theirs', await revisionOf('theirs'), 'repo');
       assert.equal(res.status, 404, "the repository's workflow is no workflow of the library, which a removal is sent to");

@@ -49,13 +49,13 @@ fs.mkdirSync(team, { recursive: true });
 fs.writeFileSync(path.join(team, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(
   path.join(team, 'write.md'),
-  '---\nworkspace: folder\npermissionMode: dontAsk\nallowedTools: Edit(**)\n---\nWrite the note.\n',
+  '---\nkind: step\nworkspace: folder\npermissionMode: dontAsk\nallowedTools: Edit(**)\n---\nWrite the note.\n',
 );
 /** A team of the store's own that works on a repository, to hold the two apart. */
 const onRepo = path.join(root, 'workflows', 'change');
 fs.mkdirSync(onRepo, { recursive: true });
 fs.writeFileSync(path.join(onRepo, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-fs.writeFileSync(path.join(onRepo, 'implement.md'), '---\nplace: git\n---\nMake the change.\n');
+fs.writeFileSync(path.join(onRepo, 'implement.md'), '---\nkind: step\nplace: git\n---\nMake the change.\n');
 
 const at = '2026-09-19T00:10:00.000Z';
 const work = path.join(root, 'runs', 'f-notes', 'work');

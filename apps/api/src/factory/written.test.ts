@@ -25,7 +25,7 @@ process.env.HKB_REPO = own;
 const folder = scratch('nemia-api-written-folder-');
 const step = path.join(folder, 'workflows', 'make', 'code.md');
 fs.mkdirSync(path.dirname(step), { recursive: true });
-fs.writeFileSync(step, '---\nplace: git\n---\nDo code.\n');
+fs.writeFileSync(step, '---\nkind: step\nplace: git\n---\nDo code.\n');
 addFactory({ name: 'wrote', volumes: [folder].map((r) => `${r}:rw`) });
 attachWorkflow({ factory: 'wrote', workflow: 'make' });
 const FILE = '/registry/factories/wrote';

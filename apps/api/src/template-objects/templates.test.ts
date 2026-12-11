@@ -60,7 +60,7 @@ function template(folder: string, name: string, parameters?: string) {
   const at = path.join(folder, name);
   write(path.join(at, 'nemia.yaml'), manifest(name, parameters));
   write(path.join(at, 'workflows', 'press', 'WORKFLOW.md'), '---\ndescription: Press a draft.\n---\nPress a draft.\n');
-  write(path.join(at, 'workflows', 'press', 'draft.md'), '---\nplace: git\n---\nDraft the page.\n');
+  write(path.join(at, 'workflows', 'press', 'draft.md'), '---\nkind: step\nplace: git\n---\nDraft the page.\n');
   write(
     path.join(at, 'agents', 'drafter', 'agent.yaml'),
     [

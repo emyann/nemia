@@ -15,7 +15,7 @@
  *
  * What HttpApi answers on its own is said in the api's words, as every other refusal of the api: a request its decoding refuses — a path's
  * name, a query or a body its endpoint's Schema does not take — is a 400 `BadRequest` naming the refused key (`field`,
- * `payload.spec.steps`) and pointing at the document (`decodeRefused`); an answer past the app's bound a 422 saying how to narrow it
+ * `payload.spec.nodes`) and pointing at the document (`decodeRefused`); an answer past the app's bound a 422 saying how to narrow it
  * (`answerRefused`); a body over `OBJECT_BODY_LIMIT` a 413 naming the limit, one of a content-type its endpoint does not take a 415;
  * and a path
  * no endpoint serves the api's own 404 (`noRoute`), whatever router missed it.
@@ -108,7 +108,7 @@ export function noRoute(c: RequestContext<ApiEnv>) {
 }
 
 /**
- * The key a refused decode names, from the request's part it is in (`payload.spec.steps`, `query.limit`, `params.name`), and what its
+ * The key a refused decode names, from the request's part it is in (`payload.spec.nodes`, `query.limit`, `params.name`), and what its
  * Schema says of it: the message it was declared with, where it says what to send instead, or what it expected there, read off the
  * issue by its `_tag` (objects' `refusedIn`).
  */

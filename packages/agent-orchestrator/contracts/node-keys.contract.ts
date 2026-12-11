@@ -28,6 +28,9 @@ const KINDS: readonly NodeKind[] = ['step', 'condition', 'workflow', 'card', 'co
 /** Whether `kind` takes `key` in the table. */
 const taken = (table: KindKeys, kind: NodeKind, key: string) => table[kind].includes(key);
 
+/** Whether `kind` takes `key` of a file: `kind` is taken by every kind and listed by none. */
+const takesKey = (table: KindKeys, kind: NodeKind, key: string) => key === 'kind' || taken(table, kind, key);
+
 /** The kinds that take `key`, in `KINDS`' order. */
 const takers = (table: KindKeys, key: string) => KINDS.filter((k) => taken(table, k, key));
 
@@ -43,17 +46,17 @@ const nodeKeysRefusalSpec = spec<(table: KindKeys, kind: NodeKind | undefined, k
     takesExactlyWhenEveryKeyIsTaken: {
       description: 'A node file with a kind is accepted exactly when its kind takes every key it writes',
       condition: ({ input: [table, kind, keys], output }) =>
-        kind === undefined || (output.kind === 'takes') === keys.every((key) => taken(table, kind, key)),
+        kind === undefined || (output.kind === 'takes') === keys.every((key) => takesKey(table, kind, key)),
     },
     refusesAKeyItWrote: {
       description: 'The key refused is one the file writes and its kind does not take',
       condition: ({ input: [table, kind, keys], output }) =>
-        output.kind !== 'refused' || (kind !== undefined && keys.includes(output.key) && !taken(table, kind, output.key)),
+        output.kind !== 'refused' || (kind !== undefined && keys.includes(output.key) && !takesKey(table, kind, output.key)),
     },
     refusesTheFirstSuchKey: {
-      description: "The key refused is the first, in the file's order, that its kind does not take: every key before it is taken",
+      description: "The key refused is the first, in the file's order, that its kind does not take",
       condition: ({ input: [table, kind, keys], output }) =>
-        output.kind !== 'refused' || kind === undefined || keys.slice(0, keys.indexOf(output.key)).every((key) => taken(table, kind, key)),
+        output.kind !== 'refused' || kind === undefined || output.key === keys.find((key) => !takesKey(table, kind, key)),
     },
     namesEveryKindThatTakesIt: {
       description: 'A refusal names every kind that takes the key, in the order of the kinds, and no other',

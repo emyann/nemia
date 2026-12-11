@@ -84,32 +84,49 @@ const blockMistake = (what: string) =>
     `${what}: a block is \${{ if settings.<name> }}, then \${{ else }} (optional) and \${{ end }}, each alone on its line, over a boolean setting and not nested. Write it so, or choose the text with \${{ case(settings.<name>, '<then>', '<otherwise>') }}.`,
   );
 
-/** The blocks of whole lines `text` holds, in order. Refused: a block word not alone on its line, one that opens inside a block, and one never closed. */
+type OpenBlock = { start: number; name: string; thenFrom: number; elseAt?: number; elseFrom?: number };
+
+/** The block `open` closed by the end line at `at` in `text`, as a `case`. */
+const blockClosed = (open: OpenBlock, text: string, at: number, next: number) => {
+  const expression = {
+    kind: 'case',
+    name: open.name,
+    then: text.slice(open.thenFrom, open.elseAt ?? at),
+    otherwise: open.elseFrom === undefined ? '' : text.slice(open.elseFrom, at),
+  } satisfies Expression;
+  return { start: open.start, end: Math.min(next, text.length), expression } satisfies Block;
+};
+
+/** The block an if line over `name` at `at` opens, where none is `open` yet; the text of its then starts at `next`. */
+const blockOpened = (open: OpenBlock | undefined, name: string, at: number, next: number) => {
+  if (open) throw blockMistake('an if inside an if');
+  return { start: at, name, thenFrom: next } satisfies OpenBlock;
+};
+
+/** Marks the else line at `at` of the block `open`, whose else text starts at `next`. */
+function blockElsed(open: OpenBlock | undefined, at: number, next: number) {
+  if (!open || open.elseAt !== undefined) throw blockMistake('an else with no if before it, or a second else');
+  open.elseAt = at;
+  open.elseFrom = next;
+}
+
+/**
+ * The blocks of whole lines `text` holds, in order. Refused: a block word not alone on its line, one that opens inside a block, and one
+ * never closed.
+ */
 function blocksOf(text: string) {
   const blocks: Block[] = [];
-  let open: { start: number; name: string; thenFrom: number; elseAt?: number; elseFrom?: number } | undefined;
+  let open: OpenBlock | undefined;
   let at = 0;
   for (const line of text.split('\n')) {
     const next = at + line.length + 1;
     const own = line.replace(/\r$/, '');
     const ifs = IF_LINE.exec(own);
-    if (ifs) {
-      if (open) throw blockMistake('an if inside an if');
-      open = { start: at, name: ifs[1] ?? '', thenFrom: next };
-    } else if (ELSE_LINE.test(own)) {
-      if (!open || open.elseAt !== undefined) throw blockMistake('an else with no if before it, or a second else');
-      open.elseAt = at;
-      open.elseFrom = next;
-    } else if (END_LINE.test(own)) {
+    if (ifs) open = blockOpened(open, ifs[1] ?? '', at, next);
+    else if (ELSE_LINE.test(own)) blockElsed(open, at, next);
+    else if (END_LINE.test(own)) {
       if (!open) throw blockMistake('an end with no if');
-      const thenTo = open.elseAt ?? at;
-      const expression = {
-        kind: 'case',
-        name: open.name,
-        then: text.slice(open.thenFrom, thenTo),
-        otherwise: open.elseFrom === undefined ? '' : text.slice(open.elseFrom, at),
-      } satisfies Expression;
-      blocks.push({ start: open.start, end: Math.min(next, text.length), expression });
+      blocks.push(blockClosed(open, text, at, next));
       open = undefined;
     } else if (BLOCK_WORD.test(own)) throw blockMistake('an if, else or end that is not alone on its line');
     at = next;
@@ -152,7 +169,7 @@ export function writeExpressions(text: string, write: (expression: Expression) =
  * @param text The text to write.
  * @param declared The settings the text's reader declares, by name.
  * @param held The values the factory holds, by name; none where it holds none.
- * @param where Where a setting is declared for this text, as a refusal names it: `WORKFLOW.md's settings:`, or `nemia.yaml's spec.settings`.
+ * @param where Where a setting is declared for this text, as a refusal names it: the page's `settings:`, or the manifest's `spec.settings`.
  */
 export function settingsWritten(text: string, declared: SettingsDeclared, held: SettingsHeld | undefined, where: string) {
   return writeExpressions(text, (expression) => {
@@ -160,23 +177,44 @@ export function settingsWritten(text: string, declared: SettingsDeclared, held: 
     const own = Object.hasOwn(declared, name) ? declared[name] : undefined;
     const given = held !== undefined && Object.hasOwn(held, name) ? held[name] : undefined;
     const read = settingValue(own, given);
-    if (read.kind === 'refused') {
-      if (read.reason === 'undeclared')
-        throw new SettingError(`\${{ settings.${name} }} reads a setting that ${where} does not declare: declare ${name} there (its type, its description and a default), or remove the expression.`);
-      if (read.reason === 'mistyped')
-        throw new SettingError(
-          `the factory holds ${name} as ${JSON.stringify(given)}, and ${where} declares it as a ${own?.type}: set it to a ${own?.type} with \`nemia edit factories/<factory>\` (under spec.settings), or remove it.`,
-        );
-      throw new SettingError(
-        `${name} has no default in ${where} and the factory holds no value for it: give it a default there, or set it with \`nemia edit factories/<factory>\` (under spec.settings).`,
-      );
-    }
+    if (read.kind === 'refused') throw new SettingError(readRefusal(read.reason, name, where, own, given));
     const written = expressionWritten(expression, read.value);
     if (written.kind === 'written') return written.text;
     throw new SettingError(
       `a case or block over ${name} needs a boolean, and ${where} declares ${name} as a ${own?.type}: declare it as a boolean, or write \${{ settings.${name} }}.`,
     );
   });
+}
+
+/** What to do about a setting `name` that `reason` says cannot be read, declared `where` as `own`, and held by the factory as `given`. */
+const readRefusal = (reason: string, name: string, where: string, own: SettingDeclaration | undefined, given: unknown) => {
+  if (reason === 'undeclared')
+    return `\${{ settings.${name} }} reads a setting that ${where} does not declare: declare ${name} there (its type, its description and a default), or remove the expression.`;
+  if (reason === 'mistyped')
+    return `the factory holds ${name} as ${JSON.stringify(given)}, and ${where} declares it as a ${own?.type}: set it to a ${own?.type} with \`nemia edit factories/<factory>\` (under spec.settings), or remove it.`;
+  return `${name} has no default in ${where} and the factory holds no value for it: give it a default there, or set it with \`nemia edit factories/<factory>\` (under spec.settings).`;
+};
+
+/** The declaration one `settings:` entry `raw` writes for `name`, or why it does not read, `where` the entries stand. */
+function declarationOf(name: string, raw: unknown, where: string) {
+  const own = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : undefined;
+  const type = own?.type;
+  if (type !== 'string' && type !== 'number' && type !== 'boolean')
+    return { error: `${where}: ${name} has type ${JSON.stringify(type)}: write type: string, number or boolean.` };
+  if (typeof own?.description !== 'string' || own.description.trim() === '')
+    return { error: `${where}: ${name} has no description: say what it is for, \`description: <words>\`.` };
+  const given = own.default;
+  if (given !== undefined && typeof given !== type)
+    return {
+      error: `${where}: the default of ${name} is ${JSON.stringify(given)}, which is no ${type}: write a ${type}, or change its type.`,
+    };
+  return {
+    declaration: {
+      type,
+      description: own.description,
+      ...(given === undefined ? {} : { default: given as SettingValue }),
+    } as SettingDeclaration,
+  };
 }
 
 /**
@@ -188,19 +226,15 @@ export function settingsWritten(text: string, declared: SettingsDeclared, held: 
 export function declarationsOf(value: unknown, where: string) {
   if (value === undefined || value === null) return { declared: {} as SettingsDeclared, error: undefined };
   if (typeof value !== 'object' || Array.isArray(value))
-    return { declared: {} as SettingsDeclared, error: `${where} is a map of setting names to { type, description, default }: write it so.` };
+    return {
+      declared: {} as SettingsDeclared,
+      error: `${where} is a map of setting names to { type, description, default }: write it so.`,
+    };
   const declared: Record<string, SettingDeclaration> = {};
   for (const [name, raw] of Object.entries(value)) {
-    const own = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : undefined;
-    const type = own?.type;
-    if (type !== 'string' && type !== 'number' && type !== 'boolean')
-      return { declared: {} as SettingsDeclared, error: `${where}: ${name} has type ${JSON.stringify(type)}: write type: string, number or boolean.` };
-    if (typeof own?.description !== 'string' || own.description.trim() === '')
-      return { declared: {} as SettingsDeclared, error: `${where}: ${name} has no description: say what it is for, \`description: <words>\`.` };
-    const given = own.default;
-    if (given !== undefined && typeof given !== type)
-      return { declared: {} as SettingsDeclared, error: `${where}: the default of ${name} is ${JSON.stringify(given)}, which is no ${type}: write a ${type}, or change its type.` };
-    declared[name] = { type, description: own.description, ...(given === undefined ? {} : { default: given as SettingValue }) };
+    const read = declarationOf(name, raw, where);
+    if (read.error !== undefined) return { declared: {} as SettingsDeclared, error: read.error };
+    declared[name] = read.declaration;
   }
   return { declared: declared as SettingsDeclared, error: undefined };
 }

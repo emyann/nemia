@@ -84,7 +84,8 @@ export function rulesVersion(home: string, factory: Pick<Factory, 'name' | 'tree
 
 /**
  * What a read of the folder of `workflow` in `factory` is handed (`Fills`), read now: the agents the factory hires into its steps
- * (`fillsOf`), the values of its settings, and its rules where their file reads and is not blank. `error` is why the rules file cannot be told (`readRules`), null
+ * (`fillsOf`), the values of its settings, and its rules where their file reads and is not blank. `error` is why the rules file cannot be
+ * told (`readRules`), null
  * where it can or there is none: a start refuses on it, and a read that only loads leaves the rules out. Refused: a name that is no slug
  * (`rulesFolder`, `Invalid`).
  * @param home The store's root ($WF_ROOT).

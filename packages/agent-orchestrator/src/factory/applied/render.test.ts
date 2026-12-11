@@ -17,8 +17,6 @@ import { renderFactory, resolveSettings } from './index.ts';
 import { declaredSettings } from '../../template/index.ts';
 import { workflowBody, workflowDescription, workflowNeeds, workflowNeedsRead } from '../../folder/folder.store.ts';
 import { parseAgent } from '../../agents/agents.ts';
-import { readFrontmatter } from '../../frontmatter/frontmatter.ts';
-import { splitFrontmatter } from '../../step/step.ts';
 
 const ROOT = scratch('wf-render-');
 const { exportTemplate, openTemplate } = templated(ROOT);

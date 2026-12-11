@@ -85,8 +85,7 @@ export type RenderedAt = { name: string; version: string; params: Settings; entr
  * The `--set` words that give `params`, each `<key>=<value>`.
  * @param params The factory's settings, by name.
  */
-export const setsOf = (params: Settings) =>
-  Object.entries(params).map(([key, value]) => `${key}=${String(value)}`) satisfies string[];
+export const setsOf = (params: Settings) => Object.entries(params).map(([key, value]) => `${key}=${String(value)}`) satisfies string[];
 
 /** What a render answers where it does not render: every problem a line, with the template's name and version where they were read. */
 export type Unrendered = { problems: string[]; version?: string; name?: string };
@@ -204,7 +203,7 @@ function appliedOf(factory: Factory & { template: FactoryTemplate }, base: strin
       'Rendered',
       `The base holds ${factory.template.source} at ${now.version}; the tree is yours to change.`,
     ) satisfies Condition;
-  if (last !== undefined && !sameParams(last.params, (factory.settings ?? {})))
+  if (last !== undefined && !sameParams(last.params, factory.settings ?? {}))
     return condition(
       'Applied',
       false,
@@ -625,7 +624,7 @@ const recordedOf = Effect.fn('recordedOf')(function* (
   now: RenderedAt | Condition,
   last: Status | undefined,
 ) {
-  if ('type' in now || last?.version !== factory.template.version || sameParams(last.params, (factory.settings ?? {}))) return undefined;
+  if ('type' in now || last?.version !== factory.template.version || sameParams(last.params, factory.settings ?? {})) return undefined;
   if (mergeBaseOf(last.template, now.name) === 'none') return undefined;
   const read = yield* renderedOrNot(renderedAt(factory.template.source, setsOf(last.params)));
   return 'problems' in read ? undefined : digestOf(read.entries);
@@ -692,7 +691,7 @@ function observed(
     version,
     ...(template === undefined ? {} : { template }),
     digest,
-    params: current ? (factory.settings ?? {}) : (last?.params ?? (factory.settings ?? {})),
+    params: current ? (factory.settings ?? {}) : (last?.params ?? factory.settings ?? {}),
     conditions:
       current && cameByUpgrade(last, now.version)
         ? upgraded(factory, now.version)

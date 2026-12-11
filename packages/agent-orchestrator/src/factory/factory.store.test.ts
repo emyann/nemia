@@ -519,7 +519,14 @@ describe('the values each label key takes: a hand-made factory reads its record,
   });
   test('a record that still holds template.params reads them as settings, and its next write holds settings and no params', () => {
     fresh();
-    plantFactory(ROOT, 'old', JSON.stringify({ volumes: [{ path: '/work/old', readOnly: false, name: 'old' }], template: { source: 't', version: '1.0.0', params: { budget: 7 } } }));
+    plantFactory(
+      ROOT,
+      'old',
+      JSON.stringify({
+        volumes: [{ path: '/work/old', readOnly: false, name: 'old' }],
+        template: { source: 't', version: '1.0.0', params: { budget: 7 } },
+      }),
+    );
     assert.deepEqual(readFactoryAt(ROOT, 'old').settings, { budget: 7 });
     assert.deepEqual(readFactoryAt(ROOT, 'old').template, { source: 't', version: '1.0.0' });
     const tree = treeDir(ROOT, 'old');

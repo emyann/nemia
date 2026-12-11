@@ -68,7 +68,8 @@ const documents = () => ({
 });
 
 /** The page's `settings:` block that declares `check`, as the manifest declares it. */
-const CHECK_SETTING = 'settings:\n  check:\n    type: string\n    description: The command that proves the work.\n    default: npm test && npm run lint\n';
+const CHECK_SETTING =
+  'settings:\n  check:\n    type: string\n    description: The command that proves the work.\n    default: npm test && npm run lint\n';
 
 /** The files of workflow `dev`, a factory's folder: its page, and each step's keys in the frontmatter of its file. */
 const DEV: Readonly<Record<string, string>> = {
@@ -315,11 +316,7 @@ describe('the check of a template folder: the whole folder passes, and each rule
       refusalsOf((d) => (d['nemia.yaml'].spec.triggers = { door: { selector, target: { kind, name } } }));
     const at = ['spec', 'triggers', 'door'];
     assert.deepEqual(trigger('ready', 'dev'), []);
-    assert.deepEqual(
-      trigger('${{ settings.check }}', 'dev'),
-      [],
-      'a selector a setting writes is read rendered, an empty one no trigger',
-    );
+    assert.deepEqual(trigger('${{ settings.check }}', 'dev'), [], 'a selector a setting writes is read rendered, an empty one no trigger');
     assertRefused(trigger('ready', 'nope'), 'nemia.yaml', at, 'no workflow of workflows/');
     assertRefused(trigger('ready', 'dev', 'Job'), 'nemia.yaml', at, 'targets a Workflow');
     assertRefused(trigger('a in (b', 'dev'), 'nemia.yaml', at, 'selector');
@@ -548,7 +545,12 @@ describe('the check of a template folder: the whole folder passes, and each rule
     const declared = (d: Record<string, any>) => {
       d['nemia.yaml'].spec.settings.nope = { type: 'string', description: 'Declared now.', default: 'ci' };
     };
-    const onPage = { 'workflows/dev/WORKFLOW.md': pageDeclaring("nope: { type: string, description: Declared now., default: ci }").replace('Design, implement, review, land.', 'Page ${{ settings.nope }}.') };
+    const onPage = {
+      'workflows/dev/WORKFLOW.md': pageDeclaring('nope: { type: string, description: Declared now., default: ci }').replace(
+        'Design, implement, review, land.',
+        'Page ${{ settings.nope }}.',
+      ),
+    };
     assert.deepEqual(refusalsOf(declared, withRules, ['git'], { ...texts, ...named, ...onPage }), []);
   });
   test('a case over a setting declared with a type other than boolean is refused, in a step file and in a text, and over a boolean it passes', () => {
@@ -558,7 +560,9 @@ describe('the check of a template folder: the whole folder passes, and each rule
       "check: go ${{ case(settings.flag, 'a', '') }}",
     ]);
     const declare = (type: string) => ({
-      'workflows/dev/WORKFLOW.md': pageDeclaring(`flag: { type: ${type}, description: A flag., default: ${type === 'boolean' ? 'true' : 'x'} }`),
+      'workflows/dev/WORKFLOW.md': pageDeclaring(
+        `flag: { type: ${type}, description: A flag., default: ${type === 'boolean' ? 'true' : 'x'} }`,
+      ),
     });
     assertRefused(refusalsOf(undefined, undefined, undefined, { ...cased, ...declare('string') }), implement, [], 'flag');
     assert.deepEqual(refusalsOf(undefined, undefined, undefined, { ...cased, ...declare('boolean') }), []);

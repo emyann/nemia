@@ -56,6 +56,7 @@ erDiagram
     string brief
     WorkflowDir workflowDir FK
     string stepsFiles "optional"
+    object settings "optional"
     list after FK "optional"
     list context FK "optional"
     list handedThrough "optional"
@@ -114,6 +115,7 @@ erDiagram
     string brief
     WorkflowDir workflowDir FK
     string stepsFiles "optional"
+    object settings "optional"
     list after FK "optional"
     list context FK "optional"
     list handedThrough "optional"
@@ -233,6 +235,7 @@ erDiagram
     object schedules
     unknown instruction "optional"
     enum revisions "optional"
+    object settings "optional"
     string tree "optional"
     object harnessSettings "optional"
     object costLines "optional"
@@ -248,7 +251,6 @@ erDiagram
   AppliedTemplate {
     TemplateSource source FK
     string version
-    object params
   }
   Hire {
     FactoryName factory FK

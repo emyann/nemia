@@ -20,7 +20,7 @@ const standIn = eachTest(testEngine);
 const app = eachTest(() => appOver(standIn(), stand()));
 
 const FACTORY = 'presswork';
-addFactory({ name: FACTORY, volumes: [], template: { source: 'press', version: '1.0.0', params: {} } });
+addFactory({ name: FACTORY, volumes: [], template: { source: 'press', version: '1.0.0' } });
 fs.mkdirSync(path.join(factoriesDir(), FACTORY, 'tree'), { recursive: true });
 fs.writeFileSync(
   path.join(factoriesDir(), FACTORY, 'tree', 'factory.json'),

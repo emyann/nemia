@@ -15,7 +15,7 @@ import { clonesOf, FactoryDoor, filedFactory, refuseName } from '../door/factori
 import { tried } from '../../runtime-client.ts';
 import { Conflict, Invalid, Missing } from '../../refusal/refusal.ts';
 import { isDirectory } from '../../record/record.store.ts';
-import { factoryVolumes, folderName, volumeEntry, workedOn, type Factory, type FactoryTemplate, type Volume } from '../factory.ts';
+import { factoryVolumes, folderName, volumeEntry, workedOn, type Factory, type Volume } from '../factory.ts';
 import { originSetsAt } from '../applied/declared.verb.ts';
 import { dependencyPathsRefusal, factoryVolumesNamed, volumeOf, volumeRefusal, volumeSwitched, withVolume } from './volume.ts';
 import { cloned } from '../clones/clones.verb.ts';

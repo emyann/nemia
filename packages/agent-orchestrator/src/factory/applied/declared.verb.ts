@@ -13,7 +13,8 @@ import { TemplateDoor, templatePlace } from '../../template/door/templates.store
 import { declaredSettings } from '../../template/index.ts';
 
 /**
- * The settings the template at `source` declares, its manifest's and its workflows' pages', by name, read through the Template door as `renderedAt` reads it; none where it
+ * The settings the template at `source` declares, its manifest's and its workflows' pages', by name, read through the Template door as
+ * `renderedAt` reads it; none where it
  * does not open without a problem, whose render then says why.
  * @param source The template, a folder or an archive by its whole path or a builtin template's name.
  */

@@ -602,7 +602,8 @@ describe('a person reads the factories: the default first, each by name, a broke
     addFactory({
       name: 'shaped',
       volumes: [repoR].map((r) => `${r}:rw`),
-      template: { source: '/t/team', version: '0.1.0', params: { budget: 7 } },
+      template: { source: '/t/team', version: '0.1.0' },
+      settings: { budget: 7 },
     });
     const shaped = async () => (await get<Factory>('/api/factories/shaped')).body;
     try {
@@ -627,7 +628,7 @@ describe('a person reads the factories: the default first, each by name, a broke
     }
   });
   s.test("a templated factory's workflows are its tree's, before its repository's: listed, paged and started from the tree", async () => {
-    addFactory({ name: 'treed', volumes: [repoR].map((r) => `${r}:rw`), template: { source: '/t/team', version: '0.1.0', params: {} } });
+    addFactory({ name: 'treed', volumes: [repoR].map((r) => `${r}:rw`), template: { source: '/t/team', version: '0.1.0' } });
     const tree = path.join(root, 'factories', 'treed', 'tree');
     write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['alpha', 'gamma'], hires: {} }));
     write(path.join(tree, 'workflows', 'alpha', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
@@ -854,7 +855,8 @@ test("a templated factory's PUT changes its settings as a person edits them, and
   addFactory({
     name: 'retiring',
     volumes: [repoR].map((r) => `${r}:rw`),
-    template: { source: '/t/team', version: '0.1.0', params: { budget: 7, landingCheckMemory: '2Gi' } },
+    template: { source: '/t/team', version: '0.1.0' },
+    settings: { budget: 7, landingCheckMemory: '2Gi' },
   });
   try {
     const served = (await get<Factory>('/api/factories/retiring')).body;

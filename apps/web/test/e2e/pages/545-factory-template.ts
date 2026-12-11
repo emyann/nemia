@@ -73,7 +73,10 @@ export default {
     const card = page.locator(`[data-template="${TEMPLATE.source}"]`);
     const writeStatus = (applied: typeof RENDERED) => storeStatus(SHAPED, statusOf(applied));
     try {
-      storeFactory(file, `${JSON.stringify({ volumes: worked([path.join(store!, 'checkout')]), template: TEMPLATE, settings: SETTINGS }, null, 2)}\n`);
+      storeFactory(
+        file,
+        `${JSON.stringify({ volumes: worked([path.join(store!, 'checkout')]), template: TEMPLATE, settings: SETTINGS }, null, 2)}\n`,
+      );
       await factoryAt(page, SHAPED, '/runs');
       await expectCount(page.locator('[data-template], [data-factory-template]'), 0, "the factory's Runs draw no template");
       await pictured(page, 'runs');

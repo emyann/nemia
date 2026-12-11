@@ -353,25 +353,28 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
       assert.equal(promptOf(run.id, 'build'), prompt, 'and so is the prompt its step was given');
     },
   );
-  s.test("a run keeps the settings it started with: the factory's value changed after it started, its steps still read the old one", async () => {
-    const t = team();
-    const repo = aRepo();
-    const factory = `keeps-${t.name}`;
-    addFactoryAt(ROOT, { name: factory, volumes: [repo].map((r) => `${r}:rw`) });
-    attachWorkflowAt(ROOT, { factory, workflow: t.name });
-    fs.writeFileSync(
-      path.join(t.dir, 'WORKFLOW.md'),
-      '---\ndescription: keeps its settings\nsettings:\n  word:\n    type: string\n    description: what the step says\n    default: none\n---\n',
-    );
-    fs.writeFileSync(t.stepFile, `---\nplace: git\nagent: ${t.agent}\n---\nSay \${{ settings.word }}.\n`);
-    const setWord = (word: string) =>
-      plantFactory(ROOT, factory, JSON.stringify({ ...JSON.parse(factoryText(ROOT, factory) ?? '{}'), settings: { word } }));
-    setWord('one');
-    const run = await started(t.dir, repo, { factory });
-    assert.deepEqual(runRecord(ROOT, run.id).settings, { word: 'one' });
-    setWord('two');
-    assert.match(stepsOf(runRecord(ROOT, run.id), ROOT)[0]?.body ?? '', /Say one\./);
-  });
+  s.test(
+    "a run keeps the settings it started with: the factory's value changed after it started, its steps still read the old one",
+    async () => {
+      const t = team();
+      const repo = aRepo();
+      const factory = `keeps-${t.name}`;
+      addFactoryAt(ROOT, { name: factory, volumes: [repo].map((r) => `${r}:rw`) });
+      attachWorkflowAt(ROOT, { factory, workflow: t.name });
+      fs.writeFileSync(
+        path.join(t.dir, 'WORKFLOW.md'),
+        '---\ndescription: keeps its settings\nsettings:\n  word:\n    type: string\n    description: what the step says\n    default: none\n---\n',
+      );
+      fs.writeFileSync(t.stepFile, `---\nplace: git\nagent: ${t.agent}\n---\nSay \${{ settings.word }}.\n`);
+      const setWord = (word: string) =>
+        plantFactory(ROOT, factory, JSON.stringify({ ...JSON.parse(factoryText(ROOT, factory) ?? '{}'), settings: { word } }));
+      setWord('one');
+      const run = await started(t.dir, repo, { factory });
+      assert.deepEqual(runRecord(ROOT, run.id).settings, { word: 'one' });
+      setWord('two');
+      assert.match(stepsOf(runRecord(ROOT, run.id), ROOT)[0]?.body ?? '', /Say one\./);
+    },
+  );
   s.test("a pin's number is the definition's revision: an edit moves it, and the content back as it was takes a higher one", async () => {
     const t = team();
     const run = await started(t.dir, aRepo());

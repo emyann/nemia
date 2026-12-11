@@ -219,13 +219,18 @@ function treeWiringOf(home: string, name: string) {
   };
 }
 
+/** The settings a factory file holds, as `settings`: its own, else the older `template.params`; none where it holds none. */
+const settingsHeldOf = (content: FactoryFile) => {
+  const held = content.settings ?? content.template?.params;
+  return held === undefined || Object.keys(held).length === 0 ? {} : { settings: held };
+};
+
 /**
  * The factory `name` its file's `content` says: none attached, hired or scheduled when the file names none, and where its instruction is
  * kept and whether its runs follow merged revisions only when the file says. A factory made from a template reads its workflows, hires,
  * revisions policy and label values from its tree (`tree`), or why they do not read; its schedules, from its file.
  */
 function factoryOf(home: string, name: string, content: FactoryFile) {
-  const held = content.settings ?? content.template?.params;
   const template = content.template === undefined ? undefined : { source: content.template.source, version: content.template.version };
   const own = {
     ...(content.revisions === undefined ? {} : { revisions: content.revisions }),
@@ -245,7 +250,7 @@ function factoryOf(home: string, name: string, content: FactoryFile) {
     schedules: content.schedules ?? {},
     ...(content.instruction === undefined ? {} : { instruction: content.instruction }),
     ...(template === undefined ? {} : { template, tree: treeDir(home, name) }),
-    ...(held === undefined || Object.keys(held).length === 0 ? {} : { settings: held }),
+    ...settingsHeldOf(content),
     ...(content.harnessSettings === undefined ? {} : { harnessSettings: content.harnessSettings }),
     ...(content.costLines === undefined ? {} : { costLines: content.costLines }),
     ...(content.triggers === undefined ? {} : { triggers: content.triggers }),

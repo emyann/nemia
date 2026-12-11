@@ -24,8 +24,10 @@ function folderOf(name: string, settings: string, step: string) {
   return dir;
 }
 
-const GREETING = 'settings:\n  greeting:\n    type: string\n    description: the word it greets with\n    default: hi\n  loud:\n    type: boolean\n    description: whether it shouts\n    default: false\n';
-const STEP = "---\nplace: folder\nchecks: [ { name: say, run: 'echo ${{ settings.greeting }}' } ]\n---\nSay ${{ settings.greeting }}.\n${{ if settings.loud }}\nLOUDLY\n${{ else }}\nquietly\n${{ end }}\n";
+const GREETING =
+  'settings:\n  greeting:\n    type: string\n    description: the word it greets with\n    default: hi\n  loud:\n    type: boolean\n    description: whether it shouts\n    default: false\n';
+const STEP =
+  "---\nplace: folder\nchecks: [ { name: say, run: 'echo ${{ settings.greeting }}' } ]\n---\nSay ${{ settings.greeting }}.\n${{ if settings.loud }}\nLOUDLY\n${{ else }}\nquietly\n${{ end }}\n";
 
 /** What a plain factory (no template) gives `workflow`'s steps, holding `settings`. */
 const fillsOf = (workflow: string, settings: Record<string, string | number | boolean> | undefined) =>
@@ -54,16 +56,26 @@ describe('a workflow declares its settings and the factory holds their values', 
 
   test('a setting read but not declared is refused at load, naming the page', () => {
     const dir = folderOf('undeclared', GREETING, STEP.replace('settings.greeting }}.', 'settings.nope }}.'));
-    assert.throws(() => loadWorkflowsWith(dir, FOUND, fillsOf('undeclared', undefined)), (err) => err instanceof WorkflowError && err.message.includes("WORKFLOW.md's settings:"));
+    assert.throws(
+      () => loadWorkflowsWith(dir, FOUND, fillsOf('undeclared', undefined)),
+      (err) => err instanceof WorkflowError && err.message.includes("WORKFLOW.md's settings:"),
+    );
   });
 
   test("a factory's value of another type than the declaration's is refused, naming nemia edit", () => {
     const dir = folderOf('mistyped', GREETING, STEP);
-    assert.throws(() => loadWorkflowsWith(dir, FOUND, fillsOf('mistyped', { greeting: 3 })), (err) => err instanceof WorkflowError && err.message.includes('nemia edit factories/'));
+    assert.throws(
+      () => loadWorkflowsWith(dir, FOUND, fillsOf('mistyped', { greeting: 3 })),
+      (err) => err instanceof WorkflowError && err.message.includes('nemia edit factories/'),
+    );
   });
 
   test('a blank mcp: line a setting writes is left out, as an empty one is', () => {
-    const dir = folderOf('blank', GREETING, STEP.replace('---\nplace: folder', "---\nmcp: \"${{ case(settings.loud, 'github', '') }}\"\nplace: folder"));
+    const dir = folderOf(
+      'blank',
+      GREETING,
+      STEP.replace('---\nplace: folder', "---\nmcp: \"${{ case(settings.loud, 'github', '') }}\"\nplace: folder"),
+    );
     assert.equal(loadWorkflowsWith(dir, FOUND, fillsOf('blank', { loud: false }))[0]?.mcp, undefined);
     assert.throws(() => loadWorkflowsWith(dir, FOUND, fillsOf('blank', { loud: true })), WorkflowError);
   });

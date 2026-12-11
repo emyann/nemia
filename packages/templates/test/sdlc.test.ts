@@ -60,10 +60,11 @@ const treeOf = (name: string) => {
 /** The values the factory whose tree is `tree` holds for its settings. */
 const heldIn = (tree: string) => {
   const [name, found] = Object.entries(TREES).find(([, one]) => one.tree === tree) ?? [];
-  return (JSON.parse(factoryText(found?.store ?? '', name ?? '') ?? '{}') as { settings?: Record<string, string | number | boolean> }).settings;
+  return (JSON.parse(factoryText(found?.store ?? '', name ?? '') ?? '{}') as { settings?: Record<string, string | number | boolean> })
+    .settings;
 };
 
-/** The step `workflow/step` of the tree `tree`, filled with the factory's settings as the workflow loads: its frontmatter, read, and its body. */
+/** The step `workflow/step` of the tree `tree`, filled with the factory's settings as the workflow loads: its frontmatter, and its body. */
 function stepIn(tree: string, workflow: string, step: string) {
   const file = `workflows/${workflow}/${step}.md`;
   const page = fs.readFileSync(path.join(tree, `workflows/${workflow}/WORKFLOW.md`), 'utf8');
@@ -120,7 +121,8 @@ const WAYS = [
 const branchOn = (github: boolean) => `if [ "${github}" = true ]; then `;
 
 /** The words an implement step's note opens with on the way `github`: the passage that applies, and no other. */
-const answer = (github: boolean) => (github ? /^\*\*Open the pull request before you sign off\*\*/ : /^This factory has no remote: nothing is pushed/);
+const answer = (github: boolean) =>
+  github ? /^\*\*Open the pull request before you sign off\*\*/ : /^This factory has no remote: nothing is pushed/;
 
 /** `--check` with the CI context `name`, quoted or bare. */
 const ciCheck = (name: string) => new RegExp(`--check "?${name}"?(?=[\\s;]|$)`, 'm');
@@ -173,7 +175,7 @@ test('applied with every setting set, each is written where the template says, a
       .filter((file) => !WORKFLOW_FILE.test(file))
       .filter((file) => fs.readFileSync(path.join(tree, file), 'utf8').replaceAll(FILED, '').includes('${{')),
     [],
-    'every file but a workflow\'s keeps no expression: a workflow\'s are written when it loads',
+    "every file but a workflow's keeps no expression: a workflow's are written when it loads",
   );
   assert.ok(
     filesUnder(tree).some((file) => fs.readFileSync(path.join(tree, file), 'utf8').includes(`Bash(cd ${FILED})`)),
@@ -422,7 +424,11 @@ function loaded(name: string, workflow: string) {
     Object.entries(hires).flatMap(([step, agent]) => (step.startsWith(`${workflow}/`) ? [[step.slice(workflow.length + 1), agent]] : [])),
   );
   const store = TREES[name]?.store ?? '';
-  return loadWorkflows(path.join(tree, 'workflows', workflow), { home: store }, { factory: 'sdlc', workflow, agents, settings: heldIn(tree) });
+  return loadWorkflows(
+    path.join(tree, 'workflows', workflow),
+    { home: store },
+    { factory: 'sdlc', workflow, agents, settings: heldIn(tree) },
+  );
 }
 
 test("build's implement and start-parts, the followers of next that route apart, continue design's workspace, so implement is on the run's branch", () => {

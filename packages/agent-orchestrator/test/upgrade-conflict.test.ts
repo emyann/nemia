@@ -392,7 +392,11 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
       assert.equal(merged.version, '0.2.0');
       assert.equal(merged.conditions[0].reason, 'Upgraded');
       assert.equal(merged.upgrade, undefined, 'no conflict is said once merged');
-      assert.match(textIn(tree(), REVIEW), /^budget: 9\ncheck: go .*\nloop: implement\nrounds: 5$/m, "the template's rounds and the person's budget");
+      assert.match(
+        textIn(tree(), REVIEW),
+        /^budget: 9\ncheck: go .*\nloop: implement\nrounds: 5$/m,
+        "the template's rounds and the person's budget",
+      );
       assert.equal(textIn(tree(), RULES), 'Never push on a Friday, nor on a weekend.\n\nWrite the tests first, always.\n');
       assert.equal(textIn(appliedDir(ROOT, 'crew'), RULES), 'Never push on a weekend.\n\nWrite the tests first, always.\n');
       assert.equal(fs.statSync(path.join(appliedDir(ROOT, 'crew'), REVIEW)).mode & 0o222, 0, 'the base is read-only again');

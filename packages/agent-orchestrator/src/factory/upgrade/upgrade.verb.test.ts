@@ -219,11 +219,7 @@ describe('an upgrade with no conflict, up or down: filed alone, then merged by t
         ['ConflictsPending', 'False', 'Merged'],
       ],
     );
-    assert.match(
-      textIn(treeDir(ROOT, 'clean'), REVIEW),
-      /^rounds: 5$/m,
-      "the template's change",
-    );
+    assert.match(textIn(treeDir(ROOT, 'clean'), REVIEW), /^rounds: 5$/m, "the template's change");
     assert.match(textIn(treeDir(ROOT, 'clean'), AGENT), /within 9 dollars/, "the person's change");
     assert.match(textIn(appliedDir(ROOT, 'clean'), AGENT), /within 7 dollars/, 'the base is the render');
     assert.equal(status.digest, digestOf(entriesIn(appliedDir(ROOT, 'clean'))));
@@ -302,7 +298,12 @@ test('an upgrade onto a template that declares other settings: --set given, the 
   edit(defaulted, 'nemia.yaml', (spec) => {
     spec.settings.cap.default = 5;
   });
-  setKey(defaulted, 'workflows/dev/WORKFLOW.md', 'settings', '{ cap: { type: number, description: dollars for a review, capped, default: 5 } }');
+  setKey(
+    defaulted,
+    'workflows/dev/WORKFLOW.md',
+    'settings',
+    '{ cap: { type: number, description: dollars for a review, capped, default: 5 } }',
+  );
   const bare = ['onto', '--to', '0.2.0', '--template', defaulted];
   const dropping = await previewOf(...bare);
   assert.deepEqual(dropping.next.dropped, ['budget']);

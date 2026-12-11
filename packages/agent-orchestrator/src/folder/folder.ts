@@ -282,7 +282,7 @@ const blankAsked = (key: string, value: unknown) =>
 function valueFilled(value: FrontmatterValue, declared: SettingsDeclared, held: SettingsHeld | undefined): FrontmatterValue {
   if (typeof value === 'string') return settingsWritten(value, declared, held, PAGE_SETTINGS);
   if (Array.isArray(value)) return value.map((item) => valueFilled(item as FrontmatterValue, declared, held));
-  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, valueFilled(inner as FrontmatterValue, declared, held)]));
+  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, valueFilled(inner, declared, held)]));
 }
 
 /**
@@ -306,7 +306,8 @@ export function stepFilled(name: string, text: string, declared: SettingsDeclare
     const pairs = readFrontmatter(file, block).entries.flatMap(({ key, value }) => {
       const written = valueFilled(value, declared, held);
       if (blankAsked(key, written)) return [];
-      const kept = key === 'checks' ? checksWritten(checksOf(path.posix.basename(file, '.md'), undefined, JSON.stringify(written)) ?? []) : written;
+      const kept =
+        key === 'checks' ? checksWritten(checksOf(path.posix.basename(file, '.md'), undefined, JSON.stringify(written)) ?? []) : written;
       return [[key, kept] satisfies FrontmatterPair];
     });
     return `---\n${renderFrontmatter(pairs)}---\n${body}`;

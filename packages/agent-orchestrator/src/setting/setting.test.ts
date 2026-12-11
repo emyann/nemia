@@ -16,10 +16,28 @@ describe('the expression grammar', () => {
     { say: 'a case on true', text: "${{ case(settings.github, 'x', 'y') }}", out: 'x' },
     { say: 'a case on false', text: "${{ case( settings.github ,'x','y' ) }}", held: { github: false }, out: 'y' },
     { say: 'a block with an else, true', text: 'a\n${{ if settings.github }}\nT\n${{ else }}\nF\n${{ end }}\nb\n', out: 'a\nT\nb\n' },
-    { say: 'a block with an else, false', text: 'a\n${{ if settings.github }}\nT\n${{ else }}\nF\n${{ end }}\nb\n', held: { github: false }, out: 'a\nF\nb\n' },
-    { say: 'a block with no else, false', text: 'a\n${{ if settings.github }}\nT\n${{ end }}\nb\n', held: { github: false }, out: 'a\nb\n' },
-    { say: 'an expression inside the chosen passage', text: '${{ if settings.github }}\nT ${{ settings.name }}\n${{ end }}', out: 'T hi\n' },
-    { say: 'the retired spelling and a shell word left as they are', text: '${{ parameters.x }} ${HOME} $VAR ${{ workspace }}', out: '${{ parameters.x }} ${HOME} $VAR ${{ workspace }}' },
+    {
+      say: 'a block with an else, false',
+      text: 'a\n${{ if settings.github }}\nT\n${{ else }}\nF\n${{ end }}\nb\n',
+      held: { github: false },
+      out: 'a\nF\nb\n',
+    },
+    {
+      say: 'a block with no else, false',
+      text: 'a\n${{ if settings.github }}\nT\n${{ end }}\nb\n',
+      held: { github: false },
+      out: 'a\nb\n',
+    },
+    {
+      say: 'an expression inside the chosen passage',
+      text: '${{ if settings.github }}\nT ${{ settings.name }}\n${{ end }}',
+      out: 'T hi\n',
+    },
+    {
+      say: 'the retired spelling and a shell word left as they are',
+      text: '${{ parameters.x }} ${HOME} $VAR ${{ workspace }}',
+      out: '${{ parameters.x }} ${HOME} $VAR ${{ workspace }}',
+    },
   ];
   for (const row of rows)
     test(row.say, () => {
@@ -47,7 +65,10 @@ describe('the expression grammar', () => {
 
   test('expressionsIn finds the names a text reads, blocks and inline', () => {
     const found = expressionsIn("${{ settings.a }}\n${{ if settings.b }}\nx\n${{ end }}\n${{ case(settings.c, '1', '2') }}");
-    assert.deepEqual(found.map((f) => f.name), ['a', 'b', 'c']);
+    assert.deepEqual(
+      found.map((f) => f.name),
+      ['a', 'b', 'c'],
+    );
   });
 });
 

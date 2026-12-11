@@ -12,7 +12,7 @@ import { Invalid } from '../refusal/refusal.ts';
 import { CardDoor } from '../cards/cards.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { holdsItsCard, parseInboxCard } from '../inbox/index.ts';
-import type { Factory, FactoryTemplate } from '../factory/factory.ts';
+import type { Factory } from '../factory/factory.ts';
 import { readRules, rulesAtHome } from '../factory/rules/rules.store.ts';
 import { appliedDir, digestOf, entriesIn, stageFolder, treeDir, treeWiringOf, type Entry } from '../factory/applied/applied.store.ts';
 import type { Adoption, AdoptedCard } from './adopt.ts';

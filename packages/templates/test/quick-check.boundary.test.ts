@@ -53,7 +53,11 @@ function stepsOf(at: Rendered, workflow: string) {
     Object.entries(hires).flatMap(([step, agent]) => (step.startsWith(`${workflow}/`) ? [[step.slice(workflow.length + 1), agent]] : [])),
   );
   const record = JSON.parse(factoryText(at.store, at.name) ?? '{}') as { settings?: Record<string, string | number | boolean> };
-  return loadWorkflows(path.join(at.tree, 'workflows', workflow), { home: at.store }, { factory: 'sdlc', workflow, agents, settings: record.settings });
+  return loadWorkflows(
+    path.join(at.tree, 'workflows', workflow),
+    { home: at.store },
+    { factory: 'sdlc', workflow, agents, settings: record.settings },
+  );
 }
 
 /** The shipped script's text. */

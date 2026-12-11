@@ -25,7 +25,9 @@ export type SettingDeclared = { readonly type: SettingType; readonly default?: S
 export type SettingRefusal = 'undeclared' | 'mistyped' | 'unset';
 
 /** The value a setting gives, or why it gives none. */
-export type SettingRead = { readonly kind: 'value'; readonly value: SettingValue } | { readonly kind: 'refused'; readonly reason: SettingRefusal };
+export type SettingRead =
+  | { readonly kind: 'value'; readonly value: SettingValue }
+  | { readonly kind: 'refused'; readonly reason: SettingRefusal };
 
 /** Whether `value` is of the type `type` names. */
 const ofType = (value: SettingValue, type: SettingType) => typeof value === type;

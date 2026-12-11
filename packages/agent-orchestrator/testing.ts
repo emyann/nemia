@@ -177,18 +177,34 @@ export const readFactoryAt = (home: string, name: string, notDone = 'Nothing was
  * A factory filed in the store `home` as `nemia factory add` files one: its name and volumes refused as the verb refuses them, the record
  * written by the door. Answers the factory and the key of its record (`file`).
  * @param home The store's root folder.
- * @param opts The factory's name, each `--volume` as typed, the folder a relative one is resolved from, and the template it is made from.
+ * @param opts The factory's name, each `--volume` as typed, the folder a relative one is resolved from, the template it is made from,
+ * and the settings it holds.
  */
 export const addFactoryAt = (
   home: string,
-  opts: { name: string; volumes: readonly string[]; cwd?: string; template?: FactoryTemplate },
+  opts: {
+    name: string;
+    volumes: readonly string[];
+    cwd?: string;
+    template?: FactoryTemplate;
+    settings?: Factory['settings'];
+  },
 ) => {
   refuseName(opts.name, 'add');
   const volumes = volumesGiven(home, opts.name, opts.volumes, opts.cwd ?? process.cwd());
   const template = opts.template;
   const made = template === undefined ? {} : { template, tree: treeDir(home, opts.name) };
   const stored = template === undefined && workedOnNone(volumes) ? { instruction: { store: true as const } } : {};
-  const factory: Factory = { name: opts.name, volumes, workflows: [], hires: {}, schedules: {}, ...made, ...stored };
+  const factory: Factory = {
+    name: opts.name,
+    volumes,
+    workflows: [],
+    hires: {},
+    schedules: {},
+    ...made,
+    ...stored,
+    ...(opts.settings === undefined ? {} : { settings: opts.settings }),
+  };
   return {
     factory,
     file: factoriesNow(

@@ -180,9 +180,7 @@ const filedOf = Effect.fn('filedOf')(function* (listing: FactoryListing, home: s
         }),
     ...(listing.firstWorkflow === undefined ? {} : { firstWorkflow: listing.firstWorkflow }),
     ...(listing.revisions === undefined ? {} : { revisions: listing.revisions }),
-    ...(listing.template === undefined
-      ? {}
-      : { template: { source: listing.template.source, version: listing.template.version } }),
+    ...(listing.template === undefined ? {} : { template: { source: listing.template.source, version: listing.template.version } }),
     ...(listing.settings === undefined ? {} : { settings: { ...listing.settings } }),
     ...(yield* ownAccess(home, listing.name)),
   };

@@ -133,9 +133,20 @@ function heldOf(folder: ReadFolder, packageSkills: readonly string[], text: (fil
       const page = `workflows/${name}/WORKFLOW.md`;
       const needs = folder.files.includes(page) ? needsOf(text(page)).needs : [];
       const steps = stepFilesOf(folder.files, name).map((step) => readStep(step.file, step.name, text(step.file)));
-      const declared = folder.files.includes(page) ? declarationsOf(workflowPageParts(text(page)).settings, `${page}'s settings:`) : undefined;
+      const declared = folder.files.includes(page)
+        ? declarationsOf(workflowPageParts(text(page)).settings, `${page}'s settings:`)
+        : undefined;
       const settings = new Map(Object.entries(declared?.declared ?? {}).map(([key, setting]) => [key, setting]));
-      return [name, { file: page, steps, needs: needs.map((need) => ({ ...need })), settings, ...(declared?.error === undefined ? {} : { settingsError: declared.error }) }];
+      return [
+        name,
+        {
+          file: page,
+          steps,
+          needs: needs.map((need) => ({ ...need })),
+          settings,
+          ...(declared?.error === undefined ? {} : { settingsError: declared.error }),
+        },
+      ];
     }),
   );
   const agents = new Map(foldersOf(folder.files, 'agents').map((name) => [name, specOf(folder, `agents/${name}/agent.yaml`)]));
@@ -715,19 +726,28 @@ function variableRefusal(knobs: Knobs, name: string) {
   return passRefusal(knobs, 'env', name)?.message;
 }
 
-/** Every `${{ settings.<name> }}` of a string and every `{ path }` in `value`, each where it stands, and each retired `{ param }` and `${{ parameters.<name> }}`. */
-function refsIn(
-  value: unknown,
-  at: At,
-  found: { params: Array<[string, At]>; paths: Array<[string, At]>; cases: Array<[string, At]>; retired: Array<[string, At]> },
-) {
-  if (typeof value === 'string') {
-    for (const { name, expression } of expressionsIn(value)) {
-      found.params.push([name, at]);
-      if (expression.kind === 'case') found.cases.push([name, at]);
-    }
-    for (const match of value.matchAll(/\$\{\{\s*(?:case\(\s*)?parameters\.([A-Za-z_][A-Za-z0-9_]*)/g)) found.retired.push([match[1] ?? '', at]);
-  } else if (isMap(value) && Object.keys(value).length === 1 && typeof value.param === 'string') found.retired.push([value.param, at]);
+/** Each retired spelling of a setting in a string: `${{ parameters.<name> }}`, also under `case(`. */
+const retiredIn = (text: string) =>
+  [...text.matchAll(/\$\{\{\s*(?:case\(\s*)?parameters\.([A-Za-z_][A-Za-z0-9_]*)/g)].map((match) => match[1] ?? '');
+
+type Found = { params: Array<[string, At]>; paths: Array<[string, At]>; cases: Array<[string, At]>; retired: Array<[string, At]> };
+
+/** Notes into `found` each setting expression and each retired spelling of a string `value` at `at`. */
+function stringRefs(value: string, at: At, found: Found) {
+  for (const { name, expression } of expressionsIn(value)) {
+    found.params.push([name, at]);
+    if (expression.kind === 'case') found.cases.push([name, at]);
+  }
+  for (const name of retiredIn(value)) found.retired.push([name, at]);
+}
+
+/**
+ * Every `${{ settings.<name> }}` of a string and every `{ path }` in `value`, each where it stands, and each retired `{ param }` and
+ * `${{ parameters.<name> }}`.
+ */
+function refsIn(value: unknown, at: At, found: Found) {
+  if (typeof value === 'string') stringRefs(value, at, found);
+  else if (isMap(value) && Object.keys(value).length === 1 && typeof value.param === 'string') found.retired.push([value.param, at]);
   else if (isMap(value) && Object.keys(value).length === 1 && typeof value.path === 'string') found.paths.push([value.path, at]);
   else if (Array.isArray(value)) value.forEach((item, i) => refsIn(item, [...at, i], found));
   else if (isMap(value)) for (const [key, held] of Object.entries(value)) refsIn(held, [...at, key], found);
@@ -811,7 +831,7 @@ function readingTexts(folder: ReadFolder, held: Held) {
     textFile(held.manifest.rules, 'RULES.md'),
   ]
     .filter((file): file is string => present(file))
-    .map((file) => ({ file, settings: held.settings as ReadonlyMap<string, unknown>, in: "nemia.yaml's spec.settings" }));
+    .map((file) => ({ file, settings: held.settings, in: "nemia.yaml's spec.settings" }));
   return [...workflows, ...own.filter((text) => !workflows.some((w) => w.file === text.file))];
 }
 

@@ -82,7 +82,8 @@ const stepsNow = (
 ) =>
   Effect.gen(function* () {
     const fills = factory
-      ? factoryFills(home, run.settings === undefined ? factory : { ...factory, settings: run.settings }, workflowName(run.workflowDir)).fills
+      ? factoryFills(home, run.settings === undefined ? factory : { ...factory, settings: run.settings }, workflowName(run.workflowDir))
+          .fills
       : undefined;
     return yield* (yield* WorkflowDoor).workflows.read(WorkflowDir.read(run.workflowDir), places, fills);
   });

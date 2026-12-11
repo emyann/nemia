@@ -116,15 +116,21 @@ const SPEC_KEYS = ['version', 'description', 'instruction', 'rules', 'parameters
 /** The spec of a template whose manifest gives none: no parameters, no hires. */
 const NO_SPEC: TemplateSpec = { parameters: {}, hires: {} };
 
+/** What the manifest gives the spec's `key`: `metadata` for the description, the settings `declared` for `parameters`, else `spec`. */
+const specKeyValue = (key: (typeof SPEC_KEYS)[number], manifest: Record<string, unknown>, declared: Readonly<Record<string, unknown>>) => {
+  const written = isMap(manifest.spec) ? manifest.spec : {};
+  const metadata = isMap(manifest.metadata) ? manifest.metadata : {};
+  if (key === 'description') return metadata.description;
+  return key === 'parameters' ? declared : written[key];
+};
+
 /** The spec the manifest `doc` writes, each key kept where it decodes as `TemplateSpec`'s; each other a problem of `place`'s manifest. */
 function servedSpec(doc: unknown, place: string, declared: Readonly<Record<string, unknown>>) {
   const manifest = isMap(doc) ? doc : {};
-  const written = isMap(manifest.spec) ? manifest.spec : {};
-  const metadata = isMap(manifest.metadata) ? manifest.metadata : {};
   let spec = NO_SPEC;
   const problems: string[] = [];
   for (const key of SPEC_KEYS) {
-    const value = key === 'description' ? metadata.description : key === 'parameters' ? declared : written[key];
+    const value = specKeyValue(key, manifest, declared);
     if (value === undefined) continue;
     const decoded = Schema.decodeUnknownResult(TemplateSpec)({ ...spec, [key]: value });
     if (Result.isSuccess(decoded)) spec = decoded.success;

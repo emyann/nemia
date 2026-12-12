@@ -254,7 +254,7 @@ function AgentGrid({
       onSelectionChange={(keys) =>
         void navigate({
           to: '.',
-          search: (search: Record<string, unknown>) => statsSearch({ ...search, row: [...keys][0] }),
+          search: (search: Record<string, unknown>) => statsSearch({ ...search, row: keys === 'all' ? undefined : [...keys][0] }),
           resetScroll: false,
         })
       }

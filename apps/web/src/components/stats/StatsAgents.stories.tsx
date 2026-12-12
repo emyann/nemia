@@ -45,9 +45,9 @@ const loaded = (canvas: HTMLElement) =>
 const at = (canvas: HTMLElement) => canvas.ownerDocument.querySelector('[data-story-ground]')?.getAttribute('data-at') ?? '';
 
 /** Nothing of the page scrolls sideways. */
-const fits = (canvas: HTMLElement) => {
+const fits = async (canvas: HTMLElement) => {
   const page = canvas.querySelector('.\\@container\\/page');
-  expect(page === null || page.scrollWidth <= page.clientWidth).toBe(true);
+  await expect(page === null || page.scrollWidth <= page.clientWidth).toBe(true);
 };
 
 /**
@@ -123,7 +123,7 @@ export const Middle: Story = {
     const grid = canvasElement.querySelector('[data-stats-agents]') as HTMLElement;
     const panel = canvasElement.querySelector('[data-stats-panel]') as HTMLElement;
     await expect(grid.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_CONTAINED_BY).toBeTruthy();
-    fits(canvasElement);
+    await fits(canvasElement);
   },
 };
 
@@ -138,7 +138,7 @@ export const Narrow: Story = {
     await expect(canvasElement.querySelector('[data-stats-panel]')?.getBoundingClientRect().top ?? 0).toBeGreaterThanOrEqual(
       last?.bottom ?? 0,
     );
-    fits(canvasElement);
+    await fits(canvasElement);
   },
 };
 

@@ -47,7 +47,7 @@ const stepKeys: FileKey[] = [
 const AGENT_SOURCE = [
   '---',
   'role: Copy editor',
-  'skills: grilling, grill-me',
+  'skills: proofread, tidy-up',
   'notes: [' + NOTES.join(', ') + ']',
   'output: editor.schema.json',
   '---',
@@ -60,20 +60,20 @@ const agentKeys: FileKey[] = [
   {
     key: 'skills',
     meaning: 'The skills its sessions are given.',
-    value: { type: 'chips', items: ['grilling', 'grill-me'], many: 'skills' },
+    value: { type: 'chips', items: ['proofread', 'tidy-up'], many: 'skills' },
   },
   { key: 'notes', meaning: MEANINGS.notes, value: { type: 'chips', items: NOTES, many: 'notes' } },
   { key: 'output', meaning: MEANINGS.output, value: { type: 'file', name: 'editor.schema.json', open: () => {} } },
 ];
 
-const CARD_SOURCE = ['---', 'workflow: quick', 'model: implement=opus', '---', 'Fix the typo on the runs page.'].join('\n');
+const CARD_SOURCE = ['---', 'workflow: tidy', 'model: write=opus', '---', 'Fix the typo on the runs page.'].join('\n');
 
 const cardKeys: FileKey[] = [
-  { key: 'workflow', meaning: 'what runs the card when it is started', value: { type: 'text', text: 'quick', mono: true } },
+  { key: 'workflow', meaning: 'what runs the card when it is started', value: { type: 'text', text: 'tidy', mono: true } },
   {
     key: 'model',
     meaning: 'the model a step runs on in the run it starts',
-    value: { type: 'chips', items: ['implement=opus'], many: 'model' },
+    value: { type: 'chips', items: ['write=opus'], many: 'model' },
   },
 ];
 
@@ -155,7 +155,7 @@ export const AgentRead: Story = {
     ),
   },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-key=skills] [data-chips]')).toHaveTextContent('grilling');
+    await expect(canvasElement.querySelector('[data-key=skills] [data-chips]')).toHaveTextContent('proofread');
     await expect(canvasElement.querySelector('[data-key=notes] [data-fold]')).toHaveTextContent('57 notes');
     await settled(canvasElement);
   },

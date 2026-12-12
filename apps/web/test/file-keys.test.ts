@@ -46,6 +46,9 @@ describe('stepFileKeys', () => {
     assert.deepEqual(rows[0]?.value, { type: 'text', text: '{"yes":"a"}', mono: true });
     assert.equal(rows[0]?.meaning, null);
   });
+  test('a token count is written as a person does: 200000 as 200k', () => {
+    assert.deepEqual(stepFileKeys({ context: 200000 }, [])[0]?.value, { type: 'text', text: '200k', mono: true });
+  });
   test('a meaning is served without its code ticks', () => {
     assert.equal(stepFileKeys({ tools: ['a'] }, meanings)[0]?.meaning, 'The only tools the session may have.');
   });

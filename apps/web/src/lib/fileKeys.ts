@@ -58,6 +58,8 @@ const lineOf = (value: unknown) => (typeof value === 'string' ? value : JSON.str
 const stepValue = (key: string, value: unknown, open: ((file: string) => void) | undefined) => {
   const form = (NODE_KEY_FORM as Readonly<Record<string, string>>)[key];
   if (key === 'kind' && typeof value === 'string' && isKind(value)) return { type: 'mark', word: value, kind: value } satisfies FileValue;
+  if (form === 'tokens' && typeof value === 'number')
+    return { type: 'text', text: value % 1000 === 0 ? `${value / 1000}k` : String(value), mono: true } satisfies FileValue;
   if (form === 'schema' && typeof value === 'string')
     return { type: 'file', name: value, open: open && (() => open(value)) } satisfies FileValue;
   if (form === 'list' || form === 'skills' || form === 'steps') {

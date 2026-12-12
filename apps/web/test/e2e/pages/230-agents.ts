@@ -90,7 +90,7 @@ export default {
       await expectFileKeys(
         file,
         { role: good.agent.role, skills: good.agent.skill.id, mcp: good.agent.mcp, harness: 'claude', model: 'opus' },
-        await servedMeanings(page, '/api/workflows/keys'),
+        await servedMeanings(page, '/api/workflow-keys'),
       );
       await expectCount(page.locator('form[data-agent-form]'), 0, "the repository's agent is read, not a form to type in");
       const read = file.getByRole('region', { name: 'Instructions', exact: true });
@@ -99,7 +99,7 @@ export default {
       await expectCount(read.locator('[data-markdown] li'), 2, 'its list drawn as one');
       await expectCount(read.getByText('**', { exact: false }), 0, 'and no mark printed as it is written');
       await photograph(read, path.join(OUT, `agents-repo-instructions-${await themeOf(page)}.png`));
-      await expectCount(page.getByRole('button', { name: 'Save' }), 0, 'and it offers no Save');
+      await expectCount(file.getByRole('button', { name: 'Save' }), 0, 'and its file offers no Save');
       await expectVisible(
         page.locator(`[data-card] [data-agent-skill="${good.agent.skill.id}"]`).getByText(good.agent.skill.description, { exact: true }),
         'under it, its card, generated from its skill',

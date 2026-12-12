@@ -9,7 +9,7 @@ import { Ellipsis } from 'lucide-react';
 import { useState } from 'react';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Reading, TextLink } from '@/components/look';
-import { Button, IconButton, Menu, Skeleton, TextField } from '@/components/ui/ds';
+import { Body, Button, IconButton, Menu, Skeleton, TextField, Title } from '@/components/ui/ds';
 import {
   clearInstruction,
   factoryInstructionQuery,
@@ -18,7 +18,7 @@ import {
   writeInstruction,
   type FactoryInstruction as Instruction,
 } from '@/lib/api/factories';
-import { ink } from '@/lib/meaning';
+import { Failure } from './Failure';
 import { OutlineReader } from './OutlineReader';
 
 /** What a person asks of the instruction's place: kept in the store, read from NEMIA.md, read from another file, or cleared. */
@@ -65,7 +65,7 @@ function PathForm({ data, pending, onChange }: { data: Instruction; pending: boo
 /** The question before the store's words go: Clear, or Keep them. */
 function ClearAsks({ pending, onClear, onKeep }: { pending: boolean; onClear: () => void; onKeep: () => void }) {
   return (
-    <span data-instruction-clear-asks className="flex flex-wrap items-center gap-2 text-body-small text-on-surface-variant">
+    <Body component="span" size="small" data-instruction-clear-asks className="flex flex-wrap items-center gap-2 text-on-surface-variant">
       Remove the words the store keeps?
       <Button variant="outlined" color="error" size="xsmall" isDisabled={pending} onPress={onClear}>
         Clear
@@ -73,19 +73,19 @@ function ClearAsks({ pending, onClear, onKeep }: { pending: boolean; onClear: ()
       <Button variant="outlined" size="xsmall" isDisabled={pending} onPress={onKeep}>
         Keep them
       </Button>
-    </span>
+    </Body>
   );
 }
 
 /** What a person needs to know of an instruction read from a folder's file: it is not written here. */
 function FolderNote({ data }: { data: Instruction }) {
   return (
-    <p className="text-body-small text-on-surface-variant">
+    <Body component="p" size="small" className="text-on-surface-variant">
       {data.words === null && data.error === null ? 'No file there yet: the factory has no instruction until one is written there. ' : ''}
       It is edited in the checkout, with the code it speaks of: this page does not write it.
       {data.stored &&
         " The store still holds an instruction for this factory, unread while the folder's file is: keep it in the store to read it again."}
-    </p>
+    </Body>
   );
 }
 
@@ -144,10 +144,12 @@ export function InstructionReader({ name }: { name: string }) {
         Factory
       </TextLink>
       <div className="flex flex-col gap-1">
-        <h2 className="text-title-large">What Nemia reads here</h2>
-        <p className="text-body-medium text-on-surface-variant">
+        <Title component="h2" size="large">
+          What Nemia reads here
+        </Title>
+        <Body component="p" size="medium" className="text-on-surface-variant">
           Read by whoever operates this factory, before acting here. No step is told it.
-        </p>
+        </Body>
       </div>
       {data === undefined ? (
         error instanceof Error ? (
@@ -159,23 +161,17 @@ export function InstructionReader({ name }: { name: string }) {
         )
       ) : (
         <div data-instruction-kept={data.store ? 'store' : 'folder'} className="flex flex-col gap-4">
-          <p data-instruction-file className="font-mono text-body-small break-all text-on-surface-variant">
+          <Body component="p" size="small" data-instruction-file className="font-mono break-all text-on-surface-variant">
             {data.store ? 'Kept in the store: ' : "Kept in a file of the factory's folder: "}
             {data.file}
-          </p>
+          </Body>
           {data.error !== null && (
-            <p role="alert" data-instruction-error className={`font-mono text-body-small break-words whitespace-pre-wrap ${ink.failure}`}>
-              This file does not read, so it is not the instruction: {data.error}
-            </p>
+            <Failure data-instruction-error>This file does not read, so it is not the instruction: {data.error}</Failure>
           )}
           {!data.store && <FolderNote data={data} />}
           {asking && <ClearAsks pending={change.isPending} onClear={() => ask({ kind: 'clear' })} onKeep={() => setAsking(false)} />}
           {placing && <PathForm key={data.path ?? ''} data={data} pending={change.isPending} onChange={ask} />}
-          {change.isError && (
-            <p role="alert" data-instruction-refused className={`font-mono text-body-small break-words whitespace-pre-wrap ${ink.failure}`}>
-              Not moved: {change.error.message}
-            </p>
-          )}
+          {change.isError && <Failure data-instruction-refused>Not moved: {change.error.message}</Failure>}
           <OutlineReader
             key={data.words ?? ''}
             words={data.words ?? ''}

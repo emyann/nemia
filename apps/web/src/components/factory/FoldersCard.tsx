@@ -1,13 +1,13 @@
 /**
  * A factory's folders, a card of its settings: each folder its runs reach with its role (worked on, or read only), its host, its two
- * switches (its CLAUDE.md files, its skills) and a menu that takes it back. Each switch is set as the CLI's volume set sets it, a PATCH
+ * switches (its memory files, its skills) and a menu that takes it back. Each switch is set as the CLI's volume set sets it, a PATCH
  * on the Volume; a write reads the factories again, and a refusal is shown in the api's words. Adding one is the page `/volume`.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Ellipsis } from 'lucide-react';
 import { Fragment, useId } from 'react';
 import { Glyph, TextLink } from '@/components/look';
-import { Card, CardContent, Divider, IconButton, Menu, Switch, Tag, Title, Tooltip, TooltipTrigger } from '@/components/ui/ds';
+import { Body, Card, CardContent, Divider, IconButton, Menu, Switch, Tag, Title, Tooltip, TooltipTrigger } from '@/components/ui/ds';
 import { type Factory, type FactoryVolume, volumeNamed } from '@/lib/api/factories';
 import { volumes } from '@/lib/api/objects';
 import { ink } from '@/lib/meaning';
@@ -22,7 +22,7 @@ type Change = { kind: 'remove'; name: string } | { kind: 'switch'; name: string;
 const SWITCHES: ReadonlyArray<{ key: SwitchKey; label: string; means: string }> = [
   {
     key: 'claudeMd',
-    label: 'Read its CLAUDE.md',
+    label: 'Load its memory files',
     means: "The memory files it holds load into the sessions of this factory's runs. Off unless you turn it on.",
   },
   {
@@ -70,12 +70,12 @@ function FolderRow({
       <div className="flex min-w-48 flex-1 items-center gap-2">
         <Glyph name="folder" size={18} className="shrink-0 text-on-surface-variant" />
         <div className="flex min-w-0 flex-col" title={v.path}>
-          <span id={`${id}-name`} className="truncate text-body-medium">
+          <Body component="span" size="medium" id={`${id}-name`} className="truncate">
             {nameOf(v)}
-          </span>
-          <span data-volume-host className="truncate text-body-small text-on-surface-variant">
+          </Body>
+          <Body component="span" size="small" data-volume-host className="truncate text-on-surface-variant">
             {hostOf(v)}
-          </span>
+          </Body>
         </div>
         <Tag variant={v.readOnly ? 'tonal' : 'outlined'} data-volume-mark={v.readOnly ? 'ro' : 'rw'}>
           {v.readOnly ? 'Read only' : 'Worked on'}
@@ -136,9 +136,9 @@ export function FoldersCard({ factory }: { factory: Pick<Factory, 'name' | 'volu
         classNames={{ header: 'mb-0' }}
       />
       {factory.volumes.length === 0 ? (
-        <p data-no-volumes className="text-body-medium text-on-surface-variant">
+        <Body component="p" size="medium" data-no-volumes className="text-on-surface-variant">
           No folder yet: this factory starts no run until it has one.
-        </p>
+        </Body>
       ) : (
         factory.volumes.map((v, i) => (
           <Fragment key={v.path}>
@@ -155,15 +155,15 @@ export function FoldersCard({ factory }: { factory: Pick<Factory, 'name' | 'volu
           </Fragment>
         ))
       )}
-      <p data-volume-again className="text-body-medium">
+      <Body component="p" size="medium" data-volume-again>
         <TextLink to="/factories/$factory/volume" params={{ factory: factory.name }}>
           Add a folder
         </TextLink>
-      </p>
+      </Body>
       {change.isError && (
-        <p role="alert" data-volume-refused className={`text-body-medium [overflow-wrap:anywhere] ${ink.failure}`}>
+        <Body component="p" size="medium" role="alert" data-volume-refused className={`[overflow-wrap:anywhere] ${ink.failure}`}>
           {change.variables.kind === 'remove' ? 'Not removed' : 'Not changed'}: {change.error.message}
-        </p>
+        </Body>
       )}
     </Card>
   );

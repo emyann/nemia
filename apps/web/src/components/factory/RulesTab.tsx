@@ -8,9 +8,10 @@ import { Ellipsis } from 'lucide-react';
 import { useState } from 'react';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { CutPress, Reading } from '@/components/look';
-import { Button, IconButton, Menu, Skeleton, TextField } from '@/components/ui/ds';
+import { Body, Button, IconButton, Menu, Skeleton, TextField } from '@/components/ui/ds';
 import { clearRules, factoryRulesQuery, writeRules, type FactoryRules } from '@/lib/api/factories';
 import { ink } from '@/lib/meaning';
+import { Failure } from './Failure';
 import { OutlineReader } from './OutlineReader';
 
 /** The whole file as a text box, with Save and Cancel, for a file that does not read or one a person means to rewrite. */
@@ -37,9 +38,15 @@ function WholeFile({ words, onSave, onCancel }: { words: string; onSave: (words:
         </Button>
       </div>
       {writing.isError && (
-        <p role="alert" data-rules-refused className={`font-mono text-body-small break-words whitespace-pre-wrap ${ink.failure}`}>
+        <Body
+          component="p"
+          size="small"
+          role="alert"
+          data-rules-refused
+          className={`font-mono break-words whitespace-pre-wrap ${ink.failure}`}
+        >
           Not saved: {writing.error.message}
-        </p>
+        </Body>
       )}
     </form>
   );
@@ -48,7 +55,7 @@ function WholeFile({ words, onSave, onCancel }: { words: string; onSave: (words:
 /** The question before the rules go: Clear, or Keep them. */
 function ClearAsks({ pending, onClear, onKeep }: { pending: boolean; onClear: () => void; onKeep: () => void }) {
   return (
-    <span data-rules-clear-asks className="flex flex-wrap items-center gap-2 text-body-small text-on-surface-variant">
+    <Body component="span" size="small" data-rules-clear-asks className="flex flex-wrap items-center gap-2 text-on-surface-variant">
       Remove the rules of this factory?
       <Button variant="outlined" color="error" size="xsmall" isDisabled={pending} onPress={onClear}>
         Clear
@@ -56,7 +63,7 @@ function ClearAsks({ pending, onClear, onKeep }: { pending: boolean; onClear: ()
       <Button variant="outlined" size="xsmall" isDisabled={pending} onPress={onKeep}>
         Keep them
       </Button>
-    </span>
+    </Body>
   );
 }
 
@@ -94,24 +101,18 @@ export function RulesTab({ name }: { name: string }) {
   );
   return (
     <section aria-label="Rules" data-factory-rules className="flex flex-col gap-4">
-      <p data-rules-told className="text-body-medium text-on-surface-variant">
+      <Body component="p" size="medium" data-rules-told className="text-on-surface-variant">
         Told to every agent hired into this factory, after its custom instructions and before the step's own policy. Kept in{' '}
-        <span data-rules-file className="font-mono text-body-small break-all">
+        <Body component="span" size="small" data-rules-file className="font-mono break-all">
           {data.file}
-        </span>
+        </Body>
         .
-      </p>
+      </Body>
       {data.error !== null && (
-        <p role="alert" data-rules-error className={`font-mono text-body-small break-words whitespace-pre-wrap ${ink.failure}`}>
-          These rules cannot be told, and no run starts in this factory until they can: {data.error}
-        </p>
+        <Failure data-rules-error>These rules cannot be told, and no run starts in this factory until they can: {data.error}</Failure>
       )}
       {asking && <ClearAsks pending={clear.isPending} onClear={() => clear.mutate()} onKeep={() => setAsking(false)} />}
-      {clear.isError && (
-        <p role="alert" data-rules-refused className={`font-mono text-body-small break-words whitespace-pre-wrap ${ink.failure}`}>
-          Not cleared: {clear.error.message}
-        </p>
-      )}
+      {clear.isError && <Failure data-rules-refused>Not cleared: {clear.error.message}</Failure>}
       {whole || data.error !== null ? (
         <>
           {kept && <div className="flex justify-end">{menu}</div>}

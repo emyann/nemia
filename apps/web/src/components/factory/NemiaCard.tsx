@@ -7,7 +7,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Reading, ReadingLines, TextLink } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { Button, Card, CardContent, Select, SelectItem, Tag, Title } from '@/components/ui/ds';
+import { Body, Button, Card, CardContent, Label, Select, SelectItem, Tag, Title } from '@/components/ui/ds';
 import type { TurnOnRole } from '../../../contracts/nemia-turn-on.contract.ts';
 import { factoryInstructionQuery } from '@/lib/api/factories';
 import { bindNemia, nemiaQuery, unbindNemia, type NemiaBinding } from '@/lib/api/nemia';
@@ -24,12 +24,16 @@ function Reads({ name }: { name: string }) {
   const items = outline === null ? 0 : itemsOf(outline).length;
   return (
     <div data-nemia-reads className="flex flex-col gap-1 border-t border-outline-variant pt-3">
-      <span className="text-label-medium text-on-surface-variant">What Nemia reads here</span>
-      <span className="text-body-medium">{words === null ? 'Nothing yet' : (title ?? 'NEMIA.md')}</span>
+      <Label component="span" size="medium" className="text-on-surface-variant">
+        What Nemia reads here
+      </Label>
+      <Body component="span" size="medium">
+        {words === null ? 'Nothing yet' : (title ?? 'NEMIA.md')}
+      </Body>
       {words !== null && (
-        <span className="text-body-small text-on-surface-variant">
+        <Body component="span" size="small" className="text-on-surface-variant">
           {items} {items === 1 ? 'item' : 'items'}
-        </span>
+        </Body>
       )}
       <TextLink to="/factories/$factory/settings" params={{ factory: name }} search={{ open: 'instruction' }} data-nemia-reads-link>
         {words === null ? 'Write it' : 'Read it'}
@@ -42,10 +46,10 @@ function Reads({ name }: { name: string }) {
 function BoundRow({ binding: b, pending, onOff }: { binding: NemiaBinding; pending: boolean; onOff: () => void }) {
   return (
     <div data-nemia-binding={b.binding} data-role={b.role} className="flex flex-col gap-1">
-      <span className="flex flex-wrap items-center gap-2 text-body-medium">
+      <Body component="span" size="medium" className="flex flex-wrap items-center gap-2">
         {isTurnOnRole(b.role) ? roleLine(b.role) : b.role}
         {b.factory === null && <Tag variant="outlined">Every factory</Tag>}
-      </span>
+      </Body>
       {b.factory !== null && (
         <div>
           <Button variant="outlined" size="xsmall" data-nemia-turn-off isDisabled={pending} onPress={onOff}>
@@ -71,7 +75,9 @@ function Unbound({
 }) {
   return (
     <div data-nemia-unbound className="flex flex-col gap-2">
-      <span className="text-body-medium">Nemia does not operate this factory.</span>
+      <Body component="span" size="medium">
+        Nemia does not operate this factory.
+      </Body>
       <div className="flex flex-wrap items-center gap-2">
         <Select
           aria-label="Her role here"
@@ -91,7 +97,9 @@ function Unbound({
           Turn on
         </Button>
       </div>
-      <span className="text-body-small text-on-surface-variant">{roleLine(role)}</span>
+      <Body component="span" size="small" className="text-on-surface-variant">
+        {roleLine(role)}
+      </Body>
     </div>
   );
 }
@@ -144,13 +152,19 @@ export function NemiaCard({ name, reads = true }: { name: string; reads?: boolea
           <ReadingLines widths={['w-full', 'w-2/3']} />
         </Reading>
       )}
-      <p className="text-body-medium">
+      <Body component="p" size="medium">
         <TextLink to="/nemia">Her page</TextLink>
-      </p>
+      </Body>
       {refused && (
-        <p role="alert" data-nemia-refused className={`font-mono text-body-small break-words whitespace-pre-wrap ${ink.failure}`}>
+        <Body
+          component="p"
+          size="small"
+          role="alert"
+          data-nemia-refused
+          className={`font-mono break-words whitespace-pre-wrap ${ink.failure}`}
+        >
           {refused.message}
-        </p>
+        </Body>
       )}
       {reads && <Reads name={name} />}
     </Card>

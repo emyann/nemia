@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { Program } from 'objects';
 import { MeaningTag } from '@/components/look';
-import { Card, CardContent, Title } from '@/components/ui/ds';
+import { Body, Card, CardContent, Title } from '@/components/ui/ds';
 import { factoryProgramsQuery } from '@/lib/api/factories';
 import { instantWords } from '@/lib/instant';
 import type { Hue } from '@/lib/meaning';
@@ -20,11 +20,13 @@ function ProgramLine({ program: p, now }: { program: Program; now: Date }) {
   return (
     <li data-factory-program={p.metadata.name} className="flex min-w-0 items-center gap-3">
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate font-mono text-body-medium">{p.metadata.name}</span>
-        <span className="truncate text-body-small text-on-surface-variant">
+        <Body component="span" size="medium" className="truncate font-mono">
+          {p.metadata.name}
+        </Body>
+        <Body component="span" size="small" className="truncate text-on-surface-variant">
           writes {p.spec.writes.length === 0 ? 'no condition' : p.spec.writes.join(', ')}
           {p.status?.since !== undefined && <> · since {instantWords(new Date(p.status.since), now)}</>}
-        </span>
+        </Body>
       </div>
       <MeaningTag hue={HUE[phase]} data-program-phase={phase}>
         {phase}
@@ -49,7 +51,9 @@ export function ProgramsCard({ name }: { name: string }) {
         classNames={{ header: 'mb-0' }}
       />
       {data === undefined ? null : data.length === 0 ? (
-        <p className="text-body-medium text-on-surface-variant">No program.</p>
+        <Body component="p" size="medium" className="text-on-surface-variant">
+          No program.
+        </Body>
       ) : (
         <ul className="flex flex-col gap-3">
           {data.map((p) => (

@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
+import { DEFAULT_NAMESPACE } from 'objects';
 import type { ReactNode } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 import { FactorySettings } from './FactorySettings';
@@ -90,7 +91,7 @@ export const WithoutTemplate: Story = {
 
 /** The default factory: General alone with no strip, Nemia and Access only. */
 export const DefaultFactory: Story = {
-  render: () => shaped(settingsSeeded({ ...factoryView('default', true), upgrade: null }), 1100, {}, 'default'),
+  render: () => shaped(settingsSeeded({ ...factoryView(DEFAULT_NAMESPACE, true), upgrade: null }), 1100, {}, DEFAULT_NAMESPACE),
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByRole('tablist')).toBeNull();
     await expect(canvasElement.querySelector('[data-nemia-factory-binding]')).not.toBeNull();
@@ -108,11 +109,11 @@ const waiting = () =>
         from: '3.10.0',
         to: '3.11.0',
         conflicts: [
-          { at: 'workflows/build/WORKFLOW.md', proposal: { name: 'resolve-build', phase: 'Pending' } },
+          { at: 'templates/flow/WORKFLOW.md', proposal: { name: 'resolve-build', phase: 'Pending' } },
           { at: 'agents/grace.md', proposal: null },
         ],
       },
-      untrusted: [{ place: '/work/nemia', harness: 'claude', withheld: 'its hooks and MCP servers', never: null }],
+      untrusted: [{ place: '/work/nemia', harness: 'sandbox', withheld: 'its hooks and MCP servers', never: null }],
     }),
     RULES_WORDS,
     'RULES.md opens with a frontmatter block.',

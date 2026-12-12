@@ -2,6 +2,7 @@
  * The status line under a factory's name on its settings: Template, Programs, Nemia and Access, each a small label over its value, with a
  * hairline between items, and each a link that opens its tab. Template and Programs are drawn for a factory made from a template alone.
  */
+import { Body, Label } from '@/components/ui/ds';
 import type { Program } from 'objects';
 import { TextLink } from '@/components/look';
 import type { Factory } from '@/lib/api/factories';
@@ -20,8 +21,12 @@ function Item({ name, label, tab, children }: { name: string; label: string; tab
       data-glance={label.toLowerCase()}
       className="flex min-w-0 flex-col gap-0.5 px-4 py-1 first:pl-0"
     >
-      <span className="text-label-small text-on-surface-variant">{label}</span>
-      <span className="text-body-medium [overflow-wrap:anywhere]">{children}</span>
+      <Label component="span" size="small" className="text-on-surface-variant">
+        {label}
+      </Label>
+      <Body component="span" size="medium" className="[overflow-wrap:anywhere]">
+        {children}
+      </Body>
     </TextLink>
   );
 }

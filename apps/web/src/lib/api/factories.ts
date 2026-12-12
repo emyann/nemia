@@ -71,7 +71,7 @@ export type FactoryUntrusted = { place: string; harness: string; withheld: strin
  * An upgrade waiting on the person: the version it is from and to, and each conflict still without a choice, by its address, with the
  * proposal its resolution waits on (its name and phase, null where the store holds it no more) where one was made.
  */
-export type FactoryUpgradeWaiting = {
+type FactoryUpgradeWaiting = {
   from: string;
   to: string;
   conflicts: { at: string; proposal: { name: string; phase: string | null } | null }[];

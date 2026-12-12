@@ -8,7 +8,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { Fragment, useState, type ReactNode } from 'react';
 import { CutPress } from '@/components/look';
-import { Button, TextField } from '@/components/ui/ds';
+import { Body, Button, Label, TextField } from '@/components/ui/ds';
 import { ink } from '@/lib/meaning';
 import { itemsOf, outlineOf, withAdded, withSegment, type Outline, type OutlineItem, type Segment } from '@/lib/outline';
 import { Markdown } from '../markdown/Markdown';
@@ -45,11 +45,15 @@ function OutlineNav({
     <nav aria-label={label} data-outline className="flex min-w-0 flex-col gap-1 @3xl/page:w-72 @3xl/page:shrink-0">
       {outline.groups.map((g, gi) => (
         <Fragment key={gi}>
-          {g.title !== null && g.items.length > 0 && <span className="px-3 pt-2 text-label-medium text-on-surface-variant">{g.title}</span>}
+          {g.title !== null && g.items.length > 0 && (
+            <Label component="span" size="medium" className="px-3 pt-2 text-on-surface-variant">
+              {g.title}
+            </Label>
+          )}
           {g.items.map((it) => (
             <Button
               key={it.number}
-              variant="text"
+              variant="outlined"
               size="small"
               data-outline-item={it.number}
               aria-current={at === it.number ? 'true' : undefined}
@@ -112,7 +116,11 @@ function ItemForm({
         <Button variant="outlined" isDisabled={pending} onPress={onCancel}>
           Cancel
         </Button>
-        {note !== undefined && <span className="text-body-small text-on-surface-variant">{note}</span>}
+        {note !== undefined && (
+          <Body component="span" size="small" className="text-on-surface-variant">
+            {note}
+          </Body>
+        )}
       </div>
     </form>
   );
@@ -135,23 +143,29 @@ function Steps({ at, count, onStep }: { at: number; count: number; onStep: (to: 
 /** The picked item as it reads: its group's intro where it opens the group, then its own text. */
 function ItemText({ words, intro, text }: { words: string; intro: string; text: string | undefined }) {
   return (
-    <div data-reader-text className="min-w-0 text-body-medium">
+    <Body component="div" size="medium" data-reader-text className="min-w-0">
       {intro !== '' && (
         <div data-reader-intro className="mb-3 text-on-surface-variant">
           <Markdown>{intro}</Markdown>
         </div>
       )}
       {words.trim() === '' ? <span className="text-on-surface-variant">Nothing written yet.</span> : <Markdown>{text ?? words}</Markdown>}
-    </div>
+    </Body>
   );
 }
 
 /** Why the file was not written, in the api's words. */
 function Refused({ message }: { message: string }) {
   return (
-    <p role="alert" data-reader-refused className={`font-mono text-body-small break-words whitespace-pre-wrap ${ink.failure}`}>
+    <Body
+      component="p"
+      size="small"
+      role="alert"
+      data-reader-refused
+      className={`font-mono break-words whitespace-pre-wrap ${ink.failure}`}
+    >
       Not saved: {message}
-    </p>
+    </Body>
   );
 }
 
@@ -171,9 +185,9 @@ function ReaderHead({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span data-reader-place className="text-label-medium text-on-surface-variant">
+      <Label component="span" size="medium" data-reader-place className="text-on-surface-variant">
         {place}
-      </span>
+      </Label>
       <span className="ml-auto flex items-center gap-2">
         {editable && (
           <Button variant="outlined" size="xsmall" data-reader-edit onPress={() => onBegin('editing')}>

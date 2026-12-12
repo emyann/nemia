@@ -11,7 +11,7 @@ import { Ellipsis } from 'lucide-react';
 import { ScanLines } from '@/components/look';
 import { FrameGrid } from '@/components/frame/FrameGrid';
 import { factoryLevel, Trail } from '@/components/nav/Trail';
-import { IconButton, Menu, Tab, TabList, TabPanel, Tabs } from '@/components/ui/ds';
+import { Body, IconButton, Menu, Tab, TabList, TabPanel, Tabs, Title } from '@/components/ui/ds';
 import { factoriesQuery, factoryProgramsQuery, factoryRulesQuery } from '@/lib/api/factories';
 import { nemiaQuery } from '@/lib/api/nemia';
 import { settingsTabs, type SettingsTab } from '@/lib/factorySettings';
@@ -115,7 +115,9 @@ export function FactorySettings({
     <header className="flex flex-col gap-3">
       <Trail levels={[...factoryLevel(name), { name: 'Settings' }]} />
       <div className="flex items-center gap-2">
-        <h1 className="text-title-large">{name}</h1>
+        <Title component="h1" size="large">
+          {name}
+        </Title>
         {factory?.commands.home != null && <HeadMenu line={factory.commands.home} />}
       </div>
     </header>
@@ -124,9 +126,9 @@ export function FactorySettings({
     return (
       <Page name={name} gap="gap-8">
         {head}
-        <p data-no-factory={name} className="text-body-medium text-on-surface-variant">
+        <Body component="p" size="medium" data-no-factory={name} className="text-on-surface-variant">
           No factory is named {name}: every factory is listed on Home.
-        </p>
+        </Body>
       </Page>
     );
   const shown = settingsTabs({ isDefault: factory.default, templated, asked: search.tab });

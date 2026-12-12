@@ -11,7 +11,7 @@ export type Segment = { start: number; end: number };
 export type OutlineItem = { title: string; number: number; segment: Segment };
 
 /** A group: its heading's text (none before the first heading), the range of its intro, and its items. */
-export type OutlineGroup = { title: string | null; intro: Segment; items: OutlineItem[] };
+type OutlineGroup = { title: string | null; intro: Segment; items: OutlineItem[] };
 
 /** The file cut. */
 export type Outline = { groups: OutlineGroup[] };

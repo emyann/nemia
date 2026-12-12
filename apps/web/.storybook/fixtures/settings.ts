@@ -30,7 +30,7 @@ const program = (name: string, writes: string[], status: Program['status']) =>
 /** Its programs: one running, one waiting, and, where `down`, one down with why. */
 export const programs = (down: boolean) => [
   program('ci-watch', ['ci'], { phase: 'Running', restarts: 0, since: '2026-12-10T08:00:00.000Z' }),
-  program('land', ['landed', 'turn'], { phase: 'Waiting', restarts: 0, since: '2026-12-10T08:00:00.000Z', message: 'waiting for a slot' }),
+  program('land', ['merged', 'turn'], { phase: 'Waiting', restarts: 0, since: '2026-12-10T08:00:00.000Z', message: 'waiting for a slot' }),
   ...(down ? [program('base-ci', ['base-ci'], { phase: 'Down', restarts: 3, since: '2026-12-10T09:00:00.000Z', message: 'base-ci exited 1: gh is not logged in' })] : []),
 ];
 

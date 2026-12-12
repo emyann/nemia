@@ -144,14 +144,14 @@ export function AccessCard({ factory }: { factory: Pick<Factory, 'name' | 'acces
         <RadioTile value="refuse" title="Enforce" description="Blocked, and noted." />
       </RadioTileGroup>
       {!asking && switched.isError && <Refusal error={switched.error} not="Not switched" />}
-      <p className="flex flex-wrap gap-x-4 text-body-medium">
+      <Body component="p" size="medium" className="flex flex-wrap gap-x-4">
         <TextLink to="/factories/$factory/roles" params={{ factory: factory.name }} hash="noted-calls">
           Noted calls
         </TextLink>
         <TextLink to="/factories/$factory/roles" params={{ factory: factory.name }}>
           Roles
         </TextLink>
-      </p>
+      </Body>
       <EnforceDialog factory={factory.name} asking={asking} close={close} preview={preview} switched={switched} />
     </Card>
   );

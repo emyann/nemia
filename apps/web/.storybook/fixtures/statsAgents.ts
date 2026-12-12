@@ -6,7 +6,7 @@ import { http, HttpResponse } from 'msw';
 import type { StatsAgents } from 'objects';
 
 /** A command longer than any column, which the panel breaks inside its own line. */
-const LONG_COMMAND = "git -C /home/user/work/very/long/path/to/the/repository/worktrees/run-0123456789 log --format='%H %an %ae %s' --since=2026-11-01 --until=2026-12-11 --author=someone --grep=pattern --no-merges --first-parent --stat --patch --follow -- apps/web/src/components/stats/StatsAgents.tsx apps/web/src/components/stats/StatsAgents.stories.tsx apps/web/test/e2e/pages/stats.ts apps/web/src/lib/statsAgents.ts packages/objects/src/stats-views.ts".padEnd(300, ' x');
+const LONG_COMMAND = "git -C ../../very/long/path/to/the/repository/worktrees/run-0123456789 log --format='%H %an %ae %s' --since=2026-11-01 --until=2026-12-11 --author=someone --grep=pattern --no-merges --first-parent --stat --patch --follow -- apps/web/src/components/stats/StatsAgents.tsx apps/web/src/components/stats/StatsAgents.stories.tsx apps/web/test/e2e/pages/stats.ts apps/web/src/lib/statsAgents.ts packages/objects/src/stats-views.ts".padEnd(300, ' x');
 
 /** A week of a factory whose agents ran 5 to 12 Dec, each with its window before, as the target draws it. */
 export const statsAgentsWeek = {

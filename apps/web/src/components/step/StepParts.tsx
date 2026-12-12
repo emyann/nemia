@@ -168,17 +168,23 @@ export function StepWritten({
       glyph={<MarkOutline kind={kind} size={16} />}
       name={`${page.step}.md`}
       kind={kind}
-      path={file}
-      source={page.source}
-      keys={stepFileKeys(nodeKeys, page.keys)}
-    >
-      {output !== null && <SignsOffWith output={output} folder={{ from: page.from, workflow: page.workflow, place }} />}
-      {page.layers.policy !== '' && (
-        <Body size="medium" component="div" className="contents">
-          <Markdown top>{page.layers.policy}</Markdown>
-        </Body>
-      )}
-    </FileView>
+      about={[file]}
+      content={{
+        form: 'markdown',
+        source: page.source,
+        keys: stepFileKeys(nodeKeys, page.keys),
+        read: (
+          <>
+            {output !== null && <SignsOffWith output={output} folder={{ from: page.from, workflow: page.workflow, place }} />}
+            {page.layers.policy !== '' && (
+              <Body size="medium" component="div" className="contents">
+                <Markdown top>{page.layers.policy}</Markdown>
+              </Body>
+            )}
+          </>
+        ),
+      }}
+    />
   );
 }
 

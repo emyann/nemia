@@ -96,3 +96,71 @@ export const Foot: Story = {
     await settled(canvasElement);
   },
 };
+
+const LONG: FileTreeRow[] = [
+  { id: 'card.md', name: 'cache-the-engine-s-views-between-passes.md', glyph: 'inbox', word: 'card', depth: 0 },
+  { id: 'files', name: 'files', glyph: 'folder', word: '2', depth: 0 },
+  { id: 'files>shot', name: '1-files-tab-intake-read-the-whole-page.png', glyph: 'picture', word: 'picture', depth: 1 },
+  { id: 'files>log', name: 'run.log', glyph: 'code', word: 'text', depth: 1 },
+];
+
+/** Each long name's tail, its extension and the six characters before it, reads whole and lies inside its row, the word beside it kept. */
+const expectTailsWhole = async (canvasElement: HTMLElement) => {
+  const tails = [
+    ['files>shot', 'page.png'],
+    ['files>log', 'run.log'],
+  ] as const;
+  for (const [id, text] of tails) {
+    const row = canvasElement.querySelector(`[data-file-tree] [data-file-row="${id}"]`) as HTMLElement;
+    const tail = row.querySelector('[data-file-name]')!.lastElementChild as HTMLElement;
+    await expect(tail).toHaveTextContent(text);
+    const word = row.querySelector('[data-file-word]') as HTMLElement;
+    await expect(tail.getBoundingClientRect().right).toBeLessThanOrEqual(word.getBoundingClientRect().left);
+  }
+};
+
+/**
+ * Names too long for the tree are cut in their middle: each keeps its extension and the six characters before it, whole, and says
+ * the name on hover.
+ */
+export const LongNames: Story = {
+  render: (args) =>
+    column(
+      1280,
+      <div style={{ width: 300 }}>
+        <FileTree label="Files of the card" rows={LONG} selected="card.md" onOpen={args.onOpen} />
+      </div>,
+    ),
+  play: async ({ canvasElement }) => {
+    await expectTailsWhole(canvasElement);
+    await settled(canvasElement);
+  },
+};
+
+/** The same names where the page is wide: the tree shows them, the extension always whole. */
+export const LongNamesWide: Story = {
+  render: (args) => column(1280, <FileTree label="Files of the card" rows={LONG} selected="card.md" onOpen={args.onOpen} />),
+  play: async ({ canvasElement }) => {
+    await expectTailsWhole(canvasElement);
+    await settled(canvasElement);
+  },
+};
+
+/** Something under the tree, and under the picker where it is narrow: the card's drop zone. */
+export const WithFoot: Story = {
+  render: (args) =>
+    column(
+      1280,
+      <FileTree
+        label="Files of the card"
+        rows={ROWS.slice(-1)}
+        selected="notes.md"
+        onOpen={args.onOpen}
+        foot={<p data-foot>Attach files</p>}
+      />,
+    ),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-foot]')).toBeVisible();
+    await settled(canvasElement);
+  },
+};

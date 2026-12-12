@@ -6,6 +6,7 @@
  */
 import { Schema } from 'effect';
 import { describedNumber } from './meta.ts';
+import { STATS_INSIGHT_ACTIONS, STATS_INSIGHT_KINDS, STATS_INSIGHT_RULES } from './words.ts';
 import { STATS_MARK_KINDS, StatsHeadline } from './stats-read.ts';
 
 const text = (description: string) => Schema.String.annotate({ description });
@@ -65,6 +66,19 @@ const Factory = Schema.Struct({
   agents: count('How many agents the factory has.'),
 });
 
+/** A finding of the overview, worked out by a fixed rule over the range and the window before it. */
+export const StatsInsight = Schema.Struct({
+  rule: Schema.Literals(STATS_INSIGHT_RULES).annotate({ description: 'The fixed rule that found it.' }),
+  kind: Schema.Literals(STATS_INSIGHT_KINDS).annotate({ description: 'What it is of: access, speed or quality.' }),
+  action: Schema.Literals(STATS_INSIGHT_ACTIONS).annotate({ description: 'What it offers to do about it.' }),
+  finding: text('What was found, in a sentence.'),
+  detail: text('Why, in a sentence: the figures behind it.'),
+  agent: Schema.NullOr(Schema.String).annotate({ description: 'The agent it is about; null where it is about none.' }),
+  step: Schema.NullOr(Schema.String).annotate({ description: 'The step it is about; null where it is about none.' }),
+  call: Schema.NullOr(Schema.String).annotate({ description: 'The call it is about; null where it is about none.' }),
+});
+export type StatsInsight = typeof StatsInsight.Type;
+
 /** `view=overview`. */
 export const StatsOverview = Schema.Struct({
   ...head('overview'),
@@ -97,6 +111,10 @@ export const StatsOverview = Schema.Struct({
     'A row per agent over the range.',
   ),
   ...marks,
+  insights: list(
+    StatsInsight,
+    'What fixed rules find over the range and the window before: at most three for each rule, in the order of the rules, strongest first.',
+  ),
   quota: list(
     Schema.Struct({
       harness: text('The harness that reported the window.'),

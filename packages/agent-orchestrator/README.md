@@ -263,7 +263,7 @@ wf stats --json                            # what GET /api/stats answers
   non-zero, as `wf decide` reads it; a check a person stopped is unfinished, whatever its code. One table (`checkVerdictOf`) serves the
   listing, the stats and the meter. A gate wait runs from the try's end to its approval; for a try
   that answered an earlier try's session, from the end of that answer's turn (`gateWaitOf`).
-- **`--view` answers one view** (`headline`, or a tab of the Stats page: `overview`, `steps`, `agents`, `skills`, `checks`) as JSON, each against the same number of days before its range and with no tallies; `all`, the default, is the whole read, and the only one with tallies, `--by` and `--line`.
+- **`--view` answers one view** (`headline`, or a tab of the Stats page: `overview`, `steps`, `agents`, `skills`, `checks`) as JSON, each against the same number of days before its range and with no tallies; `all`, the default, is the whole read, and the only one with tallies, `--by` and `--line`. The overview also carries its Insights, worked out by four fixed rules (an agent refused more calls a try, runs taking longer, a step's checks failing, one call refused often) over the range and the window before; their bars are `INSIGHT_BARS` in `src/stats/insights.ts`, and the decision is proved by `contracts/stats-insight.contract.ts`.
 - **A refused call counts where each ended attempt's record says them**: every call each ended attempt of a try's
   own session was denied, one per call, where the runtime wrote `denials` on the end (`[]` for none denied); one end
   without it leaves the try unmeasured (`deniedCallsOf`). `denied` is their mean per measured try (`0.5/try`); a step's row sums them,

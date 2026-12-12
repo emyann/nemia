@@ -583,7 +583,7 @@ export class ServerGroup extends HttpApiGroup.make('server').add(
   ),
   HttpApiEndpoint.get('stats', '/api/stats', { query: StatsQuery, success: Stats, error: readErrors }).annotate(
     OpenApi.Description,
-    "Reads the flow numbers of every run in the store over the range and filters asked, as one view: all (the default, each group's numbers with tallies, the runs that did not read and the system's health), headline, or a tab of the Stats page (overview, steps, agents, skills, checks), each comparing the range with the same number of days just before it. Answers Stats.",
+    "Reads the flow numbers of every run in the store over the range and filters asked, as one view: all (the default, each group's numbers with tallies, the runs that did not read and the system's health), headline, or a tab of the Stats page (overview, steps, agents, skills, checks), each comparing the range with the same number of days just before it; the overview also carries its Insights, which fixed rules find over the range and the window before. Answers Stats.",
   ),
   HttpApiEndpoint.get('paused', '/api/pause', {
     query: IncludeQuery,

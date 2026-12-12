@@ -231,6 +231,7 @@ Either way, a run that hasn't started any step yet picks up the current files wh
 A factory keeps the values of its settings in its file (`settings`), whether it was made from a template or not. A workflow declares
 the settings it reads in its page, and a template declares the settings its own files read in its manifest. A workflow reads its
 settings when it loads, so a run you start takes the values the factory holds then, and a run keeps the values it started with.
+A template may name a group for each setting. Its settings are then listed under those groups, in the order the template first names them, with ungrouped settings after; a template that names none lists them flat.
 To change a value of a factory with no template, edit its file: `nemia edit factories/<factory>`. To change one of a factory made
 from a template without a new template version, preview the change at the version the factory is on, then run the command the
 preview prints last:

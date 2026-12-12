@@ -55,7 +55,7 @@ type ReadWorkflow = {
   file: string;
   steps: readonly ReadStep[];
   needs: ReadonlyArray<Record<string, unknown>>;
-  settings: ReadonlyMap<string, { type: unknown; default?: unknown }>;
+  settings: ReadonlyMap<string, { type: unknown; default?: unknown; group?: unknown }>;
   settingsError?: string;
 };
 
@@ -204,6 +204,22 @@ function originRefusals(held: Held) {
     ];
     return [...asked, ...messages.map((message) => ({ file: 'nemia.yaml', at, message }))];
   });
+}
+
+/** Each manifest setting whose `group` is blank, which names no heading to read it under. */
+function groupRefusals(held: Held) {
+  const settings = isMap(held.manifest.settings) ? held.manifest.settings : {};
+  return Object.entries(settings).flatMap(([name, parameter]) =>
+    isMap(parameter) && typeof parameter.group === 'string' && parameter.group.trim() === ''
+      ? [
+          {
+            file: 'nemia.yaml',
+            at: ['spec', 'settings', name, 'group'],
+            message: `the group of ${name} is blank: write group: <a heading>, or remove it.`,
+          },
+        ]
+      : [],
+  );
 }
 
 /** What a hire of the manifest names that the folder lacks: a workflow, a step of it, or an agent. */
@@ -875,12 +891,12 @@ function textRefusals(folder: ReadFolder, held: Held, text: (file: string) => st
   });
 }
 
-/** Each page whose `settings:` does not read, and each setting two declarations hold with another type or default. */
+/** Each page whose `settings:` does not read, and each setting two declarations hold with another type, default or group. */
 function declarationRefusals(held: Held) {
   const manifest = isMap(held.manifest.settings) ? held.manifest.settings : {};
-  const seen = new Map<string, { type: unknown; default?: unknown; where: string }>();
+  const seen = new Map<string, { type: unknown; default?: unknown; group?: unknown; where: string }>();
   for (const [name, declared] of Object.entries(manifest))
-    if (isMap(declared)) seen.set(name, { type: declared.type, default: declared.default, where: 'nemia.yaml' });
+    if (isMap(declared)) seen.set(name, { type: declared.type, default: declared.default, group: declared.group, where: 'nemia.yaml' });
   const refusals: Refusal[] = [];
   for (const [name, workflow] of held.workflows) {
     if (workflow.settingsError !== undefined) refusals.push({ file: workflow.file, at: ['settings'], message: workflow.settingsError });
@@ -892,6 +908,12 @@ function declarationRefusals(held: Held) {
           file: workflow.file,
           at: ['settings', key],
           message: `${key} is declared here with type ${String(declared.type)} and default ${JSON.stringify(declared.default)}, and in ${before.where} with type ${String(before.type)} and default ${JSON.stringify(before.default)}: a factory holds one value for a name, so declare it alike in every place (workflows/${name}).`,
+        });
+      else if (before.group !== declared.group)
+        refusals.push({
+          file: workflow.file,
+          at: ['settings', key],
+          message: `${key} is declared here with group ${JSON.stringify(declared.group ?? null)}, and in ${before.where} with group ${JSON.stringify(before.group ?? null)}: name the same group in every place that declares it, or none in all (workflows/${name}).`,
         });
     }
   }
@@ -932,7 +954,7 @@ const sharedFileRefusals = (folder: ReadFolder, held: Held, lines: (file: string
 
 /**
  * Every problem of the template `folder`, by file in order: the layout's and each document's (`layout.ts`), a hire, skill, sibling step,
- * setting or file named that the folder lacks, a `whenOrigin` that is no bare host on a boolean or is asked (`ask`), a step's words, each
+ * setting or file named that the folder lacks, a `whenOrigin` that is no bare host on a boolean or is asked (`ask`), a blank `group`, a step's words, each
  * harness's block against the runtime's knobs for it, and an undeclared setting's expression in a text that reads settings, at its line.
  * `packageSkills`: Nemia's place and builtin skills, each a skill the folder need not carry; `text`, the words of one of its files, by its
  * path; `lines`, the lines of a file of shared lines, or undefined where it is no YAML list of strings; `placeNeeds`, the names of the
@@ -969,6 +991,7 @@ export function checkTemplate(
     ...accessRefusals(folder),
     ...firstWorkflowRefusals(held),
     ...originRefusals(held),
+    ...groupRefusals(held),
     ...agentRefusals(held),
     ...modelRefusals(held, lists),
     ...stepRefusals(folder, held),

@@ -1,2 +1,2 @@
 /** The agents group's handlers, as objects/serve.ts provides them, and the agents of a factory's tree as a template's render reads them. */
-export { agentObjectsOf, agentsHandlers, treeAgentsHeld } from './handlers.ts';
+export { agentCountOf, agentObjectsOf, agentsHandlers, treeAgentsHeld } from './handlers.ts';

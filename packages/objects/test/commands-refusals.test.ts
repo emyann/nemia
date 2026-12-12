@@ -116,7 +116,7 @@ test('the command line a table command shows names what was given', () => {
 });
 
 /** What each flag `nemia stats` takes, as its refusal of one it does not take lists them. */
-const STATS_FLAGS = ['--from', '--to', '--by', '--agent', '--step', '--factory', '--workflow', '--repo', '--line', '--json'];
+const STATS_FLAGS = ['--view', '--from', '--to', '--by', '--agent', '--step', '--factory', '--workflow', '--repo', '--line', '--json'];
 
 /**
  * The commands a flag none of them takes was typed to, the words that fill their required arguments, and whether, typed where those
@@ -229,6 +229,11 @@ const REFUSALS: readonly Refused[] = [
     ['--from', '2026-09-30', '--to', '2026-09-01'],
     ['--from 2026-09-30', '--to 2026-09-01', 'earlier day first'],
   ],
+  ['stats, --view a view that is none', 'stats', ['--view', 'nope'], ['--view', 'all, headline, overview, steps, agents, skills, checks']],
+  ['stats, a view with --by', 'stats', ['--view', 'steps', '--by', 'agent'], ['--by', 'drop it']],
+  ['stats, a view with --tally', 'stats', ['--view', 'agents', '--tally', 'x'], ['--tally', 'drop it']],
+  ['stats, a view with --line', 'stats', ['--view', 'checks', '--line'], ['--line', 'drop it']],
+  ['stats, the whole read with --by', 'stats', ['--view', 'all', '--by', 'agent'], null],
   ['stats, a whole query', 'stats', ['--from', '2026-09-01', '--to', '2026-09-30', '--by', 'agent', '--repo', '/r'], null],
 
   ...STRAY.flatMap(

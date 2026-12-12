@@ -38,10 +38,13 @@ export const StatsHeadline = Schema.Struct({
   gateWaitMs: Measured,
   deniedPerTry: Measured,
   skillsPerTry: Measured,
+  spentUsd: Measured.annotate({ description: 'What the tries in range cost, in US dollars: the sum of those measured; null where none was.' }),
+  costPerRun: Measured.annotate({ description: 'The mean cost of a finished run in range, in US dollars; null where none was measured.' }),
+  timePerRun: Measured.annotate({ description: 'The mean ms from the first filing to the last end of a finished run in range; null where none was measured.' }),
 });
 export type StatsHeadline = typeof StatsHeadline.Type;
 
-/** A tile: a headline over the days from `from` to `to`. */
+/** A tile: a headline over the days from `from` to `to`: the range, or the same number of days just before it. */
 const StatsTile = Schema.Struct({ ...StatsHeadline.fields, from: Schema.String, to: Schema.String });
 
 /** The kinds of what a run froze that a change mark names. */

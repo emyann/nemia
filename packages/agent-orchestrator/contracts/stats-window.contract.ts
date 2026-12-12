@@ -1,5 +1,5 @@
 /**
- * The window a stats view compares its range with (agent-orchestrator, src/stats/views.ts, `windowBeforeOf` and `beforeOf`): the same
+ * The window a stats view compares its range with (agent-orchestrator, src/stats/window.ts, `windowBeforeOf` and `beforeOf`): the same
  * number of UTC days just before the range, both ends included, and a figure of that window kept only where the window counted
  * something, so a figure with nothing counted before it shows no change rather than a change from zero.
  *

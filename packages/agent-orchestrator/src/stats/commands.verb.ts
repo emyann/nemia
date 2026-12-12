@@ -2,7 +2,7 @@
 import { STATS_KEYS, STATS_WORDS } from 'objects';
 import { Effect, Schema } from 'effect';
 import { tried } from '../runtime-client.ts';
-import { statsQueryOf, type QueryKey, type Stats } from './index.ts';
+import { statsQueryOf, type QueryKey, type StatsAnswer } from './index.ts';
 import { statsRun } from './stats.verb.ts';
 import type { Args } from '../command/command.ts';
 import { selectorsIn, type Kept, type Served } from '../command/entry.verb.ts';
@@ -25,6 +25,7 @@ const givenOf = (args: Args) =>
  * another), and how the CLI prints (`--line`, `--json`).
  */
 export const StatsInput = Schema.Struct({
+  view: Schema.optionalKey(Schema.String),
   from: Schema.optionalKey(Schema.String),
   to: Schema.optionalKey(Schema.String),
   by: Schema.optionalKey(Schema.String),
@@ -44,7 +45,7 @@ export type StatsInput = typeof StatsInput.Type;
  * `nemia stats`: the flow numbers of every run in the store, as tiles and a row per day, one line (`--line`), or JSON (`--json`). The api
  * answers the same `Stats` on its route, verified as its environment says.
  */
-export const STATS: Served<Stats, StatsInput> = {
+export const STATS: Served<StatsAnswer, StatsInput> = {
   ...STATS_WORDS,
   input: StatsInput,
   handler: Effect.fnUntraced(function* (args: StatsInput, kept?: Kept) {

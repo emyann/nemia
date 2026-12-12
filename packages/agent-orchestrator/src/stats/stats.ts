@@ -12,6 +12,7 @@
  */
 import { runNamespace } from '../run-list/index.ts';
 import path from 'node:path';
+import { STATS_VIEWS, type StatsView } from 'objects';
 import { Invalid } from '../refusal/refusal.ts';
 import { checkTasksOf, tryOf, type Run } from '../record/record.ts';
 import { medianOf, p90Of } from '../costs/index.ts';
@@ -28,6 +29,7 @@ import { gateWaitOf, tryEndOf, type Timeline, type TimelineTry } from '../timeli
 import { healthOf, type Health } from '../series/series.ts';
 import { marksOf, type Mark, type RunFrozen } from './marks.ts';
 import type { Selectors } from '../watch/selector.ts';
+import { daysBefore } from './window.ts';
 import type { SkillApplies } from '../../contracts/due-applies.contract.ts';
 import {
   dueAppliesOf,
@@ -47,7 +49,7 @@ import type { SkillRule } from '../skills/index.ts';
 import { boundedTallies, tallyValuesIn, tallyRowsOf, type TallyFact, type TallyLeft, type TallyRow } from '../tally/tally.ts';
 
 /** What a try's session peaked at in memory and what admission counted it at, in bytes, each null where not said (`TryFact.memory`). */
-type TryMemoryFact = { peakBytes: number | null; askedBytes: number | null };
+export type TryMemoryFact = { peakBytes: number | null; askedBytes: number | null };
 
 /** What a breakdown or a filter goes by: the step's agent, the step, the run's factory, its workflow's folder and its repository. */
 const BY_KEYS = ['agent', 'step', 'factory', 'workflow', 'repo'] as const;
@@ -61,7 +63,7 @@ export type ByKey = (typeof BY_KEYS)[number];
  * runs whose whole map of labels (`metadataLabels`, the labels read where they live, never from a run's rows) one of them
  * takes, every run's where none is given.
  */
-export type StatsQuery = { from?: string; to?: string; by?: ByKey; tally?: string; selectors?: Selectors } & Partial<Record<ByKey, string>>;
+export type StatsQuery = { view?: StatsView; from?: string; to?: string; by?: ByKey; tally?: string; selectors?: Selectors } & Partial<Record<ByKey, string>>;
 
 /** The values a run's facts have for the run's own keys: its factory, its workflow's folder, and its repository, null for a folder run. */
 export type RunKeys = { run: string; factory: string; workflow: string; repo: string | null };
@@ -209,20 +211,26 @@ export function memoryRowsOf(tries: readonly TryFact[]) {
     row.of.push(t.memory);
     rows.set(key, row);
   }
-  return [...rows.values()].map(({ of, ...row }) => {
-    const peaks = of.flatMap((m) => (m.peakBytes === null ? [] : [m.peakBytes]));
-    const asked = of.flatMap((m) => (m.askedBytes === null ? [] : [m.askedBytes]));
-    return {
-      ...row,
-      tries: of.length,
-      measured: peaks.length,
-      medianBytes: medianOf(peaks),
-      p90Bytes: p90Of(peaks),
-      maxBytes: peaks.length ? Math.max(...peaks) : null,
-      askedBytes: asked.at(-1) ?? null,
-      aboveAsked: of.filter((m) => m.peakBytes !== null && m.askedBytes !== null && m.peakBytes > m.askedBytes).length,
-    } satisfies MemoryRow;
-  });
+  return [...rows.values()].map(({ of, ...row }) => ({ ...row, ...memoryOf(of) }) satisfies MemoryRow);
+}
+
+/**
+ * The memory of a set of tries' sessions (`MemoryRow` but its workflow and step): the peaks measured, their median, p90 and highest, what the
+ * latest was counted at and how many passed it.
+ * @param of The memory of each try that ran a session of its own, in their order.
+ */
+export function memoryOf(of: readonly TryMemoryFact[]) {
+  const peaks = of.flatMap((m) => (m.peakBytes === null ? [] : [m.peakBytes]));
+  const asked = of.flatMap((m) => (m.askedBytes === null ? [] : [m.askedBytes]));
+  return {
+    tries: of.length,
+    measured: peaks.length,
+    medianBytes: medianOf(peaks),
+    p90Bytes: p90Of(peaks),
+    maxBytes: peaks.length ? Math.max(...peaks) : null,
+    askedBytes: asked.at(-1) ?? null,
+    aboveAsked: of.filter((m) => m.peakBytes !== null && m.askedBytes !== null && m.peakBytes > m.askedBytes).length,
+  };
 }
 
 /** Each check of a try on the clock, by name (`TimelineTry.checks`, or its one check as `check`), as its fact holds it (`CheckFact`). */
@@ -290,7 +298,7 @@ export type RunRead = {
 export const dayOf = (at: string) => new Date(at).toISOString().slice(0, 10);
 
 /** A sum of what is known, null where nothing is. */
-const knownSum = (values: ReadonlyArray<number | null | undefined>) => {
+export const knownSum = (values: ReadonlyArray<number | null | undefined>) => {
   const known = values.filter((v): v is number => typeof v === 'number');
   return known.length ? known.reduce((n, v) => n + v, 0) : null;
 };
@@ -522,6 +530,9 @@ type Headline = {
   gateWaitMs: number | null;
   deniedPerTry: number | null;
   skillsPerTry: number | null;
+  spentUsd: number | null;
+  costPerRun: number | null;
+  timePerRun: number | null;
 };
 
 /**
@@ -557,7 +568,7 @@ type StepRow = {
   pictures: { handed: number; shown: number } | null;
 };
 
-/** The last 14 days to today, and the 14 before them, each by its first and last day. */
+/** The range, and the same number of days just before it, each by its first and last day. */
 type Tiles = { last: Headline & { from: string; to: string }; before: Headline & { from: string; to: string } };
 
 /**
@@ -586,6 +597,7 @@ type Group = {
  * `tally` is the tally key asked whole, null where every key is bounded.
  */
 export type Stats = {
+  view: 'all';
   from: string | null;
   to: string;
   by: ByKey | null;
@@ -597,7 +609,7 @@ export type Stats = {
   health: Health;
 };
 
-const mean = (values: ReadonlyArray<number | null>) => {
+export const mean = (values: ReadonlyArray<number | null>) => {
   const known = values.filter((v): v is number => v !== null);
   return known.length ? known.reduce((n, v) => n + v, 0) / known.length : null;
 };
@@ -619,6 +631,9 @@ export function headlineOf(f: Pick<Facts, 'tries' | 'runs'>) {
     gateWaitMs: mean(f.tries.map((t) => t.gateWaitMs)),
     deniedPerTry: mean(f.tries.map((t) => t.denied?.length ?? null)),
     skillsPerTry: mean(f.tries.map((t) => t.skills?.length ?? null)),
+    spentUsd: knownSum(f.tries.map((t) => t.costUsd)),
+    costPerRun: mean(f.runs.map((r) => r.costUsd)),
+    timePerRun: mean(f.runs.map((r) => r.wallMs)),
   };
 }
 
@@ -637,7 +652,7 @@ function listingOf(of: readonly TryFact[]) {
 }
 
 /** Each skill's rows over `of`, with the tokens of the listing and of each turn off the latest try that was offered it. */
-function skillsOf(of: readonly TryFact[]) {
+export function skillsOf(of: readonly TryFact[]) {
   return inLoadOrder(skillRowsOf(of.map((t) => ({ offered: t.offered?.map((o) => o.skill) ?? null, skills: t.skills, due: t.due })))).map(
     (row) => {
       const cost = of
@@ -650,7 +665,7 @@ function skillsOf(of: readonly TryFact[]) {
 }
 
 /** Each step's totals, per agent (`StepRow`), in the order of the tries: run by run, and a run's steps in its workflow's order. */
-function stepRowsOf(tries: readonly TryFact[]) {
+export function stepRowsOf(tries: readonly TryFact[]) {
   const rows = new Map<string, [TryFact, ...TryFact[]]>();
   for (const t of tries) {
     const key = JSON.stringify([t.step, t.agent]);
@@ -703,34 +718,35 @@ const DAY_MS = 86_400_000;
 export const dayPlus = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 
 /** Every day from `from` to `to`, both included. */
-function daysBetween(from: string, to: string) {
+export function daysBetween(from: string, to: string) {
   const days: string[] = [];
   for (let day = from; day <= to; day = dayPlus(day, 1)) days.push(day);
   return days;
 }
 
 /** The facts and marks a query keeps: its tries and runs, and the marks of what the runs froze (`marksOf`). */
-type Kept = Pick<Facts, 'tries' | 'runs'> & { marks: Mark[] };
+export type Kept = Pick<Facts, 'tries' | 'runs'> & { marks: Mark[] };
 
 /** The facts and marks that fall between two days, both included. */
-const within = (f: Kept, from: string, to: string) => ({
+export const within = (f: Kept, from: string, to: string) => ({
   tries: f.tries.filter((t) => t.day >= from && t.day <= to),
   runs: f.runs.filter((r) => r.day >= from && r.day <= to),
   marks: f.marks.filter((m) => m.day >= from && m.day <= to),
 });
 
 /**
- * The numbers of a set of facts and marks (`Group`): the tiles against `today`, the rest over the days from `from` to `to`, the tallies
- * bounded but the key `whole` names.
+ * The numbers of a set of facts and marks (`Group`): the tiles of the range and the window just before it, the rest over the days from
+ * `from` to `to`, the tallies bounded but the key `whole` names.
  */
-function groupOf(f: Kept, from: string | null, to: string, today: string, whole: string | undefined) {
+function groupOf(f: Kept, from: string | null, to: string, whole: string | undefined) {
   const kept = within(f, from ?? '0000-00-00', to);
+  const before = daysBefore(from ?? to, to);
   const tile = (a: string, b: string) => ({ ...headlineOf(within(f, a, b)), from: a, to: b });
   return {
     total: headlineOf(kept),
     days: from ? daysBetween(from, to).map((day) => ({ day, ...headlineOf(within(kept, day, day)) })) : [],
     steps: stepRowsOf(kept.tries),
-    tiles: { last: tile(dayPlus(today, -13), today), before: tile(dayPlus(today, -27), dayPlus(today, -14)) },
+    tiles: { last: tile(from ?? to, to), before: tile(before.from, before.to) },
     marks: kept.marks,
     ...boundedTallies(tallyRowsOf(kept.tries, from ? daysBetween(from, to) : []), whole),
     checks: checkRowsOf(kept.tries),
@@ -760,7 +776,7 @@ const byKey = (a: string | null, b: string | null) => (a === b ? 0 : a === null 
  * marks are then filtered by each key the query gives a value,
  * then kept between its days: `from` defaults to the first fact's or mark's day, `to` to `now`'s. With `by`, one group per value of that
  * key, sorted by key (`byKey`); a step with no agent, and a run with no repository, are a group of their own (`key` null), last. The tiles
- * are always the last 14 days to `now`'s day and the 14 before. `healthOver` reads the system's health over the days answered: none
+ * are the range and the same number of days just before it. `view` of `all` is the whole read, and it is the only one. `healthOver` reads the system's health over the days answered: none
  * kept, unless handed. `taken` says the runs whose facts and marks are kept, of the query's selectors (`statsRun` reads them off the
  * runs' labels): every run's, unless handed — and a run left out is still compared with, as one another key leaves out.
  * @param facts The store's facts and marks.
@@ -779,6 +795,33 @@ export function statsOf(
   healthOver: (from: string | null, to: string) => Health = () => healthOf([]),
   taken: (run: string) => boolean = () => true,
 ) {
+  const { kept, filters, from, to } = keptOf(facts, query, now, taken);
+  const by = query.by;
+  const all = [...kept.tries, ...kept.runs, ...kept.marks];
+  const keys = by ? [...new Set(all.flatMap((x) => valuesOf(x, by)))].sort(byKey) : [];
+  return {
+    view: 'all' as const,
+    from,
+    to,
+    by: query.by ?? null,
+    tally: query.tally ?? null,
+    filters,
+    all: groupOf(kept, from, to, query.tally),
+    groups: by ? keys.map((key) => ({ key, ...groupOf(having(kept, by, key), from, to, query.tally) })) : [],
+    unreadable: [...unreadable],
+    health: healthOver(from, to),
+  };
+}
+
+/**
+ * The facts and marks a query keeps, and the days it answers (`statsOf`, and each view of `views.ts`): the filters of each key it gives
+ * a value for, the first day (`from`, null where no fact has a day) and the last (`to`).
+ * @param facts The store's facts and marks.
+ * @param query The keys filtered on and the days kept.
+ * @param now The time the stats are as of.
+ * @param taken Whether the run of that id is kept, of the query's selectors.
+ */
+export function keptOf(facts: Facts, query: StatsQuery, now: Date, taken: (run: string) => boolean = () => true) {
   const filters = Object.fromEntries(BY_KEYS.flatMap((k) => (query[k] === undefined ? [] : [[k, query[k]]]))) as Partial<
     Record<ByKey, string>
   >;
@@ -789,26 +832,14 @@ export function statsOf(
   const to = query.to ?? today;
   const all = [...kept.tries, ...kept.runs, ...kept.marks];
   const from = query.from ?? all.map((x) => x.day).sort()[0] ?? null;
-  const by = query.by;
-  const keys = by ? [...new Set(all.flatMap((x) => valuesOf(x, by)))].sort(byKey) : [];
-  return {
-    from,
-    to,
-    by: query.by ?? null,
-    tally: query.tally ?? null,
-    filters,
-    all: groupOf(kept, from, to, today, query.tally),
-    groups: by ? keys.map((key) => ({ key, ...groupOf(having(kept, by, key), from, to, today, query.tally) })) : [],
-    unreadable: [...unreadable],
-    health: healthOver(from, to),
-  };
+  return { kept, filters, from, to };
 }
 
 /** Whether `text` is a real UTC day, `YYYY-MM-DD`. */
 const isDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text)) && dayOf(text) === text;
 
 /** A key of what a person gives a query: the days, the key to go by, and a filter per key. */
-export type QueryKey = 'from' | 'to' | 'by' | 'tally' | ByKey;
+export type QueryKey = 'view' | 'from' | 'to' | 'by' | 'tally' | ByKey;
 
 /**
  * A query off what a person gave, each value under the name its key has where they gave it (`nameOf`: `--by` on the command line, `by` on
@@ -819,6 +850,13 @@ export type QueryKey = 'from' | 'to' | 'by' | 'tally' | ByKey;
  */
 export function statsQueryOf(given: Partial<Record<QueryKey, string>>, nameOf: (key: QueryKey) => string) {
   const by = given.by;
+  const view = given.view;
+  if (view !== undefined && !(STATS_VIEWS as readonly string[]).includes(view))
+    throw new Invalid({ message: `${nameOf('view')} takes one of ${STATS_VIEWS.join(', ')}, not ${JSON.stringify(view)}.` });
+  if (view !== undefined && view !== 'all') {
+    const dropped = (['by', 'tally'] as const).find((key) => given[key] !== undefined);
+    if (dropped) throw new Invalid({ message: `${nameOf(dropped)} goes with the whole read: drop it, or drop ${nameOf('view')} ${view}.` });
+  }
   if (by !== undefined && !(BY_KEYS as readonly string[]).includes(by))
     throw new Invalid({ message: `${nameOf('by')} takes one of ${BY_KEYS.join(', ')}, not ${JSON.stringify(by)}.` });
   for (const key of ['from', 'to'] as const) {
@@ -834,6 +872,7 @@ export function statsQueryOf(given: Partial<Record<QueryKey, string>>, nameOf: (
   if (empty !== undefined)
     throw new Invalid({ message: `${nameOf(empty)} takes a value to keep, such as the name of a ${empty}; it was given none.` });
   const query: StatsQuery = by === undefined ? {} : { by: by as ByKey };
+  if (view !== undefined) query.view = view as StatsView;
   for (const key of ['from', 'to', 'tally', ...BY_KEYS] as const) if (given[key] !== undefined) query[key] = given[key];
   return query;
 }

@@ -355,6 +355,17 @@ async function libraryRemoved(
   return { ...before, status: { ...before.status, removed } };
 }
 
+/**
+ * How many agents the namespace's list answers: the count `GET /api/namespaces/:namespace/agents` makes of them.
+ * @param s What the request is served with.
+ * @param namespace The namespace the agents are in.
+ */
+export async function agentCountOf(s: Served, namespace: string) {
+  const placed: Served = { ...s, ...(await s.placedIn(namespace)) };
+  const held = addsGated(placed.home, namespace, 'agents', await heldIn(placed));
+  return agentObjectsOf(placed.home, servedOf(held, originIn(placed, undefined)), namespace).length;
+}
+
 export const agentsHandlers = readsBounded(Api, 'agents', (handlers) =>
   handlers
     .handle('list', ({ params: { namespace }, query }) =>

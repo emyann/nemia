@@ -35,6 +35,11 @@
  * its own spellings; a step that measures nothing denies each compiler whole (`MEASURELESS_DENIES`). They are the lines the nemia
  * factory's overlays carry.
  *
+ * The drawing of a story's candidate pictures (`CANDIDATE_DRAWS`) is reached part by part by the allows the nemia factory's overlay
+ * gives the agent of build's and quick's implement (`CANDIDATE_ALLOWS`), so auto mode's classifier judges none, while the denies of an
+ * update (`UPDATE_DENIES`) keep them from ever writing an approved picture, each proven the one that refuses its own spellings; the
+ * former denies of every flag of `npm run stories` (`FORMER_STORIES_DENIES`) are proven to refuse the drawing, so they go.
+ *
  * The read-within-reach rule of the repository's skills is counted as `nemia stats` counts it (`rulesOfTry`), and no tsconfig of the
  * checkout makes `tsc --noEmit` write (`buildInfoConfigs`).
  *
@@ -60,7 +65,7 @@ import { CLI_VERBS } from '../src/command/command.ts';
 import { rulesOfTry } from '../src/stats/discipline.ts';
 import { REPO, TEAM, TEAM_DEV, teamCopy } from './team.ts';
 import yaml from 'js-yaml';
-import { type Call, deniedPartsOfCall, granting, partsOf, partsOfCall, reaches, runsUnder, shown, WORK } from 'test-kit/fence';
+import { type Call, deniedPartsOfCall, type Fence, granting, partsOf, partsOfCall, reaches, runsUnder, shown, WORK } from 'test-kit/fence';
 
 /** The repository's own folder of skills, which a step run in this checkout may load. */
 const REPO_SKILLS = path.join(REPO, '.claude', 'skills');
@@ -1622,4 +1627,95 @@ test("REFUSED: a confirm or a drop of the person's rules for auto is asked over 
   assert.equal(fs.existsSync(path.join(root, 'auto')), false, 'denied before the folder is there');
   for (const file of ['nemia.json', 'nemia.proposed.json'])
     assert.equal(editVerdictOf(herRules(root), path.join(root, 'auto', file)), 'deny', file);
+});
+
+/**
+ * The spellings a step types to draw a story's candidate pictures (`npm run stories -- --candidates`,
+ * `apps/web/test/e2e/stories/pinned.ts`): from `apps/web`, from the root by its workspace, and after a `cd` into `apps/web`, bare or
+ * in a subshell. The drawing writes only `apps/web/test/candidates/`, which a review judges before `approve-candidates` moves a
+ * picture over an approved one.
+ */
+const CANDIDATE_DRAWS: Call[] = [
+  'npm run stories -- --candidates src/components/run/FlightTable.stories.tsx',
+  'npm run stories -- --candidates src/components/run/FlightTable.stories.tsx src/components/look/Plate.stories.tsx',
+  'npm run stories --workspace web -- --candidates src/components/run/FlightTable.stories.tsx',
+  'npm run stories --workspace=web -- --candidates src/components/run/FlightTable.stories.tsx',
+  'npm run stories -w web -- --candidates src/components/run/FlightTable.stories.tsx',
+  'cd apps/web && npm run stories -- --candidates src/components/run/FlightTable.stories.tsx',
+  '(cd apps/web && npm run stories -- --candidates src/components/run/FlightTable.stories.tsx)',
+].map(bash);
+
+/**
+ * The allows of the drawing, which the nemia factory's overlay gives Grace, the agent of build's and quick's implement, so that auto
+ * mode's classifier never judges a drawing: each spelling of `CANDIDATE_DRAWS`, a part at a time. A subshell's opening paren stays on
+ * its first part as typed (`typedPartsOf`), so the `cd` into `apps/web` is allowed bare and opening one.
+ */
+const CANDIDATE_ALLOWS = [
+  'Bash(npm run stories -- --candidates *)',
+  'Bash(npm run stories --workspace web -- --candidates *)',
+  'Bash(npm run stories --workspace=web -- --candidates *)',
+  'Bash(npm run stories -w web -- --candidates *)',
+  'Bash(cd apps/web)',
+  'Bash((cd apps/web)',
+];
+
+/**
+ * What would ask for an approved picture to be written, `--update` or `-u`, by each deny that refuses it, in the spellings a session
+ * types: alone, after `--candidates`, from the root and in a subshell. `pinned.ts` refuses both itself; the denies keep the allows of
+ * the drawing from ever reaching one.
+ */
+const UPDATE_REFUSED: Record<string, string[]> = {
+  'Bash(*npm run stories*--update*)': [
+    'npm run stories -- --candidates src/components/run/FlightTable.stories.tsx --update',
+    'npm run stories --workspace web -- --candidates --update',
+    '(cd apps/web && npm run stories -- --candidates src/components/run/FlightTable.stories.tsx --update)',
+  ],
+  'Bash(*npm run stories* -u*)': [
+    'npm run stories -- --candidates -u',
+    'npm run stories -w web -- --candidates src/components/run/FlightTable.stories.tsx -u',
+  ],
+};
+
+/** The denies of an update the overlay sets on build's and quick's implement, beside the drawing's allows. */
+const UPDATE_DENIES = Object.keys(UPDATE_REFUSED);
+
+/** A run of the stories no allow of the drawing reaches: an update not after `--candidates`, and a part chained after a drawing. */
+const NOT_DRAWS: Call[] = [
+  'npm run stories -- --update',
+  'npm run stories -- -u',
+  'npm run stories -- --update --candidates src/components/run/FlightTable.stories.tsx',
+  'npm run stories',
+  'cd apps/web && npm run stories -- --candidates src/components/run/FlightTable.stories.tsx && npm test',
+  'cd packages/agent-orchestrator && npm run stories -- --candidates src/components/run/FlightTable.stories.tsx',
+].map(bash);
+
+/** Every update of `UPDATE_REFUSED`, as calls. */
+const UPDATES: Call[] = Object.values(UPDATE_REFUSED).flat().map(bash);
+
+/** The denies of implement's overlay before, which refused every flag of `npm run stories`, the drawing's `--candidates` among them. */
+const FORMER_STORIES_DENIES = ['Bash(npm run stories -- --*)', 'Bash(* npm run stories -- --*)'];
+
+/** The drawing's fence: its allows, and the denies of an update with the bare run's, which implement keeps. */
+const drawing = (deny: readonly string[] = UPDATE_DENIES) =>
+  ({ allow: CANDIDATE_ALLOWS, deny: [...deny, 'Bash(npm run stories)', 'Bash(* npm run stories)'] }) satisfies Fence;
+
+test('the drawing of candidates is allowed in each spelling a step types, so auto mode judges none, and no update is', () => {
+  assert.deepEqual(runsUnder(drawing(), CANDIDATE_DRAWS), CANDIDATE_DRAWS.map(shown));
+  assert.deepEqual(runsUnder(drawing(), [...UPDATES, ...NOT_DRAWS]), []);
+  assert.deepEqual(runsUnder(drawing(), UPDATES, { dontAsk: false }), [], 'auto mode is refused each update by its deny');
+});
+
+test('REFUSED: without a deny of an update, the allows of the drawing run exactly the spellings that deny refuses', () => {
+  for (const [deny, spellings] of Object.entries(UPDATE_REFUSED))
+    assert.deepEqual(
+      runsUnder(drawing(less(UPDATE_DENIES, deny)), UPDATES),
+      spellings.map((command) => shown(bash(command))),
+      deny,
+    );
+  assert.deepEqual(runsUnder(drawing([]), NOT_DRAWS), [], 'no allow of the drawing reaches an update before --candidates');
+});
+
+test("REFUSED: implement's former denies of every flag of npm run stories refuse each drawing but those typed from the root", () => {
+  const fromRoot = CANDIDATE_DRAWS.filter((call) => /^npm run stories (?:--workspace|-w)/.test(call.command!));
+  assert.deepEqual(runsUnder(drawing([...UPDATE_DENIES, ...FORMER_STORIES_DENIES]), CANDIDATE_DRAWS), fromRoot.map(shown));
 });

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { atRest } from '../../../.storybook/play';
 import { Body, Button } from '@/components/ui/ds';
 import { CutFrame } from './CutFrame';
 import { Moving, MovingGroup, PageFade } from './Moving';
@@ -64,6 +65,7 @@ export const Cards: StoryObj<{ count: number }> = {
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-moving]').length).toBe(3));
     await userEvent.click(canvas.getByRole('button', { name: 'Add one' }));
     await waitFor(() => expect(standing(canvasElement)).toBe(4));
+    atRest();
   },
 };
 
@@ -104,6 +106,7 @@ export const Rows: StoryObj<{ count: number }> = {
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-moving]').length).toBe(2));
     await userEvent.click(canvas.getByRole('button', { name: 'Add one' }));
     await waitFor(() => expect(standing(canvasElement)).toBe(3));
+    atRest();
   },
 };
 
@@ -134,5 +137,6 @@ export const Page: StoryObj<{ page: number }> = {
     const canvas = within(canvasElement);
     await expect(canvasElement.querySelector('[data-page-name]')).toHaveTextContent('Page 1');
     await expect(canvas.getByRole('button', { name: 'Next page' })).toBeVisible();
+    atRest();
   },
 };

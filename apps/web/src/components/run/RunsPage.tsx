@@ -161,7 +161,7 @@ export function RunsPage({ at, onLabel }: { at: RunsAt; onLabel: (selector: stri
           <div data-cards className="grid grid-cols-1 gap-4 @5xl/page:grid-cols-2">
             <MovingGroup view={view} onExited={emptied.onExited}>
               {open.waiting.map((run) => (
-                <Moving key={run.id} moved="card" className="h-full min-w-0">
+                <Moving key={run.id} moved="card" className="grid min-w-0">
                   <WaitingCard run={run} among={among} asOf={asOf} />
                 </Moving>
               ))}

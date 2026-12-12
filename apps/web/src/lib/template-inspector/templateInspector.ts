@@ -3,7 +3,7 @@
  * them (`settingsShown`) and who does each step (`hiresOf`), both proved by `contracts/template-inspector.contract.ts`.
  * Pure: the drawing is components/factory/template/.
  */
-import type { HiresOf, OwnRows, SettingRead, SettingsShown, TemplateRows } from '../../../contracts/template-inspector.contract.ts';
+import type { HiresOf, SettingRead, SettingsShown } from '../../../contracts/template-inspector.contract.ts';
 
 export type { HireRead, HireRow, SettingRead, SettingsShow } from '../../../contracts/template-inspector.contract.ts';
 
@@ -25,29 +25,8 @@ export const settingsShown: SettingsShown = (settings, show) => {
     const atDefault = settings.flatMap((s) => (s.group === group && !isChanged(s) ? [s] : [])).length;
     return names.length > 0 ? [{ group, names, atDefault }] : [];
   });
-  return { total: settings.length, changed: settings.filter(isChanged).length, groups };
+  return { total: settings.length, changed: settings.flatMap((s) => (isChanged(s) ? [s] : [])).length, groups };
 };
-
-/**
- * The rows of the steps the template hires into, in its order, the factory's hire done where it names one.
- * @param template The hires the template makes.
- * @param factory The hires the factory makes.
- * @public tsverify proves it through this export.
- */
-export const templateRows: TemplateRows = (template, factory) =>
-  template.map((h) => {
-    const own = factory.find((f) => f.at === h.at);
-    return { at: h.at, agent: own?.agent ?? h.agent, template: h.agent, yours: own !== undefined && own.agent !== h.agent };
-  });
-
-/**
- * The rows of the steps only the factory hires into, in its order.
- * @param template The hires the template makes.
- * @param factory The hires the factory makes.
- * @public tsverify proves it through this export.
- */
-export const ownRows: OwnRows = (template, factory) =>
-  factory.filter((f) => !template.some((h) => h.at === f.at)).map((f) => ({ at: f.at, agent: f.agent, template: null, yours: true }));
 
 /**
  * Who does each step: the template's steps in its order, then the factory's own, the factory's hire done where it names one.
@@ -55,4 +34,10 @@ export const ownRows: OwnRows = (template, factory) =>
  * @param factory The hires the factory makes.
  * @public tsverify proves it through this export.
  */
-export const hiresOf: HiresOf = (template, factory) => [...templateRows(template, factory), ...ownRows(template, factory)];
+export const hiresOf: HiresOf = (template, factory) => [
+  ...template.map((h) => {
+    const own = factory.find((f) => f.at === h.at);
+    return { at: h.at, agent: own?.agent ?? h.agent, template: h.agent, yours: own !== undefined && own.agent !== h.agent };
+  }),
+  ...factory.filter((f) => !template.some((h) => h.at === f.at)).map((f) => ({ at: f.at, agent: f.agent, template: null, yours: true })),
+];

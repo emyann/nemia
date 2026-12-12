@@ -69,7 +69,7 @@ const settingsShownSpec = spec<(settings: readonly SettingRead[], show: Settings
     },
     changedIsCounted: {
       description: 'N is every setting the factory holds a value for that is not its default',
-      condition: ({ input: [settings], output }) => output.changed === settings.filter(isChanged).length,
+      condition: ({ input: [settings], output }) => output.changed === settings.flatMap((s) => (isChanged(s) ? [s] : [])).length,
     },
     changedShowsTheChanged: {
       description: 'Asked for the changed, where some setting changed, exactly the changed settings are shown',
@@ -119,7 +119,7 @@ const settingsShownSpec = spec<(settings: readonly SettingRead[], show: Settings
     atDefaultCounted: {
       description: "A heading's count at default is every setting of its group the factory left at its default",
       condition: ({ input: [settings], output }) =>
-        output.groups.every((g) => g.atDefault === settings.filter((s) => s.group === g.group && !isChanged(s)).length),
+        output.groups.every((g) => g.atDefault === settings.flatMap((s) => (s.group === g.group && !isChanged(s) ? [s] : [])).length),
     },
     flatWithoutGroups: {
       description: 'A template that names no group reads as one flat list, under no heading',
@@ -200,83 +200,3 @@ const hiresOfSpec = spec<(template: readonly HireRead[], factory: readonly HireR
 
 /** `hiresOf`'s type, which src/lib/templateInspector.ts takes. */
 export type HiresOf = Implementation<typeof hiresOfSpec>;
-
-/**
- * Whether the row `r` names who does its step as `template` and `factory` hire: the factory's hire, the template's, and yours where
- * they differ.
- */
-const rowHolds = (template: readonly HireRead[], factory: readonly HireRead[], r: HireRow) =>
-  r.agent === (agentIn(factory, r.at) ?? agentIn(template, r.at)) &&
-  r.template === agentIn(template, r.at) &&
-  r.yours === (agentIn(factory, r.at) !== null && agentIn(factory, r.at) !== r.template);
-
-/** Whether `template` and `factory` each hire into a step once. */
-const hiredOnce = (template: readonly HireRead[], factory: readonly HireRead[]) =>
-  template.every((h, i) => firstHire(template, i, h.at)) && factory.every((h, i) => firstHire(factory, i, h.at));
-
-const templateRowsSpec = spec<(template: readonly HireRead[], factory: readonly HireRead[]) => readonly HireRow[]>({
-  requires: ({ input: [template, factory] }) => hiredOnce(template, factory),
-  ensures: {
-    everyTemplateStep: {
-      description: 'Every step the template hires into is a row',
-      condition: ({ input: [template], output }) => template.every((h) => output.some((r) => r.at === h.at)),
-    },
-    onlyTemplateSteps: {
-      description: 'A row is a step the template hires into',
-      condition: ({ input: [template], output }) => output.every((r) => hiresInto(template, r.at)),
-    },
-    eachOnce: {
-      description: 'A step is one row',
-      condition: ({ output }) => output.every((r, i) => output.every((q, j) => i === j || q.at !== r.at)),
-    },
-    inTheTemplatesOrder: {
-      description: "The rows come in the template's order",
-      condition: ({ input: [template], output }) =>
-        output.every((r, i) => {
-          const before = output.at(i - 1);
-          return i === 0 || before === undefined || hireBefore(template, before.at, r.at);
-        }),
-    },
-    eachRowHolds: {
-      description: 'Each row names who does its step as the template and the factory hire',
-      condition: ({ input: [template, factory], output }) => output.every((r) => rowHolds(template, factory, r)),
-    },
-  },
-});
-
-/** The rows of the steps the template hires into, which `hiresOf` puts first: its own part, proved apart so its laws stay small. */
-export type TemplateRows = Implementation<typeof templateRowsSpec>;
-
-const ownRowsSpec = spec<(template: readonly HireRead[], factory: readonly HireRead[]) => readonly HireRow[]>({
-  requires: ({ input: [template, factory] }) => hiredOnce(template, factory),
-  ensures: {
-    everyOwnStep: {
-      description: 'Every step the factory hires into and the template does not is a row',
-      condition: ({ input: [template, factory], output }) =>
-        factory.every((f) => hiresInto(template, f.at) || output.some((r) => r.at === f.at)),
-    },
-    onlyOwnSteps: {
-      description: 'A row is a step the factory hires into and the template does not',
-      condition: ({ input: [template, factory], output }) => output.every((r) => hiresInto(factory, r.at) && !hiresInto(template, r.at)),
-    },
-    eachOnce: {
-      description: 'A step is one row',
-      condition: ({ output }) => output.every((r, i) => output.every((q, j) => i === j || q.at !== r.at)),
-    },
-    inTheFactorysOrder: {
-      description: "The rows come in the factory's order",
-      condition: ({ input: [, factory], output }) =>
-        output.every((r, i) => {
-          const before = output.at(i - 1);
-          return i === 0 || before === undefined || hireBefore(factory, before.at, r.at);
-        }),
-    },
-    eachRowHolds: {
-      description: 'Each row names who does its step as the template and the factory hire',
-      condition: ({ input: [template, factory], output }) => output.every((r) => rowHolds(template, factory, r)),
-    },
-  },
-});
-
-/** The rows of the steps only the factory hires into, which `hiresOf` puts last: its own part, proved apart so its laws stay small. */
-export type OwnRows = Implementation<typeof ownRowsSpec>;

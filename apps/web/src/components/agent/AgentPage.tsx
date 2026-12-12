@@ -1,12 +1,12 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Button } from '@/components/ui/ds';
-import { AgentForm } from './AgentForm';
-import { DefinitionTrail, AgentFace, AgentRefused, FromBadge, UsedBy } from './AgentParts';
+import { Button, Title } from '@/components/ui/ds';
+import { AgentForm, GeneratedCard } from './AgentForm';
+import { DefinitionTrail, AgentFace, AgentRefused, FromBadge, GivenSkills, UsedBy } from './AgentParts';
 import { personOf } from '@/lib/agentName';
 import { CustomInstructions } from '../step/CustomInstructions';
-import { AsWritten } from '../field/FilePage';
+import { Markdown } from '../markdown/Markdown';
 import { TryAgent, TryYours } from './TryAgent';
 import { agentQuery, AgentRefusal, readAgent, removeAgent, saveAgent, type AgentDraft, type AgentListing } from '@/lib/api/agents';
 import { keyFormQuery } from '@/lib/api/builder';
@@ -15,7 +15,8 @@ import { formKeyOf, keptAfterCopy, keptAfterSave, settleSave, type KeptForm } fr
 import { invalidateAgents } from '@/lib/agentWrites';
 import type { PagePlace } from '@/lib/api/workflows';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
-import { Pending } from '@/components/look';
+import { FileView, Glyph, Pending } from '@/components/look';
+import { agentFileKeys } from '@/lib/fileKeys';
 
 const code = (text: string) => <code className="font-mono text-body-small wrap-anywhere">{text}</code>;
 
@@ -66,7 +67,6 @@ export function AgentPage({ from, name, place }: { from: string; name: string; p
       listing={agent}
       keyForm={keyForm}
       models={models}
-      readOnly={!mine}
       onSkillCopied={async () => {
         const now = await readAgent(from, name, place).catch(() => null);
         setKept(now && keptAfterCopy(agent, now, formKey));
@@ -100,9 +100,14 @@ export function AgentPage({ from, name, place }: { from: string; name: string; p
 
       {agent.error !== null && <Unread error={agent.error} />}
 
-      <FormIn agent={agent} mine={mine}>
-        {form}
-      </FormIn>
+      {mine ? (
+        <>
+          <p className="border-b border-outline-variant pb-2 font-mono text-body-small break-all text-on-surface-variant">{agent.file}</p>
+          {form}
+        </>
+      ) : (
+        <RepoAgentFile agent={agent} keyForm={keyForm} />
+      )}
 
       {agent.from === 'user' && <CustomInstructions name={agent.name} />}
       {agent.from === 'repo' && <RepoInstructions name={agent.name} repo={repoOfPlace(place, factories)} />}
@@ -112,19 +117,43 @@ export function AgentPage({ from, name, place }: { from: string; name: string; p
   );
 }
 
-/** The form in its frame: under the file's path for an agent of yours, beside its Source for the repository's. */
-function FormIn({ agent, mine, children }: { agent: AgentListing; mine: boolean; children: ReactNode }) {
-  if (!mine)
-    return (
-      <AsWritten file={agent.file} source={agent.source}>
-        {children}
-      </AsWritten>
-    );
+/**
+ * The repository's agent: its file in the file reader (`FileView`) — the keys it sets, then its instructions — and under it what the file
+ * does not say: what the agent can do (its generated card) and the skills it gives, each with its cost.
+ */
+function RepoAgentFile({ agent, keyForm }: { agent: AgentListing; keyForm: Parameters<typeof agentFileKeys>[1] }) {
   return (
-    <>
-      <p className="border-b border-outline-variant pb-2 font-mono text-body-small break-all text-on-surface-variant">{agent.file}</p>
-      {children}
-    </>
+    <div className="space-y-6">
+      <FileView
+        glyph={<Glyph name="agents" size={20} />}
+        name={agent.file.split('/').at(-1) ?? agent.file}
+        kind="agent"
+        path={agent.file}
+        source={agent.source}
+        keys={agentFileKeys(agent, keyForm)}
+      >
+        {agent.body.trim() !== '' && (
+          <section aria-label="Instructions" className="space-y-2">
+            <Title size="small" component="h3">
+              Instructions
+            </Title>
+            <Markdown>{agent.body}</Markdown>
+          </section>
+        )}
+      </FileView>
+      <section aria-label="What it can do" className="space-y-2">
+        <Title size="small" component="h2">
+          What it can do
+        </Title>
+        <GeneratedCard listing={agent} />
+      </section>
+      <section aria-label="Skills" className="space-y-2">
+        <Title size="small" component="h2">
+          Skills
+        </Title>
+        <GivenSkills rows={agent.given} none="It gives no skills." />
+      </section>
+    </div>
   );
 }
 

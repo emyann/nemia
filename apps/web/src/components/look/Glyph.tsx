@@ -1,6 +1,9 @@
 import { cn } from '@/components/ui/ds/utils';
 
-/** The navigation's glyphs, in the owner's drawing's order, then the three the account menu adds, then the step a proposal names. */
+/**
+ * The navigation's glyphs, in the owner's drawing's order, then the three the account menu adds, then the step a proposal names, then the
+ * two a file reader's header and links use: a folder, and braces for a schema file.
+ */
 export const GLYPH_NAMES = [
   'home',
   'waiting',
@@ -21,6 +24,8 @@ export const GLYPH_NAMES = [
   'roles',
   'audit',
   'step',
+  'folder',
+  'schema',
 ] as const;
 
 /** The name of one of the navigation's glyphs. */
@@ -47,6 +52,9 @@ const LINES: Record<GlyphName, string> = {
   roles: 'M5 4h14v9l-7 7-7-7z M9 11l2 2 4-4',
   audit: 'M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4',
   step: 'M2 12h5 M7 7h10v10H7z M17 12h5',
+  folder: 'M3 6h6l2 2h10v11H3z',
+  schema:
+    'M9 4.5c-2 0-2.5 1-2.5 2.5v2.5c0 1.2-.8 2-2 2.5c1.2 .5 2 1.3 2 2.5V17c0 1.5 .5 2.5 2.5 2.5 M15 4.5c2 0 2.5 1 2.5 2.5v2.5c0 1.2 .8 2 2 2.5c-1.2 .5-2 1.3-2 2.5V17c0 1.5-.5 2.5-2.5 2.5',
 };
 
 /** The glyphs that are filled where the others are lines: Runs' and Step's middle boxes. */

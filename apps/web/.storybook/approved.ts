@@ -37,6 +37,8 @@ export const LIGHT_CANARIES: readonly string[] = [
   'pages-agent--yours',
   'pages-home--busy',
   'look-diff--words',
+  'look-fileview--narrow',
+  'look-fileview--wide',
   'look-graphmark--build-m',
   'look-graphmark--states',
   'look-graphmark--at-work-m',

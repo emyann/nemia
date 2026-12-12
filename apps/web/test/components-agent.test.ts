@@ -122,7 +122,7 @@ const PLACES = [
 ];
 
 /** An agent's form of yours with the skill list read already, as the picker reads it, inside a router: a given skill links to its page. */
-async function agentFormWith(listing: Record<string, unknown>, readOnly = false) {
+async function agentFormWith(listing: Record<string, unknown>) {
   const { AgentForm } = await import('../src/components/agent/AgentForm.tsx');
   const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } = await import('@tanstack/react-router');
   const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
@@ -131,7 +131,6 @@ async function agentFormWith(listing: Record<string, unknown>, readOnly = false)
   const form = createElement(AgentForm, {
     listing: listing as never,
     keyForm: undefined,
-    readOnly,
     saving: false,
     refusal: null,
     onSave: () => {},
@@ -277,39 +276,8 @@ test("Claude Code's prompt is a choice of what the agent does, keep drawn chosen
   assert.match(await agentFormWith({ ...composing, harnessPrompt: 'terse' }), /harnessPrompt: terse<\/code>, which is none of these/);
 });
 
-test("the repository's agent lists the skills it gives read-only: no Remove, no Add, and no list read for it", async () => {
-  const html = await agentFormWith(
-    {
-      ...composing,
-      from: 'repo',
-      given: [
-        {
-          name: 'write-a-note',
-          from: 'repo',
-          entry: { id: 'write-a-note', name: 'Write a note', description: 'Writes.', tags: [] },
-          error: null,
-          preload: false,
-          cost: { preload: false, listed: 5, body: 7, perTurn: 5 },
-        },
-      ],
-      skills: 'write-a-note',
-    },
-    true,
-  );
-  assert.deepEqual(
-    [...html.matchAll(/data-given-skill="([^"]+)"/g)].map((m) => m[1]),
-    ['write-a-note'],
-  );
-  assert.doesNotMatch(html, /aria-label="Remove |Add a skill|data-skill-tool-note/);
-});
-
-test("a repository agent's instructions are read as markdown, under their label and hint; one of yours is typed in as written", async () => {
+test('an agent of yours has its instructions typed in as written', async () => {
   const body = '## Role\n\nYou **write**.';
-  const theirs = await agentFormWith({ ...composing, from: 'repo', body }, true);
-  const field = /<section aria-label="Instructions" data-field-markdown="true"[^]*?<\/section>/.exec(theirs)?.[0] ?? '';
-  assert.match(field, />Instructions<[^]*<h4[^>]*>Role<\/h4>[^]*<strong>write<\/strong>[^]*What every node that names it is told/);
-  assert.doesNotMatch(theirs, /<textarea[^>]*>## Role/, 'no box to type in');
-  assert.match(await agentFormWith({ ...composing, from: 'repo', body: '' }, true), /data-field-markdown[^]*Nothing written/);
   const mine = await agentFormWith({ ...composing, body });
   assert.match(mine, /<textarea[^>]*>## Role\n\nYou \*\*write\*\*\.<\/textarea>/);
   assert.doesNotMatch(mine, /data-field-markdown/);

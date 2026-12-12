@@ -46,6 +46,7 @@ export const listing = (name: string, unfilled: string | null = null) => ({
   version: `${name}-1`,
   error: null,
   unfilled,
+  nodes: [],
 }) satisfies WorkflowListing;
 
 /** The template the factory is made from, before the daemon has rendered it: no settings, no condition. */

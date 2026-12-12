@@ -15,7 +15,7 @@ import {
   WAIT_MS,
   watch,
 } from './checks.ts';
-import { type Card, CARD_KEY_MEANINGS, CARD_KEYS, type FactoryCommands, type FactoryList, LIST_PAGE, type RunList } from 'objects';
+import { type FactoryCommands, type FactoryList, LIST_PAGE, type RunList } from 'objects';
 import { FINISHED_SELECTOR, FINISHED_SIZE, finishedOf, OPEN_SELECTOR, openOf, rowsOf } from '../../src/lib/api/runs.ts';
 import { judged } from '../../src/lib/api/judged.ts';
 import { factoryViewOf } from '../../src/lib/api/factories.ts';
@@ -484,65 +484,52 @@ export async function expectRendered(
     );
 }
 
-/** A key's row as a page's key table draws it: the key, its value or none, and what it means. */
-type KeyRow = { key: string; value: string | null; meaning: string };
+/** What the file reader's Keys hold, for a value compared by its words alone: the lists' commas and brackets and the spaces left out. */
+const wordsOf = (text: string | null) => (text ?? '').replace(/[\s,[\]]/g, '');
 
 /**
- * A page's key table: a row per key the api answers, in its order, each with its value — or `not set` — and what it means, as the api says
- * it. `set` is what the file sets, by key, as the seed wrote it: every other key reads `not set`.
+ * What a key means, as the api serves it, by key: a step's page answers a row for every key the package has, with its meaning.
+ * @param page The page the e2e reads the api through.
+ * @param api The address that answers `keys`, from the page's origin.
  */
-export async function expectKeys(page: Page, file: Locator, api: string, set: Readonly<Record<string, string>>) {
+export async function servedMeanings(page: Page, api: string) {
   const answered = await page.request.get(new URL(api, page.url()).href);
   if (!answered.ok()) throw new Refused(`GET ${api} answers the page's keys — it answered ${answered.status()}`);
-  const { keys } = (await answered.json()) as { keys: KeyRow[] };
-  for (const { key, value } of keys)
-    if (value !== (set[key] ?? null))
-      throw new Refused(`GET ${api} reads ${key} as the file sets it (${set[key] ?? 'not set'}) — it answered ${JSON.stringify(value)}`);
-  await expectKeyRows(page, file, keys);
+  const { keys } = (await answered.json()) as { keys: Array<{ key: string; meaning: string }> };
+  return Object.fromEntries(keys.map(({ key, meaning }) => [key, meaning]));
 }
 
 /**
- * A card's key table: the Card read by its name (`GET /api/cards/<name>`) as the file sets it, and a row per key a card may set, in
- * `CARD_KEYS`' order, each with its value — or `not set` — and what it means (`CARD_KEY_MEANINGS`). `set` is what the card's file sets, by
- * key, as the seed wrote it, of a card in the default factory: every other key reads `not set`.
+ * A page's file reader holds a row only for each key its file sets, in `set`'s order and no other, each with its value and the meaning the
+ * api serves on hover (its `title`, the markdown's code ticks taken off).
+ * @param file The reader's section.
+ * @param set What the file sets, by key, as the seed wrote it.
+ * @param meanings What each key means, as the api serves it (`servedMeanings`, `CARD_KEY_MEANINGS`).
  */
-export async function expectCardKeys(page: Page, file: Locator, name: string, set: Readonly<Record<string, string>>) {
-  const api = `/api/cards/${name}`;
-  const answered = await page.request.get(new URL(api, page.url()).href);
-  if (!answered.ok()) throw new Refused(`GET ${api} answers the card — it answered ${answered.status()}`);
-  const card = (await answered.json()) as Card;
-  if (card.metadata.name !== name || (card.spec.workflow ?? null) !== (set.workflow ?? null))
-    throw new Refused(
-      `GET ${api} reads the card as its file sets it (workflow ${set.workflow ?? 'not set'}) — it answered ${JSON.stringify(card)}`,
-    );
-  await expectKeyRows(
-    page,
-    file,
-    CARD_KEYS.map((key) => ({ key, value: set[key] ?? null, meaning: CARD_KEY_MEANINGS[key] })),
+export async function expectFileKeys(file: Locator, set: Readonly<Record<string, string>>, meanings: Readonly<Record<string, string>>) {
+  const rows = file.locator('section[aria-label="Keys"] [data-key]');
+  await expectCount(
+    rows,
+    Object.keys(set).length,
+    `a row for each key the file sets (${Object.keys(set).join(', ')}) and none for another`,
   );
-}
-
-/** The key table's rows: one per row of `keys`, in its order, each with its value — or `not set` — and what it means. */
-async function expectKeyRows(page: Page, file: Locator, keys: readonly KeyRow[]) {
-  const rows = file.locator('section[aria-label="Keys"] tr[data-key]');
-  await expectCount(rows, keys.length, `a row per key (${keys.map((k) => k.key).join(', ')})`);
-  const order = await rows.evaluateAll((trs) => trs.map((tr) => tr.getAttribute('data-key')));
-  if (JSON.stringify(order) !== JSON.stringify(keys.map((k) => k.key)))
-    throw new Refused(`the rows are in the package's order — ${order.join(', ')}`);
-  for (const { key, value, meaning } of keys) {
-    const row = rows.filter({ has: page.locator(`th[scope="row"]`, { hasText: new RegExp(`^${key}$`) }) });
-    await expectTexts(row.locator('[data-value]'), [value ?? 'not set'], `${key}'s value reads ${value ?? 'not set'}`);
-    await expectTexts(
-      row.locator('[data-meaning]'),
-      [meaning.replaceAll('`', '')],
-      `${key}'s row says what it means, as the package does, its markdown code spans drawn as code`,
-    );
+  const order = await rows.evaluateAll((all) => all.map((row) => row.getAttribute('data-key')));
+  if (JSON.stringify(order) !== JSON.stringify(Object.keys(set)))
+    throw new Refused(`the rows are the file's keys, in the package's order — ${Object.keys(set).join(', ')}, not ${order.join(', ')}`);
+  for (const [key, value] of Object.entries(set)) {
+    const row = file.locator(`[data-key="${key}"]`);
+    const titled = row.locator('[role=rowheader] [title]');
+    const shown = wordsOf(await row.locator('[data-value]').textContent());
+    if (!shown.includes(wordsOf(value))) throw new Refused(`${key}'s value reads ${value} — it shows ${shown}`);
+    const title = (await titled.count()) === 0 ? null : await titled.first().getAttribute('title');
+    const meaning = meanings[key]?.replaceAll('`', '') ?? null;
+    if (title !== meaning) throw new Refused(`${key} says what it means on hover, as the api does (${meaning}) — it says ${title}`);
   }
 }
 
 /**
  * Source: the file as written, frontmatter included, in place of what the page renders of it — and back.
- * @param file The page's file section.
+ * @param file The page's file reader.
  * @param body The rendered body Source stands in for.
  * @param held Where the text is held, named in a refusal.
  * @param written The text as it is held: a file's bytes, or a card's text as the store keeps it.
@@ -550,16 +537,18 @@ async function expectKeyRows(page: Page, file: Locator, keys: readonly KeyRow[])
 export async function expectSource(file: Locator, body: Locator, held: string, written: string) {
   const toggle = file.getByRole('button', { name: 'Source' });
   await toggle.click();
-  const source = file.locator('pre[data-source]');
+  const source = file.locator('[data-source]');
   await expectVisible(source, 'Source shows the file as written');
-  const shown = await source.textContent();
-  if (shown !== written)
+  const shown = (await source.locator('[data-line]').allTextContents()).join('\n');
+  const expected = written.endsWith('\n') ? written.slice(0, -1) : written;
+  if (shown !== expected)
     throw new Refused(
-      `Source is the file byte for byte, frontmatter included — it shows ${JSON.stringify(shown)}, and ${held} holds ${JSON.stringify(written)}`,
+      `Source is the file as written, frontmatter included, a line each — it shows ${JSON.stringify(shown)}, and ${held} holds ${JSON.stringify(written)}`,
     );
-  if ((await toggle.getAttribute('aria-pressed')) !== 'true') throw new Refused('Source says it is pressed while the file is shown');
   await expectCount(file.locator('section[aria-label="Keys"]'), 0, 'in place of the rendered body and the keys');
-  await toggle.click();
+  const read = file.getByRole('button', { name: 'Read' });
+  await expectVisible(read, 'with the button now reading Read');
+  await read.click();
   await expectCount(source, 0, 'pressed again, Source gives the rendered page back');
   await expectVisible(body, 'the body rendered again');
 }

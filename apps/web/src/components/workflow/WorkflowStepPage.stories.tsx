@@ -3,10 +3,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { WorkflowStepPage as StepRead } from 'objects';
 import { storeQuery } from '@/lib/api/store';
-import { stepQuery } from '@/lib/api/workflows';
+import { stepQuery, workflowQuery } from '@/lib/api/workflows';
 import { WorkflowStepPage } from './WorkflowStepPage';
 import { skippedHeadings } from '../../../.storybook/play';
 import { yourStore } from '../../../.storybook/fixtures/agents';
+import { BUILD } from '../../../.storybook/fixtures/workflows';
 import { FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
 
 /** The step `review` of the workflow `build`, read in the stories' factory: the api's answer, as its read decodes it. */
@@ -58,6 +59,10 @@ const meta: Meta<typeof WorkflowStepPage> = {
     <QueryClientProvider
       client={seeded([
         [stepQuery('repo', 'build', 'review', PLACE).queryKey, REVIEW],
+        [
+          workflowQuery('repo', 'build', PLACE).queryKey,
+          { ...BUILD, nodes: [{ name: 'review', keys: { kind: 'step', agent: 'reviewer' } }] },
+        ],
         [storeQuery.queryKey, yourStore],
       ])}
     >

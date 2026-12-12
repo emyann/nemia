@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { expectKeys, expectRendered, expectSource, filesIn, sidebarPlaceLitOf, sidebarPlaceOf } from '../board.ts';
+import { expectFileKeys, expectRendered, expectSource, filesIn, servedMeanings, sidebarPlaceLitOf, sidebarPlaceOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused } from '../checks.ts';
 import { checkoutIn, FACTORIES, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -29,14 +29,13 @@ export default {
       await expectVisible(page.getByText("the factory's", { exact: true }), "marked as the factory's, read on its repository");
       await expectCount(page.getByText('this repository', { exact: true }), 0, "and not as this repository's");
 
-      const file = page.locator('section[aria-label="The file"]');
+      const file = page.locator('section[data-file-view]');
       const body = file.locator('[data-markdown]').first();
       await expectRendered(body, good.review, 3);
-      await expectKeys(
-        page,
+      await expectFileKeys(
         file,
-        `/api/namespaces/${FACTORIES.hiring.name}/workflows/${good.name}/steps/review?origin=repo`,
         good.review.keys,
+        await servedMeanings(page, `/api/namespaces/${FACTORIES.hiring.name}/workflows/${good.name}/steps/review?origin=repo`),
       );
       await expectSource(file, body, path.join(folder, 'review.md'), fs.readFileSync(path.join(folder, 'review.md'), 'utf8'));
       if (JSON.stringify(filesIn(folder)) !== JSON.stringify(before))

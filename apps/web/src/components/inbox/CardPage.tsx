@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { AsWritten, KeyTable } from '../field/FilePage';
+import { FileView, Glyph } from '@/components/look';
 import { Instant } from '../time/Instant';
 import { SentBackBy, StartedAs } from './InboxParts';
 import { Markdown } from '../markdown/Markdown';
@@ -15,15 +15,15 @@ import { seatFactory } from '../nav/nav';
 import { useSeat } from '../nav/useSeat';
 import { factoryLevel, inboxLevel, Trail } from '../nav/Trail';
 
-/**
- * One inbox card, to read: its body rendered, then each key a card may set with its value and what it means — or, with Source, its file as
- * written. A started card says the runs it was started as, beside its run's phase (`StartedAs`), whether that run is in flight or ended.
- * It starts and drops nothing: the Inbox page does. Its files are listed under its labels (`CardFiles`), attached and taken off until a run
- * is started from it, and a picture its text shows by a file's name is shown from the api.
- */
 /** Whether a file of the type `mediaType` is a picture the api serves as its own type, and a page may show. */
 const isPictureType = (mediaType: string | undefined) => PICTURE_TYPES.some((type) => type === mediaType);
 
+/**
+ * One inbox card, to read in the file reader (`FileView`): the keys it sets, then its body rendered — or, with Source, its file as
+ * written. A started card says the runs it was started as, beside its run's phase (`StartedAs`), whether that run is in flight or ended.
+ * It starts and drops nothing: the Inbox page does. Its files are listed under its labels (`CardFiles`), attached and taken off until a
+ * run is started from it, and a picture its text shows by a file's name is shown from the api.
+ */
 export function CardPage({ name }: { name: string }) {
   const { data: card } = useSuspenseQuery(cardQuery(name));
   const queryClient = useQueryClient();
@@ -84,15 +84,16 @@ export function CardPage({ name }: { name: string }) {
         </div>
       )}
 
-      <AsWritten file={card.file} source={card.source}>
+      <FileView
+        glyph={<Glyph name="inbox" size={20} />}
+        name={card.file.split('/').at(-1) ?? card.file}
+        kind="card"
+        path={card.file}
+        source={card.source}
+        keys={card.keys ?? []}
+      >
         {card.body !== null && <Markdown files={shown}>{card.body}</Markdown>}
-        {card.keys && (
-          <KeyTable
-            rows={card.keys}
-            note={<>As the card sets them, in its frontmatter. A start names what a card leaves unset: Start on the Inbox page.</>}
-          />
-        )}
-      </AsWritten>
+      </FileView>
     </article>
   );
 }

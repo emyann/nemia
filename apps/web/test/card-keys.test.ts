@@ -11,8 +11,8 @@ import { cardKeysOf, setCardFrom } from '../src/lib/api/inbox.ts';
 import { cardObject } from './factory.fixture.ts';
 import { apiAnswers } from './network.ts';
 
-describe("cardKeysOf: a Card's keys as the card page's rows, in order, each with its meaning", () => {
-  test('every key set: queued its time, models, from, after and files comma-joined, labels as a=b,c=d in key order, factory its namespace', () => {
+describe("cardKeysOf: a Card's keys as the card page's rows, only the keys it sets, in order, each with its meaning", () => {
+  test('every key set: a row each, models, from, after, labels and files as chips, the rest text', () => {
     const card = cardObject({
       metadata: { namespace: 'mill', labels: { team: 'web', area: 'board' } },
       spec: {
@@ -27,30 +27,31 @@ describe("cardKeysOf: a Card's keys as the card page's rows, in order, each with
         ],
       },
     });
+    const meaning = (key: (typeof CARD_KEYS)[number]) => CARD_KEY_MEANINGS[key].replaceAll('`', '');
     assert.deepEqual(cardKeysOf(card), [
-      { key: 'workflow', value: 'build', meaning: CARD_KEY_MEANINGS.workflow },
-      { key: 'repo', value: '/work/repo', meaning: CARD_KEY_MEANINGS.repo },
-      { key: 'queued', value: '2026-09-30T05:01:00.000Z', meaning: CARD_KEY_MEANINGS.queued },
-      { key: 'gate', value: 'design', meaning: CARD_KEY_MEANINGS.gate },
-      { key: 'model', value: 'implement=fable, review=opus', meaning: CARD_KEY_MEANINGS.model },
-      { key: 'factory', value: 'mill', meaning: CARD_KEY_MEANINGS.factory },
-      { key: 'from', value: 'r-1, r-2', meaning: CARD_KEY_MEANINGS.from },
-      { key: 'after', value: 'cache-the-views-k2q9, parse-the-flag-1x2y', meaning: CARD_KEY_MEANINGS.after },
-      { key: 'labels', value: 'area=board,team=web', meaning: CARD_KEY_MEANINGS.labels },
-      { key: 'files', value: 'shot.png, run.log', meaning: CARD_KEY_MEANINGS.files },
+      { key: 'workflow', value: { type: 'text', text: 'build', mono: true }, meaning: meaning('workflow') },
+      { key: 'repo', value: { type: 'text', text: '/work/repo', mono: true }, meaning: meaning('repo') },
+      { key: 'queued', value: { type: 'text', text: '2026-09-30T05:01:00.000Z', mono: true }, meaning: meaning('queued') },
+      { key: 'gate', value: { type: 'text', text: 'design', mono: true }, meaning: meaning('gate') },
+      { key: 'model', value: { type: 'chips', items: ['implement=fable', 'review=opus'], many: 'model' }, meaning: meaning('model') },
+      { key: 'factory', value: { type: 'text', text: 'mill', mono: true }, meaning: meaning('factory') },
+      { key: 'from', value: { type: 'chips', items: ['r-1', 'r-2'], many: 'from' }, meaning: meaning('from') },
+      {
+        key: 'after',
+        value: { type: 'chips', items: ['cache-the-views-k2q9', 'parse-the-flag-1x2y'], many: 'after' },
+        meaning: meaning('after'),
+      },
+      { key: 'labels', value: { type: 'chips', items: ['area=board', 'team=web'], many: 'labels' }, meaning: meaning('labels') },
+      { key: 'files', value: { type: 'chips', items: ['shot.png', 'run.log'], many: 'files' }, meaning: meaning('files') },
     ]);
   });
-  test('a key the card does not set is null; the default namespace is no factory', () => {
-    const card = cardObject({ metadata: { namespace: 'default' } });
-    const { workflow: _, repo: __, queued: ___, ...bare } = card.spec;
+  test('a key the card does not set has no row: a card with only a workflow and a model gives those two; the default namespace is no factory', () => {
+    const card = cardObject({ metadata: { namespace: 'default' }, spec: { workflow: 'quick', model: { implement: 'fable' } } });
+    const { repo: _, queued: __, gate: ___, from: ____, after: _____, files: ______, ...bare } = card.spec;
     const rows = cardKeysOf({ ...card, spec: bare });
     assert.deepEqual(
       rows?.map((row) => row.key),
-      [...CARD_KEYS],
-    );
-    assert.deepEqual(
-      rows?.map((row) => row.value),
-      [null, null, null, null, null, null, null, null, null, null],
+      ['workflow', 'model'],
     );
   });
   test('an entry that does not read as a card has no keys', () => {

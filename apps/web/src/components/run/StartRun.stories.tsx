@@ -28,6 +28,7 @@ const NOTE: WorkflowListing = {
   version: '0',
   error: null,
   unfilled: null,
+  nodes: [],
 };
 
 /**

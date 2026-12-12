@@ -2937,20 +2937,20 @@ test("REFUSED, hiring into a step with no factory picked: nothing is drawn — n
   );
 });
 
-test("a step's file draws its own words, never the agent's the loader fills its body with, and says the agent row is the hire's", async () => {
+test("a step's file draws its own words, never the agent's the loader fills its body with, and a row only for each key its file sets", async () => {
   const { StepWritten } = await import('../src/components/step/StepParts.tsx');
   const hired = await routedWith(
     createElement(StepWritten, {
       page: await hiredPage({ body: 'You are the writer.', keys: [{ key: 'agent', value: 'writer', meaning: 'The agent.' }] }),
+      nodeKeys: { kind: 'step', model: 'opus' },
     }),
   );
   assert.match(hired, /<p[^>]*>Write the note\.<\/p>/, "the step's policy, as its file says it");
   assert.doesNotMatch(hired, /You are the writer\./, "not the hire's instructions");
-  assert.match(hired, /data-hired-row[^>]*> In hiring, <code>agent<\/code> is its hire, not the file&#x27;s\./);
-  assert.doesNotMatch(
-    await routedWith(createElement(StepWritten, { page: await hiredPage({ factory: null, hired: null }) })),
-    /data-hired-row/,
-    'with no hire, the rows are the file’s',
+  assert.deepEqual(
+    [...hired.matchAll(/data-key="([^"]+)"/g)].map((row) => row[1]),
+    ['kind', 'model'],
+    'a row for each key the file sets, none for the rest',
   );
 });
 

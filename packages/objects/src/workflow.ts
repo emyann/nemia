@@ -5,7 +5,8 @@
  * files. Its `status` is what Nemia works out of it: where it was found (`origin`), its typed graph (every node with its kind,
  * decision 12),
  * each step resolved — its keys with its agent's, what its agent is told, the agent the factory hires into it,
- * its told layers and MCP servers — the schemas beside it, and why a run of it cannot start in the factory.
+ * its told layers and MCP servers, and the output it signs off with and who declares each field — the schemas beside it, the folder's
+ * markdown as written (`sources`), the settings its page declares, and why a run of it cannot start in the factory.
  *
  * Beside it, the bodies a write is sent (`WorkflowWrite`, `WorkflowCreate`). Plain Schemas of JSON, as every object of this package is.
  */
@@ -656,7 +657,7 @@ export type StepLayers = typeof StepLayers.Type;
 /**
  * A step resolved: its keys with its agent's (`spec`), what its agent is told (`body`), what its own file sets for a step with an agent
  * (`own`, null for one without, whose file is all of it), the agent the factory hires into it (`hired`, null for none), its told layers
- * (null for a step with no agent) and the MCP servers its sessions load.
+ * (null for a step with no agent), the MCP servers its sessions load and the output it signs off with (`output`, null for none).
  */
 export const WorkflowStepStatus = Schema.Struct({
   name: Schema.String.annotate({ description: "The step's name." }),
@@ -723,7 +724,7 @@ export type Workflow = typeof Workflow.Type;
 /** A step as a list serves it: its name and the keys its file sets, without its note. */
 const ListedStep = WorkflowNode.mapFields(Struct.omit(['body']));
 
-/** A step resolved as a list serves it: its keys, the agent hired into it and its MCP servers, without what it is told. */
+/** A step resolved as a list serves it: its keys, the agent hired into it and its MCP servers, without what it is told or its output. */
 const ListedStepStatus = WorkflowStepStatus.mapFields((fields) => ({
   ...Struct.omit(fields, ['body', 'own', 'layers', 'output']),
   own: Schema.NullOr(Schema.Struct({ keys: Strings.annotate({ description: 'The keys its own file sets.' }) })).annotate({

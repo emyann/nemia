@@ -1189,6 +1189,7 @@ describe("a step's named checks are served as the text a step's key takes, and a
 describe("a Workflow serves its markdown as written, its page's settings and each step's merged output with who declares each field", () => {
   const PAGE =
     '---\ndescription: Declares things.\nsettings:\n  lightMemoryRequest:\n    type: string\n    description: The memory a light step asks.\n    default: 1Gi\n---\n# Declared\r\n\n  Body with trailing spaces  \n';
+  const BAD_PAGE = '---\ndescription: Declares settings that do not read.\nsettings: [oops]\n---\n';
   const INTAKE = '---\nkind: step\nplace: git\nagent: interviewer\noutput: route.schema.json\n---\nAsk what is loose.\n';
   const TIDY = '---\nkind: step\nplace: git\nafter: [intake]\noutput: tidy.schema.json\n---\nTidy up.\n';
   const PLAIN = '---\nkind: step\nplace: git\nafter: [tidy]\n---\nNothing declared.\n';
@@ -1203,6 +1204,8 @@ describe("a Workflow serves its markdown as written, its page's settings and eac
   let read!: import('objects').Workflow;
   let bare!: import('objects').Workflow;
   let broken!: import('objects').Workflow;
+  let badSettings!: import('objects').Workflow;
+  let badListed!: import('objects').WorkflowList['items'][number];
   let listedOne!: import('objects').WorkflowList['items'][number];
   beforeAll(async () => {
     const t = teardowns();
@@ -1221,13 +1224,18 @@ describe("a Workflow serves its markdown as written, its page's settings and eac
     write(path.join(base, 'bare', 'one.md'), '---\nkind: step\nplace: git\n---\nOne.\n');
     write(path.join(base, 'unread', 'WORKFLOW.md'), '---\ndescription: Does not load.\n---\n');
     write(path.join(base, 'unread', 'one.md'), '---\nkind: step\nplace: [git\n---\nOne.\n');
+    write(path.join(base, 'badsettings', 'WORKFLOW.md'), BAD_PAGE);
+    write(path.join(base, 'badsettings', 'one.md'), '---\nkind: step\nplace: git\n---\nOne.\n');
     t.onTestFinished(() => {
-      for (const n of ['declared', 'bare', 'unread']) fs.rmSync(path.join(base, n), { recursive: true, force: true });
+      for (const n of ['declared', 'bare', 'unread', 'badsettings']) fs.rmSync(path.join(base, n), { recursive: true, force: true });
       fs.rmSync(path.join(base, 'agents', 'interviewer.md'), { force: true });
       fs.rmSync(path.join(base, 'agents', 'interviewer.schema.json'), { force: true });
     });
     const get = async (n: string) => (await (await app.request(`${url}/${n}?origin=user`)).json()) as import('objects').Workflow;
-    [read, bare, broken] = await Promise.all([get('declared'), get('bare'), get('unread')]);
+    [read, bare, broken, badSettings] = await Promise.all([get('declared'), get('bare'), get('unread'), get('badsettings')]);
+    badListed = ((await (await app.request(`${url}?origin=user`)).json()) as import('objects').WorkflowList).items.find(
+      (i) => i.metadata.name === 'badsettings',
+    )!;
     const list = (await (await app.request(`${url}?origin=user`)).json()) as import('objects').WorkflowList;
     listedOne = list.items.find((i) => i.metadata.name === 'declared')!;
     return t.end;
@@ -1244,10 +1252,16 @@ describe("a Workflow serves its markdown as written, its page's settings and eac
   });
   test("a folder that does not load still serves each markdown file's text", () => {
     assert.deepEqual(broken.status.steps, []);
-    assert.deepEqual(
-      broken.status.sources.map((s) => s.path),
-      ['WORKFLOW.md', 'one.md'],
-    );
+    assert.deepEqual(broken.status.sources, [
+      { path: 'WORKFLOW.md', text: '---\ndescription: Does not load.\n---\n' },
+      { path: 'one.md', text: '---\nkind: step\nplace: [git\n---\nOne.\n' },
+    ]);
+  });
+  test('a page whose settings do not read serves none, and the read and the list still answer with its sources', () => {
+    assert.deepEqual(badSettings.status.settings, {});
+    assert.deepEqual(badListed.status.settings, {});
+    assert.deepEqual(badSettings.status.sources[0], { path: 'WORKFLOW.md', text: BAD_PAGE });
+    assert.equal(badSettings.status.sources.length, 2);
   });
   test('status.settings holds what the page declares, and none where it declares none', () => {
     assert.deepEqual(read.status.settings, {

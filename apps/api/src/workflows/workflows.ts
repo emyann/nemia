@@ -80,7 +80,7 @@ export type WorkflowListing = {
   graph: RunGraph;
   schemas: string[];
   /**
-   * The folder's other text files, sorted by name (`filesIn`): every file directly in it that is no markdown and reads as text — a script
+   * The folder's other text files, sorted by name (`textsIn`): every file directly in it that is no markdown and reads as text — a script
    * its check runs, a schema — with what it holds. A Workflow's `spec.files`; a picture is not among them.
    */
   files: WorkflowFile[];

@@ -433,6 +433,19 @@ rung of the ladder at 4.5:1, in both schemes. A third hue is refused
 | `--diff-removed-word` | the words removed inside a line | `#6d2537` | `#f2b8c4` |
 | `--diff-removed-mark` | the mark of a removed line, and its count | `#f3a5b6` | `#a3264a` |
 
+### A chart's two inks
+
+A chart draws in the two inks and no hue: data never takes a colour, and a change
+is said by the page in ink, as text (a number's sign and its words), never by a
+shade of a series. The series of the window now, a bar and a fill are
+`on-surface`. A mark that is not a series (a tick, a dashed tick, a whisker, its
+cap, a label) is `on-surface-variant`, and what the window before draws as a
+series (its grey line, a reach, the parts of a split bar after the first) is
+`on-surface-variant` at 45%. A track is `surface-container-high`, a hatch is
+`outline-variant`. Series are told apart by their order, their gaps and a label
+beside them, never by a hue, and no `--chart-n` variable is written. A figure a
+chart draws is always said in text beside it. Nothing in a chart moves.
+
 ### The names the board writes
 
 One name for one colour. The board's own parts write the meanings

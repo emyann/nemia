@@ -32,7 +32,8 @@ type Text = string | { path: string };
 /**
  * A setting a template's own files read (`spec.settings`): its type, what it is for, the value taken when the factory holds none and,
  * for a boolean, the host whose clones set it true when it is a factory's first writable volume (`whenOrigin`, `originParams`), and
- * whether the template asks it of a person applying it (`ask`), never with `whenOrigin`.
+ * whether the template asks it of a person applying it (`ask`), never with `whenOrigin`. Its `group` is the declaration's own
+ * (`SettingDeclaration`).
  */
 export type TemplateSetting = SettingDeclaration & {
   whenOrigin?: string;
@@ -320,7 +321,7 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
       settings: {
         fields: {},
         rest: {
-          fields: { type: 'string', description: 'string', default: 'any', whenOrigin: 'string', ask: 'boolean' },
+          fields: { type: 'string', description: 'string', default: 'any', whenOrigin: 'string', ask: 'boolean', group: 'string' },
           required: ['type', 'description'],
         },
       },

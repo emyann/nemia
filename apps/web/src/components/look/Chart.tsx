@@ -1,6 +1,6 @@
 import { useId, type CSSProperties } from 'react';
 import { Bar, BarChart, Line, LineChart, XAxis, YAxis, type BarShapeProps } from 'recharts';
-import { Body, Label } from '@/components/ui/ds';
+import { Body } from '@/components/ui/ds';
 import { shareOf, spanOf, sparkPoint } from '@/lib/chart';
 import { cn } from '@/lib/utils';
 
@@ -25,10 +25,6 @@ const topOf = (figures: readonly Day[]) => Math.max(1, ...figures.map((one) => o
 /**
  * A number card's two weeks as a line: the window before in the quiet ink at 45%, the window now in ink, both on one scale from zero.
  * It reads no api and says nothing to a screen reader: the card says its figures in text. A day not counted leaves a gap.
- * @param before The days of the window before, oldest first.
- * @param now The days of the window now, oldest first.
- * @param width The chart's width in pixels.
- * @param height The chart's height in pixels.
  */
 export function Sparkline({
   before,
@@ -69,8 +65,6 @@ export type SplitPart = { name: string; value: number; figure: string; note: str
 /**
  * One bar split by its parts, for spend: the first part in ink and the rest in the quiet ink at 45%, 2 px apart, each as wide as its
  * value; under it each part's figure and note in the same order, which wrap into rows when the room is narrow.
- * @param parts The parts in the caller's order, the first the one that is most of it.
- * @param label What the bar says to a screen reader, as a sentence.
  */
 export function SplitBar({ parts, label }: { parts: readonly SplitPart[]; label: string }) {
   return (
@@ -90,9 +84,9 @@ export function SplitBar({ parts, label }: { parts: readonly SplitPart[]; label:
       <ul className="grid list-none gap-x-3 gap-y-2 p-0" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(6rem, 1fr))' }}>
         {parts.map((part) => (
           <li key={part.name} data-label={part.name} className="flex min-w-0 flex-col">
-            <Label size="small" component="span" className="font-mono text-on-surface">
+            <Body size="small" component="span" className="font-mono text-on-surface">
               {part.figure}
-            </Label>
+            </Body>
             <Body size="small" component="span" className="text-on-surface-variant">
               {part.note}
             </Body>
@@ -118,9 +112,6 @@ const FIGURE_ROOM = 18;
  * Bars for each of a set, now against the window before: a bar in ink over a hatched slot, its figure above it and a dashed tick across
  * its slot at where the window before stood. The chart takes its width from its box; where the rows ask for more room than it has, the
  * box scrolls sideways inside itself and the page never does.
- * @param rows The bars, left to right.
- * @param label What the chart says to a screen reader, as a sentence.
- * @param height The chart's height in pixels.
  */
 export function CompareBars({ rows, label, height = 176 }: { rows: readonly CompareRow[]; label: string; height?: number }) {
   const hatch = useId();
@@ -143,7 +134,7 @@ export function CompareBars({ rows, label, height = 176 }: { rows: readonly Comp
               <line x1={0} y1={0} x2={0} y2={6} stroke="var(--md-sys-color-outline-variant)" strokeWidth={1} />
             </pattern>
           </defs>
-          <XAxis dataKey="name" interval={0} axisLine={false} tickLine={false} tick={{ fill: QUIET, fontSize: 11 }} />
+          <XAxis dataKey="name" interval={0} axisLine={false} tickLine={false} tick={{ fill: QUIET, className: 'text-body-small' }} />
           <YAxis hide domain={[0, top]} />
           <Bar
             dataKey="now"
@@ -163,9 +154,8 @@ export function CompareBars({ rows, label, height = 176 }: { rows: readonly Comp
                     x={x + width / 2}
                     y={Math.min(y, tickAt ?? y) - 4}
                     textAnchor="middle"
-                    fontSize={11}
                     fill={INK}
-                    className="font-mono"
+                    className="font-mono text-body-small"
                   >
                     {rows[index]?.figure}
                   </text>
@@ -197,10 +187,6 @@ const TRACK = 'relative h-1.5 w-full min-w-0 bg-surface-container-high';
 /**
  * A figure against its axis on a 6 px track: its fill in ink to `value`, a reach in the quiet ink at 45% on to `reach` (a peak, say),
  * and a tick across the track at `tick` (what was asked, or the window before). Every part stands at a share of the track.
- * @param value The figure the fill runs to, in whole units of its own.
- * @param axis What the whole track stands for, in the same units.
- * @param tick Where the tick stands, in the same units; none draws none.
- * @param reach Where the reach ends, in the same units; none draws none.
  */
 export function RuleBar({ value, axis, tick, reach }: { value: number; axis: number; tick?: number; reach?: number }) {
   return (
@@ -223,9 +209,6 @@ export function RuleBar({ value, axis, tick, reach }: { value: number; axis: num
 /**
  * The median to the slowest tenth on a fixed axis: an 8 px bar in ink up to the median, a 2 px whisker on to the slowest tenth, a cap on
  * the whisker's end. A time past the axis draws the bar open at the axis's end, `data-past`, with no cap. The row says the figures in text.
- * @param median The median, in whole units of its own.
- * @param slowest The time of the slowest tenth, in the same units.
- * @param axis What the whole axis stands for, in the same units.
  */
 export function RangeBar({ median, slowest, axis }: { median: number; slowest: number; axis: number }) {
   const { from, to, past } = spanOf(median, slowest, axis);

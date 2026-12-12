@@ -178,7 +178,7 @@ export const CompareBarsMany: StoryObj<Sized> = {
 /** One labelled rule: its words, then the rule under them. */
 const Rule = ({ words, children }: { words: string; children: ReactNode }) => (
   <div style={{ display: 'grid', gap: 6, marginBottom: 16 }}>
-    <span style={{ fontSize: 12, color: 'var(--md-sys-color-on-surface-variant)' }}>{words}</span>
+    <span className="text-body-small text-on-surface-variant">{words}</span>
     {children}
   </div>
 );

@@ -22,25 +22,24 @@ type Figure = { top: string; sub?: string; third?: string };
 const minutes = (ms: number | null) => (ms === null ? '—' : durationWords(ms, 'minute'));
 
 /** What each cell of a row says, by column. */
-function figuresOf(row: StepRow, range: StatsRange) {
-  const before = RANGE_WORDS[range].before;
+function figuresOf(row: StepRow) {
   const last = row.before;
   const total = row.checks.passed + row.checks.refused + row.checks.unfinished;
   const perTry = row.ranMs === null || row.tries === 0 ? undefined : `${durationWords(row.ranMs / row.tries, 'second')} a try`;
   return {
-    tries: { top: String(row.tries), sub: last === null ? `new ${RANGE_WORDS[range].now}` : `${last.tries} ${before}` },
-    spend: { top: dollars(row.costUsd), sub: last === null ? undefined : `${dollars(last.costUsd)} ${before}` },
+    tries: { top: String(row.tries), sub: last === null ? 'new' : `was ${last.tries}` },
+    spend: { top: dollars(row.costUsd), sub: last === null ? undefined : `was ${dollars(last.costUsd)}` },
     time: {
       top: minutes(row.ranMs),
       sub: perTry,
-      third: last === null || last.ranMs === null ? undefined : `${minutes(last.ranMs)} ${before}`,
+      third: last === null || last.ranMs === null ? undefined : `was ${minutes(last.ranMs)}`,
     },
     checks: { top: total === 0 ? '—' : `${Math.round((100 * row.checks.passed) / total)}%` },
     blocked: {
       top: row.deniedPerTry === null ? '—' : row.deniedPerTry.toFixed(2),
-      sub: last?.deniedPerTry == null ? undefined : `${last.deniedPerTry.toFixed(2)} ${before}`,
+      sub: last?.deniedPerTry == null ? undefined : `was ${last.deniedPerTry.toFixed(2)}`,
     },
-    waiting: { top: minutes(row.gateWaitMs), sub: last?.gateWaitMs == null ? undefined : `${minutes(last.gateWaitMs)} ${before}` },
+    waiting: { top: minutes(row.gateWaitMs), sub: last?.gateWaitMs == null ? undefined : `was ${minutes(last.gateWaitMs)}` },
     memory: {
       top: row.memory?.medianBytes == null ? '—' : memoryWord(row.memory.medianBytes),
       sub: row.memory?.askedBytes == null ? undefined : `asked ${memoryWord(row.memory.askedBytes)}`,
@@ -71,9 +70,9 @@ function Figured({ figure }: { figure: Figure }) {
 const COLUMNS = ['Tries', 'Spend', 'Session time', 'Checks pass', 'Blocked a try', 'Waiting on you', 'Memory'] as const;
 
 /** One row of the table: the step over its agent, then each figure. */
-function StepTableRow({ row, range }: { row: StepRow; range: StatsRange }) {
+function StepTableRow({ row }: { row: StepRow }) {
   const key = stepRowKeyOf(row);
-  const figures = figuresOf(row, range);
+  const figures = figuresOf(row);
   return (
     <Row id={key} className={FRAMED_ROW} data-stats-step-row={key}>
       <Cell>
@@ -87,7 +86,7 @@ function StepTableRow({ row, range }: { row: StepRow; range: StatsRange }) {
         </div>
       </Cell>
       {[figures.tries, figures.spend, figures.time, figures.checks, figures.blocked, figures.waiting, figures.memory].map((figure, at) => (
-        <Cell key={COLUMNS[at]}>
+        <Cell key={COLUMNS[at]} className="px-2">
           <Figured figure={figure} />
         </Cell>
       ))}
@@ -99,12 +98,10 @@ function StepTableRow({ row, range }: { row: StepRow; range: StatsRange }) {
 function StepsTable({
   rows,
   selected,
-  range,
   onSelect,
 }: {
   rows: readonly StepRow[];
   selected: string | undefined;
-  range: StatsRange;
   onSelect: (key: string) => void;
 }) {
   return (
@@ -114,7 +111,7 @@ function StepsTable({
           aria-label="Steps"
           density="dense"
           className={FRAMED_TABLE}
-          style={{ minWidth: 880 }}
+          style={{ minWidth: 720 }}
           selectionMode="single"
           selectionBehavior="replace"
           disallowEmptySelection
@@ -129,14 +126,14 @@ function StepsTable({
               Step
             </Column>
             {COLUMNS.map((name) => (
-              <Column key={name} id={name} align="end">
+              <Column key={name} id={name} align="end" className="px-2">
                 {name}
               </Column>
             ))}
           </TableHeader>
           <TableBody>
             {rows.map((row) => (
-              <StepTableRow key={stepRowKeyOf(row)} row={row} range={range} />
+              <StepTableRow key={stepRowKeyOf(row)} row={row} />
             ))}
           </TableBody>
         </Table>
@@ -316,7 +313,6 @@ export function StatsSteps({ factory, range, span, row }: StatsTabProps) {
             <StepsTable
               rows={rows}
               selected={selected}
-              range={range}
               onSelect={(key) =>
                 void navigate({
                   to: '.',

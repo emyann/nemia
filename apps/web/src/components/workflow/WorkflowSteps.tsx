@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Clock, Zap } from 'lucide-react';
 import { AgentLink, RouteLink } from '../agent/AgentParts';
 import { MarkOutline, TextLink } from '@/components/look';
@@ -218,7 +219,7 @@ export function WorkflowSteps({ workflow, place = {} }: { workflow: WorkflowList
 }
 
 /** One section of the aside: a small heading and what it holds. */
-function Part({ title, children }: { title: string; children: React.ReactNode }) {
+function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="min-w-0 space-y-1">
       <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
@@ -260,11 +261,22 @@ function Handing({ takes, handsBack }: { takes: NonNullable<WorkflowListing['tak
 }
 
 /**
- * The aside beside a workflow's steps: what starts it (Trigger, Schedule), what it needs, what a run takes and what it hands back (both
+ * The aside beside a workflow's steps: what starts it (Trigger, Schedule), its cost line (`costLine`, given where the factory sets
+ * one), what it needs, what a run takes and what it hands back (both
  * stack and wrap, their names breaking, so they hold at a narrow column), its changes (the Proposals list filtered to it,
  * in a named factory's page, `factory`), its files and its folder. A part with nothing to say is left out.
  */
-export function WorkflowAside({ workflow, starts, factory }: { workflow: WorkflowListing; starts: readonly Start[]; factory?: string }) {
+export function WorkflowAside({
+  workflow,
+  starts,
+  factory,
+  costLine,
+}: {
+  workflow: WorkflowListing;
+  starts: readonly Start[];
+  factory?: string;
+  costLine?: ReactNode;
+}) {
   const needs = workflow.needs ?? [];
   const takes = workflow.takes ?? [];
   const handsBack = workflow.handsBack ?? [];
@@ -294,6 +306,7 @@ export function WorkflowAside({ workflow, starts, factory }: { workflow: Workflo
             ))}
           </Part>
         )}
+        {costLine !== undefined && <Part title="Cost line">{costLine}</Part>}
         {needs.length > 0 && (
           <Part title="Needs">
             <ul className="space-y-1">

@@ -5,6 +5,7 @@ settings:
     type: string
     description: "The memory the sessions of the steps that run no test, build or typecheck ask of the machine, a Kubernetes quantity such as 1Gi, by which the daemon admits them: front-door's door and answer, intake's intake, janitor's argus. Each session keeps its limit, the daemon's default. Read the peaks they reached (nemia stats, and a run's step page) before you set it. Empty asks the daemon's default request."
     default: 1Gi
+    group: Machine
 ---
 **Takes:** a card in the sprint and ready to work that names no workflow, queued by the factory's front-door trigger.
 

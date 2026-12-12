@@ -27,6 +27,7 @@ const Parameter = Schema.Struct({
   default: Schema.optional(Schema.Union([Schema.String, Schema.Number, Schema.Boolean])),
   whenOrigin: Schema.optional(Schema.String),
   ask: Schema.optional(Schema.Boolean),
+  group: Schema.optional(Schema.String),
 });
 
 /**

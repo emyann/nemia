@@ -36,6 +36,12 @@ export const TemplateParameter = Schema.Struct({
         'Whether the template asks this parameter of a person applying it, drawn open rather than folded; never with whenOrigin.',
     }),
   ),
+  group: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        'The heading the template reads this setting under. Groups are listed in the order the template first names one, in the order of the parameters, with the settings of no group after them; absent where the template names none, which reads as a flat list.',
+    }),
+  ),
 });
 export type TemplateParameter = typeof TemplateParameter.Type;
 
@@ -46,7 +52,8 @@ export const TemplateSpec = Schema.Struct({
   instruction: Schema.optionalKey(TemplateText.annotate({ description: "The factory's instruction." })),
   rules: Schema.optionalKey(TemplateText.annotate({ description: "The factory's rules." })),
   parameters: Schema.Record(Schema.String, TemplateParameter).annotate({
-    description: 'The values a person fills when applying the template, by parameter name.',
+    description:
+      "The values a person fills when applying the template, by parameter name, in the order the template declares them: its manifest's settings first, then each workflow page's, by the page's path.",
   }),
   hires: Schema.Record(Schema.String, Schema.String).annotate({
     description: 'The agent that fills each <workflow>/<step>, by that name.',

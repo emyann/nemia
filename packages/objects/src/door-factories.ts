@@ -48,6 +48,7 @@ export {
   type MoveCards,
 } from './factory-move.ts';
 export { FactoryHome, FactoryHomeFile } from './factory-home.ts';
+export { FactoryTemplateGroup } from './factory-template-api.ts';
 export {
   FactoryPermissions,
   OfferedByRepository,

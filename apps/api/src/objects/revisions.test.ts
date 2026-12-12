@@ -12,8 +12,10 @@ import { isWatchedKind } from 'agent-orchestrator';
 import { plantCard } from 'agent-orchestrator/testing';
 import { appOf, liveOf } from '../app.ts';
 import { ENDPOINTS } from './endpoints.ts';
+import { plantAppliedFactory } from '../../test/applied-factory.ts';
 
 const { app } = appOf(liveOf());
+plantAppliedFactory(root, 'sdlc');
 
 /** The paths of the lists the Api serves, a namespace and a name filled in as the store holds them. */
 const collections = ENDPOINTS.filter((e) => e.method === 'GET' && e.path !== '/api' && e.kinds.some((k) => k.endsWith('List'))).map((e) =>

@@ -13,6 +13,7 @@ export { CutComboBox, type CutSuggestion } from './CutComboBox';
 export { CutSearch, type CutChip } from './CutSearch';
 export type { CutSearchItem, CutSearchSection } from './CutSearchPanel';
 export { CutSelect, type CutChoice } from './CutSelect';
+export { CompareBars, RangeBar, RuleBar, Sparkline, SplitBar, type CompareRow, type SplitPart } from './Chart';
 export { DiffBar, DiffCount, DiffLines, DiffSquares } from './Diff';
 export { CutTextArea } from './CutTextArea';
 export { CutTextField } from './CutTextField';

@@ -263,3 +263,48 @@ test("a page's content fades in under a head that does not, and under reduced mo
     );
   });
 });
+
+/** What a chart has drawn at this frame: each bar's height and the sparkline's lines' paths. */
+const drawn = (page: Page) =>
+  page.evaluate(() => ({
+    heights: [...document.querySelectorAll('[data-bar] rect')].map((bar) => bar.getAttribute('height')),
+    paths: [...document.querySelectorAll('[data-sparkline] path.recharts-line-curve')].map((line) => [
+      line.getAttribute('d'),
+      line.getAttribute('stroke-dasharray'),
+      getComputedStyle(line).strokeDasharray,
+    ]),
+  }));
+
+/** Resolves once the page has drawn frames for this long, which a timer of the test's own would not say. */
+const framesFor = (page: Page, ms: number) =>
+  page.evaluate(
+    (span) =>
+      new Promise<void>((done) => {
+        const from = performance.now();
+        const next = () => (performance.now() - from >= span ? done() : requestAnimationFrame(next));
+        requestAnimationFrame(next);
+      }),
+    ms,
+  );
+
+test(
+  'REFUSED: a chart is drawn whole at its first frame, and what is drawn at once is what stays, with motion allowed',
+  WAITED,
+  async () => {
+    for (const [id, ready] of [
+      ['look-chart--compare-bars-wide', '[data-bar] rect'],
+      ['look-chart--sparkline-wide', '[data-sparkline] path.recharts-line-curve'],
+    ] as const) {
+      const page = await openStory(browser, served.at, 'dark', id);
+      try {
+        await page.waitForSelector(ready);
+        const first = await drawn(page);
+        await framesFor(page, 600);
+        assert.deepEqual(await drawn(page), first, `${id} is the same 600 ms after it was first drawn`);
+        assert.ok(first.heights.length + first.paths.length > 0, `${id} draws something`);
+      } finally {
+        await page.context().close();
+      }
+    }
+  },
+);

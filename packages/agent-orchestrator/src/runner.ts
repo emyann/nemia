@@ -495,7 +495,15 @@ export {
   templateProgram,
   templateTree,
   TemplateRenders,
+  type TemplateTreeRendered,
 } from './template/object/template.verb.ts';
+export {
+  appliedTemplateFiles,
+  appliedTemplateObject,
+  appliedTemplateProgram,
+  appliedTemplatePrograms,
+  appliedTemplateTree,
+} from './template/object/applied-template.verb.ts';
 export { cardRepoRefusal, concludedOf, START, StartInput, startedFacts } from './start/commands.verb.ts';
 export { sentInputRefusal, sentInputsRemoved, sentInputsWritten, type SentInput } from './start/sent.store.ts';
 export {

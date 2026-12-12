@@ -57,7 +57,17 @@ export {
   SkillWrite,
   SkillDrafted,
 } from './skill.ts';
-export { Template, TemplateList, TemplateParameter, TemplateSpec, TemplateStatus, TemplateText } from './template.ts';
+export {
+  Template,
+  TemplateFile,
+  TemplateFiles,
+  TemplateList,
+  TemplateParameter,
+  TemplateSpec,
+  TemplateStatus,
+  TemplateText,
+  TemplateTrigger,
+} from './template.ts';
 export { HarnessModelList, HarnessModels, ListedModelRead } from './models.ts';
 export { AgentCopied, AgentCopy, AgentInstructions, AgentInstructionsWrite, AgentSource, AgentSources } from './agent.ts';
 export { KeyField, KeyForm } from './workflow.ts';

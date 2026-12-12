@@ -65,7 +65,7 @@ function branchOf({ applied, factory, tree, node }: Shown) {
 /** The view of the node picked, by its id; its branch's list where it has no view of its own. */
 function Inspector(shown: Shown) {
   const { applied, factory, node } = shown;
-  const [kind = '', rest = ''] = [node.id.slice(0, Math.max(node.id.indexOf(':'), 0)), node.id.slice(node.id.indexOf(':') + 1)];
+  const [kind, rest] = [node.id.slice(0, Math.max(node.id.indexOf(':'), 0)), node.id.slice(node.id.indexOf(':') + 1)];
   const agent = kind === 'agent' ? applied.agents?.find((a) => a.metadata.name === rest) : undefined;
   if (node.id === 'template') return <RootView applied={applied} factory={factory} refused={null} />;
   if (node.id === 'settings') return <SettingsView template={applied.template} factory={factory} />;

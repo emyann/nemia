@@ -292,7 +292,7 @@ const DETAIL: Readonly<Record<string, (applied: Applied, name: string) => string
  */
 export const branchRows = (applied: Applied, node: TreeNode) =>
   node.children.map((child) => {
-    const [kind = '', name = ''] = [child.id.slice(0, Math.max(child.id.indexOf(':'), 0)), child.id.slice(child.id.indexOf(':') + 1)];
+    const [kind, name] = [child.id.slice(0, Math.max(child.id.indexOf(':'), 0)), child.id.slice(child.id.indexOf(':') + 1)];
     const detail = DETAIL[kind]?.(applied, name) ?? child.word;
     return { id: child.id, name: child.name, detail: detail === null || detail === undefined || detail === '' ? null : detail };
   });

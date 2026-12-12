@@ -71,6 +71,21 @@ const upload = async (form: FormData, namespace = 'acme', headers: Record<string
   return app().request(`/api/namespaces/${namespace}/files`, { method: 'POST', headers: { ...headers, 'content-type': type }, body });
 };
 
+/**
+ * A form of one part, `file`, holding `bytes` named `name` of the media type `type`, written byte for byte as `curl -F file=@<name>` writes
+ * it: the part's file name and its own content type, the body sent as `acme`'s upload with the person's bearer.
+ */
+const curled = (name: string, bytes: Buffer, type: string) => {
+  const boundary = '------------------------curled0123456789';
+  const head = `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: ${type}\r\n\r\n`;
+  const body = Buffer.concat([Buffer.from(head), bytes, Buffer.from(`\r\n--${boundary}--\r\n`)]);
+  return app().request('/api/namespaces/acme/files', {
+    method: 'POST',
+    headers: { ...BEARER, 'content-type': `multipart/form-data; boundary=${boundary}` },
+    body: new Uint8Array(body),
+  });
+};
+
 /** `body` posted to `url` in `acme`'s namespace, as JSON. */
 const post = (url: string, body: unknown) =>
   app().request(`/api/namespaces/acme/${url}`, {
@@ -143,6 +158,19 @@ test("a start of a workflow names a file by its id and a name of its own beside 
   assert.equal(fs.readFileSync(path.join(inputs, 'notes.md'), 'utf8'), 'Read me first.\n');
 });
 
+test('a .json file uploads as the cli sends it and as curl -F sends it, kept under its own name and media type', async () => {
+  const bytes = Buffer.from(JSON.stringify({ nodes: [{ id: 'a' }], edges: [] }));
+  for (const res of [
+    await upload(formOf('canvas.json', bytes, 'application/json')),
+    await curled('canvas.json', bytes, 'application/json'),
+  ]) {
+    assert.equal(res.status, 201, await res.clone().text());
+    const file = (await res.json()) as FileObject;
+    assert.deepEqual([file.name, file.mediaType, file.size], ['canvas.json', 'application/json', bytes.length]);
+    assert.deepEqual(fs.readFileSync(path.join(root, 'files', 'acme', file.id)), bytes);
+  }
+});
+
 test('REFUSED: a file a byte past its cap is a 413 `TooLarge`, and nothing of it is kept', async () => {
   const before = kept();
   const res = await upload(formOf('huge.png', Buffer.alloc(Number(FILE_LIMIT) + 1)));
@@ -171,6 +199,9 @@ test('REFUSED: a form whose part is no file, and one of two parts, are a 422, an
     const res = await upload(form);
     assert.equal(res.status, 422, await res.clone().text());
   }
+  const { error } = (await (await upload(field)).json()) as { error: string };
+  assert.match(error, /\bfield\b/, 'a part sent as a field is said to be one');
+  assert.doesNotMatch(error, /sent the part `file`\./, 'the key wanted is not named as the one sent');
   assert.deepEqual(kept(), before);
 });
 

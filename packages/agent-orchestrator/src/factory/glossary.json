@@ -239,8 +239,7 @@
     },
     {
       "term": "Applied source",
-      "meaning": "the template's own files, kept read-only beside a factory's base at the version it was applied (`factories/<name>/applied-source/<template>/`), so the template can be read as it was applied, even where the template Nemia reads now is at another version: staged by the factory controller where the base is the template's render and none is kept, replaced by an upgrade, and served by `GET /api/factories/<name>/template`.",
-      "type": "TemplateFiles"
+      "meaning": "the template's own files, kept read-only beside a factory's base at the version it was applied (`factories/<name>/applied-source/<template>/`), so the template can be read as it was applied, even where the template Nemia reads now is at another version: staged by the factory controller where the base is the template's render and none is kept, replaced by an upgrade, and served by `GET /api/factories/<name>/template`."
     },
     {
       "term": "Factory's words",

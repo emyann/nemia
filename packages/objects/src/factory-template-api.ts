@@ -12,6 +12,9 @@ import { factoryParams } from './api-params.ts';
 import { AgentListObject, AgentObject, SkillListObject, SkillObject, WorkflowListObject, WorkflowObject } from './definition-api.ts';
 import { Program, ProgramList } from './program.ts';
 
+/** The Template, named so that the document holds it once, shared with the templates group's reads. */
+export const TemplateObject = Template.annotate({ identifier: 'Template' });
+
 /** A factory's name and the name of one of its applied template's documents. */
 const documentParams = {
   ...factoryParams,
@@ -22,7 +25,7 @@ const documentParams = {
 export class FactoryTemplateGroup extends HttpApiGroup.make('factoryTemplate').add(
   HttpApiEndpoint.get('get', '/api/factories/:name/template', {
     params: factoryParams,
-    success: Template.annotate({ identifier: 'Template' }),
+    success: TemplateObject,
     error: objectErrors,
   }).annotate(
     OpenApi.Description,

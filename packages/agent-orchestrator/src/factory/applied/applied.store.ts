@@ -1,7 +1,8 @@
 /**
  * A factory made from a template, on disk, beside its file: `$WF_ROOT/factories/<name>/tree/`, the folder it runs from, today's format
  * (`treeDir`), the person's once seeded; `applied/`, the template as last rendered, read-only, the base an upgrade will merge from
- * (`appliedDir`); what the controller last observed is a row of the `applied` table, named for the
+ * (`appliedDir`); `applied-source/<template>/`, the template's own files as the door read them when it was applied, read-only, kept beside
+ * the base so a read of the template at the version applied has its manifest (`appliedSourceDir`, `replaceSource`); what the controller last observed is a row of the `applied` table, named for the
  * factory (`appliedKey`), read as its text (`statusOf`, `statusText`). The tree's wiring, `factory.json`, is
  * read and written whole here (`readTreeWiring`, `writeTreeWiring`) for the factory's verbs; a folder is staged whole beside its place
  * and renamed onto it, so no reader sees half of one (`stageFolder`), and swapped whole for an upgrade (`swapTree`, `replaceBase`); the
@@ -41,6 +42,13 @@ export const treeDir = (home: string, name: string) => path.join(folderAt(home, 
  * @param name The factory's name.
  */
 export const appliedDir = (home: string, name: string) => path.join(folderAt(home, name), 'applied');
+
+/**
+ * The template's own files at the version the base holds, kept read-only at `<template>/<path>`: the manifest the base lacks.
+ * @param home The store's root.
+ * @param name The factory's name.
+ */
+export const appliedSourceDir = (home: string, name: string) => path.join(folderAt(home, name), 'applied-source');
 
 /** One file of a folder to stage: its path in it, its bytes, and its mode where it keeps one (an executable script of a skill). */
 export type Entry = { path: string; bytes: Buffer; mode?: number };
@@ -372,6 +380,18 @@ export const swapTree = (home: string, name: string, entries: readonly Entry[], 
  */
 export const replaceBase = (home: string, name: string, entries: readonly Entry[]) =>
   void swapFolder(appliedDir(home, name), entries, true);
+
+/**
+ * The kept source of the factory `name` replaced by `entries`, read-only: the template's files as now applied.
+ * @param home The store's root.
+ * @param name The factory's name.
+ * @param entries The template's files, each at `<template>/<path>`.
+ */
+export const replaceSource = (home: string, name: string, entries: readonly Entry[]) => {
+  const dir = appliedSourceDir(home, name);
+  if (fs.existsSync(dir)) swapFolder(dir, entries, true);
+  else stageFolder(dir, entries, true);
+};
 
 /**
  * The person's choices for an upgrade's conflicts: the version they are for, the name of the template they were made for (none where

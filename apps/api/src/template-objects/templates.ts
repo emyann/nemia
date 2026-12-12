@@ -4,7 +4,7 @@
  * namespace serves them in.
  *
  * A template's documents are its render with its parameters' defaults (`templateTree`, written once per digest), read as a factory's tree
- * is read: the request placed in a factory of the template's wiring whose tree is the render (`renderedIn`), then the definitions' own
+ * is read: the request placed in a factory of the template's wiring whose tree is the render (`placedIn`), then the definitions' own
  * readers of a tree (`treeWorkflowsHeld`, `treeAgentsHeld`, `treeSkillsHeld`), each held at origin `builtin`, in no namespace, with no
  * revision, which the index counts by a definition's bare name. A workflow is loaded in that factory, handed to the loader whole
  * since the store holds none of a template's, so each of its hires fills its step as in a factory applied from it. Each program runs over
@@ -22,6 +22,7 @@ import {
   templateTree,
   workflowTable,
   type Factory,
+  type TemplateTreeRendered,
 } from 'agent-orchestrator';
 import { listOrTable } from '../objects/table.ts';
 import { Api } from 'objects';
@@ -35,19 +36,22 @@ import { answered, answeredWrite } from '../objects/refused.ts';
 import { readsBounded } from '../objects/answer-bound.ts';
 
 /**
- * The request's services placed in the template `name`'s render, as a factory made from it is: its workflows and hires the render's
+ * The request's services placed in the render `tree` of a template, as a factory made from it is, with the settings it was rendered with
+ * where it has any: its workflows and hires the render's
  * wiring, no schedules, its tree the render's folder, on the request's repository, none where it reads none: its tree, yours and the
- * builtins are read then (`repoLayer`). `Missing` where Nemia builds in no template of that name, `Invalid` where it does not render with
- * its parameters' defaults.
+ * builtins are read then (`repoLayer`). the render of a builtin template (`templateTree`) or the base of a factory made from one
+ * (`appliedTemplateTree`).
+ * @param s The request's services.
+ * @param tree The render's name, folder, wiring and settings.
  */
-async function renderedIn(s: Served, name: string) {
-  const tree = await s.inRequest(templateTree(name));
+export function placedIn(s: Served, tree: TemplateTreeRendered & { settings?: Factory['settings'] }) {
   const factory: Factory = {
     name: tree.name,
     volumes: s.repo === undefined ? [] : [{ path: s.repo, readOnly: false }],
     workflows: tree.workflows,
     hires: tree.hires,
     schedules: {},
+    ...(tree.settings === undefined || !Object.keys(tree.settings).length ? {} : { settings: tree.settings }),
     tree: tree.dir,
   };
   return { ...s, factory };
@@ -74,7 +78,7 @@ export const templatesHandlers = readsBounded(Api, 'templates', (handlers) =>
     .handle('workflows', ({ params: { name }, query }) =>
       listOrTable(
         answeredWrite(async (s) => {
-          const at = await renderedIn(s, name);
+          const at = placedIn(s, await s.inRequest(templateTree(name)));
           return listed('Workflow', await workflowObjectsOf(at, servedOf(treeWorkflowsHeld(at, 'builtin'), undefined)), queryOf(query));
         }),
         workflowTable,
@@ -82,7 +86,7 @@ export const templatesHandlers = readsBounded(Api, 'templates', (handlers) =>
     )
     .handle('workflow', ({ params: { name, doc } }) =>
       answeredWrite(async (s) => {
-        const at = await renderedIn(s, name);
+        const at = placedIn(s, await s.inRequest(templateTree(name)));
         const one = servedNamed(treeWorkflowsHeld(at, 'builtin'), doc, undefined, listPath(name, 'workflows'));
         return theOne(await workflowObjectsOf(at, [one]), doc);
       }),
@@ -90,7 +94,7 @@ export const templatesHandlers = readsBounded(Api, 'templates', (handlers) =>
     .handle('agents', ({ params: { name }, query }) =>
       listOrTable(
         answeredWrite(async (s) => {
-          const at = await renderedIn(s, name);
+          const at = placedIn(s, await s.inRequest(templateTree(name)));
           return listed('Agent', agentObjectsOf(at.home, servedOf(await treeAgentsHeld(at, 'builtin'), undefined)), queryOf(query));
         }),
         agentTable,
@@ -98,7 +102,7 @@ export const templatesHandlers = readsBounded(Api, 'templates', (handlers) =>
     )
     .handle('agent', ({ params: { name, doc } }) =>
       answeredWrite(async (s) => {
-        const at = await renderedIn(s, name);
+        const at = placedIn(s, await s.inRequest(templateTree(name)));
         const one = servedNamed(await treeAgentsHeld(at, 'builtin'), doc, undefined, listPath(name, 'agents'));
         return theOne(agentObjectsOf(at.home, [one]), doc);
       }),
@@ -106,7 +110,7 @@ export const templatesHandlers = readsBounded(Api, 'templates', (handlers) =>
     .handle('skills', ({ params: { name }, query }) =>
       listOrTable(
         answeredWrite(async (s) => {
-          const at = await renderedIn(s, name);
+          const at = placedIn(s, await s.inRequest(templateTree(name)));
           return listed('Skill', await skillObjectsOf(at, servedOf(await treeSkillsHeld(at, 'builtin'), undefined)), queryOf(query));
         }),
         skillTable,
@@ -114,7 +118,7 @@ export const templatesHandlers = readsBounded(Api, 'templates', (handlers) =>
     )
     .handle('skill', ({ params: { name, doc } }) =>
       answeredWrite(async (s) => {
-        const at = await renderedIn(s, name);
+        const at = placedIn(s, await s.inRequest(templateTree(name)));
         const one = servedNamed(await treeSkillsHeld(at, 'builtin'), doc, undefined, listPath(name, 'skills'));
         return theOne(await skillObjectsOf(at, [one]), doc);
       }),

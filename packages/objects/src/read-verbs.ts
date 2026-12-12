@@ -83,6 +83,9 @@ export const getReadsOf = (api: ApiRead) =>
 const TEMPLATE_PREVIEW =
   "the board's preview of a template rendered with its defaults: a verb waits on the template verbs leaving this machine (`template` is a machine verb), and `nemia get templates <name>` reads the template itself";
 
+/** A factory's applied template, as the board reads it. */
+const APPLIED_TEMPLATE = "the board's view of the template a factory applied, at the version it applied: `nemia get factories <name>` reads the factory itself";
+
 /** A skill's files, which the skill object serves already. */
 const SKILL_FILES =
   "a skill's files by path, which the skill object already serves (`SkillSpec.files`) through `nemia get skills <name> -n <factory> -o yaml` and `nemia get skills <name> -A -o yaml`";
@@ -117,6 +120,16 @@ export const UNLINKED_READS: { readonly [K in ApiGetName]?: string } = {
   'templates.skill': TEMPLATE_PREVIEW,
   'templates.programs': TEMPLATE_PREVIEW,
   'templates.program': TEMPLATE_PREVIEW,
+  'factoryTemplate.get': APPLIED_TEMPLATE,
+  'factoryTemplate.workflows': APPLIED_TEMPLATE,
+  'factoryTemplate.workflow': APPLIED_TEMPLATE,
+  'factoryTemplate.agents': APPLIED_TEMPLATE,
+  'factoryTemplate.agent': APPLIED_TEMPLATE,
+  'factoryTemplate.skills': APPLIED_TEMPLATE,
+  'factoryTemplate.skill': APPLIED_TEMPLATE,
+  'factoryTemplate.programs': APPLIED_TEMPLATE,
+  'factoryTemplate.program': APPLIED_TEMPLATE,
+  'factoryTemplate.files': APPLIED_TEMPLATE,
   'factories.export': 'read by `nemia factory move`, a write that carries a factory to another store',
   'files.content':
     "a kept file's bytes, which no tool answers: `nemia inbox files <card> --get <name>` writes a card's out, the board shows its pictures, and a card's own read lists each file",

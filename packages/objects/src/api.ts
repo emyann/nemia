@@ -82,6 +82,7 @@ import {
   WorkflowsGroup,
 } from './definition-api.ts';
 import { Program, ProgramList } from './program.ts';
+import { FactoryTemplateGroup } from './factory-template-api.ts';
 export { BadRequest, Conflict, Failed, Forbidden, Invalid, Missing, Unauthorized, Unjudged, WriteFailed };
 
 export { KINDS, type Kind };
@@ -300,6 +301,7 @@ export const Api = HttpApi.make('nemia')
   .add(AgentsGroup)
   .add(SkillsGroup)
   .add(TemplatesGroup)
+  .add(FactoryTemplateGroup)
   .add(ProgramsGroup)
   .add(SubscriptionsGroup)
   .add(EventsGroup)

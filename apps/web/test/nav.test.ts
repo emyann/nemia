@@ -34,10 +34,10 @@ describe("STORE_LINES and FACTORY_PLACES: the sidebar's store lines and an open 
       ],
     );
   });
-  test('an open factory lists its Inbox, Runs, Proposals, Workflows, Agents, Skills, MCP and Permissions, its Settings no line among them', () => {
+  test('an open factory lists its Inbox, Runs, Proposals, Workflows, Agents, Skills, MCP, Permissions and Stats, its Settings no line among them', () => {
     assert.deepEqual(
       FACTORY_PLACES.map((place) => place.label),
-      ['Inbox', 'Runs', 'Proposals', 'Workflows', 'Agents', 'Skills', 'MCP', 'Permissions'],
+      ['Inbox', 'Runs', 'Proposals', 'Workflows', 'Agents', 'Skills', 'MCP', 'Permissions', 'Stats'],
     );
   });
 });
@@ -145,6 +145,7 @@ test("pageNameOf: a page's head names its factory's place, a factory agent's pag
     ['/factories/kit/agents', 'Agents'],
     ['/factories/kit/agents/note-writer', 'Note writer'],
     ['/factories/kit/mcp', 'MCP'],
+    ['/factories/kit/stats', 'Stats'],
     ['/', 'Home'],
     ['/runs', 'Runs'],
     ['/labels/k/v', 'Runs'],

@@ -35,3 +35,14 @@ export function instantWhole(at: Date, timeZone?: string) {
   const then = dateParts(at, timeZone);
   return `${then.day} ${then.month} ${then.year}, ${timeToTheSecond(at, timeZone)}`;
 }
+
+/**
+ * A UTC day as the stats say it, `26 Nov`. `UNREADABLE` where `day` is not a `YYYY-MM-DD` day.
+ * @param day The UTC day, as the api writes one.
+ */
+export function dayWords(day: string) {
+  const at = new Date(`${day}T00:00:00Z`);
+  if (unreadable(at)) return UNREADABLE;
+  const then = dateParts(at, 'UTC');
+  return `${then.day} ${then.month}`;
+}

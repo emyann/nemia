@@ -419,6 +419,10 @@
     {
       "term": "Permissions page",
       "meaning": "a factory's permission rules from the settings files of its home and each volume, each under where it comes from and which sessions read it, and each step of its workflows with what it can reach (`apps/web/src/components/factory/FactoryPermissions.tsx`, at `/factories/<factory>/permissions`)."
+    },
+    {
+      "term": "Stats page",
+      "meaning": "a factory's numbers over the last week, 2 weeks or month against the window before, in five tabs: Overview, Steps, Agents, Skills and Checks, each reading its own view of the stats (`apps/web/src/components/stats/StatsPage.tsx`, at `/factories/<factory>/stats`)."
     }
   ]
 }

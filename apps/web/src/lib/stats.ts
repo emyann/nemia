@@ -1,0 +1,81 @@
+/**
+ * The words and the pure deciders of a factory's Stats page: the UTC day an instant falls on, the days a range holds, how a number card
+ * says its change, and the tabs and ranges the address keeps. `utcDayOf`, `statsRangeOf` and `changeOf` are proved by
+ * `contracts/stats-range.contract.ts`.
+ */
+import type { StatsView } from 'objects';
+import type { Change, ChangeOf, StatsRange, StatsRangeOf, UtcDayOf } from '../../contracts/stats-range.contract.ts';
+
+export type { StatsRange };
+
+/** The milliseconds of one UTC day. */
+const DAY_MS = 86_400_000;
+
+/** What each tab of the page is handed: the factory, the range and its days, and the key of the row the address selects. */
+export type StatsTabProps = { factory: string; range: StatsRange; span: { from: string; to: string }; row: string | undefined };
+
+/** The tabs of the page, in their order; the first is the default and is left out of the address. */
+export const STATS_TABS = ['overview', 'steps', 'agents', 'skills', 'checks'] as const satisfies readonly StatsView[];
+
+/** A tab of the page. */
+export type StatsTab = (typeof STATS_TABS)[number];
+
+/** The ranges of the page, in days; the first is the default and is left out of the address. */
+export const STATS_RANGES = [7, 14, 30] as const satisfies readonly StatsRange[];
+
+/** What each range is called on its button, and how a line says the window now and the window before it. */
+export const RANGE_WORDS = {
+  7: { label: 'Week', noun: 'week', now: 'this week', before: 'last week' },
+  14: { label: '2 weeks', noun: '2 weeks', now: 'the last 2 weeks', before: 'the 2 weeks before' },
+  30: { label: 'Month', noun: 'month', now: 'the last 30 days', before: 'the 30 days before' },
+} as const satisfies Record<StatsRange, { label: string; noun: string; now: string; before: string }>;
+
+/**
+ * The UTC day an instant falls on, as whole days since the Unix epoch.
+ * @param ms The instant, in ms since the epoch.
+ */
+export const utcDayOf: UtcDayOf = (ms) => Math.floor(ms / DAY_MS);
+
+/**
+ * The days a range holds, today included.
+ * @param today The UTC day it is.
+ * @param range How many days the range holds.
+ */
+export const statsRangeOf: StatsRangeOf = (today, range) => ({ from: today - range + 1, to: today });
+
+/**
+ * How a number card says its change against the figure before.
+ * @param now The figure now, or null for none.
+ * @param before The figure before, or null for none.
+ */
+export const changeOf: ChangeOf = (now, before) => {
+  if (now === null || before === null || before <= 0) return { kind: 'none' };
+  if (now >= 2 * before) return { kind: 'times', tenths: Math.floor((20 * now + before) / (2 * before)) };
+  return { kind: 'percent', percent: Math.floor((200 * (now - before) + before) / (2 * before)) };
+};
+
+/**
+ * A UTC day as the api writes one, YYYY-MM-DD.
+ * @param day The UTC day, in whole days since the epoch.
+ */
+export const dayString = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
+
+/**
+ * The days a range reads, as the api's `from` and `to`, worked out from the clock.
+ * @param nowMs The instant it is, in ms since the epoch.
+ * @param range How many days the range holds.
+ */
+export function statsSpanOf(nowMs: number, range: StatsRange) {
+  const { from, to } = statsRangeOf(utcDayOf(nowMs), range);
+  return { from: dayString(from), to: dayString(to) };
+}
+
+/**
+ * A change in the words a card says: `+22%`, `-48%`, `×2.2`, and null where there is none to say.
+ * @param change The change `changeOf` worked out.
+ */
+export function changeWords(change: Change) {
+  if (change.kind === 'none') return null;
+  if (change.kind === 'times') return `×${(change.tenths / 10).toFixed(1)}`;
+  return `${change.percent > 0 ? '+' : ''}${change.percent}%`;
+}

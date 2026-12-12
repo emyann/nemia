@@ -5,6 +5,7 @@ import { FactoryTags } from '../factory/FactoryTag';
 import { RemoveWorkflow } from './RemoveWorkflow';
 import { WorkflowBuilder } from './WorkflowBuilder';
 import { WorkflowAside, WorkflowSteps } from './WorkflowSteps';
+import { WorkflowCostLine } from './WorkflowCostLine';
 import { Body } from './WorkflowBody';
 import { WorkflowFiles } from './WorkflowFiles';
 import { FromBadge, NoBuilder, Unplaced } from './WorkflowParts';
@@ -130,14 +131,15 @@ function InFactory({ from, name, address, place, building, files, factory }: Ask
   const { data: listed } = useSuspenseQuery(workflowsInQuery(place));
   const row = listed.find((w) => fromMatches(w.from, from) && w.name === name);
   if (!row) return <NotOffered from={from} name={name} place={place} address={address} attach={factory?.commands.attach} />;
-  return <InFactoryWhole from={row.from} name={name} address={address} place={place} building={building} files={files} />;
+  return <InFactoryWhole from={row.from} name={name} address={address} place={place} building={building} files={files} factory={factory} />;
 }
 
 /**
  * The workflow `name` the factory lists, read whole there (`workflowQuery`), and for one of yours read whole with no factory too, which
- * its builder drafts from.
+ * its builder drafts from. Where `factory` offers it, its aside holds the cost line (`WorkflowCostLine`), which the api keys by the
+ * workflow's folder name.
  */
-function InFactoryWhole({ from, name, address, place, building, files }: Asked & { place: Place }) {
+function InFactoryWhole({ from, name, address, place, building, files, factory }: Asked & { place: Place; factory: Factory | undefined }) {
   const { data: workflow } = useSuspenseQuery(workflowQuery(from, name, place));
   const { data: plain } = useQuery({ ...workflowQuery(from, name), enabled: from === 'user' });
   const { data: triggers } = useQuery(factoryTriggersQuery(place.factory));
@@ -151,6 +153,11 @@ function InFactoryWhole({ from, name, address, place, building, files }: Asked &
       files={files}
       tags={[place.factory]}
       factory={place.factory}
+      costLine={
+        factory?.workflows?.includes(name) ? (
+          <WorkflowCostLine factory={factory.name} workflow={name} usd={factory.costLines[name] ?? null} />
+        ) : undefined
+      }
       starts={startsOf(name, triggers ?? [])}
       press={why === null ? <StartPress factory={place.factory} workflow={workflow} /> : undefined}
       note={
@@ -204,7 +211,7 @@ function StartPress({ factory, workflow }: { factory: string; workflow: Workflow
  * files are; for one that does not read, the loader's refusal in their place. `own` is the folder as the list read with no factory has
  * it, which the board writes: where it is one of yours that reads, it is built here, its builder in place of the body, the shape and the
  * steps while `building`, and removed, which leaves for the Workflows page; any other says why it has neither. `factory` is the named
- * factory it is read in, none with none.
+ * factory it is read in, none with none. `costLine` is the cost line the aside holds, where the factory sets one.
  */
 function Workflow({
   workflow,
@@ -216,6 +223,7 @@ function Workflow({
   factory,
   press,
   note,
+  costLine,
   starts,
 }: {
   workflow: WorkflowListing;
@@ -227,6 +235,7 @@ function Workflow({
   factory?: string;
   press?: ReactNode;
   note?: ReactNode;
+  costLine?: ReactNode;
   starts: ReturnType<typeof startsOf>;
 }) {
   const navigate = useNavigate();
@@ -257,7 +266,7 @@ function Workflow({
           onClose={() => void navigate({ to: '.', search: (search) => ({ ...search, build: undefined }), replace: true })}
         />
       ) : (
-        <Tabbed workflow={workflow} starts={starts} address={address} factory={factory} files={files} note={note} />
+        <Tabbed workflow={workflow} starts={starts} address={address} factory={factory} files={files} note={note} costLine={costLine} />
       )}
     </article>
   );
@@ -274,6 +283,7 @@ function Tabbed({
   factory,
   files,
   note,
+  costLine,
 }: {
   workflow: WorkflowListing;
   starts: ReturnType<typeof startsOf>;
@@ -281,6 +291,7 @@ function Tabbed({
   factory: string | undefined;
   files: FileAsked | null;
   note: ReactNode;
+  costLine: ReactNode;
 }) {
   const navigate = useNavigate();
   return (
@@ -307,7 +318,7 @@ function Tabbed({
       <TabPanel id="about" className="space-y-6">
         <Body text={workflow.body} />
         {note}
-        <Read workflow={workflow} starts={starts} address={address} factory={factory} />
+        <Read workflow={workflow} starts={starts} address={address} factory={factory} costLine={costLine} />
       </TabPanel>
       <TabPanel id="files">
         <WorkflowFiles workflow={workflow} place={address} asked={files ?? {}} />
@@ -322,11 +333,13 @@ function Read({
   starts,
   address,
   factory,
+  costLine,
 }: {
   workflow: WorkflowListing;
   starts: ReturnType<typeof startsOf>;
   address: PagePlace;
   factory: string | undefined;
+  costLine: ReactNode;
 }) {
   return (
     <>
@@ -337,6 +350,7 @@ function Read({
           workflow={workflow}
           starts={starts}
           factory={factory !== undefined && factory !== DEFAULT_NAMESPACE ? factory : undefined}
+          costLine={costLine}
         />
       </div>
     </>

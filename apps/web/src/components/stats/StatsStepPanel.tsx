@@ -1,0 +1,160 @@
+import type { StatsSteps } from 'objects';
+import type { ReactNode } from 'react';
+import { CutFrame, CutPress, Sticker } from '@/components/look';
+import { Body, Headline, Label, Title } from '@/components/ui/ds';
+import { durationWords } from '@/lib/duration';
+import { dollars } from '@/lib/money';
+import { memoryWord } from '@/lib/queued';
+import { RANGE_WORDS, type StatsRange } from '@/lib/stats';
+
+/** A row of the steps view. */
+export type StepRow = StatsSteps['steps'][number];
+
+/** A list row: what it names, and its value to the right. */
+function Item({ name, children }: { name: ReactNode; children: ReactNode }) {
+  return (
+    <li className="flex justify-between gap-3 border-t border-outline-variant py-2">
+      <Body size="small" className="m-0 min-w-0 break-words">
+        {name}
+      </Body>
+      <Body size="small" className="m-0 text-right text-on-surface-variant">
+        {children}
+      </Body>
+    </li>
+  );
+}
+
+/** A titled list of the panel. */
+function Section({ title, empty, children }: { title: string; empty: string | null; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <Label size="small" component="h3" className="m-0 uppercase">
+        {title}
+      </Label>
+      {empty === null ? (
+        <ul className="m-0 flex list-none flex-col p-0">{children}</ul>
+      ) : (
+        <Body size="small" className="m-0 text-on-surface-variant">
+          {empty}
+        </Body>
+      )}
+    </div>
+  );
+}
+
+/** A list of words joined as prose: `a, b and c`. */
+const joined = (words: readonly string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
+
+/** The step's checks: each check, then all of them. */
+function Checks({ row }: { row: StepRow }) {
+  const total = row.checks.passed + row.checks.refused + row.checks.unfinished;
+  const several = row.workflows.length > 1;
+  return (
+    <Section title="Checks" empty={row.checkRows.length === 0 && total === 0 ? 'This step runs no check.' : null}>
+      {row.checkRows.map((check) => (
+        <Item key={`${check.workflow}/${check.check}`} name={several ? `${check.check} · ${check.workflow}` : check.check}>
+          {check.medianMs === null ? '—' : durationWords(check.medianMs, 'second')} · fails {Math.round(check.refused * 100)}%
+        </Item>
+      ))}
+      {total > 0 && (
+        <Item name="all checks">
+          fail {Math.round((100 * row.checks.refused) / total)}% of {total} tries
+        </Item>
+      )}
+    </Section>
+  );
+}
+
+/** The calls the step was refused most. */
+function Blocked({ row, range }: { row: StepRow; range: StatsRange }) {
+  return (
+    <Section title="Most blocked" empty={row.denials.length === 0 ? `Nothing was blocked ${RANGE_WORDS[range].now}.` : null}>
+      {row.denials.map((denial) => (
+        <Item key={denial.call} name={<span className="font-mono">{denial.call}</span>}>
+          {denial.count} times, {denial.runs} runs
+        </Item>
+      ))}
+    </Section>
+  );
+}
+
+/** What the step's sessions held in memory, against what they ask for. */
+function Memory({ row }: { row: StepRow }) {
+  const memory = row.memory;
+  const asked = memory?.askedBytes ?? null;
+  return (
+    <Section title="Memory" empty={memory === null ? 'No try ran a session of its own.' : null}>
+      <Item name="Median try">{memory?.medianBytes == null ? '—' : memoryWord(memory.medianBytes)}</Item>
+      <Item name="Peak">{memory?.maxBytes == null ? '—' : memoryWord(memory.maxBytes)}</Item>
+      {memory !== null && asked !== null && <Item name="Asks">{memoryWord(asked)}</Item>}
+      {memory !== null && asked !== null && (
+        <Item name="Over what it asks">
+          {memory.aboveAsked} of {memory.measured} tries
+        </Item>
+      )}
+    </Section>
+  );
+}
+
+/** The sentence over Ask Nemia: what went over its memory, or what to ask. */
+function askWords(row: StepRow) {
+  const memory = row.memory;
+  if (memory !== null && memory.aboveAsked > 0 && memory.askedBytes !== null)
+    return `${memory.aboveAsked} of ${row.step}'s ${memory.measured} tries went over the ${memoryWord(memory.askedBytes)} they ask for. Ask Nemia what to change.`;
+  return `Ask Nemia what would make ${row.step} cheaper or faster.`;
+}
+
+/**
+ * The selected step beside the table: its tries and spend, its checks, what it was refused, its memory, and Ask Nemia, which is not
+ * wired yet.
+ * @param row The selected step's row of the steps view.
+ * @param range The range, which words what was or was not counted.
+ */
+export function StatsStepPanel({ row, range }: { row: StepRow; range: StatsRange }) {
+  return (
+    <aside data-stats-panel="step" className="min-w-0 @container/panel">
+      <CutFrame size={28}>
+        <div className="flex min-w-0 flex-col gap-4 pt-4">
+          <div className="flex flex-col gap-1 px-4">
+            <Label size="small" component="span" className="uppercase text-on-surface-variant">
+              Step
+            </Label>
+            <Headline size="medium" component="h2" className="m-0 break-words font-brand">
+              {row.step}
+            </Headline>
+            <Body size="small" className="m-0 text-on-surface-variant">
+              {row.agent ?? 'no agent'} · in {joined(row.workflows)}
+            </Body>
+          </div>
+          <div className="flex flex-wrap gap-2 px-4">
+            <Sticker hue="ink" label="Tries">
+              {row.tries}
+            </Sticker>
+            <Sticker hue="ink" label="Spend">
+              {dollars(row.costUsd)}
+            </Sticker>
+          </div>
+          <div className="flex min-w-0 flex-col gap-4 px-4">
+            <Checks row={row} />
+            <Blocked row={row} range={range} />
+            <Memory row={row} />
+          </div>
+          <div className="flex flex-col gap-2 bg-surface-container-high p-4">
+            <Title size="small" component="h3" className="m-0">
+              About this step
+            </Title>
+            <Body size="small" className="m-0 text-on-surface-variant">
+              {askWords(row)}
+            </Body>
+            <div className="flex flex-wrap items-center gap-3">
+              <CutPress isDisabled>Ask Nemia</CutPress>
+              <Body size="small" component="span" className="text-on-surface-variant">
+                Coming in a later version
+              </Body>
+            </div>
+          </div>
+        </div>
+      </CutFrame>
+    </aside>
+  );
+}

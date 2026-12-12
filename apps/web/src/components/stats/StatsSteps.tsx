@@ -1,15 +1,335 @@
-import { EmptyState } from '@/components/ui/ds';
-import type { StatsTabProps } from '@/lib/stats';
+import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { CutFrame, FRAMED_BOX, FRAMED_ROW, FRAMED_TABLE, Reading, RuleBar } from '@/components/look';
+import { Body, Cell, Column, Label, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
+import { statsViewQuery } from '@/lib/api/stats';
+import { durationWords } from '@/lib/duration';
+import { dayWords } from '@/lib/instant';
+import { dollars } from '@/lib/money';
+import { memoryWord } from '@/lib/queued';
+import { statsSearch } from '@/lib/routeLoads';
+import { RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
+import { selectedKeyOf, stepRowKeyOf } from '@/lib/statsSteps';
+import { type StepRow, StatsStepPanel } from './StatsStepPanel';
+
+const MI = 2 ** 20;
+
+/** A figure over a quiet line, and a second quiet line where the window before has more to say. */
+type Figure = { top: string; sub?: string; third?: string };
+
+/** A whole-minute duration or a dash, for a figure the view has none of. */
+const minutes = (ms: number | null) => (ms === null ? '—' : durationWords(ms, 'minute'));
+
+/** What each cell of a row says, by column. */
+function figuresOf(row: StepRow, range: StatsRange) {
+  const before = RANGE_WORDS[range].before;
+  const last = row.before;
+  const total = row.checks.passed + row.checks.refused + row.checks.unfinished;
+  const perTry = row.ranMs === null || row.tries === 0 ? undefined : `${durationWords(row.ranMs / row.tries, 'second')} a try`;
+  return {
+    tries: { top: String(row.tries), sub: last === null ? `new ${RANGE_WORDS[range].now}` : `${last.tries} ${before}` },
+    spend: { top: dollars(row.costUsd), sub: last === null ? undefined : `${dollars(last.costUsd)} ${before}` },
+    time: {
+      top: minutes(row.ranMs),
+      sub: perTry,
+      third: last === null || last.ranMs === null ? undefined : `${minutes(last.ranMs)} ${before}`,
+    },
+    checks: { top: total === 0 ? '—' : `${Math.round((100 * row.checks.passed) / total)}%` },
+    blocked: {
+      top: row.deniedPerTry === null ? '—' : row.deniedPerTry.toFixed(2),
+      sub: last?.deniedPerTry == null ? undefined : `${last.deniedPerTry.toFixed(2)} ${before}`,
+    },
+    waiting: { top: minutes(row.gateWaitMs), sub: last?.gateWaitMs == null ? undefined : `${minutes(last.gateWaitMs)} ${before}` },
+    memory: {
+      top: row.memory?.medianBytes == null ? '—' : memoryWord(row.memory.medianBytes),
+      sub: row.memory?.askedBytes == null ? undefined : `asked ${memoryWord(row.memory.askedBytes)}`,
+    },
+  } satisfies Record<string, Figure>;
+}
+
+/** A figure over its quiet lines. */
+function Figured({ figure }: { figure: Figure }) {
+  return (
+    <div className="flex flex-col items-end whitespace-nowrap">
+      <Body size="small" component="span" className="font-mono">
+        {figure.top}
+      </Body>
+      {[figure.sub, figure.third].map(
+        (line, at) =>
+          line !== undefined && (
+            <Body key={at} size="small" component="span" className="text-on-surface-variant">
+              {line}
+            </Body>
+          ),
+      )}
+    </div>
+  );
+}
+
+/** The table's columns, after the step's: each figure's name. */
+const COLUMNS = ['Tries', 'Spend', 'Session time', 'Checks pass', 'Blocked a try', 'Waiting on you', 'Memory'] as const;
+
+/** One row of the table: the step over its agent, then each figure. */
+function StepTableRow({ row, range }: { row: StepRow; range: StatsRange }) {
+  const key = stepRowKeyOf(row);
+  const figures = figuresOf(row, range);
+  return (
+    <Row id={key} className={FRAMED_ROW} data-stats-step-row={key}>
+      <Cell>
+        <div className="flex flex-col">
+          <Body size="small" component="span" className="font-medium">
+            {row.step}
+          </Body>
+          <Body size="small" component="span" className="text-on-surface-variant">
+            {row.agent ?? 'no agent'}
+          </Body>
+        </div>
+      </Cell>
+      {[figures.tries, figures.spend, figures.time, figures.checks, figures.blocked, figures.waiting, figures.memory].map((figure, at) => (
+        <Cell key={COLUMNS[at]}>
+          <Figured figure={figure} />
+        </Cell>
+      ))}
+    </Row>
+  );
+}
+
+/** The steps, a row each, in a frame that scrolls sideways inside its own box; a press selects a row. */
+function StepsTable({
+  rows,
+  selected,
+  range,
+  onSelect,
+}: {
+  rows: readonly StepRow[];
+  selected: string | undefined;
+  range: StatsRange;
+  onSelect: (key: string) => void;
+}) {
+  return (
+    <CutFrame size={24}>
+      <div data-table-box className={FRAMED_BOX}>
+        <Table
+          aria-label="Steps"
+          density="dense"
+          className={FRAMED_TABLE}
+          style={{ minWidth: 880 }}
+          selectionMode="single"
+          selectionBehavior="replace"
+          disallowEmptySelection
+          selectedKeys={selected === undefined ? [] : [selected]}
+          onSelectionChange={(keys) => {
+            const key = keys === 'all' ? undefined : [...keys][0];
+            if (key !== undefined) onSelect(String(key));
+          }}
+        >
+          <TableHeader>
+            <Column id="step" isRowHeader>
+              Step
+            </Column>
+            {COLUMNS.map((name) => (
+              <Column key={name} id={name} align="end">
+                {name}
+              </Column>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <StepTableRow key={stepRowKeyOf(row)} row={row} range={range} />
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      <div className="border-t border-outline-variant px-4 py-3">
+        <Body size="small" className="m-0 text-on-surface-variant">
+          Select a step to see its checks, blocked actions and memory. A step run by several workflows is counted once, across them.
+        </Body>
+      </div>
+    </CutFrame>
+  );
+}
+
+/** One bar of a chart card: the name, the rule and the figure in text. */
+type Bar = { name: string; figure: string; value: number; reach?: number; tick?: number };
+
+/** A chart card: its title and aside, then a row for each bar on one axis, or `empty` where there is none. */
+function BarsCard({ title, aside, bars, axis, empty }: { title: string; aside: string; bars: Bar[]; axis: number; empty: string }) {
+  return (
+    <CutFrame size={16}>
+      <div className="flex min-w-0 flex-col gap-3 p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <Label size="medium" component="h2" className="m-0 uppercase">
+            {title}
+          </Label>
+          <Body size="small" className="m-0 text-on-surface-variant">
+            {aside}
+          </Body>
+        </div>
+        {bars.length === 0 ? (
+          <Body size="small" className="m-0 text-on-surface-variant">
+            {empty}
+          </Body>
+        ) : (
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {bars.map((bar) => (
+              <li key={bar.name} className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto] items-center gap-3">
+                <Body size="small" component="span" className="truncate" title={bar.name}>
+                  {bar.name}
+                </Body>
+                <RuleBar value={bar.value} axis={axis} reach={bar.reach} tick={bar.tick} />
+                <Body size="small" component="span" className="text-right font-mono text-on-surface-variant">
+                  {bar.figure}
+                </Body>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </CutFrame>
+  );
+}
+
+/** A row's name in a chart: its step, and its agent where two rows share the step. */
+const nameOf = (row: StepRow, rows: readonly StepRow[]) =>
+  rows.filter((one) => one.step === row.step).length > 1 ? `${row.step} · ${row.agent ?? 'no agent'}` : row.step;
+
+/** Spend per measured try, by step. */
+function spendBars(rows: readonly StepRow[]) {
+  const bars = rows
+    .filter((row) => row.costUsd !== null && row.costTries > 0)
+    .map((row) => {
+      const each = (row.costUsd ?? 0) / row.costTries;
+      return { name: nameOf(row, rows), figure: dollars(each), value: Math.round(each * 100) };
+    })
+    .sort((a, b) => b.value - a.value);
+  return { bars, axis: Math.max(1, ...bars.map((bar) => bar.value)) };
+}
+
+/** Memory by step: the median, reaching to the peak, with a tick at what it asks. */
+function memoryBars(rows: readonly StepRow[]) {
+  const bars = rows.flatMap((row) => {
+    const memory = row.memory;
+    if (memory?.medianBytes == null) return [];
+    const peak = memory.maxBytes ?? memory.medianBytes;
+    return [
+      {
+        name: nameOf(row, rows),
+        figure: `${memoryWord(memory.medianBytes)} · peak ${memoryWord(peak)}`,
+        value: Math.round(memory.medianBytes / MI),
+        reach: Math.round(peak / MI),
+        tick: memory.askedBytes === null ? undefined : Math.round(memory.askedBytes / MI),
+      } satisfies Bar,
+    ];
+  });
+  bars.sort((a, b) => b.value - a.value);
+  return { bars, axis: Math.max(1, ...bars.flatMap((bar) => [bar.reach, bar.tick ?? 0])) };
+}
+
+/** The two cards under the table. */
+function Charts({ rows, range, days }: { rows: readonly StepRow[]; range: StatsRange; days: string }) {
+  const spend = spendBars(rows);
+  const memory = memoryBars(rows);
+  return (
+    <div className="grid gap-6 @3xl/stats:grid-cols-2">
+      <BarsCard
+        title="Spend per try"
+        aside={days}
+        bars={spend.bars}
+        axis={spend.axis}
+        empty={`No cost was measured ${RANGE_WORDS[range].now}.`}
+      />
+      <BarsCard
+        title="Memory, median try"
+        aside="grey: up to its peak · tick: what it asks"
+        bars={memory.bars}
+        axis={memory.axis}
+        empty={`No step's memory was measured ${RANGE_WORDS[range].now}.`}
+      />
+    </div>
+  );
+}
+
+/** What the tab draws while its read is out, in the shape of what is coming. */
+function StepsReading() {
+  return (
+    <Reading label="Reading this factory's step stats…" className="grid gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid min-w-0 gap-6">
+        <Skeleton className="h-80" />
+        <div className="grid grid-cols-1 gap-6 @3xl/stats:grid-cols-2">
+          <Skeleton className="h-48" />
+          <Skeleton className="h-48" />
+        </div>
+      </div>
+      <Skeleton className="h-96" />
+    </Reading>
+  );
+}
+
+/** The head line: what the table counts, and the windows. */
+function Head({ span, before }: { span: StatsTabProps['span']; before: { from: string; to: string } | null }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+      <Label size="medium" component="h2" className="m-0 uppercase">
+        Steps
+      </Label>
+      <Body size="small" className="m-0 text-on-surface-variant">
+        a row per step and its agent · {dayWords(span.from)} to {dayWords(span.to)}
+        {before === null ? '' : ` against ${dayWords(before.from)} to ${dayWords(before.to)}`}
+      </Body>
+    </div>
+  );
+}
 
 /**
- * The Steps tab of a factory's Stats page, while it is being built: it says so and reads nothing. The part that builds the tab
- * replaces this file.
- * @param _props What each tab is handed, which this one does not read.
+ * The Steps tab: a table of the steps and their agents, each figure beside the window before, the spend per try and the memory of each
+ * step under it, and the selected step's panel beside it where the page has room and under it where it has not. The selected row is the
+ * address's `row`. Reads only its own view for the range.
  */
-export function StatsSteps(_props: StatsTabProps) {
+export function StatsSteps({ factory, range, span, row }: StatsTabProps) {
+  const navigate = useNavigate();
+  const read = useQuery({
+    ...statsViewQuery('steps', factory, span),
+    placeholderData: (previous, query) => (query?.queryKey[2] === factory ? previous : undefined),
+  });
+  if (read.isError) return <ReadTrouble what="this factory's step stats" error={read.error} />;
+  if (read.data === undefined)
+    return (
+      <div data-stats-steps-tab="reading" className="@container/stats">
+        <StepsReading />
+      </div>
+    );
+  const rows = read.data.steps;
+  const selected = selectedKeyOf(rows.map(stepRowKeyOf), row);
+  const current = rows.find((one) => stepRowKeyOf(one) === selected);
+  const days = `${dayWords(span.from)} to ${dayWords(span.to)}`;
   return (
-    <div data-stats-coming="steps">
-      <EmptyState title="Steps are coming" description="This tab is being built. Overview has this factory's numbers today." />
+    <div data-stats-steps-tab className="grid grid-cols-1 gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="@container/stats grid min-w-0 grid-cols-1 content-start gap-6">
+        <Head span={span} before={read.data.before} />
+        {current === undefined ? (
+          <Body size="small" className="m-0 text-on-surface-variant">
+            No step ran {RANGE_WORDS[range].now}.
+          </Body>
+        ) : (
+          <>
+            <StepsTable
+              rows={rows}
+              selected={selected}
+              range={range}
+              onSelect={(key) =>
+                void navigate({
+                  to: '.',
+                  search: (search: Record<string, unknown>) => statsSearch({ ...search, row: key }),
+                  resetScroll: false,
+                })
+              }
+            />
+            <Charts rows={rows} range={range} days={days} />
+          </>
+        )}
+      </div>
+      {current !== undefined && <StatsStepPanel row={current} range={range} />}
     </div>
   );
 }

@@ -17,15 +17,13 @@ async function expectAt(page: Page, pathname: string, want: Record<string, strin
   if (!holds(new URL(page.url()))) throw new Refused(`${assertion}: the address is ${page.url()}`);
 }
 
-/** The overview read the page asks for, as it is answered: its days from and to. */
-const overviewRead = (page: Page) =>
+/** The read of `view` the page asks for, as it is answered: its days from and to. */
+const statsRead = (page: Page, view: 'overview' | 'steps') =>
   page
     .waitForResponse(
       (response) => {
         const url = new URL(response.url());
-        return (
-          url.pathname === '/api/stats' && url.searchParams.get('view') === 'overview' && url.searchParams.get('ofFactory') === FACTORY
-        );
+        return url.pathname === '/api/stats' && url.searchParams.get('view') === view && url.searchParams.get('ofFactory') === FACTORY;
       },
       { timeout: 30_000 },
     )
@@ -41,12 +39,12 @@ export default {
   /**
    * A factory's Stats page opens from its place in the sidebar, on the Overview and a week, with nothing in the address: it asks the
    * overview alone for seven UTC days. The Month button keeps `?range=30` in the address and asks again for thirty days; the Steps tab
-   * keeps the range, and draws its tab, which reads nothing; Overview again drops the tab and keeps the range.
+   * keeps the range and asks the steps view for the same thirty days, and draws; Overview again drops the tab and keeps the range.
    */
   name: 'factory-stats',
   route: `/factories/${FACTORY}/runs`,
   expect: async (page) => {
-    const first = overviewRead(page);
+    const first = statsRead(page, 'overview');
     await sidebarPlaceOf(page, 'Stats').click();
     await expectAt(page, `/factories/${FACTORY}/stats`, {}, "the sidebar's Stats opens the page with nothing in the address");
     await expectVisible(sidebarPlaceOf(page, 'Stats').and(sidebarPlaceLitOf(page)), "the factory's Stats is lit");
@@ -56,16 +54,20 @@ export default {
     await expectVisible(page.locator('[data-stats-overview]:not([data-stats-overview="reading"])'), 'the Overview draws');
     await idle(page);
 
-    const month = overviewRead(page);
+    const month = statsRead(page, 'overview');
     await page.locator('[aria-label="Range"]').getByText('Month').click();
     await expectAt(page, `/factories/${FACTORY}/stats`, { range: '30' }, 'Month keeps the range in the address');
     const monthRead = await month;
     if (monthRead === undefined || !monthRead.ok() || daysOf(monthRead.url()) !== 30)
       throw new Refused(`Month asks for 30 days: ${monthRead?.url()}`);
 
+    const steps = statsRead(page, 'steps');
     await page.getByRole('tab', { name: 'Steps' }).click();
     await expectAt(page, `/factories/${FACTORY}/stats`, { tab: 'steps', range: '30' }, 'Steps keeps the range and names the tab');
-    await expectVisible(page.locator('[data-stats-coming="steps"]'), 'Steps says it is coming');
+    const stepsRead = await steps;
+    if (stepsRead === undefined || !stepsRead.ok() || daysOf(stepsRead.url()) !== 30)
+      throw new Refused(`Steps asks for 30 days: ${stepsRead?.url()}`);
+    await expectVisible(page.locator('[data-stats-steps-tab]:not([data-stats-steps-tab="reading"])'), 'the Steps tab draws');
 
     await page.getByRole('tab', { name: 'Overview' }).click();
     await expectAt(page, `/factories/${FACTORY}/stats`, { range: '30' }, 'Overview drops the tab and keeps the range');

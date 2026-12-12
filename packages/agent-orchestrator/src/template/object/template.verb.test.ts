@@ -38,9 +38,15 @@ function builtins() {
   const doc = parse(fs.readFileSync(manifest, 'utf8'));
   doc.spec.settings = {
     budget: { type: 'number', description: 'dollars for a review' },
-    label: { type: 'string', description: 'the label a card is routed by', default: '', ask: true },
+    label: { type: 'string', description: 'the label a card is routed by', default: '', ask: true, group: 'Routing' },
   };
   fs.writeFileSync(manifest, stringify(doc, { lineWidth: 0 }));
+  const page = path.join(folder, 'asks', 'workflows', 'dev', 'WORKFLOW.md');
+  const words = fs.readFileSync(page, 'utf8');
+  const fence = words.indexOf('\n---', 3);
+  const settings = '\nsettings:\n  pace: { type: number, description: How many at once., default: 2, group: Pace }';
+  assert.ok(!words.includes('\nsettings:'), 'the dev page declares no settings yet');
+  fs.writeFileSync(page, words.slice(0, fence) + settings + words.slice(fence));
   exportTemplate({ dir: path.join(folder, 'odd'), from: repo });
   const odd = path.join(folder, 'odd', 'nemia.yaml');
   const oddDoc = parse(fs.readFileSync(odd, 'utf8'));
@@ -119,9 +125,22 @@ describe('the builtin templates as objects, and their renders', () => {
     assert.ok(torn.status.problems && torn.status.problems.length > 0);
     assert.deepEqual(torn.spec, { parameters: {}, hires: {} });
     const asks = Schema.decodeUnknownSync(Template)(run(templateObject('asks'), folder));
-    assert.deepEqual(Object.keys(asks.spec.parameters), ['budget', 'label']);
+    assert.deepEqual(Object.keys(asks.spec.parameters), ['budget', 'label', 'pace']);
     assert.equal(asks.spec.parameters.label?.ask, true, 'a setting the template asks is served with ask');
     assert.equal(Object.hasOwn(asks.spec.parameters.budget ?? {}, 'ask'), false);
+  });
+  test('a setting is served with the group its declaration names, and with none where it names none', () => {
+    const asks = Schema.decodeUnknownSync(Template)(run(templateObject('asks'), folder));
+    assert.deepEqual(Object.keys(asks.spec.parameters), ['budget', 'label', 'pace']);
+    assert.equal(asks.spec.parameters.label?.group, 'Routing', "a manifest setting's group is served");
+    assert.equal(asks.spec.parameters.pace?.group, 'Pace', "a workflow page's setting's group is served, after the manifest's");
+    assert.equal(Object.hasOwn(asks.spec.parameters.budget ?? {}, 'group'), false);
+    const mill = Schema.decodeUnknownSync(Template)(run(templateObject('mill'), folder));
+    assert.equal(
+      Object.values(mill.spec.parameters).some((parameter) => Object.hasOwn(parameter, 'group')),
+      false,
+      'a template that names no group serves none',
+    );
     const odd = Schema.decodeUnknownSync(Template)(run(templateObject('odd'), folder));
     assert.equal(Object.hasOwn(odd.spec, 'revisions'), false, 'a key of the wrong shape is left out');
     assert.ok(odd.status.problems?.some((p) => p.includes('spec.revisions')));

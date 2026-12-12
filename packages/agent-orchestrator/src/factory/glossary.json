@@ -367,6 +367,11 @@
       "type": "TemplateSetting"
     },
     {
+      "term": "Setting group",
+      "meaning": "an optional heading a setting's declaration names, `group: <heading>`, in the manifest's `spec.settings` or on a workflow's page, where every place that declares one setting names the same group and a blank one is refused (`SettingDeclaration`, `packages/agent-orchestrator/src/setting/setting.ts`, checked by `packages/agent-orchestrator/src/template/check.ts`, served as `TemplateParameter.group`, `packages/objects/src/template.ts`). A template's settings are read under its groups in the order it first names them, the settings of no group after them; a template that names none reads as a flat list.",
+      "type": "SettingDeclaration"
+    },
+    {
       "term": "Card trigger",
       "meaning": "a trigger of the cards kind a factory holds by name: a label selector over its cards and the workflow it targets, written by `nemia apply -f trigger.yaml -n <factory>` and taken back by `nemia delete triggers/<name> -n <factory>` in the factory's own file, or rendered from its template's `triggers` into its tree, the factory's own winning on a shared name. Judged with the factory's wiring: it targets only a workflow the factory offers, is never named as a workflow it schedules, and a workflow it targets is not detached (`CardTrigger`, `packages/agent-orchestrator/src/factory/factory.ts`).",
       "type": "CardTrigger"

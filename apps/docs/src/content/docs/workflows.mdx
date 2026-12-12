@@ -120,7 +120,10 @@ settings:
     type: boolean
     description: whether the factory checks and lands its work on GitHub
     default: false
+    group: Landing
 ```
+
+A setting may also name a `group`, a heading the board reads it under. Every place that declares one setting names the same group, or none.
 
 A step file reads one as `${{ settings.github }}`, in its frontmatter or its body. The factory's value is written in when the workflow loads, so a run you start takes the values the factory holds then, and a run keeps the values it started with. A setting the page doesn't declare is refused, and so is a factory value of another type: `nemia edit factories/<factory>` mends it. To choose written text, `${{ case(settings.github, 'github', '') }}` gives its first text where the boolean is true and its second where it is false, and the lines `${{ if settings.github }}`, `${{ else }}` and `${{ end }}`, each alone on its line, keep only the passage between them that applies.
 
@@ -234,7 +237,7 @@ If a proposed cap is higher than the step's own `budget`, the gate says so, next
 never approves such a gate on her own: a person must.
 
 A factory can set a cost line per workflow: what a run of that workflow should stay under, including every try and round of every
-step (`nemia edit factories/<factory>`, or the board's factory settings). A run keeps the line it started
+step (`nemia edit factories/<factory>`, or the workflow's page on the board). A run keeps the line it started
 with. At a gate with budgets, the most the run can cost is what it has already spent plus what each step's cap still allows. If that
 exceeds the line, the gate says so, on the board and in `nemia decide`, and Nemia at `auto` never approves that gate on her own. With
 no line set, or with caps at or under it, nothing is shown. The line doesn't cut anything: a step's own cap still ends its session.

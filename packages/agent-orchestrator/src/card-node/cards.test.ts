@@ -23,7 +23,14 @@ const design = parseWorkflow('design', '---\nkind: step\nplace: git\noutput: des
 const node = (verb: string) =>
   parseWorkflow('act', `---\nkind: card\nplace: git\nafter: design\ncard: ${verb}\nforEach: design.cards\n---\nact\n`);
 
-const card = (name: string, over: object = {}) => ({ name, resourceVersion: null, body: 'Do it.', labels: [] as string[], ...over });
+const card = (name: string, over: object = {}) => ({
+  name,
+  resourceVersion: null,
+  body: 'Do it.',
+  labels: [] as string[],
+  files: [] as string[],
+  ...over,
+});
 
 /** A closeout of design giving `cards`, flat as a harness gives it under `output`. */
 const giving = (cards: unknown) => ({ outcome: 'done', summary: 's', artifacts: [], output: { cards } }) satisfies Closeout;
@@ -41,6 +48,23 @@ describe('the `cards` shape of a step’s `output:`', () => {
   test('a list of well-formed cards, and an empty one, decode', () => {
     assert.ok(Array.isArray(cardsOf([card('a'), card('b', { resourceVersion: '3', body: null, labels: ['a=b', 'c-'] })])));
     assert.deepEqual(cardsOf([]), []);
+    assert.deepEqual(cardsOf([card('a', { files: ['shot.png'] })]), [card('a', { files: ['shot.png'] })]);
+  });
+  test('a closeout frozen before files still reads: its cards carry none, and its schema still declares a field of cards', () => {
+    const { files: _none, ...former } = card('a');
+    assert.deepEqual(cardsOf([former]), [card('a')]);
+    const { files: _schema, ...properties } = CARDS_SCHEMA.items.properties;
+    const frozen = parseWorkflow('design', '---\nkind: step\nplace: git\noutput: design.schema.json\n---\nCut it.\n', () =>
+      JSON.stringify({
+        type: 'object',
+        properties: {
+          cards: { ...CARDS_SCHEMA, items: { ...CARDS_SCHEMA.items, properties, required: ['name', 'resourceVersion', 'body', 'labels'] } },
+        },
+        required: ['cards'],
+        additionalProperties: false,
+      }),
+    );
+    assert.deepEqual(cardFields(frozen), ['cards']);
   });
   for (const [name, value] of [
     ['a value that is no list', 'a'],
@@ -48,6 +72,7 @@ describe('the `cards` shape of a step’s `output:`', () => {
     ['a card with a key short', [{ name: 'a', body: 'x', labels: [] }]],
     ['a card whose labels are no list of text', [card('a', { labels: 'a=b' })]],
     ['a card whose body is a number', [card('a', { body: 3 })]],
+    ['a card whose files are no list of text', [card('a', { files: [3] })]],
   ] as const) {
     test(`REFUSED: ${name}`, () => assert.ok('error' in cardsOf(value)));
   }

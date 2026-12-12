@@ -13,10 +13,10 @@ import type { NodeCard, StepSpec } from '../step/step.ts';
 
 /**
  * One card of the list: its name (the item's name on `create`, from which the card's name is derived; the card's own name on `patch` and
- * `delete`), the `resourceVersion` the step read (null on `create`), its whole body (null where a `patch` keeps the body it has) and its
- * label edits (`key=value`, `key-`).
+ * `delete`), the `resourceVersion` the step read (null on `create`), its whole body (null where a `patch` keeps the body it has), its
+ * label edits (`key=value`, `key-`) and the names of files the run's own card carries for it to carry (none on a `patch` keeps its own).
  */
-export type CardItem = { name: string; resourceVersion: string | null; body: string | null; labels: string[] };
+export type CardItem = { name: string; resourceVersion: string | null; body: string | null; labels: string[]; files: string[] };
 
 /** The shape a field of cards is, as its schema; strict, as every schema handed to a harness is. */
 export const CARDS_SCHEMA = {
@@ -43,20 +43,49 @@ export const CARDS_SCHEMA = {
         items: { type: 'string' },
         description: "The card's label edits: key=value sets a key, key- removes it. Empty for none.",
       },
+      files: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          "Files for the card to carry: the names of files the card this run was started from carries, as nemia get cards lists them, and no other file. Empty for none; on an edit, empty keeps the card's files and a name replaces them.",
+      },
     },
-    required: ['name', 'resourceVersion', 'body', 'labels'],
+    required: ['name', 'resourceVersion', 'body', 'labels', 'files'],
     additionalProperties: false,
   },
 };
 
-/** `CARDS_SCHEMA`, written out once (`knownSchemas`). */
-const CARDS_SCHEMAS = knownSchemas([CARDS_SCHEMA]);
+/** `CARDS_SCHEMA` as a run frozen before a card could carry files holds it, with no `files`: such a run's fields still read as cards. */
+const FORMER_CARDS_SCHEMAS = [
+  {
+    ...CARDS_SCHEMA,
+    items: {
+      ...CARDS_SCHEMA.items,
+      properties: (({ files: _files, ...rest }) => rest)(CARDS_SCHEMA.items.properties),
+      required: ['name', 'resourceVersion', 'body', 'labels'],
+    },
+  },
+];
+
+/** `CARDS_SCHEMA` and the former ones, written out once (`knownSchemas`). */
+const CARDS_SCHEMAS = knownSchemas([CARDS_SCHEMA, ...FORMER_CARDS_SCHEMAS]);
 
 /** A filed card's item name: a lowercase word. */
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
 
 /** The keys a card of the list has, sorted. */
-const CARD_KEYS = ['body', 'labels', 'name', 'resourceVersion'];
+const CARD_KEYS = ['body', 'files', 'labels', 'name', 'resourceVersion'];
+
+/** The keys a card of a closeout frozen before `files` has, sorted: its `files` read as none. */
+const FORMER_CARD_KEYS = ['body', 'labels', 'name', 'resourceVersion'];
+
+/** The texts of `value` where it is a list of text, or undefined. */
+const textsOf = (value: unknown) => {
+  const items = itemsOf(value);
+  if (!items) return undefined;
+  const texts = items.flatMap((e) => (typeof e === 'string' ? [e] : []));
+  return texts.length === items.length ? texts : undefined;
+};
 
 /**
  * The fields a step's `output:` declares whose schema is `CARDS_SCHEMA`, in the schema's order: none for a step without `output:`.
@@ -74,16 +103,18 @@ function oneCard(value: unknown, at: string) {
   // oxlint-disable-next-line unicorn/no-useless-spread -- the verifier sees only a spread as allocated here (`fieldsOf`)
   const keys = [...Object.keys(c)];
   keys.sort();
-  if (keys.join() !== CARD_KEYS.join()) return `${at} has the keys ${keys.join(', ') || 'none'}, and a card has ${CARD_KEYS.join(', ')}`;
+  if (keys.join() !== CARD_KEYS.join() && keys.join() !== FORMER_CARD_KEYS.join())
+    return `${at} has the keys ${keys.join(', ') || 'none'}, and a card has ${CARD_KEYS.join(', ')}`;
   const { name, resourceVersion, body, labels } = c;
   if (typeof name !== 'string' || !name.trim()) return `${at}'s \`name\` is not text`;
   if (resourceVersion !== null && typeof resourceVersion !== 'string') return `${at}'s \`resourceVersion\` is neither text nor null`;
   if (body !== null && typeof body !== 'string') return `${at}'s \`body\` is neither text nor null`;
-  const edits = itemsOf(labels);
-  if (!edits) return `${at}'s \`labels\` is not a list of label edits`;
-  const texts = edits.flatMap((e) => (typeof e === 'string' ? [e] : []));
-  if (texts.length !== edits.length) return `${at}'s \`labels\` holds something that is not text`;
-  return { name, resourceVersion, body, labels: texts } satisfies CardItem;
+  if (!itemsOf(labels)) return `${at}'s \`labels\` is not a list of label edits`;
+  const texts = textsOf(labels);
+  if (!texts) return `${at}'s \`labels\` holds something that is not text`;
+  const files = c.files === undefined ? [] : textsOf(c.files);
+  if (!files) return `${at}'s \`files\` is not a list of file names`;
+  return { name, resourceVersion, body, labels: texts, files } satisfies CardItem;
 }
 
 /**

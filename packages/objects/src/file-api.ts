@@ -16,11 +16,13 @@ const FORM_FRAME = ByteSize.kibibytes(64);
 
 /**
  * A file's upload: a form of one part, `file`, of `FILE_LIMIT` at most, its frame beside it; read as the stream of its parts, the handler
- * writing the file's bytes to disk as they come.
+ * writing the file's bytes to disk as they come. A part with a file name is a file whatever its media type: no type is read as a field
+ * (`fieldMimeTypes`, which effect sets to `application/json` unless told), so a `.json` file uploads as any other.
  */
 const FileForm = Schema.Unknown.pipe(
   HttpApiSchema.asMultipartStream({
     maxParts: 1,
+    fieldMimeTypes: [],
     maxFileSize: ByteSize.bytes(Number(FILE_LIMIT) + Number(FORM_FRAME)),
     maxTotalSize: ByteSize.bytes(Number(FILE_LIMIT) + Number(FORM_FRAME)),
   }),

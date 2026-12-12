@@ -3,7 +3,7 @@
  * made of (`cardObject`, in a `CardList` by `cardList`), a card's page
  * (`cardPage`), the quota (`quota`), the cap and the last pass
  * (`ceilings`) and the daemon (`daemon`); a factory and its parts as objects — the `Factory` (`factoryObject`, in a `FactoryList` by
- * `factoryList`), its lines (`factoryCommands`), a `Schedule`, an `McpServer` and a `Hire`. Each takes keys to put over its own.
+ * `factoryList`), its lines (`factoryCommands`), a `ScheduleList`, an `McpServer` and a `Hire`. Each takes keys to put over its own.
  */
 import type {
   Card,
@@ -228,21 +228,6 @@ export const factoryCommands = (name = 'mill', over: Partial<FactoryCommands> = 
     volumeRm: { notes: `nemia delete volumes/notes -n ${name}`, mill: `nemia delete volumes/mill -n ${name}` },
     ...over,
   }) satisfies FactoryCommands;
-
-/** The schedule of `build` in `mill`: fired once, its next fire known. */
-export const scheduleObject = (over: Partial<Schedule['status']> = {}) =>
-  ({
-    apiVersion: 'nemia/v1',
-    kind: 'Schedule',
-    metadata: meta('build', 'mill'),
-    spec: { cron: '0 9 * * 1', brief: 'The weekly build' },
-    status: {
-      since: '2026-09-30T05:00:00.000Z',
-      next: '2026-10-05T09:00:00.000Z',
-      last: { run: 'r-1', at: '2026-09-28T09:00:00.000Z' },
-      ...over,
-    },
-  }) satisfies Schedule;
 
 /** `items` as a factory's schedules answer them. */
 export const scheduleList = (...items: Schedule[]) =>

@@ -69,7 +69,7 @@ sequenceDiagram
 ### A card a trigger starts
 
 You don't have to start a card by hand. A factory's **card trigger** selects cards by their labels
-(`nemia apply -f trigger.yaml -n <factory>`, or its template's `triggers`). Each matching card in
+(`nemia apply -f trigger.yaml -n <factory>`, **Add a trigger** on the Automation tab of the factory's settings, or its template's `triggers`). Each matching card in
 the factory that isn't already queued by hand or started gets queued. It goes to the workflow the card names, or to the trigger's
 target if the card names none. It is ordered with the hand-queued cards by when it was created. Nothing is written on the card: each
 pass reads it again, so removing its label takes it out of the queue.

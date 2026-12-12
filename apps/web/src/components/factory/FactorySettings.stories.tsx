@@ -3,7 +3,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
 import { DEFAULT_NAMESPACE } from 'objects';
 import type { ReactNode } from 'react';
+import type { Trigger } from 'objects';
 import { expect, waitFor, within } from 'storybook/test';
+import { factoryTriggersQuery } from '@/lib/api/factories';
 import { FactorySettings } from './FactorySettings';
 import { FACTORY, factoryView } from '../../../.storybook/fixtures/proposals';
 import { RULES_WORDS, instructionAnswer, rulesAnswer, settingsFactory, settingsSeeded } from '../../../.storybook/fixtures/settings';
@@ -141,6 +143,49 @@ export const WaitingNarrow: Story = {
   render: () => shaped(waiting(), 360),
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByRole('region', { name: 'Waits on you' });
+    await noSideways();
+  },
+};
+
+/** The triggers the Automation tab's stories read: one card trigger and one schedule. */
+const AUTOMATION = [
+  {
+    apiVersion: 'nemia/v1',
+    kind: 'Trigger',
+    metadata: { name: 'bugs-cards', namespace: FACTORY, creationTimestamp: '2026-11-19T00:00:00.000Z', resourceVersion: 'v1' },
+    spec: { when: { kind: 'cards', labelSelector: 'area=cli,work=fix' }, target: { kind: 'Workflow', name: 'quick' } },
+    status: { since: '2026-11-19T00:00:00.000Z', from: 'factory', quota: 'spends', quotaBy: 'quick', queued: ['fix-login'] },
+  },
+  {
+    apiVersion: 'nemia/v1',
+    kind: 'Trigger',
+    metadata: { name: 'janitor', namespace: FACTORY, creationTimestamp: '2026-11-19T00:00:00.000Z', resourceVersion: 'v1' },
+    spec: { when: { kind: 'time', cron: '0 3 * * *', brief: 'Sweep the stats' }, target: { kind: 'Workflow', name: 'janitor' } },
+    status: { since: '2026-11-19T00:00:00.000Z', from: 'factory', quota: 'spends', quotaBy: 'janitor', next: '2026-12-14T03:00:00.000Z' },
+  },
+] satisfies Trigger[];
+
+/** The page seeded with `AUTOMATION` as the factory's triggers, at `width` pixels, on its Automation tab. */
+const automation = (width: number) => {
+  const seed = settingsSeeded(settingsFactory());
+  seed.setQueryData(factoryTriggersQuery(FACTORY).queryKey, AUTOMATION);
+  return shaped(seed, width, { tab: 'automation' });
+};
+
+/** The Automation tab, wide: the Triggers and Schedules cards, and the tab's count of both. */
+export const Automation: Story = {
+  render: () => automation(1100),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-automation="triggers"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-automation="schedules"]')).not.toBeNull();
+    await expect(within(canvasElement).getByRole('tab', { name: 'Automation 2' })).toBeVisible();
+  },
+};
+
+/** The Automation tab at 360 pixels: the cards stack, each row's cells under their labels. */
+export const AutomationNarrow: Story = {
+  render: () => automation(360),
+  play: async () => {
     await noSideways();
   },
 };

@@ -104,11 +104,12 @@ const versionOf = (env: NodeJS.ProcessEnv, name: string) =>
   (JSON.parse(typed(env, ['get', `cards/${name}`, '-n', 'acme', '-o', 'json']).out) as Card).metadata.resourceVersion;
 
 /** An item of Argus's `remove` list at `version`, or of his `amend` list where a `body` is given. */
-const item = (name: string, version: string, body: string | null = null, labels: string[] = []) => ({
+const item = (name: string, version: string, body: string | null = null, labels: string[] = [], files: string[] = []) => ({
   name,
   resourceVersion: version,
   body,
   labels,
+  files,
 });
 
 const FACTS = [
@@ -248,6 +249,18 @@ test('REFUSED: a list that does not say what the verdicts say writes nothing, an
       remove: [removed()],
       amend: [item('move-the-reads-st4l', v('move-the-reads-st4l'), AMENDED_BODY, ['work=fix'])],
       names: 'move-the-reads-st4l',
+    },
+    {
+      name: 'a card to amend that carries files',
+      remove: [removed()],
+      amend: [item('move-the-reads-st4l', v('move-the-reads-st4l'), AMENDED_BODY, [], ['shot.png'])],
+      names: 'move-the-reads-st4l',
+    },
+    {
+      name: 'a card to remove that carries files',
+      remove: [item('land-the-thing-d0n3', v('land-the-thing-d0n3'), null, [], ['shot.png'])],
+      amend: [amended()],
+      names: 'land-the-thing-d0n3',
     },
     { name: 'no remove list', remove: undefined, amend: [amended()], names: 'remove' },
     { name: 'no amend list', remove: [removed()], amend: undefined, names: 'amend' },

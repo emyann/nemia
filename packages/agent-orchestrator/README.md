@@ -2305,8 +2305,11 @@ Load refuses a card node with a `workflow:`, `brief:` on a node with no `workflo
 reads. A judge's brief says what a card node does.
 
 With `forEach: <step>.<field>` a card node acts on each card of a list a step signed off with, a field declared `"x-shape": "cards"`: each
-item is `{ name, resourceVersion, body, labels }` (`CARDS_SCHEMA`, `src/card-node/cards.ts`), and sign-off refuses an item the node cannot act
-on, naming the field. `create` files each card under `<run>-<node>-<name>` with the item's labels and the run as its `from:`, so a name already
+item is `{ name, resourceVersion, body, labels, files }` (`CARDS_SCHEMA`, `src/card-node/cards.ts`), and sign-off refuses an item the node cannot act
+on, naming the field. `files` names files the run's own card carries, as `nemia get cards` lists them: a card filed carries each under its
+name by the same File id, no bytes copied, and a `patch` naming one replaces the card's files with them (an empty `files` keeps the card's
+own). A name the run's card does not carry, or any name in a run started from no card, writes `refused` naming the file and the card. A
+closeout frozen before `files` still reads, its cards carrying none. `create` files each card under `<run>-<node>-<name>` with the item's labels and the run as its `from:`, so a name already
 there reads as filed and a retry files nothing twice; it goes by name alone, two cards may share a title. `patch` writes the whole body (null keeps
 the card's own) and the label edits through `replaceCard`, as `nemia apply` writes a card; `delete` removes the card. A `patch` or `delete`
 names the `resourceVersion` the step read. What is done to each card is one pure decision, `cardActOf` (`contracts/card-act.contract.ts`): a card

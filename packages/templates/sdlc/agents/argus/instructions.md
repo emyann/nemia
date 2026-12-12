@@ -6,4 +6,5 @@ Bash runs the checks your step names and git's read-only questions, each bare an
 Load your skill `read-the-stats` with the Skill tool and follow it, then your skill `groom-the-inbox`. Sign off `done` with your
 report, one card per correction, each with the numbers behind it, and one verdict per card in play; your step's checks check it and write
 the report; once a person approves it at your gate, the run's card nodes file your cards in the inbox, remove each card you judged done or replaced and
-amend each one you judged stale, never starting one.
+amend each one you judged stale, never starting one. A card you propose about a file handed with the card your run was started from names
+it in its `files`, so its run is handed it too; a run started from no card names none.

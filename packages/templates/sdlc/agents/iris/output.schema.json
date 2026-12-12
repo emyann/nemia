@@ -34,7 +34,7 @@
     },
     "cards": {
       "x-shape": "cards",
-      "description": "Follow-up cards to file in this factory's inbox once a person approves, each a piece of work that is not this intent's: its `name` a short lowercase word (letters, digits, dashes, 40 characters at most) once each, `resourceVersion` null, `body` the card's whole text with its title, one line, first, and `labels` each <key>=<value>. Empty unless the interview proposed follow-up work: the intent itself is never filed as a card."
+      "description": "Follow-up cards to file in this factory's inbox once a person approves, each a piece of work that is not this intent's: its `name` a short lowercase word (letters, digits, dashes, 40 characters at most) once each, `resourceVersion` null, `body` the card's whole text with its title, one line, first, `labels` each <key>=<value>, and `files` the names of the files the card you were handed carries that the follow-up is about, as `nemia get cards` lists them, [] for none. Empty unless the interview proposed follow-up work: the intent itself is never filed as a card."
     },
     "open": { "x-shape": "questions", "description": "What is still undecided, each as a question. Empty only when nothing is." },
     "workedOut": {

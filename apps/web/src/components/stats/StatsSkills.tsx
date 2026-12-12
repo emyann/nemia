@@ -61,7 +61,7 @@ function SkillTableRow({ row, factory, from }: { row: SkillRow; factory: string;
           <span className="flex min-w-0 flex-1 items-center">
             <RuleBar value={percent ?? 0} axis={100} tick={was ?? undefined} />
           </span>
-          <Body size="medium" component="span" className="font-mono">
+          <Body size="medium" component="span" className="w-12 shrink-0 text-end font-mono">
             {percent === null ? '—' : `${percent}%`}
           </Body>
         </span>

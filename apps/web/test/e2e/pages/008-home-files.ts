@@ -16,6 +16,7 @@ const RUN_PAGE_PARTS = {
   StartRun: 'components/run/StartRun.tsx',
   ChatPanel: 'components/nemia/chat/ChatPanel.tsx',
   FolderTree: 'components/run/FolderTree.tsx',
+  motionFeatures: 'lib/motionFeatures.ts',
 } as const;
 
 /** The name of a built chunk's file, its hash cut off: `StepPart` for `/assets/StepPart-Dw1ogd47.js`. */
@@ -24,7 +25,8 @@ const chunkOf = (href: string) => (href.split('/').pop() ?? '').replace(/-[\w-]{
 export default {
   /**
    * Home's first load, as the built board serves it: its `index.html` and the stylesheet it links. It preloads none of the run page's parts
-   * (a step's part, its packet chip, Markdown, the step's bar, the start form, her chat, the folder tree), which load where a person opens
+   * (a step's part, its packet chip, Markdown, the step's bar, the start form, her chat, the folder tree, Motion's
+   * features), which load where a person opens
    * them, and its stylesheet names no woff file, each font face being shipped as woff2 alone.
    */
   name: 'home-files',

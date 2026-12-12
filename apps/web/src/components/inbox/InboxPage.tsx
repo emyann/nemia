@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Body, Button } from '@/components/ui/ds';
-import { Pager, SectionHead, TextLink } from '@/components/look';
+import { Moving, MovingGroup, Pager, SectionHead, TextLink, useEmptied } from '@/components/look';
 import { chainsQuery, inboxPageQuery, searchQuery } from '@/lib/api/inbox';
 import { trailOf } from '@/lib/finished';
 import { chainsOf, chainsPulled, inboxAskedOf, INBOX_PAGE, TRAIL_MARK, type InboxView } from '@/lib/inbox';
@@ -114,7 +114,9 @@ export function InboxPage({ at, onSearch }: { at: InboxView; onSearch: (patch: P
   const trail = trailOf(at);
   const grouped = pulled && chains !== undefined ? chainsOf(chains) : [];
   const filtered = at.search !== undefined || at.l !== undefined || at.phase !== undefined;
-  const none = page.entries.length === 0 && grouped.length === 0;
+  const view = JSON.stringify(at);
+  const emptied = useEmptied(page.entries.length, view);
+  const none = emptied.drawn && grouped.length === 0;
   const filterBy = useFilterBy(at, onSearch);
   return (
     <article className="flex flex-col gap-6">
@@ -141,7 +143,7 @@ export function InboxPage({ at, onSearch }: { at: InboxView; onSearch: (patch: P
       )}
       <LabelFilter.Provider value={filterBy}>
         <section aria-label="Cards" className="flex flex-col gap-(--frame-gutter)">
-          {page.entries.length > 0 && (
+          {!emptied.drawn && (
             <SectionHead
               count={page.entries.length + trail.length * INBOX_PAGE + page.remaining}
               word={page.entries.length + trail.length * INBOX_PAGE + page.remaining === 1 ? 'Card' : 'Cards'}
@@ -154,14 +156,16 @@ export function InboxPage({ at, onSearch }: { at: InboxView; onSearch: (patch: P
               className="grid gap-(--frame-gutter)"
               style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${CARD_LEAST}), 1fr))` }}
             >
-              {page.entries.map((entry) => (
-                <li key={entry.file} className="min-w-0">
-                  <InboxCard entry={entry} />
-                </li>
-              ))}
+              <MovingGroup view={view} onExited={emptied.onExited}>
+                {page.entries.map((entry) => (
+                  <Moving as="li" moved="card" key={entry.file} className="min-w-0">
+                    <InboxCard entry={entry} />
+                  </Moving>
+                ))}
+              </MovingGroup>
             </ul>
           ) : (
-            page.entries.length > 0 && <InboxList entries={page.entries} />
+            !emptied.drawn && <InboxList entries={page.entries} view={view} onExited={emptied.onExited} />
           )}
           {(trail.length > 0 || page.next !== null) && (
             <Pager

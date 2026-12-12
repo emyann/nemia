@@ -103,7 +103,6 @@ import {
   type RunStart,
   RunStarted,
   Schedule,
-  ScheduleList,
   type ScheduleWrite,
   Trigger,
   TriggerList,
@@ -846,17 +845,13 @@ export const skillUses = {
 
 /** A factory's schedules, each named by its workflow. */
 export const schedules = {
-  /** Every schedule of the factory `namespace`, every page. */
-  list: (namespace: string) =>
-    everyPage((asked) =>
-      call((c) => c.schedules.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(ScheduleList)),
-    ),
-  get: (namespace: string, name: string) => call((c) => c.schedules.get({ params: { namespace, name } }), read(Schedule)),
+  /** The schedule of the workflow `name` written whole as `schedule`: replaces the one of that name, and answers it as it then reads. */
   put: (namespace: string, name: string, schedule: ScheduleWrite) =>
     call(
       (c) => c.schedules.put({ params: { namespace, name }, payload: schedule }),
       write(Schedule, "The schedule may be changed: read the factory's schedules again before writing it again."),
     ),
+  /** The schedule of the workflow `name` removed: answers it as it was. */
   delete: (namespace: string, name: string) =>
     call(
       (c) => c.schedules.delete({ params: { namespace, name } }),

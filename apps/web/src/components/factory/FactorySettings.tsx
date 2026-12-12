@@ -1,10 +1,10 @@
 /**
  * A factory's settings, the body of /factories/$factory/settings: its head (where it is, its name, a ⋯ with its session command, and a
  * status line of Template, Programs, Nemia and Access), a banner of what waits on the person (`SettingsWaits`), then its tabs
- * (`settingsTabs`): General (Folders, Nemia, Programs, Access), Template, Automation and Rules, the open one kept in the address as
- * `?tab=`; the Template tab is a tree of what the template brings beside an inspector of the node picked (`?node=`). The default factory
- * shows General alone, with Nemia and Access; a factory with no template has no Template tab and no Programs card; a name no factory
- * has says so. Narrow, the cards stack and the tab strip scrolls inside its own box.
+ * (`settingsTabs`): General (Folders, Nemia, Programs, Access), Template, Automation (its Triggers and Schedules) and Rules, the open
+ * one kept in the address as `?tab=`; the Template tab is a tree of what the template brings beside an inspector of the node picked
+ * (`?node=`). The default factory shows General alone, with Nemia and Access; a factory with no template has no Template tab and no
+ * Programs card; a name no factory has says so. Narrow, the cards stack and the tab strip scrolls inside its own box.
  */
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -13,13 +13,13 @@ import { ScanLines } from '@/components/look';
 import { FrameGrid } from '@/components/frame/FrameGrid';
 import { factoryLevel, Trail } from '@/components/nav/Trail';
 import { Body, IconButton, Menu, Tab, TabList, TabPanel, Tabs, Title } from '@/components/ui/ds';
-import { factoriesQuery, factoryProgramsQuery, factoryRulesQuery } from '@/lib/api/factories';
+import { factoriesQuery, factoryProgramsQuery, factoryRulesQuery, factoryTriggersQuery } from '@/lib/api/factories';
 import { nemiaQuery } from '@/lib/api/nemia';
 import { settingsTabs, type SettingsTab } from '@/lib/factorySettings';
 import { itemsOf, outlineOf } from '@/lib/outline';
 import { useCopy } from '@/lib/useCopy';
 import { AccessCard } from './AccessCard';
-import { FactoryTriggers } from './FactoryTriggers';
+import { AutomationTab } from './AutomationTab';
 import { FoldersCard } from './FoldersCard';
 import { InstructionReader } from './InstructionReader';
 import { NemiaCard } from './NemiaCard';
@@ -98,6 +98,17 @@ function TabStrip({
   );
 }
 
+/** A tab's name, with its count in muted ink once the count is read. */
+function Counted({ label, count }: { label: string; count: number | undefined }) {
+  return count === undefined ? (
+    label
+  ) : (
+    <>
+      {label} <span className="text-on-surface-variant">{count}</span>
+    </>
+  );
+}
+
 /** The settings of the factory `name`, its tab and reader as the address keeps them in `search`. */
 export function FactorySettings({
   name,
@@ -111,6 +122,7 @@ export function FactorySettings({
   const templated = factory?.template != null;
   const { data: programs } = useQuery({ ...factoryProgramsQuery(name), enabled: templated });
   const { data: rules } = useQuery({ ...factoryRulesQuery(name), enabled: factory !== undefined && !factory.default });
+  const { data: triggers } = useQuery({ ...factoryTriggersQuery(name), enabled: factory !== undefined && !factory.default });
   const { data: nemia } = useQuery(nemiaQuery);
   const head = (
     <header className="flex flex-col gap-3">
@@ -149,21 +161,14 @@ export function FactorySettings({
   const content: Record<SettingsTab, React.ReactNode> = {
     general,
     template: factory.template !== null ? <TemplateTab factory={factory} node={search.node} /> : null,
-    automation: <FactoryTriggers name={name} line={factory.commands.trigger} scheduleLine={factory.commands.schedule} />,
+    automation: <AutomationTab factory={factory} />,
     rules: <RulesTab name={name} />,
   };
   const label: Record<SettingsTab, React.ReactNode> = {
     general: 'General',
     template: 'Template',
-    automation: 'Automation',
-    rules:
-      ruleCount === undefined ? (
-        'Rules'
-      ) : (
-        <>
-          Rules <span className="text-on-surface-variant">{ruleCount}</span>
-        </>
-      ),
+    automation: <Counted label="Automation" count={triggers?.length} />,
+    rules: <Counted label="Rules" count={ruleCount} />,
   };
   return (
     <Page name={name} gap="gap-6">

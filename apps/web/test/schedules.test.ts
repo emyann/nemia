@@ -1,6 +1,6 @@
 /**
  * The words of a factory's schedules (src/lib/schedules.ts): a fire or a run said by its weekday within six days of now, by its date
- * further off, and its year when it is another year's. `npm run e2e` looks at the card itself (`factory-schedules`).
+ * further off, and its year when it is another year's. `npm run e2e` looks at the card itself (`factory-automation`).
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

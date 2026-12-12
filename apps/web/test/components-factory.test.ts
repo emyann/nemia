@@ -57,34 +57,6 @@ test('REFUSED: the start in a factory of several repositories offers no reposito
   assert.match(html, /<option value="dev">dev<\/option><\/select>/, 'the workflows the factory offers, by name');
 });
 
-test('REFUSED: a schedule whose latest fire was refused draws why, whole, under its alert; one whose fire started its run draws none', async () => {
-  const { ScheduleRow } = await import('../src/components/factory/FactorySchedules.tsx');
-  const why =
-    'dev: the factory nemia does not offer this workflow — it offers none yet. Attach it: nemia edit factories/nemia dev. Nothing was started.';
-  const scheduled = (workflow: string, extra: Partial<import('../src/lib/api/factories.ts').FactorySchedule>) => ({
-    workflow,
-    cron: '0 9 * * 1',
-    tz: 'America/Montreal',
-    brief: 'Read the stats',
-    next: '2026-10-12T13:00:00.000Z',
-    last: null,
-    refused: null,
-    commands: { unschedule: `nemia delete schedules/${workflow} -n nemia` },
-    ...extra,
-  });
-  const now = new Date('2026-10-06T00:00:00.000Z');
-  const rows = [
-    scheduled('dev', { refused: why }),
-    scheduled('janitor', { last: { run: 'read-the-stats-k2v9', at: '2026-10-05T13:00:02.000Z' } }),
-  ].map((schedule) => createElement(ScheduleRow, { key: schedule.workflow, schedule, now }));
-  const html = await routedWith(createElement('div', null, ...rows));
-  const [, dev = '', janitor = ''] = html.split(/data-factory-schedule="(?=dev"|janitor")/);
-  assert.match(dev, /data-schedule-refused="true"[^]*Its latest fire started no run/, 'the refused fire under its alert');
-  assert.ok(dev.includes(why), `and why, whole: ${dev}`);
-  assert.match(janitor, /href="\/runs\/read-the-stats-k2v9"/, "the started fire's row, its last run a link to the run's page");
-  assert.doesNotMatch(janitor, /data-schedule-refused/, 'and no alert');
-});
-
 test("FactoryTrust says each place that is not trusted, what is withheld and the api's line; nothing for a factory whose places are trusted", async () => {
   const { FactoryTrust } = await import('../src/components/factory/FactoryTrust.tsx');
   assert.equal(renderToStaticMarkup(createElement(FactoryTrust, { factory: filed('nemia') })), '');

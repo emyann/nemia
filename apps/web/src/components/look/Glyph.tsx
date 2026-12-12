@@ -3,7 +3,7 @@ import { cn } from '@/components/ui/ds/utils';
 /**
  * The navigation's glyphs, in the owner's drawing's order, then the three the account menu adds, then the step a proposal names, then the
  * five a file reader's header, tree and links use: a folder, braces for a schema file, and a picture, a document and code for the
- * other files.
+ * other files, then the two a factory's Automation tab heads its sections with: a bolt for a trigger, a clock for a schedule.
  */
 export const GLYPH_NAMES = [
   'home',
@@ -29,10 +29,11 @@ export const GLYPH_NAMES = [
   'schema',
   'template',
   'program',
-  'trigger',
   'picture',
   'doc',
   'code',
+  'trigger',
+  'schedule',
 ] as const;
 
 /** The name of one of the navigation's glyphs. */
@@ -62,12 +63,13 @@ const LINES: Record<GlyphName, string> = {
   folder: 'M3 6h6l2 2h10v11H3z',
   template: 'M4 4h16v16H4z M4 9h16 M9 9v11',
   program: 'M4 5h16v14H4z M7 10l3 2-3 2 M12 15h5',
-  trigger: 'M13 3L5 13h6l-1 8 8-10h-6z',
   schema:
     'M9 4.5c-2 0-2.5 1-2.5 2.5v2.5c0 1.2-.8 2-2 2.5c1.2 .5 2 1.3 2 2.5V17c0 1.5 .5 2.5 2.5 2.5 M15 4.5c2 0 2.5 1 2.5 2.5v2.5c0 1.2 .8 2 2 2.5c-1.2 .5-2 1.3-2 2.5V17c0 1.5-.5 2.5-2.5 2.5',
   picture: 'M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4 M15 9h.01',
   doc: 'M6 3h9l4 4v14H6z M15 3v4h4 M9 12h7 M9 16h7',
   code: 'M9 7l-5 5 5 5 M15 7l5 5-5 5',
+  trigger: 'M13.5 3L5.5 13.5h6L10.5 21l8-10.5h-6z',
+  schedule: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z M12 7.5V12h4',
 };
 
 /** The glyphs that are filled where the others are lines: Runs' and Step's middle boxes. */

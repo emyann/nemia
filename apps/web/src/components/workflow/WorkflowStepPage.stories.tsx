@@ -44,6 +44,13 @@ const REVIEW: StepRead = {
   recentRuns: [],
 };
 
+/** What `review` signs off with: the reviewer's field, then the one `review`'s own schema adds. */
+const REVIEW_SIGNED_OFF = {
+  ...SIGNED_OFF,
+  file: 'review.schema.json',
+  owners: { ...SIGNED_OFF.owners, again: { by: 'step' as const, name: 'review', file: 'review.schema.json' } },
+};
+
 /** Where the page is read: the stories' factory, on the repository it names. */
 const PLACE = { factory: FACTORY };
 
@@ -64,7 +71,7 @@ const meta: Meta<typeof WorkflowStepPage> = {
           workflowQuery('repo', 'build', PLACE).queryKey,
           {
             ...BUILD,
-            steps: BUILD.steps.map((one) => (one.name === 'review' ? { ...one, output: SIGNED_OFF } : one)),
+            steps: BUILD.steps.map((one) => (one.name === 'review' ? { ...one, output: REVIEW_SIGNED_OFF } : one)),
             nodes: [{ name: 'review', keys: { kind: 'step', agent: 'reviewer' } }],
           },
         ],

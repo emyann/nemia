@@ -83,8 +83,8 @@ export const loadFactoryAgent = (client: QueryClient, name: string, factory: str
   ]);
 
 /**
- * The page's search: `build`, while the builder of one of yours is open; `tab`, `file` and `agent`, while its Files tab shows a file;
- * and the repository the page and its steps' pages are read on,
+ * The page's search: `build`, while the builder of one of yours is open; `tab`, `file`, `agent` and `under`, while its Files tab
+ * shows a file; and the repository the page and its steps' pages are read on,
  * `repo`, as the Workflows list or a run reached it, the factory being its path's.
  * @param search The page's search, as the router parsed it.
  */
@@ -94,8 +94,9 @@ export const workflowSearch = (search: Record<string, unknown>) =>
     ...(search.tab === 'files' ? { tab: 'files' as const } : {}),
     ...(typeof search.file === 'string' && search.file !== '' ? { file: search.file } : {}),
     ...(typeof search.agent === 'string' && search.agent !== '' ? { agent: search.agent } : {}),
+    ...(typeof search.under === 'string' && search.under !== '' ? { under: search.under } : {}),
     ...pagePlaceOf(search),
-  }) satisfies { build?: true; tab?: 'files'; file?: string; agent?: string; repo?: string };
+  }) satisfies { build?: true; tab?: 'files'; file?: string; agent?: string; under?: string; repo?: string };
 
 /**
  * What a workflow's page loads before it draws, in `place`: the list it is read from (`loadWorkflowsIn`), the store, and for one of yours

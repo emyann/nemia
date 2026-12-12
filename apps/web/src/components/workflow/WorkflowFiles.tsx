@@ -30,11 +30,15 @@ const textOf = (workflow: WorkflowListing, path: string) =>
   [...(workflow.sources ?? []), ...(workflow.fileTexts ?? [])].find((file) => file.path === path)?.text ?? '';
 
 /** What the page says of a schema file: the closeout it joins, by the steps whose closeout it is part of. */
-function Joins({ steps }: { steps: readonly string[] }) {
+function Joins({ steps, workflow, row, folder }: { steps: readonly string[]; workflow: WorkflowListing; row: FileRow; folder: Folder }) {
+  const output = workflow.steps.find((one) => steps.includes(one.name) && one.output)?.output;
   return (
-    <Body size="medium" component="p" data-joins>
-      {steps.length === 0 ? 'No step signs off with this file.' : `Joins the closeout of ${steps.join(', ')}.`}
-    </Body>
+    <>
+      <Body size="medium" component="p" data-joins>
+        {steps.length === 0 ? 'No step signs off with this file.' : `Joins the closeout of ${steps.join(', ')}.`}
+      </Body>
+      {output ? <SignsOffWith output={output} folder={folder} only={{ file: row.file, agent: row.agent ?? undefined }} /> : null}
+    </>
   );
 }
 
@@ -66,7 +70,11 @@ function StepFile({ workflow, step, folder }: { workflow: WorkflowListing; step:
           No note of its own: the session is told what its agent&apos;s file says.{' '}
           {agent && (
             <RouteLink
-              {...workflowLink(folder.place, folder.from, folder.workflow, undefined, undefined, { file: `${agent}.md`, agent })}
+              {...workflowLink(folder.place, folder.from, folder.workflow, undefined, undefined, {
+                file: `${agent}.md`,
+                agent,
+                under: step,
+              })}
               className="font-mono underline underline-offset-2"
             >
               {agent}.md
@@ -94,7 +102,7 @@ function AgentFile({ workflow, row, folder, uses }: { workflow: WorkflowListing;
         source={agent.schema?.text ?? ''}
         keys={[]}
       >
-        <Joins steps={uses} />
+        <Joins steps={uses} workflow={workflow} row={row} folder={folder} />
       </FileView>
     );
   }
@@ -159,7 +167,7 @@ function Opened({
         source={text}
         keys={[]}
       >
-        <Joins steps={usesOf(row)} />
+        <Joins steps={usesOf(row)} workflow={workflow} row={row} folder={folder} />
       </FileView>
     );
   }
@@ -194,7 +202,7 @@ export function WorkflowFiles({ workflow, place, asked }: { workflow: WorkflowLi
   const opened = openedFile(rows, asked);
   const row = rows.find((one) => one.id === opened.id) ?? rows[0];
   const folder: Folder = { from: workflow.from, workflow: workflow.name, place };
-  const open = (target: Pick<FileRow, 'file' | 'agent'>) =>
+  const open = (target: Pick<FileRow, 'file' | 'agent' | 'under'>) =>
     void navigate({
       to: '.',
       search: (search: Record<string, unknown>) => ({
@@ -202,6 +210,7 @@ export function WorkflowFiles({ workflow, place, asked }: { workflow: WorkflowLi
         tab: 'files' as const,
         file: target.file,
         agent: target.agent ?? undefined,
+        under: target.under ?? undefined,
       }),
       resetScroll: false,
     });
@@ -220,7 +229,7 @@ export function WorkflowFiles({ workflow, place, asked }: { workflow: WorkflowLi
           <GraphMark
             size="s"
             workflow={{ graph: workflow.graph, gates: gatesOf(workflow.steps) }}
-            wrap={pressStep((step) => open({ file: `${step}.md`, agent: null }), opened.node)}
+            wrap={pressStep((step) => open({ file: `${step}.md`, agent: null, under: null }), opened.node)}
           />
         </div>
       </div>

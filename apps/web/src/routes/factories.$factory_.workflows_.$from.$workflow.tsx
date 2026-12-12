@@ -26,14 +26,14 @@ export const Route = createFileRoute('/factories/$factory_/workflows_/$from/$wor
 /** The workflow's page, read off its address. */
 function Page() {
   const { factory, from, workflow } = Route.useParams();
-  const { build, repo, tab, file, agent } = Route.useSearch();
+  const { build, repo, tab, file, agent, under } = Route.useSearch();
   return (
     <WorkflowPage
       from={from}
       name={workflow}
       address={{ factory, ...(repo && { repo }) }}
       building={build ?? false}
-      files={tab === 'files' ? { file, agent } : null}
+      files={tab === 'files' ? { file, agent, under } : null}
     />
   );
 }

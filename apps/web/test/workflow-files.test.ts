@@ -5,12 +5,11 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import type { StepOutputServed } from 'objects';
+import { NODE_KINDS, type StepOutputServed } from 'objects';
 import type { FileRow, FilesAsked, NodeUse } from '../contracts/workflow-files.contract.ts';
 import { pageFileKeys } from '../src/lib/fileKeys.ts';
 import { fieldDescription, fieldTypeWord, requiredFields } from '../src/lib/schemaFields.ts';
-import { signsOffRows } from '../src/lib/signsOff.ts';
-import { nodeUsesOf, openedFile, workflowFilesTree } from '../src/lib/workflowFiles.ts';
+import { nodeUsesOf, workflowFilesTree } from '../src/lib/workflowFiles.ts';
 import { stepSpec, workflow } from './library.fixture.ts';
 
 const PAGE = 'WORKFLOW.md';
@@ -32,7 +31,7 @@ function folder(seed: number) {
     const agent = next(3);
     return {
       name,
-      kind: 'step' as const,
+      kind: NODE_KINDS[next(NODE_KINDS.length)] ?? 'step',
       output: next(2) === 0 ? (schemas[next(2)] ?? null) : null,
       agent:
         agent === 0
@@ -58,7 +57,8 @@ describe('workflowFilesTree', () => {
       const rows = workflowFilesTree({ files, nodes });
       const say = `seed ${seed}`;
       assert.equal(new Set(rows.map((row) => row.id)).size, rows.length, `${say}: ids are unique`);
-      if (files.includes(PAGE)) assert.deepEqual(rows.at(0), { id: PAGE, file: PAGE, agent: null, depth: 0, node: null, word: null }, say);
+      if (files.includes(PAGE))
+        assert.deepEqual(rows.at(0), { id: PAGE, file: PAGE, agent: null, depth: 0, node: null, under: null, word: null }, say);
       nodes.forEach((node, i) => {
         const mine = rows.filter((row) => row.node === node.name);
         assert.equal(mine.length, 1, `${say}: one row for ${node.name}`);
@@ -72,6 +72,7 @@ describe('workflowFilesTree', () => {
             below.some((row) => row.file === node.output && row.agent === null && row.depth === 1 && row.word === 'output'),
             say,
           );
+        for (const nested of below) assert.equal(nested.under, node.name, `${say}: ${nested.id} sits under its node`);
         if (node.agent !== null) {
           const agent = node.agent;
           const place = below.findIndex(
@@ -108,27 +109,12 @@ describe('workflowFilesTree', () => {
       ],
     });
     assert.deepEqual(
-      rows.filter((row) => row.file === shared).map((row) => row.id),
-      ['a.md>x.schema.json', 'b.md>x.schema.json'],
+      rows.filter((row) => row.file === shared).map((row) => [row.id, row.under]),
+      [
+        ['a.md>x.schema.json', 'a'],
+        ['b.md>x.schema.json', 'b'],
+      ],
     );
-  });
-});
-
-describe('openedFile', () => {
-  const rows = workflowFilesTree({
-    files: [PAGE, 'a.md', 'x.json'],
-    nodes: [{ name: 'a', kind: 'step', output: null, agent: { name: 'ag', key: 'hired', file: 'ag.md', output: null } }],
-  });
-
-  test('opens the row the address names, and marks its node', () => {
-    assert.deepEqual(openedFile(rows, { file: 'a.md' }), { id: 'a.md', node: 'a' });
-    assert.deepEqual(openedFile(rows, { file: 'ag.md', agent: 'ag' }), { id: 'a.md>ag.md', node: null });
-  });
-
-  test('opens the first row where the address names none or one the folder lacks', () => {
-    assert.equal(openedFile(rows, {}).id, PAGE);
-    assert.equal(openedFile(rows, { file: 'gone.md' }).id, PAGE);
-    assert.equal(openedFile(rows, { file: 'a.md', agent: 'ag' }).id, PAGE);
   });
 });
 
@@ -213,25 +199,5 @@ describe('Signs off with', () => {
     assert.deepEqual(requiredFields({}), []);
     assert.equal(fieldDescription(schema, 'kind'), 'Which.');
     assert.equal(fieldDescription(schema, 'plain'), null);
-  });
-
-  test('a row each in the order served, a rule between the declarers', () => {
-    const rows = signsOffRows({
-      file: 's.json',
-      schema,
-      owners: {
-        kind: { by: 'agent', name: 'ag', file: 'ag.schema.json' },
-        names: { by: 'agent', name: 'ag', file: 'ag.schema.json' },
-        plain: { by: 'step', name: 'a', file: 'a.schema.json' },
-      },
-    });
-    assert.deepEqual(
-      rows.map((row) => [row.field, row.ruled, row.required]),
-      [
-        ['kind', false, true],
-        ['names', false, false],
-        ['plain', true, false],
-      ],
-    );
   });
 });

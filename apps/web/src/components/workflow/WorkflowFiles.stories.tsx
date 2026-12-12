@@ -46,6 +46,24 @@ export const Schema: Story = {
   args: { asked: { file: 'check.schema.json' } },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-joins]')).toHaveTextContent('Joins the closeout of check.');
+    await expect(canvasElement.querySelectorAll('[data-signs-row]')).toHaveLength(1);
+    await expect(canvasElement.querySelector('[data-signs-row="again"] [data-file-link]')).toHaveTextContent('check.schema.json');
+    atRest();
+  },
+};
+
+/** A file two steps use is listed under each; the copy the address names, under `check`, is the one that is open. */
+export const UsedTwice: Story = {
+  args: {
+    workflow: {
+      ...PAPER,
+      nodes: PAPER.nodes.map((node) => (node.name === 'draft' ? { ...node, keys: { ...node.keys, output: 'check.schema.json' } } : node)),
+    },
+    asked: { file: 'check.schema.json', under: 'check' },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-file-row="check.md>check.schema.json"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(canvasElement.querySelector('[data-file-row="draft.md>check.schema.json"]')).not.toHaveAttribute('aria-selected', 'true');
     atRest();
   },
 };

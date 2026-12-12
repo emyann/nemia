@@ -294,6 +294,7 @@ function Tabbed({
             tab: key === 'files' ? ('files' as const) : undefined,
             file: undefined,
             agent: undefined,
+            under: undefined,
           }),
           resetScroll: false,
         })

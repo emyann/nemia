@@ -20,7 +20,8 @@ export type FilesAsked = { files: readonly string[]; nodes: readonly NodeUse[] }
 /**
  * One row of the tree: its `id`, unique among the rows; the file's path in its folder; the agent whose folder holds it (null for the
  * workflow's); how deep it sits; the node whose own file it is (null for any other); and the one served word it carries — a node's kind,
- * the key that points to a nested file — null for WORKFLOW.md and the foot.
+ * the key that points to a nested file — null for WORKFLOW.md and the foot; and the node whose rows it sits under (null at the top),
+ * which tells the copies of a file two nodes use apart.
  */
 export type FileRow = {
   id: string;
@@ -28,17 +29,22 @@ export type FileRow = {
   agent: string | null;
   depth: 0 | 1 | 2;
   node: string | null;
+  under: string | null;
   word: string | null;
 };
 
-/** What the address asks open: a file's path, and the agent whose folder holds it (none for the workflow's). */
-export type FileAsked = { file?: string; agent?: string };
+/**
+ * What the address asks open: a file's path, the agent whose folder holds it (none for the workflow's), and the node it sits under where a
+ * file two nodes use is listed under each (none names the first).
+ */
+export type FileAsked = { file?: string; agent?: string; under?: string };
 
 /** The row the address opens, by its id, and the node whose own file it is (null where it is none's). */
 export type Opened = { id: string; node: string | null };
 
-/** Whether `row` is the file `asked` names. */
-const names = (row: FileRow, asked: FileAsked) => row.file === asked.file && row.agent === (asked.agent ?? null);
+/** Whether `row` is the file `asked` names, under the node it names where it names one. */
+const names = (row: FileRow, asked: FileAsked) =>
+  row.file === asked.file && row.agent === (asked.agent ?? null) && (asked.under === undefined || row.under === asked.under);
 
 /** Whether `list` holds no name twice. */
 const distinct = (list: readonly string[]) => list.every((item, at) => list.slice(0, at).every((before) => before !== item));
@@ -57,7 +63,7 @@ const openedFileSpec = spec<(rows: readonly FileRow[], asked: FileAsked) => Open
       condition: ({ input: [rows], output }) => rows.some((row) => row.id === output.id),
     },
     theAsked: {
-      description: 'Where a row is the file the address names, the first such row is opened',
+      description: 'Where a row is the file the address names (under the node it names), the first such row is opened',
       condition: ({ input: [rows, asked], output }) =>
         !rows.some((row) => names(row, asked)) || rows.filter((row) => names(row, asked)).at(0)?.id === output.id,
     },

@@ -24,25 +24,35 @@ const ownFile = (node: NodeUse) => `${node.name}.md`;
 const usedBy = (nodes: readonly NodeUse[], file: string) => nodes.some((node) => ownFile(node) === file || node.output === file);
 
 /** The rows of the agent a node uses: its file, and its schema under it. */
-const agentRows = (parent: string, agent: AgentUse) => {
+const agentRows = (parent: string, under: string, agent: AgentUse) => {
   const id = `${parent}>${agent.file}`;
-  const own = { id, file: agent.file, agent: agent.name, depth: 1, node: null, word: agent.key } satisfies FileRow;
+  const own = { id, file: agent.file, agent: agent.name, depth: 1, node: null, under, word: agent.key } satisfies FileRow;
   if (agent.output === null) return [own];
   return [
     own,
-    { id: `${id}>${agent.output}`, file: agent.output, agent: agent.name, depth: 2, node: null, word: 'output' } satisfies FileRow,
+    { id: `${id}>${agent.output}`, file: agent.output, agent: agent.name, depth: 2, node: null, under, word: 'output' } satisfies FileRow,
   ];
 };
 
 /** The rows of one node: its own file, the schema its `output:` names where the folder has it, then its agent. */
 const nodeRows = (node: NodeUse, files: readonly string[]) => {
   const id = ownFile(node);
-  const own = { id, file: id, agent: null, depth: 0, node: node.name, word: node.kind } satisfies FileRow;
+  const own = { id, file: id, agent: null, depth: 0, node: node.name, under: null, word: node.kind } satisfies FileRow;
   const schema =
     node.output !== null && files.includes(node.output)
-      ? [{ id: `${id}>${node.output}`, file: node.output, agent: null, depth: 1, node: null, word: 'output' } satisfies FileRow]
+      ? [
+          {
+            id: `${id}>${node.output}`,
+            file: node.output,
+            agent: null,
+            depth: 1,
+            node: null,
+            under: node.name,
+            word: 'output',
+          } satisfies FileRow,
+        ]
       : [];
-  return [own, ...schema, ...(node.agent === null ? [] : agentRows(id, node.agent))];
+  return [own, ...schema, ...(node.agent === null ? [] : agentRows(id, node.name, node.agent))];
 };
 
 /**
@@ -52,15 +62,18 @@ const nodeRows = (node: NodeUse, files: readonly string[]) => {
  */
 export const workflowFilesTree: WorkflowFilesTree = (asked: FilesAsked) => {
   const { files, nodes } = asked;
-  const page = files.includes(PAGE) ? [{ id: PAGE, file: PAGE, agent: null, depth: 0, node: null, word: null } satisfies FileRow] : [];
+  const page = files.includes(PAGE)
+    ? [{ id: PAGE, file: PAGE, agent: null, depth: 0, node: null, under: null, word: null } satisfies FileRow]
+    : [];
   const foot = files
     .filter((file) => file !== PAGE && !usedBy(nodes, file))
-    .map((file) => ({ id: file, file, agent: null, depth: 0, node: null, word: null }) satisfies FileRow);
+    .map((file) => ({ id: file, file, agent: null, depth: 0, node: null, under: null, word: null }) satisfies FileRow);
   return [...page, ...nodes.flatMap((node) => nodeRows(node, files)), ...foot];
 };
 
-/** Whether `row` is the file `asked` names. */
-const names = (row: FileRow, asked: FileAsked) => row.file === asked.file && row.agent === (asked.agent ?? null);
+/** Whether `row` is the file `asked` names, under the node it names where it names one. */
+const names = (row: FileRow, asked: FileAsked) =>
+  row.file === asked.file && row.agent === (asked.agent ?? null) && (asked.under === undefined || row.under === asked.under);
 
 /**
  * The row the address opens, and the node the map marks.

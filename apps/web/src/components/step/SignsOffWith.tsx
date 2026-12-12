@@ -49,9 +49,28 @@ const declaredIn = (by: OutputDeclarer) => ({ file: by.file, agent: by.by === 'a
  * between the two. It is its own container: from `@lg/signs` three columns, below that each row stacks.
  * @param props.output The output the step signs off with, as the api serves it.
  * @param props.folder The workflow and the place it is read in, which the declarers' links lead into.
+ * @param props.only A schema file: only the rows that file declares, in the folder of `agent` where it is an agent's, none for all.
  */
-export function SignsOffWith({ output, folder }: { output: StepOutputServed; folder: Folder }) {
-  const rows = signsOffRows(output);
+export function SignsOffWith({
+  output,
+  folder,
+  only,
+}: {
+  output: StepOutputServed;
+  folder: Folder;
+  only?: { file: string; agent?: string };
+}) {
+  const all = signsOffRows(output);
+  const rows =
+    only === undefined
+      ? all
+      : all
+          .filter(
+            ({ by }) =>
+              by.file === only.file && (only.agent === undefined ? by.by === 'step' : by.by === 'agent' && by.name === only.agent),
+          )
+          .map((row) => ({ ...row, ruled: false }));
+  if (rows.length === 0) return null;
   return (
     <section aria-label="Signs off with" data-signs-off className="@container/signs min-w-0 space-y-2">
       <Title size="small" component="h3">
@@ -117,13 +136,13 @@ const modelOf = (step: ListedStep) => {
 
 /**
  * What the factory gives a step: the agent it hires into it (or the one its file names), the model that agent gives it and the memory a
- * run of it asks. Nothing for a step with no agent.
+ * run of it asks. Nothing for a step with no agent, nor where the page is read in no factory.
  * @param props.step The step, as the board reads it.
  * @param props.folder The workflow and the place it is read in, which the agent's link leads into.
  */
 export function InThisFactory({ step, folder }: { step: ListedStep; folder: Folder }) {
   const agent = step.hired ?? step.spec.agent;
-  if (!agent) return null;
+  if (!agent || !folder.place.factory) return null;
   const rows: Array<[string, ReactNode]> = [
     [
       'agent',

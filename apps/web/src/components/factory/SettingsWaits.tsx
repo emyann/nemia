@@ -153,7 +153,7 @@ export function SettingsWaits({
   return (
     <CutFrame hue="yours" size={24} className="w-full">
       <section aria-label="Waits on you" data-settings-waits className="flex flex-col gap-3 p-4">
-        <Title component="h2" size="medium" className={`${ink.yours}`}>
+        <Title component="h2" size="medium" className={ink.yours}>
           Waits on you
         </Title>
         <ul className="flex flex-col gap-3">

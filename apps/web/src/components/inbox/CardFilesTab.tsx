@@ -101,6 +101,25 @@ const contentOf = (file: CardFileStatus, href: string, text: string | null | und
   return { content: other as FileContent, said: false };
 };
 
+/** A file its factory no longer keeps: its name, its Remove, and the failure line, with nothing to show. */
+function NotKept({ name, remove }: { name: string; remove: React.ReactNode }) {
+  return (
+    <div data-not-kept className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Body size="large" component="p" className="min-w-0 font-mono wrap-anywhere">
+          {name}
+        </Body>
+        {remove}
+      </div>
+      <div className="border border-failure bg-failure-container px-3 py-2">
+        <Body size="medium" className="text-on-failure-container">
+          Let go of: attach it again.
+        </Body>
+      </div>
+    </div>
+  );
+}
+
 /**
  * An attached file in the reader: a picture previewed from the api; a file kept and small enough read as text, whose bytes decide whether
  * it is read as markdown, as source highlighted by its extension, or said by name, size and type with a download; a file too large said
@@ -119,6 +138,7 @@ function Attached({ card, file, remove }: { card: InboxCardPage; file: CardFileS
     actions: remove,
   };
   const about = aboutOf(file);
+  if (!file.kept) return <NotKept name={file.name} remove={remove} />;
   if (picture) return <FileView {...header} about={about} content={{ form: 'picture', src: href, alt: file.name }} />;
   if (readable && isPending)
     return (
@@ -127,11 +147,7 @@ function Attached({ card, file, remove }: { card: InboxCardPage; file: CardFileS
       </Body>
     );
   const { content, said } = contentOf(file, href, readable ? text : null);
-  const note = !file.kept ? (
-    <span data-not-kept>Let go of: attach it again.</span>
-  ) : said ? (
-    `Stored as ${mediaType}: read as text and highlighted by its extension.`
-  ) : undefined;
+  const note = said ? `Stored as ${mediaType}: read as text and highlighted by its extension.` : undefined;
   return <FileView {...header} about={about} content={content} note={note} />;
 }
 

@@ -104,6 +104,21 @@ const LONG: FileTreeRow[] = [
   { id: 'files>log', name: 'run.log', glyph: 'code', word: 'text', depth: 1 },
 ];
 
+/** Each long name's tail, its extension and the six characters before it, reads whole and lies inside its row, the word beside it kept. */
+const expectTailsWhole = async (canvasElement: HTMLElement) => {
+  const tails = [
+    ['files>shot', 'page.png'],
+    ['files>log', 'run.log'],
+  ] as const;
+  for (const [id, text] of tails) {
+    const row = canvasElement.querySelector(`[data-file-tree] [data-file-row="${id}"]`) as HTMLElement;
+    const tail = row.querySelector('[data-file-name]')!.lastElementChild as HTMLElement;
+    await expect(tail).toHaveTextContent(text);
+    const word = row.querySelector('[data-file-word]') as HTMLElement;
+    await expect(tail.getBoundingClientRect().right).toBeLessThanOrEqual(word.getBoundingClientRect().left);
+  }
+};
+
 /**
  * Names too long for the tree are cut in their middle: each keeps its extension and the six characters before it, whole, and says
  * the name on hover.
@@ -112,15 +127,12 @@ export const LongNames: Story = {
   render: (args) =>
     column(
       1280,
-      <div style={{ width: 220 }}>
+      <div style={{ width: 300 }}>
         <FileTree label="Files of the card" rows={LONG} selected="card.md" onOpen={args.onOpen} />
       </div>,
     ),
   play: async ({ canvasElement }) => {
-    const tail = canvasElement.querySelector('[data-file-tree] [data-file-row="files>shot"] [data-file-name]')!
-      .lastElementChild as HTMLElement;
-    await expect(tail).toHaveTextContent('page.png');
-    await expect(tail).toBeVisible();
+    await expectTailsWhole(canvasElement);
     await settled(canvasElement);
   },
 };
@@ -129,10 +141,7 @@ export const LongNames: Story = {
 export const LongNamesWide: Story = {
   render: (args) => column(1280, <FileTree label="Files of the card" rows={LONG} selected="card.md" onOpen={args.onOpen} />),
   play: async ({ canvasElement }) => {
-    const tail = canvasElement.querySelector('[data-file-tree] [data-file-row="files>shot"] [data-file-name]')!
-      .lastElementChild as HTMLElement;
-    await expect(tail).toHaveTextContent('page.png');
-    await expect(tail).toBeVisible();
+    await expectTailsWhole(canvasElement);
     await settled(canvasElement);
   },
 };

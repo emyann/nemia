@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, fn, userEvent } from 'storybook/test';
 import { cardFileTextQuery } from '@/lib/cardFileText';
 import { card, FILES, served, TEXTS } from '../../../.storybook/fixtures/cards';
 import { seeded } from '../../../.storybook/fixtures/proposals';
@@ -17,7 +17,7 @@ const meta: Meta<typeof CardFilesTab> = {
   title: 'Pages/Card files',
   component: CardFilesTab,
   tags: ['network'],
-  args: { card: withFiles, open: undefined },
+  args: { card: withFiles, open: undefined, onOpen: fn() },
   parameters: { msw: { handlers: served } },
   render: (args) => (
     <QueryClientProvider client={seeded(TEXTS.map(([id, text]) => [cardFileTextQuery(args.card, id).queryKey, text] as const))}>
@@ -53,6 +53,15 @@ export const OpenedSource: Story = {
   args: { open: 'page.css' },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-source]')).toHaveAttribute('data-language', 'css');
+    await settled(canvasElement);
+  },
+};
+/** A press on a file's row opens it by its name. */
+export const PressARow: Story = {
+  play: async ({ args, canvasElement }) => {
+    const row = (id: string) => canvasElement.querySelector(`[data-file-tree] [data-file-row="${id}"]`) as HTMLElement;
+    await userEvent.click(row('file:page.css'));
+    await expect(args.onOpen).toHaveBeenLastCalledWith('page.css');
     await settled(canvasElement);
   },
 };

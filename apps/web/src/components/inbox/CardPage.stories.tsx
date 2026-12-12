@@ -68,7 +68,7 @@ export const Working: Story = {
     const page = within(canvasElement);
     await expect(page.getByRole('link', { name: 'Open run' })).toBeVisible();
     await expect(page.queryByRole('button', { name: 'Start' })).toBeNull();
-    await expect(canvasElement.querySelector('[data-card-run="fix-it-r1"]')).toHaveTextContent('working');
+    await expect(canvasElement.querySelector('[data-card-run="fix-it-r1"]')).toHaveTextContent('at implement');
     await settled(canvasElement);
   },
 };
@@ -235,6 +235,8 @@ export const FilesNotKept: Story = {
   render: () => filesOf('old-log.txt'),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-not-kept]')).toHaveTextContent('Let go of: attach it again');
+    await expect(within(canvasElement).queryByRole('link', { name: 'Download' })).toBeNull();
+    await expect(within(canvasElement).queryByRole('button', { name: 'Source' })).toBeNull();
     await settled(canvasElement);
   },
 };

@@ -72,7 +72,8 @@ function CardHeader({ card, onRefused }: { card: InboxCardPage; onRefused: (refu
       <Body size="small" colorRole="on-surface-variant" component="div" className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <StateTag entry={card} />
         {card.workflow && (
-          <span data-workflow={card.workflow} title={card.workflow} className="font-mono">
+          <span data-workflow={card.workflow} title={card.workflow} className="inline-flex items-center gap-1 font-mono">
+            <Glyph name="workflows" size={14} />
             {workflowNameOf(card.workflow)}
           </span>
         )}

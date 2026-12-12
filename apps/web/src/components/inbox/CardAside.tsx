@@ -1,7 +1,7 @@
 import { Children } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import type { Run } from 'objects';
+import type { Run, StepPhase } from 'objects';
 import { Body, Title } from '@/components/ui/ds';
 import { ReadRefusal } from '@/lib/api/read';
 import { runObjectQuery } from '@/lib/api/run';
@@ -26,11 +26,22 @@ const retryRun = (count: number, error: unknown) =>
 const unreadWords = (error: unknown) =>
   error instanceof ReadRefusal && error.status === 404 ? 'no longer kept' : error instanceof Error ? error.message : String(error);
 
+/** Which step phases are a step at work, so no reader compares a phase with a word. */
+const STEP_AT_WORK = {
+  pending: false,
+  running: true,
+  waiting: false,
+  succeeded: false,
+  failed: false,
+  stopped: false,
+} satisfies Record<StepPhase, boolean>;
+
 /** Where a run is, when it started and what it has cost: the line under its id. */
 function RunLine({ run }: { run: Run }) {
   const { status } = run;
   const waiting = status.waitingOnYou.at(0);
-  const where = waiting === undefined ? null : `waits on you at ${waiting}`;
+  const working = status.steps.find((step) => STEP_AT_WORK[step.phase])?.name;
+  const where = waiting !== undefined ? `waits on you at ${waiting}` : working === undefined ? null : `at ${working}`;
   return (
     <Body size="small" colorRole="on-surface-variant" component="p" className="flex flex-wrap gap-x-1.5">
       {where !== null && <span>{where}</span>}

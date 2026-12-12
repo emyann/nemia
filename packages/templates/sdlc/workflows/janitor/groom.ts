@@ -6,7 +6,7 @@
  * Takes the path of Argus's closeout, flat (`WF_CLOSEOUT`): its `period` (`to`, the last day read), its `verdicts`, one per card in
  * play, each a `card` by its name, a `verdict` (`done`, `replaced`, `stale` or `standing`), its `why`, the `commit` that landed a done
  * card's work, what replaced a replaced one (`by`), and a stale one's `facts`, each what the card says (`was`), what is true now (`now`)
- * and why; and its `remove` and `amend` lists, each item a card node's `{ name, resourceVersion, body, labels }`. It grooms the cards of
+ * and why; and its `remove` and `amend` lists, each item a card node's `{ name, resourceVersion, body, labels, files }`. It grooms the cards of
  * the run's own factory alone: the namespace `nemia get runs/<WF_RUN> -o json` serves the run in, a card of another factory being neither
  * judged nor asked for. It reads them with `nemia get cards -n <that factory> -o json`, run in `WF_WORKSPACE`, each read bounded at 64 MiB
  * of output (`OUTPUT_BYTES`), and checks the whole closeout before it writes anything.
@@ -236,10 +236,13 @@ function checkLanded(verdicts: readonly Verdict[]) {
 }
 
 /** One item of Argus's `remove` or `amend` list, as a card node reads it. */
-type Item = { name: string; resourceVersion: string | null; body: string | null; labels: string[] };
+type Item = { name: string; resourceVersion: string | null; body: string | null; labels: string[]; files: string[] };
 
-/** What each list asks of its items: a card to remove carries no body and no labels, one to amend carries a body and no labels. */
-const LISTS = { remove: 'no body and no labels', amend: 'its whole body and no labels' } as const;
+/**
+ * What each list asks of its items: a card to remove carries no body, no labels and no files, one to amend carries a body and no labels
+ * or files, so the card's own files stay.
+ */
+const LISTS = { remove: 'no body, no labels and no files', amend: 'its whole body, and no labels or files' } as const;
 
 /** The closeout's list `key`, each item checked as the card node reads it; refuses a missing list and an item the act cannot use. */
 function itemsOf(closeout: Record<string, unknown>, key: keyof typeof LISTS) {
@@ -257,11 +260,13 @@ function itemsOf(closeout: Record<string, unknown>, key: keyof typeof LISTS) {
       throw new Refusal(`${at}, ${c.name}: give the resourceVersion you read the card at, as nemia get cards -o json serves it`);
     if (!Array.isArray(c.labels) || c.labels.length)
       throw new Refusal(`${at}, ${c.name}: a card to ${key} carries ${LISTS[key]}: give labels as []`);
+    if (!Array.isArray(c.files) || c.files.length)
+      throw new Refusal(`${at}, ${c.name}: a card to ${key} carries ${LISTS[key]}: give files as []`);
     if (key === 'remove' && c.body !== null)
       throw new Refusal(`${at}, ${c.name}: a card to remove carries ${LISTS.remove}: give body as null`);
     if (key === 'amend' && (typeof c.body !== 'string' || !c.body.trim()))
       throw new Refusal(`${at}, ${c.name}: a card to amend carries ${LISTS.amend}: write the card's body with each fact applied`);
-    return { name: c.name.trim(), resourceVersion: c.resourceVersion, body: c.body as string | null, labels: [] } satisfies Item;
+    return { name: c.name.trim(), resourceVersion: c.resourceVersion, body: c.body as string | null, labels: [], files: [] } satisfies Item;
   });
 }
 

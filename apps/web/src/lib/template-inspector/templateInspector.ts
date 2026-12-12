@@ -4,7 +4,6 @@
  * Pure: the drawing is components/factory/template/.
  */
 import type { HiresOf, SettingRead, SettingsShown } from '../../../contracts/template-inspector.contract.ts';
-import { groupPlace } from './placesIn.ts';
 
 export type { HireRead, HireRow, SettingRead, SettingsShow } from '../../../contracts/template-inspector.contract.ts';
 
@@ -20,13 +19,13 @@ const isChanged = (s: SettingRead) => s.value !== null && s.value !== s.fallback
  */
 export const settingsShown: SettingsShown = (settings, show) => {
   const everyOne = show === 'all' || !settings.some(isChanged);
-  const named = settings.filter((s, i) => s.group !== null && groupPlace(settings, s.group) === i).map((s) => s.group);
-  const groups = [...named, null].map((group) => ({
-    group,
-    names: settings.filter((s) => s.group === group && (everyOne || isChanged(s))).map((s) => s.name),
-    atDefault: settings.filter((s) => s.group === group && !isChanged(s)).length,
-  }));
-  return { total: settings.length, changed: settings.filter(isChanged).length, groups: groups.filter((g) => g.names.length > 0) };
+  const firsts = settings.flatMap((s, i) => (s.group !== null && settings.every((t, j) => j >= i || t.group !== s.group) ? [s.group] : []));
+  const groups = [...firsts, null].flatMap((group) => {
+    const names = settings.flatMap((s) => (s.group === group && (everyOne || isChanged(s)) ? [s.name] : []));
+    const atDefault = settings.flatMap((s) => (s.group === group && !isChanged(s) ? [s] : [])).length;
+    return names.length > 0 ? [{ group, names, atDefault }] : [];
+  });
+  return { total: settings.length, changed: settings.flatMap((s) => (isChanged(s) ? [s] : [])).length, groups };
 };
 
 /**

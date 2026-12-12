@@ -1,7 +1,8 @@
 /**
  * Every setting a template declares: its manifest's (`spec.settings`, read by its own files outside the workflows) and each workflow
- * page's (`settings:`, read by that workflow's files), by name, in the order the template declares them (the manifest's, then each page's, by the page's path), the manifest's first where a name is declared twice (the template's check
- * refuses two that disagree). A page that does not read declares none here: the check says why. Pure.
+ * page's (`settings:`, read by that workflow's files), by name, in the order the template declares them (the manifest's, then each
+ * page's, by the page's path), the manifest's first where a name is declared twice (the template's check refuses two that disagree). A
+ * page that does not read declares none here: the check says why. Pure.
  */
 import { workflowPageParts } from '../folder/folder.ts';
 import { declarationsOf } from '../setting/setting.ts';

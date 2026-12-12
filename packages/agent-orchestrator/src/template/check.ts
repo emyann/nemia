@@ -954,8 +954,9 @@ const sharedFileRefusals = (folder: ReadFolder, held: Held, lines: (file: string
 
 /**
  * Every problem of the template `folder`, by file in order: the layout's and each document's (`layout.ts`), a hire, skill, sibling step,
- * setting or file named that the folder lacks, a `whenOrigin` that is no bare host on a boolean or is asked (`ask`), a blank `group`, a step's words, each
- * harness's block against the runtime's knobs for it, and an undeclared setting's expression in a text that reads settings, at its line.
+ * setting or file named that the folder lacks, a `whenOrigin` that is no bare host on a boolean or is asked (`ask`), a blank `group`, a
+ * step's words, each harness's block against the runtime's knobs for it, and an undeclared setting's expression in a text that reads
+ * settings, at its line.
  * `packageSkills`: Nemia's place and builtin skills, each a skill the folder need not carry; `text`, the words of one of its files, by its
  * path; `lines`, the lines of a file of shared lines, or undefined where it is no YAML list of strings; `placeNeeds`, the names of the
  * needs the builtin places declare, which a workflow's need may fill. None for a template that passes.

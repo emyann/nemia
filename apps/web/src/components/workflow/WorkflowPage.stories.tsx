@@ -121,6 +121,20 @@ const foldedWhole = async (root: HTMLElement) => {
   await expect(Math.abs(word.getBoundingClientRect().left - edge.left), 'Read more starts at the text edge').toBeLessThanOrEqual(1);
 };
 
+/** The aside holds a Cost line part whose form, with its Save, stays inside `within` (the aside) and the page never scrolls sideways. */
+const costLineWithin = async (root: HTMLElement, within_: string) => {
+  const part = root.querySelector<HTMLElement>('[data-workflow-cost-line="build"]')!;
+  await expect(part, 'a Cost line part in the aside').not.toBeNull();
+  await expect(within(part).getByRole('button', { name: 'Save' })).toBeVisible();
+  const edge = root.querySelector<HTMLElement>(within_)!.getBoundingClientRect();
+  const form = part.querySelector<HTMLElement>('form')!.getBoundingClientRect();
+  await expect(form.right, 'its form stays inside the aside').toBeLessThanOrEqual(edge.right + 1);
+  await expect(form.left).toBeGreaterThanOrEqual(edge.left - 1);
+  await expect(document.documentElement.scrollWidth, 'the page never scrolls sideways').toBeLessThanOrEqual(
+    document.documentElement.clientWidth,
+  );
+};
+
 /** Wide: the description, the body folded to three lines with Read more, the shape whole, the steps table with its aside beside it. */
 export const Shaped: Story = {
   render: (args) => shaped(args, 1100),
@@ -138,6 +152,7 @@ export const Shaped: Story = {
     await expect(page.getByRole('button', { name: 'Show less' })).toBeVisible();
     await expect(body.clientHeight, 'the whole body').toBe(body.scrollHeight);
     await expect(canvasElement.querySelector('[data-workflow-aside]'), 'the aside beside the table at this width').not.toBeNull();
+    await expect(canvasElement.querySelector('[data-workflow-cost-line]'), 'no factory, no cost line').toBeNull();
     atRest();
   },
 };
@@ -182,6 +197,7 @@ export const InAFactory: Story = {
     const start = await page.findByRole('button', { name: 'Start run' });
     await expect(canvasElement.querySelectorAll('[data-cut-button]:not([data-quiet])').length, 'one filled action').toBe(1);
     await expect(canvasElement.querySelector('[data-workflow-aside]')?.textContent).toContain('sdlc/stage=sprint');
+    await costLineWithin(canvasElement, '[data-workflow-aside]');
     await userEvent.click(start);
     await waitFor(() => expect(document.querySelector<HTMLElement>('[data-story-ground]')?.dataset.at).toContain('start'));
   },
@@ -209,6 +225,7 @@ export const Narrow: Story = {
     );
     await expect(dashes.length, 'a stacked row draws no dash').toBe(0);
     await expect(canvasElement.querySelector('[data-workflow-aside]')).not.toBeNull();
+    await costLineWithin(canvasElement, '[data-workflow-aside]');
   },
 };
 

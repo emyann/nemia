@@ -518,6 +518,33 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assert.deepEqual(refusalsOf(manifest(3), undefined, undefined, apart), []);
     assertRefused(refusalsOf(manifest(4), undefined, undefined, apart), page, ['settings', 'spend'], 'spend');
   });
+  test('a manifest setting may name a group, which is no blank or non-string, and every place that declares it names the same', () => {
+    const page = 'workflows/dev/WORKFLOW.md';
+    const named = (group: unknown) =>
+      refusalsOf((d) => (d['nemia.yaml'].spec.settings.spend = { type: 'number', description: 'Dollars.', default: 3, group }));
+    assert.deepEqual(named('Checks'), []);
+    assertRefused(named(''), 'nemia.yaml', ['spec', 'settings', 'spend', 'group'], 'group');
+    assert.ok(
+      named(3).some((r) => r.file === 'nemia.yaml' && r.at.includes('group')),
+      'a number is refused at the group',
+    );
+    const manifest = (group?: string) => (d: Record<string, any>) => {
+      d['nemia.yaml'].spec.settings.spend = {
+        type: 'number',
+        description: 'Dollars.',
+        default: 3,
+        ...(group === undefined ? {} : { group }),
+      };
+    };
+    const apart = (group: string) => ({
+      [page]: pageDeclaring(`spend: { type: number, description: Dollars., default: 3${group === '' ? '' : `, group: ${group}`} }`),
+    });
+    assert.deepEqual(refusalsOf(manifest('Checks'), undefined, undefined, apart('Checks')), []);
+    assert.deepEqual(refusalsOf(manifest(), undefined, undefined, apart('')), []);
+    assertRefused(refusalsOf(manifest('Checks'), undefined, undefined, apart('Landing')), page, ['settings', 'spend'], 'group');
+    assertRefused(refusalsOf(manifest('Checks'), undefined, undefined, apart('')), page, ['settings', 'spend'], 'group');
+    assertRefused(refusalsOf(manifest(), undefined, undefined, apart('Landing')), page, ['settings', 'spend'], 'group');
+  });
   test("a setting's whenOrigin is a bare lower-case host on a boolean, refused on another type or as a URL", () => {
     const at = ['spec', 'settings', 'follow', 'whenOrigin'];
     const declared = (parameter: Record<string, unknown>) =>

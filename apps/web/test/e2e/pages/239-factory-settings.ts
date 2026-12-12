@@ -3,7 +3,6 @@ import path from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { photograph, settingsOf, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
-import { budgetWord } from '../../../src/lib/money.ts';
 import { FACTORIES, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT, store, storeFactory, storedFactory } from '../world.ts';
@@ -17,24 +16,16 @@ const RULES = 'Never push on a Friday. A change comes with the test that proves 
 /** A file of the checkout the page points the instruction at: the WORKFLOW.md of the workflow `dev`. */
 const README = path.join('workflows', WORKFLOWS.good.name, 'WORKFLOW.md');
 
-/** The workflow the factory offers, whose cost line the page sets and clears, and the line it sets. */
-const LINED = { workflow: WORKFLOWS.good.name, usd: 80 } as const;
+/** The route a press writes: the factory's words (its rules and instruction). */
+const WORDS_ROUTE = `/api/factories/${FACTORY}/words`;
 
-/** Which route a press writes: the factory's words (its rules and instruction), or its own, written whole, for a cost line. */
-type Written = 'words' | 'costLine';
+/** The answer to the next `method` on the words route. */
+const answered = (page: Page, method: 'PUT') =>
+  page.waitForResponse((r) => r.request().method() === method && new URL(r.url()).pathname === WORDS_ROUTE, { timeout: WAIT_MS });
 
-const ROUTES: Record<Written, string> = {
-  words: `/api/factories/${FACTORY}/words`,
-  costLine: `/api/factories/${FACTORY}`,
-};
-
-/** The answer to the next `method` on the route of `what`. */
-const answered = (page: Page, method: 'PUT', what: Written) =>
-  page.waitForResponse((r) => r.request().method() === method && new URL(r.url()).pathname === ROUTES[what], { timeout: WAIT_MS });
-
-/** Press `button` in `section`, wait for the api's answer to `method` on the route of `what`, and refuse any but a 200. */
-async function wrote(page: Page, section: Locator, button: string, method: 'PUT', what: Written = 'words') {
-  const [answer] = await Promise.all([answered(page, method, what), section.getByRole('button', { name: button, exact: true }).click()]);
+/** Press `button` in `section`, wait for the api's answer to `method` on the words route, and refuse any but a 200. */
+async function wrote(page: Page, section: Locator, button: string, method: 'PUT') {
+  const [answer] = await Promise.all([answered(page, method), section.getByRole('button', { name: button, exact: true }).click()]);
   if (answer.status() !== 200) throw new Refused(`${button} writes — the api answered ${answer.status()}: ${await answer.text()}`);
   await idle(page);
 }
@@ -89,42 +80,6 @@ async function keepRules(page: Page, kept: string) {
   await expectVisible(section.locator('[data-rules-done]', { hasText: 'Cleared' }), 'the page says they are cleared');
 }
 
-/** The cost lines the factory's file keeps, as it reads now. */
-const costLinesIn = (factoryName: string) => (JSON.parse(storedFactory(factoryName)) as { costLines?: unknown }).costLines;
-
-/**
- * The factory's cost lines: a row per workflow it offers, none set yet and nothing to clear; a line typed and saved is the factory's
- * file's `costLines`, shown on the row and read again on a reload; cleared, the file keeps none and the row says so.
- */
-async function setCostLine(page: Page, factoryName: string) {
-  const { workflow, usd } = LINED;
-  const section = page.locator('[data-cost-lines]');
-  const row = section.locator(`[data-cost-line="${workflow}"]`);
-  await expectCount(section.locator('[data-cost-line]'), 1, 'a row for each workflow the factory offers');
-  await expectVisible(row.locator('[data-cost-line-said="none"]'), `${workflow} has no cost line yet, and its row says so`);
-  await expectCount(row.getByRole('button', { name: 'Clear', exact: true }), 0, 'with no line set, there is nothing to clear');
-  await row.getByRole('textbox', { name: `The cost line of ${workflow}, in dollars` }).fill(String(usd));
-  await wrote(page, row, 'Save', 'PUT', 'costLine');
-  const kept = costLinesIn(factoryName);
-  if (JSON.stringify(kept) !== JSON.stringify({ [workflow]: usd }))
-    throw new Refused(
-      `saved, the factory's file keeps the line, ${JSON.stringify({ [workflow]: usd })} — it keeps ${JSON.stringify(kept)}`,
-    );
-  const said = row.locator(`[data-cost-line-said="${usd}"]`, { hasText: budgetWord(usd) });
-  await expectVisible(said, `the row shows ${workflow}'s line, ${budgetWord(usd)}`);
-  await expectVisible(row.locator('[data-cost-line-done]'), 'and says it is saved');
-  await page.reload({ waitUntil: 'load' });
-  await idle(page);
-  await expectVisible(said, 'the line, read again on a reload');
-  await settled(page);
-  await photograph(section, path.join(OUT, `factory-settings-cost-lines-${await themeOf(page)}.png`));
-  await wrote(page, row, 'Clear', 'PUT', 'costLine');
-  const left = costLinesIn(factoryName);
-  if (left !== undefined && JSON.stringify(left) !== '{}')
-    throw new Refused(`cleared, the factory's file keeps no line — it keeps ${JSON.stringify(left)}`);
-  await expectVisible(row.locator('[data-cost-line-said="none"]'), 'cleared, the row says there is no line');
-}
-
 /** Where the section says the instruction is kept, and the file it names. */
 async function expectKept(section: Locator, kept: 'store' | 'folder', file: string, assertion: string) {
   await expectVisible(section.locator(`[data-instruction-kept="${kept}"]`), assertion);
@@ -141,6 +96,8 @@ async function followSettings(page: Page, section: Locator, checkout: string) {
   await page.waitForURL((url) => url.pathname === `/factories/${FACTORY}/settings`, { timeout: WAIT_MS });
   await idle(page);
   await expectVisible(page.getByRole('heading', { level: 1, name: FACTORY }), "the page is headed with the factory's name");
+  await expectCount(page.getByRole('heading', { name: 'Cost lines' }), 0, "cost lines are set on a workflow's page, not here");
+  await expectCount(page.getByRole('textbox', { name: /cost line/i }), 0, 'and no cost line field is drawn');
   await expectKept(
     section,
     'folder',
@@ -221,8 +178,7 @@ export default {
    * default from `NEMIA.md` in the factory's first folder, no file there yet. Pointed at a file of that folder, it reads that file and
    * the factory's file names its path; Back to NEMIA.md undoes it. Kept in the store, its words are saved to the store's file and read
    * again on a reload, then cleared, asked twice; Back to NEMIA.md leaves the factory's file as it was. The factory's file and the
-   * store's folder for it are taken back whatever happens. Its cost lines, a row per workflow it offers: a line set is the factory's
-   * file's `costLines`, shown and read again on a reload, then cleared.
+   * store's folder for it are taken back whatever happens. It has no cost lines: a workflow's page sets them.
    */
   name: 'factory-settings',
   route: `/factories/${FACTORY}/runs`,
@@ -244,7 +200,6 @@ export default {
       await expectKept(section, 'folder', path.join(checkout, 'NEMIA.md'), 'Back to NEMIA.md reads NEMIA.md again');
       if (JSON.stringify(asRead(storedFactory(factoryName))) !== JSON.stringify(asRead(factoryText)))
         throw new Refused(`back to NEMIA.md, the factory's file is as it was — it holds ${storedFactory(factoryName)}`);
-      await setCostLine(page, factoryName);
     } finally {
       storeFactory(factoryName, factoryText);
       fs.rmSync(folder, { recursive: true, force: true });

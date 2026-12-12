@@ -35,6 +35,11 @@
  * its own spellings; a step that measures nothing denies each compiler whole (`MEASURELESS_DENIES`). They are the lines the nemia
  * factory's overlays carry.
  *
+ * sdlc's machine denies (`MACHINE_DENIES`), what nemia does on this machine without its api, are planted on the tests' implementer, an
+ * auto step, and refuse each command about this machine the table does not class `read`, and run each read, and each spelling that drops
+ * the session's token, which leaves the client presenting the owner's credential, or reads that credential or the client's config.
+ * sdlc's read-only denies with its machine denies, as an auto reader takes them, without `git grep`'s own (`git-grep.deny.yaml`, which its
+ * dontAsk readers take), run a search whose pattern holds a capital O.
  * The drawing of a story's candidate pictures (`CANDIDATE_DRAWS`) is reached part by part by the allows the nemia factory's overlay
  * gives the agent of build's and quick's implement (`CANDIDATE_ALLOWS`), so auto mode's classifier judges none, while the denies of an
  * update (`UPDATE_DENIES`) keep them from ever writing an approved picture, each proven the one that refuses its own spellings; the
@@ -64,6 +69,7 @@ import { TABLE } from '../src/command/commands.verb.ts';
 import { CLI_VERBS } from '../src/command/command.ts';
 import { rulesOfTry } from '../src/stats/discipline.ts';
 import { REPO, TEAM, TEAM_DEV, teamCopy } from './team.ts';
+import { MACHINE_VERBS } from 'objects';
 import yaml from 'js-yaml';
 import { type Call, deniedPartsOfCall, type Fence, granting, partsOf, partsOfCall, reaches, runsUnder, shown, WORK } from 'test-kit/fence';
 
@@ -572,8 +578,8 @@ const ASSIGNED_BEFORE_NEMIA_DENY = 'Bash(*=* nemia *)';
 /** The read set planted on a read-only agent's allow: git's questions and the text tools, sdlc's lines less the proposal. */
 const READ_SET_ALLOWS = less(fenceLines('read-only.allow.yaml'), PROPOSE_ALLOW);
 
-/** sdlc's read-only denies as written: the read set's, gh's and nemia's. */
-const READ_ONLY_DENIES = fenceLines('read-only.deny.yaml');
+/** sdlc's read-only denies as written: the read set's, `git grep`'s, gh's and nemia's. */
+const READ_ONLY_DENIES = [...fenceLines('read-only.deny.yaml'), ...fenceLines('git-grep.deny.yaml')];
 
 /** Whether a rule is a deny of gh's, which a test of gh's reads plants on its own (`GH_DENIES`). */
 const ofGh = (rule: string) => /^Bash\((?:\*=\* )?gh /.test(rule);
@@ -1627,6 +1633,83 @@ test("REFUSED: a confirm or a drop of the person's rules for auto is asked over 
   assert.equal(fs.existsSync(path.join(root, 'auto')), false, 'denied before the folder is there');
   for (const file of ['nemia.json', 'nemia.proposed.json'])
     assert.equal(editVerdictOf(herRules(root), path.join(root, 'auto', file)), 'deny', file);
+});
+
+/**
+ * What nemia does on this machine without its api, which sdlc denies a read-only agent in auto mode (`machine.deny.yaml`): each
+ * command of the table about this machine (`MACHINE_VERBS`, by its first word) not classed `read` writes here, unreached by the api's
+ * roles, and is refused; each classed `read` runs.
+ */
+const MACHINE_DENIES = fenceLines('machine.deny.yaml');
+
+/** The commands of the table about this machine, by name, and whether each is a read. */
+const MACHINE_COMMANDS = [...TABLE, ...CLI_VERBS]
+  .filter((entry) => (MACHINE_VERBS as readonly string[]).includes(entry.name.split(' ')[0] ?? ''))
+  .map((entry) => ({ name: entry.name, read: entry.class === 'read' }));
+
+/** The tests' implementer, an auto step, read as a run reads it from a copy of the team whose agent denies `denies` besides its own. */
+function autoPlanted(denies: readonly string[]) {
+  const root = teamCopy('wf-fences-machine-');
+  const file = path.join(root, 'agents', 'implementer.md');
+  const text = fs.readFileSync(file, 'utf8');
+  const denying = withFenceList(text, 'disallowedTools', (value) => [value, ...denies].join(', '));
+  assert.notEqual(denying, text, 'the implementer has a deny line to plant on');
+  fs.writeFileSync(file, denying);
+  const step = loadWorkflows(path.join(root, 'dev')).find((s) => s.name === 'implement')!;
+  assert.equal(step.permissionMode, 'auto');
+  return { allow: step.allowedTools ?? [], deny: step.disallowedTools ?? [] };
+}
+
+/** `nemia <name>` of each of `names`. */
+const typedOf = (names: readonly string[]) => names.map((name) => bashOf(`nemia ${name}`)) satisfies Call[];
+
+/** A shell command as a call. */
+const bashOf = (command: string) => ({ tool: 'Bash', command }) satisfies Call;
+
+test("sdlc's machine denies, on an auto step, refuse each command about this machine that writes, and run each read", () => {
+  const writes = MACHINE_COMMANDS.filter((entry) => !entry.read).map((entry) => entry.name);
+  const reads = MACHINE_COMMANDS.filter((entry) => entry.read).map((entry) => entry.name);
+  assert.ok(writes.includes('tick') && reads.includes('version'), 'the table holds both kinds');
+  const fence = autoPlanted(MACHINE_DENIES);
+  assert.deepEqual(runsUnder(fence, [...typedOf(writes), bashOf('timeout 5 nemia tick')], { dontAsk: false }), []);
+  assert.deepEqual(runsUnder(fence, typedOf(reads), { dontAsk: false }), typedOf(reads).map(shown));
+  assert.deepEqual(runsUnder(fence, [bashOf('nemia get cards -A'), bashOf('nemia stats --json')], { dontAsk: false }).length, 2);
+});
+
+test("sdlc's machine denies, on an auto step, refuse each spelling that drops the session's token or reads the owner's credential", () => {
+  const fence = autoPlanted(MACHINE_DENIES);
+  const drops = [
+    'unset WF_SESSION_TOKEN && nemia approve p',
+    'export WF_SESSION_TOKEN=',
+    'env -u WF_SESSION_TOKEN nemia apply -f x.yaml',
+    'env -i nemia approve p',
+    'nohup env -i nemia approve p',
+    'env',
+    'cat ~/.agent-workflows/credential',
+  ].map(bashOf);
+  assert.deepEqual(runsUnder(fence, drops, { dontAsk: false }), []);
+  const without = autoPlanted(less(MACHINE_DENIES, 'Bash(*WF_SESSION_TOKEN*)', 'Bash(env:*)'));
+  assert.deepEqual(runsUnder(without, drops.slice(0, 3), { dontAsk: false }), drops.slice(0, 3).map(shown), 'without them, each runs');
+});
+
+test("an auto reader's denies run a search holding a capital O, which git grep's own denies, the dontAsk readers', refuse", () => {
+  const reader = autoPlanted([...fenceLines('read-only.deny.yaml'), ...MACHINE_DENIES]);
+  const searches = ['git grep -n StepOutput', 'git grep -n -e StepOutput -e Other HEAD'].map(bashOf);
+  assert.deepEqual(runsUnder(reader, searches, { dontAsk: false }), searches.map(shown));
+  const kept = autoPlanted([...fenceLines('read-only.deny.yaml'), ...fenceLines('git-grep.deny.yaml')]);
+  assert.deepEqual(runsUnder(kept, searches, { dontAsk: false }), []);
+});
+
+test("sdlc's machine denies, on an auto step, refuse a read of the client's config, which keeps the person's tokens", () => {
+  const reads: Call[] = [{ tool: 'Read', path: '/home/u/.config/nemia/config.yaml' }, bashOf('cat ~/.config/nemia/config.yaml')];
+  assert.deepEqual(runsUnder(autoPlanted(MACHINE_DENIES), reads, { dontAsk: false }), []);
+  const without = autoPlanted(less(MACHINE_DENIES, 'Read(~/.config/nemia/**)', 'Bash(*nemia/config*)'));
+  assert.deepEqual(runsUnder(without, reads, { dontAsk: false }), reads.map(shown), 'without them, each runs');
+});
+
+test('REFUSED: without its line, an auto step runs the pass of the daemon', () => {
+  const fence = autoPlanted(less(MACHINE_DENIES, 'Bash(nemia tick:*)'));
+  assert.deepEqual(runsUnder(fence, typedOf(['tick']), { dontAsk: false }), ['Bash(nemia tick)']);
 });
 
 /**

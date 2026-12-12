@@ -27,8 +27,8 @@ factory's file records that name. Its folder is in the templates workspace, `pac
 | Agora  | code reviewer          |
 | Argus  | janitor                |
 
-Seldon, Agora, Iris, and Argus read the repository and never write to it. Grace writes to it, and can't push. Every agent's
-fence blocks edits to your store's factories, workflows, and inbox.
+Seldon, Agora, Iris, and Argus read the repository and never write to it. Grace writes to it, and can't push. Every agent that
+can edit files has a fence that blocks edits to your store's factories, workflows, and inbox. Iris can't edit files at all.
 
 ## Its workflows
 
@@ -230,11 +230,14 @@ Once the daemon has rendered the factory, its tree is yours to change. Four comm
   fence, and a deny beats any allow. For example, if your test suite is too heavy for a shared machine: deny `npm test` on each step,
   explain in your repository's CLAUDE.md how a step runs just the test file it changed, and let your CI run the whole suite as the
   final check. A rule matches the command as typed, so it covers the usual spellings, not a quoted one.
-- **Let the read-only agents run your checks.** Seldon, Agora, Iris, and Argus run in `dontAsk` mode, and only run what they are
+- **Let the read-only agents run your checks.** Seldon, Agora, and Argus run in `dontAsk` mode, and only run what they are
   allowed to. A step's own `allowedTools` can only narrow its agent's, never widen them. So allow their read-only checks (the linter,
   the typecheck, a single test file) in your repository's `.claude/settings.json`, where they travel with the repository. From sdlc
-  6.0.0, Agora reads the pull request it reviews on GitHub through the factory's `github` MCP server, and the four agents deny every
-  form of `gh` except a tool's help. Allowing `gh` in your settings would reach every read-only agent, so leave it out.
+  6.0.0, Agora reads the pull request it reviews on GitHub through the factory's `github` MCP server, and these three agents deny every
+  form of `gh` except a tool's help. Allowing `gh` in your settings would reach each of them, so leave it out.
+- **Iris runs in `auto` mode.** She interviews and writes nothing, so she has no allow list: Claude Code's auto mode lets her reads
+  through, and Nemia refuses any change to the store her roles do not grant. Her fence still denies the commands that would make git or
+  `gh` write a file or run a program, and the `nemia` commands that change this machine without asking Nemia's server.
 - **Commit before a landing.** In both modes, the landing runs in your checkout, on your base branch. It refuses a checkout with
   uncommitted changes before merging anything, and leaves those changes as they are. On GitHub, the program only fast-forwards your checkout
   where it is clean and leaves it as it is otherwise. In your checkout, the landing waits and says what is in the way, without staging anything. Commit the changes or set them aside, and it carries on by itself. A run starts from your checkout's last commit, so

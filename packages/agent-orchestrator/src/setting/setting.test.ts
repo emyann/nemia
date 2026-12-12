@@ -87,4 +87,15 @@ describe('declarationsOf', () => {
     assert.notEqual(declarationsOf({ a: { type: 'string', description: 'x', default: 3 } }, 'WORKFLOW.md').error, undefined);
     assert.notEqual(declarationsOf([], 'WORKFLOW.md').error, undefined);
   });
+  test('keeps the group a declaration names, and refuses one that is blank or no string, naming the setting', () => {
+    const named = declarationsOf({ x: { type: 'string', description: 'd', group: 'G' } }, 'WORKFLOW.md');
+    assert.equal(named.error, undefined);
+    assert.equal(named.declared.x?.group, 'G');
+    const none = declarationsOf({ x: { type: 'string', description: 'd' } }, 'WORKFLOW.md');
+    assert.equal(Object.hasOwn(none.declared.x ?? {}, 'group'), false);
+    for (const group of ['', '  ', 3]) {
+      const refused = declarationsOf({ x: { type: 'string', description: 'd', group } }, 'WORKFLOW.md');
+      assert.match(refused.error ?? '', /\bx\b/);
+    }
+  });
 });

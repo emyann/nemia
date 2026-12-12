@@ -120,7 +120,10 @@ settings:
     type: boolean
     description: whether the factory checks and lands its work on GitHub
     default: false
+    group: Landing
 ```
+
+A setting may also name a `group`, a heading the board reads it under. Every place that declares one setting names the same group, or none.
 
 A step file reads one as `${{ settings.github }}`, in its frontmatter or its body. The factory's value is written in when the workflow loads, so a run you start takes the values the factory holds then, and a run keeps the values it started with. A setting the page doesn't declare is refused, and so is a factory value of another type: `nemia edit factories/<factory>` mends it. To choose written text, `${{ case(settings.github, 'github', '') }}` gives its first text where the boolean is true and its second where it is false, and the lines `${{ if settings.github }}`, `${{ else }}` and `${{ end }}`, each alone on its line, keep only the passage between them that applies.
 

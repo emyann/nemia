@@ -16,6 +16,7 @@ const withFiles = card({ files: FILES });
 const meta: Meta<typeof CardFilesTab> = {
   title: 'Pages/Card files',
   component: CardFilesTab,
+  tags: ['network'],
   args: { card: withFiles, open: undefined },
   parameters: { msw: { handlers: served } },
   render: (args) => (

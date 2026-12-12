@@ -33,6 +33,7 @@ const drawn = (
 const meta: Meta<typeof CardPage> = {
   title: 'Pages/Card',
   component: CardPage,
+  tags: ['network'],
   args: { name: NAME },
   parameters: { msw: { handlers: served } },
 };

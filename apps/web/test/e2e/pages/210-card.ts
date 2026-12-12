@@ -11,7 +11,7 @@ import {
   widthPast,
 } from '../board.ts';
 import { CARD_KEY_MEANINGS } from 'objects';
-import { expectCount, expectVisible, Refused } from '../checks.ts';
+import { expectCount, expectVisible, idle, Refused } from '../checks.ts';
 import { CARDS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { storedCard } from '../world.ts';
@@ -70,6 +70,7 @@ export default {
     if (new URL(page.url()).searchParams.has('tab')) throw new Refused(`Back leaves the Files tab — the address is ${page.url()}`);
     await expectVisible(file, "and About shows the card's file again");
     await page.setViewportSize({ width: 360, height: 800 });
+    await idle(page);
     const past = await widthPast(page);
     if (past > 0) throw new Refused(`at 360 pixels nothing scrolls sideways — the page is ${past} pixels wider`);
     if (storedCard(rich.name) !== before)

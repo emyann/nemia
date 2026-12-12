@@ -81,6 +81,7 @@ export const Narrow: Story = {
 };
 
 const sent: { name: string; body: unknown }[] = [];
+const closed = fn();
 
 /** The dialog open: a workflow, a cron and a brief typed and Add pressed sends the api the schedule, with no zone where none is typed. */
 export const Sent: StoryObj<typeof AddSchedule> = {
@@ -90,7 +91,7 @@ export const Sent: StoryObj<typeof AddSchedule> = {
     return (
       <QueryClientProvider client={client}>
         <div style={{ minHeight: 720 }}>
-          <AddSchedule factory={FACTORY} workflows={WORKFLOWS} scheduled={['janitor']} isOpen onClose={fn()} />
+          <AddSchedule factory={FACTORY} workflows={WORKFLOWS} scheduled={['janitor']} isOpen onClose={closed} />
         </div>
       </QueryClientProvider>
     );
@@ -99,7 +100,13 @@ export const Sent: StoryObj<typeof AddSchedule> = {
     msw: [
       http.put(SCHEDULE, async ({ request, params }) => {
         sent.push({ name: String(params.name), body: await request.json() });
-        return HttpResponse.json({});
+        return HttpResponse.json({
+          apiVersion: 'nemia/v1',
+          kind: 'Schedule',
+          metadata: { name: String(params.name), namespace: FACTORY, creationTimestamp: '2026-11-19T00:00:00.000Z', resourceVersion: 'v1' },
+          spec: { cron: '0 9 * * 1-5', brief: 'Read the stats' },
+          status: { since: '2026-11-19T00:00:00.000Z' },
+        });
       }),
     ],
   },
@@ -111,6 +118,7 @@ export const Sent: StoryObj<typeof AddSchedule> = {
     await userEvent.type(screen.getByRole('textbox', { name: 'What each run is asked' }), ' Read the stats ');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(sent).toHaveLength(1));
+    await waitFor(() => expect(closed).toHaveBeenCalled());
     await expect(sent[0]).toEqual({ name: 'quick', body: { cron: '0 9 * * 1-5', brief: 'Read the stats' } });
   },
 };

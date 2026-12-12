@@ -91,6 +91,7 @@ export const Narrow: Story = {
 };
 
 const sent: { name: string; body: unknown }[] = [];
+const closed = fn();
 
 /**
  * The dialog open: labels and a workflow typed and Add pressed sends the api the trigger, named for its workflow, `-cards-2` where
@@ -103,7 +104,7 @@ export const Sent: StoryObj<typeof AddTrigger> = {
     return (
       <QueryClientProvider client={client}>
         <div style={{ minHeight: 720 }}>
-          <AddTrigger factory={FACTORY} workflows={WORKFLOWS} triggers={[held('build-cards', 'x=y', 'build')]} isOpen onClose={fn()} />
+          <AddTrigger factory={FACTORY} workflows={WORKFLOWS} triggers={[held('build-cards', 'x=y', 'build')]} isOpen onClose={closed} />
         </div>
       </QueryClientProvider>
     );
@@ -123,6 +124,7 @@ export const Sent: StoryObj<typeof AddTrigger> = {
     await userEvent.click(await screen.findByRole('option', { name: 'build' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(sent).toHaveLength(1));
+    await waitFor(() => expect(closed).toHaveBeenCalled());
     await expect(sent[0]).toEqual({
       name: 'build-cards-2',
       body: { when: { kind: 'cards', labelSelector: 'area=cli, work=fix' }, target: { kind: 'Workflow', name: 'build' } },

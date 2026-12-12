@@ -137,8 +137,8 @@ describe("a step's page and a list of workflows are read in the place named, und
     const nodes = workflowObject().spec.nodes.map(({ name, keys }) => ({ name, keys: { ...keys } }));
     assert.deepEqual(
       await (one.queryFn as unknown as () => Promise<WorkflowListing>)(),
-      { ...viewed(), nodes },
-      'with the keys each step file writes',
+      { ...viewed(), nodes, sources: [], fileTexts: [], steps: viewed().steps.map((step) => ({ ...step, output: null })) },
+      'with the keys each step file writes, the folder files as written and what each step signs off with',
     );
     assert.equal(asked.at(-1), `/api/namespaces/f/workflows/${viewed().name}?origin=user&repo=%2Fcode%2Fapp`);
     assert.notDeepEqual(one.queryKey, workflowQuery('user', viewed().name).queryKey, 'two places, two answers kept apart');

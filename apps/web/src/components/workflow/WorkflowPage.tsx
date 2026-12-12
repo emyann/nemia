@@ -1,11 +1,12 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { FactoryTags } from '../factory/FactoryTag';
-import { Markdown } from '../markdown/Markdown';
 import { RemoveWorkflow } from './RemoveWorkflow';
 import { WorkflowBuilder } from './WorkflowBuilder';
 import { WorkflowAside, WorkflowSteps } from './WorkflowSteps';
+import { Body } from './WorkflowBody';
+import { WorkflowFiles } from './WorkflowFiles';
 import { FromBadge, NoBuilder, Unplaced } from './WorkflowParts';
 import { CutPress, Glyph, GraphMark, MarkLegend, pressStep } from '@/components/look';
 import { factoriesQuery, factoryTriggersQuery, type Factory } from '@/lib/api/factories';
@@ -27,7 +28,8 @@ import { useFrameSize } from '@/lib/useFrameSize';
 import { listPlace, whyNotStarted, workflowFactories } from '@/lib/factories';
 import { workflowLink, workflowsLink } from '@/lib/factoryAddress';
 import { DEFAULT_NAMESPACE } from 'objects';
-import { Button } from '@/components/ui/ds';
+import type { FileAsked } from '../../../contracts/workflow-files.contract.ts';
+import { Button, Tab, TabList, TabPanel, Tabs } from '@/components/ui/ds';
 import { factoryLevel, Trail } from '../nav/Trail';
 
 /**
@@ -35,10 +37,11 @@ import { factoryLevel, Trail } from '../nav/Trail';
  * named factory, the folder the api lists in it, its own where it shadows the repository's (`InFactory`); and where the factory lists
  * nowhere, why (`Unplaced`), under where its page is (`WorkflowTrail`).
  */
-export function WorkflowPage({ from, name, address, building }: Asked) {
+export function WorkflowPage({ from, name, address, building, files = null }: Omit<Asked, 'files'> & { files?: FileAsked | null }) {
   const { data: factories } = useQuery(factoriesQuery);
   const where = listPlace(address, factories ?? []);
-  if (where.kind === 'every') return <Everywhere from={from} name={name} address={address} building={building} factories={factories} />;
+  if (where.kind === 'every')
+    return <Everywhere from={from} name={name} address={address} building={building} files={files} factories={factories} />;
   if (where.kind === 'in')
     return (
       <InFactory
@@ -47,6 +50,7 @@ export function WorkflowPage({ from, name, address, building }: Asked) {
         address={address}
         place={where.place}
         building={building}
+        files={files}
         factory={factories?.find((f) => f.name === where.place.factory)}
       />
     );
@@ -70,19 +74,22 @@ export function WorkflowPage({ from, name, address, building }: Asked) {
   );
 }
 
-/** What both readings of a workflow's page are given: the workflow the address names, its place, and whether its builder is asked for. */
-type Asked = { from: string; name: string; address: PagePlace; building: boolean };
+/**
+ * What both readings of a workflow's page are given: the workflow the address names, its place, whether its builder is asked for, and the
+ * file its Files tab shows (null while About is open).
+ */
+type Asked = { from: string; name: string; address: PagePlace; building: boolean; files: FileAsked | null };
 
 /** The workflow `name` read from `from` with no factory, tagged with the factories it is in; or that none is listed by that name. */
-function Everywhere({ from, name, address, building, factories }: Asked & { factories: readonly Factory[] | undefined }) {
+function Everywhere({ from, name, address, building, files, factories }: Asked & { factories: readonly Factory[] | undefined }) {
   const { data: all } = useSuspenseQuery(workflowsQuery);
   const listed = all.find((w) => fromMatches(w.from, from) && w.name === name);
   if (!listed) return <NotListed from={from} name={name} />;
-  return <EverywhereWhole from={listed.from} name={name} address={address} building={building} factories={factories} />;
+  return <EverywhereWhole from={listed.from} name={name} address={address} building={building} files={files} factories={factories} />;
 }
 
 /** The workflow `name` listed with no factory, read whole (`workflowQuery`): its body and each step's body and layers. */
-function EverywhereWhole({ from, name, address, building, factories }: Asked & { factories: readonly Factory[] | undefined }) {
+function EverywhereWhole({ from, name, address, building, files, factories }: Asked & { factories: readonly Factory[] | undefined }) {
   const { data: workflow } = useSuspenseQuery(workflowQuery(from, name));
   const tags = workflowFactories(workflow, factories ?? []);
   return (
@@ -91,6 +98,7 @@ function EverywhereWhole({ from, name, address, building, factories }: Asked & {
       own={workflow}
       address={address}
       building={building}
+      files={files}
       tags={tags}
       note={<StartsInFactory name={name} factories={tags} />}
       starts={[]}
@@ -118,18 +126,18 @@ function StartsInFactory({ name, factories }: { name: string; factories: readonl
  * yours is built and removed as the list read with no factory has it, since a builder drafts a folder as its files write it. One the
  * factory does not list says so (`NotOffered`).
  */
-function InFactory({ from, name, address, place, building, factory }: Asked & { place: Place; factory: Factory | undefined }) {
+function InFactory({ from, name, address, place, building, files, factory }: Asked & { place: Place; factory: Factory | undefined }) {
   const { data: listed } = useSuspenseQuery(workflowsInQuery(place));
   const row = listed.find((w) => fromMatches(w.from, from) && w.name === name);
   if (!row) return <NotOffered from={from} name={name} place={place} address={address} attach={factory?.commands.attach} />;
-  return <InFactoryWhole from={row.from} name={name} address={address} place={place} building={building} />;
+  return <InFactoryWhole from={row.from} name={name} address={address} place={place} building={building} files={files} />;
 }
 
 /**
  * The workflow `name` the factory lists, read whole there (`workflowQuery`), and for one of yours read whole with no factory too, which
  * its builder drafts from.
  */
-function InFactoryWhole({ from, name, address, place, building }: Asked & { place: Place }) {
+function InFactoryWhole({ from, name, address, place, building, files }: Asked & { place: Place }) {
   const { data: workflow } = useSuspenseQuery(workflowQuery(from, name, place));
   const { data: plain } = useQuery({ ...workflowQuery(from, name), enabled: from === 'user' });
   const { data: triggers } = useQuery(factoryTriggersQuery(place.factory));
@@ -140,6 +148,7 @@ function InFactoryWhole({ from, name, address, place, building }: Asked & { plac
       own={from === 'user' ? plain : undefined}
       address={address}
       building={building}
+      files={files}
       tags={[place.factory]}
       factory={place.factory}
       starts={startsOf(name, triggers ?? [])}
@@ -202,6 +211,7 @@ function Workflow({
   own,
   address,
   building,
+  files,
   tags,
   factory,
   press,
@@ -212,6 +222,7 @@ function Workflow({
   own: WorkflowListing | undefined;
   address: PagePlace;
   building: boolean;
+  files: FileAsked | null;
   tags: readonly string[];
   factory?: string;
   press?: ReactNode;
@@ -234,19 +245,74 @@ function Workflow({
         onRemoved={() => navigate(workflowsLink(address))}
         removable={own !== undefined && own.from === 'user' && !open ? own : undefined}
       />
-      {!open && <Body text={workflow.body} />}
-      {!open && note}
       {workflow.error ? (
-        <Refused error={workflow.error} />
+        <>
+          {!open && <Body text={workflow.body} />}
+          {!open && note}
+          <Refused error={workflow.error} />
+        </>
       ) : open ? (
         <WorkflowBuilder
           workflow={own}
           onClose={() => void navigate({ to: '.', search: (search) => ({ ...search, build: undefined }), replace: true })}
         />
       ) : (
-        <Read workflow={workflow} starts={starts} address={address} factory={factory} />
+        <Tabbed workflow={workflow} starts={starts} address={address} factory={factory} files={files} note={note} />
       )}
     </article>
+  );
+}
+
+/**
+ * A workflow that reads, in two tabs kept in the address: About, today's page whole (its body, `note`, its shape, steps and aside), which
+ * opens by default, and Files, the folder's files (`WorkflowFiles`) on the file `files` names.
+ */
+function Tabbed({
+  workflow,
+  starts,
+  address,
+  factory,
+  files,
+  note,
+}: {
+  workflow: WorkflowListing;
+  starts: ReturnType<typeof startsOf>;
+  address: PagePlace;
+  factory: string | undefined;
+  files: FileAsked | null;
+  note: ReactNode;
+}) {
+  const navigate = useNavigate();
+  return (
+    <Tabs
+      selectedKey={files === null ? 'about' : 'files'}
+      onSelectionChange={(key) =>
+        void navigate({
+          to: '.',
+          search: (search: Record<string, unknown>) => ({
+            ...search,
+            tab: key === 'files' ? ('files' as const) : undefined,
+            file: undefined,
+            agent: undefined,
+            under: undefined,
+          }),
+          resetScroll: false,
+        })
+      }
+    >
+      <TabList aria-label="Workflow" isScrollable>
+        <Tab id="about">About</Tab>
+        <Tab id="files">Files</Tab>
+      </TabList>
+      <TabPanel id="about" className="space-y-6">
+        <Body text={workflow.body} />
+        {note}
+        <Read workflow={workflow} starts={starts} address={address} factory={factory} />
+      </TabPanel>
+      <TabPanel id="files">
+        <WorkflowFiles workflow={workflow} place={address} asked={files ?? {}} />
+      </TabPanel>
+    </Tabs>
   );
 }
 
@@ -393,81 +459,6 @@ function NotOffered({
         .
       </p>
     </div>
-  );
-}
-
-/** How many lines of the body show while it is folded. */
-const FOLDED_LINES = 3;
-
-/**
- * How far down the box `el` the `lines`th line of its text ends, in pixels: the line boxes of its text, those that overlap one line, the
- * bottom of the last of the first `lines`. None where the text is shorter.
- */
-const endOfLine = (el: HTMLElement, lines: number) => {
-  const range = document.createRange();
-  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  const top = el.getBoundingClientRect().top;
-  const boxes: DOMRect[] = [];
-  for (let text = walk.nextNode(); text; text = walk.nextNode()) {
-    range.selectNodeContents(text);
-    boxes.push(...range.getClientRects());
-  }
-  boxes.sort((a, b) => a.top - b.top);
-  const rows: Array<{ top: number; bottom: number }> = [];
-  for (const box of boxes) {
-    const last = rows.at(-1);
-    if (last && box.top < last.bottom - 2) last.bottom = Math.max(last.bottom, box.bottom);
-    else rows.push({ top: box.top, bottom: box.bottom });
-  }
-  const row = rows.at(lines - 1);
-  return row === undefined ? null : row.bottom - top;
-};
-
-/**
- * The body as the markdown it is written in, folded to whole lines (three) with Read more, which shows the whole and turns to Show less;
- * the press is there only where the body is longer than that. Nothing where the workflow has none.
- */
-function Body({ text }: { text: string | null }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [unfolded, setUnfolded] = useState(false);
-  const [overflows, setOverflows] = useState(false);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return undefined;
-    let width = -1;
-    const fold = () => {
-      el.style.maxHeight = '';
-      if (unfolded) return;
-      const end = endOfLine(el, FOLDED_LINES);
-      const cut = end !== null && el.scrollHeight > end + 1;
-      if (cut) el.style.maxHeight = `${Math.ceil(end)}px`;
-      setOverflows(cut);
-    };
-    fold();
-    let height = -1;
-    const watch = new ResizeObserver(() => {
-      const inner = el.firstElementChild?.getBoundingClientRect().height ?? 0;
-      if (el.clientWidth === width && inner === height) return;
-      width = el.clientWidth;
-      height = inner;
-      fold();
-    });
-    watch.observe(el);
-    if (el.firstElementChild) watch.observe(el.firstElementChild);
-    return () => watch.disconnect();
-  }, [text, unfolded]);
-  if (!text?.trim()) return null;
-  return (
-    <section aria-label="About" className="space-y-1">
-      <div ref={box} data-body className="overflow-hidden">
-        <Markdown className="text-body-medium">{text}</Markdown>
-      </div>
-      {(overflows || unfolded) && (
-        <Button variant="text" size="xsmall" className="-ml-3" aria-expanded={unfolded} onPress={() => setUnfolded(!unfolded)}>
-          {unfolded ? 'Show less' : 'Read more'}
-        </Button>
-      )}
-    </section>
   );
 }
 

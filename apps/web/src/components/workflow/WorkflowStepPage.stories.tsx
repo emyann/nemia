@@ -8,6 +8,7 @@ import { WorkflowStepPage } from './WorkflowStepPage';
 import { skippedHeadings } from '../../../.storybook/play';
 import { yourStore } from '../../../.storybook/fixtures/agents';
 import { BUILD } from '../../../.storybook/fixtures/workflows';
+import { SIGNED_OFF } from '../../../.storybook/fixtures/files';
 import { FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
 
 /** The step `review` of the workflow `build`, read in the stories' factory: the api's answer, as its read decodes it. */
@@ -43,6 +44,13 @@ const REVIEW: StepRead = {
   recentRuns: [],
 };
 
+/** What `review` signs off with: the reviewer's field, then the one `review`'s own schema adds. */
+const REVIEW_SIGNED_OFF = {
+  ...SIGNED_OFF,
+  file: 'review.schema.json',
+  owners: { ...SIGNED_OFF.owners, again: { by: 'step' as const, name: 'review', file: 'review.schema.json' } },
+};
+
 /** Where the page is read: the stories' factory, on the repository it names. */
 const PLACE = { factory: FACTORY };
 
@@ -61,7 +69,11 @@ const meta: Meta<typeof WorkflowStepPage> = {
         [stepQuery('repo', 'build', 'review', PLACE).queryKey, REVIEW],
         [
           workflowQuery('repo', 'build', PLACE).queryKey,
-          { ...BUILD, nodes: [{ name: 'review', keys: { kind: 'step', agent: 'reviewer' } }] },
+          {
+            ...BUILD,
+            steps: BUILD.steps.map((one) => (one.name === 'review' ? { ...one, output: REVIEW_SIGNED_OFF } : one)),
+            nodes: [{ name: 'review', keys: { kind: 'step', agent: 'reviewer' } }],
+          },
         ],
         [storeQuery.queryKey, yourStore],
       ])}

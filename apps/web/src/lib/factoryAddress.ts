@@ -85,9 +85,27 @@ export const workflowsLink = (place: PagePlace) =>
  * @param workflow the workflow's name
  * @param step the step's name, none for the workflow's own page
  * @param build whether the link opens the builder of one of yours, on the workflow's own page
+ * @param opened the file of its folder the link opens in the Files tab, the agent whose folder holds it and the node it sits under;
+ * on the workflow's own page
  */
-export function workflowLink(place: PagePlace, from: string, workflow: string, step?: string, build?: boolean) {
-  const search = { ...repoSearch(place), ...(build && { build: true as const }) };
+export function workflowLink(
+  place: PagePlace,
+  from: string,
+  workflow: string,
+  step?: string,
+  build?: boolean,
+  opened?: { file: string; agent?: string; under?: string },
+) {
+  const search = {
+    ...repoSearch(place),
+    ...(build && { build: true as const }),
+    ...(opened && {
+      tab: 'files' as const,
+      file: opened.file,
+      ...(opened.agent && { agent: opened.agent }),
+      ...(opened.under && { under: opened.under }),
+    }),
+  };
   if (place.factory) {
     const factory = place.factory;
     return step === undefined

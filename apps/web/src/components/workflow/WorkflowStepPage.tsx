@@ -44,7 +44,12 @@ export function WorkflowStepPage({ from, workflow, step, place }: { from: string
       <StepTold page={page} place={place} />
       <RecentRuns page={page} />
 
-      <StepWritten page={page} nodeKeys={written.nodes.find((node) => node.name === step)?.keys ?? {}} />
+      <StepWritten
+        page={page}
+        nodeKeys={written.nodes.find((node) => node.name === step)?.keys ?? {}}
+        output={written.steps.find((one) => one.name === step)?.output ?? null}
+        place={place}
+      />
     </article>
   );
 }

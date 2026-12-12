@@ -6,10 +6,10 @@
  * Takes the path of Argus's closeout, flat (`WF_CLOSEOUT`): its `period` (`to`, the last day read), its `verdicts`, one per card in
  * play, each a `card` by its name, a `verdict` (`done`, `replaced`, `stale` or `standing`), its `why`, the `commit` that landed a done
  * card's work, what replaced a replaced one (`by`), and a stale one's `facts`, each what the card says (`was`), what is true now (`now`)
- * and why; and its `remove` and `amend` lists, each item a card node's `{ name, resourceVersion, body, labels, files }`. It grooms the cards of
- * the run's own factory alone: the namespace `nemia get runs/<WF_RUN> -o json` serves the run in, a card of another factory being neither
- * judged nor asked for. It reads them with `nemia get cards -n <that factory> -o json`, run in `WF_WORKSPACE`, each read bounded at 64 MiB
- * of output (`OUTPUT_BYTES`), and checks the whole closeout before it writes anything.
+ * and why; and its `remove` and `amend` lists, each item a card node's `{ name, resourceVersion, body, labels, files }`. It
+ * grooms the cards of the run's own factory alone: the namespace `nemia get runs/<WF_RUN> -o json` serves the run in, a card of another
+ * factory being neither judged nor asked for. It reads them with `nemia get cards -n <that factory> -o json`, run in `WF_WORKSPACE`,
+ * each read bounded at 64 MiB of output (`OUTPUT_BYTES`), and checks the whole closeout before it writes anything.
  *
  * For each card a verdict or a list item names, `listingOf` (proved by `contracts/groom-lists.contract.ts`) holds the lists to the
  * verdict: a done or replaced card in play is listed once in `remove`, a stale one once in `amend` with the body `amendment` makes of

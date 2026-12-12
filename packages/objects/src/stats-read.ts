@@ -142,7 +142,12 @@ export const StatsGroup = Schema.Struct({
   total: StatsHeadline,
   days: Schema.Array(Schema.Struct({ ...StatsHeadline.fields, day: Schema.String })),
   steps: Schema.Array(StatsStepRow),
-  tiles: Schema.Struct({ last: StatsTile, before: StatsTile }),
+  tiles: Schema.Struct({
+    last: StatsTile,
+    before: Schema.NullOr(StatsTile).annotate({
+      description: 'The same over the days just before the range; null where they counted no run and no try.',
+    }),
+  }),
   marks: Schema.Array(
     Schema.Struct({
       day: Schema.String,

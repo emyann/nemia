@@ -73,10 +73,12 @@ function table(rows: readonly string[][]) {
 function tileLines(g: StatsGroup) {
   const { last, before } = g.tiles;
   const now = wordsOf(last);
-  const then = wordsOf(before);
+  const then = before === null ? null : wordsOf(before);
   return [
-    `${last.from} → ${last.to}, against the same number of days before (${before.from} → ${before.to})`,
-    ...table(Object.entries(now).map(([name, word]) => [`  ${name}`, word, `(${then[name]})`])),
+    before === null
+      ? `${last.from} → ${last.to}, with nothing counted in the same number of days before`
+      : `${last.from} → ${last.to}, against the same number of days before (${before.from} → ${before.to})`,
+    ...table(Object.entries(now).map(([name, word]) => [`  ${name}`, word, `(${then?.[name] ?? '—'})`])),
   ];
 }
 
@@ -272,10 +274,11 @@ export function statsLines(s: StatsRead) {
  */
 export function statsLine(s: StatsRead) {
   const now = wordsOf(s.all.tiles.last);
-  const then = wordsOf(s.all.tiles.before);
-  const was = (name: string) => `${now[name]} (${then[name]})`;
+  const { last, before } = s.all.tiles;
+  const then = before === null ? null : wordsOf(before);
+  const was = (name: string) => `${now[name]} (${then?.[name] ?? '—'})`;
   return (
-    `stats, the range (the days before it): ${was('runs')} runs finished, ${was('merged')} merged, ` +
+    `stats, ${last.from} → ${last.to}${before === null ? '' : ` (${before.from} → ${before.to})`}: ${was('runs')} runs finished, ${was('merged')} merged, ` +
     `${was('rounds')} rounds, ${was('cost/merged')} and ${was('time/merged')} per merged run, ${was('tries')} tries, ` +
     `${was('refused')} checks refused, ${was('gate wait')} at a gate, ${was('denied')} calls denied, ${was('skills')} skills loaded`
   );

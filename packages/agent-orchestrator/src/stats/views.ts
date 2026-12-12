@@ -53,13 +53,13 @@ const shareRefused = (tries: readonly TryFact[]) => tries.filter((t) => t.check 
 type Frame = { kept: Kept; range: Kept; prior: Kept | null; window: { from: string; to: string } | null; from: string | null; to: string };
 
 /**
- * The figures of a row of the window before, null as a whole where that window counted nothing (`beforeOf`).
- * @param frame What the range and the window before hold.
+ * The figures of a row of the window before, null as a whole where the row itself had no try there (`beforeOf`): a row new to the
+ * range shows no change, though other rows counted in that window.
+ * @param tries How many tries the row had in the window before.
+ * @param figures The row's figures of that window.
  */
-function beforeIn(frame: Frame) {
-  const counted = { runs: frame.prior?.runs.length ?? 0, tries: frame.prior?.tries.length ?? 0 };
-  return <R extends Record<string, number | null>>(figures: R) => (beforeOf(counted, 0) === null ? null : figures);
-}
+const beforeRow = <R extends Record<string, number | null>>(tries: number, figures: R) =>
+  beforeOf({ runs: 0, tries }, 0) === null ? null : figures;
 
 /** The tries of the window before that have `key` by `keyOf`: none where there is no window. */
 const priorOf = (frame: Frame, keyOf: (t: TryFact) => unknown, key: string) =>
@@ -75,19 +75,24 @@ const marksOf = (frame: Frame) => frame.range.marks.map(({ day, kind, name, run,
 
 /** The overview: the range and the window before as headlines, a headline a day, a row per step and per agent, the marks and the quota. */
 function overviewOf(frame: Frame, health: Health) {
-  const before = beforeIn(frame);
   const first = frame.window?.from ?? frame.from;
   const span = first === null ? frame.kept : within(frame.kept, first, frame.to);
   return {
     range: headlineOf(frame.range),
-    previous: frame.prior === null || before({}) === null ? null : headlineOf(frame.prior),
+    previous:
+      frame.prior === null || beforeOf({ runs: frame.prior.runs.length, tries: frame.prior.tries.length }, 0) === null
+        ? null
+        : headlineOf(frame.prior),
     days: first === null ? [] : daysBetween(first, frame.to).map((day) => ({ day, ...headlineOf(within(span, day, day)) })),
     steps: stepRowsOf(frame.range.tries).map(({ step, agent, tries, costUsd, checks }) => ({ step, agent, tries, costUsd, checks })),
     agents: [...grouped(frame.range.tries, agentKey)].map(([key, of]) => ({
       agent: of[0].agent,
       tries: of.length,
       deniedPerTry: mean(of.map((t) => t.denied?.length ?? null)),
-      before: before({ deniedPerTry: mean(priorOf(frame, agentKey, key).map((t) => t.denied?.length ?? null)) })?.deniedPerTry ?? null,
+      before:
+        beforeRow(priorOf(frame, agentKey, key).length, {
+          deniedPerTry: mean(priorOf(frame, agentKey, key).map((t) => t.denied?.length ?? null)),
+        })?.deniedPerTry ?? null,
     })),
     marks: marksOf(frame),
     quota: health.quota,
@@ -97,7 +102,6 @@ function overviewOf(frame: Frame, health: Health) {
 
 /** The steps view: a row per step and agent, with its workflows, its calls refused, its checks, its memory and the window before. */
 function stepsOf(frame: Frame) {
-  const before = beforeIn(frame);
   return [...grouped(frame.range.tries, stepKey)].map(([key, of]) => {
     const memory = of.flatMap((t) => (t.memory === undefined ? [] : [t.memory]));
     const was = priorOf(frame, stepKey, key);
@@ -128,7 +132,7 @@ function stepsOf(frame: Frame) {
         refused,
       })),
       memory: memory.length ? memoryOf(memory) : null,
-      before: before({
+      before: beforeRow(was.length, {
         tries: was.length,
         costUsd: knownSum(was.map((t) => t.costUsd)),
         ranMs: knownSum(was.map((t) => t.ranMs)),
@@ -141,7 +145,6 @@ function stepsOf(frame: Frame) {
 
 /** The agents view: a row per agent, with the steps it fills, its calls refused and their commands, its skills and the window before. */
 function agentsOf(frame: Frame) {
-  const before = beforeIn(frame);
   return [...grouped(frame.range.tries, agentKey)].map(([key, of]) => {
     const was = priorOf(frame, agentKey, key);
     return {
@@ -153,7 +156,7 @@ function agentsOf(frame: Frame) {
       skillsPerTry: mean(of.map((t) => t.skills?.length ?? null)),
       denials: denialRowsOf(of).slice(0, CALLS_KEPT),
       skills: inLoadOrder(skillRowsOf(of.map(skillTryOf))).map(({ skill, tries, offered }) => ({ skill, tries, offered })),
-      before: before({
+      before: beforeRow(was.length, {
         tries: was.length,
         costUsd: knownSum(was.map((t) => t.costUsd)),
         deniedPerTry: mean(was.map((t) => t.denied?.length ?? null)),
@@ -165,7 +168,6 @@ function agentsOf(frame: Frame) {
 
 /** The skills view: a row per skill over every step, with its rules and the window before. */
 function skillsOf(frame: Frame) {
-  const before = beforeIn(frame);
   const tries = frame.range.tries;
   const rules = ruleRowsOf(tries);
   const was = skillRowsOf((frame.prior?.tries ?? []).map(skillTryOf));
@@ -186,14 +188,16 @@ function skillsOf(frame: Frame) {
       listed: cost?.listed ?? null,
       perTurn: cost?.perTurn ?? null,
       rules: rules.filter((r) => r.skill === row.skill).map(({ rule, says, kept, broken }) => ({ rule, says, kept, broken })),
-      before: before({ offered: prior?.offered ?? null, loaded: prior?.tries ?? 0 }),
+      before: beforeRow(
+        (frame.prior?.tries ?? []).filter((x) => x.offered?.some((o) => o.skill === row.skill) || x.skills?.includes(row.skill)).length,
+        { offered: prior?.offered ?? null, loaded: prior?.tries ?? 0 },
+      ),
     };
   });
 }
 
 /** The checks view: a row per check of each step, and one per step for all of its checks together, each against the window before. */
 function checksOf(frame: Frame) {
-  const before = beforeIn(frame);
   const named = (tries: readonly TryFact[]) => checkRowsOf(tries).map((r) => ({ ...r, check: r.check as string | null }));
   const together = (tries: readonly TryFact[]) =>
     [
@@ -216,7 +220,7 @@ function checksOf(frame: Frame) {
   const prior = [...named(frame.prior?.tries ?? []), ...together(frame.prior?.tries ?? [])];
   return [...named(frame.range.tries), ...together(frame.range.tries)].map((row) => {
     const was = prior.find((p) => p.workflow === row.workflow && p.step === row.step && p.check === row.check);
-    return { ...row, before: before({ count: was?.count ?? 0, refused: was?.refused ?? null }) };
+    return { ...row, before: beforeRow(was?.count ?? 0, { count: was?.count ?? 0, refused: was?.refused ?? null }) };
   });
 }
 
@@ -239,6 +243,7 @@ export function statsViewOf(
   healthOver: (from: string | null, to: string) => Health = () => healthOf([]),
   taken: (run: string) => boolean = () => true,
 ) {
+  if ((query.view ?? 'all') === 'all') return statsOf(facts, query, now, unreadable, healthOver, taken);
   const { kept, filters, from, to } = keptOf(facts, query, now, taken);
   const window = from === null ? null : daysBefore(from, to);
   const frame: Frame = {
@@ -262,10 +267,8 @@ export function statsViewOf(
       return { view: 'agents' as const, ...compared, agents: agentsOf(frame), marks: marksOf(frame) };
     case 'skills':
       return { view: 'skills' as const, ...compared, skills: skillsOf(frame), marks: marksOf(frame) };
-    case 'checks':
+    default:
       return { view: 'checks' as const, ...compared, checks: checksOf(frame) };
-    case 'all':
-      return statsOf(facts, query, now, unreadable, healthOver, taken);
   }
 }
 

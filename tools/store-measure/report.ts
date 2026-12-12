@@ -673,7 +673,7 @@ async function measure(asked: Asked, root: string, fence: Fence) {
     runList: await overApps(fresh, (app) => get(app, '/api/runs'), repeat),
     runListHundred: await overApps(fresh, (app) => get(app, '/api/runs?limit=100'), repeat),
     runSummaries: await overApps(fresh, (app) => get(app, '/api/runs?fieldSelector=status.state!%3Dfinished'), repeat),
-    ...(await statsReads(fresh, get, repeat, () => statsRecordingMeasured(orch, place, fence, env))),
+    ...(await statsReads(fresh, get, repeat, () => statsRecordingMeasured(orch, place, fence, env), statsScope(factory))),
     finishedRun: await objectOf(finishedRun),
     openRun: await objectOf(openRun),
     ...(await stepReads(fresh, get, finishedRun ?? openRun, repeat)),
@@ -766,21 +766,30 @@ const rolesBesideStats = (fresh: () => Promise<Built>, get: (app: App, url: stri
   return overApps(fresh, read, repeat, () => stats);
 };
 
+/**
+ * The query the views of `GET /api/stats` are asked with: the last 30 days, and the factory's own runs where the copy has one, as a tab
+ * of the Stats page asks them, the range their bars are set for.
+ * @param factory The copy's factory, undefined where it has none.
+ */
+const statsScope = (factory: string | undefined) =>
+  `&from=${new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10)}${factory === undefined ? '' : `&ofFactory=${encodeURIComponent(factory)}`}`;
+
 /** `GET /api/stats`, which only reads the rows the pass wrote, asked as the other reads are. */
 const statsReads = async (
   fresh: () => Promise<Built>,
   get: (app: App, url: string) => Promise<unknown>,
   repeat: number,
   recorded: () => Promise<Measured>,
+  scope: string,
 ) => ({
   statsRecording: await recorded(),
   stats: await overApps(fresh, (app) => get(app, '/api/stats'), repeat),
-  statsHeadline: await overApps(fresh, (app) => get(app, '/api/stats?view=headline'), repeat),
-  statsOverview: await overApps(fresh, (app) => get(app, '/api/stats?view=overview'), repeat),
-  statsSteps: await overApps(fresh, (app) => get(app, '/api/stats?view=steps'), repeat),
-  statsAgents: await overApps(fresh, (app) => get(app, '/api/stats?view=agents'), repeat),
-  statsSkills: await overApps(fresh, (app) => get(app, '/api/stats?view=skills'), repeat),
-  statsChecks: await overApps(fresh, (app) => get(app, '/api/stats?view=checks'), repeat),
+  statsHeadline: await overApps(fresh, (app) => get(app, `/api/stats?view=headline${scope}`), repeat),
+  statsOverview: await overApps(fresh, (app) => get(app, `/api/stats?view=overview${scope}`), repeat),
+  statsSteps: await overApps(fresh, (app) => get(app, `/api/stats?view=steps${scope}`), repeat),
+  statsAgents: await overApps(fresh, (app) => get(app, `/api/stats?view=agents${scope}`), repeat),
+  statsSkills: await overApps(fresh, (app) => get(app, `/api/stats?view=skills${scope}`), repeat),
+  statsChecks: await overApps(fresh, (app) => get(app, `/api/stats?view=checks${scope}`), repeat),
 });
 
 /** What the copy at `wf` holds that the counts name beside the runs: the records the Run model refuses, and the rows of the stats. */

@@ -29,7 +29,7 @@ import { gateWaitOf, tryEndOf, type Timeline, type TimelineTry } from '../timeli
 import { healthOf, type Health } from '../series/series.ts';
 import { marksOf, type Mark, type RunFrozen } from './marks.ts';
 import type { Selectors } from '../watch/selector.ts';
-import { daysBefore } from './window.ts';
+import { beforeOf, daysBefore } from './window.ts';
 import type { SkillApplies } from '../../contracts/due-applies.contract.ts';
 import {
   dueAppliesOf,
@@ -574,8 +574,11 @@ type StepRow = {
   pictures: { handed: number; shown: number } | null;
 };
 
-/** The range, and the same number of days just before it, each by its first and last day. */
-type Tiles = { last: Headline & { from: string; to: string }; before: Headline & { from: string; to: string } };
+/**
+ * The range, and the same number of days just before it, each by its first and last day; the window before is null where it counted
+ * no run and no try.
+ */
+type Tiles = { last: Headline & { from: string; to: string }; before: (Headline & { from: string; to: string }) | null };
 
 /**
  * The numbers of a set of facts: over all its days, on each day of the range, per step, and the tiles; the changes to what its runs
@@ -665,7 +668,7 @@ function listingOf(of: readonly TryFact[]) {
  * Each skill's rows over `of`, with the tokens of the listing and of each turn off the latest try that was offered it.
  * @param of The tries.
  */
-export function skillsOf(of: readonly TryFact[]) {
+function skillsOf(of: readonly TryFact[]) {
   return inLoadOrder(skillRowsOf(of.map((t) => ({ offered: t.offered?.map((o) => o.skill) ?? null, skills: t.skills, due: t.due })))).map(
     (row) => {
       const cost = of
@@ -766,12 +769,14 @@ export const within = (f: Kept, from: string, to: string) => ({
 function groupOf(f: Kept, from: string | null, to: string, whole: string | undefined) {
   const kept = within(f, from ?? '0000-00-00', to);
   const before = daysBefore(from ?? to, to);
+  const prior = within(f, before.from, before.to);
+  const counted = { runs: prior.runs.length, tries: prior.tries.length };
   const tile = (a: string, b: string) => ({ ...headlineOf(within(f, a, b)), from: a, to: b });
   return {
     total: headlineOf(kept),
     days: from ? daysBetween(from, to).map((day) => ({ day, ...headlineOf(within(kept, day, day)) })) : [],
     steps: stepRowsOf(kept.tries),
-    tiles: { last: tile(from ?? to, to), before: tile(before.from, before.to) },
+    tiles: { last: tile(from ?? to, to), before: beforeOf(counted, 0) === null ? null : tile(before.from, before.to) },
     marks: kept.marks,
     ...boundedTallies(tallyRowsOf(kept.tries, from ? daysBetween(from, to) : []), whole),
     checks: checkRowsOf(kept.tries),

@@ -94,6 +94,24 @@ describe('the views of the stats, each over the range and the same number of day
     assert.deepEqual(checks?.view === 'checks' ? checks.checks.map((s) => s.before) : 'wrong view', [null]);
   });
 
+  test('a row new to the range has no before, though other rows counted in the window before', () => {
+    const tries = [tryOn('2026-12-07'), tryOn('2026-12-07', { step: 'fresh' }), tryOn('2026-12-02')];
+    const answer = viewOf({ tries }, 'steps');
+    if (answer?.view !== 'steps') throw new Error('not the steps view');
+    assert.deepEqual(
+      answer.steps.map((s) => [s.step, s.before === null]),
+      [
+        ['work', false],
+        ['fresh', true],
+      ],
+    );
+  });
+
+  test('the whole read says no tile before where the days before counted nothing', () => {
+    const answer = viewOf({ tries: [tryOn('2026-12-07')] }, 'all');
+    assert.equal(answer?.view === 'all' ? answer.all.tiles.before : 'wrong view', null);
+  });
+
   test('a window before that counted something gives a row its figures', () => {
     const answer = viewOf({ tries: [tryOn('2026-12-07'), tryOn('2026-12-02', { costUsd: 4 })] }, 'steps');
     assert.deepEqual(answer?.view === 'steps' ? answer.steps[0]?.before?.costUsd : 'wrong view', 4);

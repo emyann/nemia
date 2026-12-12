@@ -1011,7 +1011,7 @@ const HEALTH = {
   quota: [{ harness: 'h', window: 'week', latest: 41.6, peak: 50 }],
 };
 
-describe('`statsOf`: the facts bucketed by UTC day and by a key, filtered, totalled per step, and tiled over the last 14 days', () => {
+describe('`statsOf`: the facts bucketed by UTC day and by a key, filtered, totalled per step, and tiled over the range and the days before it', () => {
   rowsOf([
     {
       name: 'a try falls on the UTC day it ended: 23:59Z and 00:01Z the next morning are two days',
@@ -1037,7 +1037,7 @@ describe('`statsOf`: the facts bucketed by UTC day and by a key, filtered, total
         const { last, before } = statsOf(factsOfAll(r), { from: '2026-09-17', to: '2026-09-30' }, new Date('2026-12-12T08:00:00.000Z')).all
           .tiles;
         assert.deepEqual([last.from, last.to, last.tries], ['2026-09-17', '2026-09-30', 1]);
-        assert.deepEqual([before.from, before.to, before.tries], ['2026-09-03', '2026-09-16', 1]);
+        assert.deepEqual([before?.from, before?.to, before?.tries], ['2026-09-03', '2026-09-16', 1]);
       },
     },
     {
@@ -1045,7 +1045,7 @@ describe('`statsOf`: the facts bucketed by UTC day and by a key, filtered, total
       check: () => {
         const r = readOf('bg', planner, { design: [{ end: at(1) }, { end: at(1, JOBS_DAY), denied: ['Write(/x)'] }] });
         const { all } = statsOf(factsOfAll(r), {}, JOBS_NOW);
-        assert.deepEqual([all.tiles.before.deniedPerTry, all.tiles.last.deniedPerTry], [null, 1]);
+        assert.deepEqual([all.tiles.before, all.tiles.last.deniedPerTry], [null, 1]);
       },
     },
     {
@@ -1344,7 +1344,7 @@ describe('what `nemia stats` prints is made of: null where nothing was measured,
     {
       name: 'a fortnight with no run finished measured no round and recorded no landing',
       check: () => {
-        for (const tile of [empty.all.tiles.last, empty.all.tiles.before]) assert.deepEqual([tile.rounds, tile.merged], [null, null]);
+        assert.deepEqual([empty.all.tiles.last.rounds, empty.all.tiles.last.merged, empty.all.tiles.before], [null, null, null]);
       },
     },
     {

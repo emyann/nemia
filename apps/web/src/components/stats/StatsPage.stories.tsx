@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { useRouterState } from '@tanstack/react-router';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { statsChecksHandlers, statsChecksWeek } from '../../../.storybook/fixtures/stats-checks';
 import { statsHandlers, statsOverviewEmpty, statsOverviewWeek } from '../../../.storybook/fixtures/stats';
 import { statsStepsHandlers, statsStepsWeek } from '../../../.storybook/fixtures/statsSteps';
 import { statsSearch } from '@/lib/routeLoads';
@@ -75,13 +76,16 @@ export const OverviewWide: Story = {
 /** See checks leads to the Checks tab, keeping the range, in the address. */
 export const SeeChecks: Story = {
   render: () => <Routed width={1136} />,
-  parameters: { at: '/factories/nemia/stats?range=14' },
+  parameters: {
+    at: '/factories/nemia/stats?range=14',
+    msw: { handlers: [...statsChecksHandlers(statsChecksWeek), ...statsHandlers(statsOverviewWeek)] },
+  },
   play: async ({ canvasElement }) => {
     await loaded(canvasElement);
     await userEvent.click(within(canvasElement).getByRole('link', { name: 'See checks' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-at]')?.getAttribute('data-at')).toMatch(/tab=checks/));
     await expect(canvasElement.querySelector('[data-at]')?.getAttribute('data-at')).toContain('range=14');
-    await waitFor(() => expect(canvasElement.querySelector('[data-stats-coming="checks"]')).not.toBeNull());
+    await waitFor(() => expect(canvasElement.querySelector('[data-stats-checks]:not([data-stats-checks="reading"])')).not.toBeNull());
   },
 };
 

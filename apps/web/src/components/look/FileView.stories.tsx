@@ -90,9 +90,8 @@ const meta: Meta<typeof FileView> = {
     glyph: <MarkOutline kind="step" size={16} />,
     name: 'draft.md',
     kind: 'step',
-    path: 'drafts/draft.md',
-    source: STEP_SOURCE,
-    keys: stepKeys,
+    about: ['drafts/draft.md'],
+    content: { form: 'markdown', source: STEP_SOURCE, keys: stepKeys, read: null },
   },
 };
 export default meta;
@@ -142,17 +141,20 @@ export const AgentRead: Story = {
     glyph: <Glyph name="agents" size={20} />,
     name: 'editor.md',
     kind: 'agent',
-    path: 'agents/editor.md',
-    source: AGENT_SOURCE,
-    keys: agentKeys,
-    children: body(
-      <>
-        <Title size="small" component="h3">
-          Instructions
-        </Title>
-        <Markdown>{'You are the editor. **Ask** before you cut, and keep each question short.'}</Markdown>
-      </>,
-    ),
+    about: ['agents/editor.md'],
+    content: {
+      form: 'markdown',
+      source: AGENT_SOURCE,
+      keys: agentKeys,
+      read: body(
+        <>
+          <Title size="small" component="h3">
+            Instructions
+          </Title>
+          <Markdown>{'You are the editor. **Ask** before you cut, and keep each question short.'}</Markdown>
+        </>,
+      ),
+    },
   },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-key=skills] [data-chips]')).toHaveTextContent('proofread');
@@ -167,10 +169,8 @@ export const CardRead: Story = {
     glyph: <Glyph name="inbox" size={20} />,
     name: 'fix-the-typo.md',
     kind: 'card',
-    path: 'inbox/fix-the-typo.md',
-    source: CARD_SOURCE,
-    keys: cardKeys,
-    children: body(<p>Fix the typo on the runs page.</p>),
+    about: ['inbox/fix-the-typo.md'],
+    content: { form: 'markdown', source: CARD_SOURCE, keys: cardKeys, read: body(<p>Fix the typo on the runs page.</p>) },
   },
   play: async ({ canvasElement }) => {
     await expect([...canvasElement.querySelectorAll('[data-key]')]).toHaveLength(2);
@@ -220,6 +220,168 @@ export const Wide: Story = {
     const row = canvasElement.querySelector('[data-key=place]')!;
     const [key, value] = [row.querySelector('[role=rowheader]')!, row.querySelector('[data-value]')!];
     await expect(value.getBoundingClientRect().left).toBeGreaterThan(key.getBoundingClientRect().right - 1);
+    await settled(canvasElement);
+  },
+};
+
+const CSS_SOURCE = [
+  '.card {',
+  '  color: inherit;',
+  '  border: 1px solid currentColor;',
+  '}',
+  '',
+  '@media (width < 40rem) {',
+  '  .card { padding: 0 }',
+  '}',
+].join('\n');
+
+const HTML_SOURCE = ['<!doctype html>', '<main class="card">', '  <h1>Runs</h1>', '  <script>alert("not run")</script>', '</main>'].join(
+  '\n',
+);
+
+/** The card's own file as written, highlighted: its frontmatter as yaml, its body as markdown, in the theme's light or dark colours. */
+export const CardSource: Story = {
+  args: {
+    glyph: <Glyph name="inbox" size={16} />,
+    name: 'fix-the-typo.md',
+    kind: 'card',
+    about: ['inbox/fix-the-typo.md'],
+    content: { form: 'markdown', source: CARD_SOURCE, keys: cardKeys, read: null },
+  },
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Source' }));
+    await expect((await within(canvasElement).findByText('tidy')).getAttribute('style')).toContain('--shiki-dark');
+    await settled(canvasElement);
+  },
+};
+
+/** A style sheet's source, numbered and highlighted, with no Read and Source switch. */
+export const CssSource: Story = {
+  args: {
+    glyph: <Glyph name="code" size={16} />,
+    name: 'page.css',
+    kind: 'file',
+    about: ['text/css', '3 KB'],
+    content: { form: 'source', source: CSS_SOURCE, language: 'css' },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-source]')).toHaveAttribute('data-language', 'css');
+    await expect(within(canvasElement).queryByRole('button', { name: 'Source' })).toBeNull();
+    await settled(canvasElement);
+  },
+};
+
+/** An HTML file is drawn as its text, never as a page: no frame or object is on the screen, and its script is only text. */
+export const HtmlSource: Story = {
+  args: {
+    glyph: <Glyph name="code" size={16} />,
+    name: 'index.html',
+    kind: 'file',
+    about: ['text/html'],
+    content: { form: 'source', source: HTML_SOURCE, language: 'html' },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('iframe, object, embed, script')).toBeNull();
+    await expect(canvasElement.querySelector('[data-source]')).toHaveTextContent('<h1>Runs</h1>');
+    await settled(canvasElement);
+  },
+};
+
+/** A text file of an extension the reader does not highlight: plain numbered lines. */
+export const PlainText: Story = {
+  args: {
+    glyph: <Glyph name="doc" size={16} />,
+    name: 'run.log',
+    kind: 'file',
+    about: ['text/plain'],
+    content: { form: 'source', source: 'started\nstep one done\nstep two done', language: 'text' },
+  },
+  play: async ({ canvasElement }) => {
+    await expect([...canvasElement.querySelectorAll('[data-line]')]).toHaveLength(3);
+    await settled(canvasElement);
+  },
+};
+
+/** A line longer than the box wraps inside it, and the box does not scroll sideways. */
+export const LongLineWraps: Story = {
+  render: (args) => (
+    <div style={{ width: 480 }}>
+      <FileView {...args} />
+    </div>
+  ),
+  args: {
+    glyph: <Glyph name="code" size={16} />,
+    name: 'minified.json',
+    kind: 'file',
+    about: ['application/octet-stream'],
+    content: {
+      form: 'source',
+      source: `{"items":[${Array.from({ length: 60 }, (_, i) => `"item-number-${i}"`).join(',')}]}`,
+      language: 'json',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const box = canvasElement.querySelector<HTMLElement>('[data-source]')!;
+    await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
+    await settled(canvasElement);
+  },
+};
+
+const PICTURE =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="steelblue"/><circle cx="110" cy="90" r="50" fill="gold"/></svg>',
+  );
+
+/** A picture the api serves as itself, previewed and contained. */
+export const Picture: Story = {
+  args: {
+    glyph: <Glyph name="picture" size={16} />,
+    name: 'shot.png',
+    kind: 'file',
+    about: ['image/png', '24 KB'],
+    content: { form: 'picture', src: PICTURE, alt: 'shot.png' },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('img', { name: 'shot.png' })).toBeVisible();
+    await settled(canvasElement);
+  },
+};
+
+/** A file that is not text: said by its type and size, with a link that downloads it. */
+export const Other: Story = {
+  args: {
+    glyph: <Glyph name="doc" size={16} />,
+    name: 'archive.zip',
+    kind: 'file',
+    about: ['application/octet-stream', '2 MB'],
+    content: { form: 'other', href: '/api/namespaces/default/files/file_0/content', size: '2 MB', mediaType: 'application/octet-stream' },
+  },
+  play: async ({ canvasElement }) => {
+    const link = canvasElement.querySelector('a[download]');
+    await expect(link).toHaveTextContent('Download');
+    await expect(link).toHaveAttribute('download', 'archive.zip');
+    await settled(canvasElement);
+  },
+};
+
+/** Highlighted source at 360 pixels: the header wraps, the box holds the lines and nothing is wider than the frame. */
+export const NarrowSource: Story = {
+  render: (args) => (
+    <div style={{ width: 360 }}>
+      <FileView {...args} />
+    </div>
+  ),
+  args: {
+    glyph: <Glyph name="code" size={16} />,
+    name: 'a-rather-long-stylesheet-name-for-the-board.css',
+    kind: 'file',
+    about: ['text/css', '3 KB'],
+    content: { form: 'source', source: CSS_SOURCE, language: 'css' },
+  },
+  play: async ({ canvasElement }) => {
+    const view = canvasElement.querySelector<HTMLElement>('[data-file-view]')!;
+    await expect(view.scrollWidth).toBeLessThanOrEqual(view.clientWidth);
     await settled(canvasElement);
   },
 };

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { FACTORY, queuedCard } from '../../../.storybook/fixtures/proposals';
-import { CardStateChip, Refused, SentBackBy, StartedAs, Tried } from './InboxParts';
+import { CardStateChip, Refused, SentBackBy, Tried } from './InboxParts';
 
 /** The small parts a card and its page share: the word of a card's state, where it started, the tick's last try, and a refusal. */
 const meta: Meta<typeof CardStateChip> = {
@@ -30,18 +30,6 @@ export const RefusedState: Story = {
   args: { state: 'refused' },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-card-state="refused"]')).not.toBeNull();
-  },
-};
-
-/** The runs a card started as, each linked, and the word of its state. */
-export const Started: Story = {
-  render: () => (
-    <div style={{ width: 560 }}>
-      <StartedAs startedAs={['ship-it-k2rq']} state="succeeded" />
-    </div>
-  ),
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('link', { name: 'ship-it-k2rq' })).toBeVisible();
   },
 };
 

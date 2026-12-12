@@ -97,7 +97,7 @@ const fileNodes = (files: TemplateFiles | undefined) => {
     parts.forEach((part, i) => {
       const path = parts.slice(0, i + 1).join('/');
       if (i === parts.length - 1) {
-        level.push({ id: `file:${path}`, name: part, glyph: 'file', word: null, empty: false, children: [] });
+        level.push({ id: `file:${path}`, name: part, glyph: 'doc', word: null, empty: false, children: [] });
         return;
       }
       let folder = level.find((n) => n.id === `folder:${path}`);
@@ -182,7 +182,7 @@ export const treeOf = (applied: Applied, factory: Factory) => {
       'access',
       'Access',
       'roles',
-      t.status.access.map((p) => leaf(`access:${p}`, p, 'file')),
+      t.status.access.map((p) => leaf(`access:${p}`, p, 'doc')),
     ),
     {
       ...leaf(
@@ -194,7 +194,7 @@ export const treeOf = (applied: Applied, factory: Factory) => {
       empty: reads.length === 0,
     },
     {
-      ...leaf('rules', 'Rules', 'file', ruleCount === 0 ? 'None' : `${ruleCount} ${ruleCount === 1 ? 'rule' : 'rules'}`),
+      ...leaf('rules', 'Rules', 'doc', ruleCount === 0 ? 'None' : `${ruleCount} ${ruleCount === 1 ? 'rule' : 'rules'}`),
       empty: ruleCount === 0,
     },
     branch('files', 'Files', 'folder', fileNodes(applied.files)),

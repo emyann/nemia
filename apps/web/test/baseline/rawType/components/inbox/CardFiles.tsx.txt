@@ -1,3 +1,0 @@
-apps/web/src/components/inbox/CardFiles.tsx#text-body-medium
-apps/web/src/components/inbox/CardFiles.tsx#text-body-small
-apps/web/src/components/inbox/CardFiles.tsx#text-title-small

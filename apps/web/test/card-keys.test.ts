@@ -12,7 +12,7 @@ import { cardObject } from './factory.fixture.ts';
 import { apiAnswers } from './network.ts';
 
 describe("cardKeysOf: a Card's keys as the card page's rows, only the keys it sets, in order, each with its meaning", () => {
-  test('every key set: a row each, models, from, after, labels and files as chips, the rest text', () => {
+  test('every key set but the factory, which the page names in no row: a row each, models, from, after, labels and files as chips, the rest text', () => {
     const card = cardObject({
       metadata: { namespace: 'mill', labels: { team: 'web', area: 'board' } },
       spec: {
@@ -34,7 +34,6 @@ describe("cardKeysOf: a Card's keys as the card page's rows, only the keys it se
       { key: 'queued', value: { type: 'text', text: '2026-09-30T05:01:00.000Z', mono: true }, meaning: meaning('queued') },
       { key: 'gate', value: { type: 'text', text: 'design', mono: true }, meaning: meaning('gate') },
       { key: 'model', value: { type: 'chips', items: ['implement=fable', 'review=opus'], many: 'model' }, meaning: meaning('model') },
-      { key: 'factory', value: { type: 'text', text: 'mill', mono: true }, meaning: meaning('factory') },
       { key: 'from', value: { type: 'chips', items: ['r-1', 'r-2'], many: 'from' }, meaning: meaning('from') },
       {
         key: 'after',

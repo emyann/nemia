@@ -4,6 +4,9 @@
  * run's step to this page (`StepPageLink`).
  */
 import { Body, Label, Tag } from '@/components/ui/ds';
+import { NODE_KINDS } from 'objects';
+import { FileView, MarkOutline } from '@/components/look';
+import { stepFileKeys } from '../../lib/fileKeys.ts';
 import type { PagePlace, WorkflowStepPage } from '../../lib/api/workflows.ts';
 import type { WorkflowPageAddress } from '../../lib/api/address.ts';
 import { stepAnchor } from '../../lib/asks';
@@ -15,7 +18,6 @@ import { clockWord } from '../../lib/quota';
 import { useNow } from '../../lib/useNow';
 import { cn } from '../../lib/utils';
 import { AgentLink, RouteLink, SkillLink } from '../agent/AgentParts';
-import { AsWritten, KeyTable } from '../field/FilePage';
 import { FactoryTag } from '../factory/FactoryTag';
 import { Markdown } from '../markdown/Markdown';
 import { Told, type LayerHomes } from './Told';
@@ -139,33 +141,30 @@ function homesOf(page: WorkflowStepPage, place: PagePlace) {
 }
 
 /**
- * The step's file: its own words, rendered — the policy, never the agent's words the loader fills its body with — and every key as the
- * loader reads them, the `agent` row the hire's where the factory picked hires one; or, with Source, the file as written. The words'
- * shallowest heading is an h3, under the page's h2s, whatever depth the file writes it at.
+ * The step's file in the file reader (`FileView`): the keys its own file sets, typed, then its own words rendered — the policy, never the
+ * agent's words the loader fills its body with — or, with Source, the file as written. The words' shallowest heading is an h3, under the
+ * page's h2s, whatever depth the file writes it at.
+ * @param props.page The step's page, for its file's text, its path and each key's meaning.
+ * @param props.nodeKeys The keys its own file writes, as it writes them (the Workflow's `nodes`); none for a step the workflow lacks.
  */
-export function StepWritten({ page }: { page: WorkflowStepPage }) {
+export function StepWritten({ page, nodeKeys }: { page: WorkflowStepPage; nodeKeys: Readonly<Record<string, unknown>> }) {
+  const file = `${page.dir}/${page.step}.md`;
+  const kind = NODE_KINDS.find((word) => word === nodeKeys.kind) ?? 'step';
   return (
-    <AsWritten file={`${page.dir}/${page.step}.md`} source={page.source}>
-      <Body size="medium" component="div" className="contents">
-        <Markdown top>{page.layers.policy}</Markdown>
-      </Body>
-      <KeyTable
-        rows={page.keys}
-        note={
-          <>
-            As the loader reads them, which a run freezes as it starts: <code>after</code> names the step <code>resume</code> names, and a
-            loop that sets no <code>rounds</code> runs 3.
-            {page.factory && page.hired && (
-              <span data-hired-row>
-                {' '}
-                In {page.factory}, <code>agent</code> is its hire, not the file's.
-              </span>
-            )}{' '}
-            Source shows what the file says.
-          </>
-        }
-      />
-    </AsWritten>
+    <FileView
+      glyph={<MarkOutline kind={kind} size={16} />}
+      name={`${page.step}.md`}
+      kind={kind}
+      path={file}
+      source={page.source}
+      keys={stepFileKeys(nodeKeys, page.keys)}
+    >
+      {page.layers.policy !== '' && (
+        <Body size="medium" component="div" className="contents">
+          <Markdown top>{page.layers.policy}</Markdown>
+        </Body>
+      )}
+    </FileView>
   );
 }
 

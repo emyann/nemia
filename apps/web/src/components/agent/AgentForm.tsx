@@ -304,7 +304,7 @@ function ModelField({
  * they are on disk — an entry for each, read off its SKILL.md — or one from its description when it gives none; so a change is a change of
  * its skills, or of a SKILL.md, and shows once saved. Where none can be made the package's refusal stands in their place.
  */
-function GeneratedCard({ listing }: { listing: AgentListing | null }) {
+export function GeneratedCard({ listing }: { listing: AgentListing | null }) {
   const how =
     'Generated from its skills: an entry for each, read off its SKILL.md — title, description, tags and examples — or one from its description when it gives none.';
   if (!listing)

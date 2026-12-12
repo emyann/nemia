@@ -9,8 +9,8 @@ import { Glyph } from './Glyph';
 import { MarkOutline } from './GraphMark';
 
 /**
- * The board's one file reader: a header with Read and Source, the keys a file sets in a table, each value drawn by its type, then the file's
- * body; or the file as written. The data is story data: a step's file, an agent's file and a card.
+ * The board's one file reader: a header with Read and Source, the keys a file sets in a table, each value drawn by its type, then the
+ * file's body; or the file as written. The data is story data: a step's file, an agent's file and a card.
  */
 const FENCE = Array.from({ length: 57 }, (_, i) => `Bash(tool${i + 1} *)`);
 
@@ -107,7 +107,10 @@ const meta: Meta<typeof FileView> = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A step's file in Read: a row for each key it sets and none for one it leaves out; the kind with its outline, the schema as a file, the long fence folded behind its count. */
+/**
+ * A step's file in Read: a row for each key it sets and none for one it leaves out; the kind with its outline, the schema as a file, the
+ * long fence folded behind its count.
+ */
 export const StepRead: Story = {
   play: async ({ canvasElement }) => {
     const rows = [...canvasElement.querySelectorAll('[data-key]')].map((row) => row.getAttribute('data-key'));
@@ -124,7 +127,10 @@ export const StepRead: Story = {
   },
 };
 
-/** The same file with Source pressed: its 11 lines as written, the frontmatter muted, nothing after the closing fence, and the button now reading Read. */
+/**
+ * The same file with Source pressed: its 11 lines as written, the frontmatter muted, nothing after the closing fence, and the button
+ * now reading Read.
+ */
 export const StepSource: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const canvas = within(canvasElement);

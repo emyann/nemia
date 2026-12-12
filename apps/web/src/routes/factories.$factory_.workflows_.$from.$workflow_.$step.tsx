@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { WorkflowStepPage } from '../components/workflow/WorkflowStepPage';
 import { WorkflowTrail } from '../components/workflow/WorkflowPage';
-import { stepQuery } from '../lib/api/workflows.ts';
+import { stepQuery, workflowQuery } from '../lib/api/workflows.ts';
 import { pagePlaceOf } from '../lib/factories';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
@@ -14,7 +14,10 @@ export const Route = createFileRoute('/factories/$factory_/workflows_/$from/$wor
   validateSearch: pagePlaceOf,
   loaderDeps: ({ search: { repo } }) => ({ ...(repo && { repo }) }),
   loader: ({ context, params, deps }) =>
-    context.queryClient.ensureQueryData(stepQuery(params.from, params.workflow, params.step, { ...deps, factory: params.factory })),
+    Promise.all([
+      context.queryClient.ensureQueryData(stepQuery(params.from, params.workflow, params.step, { ...deps, factory: params.factory })),
+      context.queryClient.ensureQueryData(workflowQuery(params.from, params.workflow, { ...deps, factory: params.factory })),
+    ]),
   component: Page,
   errorComponent: ({ error }) => <Failed error={error} />,
 });

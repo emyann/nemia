@@ -11,7 +11,10 @@ import { MarkOutline } from './GraphMark';
 /** How many names a list shows whole: a longer one is folded behind its count. */
 const FOLDED_AFTER = 12;
 
-/** A list of names as bordered mono tags that wrap; past `FOLDED_AFTER` it is folded behind its count, closed, and opens into a box that scrolls on its own. */
+/**
+ * A list of names as bordered mono tags that wrap; past `FOLDED_AFTER` it is folded behind its count, closed, and opens into a box that
+ * scrolls on its own.
+ */
 function Chips({ items, many }: { items: readonly string[]; many: string }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLUListElement>(null);
@@ -73,7 +76,7 @@ function Value({ value }: { value: FileValue }) {
   return <span className={cn(value.mono && 'font-mono', 'wrap-anywhere')}>{value.text}</span>;
 }
 
-/** The keys a file sets, a row each: the key, with its meaning on hover where it has one, then its value; stacked while the reader is narrow. */
+/** The keys a file sets, a row each: the key, its meaning on hover where it has one, then its value; stacked while the reader is narrow. */
 function Keys({ keys }: { keys: readonly FileKey[] }) {
   return (
     <section aria-label="Keys" className="space-y-2">
@@ -144,9 +147,9 @@ function Source({ name, source }: { name: string; source: string }) {
 
 /**
  * The board's one file reader, for any markdown file with frontmatter: a header (its glyph, its name, a word for its kind, its path with
- * its line count, and Read/Source, the part's only control), then, in Read, a Keys table of the keys the file sets and its body (`children`,
- * drawn by the caller), or, in Source, the file exactly as written. It names no kind of file: the caller hands it each key typed
- * (`FileKey`). It is its own container, so it stacks when narrow whatever the window is.
+ * its line count, and Read/Source, the part's only control), then, in Read, a Keys table of the keys the file sets and its body
+ * (`children`, drawn by the caller), or, in Source, the file exactly as written. It names no kind of file: the caller hands it each
+ * key typed (`FileKey`). It is its own container, so it stacks when narrow whatever the window is.
  * @param props.glyph The file's glyph, drawn as the caller wants.
  * @param props.name The file's name, which names the region too.
  * @param props.kind One word for what the file is: card, step, agent.

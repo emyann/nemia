@@ -512,7 +512,8 @@ function Words({ facts, props }: { facts: Facts; props: GraphMarkProps }) {
 /**
  * A node's outline alone, 28 pixels square, as the graph draws it in ink: the legend's rows and the steps table's lines use it, so
  * they cannot drift from the mark. A `gate` adds the tick after it; `each` stacks it, as a node that runs once for each item.
- * @param props `kind` the node's kind, `gate` whether its step waits for approval, `each` whether it runs once for each item, `size` its side in pixels (28 as the graph draws it).
+ * @param props `kind` the node's kind, `gate` whether its step waits for approval, `each` whether it runs once for each item, `size`
+ * its side in pixels (28, as the graph draws it).
  */
 export function MarkOutline(props: { kind: NodeKind; gate?: boolean; each?: boolean; size?: number }) {
   const { kind, gate = false, each = false, size = 28 } = props;

@@ -55,15 +55,16 @@ const lineOf = (value: unknown) => (typeof value === 'string' ? value : typeof v
  * @param value The key's value as the file writes it.
  * @param open What opening a file the key names does, where the page can.
  */
-const stepValue = (key: string, value: unknown, open: ((file: string) => void) | undefined): FileValue => {
+const stepValue = (key: string, value: unknown, open: ((file: string) => void) | undefined) => {
   const form = (NODE_KEY_FORM as Readonly<Record<string, string>>)[key];
-  if (key === 'kind' && typeof value === 'string' && isKind(value)) return { type: 'mark', word: value, kind: value };
-  if (form === 'schema' && typeof value === 'string') return { type: 'file', name: value, open: open && (() => open(value)) };
+  if (key === 'kind' && typeof value === 'string' && isKind(value)) return { type: 'mark', word: value, kind: value } satisfies FileValue;
+  if (form === 'schema' && typeof value === 'string')
+    return { type: 'file', name: value, open: open && (() => open(value)) } satisfies FileValue;
   if (form === 'list' || form === 'skills' || form === 'steps') {
     const many = MANY[key];
-    return { type: 'chips', items: itemsOf(value), ...(many === undefined ? {} : { many }) };
+    return { type: 'chips', items: itemsOf(value), ...(many === undefined ? {} : { many }) } satisfies FileValue;
   }
-  return { type: 'text', text: lineOf(value), mono: true };
+  return { type: 'text', text: lineOf(value), mono: true } satisfies FileValue;
 };
 
 /**
@@ -74,18 +75,20 @@ const stepValue = (key: string, value: unknown, open: ((file: string) => void) |
  * @param open What opening a schema file the step names does.
  */
 export const stepFileKeys = (nodeKeys: Readonly<Record<string, unknown>>, meanings: readonly KeyRow[], open?: (file: string) => void) =>
-  NODE_KEYS.flatMap((key): FileKey[] => {
+  NODE_KEYS.flatMap((key) => {
     const value = nodeKeys[key];
     if (value === undefined || value === null) return [];
     const meaning = meanings.find((row) => row.key === key)?.meaning;
-    return [{ key, meaning: meaning === undefined ? null : meaningLine(meaning), value: stepValue(key, value, open) }];
+    const row: FileKey = { key, meaning: meaning === undefined ? null : meaningLine(meaning), value: stepValue(key, value, open) };
+    return [row];
   });
 
 /** The keys of an agent's file that are lists, as it writes them on one line. */
 const AGENT_LISTS: readonly string[] = ['skills', 'mcp', 'tools', 'disallowedTools', 'allowedTools'];
 
 /**
- * The rows of an agent's file: each key it sets, in the order its file is written, none for one it leaves out. A list is split on its commas.
+ * The rows of an agent's file: each key it sets, in the order its file is written, none for one it leaves out. A list is split on its
+ * commas.
  * @param agent The agent as the board reads it.
  * @param keyForm The step's form, whose key lines say what a key means; none yet while it is read.
  * @param open What opening the schema file its `output` names does.
@@ -117,7 +120,7 @@ export const agentFileKeys = (
     ['harnessPrompt', agent.harnessPrompt],
     ['output', agent.keys.output],
   ];
-  return set.flatMap(([key, line]): FileKey[] => {
+  return set.flatMap(([key, line]) => {
     if (line === undefined || line === null || line === '') return [];
     const many = MANY[key];
     const value: FileValue =
@@ -126,6 +129,7 @@ export const agentFileKeys = (
         : AGENT_LISTS.includes(key)
           ? { type: 'chips', items: listItems(line), ...(many === undefined ? {} : { many }) }
           : { type: 'text', text: line, mono: key !== 'role' && key !== 'description' };
-    return [{ key, meaning: meaningOf(key), value }];
+    const row: FileKey = { key, meaning: meaningOf(key), value };
+    return [row];
   });
 };

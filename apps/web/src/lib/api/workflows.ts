@@ -64,6 +64,8 @@ export type WorkflowListing = {
   /** The markdown of its WORKFLOW.md below the frontmatter, written for a reader choosing a workflow; null for none. */
   body: string | null;
   steps: ListedStep[];
+  /** Each step's file as it writes it: the name and the keys its own file sets, with their values as written. */
+  nodes?: Array<{ name: string; keys: Record<string, unknown> }>;
   graph: RunGraph;
   /** The `.json` files beside the steps, which an `output:` may name. */
   schemas: string[];
@@ -92,7 +94,7 @@ type StepRow = Omit<ListedStep, 'body' | 'own' | 'layers'> & { own: Omit<StepOwn
  * A workflow as a list carries it: a `WorkflowListing` without its files' content — its body and each step's body, own note and layers —
  * which a read of the one workflow answers (`workflowQuery`).
  */
-export type WorkflowRow = Omit<WorkflowListing, 'body' | 'steps'> & { steps: StepRow[] };
+export type WorkflowRow = Omit<WorkflowListing, 'body' | 'steps' | 'nodes'> & { steps: StepRow[] };
 
 /** Whether `key` is a key a step may set. */
 const isNodeKey = (key: string): key is NodeKey => (NodeKeySchema.literals as readonly string[]).includes(key);
@@ -163,6 +165,7 @@ const workflowViewOf = (workflow: Workflow) =>
     ...workflowRowOf(workflow),
     body: workflow.spec.body ?? null,
     steps: workflow.status.steps.map(stepOf),
+    nodes: workflow.spec.nodes.map(({ name, keys }) => ({ name, keys: { ...keys } })),
   }) satisfies WorkflowListing;
 
 /** The keys whose unset value is null, so a list of none (`tools: []`) is a line the file writes. */

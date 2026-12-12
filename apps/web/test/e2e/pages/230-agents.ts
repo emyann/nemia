@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { expectAlive, filesIn, photograph, themeOf, storeLineOf, litOf } from '../board.ts';
+import { expectAlive, expectFileKeys, expectSource, filesIn, photograph, servedMeanings, themeOf, storeLineOf, litOf } from '../board.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { AGENTS, checkoutIn, FACTORIES, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -85,31 +85,28 @@ export default {
       await expectVisible(node, `${good.agent.name} links the node that names it, ${good.name} › implement`);
       if ((await node.getAttribute('href')) !== `/factories/${hiring.name}/workflows/repo/${good.name}/implement`)
         throw new Refused(`the node's link is its step's page in ${hiring.name} — it is ${await node.getAttribute('href')}`);
-      const repoForm = page.locator(`form[data-agent-form="${good.agent.name}"]`);
-      await expectVisible(repoForm, `${good.agent.name}'s form`);
-      if ((await repoForm.getByRole('textbox', { name: 'Model' }).inputValue()) !== 'opus')
-        throw new Refused(`${good.agent.name}'s model reads opus, as its file sets it`);
-      for (const field of ['Name', 'Model']) {
-        if ((await repoForm.getByRole('textbox', { name: field }).getAttribute('readonly')) === null)
-          throw new Refused(`the repository's agent is read-only: its ${field} is not`);
-      }
-      const read = repoForm.getByRole('region', { name: 'Instructions', exact: true });
-      await expectCount(repoForm.getByRole('textbox', { name: 'Instructions' }), 0, 'its instructions are read, not a box to type in');
+      const file = page.locator('section[data-file-view]');
+      await expectVisible(file, `${good.agent.name}'s file, in the file reader`);
+      await expectFileKeys(
+        file,
+        { role: good.agent.role, harness: 'claude', model: 'opus', skills: good.agent.skill.id, mcp: good.agent.mcp },
+        await servedMeanings(page, '/api/workflows/keys'),
+      );
+      await expectCount(page.locator('form[data-agent-form]'), 0, "the repository's agent is read, not a form to type in");
+      const read = file.getByRole('region', { name: 'Instructions', exact: true });
       await expectVisible(read.locator('[data-markdown] h4', { hasText: 'How you work' }), 'its instructions, read as markdown');
       await expectVisible(read.locator('[data-markdown] strong', { hasText: 'test' }), 'its bold drawn bold');
       await expectCount(read.locator('[data-markdown] li'), 2, 'its list drawn as one');
       await expectCount(read.getByText('**', { exact: false }), 0, 'and no mark printed as it is written');
       await photograph(read, path.join(OUT, `agents-repo-instructions-${await themeOf(page)}.png`));
-      await expectCount(repoForm.getByRole('button', { name: 'Save' }), 0, 'and it offers no Save');
+      await expectCount(page.getByRole('button', { name: 'Save' }), 0, 'and it offers no Save');
       await expectVisible(
-        repoForm
-          .locator(`[data-card] [data-agent-skill="${good.agent.skill.id}"]`)
-          .getByText(good.agent.skill.description, { exact: true }),
-        'its form shows its card, generated from its skill',
+        page.locator(`[data-card] [data-agent-skill="${good.agent.skill.id}"]`).getByText(good.agent.skill.description, { exact: true }),
+        'under it, its card, generated from its skill',
       );
       for (const tag of good.agent.skill.tags)
         await expectVisible(
-          repoForm.locator(`[data-card] [data-agent-skill="${good.agent.skill.id}"]`).getByText(tag, { exact: true }),
+          page.locator(`[data-card] [data-agent-skill="${good.agent.skill.id}"]`).getByText(tag, { exact: true }),
           `with the skill's tag ${tag}, which the card on the list leaves to this page`,
         );
       await expectCount(page.getByRole('button', { name: 'Remove…' }), 0, 'nor Remove');
@@ -119,12 +116,8 @@ export default {
         }),
         "and says how to start one of yours from it, in the api's line: into your store's agents folder, absolute",
       );
-      const file = page.locator('section[aria-label="The file"]');
-      await file.getByRole('button', { name: 'Source' }).click();
-      const shown = await file.locator('pre[data-source]').textContent();
-      const onDisk = fs.readFileSync(path.join(store!, 'checkout', 'workflows', 'agents', `${good.agent.name}.md`), 'utf8');
-      if (shown !== onDisk) throw new Refused(`Source is the agent's file byte for byte — it shows ${JSON.stringify(shown)}`);
-      await file.getByRole('button', { name: 'Source' }).click();
+      const agentFile = path.join(store!, 'checkout', 'workflows', 'agents', `${good.agent.name}.md`);
+      await expectSource(file, file.locator('[data-markdown]').first(), agentFile, fs.readFileSync(agentFile, 'utf8'));
       await settled(page);
       await photograph(page, path.join(OUT, `agents-repo-${await themeOf(page)}.png`), { fullPage: true });
 

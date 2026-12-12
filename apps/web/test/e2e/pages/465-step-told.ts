@@ -185,10 +185,9 @@ export default {
         "the step's words live in its file in the checkout",
       );
       await expectVisible(told.locator('[data-layer="task"]', { hasText: 'Then the task' }), 'and the task is left to the brief');
-      const file = page.locator('section[aria-label="The file"]');
+      const file = page.locator('section[data-file-view]');
       await expectVisible(file.getByText('Review the change.', { exact: true }), "the file's own words, rendered");
       await expectCount(file.getByText('You review the change.'), 0, "and not the hire's, which the loader fills the step with");
-      await expectVisible(file.locator('[data-hired-row]'), "and its agent row is said to be the hire's");
       const recent = page.locator(`[data-recent-run="${RECENT.id}"]`);
       await expectVisible(recent.getByText('not reached yet'), `${RECENT.id}, among its recent runs, has not reached it yet`);
       await settled(page);

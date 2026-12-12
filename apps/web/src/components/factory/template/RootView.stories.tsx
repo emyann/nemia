@@ -1,13 +1,11 @@
 import { expect, waitFor } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { shaped } from '../../../../.storybook/appliedTab';
+import { type Width, shaped } from '../../../../.storybook/appliedTab';
 import { MILL, BUILTIN, appliedSeeded, millFactory } from '../../../../.storybook/fixtures/applied';
-import { RootView } from './RootView';
 
 /** The template's own view as the Template tab draws it, one story a state. Nothing moves. */
-const meta: Meta<typeof RootView> = {
+const meta: Meta<Width> = {
   title: 'Factory/TemplateRootView',
-  component: RootView,
   parameters: { layout: 'fullscreen' },
 };
 export default meta;
@@ -16,10 +14,11 @@ type Story = StoryObj<typeof meta>;
 
 /** An upgrade waiting on the person: its conflicts in the yours ink. */
 export const RootUpgrading: Story = {
-  render: () =>
+  args: { width: 1100 },
+  render: ({ width }) =>
     shaped(
       appliedSeeded(millFactory({ upgrade: { from: '1.0.0', to: '2.0.0', conflicts: [{ at: 'agents/smith.md', proposal: null }] } })),
-      1100,
+      width,
     ),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-upgrade="waiting"]')?.textContent).toContain('1 conflict waits'));
@@ -28,7 +27,8 @@ export const RootUpgrading: Story = {
 
 /** A newer builtin release than the one applied: the sentence that says so. */
 export const RootNewer: Story = {
-  render: () => shaped(appliedSeeded(millFactory(), { builtin: BUILTIN('2.1.0') }), 1100),
+  args: { width: 1100 },
+  render: ({ width }) => shaped(appliedSeeded(millFactory(), { builtin: BUILTIN('2.1.0') }), width),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-upgrade="available"]')?.textContent).toContain('mill 2.1.0'));
   },
@@ -36,7 +36,8 @@ export const RootNewer: Story = {
 
 /** The template read refused: the api's words over the conditions, drift in the failure colour. */
 export const NotApplied: Story = {
-  render: () =>
+  args: { width: 1100 },
+  render: ({ width }) =>
     shaped(
       appliedSeeded(
         millFactory({
@@ -51,9 +52,9 @@ export const NotApplied: Story = {
           },
         }),
         {},
-        'the template mill is not kept for this factory: apply it first with nemia factory upgrade nemia',
+        'the template mill is not kept for this factory: apply it first',
       ),
-      1100,
+      width,
     ),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-read-trouble]')?.textContent).toContain('apply it first'));
@@ -63,7 +64,8 @@ export const NotApplied: Story = {
 
 /** Where the template's own name shows: the root's title. */
 export const Named: Story = {
-  render: () => shaped(appliedSeeded(millFactory(), {}), 1100),
+  args: { width: 1100 },
+  render: ({ width }) => shaped(appliedSeeded(millFactory(), {}), width),
   play: async ({ canvasElement }) => {
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-template-view="template"] h2')?.textContent).toContain(MILL.metadata.name),

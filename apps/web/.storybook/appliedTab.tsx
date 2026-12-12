@@ -9,6 +9,9 @@ import { TemplateTab } from '@/components/factory/template/TemplateTab';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import type { appliedSeeded } from './fixtures/applied';
 
+/** What each story of the tab's parts is given: the column's width in pixels. */
+export type Width = { width: number };
+
 /**
  * The page's column at `width` pixels, as the frame's main is: the tab lays out by the room it has.
  * @param width The column's width in pixels.

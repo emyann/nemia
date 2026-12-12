@@ -1,14 +1,12 @@
 import { expect, waitFor, within } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { noSideways, viewOf, shaped } from '../../../../.storybook/appliedTab';
+import { type Width, noSideways, viewOf, shaped } from '../../../../.storybook/appliedTab';
 import { atRest } from '../../../../.storybook/play';
 import { FLAT, appliedSeeded, millFactory } from '../../../../.storybook/fixtures/applied';
-import { SettingsView } from './SettingsView';
 
 /** The part as the Template tab draws it, one story a state, wide and at 360 pixels. Nothing moves. */
-const meta: Meta<typeof SettingsView> = {
+const meta: Meta<Width> = {
   title: 'Factory/TemplateSettingsView',
-  component: SettingsView,
   parameters: { layout: 'fullscreen' },
 };
 export default meta;
@@ -17,7 +15,8 @@ type Story = StoryObj<typeof meta>;
 
 /** The settings: "2 of 5 changed", the changed ones under the groups in the order the template names them. */
 export const SettingsChanged: Story = {
-  render: () => shaped(appliedSeeded(millFactory(), {}), 1100, 'settings'),
+  args: { width: 1100 },
+  render: ({ width }) => shaped(appliedSeeded(millFactory(), {}), width, 'settings'),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(viewOf(canvasElement)).toBe('settings'));
     await expect(canvasElement.querySelector('h2')?.textContent).toBe('2 of 5 changed');
@@ -31,7 +30,8 @@ export const SettingsChanged: Story = {
 
 /** The same at 360 pixels: each row stacks its name, value and default. */
 export const SettingsNarrow: Story = {
-  render: () => shaped(appliedSeeded(millFactory(), {}), 360, 'settings'),
+  args: { width: 360 },
+  render: ({ width }) => shaped(appliedSeeded(millFactory(), {}), width, 'settings'),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(viewOf(canvasElement)).toBe('settings'));
     await noSideways();
@@ -40,7 +40,8 @@ export const SettingsNarrow: Story = {
 
 /** All five settings, after the switch: ungrouped last. */
 export const SettingsAll: Story = {
-  render: () => shaped(appliedSeeded(millFactory(), {}), 1100, 'settings'),
+  args: { width: 1100 },
+  render: ({ width }) => shaped(appliedSeeded(millFactory(), {}), width, 'settings'),
   play: async ({ canvasElement, userEvent }) => {
     await userEvent.click(await within(canvasElement).findByRole('radio', { name: /All/ }));
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-setting]').length).toBe(5));
@@ -50,7 +51,8 @@ export const SettingsAll: Story = {
 
 /** A factory that changed nothing: no switch, every setting shown. */
 export const SettingsNothingChanged: Story = {
-  render: () => shaped(appliedSeeded(millFactory({ template: { ...millFactory().template!, settings: {} } })), 1100, 'settings'),
+  args: { width: 1100 },
+  render: ({ width }) => shaped(appliedSeeded(millFactory({ template: { ...millFactory().template!, settings: {} } })), width, 'settings'),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(viewOf(canvasElement)).toBe('settings'));
     await expect(canvasElement.querySelector('h2')?.textContent).toBe('5 settings');
@@ -61,7 +63,8 @@ export const SettingsNothingChanged: Story = {
 
 /** A template that names no group: a flat list under no heading. */
 export const SettingsFlat: Story = {
-  render: () => shaped(appliedSeeded(millFactory(), { template: FLAT }), 1100, 'settings'),
+  args: { width: 1100 },
+  render: ({ width }) => shaped(appliedSeeded(millFactory(), { template: FLAT }), width, 'settings'),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(viewOf(canvasElement)).toBe('settings'));
     await expect(canvasElement.querySelectorAll('[data-template-view="settings"] section').length, 'one list').toBe(1);
@@ -71,7 +74,8 @@ export const SettingsFlat: Story = {
 
 /** A setting opened by the keyboard: its meaning, its whole value, and its default; nothing to edit. */
 export const SettingOpened: Story = {
-  render: () => shaped(appliedSeeded(millFactory(), {}), 1100, 'settings'),
+  args: { width: 1100 },
+  render: ({ width }) => shaped(appliedSeeded(millFactory(), {}), width, 'settings'),
   play: async ({ canvasElement, userEvent }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-setting="heat"]')).not.toBeNull());
     const trigger = canvasElement.querySelector('[data-setting="heat"] button') as HTMLElement;

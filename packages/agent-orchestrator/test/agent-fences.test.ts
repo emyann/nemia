@@ -38,7 +38,8 @@
  * sdlc's machine denies (`MACHINE_DENIES`), what nemia does on this machine without its api, are planted on the tests' implementer, an
  * auto step, and refuse each command about this machine the table does not class `read`, and run each read, and each spelling that drops
  * the session's token, which leaves the client presenting the owner's credential, or reads that credential or the client's config.
- * Iris's denies, without `git grep`'s own (`git-grep.deny.yaml`, the three dontAsk agents'), run a search whose pattern holds a capital O.
+ * sdlc's read-only denies with its machine denies, as an auto reader takes them, without `git grep`'s own (`git-grep.deny.yaml`, which its
+ * dontAsk readers take), run a search whose pattern holds a capital O.
  *
  * The read-within-reach rule of the repository's skills is counted as `nemia stats` counts it (`rulesOfTry`), and no tsconfig of the
  * checkout makes `tsc --noEmit` write (`buildInfoConfigs`).
@@ -1687,10 +1688,10 @@ test("sdlc's machine denies, on an auto step, refuse each spelling that drops th
   assert.deepEqual(runsUnder(without, drops.slice(0, 3), { dontAsk: false }), drops.slice(0, 3).map(shown), 'without them, each runs');
 });
 
-test("Iris's denies on an auto step run a search holding a capital O, which git grep's own denies, the three dontAsk agents', refuse", () => {
-  const iris = autoPlanted([...fenceLines('read-only.deny.yaml'), ...MACHINE_DENIES]);
+test("an auto reader's denies run a search holding a capital O, which git grep's own denies, the dontAsk readers', refuse", () => {
+  const reader = autoPlanted([...fenceLines('read-only.deny.yaml'), ...MACHINE_DENIES]);
   const searches = ['git grep -n StepOutput', 'git grep -n -e StepOutput -e Other HEAD'].map(bashOf);
-  assert.deepEqual(runsUnder(iris, searches, { dontAsk: false }), searches.map(shown));
+  assert.deepEqual(runsUnder(reader, searches, { dontAsk: false }), searches.map(shown));
   const kept = autoPlanted([...fenceLines('read-only.deny.yaml'), ...fenceLines('git-grep.deny.yaml')]);
   assert.deepEqual(runsUnder(kept, searches, { dontAsk: false }), []);
 });

@@ -43,7 +43,12 @@ export default {
     );
     fs.writeFileSync(
       filerSchema,
-      JSON.stringify({ type: 'object', properties: { notes: { type: 'string', description: 'What was found.' } }, required: ['notes'] }),
+      JSON.stringify({
+        type: 'object',
+        properties: { notes: { type: 'string', description: 'What was found.' } },
+        required: ['notes'],
+        additionalProperties: false,
+      }),
     );
     const takeBack = checkoutIn(store!, [good.name], { [`${good.name}/review`]: FILER });
     const reviewPath = path.join(checkout, good.name, 'review.md');
@@ -65,7 +70,7 @@ export default {
       await expectCount(dev.locator('[data-graph-mark] [data-tile][aria-pressed="true"]'), 0, 'the map marks no node for WORKFLOW.md');
       await expectTexts(
         tree.locator('[data-file-row] [data-file-name]'),
-        ['WORKFLOW.md', 'implement.md', 'review.md', 'review.schema.json', `${FILER}.md`, `${FILER}.schema.json`],
+        ['WORKFLOW.md', 'implement.md', 'implementer.md', 'review.md', 'review.schema.json', `${FILER}.md`, `${FILER}.schema.json`],
         'the tree lists WORKFLOW.md, then each node with the files it uses',
       );
 

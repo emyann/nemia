@@ -224,7 +224,7 @@ export function WorkflowFiles({ workflow, place, asked }: { workflow: WorkflowLi
           />
         </div>
       </div>
-      <div className="grid min-w-0 gap-4 @3xl/page:grid-cols-[18rem_minmax(0,1fr)]">
+      <div className="grid min-w-0 gap-4 @3xl/page:grid-cols-[22rem_minmax(0,1fr)]">
         <FileTree
           label={`Files of ${workflow.name}`}
           rows={rows.map((one) => ({ id: one.id, name: one.file, glyph: glyphOf(one), word: one.word, depth: one.depth }))}

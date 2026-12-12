@@ -231,10 +231,10 @@ const filesOf = (args: Parameters<NonNullable<Story['render']>>[0], width: numbe
   );
 };
 
-/** Files, wide: the map and its caption, the tree beside it ordered by use, and a step's file in Read with what it signs off with. */
+/** Files, wide (1100 px): the map and its caption, the tree beside it ordered by use, and a step's file in Read with what it signs off with. */
 export const FilesRead: Story = {
   args: { files: { file: 'check.md' } },
-  render: (args) => filesOf(args, 1280),
+  render: (args) => filesOf(args, 1100),
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await page.findByRole('tab', { name: 'Files', selected: true });
@@ -260,7 +260,7 @@ export const FilesRead: Story = {
 /** Files with Source pressed: the file as written, its frontmatter first. */
 export const FilesSource: Story = {
   args: { files: { file: 'check.md' } },
-  render: (args) => filesOf(args, 1280),
+  render: (args) => filesOf(args, 1100),
   play: async ({ canvasElement, userEvent }) => {
     await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Source' }));
     await expect(canvasElement.querySelector('[data-source]')).toBeVisible();

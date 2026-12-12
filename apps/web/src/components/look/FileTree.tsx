@@ -35,7 +35,7 @@ function Name({ row }: { row: FileTreeRow }) {
   return (
     <span className="inline-flex min-w-0 items-center gap-2">
       <Glyph name={row.glyph} size={16} className="text-on-surface-variant" />
-      <span data-file-name className="truncate font-mono">
+      <span data-file-name title={row.name} className="truncate font-mono">
         {row.name}
       </span>
     </span>

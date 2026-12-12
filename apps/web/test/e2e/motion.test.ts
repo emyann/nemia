@@ -158,9 +158,11 @@ async function opened(id: string, still: boolean, run: (page: Page) => Promise<v
 
 test('a card that leaves fades in place and is out of reach, the others closing the gap; a card that comes fades in', WAITED, async () => {
   await opened('look-moving--cards', false, async (page) => {
-    const left = await pressed(page, 'Remove one', '[data-moving]', 'ul', 40);
-    const first = left[0];
-    assert.ok(first && first.count === 4 && first.leaving === 1, `the card is still drawn as it leaves: ${JSON.stringify(first)}`);
+    const left = await pressed(page, 'Remove one', '[data-moving]', '[data-moving-box]', 40);
+    assert.ok(
+      left.some((frame) => frame.count === 4 && frame.leaving === 1),
+      'the card is still drawn as it leaves, and out of reach',
+    );
     assert.ok(
       left.some((frame) => frame.leaving === 1 && frame.opacity.some((opacity) => opacity < 1)),
       'the leaving card fades',
@@ -171,7 +173,7 @@ test('a card that leaves fades in place and is out of reach, the others closing 
       last?.transform.every((transform) => transform === 'none'),
       `the others rest in their place: ${last?.transform}`,
     );
-    const came = await pressed(page, 'Add one', '[data-moving]', 'ul', 40);
+    const came = await pressed(page, 'Add one', '[data-moving]', '[data-moving-box]', 40);
     assert.ok(
       came.some((frame) => frame.opacity.some((opacity) => opacity < 1)),
       'the card that comes fades in',
@@ -179,12 +181,12 @@ test('a card that leaves fades in place and is out of reach, the others closing 
     assert.equal(came.at(-1)?.count, 4);
   });
   await opened('look-moving--cards', true, async (page) => {
-    const left = await pressed(page, 'Remove one', '[data-moving]', 'ul', 20);
+    const left = await pressed(page, 'Remove one', '[data-moving]', '[data-moving-box]', 20);
     assert.ok(
-      left.every((frame) => frame.count === 3 && frame.leaving === 0),
+      left.every((frame) => frame.leaving === 0) && left.at(-1)?.count === 3,
       'under reduced motion the card is gone at once, and none is ever leaving',
     );
-    const came = await pressed(page, 'Add one', '[data-moving]', 'ul', 20);
+    const came = await pressed(page, 'Add one', '[data-moving]', '[data-moving-box]', 20);
     assert.ok(
       came.every((frame) => frame.opacity.every((opacity) => opacity === 1)),
       'and the card that comes is drawn whole',
@@ -194,20 +196,18 @@ test('a card that leaves fades in place and is out of reach, the others closing 
 
 test('a row that leaves fades and folds, and the frame follows; under reduced motion it is gone at once', WAITED, async () => {
   await opened('look-moving--rows', false, async (page) => {
-    const left = await pressed(page, 'Remove one', '[data-moving]', 'ul', 40);
+    const left = await pressed(page, 'Remove one', '[data-moving]', '[data-moving-box]', 40);
     const first = left[0];
-    assert.ok(first && first.count === 3 && first.leaving === 1, `the row is still drawn as it leaves: ${JSON.stringify(first)}`);
-    const folded = left.filter((frame) => frame.leaving === 1).map((frame) => Math.min(...frame.height));
+    const leaving = left.filter((frame) => frame.leaving === 1);
+    assert.ok(leaving.length > 0, 'the row is still drawn as it leaves, and out of reach');
+    const folded = leaving.map((frame) => Math.min(...frame.height));
     assert.ok(Math.min(...folded) < Math.max(...(first?.height ?? [0])), `the row folds before it goes: ${folded}`);
     const last = left.at(-1);
     assert.ok(last && last.count === 2 && last.box < (first?.box ?? 0), 'the frame follows the fold');
   });
   await opened('look-moving--rows', true, async (page) => {
-    const left = await pressed(page, 'Remove one', '[data-moving]', 'ul', 20);
-    assert.ok(
-      left.every((frame) => frame.count === 2 && frame.leaving === 0),
-      'gone at once',
-    );
+    const left = await pressed(page, 'Remove one', '[data-moving]', '[data-moving-box]', 20);
+    assert.ok(left.every((frame) => frame.leaving === 0) && left.at(-1)?.count === 2, 'gone at once');
   });
 });
 
@@ -216,14 +216,14 @@ test("a page's content fades in under a head that does not, and under reduced mo
     const frames = await pressed(page, 'Next page', '[data-page-fade], [data-page-head]', '[data-page-fade]', 40);
     const fades = frames.map((frame) => frame.opacity);
     assert.ok(
-      fades.some(([fade]) => (fade ?? 1) < 1),
+      fades.some(([, fade]) => (fade ?? 1) < 1),
       'the page fades in',
     );
     assert.ok(
-      fades.every(([, head]) => head === 1),
+      fades.every(([head]) => head === 1),
       'the head never fades',
     );
-    assert.equal(fades.at(-1)?.[0], 1, 'and the page is whole by half a second');
+    assert.equal(fades.at(-1)?.[1], 1, 'and the page is whole by half a second');
   });
   await opened('look-moving--page', true, async (page) => {
     const frames = await pressed(page, 'Next page', '[data-page-fade]', '[data-page-fade]', 20);

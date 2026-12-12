@@ -42,7 +42,7 @@ export const Cards: StoryObj<{ count: number }> = {
     return (
       <div className="flex flex-col gap-4">
         <Controls count={shown} onCount={setShown} />
-        <ul className="m-0 grid list-none grid-cols-2 gap-4 p-0">
+        <ul data-moving-box className="m-0 grid list-none grid-cols-2 gap-4 p-0">
           <MovingGroup>
             {names(shown).map((name) => (
               <Moving key={name} as="li" moved="card" data-moving className="min-w-0">
@@ -78,7 +78,7 @@ export const Rows: StoryObj<{ count: number }> = {
       <div className="flex flex-col gap-4">
         <Controls count={shown} onCount={setShown} />
         <CutFrame hue="yours">
-          <ul className="m-0 list-none p-0">
+          <ul data-moving-box className="m-0 list-none p-0">
             <MovingGroup>
               {names(shown).map((name) => (
                 <Moving

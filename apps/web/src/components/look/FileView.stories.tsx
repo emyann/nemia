@@ -19,7 +19,7 @@ const STEP_SOURCE = [
   '---',
   'kind: step',
   'place: folder',
-  'owner: Ada',
+  'owner: Sam',
   'output: draft.schema.json',
   'reviewers: [mara, ines]',
   `notes: [${NOTES.join(', ')}]`,
@@ -38,7 +38,7 @@ const MEANINGS: Readonly<Record<string, string>> = {
 const stepKeys: FileKey[] = [
   { key: 'kind', meaning: MEANINGS.kind, value: { type: 'mark', word: 'step', kind: 'step' } },
   { key: 'place', meaning: MEANINGS.place, value: { type: 'text', text: 'folder', mono: true } },
-  { key: 'owner', meaning: MEANINGS.owner, value: { type: 'text', text: 'Ada' } },
+  { key: 'owner', meaning: MEANINGS.owner, value: { type: 'text', text: 'Sam' } },
   { key: 'output', meaning: MEANINGS.output, value: { type: 'file', name: 'draft.schema.json', open: () => {} } },
   { key: 'reviewers', meaning: MEANINGS.reviewers, value: { type: 'chips', items: ['mara', 'ines'], many: 'reviewers' } },
   { key: 'notes', meaning: MEANINGS.notes, value: { type: 'chips', items: NOTES, many: 'notes' } },

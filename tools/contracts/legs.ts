@@ -63,6 +63,7 @@ export const ROOTS = [
   'apps/web/src/lib/skills.ts',
   'apps/web/src/lib/stats.ts',
   'apps/web/src/lib/statsAgents.ts',
+  'apps/web/src/lib/statsChecks.ts',
   'apps/web/src/lib/sidebar.ts',
   'apps/web/src/lib/startInputs.ts',
   'apps/web/src/lib/factoryMark.ts',

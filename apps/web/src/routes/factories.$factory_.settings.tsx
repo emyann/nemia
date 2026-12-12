@@ -1,7 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { FactoryAccess } from '@/components/factory/FactoryAccess';
-import { FactoryCostLines } from '@/components/factory/FactoryCostLines';
 import { FactoryHome } from '@/components/factory/FactoryHome';
 import { FactoryInstruction } from '@/components/factory/FactoryInstruction';
 import { FactoryRules } from '@/components/factory/FactoryRules';
@@ -44,7 +43,7 @@ export const Route = createFileRoute('/factories/$factory_/settings')({
  * their own session in its home, where it has one (`FactoryHome`); then a place of it that is not trusted, with the line that trusts it
  * (`FactoryTrust`); the folders its runs reach beside its repositories, each with its two switches and the line that takes it back
  * (`FactoryVolumes`); the programs its template keeps running, a row each with its phase (`FactoryPrograms`, none drawn where it has
- * none); the cost line it sets per workflow it offers, which a gate whose caps pass it says (`FactoryCostLines`); its rules,
+ * none); its rules,
  * what every agent hired into it is told (`FactoryRules`); its
  * instruction, what Nemia is to know about it (`FactoryInstruction`); then its triggers, its schedules among them, read for this factory
  * alone (`FactoryTriggers`); and, after its rules, its access mode (`FactoryAccess`), which the default factory has too. The
@@ -91,7 +90,6 @@ function SettingsPage() {
             </TextLink>
           </p>
           <FactoryPrograms name={name} />
-          <FactoryCostLines factory={factory} />
           <FactoryRules name={name} />
           <FactoryAccess factory={factory} />
           <p data-roles-link className="-mt-4 text-body-medium">

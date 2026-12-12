@@ -234,7 +234,7 @@ If a proposed cap is higher than the step's own `budget`, the gate says so, next
 never approves such a gate on her own: a person must.
 
 A factory can set a cost line per workflow: what a run of that workflow should stay under, including every try and round of every
-step (`nemia edit factories/<factory>`, or the board's factory settings). A run keeps the line it started
+step (`nemia edit factories/<factory>`, or the workflow's page on the board). A run keeps the line it started
 with. At a gate with budgets, the most the run can cost is what it has already spent plus what each step's cap still allows. If that
 exceeds the line, the gate says so, on the board and in `nemia decide`, and Nemia at `auto` never approves that gate on her own. With
 no line set, or with caps at or under it, nothing is shown. The line doesn't cut anything: a step's own cap still ends its session.

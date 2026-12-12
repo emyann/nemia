@@ -27,6 +27,8 @@ export const LISTED_WITHOUT: { readonly [K in Kind]: readonly string[] } = {
     'status.steps[].body',
     'status.steps[].own.body',
     'status.steps[].layers',
+    'status.steps[].output',
+    'status.sources[].text',
   ],
   Agent: ['spec.instructions', 'spec.output.text', 'status.source'],
   Skill: ['spec.body', 'spec.files[].text'],

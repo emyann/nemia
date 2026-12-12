@@ -34,6 +34,8 @@ const workflowOf = (name: string, status: Partial<WorkflowListed['status']> = {}
       graph: { roots: [], nodes: [], edges: [] },
       steps: [],
       schemas: ['design.schema.json'],
+      sources: [],
+      settings: {},
       folderTeam: false,
       error: null,
       unfilled: null,

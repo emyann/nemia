@@ -182,6 +182,7 @@ export {
   workflowNeeds,
   workflowPageOf,
   workflowPageRefused,
+  workflowSettings,
   workflowsIn,
 } from './folder/folder.store.ts';
 export { cardSkills, lookupRoots, oneFolder, preloads, skillsFor, skillVersion } from './skills/read.store.ts';

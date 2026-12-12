@@ -2,6 +2,7 @@
 export { LibraryAdd, LibraryAddList, LibraryAddSpec, LibraryAddStatus } from './library.ts';
 export { SkillUse, SkillUseList, SkillUseNamedBy, SkillUseSpec, SkillUseStatus } from './skill-use.ts';
 export { CardSkill, Origin, SkillCost, WriteMeta } from './definition.ts';
+export { OutputDeclarer, StepOutputServed, WorkflowSetting } from './workflow-output.ts';
 export {
   SchemaFile,
   NODE_KEYS,
@@ -59,6 +60,7 @@ export {
 export { Template, TemplateList, TemplateParameter, TemplateSpec, TemplateStatus, TemplateText } from './template.ts';
 export { HarnessModelList, HarnessModels, ListedModelRead } from './models.ts';
 export { AgentCopied, AgentCopy, AgentInstructions, AgentInstructionsWrite, AgentSource, AgentSources } from './agent.ts';
-export { KeyField, KeyForm, KeyRow, WorkflowStepPage } from './workflow.ts';
+export { KeyField, KeyForm } from './workflow.ts';
+export { KeyRow, WorkflowStepPage } from './workflow-step-page.ts';
 export { PluginInstalled, PluginLeft, PluginUpdated, type PluginLeftReason, type PluginPartChange, type PluginPartKind } from './plugin.ts';
 export { Catalog, CatalogAdd, CatalogItem, CatalogList, CatalogSpec, CatalogStatus, CatalogWrite } from './catalog.ts';

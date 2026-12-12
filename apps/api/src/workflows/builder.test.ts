@@ -581,6 +581,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
         hired: null,
         layers: null,
         mcp: [],
+        output: null,
       };
       const res = await put('drawn', {
         steps: [plan, { ...build, spec: { ...build.spec, retries: 1 } }, review],
@@ -766,6 +767,7 @@ describe('a step with an agent on the board: listed resolved, with its layers an
           via: 'prompt',
         },
         mcp: [],
+        output: null,
       });
 
       let res = await put('with-agent', { steps: [build] });

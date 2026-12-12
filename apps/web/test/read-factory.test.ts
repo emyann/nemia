@@ -95,7 +95,11 @@ describe("get, the Factory's and the inbox's reads: each decodes what the api gi
     assert.equal(Object.hasOwn(page, 'queued'), false);
     assert.equal(Object.hasOwn(page, 'tried'), true);
     assert.equal(page.source, '---\nworkflow: build\n---\nDecode the reads\n', 'its file as written, off status.source');
-    assert.equal(page.keys?.find((row) => row.key === 'queued')?.value, null, 'its keys made of the Card');
+    assert.deepEqual(
+      page.keys?.map((row) => row.key),
+      ['workflow'],
+      'its keys made of the Card: a row for the key it sets, none for the rest',
+    );
   });
   test('a key the board does not read is dropped, not refused: on a card, on a harness of the last pass', async (t) => {
     answering(t, cardList({ ...cardObject(), colour: 'blue' } as never));

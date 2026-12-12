@@ -13,7 +13,7 @@ import { MarkOutline } from './GraphMark';
  * The board's one file reader: a header with Read and Source, the keys a file sets in a table, each value drawn by its type, then the
  * file's body; or the file as written. The data is story data: a step's file, an agent's file and a card.
  */
-const NOTES = Array.from({ length: 57 }, (_, i) => `note-${i + 1}`);
+const NOTES = Array.from({ length: 57 }, (_, i) => `note-${i + 1}-on-the-runs-page`);
 
 const STEP_SOURCE = [
   '---',
@@ -184,7 +184,7 @@ export const ListOpened: Story = {
     const fold = canvasElement.querySelector<HTMLElement>('[data-fold]')!;
     await userEvent.click(fold);
     await expect(fold).toHaveAttribute('aria-expanded', 'true');
-    const box = canvasElement.querySelector<HTMLElement>('[data-chips]')!;
+    const box = canvasElement.querySelector<HTMLElement>('[data-key=notes] [data-chips]')!;
     await expect(box.scrollHeight).toBeGreaterThan(box.clientHeight);
     await settled(canvasElement);
   },

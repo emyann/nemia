@@ -23,6 +23,9 @@ function Chips({ items, many }: { items: readonly string[]; many: string }) {
   const list = (
     <ul
       ref={box}
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a box that scrolls takes focus
+      tabIndex={folded ? 0 : undefined}
+      aria-label={folded ? `${items.length} ${many}` : undefined}
       data-chips
       className={cn('flex flex-wrap gap-1', folded && 'max-h-44 overflow-auto border border-outline-variant bg-surface-container p-2')}
     >

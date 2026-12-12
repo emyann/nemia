@@ -9,7 +9,10 @@ import { execFileSync } from 'node:child_process';
 import { setLineOf } from '../src/lib/template-inspector/templateInspector.ts';
 
 /** The words the shell reads in `line`, one a line, as a command would be handed them. */
-const argsOf = (line: string) => execFileSync('sh', ['-c', `printf '%s\\n' ${line}`], { encoding: 'utf8' }).split('\n').slice(0, -1);
+const argsOf = (line: string) =>
+  execFileSync('sh', ['-c', `printf '%s\\n' ${line}`], { encoding: 'utf8' })
+    .split('\n')
+    .slice(0, -1);
 
 test('a plain value is left unquoted, the line names --to and ends with --dry-run', () => {
   const line = setLineOf('nemia', '3.11.0', 'github', 'true');

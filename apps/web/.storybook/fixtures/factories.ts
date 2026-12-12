@@ -1,7 +1,7 @@
 /**
  * What the factory's own parts read, typed by the board's views of `objects`: a workflow it offers on its repository (`listing`), the
- * template it is made from (`template`), its volumes (`volumes`), the line that opens its home (`homeLine`), the line that writes a card
- * trigger (`triggerLine`), the one that schedules a workflow (`scheduleLine`) and its instruction (`instruction`).
+ * template it is made from (`template`), its volumes (`volumes`), the line that opens its home (`homeLine`) and its instruction
+ * (`instruction`).
  * Each story seeds its query client with them (`seeded`, beside the proposals' fixtures).
  */
 import type { FactoryTemplate, FactoryVolume } from '../../src/lib/api/factories';
@@ -10,15 +10,6 @@ import { FACTORY, factoryView } from './proposals';
 
 /** The line that opens the factory's home in a person's own session, as the api answers it on `FactoryCommands.home`. */
 export const homeLine = `nemia factory home ${FACTORY}`;
-
-/** The line that schedules one of its workflows, as the api answers it on `FactoryCommands.schedule`. */
-export const scheduleLine = `nemia apply -f schedule.yaml -n ${FACTORY}`;
-
-/** The line that takes back its schedule of `workflow`, as the api answers it on a schedule's `commands.unschedule`. */
-export const unscheduleLine = (workflow: string) => `nemia delete schedules/${workflow} -n ${FACTORY}`;
-
-/** The line that writes a card trigger of the factory, as the api answers it on `FactoryCommands.trigger`. */
-export const triggerLine = `nemia apply -f trigger.yaml -n ${FACTORY}`;
 
 /** The factory the start's stories start in, offering `build` and `quick`: on one repository, or on two where `repos` says so. */
 export const offering = (repos: readonly string[] = ['/work/nemia']) => ({

@@ -6,14 +6,14 @@ import {
   factoryInstructionQuery,
   factoryProgramsQuery,
   factoryRulesQuery,
-  factorySchedulesQuery,
+  factoryTriggersQuery,
 } from '@/lib/api/factories';
 import { nemiaQuery } from '@/lib/api/nemia';
 import { settingsSearch } from '@/lib/factorySettings';
 
 /**
  * A factory's settings, at /factories/$factory/settings: `$factory_` draws it on its own, not inside the factory's route, which has no
- * outlet for it, and `bleed`, as Runs is. It waits for the factories, then prefetches the rules, the instruction, the schedules and, where
+ * outlet for it, and `bleed`, as Runs is. It waits for the factories, then prefetches the rules, the instruction, the triggers and, where
  * its template keeps programs, the programs of a factory a person made, each of which says why it does not read in its own place; the
  * default factory and a name no factory has ask for none. The open tab and the reader are kept in the search (`settingsSearch`).
  */
@@ -28,7 +28,7 @@ export const Route = createFileRoute('/factories/$factory_/settings')({
       await Promise.all([
         context.queryClient.prefetchQuery(factoryRulesQuery(params.factory)),
         context.queryClient.prefetchQuery(factoryInstructionQuery(params.factory)),
-        context.queryClient.prefetchQuery(factorySchedulesQuery(params.factory)),
+        context.queryClient.prefetchQuery(factoryTriggersQuery(params.factory)),
         ...(factory.template === null ? [] : [context.queryClient.prefetchQuery(factoryProgramsQuery(params.factory))]),
       ]);
   },

@@ -40,13 +40,11 @@ const triggerNowSpec = spec<(status: Pick<Trigger['status'], 'queued' | 'clashes
     },
     queuingWhenCardsQueueAndNoneWaits: {
       description: 'A trigger is queuing exactly where it queues a card and no card waits on a clash',
-      condition: ({ input: [status], output }) =>
-        (output.state === 'queuing') === (queuedOf(status) > 0 && clashesOf(status) === 0),
+      condition: ({ input: [status], output }) => (output.state === 'queuing') === (queuedOf(status) > 0 && clashesOf(status) === 0),
     },
     idleWhenNothing: {
       description: 'A trigger is idle exactly where it queues no card and no card waits on a clash',
-      condition: ({ input: [status], output }) =>
-        (output.state === 'idle') === (queuedOf(status) === 0 && clashesOf(status) === 0),
+      condition: ({ input: [status], output }) => (output.state === 'idle') === (queuedOf(status) === 0 && clashesOf(status) === 0),
     },
   },
 });

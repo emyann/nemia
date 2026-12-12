@@ -2,7 +2,8 @@ import { cn } from '@/components/ui/ds/utils';
 
 /**
  * The navigation's glyphs, in the owner's drawing's order, then the three the account menu adds, then the step a proposal names, then the
- * two a file reader's header and links use: a folder, and braces for a schema file.
+ * two a file reader's header and links use: a folder, and braces for a schema file, then the two a factory's Automation tab heads its
+ * sections with: a bolt for a trigger, a clock for a schedule.
  */
 export const GLYPH_NAMES = [
   'home',
@@ -26,6 +27,8 @@ export const GLYPH_NAMES = [
   'step',
   'folder',
   'schema',
+  'trigger',
+  'schedule',
 ] as const;
 
 /** The name of one of the navigation's glyphs. */
@@ -55,6 +58,8 @@ const LINES: Record<GlyphName, string> = {
   folder: 'M3 6h6l2 2h10v11H3z',
   schema:
     'M9 4.5c-2 0-2.5 1-2.5 2.5v2.5c0 1.2-.8 2-2 2.5c1.2 .5 2 1.3 2 2.5V17c0 1.5 .5 2.5 2.5 2.5 M15 4.5c2 0 2.5 1 2.5 2.5v2.5c0 1.2 .8 2 2 2.5c-1.2 .5-2 1.3-2 2.5V17c0 1.5-.5 2.5-2.5 2.5',
+  trigger: 'M13.5 3L5.5 13.5h6L10.5 21l8-10.5h-6z',
+  schedule: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z M12 7.5V12h4',
 };
 
 /** The glyphs that are filled where the others are lines: Runs' and Step's middle boxes. */

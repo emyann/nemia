@@ -1,11 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
-import { factoriesAnswered, photograph, themeOf } from '../board.ts';
+import { photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { FACTORIES, FOLDER, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { fireWord } from '../../../src/lib/schedules.ts';
+import { cronWords } from '../../../src/lib/triggers.ts';
 import { OUT, photographing, store, storeFactory, storedFactory } from '../world.ts';
 
 /** The factory the page schedules a workflow in, and the workflow attached to it that it schedules. */
@@ -16,6 +17,8 @@ const NONE = FACTORIES.bare;
 /** Once a year, on the first of January at 9 in UTC: no fire falls between the page's write and its end, so the tick starts nothing. */
 const CRON = '0 9 1 1 *';
 const BRIEF = 'Sweep the year: what the factory left behind.';
+/** The labels of the trigger the page adds. */
+const LABELS = 'e2e=automation';
 
 /** The next fire of CRON after `now`, as the api answers it. */
 function nextFire(now: number) {
@@ -37,18 +40,11 @@ async function settingsOf(page: Page, factory: string) {
   await idle(page);
 }
 
-/** The line the api answers for scheduling a workflow of `factory`. */
-async function scheduleLine(page: Page, factory: string) {
-  const line = (await factoriesAnswered(page)).find((f) => f.name === factory)?.commands.schedule;
-  if (!line) throw new Refused(`GET /api/factories/${factory}/commands answers the line that schedules one — it answers none`);
-  return line;
-}
-
 /** How many times its size the line of the next run is pictured at, so the gap between a far fire's year and its hour is judged by eye. */
 const ENLARGED = 3;
 
 /**
- * Pictures the line of the next run by itself, named factory-schedules-next and its theme: its label and `next`'s words, drawn
+ * Pictures the line of the next run by itself, named factory-automation-next and its theme: its label and `next`'s words, drawn
  * `ENLARGED` times their size by a transform on their list, which lays no text out again, with the room it takes under it, and
  * taken back after the shot. Only when the page is pictured: nothing is touched otherwise.
  */
@@ -71,24 +67,24 @@ async function photographNext(page: Page, next: Locator) {
       const right = Math.min(window.innerWidth, Math.ceil(words.right) + 16);
       return { x: left, y: top, width: right - left, height: Math.ceil(Math.max(label.bottom, words.bottom)) + 16 - top };
     });
-    await photograph(page, path.join(OUT, `factory-schedules-next-${await themeOf(page)}.png`), { clip });
+    await photograph(page, path.join(OUT, `factory-automation-next-${await themeOf(page)}.png`), { clip });
   } finally {
     await list.evaluate((el, was) => (was === null ? el.removeAttribute('style') : el.setAttribute('style', was)), style);
   }
 }
 
 /**
- * The scheduled factory's Triggers section, where its schedule is a trigger of the time kind: its workflow, cron and time zone, brief, the
- * next fire as the api answers it and as `fireWord` writes it, and the last run, a link to the run's page; no refusal, since the kept try
- * started its run.
+ * The scheduled factory's Schedules card, where its schedule is a trigger of the time kind: its cron in words, its workflow and brief, who
+ * keeps it, the next fire as the api answers it and as `fireWord` writes it, and the last run, a link to the run's page; no refusal,
+ * since the kept try started its run.
  */
 async function expectScheduled(page: Page) {
-  const card = page.locator(`[data-factory-triggers="${FACTORY}"]`);
-  await expectVisible(card.getByText('Triggers', { exact: true }), 'the settings page draws the Triggers section');
-  const row = card.locator(`[data-factory-trigger="${WORKFLOW}"] [data-factory-schedule="${WORKFLOW}"]`);
+  const card = page.locator('[data-automation="schedules"]');
+  await expectVisible(card.getByRole('heading', { name: /^Schedules/ }), 'the settings page draws the Schedules card');
+  const row = card.locator(`[data-factory-schedule="${WORKFLOW}"]`);
   await expectVisible(row, `its time trigger ${WORKFLOW} draws its schedule`);
   await expectVisible(row.getByText(CRON, { exact: true }), 'the row says its cron');
-  await expectVisible(row.getByText('UTC', { exact: true }), 'and the time zone it is read in');
+  await expectVisible(row.getByText(cronWords(CRON, 'UTC'), { exact: true }), 'in words, with the time zone it is read in');
   await expectVisible(row.getByText(BRIEF, { exact: true }), 'and what each run is asked');
   const next = nextFire(Date.now());
   const shown = await row.locator('[data-schedule-next]').getAttribute('title');
@@ -102,39 +98,40 @@ async function expectScheduled(page: Page) {
   const href = await last.getAttribute('href');
   if (href !== `/runs/${FOLDER.id}`) throw new Refused(`the last run links to its page, /runs/${FOLDER.id} — it links to ${href}`);
   await expectCount(row.locator('[data-schedule-refused]'), 0, 'a fire that started its run says no refusal');
-  await expectVisible(row.locator('code', { hasText: `delete schedules/${WORKFLOW} -n ${FACTORY}` }), 'the line that takes it back');
+  await expectVisible(row.getByRole('button', { name: `Actions on ${WORKFLOW}` }), 'and the menu that takes it back');
   await settled(page);
-  await photograph(page, path.join(OUT, `factory-schedules-scheduled-${await themeOf(page)}.png`), { fullPage: true });
+  await photograph(page, path.join(OUT, `factory-automation-scheduled-${await themeOf(page)}.png`), { fullPage: true });
   await photographNext(page, row.locator('[data-schedule-next]'));
   await last.click();
   await page.waitForURL((url) => url.pathname === `/runs/${FOLDER.id}`);
   await idle(page);
 }
 
-/** The Triggers section of a factory with no schedule: it says so, and shows the api's line to schedule one. */
+/** The Schedules card of a factory with no schedule: it says so, and tells no command to type. */
 async function expectNone(page: Page) {
-  const line = await scheduleLine(page, NONE);
   await settingsOf(page, NONE);
-  const empty = page.locator(`[data-factory-triggers="${NONE}"] [data-no-schedules]`);
-  await expectVisible(empty, 'a factory with no schedule says it has none');
-  await expectVisible(empty.locator('code', { hasText: line }), `and shows the api's line to schedule one, ${line}`);
+  const card = page.locator('[data-automation="schedules"]');
+  await expectVisible(card.locator('[data-no-schedules]'), 'a factory with no schedule says it has none');
+  await expectCount(card.locator('code'), 0, 'and tells no command to type');
+  await expectVisible(card.getByRole('button', { name: 'Add a schedule' }), 'and offers to add one');
   await settled(page);
-  await photograph(page, path.join(OUT, `factory-schedules-none-${await themeOf(page)}.png`), { fullPage: true });
+  await photograph(page, path.join(OUT, `factory-automation-none-${await themeOf(page)}.png`), { fullPage: true });
 }
 
 /**
  * The time trigger of a schedule whose latest fire the package refused, its workflow detached by hand from the factory's file: the refusal,
- * in the package's words, under a destructive alert, and no last run, since the fire started none.
+ * in the package's words, in the failure ink, and no last run, since the fire started none.
  */
 async function expectRefused(page: Page, why: string) {
   await settingsOf(page, FACTORY);
-  const row = page.locator(`[data-factory-triggers="${FACTORY}"] [data-factory-schedule="${WORKFLOW}"]`);
+  const row = page.locator(`[data-factory-schedule="${WORKFLOW}"]`);
   const alert = row.locator('[data-schedule-refused]');
-  await expectVisible(alert.getByText('Its latest fire started no run', { exact: true }), 'a refused fire says it started no run');
-  await expectVisible(alert.getByText(why, { exact: true }), 'and why, whole, in the words the tick kept');
-  await expectVisible(row.locator('[data-schedule-last]').getByText('none yet', { exact: true }), 'a refused fire is no last run');
+  await expectVisible(alert, 'a refused fire says so');
+  const said = await alert.textContent();
+  if (said !== `Its latest start was refused: ${why}`) throw new Refused(`the refusal reads whole, in the words the tick kept — it reads ${JSON.stringify(said)}`);
+  await expectCount(row.locator('[data-schedule-last]'), 0, 'a refused fire is no last run');
   await settled(page);
-  await photograph(page, path.join(OUT, `factory-schedules-refused-${await themeOf(page)}.png`), { fullPage: true });
+  await photograph(page, path.join(OUT, `factory-automation-refused-${await themeOf(page)}.png`), { fullPage: true });
 }
 
 /**
@@ -152,17 +149,69 @@ function refuseLatest(factoryName: string, factory: Record<string, unknown>, sch
   return why;
 }
 
+/** The Add dialog that `name` opens, once it is open. */
+const dialog = (page: Page) => page.getByRole('dialog');
+
+/** Picks `option` in the select labelled `label` of the open dialog. */
+async function pick(page: Page, label: RegExp, option: string) {
+  await dialog(page).getByRole('button', { name: label }).click();
+  await page.getByRole('option', { name: option, exact: true }).click();
+}
+
+/** Removes the row's own through its ⋯ menu, `name` being the label of that menu. */
+async function removeThrough(page: Page, name: string) {
+  await page.getByRole('button', { name: `Actions on ${name}` }).click();
+  await page.getByRole('menuitem', { name: 'Remove' }).click();
+}
+
+/**
+ * The card's own proof: a trigger added through the dialog shows as a row (its labels as chips, what it starts, kept by this factory, idle),
+ * then taken back; a schedule added through the dialog shows its cron in words and its next fire, then taken back and the empty line is back.
+ */
+async function addAndRemove(page: Page) {
+  await settingsOf(page, FACTORY);
+  const triggers = page.locator('[data-automation="triggers"]');
+  const schedules = page.locator('[data-automation="schedules"]');
+  await expectCount(triggers.locator('[data-factory-trigger]'), 0, 'the hiring factory has no card trigger to begin with');
+  await expectVisible(schedules.locator('[data-no-schedules]'), 'and no schedule');
+  await triggers.getByRole('button', { name: 'Add a trigger' }).click();
+  await dialog(page).getByRole('textbox', { name: 'Labels' }).fill(LABELS);
+  await pick(page, /Starts/, WORKFLOW);
+  await photograph(page, path.join(OUT, `factory-automation-add-trigger-${await themeOf(page)}.png`));
+  await dialog(page).getByRole('button', { name: 'Add', exact: true }).click();
+  const added = triggers.locator(`[data-factory-trigger="${WORKFLOW}-cards"]`);
+  await expectVisible(added, 'the trigger the board named for its workflow is a row');
+  await expectVisible(added.getByText(LABELS, { exact: true }), 'with its labels as a chip');
+  await expectVisible(added.getByRole('link', { name: WORKFLOW, exact: true }), 'and the workflow it starts, linked');
+  await expectVisible(added.getByText('This factory', { exact: true }), 'kept by this factory');
+  await expectVisible(added.locator('[data-trigger-now="idle"]'), 'and idle');
+  await removeThrough(page, `${WORKFLOW}-cards`);
+  await expectCount(triggers.locator('[data-factory-trigger]'), 0, 'a trigger removed is gone');
+  await expectVisible(triggers.locator('[data-no-triggers]'), 'and its empty line is back');
+  await schedules.getByRole('button', { name: 'Add a schedule' }).click();
+  await pick(page, /Workflow/, WORKFLOW);
+  await dialog(page).getByRole('textbox', { name: 'When, as a cron' }).fill(CRON);
+  await dialog(page).getByRole('textbox', { name: 'What each run is asked' }).fill(BRIEF);
+  await dialog(page).getByRole('button', { name: 'Add', exact: true }).click();
+  const row = schedules.locator(`[data-factory-schedule="${WORKFLOW}"]`);
+  await expectVisible(row.getByText(cronWords(CRON), { exact: true }), 'the schedule added says its cron in words');
+  const shown = await row.locator('[data-schedule-next]').getAttribute('title');
+  if (shown !== nextFire(Date.now())) throw new Refused(`its next fire is the cron's, ${nextFire(Date.now())} — it says ${JSON.stringify(shown)}`);
+  await removeThrough(page, WORKFLOW);
+  await expectCount(schedules.locator('[data-factory-schedule]'), 0, 'a schedule removed is gone');
+  await expectVisible(schedules.locator('[data-no-schedules]'), 'and its empty line is back');
+}
+
 export default {
   /**
-   * A factory's schedules on its settings page, read-only. The page writes a schedule of the workflow attached to FACTORIES' `hiring` into
-   * its file, as `nemia apply -f schedule.yaml -n <factory>` writes it, and the tick's kept try of it, naming FOLDER's run as
-   * the run its last fire started:
-   * the Triggers section says the cron, the time zone, the brief, the next fire and the last run, a link to its page, and the line that
-   * takes it back. A factory with no schedule shows the api's line to schedule one. Then the workflow is detached by hand and the kept try
-   * is the tick's refusal of the latest fire: its time trigger says it, whole. The factory's file and the kept try are taken back whatever
-   * happens.
+   * A factory's Automation tab. On FACTORIES' `hiring`, a trigger is added through the dialog and taken back, then a schedule, each shown as
+   * a row and then gone. Then the page writes a schedule of the workflow attached to it into the factory's file, as `nemia apply -f
+   * schedule.yaml -n <factory>` writes it, and the tick's kept try of it, naming FOLDER's run as the run its last fire started: the Schedules
+   * card says the cron in words, the brief, the next fire and the last run, a link to its page. A factory with no schedule says so, with
+   * no command to type. Then the workflow is detached by hand and the kept try is the tick's refusal of the latest fire: its row says it,
+   * whole. The factory's file and the kept try are taken back whatever happens.
    */
-  name: 'factory-schedules',
+  name: 'factory-automation',
   route: '/',
   expect: async (page) => {
     const factoryName = FACTORY;
@@ -173,6 +222,8 @@ export default {
     const factory = JSON.parse(factoryText) as Record<string, unknown>;
     const schedule = { cron: CRON, brief: BRIEF, tz: 'UTC', since };
     try {
+      await addAndRemove(page);
+      storeFactory(factoryName, factoryText);
       storeFactory(factoryName, `${JSON.stringify({ ...factory, schedules: { [WORKFLOW]: schedule } }, null, 2)}\n`);
       fs.mkdirSync(path.join(tries, FACTORY), { recursive: true });
       const kept = { due: '2026-01-01T09:00:00.000Z', at: '2026-01-01T09:00:03.000Z', run: FOLDER.id };

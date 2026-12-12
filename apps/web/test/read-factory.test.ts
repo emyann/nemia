@@ -16,7 +16,6 @@ import {
   factoriesQuery,
   factoryPlacesQuery,
   factoryRulesQuery,
-  factorySchedulesQuery,
   factoryServersQuery,
   factoryViewQuery,
   factoryViewOf,
@@ -27,7 +26,6 @@ import {
   writeRules,
   type Factory,
   type FactoryRules,
-  type FactorySchedule,
   type FactoryServers,
 } from '../src/lib/api/factories.ts';
 import {
@@ -43,8 +41,6 @@ import {
   mcpServerList,
   mcpServerObject,
   passCost,
-  scheduleList,
-  scheduleObject,
 } from './factory.fixture.ts';
 import { apiAnswers } from './network.ts';
 
@@ -173,10 +169,8 @@ const millView: Factory = {
     attach: 'nemia edit factories/mill',
     rm: 'nemia delete factories/mill',
     add: 'nemia factory add mill <repo>',
-    schedule: 'nemia apply -f schedule.yaml -n mill',
     trust: 'nemia factory trust mill',
     volume: 'nemia apply -f volume.yaml -n mill',
-    trigger: 'nemia apply -f trigger.yaml -n mill=<value> --to <workflow>',
     home: null,
   },
   template: null,
@@ -205,20 +199,6 @@ const millView: Factory = {
   access: 'record' as const,
   firstWorkflow: null,
 };
-
-/** The schedules of `mill` the fixtures make, as its Settings draws them. */
-const millSchedules: FactorySchedule[] = [
-  {
-    workflow: 'build',
-    cron: '0 9 * * 1',
-    tz: null,
-    brief: 'The weekly build',
-    next: '2026-10-05T09:00:00.000Z',
-    last: { run: 'r-1', at: '2026-09-28T09:00:00.000Z' },
-    refused: null,
-    commands: { unschedule: 'nemia delete schedules/build -n mill' },
-  },
-];
 
 describe("the factories are read as objects and made the pages' view: the Factory and its lines; its schedules on its own", () => {
   test('factoryViewOf: a key the object leaves out is null, a volume its line by name', () => {
@@ -299,21 +279,6 @@ describe("the factories are read as objects and made the pages' view: the Factor
       'factories',
       "under ['factories'], so a write that reads the factories again reads it too",
     );
-  });
-  test("a factory's schedules are read for it alone, each with the line that takes it back, a retired repository not carried", async (t) => {
-    const old = scheduleObject();
-    const sent = serving(t, (url) => {
-      if (url.startsWith('/api/namespaces/mill/schedules')) return scheduleList({ ...old, spec: { ...old.spec, repo: '/work/elsewhere' } });
-      if (url === '/api/factorycommands') return allFactoryCommands('mill');
-      throw new Error(`no answer for ${url}`);
-    });
-    const read = await (factorySchedulesQuery('mill').queryFn as unknown as () => Promise<FactorySchedule[]>)();
-    assert.deepEqual(read, millSchedules, "a schedule's retired repository is not carried: the factory's wiring places its runs");
-    assert.deepEqual(sent.map((one) => `${one.method} ${one.url.split('?')[0]}`).sort(), [
-      'GET /api/factorycommands',
-      'GET /api/namespaces/mill/schedules',
-    ]);
-    assert.equal(factorySchedulesQuery('mill').queryKey[0], 'factories');
   });
   test("one factory's view is its object and its lines from the one read of every factory's", async (t) => {
     const sent = serving(t, (url) => {

@@ -1,8 +1,7 @@
 /**
  * The factories, as the board's pages draw them: each read as a nemia/v1 `Factory` through the objects' client (`objects.ts`), beside
  * the lines a person types for it (`/api/factorycommands`, every factory's in one read), and made the board's view of it in one place
- * (`factoryViewOf`); its schedules (`/api/namespaces/<name>/schedules`) are read for the one factory whose Settings draws them
- * (`factorySchedulesQuery`). A factory's rules, what every agent hired into it is told, and its instruction, Nemia's, which no step
+ * (`factoryViewOf`). A factory's rules, what every agent hired into it is told, and its instruction, Nemia's, which no step
  * is told, are its sub-resources; its hires are `Hire` objects named `<workflow>.<step>`; its MCP servers are `McpServer` objects,
  * their headers served masked, beside Nemia's builtin ones.
  */
@@ -19,9 +18,8 @@ import {
   type McpServer,
   type McpServerWrite,
   type McpTransport,
-  type Schedule,
 } from 'objects';
-import { factories, library, hireName, hires, mcpServers, programs, schedules, triggers, volumes } from './objects.ts';
+import { factories, library, hireName, hires, mcpServers, programs, triggers, volumes } from './objects.ts';
 
 export type {
   FactoryCondition,
@@ -43,22 +41,6 @@ export type FactoryTemplate = {
   settings: Readonly<Record<string, string | number | boolean>>;
   applied: string | null;
   conditions: readonly FactoryCondition[];
-};
-
-/**
- * A workflow a factory schedules, from its `Schedule`: its cron and the time zone it is read in (null: the daemon's), what each run is
- * asked, its next fire (null: its cron gives none), its last scheduled run, why
- * its latest fire was refused (null: it was not), and the line that takes it back.
- */
-export type FactorySchedule = {
-  workflow: string;
-  cron: string;
-  tz: string | null;
-  brief: string;
-  next: string | null;
-  last: { run: string; at: string } | null;
-  refused: string | null;
-  commands: { unschedule: string };
 };
 
 /**
@@ -118,10 +100,8 @@ export type Factory = {
     attach: string;
     rm: string;
     add: string;
-    schedule: string;
     trust: string;
     volume: string;
-    trigger: string;
     home: string | null;
   };
   template: FactoryTemplate | null;
@@ -139,21 +119,6 @@ export type Factory = {
   /** How it comes to land as a clone of its template's followed host would: absent where its template follows none. */
   follow?: NonNullable<FactoryCommands['follow']>;
 };
-
-/**
- * A schedule of a factory, as the view draws it: `unschedule` the line that takes it back. Its retired `repo` is not carried: the
- * factory's wiring places its runs.
- */
-const scheduleViewOf = (schedule: Schedule, unschedule: string) => ({
-  workflow: schedule.metadata.name,
-  cron: schedule.spec.cron,
-  tz: schedule.spec.tz ?? null,
-  brief: schedule.spec.brief,
-  next: schedule.status.next ?? null,
-  last: schedule.status.last ?? null,
-  refused: schedule.status.refused ?? null,
-  commands: { unschedule },
-});
 
 /**
  * The view of `factory` the pages draw, from the object and the lines a person types for it (`commands`): a key the object leaves out is
@@ -174,10 +139,8 @@ export const factoryViewOf = (factory: FactoryObject, commands: FactoryCommands)
       attach: commands.attach,
       rm: commands.rm,
       add: commands.add,
-      schedule: commands.schedule,
       trust: commands.trust,
       volume: commands.volume,
-      trigger: commands.trigger,
       home: commands.home ?? null,
     },
     template: spec.template
@@ -239,22 +202,6 @@ export const factoryPlacesQuery = queryOptions({
   queryFn: async () =>
     (await factories.listAll()).items.map((f) => ({ name: f.metadata.name, default: f.metadata.name === DEFAULT_NAMESPACE })),
 });
-
-/**
- * The schedules of the factory `name`, each with the line that takes it back (`scheduleViewOf`): read for its Settings alone, the one page
- * that draws them. Under `['factories']`, so a write that reads the factories again reads it too.
- * @param name The factory's name.
- */
-export const factorySchedulesQuery = (name: string) =>
-  queryOptions({
-    queryKey: ['factories', 'schedules', name],
-    queryFn: async () => {
-      const [scheduled, commands] = await Promise.all([schedules.list(name), commandsByName()]);
-      const unschedule = commands.get(name)?.unschedule ?? {};
-      const viewed: FactorySchedule[] = scheduled.items.map((s) => scheduleViewOf(s, unschedule[s.metadata.name] ?? ''));
-      return viewed;
-    },
-  });
 
 /**
  * The volume `volume` given to the factory `name`, a writable one left untrusted for the page to ask its trust: what the api answered.
@@ -604,6 +551,7 @@ export const signOutServer = (name: string, server: string) => mcpServers.signOu
 
 /**
  * The triggers of the factory `name`, each with whether it can spend quota and what it does now: the cards it queues, or its next fire.
+ * Read by a factory's Settings (its schedules are its triggers of the time kind) and its workflow pages.
  * @param name The factory's name.
  */
 export const factoryTriggersQuery = (name: string) =>
@@ -627,13 +575,6 @@ export const prefetchTriggers = async (client: QueryClient, name: string) => {
  */
 export const factoryProgramsQuery = (name: string) =>
   queryOptions({ queryKey: ['factory-programs', name], queryFn: () => programs.list(name) });
-
-/**
- * Take back the factory `name`'s own card trigger `trigger`.
- * @param name The factory's name.
- * @param trigger The trigger's name.
- */
-export const deleteTrigger = (name: string, trigger: string) => triggers.delete(name, trigger);
 
 /**
  * The permission rules of the factory `name`'s settings files and what each step of its workflows can reach: the Permissions page's read.

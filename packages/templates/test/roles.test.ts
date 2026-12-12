@@ -1,5 +1,5 @@
 /**
- * The access sdlc ships: sdlc applied and rendered, every call its agents, programs and janitor nodes make today judged granted by the
+ * The access sdlc ships: sdlc applied and rendered, every call its agents, programs and nodes make today judged granted by the
  * roles bound to them (`boundGrantsFor`, `grantOf`), so a factory made from it records no ungranted call; and a copy of it whose role
  * names what the api does not serve is refused where a template is applied, nothing filed.
  */
@@ -56,15 +56,10 @@ const MORE_READS = [
 
 /** Each caller of the team with the calls it makes today: what its fences allow and its programs and nodes run. */
 const CALLS: ReadonlyArray<readonly [string, GrantCaller, readonly GrantRequest[]]> = [
-  ...['seldon', 'agora', 'iris', 'argus'].map(
+  ...['seldon', 'agora', 'iris'].map(
     (name) => [`agent ${name}`, agent(name), [...READS, ...MORE_READS, call('get', 'runs', 'steps'), call('create', 'proposals')]] as const,
   ),
   ['agent grace', agent('grace', 'implement'), [...READS, ...MORE_READS]],
-  [
-    'agent argus at its step',
-    agent('argus', 'argus'),
-    [call('get', 'runs'), call('list', 'cards'), call('get', 'cards'), call('get', 'stats', null, null)],
-  ],
   ...['land', 'ci-watch'].map(
     (name) =>
       [
@@ -107,10 +102,6 @@ describe('sdlc, applied and rendered, grants each call its steps, programs and n
 
   test('REFUSED: an agent that holds the name of a program updates a run condition, which only the programs are granted', () => {
     assert.equal(grantOf(call('update', 'runs', 'conditions'), agent('land'), held.grants.inFactory).decision, 'ungranted');
-  });
-
-  test('REFUSED: argus deletes a card, which no role of the team grants him', () => {
-    assert.equal(grantOf(call('delete', 'cards'), agent('argus'), held.grants.inFactory).decision, 'ungranted');
   });
 
   test('REFUSED: a read-only agent creates a card, which no role of the team grants it', () => {

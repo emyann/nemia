@@ -149,3 +149,31 @@ test('the built-in bindings include system:owner, which binds admin to the user 
       .map((grant) => [grant.role.name, grant.subjects]),
     [['admin', [{ kind: 'User', name: OWNER_USER }]]],
   ));
+
+test('the built-in system:stats-review binding gives the agent argus the ClusterRole view in the factory asked about, and in no other', () =>
+  on(
+    Effect.gen(function* () {
+      const bound = (factory: string | null) => boundGrantsFor(factory).pipe(Effect.map((grants) => grants.filter((grant) => grant.binding.name === 'system:stats-review')));
+      const [acme] = yield* bound('acme');
+      assert.deepEqual(acme?.binding, { kind: 'RoleBinding', name: 'system:stats-review', namespace: 'acme' });
+      assert.deepEqual(acme?.subjects, [{ kind: 'Agent', name: 'argus' }]);
+      assert.deepEqual(acme?.role, { kind: 'ClusterRole', name: 'view' });
+      assert.ok((acme?.rules.length ?? 0) > 0);
+      assert.equal((yield* bound('acme')).length, 1);
+      assert.deepEqual(yield* bound(null), [], 'a request with no factory is handed none');
+    }),
+  ));
+
+test('argus reads the stats, runs and cards of his own factory by that binding, writes nothing, and reads no other factory', () =>
+  on(
+    Effect.gen(function* () {
+      const argus = { kind: 'subject', holds: 'agent', name: 'argus', factory: 'acme', run: 'run-1', step: 'argus', workflow: 'stats-review' } as const;
+      const request = (verb: string, resource: string, factory: string) => ({ resource, subresource: null, verb, factory, name: null, run: null }) as never;
+      for (const resource of ['stats', 'cards', 'runs', 'factories'])
+        assert.equal((yield* grantAnswered(request('get', resource, 'acme'), argus)).decision, 'granted', resource);
+      assert.equal((yield* grantAnswered(request('delete', 'cards', 'acme'), argus)).decision, 'ungranted');
+      assert.equal((yield* grantAnswered(request('create', 'cards', 'acme'), argus)).decision, 'ungranted');
+      assert.equal((yield* grantAnswered(request('get', 'stats', 'beta'), argus)).decision, 'ungranted');
+      assert.equal((yield* grantAnswered(request('get', 'stats', 'acme'), { ...argus, name: 'grace' })).decision, 'ungranted');
+    }),
+  ));

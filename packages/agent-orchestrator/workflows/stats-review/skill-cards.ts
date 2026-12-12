@@ -1,7 +1,7 @@
 /**
  * Whether one of the stats review's skill cards may be filed (`skillCardVerdict`, proved by `contracts/skill-cards.contract.ts`), and the
  * facts of one card read off `nemia stats --json` (`skillCardFacts`): `cards.ts check` narrows the stats of the run's factory, over the
- * janitor's skill window, to what one card needs, and hands them here. Pure and never run alone (`node skill-cards.ts` does nothing):
+ * the stats review's skill window, to what one card needs, and hands them here. Pure and never run alone (`node skill-cards.ts` does nothing):
  * `node cards.ts` imports it. The words of a refusal are `cards.ts`'s; this decides which.
  */
 import type { Retires, SignFound, SkillCardFacts, SkillCardKind, SkillCardVerdictOf } from '../../contracts/skill-cards.contract.ts';

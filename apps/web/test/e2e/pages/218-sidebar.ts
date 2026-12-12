@@ -127,7 +127,7 @@ async function opens(page: Page) {
   await factoryLineOf(page, OTHER).click();
   await expectAt(page, `/factories/${OTHER}/runs`, '', `one press on ${OTHER}'s name opens its Runs`);
   await expectVisible(sidebarPlaceOf(page, 'Runs').and(sidebarPlaceLitOf(page)), `${OTHER} is open, its Runs lit`);
-  await expectCount(sidebarOf(page).locator('[data-sidebar-place]'), 8, 'and only its places are listed');
+  await expectCount(sidebarOf(page).locator('[data-sidebar-place]'), 9, 'and only its places are listed');
   await countsAre(page, OTHER, `on ${OTHER}`);
 
   await settingsOf(page).click();

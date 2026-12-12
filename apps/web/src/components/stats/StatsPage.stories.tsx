@@ -62,6 +62,7 @@ export const OverviewWide: Story = {
       await waitFor(() => expect(canvasElement.querySelector('[data-at]')?.getAttribute('data-at')).toContain('range=30'));
       await loaded(canvasElement);
     });
+    (document.activeElement as HTMLElement | null)?.blur();
   },
 };
 

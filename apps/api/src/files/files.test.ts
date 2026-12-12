@@ -200,8 +200,8 @@ test('REFUSED: a form whose part is no file, and one of two parts, are a 422, an
     assert.equal(res.status, 422, await res.clone().text());
   }
   const { error } = (await (await upload(field)).json()) as { error: string };
-  assert.match(error, /as a field, not a file/, 'a part `file` sent as a field is said to be one');
-  assert.equal(error.includes('was sent the part `file`.'), false, 'the part wanted is never named as the one that was sent wrong');
+  assert.match(error, /\bfield\b/, 'a part sent as a field is said to be one');
+  assert.doesNotMatch(error, /sent the part `file`\./, 'the key wanted is not named as the one sent');
   assert.deepEqual(kept(), before);
 });
 

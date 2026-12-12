@@ -170,7 +170,9 @@ function Skills({ row, range }: { row: AgentRow; range: StatsRange }) {
                 {skill.skill}
               </Body>
               <Body size="small" component="span" className="text-on-surface-variant">
-                {skill.offered === null ? `${skill.tries} tries` : `${skill.tries} of ${skill.offered} tries`}
+                {skill.offered === null
+                  ? `${skill.tries} ${skill.tries === 1 ? 'try' : 'tries'}`
+                  : `${skill.tries} of ${skill.offered} tries`}
               </Body>
             </li>
           ))}
@@ -332,7 +334,7 @@ export function StatsAgents({ factory, range, span, row }: StatsTabProps) {
         </Body>
         {unnamed > 0 && (
           <Body size="small" className="m-0 text-on-surface-variant">
-            {unnamed} tries of steps that name no agent are not counted here.
+            {unnamed} {unnamed === 1 ? 'try' : 'tries'} of steps that name no agent are not counted here.
           </Body>
         )}
         {cards.length === 0 && (

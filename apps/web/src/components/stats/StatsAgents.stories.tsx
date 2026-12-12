@@ -72,11 +72,17 @@ export const Wide: Story = {
     await step('the steps that name no agent are counted in a line, not drawn', async () => {
       await expect(canvas.getByText('5 tries of steps that name no agent are not counted here.')).toBeInTheDocument();
     });
-    await step('a press on another card moves the row and the panel', async () => {
-      await userEvent.click(canvasElement.querySelector('[data-stats-agent="implementer"]') as HTMLElement, { x: 200, y: 20 } as never);
-      await waitFor(() => expect(at(canvasElement)).toContain('row=implementer'));
-      await expect(canvasElement.querySelector('[data-stats-agent-panel]')).toHaveAttribute('data-stats-agent-panel', 'implementer');
-    });
+  },
+};
+
+/** A press on a card, away from its name, moves the address's row and the panel to that agent. */
+export const PressACard: Story = {
+  render: () => <Routed width={1136} />,
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    await userEvent.click(canvasElement.querySelector('[data-stats-agent="implementer"]') as HTMLElement);
+    await waitFor(() => expect(at(canvasElement)).toContain('row=implementer'));
+    await expect(canvasElement.querySelector('[data-stats-agent-panel]')).toHaveAttribute('data-stats-agent-panel', 'implementer');
   },
 };
 
@@ -120,9 +126,9 @@ export const Middle: Story = {
   render: () => <Routed width={720} />,
   play: async ({ canvasElement }) => {
     await loaded(canvasElement);
-    const grid = canvasElement.querySelector('[data-stats-agents]') as HTMLElement;
     const panel = canvasElement.querySelector('[data-stats-panel]') as HTMLElement;
-    await expect(grid.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_CONTAINED_BY).toBeTruthy();
+    const last = [...canvasElement.querySelectorAll('[data-stats-agent]')].at(-1)?.getBoundingClientRect();
+    await expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(last?.bottom ?? 0);
     await fits(canvasElement);
   },
 };

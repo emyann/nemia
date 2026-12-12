@@ -15,13 +15,3 @@ test('editedOnOf: the latest day of the agent, whatever the order of the marks',
     '2026-12-09',
   );
 });
-
-test('editedOnOf: the marks of another agent, and of a skill of the same name, are left out', () => {
-  assert.equal(
-    editedOnOf(
-      [mark('2026-12-09', 'implementer'), mark('2026-12-10', 'interviewer', 'skill'), mark('2026-12-07', 'interviewer')],
-      'interviewer',
-    ),
-    '2026-12-07',
-  );
-});

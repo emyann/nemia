@@ -253,7 +253,7 @@ export const FilesRead: Story = {
     const fields = [...canvasElement.querySelectorAll('[data-signs-row] [data-field]')].map((field) => field.textContent);
     await expect(fields).toEqual(['notes', 'again']);
     await expect(canvasElement.querySelectorAll('[data-signs-row][data-ruled]')).toHaveLength(1);
-    await atRest();
+    atRest();
   },
 };
 
@@ -265,7 +265,7 @@ export const FilesSource: Story = {
     await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Source' }));
     await expect(canvasElement.querySelector('[data-source]')).toBeVisible();
     await expect(canvasElement.querySelectorAll('[data-line]')).toHaveLength(5);
-    await atRest();
+    atRest();
   },
 };
 
@@ -278,6 +278,6 @@ export const FilesNarrow: Story = {
     await expect(canvasElement.querySelector('[data-file-picker]')).toBeVisible();
     await expect(canvasElement.querySelector('[data-file-tree]')).not.toBeVisible();
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
-    await atRest();
+    atRest();
   },
 };

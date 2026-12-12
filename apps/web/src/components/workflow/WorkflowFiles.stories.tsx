@@ -37,7 +37,7 @@ export const Page: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('region', { name: 'WORKFLOW.md' })).toBeVisible();
     await expect(canvasElement.querySelector('[data-tile][aria-pressed="true"]')).toBeNull();
-    await atRest();
+    atRest();
   },
 };
 
@@ -46,6 +46,6 @@ export const Schema: Story = {
   args: { asked: { file: 'check.schema.json' } },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-joins]')).toHaveTextContent('Joins the closeout of check.');
-    await atRest();
+    atRest();
   },
 };

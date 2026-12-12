@@ -30,7 +30,7 @@ const rated = (count: LoadCount) => count.offered !== null && count.offered > 0;
 /** Whether `whole` is the nearest whole number to `share / base`, a half rounded up. */
 const nearest = (whole: number, share: number, base: number) => {
   const off = 2 * (whole * base - share);
-  return off > -base && off <= base;
+  return Number.isInteger(whole) && off > -base && off <= base;
 };
 
 /** Whether `percent` is a window's load rate as a whole percent, a half rounded up. */

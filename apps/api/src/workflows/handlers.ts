@@ -120,7 +120,8 @@ export const treeWorkflowsHeld = (s: Served, origin: Origin) =>
 
 /**
  * Every folder the namespace holds, at each origin, by name, in the lookup order: a factory's tree, the repository (`repoLayer`: none on
- * an install with no factory named, refused for a factory named whose repository the request leaves open), yours, and the builtin workflows.
+ * an install with no factory named, refused for a factory named whose repository the request leaves open), yours,
+ * and the builtin workflows.
  * @param s The request's services, its caller and the place it is answered in.
  */
 const heldIn = (s: Served) => {

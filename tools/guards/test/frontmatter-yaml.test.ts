@@ -1,9 +1,7 @@
 /**
  * Every frontmatter of the repository's skills is YAML: each markdown file git holds under `.claude/skills/`, `apps/web/.claude/skills/`,
- * the orchestrator's builtin `packages/agent-orchestrator/skills/`, sdlc's role skills `packages/templates/sdlc/skills/` and the workflow Nemia ships,
- * its agent and its skills (`packages/agent-orchestrator/workflows/`), that opens
- * with `---` has a block a
- * strict YAML parser reads as a map of keys. The parser is js-yaml, not Nemia's own reader, so a block in the former line form
+ * the orchestrator's builtin `packages/agent-orchestrator/skills/`, sdlc's role skills `packages/templates/sdlc/skills/` and the builtin
+ * workflows, their agents and skills (`packages/agent-orchestrator/workflows/`), that opens with `---` has a block a strict YAML parser reads as a map of keys. The parser is js-yaml, not Nemia's own reader, so a block in the former line form
  * (`key: the rest of the line`), which Nemia refuses too, is refused here, as VS Code's preview, GitHub's file view or any tool a person
  * points at these files would refuse. The fix is `nemia frontmatter rewrite <folder>`.
  *

@@ -10,12 +10,18 @@ import { editedOnOf } from '../src/lib/statsAgents.ts';
 const mark = (day: string, name: string, kind: 'agent' | 'skill' = 'agent') => ({ day, kind, name, run: 'r', since: 's' }) as const;
 
 test('editedOnOf: the latest day of the agent, whatever the order of the marks', () => {
-  assert.equal(editedOnOf([mark('2026-12-07', 'iris'), mark('2026-12-09', 'iris'), mark('2026-12-08', 'iris')], 'iris'), '2026-12-09');
+  assert.equal(
+    editedOnOf([mark('2026-12-07', 'interviewer'), mark('2026-12-09', 'interviewer'), mark('2026-12-08', 'interviewer')], 'interviewer'),
+    '2026-12-09',
+  );
 });
 
 test('editedOnOf: the marks of another agent, and of a skill of the same name, are left out', () => {
   assert.equal(
-    editedOnOf([mark('2026-12-09', 'grace'), mark('2026-12-10', 'iris', 'skill'), mark('2026-12-07', 'iris')], 'iris'),
+    editedOnOf(
+      [mark('2026-12-09', 'implementer'), mark('2026-12-10', 'interviewer', 'skill'), mark('2026-12-07', 'interviewer')],
+      'interviewer',
+    ),
     '2026-12-07',
   );
 });

@@ -6,19 +6,19 @@ import { http, HttpResponse } from 'msw';
 import type { StatsAgents } from 'objects';
 
 /** A command longer than any column, which the panel breaks inside its own line. */
-const LONG_COMMAND = "git -C /home/nemia/work/very/long/path/to/the/repository/worktrees/run-0123456789 log --format='%H %an %ae %s' --since=2026-11-01 --until=2026-12-11 --author=someone --grep=pattern --no-merges --first-parent --stat --patch --follow -- apps/web/src/components/stats/StatsAgents.tsx apps/web/src/components/stats/StatsAgents.stories.tsx apps/web/test/e2e/pages/stats.ts apps/web/src/lib/statsAgents.ts packages/objects/src/stats-views.ts".padEnd(300, ' x');
+const LONG_COMMAND = "git -C /home/user/work/very/long/path/to/the/repository/worktrees/run-0123456789 log --format='%H %an %ae %s' --since=2026-11-01 --until=2026-12-11 --author=someone --grep=pattern --no-merges --first-parent --stat --patch --follow -- apps/web/src/components/stats/StatsAgents.tsx apps/web/src/components/stats/StatsAgents.stories.tsx apps/web/test/e2e/pages/stats.ts apps/web/src/lib/statsAgents.ts packages/objects/src/stats-views.ts".padEnd(300, ' x');
 
 /** A week of a factory whose agents ran 5 to 12 Dec, each with its window before, as the target draws it. */
 export const statsAgentsWeek = {
   view: 'agents',
   from: '2026-12-05',
   to: '2026-12-11',
-  filters: { factory: 'nemia' },
+  filters: { factory: 'acme' },
   unreadable: [],
   before: { from: '2026-11-28', to: '2026-12-04' },
   agents: [
     {
-      agent: 'iris',
+      agent: 'interviewer',
       steps: ['intake'],
       tries: 49,
       costUsd: 118,
@@ -45,7 +45,7 @@ export const statsAgentsWeek = {
       before: { tries: 60, costUsd: 130, deniedPerTry: 0.88, skillsPerTry: 1.4 },
     },
     {
-      agent: 'seldon',
+      agent: 'designer',
       steps: ['design'],
       tries: 80,
       costUsd: 221,
@@ -56,7 +56,7 @@ export const statsAgentsWeek = {
       before: { tries: 90, costUsd: 200, deniedPerTry: 0.5, skillsPerTry: 2 },
     },
     {
-      agent: 'grace',
+      agent: 'implementer',
       steps: ['implement', 'quick'],
       tries: 370,
       costUsd: 930,
@@ -70,7 +70,7 @@ export const statsAgentsWeek = {
       before: { tries: 300, costUsd: 800, deniedPerTry: 0.4, skillsPerTry: 1.8 },
     },
     {
-      agent: 'agora',
+      agent: 'reviewer',
       steps: ['review'],
       tries: 147,
       costUsd: 205,
@@ -81,7 +81,7 @@ export const statsAgentsWeek = {
       before: { tries: 140, costUsd: 210, deniedPerTry: 0.25, skillsPerTry: 1 },
     },
     {
-      agent: 'otto',
+      agent: 'shipper',
       steps: ['land'],
       tries: 83,
       costUsd: 22,
@@ -92,7 +92,7 @@ export const statsAgentsWeek = {
       before: { tries: 80, costUsd: 20, deniedPerTry: 0, skillsPerTry: null },
     },
     {
-      agent: 'usher',
+      agent: 'greeter',
       steps: ['door'],
       tries: 12,
       costUsd: null,
@@ -105,9 +105,9 @@ export const statsAgentsWeek = {
     { agent: null, steps: ['probe'], tries: 5, costUsd: 1, deniedPerTry: null, skillsPerTry: null, denials: [], skills: [], before: null },
   ],
   marks: [
-    { day: '2026-12-09', kind: 'agent', name: 'agora', run: 'r-1', since: 'r-0' },
-    { day: '2026-12-07', kind: 'agent', name: 'iris', run: 'r-2', since: 'r-0' },
-    { day: '2026-12-06', kind: 'agent', name: 'iris', run: 'r-3', since: 'r-0' },
+    { day: '2026-12-09', kind: 'agent', name: 'reviewer', run: 'r-1', since: 'r-0' },
+    { day: '2026-12-07', kind: 'agent', name: 'interviewer', run: 'r-2', since: 'r-0' },
+    { day: '2026-12-06', kind: 'agent', name: 'interviewer', run: 'r-3', since: 'r-0' },
     { day: '2026-12-06', kind: 'skill', name: 'write-a-spec', run: 'r-3', since: 'r-0' },
   ],
 } satisfies StatsAgents;
@@ -146,7 +146,7 @@ export const statsAgentsHandlers = (answer: StatsAgentsAnswer) => [
     return answer === 'out'
       ? new Promise<never>(() => {})
       : answer === 'refused'
-        ? HttpResponse.json({ error: 'the store could not be read: run nemia doctor' }, { status: 500 })
+        ? HttpResponse.json({ error: 'the store could not be read: run acme doctor' }, { status: 500 })
         : HttpResponse.json(askedFor(answer, asked.get('from'), asked.get('to')));
   }),
 ];

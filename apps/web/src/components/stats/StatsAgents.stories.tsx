@@ -13,7 +13,7 @@ function Routed({ width }: { width: number }) {
   const search = statsSearch(useRouterState({ select: (state) => state.location.search }));
   return (
     <div className="@container/page" style={{ width }}>
-      <StatsAgents factory="nemia" range={7} span={SPAN} row={search.row} />
+      <StatsAgents factory="acme" range={7} span={SPAN} row={search.row} />
     </div>
   );
 }
@@ -26,8 +26,8 @@ const meta: Meta<typeof StatsAgents> = {
   title: 'Pages/StatsAgents',
   component: StatsAgents,
   tags: ['network'],
-  args: { factory: 'nemia', range: 7, span: SPAN, row: undefined },
-  parameters: { at: '/factories/nemia/stats?tab=agents&row=iris', msw: { handlers: statsAgentsHandlers(statsAgentsWeek) } },
+  args: { factory: 'acme', range: 7, span: SPAN, row: undefined },
+  parameters: { at: '/factories/acme/stats?tab=agents&row=interviewer', msw: { handlers: statsAgentsHandlers(statsAgentsWeek) } },
 };
 export default meta;
 
@@ -51,7 +51,7 @@ const fits = (canvas: HTMLElement) => {
 };
 
 /**
- * At 1440 pixels: three cards to a row and the panel beside them, on iris, which the address names. Its play checks the order of the
+ * At 1440 pixels: three cards to a row and the panel beside them, on interviewer, which the address names. Its play checks the order of the
  * cards, the name's link, Review access disabled, a refused command, and a press on another card moving the address and the panel.
  */
 export const Wide: Story = {
@@ -59,11 +59,11 @@ export const Wide: Story = {
   play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement);
     await loaded(canvasElement);
-    await step('the cards follow the spend, and the address picks iris', async () => {
-      await expect(namesOf(canvasElement)).toEqual(['grace', 'seldon', 'agora', 'iris', 'otto', 'usher']);
-      await expect(canvasElement.querySelector('[data-stats-agent="iris"]')).toHaveAttribute('aria-selected', 'true');
-      await expect(canvasElement.querySelector('[data-stats-agent-panel]')).toHaveAttribute('data-stats-agent-panel', 'iris');
-      await expect(canvas.getByRole('link', { name: 'iris' })).toHaveAttribute('href', '/factories/nemia/agents/iris');
+    await step('the cards follow the spend, and the address picks interviewer', async () => {
+      await expect(namesOf(canvasElement)).toEqual(['implementer', 'designer', 'reviewer', 'interviewer', 'shipper', 'greeter']);
+      await expect(canvasElement.querySelector('[data-stats-agent="interviewer"]')).toHaveAttribute('aria-selected', 'true');
+      await expect(canvasElement.querySelector('[data-stats-agent-panel]')).toHaveAttribute('data-stats-agent-panel', 'interviewer');
+      await expect(canvas.getByRole('link', { name: 'interviewer' })).toHaveAttribute('href', '/factories/acme/agents/interviewer');
     });
     await step('Review access is placed and not wired', async () => {
       await expect(canvas.getByRole('button', { name: 'Review access' })).toBeDisabled();
@@ -73,9 +73,9 @@ export const Wide: Story = {
       await expect(canvas.getByText('5 tries of steps that name no agent are not counted here.')).toBeInTheDocument();
     });
     await step('a press on another card moves the row and the panel', async () => {
-      await userEvent.click(canvasElement.querySelector('[data-stats-agent="grace"]') as HTMLElement, { x: 200, y: 20 } as never);
-      await waitFor(() => expect(at(canvasElement)).toContain('row=grace'));
-      await expect(canvasElement.querySelector('[data-stats-agent-panel]')).toHaveAttribute('data-stats-agent-panel', 'grace');
+      await userEvent.click(canvasElement.querySelector('[data-stats-agent="implementer"]') as HTMLElement, { x: 200, y: 20 } as never);
+      await waitFor(() => expect(at(canvasElement)).toContain('row=implementer'));
+      await expect(canvasElement.querySelector('[data-stats-agent-panel]')).toHaveAttribute('data-stats-agent-panel', 'implementer');
     });
   },
 };
@@ -83,10 +83,10 @@ export const Wide: Story = {
 /** With no `row`, the panel shows the first card by spend, and the address gains none until a press. */
 export const FirstByDefault: Story = {
   render: () => <Routed width={1136} />,
-  parameters: { at: '/factories/nemia/stats?tab=agents' },
+  parameters: { at: '/factories/acme/stats?tab=agents' },
   play: async ({ canvasElement }) => {
     await loaded(canvasElement);
-    await expect(canvasElement.querySelector('[data-stats-agent-panel]')).toHaveAttribute('data-stats-agent-panel', 'grace');
+    await expect(canvasElement.querySelector('[data-stats-agent-panel]')).toHaveAttribute('data-stats-agent-panel', 'implementer');
     await expect(at(canvasElement)).not.toContain('row=');
   },
 };
@@ -94,24 +94,24 @@ export const FirstByDefault: Story = {
 /** A `row` the view does not hold (a stale link) shows the first card. */
 export const StaleRow: Story = {
   render: () => <Routed width={1136} />,
-  parameters: { at: '/factories/nemia/stats?tab=agents&row=argus' },
+  parameters: { at: '/factories/acme/stats?tab=agents&row=auditor' },
   play: async ({ canvasElement }) => {
     await loaded(canvasElement);
-    await expect(canvasElement.querySelector('[data-stats-agent-panel]')).toHaveAttribute('data-stats-agent-panel', 'grace');
+    await expect(canvasElement.querySelector('[data-stats-agent-panel]')).toHaveAttribute('data-stats-agent-panel', 'implementer');
   },
 };
 
 /** The arrow keys move between cards, Space selects, and Escape keeps the choice. */
 export const Keyboard: Story = {
   render: () => <Routed width={1136} />,
-  parameters: { at: '/factories/nemia/stats?tab=agents' },
+  parameters: { at: '/factories/acme/stats?tab=agents' },
   play: async ({ canvasElement }) => {
     await loaded(canvasElement);
-    (canvasElement.querySelector('[data-stats-agent="grace"]') as HTMLElement).focus();
+    (canvasElement.querySelector('[data-stats-agent="implementer"]') as HTMLElement).focus();
     await userEvent.keyboard('{ArrowRight} ');
-    await waitFor(() => expect(at(canvasElement)).toContain('row=seldon'));
+    await waitFor(() => expect(at(canvasElement)).toContain('row=designer'));
     await userEvent.keyboard('{Escape}');
-    await expect(at(canvasElement)).toContain('row=seldon');
+    await expect(at(canvasElement)).toContain('row=designer');
   },
 };
 

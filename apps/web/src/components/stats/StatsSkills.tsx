@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import type { StatsSkills as SkillsRead } from 'objects';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { CutFrame, CutPress, CutTag, Reading, RuleBar, Sticker, TextLink } from '@/components/look';
-import { Body, Cell, Column, Headline, Label, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
+import { Body, Cell, Column, Label, Title, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { factorySkillsQuery } from '@/lib/api/skills';
 import { statsViewQuery } from '@/lib/api/stats';
 import { definitionLink } from '@/lib/factoryAddress';
@@ -41,7 +41,7 @@ function SkillTableRow({ row, factory, from }: { row: SkillRow; factory: string;
   return (
     <Row id={row.skill} data-stats-skill={row.skill}>
       <Cell>
-        <span className="flex flex-col py-2">
+        <span className="flex flex-col whitespace-nowrap py-2">
           <Body size="large" component="span" className="font-medium">
             <SkillName factory={factory} skill={row.skill} from={from} />
           </Body>
@@ -57,7 +57,7 @@ function SkillTableRow({ row, factory, from }: { row: SkillRow; factory: string;
         <Figure value={row.loaded} unit="tries" />
       </Cell>
       <Cell>
-        <span className="flex min-w-24 items-center gap-3">
+        <span className="flex min-w-40 items-center gap-3">
           <span className="flex min-w-0 flex-1 items-center">
             <RuleBar value={percent ?? 0} axis={100} tick={was ?? undefined} />
           </span>
@@ -115,7 +115,7 @@ function SkillsTable({
             <Column isRowHeader>Skill</Column>
             <Column align="end">Offered</Column>
             <Column align="end">Loaded</Column>
-            <Column className="w-full">Load rate</Column>
+            <Column>Load rate</Column>
             <Column align="end">{before.charAt(0).toUpperCase() + before.slice(1)}</Column>
           </TableHeader>
           <TableBody>
@@ -259,9 +259,9 @@ function SkillPanel({ row, marks, range }: { row: SkillRow; marks: SkillsRead['m
             <Label size="small" component="span" className="uppercase text-on-surface-variant">
               Skill
             </Label>
-            <Headline size="large" component="h2" className="m-0 break-words font-brand">
+            <Title size="medium" component="h2" className="m-0 break-words font-brand">
               {row.skill}
-            </Headline>
+            </Title>
             <Body size="small" className="m-0 text-on-surface-variant">
               offered in {row.steps.join(', ')}
               {edited === undefined ? '' : ` · edited ${dayWords(edited)}`}

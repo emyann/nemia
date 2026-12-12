@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useState } from 'react';
-import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -19,11 +19,9 @@ function Routed({ width }: { width: number }) {
     client.setQueryData(key, statsSkillPlaces);
   });
   return (
-    <QueryClientProvider client={client}>
-      <div className="@container/page" style={{ width } satisfies CSSProperties}>
-        <StatsSkills factory="nemia" range={7} span={{ from: '2026-12-05', to: '2026-12-11' }} row={search.row} />
-      </div>
-    </QueryClientProvider>
+    <div className="@container/page" style={{ width } satisfies CSSProperties}>
+      <StatsSkills factory="nemia" range={7} span={{ from: '2026-12-05', to: '2026-12-11' }} row={search.row} />
+    </div>
   );
 }
 

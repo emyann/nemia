@@ -70,7 +70,7 @@ export const statsSkillsWeek = {
       ],
     }),
     loadedRow('grilling', ['intake'], 13, 13, { offered: 9, loaded: 9 }),
-    loadedRow('implement-a-change', ['implement'], 349, 86, { offered: 421, loaded: 174 }, { loads: 90, perTurn: 65 }),
+    loadedRow('implement-a-change', ['implement'], 349, 86, { offered: 421, loaded: 174 }),
     loadedRow('change-a-contract', ['design', 'implement', 'review'], 662, 58, { offered: 660, loaded: 60 }),
     loadedRow('tsverify', ['design', 'implement'], 662, 44, { offered: 660, loaded: 33 }),
     loadedRow('change-the-board', ['design', 'implement', 'intake', 'review'], 662, 36, { offered: 656, loaded: 63 }),

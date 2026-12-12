@@ -18,7 +18,8 @@ import { HarnessModels } from './models.ts';
 import { Milestones } from './milestones.ts';
 import { UpgradesRead } from './upgrade.ts';
 import { Ceilings, Daemon, Metrics, PassesRead, Quota, SeriesRead } from './server-machine.ts';
-import { FEED_LINE_EVENTS, type FeedStreamEventName, FINISHING_KINDS, INTERRUPT_KINDS, STATS_BY } from './words.ts';
+import { FEED_LINE_EVENTS, type FeedStreamEventName, FINISHING_KINDS, INTERRUPT_KINDS, STATS_BY, STATS_VIEWS } from './words.ts';
+import { StatsAgents, StatsChecks, StatsHeadlineView, StatsOverview, StatsSkills, StatsSteps } from './stats-views.ts';
 import { SubscriptionScope } from './subscription.ts';
 import { SessionReleaseSchema } from './run.ts';
 import { Event } from './event.ts';
@@ -226,13 +227,20 @@ export const PauseTimeoutWrite = Schema.Struct({
 export type PauseTimeoutWrite = typeof PauseTimeoutWrite.Type;
 
 /**
- * `GET /api/stats`' query: `from` and `to` UTC days, `by` what the rows go by, and the facts kept by `agent`, `step`, `workflow`,
+ * `GET /api/stats`' query: `view` what it answers, `from` and `to` UTC days, `by` what the rows go by, and the facts kept by `agent`,
+ * `step`, `workflow`,
  * `ofFactory` and `ofRepo` (named so beside `factory` and `repo`, which name the place every route is answered in). Each kept as the text
  * it was sent as, refused in the package's words, a 422. `labelSelector`, a label query given once or again (`nemia stats -l`), the runs
  * whose labels one of them takes; the api reads its former key off the request beside it, the retired spelling this table holds no
  * field of.
  */
 export const StatsQuery = {
+  view: Schema.optionalKey(
+    Schema.Literals(STATS_VIEWS).annotate({
+      description:
+        'What to answer: all (the default, the whole read with its tallies), headline, or one tab of the Stats page: overview, steps, agents, skills or checks. Only all takes by and tally.',
+    }),
+  ),
   from: Schema.optionalKey(Schema.String.annotate({ description: 'The first UTC day of the range, as YYYY-MM-DD.' })),
   to: Schema.optionalKey(Schema.String.annotate({ description: 'The last UTC day of the range, as YYYY-MM-DD.' })),
   by: Schema.optionalKey(Schema.String.annotate({ description: 'What the rows go by: agent, step, factory, workflow or repo.' })),
@@ -255,11 +263,13 @@ export const StatsQuery = {
 };
 
 /**
- * `GET /api/stats`: the flow numbers of every run in the store, as `nemia stats --json` prints them — the range, what the rows go by,
+ * `GET /api/stats` with `view` all: the flow numbers of every run in the store, as `nemia stats --json` prints them — the range, what
+ * the rows go by,
  * the filters, every run's group and each group's, the runs that did not read, and the system's health over the range. A group is read
  * by the board's own reader.
  */
-export const Stats = Schema.Struct({
+export const StatsAll = Schema.Struct({
+  view: Schema.Literal('all').annotate({ description: 'The view this answer is of: the whole read.' }),
   from: OrNull(Schema.String, 'The first day of the range, as YYYY-MM-DD; null where it has none.'),
   to: Schema.String.annotate({ description: 'The last day of the range, as YYYY-MM-DD.' }),
   by: OrNull(Schema.Literals(STATS_BY), 'What the rows go by; null where they go by nothing.'),
@@ -274,6 +284,14 @@ export const Stats = Schema.Struct({
   unreadable: Schema.Array(Schema.String).annotate({ description: 'The ids of the runs that did not read.' }),
   health: Json("The system's health over the range: a pass's time, the store, the queue, the load and the quota windows."),
 });
+export type StatsAll = typeof StatsAll.Type;
+
+/** `GET /api/stats`' answer: the whole read, or one view of it, told apart by `view`. */
+export const Stats = Schema.Union([StatsAll, StatsHeadlineView, StatsOverview, StatsSteps, StatsAgents, StatsSkills, StatsChecks]).annotate(
+  {
+    description: "The answer of the view asked: the whole read (all), the headline, or a tab's overview, steps, agents, skills or checks.",
+  },
+);
 export type Stats = typeof Stats.Type;
 
 /**
@@ -565,7 +583,7 @@ export class ServerGroup extends HttpApiGroup.make('server').add(
   ),
   HttpApiEndpoint.get('stats', '/api/stats', { query: StatsQuery, success: Stats, error: readErrors }).annotate(
     OpenApi.Description,
-    "Reads the flow numbers of every run in the store over the range and filters asked: each group's, the runs that did not read, and the system's health. Answers Stats.",
+    "Reads the flow numbers of every run in the store over the range and filters asked, as one view: all (the default, each group's numbers with tallies, the runs that did not read and the system's health), headline, or a tab of the Stats page (overview, steps, agents, skills, checks), each comparing the range with the same number of days just before it. Answers Stats.",
   ),
   HttpApiEndpoint.get('paused', '/api/pause', {
     query: IncludeQuery,

@@ -171,6 +171,8 @@ export {
   type SeriesSpan,
   STATS_BY,
   type StatsBy,
+  STATS_VIEWS,
+  type StatsView,
   FEED_STREAM_EVENTS,
   type FeedStreamEventName,
   FEED_LINE_EVENTS,

@@ -41,6 +41,7 @@ export {
   FEED_WAIT_ENDS,
   type FeedWaitEnd,
   Stats,
+  StatsAll,
   StatsQuery,
   Subscribed,
   SubscriptionWrite,
@@ -55,4 +56,5 @@ export { FolderNames, FoldersGroup, RepositoryMade, RepositoryMake, RepositoryNe
 export { Fix, FixStart, FixStreamEvent, Readiness, ReadinessFix, ReadinessGroup, ReadinessPiece } from './readiness.ts';
 export { HarnessSignIn, HarnessSignInCode } from './readiness.ts';
 export { HarnessCheck, HarnessTurn, MilestoneRead, Milestones, TurnStart, missingSaid, readinessSaid, runsWait } from './readiness.ts';
+export { StatsAgents, StatsChecks, StatsHeadlineView, StatsMark, StatsOverview, StatsSkills, StatsSteps } from './stats-views.ts';
 export { STATS_MARK_KINDS, StatsGroup, StatsHeadline, StatsHealth, StatsKeyedGroup, StatsStepRow, memoryBytesWord } from './stats-read.ts';

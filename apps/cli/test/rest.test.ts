@@ -170,14 +170,17 @@ test('`nemia pairings approve <code>` approves the pairing a client asked for, w
 
 test('`nemia stats` prints its tiles and rows, one line with --line, the whole answer with --json, and keeps the runs -l takes', async () => {
   const words = await typed(['stats']);
-  assert.match(words.out, /^last 14 days \(\S+ → \S+\), against the 14 before/m);
   assert.match(words.out, /^ {2}runs/m);
   const line = (await typed(['stats', '--line'])).out.split('\n');
   assert.equal(line.length, 2, 'one line');
-  assert.match(line[0] ?? '', /^stats, last 14 days \(the 14 before\): .* runs finished, /);
+  assert.match(line[0] ?? '', / runs finished, .* checks refused, /);
   const json = JSON.parse((await typed(['stats', '--json', '--by', 'factory'])).out) as { by: string; groups: unknown[] };
   assert.equal(json.by, 'factory');
-  assert.match((await typed(['stats', '-l', 'team=core', '-l', 'team=infra'])).out, /^last 14 days/m);
+  assert.match((await typed(['stats', '-l', 'team=core', '-l', 'team=infra'])).out, /^ {2}runs/m);
+  const skills = JSON.parse((await typed(['stats', '--view', 'skills'])).out) as { view: string; tallies?: unknown };
+  assert.equal(skills.view, 'skills');
+  assert.equal('tallies' in skills, false);
+  assert.match((await typed(['stats', '--line', '--view', 'steps'], 2)).err, /--line/);
   assert.match((await typed(['stats', '-l', 'No/pe=x'], 2)).err, /No\/pe/);
   for (const [argv, named] of [
     [['stats', '--by', 'colour'], /--by/],
@@ -189,8 +192,8 @@ test('`nemia stats` prints its tiles and rows, one line with --line, the whole a
 
 test('`nemia stats --help` prints its manual: each flag and what it takes, what the rows go by, and that unmeasured is never 0', async () => {
   const help = (await typed(['stats', '--help'])).out;
-  assert.match(help, /^nemia stats \[--from <day>\]/);
-  for (const flag of ['from', 'to', 'by', 'agent', 'step', 'factory', 'workflow', 'repo', 'line', 'json'])
+  assert.match(help, /^nemia stats \[--view <view>\] \[--from <day>\]/);
+  for (const flag of ['view', 'from', 'to', 'by', 'agent', 'step', 'factory', 'workflow', 'repo', 'line', 'json'])
     assert.match(help, new RegExp(`^\\s+--${flag}\\s+\\S`, 'm'), `--${flag} is said with what it takes`);
   assert.match(help, /what the rows go by: agent, step, factory, workflow, repo/);
   assert.match(help, /never 0/);

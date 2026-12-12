@@ -35,7 +35,8 @@ import { DEFAULT_HARNESS, declarationOf } from '../harness/harness.ts';
 import { bareSkillOf } from '../keys/index.ts';
 import type { SeriesMemo } from '../series/series.ts';
 import { seriesHealth } from '../series/series.store.ts';
-import { dayOf, factsOf, keysOf, statsOf, type RunFact, type StatsQuery, type TryFact } from './stats.ts';
+import { dayOf, factsOf, keysOf, type RunFact, type StatsQuery, type TryFact } from './stats.ts';
+import { statsViewOf } from './views.ts';
 import { frozenOf, type RunFrozen } from './marks.ts';
 import { deniedCallsOf, filesTouchedOf, skillsLoadedOf, skillsOfferedOf } from './discipline.ts';
 import { metadataLabels, type Labels } from '../labels/labels.ts';
@@ -257,7 +258,8 @@ const statsOver = Effect.fnUntraced(function* (query: StatsQuery, now: Date, { s
     );
   }
   const taken = selectors.length ? (((run: string) => ids.has(run)) satisfies (run: string) => boolean) : undefined;
-  return statsOf(facts, query, now, unreadable, (from, to) => seriesHealth(home, from, to, series), taken);
+  const reads = query.view === undefined || query.view === 'all' || query.view === 'overview';
+  return statsViewOf(facts, query, now, unreadable, reads ? (from, to) => seriesHealth(home, from, to, series) : undefined, taken);
 });
 
 /**

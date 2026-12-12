@@ -38,6 +38,7 @@ export const ROOTS = [
   'apps/cli/src',
   'apps/web/src/lib/api/read.ts',
   'apps/web/src/lib/atWork.ts',
+  'apps/web/src/lib/statsSteps.ts',
   'apps/web/src/lib/brought.ts',
   'apps/web/src/lib/chart.ts',
   'apps/web/src/lib/factoryStep.ts',

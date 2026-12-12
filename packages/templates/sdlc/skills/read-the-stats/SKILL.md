@@ -11,7 +11,7 @@ description: "Read a factory's stats since the janitor's last run, against the s
    `grep`, or redirect it; never `git -C`, `VAR=`, `for` or a `cd` but the one into your workspace your brief names: your fence refuses them. Read a file with Read and search with Grep
    or Glob.
 2. **Choose the period.** A period the brief gives wins. Else it runs from the last day the first of those reads counts a run on
-   (`all.days`, the latest with `runs` above 0) to today; with none, the last 14 days to today. It is compared with as many days (what `nemia stats` itself does with its range: the same number of days just before it, in its tiles; the whole read, `--view all`, the default, is the one that carries `all.tallies`),
+   (`all.days`, the latest with `runs` above 0) to today; with none, the last 14 days to today. It is compared with as many days,
    ending the day before it starts (`against`). Days are UTC, `YYYY-MM-DD`.
 3. **Read both periods**, by agent and by step (`--by agent`, `--by step`), and the step rows (`all.steps`): tries, time, cost, checks,
    gate waits, and refused calls (`deniedCalls`, `deniedTries`, `denials`). Quote the numbers as `nemia stats` gives them; a number it

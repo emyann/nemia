@@ -188,7 +188,7 @@
     },
     "cards": {
       "x-shape": "cards",
-      "description": "The cards to file in this factory's inbox, one per correction proposed, filed once a person approves: each item's `name` a short lowercase word (letters, digits, dashes, 40 characters at most) once each, `resourceVersion` null, `body` the card's whole final text with its title, one line, first (then the correction, the evidence with both periods, and for a skill card its skill lines), and `labels` each <key>=<value>, which at least one of the factory's label rules reads, as the step's note gives them. None already in the inbox under the same title. Empty when nothing is worth correcting."
+      "description": "The cards to file in this factory's inbox, one per correction proposed, filed once a person approves: each item's `name` a short lowercase word (letters, digits, dashes, 40 characters at most) once each, `resourceVersion` null, `body` the card's whole final text with its title, one line, first (then the correction, the evidence with both periods, and for a skill card its skill lines), `labels` each <key>=<value>, which at least one of the factory's label rules reads, as the step's note gives them, and `files` the names of the files the card this run was started from carries that the correction is about, [] for none. None already in the inbox under the same title. Empty when nothing is worth correcting."
     },
     "verdicts": {
       "type": "array",
@@ -263,11 +263,11 @@
     },
     "remove": {
       "x-shape": "cards",
-      "description": "The cards in play to remove once a person approves, one for each card judged done or replaced: its `name` the card's own, `resourceVersion` the one `nemia get cards -o json` served when you read it, `body` null and `labels` []. Empty when none is."
+      "description": "The cards in play to remove once a person approves, one for each card judged done or replaced: its `name` the card's own, `resourceVersion` the one `nemia get cards -o json` served when you read it, `body` null, `labels` [] and `files` []. Empty when none is."
     },
     "amend": {
       "x-shape": "cards",
-      "description": "The cards in play to amend once a person approves, one for each card judged stale: its `name` the card's own, `resourceVersion` the one `nemia get cards -o json` served when you read it, `body` the card's whole body as it reads now with each fact's `was` replaced by its `now`, nothing else changed, and `labels` []. Empty when none is."
+      "description": "The cards in play to amend once a person approves, one for each card judged stale: its `name` the card's own, `resourceVersion` the one `nemia get cards -o json` served when you read it, `body` the card's whole body as it reads now with each fact's `was` replaced by its `now`, nothing else changed, `labels` [] and `files` []. Empty when none is."
     }
   },
   "required": [

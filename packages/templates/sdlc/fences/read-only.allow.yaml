@@ -13,7 +13,7 @@
 # `status` refreshes the worktree's index when it can take its lock, and changes nothing a commit reads.
 - Bash(git status:*)
 - Bash(git blame:*)
-# Its pager option runs a program: denied in read-only.deny.yaml.
+# Its pager option runs a program: denied in git-grep.deny.yaml.
 - Bash(git grep:*)
 - Bash(git ls-files:*)
 - Bash(git ls-tree:*)

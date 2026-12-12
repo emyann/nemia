@@ -24,7 +24,7 @@ description: "Review a change in this repository as a second engineer would: aga
    the change (`git diff`, `git log`, `git show`), the workspace (`git status`), a line's author (`git blame`), what git tracks
    (`git ls-files`), a name resolved (`git rev-parse`) and where a commit stands (`git merge-base`, `git branch --contains`). Search
    the repository with Grep and list it with Glob; keep git for the change and its history (`git diff`, `git log`, `git show`, `git
-   blame`). Your fence refuses a `git grep` whose line holds a capital O (its pager option, `fences/read-only.deny.yaml`), `git -C`,
+   blame`). Your fence refuses a `git grep` whose line holds a capital O (its pager option, `fences/git-grep.deny.yaml`), `git -C`,
    and git after a `cd`. A revision alone is searched by `git grep <pattern> <rev>`, the one search no tool here can do. Whether main is merged
    into the branch is `git merge-base --is-ancestor <commit> HEAD`, answered by its exit code alone, so ask it with nothing after it,
    never `; echo $?` or `&& echo`; `git branch --contains <commit>` answers in words. Read, Grep and Glob reach this workspace, by

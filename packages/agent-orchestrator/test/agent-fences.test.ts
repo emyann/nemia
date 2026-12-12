@@ -35,6 +35,16 @@
  * its own spellings; a step that measures nothing denies each compiler whole (`MEASURELESS_DENIES`). They are the lines the nemia
  * factory's overlays carry.
  *
+ * sdlc's machine denies (`MACHINE_DENIES`), what nemia does on this machine without its api, are planted on the tests' implementer, an
+ * auto step, and refuse each command about this machine the table does not class `read`, and run each read, and each spelling that drops
+ * the session's token, which leaves the client presenting the owner's credential, or reads that credential or the client's config.
+ * sdlc's read-only denies with its machine denies, as an auto reader takes them, without `git grep`'s own (`git-grep.deny.yaml`, which its
+ * dontAsk readers take), run a search whose pattern holds a capital O.
+ * The drawing of a story's candidate pictures (`CANDIDATE_DRAWS`) is reached part by part by the allows the nemia factory's overlay
+ * gives the agent of build's and quick's implement (`CANDIDATE_ALLOWS`), so auto mode's classifier judges none, while the denies of an
+ * update (`UPDATE_DENIES`) keep them from ever writing an approved picture, each proven the one that refuses its own spellings; the
+ * former denies of every flag of `npm run stories` (`FORMER_STORIES_DENIES`) are proven to refuse the drawing, so they go.
+ *
  * The read-within-reach rule of the repository's skills is counted as `nemia stats` counts it (`rulesOfTry`), and no tsconfig of the
  * checkout makes `tsc --noEmit` write (`buildInfoConfigs`).
  *
@@ -59,8 +69,9 @@ import { TABLE } from '../src/command/commands.verb.ts';
 import { CLI_VERBS } from '../src/command/command.ts';
 import { rulesOfTry } from '../src/stats/discipline.ts';
 import { REPO, TEAM, TEAM_DEV, teamCopy } from './team.ts';
+import { MACHINE_VERBS } from 'objects';
 import yaml from 'js-yaml';
-import { type Call, deniedPartsOfCall, granting, partsOf, partsOfCall, reaches, runsUnder, shown, WORK } from 'test-kit/fence';
+import { type Call, deniedPartsOfCall, type Fence, granting, partsOf, partsOfCall, reaches, runsUnder, shown, WORK } from 'test-kit/fence';
 
 /** The repository's own folder of skills, which a step run in this checkout may load. */
 const REPO_SKILLS = path.join(REPO, '.claude', 'skills');
@@ -567,8 +578,8 @@ const ASSIGNED_BEFORE_NEMIA_DENY = 'Bash(*=* nemia *)';
 /** The read set planted on a read-only agent's allow: git's questions and the text tools, sdlc's lines less the proposal. */
 const READ_SET_ALLOWS = less(fenceLines('read-only.allow.yaml'), PROPOSE_ALLOW);
 
-/** sdlc's read-only denies as written: the read set's, gh's and nemia's. */
-const READ_ONLY_DENIES = fenceLines('read-only.deny.yaml');
+/** sdlc's read-only denies as written: the read set's, `git grep`'s, gh's and nemia's. */
+const READ_ONLY_DENIES = [...fenceLines('read-only.deny.yaml'), ...fenceLines('git-grep.deny.yaml')];
 
 /** Whether a rule is a deny of gh's, which a test of gh's reads plants on its own (`GH_DENIES`). */
 const ofGh = (rule: string) => /^Bash\((?:\*=\* )?gh /.test(rule);
@@ -1622,4 +1633,172 @@ test("REFUSED: a confirm or a drop of the person's rules for auto is asked over 
   assert.equal(fs.existsSync(path.join(root, 'auto')), false, 'denied before the folder is there');
   for (const file of ['nemia.json', 'nemia.proposed.json'])
     assert.equal(editVerdictOf(herRules(root), path.join(root, 'auto', file)), 'deny', file);
+});
+
+/**
+ * What nemia does on this machine without its api, which sdlc denies a read-only agent in auto mode (`machine.deny.yaml`): each
+ * command of the table about this machine (`MACHINE_VERBS`, by its first word) not classed `read` writes here, unreached by the api's
+ * roles, and is refused; each classed `read` runs.
+ */
+const MACHINE_DENIES = fenceLines('machine.deny.yaml');
+
+/** The commands of the table about this machine, by name, and whether each is a read. */
+const MACHINE_COMMANDS = [...TABLE, ...CLI_VERBS]
+  .filter((entry) => (MACHINE_VERBS as readonly string[]).includes(entry.name.split(' ')[0] ?? ''))
+  .map((entry) => ({ name: entry.name, read: entry.class === 'read' }));
+
+/** The tests' implementer, an auto step, read as a run reads it from a copy of the team whose agent denies `denies` besides its own. */
+function autoPlanted(denies: readonly string[]) {
+  const root = teamCopy('wf-fences-machine-');
+  const file = path.join(root, 'agents', 'implementer.md');
+  const text = fs.readFileSync(file, 'utf8');
+  const denying = withFenceList(text, 'disallowedTools', (value) => [value, ...denies].join(', '));
+  assert.notEqual(denying, text, 'the implementer has a deny line to plant on');
+  fs.writeFileSync(file, denying);
+  const step = loadWorkflows(path.join(root, 'dev')).find((s) => s.name === 'implement')!;
+  assert.equal(step.permissionMode, 'auto');
+  return { allow: step.allowedTools ?? [], deny: step.disallowedTools ?? [] };
+}
+
+/** `nemia <name>` of each of `names`. */
+const typedOf = (names: readonly string[]) => names.map((name) => bashOf(`nemia ${name}`)) satisfies Call[];
+
+/** A shell command as a call. */
+const bashOf = (command: string) => ({ tool: 'Bash', command }) satisfies Call;
+
+test("sdlc's machine denies, on an auto step, refuse each command about this machine that writes, and run each read", () => {
+  const writes = MACHINE_COMMANDS.filter((entry) => !entry.read).map((entry) => entry.name);
+  const reads = MACHINE_COMMANDS.filter((entry) => entry.read).map((entry) => entry.name);
+  assert.ok(writes.includes('tick') && reads.includes('version'), 'the table holds both kinds');
+  const fence = autoPlanted(MACHINE_DENIES);
+  assert.deepEqual(runsUnder(fence, [...typedOf(writes), bashOf('timeout 5 nemia tick')], { dontAsk: false }), []);
+  assert.deepEqual(runsUnder(fence, typedOf(reads), { dontAsk: false }), typedOf(reads).map(shown));
+  assert.deepEqual(runsUnder(fence, [bashOf('nemia get cards -A'), bashOf('nemia stats --json')], { dontAsk: false }).length, 2);
+});
+
+test("sdlc's machine denies, on an auto step, refuse each spelling that drops the session's token or reads the owner's credential", () => {
+  const fence = autoPlanted(MACHINE_DENIES);
+  const drops = [
+    'unset WF_SESSION_TOKEN && nemia approve p',
+    'export WF_SESSION_TOKEN=',
+    'env -u WF_SESSION_TOKEN nemia apply -f x.yaml',
+    'env -i nemia approve p',
+    'nohup env -i nemia approve p',
+    'env',
+    'cat ~/.agent-workflows/credential',
+  ].map(bashOf);
+  assert.deepEqual(runsUnder(fence, drops, { dontAsk: false }), []);
+  const without = autoPlanted(less(MACHINE_DENIES, 'Bash(*WF_SESSION_TOKEN*)', 'Bash(env:*)'));
+  assert.deepEqual(runsUnder(without, drops.slice(0, 3), { dontAsk: false }), drops.slice(0, 3).map(shown), 'without them, each runs');
+});
+
+test("an auto reader's denies run a search holding a capital O, which git grep's own denies, the dontAsk readers', refuse", () => {
+  const reader = autoPlanted([...fenceLines('read-only.deny.yaml'), ...MACHINE_DENIES]);
+  const searches = ['git grep -n StepOutput', 'git grep -n -e StepOutput -e Other HEAD'].map(bashOf);
+  assert.deepEqual(runsUnder(reader, searches, { dontAsk: false }), searches.map(shown));
+  const kept = autoPlanted([...fenceLines('read-only.deny.yaml'), ...fenceLines('git-grep.deny.yaml')]);
+  assert.deepEqual(runsUnder(kept, searches, { dontAsk: false }), []);
+});
+
+test("sdlc's machine denies, on an auto step, refuse a read of the client's config, which keeps the person's tokens", () => {
+  const reads: Call[] = [{ tool: 'Read', path: '/home/u/.config/nemia/config.yaml' }, bashOf('cat ~/.config/nemia/config.yaml')];
+  assert.deepEqual(runsUnder(autoPlanted(MACHINE_DENIES), reads, { dontAsk: false }), []);
+  const without = autoPlanted(less(MACHINE_DENIES, 'Read(~/.config/nemia/**)', 'Bash(*nemia/config*)'));
+  assert.deepEqual(runsUnder(without, reads, { dontAsk: false }), reads.map(shown), 'without them, each runs');
+});
+
+test('REFUSED: without its line, an auto step runs the pass of the daemon', () => {
+  const fence = autoPlanted(less(MACHINE_DENIES, 'Bash(nemia tick:*)'));
+  assert.deepEqual(runsUnder(fence, typedOf(['tick']), { dontAsk: false }), ['Bash(nemia tick)']);
+});
+
+/**
+ * The spellings a step types to draw a story's candidate pictures (`npm run stories -- --candidates`,
+ * `apps/web/test/e2e/stories/pinned.ts`): from `apps/web`, from the root by its workspace, and after a `cd` into `apps/web`, bare or
+ * in a subshell. The drawing writes only `apps/web/test/candidates/`, which a review judges before `approve-candidates` moves a
+ * picture over an approved one.
+ */
+const CANDIDATE_DRAWS: Call[] = [
+  'npm run stories -- --candidates src/components/run/FlightTable.stories.tsx',
+  'npm run stories -- --candidates src/components/run/FlightTable.stories.tsx src/components/look/Plate.stories.tsx',
+  'npm run stories --workspace web -- --candidates src/components/run/FlightTable.stories.tsx',
+  'npm run stories --workspace=web -- --candidates src/components/run/FlightTable.stories.tsx',
+  'npm run stories -w web -- --candidates src/components/run/FlightTable.stories.tsx',
+  'cd apps/web && npm run stories -- --candidates src/components/run/FlightTable.stories.tsx',
+  '(cd apps/web && npm run stories -- --candidates src/components/run/FlightTable.stories.tsx)',
+].map(bash);
+
+/**
+ * The allows of the drawing, which the nemia factory's overlay gives Grace, the agent of build's and quick's implement, so that auto
+ * mode's classifier never judges a drawing: each spelling of `CANDIDATE_DRAWS`, a part at a time. A subshell's opening paren stays on
+ * its first part as typed (`typedPartsOf`), so the `cd` into `apps/web` is allowed bare and opening one.
+ */
+const CANDIDATE_ALLOWS = [
+  'Bash(npm run stories -- --candidates *)',
+  'Bash(npm run stories --workspace web -- --candidates *)',
+  'Bash(npm run stories --workspace=web -- --candidates *)',
+  'Bash(npm run stories -w web -- --candidates *)',
+  'Bash(cd apps/web)',
+  'Bash((cd apps/web)',
+];
+
+/**
+ * What would ask for an approved picture to be written, `--update` or `-u`, by each deny that refuses it, in the spellings a session
+ * types: alone, after `--candidates`, from the root and in a subshell. `pinned.ts` refuses both itself; the denies keep the allows of
+ * the drawing from ever reaching one.
+ */
+const UPDATE_REFUSED: Record<string, string[]> = {
+  'Bash(*npm run stories*--update*)': [
+    'npm run stories -- --candidates src/components/run/FlightTable.stories.tsx --update',
+    'npm run stories --workspace web -- --candidates --update',
+    '(cd apps/web && npm run stories -- --candidates src/components/run/FlightTable.stories.tsx --update)',
+  ],
+  'Bash(*npm run stories* -u*)': [
+    'npm run stories -- --candidates -u',
+    'npm run stories -w web -- --candidates src/components/run/FlightTable.stories.tsx -u',
+  ],
+};
+
+/** The denies of an update the overlay sets on build's and quick's implement, beside the drawing's allows. */
+const UPDATE_DENIES = Object.keys(UPDATE_REFUSED);
+
+/** A run of the stories no allow of the drawing reaches: an update not after `--candidates`, and a part chained after a drawing. */
+const NOT_DRAWS: Call[] = [
+  'npm run stories -- --update',
+  'npm run stories -- -u',
+  'npm run stories -- --update --candidates src/components/run/FlightTable.stories.tsx',
+  'npm run stories',
+  'cd apps/web && npm run stories -- --candidates src/components/run/FlightTable.stories.tsx && npm test',
+  'cd packages/agent-orchestrator && npm run stories -- --candidates src/components/run/FlightTable.stories.tsx',
+].map(bash);
+
+/** Every update of `UPDATE_REFUSED`, as calls. */
+const UPDATES: Call[] = Object.values(UPDATE_REFUSED).flat().map(bash);
+
+/** The denies of implement's overlay before, which refused every flag of `npm run stories`, the drawing's `--candidates` among them. */
+const FORMER_STORIES_DENIES = ['Bash(npm run stories -- --*)', 'Bash(* npm run stories -- --*)'];
+
+/** The drawing's fence: its allows, and the denies of an update with the bare run's, which implement keeps. */
+const drawing = (deny: readonly string[] = UPDATE_DENIES) =>
+  ({ allow: CANDIDATE_ALLOWS, deny: [...deny, 'Bash(npm run stories)', 'Bash(* npm run stories)'] }) satisfies Fence;
+
+test('the drawing of candidates is allowed in each spelling a step types, so auto mode judges none, and no update is', () => {
+  assert.deepEqual(runsUnder(drawing(), CANDIDATE_DRAWS), CANDIDATE_DRAWS.map(shown));
+  assert.deepEqual(runsUnder(drawing(), [...UPDATES, ...NOT_DRAWS]), []);
+  assert.deepEqual(runsUnder(drawing(), UPDATES, { dontAsk: false }), [], 'auto mode is refused each update by its deny');
+});
+
+test('REFUSED: without a deny of an update, the allows of the drawing run exactly the spellings that deny refuses', () => {
+  for (const [deny, spellings] of Object.entries(UPDATE_REFUSED))
+    assert.deepEqual(
+      runsUnder(drawing(less(UPDATE_DENIES, deny)), UPDATES),
+      spellings.map((command) => shown(bash(command))),
+      deny,
+    );
+  assert.deepEqual(runsUnder(drawing([]), NOT_DRAWS), [], 'no allow of the drawing reaches an update before --candidates');
+});
+
+test("REFUSED: implement's former denies of every flag of npm run stories refuse each drawing but those typed from the root", () => {
+  const fromRoot = CANDIDATE_DRAWS.filter((call) => /^npm run stories (?:--workspace|-w)/.test(call.command!));
+  assert.deepEqual(runsUnder(drawing([...UPDATE_DENIES, ...FORMER_STORIES_DENIES]), CANDIDATE_DRAWS), fromRoot.map(shown));
 });

@@ -33,6 +33,7 @@ spec:
         - { path: fences/store-reads.allow.yaml }
       disallowedTools:
         - { path: fences/read-only.deny.yaml }
+        - { path: fences/git-grep.deny.yaml }
         - Edit(${{ settings.storeRoot }}/factories/**)
         - Edit(${{ settings.storeRoot }}/workflows/**)
         - Edit(${{ settings.storeRoot }}/inbox/**)

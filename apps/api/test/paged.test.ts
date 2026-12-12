@@ -21,6 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { type ApiGetName, LIST_PAGE, READS } from 'objects';
 import { app } from '../src/app.ts';
+import { plantAppliedFactory } from './applied-factory.ts';
 
 /** More of each kind than a page may hold. */
 const MANY = LIST_PAGE.most + 7;
@@ -162,6 +163,8 @@ write(
   EVENTS.map((run) => `${JSON.stringify({ at: '2026-11-05T10:00:00.000Z', run, word: 'running' })}\n`).join(''),
 );
 
+plantAppliedFactory(root, 'sdlc');
+
 /** Each `page` read of `READS` with the URL it is read at and the names planted for it; none where it is not planted past a page. */
 const PAGES: Readonly<
   Record<string, { readonly url: string; readonly planted?: readonly string[]; readonly before?: () => void; readonly after?: () => void }>
@@ -189,6 +192,10 @@ const PAGES: Readonly<
   'templates.agents': { url: '/api/templates/sdlc/agents' },
   'templates.skills': { url: '/api/templates/sdlc/skills' },
   'templates.programs': { url: '/api/templates/sdlc/programs' },
+  'factoryTemplate.workflows': { url: '/api/factories/sdlc/template/workflows' },
+  'factoryTemplate.agents': { url: '/api/factories/sdlc/template/agents' },
+  'factoryTemplate.skills': { url: '/api/factories/sdlc/template/skills' },
+  'factoryTemplate.programs': { url: '/api/factories/sdlc/template/programs' },
   'catalogs.listAll': { url: '/api/catalogs' },
   'subscriptions.listAll': { url: '/api/subscriptions', planted: SUBSCRIPTIONS },
   'ungrantedcalls.listAll': { url: '/api/ungrantedcalls' },

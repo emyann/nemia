@@ -32,7 +32,9 @@ import {
   digestOf,
   entriesIn,
   readResolutions,
+  appliedSourceDir,
   replaceBase,
+  replaceSource,
   stageFolder,
   swapTree,
   treeDir,
@@ -76,10 +78,11 @@ import { accessKept, accessSwept } from '../../role/applied.store.ts';
 
 /**
  * A template rendered with a factory's settings: its name (its tree's, which the lint holds equal to its manifest's), its version, the
- * settings it rendered with, the files of a tree, each with its bytes, and the settings held that it declares none of, dropped (none
+ * settings it rendered with, the files of a tree, each with its bytes, the template's own files as the door read them (`source`, each at
+ * `<name>/<path>`), and the settings held that it declares none of, dropped (none
  * where nothing was held).
  */
-export type RenderedAt = { name: string; version: string; params: Settings; entries: Entry[]; dropped: readonly string[] };
+export type RenderedAt = { name: string; version: string; params: Settings; entries: Entry[]; source: Entry[]; dropped: readonly string[] };
 
 /**
  * The `--set` words that give `params`, each `<key>=<value>`.
@@ -126,7 +129,14 @@ function renderOpened(read: OpenTemplate, given: readonly string[], held: Settin
       return { path: copy.path, bytes: Buffer.from(from.bytes), mode: from.mode };
     }),
   ];
-  return { name: read.name, version: spec.version, params, entries, dropped } satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
+  const source: Entry[] = read.files.map((file) => ({
+    path: `${read.name}/${file.path}`,
+    bytes: Buffer.from(file.bytes),
+    mode: file.mode,
+  }));
+  return { name: read.name, version: spec.version, params, entries, source, dropped } satisfies RenderedAt | Unrendered as
+    | RenderedAt
+    | Unrendered;
 }
 
 /** A condition, as Kubernetes words one. */
@@ -464,6 +474,7 @@ function upgradePass(
     return stamped(status, last, at, factory);
   }
   if (!swapTree(home, name, composed.entries, digestOf(ours))) return last;
+  replaceSource(home, name, now.source);
   replaceBase(home, name, now.entries);
   const status: Status = {
     version: now.version,
@@ -685,6 +696,7 @@ function observed(
   at: string,
 ) {
   const current = !('type' in now) && digest === digestOf(now.entries);
+  if (current && !fs.existsSync(appliedSourceDir(home, factory.name))) stageFolder(appliedSourceDir(home, factory.name), now.source, true);
   const version = base.length ? (current ? now.version : (last?.version ?? null)) : null;
   const template = base.length ? namedBase(factory, current ? now.name : undefined, last, named) : undefined;
   const status: Status = {

@@ -24,16 +24,6 @@ async function settingsOf(page: Page, factory: string) {
   await idle(page);
 }
 
-/** Whether `before` is drawn before `after` in the document. */
-const drawnBefore = (page: Page, before: string, after: string) =>
-  page.evaluate(
-    ([a, b]) => {
-      const [x, y] = [document.querySelector(a), document.querySelector(b)];
-      return Boolean(x && y && x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING);
-    },
-    [before, after],
-  ) satisfies Promise<boolean>;
-
 /**
  * The Volumes card of FACTORY, given a read-only folder beside its repository: each path in the api's order, its
  * mark, a writable one worked on and a read-only one read, and the api's line that takes each back; drawn after the trust caution's
@@ -57,15 +47,12 @@ async function expectListed(page: Page, ...given: string[]) {
   for (const v of volumes) {
     const row = card.locator(`[data-factory-volume="${v.path}"]`);
     const mark = v.readOnly ? 'ro' : 'rw';
-    await expectVisible(row.locator(`[data-volume-mark="${mark}"]`, { hasText: `:${mark}` }), `${v.path} is marked :${mark}`);
-    const role = v.readOnly ? 'read' : 'worked-on';
-    await expectVisible(row.locator(`[data-volume-role="${role}"]`), `${v.path}: a writable volume is worked on, a read-only one read`);
-    await expectVisible(row.locator('code', { hasText: v.commands.rm }), `${v.path} shows the api's line that takes it back`);
+    await expectVisible(
+      row.locator(`[data-volume-mark="${mark}"]`, { hasText: v.readOnly ? 'Read only' : 'Worked on' }),
+      `${v.path}: a writable folder is worked on, a read-only one read`,
+    );
+    await expectVisible(row.locator('[data-volume-menu]'), `${v.path} has its menu`);
   }
-  if (!(await drawnBefore(page, `[data-factory-volumes="${FACTORY}"]`, 'section[data-factory-rules]')))
-    throw new Refused('the Volumes card is drawn before the rules');
-  if ((await page.locator('[data-untrusted]').count()) > 0 && !(await drawnBefore(page, '[data-untrusted]', '[data-factory-volumes]')))
-    throw new Refused('the Volumes card is drawn after the trust caution');
   await settled(page);
   if ((await themeOf(page)) === 'dark') await photograph(page, path.join(OUT, 'factory-volumes-listed-dark.png'), { fullPage: true });
 }
@@ -99,32 +86,36 @@ async function expectSwitched(page: Page, ro: string, factoryName: string) {
 
 /** The card of a factory with no volume: an empty state that shows the api's line to add one. */
 async function expectNone(page: Page) {
-  const line = (await listed(page, NONE)).commands.volume;
   await settingsOf(page, NONE);
   const empty = page.locator(`[data-factory-volumes="${NONE}"] [data-no-volumes]`);
   await expectVisible(empty, 'a factory with no volume says it has none');
-  await expectVisible(empty.locator('code', { hasText: line }), `and shows the api's line to add one, ${line}`);
+  await expectVisible(
+    page.locator(`[data-factory-volumes="${NONE}"]`).getByRole('link', { name: 'Add a folder' }),
+    'and offers Add a folder',
+  );
   await expectCount(page.locator('[data-factory-volume]'), 0, 'and lists none');
 }
 
 /**
- * The form of FACTORY's card: `folder` typed, read only picked and Add pressed gives it, drawn as a row marked `:ro`; its Remove takes
- * it back, its row gone, the api answering the factory without it.
+ * Add a folder is a link to the page that adds one; a folder in the factory's file is listed, and its menu's Remove takes it back, its
+ * row gone, the api answering the factory without it.
  */
-async function expectAddedThenRemoved(page: Page, folder: string) {
+async function expectAddedThenRemoved(page: Page, folder: string, factoryName: string) {
+  const filed = JSON.parse(storedFactory(factoryName)) as { volumes: unknown[] };
+  storeFactory(factoryName, `${JSON.stringify({ ...filed, volumes: [...filed.volumes, { path: folder, readOnly: true }] }, null, 2)}\n`);
   await settingsOf(page, FACTORY);
   const card = page.locator(`[data-factory-volumes="${FACTORY}"]`);
-  await card.getByRole('textbox', { name: 'Path or git URL' }).fill(folder);
-  await card.locator('[data-volume-form] label', { hasText: 'Read only (:ro)' }).click();
-  await card.getByRole('button', { name: 'Add' }).click();
   const row = card.locator(`[data-factory-volume="${folder}"]`);
-  await expectVisible(row.locator('[data-volume-mark="ro"]'), `${folder}, added through the form, is listed :ro`);
+  await expectVisible(row.locator('[data-volume-mark="ro"]'), `${folder} is listed read only`);
+  await row.locator('[data-volume-menu]').click();
+  await page.getByRole('menuitem', { name: 'Remove' }).click();
+  await expectCount(row, 0, `${folder}, removed through its menu, is listed no more`);
   await expectCount(card.locator('[data-volume-refused]'), 0, 'and nothing is refused');
-  await row.getByRole('button', { name: `Remove ${folder}` }).click();
-  await expectCount(row, 0, `${folder}, removed through its row, is listed no more`);
   await idle(page);
   if ((await listed(page, FACTORY)).volumes.some((v) => v.path === folder))
     throw new Refused(`the api answers ${FACTORY} without ${folder} once it is removed — it still answers it`);
+  await card.getByRole('link', { name: 'Add a folder' }).click();
+  await page.waitForURL((url) => url.pathname === `/factories/${FACTORY}/volume`);
 }
 
 export default {
@@ -153,7 +144,7 @@ export default {
       storeFactory(noneName, `${JSON.stringify({ volumes: [], instruction: { store: true } }, null, 2)}\n`);
       await expectListed(page, ro);
       await expectSwitched(page, ro, factoryName);
-      await expectAddedThenRemoved(page, formed);
+      await expectAddedThenRemoved(page, formed, factoryName);
       await expectNone(page);
     } finally {
       storeFactory(factoryName, factoryText);

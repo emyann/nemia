@@ -80,7 +80,7 @@ export function FactorySettings({ name, search }: { name: string; search: { tab?
     ) : (
       <div data-settings-cards className="grid grid-cols-1 items-start gap-4 @3xl/page:grid-cols-2">
         {!factory.default && <FoldersCard factory={factory} />}
-        <NemiaCard name={name} />
+        <NemiaCard name={name} reads={!factory.default} />
         {templated && <ProgramsCard name={name} />}
         <AccessCard factory={factory} />
       </div>

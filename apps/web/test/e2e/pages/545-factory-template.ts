@@ -50,7 +50,7 @@ async function factoryAt(page: Page, name: string, at = '') {
 }
 
 /** Go to the settings of the factory `name`, read again. */
-const settingsOf = (page: Page, name: string) => factoryAt(page, name, '/settings');
+const settingsOf = (page: Page, name: string) => factoryAt(page, name, '/settings?tab=template');
 
 /** Photograph the page `page` shows, as `what`, once it has settled. */
 async function pictured(page: Page, what: string) {
@@ -90,10 +90,7 @@ export default {
       await expectCount(card.locator('[data-condition]'), 0, 'and shows no condition, since the daemon has written none');
       await expectVisible(card.locator('[data-param="reviewers"]', { hasText: '2' }), 'each parameter given');
       await expectCount(card.locator('button, input, textarea'), 0, 'read-only: nothing to press or type in');
-      await expectVisible(
-        page.locator('[data-factory-settings] > section').first().and(page.locator('[data-factory-template]')),
-        'the template is the first section of the Settings',
-      );
+      await expectVisible(page.getByRole('tab', { name: 'Template', selected: true }), 'the Template tab is the open one');
       await pictured(page, 'unrendered');
 
       fs.mkdirSync(folder, { recursive: true });
@@ -124,6 +121,7 @@ export default {
       await settingsOf(page, FACTORIES.hiring.name);
       await expectVisible(page.locator(`[data-factory-settings="${FACTORIES.hiring.name}"]`), "the untemplated factory's Settings");
       await expectCount(page.locator('[data-template], [data-factory-template]'), 0, 'a factory made from no template shows none');
+      await expectCount(page.getByRole('tab', { name: 'Template' }), 0, 'and has no Template tab');
     } finally {
       dropStoredFactory(file);
       fs.rmSync(folder, { recursive: true, force: true });

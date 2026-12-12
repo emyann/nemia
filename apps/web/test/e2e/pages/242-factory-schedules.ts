@@ -33,7 +33,7 @@ function latestFire(now: number) {
 
 /** Go to `factory`'s settings page and wait for it to settle. */
 async function settingsOf(page: Page, factory: string) {
-  await page.goto(new URL(`/factories/${factory}/settings`, page.url()).href, { waitUntil: 'load' });
+  await page.goto(new URL(`/factories/${factory}/settings?tab=automation`, page.url()).href, { waitUntil: 'load' });
   await idle(page);
 }
 

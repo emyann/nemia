@@ -34,8 +34,8 @@ function Reads({ name }: { name: string }) {
   );
 }
 
-/** The card for the factory `name`, marked `data-nemia-factory-binding`. */
-export function NemiaCard({ name }: { name: string }) {
+/** The card for the factory `name`, marked `data-nemia-factory-binding`; `reads` is false for the default factory, which keeps no instruction. */
+export function NemiaCard({ name, reads = true }: { name: string; reads?: boolean }) {
   const queryClient = useQueryClient();
   const { data, error } = useQuery(nemiaQuery);
   const [role, setRole] = useState<TurnOnRole>('edit');
@@ -116,7 +116,7 @@ export function NemiaCard({ name }: { name: string }) {
           {refused.message}
         </p>
       )}
-      <Reads name={name} />
+      {reads && <Reads name={name} />}
     </Card>
   );
 }

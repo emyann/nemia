@@ -67,6 +67,16 @@ export function RulesTab({ name }: { name: string }) {
       </Reading>
     );
   const kept = data.words !== null || data.error !== null;
+  const menu = (
+    <Menu
+      placement="bottom end"
+      triggerButton={<IconButton variant="standard" size="xsmall" icon={Ellipsis} aria-label="More about the rules" data-rules-menu />}
+      items={[
+        ...(whole || data.error !== null ? [] : [{ id: 'whole', label: 'Edit the whole file', onAction: () => setWhole(true) }]),
+        ...(kept ? [{ id: 'clear', label: 'Clear…', onAction: () => setAsking(true) }] : []),
+      ]}
+    />
+  );
   return (
     <section aria-label="Rules" data-factory-rules className="flex flex-col gap-4">
       <p data-rules-told className="text-body-medium text-on-surface-variant">
@@ -98,7 +108,10 @@ export function RulesTab({ name }: { name: string }) {
         </p>
       )}
       {whole || data.error !== null ? (
-        <WholeFile key={data.words ?? ''} words={data.words ?? ''} onSave={save} onCancel={() => setWhole(false)} />
+        <>
+          {kept && <div className="flex justify-end">{menu}</div>}
+          <WholeFile key={data.words ?? ''} words={data.words ?? ''} onSave={save} onCancel={() => setWhole(false)} />
+        </>
       ) : (
         <OutlineReader
           key={data.words ?? ''}
@@ -108,16 +121,7 @@ export function RulesTab({ name }: { name: string }) {
           noun="rule"
           note="Runs already started keep the words they had."
           save={save}
-          menu={
-            <Menu
-              placement="bottom end"
-              triggerButton={<IconButton variant="standard" size="xsmall" icon={Ellipsis} aria-label="More about the rules" data-rules-menu />}
-              items={[
-                { id: 'whole', label: 'Edit the whole file', onAction: () => setWhole(true) },
-                ...(kept ? [{ id: 'clear', label: 'Clear…', onAction: () => setAsking(true) }] : []),
-              ]}
-            />
-          }
+          menu={menu}
         />
       )}
     </section>

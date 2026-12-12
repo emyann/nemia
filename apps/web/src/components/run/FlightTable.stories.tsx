@@ -16,6 +16,18 @@ const UNJUDGED: UnjudgedRun = {
   unjudged: 'its journal could not be read',
 };
 
+/** Whether the unjudged row's refusal is held to one line, cut with an ellipsis where it is longer, the whole of it in its title. */
+const whyOnOneLine = async (canvas: HTMLElement) => {
+  const why = canvas.querySelector<HTMLElement>(`tr[data-run="${UNJUDGED.id}"] [data-now-unreadable]`)!;
+  const style = getComputedStyle(why);
+  await expect([style.whiteSpace, style.textOverflow, style.overflow], 'the refusal is held to one line').toEqual([
+    'nowrap',
+    'ellipsis',
+    'hidden',
+  ]);
+  await expect(why.title, 'the whole of it in its title').toBe(UNJUDGED.unjudged);
+};
+
 /** The judged runs every row's words can name. */
 const AMONG = OPEN.inFlight.filter((run) => judged(run));
 
@@ -61,6 +73,7 @@ export const InFlight: Story = {
       box.bottom,
     ]);
     await rowOpens(userEvent, foot, `/runs/${UNJUDGED.id}`);
+    await whyOnOneLine(canvasElement);
   },
 };
 
@@ -125,5 +138,6 @@ export const Phone: Story = {
   ),
   play: async ({ canvasElement }) => {
     await stacksWhole(canvasElement);
+    await whyOnOneLine(canvasElement);
   },
 };

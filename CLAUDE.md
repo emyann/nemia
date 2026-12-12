@@ -160,6 +160,9 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   linter, which the settings allow (`npx tsrs --noEmit`, the compiler `ci` judges with, `npx tsc --noEmit` where tsc 6 is still
   wanted, `npx oxlint`), and deny on that line what would write or watch, each compiler's options by their first letters in each case,
   and tsrs's fast mode by `--fast` and by `TSRS_FAST` (`Bash(*=* npx tsrs *)`); intake and the janitor deny all three whole.
+  The overlays allow Grace, who implements in build and quick, the drawing of a story's candidates (`npm run stories -- --candidates`)
+  in each spelling a step types, so auto mode's classifier never judges it, and deny on both implement steps `--update` and `-u` beside
+  it: the lines and their proof are `packages/agent-orchestrator/test/agent-fences.test.ts`'s (`CANDIDATE_ALLOWS`, `UPDATE_DENIES`).
 - **In the nemia factory, build's design writes the contracts its spec adds** (`change-a-contract`, a skill of the factory's home): the
   factory's own copy of Seldon,
   in its tree out of git, adds `Write, Edit` to its tools and allows `Edit(packages/*/contracts/*.contract.ts)` and

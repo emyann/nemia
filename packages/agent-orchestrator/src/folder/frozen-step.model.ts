@@ -34,14 +34,30 @@ const SYSTEM_PROMPT_WORDS: readonly string[] = [
 ];
 
 /**
- * The agent a step names, as the parser resolves it (`StepAgent`): each key it gives one a step has (`NODE_KEYS`) or had (`FORMER_KEYS`),
- * and `workspace`, a key retired (`retiredStepFields`), its harness prompt under its name now or its former one, in the words each had
- * (`FORMER_OWN_KEYS`), every other key kept.
+ * A field of each key a step no longer has, still read off a run frozen with it, as it was typed: `input`, which `consumes:` replaced,
+ * and `when` and `ends`, which a condition's `routes:` replaced (`nodesAsNamed` moves them, and their names among its agent's
+ * keys), `background`, which ran a step's sessions as background sessions before every session ran on the Agent SDK, and
+ * `workspace`, which ran the ending step in the repository's own checkout before every step worked in a worktree of its own
+ * (`workspace: folder`, read as `place: folder`, is still `asNamed`'s). Kept decoded and read by nothing: the step is filed as a
+ * job, and the ends of its sessions said no denials, which the stats read as not measured.
+ */
+const retiredStepFields = {
+  input: Schema.optionalKey(Strings),
+  background: Schema.optionalKey(Schema.Boolean),
+  workspace: Schema.optionalKey(Schema.String),
+  when: Schema.optionalKey(Strings),
+  ends: Schema.optionalKey(Strings),
+};
+
+/**
+ * The agent a step names, as the parser resolves it (`StepAgent`): each key it gives one a step has (`NODE_KEYS`), had under a former
+ * name (`FORMER_KEYS`) or had before it was retired (`retiredStepFields`: `when` and `input` among the keys of a run frozen before the
+ * node kinds), its harness prompt under its name now or its former one, in the words each had (`FORMER_OWN_KEYS`), every other key kept.
  */
 const StepAgentSchema = Schema.StructWithRest(
   Schema.Struct({
     name: Schema.String,
-    keys: Schema.mutable(Schema.Array(Schema.Literals([...NODE_KEYS, ...Object.keys(FORMER_KEYS), 'workspace']))),
+    keys: Schema.mutable(Schema.Array(Schema.Literals([...NODE_KEYS, ...Object.keys(FORMER_KEYS), ...Object.keys(retiredStepFields)]))),
     body: Schema.String,
     given: Schema.Record(Schema.String, Schema.String),
     instructions: Schema.optionalKey(Schema.String),
@@ -158,22 +174,6 @@ const frozenStepFields = {
 
 /** A field under each former name of a key (`FORMER_KEYS`), checked as the key it is now: what `asNamed` moves onto that key. */
 const formerStepFields = { disallow: frozenStepFields.disallowedTools, allow: frozenStepFields.allowedTools };
-
-/**
- * A field of each key a step no longer has, still read off a run frozen with it, as it was typed: `when` and `ends`, which a
- * condition's `routes:` replaced (`nodesAsNamed` moves them), `background`, which ran a step's sessions as background sessions
- * before every session ran on the Agent SDK, and `workspace`, which ran the ending step in the repository's own checkout before
- * every step worked in a worktree of its own (`workspace: folder`, read as `place: folder`, is still `asNamed`'s). Kept decoded
- * and read by nothing: the step is filed as a job, and the ends of its sessions said no denials, which the stats read as not
- * measured.
- */
-const retiredStepFields = {
-  input: Schema.optionalKey(Strings),
-  background: Schema.optionalKey(Schema.Boolean),
-  workspace: Schema.optionalKey(Schema.String),
-  when: Schema.optionalKey(Strings),
-  ends: Schema.optionalKey(Strings),
-};
 
 /**
  * A step as the run froze it at `nemia start`: the parser's output (`StepSpec`), each key of `NODE_KEYS`, each under its former name

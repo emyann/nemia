@@ -31,7 +31,7 @@ export const MILL: Template = {
   metadata: named('mill'),
   spec: {
     version: '2.0.0',
-    description: 'A small mill: orders are cast, packed and shipped, and the floor is swept.',
+    description: 'A small mill: orders are cast, packed and sent, and the floor is swept.',
     parameters: {
       heat: { type: 'number', description: 'How hot the furnace runs, in hundreds of degrees.', default: 3, group: 'Mill floor' },
       shift: { type: 'string', description: 'Which shift the floor works.', default: 'day', group: 'Mill floor' },
@@ -163,7 +163,7 @@ export const FILES: TemplateFiles = {
 };
 
 /** What `/api/templates` lists: `mill` at the version a person would upgrade to. */
-export const SHIPPED = (version: string) => [
+export const BUILTIN = (version: string) => [
   { ...MILL, spec: { ...MILL.spec, version, instruction: undefined, rules: undefined } } as unknown as TemplateList['items'][number],
 ];
 
@@ -187,7 +187,7 @@ export const millFactory = (over: Partial<Factory> = {}) =>
 /** What the tab reads, each under its query's key; `template` and `files` may be left out, or a read refused with `refused`. */
 export const appliedSeeded = (
   factory: Factory,
-  applied: { template?: Template; files?: TemplateFiles; shipped?: TemplateList['items'] } = {},
+  applied: { template?: Template; files?: TemplateFiles; builtin?: TemplateList['items'] } = {},
   refused: string | null = null,
 ) => {
   const client = settingsSeeded(factory);
@@ -197,7 +197,7 @@ export const appliedSeeded = (
     [appliedSkillsQuery(FACTORY).queryKey, SKILLS],
     [appliedProgramsQuery(FACTORY).queryKey, PROGRAMS],
     [appliedFilesQuery(FACTORY).queryKey, applied.files ?? FILES],
-    [templatesQuery.queryKey, applied.shipped ?? SHIPPED('2.0.0')],
+    [templatesQuery.queryKey, applied.builtin ?? BUILTIN('2.0.0')],
     ...(refused === null ? [[appliedTemplateQuery(FACTORY).queryKey, applied.template ?? MILL] as [readonly unknown[], unknown]] : []),
   ];
   for (const [key, value] of data) client.setQueryData(key, value);

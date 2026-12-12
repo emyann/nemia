@@ -1,4 +1,4 @@
-import { Body, Title } from '@/components/ui/ds';
+import { Body } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import type { Factory } from '@/lib/api/factories';
 import { NodeLink, ViewHead } from './parts';
@@ -51,11 +51,11 @@ export function BranchView({
                 marked === r.id && 'bg-secondary-container',
               )}
             >
-              <Title size="small" component="span" className="font-mono wrap-anywhere @lg/page:w-56 @lg/page:shrink-0">
+              <Body size="medium" component="span" className="font-mono wrap-anywhere @lg/page:w-56 @lg/page:shrink-0">
                 <NodeLink factory={factory.name} node={r.id}>
                   {r.name}
                 </NodeLink>
-              </Title>
+              </Body>
               {r.detail !== null && (
                 <Body size="small" component="span" className="min-w-0 text-on-surface-variant wrap-anywhere">
                   {r.detail}

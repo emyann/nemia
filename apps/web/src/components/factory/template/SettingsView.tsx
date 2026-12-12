@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import type { Template } from 'objects';
-import { CopyId } from '@/components/look';
 import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Label, Segment, SegmentedButton, Title } from '@/components/ui/ds';
 import type { Factory } from '@/lib/api/factories';
-import { setLineOf, settingsShown, type SettingRead, type SettingsShow } from '@/lib/template-inspector/templateInspector';
+import { settingsShown, type SettingRead, type SettingsShow } from '@/lib/template-inspector/templateInspector';
 import { settingReads } from './model';
 import { ViewHead } from './parts';
 
@@ -11,10 +10,10 @@ import { ViewHead } from './parts';
 const valueOf = (s: SettingRead) => s.value ?? s.fallback ?? '';
 
 /**
- * One setting: its name, its value cut to one line and what it was; opened, what it means, its whole value, its default and the line a
- * person types to set it. Nothing is edited here. Narrow, the name, value and default stack.
+ * One setting: its name, its value cut to one line and what it was; opened, what it means, its whole value and its default. Nothing is
+ * edited here. Narrow, the name, value and default stack.
  */
-function SettingRow({ read, description, factory, version }: { read: SettingRead; description: string; factory: string; version: string }) {
+function SettingRow({ read, description }: { read: SettingRead; description: string }) {
   const [open, setOpen] = useState(false);
   const changed = read.value !== null && read.value !== read.fallback;
   const value = valueOf(read);
@@ -44,17 +43,18 @@ function SettingRow({ read, description, factory, version }: { read: SettingRead
                 <Label size="small" component="span" className="text-on-surface-variant">
                   Value
                 </Label>
-                <pre
+                <Body
+                  size="small"
+                  component="div"
                   data-setting-whole
-                  className="whitespace-pre-wrap break-all border border-outline-variant bg-surface-container p-2 font-mono text-body-small"
+                  className="whitespace-pre-wrap break-all border border-outline-variant bg-surface-container p-2 font-mono"
                 >
                   {value}
-                </pre>
+                </Body>
               </div>
               <Body size="small" component="p" className="text-on-surface-variant">
                 Default <span className="font-mono">{read.fallback === null || read.fallback === '' ? 'empty' : read.fallback}</span>
               </Body>
-              <CopyId id={setLineOf(factory, version, read.name, value)} of="command" wrap />
             </div>
           )}
         </DisclosurePanel>
@@ -73,7 +73,6 @@ export function SettingsView({ template, factory }: { template: Template; factor
   const reads = settingReads(template, factory.template?.settings ?? {});
   const [show, setShow] = useState<SettingsShow>('changed');
   const list = settingsShown(reads, show);
-  const version = template.spec.version ?? factory.template?.version ?? '';
   const asked = list.changed > 0 ? show : 'all';
   return (
     <div className="flex min-w-0 flex-col gap-4" data-template-view="settings">
@@ -113,9 +112,7 @@ export function SettingsView({ template, factory }: { template: Template; factor
           {g.names.map((name) => {
             const read = reads.find((r) => r.name === name);
             const description = template.spec.parameters[name]?.description ?? '';
-            return read === undefined ? null : (
-              <SettingRow key={name} read={read} description={description} factory={factory.name} version={version} />
-            );
+            return read === undefined ? null : <SettingRow key={name} read={read} description={description} />;
           })}
         </section>
       ))}

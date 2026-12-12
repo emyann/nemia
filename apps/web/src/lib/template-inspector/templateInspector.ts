@@ -1,7 +1,7 @@
 /**
  * What the Template tab of a factory's settings works out of the template the factory applied: its settings as the Settings view lists
- * them (`settingsShown`) and who does each step (`hiresOf`), both proved by `contracts/template-inspector.contract.ts`, and the line a
- * setting row copies (`setLineOf`). Pure: the drawing is components/factory/template/.
+ * them (`settingsShown`) and who does each step (`hiresOf`), both proved by `contracts/template-inspector.contract.ts`.
+ * Pure: the drawing is components/factory/template/.
  */
 import type { HiresOf, SettingRead, SettingsShown } from '../../../contracts/template-inspector.contract.ts';
 import { groupPlace } from './placesIn.ts';
@@ -42,17 +42,3 @@ export const hiresOf: HiresOf = (template, factory) => [
   }),
   ...factory.filter((f) => !template.some((h) => h.at === f.at)).map((f) => ({ at: f.at, agent: f.agent, template: null, yours: true })),
 ];
-
-/** A word the shell reads whole: left as it is where it holds only plain characters, else single-quoted. */
-const shellWord = (word: string) => (/^[A-Za-z0-9_./:=@%+,-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`);
-
-/**
- * The line a setting row copies: the factory's upgrade at the version it applied, with the setting asked for and `--dry-run`, which
- * prints the plan the CLI asks of a `--set`.
- * @param factory The factory's name.
- * @param version The version the factory applied.
- * @param key The setting's name.
- * @param value The value to set, as text.
- */
-export const setLineOf = (factory: string, version: string, key: string, value: string) =>
-  `nemia factory upgrade ${shellWord(factory)} --to ${shellWord(version)} --set ${shellWord(`${key}=${value}`)} --dry-run`;

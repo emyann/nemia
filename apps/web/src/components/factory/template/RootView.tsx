@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Template } from 'objects';
-import { CopyId } from '@/components/look';
 import { Body, Tag, Title } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { type Applied, hireRows, settingReads } from './model';
@@ -27,8 +26,10 @@ function Count({ name, n }: { name: string; n: number }) {
 function Condition({ condition }: { condition: NonNullable<Factory['template']>['conditions'][number] }) {
   const amiss = conditionAmiss(condition);
   return (
-    <li
-      className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-body-small"
+    <Body
+      size="small"
+      component="li"
+      className="flex flex-wrap items-baseline gap-x-2 gap-y-1"
       data-condition={condition.type}
       data-condition-status={condition.status}
       data-amiss={amiss ? '' : undefined}
@@ -38,16 +39,16 @@ function Condition({ condition }: { condition: NonNullable<Factory['template']>[
       </Tag>
       <span className="font-medium">{condition.reason}</span>
       <span className="text-on-surface-variant">{condition.message}</span>
-    </li>
+    </Body>
   );
 }
 
 /**
- * What the factory's upgrade says: the upgrade waiting on the person, else the version Nemia ships now beside the one applied, with the
+ * What the factory's upgrade says: the upgrade waiting on the person, else the version Nemia has built in beside the one applied, with the
  * line that previews it. A template from a folder has no newest release to compare, and says nothing of one.
  */
 function UpgradeState({ factory, template }: { factory: Factory; template: Template | undefined }) {
-  const { data: shipped } = useQuery(templatesQuery);
+  const { data: builtin } = useQuery(templatesQuery);
   const t = factory.template;
   if (t === null) return null;
   if (factory.upgrade !== null)
@@ -58,7 +59,7 @@ function UpgradeState({ factory, template }: { factory: Factory; template: Templ
       </Body>
     );
   const name = t.source.startsWith('builtin:') ? t.source.slice('builtin:'.length) : null;
-  const now = name === null ? undefined : shipped?.find((s) => s.metadata.name === name);
+  const now = name === null ? undefined : builtin?.find((s) => s.metadata.name === name);
   const newest = now?.spec.version;
   const applied = template?.spec.version ?? t.applied ?? t.version;
   if (name === null || newest === undefined) return null;
@@ -71,9 +72,8 @@ function UpgradeState({ factory, template }: { factory: Factory; template: Templ
   return (
     <div className="flex flex-col gap-2" data-upgrade="available">
       <Body size="medium" component="p">
-        Nemia ships {name} {newest}; this factory applied {applied}.
+        Nemia has {name} {newest} built in; this factory applied {applied}.
       </Body>
-      <CopyId id={`nemia factory upgrade ${factory.name} --to ${newest} --dry-run`} of="command" wrap />
     </div>
   );
 }

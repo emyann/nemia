@@ -200,11 +200,7 @@ export default {
         throw new Error(`the groups come in the order the template names them, not ${headings.join()}`);
       await expectText(view(page, 'settings').locator('[data-setting]').last(), 'notes', 'the setting of no group comes last');
       await view(page, 'settings').locator('[data-setting="heat"] button').first().click();
-      await expectText(
-        view(page, 'settings').locator('[data-setting="heat"]'),
-        '--set heat=5 --dry-run',
-        'a row opens to the line to copy',
-      );
+      await expectText(view(page, 'settings').locator('[data-setting="heat"] [data-setting-whole]'), '5', 'a row opens to its whole value');
       await expectCount(view(page, 'settings').locator('input, textarea'), 0, 'nothing is edited here');
       await pictured(page, 'setting-opened');
 

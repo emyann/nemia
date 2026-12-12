@@ -7,7 +7,7 @@
 
 import { cn } from '@/lib/utils';
 import { type HTMLAttributes, useEffect, useState } from 'react';
-import { HIGHLIGHT_LIMIT, highlighterOf } from '@/lib/highlight';
+import { grammarOf, HIGHLIGHT_LIMIT, highlighterOf } from '@/lib/highlight';
 
 export type CodeLanguage = 'json' | 'bash' | 'diff' | 'typescript' | 'tsx' | 'markdown' | 'text';
 
@@ -20,8 +20,8 @@ export type CodeLanguage = 'json' | 'bash' | 'diff' | 'typescript' | 'tsx' | 'ma
 async function highlightCode(code: string, language: Exclude<CodeLanguage, 'text'>) {
   const shiki = await highlighterOf();
   return [
-    shiki.codeToHtml(code, { lang: language, theme: 'github-light-high-contrast' }),
-    shiki.codeToHtml(code, { lang: language, theme: 'one-dark-pro' }),
+    shiki.codeToHtml(code, { lang: grammarOf(language), theme: 'github-light-high-contrast' }),
+    shiki.codeToHtml(code, { lang: grammarOf(language), theme: 'one-dark-pro' }),
   ] as const;
 }
 

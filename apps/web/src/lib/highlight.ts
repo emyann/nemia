@@ -11,6 +11,14 @@ export const HIGHLIGHT_LIMIT = 20_000;
 const LIGHT = 'github-light-high-contrast';
 const DARK = 'one-dark-pro';
 
+/**
+ * The grammar that draws a language. TypeScript is drawn by the tsx grammar, which reads it too, and HTML by the xml grammar (tags and
+ * attributes, no script or style inside them), so the board carries neither of the two large grammars that ship with them, which would
+ * pass the Design System artifact's cap.
+ * @param language The language a text is written in.
+ */
+export const grammarOf = (language: string) => (language === 'typescript' ? 'tsx' : language === 'html' ? 'xml' : language);
+
 let highlighter: Promise<HighlighterCore> | undefined;
 
 /** The highlighter, loaded once. */
@@ -23,11 +31,10 @@ export const highlighterOf = () =>
           import('shiki/langs/json.mjs'),
           import('shiki/langs/bash.mjs'),
           import('shiki/langs/diff.mjs'),
-          import('shiki/langs/typescript.mjs'),
           import('shiki/langs/tsx.mjs'),
           import('shiki/langs/markdown.mjs'),
           import('shiki/langs/css.mjs'),
-          import('shiki/langs/html.mjs'),
+          import('shiki/langs/xml.mjs'),
           import('shiki/langs/yaml.mjs'),
         ],
         engine: createJavaScriptRegexEngine(),
@@ -45,6 +52,6 @@ export type SourceToken = { content: string; style: Record<string, string> };
  */
 export async function sourceTokens(text: string, language: Exclude<SourceLanguage, 'text'>) {
   const shiki = await highlighterOf();
-  const { tokens } = shiki.codeToTokens(text, { lang: language, themes: { light: LIGHT, dark: DARK }, defaultColor: false });
+  const { tokens } = shiki.codeToTokens(text, { lang: grammarOf(language), themes: { light: LIGHT, dark: DARK }, defaultColor: false });
   return tokens.map((line) => line.map((token) => ({ content: token.content, style: { ...token.htmlStyle } }) satisfies SourceToken));
 }

@@ -69,13 +69,13 @@ function table(rows: readonly string[][]) {
   ) satisfies string[];
 }
 
-/** The tiles: each headline number over the last 14 days, beside the same over the 14 before. */
+/** The tiles: each headline number over the range, beside the same over the same number of days just before it. */
 function tileLines(g: StatsGroup) {
   const { last, before } = g.tiles;
   const now = wordsOf(last);
   const then = wordsOf(before);
   return [
-    `last 14 days (${last.from} → ${last.to}), against the 14 before (${before.from} → ${before.to})`,
+    `${last.from} → ${last.to}, against the same number of days before (${before.from} → ${before.to})`,
     ...table(Object.entries(now).map(([name, word]) => [`  ${name}`, word, `(${then[name]})`])),
   ];
 }
@@ -267,15 +267,15 @@ export function statsLines(s: StatsRead) {
 }
 
 /**
- * The one line the morning recap quotes (`nemia stats --line`): the last 14 days, and the 14 before in brackets.
- * @param s The stats as the api answers them, whose tiles hold the last 14 days and the 14 before.
+ * The one line the morning recap quotes (`nemia stats --line`): the range, and the same number of days before it in brackets.
+ * @param s The stats as the api answers them, whose tiles hold the range and the days just before it.
  */
 export function statsLine(s: StatsRead) {
   const now = wordsOf(s.all.tiles.last);
   const then = wordsOf(s.all.tiles.before);
   const was = (name: string) => `${now[name]} (${then[name]})`;
   return (
-    `stats, last 14 days (the 14 before): ${was('runs')} runs finished, ${was('merged')} merged, ` +
+    `stats, the range (the days before it): ${was('runs')} runs finished, ${was('merged')} merged, ` +
     `${was('rounds')} rounds, ${was('cost/merged')} and ${was('time/merged')} per merged run, ${was('tries')} tries, ` +
     `${was('refused')} checks refused, ${was('gate wait')} at a gate, ${was('denied')} calls denied, ${was('skills')} skills loaded`
   );

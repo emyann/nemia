@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { photograph, themeOf, runPath } from '../board.ts';
-import { spentOf, type LabelStats } from '../../../src/lib/api/labels.ts';
+import type { LabelStats } from '../../../src/lib/api/labels.ts';
 import { withSelector } from '../../../src/lib/api/selector.ts';
 import { dollars } from '../../../src/lib/money.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled } from '../checks.ts';
@@ -90,14 +90,14 @@ export default {
       await expectVisible(page.locator('[data-bucket="succeeded"]', { hasText: '1' }), 'and counts the succeeded run');
       await expectVisible(page.locator('[data-section="runs"] h2', { hasText: /^Run$/ }), 'one run is said in the singular');
       await expectVisible(page.locator('[data-label-spent]'), 'and says what its runs spent, landed or not');
-      const read = await page.request.get(new URL(withSelector('/api/stats', LABEL), page.url()).href);
+      const read = await page.request.get(new URL(withSelector('/api/stats?view=headline', LABEL), page.url()).href);
       if (read.status() !== 200) throw new Refused(`the api gives the label's stats — it answered ${read.status()}: ${await read.text()}`);
       const stats = (await read.json()) as LabelStats;
       const figure = (tile: string) => page.locator(`[data-${tile}] [data-sticker] > span:last-child`);
-      await expectTexts(figure('label-spent'), [dollars(spentOf(stats))], 'what they spent is said as every page says an amount');
+      await expectTexts(figure('label-spent'), [dollars(stats.total.spentUsd)], 'what they spent is said as every page says an amount');
       await expectTexts(
         figure('label-cost'),
-        [dollars(stats.all.total.costPerMerged)],
+        [dollars(stats.total.costPerMerged)],
         'and so is what a merged run cost, `—` where none merged with a cost',
       );
       await settled(page);

@@ -1,9 +1,8 @@
 /** A run's and a card's labels: the two writes that edit them (apps/api's label routes), and what the label page reads. */
 import { queryOptions } from '@tanstack/react-query';
-import { Schema } from 'effect';
 import { decoded } from './read.ts';
 import { selectorKey } from './selector.ts';
-import { Stats } from 'objects';
+import { StatsHeadlineView } from 'objects';
 import { call, cards, read, runs } from './objects.ts';
 import { namespaceOf } from './namespace.ts';
 
@@ -33,28 +32,8 @@ export const labelRun = (namespace: string, id: string, edits: readonly string[]
 export const labelCard = (card: { name: string; factory: string | null }, edits: readonly string[], overwrite = false) =>
   cards.labels(namespaceOf(card.factory), card.name, { labels: edits, overwrite });
 
-/**
- * What the label page reads of `GET /api/stats`: the headline of every run the selector takes, and each step's cost summed over every
- * try of those runs, merged, failed, stopped or in flight, over every day the stats hold (no range asked: from the first fact's day).
- * A copy that stays: `objects`' `Stats` carries `all` as JSON (the orchestrator's stats as they print), so the board decodes the totals
- * it shows from it.
- */
-const LabelStatsSchema = Schema.Struct({
-  all: Schema.Struct({
-    total: Schema.Struct({ runs: Schema.Number, merged: Schema.NullOr(Schema.Number), costPerMerged: Schema.NullOr(Schema.Number) }),
-    steps: Schema.Array(Schema.Struct({ costUsd: Schema.NullOr(Schema.Number) })),
-  }),
-});
-export type LabelStats = typeof LabelStatsSchema.Type;
-
-/**
- * What the runs `stats` covers have spent, every try's cost summed, or null where no try's cost was measured.
- * @param stats The stats the label page read.
- */
-export const spentOf = (stats: LabelStats) => {
-  const known = stats.all.steps.flatMap((step) => (step.costUsd === null ? [] : [step.costUsd]));
-  return known.length === 0 ? null : known.reduce((sum, cost) => sum + cost, 0);
-};
+/** What the label page reads of `GET /api/stats`: the headline view, whose `total.spentUsd` sums every try of the runs the selector takes. */
+export type LabelStats = typeof StatsHeadlineView.Type;
 
 /**
  * The stats of the runs `selector` takes.
@@ -64,8 +43,8 @@ export const labelStatsQuery = (selector: string) =>
   queryOptions({
     queryKey: ['stats', ...selectorKey(selector)],
     queryFn: () =>
-      call((c) => c.server.stats({ query: {} }), read(Stats, selector.trim() === '' ? undefined : { selector: selector.trim() })).then(
-        (stats) => decoded('GET /api/stats', LabelStatsSchema, stats),
+      call((c) => c.server.stats({ query: { view: 'headline' } }), read(StatsHeadlineView, selector.trim() === '' ? undefined : { selector: selector.trim() })).then(
+        (stats) => decoded('GET /api/stats', StatsHeadlineView, stats),
       ),
   });
 

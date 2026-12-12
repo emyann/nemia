@@ -14,8 +14,11 @@ export type DayWindow = { readonly from: number; readonly to: number };
 /** Whether a number is a whole day. */
 const whole = (n: number) => Number.isInteger(n);
 
+/** Whether a number is a whole day within 250,000 days of the epoch (far past any date a store holds), so the arithmetic is exact. */
+const near = (n: number) => whole(n) && Math.abs(n) <= 250_000;
+
 const windowBeforeSpec = spec<(from: number, to: number) => DayWindow>({
-  requires: ({ input: [from, to] }) => whole(from) && whole(to) && from <= to,
+  requires: ({ input: [from, to] }) => near(from) && near(to) && from <= to,
   ensures: {
     endsTheDayBefore: {
       description: 'The window before ends on the day just before the range begins',
@@ -39,7 +42,8 @@ export type WindowBeforeOf = Implementation<typeof windowBeforeSpec>;
 export type Counted = { readonly runs: number; readonly tries: number };
 
 const beforeSpec = spec<(counted: Counted, figure: number | null) => number | null>({
-  requires: ({ input: [counted] }) => whole(counted.runs) && whole(counted.tries) && counted.runs >= 0 && counted.tries >= 0,
+  requires: ({ input: [counted, figure] }) =>
+    near(counted.runs) && near(counted.tries) && counted.runs >= 0 && counted.tries >= 0 && (figure === null || !Number.isNaN(figure)),
   ensures: {
     nothingCountedIsNoFigure: {
       description: 'A window before that counted no run and no try has no figure to compare with: null, never 0',

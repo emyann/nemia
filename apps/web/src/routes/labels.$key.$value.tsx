@@ -4,7 +4,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { CardStateChip } from '../components/inbox/InboxParts';
 import { PageName, Plate, ScanLines, StatTile, Sticker, TextLink } from '../components/look';
 import { inboxSelectedQuery } from '../lib/api/inbox.ts';
-import { labelStatsQuery, spentOf } from '../lib/api/labels.ts';
+import { labelStatsQuery } from '../lib/api/labels.ts';
 import { runsSelectedQuery } from '../lib/api/runs.ts';
 import { judged, type RunRow } from '../lib/api/judged.ts';
 import { waitsOnYou } from '../lib/factory.ts';
@@ -84,8 +84,8 @@ function LabelPage() {
   const { data: stats } = useSuspenseQuery(labelStatsQuery(selector));
   const counts = new Map<Bucket, number>();
   for (const run of runs) counts.set(bucketOf(run), (counts.get(bucketOf(run)) ?? 0) + 1);
-  const spent = spentOf(stats);
-  const cost = stats.all.total.costPerMerged;
+  const spent = stats.total.spentUsd;
+  const cost = stats.total.costPerMerged;
   return (
     <ScanLines className="min-h-full">
       <FrameGrid span="wide">

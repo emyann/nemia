@@ -1,13 +1,173 @@
+import { useRouterState } from '@tanstack/react-router';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { statsAgentsEmpty, statsAgentsHandlers, statsAgentsWeek } from '../../../.storybook/fixtures/statsAgents';
+import { statsSearch } from '@/lib/routeLoads';
 import { StatsAgents } from './StatsAgents';
 
-/** The Agents tab of a factory's Stats page while it is being built: it says so, and reads nothing. */
+/** The week the fixture holds. */
+const SPAN = { from: '2026-12-05', to: '2026-12-11' } as const;
+
+/** The tab as the page draws it: the row read from the address the story's router stands on, in a column of `width` pixels. */
+function Routed({ width }: { width: number }) {
+  const search = statsSearch(useRouterState({ select: (state) => state.location.search }));
+  return (
+    <div className="@container/page" style={{ width }}>
+      <StatsAgents factory="nemia" range={7} span={SPAN} row={search.row} />
+    </div>
+  );
+}
+
+/**
+ * The Agents tab on its own over a week of a factory: a card for each agent that ran, most spend first, and the selected agent's panel,
+ * wide, in a middle column and in a narrow one. The selected agent is the address's `row`.
+ */
 const meta: Meta<typeof StatsAgents> = {
   title: 'Pages/StatsAgents',
   component: StatsAgents,
-  args: { factory: 'nemia', range: 7, span: { from: '2026-12-05', to: '2026-12-11' }, row: undefined },
+  tags: ['network'],
+  args: { factory: 'nemia', range: 7, span: SPAN, row: undefined },
+  parameters: { at: '/factories/nemia/stats?tab=agents&row=iris', msw: { handlers: statsAgentsHandlers(statsAgentsWeek) } },
 };
 export default meta;
 
-/** The coming state. */
-export const Coming: StoryObj<typeof StatsAgents> = {};
+type Story = StoryObj<typeof StatsAgents>;
+
+/** The names on the cards, in the order they are drawn. */
+const namesOf = (canvas: HTMLElement) =>
+  [...canvas.querySelectorAll('[data-stats-agent]')].map((card) => card.getAttribute('data-stats-agent'));
+
+/** Waits for the loaded tab. */
+const loaded = (canvas: HTMLElement) =>
+  waitFor(() => expect(canvas.querySelector('[data-stats-agents]:not([data-stats-agents="reading"])')).not.toBeNull(), { timeout: 5000 });
+
+/** The address the story's router stands on. */
+const at = (canvas: HTMLElement) => canvas.ownerDocument.querySelector('[data-story-ground]')?.getAttribute('data-at') ?? '';
+
+/** Nothing of the page scrolls sideways. */
+const fits = (canvas: HTMLElement) => {
+  const page = canvas.querySelector('.\\@container\\/page');
+  expect(page === null || page.scrollWidth <= page.clientWidth).toBe(true);
+};
+
+/**
+ * At 1440 pixels: three cards to a row and the panel beside them, on iris, which the address names. Its play checks the order of the
+ * cards, the name's link, Review access disabled, a refused command, and a press on another card moving the address and the panel.
+ */
+export const Wide: Story = {
+  render: () => <Routed width={1136} />,
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
+    await loaded(canvasElement);
+    await step('the cards follow the spend, and the address picks iris', async () => {
+      await expect(namesOf(canvasElement)).toEqual(['grace', 'seldon', 'agora', 'iris', 'otto', 'usher']);
+      await expect(canvasElement.querySelector('[data-stats-agent="iris"]')).toHaveAttribute('aria-selected', 'true');
+      await expect(canvasElement.querySelector('[data-stats-agent-panel]')).toHaveAttribute('data-stats-agent-panel', 'iris');
+      await expect(canvas.getByRole('link', { name: 'iris' })).toHaveAttribute('href', '/factories/nemia/agents/iris');
+    });
+    await step('Review access is placed and not wired', async () => {
+      await expect(canvas.getByRole('button', { name: 'Review access' })).toBeDisabled();
+      await expect(canvasElement.querySelector('[data-stats-agent-panel]')).toHaveTextContent('cd apps/web');
+    });
+    await step('the steps that name no agent are counted in a line, not drawn', async () => {
+      await expect(canvas.getByText('5 tries of steps that name no agent are not counted here.')).toBeInTheDocument();
+    });
+    await step('a press on another card moves the row and the panel', async () => {
+      await userEvent.click(canvasElement.querySelector('[data-stats-agent="grace"]') as HTMLElement, { x: 200, y: 20 } as never);
+      await waitFor(() => expect(at(canvasElement)).toContain('row=grace'));
+      await expect(canvasElement.querySelector('[data-stats-agent-panel]')).toHaveAttribute('data-stats-agent-panel', 'grace');
+    });
+  },
+};
+
+/** With no `row`, the panel shows the first card by spend, and the address gains none until a press. */
+export const FirstByDefault: Story = {
+  render: () => <Routed width={1136} />,
+  parameters: { at: '/factories/nemia/stats?tab=agents' },
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    await expect(canvasElement.querySelector('[data-stats-agent-panel]')).toHaveAttribute('data-stats-agent-panel', 'grace');
+    await expect(at(canvasElement)).not.toContain('row=');
+  },
+};
+
+/** A `row` the view does not hold (a stale link) shows the first card. */
+export const StaleRow: Story = {
+  render: () => <Routed width={1136} />,
+  parameters: { at: '/factories/nemia/stats?tab=agents&row=argus' },
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    await expect(canvasElement.querySelector('[data-stats-agent-panel]')).toHaveAttribute('data-stats-agent-panel', 'grace');
+  },
+};
+
+/** The arrow keys move between cards, Space selects, and Escape keeps the choice. */
+export const Keyboard: Story = {
+  render: () => <Routed width={1136} />,
+  parameters: { at: '/factories/nemia/stats?tab=agents' },
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    (canvasElement.querySelector('[data-stats-agent="grace"]') as HTMLElement).focus();
+    await userEvent.keyboard('{ArrowRight} ');
+    await waitFor(() => expect(at(canvasElement)).toContain('row=seldon'));
+    await userEvent.keyboard('{Escape}');
+    await expect(at(canvasElement)).toContain('row=seldon');
+  },
+};
+
+/** In a 720 px column the cards go two to a row and the panel stands under them. */
+export const Middle: Story = {
+  render: () => <Routed width={720} />,
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    const grid = canvasElement.querySelector('[data-stats-agents]') as HTMLElement;
+    const panel = canvasElement.querySelector('[data-stats-panel]') as HTMLElement;
+    await expect(grid.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_CONTAINED_BY).toBeTruthy();
+    fits(canvasElement);
+  },
+};
+
+/** In a 360 px column the cards stack one to a row, the panel stands under them, and a 300-character command breaks inside its line. */
+export const Narrow: Story = {
+  render: () => <Routed width={360} />,
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    const cards = [...canvasElement.querySelectorAll('[data-stats-agent]')];
+    await expect(new Set(cards.map((card) => card.getBoundingClientRect().left)).size).toBe(1);
+    const last = cards.at(-1)?.getBoundingClientRect();
+    await expect(canvasElement.querySelector('[data-stats-panel]')?.getBoundingClientRect().top ?? 0).toBeGreaterThanOrEqual(
+      last?.bottom ?? 0,
+    );
+    fits(canvasElement);
+  },
+};
+
+/** While the read is out, skeletons stand in the shape of the cards and the panel. */
+export const Reading: Story = {
+  render: () => <Routed width={1136} />,
+  parameters: { msw: { handlers: statsAgentsHandlers('out') } },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-stats-agents="reading"]')).not.toBeNull());
+  },
+};
+
+/** A read the api refused says so, in its words. */
+export const ReadFailed: Story = {
+  render: () => <Routed width={1136} />,
+  parameters: { msw: { handlers: statsAgentsHandlers('refused') } },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-read-trouble]')).not.toBeNull(), { timeout: 5000 });
+  },
+};
+
+/** A range in which no agent ran: a line says so, with no cards and no panel. */
+export const NothingRan: Story = {
+  render: () => <Routed width={1136} />,
+  parameters: { msw: { handlers: statsAgentsHandlers(statsAgentsEmpty) } },
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    await expect(within(canvasElement).getByText('No agent ran this week.')).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-stats-agent]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-stats-panel]')).toBeNull();
+  },
+};

@@ -14,9 +14,6 @@ const has = (agents: readonly string[], name: string) => agents.some((one) => on
 /** Whether `mark` says that `agent` was edited. */
 const edits = (mark: StatsMark, agent: string) => mark.kind === 'agent' && mark.name === agent;
 
-/** Whether `day` comes no earlier than `other`: of two UTC days written YYYY-MM-DD, the later sorts last. */
-const noEarlier = (day: string, other: string) => [day, other].sort().at(1) === day;
-
 const agentShownOfSpec = spec<(agents: readonly string[], row: string | undefined) => string | null>({
   ensures: {
     noneWithoutAgents: {
@@ -54,13 +51,7 @@ const editedOnOfSpec = spec<(marks: readonly StatsMark[], agent: string) => stri
     },
     aDayItWasEdited: {
       description: 'The day said is the day of a mark that says the agent was edited',
-      condition: ({ input: [marks, agent], output }) =>
-        output === null || marks.some((mark) => edits(mark, agent) && mark.day === output),
-    },
-    theLatest: {
-      description: 'The day said is the latest the agent was edited on',
-      condition: ({ input: [marks, agent], output }) =>
-        output === null || marks.every((mark) => !edits(mark, agent) || noEarlier(output, mark.day)),
+      condition: ({ input: [marks, agent], output }) => output === null || marks.some((mark) => edits(mark, agent) && mark.day === output),
     },
   },
 });

@@ -1,7 +1,26 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState, type ComponentProps } from 'react';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { OutlineReader } from './OutlineReader';
 import { RULES_WORDS } from '../../../.storybook/fixtures/settings';
+
+/** The reader as a page holds it: the words kept in state, and a save sets them, as the query's answer does, beside the spy. */
+function Kept(args: ComponentProps<typeof OutlineReader>) {
+  const [words, setWords] = useState(args.words);
+  return (
+    <div className="@container/page" style={{ width: 960 }}>
+      <OutlineReader
+        {...args}
+        words={words}
+        save={(next) => {
+          void args.save(next);
+          setWords(next);
+          return Promise.resolve();
+        }}
+      />
+    </div>
+  );
+}
 
 /** A markdown file read one part at a time: an outline beside a reader, edited in place. */
 const meta: Meta<typeof OutlineReader> = {
@@ -41,14 +60,17 @@ export const Editing: Story = {
   },
 };
 
-/** Save sends the whole file with only the edited rule changed. */
+/** Save sends the whole file with only the edited rule changed, and the reader shows the new words in place. */
 export const Saved: Story = {
+  render: (args) => <Kept {...args} />,
   play: async ({ canvasElement, userEvent, args }) => {
     const page = within(canvasElement);
     await userEvent.click(page.getByRole('button', { name: 'Edit' }));
     await userEvent.type(page.getByRole('textbox', { name: 'Words' }), ' Always.');
     await userEvent.click(page.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(args.save).toHaveBeenCalledWith(expect.stringContaining('reading it. Always.')));
+    await waitFor(() => expect(canvasElement.querySelector('[data-reader-text]')?.textContent).toContain('Always.'));
+    await expect(canvasElement.querySelector('[data-reader-place]')?.textContent).toBe('1 of 5');
   },
 };
 
@@ -62,14 +84,17 @@ export const Adding: Story = {
   },
 };
 
-/** Save adds the new rule after the first group's last. */
+/** Save adds the new rule after the first group's last, and the reader moves to it. */
 export const Added: Story = {
+  render: (args) => <Kept {...args} />,
   play: async ({ canvasElement, userEvent, args }) => {
     const page = within(canvasElement);
     await userEvent.click(page.getByRole('button', { name: 'Add a rule' }));
     await userEvent.type(page.getByRole('textbox', { name: 'New rule' }), '- **New.** A rule.');
     await userEvent.click(page.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(args.save).toHaveBeenCalledWith(expect.stringContaining('- **New.** A rule.')));
+    await waitFor(() => expect(canvasElement.querySelector('[data-reader-place]')?.textContent).toBe('4 of 6'));
+    await expect(canvasElement.querySelector('[data-reader-text]')?.textContent).toContain('New.');
   },
 };
 

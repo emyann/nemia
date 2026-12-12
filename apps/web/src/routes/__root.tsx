@@ -16,6 +16,7 @@ import { factoryRedirect } from '@/lib/factoryAddress';
 import { LinkRefusal } from '@/components/frame/LinkRefusal';
 import { NewerRelease } from '@/components/frame/NewerRelease';
 import { SetupBanner } from '@/components/frame/SetupBanner';
+import { MotionRoot, PageFade } from '@/components/look';
 import { SnackbarRegion } from '@/components/ui/ds';
 import { barSearch } from '@/lib/bar';
 import { trySearch } from '@/lib/tryAddress';
@@ -57,7 +58,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
  * are not there. Then the page, under the strip of its place's tabs, Settings' or the Library's, on a tab's page (`FrameTabs`,
  * `tabsOf`), in the frame's grid (`FrameGrid`), the content area fluid up to `--frame-max` and centred past it, the head
  * and the tabs sharing its edges, by the span the deepest matched route's `staticData.frame` names (`wide` by default),
- * and bare for `bleed`. The strip is read at the page last loaded, so a page going away is not redrawn under its destination's strip.
+ * and bare for `bleed`. The page alone fades in when the path changes (`PageFade`, keyed by the path drawn), the frame around it
+ * staying still. The strip is read at the page last loaded, so a page going away is not redrawn under its destination's strip.
  * The page's column (`<main data-frame-page>`) is the named container `@container/page`, and a page lays out by
  * it (`@<size>/page:`), never by the window: beside the pane and the docked sheet it is narrower than the window
  * (`test/page-room.test.ts`). At the right of the frame's row, the frame's one side sheet (`FrameSheet`): docked, the third pane at
@@ -90,52 +92,56 @@ function Root() {
   const linesHeight = useFrameSize(lines, true).height;
 
   return (
-    <AriaRouterProvider navigate={ariaNavigate(router)}>
-      <NemiaChatProvider>
-        <HerSheetProvider>
-          <FrameSidebarProvider>
-            <div className="flex h-svh w-full flex-col overflow-hidden">
-              <div data-frame-row className="flex min-h-0 w-full flex-1">
-                <Sidebar path={path} />
-                <div className="flex min-h-0 min-w-0 flex-1 flex-col" style={{ '--frame-lines': `${linesHeight}px` } as CSSProperties}>
-                  <FrameHeader path={path} />
-                  <main
-                    data-frame-page
-                    className="@container/page relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-background"
-                  >
-                    <div ref={lines} data-frame-lines>
-                      <NewerRelease />
-                      <SetupBanner path={path} />
-                      <div className="px-4 py-2 empty:hidden">
-                        <LinkRefusal />
+    <MotionRoot>
+      <AriaRouterProvider navigate={ariaNavigate(router)}>
+        <NemiaChatProvider>
+          <HerSheetProvider>
+            <FrameSidebarProvider>
+              <div className="flex h-svh w-full flex-col overflow-hidden">
+                <div data-frame-row className="flex min-h-0 w-full flex-1">
+                  <Sidebar path={path} />
+                  <div className="flex min-h-0 min-w-0 flex-1 flex-col" style={{ '--frame-lines': `${linesHeight}px` } as CSSProperties}>
+                    <FrameHeader path={path} />
+                    <main
+                      data-frame-page
+                      className="@container/page relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-background"
+                    >
+                      <div ref={lines} data-frame-lines>
+                        <NewerRelease />
+                        <SetupBanner path={path} />
+                        <div className="px-4 py-2 empty:hidden">
+                          <LinkRefusal />
+                        </div>
                       </div>
-                    </div>
-                    <FrameTabs path={shown}>
-                      {frame === 'bleed' ? (
-                        <Outlet />
-                      ) : (
-                        <FrameGrid span={frame}>
-                          <Outlet />
-                        </FrameGrid>
-                      )}
-                    </FrameTabs>
-                  </main>
+                      <FrameTabs path={shown}>
+                        <PageFade key={shown} className="flex min-h-0 flex-1 flex-col">
+                          {frame === 'bleed' ? (
+                            <Outlet />
+                          ) : (
+                            <FrameGrid span={frame}>
+                              <Outlet />
+                            </FrameGrid>
+                          )}
+                        </PageFade>
+                      </FrameTabs>
+                    </main>
+                  </div>
+                  <FrameSheet path={path} feed={feed} />
                 </div>
-                <FrameSheet path={path} feed={feed} />
+                <MachineBar path={path} feed={feed} />
+                {viewing && (
+                  <Suspense fallback={null}>
+                    <ViewerSheet />
+                  </Suspense>
+                )}
+                <SnackbarRegion className="bottom-[calc(var(--frame-foot)+1rem)]" />
               </div>
-              <MachineBar path={path} feed={feed} />
-              {viewing && (
-                <Suspense fallback={null}>
-                  <ViewerSheet />
-                </Suspense>
-              )}
-              <SnackbarRegion className="bottom-[calc(var(--frame-foot)+1rem)]" />
-            </div>
-          </FrameSidebarProvider>
-        </HerSheetProvider>
-      </NemiaChatProvider>
-      <ReactQueryDevtools buttonPosition="bottom-left" />
-      <TanStackRouterDevtools position="bottom-left" toggleButtonProps={{ style: ROUTER_TOOLS_AT }} />
-    </AriaRouterProvider>
+            </FrameSidebarProvider>
+          </HerSheetProvider>
+        </NemiaChatProvider>
+        <ReactQueryDevtools buttonPosition="bottom-left" />
+        <TanStackRouterDevtools position="bottom-left" toggleButtonProps={{ style: ROUTER_TOOLS_AT }} />
+      </AriaRouterProvider>
+    </MotionRoot>
   );
 }

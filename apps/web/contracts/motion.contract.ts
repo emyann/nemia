@@ -29,12 +29,12 @@ export type MotionAsked = { readonly moved: Moved; readonly still: boolean; read
 export type Timing = { readonly duration: number; readonly ease: Ease };
 
 /**
- * What Motion is handed: where the part starts (`false`: where it ends, drawn at once), where it ends, how it leaves (none: removed at
+ * What Motion is handed: where the part starts (none: where it ends, drawn at once), where it ends, how it leaves (none: removed at
  * once), whether a change of its place is animated (`layout`), whether its height folds with its fade as it comes and goes
  * (`collapse`: the part adds `height` 0 to where it starts and leaves, and `auto` to where it ends), and its timing.
  */
 export type Motion = {
-  readonly initial: false | { readonly opacity: 0 };
+  readonly initial: { readonly opacity: 0 } | undefined;
   readonly animate: { readonly opacity: 1 };
   readonly exit: { readonly opacity: 0; readonly transition: Timing } | undefined;
   readonly layout: boolean;
@@ -46,21 +46,26 @@ export type Motion = {
 const sameEase = (a: Ease, b: Ease) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
 
 const motionOfSpec = spec<(asked: MotionAsked, tokens: MotionTokens) => Motion>({
-  requires: ({ input: [, tokens] }) => tokens.short > 0 && tokens.long > tokens.short && Number.isFinite(tokens.long),
+  requires: ({ input: [, tokens] }) =>
+    tokens.short > 0 && tokens.long > tokens.short && Number.isFinite(tokens.long) && tokens.ease.every((point) => Number.isFinite(point)),
   ensures: {
     stillMovesNothing: {
       description: 'Under reduced motion nothing moves, fades included: drawn at once, removed at once, no gap closed, no time taken',
       condition: ({ input: [asked], output }) =>
         !asked.still ||
-        (output.initial === false && output.exit === undefined && !output.layout && !output.collapse && output.transition.duration === 0),
+        (output.initial === undefined &&
+          output.exit === undefined &&
+          !output.layout &&
+          !output.collapse &&
+          output.transition.duration === 0),
     },
     firstDrawnAtOnce: {
       description: "What comes with the frame's or its list's first draw is drawn at once, never faded in",
-      condition: ({ input: [asked], output }) => !asked.first || output.initial === false,
+      condition: ({ input: [asked], output }) => !asked.first || output.initial === undefined,
     },
     arrivesFaded: {
       description: 'Where things may move, what arrives after the first draw fades in from nothing',
-      condition: ({ input: [asked], output }) => asked.still || asked.first || output.initial !== false,
+      condition: ({ input: [asked], output }) => asked.still || asked.first || output.initial !== undefined,
     },
     cardsLeaveAndMakeRoom: {
       description: 'Where things may move, a card fades out as it leaves, in place, and the cards around it move to close the gap',

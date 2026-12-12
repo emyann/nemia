@@ -79,7 +79,7 @@ shape, where the kit's ground would fill the cut corner square, `CutTag` for a t
 with a cut corner, which takes off the border, ring and outline of what it holds and draws its own edge with `edge` (an outlined tag,
 a hairline) and its own focus ring in its cut, `CutBubble` for the agent's words in a cut bubble, `CutIconPress` for the kit's tonal
 icon button in a cut (a composer's send), `CutButton` for the filled cut button that is a link to a route and `CutPress` for the one that is pressed,
-`CutCue` for a cue in a small cut frame beside a face or in a header, `MeaningTag` for a tag in a meaning's colour at the kit Tag's metrics (a session at work, which the theme's ink `secondary` no longer says), `CutTextField`, `CutTextArea`, `CutSelect` and `CutComboBox` for a labelled text field, a text area, a select and a field that suggests, each in a cut (no raw `<input>`), `CutSearch` for the search bar (chips, suggestions, `/` to focus it), `SectionHead` for a section's head with its count tag, `CutField` for a box that holds a field, whose edge lights round its cut when the focus is in it, which keeps what it holds inside its diagonals and sets a control given as `end` in from its cut; `Plate` for a section's heading and `PageName` for
+`CutCue` for a cue in a small cut frame beside a face or in a header, `MeaningTag` for a tag in a meaning's colour at the kit Tag's metrics (a session at work, which the theme's ink `secondary` no longer says), `CutTextField`, `CutTextArea`, `CutSelect` and `CutComboBox` for a labelled text field, a text area, a select and a field that suggests, each in a cut (no raw `<input>`), `CutSearch` for the search bar (chips, suggestions, `/` to focus it), `SectionHead` for a section's head with its count tag, `MotionRoot`, `MovingGroup`, `Moving`, `useEmptied` and `PageFade` for what moves (`look/Moving.tsx`, the one file of the components that imports Motion: a card or row that comes or goes, a list's empty form drawn once the last has gone, a page's content fading in under a still frame; the rule is `DESIGN.md`, *Motion*), `CutField` for a box that holds a field, whose edge lights round its cut when the focus is in it, which keeps what it holds inside its diagonals and sets a control given as `end` in from its cut; `Plate` for a section's heading and `PageName` for
 a page's name; `Sticker` for a tile that carries a number and `StatTile` for one over its breakdown; `BreakdownRows` for a breakdown's rows and
 `BreakdownPreview` for one hung off a focusable trigger of your own; `GraphMark` for any small graph, a workflow's shape alone or a run of it painted by its marks, at `xs`, `s` and `m` (a workflow's takes `starts`, a bolt or a clock at its left, `named`, each step's agent under its name at `m`, and `wrap`, a press that opens the step: `pressStep`; `MarkOutline` is one node's outline alone, for a table or a legend); `MarkLegend` for the legend of those marks behind an (i);
 `Run` for a run at any of its five sizes, from its mark in a sentence to its opened panel (`RunMeta`, `RunClock` and
@@ -403,6 +403,9 @@ here.
   the start in the side sheet (`?bar=start:<name>`). Settings' Tokens is headed by one filled press, Create token (`TokensCreate`, in
   `FrameHeader`), which opens the new-token form in the side sheet (`?bar=token-new`); a token's row opens it there (`?bar=token:<name>`),
   its Retire in the sheet.
+- How a part moves — `motionOf` and the look's tokens in Motion's units, `MOTION` — is `lib/motion.ts`, proved by `contracts/motion.contract.ts`,
+  held equal to the theme by `test/motion.test.ts`, read by the look's `Moving.tsx` alone (`test/look.test.ts` refuses `motion` imported anywhere else
+  but `lib/motionFeatures.ts`, which loads Motion's features by a dynamic import, away from Home's first load).
 - How the frame stands around its one side sheet — what it shows (what the address's `?bar=` names, else Nemia's chat), the sidebar
   folded to its rail by the sheet under 1600, folded by the menu button or Ctrl+B, docked, or the drawer on a narrow screen — is `frameFold` (`lib/frameFold.ts`,
   proved by `contracts/frame-fold.contract.ts`), read through `useFrameFold`; only the person's fold is written to the `sidebar_state`
@@ -587,6 +590,15 @@ e2e page*.
   to the base layer (`revert-layer`), whose rules draw the bar. The window's bar takes its parts from `body`, and no selector on the
   root's attribute reaches it: the thumb reads an inherited property (`--bar-ink`). A bar already laid out keeps its track under a style
   added later.
+
+### Motion
+
+- Draw with `m` under `LazyMotion` (`MotionRoot`), never `motion.*`: the lean parts are about 5 kB and the features (`domMax`) load after the first page. A part that is not wrapped in `MotionRoot` draws still.
+- Motion takes seconds and numbers, never a CSS variable: `MOTION` copies the theme's tokens and `test/motion.test.ts` refuses a copy that drifts.
+- `reducedMotion="user"` still fades opacity, so it is not the switch: `motionOf` is, and under reduced motion nothing moves, fades included.
+- A leaving item is `inert`, `aria-hidden` and `data-leaving` from the moment it leaves, so a test or a person reaches only what stays. The longest motion (110 + 180 ms) stays under `idle`'s QUIET_MS (500 ms, `test/e2e/checks.ts`).
+- A table row cannot fold below its content: the Inbox's list rows only fade (`folds={false}`) and the table closes at once. Rows in a cut frame fold their height, since a layout transform would draw them past the frame's edge.
+- An empty form is drawn by `useEmptied`, once the last item's exit has played; a list whose view changes (a page, a filter) is drawn again at once, which is what its `view` key does.
 
 ### React, Query and the compiler
 

@@ -9,7 +9,7 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider, use
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider as AriaRouterProvider } from 'react-aria-components';
 import { ariaNavigate } from '@/components/nav/ariaNavigate';
-import { ScanLines } from '../src/components/look';
+import { MotionRoot, ScanLines } from '../src/components/look';
 import { useScrollMark } from '../src/lib/useScrollMark';
 
 /** What a story's router draws: the story, and whether its scrolls are marked. */
@@ -76,10 +76,12 @@ export function Routed({ Story, at, marked }: Drawn & { at: string }) {
   const [router] = useState(() => routerAt(at));
   const [client] = useState(clientOfAStory);
   return (
-    <QueryClientProvider client={client}>
-      <Drawing.Provider value={{ Story, marked }}>
-        <RouterProvider router={router} />
-      </Drawing.Provider>
-    </QueryClientProvider>
+    <MotionRoot>
+      <QueryClientProvider client={client}>
+        <Drawing.Provider value={{ Story, marked }}>
+          <RouterProvider router={router} />
+        </Drawing.Provider>
+      </QueryClientProvider>
+    </MotionRoot>
   );
 }

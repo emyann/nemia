@@ -4,7 +4,7 @@ import { Paperclip } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { Body, Cell, Column, Label, Link, Row, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
-import { CopyId, CutFrame, CutTag, FRAMED_ROW, FRAMED_TABLE, MeaningTag, TableAtCut } from '@/components/look';
+import { CopyId, CutFrame, CutTag, FRAMED_ROW, FRAMED_TABLE, MeaningTag, Moving, MovingGroup, TableAtCut } from '@/components/look';
 import { factoriesQuery } from '@/lib/api/factories';
 import { workflowNameOf } from '@/lib/api/workflows';
 import type { InboxEntry } from '@/lib/api/inbox';
@@ -215,7 +215,10 @@ function InboxRow({ entry }: { entry: InboxEntry }) {
   const navigate = useNavigate();
   const filed = entry.filedAt && <Instant at={entry.filedAt} about="When its file was last written" />;
   return (
-    <Row
+    <Moving
+      as={Row}
+      moved="row"
+      folds={false}
       id={entry.file}
       textValue={entry.title ?? entry.file}
       data-card={entry.name}
@@ -265,7 +268,7 @@ function InboxRow({ entry }: { entry: InboxEntry }) {
           <CardActions entry={entry} chain={null} stuck={stuckOf(entry)} onRefused={setRefusal} />
         </span>
       </Cell>
-    </Row>
+    </Moving>
   );
 }
 
@@ -276,7 +279,7 @@ function InboxRow({ entry }: { entry: InboxEntry }) {
  * folds under the title below the page column's 1024-pixel step, and Filed below the frame grid's 768-pixel step. Narrower than its
  * columns, the table scrolls sideways inside its frame. `entries` are the cards, in the page's order.
  */
-export function InboxList({ entries }: { entries: readonly InboxEntry[] }) {
+export function InboxList({ entries, view, onExited }: { entries: readonly InboxEntry[]; view?: string; onExited?: () => void }) {
   return (
     <CutFrame size={24}>
       <TableAtCut data-table-box>
@@ -309,9 +312,11 @@ export function InboxList({ entries }: { entries: readonly InboxEntry[] }) {
             </Column>
           </TableHeader>
           <TableBody>
-            {entries.map((entry) => (
-              <InboxRow key={entry.file} entry={entry} />
-            ))}
+            <MovingGroup view={view} onExited={onExited}>
+              {entries.map((entry) => (
+                <InboxRow key={entry.file} entry={entry} />
+              ))}
+            </MovingGroup>
           </TableBody>
         </Table>
       </TableAtCut>

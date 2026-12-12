@@ -4,7 +4,7 @@
  * of the runs not finished (`useFactoryLines`), and asks nothing of its own.
  */
 import { useQuery } from '@tanstack/react-query';
-import { AtWorkSign, CutFrame, FactoryMark, MeaningTag, SectionHead, TextLink } from '@/components/look';
+import { AtWorkSign, CutFrame, FactoryMark, MeaningTag, Moving, MovingGroup, SectionHead, TextLink, useEmptied } from '@/components/look';
 import { Body, Label, Tag, Title } from '@/components/ui/ds';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { openRunsQuery } from '@/lib/api/runs';
@@ -19,7 +19,7 @@ const ROW = 'flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-outline
 /** One run waiting on you: its factory's mark, its title as a link to its run at its gate, its factory and what it waits for. */
 function WaitingRow({ row, names }: { row: BellRow; names: readonly string[] }) {
   return (
-    <li data-home-waiting={row.run} className={ROW}>
+    <Moving as="li" moved="row" data-home-waiting={row.run} className={ROW}>
       <FactoryMark name={row.factory} among={names} />
       <Body size="large" component="span" className="min-w-0 flex-1">
         <TextLink to="/runs/$runId" params={{ runId: row.run }} search={{}} hash={bellHash(row)} title={row.title}>
@@ -34,7 +34,7 @@ function WaitingRow({ row, names }: { row: BellRow; names: readonly string[] }) 
           {word}
         </MeaningTag>
       ))}
-    </li>
+    </Moving>
   );
 }
 
@@ -42,15 +42,18 @@ function WaitingRow({ row, names }: { row: BellRow; names: readonly string[] }) 
 function WaitingFrame({ names }: { names: readonly string[] }) {
   const runs = useQuery(openRunsQuery());
   const rows = runs.data ? bellRows(runs.data.waiting) : [];
+  const emptied = useEmptied(rows.length);
   return (
     <section aria-label="Waiting on you" className="flex flex-col gap-3">
       <SectionHead count={rows.length} word="Waiting on you" tone="yours" />
-      {rows.length ? (
+      {!emptied.drawn ? (
         <CutFrame hue="yours">
           <ul data-home-waiting-list className="m-0 list-none p-0">
-            {rows.map((row) => (
-              <WaitingRow key={row.run} row={row} names={names} />
-            ))}
+            <MovingGroup onExited={emptied.onExited}>
+              {rows.map((row) => (
+                <WaitingRow key={row.run} row={row} names={names} />
+              ))}
+            </MovingGroup>
           </ul>
         </CutFrame>
       ) : (

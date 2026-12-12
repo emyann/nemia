@@ -1,0 +1,138 @@
+import { useState } from 'react';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { Body, Button } from '@/components/ui/ds';
+import { CutFrame } from './CutFrame';
+import { Moving, MovingGroup, PageFade } from './Moving';
+
+/**
+ * What moves on the board, by its motion rule: a card that comes or goes while the others close the gap, a row that fades and folds, and
+ * a page that fades in under a frame that stays. A story's pictures are drawn under reduced motion, so each shows the part at rest; the
+ * look's browser tests (`test/e2e/motion.test.ts`) press each moving, and still.
+ */
+const meta: Meta = { title: 'Look/Moving' };
+export default meta;
+
+/** The number the items are drawn by: the ones that stay keep their place and name as others come and go. */
+const names = (count: number) => Array.from({ length: count }, (_, at) => at + 1);
+
+/** The two buttons that take an item away and bring one back, for a story's harness. */
+function Controls({ count, onCount }: { count: number; onCount: (next: number) => void }) {
+  return (
+    <div className="flex gap-2">
+      <Button variant="outlined" size="xsmall" onPress={() => onCount(Math.max(0, count - 1))}>
+        Remove one
+      </Button>
+      <Button variant="outlined" size="xsmall" onPress={() => onCount(count + 1)}>
+        Add one
+      </Button>
+    </div>
+  );
+}
+
+/** The items a story holds, counted by what is drawn and not leaving. */
+const standing = (root: HTMLElement) => root.querySelectorAll('[data-moving]:not([data-leaving])').length;
+
+/** Cards in a grid: one removed, the others close the gap; one added, it fades in. */
+export const Cards: StoryObj<{ count: number }> = {
+  args: { count: 4 },
+  render: ({ count }) => {
+    const [shown, setShown] = useState(count);
+    return (
+      <div className="flex flex-col gap-4">
+        <Controls count={shown} onCount={setShown} />
+        <ul className="m-0 grid list-none grid-cols-2 gap-4 p-0">
+          <MovingGroup>
+            {names(shown).map((name) => (
+              <Moving key={name} as="li" moved="card" data-moving className="min-w-0">
+                <CutFrame size={24}>
+                  <Body size="medium" className="m-0 p-4">
+                    Card {name}
+                  </Body>
+                </CutFrame>
+              </Moving>
+            ))}
+          </MovingGroup>
+        </ul>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(standing(canvasElement)).toBe(4);
+    await userEvent.click(canvas.getByRole('button', { name: 'Remove one' }));
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-moving]').length).toBe(3));
+    await userEvent.click(canvas.getByRole('button', { name: 'Add one' }));
+    await waitFor(() => expect(standing(canvasElement)).toBe(4));
+  },
+};
+
+/** Rows in a frame: one removed, it fades and folds, and the frame follows. */
+export const Rows: StoryObj<{ count: number }> = {
+  args: { count: 3 },
+  render: ({ count }) => {
+    const [shown, setShown] = useState(count);
+    return (
+      <div className="flex flex-col gap-4">
+        <Controls count={shown} onCount={setShown} />
+        <CutFrame hue="yours">
+          <ul className="m-0 list-none p-0">
+            <MovingGroup>
+              {names(shown).map((name) => (
+                <Moving
+                  key={name}
+                  as="li"
+                  moved="row"
+                  data-moving
+                  className="flex items-center border-b border-outline-variant px-4 py-3 last:border-b-0"
+                >
+                  <Body size="large" component="span">
+                    Row {name}
+                  </Body>
+                </Moving>
+              ))}
+            </MovingGroup>
+          </ul>
+        </CutFrame>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(standing(canvasElement)).toBe(3);
+    await userEvent.click(canvas.getByRole('button', { name: 'Remove one' }));
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-moving]').length).toBe(2));
+    await userEvent.click(canvas.getByRole('button', { name: 'Add one' }));
+    await waitFor(() => expect(standing(canvasElement)).toBe(3));
+  },
+};
+
+/** A page's content, which fades in as the page changes, under a head that stays. */
+export const Page: StoryObj<{ page: number }> = {
+  args: { page: 1 },
+  render: ({ page }) => {
+    const [at, setAt] = useState(page);
+    return (
+      <div className="flex flex-col gap-4">
+        <div data-page-head className="flex items-center gap-4">
+          <Body size="large" component="span">
+            The head
+          </Body>
+          <Button variant="outlined" size="xsmall" onPress={() => setAt(at + 1)}>
+            Next page
+          </Button>
+        </div>
+        <PageFade key={at} className="flex flex-col gap-2">
+          <Body size="medium" className="m-0" data-page-name>
+            Page {at}
+          </Body>
+        </PageFade>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvasElement.querySelector('[data-page-name]')).toHaveTextContent('Page 1');
+    await expect(canvas.getByRole('button', { name: 'Next page' })).toBeVisible();
+  },
+};

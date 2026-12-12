@@ -28,7 +28,7 @@ describe('stepFileKeys', () => {
       ['kind', 'tools'],
     );
   });
-  test('each value is typed: kind a mark, output a file, a list chips with its count word, a flag and a number text', () => {
+  test('each value is typed: kind a mark, output a file, a list chips, its key read as words for its count, a flag and a number text', () => {
     const rows = stepFileKeys(
       { kind: 'condition', output: 'a.schema.json', disallowedTools: ['x'], remote: true, rounds: 3, tools: 'Read, Bash' },
       meanings,
@@ -36,7 +36,7 @@ describe('stepFileKeys', () => {
     const by = Object.fromEntries(rows.map((row) => [row.key, row]));
     assert.deepEqual(by.kind?.value, { type: 'mark', word: 'condition', kind: 'condition' });
     assert.equal(by.output?.value.type, 'file');
-    assert.deepEqual(by.disallowedTools?.value, { type: 'chips', items: ['x'], many: 'calls refused' });
+    assert.deepEqual(by.disallowedTools?.value, { type: 'chips', items: ['x'], many: 'disallowed tools' });
     assert.deepEqual(by.tools?.value, { type: 'chips', items: ['Read', 'Bash'] });
     assert.deepEqual(by.remote?.value, { type: 'text', text: 'true', mono: true });
     assert.deepEqual(by.rounds?.value, { type: 'text', text: '3', mono: true });
@@ -66,9 +66,9 @@ describe('agentFileKeys', () => {
     );
     assert.deepEqual(
       rows.map((row) => row.key),
-      ['role', 'model', 'disallowedTools', 'skills', 'output'],
+      ['role', 'skills', 'model', 'disallowedTools', 'output'],
     );
-    assert.deepEqual(rows[2]?.value, { type: 'chips', items: ['a', 'b'], many: 'calls refused' });
+    assert.deepEqual(rows[3]?.value, { type: 'chips', items: ['a', 'b'], many: 'disallowed tools' });
     assert.equal(rows[4]?.value.type, 'file');
   });
 });

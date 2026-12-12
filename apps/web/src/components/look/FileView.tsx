@@ -27,9 +27,9 @@ function Chips({ items, many }: { items: readonly string[]; many: string }) {
       className={cn('flex flex-wrap gap-1', folded && 'max-h-44 overflow-auto border border-outline-variant bg-surface-container p-2')}
     >
       {items.map((item) => (
-        <li key={item} className="border border-outline-variant px-1.5 py-0.5 font-mono text-body-small wrap-anywhere">
+        <Body key={item} size="small" component="li" className="border border-outline-variant px-1.5 py-0.5 font-mono wrap-anywhere">
           {item}
-        </li>
+        </Body>
       ))}
     </ul>
   );
@@ -183,9 +183,9 @@ export function FileView({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="inline-flex min-w-0 items-center gap-2">
             {glyph}
-            <Title size="medium" component="h2" className="font-mono wrap-anywhere">
+            <Body size="large" component="h2" className="font-mono wrap-anywhere">
               {name}
-            </Title>
+            </Body>
           </span>
           <Body size="small" colorRole="on-surface-variant">
             {kind}

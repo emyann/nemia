@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import type { ReactNode } from 'react';
-import { agentFileKeys, stepFileKeys, type FileKey } from '@/lib/fileKeys';
+import type { FileKey } from '@/lib/fileKeys';
 import { settled } from '../../../.storybook/play';
+import { Body, Title } from '@/components/ui/ds';
 import { Markdown } from '../markdown/Markdown';
 import { FileView } from './FileView';
 import { Glyph } from './Glyph';
@@ -12,94 +13,84 @@ import { MarkOutline } from './GraphMark';
  * The board's one file reader: a header with Read and Source, the keys a file sets in a table, each value drawn by its type, then the
  * file's body; or the file as written. The data is story data: a step's file, an agent's file and a card.
  */
-const FENCE = Array.from({ length: 57 }, (_, i) => `Bash(tool${i + 1} *)`);
+const NOTES = Array.from({ length: 57 }, (_, i) => `note-${i + 1}`);
 
 const STEP_SOURCE = [
   '---',
   'kind: step',
   'place: folder',
-  'slot: none',
-  'memoryRequest: 1Gi',
-  'produces: intake',
-  'output: intake.schema.json',
-  'tally: [ready, questions]',
-  'retries: 2',
-  `disallowedTools: [${FENCE.join(', ')}]`,
+  'owner: Ada',
+  'output: draft.schema.json',
+  'reviewers: [mara, ines]',
+  `notes: [${NOTES.join(', ')}]`,
   '---',
 ].join('\n');
 
 const MEANINGS: Readonly<Record<string, string>> = {
-  kind: 'What the node is: step, condition, workflow, card, command or wait.',
-  place: 'Where the step works: git, or a folder the run makes.',
-  slot: 'The one a step takes in the factory: none, or none of its own.',
-  memoryRequest: 'The memory each session of the step asks of the machine.',
-  produces: 'The handoff this node produces.',
-  output: 'A JSON Schema file beside the step: what its closeout declares.',
-  tally: "What stats count of the step's closeouts.",
-  retries: 'How many times the run re-files the step after its check refuses it.',
-  disallowedTools: 'What the session may not have, in permission rules.',
+  kind: 'What the node is.',
+  place: 'Where the step works.',
+  owner: 'Who answers for the file.',
+  output: 'A schema file beside it.',
+  reviewers: 'Who reads it before it is done.',
+  notes: 'Every note the file keeps.',
 };
 
-const stepKeys = stepFileKeys(
-  {
-    kind: 'step',
-    place: 'folder',
-    slot: 'none',
-    memoryRequest: '1Gi',
-    produces: 'intake',
-    output: 'intake.schema.json',
-    tally: ['ready', 'questions'],
-    retries: 2,
-    disallowedTools: FENCE,
-  },
-  Object.entries(MEANINGS).map(([key, meaning]) => ({ key, value: null, meaning })),
-  () => {},
-);
+const stepKeys: FileKey[] = [
+  { key: 'kind', meaning: MEANINGS.kind, value: { type: 'mark', word: 'step', kind: 'step' } },
+  { key: 'place', meaning: MEANINGS.place, value: { type: 'text', text: 'folder', mono: true } },
+  { key: 'owner', meaning: MEANINGS.owner, value: { type: 'text', text: 'Ada' } },
+  { key: 'output', meaning: MEANINGS.output, value: { type: 'file', name: 'draft.schema.json', open: () => {} } },
+  { key: 'reviewers', meaning: MEANINGS.reviewers, value: { type: 'chips', items: ['mara', 'ines'], many: 'reviewers' } },
+  { key: 'notes', meaning: MEANINGS.notes, value: { type: 'chips', items: NOTES, many: 'notes' } },
+];
 
 const AGENT_SOURCE = [
   '---',
-  'role: Product engineer',
-  'description: Turns an idea into an intent a team can build.',
-  'harness: claude',
-  'model: fable',
+  'role: Copy editor',
   'skills: grilling, grill-me',
-  'tools: Read, Grep, Glob',
-  'output: iris.schema.json',
+  'notes: [' + NOTES.join(', ') + ']',
+  'output: editor.schema.json',
   '---',
   '',
-  'You are Iris. **Ask** before you write, and keep each question short.',
+  'You are the editor. **Ask** before you cut, and keep each question short.',
 ].join('\n');
 
-const agentKeys = agentFileKeys(
+const agentKeys: FileKey[] = [
+  { key: 'role', meaning: null, value: { type: 'text', text: 'Copy editor' } },
   {
-    role: 'Product engineer',
-    description: 'Turns an idea into an intent a team can build.',
-    keys: { harness: 'claude', model: 'fable', tools: 'Read, Grep, Glob', disallowedTools: FENCE.join(', '), output: 'iris.schema.json' },
-    skills: 'grilling, grill-me',
-    mcp: null,
-    harnessPrompt: null,
+    key: 'skills',
+    meaning: 'The skills its sessions are given.',
+    value: { type: 'chips', items: ['grilling', 'grill-me'], many: 'skills' },
   },
-  { keys: [{ key: 'model', meaning: 'The model the session runs on.', kind: 'text', choices: null, byHarness: null }] },
-  () => {},
-);
+  { key: 'notes', meaning: MEANINGS.notes, value: { type: 'chips', items: NOTES, many: 'notes' } },
+  { key: 'output', meaning: MEANINGS.output, value: { type: 'file', name: 'editor.schema.json', open: () => {} } },
+];
 
-const CARD_SOURCE = ['---', 'workflow: quick', 'model: implement=fable', '---', 'Fix the typo on the runs page.'].join('\n');
+const CARD_SOURCE = ['---', 'workflow: quick', 'model: implement=opus', '---', 'Fix the typo on the runs page.'].join('\n');
 
 const cardKeys: FileKey[] = [
   { key: 'workflow', meaning: 'what runs the card when it is started', value: { type: 'text', text: 'quick', mono: true } },
-  { key: 'model', meaning: 'the model a step runs on in the run it starts', value: { type: 'chips', items: ['implement=fable'] } },
+  {
+    key: 'model',
+    meaning: 'the model a step runs on in the run it starts',
+    value: { type: 'chips', items: ['implement=opus'], many: 'model' },
+  },
 ];
 
-const body = (children: ReactNode) => <div className="space-y-2 text-body-medium">{children}</div>;
+const body = (children: ReactNode) => (
+  <Body size="medium" component="div" className="space-y-2">
+    {children}
+  </Body>
+);
 
 const meta: Meta<typeof FileView> = {
   title: 'Look/FileView',
   component: FileView,
   args: {
     glyph: <MarkOutline kind="step" size={16} />,
-    name: 'intake.md',
+    name: 'draft.md',
     kind: 'step',
-    path: 'workflows/intake/intake.md',
+    path: 'drafts/draft.md',
     source: STEP_SOURCE,
     keys: stepKeys,
   },
@@ -114,11 +105,11 @@ type Story = StoryObj<typeof meta>;
 export const StepRead: Story = {
   play: async ({ canvasElement }) => {
     const rows = [...canvasElement.querySelectorAll('[data-key]')].map((row) => row.getAttribute('data-key'));
-    await expect(rows).toEqual(['kind', 'place', 'slot', 'memoryRequest', 'produces', 'output', 'tally', 'disallowedTools']);
+    await expect(rows).toEqual(['kind', 'place', 'owner', 'output', 'reviewers', 'notes']);
     await expect(canvasElement.querySelector('[data-key=kind] [data-mark-outline]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-key=output] [data-glyph=schema]')).not.toBeNull();
-    await expect(canvasElement.querySelector('[data-key=disallowedTools] [data-fold]')).toHaveTextContent('57 calls refused');
-    await expect(canvasElement.querySelector('[data-key=disallowedTools] [data-chips]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-key=notes] [data-fold]')).toHaveTextContent('57 notes');
+    await expect(canvasElement.querySelector('[data-key=notes] [data-chips]')).toBeNull();
     for (const key of rows) {
       const title = canvasElement.querySelector(`[data-key=${key}] [title]`)?.getAttribute('title');
       await expect(title, `${key}'s meaning on hover`).toBe(MEANINGS[key!]);
@@ -128,7 +119,7 @@ export const StepRead: Story = {
 };
 
 /**
- * The same file with Source pressed: its 11 lines as written, the frontmatter muted, nothing after the closing fence, and the button
+ * The same file with Source pressed: its 8 lines as written, the frontmatter muted, nothing after the closing fence, and the button
  * now reading Read.
  */
 export const StepSource: Story = {
@@ -136,7 +127,7 @@ export const StepSource: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Source' }));
     const lines = [...canvasElement.querySelectorAll('[data-line]')];
-    await expect(lines).toHaveLength(11);
+    await expect(lines).toHaveLength(8);
     await expect(lines.map((line) => line.textContent).join('\n')).toBe(STEP_SOURCE);
     await expect(lines.at(-1)).toHaveTextContent('---');
     await expect(canvasElement.querySelector('[data-key]')).toBeNull();
@@ -149,21 +140,23 @@ export const StepSource: Story = {
 export const AgentRead: Story = {
   args: {
     glyph: <Glyph name="agents" size={20} />,
-    name: 'iris.md',
+    name: 'editor.md',
     kind: 'agent',
-    path: 'agents/iris.md',
+    path: 'agents/editor.md',
     source: AGENT_SOURCE,
     keys: agentKeys,
     children: body(
       <>
-        <h3 className="text-title-small">Instructions</h3>
-        <Markdown>{'You are Iris. **Ask** before you write, and keep each question short.'}</Markdown>
+        <Title size="small" component="h3">
+          Instructions
+        </Title>
+        <Markdown>{'You are the editor. **Ask** before you cut, and keep each question short.'}</Markdown>
       </>,
     ),
   },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-key=skills] [data-chips]')).toHaveTextContent('grilling');
-    await expect(canvasElement.querySelector('[data-key=disallowedTools] [data-fold]')).toHaveTextContent('57 calls refused');
+    await expect(canvasElement.querySelector('[data-key=notes] [data-fold]')).toHaveTextContent('57 notes');
     await settled(canvasElement);
   },
 };

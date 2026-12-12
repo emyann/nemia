@@ -7,7 +7,6 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { CARD_KEYS, CARD_KEY_MEANINGS } from 'objects';
-import { meaningLine } from '../src/lib/fileKeys.ts';
 import { cardKeysOf, setCardFrom } from '../src/lib/api/inbox.ts';
 import { cardObject } from './factory.fixture.ts';
 import { apiAnswers } from './network.ts';
@@ -28,18 +27,22 @@ describe("cardKeysOf: a Card's keys as the card page's rows, only the keys it se
         ],
       },
     });
-    const meaning = (key: (typeof CARD_KEYS)[number]) => meaningLine(CARD_KEY_MEANINGS[key]);
+    const meaning = (key: (typeof CARD_KEYS)[number]) => CARD_KEY_MEANINGS[key].replaceAll('`', '');
     assert.deepEqual(cardKeysOf(card), [
       { key: 'workflow', value: { type: 'text', text: 'build', mono: true }, meaning: meaning('workflow') },
       { key: 'repo', value: { type: 'text', text: '/work/repo', mono: true }, meaning: meaning('repo') },
       { key: 'queued', value: { type: 'text', text: '2026-09-30T05:01:00.000Z', mono: true }, meaning: meaning('queued') },
       { key: 'gate', value: { type: 'text', text: 'design', mono: true }, meaning: meaning('gate') },
-      { key: 'model', value: { type: 'chips', items: ['implement=fable', 'review=opus'] }, meaning: meaning('model') },
+      { key: 'model', value: { type: 'chips', items: ['implement=fable', 'review=opus'], many: 'model' }, meaning: meaning('model') },
       { key: 'factory', value: { type: 'text', text: 'mill', mono: true }, meaning: meaning('factory') },
-      { key: 'from', value: { type: 'chips', items: ['r-1', 'r-2'] }, meaning: meaning('from') },
-      { key: 'after', value: { type: 'chips', items: ['cache-the-views-k2q9', 'parse-the-flag-1x2y'] }, meaning: meaning('after') },
-      { key: 'labels', value: { type: 'chips', items: ['area=board', 'team=web'] }, meaning: meaning('labels') },
-      { key: 'files', value: { type: 'chips', items: ['shot.png', 'run.log'] }, meaning: meaning('files') },
+      { key: 'from', value: { type: 'chips', items: ['r-1', 'r-2'], many: 'from' }, meaning: meaning('from') },
+      {
+        key: 'after',
+        value: { type: 'chips', items: ['cache-the-views-k2q9', 'parse-the-flag-1x2y'], many: 'after' },
+        meaning: meaning('after'),
+      },
+      { key: 'labels', value: { type: 'chips', items: ['area=board', 'team=web'], many: 'labels' }, meaning: meaning('labels') },
+      { key: 'files', value: { type: 'chips', items: ['shot.png', 'run.log'], many: 'files' }, meaning: meaning('files') },
     ]);
   });
   test('a key the card does not set has no row: a card with only a workflow and a model gives those two; the default namespace is no factory', () => {

@@ -89,7 +89,7 @@ export default {
       await expectVisible(file, `${good.agent.name}'s file, in the file reader`);
       await expectFileKeys(
         file,
-        { role: good.agent.role, harness: 'claude', model: 'opus', skills: good.agent.skill.id, mcp: good.agent.mcp },
+        { role: good.agent.role, skills: good.agent.skill.id, mcp: good.agent.mcp, harness: 'claude', model: 'opus' },
         await servedMeanings(page, '/api/workflows/keys'),
       );
       await expectCount(page.locator('form[data-agent-form]'), 0, "the repository's agent is read, not a form to type in");

@@ -23,7 +23,7 @@ import {
 import { selectorKey } from './selector.ts';
 import { cards, files, type StartFiles } from './objects.ts';
 import { factoryIn, namespaceOf } from './namespace.ts';
-import { listItems, meaningLine, type FileKey } from '../fileKeys.ts';
+import type { FileKey } from '../fileKeys.ts';
 
 /**
  * A card's life, as the orchestrator computes it once and the api sends it (`CARD_STATES` of `objects`): its own until it starts —
@@ -348,9 +348,9 @@ export const cardKeysOf = (card: Card) =>
         const line = keyValue(card, key);
         if (line === null) return [];
         const value: FileKey['value'] = CHIP_KEYS.includes(key)
-          ? { type: 'chips', items: listItems(line) }
+          ? { type: 'chips', items: line.split(/,\s*/), many: key }
           : { type: 'text', text: line, mono: true };
-        const row: FileKey = { key, meaning: meaningLine(CARD_KEY_MEANINGS[key]), value };
+        const row: FileKey = { key, meaning: CARD_KEY_MEANINGS[key].replaceAll('`', ''), value };
         return [row];
       })
     : null;

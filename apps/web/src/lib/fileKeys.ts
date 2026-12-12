@@ -37,17 +37,17 @@ export const listItems = (line: string) =>
  */
 export const meaningLine = (meaning: string) => meaning.replaceAll('`', '');
 
-/** The word a long list of each fence key counts in. */
-const MANY: Readonly<Record<string, string>> = { disallowedTools: 'calls refused', allowedTools: 'calls allowed' };
+/** The words a long list counts in: its key's own, `some camelCase` read as `some camel case`. */
+const manyOf = (key: string) => key.replace(/([A-Z])/g, (letter) => ` ${letter.toLowerCase()}`);
 
 const isKind = (word: string): word is NodeKind => NODE_KINDS.some((kind) => kind === word);
 
 /** A value as a list's items: an array of names, or a line of them. */
 const itemsOf = (value: unknown) =>
-  Array.isArray(value) ? value.map((item) => String(item)) : typeof value === 'string' ? listItems(value) : [String(value)];
+  Array.isArray(value) ? value.map((item) => lineOf(item)) : typeof value === 'string' ? listItems(value) : [lineOf(value)];
 
 /** A value as one line: a string whole, a number or flag in its words, anything else as JSON on one line. */
-const lineOf = (value: unknown) => (typeof value === 'string' ? value : typeof value === 'object' ? JSON.stringify(value) : String(value));
+const lineOf = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
 
 /**
  * The row of a key set in a step's file, typed by the form the package gives the key (`NODE_KEY_FORM`).
@@ -61,8 +61,7 @@ const stepValue = (key: string, value: unknown, open: ((file: string) => void) |
   if (form === 'schema' && typeof value === 'string')
     return { type: 'file', name: value, open: open && (() => open(value)) } satisfies FileValue;
   if (form === 'list' || form === 'skills' || form === 'steps') {
-    const many = MANY[key];
-    return { type: 'chips', items: itemsOf(value), ...(many === undefined ? {} : { many }) } satisfies FileValue;
+    return { type: 'chips', items: itemsOf(value), many: manyOf(key) } satisfies FileValue;
   }
   return { type: 'text', text: lineOf(value), mono: true } satisfies FileValue;
 };
@@ -83,12 +82,9 @@ export const stepFileKeys = (nodeKeys: Readonly<Record<string, unknown>>, meanin
     return [row];
   });
 
-/** The keys of an agent's file that are lists, as it writes them on one line. */
-const AGENT_LISTS: readonly string[] = ['skills', 'mcp', 'tools', 'disallowedTools', 'allowedTools'];
-
 /**
- * The rows of an agent's file: each key it sets, in the order its file is written, none for one it leaves out. A list is split on its
- * commas.
+ * The rows of an agent's file: each key it sets, its own keys first (`role`, `description`), then the package's in its order, then
+ * `harnessPrompt`; none for a key it leaves out. A list is split on its commas.
  * @param agent The agent as the board reads it.
  * @param keyForm The step's form, whose key lines say what a key means; none yet while it is read.
  * @param open What opening the schema file its `output` names does.
@@ -98,38 +94,26 @@ export const agentFileKeys = (
   keyForm: Pick<KeyForm, 'keys'> | undefined,
   open?: (file: string) => void,
 ) => {
-  const meaningOf = (key: string) => {
-    const line = keyForm?.keys.find((field) => field.key === key)?.meaning;
-    return line === undefined ? null : meaningLine(line);
+  const lines: Readonly<Record<string, string | null | undefined>> = {
+    ...agent.keys,
+    role: agent.role,
+    description: agent.description,
+    skills: agent.skills,
+    mcp: agent.mcp,
+    harnessPrompt: agent.harnessPrompt,
   };
-  const set: Array<[string, string | null | undefined]> = [
-    ['role', agent.role],
-    ['description', agent.description],
-    ['harness', agent.keys.harness],
-    ['model', agent.keys.model],
-    ['effort', agent.keys.effort],
-    ['context', agent.keys.context],
-    ['permissionMode', agent.keys.permissionMode],
-    ['sandbox', agent.keys.sandbox],
-    ['tools', agent.keys.tools],
-    ['disallowedTools', agent.keys.disallowedTools],
-    ['allowedTools', agent.keys.allowedTools],
-    ['remote', agent.keys.remote],
-    ['skills', agent.skills],
-    ['mcp', agent.mcp],
-    ['harnessPrompt', agent.harnessPrompt],
-    ['output', agent.keys.output],
-  ];
-  return set.flatMap(([key, line]) => {
+  return ['role', 'description', ...NODE_KEYS, 'harnessPrompt'].flatMap((key) => {
+    const line = lines[key];
     if (line === undefined || line === null || line === '') return [];
-    const many = MANY[key];
+    const form = (NODE_KEY_FORM as Readonly<Record<string, string>>)[key];
     const value: FileValue =
-      key === 'output'
+      form === 'schema'
         ? { type: 'file', name: line, open: open && (() => open(line)) }
-        : AGENT_LISTS.includes(key)
-          ? { type: 'chips', items: listItems(line), ...(many === undefined ? {} : { many }) }
-          : { type: 'text', text: line, mono: key !== 'role' && key !== 'description' };
-    const row: FileKey = { key, meaning: meaningOf(key), value };
+        : form === 'list' || form === 'skills'
+          ? { type: 'chips', items: listItems(line), many: manyOf(key) }
+          : { type: 'text', text: line, mono: form !== undefined || key === 'harnessPrompt' };
+    const meaning = keyForm?.keys.find((field) => field.key === key)?.meaning;
+    const row: FileKey = { key, meaning: meaning === undefined ? null : meaningLine(meaning), value };
     return [row];
   });
 };

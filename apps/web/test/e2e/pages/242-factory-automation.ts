@@ -128,7 +128,8 @@ async function expectRefused(page: Page, why: string) {
   const alert = row.locator('[data-schedule-refused]');
   await expectVisible(alert, 'a refused fire says so');
   const said = await alert.textContent();
-  if (said !== `Its latest start was refused: ${why}`) throw new Refused(`the refusal reads whole, in the words the tick kept — it reads ${JSON.stringify(said)}`);
+  if (said !== `Its latest start was refused: ${why}`)
+    throw new Refused(`the refusal reads whole, in the words the tick kept — it reads ${JSON.stringify(said)}`);
   await expectCount(row.locator('[data-schedule-last]'), 0, 'a refused fire is no last run');
   await settled(page);
   await photograph(page, path.join(OUT, `factory-automation-refused-${await themeOf(page)}.png`), { fullPage: true });
@@ -165,8 +166,9 @@ async function removeThrough(page: Page, name: string) {
 }
 
 /**
- * The card's own proof: a trigger added through the dialog shows as a row (its labels as chips, what it starts, kept by this factory, idle),
- * then taken back; a schedule added through the dialog shows its cron in words and its next fire, then taken back and the empty line is back.
+ * The card's own proof: a trigger added through the dialog shows as a row (its labels as chips, what it starts, kept by this factory,
+ * idle), then taken back; a schedule added through the dialog shows its cron in words and its next fire, then taken back, and the empty
+ * line is back.
  */
 async function addAndRemove(page: Page) {
   await settingsOf(page, FACTORY);
@@ -196,7 +198,8 @@ async function addAndRemove(page: Page) {
   const row = schedules.locator(`[data-factory-schedule="${WORKFLOW}"]`);
   await expectVisible(row.getByText(cronWords(CRON), { exact: true }), 'the schedule added says its cron in words');
   const shown = await row.locator('[data-schedule-next]').getAttribute('title');
-  if (shown !== nextFire(Date.now())) throw new Refused(`its next fire is the cron's, ${nextFire(Date.now())} — it says ${JSON.stringify(shown)}`);
+  if (shown !== nextFire(Date.now()))
+    throw new Refused(`its next fire is the cron's, ${nextFire(Date.now())} — it says ${JSON.stringify(shown)}`);
   await removeThrough(page, WORKFLOW);
   await expectCount(schedules.locator('[data-factory-schedule]'), 0, 'a schedule removed is gone');
   await expectVisible(schedules.locator('[data-no-schedules]'), 'and its empty line is back');
@@ -204,12 +207,12 @@ async function addAndRemove(page: Page) {
 
 export default {
   /**
-   * A factory's Automation tab. On FACTORIES' `hiring`, a trigger is added through the dialog and taken back, then a schedule, each shown as
-   * a row and then gone. Then the page writes a schedule of the workflow attached to it into the factory's file, as `nemia apply -f
-   * schedule.yaml -n <factory>` writes it, and the tick's kept try of it, naming FOLDER's run as the run its last fire started: the Schedules
-   * card says the cron in words, the brief, the next fire and the last run, a link to its page. A factory with no schedule says so, with
-   * no command to type. Then the workflow is detached by hand and the kept try is the tick's refusal of the latest fire: its row says it,
-   * whole. The factory's file and the kept try are taken back whatever happens.
+   * A factory's Automation tab. On FACTORIES' `hiring`, a trigger is added through the dialog and taken back, then a schedule, each shown
+   * as a row and then gone. Then the page writes a schedule of the workflow attached to it into the factory's file, as `nemia apply -f
+   * schedule.yaml -n <factory>` writes it, and the tick's kept try of it, naming FOLDER's run as the run its last fire started: the
+   * Schedules card says the cron in words, the brief, the next fire and the last run, a link to its page. A factory with no schedule says
+   * so, with no command to type. Then the workflow is detached by hand and the kept try is the tick's refusal of the latest fire: its row
+   * says it, whole. The factory's file and the kept try are taken back whatever happens.
    */
   name: 'factory-automation',
   route: '/',

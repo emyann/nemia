@@ -19,7 +19,7 @@ import { CUT_MODAL } from '@/lib/classes';
 import { cronWords } from '@/lib/triggers';
 
 /** What the form sends: the workflow, its cron and brief, and the time zone where one is typed. */
-export type ScheduleSent = { workflow: string; cron: string; brief: string; tz?: string };
+type ScheduleSent = { workflow: string; cron: string; brief: string; tz?: string };
 
 /** What the form says where no workflow is left to schedule: the factory offers none, or each has a schedule; and Cancel. */
 function NothingToSchedule({ none, onCancel }: { none: boolean; onCancel: () => void }) {

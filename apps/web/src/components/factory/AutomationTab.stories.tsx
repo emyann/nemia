@@ -47,7 +47,7 @@ const FILLED = [
   onCards('ready', 'ready=yes', 'build', 'factory', { clashes: [{ card: 'both', with: ['ready', 'urgent'] }] }),
   scheduled('janitor', '0 3 * * *', { last: { run: 'sweep-the-stats-k2v9', at: '2026-12-11T03:00:02.000Z' } }),
   scheduled('report', '0 9 * * 1', {
-    refused: 'report: the factory does not offer this workflow. Attach it: nemia edit factories/acme report.',
+    refused: 'report: the factory does not offer this workflow. Attach it to the factory first.',
   }),
 ];
 
@@ -195,6 +195,6 @@ export const RemoveRefused: Story = {
     const screen = within(canvasElement.ownerDocument.body);
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Actions on bugs' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }));
-    await expect(await within(canvasElement).findByText(/Not removed/)).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByText(/Not removed/)).toBeVisible());
   },
 };

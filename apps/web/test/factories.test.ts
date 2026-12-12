@@ -47,6 +47,7 @@ const factory = (name: string, extra: Partial<Factory> = {}) =>
       home: null,
     },
     untrusted: [],
+    upgrade: null,
     volumes: [],
     costLines: {},
     workflowRepos: {},

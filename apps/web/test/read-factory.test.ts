@@ -181,6 +181,7 @@ const millView: Factory = {
   },
   template: null,
   untrusted: [],
+  upgrade: null,
   volumes: [
     {
       path: '/home/me/notes',
@@ -189,7 +190,6 @@ const millView: Factory = {
       origin: null,
       claudeMd: false,
       skills: true,
-      commands: { rm: 'nemia delete volumes/notes -n mill' },
     },
     {
       path: '/work/mill',
@@ -198,7 +198,6 @@ const millView: Factory = {
       origin: null,
       claudeMd: false,
       skills: true,
-      commands: { rm: 'nemia delete volumes/mill -n mill' },
     },
   ],
   costLines: {},

@@ -79,6 +79,7 @@ export const factoryView = (name: string, isDefault = false) => ({
   },
   template: null,
   untrusted: [],
+  upgrade: null,
   volumes: [],
   costLines: {},
   workflowRepos: { build: 'nemia' },

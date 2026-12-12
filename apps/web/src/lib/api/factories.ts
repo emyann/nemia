@@ -68,11 +68,21 @@ export type FactorySchedule = {
 export type FactoryUntrusted = { place: string; harness: string; withheld: string; never: string | null };
 
 /**
+ * An upgrade waiting on the person: the version it is from and to, and each conflict still without a choice, by its address, with the
+ * proposal its resolution waits on (its name and phase, null where the store holds it no more) where one was made.
+ */
+export type FactoryUpgradeWaiting = {
+  from: string;
+  to: string;
+  conflicts: { at: string; proposal: { name: string; phase: string | null } | null }[];
+};
+
+/**
  * A volume of a factory: a folder of the person's machine or a repository Nemia cloned (`origin`, its git URL, null where none), by
  * its path, and its stored name (`name`, null where it has none, and its switches are then set by no write); whether it is read-only
  * (`:ro`), mounted for every local step, or writable (`:rw`), a repository the factory works on; its two switches, whether its memory
  * files load into the factory's sessions (`claudeMd`, off where the api says nothing) and its skills are offered to them (`skills`, on
- * where it says nothing); and the line that takes it back.
+ * where it says nothing).
  */
 export type FactoryVolume = {
   path: string;
@@ -81,7 +91,6 @@ export type FactoryVolume = {
   origin: string | null;
   claudeMd: boolean;
   skills: boolean;
-  commands: { rm: string };
 };
 
 /**
@@ -90,7 +99,7 @@ export type FactoryVolume = {
  * workflows it offers — null for the default factory, which offers every workflow found — its hires, `<workflow>/<step>` to an agent's
  * name. `error` says why its file does not read, null for every other. `template` is the template it is made from,
  * null for one that is not; `untrusted` each of its places a harness does not trust now; `volumes` each folder its runs reach;
- * `costLines` the line it sets per workflow, none where it sets none; `workflowRepos` the repository each workflow it attaches works on,
+ * `upgrade` the upgrade waiting on the person, null where none waits; `costLines` the line it sets per workflow, none where it sets none; `workflowRepos` the repository each workflow it attaches works on,
  * by the workflow's name to the repository's folder name, `{}` where it names none (`startRepo`).
  */
 export type Factory = {
@@ -116,6 +125,7 @@ export type Factory = {
   };
   template: FactoryTemplate | null;
   untrusted: FactoryUntrusted[];
+  upgrade: FactoryUpgradeWaiting | null;
   volumes: FactoryVolume[];
   /** The cost line of each workflow it sets one for, in dollars: a gate whose caps' bound passes it says so. */
   costLines: Record<string, number>;
@@ -173,6 +183,14 @@ export const factoryViewOf = (factory: FactoryObject, commands: FactoryCommands)
       ? { ...spec.template, settings: spec.settings ?? {}, applied: status.applied ?? null, conditions: status.conditions }
       : null,
     untrusted: status.untrusted.map((u) => ({ place: u.place, harness: u.harness, withheld: u.withheld, never: u.never ?? null })),
+    upgrade:
+      status.upgrade === undefined
+        ? null
+        : {
+            from: status.upgrade.from,
+            to: status.upgrade.to,
+            conflicts: status.upgrade.conflicts.map((c) => ({ at: c.at, proposal: c.proposal ?? null })),
+          },
     costLines: { ...spec.costLines },
     workflowRepos: { ...spec.workflowRepos },
     access: spec.access ?? 'record',
@@ -185,7 +203,6 @@ export const factoryViewOf = (factory: FactoryObject, commands: FactoryCommands)
       origin: v.origin ?? null,
       claudeMd: v.claudeMd ?? false,
       skills: v.skills ?? true,
-      commands: { rm: (v.name === undefined ? undefined : commands.volumeRm[v.name]) ?? '' },
     })),
   };
 };
@@ -275,7 +292,7 @@ export const volumeNamed = (where: string) =>
  * @param volume The volume as the factory's volume line spells it.
  * @param untrusted Whether to leave a writable volume untrusted for the page to ask its trust.
  */
-export const addVolume = (name: string, volume: string, untrusted = false) => {
+const addVolume = (name: string, volume: string, untrusted = false) => {
   const mark = /:(ro|rw)$/.exec(volume);
   const where = mark === null ? volume : volume.slice(0, -3);
   return volumes.put(name, volumeNamed(where), { path: where, readOnly: mark?.[1] !== 'rw' }, untrusted);

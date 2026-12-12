@@ -26,7 +26,7 @@ const NEMIA = ['# Nemia builds Nemia', 'An intro line.', '', '**One.** First.', 
 const joined = (words: string) => {
   const outline = outlineOf(words);
   const segments: Segment[] = outline.groups.flatMap((g) => [g.intro, ...g.items.map((i) => i.segment)]);
-  const sorted = segments.toSorted((a, b) => a.start - b.start);
+  const sorted = [...segments].sort((a, b) => a.start - b.start);
   let at = 0;
   for (const s of sorted) {
     assert.strictEqual(s.start, at);

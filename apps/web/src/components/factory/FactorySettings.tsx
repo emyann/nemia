@@ -1,0 +1,140 @@
+/**
+ * A factory's settings, the body of /factories/$factory/settings: its head (where it is, its name, a ⋯ with its session command, and a
+ * status line of Template, Programs, Nemia and Access), a banner of what waits on the person (`SettingsWaits`), then its tabs
+ * (`settingsTabs`): General (Folders, Nemia, Programs, Access), Template, Automation and Rules, the open one kept in the address as
+ * `?tab=`. The default factory shows General alone, with Nemia and Access; a factory with no template has no Template tab and no Programs
+ * card; a name no factory has says so. Narrow, the cards stack and the tab strip scrolls inside its own box.
+ */
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { Ellipsis } from 'lucide-react';
+import { ScanLines } from '@/components/look';
+import { FrameGrid } from '@/components/frame/FrameGrid';
+import { factoryLevel, Trail } from '@/components/nav/Trail';
+import { IconButton, Menu, Tab, TabList, TabPanel, Tabs } from '@/components/ui/ds';
+import { factoriesQuery, factoryProgramsQuery, factoryRulesQuery } from '@/lib/api/factories';
+import { nemiaQuery } from '@/lib/api/nemia';
+import { settingsTabs, type SettingsTab } from '@/lib/factorySettings';
+import { itemsOf, outlineOf } from '@/lib/outline';
+import { useCopy } from '@/lib/useCopy';
+import { AccessCard } from './AccessCard';
+import { FactoryTriggers } from './FactoryTriggers';
+import { FoldersCard } from './FoldersCard';
+import { InstructionReader } from './InstructionReader';
+import { NemiaCard } from './NemiaCard';
+import { ProgramsCard } from './ProgramsCard';
+import { RulesTab } from './RulesTab';
+import { SettingsGlance } from './SettingsGlance';
+import { SettingsWaits } from './SettingsWaits';
+import { TemplateCard } from './TemplateCard';
+
+/** The ⋯ beside the name: the session command, copied. */
+function HeadMenu({ line }: { line: string }) {
+  const { copy } = useCopy(line);
+  return (
+    <Menu
+      placement="bottom end"
+      triggerButton={<IconButton variant="standard" size="small" icon={Ellipsis} aria-label="More about this factory" data-settings-menu />}
+      items={[{ id: 'session', label: 'Copy the session command', onAction: copy }]}
+    />
+  );
+}
+
+/** The settings of the factory `name`, its tab and reader as the address keeps them in `search`. */
+export function FactorySettings({ name, search }: { name: string; search: { tab?: Exclude<SettingsTab, 'general'>; open?: 'instruction' } }) {
+  const { data: factories } = useSuspenseQuery(factoriesQuery);
+  const navigate = useNavigate();
+  const factory = factories.find((f) => f.name === name);
+  const templated = factory?.template != null;
+  const { data: programs } = useQuery({ ...factoryProgramsQuery(name), enabled: templated });
+  const { data: rules } = useQuery({ ...factoryRulesQuery(name), enabled: factory !== undefined && !factory.default });
+  const { data: nemia } = useQuery(nemiaQuery);
+  const head = (
+    <header className="flex flex-col gap-3">
+      <Trail levels={[...factoryLevel(name), { name: 'Settings' }]} />
+      <div className="flex items-center gap-2">
+        <h1 className="text-title-large">{name}</h1>
+        {factory?.commands.home != null && <HeadMenu line={factory.commands.home} />}
+      </div>
+    </header>
+  );
+  if (factory === undefined)
+    return (
+      <ScanLines className="min-h-full">
+        <FrameGrid span="wide">
+          <article data-factory-settings={name} className="flex flex-col gap-8">
+            {head}
+            <p data-no-factory={name} className="text-body-medium text-on-surface-variant">
+              No factory is named {name}: every factory is listed on Home.
+            </p>
+          </article>
+        </FrameGrid>
+      </ScanLines>
+    );
+  const shown = settingsTabs({ isDefault: factory.default, templated, asked: search.tab });
+  const nemiaOn = nemia?.bindings.some((b) => b.factory === null || b.factory === name) ?? false;
+  const ruleCount = rules?.words == null ? undefined : itemsOf(outlineOf(rules.words)).length;
+  const general =
+    search.open === 'instruction' && !factory.default ? (
+      <InstructionReader name={name} />
+    ) : (
+      <div data-settings-cards className="grid grid-cols-1 items-start gap-4 @3xl/page:grid-cols-2">
+        {!factory.default && <FoldersCard factory={factory} />}
+        <NemiaCard name={name} />
+        {templated && <ProgramsCard name={name} />}
+        <AccessCard factory={factory} />
+      </div>
+    );
+  const content: Record<SettingsTab, React.ReactNode> = {
+    general,
+    template: factory.template !== null ? <TemplateCard template={factory.template} /> : null,
+    automation: <FactoryTriggers name={name} line={factory.commands.trigger} scheduleLine={factory.commands.schedule} />,
+    rules: <RulesTab name={name} />,
+  };
+  const label: Record<SettingsTab, React.ReactNode> = {
+    general: 'General',
+    template: 'Template',
+    automation: 'Automation',
+    rules: ruleCount === undefined ? 'Rules' : <>Rules <span className="text-on-surface-variant">{ruleCount}</span></>,
+  };
+  return (
+    <ScanLines className="min-h-full">
+      <FrameGrid span="wide">
+        <article data-factory-settings={name} className="flex flex-col gap-6">
+          {head}
+          <SettingsGlance factory={factory} programs={programs} nemiaOn={nemiaOn} />
+          <SettingsWaits factory={factory} programs={programs} rulesError={rules?.error ?? null} />
+          {shown.offered.length === 1 ? (
+            content.general
+          ) : (
+            <Tabs
+              selectedKey={shown.open}
+              onSelectionChange={(key) => {
+                const tab = shown.offered.find((each) => each === key);
+                void navigate({
+                  to: '/factories/$factory/settings',
+                  params: { factory: name },
+                  search: tab === undefined || tab === 'general' ? {} : { tab },
+                  resetScroll: false,
+                });
+              }}
+            >
+              <TabList aria-label="Settings" isScrollable>
+                {shown.offered.map((tab) => (
+                  <Tab key={tab} id={tab}>
+                    {label[tab]}
+                  </Tab>
+                ))}
+              </TabList>
+              {shown.offered.map((tab) => (
+                <TabPanel key={tab} id={tab} className="pt-4">
+                  {content[tab]}
+                </TabPanel>
+              ))}
+            </Tabs>
+          )}
+        </article>
+      </FrameGrid>
+    </ScanLines>
+  );
+}

@@ -4,21 +4,23 @@
  * refusing most of its tries, one call refused many times in one step. Each rule reads only the figures its signal carries and the
  * bars it is handed (`InsightBars`, the code's `INSIGHT_BARS`), never a name of a workflow, step, agent or check, so every factory is
  * judged alike. A rule that compares with the window before is quiet where that window has no figure: nothing counted shows no change.
- * Every figure and bar is a whole number (a rate in hundredths of a call, a time in ms, a ratio in percent): tsverify proves arithmetic
- * only where a double holds the result exactly, which it asks of whole numbers, so the code rounds the stats' figures to them first.
+ * Every figure and bar is a whole number (a count, a time in ms, a ratio in percent, a rise in hundredths of a call): tsverify proves
+ * arithmetic only where a double holds the result exactly, which it asks of whole numbers, so the code rounds the stats' figures to
+ * them first.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { StatsInsightAction, StatsInsightKind } from 'objects';
 
 /**
- * An agent's calls refused a try, in hundredths of a call, over the range and the window before, null where nothing measured them, and
- * its tries in the range.
+ * An agent's refused calls and measured tries over the range and over the window before: only the tries whose refused calls were
+ * measured count, so a rate is the calls over those tries, and a window with none has no rate.
  */
 export type AgentBlockedSignal = {
   readonly rule: 'agent-blocked-more';
   readonly tries: number;
-  readonly deniedPerTry: number | null;
-  readonly before: number | null;
+  readonly denied: number;
+  readonly beforeTries: number;
+  readonly beforeDenied: number;
 };
 
 /** The runs finished in the range and in the window before, and the whole ms each took on average, null where nothing measured it. */
@@ -79,6 +81,9 @@ const aCount = (n: number) => Number.isInteger(n) && n >= 0 && n <= 4_000_000_00
 /** A measure: a whole number from 0, up to 4,000,000,000 (46 days in ms), so that its product with a bar is exact. */
 const aMeasure = (n: number) => aCount(n);
 
+/** A tally of an agent's tries or calls: a whole number up to 1,000,000, so that the products of two and a bar are exact. */
+const aTally = (n: number) => Number.isInteger(n) && n >= 0 && n <= 1_000_000;
+
 /** A measure, or null where nothing measured it. */
 const aMeasureOrNone = (n: number | null) => n === null || aMeasure(n);
 
@@ -86,7 +91,7 @@ const aMeasureOrNone = (n: number | null) => n === null || aMeasure(n);
 const aSignal = (s: InsightSignal) => {
   switch (s.rule) {
     case 'agent-blocked-more':
-      return aCount(s.tries) && aMeasureOrNone(s.deniedPerTry) && aMeasureOrNone(s.before);
+      return aTally(s.tries) && aTally(s.denied) && aTally(s.beforeTries) && aTally(s.beforeDenied);
     case 'runs-slower':
       return aCount(s.runs) && aCount(s.beforeRuns) && aMeasureOrNone(s.timePerRun) && aMeasureOrNone(s.beforeTimePerRun);
     case 'checks-fail':
@@ -96,8 +101,8 @@ const aSignal = (s: InsightSignal) => {
   }
 };
 
-/** A bar: a whole number from 0 up to 1,000,000, so that its product with a figure is exact. */
-const aBar = (n: number) => Number.isInteger(n) && n >= 0 && n <= 1_000_000;
+/** A bar: a whole number from 0 up to 1,000, so that its product with figures is exact. */
+const aBar = (n: number) => Number.isInteger(n) && n >= 0 && n <= 1_000;
 
 /** Whether the bars can be met and missed: whole numbers, counts at least 1, percents of ratios at least 100, a share under 100. */
 const someBars = (b: InsightBars) =>
@@ -120,13 +125,15 @@ const someBars = (b: InsightBars) =>
   aBar(b.minCallRuns) &&
   b.minCallRuns >= 1;
 
-/** An agent refused far more calls a try than in the window before: by the ratio and the rise both, over enough tries. */
+/**
+ * An agent refused far more calls a try than in the window before: by the ratio and the rise both, over enough measured tries. Compared
+ * as cross-products of the counts, so no rate is rounded before it meets a bar.
+ */
 const blockedFarMore = (s: AgentBlockedSignal, b: InsightBars) =>
-  s.before !== null &&
-  s.deniedPerTry !== null &&
   s.tries >= b.minTries &&
-  100 * s.deniedPerTry >= b.blockedPercent * s.before &&
-  s.deniedPerTry - s.before >= b.blockedRise;
+  s.beforeTries > 0 &&
+  100 * s.denied * s.beforeTries >= b.blockedPercent * s.beforeDenied * s.tries &&
+  100 * (s.denied * s.beforeTries - s.beforeDenied * s.tries) >= b.blockedRise * s.tries * s.beforeTries;
 
 /** Runs taking much longer than in the window before, each window with enough runs and a time measured. */
 const muchSlower = (s: RunsSlowerSignal, b: InsightBars) =>
@@ -170,7 +177,7 @@ const insightSpec = spec<(signal: InsightSignal, bars: InsightBars) => InsightVe
         'A rule that compares with the window before says nothing where that window has no figure: nothing counted shows no change',
       condition: ({ input: [s], output }) =>
         output === null ||
-        (s.rule === 'agent-blocked-more' ? s.before !== null : s.rule === 'runs-slower' ? s.beforeTimePerRun !== null : true),
+        (s.rule === 'agent-blocked-more' ? s.beforeTries > 0 : s.rule === 'runs-slower' ? s.beforeTimePerRun !== null : true),
     },
     blockingIsAccess: {
       description: 'An agent refused more often, and a call refused many times, are of access',

@@ -102,7 +102,7 @@ function overviewOf(frame: Frame, health: Health) {
     steps: stepRowsOf(frame.range.tries).map(({ step, agent, tries, costUsd, checks }) => ({ step, agent, tries, costUsd, checks })),
     agents,
     marks: marksOf(frame),
-    insights: insightsOf({ range: frame.range, from: frame.from, to: frame.to, runs: range, previous, agents }),
+    insights: insightsOf({ range: frame.range, prior: frame.prior, from: frame.from, to: frame.to, runs: range, previous }),
     quota: health.quota,
     factory: null,
   };

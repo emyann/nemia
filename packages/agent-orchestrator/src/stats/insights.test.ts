@@ -5,6 +5,7 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { statsViewOf } from './views.ts';
+import type { RunFrozen } from './marks.ts';
 import type { RunFact, TryFact } from './stats.ts';
 
 const NOW = new Date('2026-12-12T08:00:00.000Z');
@@ -61,11 +62,24 @@ const runOn = (day: string, id: string, wallMs: number) =>
   }) satisfies RunFact;
 
 /** The Insights the overview answers over the facts. */
-function insightsOver(tries: TryFact[], runs: RunFact[] = [], marks: readonly unknown[] = []) {
-  const answer = statsViewOf({ tries, runs, frozen: [], marks } as never, { view: 'overview', ...RANGE }, NOW);
+function insightsOver(tries: TryFact[], runs: RunFact[] = [], frozen: RunFrozen[] = []) {
+  const answer = statsViewOf({ tries, runs, frozen }, { view: 'overview', ...RANGE }, NOW);
   assert.equal(answer?.view, 'overview');
   return answer?.view === 'overview' ? answer.insights : [];
 }
+
+/** What a run froze on `day`: the instructions of the agent `doer`, as the digest says. */
+const froze = (run: string, day: string, digest: string) =>
+  ({
+    run,
+    factory: 'f',
+    workflow: 'flow',
+    repo: null,
+    day,
+    at: `${day}T00:00:00.000Z`,
+    workflowDir: '/w/flow',
+    items: [{ kind: 'agent', name: 'doer', digest, steps: ['work'], agents: ['doer'] }],
+  }) satisfies RunFrozen;
 
 /** `n` tries of `doer` over the range, each on its own run and refused `calls` calls. */
 const rangeTries = (n: number, calls: string[]) =>
@@ -74,8 +88,10 @@ const rangeTries = (n: number, calls: string[]) =>
 describe('the Insights of the overview', () => {
   test('an agent refused far more calls a try than before is one of access, to review', () => {
     const tries = [...rangeTries(5, ['Tool(x)', 'Tool(x)', 'Tool(x)']), tryOn('2026-12-01', { denied: ['Tool(x)'] }), tryOn('2026-12-02')];
-    const found = insightsOver(tries).filter((i) => i.rule === 'agent-blocked-more');
+    const frozen = [froze('a-1', '2026-12-02', 'one'), froze('a-2', '2026-12-09', 'two')];
+    const found = insightsOver(tries, [], frozen).filter((i) => i.rule === 'agent-blocked-more');
     assert.equal(found.length, 1);
+    assert.match(found[0]?.detail ?? '', /Dec 9/);
     assert.deepEqual([found[0]?.kind, found[0]?.action, found[0]?.agent], ['access', 'review-access', 'doer']);
     assert.match(found[0]?.finding ?? '', /3/);
     assert.match(found[0]?.finding ?? '', /0\.5/);
@@ -123,22 +139,50 @@ describe('the Insights of the overview', () => {
     assert.equal(bare[0]?.action, 'review-access');
   });
 
-  test('at most three Insights of a rule are kept, the most refused first, and rules come in order', () => {
+  test('at most three Insights of a rule are kept, the most refused first', () => {
     const tries = ['a', 'b', 'c', 'd', 'e'].flatMap((step, s) =>
       Array.from({ length: 3 }, (_, i) => tryOn('2026-12-08', { step, run: `${step}-${i}`, denied: Array(7 + s).fill('Tool(x)') })),
     );
-    const found = insightsOver(tries);
-    const calls = found.filter((i) => i.rule === 'call-blocked-often');
+    const calls = insightsOver(tries).filter((i) => i.rule === 'call-blocked-often');
     assert.deepEqual(
       calls.map((i) => i.step),
       ['e', 'd', 'c'],
     );
-    assert.ok(found.length <= 10);
-    const order = ['agent-blocked-more', 'runs-slower', 'checks-fail', 'call-blocked-often'];
-    const at = found.map((i) => order.indexOf(i.rule));
-    assert.deepEqual(
-      at,
-      [...at].sort((a, b) => a - b),
-    );
+  });
+
+  test('the rules come in order: agent, runs, checks, calls', () => {
+    const tries = [
+      ...rangeTries(5, Array(5).fill('Tool(x)')).map((t) => ({ ...t, check: 'refused' as const })),
+      tryOn('2026-12-01', { denied: ['Tool(x)'] }),
+      tryOn('2026-12-02'),
+    ];
+    const runs = [
+      ...['07', '08', '09'].map((d) => runOn(`2026-12-${d}`, `n-${d}`, 3 * HOUR)),
+      ...['01', '02', '03'].map((d) => runOn(`2026-12-${d}`, `o-${d}`, HOUR)),
+    ];
+    const rules = insightsOver(tries, runs).map((i) => i.rule);
+    assert.deepEqual([...new Set(rules)], ['agent-blocked-more', 'runs-slower', 'checks-fail', 'call-blocked-often']);
+  });
+
+  test('checks are judged for a step and an agent together, as the overview rows are', () => {
+    const refusedBy = (agent: string, refused: number, passed: number) => [
+      ...Array.from({ length: refused }, (_, i) => tryOn('2026-12-08', { agent, run: `${agent}-r${i}`, check: 'refused' as const })),
+      ...Array.from({ length: passed }, (_, i) => tryOn('2026-12-08', { agent, run: `${agent}-p${i}`, check: 'passed' as const })),
+    ];
+    const found = insightsOver([...refusedBy('one', 3, 1), ...refusedBy('two', 1, 1)]).filter((i) => i.rule === 'checks-fail');
+    assert.equal(found.length, 0);
+    const alone = insightsOver(refusedBy('one', 4, 1)).filter((i) => i.rule === 'checks-fail');
+    assert.deepEqual([alone[0]?.step, alone[0]?.agent], ['work', 'one']);
+  });
+
+  test('an agent is judged on the tries whose refused calls were measured', () => {
+    const unmeasured = Array.from({ length: 4 }, (_, i) => tryOn('2026-12-08', { run: `u-${i}`, denied: null, deniedCommands: null }));
+    const tries = [
+      ...unmeasured,
+      tryOn('2026-12-09', { run: 'm', denied: Array(9).fill('Tool(x)') }),
+      tryOn('2026-12-01'),
+      tryOn('2026-12-02'),
+    ];
+    assert.equal(insightsOver(tries).filter((i) => i.rule === 'agent-blocked-more').length, 0);
   });
 });

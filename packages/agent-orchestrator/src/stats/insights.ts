@@ -27,11 +27,10 @@ const PER_RULE = 3;
 
 /** An agent refused far more calls a try than before. */
 const agentBlocked = (s: Extract<InsightSignal, { rule: 'agent-blocked-more' }>, bars: InsightBars) =>
-  s.before !== null &&
-  s.deniedPerTry !== null &&
   s.tries >= bars.minTries &&
-  100 * s.deniedPerTry >= bars.blockedPercent * s.before &&
-  s.deniedPerTry - s.before >= bars.blockedRise;
+  s.beforeTries > 0 &&
+  100 * s.denied * s.beforeTries >= bars.blockedPercent * s.beforeDenied * s.tries &&
+  100 * (s.denied * s.beforeTries - s.beforeDenied * s.tries) >= bars.blockedRise * s.tries * s.beforeTries;
 
 /** Runs taking much longer than before. */
 const runsSlower = (s: Extract<InsightSignal, { rule: 'runs-slower' }>, bars: InsightBars) =>
@@ -93,10 +92,19 @@ export type InsightsFrom = {
   range: Kept;
   from: string | null;
   to: string;
+  prior: Kept | null;
   runs: { runs: number; timePerRun: number | null };
   previous: { runs: number; timePerRun: number | null } | null;
-  agents: ReadonlyArray<{ agent: string | null; tries: number; deniedPerTry: number | null; before: number | null }>;
 };
+
+/** The tries whose refused calls were measured, and the calls they were refused. */
+const deniedOf = (tries: readonly TryFact[]) => {
+  const measured = tries.filter((t) => t.denied !== null);
+  return { tries: measured.length, calls: measured.reduce((n, t) => n + (t.denied?.length ?? 0), 0) };
+};
+
+/** A try count or call count as the decision takes it: whole, and at most 1,000,000 (`contracts/stats-insight.contract.ts`). */
+const tally = (n: number) => Math.min(n, 1_000_000);
 
 /** An Insight and how strong it is, to keep the strongest. */
 type Ranked = { strength: number; insight: StatsInsight };
@@ -108,17 +116,25 @@ const strongest = (found: Ranked[]) =>
     .slice(0, PER_RULE)
     .map((r) => r.insight);
 
-/** The agents refused far more calls a try than before. */
+/** The agents refused far more calls a try than before, judged on the tries whose refused calls were measured. */
 function agentInsights(from: InsightsFrom, bars: InsightBars) {
   const found: Ranked[] = [];
-  for (const row of from.agents) {
-    if (row.agent === null || row.deniedPerTry === null || row.before === null) continue;
+  for (const agent of new Set(from.range.tries.flatMap((t) => (t.agent === null ? [] : [t.agent])))) {
+    const now = deniedOf(from.range.tries.filter((t) => t.agent === agent));
+    const was = deniedOf((from.prior?.tries ?? []).filter((t) => t.agent === agent));
     const verdict = insightOf(
-      { rule: 'agent-blocked-more', tries: whole(row.tries), deniedPerTry: whole(row.deniedPerTry * 100), before: whole(row.before * 100) },
+      {
+        rule: 'agent-blocked-more',
+        tries: tally(now.tries),
+        denied: tally(now.calls),
+        beforeTries: tally(was.tries),
+        beforeDenied: tally(was.calls),
+      },
       bars,
     );
     if (verdict === null) continue;
-    const agent = row.agent;
+    const rate = now.calls / now.tries;
+    const before = was.calls / was.tries;
     const top = denialRowsOf(from.range.tries.filter((t) => t.agent === agent))[0];
     const mark = from.range.marks
       .filter((m) => m.kind === 'agent' && m.name === agent)
@@ -127,12 +143,12 @@ function agentInsights(from: InsightsFrom, bars: InsightBars) {
       .at(-1);
     const parts = [top ? `Most refused: ${top.call}, ${top.count} times.` : null, mark ? `Its agent changed on ${dayWord(mark)}.` : null];
     found.push({
-      strength: row.deniedPerTry - row.before,
+      strength: rate - before,
       insight: {
         rule: 'agent-blocked-more',
         ...verdict,
-        finding: `${agent} was refused ${num(row.deniedPerTry)} calls a try, against ${num(row.before)} before.`,
-        detail: [`Over ${row.tries} tries.`, ...parts.filter((x) => x !== null)].join(' '),
+        finding: `${agent} was refused ${num(rate)} calls a try, against ${num(before)} before.`,
+        detail: [`Over ${now.tries} tries.`, ...parts.filter((x) => x !== null)].join(' '),
         agent,
         step: null,
         call: null,
@@ -174,7 +190,7 @@ function runsInsights(from: InsightsFrom, bars: InsightBars) {
 }
 
 /** The step whose checks refused most of its tries. */
-function checksInsight(step: string, own: readonly TryFact[], bars: InsightBars) {
+function checksInsight(step: string, agent: string | null, own: readonly TryFact[], bars: InsightBars) {
   const refused = own.filter((t) => t.check === 'refused').length;
   const verdicts = refused + own.filter((t) => t.check === 'passed').length;
   const verdict = insightOf({ rule: 'checks-fail', verdicts: whole(verdicts), refused: whole(refused) }, bars);
@@ -193,7 +209,7 @@ function checksInsight(step: string, own: readonly TryFact[], bars: InsightBars)
       ...verdict,
       finding: `${step} had its checks refuse ${refused} of ${verdicts} tries (${shareWord(refused / verdicts)}).`,
       detail: names.length ? `Refusing: ${names.join(', ')}.` : 'No check is named in its record.',
-      agent: null,
+      agent,
       step,
       call: null,
     },
@@ -201,7 +217,7 @@ function checksInsight(step: string, own: readonly TryFact[], bars: InsightBars)
 }
 
 /** The calls one step was refused many times. */
-function callInsights(step: string, own: readonly TryFact[], days: number, bars: InsightBars) {
+function callInsights(step: string, agent: string | null, own: readonly TryFact[], days: number, bars: InsightBars) {
   const found: Ranked[] = [];
   for (const row of denialRowsOf(own)) {
     const narrow = narrowCall(row.call);
@@ -217,7 +233,7 @@ function callInsights(step: string, own: readonly TryFact[], days: number, bars:
         ...verdict,
         finding: `${row.call} was refused ${row.count} times in ${step}.`,
         detail: `In ${row.runs} runs over ${days} ${days === 1 ? 'day' : 'days'}, ${num(row.count / days)} a day.${narrow ? '' : ' It names nothing it ran, so review the access.'}`,
-        agent: null,
+        agent,
         step,
         call: row.call,
       },
@@ -234,9 +250,13 @@ function callInsights(step: string, own: readonly TryFact[], days: number, bars:
 export function insightsOf(from: InsightsFrom, bars: InsightBars = INSIGHT_BARS) {
   const days = from.from === null ? 1 : daysBetween(from.from, from.to).length;
   const byStep = new Map<string, TryFact[]>();
-  for (const t of from.range.tries) byStep.set(t.step, [...(byStep.get(t.step) ?? []), t]);
-  const checks = [...byStep].flatMap(([step, own]) => checksInsight(step, own, bars) ?? []);
-  const calls = [...byStep].flatMap(([step, own]) => callInsights(step, own, days, bars));
+  for (const t of from.range.tries) {
+    const key = JSON.stringify([t.step, t.agent]);
+    byStep.set(key, [...(byStep.get(key) ?? []), t]);
+  }
+  const rows = [...byStep.values()].flatMap((own) => (own[0] ? [{ step: own[0].step, agent: own[0].agent, own }] : []));
+  const checks = rows.flatMap((r) => checksInsight(r.step, r.agent, r.own, bars) ?? []);
+  const calls = rows.flatMap((r) => callInsights(r.step, r.agent, r.own, days, bars));
   return [
     ...strongest(agentInsights(from, bars)),
     ...strongest(runsInsights(from, bars)),

@@ -11,11 +11,15 @@ import type { SettingValue, SettingValueOf } from '../../contracts/setting-value
 
 export type { Expression };
 
-/** A setting as a page or a manifest declares it: its type, what it is for, and the value taken when the factory holds none. */
+/**
+ * A setting as a page or a manifest declares it: its type, what it is for, the value taken when the factory holds none, and the group
+ * (a heading) it is read under, where its template names one.
+ */
 export type SettingDeclaration = {
   type: 'string' | 'number' | 'boolean';
   description: string;
   default?: SettingValue;
+  group?: string;
 };
 
 /** The settings a page or a manifest declares, by name. */
@@ -209,18 +213,22 @@ function declarationOf(name: string, raw: unknown, where: string) {
     return {
       error: `${where}: the default of ${name} is ${JSON.stringify(given)}, which is no ${type}: write a ${type}, or change its type.`,
     };
+  const group = own.group;
+  if (group !== undefined && (typeof group !== 'string' || group.trim() === ''))
+    return { error: `${where}: the group of ${name} is ${JSON.stringify(group)}: write group: <a heading>, or remove it.` };
   return {
     declaration: {
       type: kind,
       description: own.description,
       ...(given === undefined ? {} : { default: given as SettingValue }),
+      ...(group === undefined ? {} : { group }),
     },
   };
 }
 
 /**
  * The settings a page's or a manifest's `settings:` value declares, or why it does not read: a map of name to `{ type, description,
- * default? }`, the type one of `string`, `number` and `boolean`, the default of that type.
+ * default?, group? }`, the type one of `string`, `number` and `boolean`, the default of that type.
  * @param value The `settings:` value as YAML read it; undefined where there is none.
  * @param where Where the declarations stand, as a refusal names it.
  */

@@ -25,7 +25,7 @@ async function settingsOf(page: Page, factory: string) {
 }
 
 /**
- * The Volumes card of FACTORY, given a read-only folder beside its repository: each path in the api's order, its
+ * The Folders card of FACTORY, given a read-only folder beside its repository: each path in the api's order, its
  * mark, a writable one worked on and a read-only one read, and the api's line that takes each back; drawn after the trust caution's
  * place and before the rules.
  */
@@ -38,7 +38,7 @@ async function expectListed(page: Page, ...given: string[]) {
     );
   await settingsOf(page, FACTORY);
   const card = page.locator(`[data-factory-volumes="${FACTORY}"]`);
-  await expectVisible(card.getByText('Volumes', { exact: true }), 'the settings page draws the Volumes card');
+  await expectVisible(card.getByText('Folders', { exact: false }), 'the settings page draws the Folders card');
   const rows = card.locator('[data-factory-volume]');
   await expectCount(rows, paths.length, 'a row for each volume');
   const shown = await rows.evaluateAll((els) => els.map((el) => el.getAttribute('data-factory-volume')));

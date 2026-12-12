@@ -42,7 +42,7 @@ export default {
       await expectVisible(section.and(page.locator('[data-access-mode="record"]')), 'the factory reads record');
       await settled(page);
       await photograph(page, path.join(OUT, `factory-access-record-${await themeOf(page)}.png`), { fullPage: true });
-      await section.getByRole('radio', { name: /Enforce/ }).click();
+      await section.locator('label', { hasText: 'Enforce' }).click();
       const dialog = page.locator('[data-access-dialog]');
       await expectVisible(dialog, 'the dialog the switch to refuse opens');
       await expectVisible(
@@ -64,7 +64,7 @@ export default {
         "Home marks the factory's line refuse",
       );
       await page.goto(api(`/factories/${FACTORY}/settings`), { waitUntil: 'load' });
-      await page.locator(`[data-factory-access-section="${FACTORY}"]`).getByRole('radio', { name: /Watch/ }).click();
+      await page.locator(`[data-factory-access-section="${FACTORY}"]`).locator('label', { hasText: 'Watch' }).click();
       await expectVisible(page.locator('[data-access-mode="record"]'), 'switched back, the factory reads record');
       const again = await page.request.get(listing, asAgent);
       if (again.status() !== 200) throw new Refused(`back at record the agent's call is answered — it answered ${again.status()}`);

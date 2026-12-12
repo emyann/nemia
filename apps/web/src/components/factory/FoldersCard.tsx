@@ -53,8 +53,8 @@ function FolderRow({ volume: v, held, onRemove, onSwitch, asked }: {
 }) {
   const id = useId();
   return (
-    <div data-factory-volume={v.path} className="flex min-w-0 flex-col gap-2 @xl/page:flex-row @xl/page:items-center">
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+    <div data-factory-volume={v.path} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="flex min-w-48 flex-1 items-center gap-2">
         <Glyph name="folder" size={18} className="shrink-0 text-on-surface-variant" />
         <div className="flex min-w-0 flex-col" title={v.path}>
           <span id={`${id}-name`} className="truncate text-body-medium">

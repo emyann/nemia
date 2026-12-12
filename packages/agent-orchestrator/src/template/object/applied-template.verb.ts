@@ -44,18 +44,18 @@ const appliedOf = Effect.fn('appliedOf')(function* (name: string) {
   if (named === undefined || source === undefined || !fs.existsSync(source))
     return yield* Effect.fail(
       new Missing({
-        message: `The template ${name} applied at ${status.version} is not kept, since the template Nemia reads is at another version: nemia factory upgrade ${name} --to ${factory.template.version}, and the next pass keeps it.`,
+        message: `The template of ${name}, applied at ${status.version}, is not kept, since the template Nemia reads is at another version: nemia factory upgrade ${name} --to <the version the template is at now>, and the next pass keeps it.`,
       }),
     );
   return { home, name, template: named, version: status.version, digest: status.digest, params: status.params, source, base };
 });
 
 /**
- * The template the factory `name` applied as a `Template`, read from the source the controller kept at the version it applied.
- * `Missing` as above, `Conflict` where the kept source is at another version than the base.
+ * What a read of the factory `name`'s template needs of the disk (`appliedOf`) and the `Template` its kept source reads as; `Conflict`
+ * where the kept source is at another version than the base, so no read serves one version as the other.
  * @param name The factory's name.
  */
-export const appliedTemplateObject = Effect.fn('appliedTemplateObject')(function* (name: string) {
+const appliedChecked = Effect.fn('appliedChecked')(function* (name: string) {
   const applied = yield* appliedOf(name);
   const object = yield* templateAt(applied.template, applied.source, yield* atRevisions('Template', applied.home));
   if (object.spec.version !== applied.version)
@@ -64,7 +64,16 @@ export const appliedTemplateObject = Effect.fn('appliedTemplateObject')(function
         message: `The source kept for ${name} is at ${object.spec.version ?? 'no version'}, and its base at ${applied.version}: the next pass of the controller, or nemia factory upgrade ${name} --to <version>, puts them back in step.`,
       }),
     );
-  return object;
+  return { applied, object };
+});
+
+/**
+ * The template the factory `name` applied as a `Template`, read from the source the controller kept at the version it applied.
+ * `Missing` as `appliedOf` says, `Conflict` where the kept source is at another version than the base.
+ * @param name The factory's name.
+ */
+export const appliedTemplateObject = Effect.fn('appliedTemplateObject')(function* (name: string) {
+  return (yield* appliedChecked(name)).object;
 });
 
 /**
@@ -73,7 +82,7 @@ export const appliedTemplateObject = Effect.fn('appliedTemplateObject')(function
  * @param name The factory's name.
  */
 export const appliedTemplateTree = Effect.fn('appliedTemplateTree')(function* (name: string) {
-  const applied = yield* appliedOf(name);
+  const { applied } = yield* appliedChecked(name);
   const wiring = treeWiringOf(entriesIn(applied.base));
   if (!('wiring' in wiring))
     return yield* Effect.fail(
@@ -123,7 +132,7 @@ export const appliedTemplateProgram = Effect.fn('appliedTemplateProgram')(functi
  * @param name The factory's name.
  */
 export const appliedTemplateFiles = Effect.fn('appliedTemplateFiles')(function* (name: string) {
-  const applied = yield* appliedOf(name);
+  const { applied } = yield* appliedChecked(name);
   const rules = entriesIn(applied.base).find((entry) => entry.path === FACTORY_RULES_FILE);
   return {
     name: applied.template,

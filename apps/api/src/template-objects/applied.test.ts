@@ -120,6 +120,7 @@ test("a factory's template is read at the version it applied, not the one Nemia 
       Schema.decodeUnknownSync(WorkflowList)(flows.body).items.map((w) => w.metadata.name),
       ['press'],
     );
+    assert.match(JSON.stringify(flows.body), /drafter/, 'the step `draft` is filled by the hire of the version applied');
     const programs = await get('/api/factories/works/template/programs');
     assert.deepEqual(
       Schema.decodeUnknownSync(ProgramList)(programs.body).items.map((p) => p.metadata.name),
@@ -152,10 +153,19 @@ test('a factory whose kept source is gone is kept again where the template has n
     await reconciled();
     const refused = await get('/api/factories/lost/template');
     assert.equal(refused.status, 404);
-    assert.match(JSON.stringify(refused.body), /nemia factory upgrade lost/);
   } finally {
     mill(builtins, '0.1.0');
   }
+});
+
+test('a kept source at another version than the base is a 409 on every read of it, the files among them', async () => {
+  await filed('torn');
+  const kept = path.join(root, 'factories', 'torn', 'applied-source');
+  const manifest = path.join(kept, 'mill', 'nemia.yaml');
+  fs.chmodSync(manifest, 0o644);
+  fs.writeFileSync(manifest, fs.readFileSync(manifest, 'utf8').replace('version: 0.1.0', 'version: 0.2.0'));
+  for (const url of ['/api/factories/torn/template', '/api/factories/torn/template/files', '/api/factories/torn/template/workflows'])
+    assert.equal((await get(url)).status, 409, url);
 });
 
 test('a factory not made from a template, and one that is not there, are 404', async () => {

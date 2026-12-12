@@ -49,6 +49,7 @@ spec:
         - mcp__github__get_job_logs
       disallowedTools:
         - { path: fences/read-only.deny.yaml }
+        - { path: fences/git-grep.deny.yaml }
         - { path: fences/run-code.deny.yaml }
         - { path: fences/browser.deny.yaml }
         - Edit(${{ settings.storeRoot }}/factories/**)

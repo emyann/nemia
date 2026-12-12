@@ -5,16 +5,8 @@
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
 import { Table } from './table.ts';
-import {
-  DefinitionFiles,
-  KeyForm,
-  Workflow,
-  WorkflowCreate,
-  WorkflowList,
-  WorkflowListed,
-  WorkflowStepPage,
-  WorkflowWrite,
-} from './workflow.ts';
+import { DefinitionFiles, KeyForm, Workflow, WorkflowCreate, WorkflowList, WorkflowListed, WorkflowWrite } from './workflow.ts';
+import { WorkflowStepPage } from './workflow-step-page.ts';
 import {
   Agent,
   AgentCard,

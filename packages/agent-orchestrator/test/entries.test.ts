@@ -706,6 +706,7 @@ const PINNED: Record<string, string[]> = {
     'workflowNeeds',
     'workflowPageOf',
     'workflowPageRefused',
+    'workflowSettings',
     'workflowSpecAt',
     'workflowSpecOf',
     'workflowStale',

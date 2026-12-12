@@ -874,6 +874,24 @@
       }
     },
     {
+      "term": "Output declarer",
+      "meaning": "who declares a field of a step's merged output, served on each field's owner (`status.steps[].output.owners`, `packages/objects/src/workflow.ts`): the step's `agent`, or the `step` itself (`OUTPUT_DECLARERS`, `packages/objects/src/words.ts`).",
+      "type": "OutputDeclarerBy",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "worked out from the step's files at each read, never stored by the reader"
+      }
+    },
+    {
+      "term": "Setting type",
+      "meaning": "the type a workflow's page gives a setting it declares, served on `status.settings`: `string`, `number` or `boolean` (`SETTING_TYPES`, `packages/objects/src/words.ts`).",
+      "type": "SettingType",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "read from the page at each read, never stored by the reader"
+      }
+    },
+    {
       "term": "Check killed by",
       "meaning": "whose memory ran out where the kernel's OOM killer ended a process of a check, served on its `oomKilled`: the `machine`'s, or the check's own `limit`; null where it killed none (`OOM_KILLED_BY`, `packages/objects/src/words.ts`).",
       "type": "OomKilledBy",

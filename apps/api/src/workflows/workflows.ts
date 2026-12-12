@@ -51,7 +51,7 @@ import { BUILTIN_WORKFLOWS, definitionRevisionsNow, graphOf, type RunGraph } fro
 import { runPlaced } from '../store.ts';
 import type { DefinitionOrigin, NodeKeys, StepOutputServed, WorkflowFile, WorkflowSetting } from 'objects';
 
-/** Where a workflow is read from: the repository's `workflows/`, yours in the store, or the ones Nemia ships. */
+/** Where a workflow is read from: the repository's `workflows/`, yours in the store, or the builtin ones. */
 export type WorkflowSource = Extract<DefinitionOrigin, 'repo' | 'user' | 'builtin'>;
 
 /** A list as the board holds it, writable: objects' Schemas read a list as `readonly`. */

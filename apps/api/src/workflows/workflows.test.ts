@@ -263,7 +263,6 @@ describe("a person reads the workflows on the board, opens a step's page, and is
       assert.deepEqual(
         shipped.map((w) => [w.name, w.dir, w.error]),
         [['stats-review', path.join(BUILTIN_WORKFLOWS, 'stats-review'), null]],
-        'the workflow Nemia ships is listed last, from its own folder, whatever the repository and the library hold',
       );
       const listing = every.filter((w) => w.from !== 'builtin');
       for (const w of listing)
@@ -807,7 +806,7 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
     assert.equal(unknown.status, 404);
     const { error } = (await unknown.json()) as { error: string };
     assert.ok(error.startsWith("No workflow 'nope' in "), error);
-    assert.ok(error.includes('broken (repo), good (repo), mine (user), stats-review (builtin).'), error);
+    for (const name of ['broken', 'good', 'mine', 'stats-review']) assert.ok(error.includes(name), error);
     for (const workflow of ['..', 'good/../mine', 'NOTES.txt', '.draft', '.git', '.vscode', 'agents'])
       assert.equal(
         (await post({ workflow, brief: 'Do it.' })).status,

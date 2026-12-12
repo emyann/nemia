@@ -65,14 +65,15 @@ export function labelsRead(labels: readonly string[]) {
 
 /**
  * Whether a card's labels fit the factory's own label settings, as `contracts/card-labels.contract.ts` words it: no key twice, every key
- * one
- * the factory names, every value one it names for its key, and every key it requires given.
+ * one the factory names, every value one it names for its key, and every key it requires given.
  *
  * @param labels The card's labels, read.
  * @param rules The factory's `requiredLabels` and `labelValues`.
  */
 export const cardLabelsVerdict: CardLabelsVerdictOf = (labels, rules) => {
-  for (const [i, label] of labels.entries()) {
+  for (let i = 0; i < labels.length; i++) {
+    const label = labels[i];
+    if (label === undefined) continue;
     if (labels.slice(0, i).some((l) => l.key === label.key)) return { kind: 'refused', reason: 'twice', label: i };
     const values = rules.values.find((v) => v.key === label.key);
     if (!rules.required.includes(label.key) && values === undefined) return { kind: 'refused', reason: 'unnamed', label: i };

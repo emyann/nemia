@@ -208,7 +208,7 @@
               "stale",
               "standing"
             ],
-            "description": "done, its work landed on the base; replaced, a later decision or card took its place; stale, facts it says have moved; standing, it holds as written."
+            "description": "done, its work merged on the base; replaced, a later decision or card took its place; stale, facts it says have moved; standing, it holds as written."
           },
           "why": {
             "type": "string",
@@ -216,7 +216,7 @@
           },
           "commit": {
             "type": "string",
-            "description": "For done, the commit on the base that landed its work, by its hash; empty otherwise."
+            "description": "For done, the commit on the base that merged its work, by its hash; empty otherwise."
           },
           "by": {
             "type": "string",

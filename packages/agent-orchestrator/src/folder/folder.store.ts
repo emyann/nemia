@@ -224,13 +224,13 @@ export function workflowsIn(dir: string, entries?: readonly string[]) {
 }
 
 /**
- * The folder of the workflows Nemia ships (`workflows/` of the package), a workflow root of its own: each shipped workflow a folder
+ * The folder of the builtin workflows (`workflows/` of the package), a workflow root of its own: each one a folder
  * in it, with the agents and skills they name in `agents/` and `skills/` beside them, where a workflow's agents and skills are looked
  * for first (`lookupRoots`). A bare name no other place holds is found here, last (`workflowFolder`).
  */
 export const BUILTIN_WORKFLOWS = path.join(import.meta.dirname, '..', '..', WORKFLOWS_FOLDER);
 
-/** The names of the workflows Nemia ships, sorted: on the list of every new factory (`nemia factory add`, a template's render). */
+/** The names of the builtin workflows, sorted: on the list of every new factory (`nemia factory add`, a template's render). */
 export const BUILTIN_WORKFLOW_NAMES: readonly string[] = workflowsIn(BUILTIN_WORKFLOWS);
 
 const isFolder = (at: string) => Boolean(fs.statSync(at, { throwIfNoEntry: false })?.isDirectory());
@@ -249,7 +249,7 @@ export function workflowDirAt(dir: string) {
 /**
  * The workflow folder a person names: a path, relative to where it is written — the directory `nemia start` is typed in, the plan folder a
  * card is in — or, when no folder is there and it is a bare name, the workflow of that name in `tree`, the tree of a factory made from a
- * template, then in the repository, then in yours (`<home>/workflows`), then among the workflows Nemia ships (`BUILTIN_WORKFLOWS`):
+ * template, then in the repository, then in yours (`<home>/workflows`), then among the builtin workflows (`BUILTIN_WORKFLOWS`):
  * `dev` is `<tree>/workflows/dev`, else `<repo>/workflows/dev`. The path is looked at first, so a folder a person points at is never
  * shadowed by one of the tree's, the repository's or Nemia's.
  *
@@ -280,19 +280,19 @@ export function workflowFolder(given: string, from: string, repo: string | undef
 }
 
 /**
- * What `workflowFolder` refuses with: where it looked and what could be named instead, the repository's workflows and the ones Nemia ships.
+ * What `workflowFolder` refuses with: where it looked and what could be named instead, the repository's workflows and the builtin ones.
  * @param at The path looked at first.
  * @param name The bare name looked for, or undefined where a path was given.
  * @param workflows The repository's `workflows/`, or undefined where the factory works on none.
  */
 function noFolderRefusal(at: string, name: string | undefined, workflows: string | undefined) {
   const theirs = workflows === undefined ? [] : workflowsIn(workflows);
-  const shipped = ` Nemia ships: ${BUILTIN_WORKFLOW_NAMES.join(', ')}.`;
+  const builtin = ` The builtin workflows are: ${BUILTIN_WORKFLOW_NAMES.join(', ')}.`;
   const looked = name !== undefined && workflows !== undefined ? `, nor a workflow named ${name} in ${workflows}` : '';
   const instead = theirs.length
     ? `The repository's workflows are: ${theirs.join(', ')} — name one, or give the path to a workflow folder.`
     : `Give the path to a workflow folder${workflows === undefined ? '' : `, or the name of a folder of steps under ${workflows}`}.`;
-  return `no workflow folder at ${at}${looked}. ${instead}${shipped}`;
+  return `no workflow folder at ${at}${looked}. ${instead}${builtin}`;
 }
 
 /**

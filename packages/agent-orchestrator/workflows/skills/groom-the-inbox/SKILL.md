@@ -1,6 +1,6 @@
 ---
 name: groom-the-inbox
-description: "Read each card in play in the inbox against the repository and say, per card, done (the commit on the base that landed it), replaced (the decision or card that did), stale (each fact that moved, what it said and what it says now) or standing, reading closely only what the period touched. For the stats review's step, which proposes and changes no card: once a person approves the verdicts at its gate, the run's card nodes remove each done or replaced card and amend each stale one, skipping a card written since."
+description: "Read each card in play in the inbox against the repository and say, per card, done (the commit on the base that merged it), replaced (the decision or card that did), stale (each fact that moved, what it said and what it says now) or standing, reading closely only what the period touched. For the stats review's step, which proposes and changes no card: once a person approves the verdicts at its gate, the run's card nodes remove each done or replaced card and amend each stale one, skipping a card written since."
 ---
 
 # Groom the inbox
@@ -21,8 +21,8 @@ no longer there. You say which is which; a person decides.
    period's commits and paths, and this skill's verdicts, and ask for one verdict per card back. A subagent works under your fence:
    it reads, and writes nothing. Read its verdicts before you take them; the check refuses what does not hold.
 5. **Give one verdict per card in play**, none twice:
-   - `done`: its work landed on the base. `commit` is the commit that landed it, by its hash, which the check finds on the base or
-     refuses. Work landed only in part is not done: say the part still to do as stale.
+   - `done`: its work merged on the base. `commit` is the commit that merged it, by its hash, which the check finds on the base or
+     refuses. Work merged only in part is not done: say the part still to do as stale.
    - `replaced`: a later decision or card took its place. `by` names it: the card by its name, the decision by where it is written.
    - `stale`: facts it says have moved, and its idea holds. Each fact is a `was`, quoted exactly as the card's body reads now and found
      there once (quote more around it where it is found twice), a `now`, what the repository says now, and a `why`, where it moved. The

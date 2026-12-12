@@ -100,12 +100,12 @@ export const builtinClusterRoles = (at: string) =>
  */
 export const STATS_REVIEW_NAME = 'system:stats-review';
 
-/** The Agent the built-in `system:stats-review` binding names: the stats reviewer Nemia ships (`workflows/agents/argus.md`). */
+/** The Agent the built-in `system:stats-review` binding names: the builtin stats reviewer (`workflows/agents/argus.md`). */
 export const STATS_REVIEWER = 'argus';
 
 /**
  * The built-in RoleBinding `system:stats-review` of the factory `factory`: the ClusterRole `view` bound to the stats reviewer there, so the
- * shipped review reads its own factory in any factory, as Kubernetes binds its system components. It reaches no other factory.
+ * builtin review reads its own factory in any factory, as Kubernetes binds its system components. It reaches no other factory.
  * @param factory The factory the binding is in.
  * @param at The time it is said to have been made.
  */

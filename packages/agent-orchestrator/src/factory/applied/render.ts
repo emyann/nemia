@@ -382,9 +382,9 @@ function renderRules(rules: string | undefined, out: Rendered) {
  * setting the manifest declares, and a block of a harness the agent does not run on.
  * @param read The template as read, which passes its check.
  * @param settings The settings' values to render with, by name: the manifest's declared ones are read, the others are the workflows'.
- * @param shipped The workflows Nemia ships, which the factory lists beside the template's own.
+ * @param builtin The builtin workflows (`BUILTIN_WORKFLOW_NAMES`), which the factory lists beside the template's own.
  */
-export function renderFactory(read: TemplateRead, settings: Settings, shipped: readonly string[]) {
+export function renderFactory(read: TemplateRead, settings: Settings, builtin: readonly string[]) {
   const declared = (read.folder.documents.get('nemia.yaml') as { spec?: { settings?: SettingsDeclared } } | null)?.spec?.settings ?? {};
   const fill: Fill = { declared, held: settings };
   const manifest = specAt(read, 'nemia.yaml', fill);
@@ -396,7 +396,7 @@ export function renderFactory(read: TemplateRead, settings: Settings, shipped: r
   const labelValues = renderedLabelValues(manifest.labelValues, writtenSpec?.labelValues);
   const requiredLabels = renderedRequiredLabels(manifest.requiredLabels, writtenSpec?.requiredLabels);
   const wiring: Wiring = {
-    workflows: [...new Set([...workflows, ...shipped])].sort(),
+    workflows: [...new Set([...workflows, ...builtin])].sort(),
     hires,
     ...(revisions === undefined ? {} : { revisions }),
     ...triggers.wiring,

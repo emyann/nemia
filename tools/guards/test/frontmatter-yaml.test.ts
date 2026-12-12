@@ -1,6 +1,7 @@
 /**
  * Every frontmatter of the repository's skills is YAML: each markdown file git holds under `.claude/skills/`, `apps/web/.claude/skills/`,
- * the orchestrator's builtin `packages/agent-orchestrator/skills/` and sdlc's role skills `packages/templates/sdlc/skills/` that opens
+ * the orchestrator's builtin `packages/agent-orchestrator/skills/`, sdlc's role skills `packages/templates/sdlc/skills/` and the workflow Nemia ships,
+ * its agent and its skills (`packages/agent-orchestrator/workflows/`), that opens
  * with `---` has a block a
  * strict YAML parser reads as a map of keys. The parser is js-yaml, not Nemia's own reader, so a block in the former line form
  * (`key: the rest of the line`), which Nemia refuses too, is refused here, as VS Code's preview, GitHub's file view or any tool a person
@@ -19,7 +20,13 @@ import { files, REPO } from 'test-kit/repo';
 import { scratch } from 'test-kit/scratch';
 
 /** The folders whose markdown is read by a harness or by Nemia as frontmatter and a body. */
-const HELD = ['.claude/skills/', 'apps/web/.claude/skills/', 'packages/agent-orchestrator/skills/', 'packages/templates/sdlc/skills/'];
+const HELD = [
+  '.claude/skills/',
+  'apps/web/.claude/skills/',
+  'packages/agent-orchestrator/skills/',
+  'packages/agent-orchestrator/workflows/',
+  'packages/templates/sdlc/skills/',
+];
 
 /** A file's frontmatter block, between the `---` that opens its first line and the next line that is just `---`; null for none. */
 const blockOf = (text: string) => {
@@ -54,7 +61,7 @@ test('REFUSED: a planted frontmatter a strict YAML parser refuses, and one that 
   );
 });
 
-test('every frontmatter under .claude/skills/, apps/web/.claude/skills/, packages/agent-orchestrator/skills/ and packages/templates/sdlc/skills/ is YAML a strict parser reads', () => {
+test('every frontmatter under .claude/skills/, apps/web/.claude/skills/, packages/agent-orchestrator/skills/, packages/agent-orchestrator/workflows/ and packages/templates/sdlc/skills/ is YAML a strict parser reads', () => {
   const held = files().filter((file) => file.endsWith('.md') && HELD.some((dir) => file.startsWith(dir)));
   const framed = held.filter((file) => blockOf(fs.readFileSync(path.join(REPO, file), 'utf8')) !== null);
   assert.ok(framed.length > 15, `the scan reads the repository's frontmatter, or it would pass by reading nothing: ${framed.length}`);

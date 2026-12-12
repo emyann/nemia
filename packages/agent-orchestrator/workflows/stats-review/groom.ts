@@ -5,7 +5,7 @@
  * over `remove`; `amend-cards`, `card: patch` over `amend`); this check writes no card and no plan.
  *
  * Takes the path of the reviewer's closeout, flat (`WF_CLOSEOUT`): its `period` (`to`, the last day read), its `verdicts`, one per card in
- * play, each a `card` by its name, a `verdict` (`done`, `replaced`, `stale` or `standing`), its `why`, the `commit` that landed a done
+ * play, each a `card` by its name, a `verdict` (`done`, `replaced`, `stale` or `standing`), its `why`, the `commit` that merged a done
  * card's work, what replaced a replaced one (`by`), and a stale one's `facts`, each what the card says (`was`), what is true now (`now`)
  * and why; and its `remove` and `amend` lists, each item a card node's `{ name, resourceVersion, body, labels, files }`. It
  * grooms the cards of the run's own factory alone: the namespace `nemia get runs/<WF_RUN> -o json` serves the run in, a card of another
@@ -145,7 +145,7 @@ function verdictOf(value: unknown, i: number) {
   if (verdict.verdict === 'replaced' && !verdict.by.trim())
     throw new Refusal(`${on}: a replaced card says what replaced it, in \`by\`: the decision or the card`);
   if (verdict.verdict === 'done' && !/^[0-9a-f]{7,40}$/i.test(verdict.commit.trim()))
-    throw new Refusal(`${on}: a done card names the commit that landed its work, by its hash, in \`commit\``);
+    throw new Refusal(`${on}: a done card names the commit that merged its work, by its hash, in \`commit\``);
   return verdict;
 }
 
@@ -220,7 +220,7 @@ function cards(namespace: string) {
  * @param verdicts The closeout's verdicts.
  * @param base The branch the run's work lands on (`WF_BASE_REF`).
  */
-function checkLanded(verdicts: readonly Verdict[], base: string) {
+function checkMerged(verdicts: readonly Verdict[], base: string) {
   const done = verdicts.filter((v) => v.verdict === 'done');
   for (const v of done) {
     const ran = spawnSync('git', ['merge-base', '--is-ancestor', v.commit.trim(), base], {
@@ -230,7 +230,7 @@ function checkLanded(verdicts: readonly Verdict[], base: string) {
     });
     if (ran.status !== 0)
       throw new Refusal(
-        `the card ${v.card} is said done by ${v.commit.trim()}, which is not on the base ${base}: name the commit on the base that landed it, or give another verdict`,
+        `the card ${v.card} is said done by ${v.commit.trim()}, which is not on the base ${base}: name the commit on the base that merged it, or give another verdict`,
       );
   }
 }
@@ -367,7 +367,7 @@ const DOES = { done: 'Removed once approved.', replaced: 'Removed once approved.
 /** The report's section on `v`, with what approval does to it where it does anything. */
 function section(v: Verdict, card: Served, does: string | null) {
   const lines = [`## ${v.card}: ${v.verdict}`, '', card.status?.title ?? '(no title)', '', v.why.trim()];
-  if (v.verdict === 'done') lines.push('', `Landed by ${v.commit.trim()}.`);
+  if (v.verdict === 'done') lines.push('', `Merged by ${v.commit.trim()}.`);
   if (v.verdict === 'replaced') lines.push('', `Replaced by ${v.by.trim()}.`);
   for (const f of v.verdict === 'stale' ? v.facts : []) lines.push('', `- It says: ${f.was}`, `  Now: ${f.now}`, `  Why: ${f.why}`);
   if (does) lines.push('', does);
@@ -397,7 +397,7 @@ function main() {
   const verdicts = verdictsOf(closeout);
   const artifacts = process.env.WF_ARTIFACTS;
   if (!artifacts) throw new Refusal('WF_ARTIFACTS is not set, so there is nowhere to write the report: run this check in a run');
-  checkLanded(verdicts, base);
+  checkMerged(verdicts, base);
   const namespace = factory();
   const served = cards(namespace);
   const inPlay = (name: string) => served.get(name)?.status?.inPlay === true;

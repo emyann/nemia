@@ -1670,7 +1670,7 @@
       "type": "SkillCardRefusal"
     },
     {
-      "term": "Shipped workflow",
+      "term": "Builtin workflow",
       "meaning": "a workflow Nemia carries in its own package (`workflows/`, `BUILTIN_WORKFLOWS` in `packages/agent-orchestrator/src/folder/folder.store.ts`): found last by a start, after the factory's tree, its repository and the person's library, and listed by every new factory (`BUILTIN_WORKFLOW_NAMES`). Today there is one, `stats-review`."
     },
     {
@@ -1679,7 +1679,7 @@
     },
     {
       "term": "system:stats-review",
-      "meaning": "the RoleBinding Nemia gives every factory, `view` to the Agent `argus` in that factory alone, so the shipped review reads its own factory (`builtinStatsReviewBinding`, `packages/agent-orchestrator/src/role/builtin.ts`)."
+      "meaning": "the RoleBinding Nemia gives every factory, `view` to the Agent `argus` in that factory alone, so the builtin review reads its own factory (`builtinStatsReviewBinding`, `packages/agent-orchestrator/src/role/builtin.ts`)."
     }
   ]
 }

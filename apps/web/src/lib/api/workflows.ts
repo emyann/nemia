@@ -11,7 +11,9 @@ import {
   type DefinitionOrigin,
   type Workflow,
   type WorkflowList,
+  type WorkflowFile,
   type WorkflowStepStatus,
+  type StepOutputServed,
 } from 'objects';
 import type { GraphEdge, RunGraph } from './graph.ts';
 import type { StepLayers } from './layers.ts';
@@ -25,7 +27,8 @@ import { sourceOf, type SchemaFile, NodeKeySchema, WorkflowStepSpecSchema, type 
  * then names too — null for a step it hires no one into, and in the default namespace. `layers` is what a run of a step with an agent would
  * be told, by layer — the agent's instructions, your custom instructions, the step's policy — null for a step with none. `mcp` is the MCP
  * servers its sessions load, its agent's then those the step's own line adds (`spec.mcp`): empty where neither names any or the step has
- * no agent.
+ * no agent. `output` is what it signs off with, merged from its agent's and its own, with who declares each field; null for a step that
+ * declares none.
  */
 export type ListedStep = {
   name: string;
@@ -35,10 +38,11 @@ export type ListedStep = {
   hired: string | null;
   layers: StepLayers | null;
   mcp: string[];
+  output?: StepOutputServed | null;
 };
 
-/** A step as the builder puts it back: a listed step without `hired`, `layers` and `mcp`, which no step file writes. */
-export type StepWritten = Omit<ListedStep, 'hired' | 'layers' | 'mcp'>;
+/** A step as the builder puts it back: a listed step without `hired`, `layers`, `mcp` and `output`, which no step file writes. */
+export type StepWritten = Omit<ListedStep, 'hired' | 'layers' | 'mcp' | 'output'>;
 
 /** The keys a step with an agent sets itself — the rest are its agent's — and its own note. */
 type StepOwn = { keys: NodeKey[]; body: string };
@@ -61,6 +65,10 @@ export type WorkflowListing = {
   handsBack?: string[];
   /** The folder's other text files, by their path in it. */
   files?: string[];
+  /** The folder's markdown files as written, by their path in it: WORKFLOW.md, each step's file, a README. */
+  sources?: WorkflowFile[];
+  /** The folder's other text files as written (its schemas among them), by their path in it. */
+  fileTexts?: WorkflowFile[];
   /** The markdown of its WORKFLOW.md below the frontmatter, written for a reader choosing a workflow; null for none. */
   body: string | null;
   steps: ListedStep[];
@@ -88,13 +96,13 @@ export type WorkflowListing = {
 };
 
 /** A step as a list of workflows carries it: a listed step without its file's content — its body, its own note and its layers. */
-type StepRow = Omit<ListedStep, 'body' | 'own' | 'layers'> & { own: Omit<StepOwn, 'body'> | null };
+type StepRow = Omit<ListedStep, 'body' | 'own' | 'layers' | 'output'> & { own: Omit<StepOwn, 'body'> | null };
 
 /**
  * A workflow as a list carries it: a `WorkflowListing` without its files' content — its body and each step's body, own note and layers —
  * which a read of the one workflow answers (`workflowQuery`).
  */
-export type WorkflowRow = Omit<WorkflowListing, 'body' | 'steps' | 'nodes'> & { steps: StepRow[] };
+export type WorkflowRow = Omit<WorkflowListing, 'body' | 'steps' | 'nodes' | 'sources' | 'fileTexts'> & { steps: StepRow[] };
 
 /** Whether `key` is a key a step may set. */
 const isNodeKey = (key: string): key is NodeKey => (NodeKeySchema.literals as readonly string[]).includes(key);
@@ -120,6 +128,7 @@ const stepOf = (step: WorkflowStepStatus) =>
   ({
     ...stepRowOf(step),
     body: step.body,
+    output: step.output === null ? null : { ...step.output },
     own: step.own === null ? null : { keys: step.own.keys.filter(isNodeKey), body: step.own.body },
     layers:
       step.layers === null
@@ -166,6 +175,8 @@ const workflowViewOf = (workflow: Workflow) =>
     body: workflow.spec.body ?? null,
     steps: workflow.status.steps.map(stepOf),
     nodes: workflow.spec.nodes.map(({ name, keys }) => ({ name, keys: { ...keys } })),
+    sources: workflow.status.sources.map(({ path, text }) => ({ path, text })),
+    fileTexts: (workflow.spec.files ?? []).map(({ path, text }) => ({ path, text })),
   }) satisfies WorkflowListing;
 
 /** The keys whose unset value is null, so a list of none (`tools: []`) is a line the file writes. */

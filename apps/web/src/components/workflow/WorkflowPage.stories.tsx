@@ -4,12 +4,16 @@ import type { ReactNode } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { factoriesQuery, factoryTriggersQuery } from '@/lib/api/factories';
+import { agentQuery } from '@/lib/api/agents';
+import { keyFormQuery } from '@/lib/api/builder';
 import { workflowQuery, workflowsInQuery, workflowsQuery, type WorkflowListing } from '@/lib/api/workflows';
 import { listing } from '../../../.storybook/fixtures/factories';
 import { atRest } from '../../../.storybook/play';
 import { offering } from '../../../.storybook/fixtures/factories';
 import { FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
 import { BUILD, TRIGGERS } from '../../../.storybook/fixtures/workflows';
+import { HIRED, PAPER } from '../../../.storybook/fixtures/files';
+import { keyForm } from '../../../.storybook/fixtures/reviewer';
 import { WorkflowPage } from './WorkflowPage';
 
 /** The page's column at `width` pixels, as the frame's main is: its parts lay out by the room it has. */
@@ -205,5 +209,75 @@ export const Narrow: Story = {
     );
     await expect(dashes.length, 'a stacked row draws no dash').toBe(0);
     await expect(canvasElement.querySelector('[data-workflow-aside]')).not.toBeNull();
+  },
+};
+
+/** The Files tab of `PAPER`, read in the stories' factory, with the file the address names open, at `width` pixels. */
+const filesOf = (args: Parameters<NonNullable<Story['render']>>[0], width: number) => {
+  const place = { factory: FACTORY, repo: '/work/nemia' };
+  return (
+    <QueryClientProvider
+      client={seeded([
+        [factoriesQuery.queryKey, [offering()]],
+        [workflowsInQuery(place).queryKey, [PAPER]],
+        [workflowQuery('repo', 'paper', place).queryKey, PAPER],
+        [factoryTriggersQuery(FACTORY).queryKey, []],
+        [keyFormQuery.queryKey, keyForm],
+        [agentQuery('repo', 'reviewer', place).queryKey, HIRED],
+      ])}
+    >
+      {column(width, <WorkflowPage {...args} from="repo" name="paper" address={place} />)}
+    </QueryClientProvider>
+  );
+};
+
+/** Files, wide: the map and its caption, the tree beside it ordered by use, and a step's file in Read with what it signs off with. */
+export const FilesRead: Story = {
+  args: { files: { file: 'check.md' } },
+  render: (args) => filesOf(args, 1280),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await page.findByRole('tab', { name: 'Files', selected: true });
+    await expect(page.getByText('Every node is a file of the folder. Press a node to open its file.')).toBeVisible();
+    const names = [...canvasElement.querySelectorAll('[data-file-tree] [data-file-name]')].map((name) => name.textContent);
+    await expect(names).toEqual([
+      'WORKFLOW.md',
+      'draft.md',
+      'check.md',
+      'check.schema.json',
+      'reviewer.md',
+      'reviewer.schema.json',
+      'notes.md',
+    ]);
+    await expect(canvasElement.querySelector('[data-tile="check"]')).toHaveAttribute('aria-pressed', 'true');
+    const fields = [...canvasElement.querySelectorAll('[data-signs-row] [data-field]')].map((field) => field.textContent);
+    await expect(fields).toEqual(['notes', 'again']);
+    await expect(canvasElement.querySelectorAll('[data-signs-row][data-ruled]')).toHaveLength(1);
+    await atRest();
+  },
+};
+
+/** Files with Source pressed: the file as written, its frontmatter first. */
+export const FilesSource: Story = {
+  args: { files: { file: 'check.md' } },
+  render: (args) => filesOf(args, 1280),
+  play: async ({ canvasElement, userEvent }) => {
+    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Source' }));
+    await expect(canvasElement.querySelector('[data-source]')).toBeVisible();
+    await expect(canvasElement.querySelectorAll('[data-line]')).toHaveLength(5);
+    await atRest();
+  },
+};
+
+/** Files, narrow (400 px): the tree is the File picker, Signs off with stacks each row, and nothing runs past the column. */
+export const FilesNarrow: Story = {
+  args: { files: { file: 'check.md' } },
+  render: (args) => filesOf(args, 400),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('tab', { name: 'Files', selected: true });
+    await expect(canvasElement.querySelector('[data-file-picker]')).toBeVisible();
+    await expect(canvasElement.querySelector('[data-file-tree]')).not.toBeVisible();
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+    await atRest();
   },
 };

@@ -4,8 +4,9 @@
  * whether the merged schema requires it, its description, and whether a rule stands above it, which it does where its declarer is not
  * the row's before it. The type word each row shows is `fieldTypeWord`'s, held by its node test.
  */
-import { type Implementation, spec } from '@emyann/tsverify';
+import { assume, type Implementation, spec } from '@emyann/tsverify';
 import type { OutputDeclarer, StepOutputServed } from 'objects';
+import { fieldDescription, fieldTypeWord, requiredFields } from '../src/lib/schemaFields.ts';
 
 /**
  * One row: the field, its type in words, whether it is required, what it says (null where the schema says nothing), who declares it, and
@@ -26,21 +27,23 @@ const fieldsOf = (output: StepOutputServed) => Object.keys(output.owners);
 /** Whether two declarers are the same one. */
 const same = (a: OutputDeclarer, b: OutputDeclarer) => a.by === b.by && a.name === b.name;
 
-/** Whether the merged schema lists `field` among those it requires. */
-const requires = (output: StepOutputServed, field: string) => {
-  const required = output.schema.required;
-  return Array.isArray(required) && required.includes(field);
-};
-
-/** The description the merged schema gives `field`, where it gives one as text. */
-const describes = (output: StepOutputServed, field: string) => {
-  const properties = output.schema.properties;
-  if (typeof properties !== 'object' || properties === null) return null;
-  const property: unknown = (properties as Record<string, unknown>)[field];
-  if (typeof property !== 'object' || property === null) return null;
-  const description: unknown = (property as Record<string, unknown>).description;
-  return typeof description === 'string' ? description : null;
-};
+/**
+ * What the merged schema says of a field, which the verifier cannot read (a schema is any JSON): declared with what the laws lean on of
+ * it, and held on real schemas by `test/workflow-files.test.ts`.
+ * @public tsverify reads these declarations through this export.
+ */
+export const requiredFieldsOf = assume(requiredFields, {
+  pure: true,
+  ensures: { names: { description: 'It lists names', condition: ({ output }) => output.every((field) => typeof field === 'string') } },
+});
+export const fieldDescriptionOf = assume(fieldDescription, {
+  pure: true,
+  ensures: { text: { description: 'It says text or nothing', condition: ({ output }) => output === null || typeof output === 'string' } },
+});
+export const fieldTypeWordOf = assume(fieldTypeWord, {
+  pure: true,
+  ensures: { text: { description: 'It says a word', condition: ({ output }) => typeof output === 'string' } },
+});
 
 const signsOffRowsSpec = spec<(output: StepOutputServed) => SignsOffRow[]>({
   ensures: {
@@ -52,18 +55,18 @@ const signsOffRowsSpec = spec<(output: StepOutputServed) => SignsOffRow[]>({
     declaredAsServed: {
       description: 'Each row names the declarer the api serves for its field',
       condition: ({ input: [output], output: rows }) =>
-        rows.every((row) => {
-          const owner = output.owners[row.field];
-          return owner !== undefined && same(row.by, owner) && row.by.file === owner.file;
-        }),
+        rows.every((row) =>
+          Object.entries(output.owners).some(([field, owner]) => field === row.field && same(row.by, owner) && row.by.file === owner.file),
+        ),
     },
     requiredAsTheSchema: {
       description: 'A row is required exactly where the merged schema requires its field',
-      condition: ({ input: [output], output: rows }) => rows.every((row) => row.required === requires(output, row.field)),
+      condition: ({ input: [output], output: rows }) =>
+        rows.every((row) => row.required === requiredFields(output.schema).includes(row.field)),
     },
     describedAsTheSchema: {
       description: 'A row says the description the merged schema gives its field, and nothing where it gives none',
-      condition: ({ input: [output], output: rows }) => rows.every((row) => row.description === describes(output, row.field)),
+      condition: ({ input: [output], output: rows }) => rows.every((row) => row.description === fieldDescription(output.schema, row.field)),
     },
     ruledBetweenDeclarers: {
       description: 'A rule stands above a row exactly where the row before it has another declarer',

@@ -6,7 +6,7 @@
  */
 import { NODE_KEY_FORM, NODE_KEYS, NODE_KINDS, type KeyForm, type NodeKind } from 'objects';
 import type { AgentListing } from './api/agents.ts';
-import type { KeyRow } from './api/library.ts';
+import type { WorkflowListing } from './api/workflows.ts';
 
 /**
  * A value as a key's row draws it: `text`, in mono or not; `mark`, a node's kind as its word with its outline; `chips`, a list of names,
@@ -72,7 +72,7 @@ const stepValue = (key: string, value: unknown) => {
  * @param nodeKeys The keys the file writes, as it writes them (the Workflow's `spec.nodes[].keys`).
  * @param meanings The step page's rows, whose meanings are served for every key.
  */
-export const stepFileKeys = (nodeKeys: Readonly<Record<string, unknown>>, meanings: readonly KeyRow[]) =>
+export const stepFileKeys = (nodeKeys: Readonly<Record<string, unknown>>, meanings: readonly { key: string; meaning: string }[]) =>
   NODE_KEYS.flatMap((key) => {
     const value = nodeKeys[key];
     if (value === undefined || value === null) return [];
@@ -80,6 +80,25 @@ export const stepFileKeys = (nodeKeys: Readonly<Record<string, unknown>>, meanin
     const row: FileKey = { key, meaning: meaning === undefined ? null : meaningLine(meaning), value: stepValue(key, value) };
     return [row];
   });
+
+/**
+ * The rows of a workflow's page, WORKFLOW.md: a row for each of what it describes, needs, takes and hands back that it sets. Their
+ * meaning is not served.
+ * @param workflow The workflow as the board reads it whole.
+ */
+export const pageFileKeys = (workflow: Pick<WorkflowListing, 'description' | 'needs' | 'takes' | 'handsBack'>) => {
+  const rows: FileKey[] = [];
+  if (workflow.description) rows.push({ key: 'description', meaning: null, value: { type: 'text', text: workflow.description } });
+  const lists = [
+    ['needs', (workflow.needs ?? []).map(({ name }) => name)],
+    ['takes', (workflow.takes ?? []).map(({ name }) => name)],
+    ['handsBack', workflow.handsBack ?? []],
+  ] as const;
+  for (const [key, items] of lists) {
+    if (items.length > 0) rows.push({ key, meaning: null, value: { type: 'chips', items, many: manyOf(key) } });
+  }
+  return rows;
+};
 
 /**
  * The rows of an agent's file: each key it sets, its own keys first (`role`, `description`), then the package's in its order, then

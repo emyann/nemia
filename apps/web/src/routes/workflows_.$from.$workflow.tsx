@@ -5,7 +5,8 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
  * The page of a workflow, at /workflows/$from/$workflow: `workflows_` draws it on its own, not inside the Workflows page, which
- * has no outlet for it. `?build=true` opens the builder of one of yours. It is read in no factory, on the repository
+ * has no outlet for it. `?build=true` opens the builder of one of yours; `?tab=files` opens its Files tab, `file` and `agent` the file
+ * shown. It is read in no factory, on the repository
  * its search names (`?repo=`).
  */
 export const Route = createFileRoute('/workflows_/$from/$workflow')({
@@ -20,8 +21,16 @@ export const Route = createFileRoute('/workflows_/$from/$workflow')({
 /** The workflow's page, read off its address. */
 function Page() {
   const { from, workflow } = Route.useParams();
-  const { build, repo } = Route.useSearch();
-  return <WorkflowPage from={from} name={workflow} address={{ ...(repo && { repo }) }} building={build ?? false} />;
+  const { build, repo, tab, file, agent } = Route.useSearch();
+  return (
+    <WorkflowPage
+      from={from}
+      name={workflow}
+      address={{ ...(repo && { repo }) }}
+      building={build ?? false}
+      files={tab === 'files' ? { file, agent } : null}
+    />
+  );
 }
 
 /** That the workflow could not be loaded, and why, under where its page is. */

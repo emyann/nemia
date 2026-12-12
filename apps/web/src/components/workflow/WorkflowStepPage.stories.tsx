@@ -8,6 +8,7 @@ import { WorkflowStepPage } from './WorkflowStepPage';
 import { skippedHeadings } from '../../../.storybook/play';
 import { yourStore } from '../../../.storybook/fixtures/agents';
 import { BUILD } from '../../../.storybook/fixtures/workflows';
+import { SIGNED_OFF } from '../../../.storybook/fixtures/files';
 import { FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
 
 /** The step `review` of the workflow `build`, read in the stories' factory: the api's answer, as its read decodes it. */
@@ -61,7 +62,11 @@ const meta: Meta<typeof WorkflowStepPage> = {
         [stepQuery('repo', 'build', 'review', PLACE).queryKey, REVIEW],
         [
           workflowQuery('repo', 'build', PLACE).queryKey,
-          { ...BUILD, nodes: [{ name: 'review', keys: { kind: 'step', agent: 'reviewer' } }] },
+          {
+            ...BUILD,
+            steps: BUILD.steps.map((one) => (one.name === 'review' ? { ...one, output: SIGNED_OFF } : one)),
+            nodes: [{ name: 'review', keys: { kind: 'step', agent: 'reviewer' } }],
+          },
         ],
         [storeQuery.queryKey, yourStore],
       ])}
@@ -105,5 +110,34 @@ export const ToldInOrder: Story = {
     await expect(fold.querySelector('[data-layer="policy"] h2')?.textContent, 'each layer an h2').toBe("5. The step's policy");
     await expect(fold.querySelector('[data-layer="instructions"] [data-markdown] h3')?.textContent, 'its `##` one under').toBe('Your role');
     await expect(skippedHeadings(canvasElement), 'no level skipped').toEqual([]);
+  },
+};
+
+/** The step's file gains what it signs off with: the agent's field, then the step's, a rule between, each declarer linked to its file. */
+export const SignsOffWith: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await within(canvasElement).findByRole('table', { name: 'Signs off with' });
+    const fields = [...table.querySelectorAll('[data-field]')].map((field) => field.textContent);
+    await expect(fields).toEqual(['notes', 'again']);
+    await expect(table.querySelectorAll('[data-signs-row][data-ruled]')).toHaveLength(1);
+    await expect(table.querySelector('[data-file-link="reviewer.schema.json"]')).toHaveAttribute(
+      'href',
+      expect.stringContaining('file=reviewer.schema.json'),
+    );
+  },
+};
+
+/** The same at 360 px: each row stacks its field, its type, its words and its declarer, and nothing runs past the column. */
+export const SignsOffWithNarrow: Story = {
+  decorators: [
+    (Story) => (
+      <div className="@container/page" style={{ width: 360 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('table', { name: 'Signs off with' });
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };

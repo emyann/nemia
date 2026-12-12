@@ -4,7 +4,7 @@
  * run's step to this page (`StepPageLink`).
  */
 import { Body, Label, Tag } from '@/components/ui/ds';
-import { NODE_KINDS } from 'objects';
+import { NODE_KINDS, type StepOutputServed } from 'objects';
 import { FileView, MarkOutline } from '@/components/look';
 import { stepFileKeys } from '../../lib/fileKeys.ts';
 import type { PagePlace, WorkflowStepPage } from '../../lib/api/workflows.ts';
@@ -20,6 +20,7 @@ import { cn } from '../../lib/utils';
 import { AgentLink, RouteLink, SkillLink } from '../agent/AgentParts';
 import { FactoryTag } from '../factory/FactoryTag';
 import { Markdown } from '../markdown/Markdown';
+import { SignsOffWith } from './SignsOffWith';
 import { Told, type LayerHomes } from './Told';
 import { focusRing } from '../ui/ds/utils';
 
@@ -146,8 +147,20 @@ function homesOf(page: WorkflowStepPage, place: PagePlace) {
  * page's h2s, whatever depth the file writes it at.
  * @param props.page The step's page, for its file's text, its path and each key's meaning.
  * @param props.nodeKeys The keys its own file writes, as it writes them (the Workflow's `nodes`); none for a step the workflow lacks.
+ * @param props.output What the step signs off with, drawn as Signs off with before its words; none for a step that declares none.
+ * @param props.place The factory and repository the page is read in, which the declarers' links lead into.
  */
-export function StepWritten({ page, nodeKeys }: { page: WorkflowStepPage; nodeKeys: Readonly<Record<string, unknown>> }) {
+export function StepWritten({
+  page,
+  nodeKeys,
+  output = null,
+  place = {},
+}: {
+  page: WorkflowStepPage;
+  nodeKeys: Readonly<Record<string, unknown>>;
+  output?: StepOutputServed | null;
+  place?: PagePlace;
+}) {
   const file = `${page.dir}/${page.step}.md`;
   const kind = NODE_KINDS.find((word) => word === nodeKeys.kind) ?? 'step';
   return (
@@ -159,6 +172,7 @@ export function StepWritten({ page, nodeKeys }: { page: WorkflowStepPage; nodeKe
       source={page.source}
       keys={stepFileKeys(nodeKeys, page.keys)}
     >
+      {output !== null && <SignsOffWith output={output} folder={{ from: page.from, workflow: page.workflow, place }} />}
       {page.layers.policy !== '' && (
         <Body size="medium" component="div" className="contents">
           <Markdown top>{page.layers.policy}</Markdown>

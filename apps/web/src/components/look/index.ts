@@ -20,6 +20,7 @@ export { CutIconPress } from './CutIconPress';
 export { CutFrame, FRAMED_BOX, FRAMED_ROW, FRAMED_TABLE, TableAtCut, type FrameHue } from './CutFrame';
 export { CutTag } from './CutTag';
 export { AtWorkSign, FactoryMark } from './FactoryMark';
+export { FileTree, type FileTreeRow } from './FileTree';
 export { FileView } from './FileView';
 export { Glyph, type GlyphName } from './Glyph';
 export { HeldTooltip } from './HeldTooltip';

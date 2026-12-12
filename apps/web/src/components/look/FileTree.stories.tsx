@@ -1,0 +1,98 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState, type ReactNode } from 'react';
+import { expect, fn, within } from 'storybook/test';
+import { settled } from '../../../.storybook/play';
+import { FileTree, type FileTreeRow } from './FileTree';
+
+/** The page's column at `width` pixels, as the frame's main is: the tree lays out by the room the page has. */
+const column = (width: number, children: ReactNode) => (
+  <div className="@container/page" style={{ width }}>
+    {children}
+  </div>
+);
+
+const ROWS: FileTreeRow[] = [
+  { id: 'WORKFLOW.md', name: 'WORKFLOW.md', glyph: 'workflows', word: null, depth: 0 },
+  { id: 'draft.md', name: 'draft.md', glyph: 'step', word: 'step', depth: 0 },
+  { id: 'draft.md>draft.schema.json', name: 'draft.schema.json', glyph: 'schema', word: 'output', depth: 1 },
+  { id: 'draft.md>editor.md', name: 'editor.md', glyph: 'agents', word: 'hired', depth: 1 },
+  { id: 'draft.md>editor.md>editor.schema.json', name: 'editor.schema.json', glyph: 'schema', word: 'output', depth: 2 },
+  { id: 'review.md', name: 'review.md', glyph: 'step', word: 'step', depth: 0 },
+  { id: 'review.md>draft.schema.json', name: 'draft.schema.json', glyph: 'schema', word: 'output', depth: 1 },
+  { id: 'notes.md', name: 'notes.md', glyph: 'step', word: null, depth: 0 },
+];
+
+/** A tree that keeps the row it is told to open, as a page does through its address. */
+function Kept({ rows, first, onOpen }: { rows: FileTreeRow[]; first: string; onOpen: (id: string) => void }) {
+  const [selected, setSelected] = useState(first);
+  return (
+    <FileTree
+      label="Files of draft"
+      rows={rows}
+      selected={selected}
+      onOpen={(id) => {
+        onOpen(id);
+        setSelected(id);
+      }}
+    />
+  );
+}
+
+/** A folder's files as a tree: ordered by use, a file a node uses under it with the key that points to it, the open file selected. */
+const meta: Meta<typeof FileTree> = {
+  title: 'Look/FileTree',
+  component: FileTree,
+  args: { onOpen: fn() },
+  render: (args) => column(1280, <Kept rows={ROWS} first="WORKFLOW.md" onOpen={args.onOpen} />),
+};
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** At a wide page: the tree is shown and the picker is not. A press opens a row, and the row open is the one selected. */
+export const Wide: Story = {
+  play: async ({ canvasElement, args, userEvent }) => {
+    const tree = canvasElement.querySelector<HTMLElement>('[data-file-tree]')!;
+    await expect(tree).toBeVisible();
+    await expect(canvasElement.querySelector('[data-file-picker]')).not.toBeVisible();
+    const names = [...tree.querySelectorAll('[data-file-name]')].map((name) => name.textContent);
+    await expect(names).toEqual(ROWS.map((row) => row.name));
+    const words = [...tree.querySelectorAll('[data-file-word]')].map((word) => word.textContent);
+    await expect(words).toEqual(['step', 'output', 'hired', 'output', 'step', 'output']);
+    await userEvent.click(within(tree).getByRole('row', { name: /review\.md/ }));
+    await expect(args.onOpen).toHaveBeenCalledWith('review.md');
+    await expect(tree.querySelector('[data-file-row="review.md"]')).toHaveAttribute('aria-selected', 'true');
+    await settled(canvasElement);
+  },
+};
+
+/** At a narrow page (360 px): the tree folds into the File picker, which opens the same rows. */
+export const Narrow: Story = {
+  render: (args) => column(360, <Kept rows={ROWS} first="review.md" onOpen={args.onOpen} />),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-file-tree]')).not.toBeVisible();
+    const picker = canvasElement.querySelector<HTMLElement>('[data-file-picker]')!;
+    await expect(picker).toBeVisible();
+    await expect(within(picker).getByRole('button', { name: /File/ })).toBeVisible();
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+    await settled(canvasElement);
+  },
+};
+
+/** A file two nodes use is listed under each, as two rows with their own ids. */
+export const UsedTwice: Story = {
+  play: async ({ canvasElement }) => {
+    const rows = canvasElement.querySelectorAll('[data-file-row$=">draft.schema.json"]');
+    await expect(rows).toHaveLength(2);
+    await settled(canvasElement);
+  },
+};
+
+/** The files no node uses sit at the foot at the top, with no word. */
+export const Foot: Story = {
+  render: (args) => column(1280, <Kept rows={ROWS.slice(-1)} first="notes.md" onOpen={args.onOpen} />),
+  play: async ({ canvasElement }) => {
+    const row = canvasElement.querySelector('[data-file-row="notes.md"]')!;
+    await expect(row.querySelector('[data-file-word]')).toBeNull();
+    await settled(canvasElement);
+  },
+};

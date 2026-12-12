@@ -1,12 +1,14 @@
 /**
- * What the Template tab of a factory's settings works out of the template the factory applied (apps/web, src/lib/templateInspector.ts):
+ * What the Template tab of a factory's settings works out of the template the factory applied (apps/web,
+ * src/lib/template-inspector/templateInspector.ts):
  * its settings as the Settings view lists them (`settingsShown`), and who does each step, the factory's hire beside the template's
  * (`hiresOf`). The owner's canvas of 11 Dec ("Nemia Factory Settings", boards 2 to 2d): "N of M changed", a Changed/All switch that is
  * gone when nothing changed, the settings under the groups the template names in the order it first names them, the ungrouped after, a
  * template with no groups read as a flat list; and a YOURS mark where the factory hires another agent than the template does.
  * Nothing here knows a template's names: a group is the word the template wrote.
  */
-import { type Implementation, spec } from '@emyann/tsverify';
+import { assume, type Implementation, spec } from '@emyann/tsverify';
+import { groupPlace, hirePlace, settingPlace } from '../src/lib/template-inspector/placesIn.ts';
 
 /**
  * A setting as the view reads it, in the order the template declares it: its name, the group the template names for it (null for
@@ -38,14 +40,37 @@ const isChanged = (s: SettingRead) => s.value !== null && s.value !== s.fallback
 /** Whether the setting `s` is shown, under its own group. */
 const shownIn = (out: SettingsShownList, s: SettingRead) => out.groups.some((g) => g.group === s.group && g.names.includes(s.name));
 
-/** Where the template first names the group `group`. */
-const firstNamed = (settings: readonly SettingRead[], group: string | null) => settings.findIndex((s) => s.group === group);
+/**
+ * Where the template first names a group, and where a setting stands: `findIndex`, which the verifier does not read, so declared here with
+ * what the laws lean on.
+ */
+export const groupPlaceOf = assume(groupPlace, {
+  pure: true,
+  ensures: {
+    firstOfTheGroup: {
+      description: 'The place is of the first setting of the group, -1 where none is',
+      condition: ({ input: [settings, group], output }) =>
+        output === -1
+          ? settings.every((s) => s.group !== group)
+          : output >= 0 && settings.at(output)?.group === group && settings.every((s, i) => s.group !== group || i >= output),
+    },
+  },
+});
 
-/** Where the setting `name` stands in the template's order. */
-const placeOf = (settings: readonly SettingRead[], name: string) => settings.findIndex((s) => s.name === name);
+/** Where the setting `name` stands in the template's order, -1 where it is not there. */
+export const settingPlaceOf = assume(settingPlace, {
+  pure: true,
+  ensures: {
+    thePlaceOfTheName: {
+      description: 'The place is of a setting of that name, -1 where none is',
+      condition: ({ input: [settings, name], output }) =>
+        output === -1 ? settings.every((s) => s.name !== name) : output >= 0 && settings.at(output)?.name === name,
+    },
+  },
+});
 
 const settingsShownSpec = spec<(settings: readonly SettingRead[], show: SettingsShow) => SettingsShownList>({
-  requires: ({ input: [settings] }) => settings.every((s, i) => placeOf(settings, s.name) === i),
+  requires: ({ input: [settings] }) => settings.every((s, i) => settingPlace(settings, s.name) === i),
   ensures: {
     totalIsEveryDeclared: {
       description: 'M is every setting the template declares',
@@ -76,14 +101,14 @@ const settingsShownSpec = spec<(settings: readonly SettingRead[], show: Settings
     },
     eachHeadingOnce: {
       description: 'A group is one heading',
-      condition: ({ output }) => output.groups.every((g, i) => output.groups.findIndex((h) => h.group === g.group) === i),
+      condition: ({ output }) => output.groups.every((g, i) => output.groups.every((h, j) => h.group !== g.group || j >= i)),
     },
     groupsInFirstNamedOrder: {
       description: 'The groups come in the order the template first names each',
       condition: ({ input: [settings], output }) =>
         output.groups.every((g, i) => {
           const before = output.groups.at(i - 1);
-          return i === 0 || before === undefined || g.group === null || firstNamed(settings, before.group) < firstNamed(settings, g.group);
+          return i === 0 || before === undefined || g.group === null || groupPlace(settings, before.group) < groupPlace(settings, g.group);
         }),
     },
     ungroupedLast: {
@@ -96,7 +121,7 @@ const settingsShownSpec = spec<(settings: readonly SettingRead[], show: Settings
         output.groups.every((g) =>
           g.names.every((n, i) => {
             const before = g.names.at(i - 1);
-            return i === 0 || before === undefined || placeOf(settings, before) < placeOf(settings, n);
+            return i === 0 || before === undefined || settingPlace(settings, before) < settingPlace(settings, n);
           }),
         ),
     },
@@ -129,20 +154,31 @@ export type HireRow = { readonly at: string; readonly agent: string; readonly te
 const agentIn = (hires: readonly HireRead[], at: string) => hires.find((h) => h.at === at)?.agent ?? null;
 
 /** Where the step `at` stands in `hires`, -1 where it is not there. */
-const placeIn = (hires: readonly HireRead[], at: string) => hires.findIndex((h) => h.at === at);
+export const hirePlaceOf = assume(hirePlace, {
+  pure: true,
+  ensures: {
+    thePlaceOfTheStep: {
+      description: 'The place is of a hire of that step, -1 where none is',
+      condition: ({ input: [hires, at], output }) =>
+        output === -1 ? hires.every((h) => h.at !== at) : output >= 0 && hires.at(output)?.at === at,
+    },
+  },
+});
 
 const hiresOfSpec = spec<(template: readonly HireRead[], factory: readonly HireRead[]) => readonly HireRow[]>({
   requires: ({ input: [template, factory] }) =>
-    template.every((h, i) => placeIn(template, h.at) === i) && factory.every((h, i) => placeIn(factory, h.at) === i),
+    template.every((h, i) => hirePlace(template, h.at) === i) && factory.every((h, i) => hirePlace(factory, h.at) === i),
   ensures: {
     everyStepOnce: {
       description: 'Every step either the template or the factory hires into is one row',
       condition: ({ input: [template, factory], output }) =>
-        [...template, ...factory].every((h) => output.filter((r) => r.at === h.at).length === 1),
+        [...template, ...factory].every((h) => output.some((r) => r.at === h.at)) &&
+        output.every((r, i) => output.every((q, j) => i === j || q.at !== r.at)),
     },
     noOtherStep: {
       description: 'A row is a step the template or the factory hires into',
-      condition: ({ input: [template, factory], output }) => output.every((r) => placeIn(template, r.at) >= 0 || placeIn(factory, r.at) >= 0),
+      condition: ({ input: [template, factory], output }) =>
+        output.every((r) => hirePlace(template, r.at) >= 0 || hirePlace(factory, r.at) >= 0),
     },
     theFactoryDoesIt: {
       description: "The factory's hire does the step where it names one, the template's otherwise",
@@ -150,7 +186,7 @@ const hiresOfSpec = spec<(template: readonly HireRead[], factory: readonly HireR
         output.every((r) => r.agent === (agentIn(factory, r.at) ?? agentIn(template, r.at))),
     },
     theTemplatesHireKept: {
-      description: "Each row keeps the agent the template hires, null where it hires none",
+      description: 'Each row keeps the agent the template hires, null where it hires none',
       condition: ({ input: [template], output }) => output.every((r) => r.template === agentIn(template, r.at)),
     },
     yoursExactlyWhereItDiffers: {
@@ -164,10 +200,10 @@ const hiresOfSpec = spec<(template: readonly HireRead[], factory: readonly HireR
         output.every((r, i) => {
           const before = output.at(i - 1);
           if (i === 0 || before === undefined) return true;
-          const was = placeIn(template, before.at);
-          const now = placeIn(template, r.at);
+          const was = hirePlace(template, before.at);
+          const now = hirePlace(template, r.at);
           if (now >= 0) return was >= 0 && was < now;
-          return was >= 0 || placeIn(factory, before.at) < placeIn(factory, r.at);
+          return was >= 0 || hirePlace(factory, before.at) < hirePlace(factory, r.at);
         }),
     },
   },

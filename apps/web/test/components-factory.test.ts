@@ -18,7 +18,6 @@ import { filed, inboxCard, LISTED, pagedWith, routedWith, STORE_ANSWER } from '.
 
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
-const { TemplateCard } = await import('../src/components/factory/TemplateCard.tsx');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { UnassignedStart } = await import('../src/components/factory/FactoryCardStart.tsx');
 
@@ -56,56 +55,6 @@ test('REFUSED: the start in a factory of several repositories offers no reposito
     "the kit's select, nothing picked",
   );
   assert.match(html, /<option value="dev">dev<\/option><\/select>/, 'the workflows the factory offers, by name');
-});
-
-/** A factory's template as the api answers it: applied at `applied`, with `conditions`. */
-const template = (applied: string | null, conditions: import('../src/lib/api/factories.ts').FactoryCondition[] = []) => ({
-  source: '/drafts/team',
-  version: 'v2',
-  settings: { repo: '/work/repo', retries: 2 },
-  applied,
-  conditions,
-});
-
-test("a factory's Template card: where it is, the version wanted and applied, each parameter, and each condition, amiss in the destructive colour", () => {
-  const html = renderToStaticMarkup(
-    createElement(TemplateCard, {
-      template: template('v1', [
-        { type: 'Applied', status: 'False', reason: 'VersionDrift', message: 'the template is at v2, applied at v1' },
-        { type: 'ConflictsPending', status: 'False', reason: 'NoUpgrade', message: 'nothing to merge' },
-      ]),
-    }),
-  );
-  assert.match(html, /data-template="\/drafts\/team"/);
-  assert.match(html, />Template</);
-  assert.match(html, /data-template-version="true">v2</);
-  assert.match(html, /data-template-applied="v1">applied at <span[^>]*>v1</);
-  assert.match(html, /data-param="repo"><dt[^>]*>repo<\/dt><dd[^>]*>\/work\/repo</);
-  assert.match(html, /data-param="retries"><dt[^>]*>retries<\/dt><dd[^>]*>2</);
-  assert.match(html, /data-condition="Applied" data-condition-status="False" data-amiss=""><span[^>]*data-color="error"/);
-  assert.match(html, /VersionDrift<\/span><span[^>]*>the template is at v2, applied at v1</);
-  assert.match(html, /data-condition="ConflictsPending" data-condition-status="False"><span[^>]*data-color="secondary"/);
-  assert.doesNotMatch(html, /<(button|input|textarea)/, 'read-only: nothing to press or type in');
-});
-
-test("a Template card draws AccessApplied True, the tree's access held, in the quiet colour, and False in the error colour", () => {
-  const drawn = (status: 'True' | 'False', reason: 'AccessKept' | 'AccessTaken') =>
-    renderToStaticMarkup(
-      createElement(TemplateCard, {
-        template: template('v2', [{ type: 'AccessApplied', status, reason, message: 'the access the tree carries' }]),
-      }),
-    );
-  assert.match(drawn('True', 'AccessKept'), /data-condition="AccessApplied" data-condition-status="True"><span[^>]*data-color="secondary"/);
-  assert.match(
-    drawn('False', 'AccessTaken'),
-    /data-condition="AccessApplied" data-condition-status="False" data-amiss=""><span[^>]*data-color="error"/,
-  );
-});
-
-test('a Template card not rendered yet says the daemon renders it, and lists no condition', () => {
-  const html = renderToStaticMarkup(createElement(TemplateCard, { template: template(null) }));
-  assert.match(html, /data-template-applied="">not rendered yet: the daemon renders its tree on its next pass</);
-  assert.doesNotMatch(html, /data-condition=/);
 });
 
 test('REFUSED: a schedule whose latest fire was refused draws why, whole, under its alert; one whose fire started its run draws none', async () => {

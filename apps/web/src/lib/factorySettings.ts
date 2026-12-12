@@ -40,11 +40,13 @@ export const waitsOf: WaitsOf = ({ error, rulesRefused, conflicts, down, untrust
 };
 
 /**
- * The page's search: `tab`, where it is not General, and `open`, while NEMIA.md is read in place of the cards.
+ * The page's search: `tab`, where it is not General, `open`, while NEMIA.md is read in place of the cards, and `node`, the node of the
+ * template's tree that is picked, kept only on the Template tab.
  * @param search The page's search, as the router parsed it.
  */
 export const settingsSearch = (search: Record<string, unknown>) =>
   ({
+    ...(search.tab === 'template' && typeof search.node === 'string' && search.node !== '' ? { node: search.node } : {}),
     ...(KEPT.find((tab) => tab === search.tab) === undefined ? {} : { tab: search.tab as (typeof KEPT)[number] }),
     ...(search.open === 'instruction' ? { open: 'instruction' as const } : {}),
-  }) satisfies { tab?: (typeof KEPT)[number]; open?: 'instruction' };
+  }) satisfies { tab?: (typeof KEPT)[number]; open?: 'instruction'; node?: string };

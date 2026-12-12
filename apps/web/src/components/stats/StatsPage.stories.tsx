@@ -49,7 +49,7 @@ export const OverviewWide: Story = {
     const canvas = within(canvasElement);
     await loaded(canvasElement);
     await step('Speed keeps the speed rows alone', async () => {
-      await userEvent.click(canvas.getByText('Speed'));
+      await userEvent.click(within(canvas.getByLabelText('Insights')).getByText('Speed'));
       const rows = [...canvasElement.querySelectorAll('[data-stats-insight]')];
       await expect(rows.map((row) => row.getAttribute('data-stats-insight'))).toEqual(['speed']);
     });
@@ -58,7 +58,7 @@ export const OverviewWide: Story = {
     });
     await step('Month moves the range into the address', async () => {
       await userEvent.click(canvas.getByText('Month'));
-      await waitFor(() => expect(canvasElement.closest('[data-at]')?.getAttribute('data-at')).toContain('range=30'));
+      await waitFor(() => expect(canvasElement.querySelector('[data-at]')?.getAttribute('data-at')).toContain('range=30'));
       await loaded(canvasElement);
     });
   },

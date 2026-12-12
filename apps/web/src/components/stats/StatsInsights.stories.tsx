@@ -27,7 +27,7 @@ type Story = StoryObj<typeof StatsInsights>;
 export const All: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-stats-insight]')).toHaveLength(4);
-    await userEvent.click(within(canvasElement).getByText('Access'));
+    await userEvent.click(within(within(canvasElement).getByLabelText('Insights')).getByText('Access'));
     await expect(canvasElement.querySelectorAll('[data-stats-insight="access"]')).toHaveLength(2);
     await expect(canvasElement.querySelectorAll('[data-stats-insight]')).toHaveLength(2);
   },

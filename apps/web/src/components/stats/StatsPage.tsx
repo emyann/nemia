@@ -35,54 +35,53 @@ export function StatsPage({ factory, tab, range, row }: { factory: string; tab: 
   const navigate = useNavigate();
   const span = statsSpanOf(useNow(60_000), range);
   return (
-    <Tabs
-      data-stats-page
-      selectedKey={tab}
-      keyboardActivation="manual"
-      onSelectionChange={(key) =>
-        void navigate({
-          to: '.',
-          search: (search: Record<string, unknown>) => statsTabSearch(search, STATS_TABS.find((one) => one === key) ?? 'overview'),
-          resetScroll: false,
-        })
-      }
-    >
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pb-6">
-        <TabList aria-label="Stats" isScrollable className="w-auto min-w-0 max-w-full">
+    <div data-stats-page className="relative flex flex-col gap-3">
+      <SegmentedButton
+        aria-label="Range"
+        className="w-auto self-start @2xl/page:absolute @2xl/page:z-10 @2xl/page:top-1 @2xl/page:right-0"
+        disallowEmptySelection
+        selectedKeys={[String(range)]}
+        onSelectionChange={(keys) =>
+          void navigate({
+            to: '.',
+            search: (search: Record<string, unknown>) => statsSearch({ ...search, range: [...keys][0] }),
+            resetScroll: false,
+          })
+        }
+      >
+        {STATS_RANGES.map((days) => (
+          <Segment key={days} id={String(days)} classNames={SEGMENT} className="flex-none basis-auto">
+            {RANGE_WORDS[days].label}
+          </Segment>
+        ))}
+      </SegmentedButton>
+      <Tabs
+        selectedKey={tab}
+        keyboardActivation="manual"
+        onSelectionChange={(key) =>
+          void navigate({
+            to: '.',
+            search: (search: Record<string, unknown>) => statsTabSearch(search, STATS_TABS.find((one) => one === key) ?? 'overview'),
+            resetScroll: false,
+          })
+        }
+      >
+        <TabList aria-label="Stats" isScrollable>
           {STATS_TABS.map((one) => (
             <Tab key={one} id={one}>
               {TAB_WORDS[one]}
             </Tab>
           ))}
         </TabList>
-        <SegmentedButton
-          aria-label="Range"
-          className="w-auto shrink-0"
-          disallowEmptySelection
-          selectedKeys={[String(range)]}
-          onSelectionChange={(keys) =>
-            void navigate({
-              to: '.',
-              search: (search: Record<string, unknown>) => statsSearch({ ...search, range: [...keys][0] }),
-              resetScroll: false,
-            })
-          }
-        >
-          {STATS_RANGES.map((days) => (
-            <Segment key={days} id={String(days)} classNames={SEGMENT} className="flex-none basis-auto">
-              {RANGE_WORDS[days].label}
-            </Segment>
-          ))}
-        </SegmentedButton>
-      </div>
-      {STATS_TABS.map((one) => {
-        const Body = BODIES[one];
-        return (
-          <TabPanel key={one} id={one}>
-            <Body factory={factory} range={range} span={span} row={row} />
-          </TabPanel>
-        );
-      })}
-    </Tabs>
+        {STATS_TABS.map((one) => {
+          const Body = BODIES[one];
+          return (
+            <TabPanel key={one} id={one} className="pt-6">
+              <Body factory={factory} range={range} span={span} row={row} />
+            </TabPanel>
+          );
+        })}
+      </Tabs>
+    </div>
   );
 }

@@ -117,32 +117,34 @@ export function StatsFactoryPanel({ factory, data, range }: { factory: string; d
   const windows = useQuery(quotaQuery).data?.windows ?? [];
   return (
     <aside data-stats-panel className="min-w-0 @container/panel">
-      <CutFrame size={28} className="flex flex-col gap-5 p-5">
-        <div className="flex min-w-0 flex-col gap-1">
-          <Label size="small" component="span" className="uppercase text-on-surface-variant">
-            Factory
-          </Label>
-          <Headline size="large" component="h2" className="m-0 break-words font-brand uppercase">
-            {factory}
-          </Headline>
+      <CutFrame size={28}>
+        <div className="flex flex-col gap-5 p-5">
+          <div className="flex min-w-0 flex-col gap-1">
+            <Label size="small" component="span" className="uppercase text-on-surface-variant">
+              Factory
+            </Label>
+            <Headline size="large" component="h2" className="m-0 break-words font-brand uppercase">
+              {factory}
+            </Headline>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Sticker hue="ink" label="Workflows">
+              {data.factory?.workflows ?? '—'}
+            </Sticker>
+            <Sticker hue="ink" label="Agents">
+              {data.factory?.agents ?? '—'}
+            </Sticker>
+          </div>
+          {data.quota.map((row) => (
+            <QuotaMeter
+              key={`${row.harness}/${row.window}`}
+              row={row}
+              label={windows.find((one) => one.key === row.window)?.label ?? row.window}
+            />
+          ))}
+          <Changes marks={data.marks} />
+          <Summary data={data} range={range} />
         </div>
-        <div className="flex flex-wrap gap-3">
-          <Sticker hue="ink" label="Workflows">
-            {data.factory?.workflows ?? '—'}
-          </Sticker>
-          <Sticker hue="ink" label="Agents">
-            {data.factory?.agents ?? '—'}
-          </Sticker>
-        </div>
-        {data.quota.map((row) => (
-          <QuotaMeter
-            key={`${row.harness}/${row.window}`}
-            row={row}
-            label={windows.find((one) => one.key === row.window)?.label ?? row.window}
-          />
-        ))}
-        <Changes marks={data.marks} />
-        <Summary data={data} range={range} />
       </CutFrame>
     </aside>
   );

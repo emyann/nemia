@@ -89,19 +89,21 @@ function NumberCard({
   now: (number | null)[];
 }) {
   return (
-    <CutFrame size={16} className="flex min-w-0 flex-col gap-2 p-4">
-      <Label size="small" component="span" className="uppercase text-on-surface-variant">
-        {label}
-      </Label>
-      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
-        <Headline size="large" component="p" data-card-figure className="m-0 font-brand">
-          {figure}
-        </Headline>
-        <Sparkline before={before} now={now} />
+    <CutFrame size={16}>
+      <div className="flex min-w-0 flex-col gap-2 p-4">
+        <Label size="small" component="span" className="uppercase text-on-surface-variant">
+          {label}
+        </Label>
+        <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
+          <Headline size="medium" component="p" data-card-figure className="m-0 font-brand">
+            {figure}
+          </Headline>
+          <Sparkline before={before} now={now} />
+        </div>
+        <Body size="small" className="m-0 text-on-surface-variant">
+          {line}
+        </Body>
       </div>
-      <Body size="small" className="m-0 text-on-surface-variant">
-        {line}
-      </Body>
     </CutFrame>
   );
 }
@@ -128,11 +130,11 @@ function StepsStrip({ data, range }: { data: OverviewRead; range: StatsRange }) 
         </Body>
       </div>
       <CutFrame size={16}>
-        <ul className="m-0 grid list-none gap-px p-0" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(9rem, 1fr))' }}>
+        <ul className="m-0 grid list-none gap-px p-0" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(12rem, 1fr))' }}>
           {data.steps.map((row) => (
             <li key={`${row.step}/${row.agent}`} data-stats-step={row.step} className="flex min-w-0 items-center justify-between gap-2 p-4">
               <div className="min-w-0">
-                <Body size="medium" className="m-0 break-words font-medium">
+                <Body size="medium" className="m-0 font-medium">
                   {row.step}
                 </Body>
                 <Body size="small" className="m-0 text-on-surface-variant">
@@ -156,40 +158,42 @@ function Spend({ data, range }: { data: OverviewRead; range: StatsRange }) {
   const spent = data.range.spentUsd;
   const top = rows[0];
   return (
-    <CutFrame size={16} className="flex min-w-0 flex-col gap-3 p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <Label size="medium" component="h2" className="m-0 uppercase">
-          Spend
-        </Label>
-        <Body size="small" className="m-0 text-on-surface-variant">
-          {RANGE_WORDS[range].now}, all agents
-        </Body>
+    <CutFrame size={16}>
+      <div className="flex min-w-0 flex-col gap-3 p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <Label size="medium" component="h2" className="m-0 uppercase">
+            Spend
+          </Label>
+          <Body size="small" className="m-0 text-on-surface-variant">
+            {RANGE_WORDS[range].now}, all agents
+          </Body>
+        </div>
+        <Headline size="medium" component="p" className="m-0 font-brand">
+          {dollars(spent)}
+        </Headline>
+        {spent !== null && rows.length > 0 && (
+          <SplitBar
+            label="Spend by step"
+            parts={rows.map((row) => ({
+              name: row.step,
+              value: Math.round((row.costUsd ?? 0) * 100),
+              figure: dollars(row.costUsd),
+              note: `${row.step} · ${Math.round((100 * (row.costUsd ?? 0)) / spent)}%`,
+            }))}
+          />
+        )}
+        {top !== undefined && top.costUsd !== null && top.tries > 0 && (
+          <Body size="small" className="m-0 text-on-surface-variant">
+            {top.step.charAt(0).toUpperCase() + top.step.slice(1)} is most of it: {top.tries} tries at {dollars(top.costUsd / top.tries)}{' '}
+            each.
+          </Body>
+        )}
+        {spent === null && (
+          <Body size="small" className="m-0 text-on-surface-variant">
+            No cost was measured {RANGE_WORDS[range].now}.
+          </Body>
+        )}
       </div>
-      <Headline size="large" component="p" className="m-0 font-brand">
-        {dollars(spent)}
-      </Headline>
-      {spent !== null && rows.length > 0 && (
-        <SplitBar
-          label="Spend by step"
-          parts={rows.map((row) => ({
-            name: row.step,
-            value: Math.round((row.costUsd ?? 0) * 100),
-            figure: dollars(row.costUsd),
-            note: `${row.step} · ${Math.round((100 * (row.costUsd ?? 0)) / spent)}%`,
-          }))}
-        />
-      )}
-      {top !== undefined && top.costUsd !== null && top.tries > 0 && (
-        <Body size="small" className="m-0 text-on-surface-variant">
-          {top.step.charAt(0).toUpperCase() + top.step.slice(1)} is most of it: {top.tries} tries at {dollars(top.costUsd / top.tries)}{' '}
-          each.
-        </Body>
-      )}
-      {spent === null && (
-        <Body size="small" className="m-0 text-on-surface-variant">
-          No cost was measured {RANGE_WORDS[range].now}.
-        </Body>
-      )}
     </CutFrame>
   );
 }
@@ -197,30 +201,32 @@ function Spend({ data, range }: { data: OverviewRead; range: StatsRange }) {
 /** Blocked actions: the calls an agent was refused each try, against the window before. */
 function Blocked({ data, range }: { data: OverviewRead; range: StatsRange }) {
   return (
-    <CutFrame size={16} className="flex min-w-0 flex-col gap-3 p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <Label size="medium" component="h2" className="m-0 uppercase">
-          Blocked actions
-        </Label>
-        <Body size="small" className="m-0 text-on-surface-variant">
-          per try, by agent · dashed: {RANGE_WORDS[range].before}
-        </Body>
+    <CutFrame size={16}>
+      <div className="flex min-w-0 flex-col gap-3 p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <Label size="medium" component="h2" className="m-0 uppercase">
+            Blocked actions
+          </Label>
+          <Body size="small" className="m-0 text-on-surface-variant">
+            per try, by agent · dashed: {RANGE_WORDS[range].before}
+          </Body>
+        </div>
+        {data.agents.length === 0 ? (
+          <Body size="small" className="m-0 text-on-surface-variant">
+            No agent ran {RANGE_WORDS[range].now}.
+          </Body>
+        ) : (
+          <CompareBars
+            label="Blocked actions per try, by agent"
+            rows={data.agents.map((row) => ({
+              name: row.agent ?? 'no agent',
+              now: Math.round((row.deniedPerTry ?? 0) * 100),
+              before: row.before === null ? null : Math.round(row.before * 100),
+              figure: row.deniedPerTry === null ? '—' : row.deniedPerTry.toFixed(2),
+            }))}
+          />
+        )}
       </div>
-      {data.agents.length === 0 ? (
-        <Body size="small" className="m-0 text-on-surface-variant">
-          No agent ran {RANGE_WORDS[range].now}.
-        </Body>
-      ) : (
-        <CompareBars
-          label="Blocked actions per try, by agent"
-          rows={data.agents.map((row) => ({
-            name: row.agent ?? 'no agent',
-            now: Math.round((row.deniedPerTry ?? 0) * 100),
-            before: row.before === null ? null : Math.round(row.before * 100),
-            figure: row.deniedPerTry === null ? '—' : row.deniedPerTry.toFixed(2),
-          }))}
-        />
-      )}
     </CutFrame>
   );
 }

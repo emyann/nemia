@@ -211,7 +211,9 @@ follows the spec.
 - **State layers:** 10, 14, 18 and 22%, where Material has 8, 10, 10 and
   16%. On graphite, 8% is not seen.
 - **Motion:** `short-4` 110 ms and `medium-2` 180 ms, where Material has 200
-  and 300. Motion is short and decisive.
+  and 300. Motion is short and decisive. `short-3` 105 ms and `medium-1`
+  145 ms, where Material has 150 and 250, so the scale still runs from short
+  to long: a step named shorter never runs longer.
 - **Faces:** Michroma, Barlow, Chakra Petch for labels and JetBrains Mono
   for mono, where Material has a brand face and a plain one.
 - **The kit's selected and active parts** take the text's ink, `on-surface`,
@@ -675,9 +677,9 @@ measured against its far end, the speck at its strongest 2%.
   --md-sys-motion-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
   --md3-duration-short-1: 50ms;
   --md3-duration-short-2: 100ms;
-  --md3-duration-short-3: 150ms;
+  --md3-duration-short-3: 105ms;
   --md3-duration-short-4: 110ms;
-  --md3-duration-medium-1: 250ms;
+  --md3-duration-medium-1: 145ms;
   --md3-duration-medium-2: 180ms;
   --md3-duration-medium-3: 350ms;
   --md3-duration-medium-4: 400ms;

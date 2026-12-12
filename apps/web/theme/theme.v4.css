@@ -486,9 +486,9 @@
      `npm run theme:generate`: edit them there, not here. */
   --md3-duration-short-1: 50ms;
   --md3-duration-short-2: 100ms;
-  --md3-duration-short-3: 150ms;
+  --md3-duration-short-3: 105ms;
   --md3-duration-short-4: 110ms;
-  --md3-duration-medium-1: 250ms;
+  --md3-duration-medium-1: 145ms;
   --md3-duration-medium-2: 180ms;
   --md3-duration-medium-3: 350ms;
   --md3-duration-medium-4: 400ms;

@@ -98,7 +98,7 @@ function ChainRow({ name }: { name: string }) {
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <section aria-label={label} className="space-y-2">
-      <Title size="small" component="h3">
+      <Title size="small" component="h2">
         {label}
       </Title>
       <ul className="space-y-3">{children}</ul>

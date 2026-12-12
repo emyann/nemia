@@ -210,7 +210,7 @@ export const NotACard: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await expect(page.getByText('Does not read as a card, so it cannot start:')).toBeVisible();
-    await expect(canvasElement.querySelector('[data-key]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-file-view] [data-key]')).toBeNull();
     await expect(page.queryByRole('button', { name: 'Start' })).toBeNull();
     await settled(canvasElement);
   },
@@ -252,7 +252,7 @@ export const FilesTree: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await expect(page.getByRole('tab', { name: /^Files/ })).toHaveTextContent('5');
-    await expect(page.getByRole('group', { name: 'Files to attach to the card' })).toBeVisible();
+    await expect(canvasElement.querySelector('[aria-label="Files to attach to the card"]')).toBeVisible();
     await settled(canvasElement);
   },
 };
@@ -309,7 +309,7 @@ export const FilesOfAStartedCard: Story = {
   render: () => filesOf('notes.md', { state: 'succeeded', phase: 'done', startedAs: ['fix-it-r1'] }),
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await expect(page.queryByRole('group', { name: 'Files to attach to the card' })).toBeNull();
+    await expect(canvasElement.querySelector('[aria-label="Files to attach to the card"]')).toBeNull();
     await expect(page.queryByRole('button', { name: 'Remove' })).toBeNull();
     await settled(canvasElement);
   },

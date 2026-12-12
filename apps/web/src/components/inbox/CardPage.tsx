@@ -68,7 +68,7 @@ function CardHeader({ card, onRefused }: { card: InboxCardPage; onRefused: (refu
           </span>
           <span className="min-w-0 wrap-anywhere">{title}</span>
         </Title>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 pe-2">
           <CardActions entry={card} chain={null} stuck={stuckOf(card)} onRefused={onRefused} onPage />
         </div>
       </div>

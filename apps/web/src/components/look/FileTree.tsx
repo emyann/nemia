@@ -34,7 +34,7 @@ const parentsOf = (branches: readonly Branch[]): string[] =>
 /** A row's name, with its glyph. */
 function Name({ row }: { row: FileTreeRow }) {
   return (
-    <span className="inline-flex min-w-0 items-center gap-2">
+    <span className="inline-flex max-w-full min-w-0 items-center gap-2">
       <Glyph name={row.glyph} size={16} className="text-on-surface-variant" />
       <FileName name={row.name} className="font-mono" />
     </span>

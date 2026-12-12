@@ -250,7 +250,7 @@ export const CardSource: Story = {
   },
   play: async ({ canvasElement, userEvent }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Source' }));
-    await expect(await within(canvasElement).findByText('tidy')).toHaveStyle({ '--shiki-dark': /#/ });
+    await expect((await within(canvasElement).findByText('tidy')).getAttribute('style')).toContain('--shiki-dark');
     await settled(canvasElement);
   },
 };

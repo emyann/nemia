@@ -109,9 +109,18 @@ const LONG: FileTreeRow[] = [
  * the name on hover.
  */
 export const LongNames: Story = {
-  render: (args) => column(320, <Kept rows={LONG} first="card.md" onOpen={args.onOpen} />),
+  render: (args) =>
+    column(
+      1280,
+      <div style={{ width: 220 }}>
+        <FileTree label="Files of the card" rows={LONG} selected="card.md" onOpen={args.onOpen} />
+      </div>,
+    ),
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-file-picker]')).not.toBeVisible();
+    const tail = canvasElement.querySelector('[data-file-tree] [data-file-row="files>shot"] [data-file-name]')!
+      .lastElementChild as HTMLElement;
+    await expect(tail).toHaveTextContent('page.png');
+    await expect(tail).toBeVisible();
     await settled(canvasElement);
   },
 };

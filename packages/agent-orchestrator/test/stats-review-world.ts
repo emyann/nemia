@@ -1,5 +1,5 @@
 /**
- * The served world the janitor's scripts are driven in (`cards.boundary.test.ts`, `groom.boundary.test.ts`): a scratch store served by
+ * The served world the stats review's scripts are driven in (`stats-review-cards.boundary.test.ts`, `stats-review-groom.boundary.test.ts`): a scratch store served by
  * the api, `--no-tick`, with `nemia` first on the PATH as a factory has it, the client asking that api, and the factories the cards
  * are read in. Shared by both, so the world is set up one way.
  */
@@ -11,8 +11,31 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { REPO } from 'test-kit/repo';
-import { storeEnv } from './template.ts';
+import { SERVING_VARIABLES, SESSION_VARIABLES } from '../src/config/config.store.ts';
 import { cardNames, cardText, runsNow } from 'agent-orchestrator/testing';
+
+/** The shipped workflow's scripts, by file: what the review's checks run (`$WF_WORKFLOW_FILES/<script>.ts`). */
+export const SCRIPTS = path.join(import.meta.dirname, '..', 'workflows', 'stats-review');
+
+/**
+ * The environment a store under `root` is served and typed in: a store, an engine and a home of its own, with the daemon's per-session and
+ * serving variables and the collector's address left out, as a run's own check reads it.
+ * @param root The scratch folder the store lives in.
+ */
+function storeEnv(root: string) {
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    WF_ROOT: path.join(root, 'store'),
+    AE_ROOT: path.join(root, 'engine'),
+    HOME: path.join(root, 'home'),
+    CLAUDE_CONFIG_DIR: path.join(root, 'claude'),
+    WF_MAX_CONCURRENT: '2',
+    WF_MAX_RUNS: '2',
+  };
+  for (const name of [...SESSION_VARIABLES, ...SERVING_VARIABLES, 'OTEL_EXPORTER_OTLP_ENDPOINT']) delete env[name];
+  fs.mkdirSync(env.HOME!, { recursive: true });
+  return env satisfies NodeJS.ProcessEnv;
+}
 
 /** The client's bin (`apps/cli`), the `nemia` a factory's steps type, and the api it asks (`apps/api`), from the repository's root. */
 const CLIENT = path.join(REPO, 'apps', 'cli', 'bin', 'nemia.ts');
@@ -71,7 +94,7 @@ async function served(t: TestContext, env: NodeJS.ProcessEnv) {
  * `--tally` asks whole, and none where none is asked, as a bounded answer may leave any value out.
  */
 export async function world(t: TestContext) {
-  const at = scratch('nemia-janitor-');
+  const at = scratch('nemia-stats-review-');
   const env = storeEnv(at);
   for (const name of ['NEMIA_CONTEXT', 'XDG_CONFIG_HOME']) delete env[name];
   env.NEMIA_DAEMON_START = 'off';
@@ -99,14 +122,19 @@ export async function world(t: TestContext) {
   for (const [factory, workflows] of Object.entries(FACTORIES)) {
     const repo = path.join(at, 'repos', factory);
     fs.mkdirSync(repo, { recursive: true });
-    execFileSync('git', ['init', '-q'], { cwd: repo });
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@nemia.invalid', 'commit', '-q', '--allow-empty', '-m', 'start'], { cwd: repo });
     nemia(env, ['factory', 'add', factory, '--volume', `${repo}:rw`, '--no-trust']);
     attach(env, factory, workflows);
   }
+  nemia(env, ['factory', 'add', BARE, '--no-trust']);
   return { env, root: env.WF_ROOT! } satisfies { env: NodeJS.ProcessEnv; root: string };
 }
 
-/** The factories the inbox holds cards of, each with the workflows it attaches: acme is the janitor's own, and pipao another's. */
+/** The factory with no repository: it lists the shipped review and no workflow of its own, and is on no template. */
+export const BARE = 'bare';
+
+/** The factories with a repository the inbox holds cards of, each with the workflows it attaches beside the shipped review: acme is the review's own, and pipao another's. */
 const FACTORIES: Readonly<Record<string, readonly string[]>> = { acme: ['build'], pipao: ['intake'] };
 
 /** `nemia` typed in the world `env`, as a person sets the factory up: refused, the test fails with what it said. */
@@ -137,6 +165,21 @@ function attach(env: NodeJS.ProcessEnv, factory: string, workflows: readonly str
   });
 }
 
+/**
+ * The label settings of the factory `factory` set as a person edits its file, read whole and written whole.
+ * @param env The world's environment.
+ * @param factory The factory.
+ * @param labels Its `requiredLabels` and `labelValues`, either left out.
+ */
+function labelSettings(
+  env: NodeJS.ProcessEnv,
+  factory: string,
+  labels: { requiredLabels?: readonly string[]; labelValues?: Readonly<Record<string, readonly string[]>> },
+) {
+  const served = JSON.parse(nemia(env, ['get', `factories/${factory}`, '-o', 'json'])) as { metadata: object; spec: object };
+  applied(env, { apiVersion: 'nemia/v1', kind: 'Factory', metadata: served.metadata, spec: { ...served.spec, ...labels } });
+}
+
 /** The inbox's cards in `root`, by file name, with their text. */
 export const inbox = (root: string) =>
   Object.fromEntries(cardNames(root).map((name) => [`${name}.md`, cardText(root, name) ?? ''])) satisfies Record<string, string>;
@@ -148,29 +191,18 @@ export const typed = (env: NodeJS.ProcessEnv, argv: string[]) => {
 };
 
 /**
- * The served world (`world`) with a janitor run started in the factory acme, never ticked: the run's name, which the check
- * is handed as `WF_RUN` and reads its factory by. The workflow is a folder step and its agent a stand-in, the run's subject being its
- * namespace alone.
+ * The served world (`world`) with a run of the shipped review started in the factory `factory` (acme, with its repository, by default;
+ * `BARE` has none, so its run is one of folders), never ticked: the run's name, which the check is handed as `WF_RUN` and reads its
+ * factory by. The factory's label settings are set first where `labels` gives them.
  */
-export async function janitorRun(t: TestContext) {
+export async function reviewRun(
+  t: TestContext,
+  over: { factory?: string; labels?: Parameters<typeof labelSettings>[2] } = {},
+) {
   const { env, root } = await world(t);
-  fs.mkdirSync(path.join(root, 'workflows', 'janitor'), { recursive: true });
-  fs.mkdirSync(path.join(root, 'workflows', 'agents'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'workflows', 'janitor', 'WORKFLOW.md'), '---\ndescription: Read the stats.\n---\n');
-  fs.writeFileSync(path.join(root, 'workflows', 'janitor', 'argus.md'), '---\nkind: step\nplace: folder\n---\nRead the stats.\n');
-  fs.writeFileSync(path.join(root, 'workflows', 'agents', 'scout.md'), '---\nharness: claude\n---\nYou are a scout.\n');
-  attach(env, 'acme', ['janitor']);
-  applied(
-    env,
-    {
-      apiVersion: 'nemia/v1',
-      kind: 'Hire',
-      metadata: { name: 'janitor.argus' },
-      spec: { workflow: 'janitor', step: 'argus', agent: 'scout' },
-    },
-    'acme',
-  );
-  nemia(env, ['start', 'Read the stats', '--workflows', 'janitor', '--factory', 'acme']);
+  const factory = over.factory ?? 'acme';
+  if (over.labels !== undefined) labelSettings(env, factory, over.labels);
+  nemia(env, ['start', 'Read the stats', '--workflows', 'stats-review', '--factory', factory]);
   const ids = runsNow(root).runs.ids();
   const wf = ids[0] ?? '';
   assert.equal(ids.length, 1, `one run is started: ${ids.join(' ')}`);

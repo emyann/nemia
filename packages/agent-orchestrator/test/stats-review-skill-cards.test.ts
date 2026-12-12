@@ -1,11 +1,11 @@
 /**
- * What the janitor's skill cards read of `nemia stats --json` (`skillCardFacts`, `workflows/janitor/skill-cards.ts`): each field of one
+ * What the stats review's skill cards read of `nemia stats --json` (`skillCardFacts`, `workflows/stats review/skill-cards.ts`): each field of one
  * card's facts, narrowed off the stats of its factory over the skill window. The verdict over them is proved by its contract
  * (`contracts/skill-cards.contract.ts`); this holds the narrowing, which the contract does not.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { skillCardFacts, type SkillOfCard, type SkillStats } from '../sdlc/workflows/janitor/skill-cards.ts';
+import { skillCardFacts, type SkillOfCard, type SkillStats } from '../workflows/stats-review/skill-cards.ts';
 
 const NEW: SkillOfCard = {
   name: 'write-the-spec',

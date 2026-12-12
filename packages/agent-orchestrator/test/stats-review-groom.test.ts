@@ -1,11 +1,11 @@
 /**
- * The janitor's `amendment` (`workflows/janitor/groom.ts`), the pure function that places each stale fact Argus found in a card's body:
+ * The stats review's `amendment` (`workflows/stats review/groom.ts`), the pure function that places each stale fact the reviewer found in a card's body:
  * one row per refusal and per accepting case. Facts apply in order, each `was` found exactly once in the body as the facts before it
  * left it and replaced by its `now`; a fact it cannot place exactly once is refused by its index, so no amendment is a guess.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { amendment } from '../sdlc/workflows/janitor/groom.ts';
+import { amendment } from '../workflows/stats-review/groom.ts';
 
 const BODY = 'Read src/old.ts at line 12, then run wf get runs.\n\nThe verb is `wf get runs`.';
 

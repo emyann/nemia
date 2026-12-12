@@ -35,7 +35,7 @@ function TriedHere({ entry }: { entry: InboxEntry & { tried: NonNullable<InboxEn
 }
 
 /** The tag a card wears: its one word, in its meaning, its sentence on hover; none for a card filed that says nothing. */
-function StateTag({ entry }: { entry: InboxEntry }) {
+export function StateTag({ entry }: { entry: InboxEntry }) {
   const tag = cardTag(entry);
   if (tag === null) return null;
   return (
@@ -90,7 +90,7 @@ function LabelValues({ labels }: { labels: Readonly<Record<string, string>> }) {
  * The tag a card wears where it lacks label keys its factory requires: the keys, quiet in the colour of what a person weighs, and on
  * hover the sentence that names the values its factory takes; none where it lacks none. It refuses nothing.
  */
-function LabelsMissingTag({ entry }: { entry: InboxEntry }) {
+export function LabelsMissingTag({ entry }: { entry: InboxEntry }) {
   const said = labelsMissingSaid(entry.labelsMissing);
   if (said === null) return null;
   return (

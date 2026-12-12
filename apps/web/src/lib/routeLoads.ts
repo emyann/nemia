@@ -99,6 +99,16 @@ export const workflowSearch = (search: Record<string, unknown>) =>
   }) satisfies { build?: true; tab?: 'files'; file?: string; agent?: string; under?: string; repo?: string };
 
 /**
+ * A card's page's search: `tab` and `file`, while its Files tab shows a file.
+ * @param search The page's search, as the router parsed it.
+ */
+export const cardSearch = (search: Record<string, unknown>) =>
+  ({
+    ...(search.tab === 'files' ? { tab: 'files' as const } : {}),
+    ...(typeof search.file === 'string' && search.file !== '' ? { file: search.file } : {}),
+  }) satisfies { tab?: 'files'; file?: string };
+
+/**
  * What a workflow's page loads before it draws, in `place`: the list it is read from (`loadWorkflowsIn`), the store, and for one of yours
  * the list read with no factory too. The workflow read whole waits on the list, which says whether it is there to read, and as what.
  * @param client The board's query client.

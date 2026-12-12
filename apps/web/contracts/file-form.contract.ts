@@ -4,7 +4,8 @@
  * as text is read, markdown by its name with Read and Source, any other text as its source, highlighted by its extension
  * (`languageOf`); anything else is said by its name, size and type. The media type a file was stored with is never trusted to say it is
  * text: most are stored as `application/octet-stream`. And where a name too long for its place is cut (`nameCut`): in its middle,
- * keeping its extension and the six characters before it, the head cut first.
+ * keeping its extension (the part from its last dot, which the caller finds and hands in) and the six characters before it, the head
+ * cut first.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { PictureMediaType } from 'objects';
@@ -101,26 +102,20 @@ export type LanguageOf = Implementation<typeof languageOfSpec>;
 /** How many characters before its extension a cut name keeps. */
 const KEPT_BEFORE = 6;
 
-/** A name's extension with its dot: from its last dot to its end, where a dot stands after its first character; else none. */
-const extensionOf = (name: string) => {
-  const dot = name.lastIndexOf('.');
-  return dot > 0 ? name.slice(dot) : '';
-};
-
-const nameCutSpec = spec<(name: string) => NameCut>({
+const nameCutSpec = spec<(name: string, extension: string) => NameCut>({
+  requires: ({ input: [name, extension] }) => name.endsWith(extension) && name.length <= 4096,
   ensures: {
     theWholeName: {
       description: 'The head and the tail together are the name, in order: nothing is lost or added',
       condition: ({ input: [name], output }) => output.head + output.tail === name,
     },
     keepsTheExtension: {
-      description: 'The tail ends with the name’s extension, so a cut name still says what kind of file it is',
-      condition: ({ input: [name], output }) => output.tail.endsWith(extensionOf(name)),
+      description: 'The tail ends with the extension it was given, so a cut name still says what kind of file it is',
+      condition: ({ input: [, extension], output }) => output.tail.endsWith(extension),
     },
     andSixBefore: {
       description: 'The tail keeps six characters before the extension, or the whole name where it is shorter',
-      condition: ({ input: [name], output }) =>
-        output.tail.length === Math.min(name.length, extensionOf(name).length + KEPT_BEFORE),
+      condition: ({ input: [name, extension], output }) => output.tail === name || output.tail.length === extension.length + KEPT_BEFORE,
     },
   },
 });

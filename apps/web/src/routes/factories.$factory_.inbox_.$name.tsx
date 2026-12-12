@@ -3,6 +3,7 @@ import { CardTrail, CardPage } from '../components/inbox/CardPage';
 import { cardQuery } from '../lib/api/inbox.ts';
 import { namespaceOf } from '../lib/api/namespace.ts';
 import { objectHome } from '../lib/factoryAddress';
+import { cardSearch } from '../lib/routeLoads';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
@@ -17,13 +18,15 @@ export const Route = createFileRoute('/factories/$factory_/inbox_/$name')({
     if (home) throw redirect({ href: `${home}${location.searchStr}`, replace: true });
     return card;
   },
+  validateSearch: cardSearch,
   component: Page,
   errorComponent: Failed,
 });
 
 /** The card's page, read off its address. */
 function Page() {
-  return <CardPage name={Route.useParams().name} />;
+  const { tab, file } = Route.useSearch();
+  return <CardPage name={Route.useParams().name} tab={tab} file={file} />;
 }
 
 /** That the card could not be loaded, and why, under where its page is. */

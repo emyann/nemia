@@ -21,6 +21,8 @@ import {
   filedNamespace,
 } from 'objects';
 import { selectorKey } from './selector.ts';
+import { textOfBytes } from '../fileForms.ts';
+import { ReadRefusal } from './read.ts';
 import { cards, files, type StartFiles } from './objects.ts';
 import { factoryIn, namespaceOf } from './namespace.ts';
 import type { FileKey } from '../fileKeys.ts';
@@ -303,7 +305,7 @@ export const checkSelector = (selector: string) => cards.page(undefined, { label
  * A card's page: the card as the inbox lists it (`entryOf`), its file as written, frontmatter included (`status.source`, sent on a read of
  * one card), and each key a card may set, a row each (`cardKeysOf`) — none for an entry that does not read as a card.
  */
-export type InboxCardPage = InboxEntry & { source: string; keys: FileKey[] | null; files: CardFileStatus[] };
+export type InboxCardPage = InboxEntry & { body: string | null; source: string; keys: FileKey[] | null; files: CardFileStatus[] };
 
 /** Labels as a printer shows them, `a=b,c=d` in key order, as the orchestrator's `labelsText` does; null for none. */
 const labelsText = (labels: Readonly<Record<string, string>>) => {
@@ -334,17 +336,24 @@ const keyValue = (card: Card, key: CardKey) => {
   return entry[key] ?? null;
 };
 
+/**
+ * The keys a card's page lists: each key a card may set but its factory, which the page names in its header and never in a row, for every
+ * factory.
+ */
+const PAGE_KEYS = CARD_KEYS.filter((key) => key !== 'factory');
+
 /** The card's keys whose value is a list of names, drawn as chips. */
 const CHIP_KEYS: readonly CardKey[] = ['model', 'from', 'after', 'labels', 'files'];
 
 /**
- * A row for each key the card sets, in `CARD_KEYS`' order, with its value (`keyValue`) typed and what it means (`CARD_KEY_MEANINGS`): the
+ * A row for each key the card sets but its factory, in `CARD_KEYS`' order, with its value (`keyValue`) typed and what it
+ * means (`CARD_KEY_MEANINGS`): the
  * rows a card's page draws, none for a key it leaves unset. Null for an entry that does not read as a card: its `error` says why.
  * @param card The Card as the api serves it, its own error said in its status where it does not read.
  */
 export const cardKeysOf = (card: Card) =>
   card.status.error === undefined
-    ? CARD_KEYS.flatMap((key) => {
+    ? PAGE_KEYS.flatMap((key) => {
         const line = keyValue(card, key);
         if (line === null) return [];
         const value: FileKey['value'] = CHIP_KEYS.includes(key)
@@ -373,6 +382,39 @@ export const cardQuery = (name: string) =>
         files: [...(card.status.files ?? [])],
       };
     },
+  });
+
+/**
+ * A card read by its name for another card's page (the cards it runs after, the cards that run after it): the Card as the inbox lists it,
+ * or null where it is not there (404). Under `['inbox']`, read again with the inbox.
+ * @param name The card's name.
+ */
+export const chainCardQuery = (name: string) =>
+  queryOptions({
+    queryKey: ['inbox', name, 'chain'],
+    queryFn: () =>
+      cards.getAll(name).then(
+        (card) => entryOf(card),
+        (error: unknown) => {
+          if (error instanceof ReadRefusal && error.status === 404) return null;
+          throw error;
+        },
+      ),
+    retry: (count, error) => !(error instanceof ReadRefusal && error.status === 404) && count < 3,
+  });
+
+/**
+ * An attached file's text, for the reader: its bytes (`files.bytes`) read as text (`textOfBytes`), null where they are not text. A File's
+ * bytes never change under its id, so they are read once.
+ * @param card The card: its factory, which is its namespace.
+ * @param file The File's id.
+ */
+export const cardFileTextQuery = (card: Pick<InboxEntry, 'factory'>, file: string) =>
+  queryOptions({
+    queryKey: ['card-file', namespaceOf(card.factory), file],
+    queryFn: async ({ signal }) => textOfBytes(await files.bytes(namespaceOf(card.factory), file, signal)),
+    staleTime: Infinity,
+    retry: (count, error) => !(error instanceof ReadRefusal && error.status === 404) && count < 3,
   });
 
 /**

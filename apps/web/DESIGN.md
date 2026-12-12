@@ -426,6 +426,18 @@ without anyone writing it. The one ink a part states is the quiet one:
 `colorRole="on-surface-variant"`, on a label, a unit, a time, a hint,
 and never on a sentence.
 
+### File names, counts and marks
+
+Three small rules hold for every page.
+
+- **A file name too long for its place is cut in its middle**, keeping its extension and the six characters before it, whole; the
+  head gives way first, with an ellipsis, and the full name is on hover (`FileName`, `nameCut`). A name with no extension keeps its last
+  six characters; a dot file has no extension.
+- **A count beside a label sits on the label's line, in the label's face**, with tabular figures: not mono, and not the kit's badge.
+  There is no count where there is nothing to count.
+- **A mark beside a title is centred on the title's first line**, at its cap height, however many lines the title takes: the mark's
+  box is one line of the title tall and holds the mark in its middle.
+
 ## Shape
 
 Every corner of the kit is square: all six radii are 0. A cut corner and a
@@ -463,6 +475,8 @@ lucide's icons and none of them.
   *Sizes*: it is decoration, never read alone, as the factory's name always stands beside it or in its link's label.
 - **The at-work sign** is a square of 6 px in `alive`, the size of the kit's small badge, and does not move. It is square since only
   a sticker is rounded: it is the look's own mark, while a dot that shows a state elsewhere on the board is round by what it draws.
+- **Code in the file reader** takes the highlighter's light and dark themes (a token's colour is one of two variables, picked by the
+  board's theme), not the four meanings: a colour that says what a word of code is, never what a person should do.
 - **In light** nothing is drawn again: every colour of the glyphs and the mark is a role that turns with the scheme, and the story
   of the mark in each state is held in both.
 

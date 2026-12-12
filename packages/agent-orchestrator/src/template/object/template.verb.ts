@@ -29,7 +29,7 @@ import { TemplateSource } from '../door/templates.model.ts';
 import { BuiltinTemplates, builtinTemplatesIn, TemplateDoor } from '../door/templates.store.ts';
 
 /** A builtin template rendered on disk: its name, where it is read from, its digest, its render's folder, and the wiring it holds. */
-type TemplateTreeRendered = {
+export type TemplateTreeRendered = {
   name: string;
   source: string;
   digest: string;
@@ -107,7 +107,40 @@ export function templateDocumentsOf(files: readonly string[]) {
       .filter((parts) => parts.length === 3 && parts[0] === holder && parts[2] === leaf)
       .map((parts) => parts[1] ?? '')
       .sort();
-  return { workflows: named('workflows', 'WORKFLOW.md'), agents: named('agents', 'agent.yaml'), skills: named('skills', 'SKILL.md') };
+  const access = files.filter((file) => ACCESS_HOLDERS.some((holder) => file.startsWith(`${holder}/`))).sort();
+  return {
+    workflows: named('workflows', 'WORKFLOW.md'),
+    agents: named('agents', 'agent.yaml'),
+    skills: named('skills', 'SKILL.md'),
+    programs: named('programs', 'program.yaml'),
+    access,
+  };
+}
+
+/** The folders of a template that hold access: its roles, role bindings and cluster role bindings. */
+const ACCESS_HOLDERS = ['roles', 'rolebindings', 'clusterrolebindings'];
+
+/** The card triggers the manifest `doc` gives, each by its name, selector and the workflow it sends to, sorted by name; as written. */
+function triggersOf(doc: unknown) {
+  const spec = isMap(doc) && isMap(doc.spec) ? doc.spec : {};
+  const written = isMap(spec.triggers) ? spec.triggers : {};
+  return Object.entries(written)
+    .flatMap(([name, trigger]) => {
+      if (!isMap(trigger) || typeof trigger.selector !== 'string' || !isMap(trigger.target) || typeof trigger.target.name !== 'string')
+        return [];
+      return [{ name, labelSelector: trigger.selector, workflow: trigger.target.name }];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The MCP servers the template's agents name under `spec.mcp`, sorted, each once. */
+function mcpServersOf(folder: { documents: ReadonlyMap<string, unknown> }) {
+  const names = new Set<string>();
+  for (const [file, doc] of folder.documents) {
+    if (!/^agents\/[^/]+\/agent\.yaml$/.test(file) || !isMap(doc) || !isMap(doc.spec) || !Array.isArray(doc.spec.mcp)) continue;
+    for (const name of doc.spec.mcp) if (typeof name === 'string') names.add(name);
+  }
+  return [...names].sort();
 }
 
 /** The keys a manifest gives the spec in, in the order they are read: `description` from its `metadata`, the rest from its `spec`. */
@@ -142,13 +175,28 @@ function servedSpec(doc: unknown, place: string, declared: Readonly<Record<strin
   return { spec, problems };
 }
 
-/** The builtin template `name`, at `place`, as an object: read through the door and checked, or listed with why it does not read. */
-const templateAt = Effect.fn('templateAt')(function* (name: string, place: string, at: AtRevisions) {
+/**
+ * The template `name`, at `place`, as an object: read through the door and checked, or listed with why it does not read.
+ * @param name The template's name.
+ * @param place The folder or archive the template is read from.
+ * @param at The revisions its `resourceVersion` is counted from.
+ */
+export const templateAt = Effect.fn('templateAt')(function* (name: string, place: string, at: AtRevisions) {
   const door = yield* TemplateDoor;
   const read = yield* Effect.result(door.templates.read(TemplateSource.read(place)));
   const meta = { name, creationTimestamp: bornAt(place) };
   if (Result.isFailure(read)) {
-    const status: TemplateStatus = { source: place, workflows: [], agents: [], skills: [], problems: [read.failure.message] };
+    const status: TemplateStatus = {
+      source: place,
+      workflows: [],
+      agents: [],
+      skills: [],
+      programs: [],
+      access: [],
+      triggers: [],
+      mcpServers: [],
+      problems: [read.failure.message],
+    };
     return object(at, meta, NO_SPEC, status);
   }
   const checked = checkedTree(read.success, packageSkillNames());
@@ -160,6 +208,8 @@ const templateAt = Effect.fn('templateAt')(function* (name: string, place: strin
     source: place,
     ...(checked.digest === undefined ? {} : { digest: checked.digest }),
     ...templateDocumentsOf(checked.files.map((file) => file.path)),
+    triggers: triggersOf(checked.folder.documents.get('nemia.yaml')),
+    mcpServers: mcpServersOf(checked.folder),
     ...(every.length ? { problems: every } : {}),
   };
   return object(at, meta, spec, status);
@@ -236,8 +286,11 @@ export const templateTree = Effect.fn('templateTree')(function* (name: string) {
   } satisfies TemplateTreeRendered;
 });
 
-/** The programs of a render, as objects: its digest the version of each. */
-const programObjectsOf = (tree: Pick<TemplateTreeRendered, 'source' | 'digest' | 'programs'>) =>
+/**
+ * The programs of a render, as objects: its digest the version of each.
+ * @param tree The render: where it is read from, its digest and its programs.
+ */
+export const programObjectsOf = (tree: Pick<TemplateTreeRendered, 'source' | 'digest' | 'programs'>) =>
   Object.entries(tree.programs)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(

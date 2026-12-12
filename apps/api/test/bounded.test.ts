@@ -18,6 +18,7 @@ import { keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
 import { addFactory } from 'agent-orchestrator/testing';
 import { Api, type ApiGetName, READS } from 'objects';
 import { AnswerBound } from '../src/layer.ts';
+import { plantAppliedFactory } from './applied-factory.ts';
 import { appOver, beforeEachTest, eachTest, engineFor } from './placed.ts';
 
 const stand = eachTest(testPlace);
@@ -51,6 +52,7 @@ beforeEachTest(() => {
   });
 });
 addFactory({ name: 'bf', volumes: [root].map((r) => `${r}:rw`) });
+plantAppliedFactory(root, 'sdlc');
 fs.mkdirSync(path.join(root, 'inbox'), { recursive: true });
 fs.writeFileSync(path.join(root, 'inbox', 'c-bound.md'), 'Do it.\n');
 
@@ -61,6 +63,7 @@ const NAMES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   cards: { name: 'c-bound' },
   factories: { name: 'bf' },
   templates: { name: 'sdlc' },
+  factoryTemplate: { name: 'sdlc' },
 };
 const COMMON: Readonly<Record<string, string>> = { runId: RUN, step: 'implement', try: '1', namespace: 'default' };
 

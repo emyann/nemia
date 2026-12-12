@@ -39,6 +39,10 @@ export const SDLC: Template = {
     workflows: ['build', 'intake', 'janitor', 'quick'],
     agents: ['agora', 'argus', 'grace', 'iris', 'otto', 'seldon'],
     skills: ['implement-a-change'],
+    programs: [],
+    triggers: [],
+    access: [],
+    mcpServers: [],
   },
 };
 

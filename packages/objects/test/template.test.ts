@@ -31,6 +31,10 @@ const full = {
     workflows: ['build'],
     agents: ['maker'],
     skills: ['outline'],
+    programs: ['proofing'],
+    triggers: [{ name: 'door', labelSelector: 'kind=draft', workflow: 'build' }],
+    access: ['roles/reader/role.yaml'],
+    mcpServers: ['notes'],
   },
 } as const;
 
@@ -39,7 +43,17 @@ const broken = {
   kind: 'Template',
   metadata: { name: 'broken', creationTimestamp: '2026-11-05T10:00:00.000Z', resourceVersion: 'r0' },
   spec: { parameters: {}, hires: {} },
-  status: { source: '/builtin/broken', workflows: [], agents: [], skills: [], problems: ['nemia.yaml:1:1: does not parse'] },
+  status: {
+    source: '/builtin/broken',
+    workflows: [],
+    agents: [],
+    skills: [],
+    programs: [],
+    triggers: [],
+    access: [],
+    mcpServers: [],
+    problems: ['nemia.yaml:1:1: does not parse'],
+  },
 } as const;
 
 test("the Api's get answers a template and its list a page of them, every key kept, absent keys left absent", () => {

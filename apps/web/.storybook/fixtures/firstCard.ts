@@ -102,6 +102,7 @@ const listedStep = (name: string, after: string[], waitsFor: string[]) => ({
   hired: null,
   layers: null,
   mcp: [],
+  output: null,
 });
 
 /** The workflow `name` as `acme` lists it on its repository: an `implement` step, then `land`, its wait node. */
@@ -123,6 +124,8 @@ const workflowFixture = (name: string) => ({
     },
     steps: [listedStep('implement', [], []), listedStep('land', ['implement'], ['merged'])],
     schemas: [],
+    sources: [],
+    settings: {},
     folderTeam: false,
     error: null,
     unfilled: null,

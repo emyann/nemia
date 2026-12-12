@@ -28,6 +28,7 @@ import {
   unfilledRefusal,
   workflowDescription,
   workflowPageRefused,
+  workflowSettings,
   type Factory,
   type FolderLoaded,
 } from 'agent-orchestrator';
@@ -48,7 +49,7 @@ import type { Refusal } from '../guard.ts';
 import { StoreRoot, type Engine, type RunsOn } from '../store.ts';
 import { definitionRevisionsNow, graphOf, type RunGraph } from 'agent-orchestrator';
 import { runPlaced } from '../store.ts';
-import type { DefinitionOrigin, NodeKeys, WorkflowFile } from 'objects';
+import type { DefinitionOrigin, NodeKeys, StepOutputServed, WorkflowFile, WorkflowSetting } from 'objects';
 
 /** Where a workflow is read from: the repository's `workflows/`, or yours, in the store. */
 export type WorkflowSource = Extract<DefinitionOrigin, 'repo' | 'user'>;
@@ -83,6 +84,13 @@ export type WorkflowListing = {
    * its check runs, a schema — with what it holds. A Workflow's `spec.files`; a picture is not among them.
    */
   files: WorkflowFile[];
+  /**
+   * The folder's markdown files, sorted by name (`textsIn`): WORKFLOW.md, each step's file and a README, each with its text as written. A
+   * Workflow's `status.sources`, read from the folder whether or not it loads.
+   */
+  sources: WorkflowFile[];
+  /** The settings the folder's page declares, by name (`workflowSettings`): none where it declares none. A Workflow's `status.settings`. */
+  settings: Record<string, WorkflowSetting>;
   /**
    * Whether every step says `place: folder` (`isFolderTeam`): a team that works in folders the run makes and never looks at a
    * repository. What the board reads to file a card for it without a `repo:`, and to say where a run of it does its work. False for a
@@ -129,6 +137,11 @@ export type ListedStep = {
    * a save writes; this one it never writes.
    */
   mcp: string[];
+  /**
+   * The output the step signs off with (`outputOf`): its file, the merged schema and who declares each field. Null for a step that
+   * declares none.
+   */
+  output: StepOutputServed | null;
 };
 
 /**
@@ -277,7 +290,8 @@ export const placesOf = (repo: string | undefined, home: string) => (repo === un
 export function listed(name: string, from: WorkflowSource, dir: string, loaded: FolderLoaded, version: string, factory?: Factory) {
   const description = workflowDescription(dir);
   const schemas = schemasIn(dir);
-  const files = filesIn(dir);
+  const { files, sources } = textsIn(dir);
+  const settings = workflowSettings(dir);
   if ('error' in loaded) {
     return {
       name,
@@ -288,6 +302,8 @@ export function listed(name: string, from: WorkflowSource, dir: string, loaded: 
       graph: graphOf([]),
       schemas,
       files,
+      sources,
+      settings,
       folderTeam: false,
       version,
       error: loaded.error,
@@ -304,6 +320,8 @@ export function listed(name: string, from: WorkflowSource, dir: string, loaded: 
     graph: graphOf(steps),
     schemas,
     files,
+    sources,
+    settings,
     folderTeam: isFolderTeam(steps),
     version,
     error: workflowPageRefused(dir) ?? null,
@@ -325,7 +343,22 @@ const listedStep = (hires: ReadonlyMap<string, string>, steps: readonly StepSpec
   hired: hires.get(step.name) ?? null,
   layers: step.agent ? toldLayers(step, null) : null,
   mcp: step.agent?.mcp ?? [],
+  output: outputOf(step),
 });
+
+/**
+ * The output a step signs off with, as it is served: the loader's (`file`, the merged schema, `shapes`), and who declares each field.
+ * The loader records the declarers of a step that hires an agent; a step with none declares each field itself, so each is recorded as the
+ * step's own, by the schema file its `output:` line names. Null for a step that declares none.
+ * @param step The step, as the loader read it.
+ */
+const outputOf = (step: StepSpec) => {
+  const { output } = step;
+  if (!output) return null;
+  const own = { by: 'step' as const, name: step.name, file: output.file };
+  const owners = output.owners ?? Object.fromEntries(Object.keys(output.schema.properties).map((field) => [field, own]));
+  return { file: output.file, schema: output.schema, owners, ...(output.shapes && { shapes: output.shapes }) } satisfies StepOutputServed;
+};
 
 /**
  * The `.json` files directly in a workflow's folder, sorted: the schemas an `output:` may name. None for a folder that cannot be listed.
@@ -343,18 +376,20 @@ function schemasIn(dir: string) {
 }
 
 /**
- * The other text files of a workflow's folder, sorted by name: each regular file directly in it that is no markdown and is text by the
- * package's one test (`textIn`), with its text, as a proposal reads the folder. None for a folder that cannot be listed.
+ * The text files of a workflow's folder, sorted by name: each regular file directly in it that is text by the package's one test
+ * (`textIn`), with its text, as a proposal reads the folder, split by `isMarkdown` into `sources` (the markdown) and `files` (the rest).
+ * None for a folder that cannot be listed.
+ * @param dir The workflow's folder.
  */
-function filesIn(dir: string) {
+function textsIn(dir: string) {
   let entries: fs.Dirent[];
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
   } catch {
-    return [];
+    return { files: [], sources: [] };
   }
-  return entries
-    .filter((e) => e.isFile() && !isMarkdown(e.name))
+  const texts = entries
+    .filter((e) => e.isFile())
     .map((e) => e.name)
     .sort()
     .flatMap((name) => {
@@ -365,6 +400,7 @@ function filesIn(dir: string) {
         return [];
       }
     });
+  return { files: texts.filter((f) => !isMarkdown(f.path)), sources: texts.filter((f) => isMarkdown(f.path)) };
 }
 
 /** The keys of a step that are lists, each empty where the step leaves it unset. */

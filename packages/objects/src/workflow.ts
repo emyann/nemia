@@ -12,7 +12,8 @@
 import { Schema, Struct } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
 import { ObjectGraph } from './graph.ts';
-import { CardSkill, WriteMeta, definitionStatus } from './definition.ts';
+import { WriteMeta, definitionStatus } from './definition.ts';
+import { StepOutputServed, WorkflowSetting } from './workflow-output.ts';
 import { FIX_KINDS, NEED_SCOPES, NODE_CARDS, NODE_KINDS, type NodeKind, PLACE_KINDS } from './words.ts';
 
 const Strings = Schema.Array(Schema.String);
@@ -670,13 +671,18 @@ export const WorkflowStepStatus = Schema.Struct({
   hired: Text.annotate({ description: 'The agent the factory hires into the step; null for none.' }),
   layers: Schema.NullOr(StepLayers).annotate({ description: 'What a run of the step is told, by layer; null for a step with no agent.' }),
   mcp: Strings.annotate({ description: 'The MCP servers its sessions load.' }),
+  output: Schema.NullOr(StepOutputServed).annotate({
+    description:
+      "The output the step signs off with, merged from its agent's and its own, with who declares each field; null for a step that declares none.",
+  }),
 });
 export type WorkflowStepStatus = typeof WorkflowStepStatus.Type;
 
 /**
  * What Nemia reads of a workflow: its origin and what shadows it, its folder (`dir`), its typed graph, each step resolved in graph order,
- * the schema files beside its steps, whether every step works in a folder (`folderTeam`), why it does not load (`error`, null where it
- * does) and why a run of it cannot start in the factory (`unfilled`, null where it can), and its revision.
+ * the schema files beside its steps, the folder's markdown as written (`sources`), the settings its page declares, whether every step
+ * works in a folder (`folderTeam`), why it does not load (`error`, null where it does) and why a run of it cannot start in the factory
+ * (`unfilled`, null where it can), and its revision.
  */
 export const WorkflowStatus = Schema.Struct({
   ...definitionStatus,
@@ -684,6 +690,14 @@ export const WorkflowStatus = Schema.Struct({
   graph: ObjectGraph.annotate({ description: "The workflow's typed graph: every node with its kind." }),
   steps: Schema.Array(WorkflowStepStatus).annotate({ description: "Each step resolved, in the workflow's order." }),
   schemas: Strings.annotate({ description: 'The schema files beside its steps.' }),
+  sources: Schema.Array(WorkflowFile).annotate({
+    description:
+      "Every markdown file directly in the folder (WORKFLOW.md, each step's file, a README) as written, sorted by name, served even where the folder does not load.",
+  }),
+  settings: Schema.Record(Schema.String, WorkflowSetting).annotate({
+    description:
+      'The settings WORKFLOW.md declares, by name, for reading only: a write keeps them from the page; none where it declares none.',
+  }),
   folderTeam: Schema.Boolean.annotate({ description: 'Whether every step works in a folder.' }),
   error: Text.annotate({ description: 'Why the workflow does not load; null where it does.' }),
   unfilled: Text.annotate({ description: 'Why a run of it cannot start in the factory; null where it can.' }),
@@ -711,7 +725,7 @@ const ListedStep = WorkflowNode.mapFields(Struct.omit(['body']));
 
 /** A step resolved as a list serves it: its keys, the agent hired into it and its MCP servers, without what it is told. */
 const ListedStepStatus = WorkflowStepStatus.mapFields((fields) => ({
-  ...Struct.omit(fields, ['body', 'own', 'layers']),
+  ...Struct.omit(fields, ['body', 'own', 'layers', 'output']),
   own: Schema.NullOr(Schema.Struct({ keys: Strings.annotate({ description: 'The keys its own file sets.' }) })).annotate({
     description: 'The keys its own file sets, for a step with an agent; null for one without.',
   }),
@@ -738,7 +752,10 @@ export const WorkflowListed = Schema.Struct({
       "The workflow as its files hold it, without its body, its steps' notes or its files' text, which a read of the workflow answers.",
   }),
   status: WorkflowStatus.mapFields((fields) => ({
-    ...Struct.omit(fields, ['steps']),
+    ...Struct.omit(fields, ['steps', 'sources']),
+    sources: Schema.Array(
+      Schema.Struct({ path: Schema.String.annotate({ description: "The file's name in the folder, with / between folders." }) }),
+    ).annotate({ description: "The folder's markdown files, by name alone: a read of the workflow answers their text." }),
     steps: Schema.Array(ListedStepStatus).annotate({
       description: "Each step resolved, in the workflow's order, without what it is told, which a read of the workflow answers.",
     }),
@@ -857,85 +874,3 @@ export const KeyForm = Schema.Struct({
   }),
 }).annotate({ identifier: 'KeyForm' });
 export type KeyForm = typeof KeyForm.Type;
-
-/** One key of a file as a step's page lays them out: the key, its value as the package read it (null where unset), and what it means. */
-export const KeyRow = Schema.Struct({
-  key: Schema.String.annotate({ description: 'The key.' }),
-  value: Text.annotate({ description: 'Its value as the package read it; null where unset.' }),
-  meaning: Schema.String.annotate({ description: 'What the key means.' }),
-});
-export type KeyRow = typeof KeyRow.Type;
-
-/**
- * A workflow step's page (`GET /api/namespaces/<namespace>/workflows/<name>/steps/<step>`): which workflow (`from`, the place it is read
- * from, `dir` its folder) and step, its body, its file as written, every key a step may set with its value as the loader read it, what its
- * agent says it can do (`agentSkills`, null for none), and, read now in the namespace's factory (`factory`, null for `default`): what a run
- * of it would be told by layer, the agent the factory hires into it, the factories that hire into it (with none named), whether an agent
- * can be hired into it and which, where each skill of its layers is found, and its newest runs.
- */
-export const WorkflowStepPage = Schema.Struct({
-  workflow: Schema.String.annotate({ description: 'The workflow the step is of.' }),
-  from: Schema.Literals(['repo', 'user']).annotate({
-    description: "Where the workflow is read from: the factory's repository, or the person's library (`user`).",
-  }),
-  dir: Schema.String.annotate({ description: "The workflow's folder." }),
-  step: Schema.String.annotate({ description: "The step's name." }),
-  body: Schema.String.annotate({ description: "The step's body: what its agent is told to do." }),
-  source: Schema.String.annotate({ description: "The step's file as written." }),
-  keys: Schema.Array(KeyRow).annotate({
-    description: 'Every key a step may set, with its value as the loader read it (null where unset) and what it means.',
-  }),
-  agentSkills: Schema.NullOr(Schema.Array(CardSkill)).annotate({
-    description: "What the step's agent says it can do, as card entries; null where it has none.",
-  }),
-  factory: Text.annotate({ description: "The factory the page was read in, the namespace's; null for default." }),
-  layers: StepLayers.annotate({
-    description: "What a run of the step would be told now, by layer: its agent's, the person's, the factory's, and the step's policy.",
-  }),
-  hired: Text.annotate({ description: 'The agent the factory hires into the step; null where it hires none.' }),
-  hiredIn: Schema.Array(
-    Schema.Struct({
-      factory: Schema.String.annotate({ description: 'The factory that hires an agent into the step.' }),
-      agent: Schema.String.annotate({ description: 'The agent it hires.' }),
-    }),
-  ).annotate({
-    description: 'The factories that hire an agent into the step, each with the agent; empty where none does.',
-  }),
-  hiring: Schema.Struct({
-    refused: Text.annotate({ description: 'Why no agent can be hired into the step; null where one can.' }),
-    agents: Schema.Array(
-      Schema.Struct({
-        name: Schema.String.annotate({ description: "The agent's name." }),
-        description: Text.annotate({ description: "The agent's description; null for none." }),
-      }),
-    ).annotate({ description: 'The agents that can be hired into the step.' }),
-  }).annotate({
-    description:
-      'Whether an agent can be hired into the step: why not (null where it can), and the agents that can, each with its description.',
-  }),
-  skillsFrom: Schema.Array(
-    Schema.Struct({
-      name: Schema.String.annotate({ description: "The skill's name." }),
-      from: Schema.NullOr(Schema.Literals(['user', 'repo', 'builtin'])).annotate({
-        description: 'Where the skill is found: the user library, the repository or a builtin; null where none is found.',
-      }),
-      foundIn: Text.annotate({ description: 'The folder it is found in; null where none is found.' }),
-      description: Text.annotate({ description: 'What the skill is for, as its SKILL.md says; null where none reads.' }),
-    }),
-  ).annotate({
-    description:
-      "Where each skill of the step's layers is found: the person's library, the repository's or a builtin, and the folder; null where none is found.",
-  }),
-  recentRuns: Schema.Array(
-    Schema.Struct({
-      id: Schema.String.annotate({ description: "The run's id." }),
-      brief: Schema.String.annotate({ description: "The run's brief." }),
-      createdAt: Schema.String.annotate({ description: 'When the run was made, as an ISO 8601 time.' }),
-      factory: Text.annotate({ description: "The run's factory; null for none." }),
-      filed: Schema.Boolean.annotate({ description: "Whether the run's task was filed." }),
-    }),
-  ).annotate({
-    description: "The step's newest runs: each run's id, brief, when it was made, its factory and whether its task was filed.",
-  }),
-}).annotate({ identifier: 'WorkflowStepPage' });
-export type WorkflowStepPage = typeof WorkflowStepPage.Type;

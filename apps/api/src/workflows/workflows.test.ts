@@ -18,6 +18,7 @@ import { story } from 'test-kit/checkpoints';
 import { app, runtime } from '../app.ts';
 import { ReadMemo } from '../layer.ts';
 import { Effect } from 'effect';
+import { filesHeld, LISTED_WITHOUT } from 'objects';
 import { definitionRevisionNow, StoreRoot } from 'agent-orchestrator';
 import { listedOf, objectOf } from '../../test/run-reads.ts';
 import { listWorkflows, specOf } from './workflows.ts';
@@ -275,6 +276,8 @@ describe("a person reads the workflows on the board, opens a step's page, and is
           graph: { roots: [], edges: [], nodes: [] },
           schemas: [],
           files: [],
+          sources: markdownOf(broken),
+          settings: {},
           folderTeam: false,
           version: await revisionOf('broken'),
           error: refused,
@@ -297,6 +300,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
               hired: null,
               layers: null,
               mcp: [],
+              output: null,
             },
             {
               name: 'review',
@@ -315,6 +319,11 @@ describe("a person reads the workflows on the board, opens a step's page, and is
               hired: null,
               layers: null,
               mcp: [],
+              output: {
+                file: 'review.json',
+                schema: { type: 'object', properties: { again: { type: 'boolean' } }, required: ['again'], additionalProperties: false },
+                owners: { again: { by: 'step', name: 'review', file: 'review.json' } },
+              },
             },
           ],
           /** `graphOf` the steps, as a run of it is drawn. */
@@ -331,6 +340,8 @@ describe("a person reads the workflows on the board, opens a step's page, and is
           },
           schemas: ['review.json'],
           files: [{ path: 'review.json', text: again }],
+          sources: markdownOf(good),
+          settings: {},
           /** Neither works in folders: a folder team is every step saying `workspace: folder` (folder-run.test.ts lists one). */
           folderTeam: false,
           version: await revisionOf('good'),
@@ -353,11 +364,14 @@ describe("a person reads the workflows on the board, opens a step's page, and is
               hired: null,
               layers: null,
               mcp: [],
+              output: null,
             },
           ],
           graph: { roots: ['plan'], edges: [], nodes: [{ name: 'plan', kind: 'step' }] },
           schemas: [],
           files: [],
+          sources: markdownOf(mine),
+          settings: {},
           folderTeam: false,
           version: await revisionOf('mine'),
           error: null,
@@ -593,6 +607,12 @@ const filesOf = (dir: string) =>
     .readdirSync(dir)
     .sort()
     .map((f) => [f, fs.readFileSync(path.join(dir, f), 'utf8')]);
+
+/** The markdown files of the folder `dir` as the listing serves them: each by its name and text, sorted. */
+const markdownOf = (dir: string) =>
+  filesOf(dir)
+    .filter(([name]) => /\.md$/i.test(name ?? ''))
+    .map(([name, text]) => ({ path: name, text }));
 
 describe('a person starts runs from the board: the record as `nemia start` writes it, `after` frozen and read, `context` filed at once', () => {
   beforeAll(() => {
@@ -1163,5 +1183,110 @@ describe("a step's named checks are served as the text a step's key takes, and a
     assert.equal(res.status, 200, await res.clone().text());
     const written = fs.readFileSync(path.join(dir, 'implement.md'), 'utf8');
     assert.deepEqual(parseWorkflow('implement', written).checks, parseWorkflow('implement', STEP).checks);
+  });
+});
+
+describe("a Workflow serves its markdown as written, its page's settings and each step's merged output with who declares each field", () => {
+  const PAGE =
+    '---\ndescription: Declares things.\nsettings:\n  lightMemoryRequest:\n    type: string\n    description: The memory a light step asks.\n    default: 1Gi\n---\n# Declared\r\n\n  Body with trailing spaces  \n';
+  const INTAKE = '---\nkind: step\nplace: git\nagent: interviewer\noutput: route.schema.json\n---\nAsk what is loose.\n';
+  const TIDY = '---\nkind: step\nplace: git\nafter: [intake]\noutput: tidy.schema.json\n---\nTidy up.\n';
+  const PLAIN = '---\nkind: step\nplace: git\nafter: [tidy]\n---\nNothing declared.\n';
+  const schema = (...fields: string[]) =>
+    JSON.stringify({
+      type: 'object',
+      properties: Object.fromEntries(fields.map((f) => [f, { type: 'string', description: `The ${f}.` }])),
+      required: fields,
+      additionalProperties: false,
+    });
+  const url = '/api/namespaces/default/workflows';
+  let read!: import('objects').Workflow;
+  let bare!: import('objects').Workflow;
+  let broken!: import('objects').Workflow;
+  let listedOne!: import('objects').WorkflowList['items'][number];
+  beforeAll(async () => {
+    const t = teardowns();
+    const base = path.join(root, 'workflows');
+    write(path.join(base, 'agents', 'interviewer.md'), '---\noutput: interviewer.schema.json\n---\nInterview.\n');
+    write(path.join(base, 'agents', 'interviewer.schema.json'), schema('title', 'problem'));
+    const dir = path.join(base, 'declared');
+    write(path.join(dir, 'WORKFLOW.md'), PAGE);
+    write(path.join(dir, 'intake.md'), INTAKE);
+    write(path.join(dir, 'route.schema.json'), schema('handsOver'));
+    write(path.join(dir, 'tidy.md'), TIDY);
+    write(path.join(dir, 'tidy.schema.json'), schema('swept', 'kept'));
+    write(path.join(dir, 'plain.md'), PLAIN);
+    write(path.join(dir, 'README.md'), '# Declared\n');
+    write(path.join(base, 'bare', 'WORKFLOW.md'), '---\ndescription: Declares no settings.\n---\n');
+    write(path.join(base, 'bare', 'one.md'), '---\nkind: step\nplace: git\n---\nOne.\n');
+    write(path.join(base, 'unread', 'WORKFLOW.md'), '---\ndescription: Does not load.\n---\n');
+    write(path.join(base, 'unread', 'one.md'), '---\nkind: step\nplace: [git\n---\nOne.\n');
+    t.onTestFinished(() => {
+      for (const n of ['declared', 'bare', 'unread']) fs.rmSync(path.join(base, n), { recursive: true, force: true });
+      fs.rmSync(path.join(base, 'agents', 'interviewer.md'), { force: true });
+      fs.rmSync(path.join(base, 'agents', 'interviewer.schema.json'), { force: true });
+    });
+    const get = async (n: string) => (await (await app.request(`${url}/${n}?origin=user`)).json()) as import('objects').Workflow;
+    [read, bare, broken] = await Promise.all([get('declared'), get('bare'), get('unread')]);
+    const list = (await (await app.request(`${url}?origin=user`)).json()) as import('objects').WorkflowList;
+    listedOne = list.items.find((i) => i.metadata.name === 'declared')!;
+    return t.end;
+  });
+  const step = (name: string) => read.status.steps.find((s) => s.name === name)!;
+  test('status.sources holds every markdown file as written, sorted by name, and no other file', () => {
+    assert.deepEqual(read.status.sources, [
+      { path: 'README.md', text: '# Declared\n' },
+      { path: 'WORKFLOW.md', text: PAGE },
+      { path: 'intake.md', text: INTAKE },
+      { path: 'plain.md', text: PLAIN },
+      { path: 'tidy.md', text: TIDY },
+    ]);
+  });
+  test("a folder that does not load still serves each markdown file's text", () => {
+    assert.deepEqual(broken.status.steps, []);
+    assert.deepEqual(
+      broken.status.sources.map((s) => s.path),
+      ['WORKFLOW.md', 'one.md'],
+    );
+  });
+  test('status.settings holds what the page declares, and none where it declares none', () => {
+    assert.deepEqual(read.status.settings, {
+      lightMemoryRequest: { type: 'string', description: 'The memory a light step asks.', default: '1Gi' },
+    });
+    assert.deepEqual(bare.status.settings, {});
+  });
+  test("a step with an agent serves its merged output: the agent's fields first, then its own, each with its declarer", () => {
+    const output = step('intake').output!;
+    assert.deepEqual(Object.keys(output.owners), ['title', 'problem', 'handsOver']);
+    assert.deepEqual(Object.keys(output.schema.properties as object), ['title', 'problem', 'handsOver']);
+    const agent = { by: 'agent', name: 'interviewer', file: 'interviewer.schema.json' };
+    assert.deepEqual(output.owners, {
+      title: agent,
+      problem: agent,
+      handsOver: { by: 'step', name: 'intake', file: 'route.schema.json' },
+    });
+    assert.equal(output.file, 'route.schema.json');
+  });
+  test('a step with no agent owns every field of its own output', () => {
+    const own = { by: 'step', name: 'tidy', file: 'tidy.schema.json' };
+    assert.deepEqual(step('tidy').output!.owners, { swept: own, kept: own });
+  });
+  test('a step that declares no output serves null', () => {
+    assert.equal(step('plain').output, null);
+  });
+  test('the list keeps the paths of the sources and the settings, and carries no text and no output', () => {
+    assert.deepEqual(filesHeld(LISTED_WITHOUT.Workflow, listedOne), []);
+    assert.deepEqual(
+      listedOne.status.sources.map((s) => Object.keys(s)),
+      listedOne.status.sources.map(() => ['path']),
+    );
+    assert.equal(listedOne.status.sources.length, 5);
+    assert.deepEqual(Object.keys(listedOne.status.settings), ['lightMemoryRequest']);
+    for (const s of listedOne.status.steps) assert.equal('output' in s, false, s.name);
+  });
+  test('a read of one holds both new content paths', () => {
+    const held = filesHeld(LISTED_WITHOUT.Workflow, read);
+    assert.ok(held.includes('status.sources[].text'));
+    assert.ok(held.includes('status.steps[].output'));
   });
 });

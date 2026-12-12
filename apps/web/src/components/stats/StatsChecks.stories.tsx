@@ -27,6 +27,7 @@ const meta: Meta<typeof StatsChecks> = {
   title: 'Pages/StatsChecks',
   component: StatsChecks,
   tags: ['network'],
+  args: { factory: 'nemia', range: 7, span: { from: '2026-12-05', to: '2026-12-11' }, row: undefined },
   parameters: { at: '/factories/nemia/stats?tab=checks', msw: { handlers: statsChecksHandlers(statsChecksWeek) } },
 };
 export default meta;

@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import type { Key } from 'react-aria-components';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { CutFrame, CutPress, FRAMED_BOX, FRAMED_ROW, FRAMED_TABLE, RangeBar, Reading, Sticker } from '@/components/look';
 import { Body, Cell, Column, Headline, Label, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
@@ -161,7 +160,7 @@ function CheckTableRow({ row, range }: { row: CheckRow; range: StatsRange }) {
 /** The table of the checks, each row a choice of the address's `row`, scrolling sideways inside its own box where the column is narrow. */
 function ChecksTable({ rows, selected, range }: { rows: readonly CheckRow[]; selected: string; range: StatsRange }) {
   const navigate = useNavigate();
-  const select = (keys: 'all' | Set<Key>) => {
+  const select = (keys: 'all' | Set<string | number>) => {
     const next = keys === 'all' ? undefined : [...keys][0];
     if (typeof next !== 'string' || next === selected) return;
     void navigate({ to: '.', search: (search: Record<string, unknown>) => statsSearch({ ...search, row: next }), resetScroll: false });

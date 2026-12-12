@@ -3,7 +3,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { checksTableOf, type CheckRow } from '../src/lib/statsChecks.ts';
+import { alwaysQuick, checksTableOf, type CheckRow } from '../src/lib/statsChecks.ts';
 
 /** A row of the `checks` view: ran 10 times, never refused, its slowest tenth at a minute, unless `over` says otherwise. */
 const row = (
@@ -69,4 +69,9 @@ test('checksTableOf: a quick name in two steps is named once, and its runs are s
     row('quick', 'land', 'merged', { p90Ms: 1_000, count: 6 }),
   ]);
   assert.deepEqual(quick, { names: ['merged'], runs: 10 });
+});
+
+test('alwaysQuick: under 10 seconds is quick, 10 seconds is not', () => {
+  assert.equal(alwaysQuick('merged', 0, 9_999), true);
+  assert.equal(alwaysQuick('merged', 0, 10_000), false);
 });

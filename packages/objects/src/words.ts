@@ -937,6 +937,21 @@ export const STATS_VIEWS = ['all', 'headline', 'overview', 'steps', 'agents', 's
 export type StatsView = (typeof STATS_VIEWS)[number];
 
 /**
+ * The rules that work out an Insight of the Stats overview: an agent refused more calls, runs taking longer, a step's checks failing,
+ * one call refused often.
+ */
+export const STATS_INSIGHT_RULES = ['agent-blocked-more', 'runs-slower', 'checks-fail', 'call-blocked-often'] as const;
+export type StatsInsightRule = (typeof STATS_INSIGHT_RULES)[number];
+
+/** What an Insight is of: access (calls refused), speed (time taken) or quality (checks refusing). */
+export const STATS_INSIGHT_KINDS = ['access', 'speed', 'quality'] as const;
+export type StatsInsightKind = (typeof STATS_INSIGHT_KINDS)[number];
+
+/** What an Insight offers to do: see the runs or the checks (links), review an agent's access, or allow one call (the page wires these). */
+export const STATS_INSIGHT_ACTIONS = ['see-runs', 'see-checks', 'review-access', 'allow'] as const;
+export type StatsInsightAction = (typeof STATS_INSIGHT_ACTIONS)[number];
+
+/**
  * The events of the feed's stream: `opened`, the first, sent the moment it opens so a proxy hands its head on, which every reader skips; a
  * line's, by what it is about (`store`, `daemon`, `factory`, `step`, `removed`, `run`); where it has read to (`bookmark`); a label query's
  * hint (`hint`); a read that failed and the read after it (`unreadable`, `readable`); and a cursor that expired, the stream

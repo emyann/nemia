@@ -23,6 +23,7 @@ import {
   type StatsQuery,
   type TryFact,
 } from './stats.ts';
+import { insightsOf } from './insights.ts';
 import { beforeOf, daysBefore } from './window.ts';
 
 /** How many calls a row of a view keeps. */
@@ -73,28 +74,35 @@ const agentKey = (t: TryFact) => t.agent;
 /** The marks of the range, as a view says them. */
 const marksOf = (frame: Frame) => frame.range.marks.map(({ day, kind, name, run, since }) => ({ day, kind, name, run, since }));
 
-/** The overview: the range and the window before as headlines, a headline a day, a row per step and per agent, the marks and the quota. */
+/**
+ * The overview: the range and the window before as headlines, a headline a day, a row per step and per agent, the marks, the Insights
+ * (`insights.ts`) and the quota.
+ */
 function overviewOf(frame: Frame, health: Health) {
   const first = frame.window?.from ?? frame.from;
   const span = first === null ? frame.kept : within(frame.kept, first, frame.to);
+  const range = headlineOf(frame.range);
+  const previous =
+    frame.prior === null || beforeOf({ runs: frame.prior.runs.length, tries: frame.prior.tries.length }, 0) === null
+      ? null
+      : headlineOf(frame.prior);
+  const agents = [...grouped(frame.range.tries, agentKey)].map(([key, of]) => ({
+    agent: of[0].agent,
+    tries: of.length,
+    deniedPerTry: mean(of.map((t) => t.denied?.length ?? null)),
+    before:
+      beforeRow(priorOf(frame, agentKey, key).length, {
+        deniedPerTry: mean(priorOf(frame, agentKey, key).map((t) => t.denied?.length ?? null)),
+      })?.deniedPerTry ?? null,
+  }));
   return {
-    range: headlineOf(frame.range),
-    previous:
-      frame.prior === null || beforeOf({ runs: frame.prior.runs.length, tries: frame.prior.tries.length }, 0) === null
-        ? null
-        : headlineOf(frame.prior),
+    range,
+    previous,
     days: first === null ? [] : daysBetween(first, frame.to).map((day) => ({ day, ...headlineOf(within(span, day, day)) })),
     steps: stepRowsOf(frame.range.tries).map(({ step, agent, tries, costUsd, checks }) => ({ step, agent, tries, costUsd, checks })),
-    agents: [...grouped(frame.range.tries, agentKey)].map(([key, of]) => ({
-      agent: of[0].agent,
-      tries: of.length,
-      deniedPerTry: mean(of.map((t) => t.denied?.length ?? null)),
-      before:
-        beforeRow(priorOf(frame, agentKey, key).length, {
-          deniedPerTry: mean(priorOf(frame, agentKey, key).map((t) => t.denied?.length ?? null)),
-        })?.deniedPerTry ?? null,
-    })),
+    agents,
     marks: marksOf(frame),
+    insights: insightsOf({ range: frame.range, from: frame.from, to: frame.to, runs: range, previous, agents }),
     quota: health.quota,
     factory: null,
   };

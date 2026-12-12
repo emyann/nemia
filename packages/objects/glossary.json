@@ -11,6 +11,11 @@
       "meaning": "what a workflow hands back, as its spec says it (`WorkflowSpec.handsBack`, `packages/objects/src/workflow.ts`): the names its page's `handsBack:` lists, given on a write."
     },
     {
+      "term": "Insight",
+      "meaning": "a finding of the Stats overview, worked out by a fixed rule over the range and the window before it: its rule, its kind (access, speed or quality), its action, a finding and a detail in plain words, and the agent, step and call it is about (`StatsInsight`, `packages/objects/src/stats-views.ts`).",
+      "type": "StatsInsight"
+    },
+    {
       "term": "Lines",
       "meaning": "the lines added and removed that a listed proposal's change carries, counted against `before` or against the definitions now as `countedAgainst` says, by the one diff the proposal's page draws (`objectLines`, `packages/objects/src/proposal-diff.ts`).",
       "type": "ObjectLines"

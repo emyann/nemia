@@ -375,6 +375,7 @@ describe('GET /api/stats?view=: one view for each tab, against the same number o
         view: string;
         error?: string;
         before?: unknown;
+        insights?: unknown;
         factory?: { workflows: number; agents: number } | null;
       },
     };
@@ -398,6 +399,7 @@ describe('GET /api/stats?view=: one view for each tab, against the same number o
       ((await (await app.request(`/api/namespaces/default/${kind}`)).json()) as { items: unknown[] }).items.length;
     assert.deepEqual(body.factory, { workflows: await count('workflows'), agents: await count('agents') });
     assert.equal((await viewAsked('overview')).body.factory, null, 'with no factory there is none to count');
+    assert.ok(Array.isArray(body.insights), 'the overview answers its Insights');
   });
   test('a view with a key to go by or a tally key, and a view that is none, are refused: a 422 naming what to drop, and a 400 for a view that is none', async () => {
     assert.equal((await viewAsked('steps', '&by=agent')).status, 422);

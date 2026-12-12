@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import type { Key } from 'react-aria-components';
 import { Glyph } from '@/components/look';
 import { Body, Tree, TreeItem } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
@@ -51,7 +50,7 @@ function Item({ node }: { node: TreeNode }) {
  */
 export function TemplateTree({ root, selected, onPick }: { root: TreeNode; selected: string; onPick: (id: string) => void }) {
   const above = (pathTo(root, selected) ?? []).slice(0, -1).map((n) => n.id);
-  const [open, setOpen] = useState<Set<Key>>(() => new Set(['template', 'workflows', ...above]));
+  const [open, setOpen] = useState<Set<string | number>>(() => new Set(['template', 'workflows', ...above]));
   const key = above.join('>');
   useEffect(() => {
     if (above.length > 0) setOpen((was) => new Set([...was, ...above]));

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Button } from '@/components/ui/ds';
+import { Body as Text, Button } from '@/components/ui/ds';
 import { Markdown } from '../markdown/Markdown';
 
 /** How many lines of the body show while it is folded. */
@@ -67,7 +67,9 @@ export function Body({ text }: { text: string | null }) {
   return (
     <section aria-label="About" className="space-y-1">
       <div ref={box} data-body className="overflow-hidden">
-        <Markdown className="text-body-medium">{text}</Markdown>
+        <Text size="medium" component="div" className="contents">
+          <Markdown>{text}</Markdown>
+        </Text>
       </div>
       {(overflows || unfolded) && (
         <Button variant="text" size="xsmall" className="-ml-3" aria-expanded={unfolded} onPress={() => setUnfolded(!unfolded)}>

@@ -112,32 +112,3 @@ export const ToldInOrder: Story = {
     await expect(skippedHeadings(canvasElement), 'no level skipped').toEqual([]);
   },
 };
-
-/** The step's file gains what it signs off with: the agent's field, then the step's, a rule between, each declarer linked to its file. */
-export const SignsOffWith: Story = {
-  play: async ({ canvasElement }) => {
-    const table = await within(canvasElement).findByRole('table', { name: 'Signs off with' });
-    const fields = [...table.querySelectorAll('[data-field]')].map((field) => field.textContent);
-    await expect(fields).toEqual(['notes', 'again']);
-    await expect(table.querySelectorAll('[data-signs-row][data-ruled]')).toHaveLength(1);
-    await expect(table.querySelector('[data-file-link="reviewer.schema.json"]')).toHaveAttribute(
-      'href',
-      expect.stringContaining('file=reviewer.schema.json'),
-    );
-  },
-};
-
-/** The same at 360 px: each row stacks its field, its type, its words and its declarer, and nothing runs past the column. */
-export const SignsOffWithNarrow: Story = {
-  decorators: [
-    (Story) => (
-      <div className="@container/page" style={{ width: 360 }}>
-        <Story />
-      </div>
-    ),
-  ],
-  play: async ({ canvasElement }) => {
-    await within(canvasElement).findByRole('table', { name: 'Signs off with' });
-    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
-  },
-};

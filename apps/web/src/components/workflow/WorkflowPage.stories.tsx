@@ -231,7 +231,7 @@ const filesOf = (args: Parameters<NonNullable<Story['render']>>[0], width: numbe
   );
 };
 
-/** Files, wide (1100 px): the map and its caption, the tree beside it ordered by use, and a step's file in Read with what it signs off with. */
+/** Files, wide (1100 px): the map and its caption, the tree beside it ordered by use, and a step's file with what it signs off with. */
 export const FilesRead: Story = {
   args: { files: { file: 'check.md' } },
   render: (args) => filesOf(args, 1100),

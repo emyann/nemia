@@ -13,6 +13,24 @@ import { ink } from '@/lib/meaning';
 import { itemsOf, outlineOf, withAdded, withSegment, type Outline, type OutlineItem, type Segment } from '@/lib/outline';
 import { Markdown } from '../markdown/Markdown';
 
+/** The whole file as it reads once the box is saved: the item replaced, or a new one added and shown. */
+const writeOf = (doing: Doing, words: string, outline: Outline, range: Segment, draft: string) =>
+  doing === 'adding' ? { words: withAdded(words, outline, draft), show: addedAt(outline) } : { words: withSegment(words, range, draft) };
+
+/** The write of the whole file: once done the reader reads again, at `show` where the write names the item to show. */
+function useWrite(save: (words: string) => Promise<unknown>, setPicked: (at: number) => void, done: () => void) {
+  return useMutation({
+    mutationFn: ({ words }: { words: string; show?: number }) => save(words),
+    onSuccess: (_saved, { show }) => {
+      if (show !== undefined) setPicked(show);
+      done();
+    },
+  });
+}
+
+/** The place, from 0, the item added by `withAdded` takes: after the last item of the first group that has one. */
+const addedAt = (outline: Outline) => outline.groups.find((g) => g.items.length > 0)?.items.at(-1)?.number ?? 0;
+
 /** What the reader is doing to the file: reading, editing the picked item (or the whole file where it has none), or adding one. */
 type Doing = 'reading' | 'editing' | 'adding';
 
@@ -235,7 +253,7 @@ export function OutlineReader({
   const at = Math.min(picked, Math.max(items.length - 1, 0));
   const item = items[at];
   const range: Segment = item?.segment ?? { start: 0, end: words.length };
-  const writing = useMutation({ mutationFn: (next: string) => save(next), onSuccess: () => setDoing('reading') });
+  const writing = useWrite(save, setPicked, () => setDoing('reading'));
   const begin = (next: Doing) => {
     writing.reset();
     setDraft(next === 'adding' ? '' : words.slice(range.start, range.end).trimEnd());
@@ -260,8 +278,7 @@ export function OutlineReader({
         <ReaderHead
           place={item === undefined ? 'The whole file' : `${at + 1} of ${items.length}`}
           editable={editable && reading}
-          noun={noun}
-          menu={menu}
+          {...{ noun, menu }}
           onBegin={begin}
         />
         {reading ? (
@@ -279,7 +296,7 @@ export function OutlineReader({
             unchanged={doing === 'adding' ? draft.trim() === '' : draft.trim() === was}
             pending={writing.isPending}
             onDraft={setDraft}
-            onSubmit={() => writing.mutate(doing === 'adding' ? withAdded(words, outline, draft) : withSegment(words, range, draft))}
+            onSubmit={() => writing.mutate(writeOf(doing, words, outline, range, draft))}
             onCancel={() => setDoing('reading')}
           />
         )}

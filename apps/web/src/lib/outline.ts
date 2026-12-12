@@ -67,15 +67,16 @@ export const outlineOf = (words: string) => {
 export const itemsOf = (outline: Outline) => outline.groups.flatMap((g) => g.items);
 
 /**
- * The words with the range `segment` replaced by `text`, which ends in the newline the range's own text ended in.
+ * The words with the range `segment` replaced by `text`, followed by the whitespace the range's own text ended in, so the blank line
+ * after an item stays.
  * @param words The file's text.
  * @param segment The range to replace.
  * @param text What takes its place.
  */
 export const withSegment = (words: string, segment: Segment, text: string) => {
   const kept = words.slice(segment.start, segment.end);
-  const tail = kept.endsWith('\n') && !text.endsWith('\n') ? '\n' : '';
-  return words.slice(0, segment.start) + text + tail + words.slice(segment.end);
+  const tail = /\s*$/.exec(kept)?.[0] ?? '';
+  return words.slice(0, segment.start) + text.trimEnd() + tail + words.slice(segment.end);
 };
 
 /**

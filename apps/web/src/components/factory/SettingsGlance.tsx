@@ -19,7 +19,7 @@ function Item({ name, label, tab, children }: { name: string; label: string; tab
       params={{ factory: name }}
       search={tab === undefined ? {} : { tab }}
       data-glance={label.toLowerCase()}
-      className="flex min-w-0 flex-col gap-0.5 px-4 py-1 first:pl-0"
+      className="flex min-w-0 flex-col gap-0.5 py-1 @3xl/page:px-4 @3xl/page:first:pl-0"
     >
       <Label component="span" size="small" className="text-on-surface-variant">
         {label}
@@ -48,10 +48,13 @@ export function SettingsGlance({
   const down = programs?.filter((p) => p.status?.phase === 'Down').length ?? 0;
   const running = programs?.filter((p) => p.status?.phase === 'Running').length ?? 0;
   return (
-    <div data-settings-glance className="flex flex-wrap gap-y-2 divide-x divide-outline-variant">
+    <div
+      data-settings-glance
+      className="flex flex-wrap gap-x-8 gap-y-2 @3xl/page:gap-x-0 @3xl/page:divide-x @3xl/page:divide-outline-variant"
+    >
       {template !== null && (
         <Item name={factory.name} label="Template" tab="template">
-          {sourceWord(template.source)} {template.version}{' '}
+          {sourceWord(template.source)} {upgrade?.from ?? template.version}{' '}
           {upgrade !== null ? (
             <span className={ink.yours}>Upgrading to {upgrade.to}</span>
           ) : template.applied === null ? (

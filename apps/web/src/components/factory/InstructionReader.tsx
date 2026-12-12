@@ -173,7 +173,6 @@ export function InstructionReader({ name }: { name: string }) {
           {placing && <PathForm key={data.path ?? ''} data={data} pending={change.isPending} onChange={ask} />}
           {change.isError && <Failure data-instruction-refused>Not moved: {change.error.message}</Failure>}
           <OutlineReader
-            key={data.words ?? ''}
             words={data.words ?? ''}
             label="What Nemia reads here"
             editable={data.store}

@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 import { FactorySettings } from './FactorySettings';
 import { FACTORY, factoryView } from '../../../.storybook/fixtures/proposals';
-import { RULES_WORDS, rulesAnswer, settingsFactory, settingsSeeded } from '../../../.storybook/fixtures/settings';
+import { RULES_WORDS, instructionAnswer, rulesAnswer, settingsFactory, settingsSeeded } from '../../../.storybook/fixtures/settings';
 
 /** The page's column at `width` pixels, as the frame's main is: its parts lay out by the room it has. */
 const column = (width: number, children: ReactNode) => (
@@ -177,9 +177,17 @@ export const RuleEditing: Story = {
   parameters: {
     msw: {
       handlers: [
+        http.get('*/api/factories/:name/words', () =>
+          HttpResponse.json({
+            name: FACTORY,
+            rules: rulesAnswer((sent.at(-1) as { rules: string } | undefined)?.rules ?? RULES_WORDS),
+            instruction: instructionAnswer(null),
+          }),
+        ),
         http.put('*/api/factories/:name/words', async ({ request }) => {
-          sent.push(await request.json());
-          return HttpResponse.json(rulesAnswer(RULES_WORDS));
+          const body = (await request.json()) as { rules: string };
+          sent.push(body);
+          return HttpResponse.json({ name: FACTORY, rules: rulesAnswer(body.rules), instruction: instructionAnswer(null) });
         }),
       ],
     },
@@ -187,15 +195,19 @@ export const RuleEditing: Story = {
   render: () => shaped(settingsSeeded(settingsFactory()), 1100, { tab: 'rules' }),
   play: async ({ canvasElement, userEvent }) => {
     const page = within(canvasElement);
+    const next = await page.findByRole('button', { name: 'Next' });
+    for (let n = 0; n < 3; n++) await userEvent.click(next);
     await userEvent.click(await page.findByRole('button', { name: 'Edit' }));
     const box = await page.findByRole('textbox', { name: 'Words' });
     await userEvent.clear(box);
-    await userEvent.type(box, '- **Ask first.** Always.');
+    await userEvent.type(box, '- **intake**: an idea, said plainly.');
     await userEvent.click(page.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(sent.length).toBe(1));
     await expect(sent[0]).toEqual({
-      rules: RULES_WORDS.replace('- **Ask first.** Nothing lands on main without a person reading it.', '- **Ask first.** Always.'),
+      rules: RULES_WORDS.replace('- **intake**: an idea still loose.', '- **intake**: an idea, said plainly.'),
     });
+    await waitFor(() => expect(canvasElement.querySelector('[data-reader-text]')?.textContent).toContain('said plainly'));
+    await expect(canvasElement.querySelector('[data-reader-place]')?.textContent).toBe('4 of 5');
   },
 };
 

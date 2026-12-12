@@ -120,7 +120,6 @@ export function RulesTab({ name }: { name: string }) {
         </>
       ) : (
         <OutlineReader
-          key={data.words ?? ''}
           words={data.words ?? ''}
           label="Rules"
           editable

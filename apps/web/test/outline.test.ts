@@ -85,6 +85,24 @@ describe('withSegment', () => {
   });
 });
 
+describe('withSegment, an item followed by a blank line', () => {
+  it('keeps the blank line, with the box seeded as the reader seeds it', () => {
+    const second = itemsOf(outlineOf(RULES))[1];
+    assert.ok(second);
+    const seeded = RULES.slice(second.segment.start, second.segment.end).trimEnd();
+    assert.notStrictEqual(RULES.slice(second.segment.start, second.segment.end), seeded);
+    const next = withSegment(RULES, second.segment, seeded.replace('one idea each', 'one idea each, plain'));
+    assert.strictEqual(next, RULES.replace('one idea each', 'one idea each, plain'));
+  });
+
+  it('keeps two paragraph items apart', () => {
+    const words = '**One.** A.\n\n**Two.** B.\n';
+    const [one] = itemsOf(outlineOf(words));
+    assert.ok(one);
+    assert.strictEqual(withSegment(words, one.segment, '**One.** A!'), '**One.** A!\n\n**Two.** B.\n');
+  });
+});
+
 describe('withAdded', () => {
   it("lands a new item after the first group's last item", () => {
     const next = withAdded(RULES, outlineOf(RULES), '- **New.** A rule.');

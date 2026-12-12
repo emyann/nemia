@@ -29,22 +29,41 @@ export const Reading: Story = {
   },
 };
 
-/** Edit: the rule's own words in a box, Save the one filled action, and a line beside it. */
+/** Edit: the rule's own words in a box, Save the one filled action, and a line beside it; open, as a person sees it mid-edit. */
 export const Editing: Story = {
   args: { note: 'Runs already started keep the words they had.' },
-  play: async ({ canvasElement, userEvent, args }) => {
+  play: async ({ canvasElement, userEvent }) => {
     const page = within(canvasElement);
     await userEvent.click(page.getByRole('button', { name: 'Edit' }));
     await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
-    const box = page.getByRole('textbox', { name: 'Words' });
-    await userEvent.type(box, ' Always.');
-    await userEvent.click(page.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(args.save).toHaveBeenCalled());
+    await userEvent.type(page.getByRole('textbox', { name: 'Words' }), ' Always.');
+    await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
   },
 };
 
-/** Add a rule: an empty box, the new rule added after the first group's last. */
+/** Save sends the whole file with only the edited rule changed. */
+export const Saved: Story = {
+  play: async ({ canvasElement, userEvent, args }) => {
+    const page = within(canvasElement);
+    await userEvent.click(page.getByRole('button', { name: 'Edit' }));
+    await userEvent.type(page.getByRole('textbox', { name: 'Words' }), ' Always.');
+    await userEvent.click(page.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(args.save).toHaveBeenCalledWith(expect.stringContaining('reading it. Always.')));
+  },
+};
+
+/** Add a rule: an empty box, with the new rule typed in and Save ready. */
 export const Adding: Story = {
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(canvasElement);
+    await userEvent.click(page.getByRole('button', { name: 'Add a rule' }));
+    await userEvent.type(page.getByRole('textbox', { name: 'New rule' }), '- **New.** A rule.');
+    await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+  },
+};
+
+/** Save adds the new rule after the first group's last. */
+export const Added: Story = {
   play: async ({ canvasElement, userEvent, args }) => {
     const page = within(canvasElement);
     await userEvent.click(page.getByRole('button', { name: 'Add a rule' }));

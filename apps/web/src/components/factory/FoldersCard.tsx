@@ -33,14 +33,14 @@ const SWITCHES: ReadonlyArray<{ key: SwitchKey; label: string; means: string }> 
   },
 ];
 
-/** A folder's name as a person reads it: its origin without `.git`, else the last segment of its path. */
+/** A folder's name as a person reads it: its origin's path without `.git` (`owner/repo`), else the last segment of its path. */
 const nameOf = (v: FactoryVolume) =>
   v.origin !== null
     ? v.origin
         .replace(/\/+$/, '')
         .replace(/\.git$/, '')
-        .split(/[/:]/)
-        .pop() || v.origin
+        .replace(/^[a-z+]+:\/\/[^/]+\//, '')
+        .replace(/^[^@/]+@[^:/]+:/, '') || v.origin
     : v.path.replace(/\/+$/, '').split('/').pop() || v.path;
 
 /** Where a folder lives: its origin's host, else this machine. */

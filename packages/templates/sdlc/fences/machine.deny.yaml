@@ -5,7 +5,8 @@
 # `admit`): each line names the subcommand that writes, but `upgrade`, whose dry run is denied with it. A deny is matched against each
 # part as typed and unwrapped, so an assignment, `timeout` or `nohup` before one does not pass it; these hold the spellings as typed:
 # one the shell rejoins passes them. The store's own writes through the api (`inbox add`, `apply`, `approve`, …) are not here: the
-# api refuses each the caller's roles do not grant.
+# api refuses each the caller's roles do not grant. Last, what makes nemia act as the person: with no session token, the client
+# presents the owner's credential the store keeps, and the api takes the call for the owner's.
 #
 # A login unit installed, removed or restarted.
 - Bash(nemia service install:*)
@@ -34,3 +35,11 @@
 - Bash(nemia factory home:*)
 # This machine's browser opened.
 - Bash(nemia open:*)
+# The session's token dropped or replaced: an `unset`, an `export`, an `env -u` or a `printenv` that names it (an assignment before
+# nemia is denied in read-only.deny.yaml), and `env`, which prints it bare and empties or edits the environment before a command.
+- Bash(*WF_SESSION_TOKEN*)
+- Bash(env:*)
+- Bash(*env -i*)
+- Bash(*env --ignore-environment*)
+# The owner's credential read by the shell (`<store>/credential`): a search for the word in Bash is refused with it; Grep reaches it.
+- Bash(*credential*)

@@ -36,7 +36,8 @@
  * factory's overlays carry.
  *
  * sdlc's machine denies (`MACHINE_DENIES`), what nemia does on this machine without its api, are planted on the tests' implementer, an
- * auto step, and refuse each command about this machine the table does not class `read`, and run each read.
+ * auto step, and refuse each command about this machine the table does not class `read`, and run each read, and each spelling that drops
+ * the session's token, which leaves the client presenting the owner's credential, or reads that credential.
  *
  * The read-within-reach rule of the repository's skills is counted as `nemia stats` counts it (`rulesOfTry`), and no tsconfig of the
  * checkout makes `tsc --noEmit` write (`buildInfoConfigs`).
@@ -1667,6 +1668,22 @@ test("sdlc's machine denies, on an auto step, refuse each command about this mac
   assert.deepEqual(runsUnder(fence, [...typedOf(writes), bashOf('timeout 5 nemia tick')], { dontAsk: false }), []);
   assert.deepEqual(runsUnder(fence, typedOf(reads), { dontAsk: false }), typedOf(reads).map(shown));
   assert.deepEqual(runsUnder(fence, [bashOf('nemia get cards -A'), bashOf('nemia stats --json')], { dontAsk: false }).length, 2);
+});
+
+test("sdlc's machine denies, on an auto step, refuse each spelling that drops the session's token or reads the owner's credential", () => {
+  const fence = autoPlanted(MACHINE_DENIES);
+  const drops = [
+    'unset WF_SESSION_TOKEN && nemia approve p',
+    'export WF_SESSION_TOKEN=',
+    'env -u WF_SESSION_TOKEN nemia apply -f x.yaml',
+    'env -i nemia approve p',
+    'nohup env -i nemia approve p',
+    'env',
+    'cat ~/.agent-workflows/credential',
+  ].map(bashOf);
+  assert.deepEqual(runsUnder(fence, drops, { dontAsk: false }), []);
+  const without = autoPlanted(less(MACHINE_DENIES, 'Bash(*WF_SESSION_TOKEN*)', 'Bash(env:*)'));
+  assert.deepEqual(runsUnder(without, drops.slice(0, 3), { dontAsk: false }), drops.slice(0, 3).map(shown), 'without them, each runs');
 });
 
 test('REFUSED: without its line, an auto step runs the pass of the daemon', () => {

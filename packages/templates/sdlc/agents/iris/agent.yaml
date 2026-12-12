@@ -31,3 +31,4 @@ spec:
       disallowedTools:
         - { path: fences/read-only.deny.yaml }
         - { path: fences/machine.deny.yaml }
+        - Read(${{ settings.storeRoot }}/credential)

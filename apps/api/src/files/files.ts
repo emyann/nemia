@@ -53,8 +53,9 @@ const written = (parts: Stream.Stream<Multipart.Part, Multipart.MultipartError>,
     let sent: Sent | undefined;
     let size = 0;
     yield* Stream.runForEach(parts, (each) => {
-      if (!Multipart.isFile(each) || each.key !== 'file')
+      if (each.key !== 'file')
         return Effect.fail(new NotOneFile(`takes the file as the form's part \`file\`, and was sent the part \`${each.key}\`.`));
+      if (!Multipart.isFile(each)) return Effect.fail(new NotOneFile('was sent the part `file` as a field, not a file.'));
       if (sent !== undefined) return Effect.fail(new NotOneFile('takes one file a request, and was sent two.'));
       const name = path.basename(each.name.replaceAll('\\', '/'));
       if (name === '' || name === '.' || name === '..')

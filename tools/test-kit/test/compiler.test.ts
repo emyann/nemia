@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { isIdentifier } from 'tsrs/ast';
+import { isIdentifier, SyntaxKind } from 'tsrs/ast';
 import type { Node } from 'tsrs/ast';
 import { configOf, parsed, programOf } from 'test-kit/compiler';
 import { runningIn, scratch } from 'test-kit/scratch';
@@ -16,15 +16,19 @@ import { namesOf } from 'test-kit/words';
 const ENTRY = path.join(import.meta.dirname, '..', 'compiler.ts');
 
 test('a file is read as TSX where its name ends in x, and its tree stays readable after the parse', () => {
-  const jsx = parsed('a.tsx', 'const a = <p>x</p>;');
-  const names: string[] = [];
-  jsx.forEachChild(function visit(node) {
-    names.push(String(node.kind));
-    node.forEachChild(visit);
-  });
-  assert.ok(names.length > 4);
-  assert.ok(namesOf(jsx).has('a'));
-  assert.ok(namesOf(jsx).has('x'), 'JSX text is read');
+  const kinds = (source: Node) => {
+    const found: SyntaxKind[] = [];
+    source.forEachChild(function visit(node) {
+      found.push(node.kind);
+      node.forEachChild(visit);
+    });
+    return found;
+  };
+  const text = 'const a = <p>x</p>;';
+  const jsx = parsed('a.tsx', text);
+  assert.ok(kinds(jsx).includes(SyntaxKind.JsxElement), 'a.tsx holds a JSX element');
+  assert.equal(kinds(parsed('a.ts', text)).includes(SyntaxKind.JsxElement), false, 'a.ts holds none');
+  assert.ok(namesOf(jsx).has('a'), 'the tree is read after the lease is given back');
   assert.equal(namesOf(parsed('a.ts', 'const first = 1;')).has('first'), true);
   assert.equal(namesOf(parsed('a.ts', 'const second = 1;')).has('first'), false, 'the same name read again holds its new text');
 });

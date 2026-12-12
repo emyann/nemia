@@ -614,6 +614,11 @@ test('REFUSED: a comment that quotes a name the code does not have is found, in 
     '  return <div>{/* `lostName` */}</div>;',
     '  // `lonelyStale` stands alone before the brace',
     '}',
+    'export const view = () => (',
+    '  <p><b />',
+    '    // `staleInJsx` is page text',
+    '  </p>',
+    ');',
   ].join('\n');
   assert.deepEqual(staleNames('fixture.tsx', fixture, names), [
     'fixture.tsx:1 quotes `renderAgentFiles`',

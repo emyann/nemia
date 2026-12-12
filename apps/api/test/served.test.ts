@@ -9,7 +9,7 @@
  * and a retired read (`/api/listing`) is no route. Every page answers a `Table` where it is asked one (`TABLE_ACCEPT`), each row the
  * item's metadata alone.
  */
-import './harness.ts';
+import { root } from './harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Hono } from 'hono';
@@ -17,6 +17,9 @@ import { Api, type ApiGetName, READS, readsUnbounded, TABLE_ACCEPT } from 'objec
 import { app } from '../src/app.ts';
 import { BOARD_ROUTE } from '../src/board/board.ts';
 import { MOUNT } from '../src/objects/index.ts';
+import { plantAppliedFactory } from './applied-factory.ts';
+
+plantAppliedFactory(root, 'sdlc');
 
 /**
  * The OpenAPI document, its page and the page's script, the MCP port, which takes every method and answers a POST alone (`mcpPort`,

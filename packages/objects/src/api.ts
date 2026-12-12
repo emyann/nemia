@@ -20,7 +20,7 @@
  */
 import { Table } from './table.ts';
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
-import { Template, TemplateList } from './template.ts';
+import { TemplateList } from './template.ts';
 import {
   BadRequest,
   Conflict,
@@ -82,12 +82,12 @@ import {
   WorkflowsGroup,
 } from './definition-api.ts';
 import { Program, ProgramList } from './program.ts';
+import { FactoryTemplateGroup, TemplateObject } from './factory-template-api.ts';
 export { BadRequest, Conflict, Failed, Forbidden, Invalid, Missing, Unauthorized, Unjudged, WriteFailed };
 
 export { KINDS, type Kind };
 
 /** The cluster's templates, subscriptions and the feed's events, and a page of each, named so that the document holds each. */
-const TemplateObject = Template.annotate({ identifier: 'Template' });
 const TemplateListObject = TemplateList.annotate({ identifier: 'TemplateList' });
 const SubscriptionObject = Subscription.annotate({ identifier: 'Subscription' });
 const SubscriptionListObject = SubscriptionList.annotate({ identifier: 'SubscriptionList' });
@@ -300,6 +300,7 @@ export const Api = HttpApi.make('nemia')
   .add(AgentsGroup)
   .add(SkillsGroup)
   .add(TemplatesGroup)
+  .add(FactoryTemplateGroup)
   .add(ProgramsGroup)
   .add(SubscriptionsGroup)
   .add(EventsGroup)

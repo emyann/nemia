@@ -5,8 +5,8 @@
  *   `test-kit` entry: what ships never carries test code.
  * - **A test imports no other workspace's tests.** A helper two workspaces' tests need goes in the kit; a relative path into another
  *   workspace's `test/` is a copy waiting to drift.
- * - **The kit imports only Node's built-ins, TypeScript's compiler API and Vitest, the runner**, so it reaches no layer and every layer
- *   may use it.
+ * - **The kit imports only Node's built-ins, tsrs (the TypeScript compiler's port) and Vitest, the runner**, so it reaches no layer and
+ *   every layer may use it.
  * - **The kit is a `devDependencies` entry**, never a `dependencies` one: no shipped package installs it.
  * - **Every temporary root a test makes comes from `scratch`** (`test-kit/scratch`), which takes it away with whatever runs in it: a
  *   call of `os.tmpdir` in any workspace's tests outside the kit is refused, and so is a root made with `mkdtempSync` in
@@ -64,19 +64,20 @@ const crossTestImports = (file: string, workspace: string, text: string, all: re
       : [`${file} imports ${target}, a test file of ${other}: put what both need in tools/test-kit, and import it by its entry`];
   });
 
-/** Where a file of the kit imports anything but a node built-in, TypeScript, Vitest, its own files or its own entries. */
+/** Where a file of the kit imports anything but a node built-in, tsrs, Vitest, its own files or its own entries. */
 const kitReaches = (file: string, text: string) =>
   specifiersIn(withoutComments(text))
     .filter(
       (spec) =>
         !spec.startsWith('node:') &&
-        spec !== 'typescript' &&
+        spec !== 'tsrs' &&
+        !spec.startsWith('tsrs/') &&
         spec !== 'vitest' &&
         !spec.startsWith('vitest/') &&
         !spec.startsWith('.') &&
         !isKit(spec),
     )
-    .map((spec) => `${file} imports ${spec}: the test kit imports only node: built-ins, typescript and vitest, so every layer may use it`);
+    .map((spec) => `${file} imports ${spec}: the test kit imports only node: built-ins, tsrs and vitest, so every layer may use it`);
 
 /** Where a workspace's `package.json` lists the kit under its `dependencies`, which ship. */
 const kitDependencies = (manifest: string, text: string) => {
@@ -141,10 +142,15 @@ test('REFUSED: a test that imports a test file of another workspace; its own, an
   assert.equal(crossTestImports('apps/cli/test/reads.test.ts', 'apps/cli', "import { app } from '../../api/src/app.ts';", all).length, 0);
 });
 
-test('REFUSED: a file of the kit that imports anything but node built-ins, typescript and vitest', () => {
+test('REFUSED: a file of the kit that imports anything but node built-ins, tsrs and vitest', () => {
   assert.equal(kitReaches(`${KIT}/layout.ts`, "import { Effect } from 'effect';").length, 1);
   assert.equal(kitReaches(`${KIT}/layout.ts`, "import x from 'agent-orchestrator';").length, 1);
-  assert.equal(kitReaches(`${KIT}/layout.ts`, "import fs from 'node:fs';\nimport ts from 'typescript';").length, 0);
+  assert.equal(
+    kitReaches(`${KIT}/layout.ts`, "import fs from 'node:fs';\nimport { createScanner } from 'tsrs/ast';\nimport { API } from 'tsrs/sync';")
+      .length,
+    0,
+  );
+  assert.equal(kitReaches(`${KIT}/layout.ts`, "import ts from 'typescript';").length, 1);
   assert.equal(kitReaches(`${KIT}/layout.ts`, "import { importsIn } from './imports.ts';").length, 0);
   assert.equal(kitReaches(`${KIT}/test/layout.test.ts`, `import { scratch } from '${ENTRY}';`).length, 0, 'its own entries');
 });
@@ -190,7 +196,7 @@ test('no shipped file imports the kit, and no test imports another workspace’s
   assert.deepEqual(crossed, []);
 });
 
-test('the kit imports only node built-ins, typescript and vitest', () => {
+test('the kit imports only node built-ins, tsrs and vitest', () => {
   const files = under(KIT, (f) => CODE.test(f));
   assert.ok(files.includes(`${KIT}/scratch.ts`) && files.includes(`${KIT}/test/layout.test.ts`), 'the scan reads the kit');
   assert.deepEqual(

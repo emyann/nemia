@@ -25,8 +25,11 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import ts from 'typescript';
+import { getLeadingCommentRanges, getTrailingCommentRanges, SyntaxKind } from 'tsrs/ast';
+import type { CommentRange, Node, SourceFile } from 'tsrs/ast';
 import plugin, { COMMENT_WIDTH } from '../../../lint/comments.ts';
+import { parsedJsonc } from 'test-kit/imports';
+import { parsed } from 'test-kit/compiler';
 import { files, notOurs, ours, REPO, workspaces } from 'test-kit/repo';
 import { scratch } from 'test-kit/scratch';
 import { namesOf } from 'test-kit/words';
@@ -79,11 +82,9 @@ const strayIgnores = (listed: readonly string[], config: Pick<Config, 'ignorePat
   return (config.ignorePatterns ?? []).filter((glob) => own.some((file) => skips(file, glob)));
 };
 
-/** `.oxlintrc.json`, or the config `name` names, read as both tools read it: JSON with comments. */
-function readConfig(text = fs.readFileSync(path.join(ROOT, '.oxlintrc.json'), 'utf8'), name = '.oxlintrc.json') {
-  const parsed = ts.parseConfigFileTextToJson(name, text);
-  if (parsed.error) throw new Error(ts.flattenDiagnosticMessageText(parsed.error.messageText, '\n'));
-  return parsed.config as Config;
+/** `.oxlintrc.json`, or the config `text` holds, read as both tools read it: JSON with comments. */
+function readConfig(text = fs.readFileSync(path.join(ROOT, '.oxlintrc.json'), 'utf8')) {
+  return parsedJsonc(text) as Config;
 }
 
 /** The override blocks that carry the comment guards, in the order the config lists them. */
@@ -400,9 +401,8 @@ test('REFUSED: comments/no-wide-comment-lines refuses a wide comment line in eac
 });
 
 test("the plugin's width is oxfmt's print width", () => {
-  const oxfmt = ts.parseConfigFileTextToJson('.oxfmtrc.json', fs.readFileSync(path.join(ROOT, '.oxfmtrc.json'), 'utf8'));
-  assert.equal(oxfmt.error, undefined);
-  assert.equal(COMMENT_WIDTH, (oxfmt.config as { printWidth: number }).printWidth);
+  const oxfmt = parsedJsonc(fs.readFileSync(path.join(ROOT, '.oxfmtrc.json'), 'utf8')) as { printWidth: number };
+  assert.equal(COMMENT_WIDTH, oxfmt.printWidth);
 });
 
 /** Where the guard blocks do not cover the folders beside the packages in one block, after its package's glob, as the fix to make. */
@@ -451,7 +451,7 @@ test('REFUSED: a guard block with an excludeFiles is found', () => {
 });
 
 /** `.oxfmtrc.json`, read as oxfmt reads it. */
-const formatConfig = () => readConfig(fs.readFileSync(path.join(ROOT, '.oxfmtrc.json'), 'utf8'), '.oxfmtrc.json');
+const formatConfig = () => readConfig(fs.readFileSync(path.join(ROOT, '.oxfmtrc.json'), 'utf8'));
 
 test('the linter and the formatter skip each file .gitattributes marks not ours, and the linter no file of ours', () => {
   const listed = files();
@@ -512,28 +512,24 @@ const sourceFiles = () => {
   );
 };
 
-/** `text` parsed as TypeScript, or as TSX where the file name says so. */
-const parse = (file: string, text: string) =>
-  ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-
 type Found = { line: number; text: string };
 
 /** Every comment of a file, each once: the leading and trailing comments of every node and token of its syntax tree. */
-const commentsOf = (file: string, text: string) => commentsIn(parse(file, text), text);
+const commentsOf = (file: string, text: string) => commentsIn(parsed(file, text), text);
 
 /** Every comment of a parsed file, as `commentsOf` reads them. */
-function commentsIn(source: ts.SourceFile, text: string) {
+function commentsIn(source: SourceFile, text: string) {
   const found = new Map<number, Found>();
-  const add = (ranges: ts.CommentRange[] | undefined) => {
+  const add = (ranges: CommentRange[] | undefined) => {
     for (const range of ranges ?? []) {
       const { line } = source.getLineAndCharacterOfPosition(range.pos);
       found.set(range.pos, { line: line + 1, text: text.slice(range.pos, range.end) });
     }
   };
-  const visit = (node: ts.Node) => {
-    if (node.kind === ts.SyntaxKind.JsxText) return;
-    add(ts.getLeadingCommentRanges(text, node.pos));
-    add(ts.getTrailingCommentRanges(text, node.end));
+  const visit = (node: Node) => {
+    if (node.kind === SyntaxKind.JsxText) return;
+    add(getLeadingCommentRanges(text, node.pos));
+    add(getTrailingCommentRanges(text, node.end));
     for (const child of node.getChildren(source)) visit(child);
   };
   visit(source);
@@ -567,7 +563,7 @@ const repository = () => {
   const comments = new Map<string, readonly Found[]>();
   for (const file of sourceFiles()) {
     const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
-    const source = parse(file, text);
+    const source = parsed(file, text);
     if (file !== SELF) namesOf(source, names);
     comments.set(file, commentsIn(source, text));
   }
@@ -616,6 +612,7 @@ test('REFUSED: a comment that quotes a name the code does not have is found, in 
     'export function documented(value: number) {',
     '  // `renderedFor` is gone, and `AUTH_REQUIRED` is an A2A state, as `page.dragTo` is a Playwright call',
     '  return <div>{/* `lostName` */}</div>;',
+    '  // `lonelyStale` stands alone before the brace',
     '}',
   ].join('\n');
   assert.deepEqual(staleNames('fixture.tsx', fixture, names), [
@@ -623,6 +620,7 @@ test('REFUSED: a comment that quotes a name the code does not have is found, in 
     'fixture.tsx:1 quotes `run.retiredBriefKey`',
     'fixture.tsx:3 quotes `renderedFor`',
     'fixture.tsx:4 quotes `lostName`',
+    'fixture.tsx:5 quotes `lonelyStale`',
   ]);
 });
 

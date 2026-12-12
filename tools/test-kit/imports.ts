@@ -1,59 +1,59 @@
 /**
  * What a piece of source imports, read by pattern over its code: the scanners the layout tests, the boundary tests and the door-debt
- * tests of every workspace share. Its comments are found by TypeScript's own scanner and read as nothing, so a comment that quotes an
+ * tests of every workspace share. Its comments are found by tsrs's scanner and read as nothing, so a comment that quotes an
  * import is no import, and a `//` in a string or a `/*` in a pattern is no comment.
  */
 import path from 'node:path';
-import ts from 'typescript';
+import { createScanner, LanguageVariant, SyntaxKind } from 'tsrs/ast';
 
 /**
  * The tokens after which a `/` divides rather than opens a pattern: what ends a value. The scanner alone cannot tell the two apart, as
  * the parser can, so the token before decides, as an editor's highlighter does.
  */
-const ENDS_VALUE = new Set<ts.SyntaxKind>([
-  ts.SyntaxKind.Identifier,
-  ts.SyntaxKind.PrivateIdentifier,
-  ts.SyntaxKind.NumericLiteral,
-  ts.SyntaxKind.BigIntLiteral,
-  ts.SyntaxKind.StringLiteral,
-  ts.SyntaxKind.RegularExpressionLiteral,
-  ts.SyntaxKind.NoSubstitutionTemplateLiteral,
-  ts.SyntaxKind.TemplateTail,
-  ts.SyntaxKind.CloseParenToken,
-  ts.SyntaxKind.CloseBracketToken,
-  ts.SyntaxKind.CloseBraceToken,
-  ts.SyntaxKind.PlusPlusToken,
-  ts.SyntaxKind.MinusMinusToken,
-  ts.SyntaxKind.ThisKeyword,
-  ts.SyntaxKind.SuperKeyword,
-  ts.SyntaxKind.TrueKeyword,
-  ts.SyntaxKind.FalseKeyword,
-  ts.SyntaxKind.NullKeyword,
+const ENDS_VALUE = new Set<SyntaxKind>([
+  SyntaxKind.Identifier,
+  SyntaxKind.PrivateIdentifier,
+  SyntaxKind.NumericLiteral,
+  SyntaxKind.BigIntLiteral,
+  SyntaxKind.StringLiteral,
+  SyntaxKind.RegularExpressionLiteral,
+  SyntaxKind.NoSubstitutionTemplateLiteral,
+  SyntaxKind.TemplateTail,
+  SyntaxKind.CloseParenToken,
+  SyntaxKind.CloseBracketToken,
+  SyntaxKind.CloseBraceToken,
+  SyntaxKind.PlusPlusToken,
+  SyntaxKind.MinusMinusToken,
+  SyntaxKind.ThisKeyword,
+  SyntaxKind.SuperKeyword,
+  SyntaxKind.TrueKeyword,
+  SyntaxKind.FalseKeyword,
+  SyntaxKind.NullKeyword,
 ]);
 
 /**
- * Where each comment of `text` starts and ends, read by TypeScript's scanner: past every string, template and pattern, so what one holds
+ * Where each comment of `text` starts and ends, read by tsrs's scanner: past every string, template and pattern, so what one holds
  * is never taken for a comment. A `}` that closes a template's `${` is read again as the template's next part, and a `/` where no value
  * stands before it as a pattern. JSX text is scanned as code, so a `//` written in it reads as a comment to the end of its line.
  */
 export function commentRanges(text: string) {
-  const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, text);
+  const scanner = createScanner(false, LanguageVariant.Standard, text);
   const ranges: Array<{ from: number; to: number }> = [];
   const opened: boolean[] = [];
-  let before: ts.SyntaxKind = ts.SyntaxKind.Unknown;
-  for (let kind = scanner.scan(); kind !== ts.SyntaxKind.EndOfFileToken; kind = scanner.scan()) {
-    if (kind === ts.SyntaxKind.SingleLineCommentTrivia || kind === ts.SyntaxKind.MultiLineCommentTrivia) {
+  let before: SyntaxKind = SyntaxKind.Unknown;
+  for (let kind = scanner.scan(); kind !== SyntaxKind.EndOfFile; kind = scanner.scan()) {
+    if (kind === SyntaxKind.SingleLineCommentTrivia || kind === SyntaxKind.MultiLineCommentTrivia) {
       ranges.push({ from: scanner.getTokenStart(), to: scanner.getTokenEnd() });
       continue;
     }
-    if (kind === ts.SyntaxKind.WhitespaceTrivia || kind === ts.SyntaxKind.NewLineTrivia || kind === ts.SyntaxKind.ShebangTrivia) continue;
-    if ((kind === ts.SyntaxKind.SlashToken || kind === ts.SyntaxKind.SlashEqualsToken) && !ENDS_VALUE.has(before))
+    if (kind === SyntaxKind.WhitespaceTrivia || kind === SyntaxKind.NewLineTrivia) continue;
+    if ((kind === SyntaxKind.SlashToken || kind === SyntaxKind.SlashEqualsToken) && !ENDS_VALUE.has(before))
       kind = scanner.reScanSlashToken();
-    else if (kind === ts.SyntaxKind.OpenBraceToken) opened.push(false);
-    else if (kind === ts.SyntaxKind.TemplateHead) opened.push(true);
-    else if (kind === ts.SyntaxKind.CloseBraceToken && opened.pop()) {
+    else if (kind === SyntaxKind.OpenBraceToken) opened.push(false);
+    else if (kind === SyntaxKind.TemplateHead) opened.push(true);
+    else if (kind === SyntaxKind.CloseBraceToken && opened.pop()) {
       kind = scanner.reScanTemplateToken(false);
-      if (kind === ts.SyntaxKind.TemplateMiddle) opened.push(true);
+      if (kind === SyntaxKind.TemplateMiddle) opened.push(true);
     }
     before = kind;
   }
@@ -70,6 +70,13 @@ export const withoutComments = (text: string) => {
   }
   return out + text.slice(at);
 };
+
+/**
+ * The object a piece of JSON with comments holds, read as oxlint and oxfmt read their configs: comments blanked, then parsed. A
+ * trailing comma throws.
+ * @param text The JSON with comments.
+ */
+export const parsedJsonc = (text: string) => JSON.parse(withoutComments(text));
 
 /** A module a file names, and whether the import is erased: `import type`, `export type`, or braces of `type` names only. */
 export type Import = { spec: string; typeOnly: boolean };

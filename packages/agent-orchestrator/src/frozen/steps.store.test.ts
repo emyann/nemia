@@ -32,6 +32,61 @@ test('a steps file whose keys hold the wrong types is refused, as a record that 
   assert.throws(() => frozenStepsAt(home, HEX));
 });
 
+/**
+ * The steps of a front door run frozen before the node kinds (the shape of digest 618e6639…), cut to the keys that matter: its
+ * condition's routes a list, each follower's `when`, and an agent's keys naming `when` and `input`, keys a node no longer has.
+ */
+const BEFORE_KINDS = [
+  {
+    name: 'door',
+    after: [],
+    place: 'git',
+    body: 'Route it.',
+    output: { file: 'door.json', schema: { type: 'object', properties: {}, required: [], additionalProperties: false } },
+    routes: ['answer', 'build', 'backlog'],
+    route: { kind: 'judge' },
+    agent: { name: 'door', keys: ['place', 'output', 'routes', 'route'], body: '', given: { harness: 'claude' } },
+  },
+  {
+    name: 'answer',
+    after: ['door'],
+    place: 'git',
+    body: 'Answer it.',
+    input: ['door'],
+    when: ['answer'],
+    agent: {
+      name: 'answerer',
+      keys: ['after', 'place', 'input', 'when'],
+      body: '',
+      given: { harness: 'claude', when: 'answer', input: 'door' },
+    },
+  },
+  { name: 'to-build', after: ['door'], place: 'git', body: '', when: ['build'], workflow: 'build', card: 'given' },
+  { name: 'backlog', after: ['door'], place: 'git', body: '', when: ['backlog'], card: 'backlog', relabel: ['sdlc/stage=backlog'] },
+];
+
+test('steps frozen before the node kinds read as nodes: each its kind, the routes a map, and no retired key left among an agent’s keys', () => {
+  const home = scratch('wf-steps-store-');
+  const dir = frozenDir(home, HEX);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, STEPS_FILE), JSON.stringify(BEFORE_KINDS));
+  const steps = frozenStepsAt(home, HEX);
+  const node = (name: string) => steps.find((step) => step.name === name);
+  assert.deepEqual(
+    steps.map((step) => [step.name, step.kind]),
+    [
+      ['door', 'condition'],
+      ['answer', 'step'],
+      ['to-build', 'workflow'],
+      ['backlog', 'card'],
+    ],
+  );
+  assert.deepEqual(node('door')?.routes, { answer: ['answer'], build: ['to-build'], backlog: ['backlog'] });
+  assert.deepEqual(node('answer')?.agent?.keys, ['after', 'place', 'consumes']);
+  assert.deepEqual(node('answer')?.agent?.given, { harness: 'claude', consumes: 'door' });
+  assert.deepEqual(node('answer')?.consumes, ['door']);
+});
+
 test('a digest nothing was frozen under is refused naming the path', () => {
   const home = scratch('wf-steps-store-');
   assert.throws(() => frozenStepsAt(home, HEX), /steps\.json/);

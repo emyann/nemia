@@ -47,10 +47,6 @@ function Action({ insight, factory, range }: { insight: StatsInsight; factory: s
 /**
  * What is worth a look in the range: one row for each finding the api worked out, filtered All, Access, Speed or Quality, each with its
  * kind on a tag and its action. The filter is the page's own state, not the address's.
- * @param props The insights and where they are drawn.
- * @param props.insights The findings the overview read.
- * @param props.factory The factory they are of, which See runs and See checks lead into.
- * @param props.range The range, which names the window the findings are of.
  */
 export function StatsInsights({ insights, factory, range }: { insights: readonly StatsInsight[]; factory: string; range: StatsRange }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');

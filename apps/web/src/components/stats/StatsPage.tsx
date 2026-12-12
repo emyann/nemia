@@ -25,11 +25,6 @@ const SEGMENT = { icon: 'hidden', label: 'flex items-center gap-2 whitespace-now
  * A factory's Stats page: the tab row and the range over the tab's own body. The tab and the range are the address's, so a press
  * navigates: the range keeps the tab and the row, a tab keeps the range and drops the row. Each tab reads only its own view, for the
  * UTC days the range holds, today included.
- * @param props The page's props.
- * @param props.factory The factory the numbers are of.
- * @param props.tab The tab the address names.
- * @param props.range The range, in days, the address names.
- * @param props.row The selected row's key, where the address names one.
  */
 export function StatsPage({ factory, tab, range, row }: { factory: string; tab: StatsTab; range: StatsRange; row: string | undefined }) {
   const navigate = useNavigate();

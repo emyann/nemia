@@ -108,10 +108,6 @@ function Summary({ data, range }: { data: OverviewRead; range: StatsRange }) {
 /**
  * The factory beside the Overview: its name, its workflow and agent counts, each quota window the system reported with its latest use
  * and its peak, the days its agents, steps and skills changed on, and the summary with Ask Nemia, which is not wired yet.
- * @param props The factory and what the overview read of it.
- * @param props.factory The factory's name.
- * @param props.data The overview read.
- * @param props.range The range, which names the windows the words speak of.
  */
 export function StatsFactoryPanel({ factory, data, range }: { factory: string; data: OverviewRead; range: StatsRange }) {
   const windows = useQuery(quotaQuery).data?.windows ?? [];

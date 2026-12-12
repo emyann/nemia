@@ -253,7 +253,6 @@ function OverviewReading() {
  * The Overview tab: the factory's four numbers with their change against the window before, its steps, its spend, the actions its agents
  * were refused, and what is worth a look, with the factory beside it where the page has room and under it where it has not. Reads only
  * its own view for the range.
- * @param props What each tab is handed.
  */
 export function StatsOverview({ factory, range, span }: StatsTabProps) {
   const read = useQuery(statsViewQuery('overview', factory, span));

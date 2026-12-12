@@ -5,7 +5,7 @@
  * command lines and cost lines (`factories`), filed empty or made from a template, and the templates Nemia builds in (`templates`), its
  * MCP servers and their sign-ins (`mcpServers`), Nemia's own servers (`builtin`), its schedules, hires and volumes; and the definitions a
  * namespace serves, its workflows, agents and skills (`workflows`, `agents`, `skills`); and the proposals that change them
- * (`proposals`); and the files a start hands its run (`files`). Each
+ * (`proposals`); the template a factory applied (`factoryTemplate`); and the files a start hands its run (`files`). Each
  * is a promise, as TanStack Query's functions take one.
  *
  * A file is the one write sent as a form (`multipart/form-data`), not JSON: the board writes by its cookie, and the api's write guard lets
@@ -117,6 +117,8 @@ import {
   SkillFiles,
   SkillInstallPlan,
   type SkillInstall,
+  Template,
+  TemplateFiles,
   TemplateList,
   SkillList,
   type SkillWrite,
@@ -678,6 +680,34 @@ const FACTORY_FILED = 'The factory may be filed: read the factories again before
 export const templates = {
   /** Every template Nemia builds in (`GET /api/templates`), every page. */
   list: () => everyPage((asked) => call((c) => c.templates.listAll({ query: asked }).pipe(Effect.flatMap(listed)), read(TemplateList))),
+};
+
+/** The template a factory applied, read at the version it applied (`/api/factories/<name>/template`), and its documents and files. */
+export const factoryTemplate = {
+  /** The Template of the factory `name`, as it was when the factory applied it. */
+  get: (name: string) => call((c) => c.factoryTemplate.get({ params: { name } }), read(Template)),
+  /** Every workflow of the template the factory `name` applied, every page. */
+  workflows: (name: string) =>
+    everyPage((asked) =>
+      call((c) => c.factoryTemplate.workflows({ params: { name }, query: asked }).pipe(Effect.flatMap(listed)), read(WorkflowList)),
+    ),
+  /** Every agent of the template the factory `name` applied, every page. */
+  agents: (name: string) =>
+    everyPage((asked) =>
+      call((c) => c.factoryTemplate.agents({ params: { name }, query: asked }).pipe(Effect.flatMap(listed)), read(AgentList)),
+    ),
+  /** Every skill of the template the factory `name` applied, every page. */
+  skills: (name: string) =>
+    everyPage((asked) =>
+      call((c) => c.factoryTemplate.skills({ params: { name }, query: asked }).pipe(Effect.flatMap(listed)), read(SkillList)),
+    ),
+  /** Every program of the template the factory `name` applied, every page. */
+  programs: (name: string) =>
+    everyPage((asked) =>
+      call((c) => c.factoryTemplate.programs({ params: { name }, query: asked }).pipe(Effect.flatMap(listed)), read(ProgramList)),
+    ),
+  /** Every file of the template the factory `name` applied, in base64, and the text of its rules. */
+  files: (name: string) => call((c) => c.factoryTemplate.files({ params: { name } }), read(TemplateFiles)),
 };
 
 /** A factory, its rules, its instruction and the lines a person types for it (`/api/factories`). */

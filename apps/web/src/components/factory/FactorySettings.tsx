@@ -2,8 +2,9 @@
  * A factory's settings, the body of /factories/$factory/settings: its head (where it is, its name, a ⋯ with its session command, and a
  * status line of Template, Programs, Nemia and Access), a banner of what waits on the person (`SettingsWaits`), then its tabs
  * (`settingsTabs`): General (Folders, Nemia, Programs, Access), Template, Automation (its Triggers and Schedules) and Rules, the open
- * one kept in the address as `?tab=`. The default factory shows General alone, with Nemia and Access; a factory with no template has no
- * Template tab and no Programs card; a name no factory has says so. Narrow, the cards stack and the tab strip scrolls inside its own box.
+ * one kept in the address as `?tab=`; the Template tab is a tree of what the template brings beside an inspector of the node picked
+ * (`?node=`). The default factory shows General alone, with Nemia and Access; a factory with no template has no Template tab and no
+ * Programs card; a name no factory has says so. Narrow, the cards stack and the tab strip scrolls inside its own box.
  */
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -26,7 +27,7 @@ import { ProgramsCard } from './ProgramsCard';
 import { RulesTab } from './RulesTab';
 import { SettingsGlance } from './SettingsGlance';
 import { SettingsWaits } from './SettingsWaits';
-import { TemplateCard } from './TemplateCard';
+import { TemplateTab } from './template/TemplateTab';
 
 /** The ⋯ beside the name: the session command, copied. */
 function HeadMenu({ line }: { line: string }) {
@@ -114,7 +115,7 @@ export function FactorySettings({
   search,
 }: {
   name: string;
-  search: { tab?: Exclude<SettingsTab, 'general'>; open?: 'instruction' };
+  search: { tab?: Exclude<SettingsTab, 'general'>; open?: 'instruction'; node?: string };
 }) {
   const { data: factories } = useSuspenseQuery(factoriesQuery);
   const factory = factories.find((f) => f.name === name);
@@ -159,7 +160,7 @@ export function FactorySettings({
     );
   const content: Record<SettingsTab, React.ReactNode> = {
     general,
-    template: factory.template !== null ? <TemplateCard template={factory.template} /> : null,
+    template: factory.template !== null ? <TemplateTab factory={factory} node={search.node} /> : null,
     automation: <AutomationTab factory={factory} />,
     rules: <RulesTab name={name} />,
   };

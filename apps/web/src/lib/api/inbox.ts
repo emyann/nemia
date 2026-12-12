@@ -23,7 +23,7 @@ import {
 import { selectorKey } from './selector.ts';
 import { cards, files, type StartFiles } from './objects.ts';
 import { factoryIn, namespaceOf } from './namespace.ts';
-import { type KeyRow } from './library.ts';
+import type { FileKey } from '../fileKeys.ts';
 
 /**
  * A card's life, as the orchestrator computes it once and the api sends it (`CARD_STATES` of `objects`): its own until it starts —
@@ -303,7 +303,7 @@ export const checkSelector = (selector: string) => cards.page(undefined, { label
  * A card's page: the card as the inbox lists it (`entryOf`), its file as written, frontmatter included (`status.source`, sent on a read of
  * one card), and each key a card may set, a row each (`cardKeysOf`) — none for an entry that does not read as a card.
  */
-export type InboxCardPage = InboxEntry & { source: string; keys: KeyRow[] | null; files: CardFileStatus[] };
+export type InboxCardPage = InboxEntry & { source: string; keys: FileKey[] | null; files: CardFileStatus[] };
 
 /** Labels as a printer shows them, `a=b,c=d` in key order, as the orchestrator's `labelsText` does; null for none. */
 const labelsText = (labels: Readonly<Record<string, string>>) => {
@@ -334,13 +334,26 @@ const keyValue = (card: Card, key: CardKey) => {
   return entry[key] ?? null;
 };
 
+/** The card's keys whose value is a list of names, drawn as chips. */
+const CHIP_KEYS: readonly CardKey[] = ['model', 'from', 'after', 'labels', 'files'];
+
 /**
- * Each key a card may set, a row each in `CARD_KEYS`' order, with its value (`keyValue`) and what it means (`CARD_KEY_MEANINGS`): the
- * rows a card's page draws. Null for an entry that does not read as a card: its `error` says why.
+ * A row for each key the card sets, in `CARD_KEYS`' order, with its value (`keyValue`) typed and what it means (`CARD_KEY_MEANINGS`): the
+ * rows a card's page draws, none for a key it leaves unset. Null for an entry that does not read as a card: its `error` says why.
  * @param card The Card as the api serves it, its own error said in its status where it does not read.
  */
 export const cardKeysOf = (card: Card) =>
-  card.status.error === undefined ? CARD_KEYS.map((key) => ({ key, value: keyValue(card, key), meaning: CARD_KEY_MEANINGS[key] })) : null;
+  card.status.error === undefined
+    ? CARD_KEYS.flatMap((key) => {
+        const line = keyValue(card, key);
+        if (line === null) return [];
+        const value: FileKey['value'] = CHIP_KEYS.includes(key)
+          ? { type: 'chips', items: line.split(/,\s*/), many: key }
+          : { type: 'text', text: line, mono: true };
+        const row: FileKey = { key, meaning: CARD_KEY_MEANINGS[key].replaceAll('`', ''), value };
+        return [row];
+      })
+    : null;
 
 /**
  * A card, for its page: the Card read by its name, whichever factory holds it (`cards.getAll`), with its body and its file as written,

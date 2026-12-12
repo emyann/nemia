@@ -1,6 +1,6 @@
 import {
   expectUncovered,
-  expectCardKeys,
+  expectFileKeys,
   expectInstant,
   expectRendered,
   expectSource,
@@ -9,6 +9,7 @@ import {
   trailLevel,
   scrollFrame,
 } from '../board.ts';
+import { CARD_KEY_MEANINGS } from 'objects';
 import { expectCount, expectVisible, Refused } from '../checks.ts';
 import { CARDS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
@@ -35,7 +36,7 @@ export default {
     await expectInstant(filed, 'When its file was last written: ', `when ${rich.name} was filed`);
     await expectVisible(page.locator('header', { hasText: /filed \d/ }), 'after the word filed, a space between them');
 
-    const file = page.locator('section[aria-label="The file"]');
+    const file = page.locator('section[data-file-view]');
     const body = file.locator('[data-markdown]').first();
     await expectRendered(body, rich);
     await expectVisible(body.getByText(rich.html, { exact: true }), 'the line of raw HTML, shown as the text it is');
@@ -51,10 +52,10 @@ export default {
       );
     }
 
-    await expectCardKeys(page, file, rich.name, { workflow: rich.workflow, model: rich.model });
+    await expectFileKeys(file, { workflow: rich.workflow, model: rich.model }, CARD_KEY_MEANINGS);
     await scrollFrame(page, 'end');
     await expectUncovered(
-      file.locator('section[aria-label="Keys"] tr[data-key]').last(),
+      file.locator('section[aria-label="Keys"] [data-key]').last(),
       'the last key row is in the window with nothing over it once the page is scrolled to its end',
     );
     await scrollFrame(page, 0);

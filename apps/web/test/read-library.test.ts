@@ -62,7 +62,7 @@ const viewed = (listing: WorkflowListing = workflow()) =>
   }) satisfies WorkflowListing;
 
 /** `listing` as a list of workflows carries it: without its body, nor each step's body, own note and layers. */
-const rowOf = ({ body: _, steps, ...listing }: WorkflowListing) =>
+const rowOf = ({ body: _, nodes: _nodes, steps, ...listing }: WorkflowListing) =>
   ({
     ...listing,
     steps: steps.map(({ body: _body, layers: _layers, own, ...step }) => ({ ...step, own: own && { keys: own.keys } })),
@@ -134,7 +134,12 @@ describe("a step's page and a list of workflows are read in the place named, und
     assert.equal(Object.hasOwn(row.steps[0], 'body') || Object.hasOwn(row.steps[0], 'layers'), false);
     const asked = answering(t, workflowObject());
     const one = workflowQuery('user', viewed().name, { factory: 'f', repo: '/code/app' });
-    assert.deepEqual(await (one.queryFn as unknown as () => Promise<WorkflowListing>)(), viewed());
+    const nodes = workflowObject().spec.nodes.map(({ name, keys }) => ({ name, keys: { ...keys } }));
+    assert.deepEqual(
+      await (one.queryFn as unknown as () => Promise<WorkflowListing>)(),
+      { ...viewed(), nodes },
+      'with the keys each step file writes',
+    );
     assert.equal(asked.at(-1), `/api/namespaces/f/workflows/${viewed().name}?origin=user&repo=%2Fcode%2Fapp`);
     assert.notDeepEqual(one.queryKey, workflowQuery('user', viewed().name).queryKey, 'two places, two answers kept apart');
   });

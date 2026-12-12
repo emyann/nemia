@@ -141,7 +141,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
 - An agent's questions are an output field `{ "x-shape": "questions" }`, expanded by `packages/agent-orchestrator/src/question/question.ts`.
 - Its checks are *Check your work*; a new agent of sdlc is named in *Where things are*.
 - **Every agent of sdlc's team reads the repository through git**, and the rules that fence it are sdlc's own: the lines several agents
-  share are in `packages/templates/sdlc/fences/`, each with its reason beside it — the read set of the three read-only agents on `dontAsk` (Seldon, Agora, Argus) and what it would let
+  share are in `packages/templates/sdlc/fences/`, each with its reason beside it — the read set of the two read-only agents on `dontAsk` (Seldon, Agora) and what it would let
   git or gh write, run or read outside by (`read-only.allow.yaml`, `read-only.deny.yaml`, and `git-grep.deny.yaml`, `git grep`'s own, which Iris does not take), the writers' refusals (`writers.deny.yaml`,
   Grace's list), the store's reads the three take (`store-reads.allow.yaml`: `nemia get`, `inbox`, `ls`, `step`, `stats`), the browser's, and what nemia does on this machine without its api (`machine.deny.yaml`), which Iris takes beside `read-only.deny.yaml`: she runs `auto` with no allow list, the api's roles holding the store — and each agent names the files its role takes. Read a file's reasons before you add a
   verb or a deny: a verb is added by asking what file it can be made to write and what program it can be made to run. The denies hold
@@ -154,12 +154,12 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   checkout. The nemia factory's overlays, in its own tree out of git (sdlc names no command of this repository), deny too on each step
   of the four what the settings and shadcn's skill allow that writes the workspace or runs the suite: shadcn's CLI in each spelling an
   allow reaches (`npx shadcn@latest`, `pnpm dlx`, `bunx --bun`), its one read being the board's pinned `npx shadcn view` the settings
-  allow, and `npm test`; intake and the janitor, which run no test, `node --test` and `npx turbo run test` besides, while design and
+  allow, and `npm test`; intake, which runs no test, `node --test` and `npx turbo run test` besides, while design and
   review keep the checks their notes name and are refused a build on that line (`npx turbo run test *build*`) and a file of the e2e's
   (`node --test *e2e/*`, the folder: the board's `test/e2e-*.test.ts` stay open). Design and review measure by the compiler and the
   linter, which the settings allow (`npx tsrs --noEmit`, the compiler `ci` judges with, `npx tsc --noEmit` where tsc 6 is still
   wanted, `npx oxlint`), and deny on that line what would write or watch, each compiler's options by their first letters in each case,
-  and tsrs's fast mode by `--fast` and by `TSRS_FAST` (`Bash(*=* npx tsrs *)`); intake and the janitor deny all three whole.
+  and tsrs's fast mode by `--fast` and by `TSRS_FAST` (`Bash(*=* npx tsrs *)`); intake denies all three whole.
   The overlays allow Grace, who implements in build and quick, the drawing of a story's candidates (`npm run stories -- --candidates`)
   in each spelling a step types, so auto mode's classifier never judges it, and deny on both implement steps `--update` and `-u` beside
   it: the lines and their proof are `packages/agent-orchestrator/test/agent-fences.test.ts`'s (`CANDIDATE_ALLOWS`, `UPDATE_DENIES`).
@@ -197,17 +197,17 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   (`BUILTIN_SKILLS`, the package's own `skills/`: `create-an-agent`, `adapt-a-skill`, and `grilling` and `grill-me`, Iris's interview, vendored
   unchanged, pinned in the package's `skills-lock.json` and credited in its `THIRD_PARTY_NOTICES.md`), which a step that names one finds
   last, after every place, the MCP servers it offers a factory (`BUILTIN_SERVERS`,
-  `packages/agent-orchestrator/servers/`), and Nemia's own agent once the Nemia slices build it. A person's
-  factories get no workflow or agent from the package.
+  `packages/agent-orchestrator/servers/`), Nemia's own agent once the Nemia slices build it, and one workflow, `stats-review` (`packages/agent-orchestrator/workflows/`, a workflow root of its own:
+  `BUILTIN_WORKFLOWS`, with its agent Argus in `agents/` and its two skills in `skills/`): on every factory's list from the start, found last by a start, and run in folders
+  where the factory has no repository (`${{ factory.repository }}`). A person's factories get no other workflow or agent from the package.
 - `packages/templates/` — the templates Nemia ships (npm name `templates`), each in the template layout: `sdlc`, the team that builds
   Nemia with this repository's words taken out, under its own semver recorded in `released.json`, and the tests that hold it
   (`packages/templates/CLAUDE.md`). The nemia factory runs on it; its overlays (pictures, this repository's fences, checks and
   skills) live in the factory's own tree, out of git. sdlc's `agents/`: Iris (product engineer), Seldon (software architect), Grace
   (lead software engineer, who builds a card herself in one session and fills implement in `build` and `quick`), Agora (code
-  reviewer), Argus (janitor). And five workflows: `front-door` (a raw card labelled for it, routed with no gate to the workflow it needs), `intake` (an idea to an intent), `build` (an intent to main,
+  reviewer). And four workflows: `front-door` (a raw card labelled for it, routed with no gate to the workflow it needs), `intake` (an idea to an intent), `build` (an intent to main,
   started `--after` the intake run: a spec a person approves, then implement and a review whose pass files an ungated land), `quick` (a card that settles its change, whatever its size, to main: implement, then a review whose
-  pass files an ungated land, as `packages/templates/sdlc/workflows/quick/WORKFLOW.md` says) and `janitor` (on demand: the stats to inbox
-  cards, none started). The orchestrator never imports it: it finds a builtin template by path.
+  pass files an ungated land, as `packages/templates/sdlc/workflows/quick/WORKFLOW.md` says). The stats review is Nemia's, not sdlc's (`stats-review`, above). The orchestrator never imports it: it finds a builtin template by path.
 - `apps/cli/` — `nemia` and `wf`, the client of the api: the moved reads over HTTP, every other verb and `--local` on the
   orchestrator's own CLI, spawned (`apps/cli/CLAUDE.md`).
 - `apps/docs/` — the documentation site (Astro Starlight) for a person who will use Nemia: landed material only, the state diagrams read

@@ -144,7 +144,7 @@ const handedOf = (body: {
  * `after`, `context`, `cards` and `label` are only shaped by the body: whether this run may wait on each run, be handed each run or card,
  * or take each label is `startRun`'s to say (`afterRefusal`, `contextRefusal`, `cardsRefusal`, `parseLabelEdits`), in its words.
  */
-function startOf(body: RunStart, repo: string, home: string, tree?: string) {
+function startOf(body: RunStart, repo: string | undefined, home: string, tree?: string) {
   const folder = folderOf(body.workflow, body.from, repo, home, tree);
   if ('status' in folder) return folder satisfies Asked | Refusal as Asked | Refusal;
   if (body.brief === undefined || !body.brief.trim()) return { status: 422, error: NO_BRIEF } satisfies Asked | Refusal as Asked | Refusal;
@@ -231,18 +231,19 @@ const foundFactoryBy = (s: Served, wired: string | undefined) =>
 export async function runStart(s: Served, body: RunStart, namespace: string) {
   const { home, factory } = s;
   const wiredIn = (name: string) => s.inRequest(wiredRepoFor(name, path.basename(body.workflow)));
-  const named = factory === undefined ? undefined : await wiredIn(factory.name);
-  const repo = named ?? repoNeeded(s);
+  const wiredNow = factory === undefined ? undefined : await wiredIn(factory.name);
+  const named = wiredNow ?? undefined;
+  const repo = wiredNow === null ? undefined : (named ?? repoNeeded(s));
   const first = startOf(body, repo, home, factory?.tree);
   if ('status' in first && factory !== undefined) throw declaredAs(START_REFUSALS, first);
-  const found = factory ? { factory, repo } : await foundFactory(s, repo, first);
-  const wired = named ?? (found.factory === undefined ? undefined : await wiredIn(found.factory.name));
+  const found = factory ? { factory, repo } : await foundFactory(s, repo ?? repoNeeded(s), first);
+  const wired = named ?? ((found.factory === undefined ? undefined : await wiredIn(found.factory.name)) ?? undefined);
   const at = wired ?? found.repo ?? repo;
   const asked = at === repo && found.factory?.tree === factory?.tree ? first : startOf(body, at, home, found.factory?.tree);
   if ('status' in asked) throw declaredAs(START_REFUSALS, asked);
   const given: StartInput = {
     brief: asked.brief,
-    repo: at,
+    ...(at === undefined ? {} : { repo: at }),
     workflows: asked.dir,
     after: asked.after,
     context: asked.context,

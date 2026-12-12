@@ -47,12 +47,12 @@ import {
 import { toldLayers, type ToldLayers } from 'agent-orchestrator/run';
 import type { Refusal } from '../guard.ts';
 import { StoreRoot, type Engine, type RunsOn } from '../store.ts';
-import { definitionRevisionsNow, graphOf, type RunGraph } from 'agent-orchestrator';
+import { BUILTIN_WORKFLOWS, definitionRevisionsNow, graphOf, type RunGraph } from 'agent-orchestrator';
 import { runPlaced } from '../store.ts';
 import type { DefinitionOrigin, NodeKeys, StepOutputServed, WorkflowFile, WorkflowSetting } from 'objects';
 
-/** Where a workflow is read from: the repository's `workflows/`, or yours, in the store. */
-export type WorkflowSource = Extract<DefinitionOrigin, 'repo' | 'user'>;
+/** Where a workflow is read from: the repository's `workflows/`, yours in the store, or the ones Nemia ships. */
+export type WorkflowSource = Extract<DefinitionOrigin, 'repo' | 'user' | 'builtin'>;
 
 /** A list as the board holds it, writable: objects' Schemas read a list as `readonly`. */
 type Writable<T> = T extends readonly (infer U)[] ? U[] : T;
@@ -179,17 +179,19 @@ export const keyRows = (step: StepSpec) => NODE_KEYS.map((key) => ({ key, value:
 export const stepSourceOf = (dir: string, name: string) => fs.readFileSync(path.join(dir, `${name}.md`), 'utf8');
 
 /**
- * Where workflows are read from, in the order they are listed: the repository's, then yours — and, in a factory made from a template, its
- * `tree` first, read as the repository's and shadowing its folder of the same name, as a start looks for a bare name.
- * @param repo The repository's folder.
+ * Where workflows are read from, in the order they are listed: the repository's, then yours, then Nemia's own (`BUILTIN_WORKFLOWS`) — and, in a
+ * factory made from a template, its `tree` first, read as the repository's and shadowing its folder of the same name, as a start looks for a
+ * bare name.
+ * @param repo The repository's folder, or undefined where the factory works on none.
  * @param home The store's root folder, whose workflows/ is yours.
  * @param tree The factory's tree folder, or undefined where it was made from no template.
  */
-const sourcesOf = (repo: string, home: string, tree?: string) =>
+const sourcesOf = (repo: string | undefined, home: string, tree?: string) =>
   [
     ...(tree !== undefined ? [{ from: 'repo' as const, dir: path.join(tree, 'workflows') }] : []),
-    { from: 'repo', dir: path.join(repo, 'workflows') },
+    ...(repo === undefined ? [] : [{ from: 'repo' as const, dir: path.join(repo, 'workflows') }]),
     { from: 'user', dir: path.join(home, 'workflows') },
+    { from: 'builtin', dir: BUILTIN_WORKFLOWS },
   ] satisfies Array<{ from: WorkflowSource; dir: string }>;
 
 /** The first of `found` from each source: the folder a tree shadows is no second one. */
@@ -239,7 +241,7 @@ export function loadedAt(loaded: Readonly<Record<string, FolderLoaded>>, dir: st
  * @param inRequest What runs a program over the request's services, which read each folder's version.
  * @param factory The factory whose attached workflows alone are listed; undefined for every one.
  */
-export async function listWorkflows(e: Engine['Service'], on: RunsOn, repo: string, home: string, inRequest: InRequest, factory?: Factory) {
+export async function listWorkflows(e: Engine['Service'], on: RunsOn, repo: string | undefined, home: string, inRequest: InRequest, factory?: Factory) {
   const folders = unshadowed(
     sourcesOf(repo, home, factory?.tree).flatMap(({ from, dir }) =>
       foldersIn(dir)
@@ -537,13 +539,15 @@ const routeLine = (route: NonNullable<StepSpec['route']>) => {
  * from a template, its `tree` is looked in first.
  * @param name The workflow's name the start names.
  * @param from The source to choose, or undefined for either.
- * @param repo The repository's folder.
+ * @param repo The repository's folder, or undefined where the factory works on none.
  * @param home The store's root folder.
  * @param tree The factory's tree folder, looked in first, or undefined where it was made from no template.
  */
-export function folderOf(name: string, from: WorkflowSource | undefined, repo: string, home: string, tree?: string) {
+export function folderOf(name: string, from: WorkflowSource | undefined, repo: string | undefined, home: string, tree?: string) {
   const sources = sourcesOf(repo, home, tree);
-  const found = unshadowed(sources.filter((s) => (!from || s.from === from) && foldersIn(s.dir).includes(name)));
+  const found = unshadowed(sources.filter((s) => (!from || s.from === from) && foldersIn(s.dir).includes(name))).filter(
+    (f, _, all) => f.from !== 'builtin' || all.length === 1,
+  );
   const [only] = found;
   if (found.length === 1 && only !== undefined)
     return { dir: path.join(only.dir, name) } satisfies { dir: string } | Refusal as { dir: string } | Refusal;

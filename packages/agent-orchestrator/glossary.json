@@ -1658,6 +1658,28 @@
     {
       "term": "Reconcile",
       "meaning": "to read one run from the store and judge it, once: the run controller's step for a key of a run, which leaves the run in the working set or lets it go (`reconciled`, `packages/agent-orchestrator/src/tick/reconcile.verb.ts`)."
+    },
+    {
+      "term": "skill card",
+      "meaning": "one of the stats review's two suggestions about skills: a `new-skill` card, on a sign that came back in enough runs, or a `retire-skill` card, for a skill no step loaded in the skill window. The review suggests and a person approves; it adds and removes nothing (`packages/agent-orchestrator/workflows/stats-review/skill-cards.ts`).",
+      "type": "SkillCardKind"
+    },
+    {
+      "term": "kept skill",
+      "meaning": "a skill a person chose to keep, named in the setting `keptSkills` of the factory: the stats review's check refuses a `retire-skill` card for it (`packages/agent-orchestrator/workflows/stats-review/WORKFLOW.md`).",
+      "type": "SkillCardRefusal"
+    },
+    {
+      "term": "Shipped workflow",
+      "meaning": "a workflow Nemia carries in its own package (`workflows/`, `BUILTIN_WORKFLOWS` in `packages/agent-orchestrator/src/folder/folder.store.ts`): found last by a start, after the factory's tree, its repository and the person's library, and listed by every new factory (`BUILTIN_WORKFLOW_NAMES`). Today there is one, `stats-review`."
+    },
+    {
+      "term": "factory.repository",
+      "meaning": "the one value a workflow's files read that is no setting: true where the workflow is loaded for a factory that works on a repository, written in the same `${{ }}` forms as a setting (`FACT_REPOSITORY`, `packages/agent-orchestrator/src/setting/setting.ts`). A step says `place: ${{ case(factory.repository, 'git', 'folder') }}` to run in folders where the factory has none."
+    },
+    {
+      "term": "system:stats-review",
+      "meaning": "the RoleBinding Nemia gives every factory, `view` to the Agent `argus` in that factory alone, so the shipped review reads its own factory (`builtinStatsReviewBinding`, `packages/agent-orchestrator/src/role/builtin.ts`)."
     }
   ]
 }

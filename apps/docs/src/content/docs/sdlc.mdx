@@ -5,9 +5,9 @@ description: sdlc is the team that builds Nemia, made generic and built into Nem
 
 sdlc is a factory template that ships with Nemia: the team that builds Nemia, with everything specific to Nemia's repository taken
 out. Apply it to one of your repositories to create a factory that turns an idea into an intent and an intent into a change merged
-into your base branch. It also reads its own stats and proposes what to improve.
+into your base branch. Nemia's own [stats-review](/workflows/) workflow, which every factory lists, reads how that work went and proposes what to improve.
 
-**It owns** six agents, five workflows, the skills their steps use, the scripts their checks run, and the rules given to every agent
+**It owns** five agents, four workflows, the skills their steps use, the scripts their checks run, and the rules given to every agent
 hired into the factory.
 
 **It never touches** your repository's history except through a landing the run checks. A step never commits a merge to your base
@@ -25,9 +25,8 @@ factory's file records that name. Its folder is in the templates workspace, `pac
 | Seldon | software architect     |
 | Grace  | lead software engineer |
 | Agora  | code reviewer          |
-| Argus  | janitor                |
 
-Seldon, Agora, Iris, and Argus read the repository and never write to it. Grace writes to it, and can't push. Every agent that
+Seldon, Agora, and Iris read the repository and never write to it. Grace writes to it, and can't push. Every agent that
 can edit files has a fence that blocks edits to your store's factories, workflows, and inbox. Iris can't edit files at all.
 
 ## Its workflows
@@ -43,7 +42,6 @@ can edit files has a fence that blocks edits to your store's factories, workflow
   it, with no gate at the landing. To approve before it lands, start the run with `--gate review`.
 - **quick** takes a card that fully specifies its change to your base branch: an implementation, then a review whose approval lands
   it, with no gate.
-- **janitor** runs on demand. It reads the factory's stats and how each card in your inbox stands. Once you approve its report, it adds its proposals as cards in this factory's inbox, and removes or edits the cards that are done, replaced or out of date, skipping any that changed since it read them. It starts none.
 
 In build and quick:
 
@@ -55,7 +53,7 @@ In build and quick:
 ## Its settings
 
 Anything your repository decides is a setting, set with `--set` when you apply the template. Any setting you don't set takes its
-default. sdlc groups its settings under Checks, Landing, Labels, Review, Machine and Janitor, in that order.
+default. sdlc groups its settings under Checks, Landing, Labels, Review, and Machine, in that order.
 
 | Setting        | What it sets                                                                                                           | Its default                                                                              |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -223,17 +221,16 @@ Once merged, the factory's base is sdlc. Later sdlc upgrades use a three-way mer
 
 Once the daemon has rendered the factory, its tree is yours to change. Four common changes are already possible:
 
-- **Leave out a workflow.** `nemia delete hires/janitor.<step> -n myapp` removes the hire of each of the janitor's steps, then
-  `nemia edit factories/myapp` takes `janitor` out of its `workflows`. A detach is rejected while the factory still hires someone into one of
-  the workflow's steps, so delete its hires first.
+- **Leave out a workflow.** `nemia edit factories/myapp` takes the workflow out of its `workflows`. A detach is rejected while the factory still hires someone into one of
+  the workflow's steps, so delete its hires first (`nemia delete hires/<workflow>.<step> -n myapp`). Nemia's own `stats-review` is on the list too, and comes off the same way.
 - **Block a command for every step.** A step's file in the tree accepts its own `disallowedTools` line, which adds to its agent's
   fence, and a deny beats any allow. For example, if your test suite is too heavy for a shared machine: deny `npm test` on each step,
   explain in your repository's CLAUDE.md how a step runs just the test file it changed, and let your CI run the whole suite as the
   final check. A rule matches the command as typed, so it covers the usual spellings, not a quoted one.
-- **Let the read-only agents run your checks.** Seldon, Agora, and Argus run in `dontAsk` mode, and only run what they are
+- **Let the read-only agents run your checks.** Seldon and Agora run in `dontAsk` mode, and only run what they are
   allowed to. A step's own `allowedTools` can only narrow its agent's, never widen them. So allow their read-only checks (the linter,
   the typecheck, a single test file) in your repository's `.claude/settings.json`, where they travel with the repository. From sdlc
-  6.0.0, Agora reads the pull request it reviews on GitHub through the factory's `github` MCP server, and these three agents deny every
+  6.0.0, Agora reads the pull request it reviews on GitHub through the factory's `github` MCP server, and these two agents deny every
   form of `gh` except a tool's help. Allowing `gh` in your settings would reach each of them, so leave it out.
 - **Iris runs in `auto` mode.** She interviews and writes nothing, so she has no allow list: Claude Code's auto mode lets her reads
   through, and Nemia refuses any change to the store her roles do not grant. Her fence still denies the commands that would make git or

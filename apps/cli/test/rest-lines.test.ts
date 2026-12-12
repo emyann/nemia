@@ -35,6 +35,9 @@ const headline = (more: Partial<StatsHeadline> = {}) =>
     gateWaitMs: null,
     deniedPerTry: null,
     skillsPerTry: null,
+    spentUsd: null,
+    costPerRun: null,
+    timePerRun: null,
     ...more,
   }) satisfies StatsHeadline;
 

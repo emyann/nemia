@@ -365,6 +365,47 @@ describe('GET /api/stats: what it counts over a store of several factories, null
   });
 });
 
+describe('GET /api/stats?view=: one view for each tab, against the same number of days before the range', () => {
+  const VIEWS = ['headline', 'overview', 'steps', 'agents', 'skills', 'checks'] as const;
+  const viewAsked = async (view: string, more = '') => {
+    const res = await app.request(`/api/stats?view=${view}&from=2026-09-28&to=2026-09-28${more}`);
+    return {
+      status: res.status,
+      body: (await res.json()) as {
+        view: string;
+        error?: string;
+        before?: unknown;
+        factory?: { workflows: number; agents: number } | null;
+      },
+    };
+  };
+  test('each view answers as itself, with no tallies, and the tabs compare with the days before', async () => {
+    for (const view of VIEWS) {
+      const { status, body } = await viewAsked(view);
+      assert.equal(status, 200, body.error);
+      assert.equal(body.view, view);
+      assert.equal('tallies' in body || 'all' in body, false, `${view} carries none of the whole read`);
+      if (view !== 'headline') assert.deepEqual(body.before, { from: '2026-09-27', to: '2026-09-27' }, view);
+    }
+  });
+  test('the whole read is the default view, and says so', async () => {
+    assert.equal((await asked('?from=2026-09-28&to=2026-09-28')).body.view, 'all');
+  });
+  test("the overview of one factory counts its workflows and agents as the factory's lists do", async () => {
+    const { status, body } = await viewAsked('overview', '&ofFactory=default');
+    assert.equal(status, 200, body.error);
+    const count = async (kind: string) =>
+      ((await (await app.request(`/api/namespaces/default/${kind}`)).json()) as { items: unknown[] }).items.length;
+    assert.deepEqual(body.factory, { workflows: await count('workflows'), agents: await count('agents') });
+    assert.equal((await viewAsked('overview')).body.factory, null, 'with no factory there is none to count');
+  });
+  test('a view with a key to go by or a tally key, and a view that is none, are refused: a 422 naming what to drop, and a 400 for a view that is none', async () => {
+    assert.equal((await viewAsked('steps', '&by=agent')).status, 422);
+    assert.equal((await viewAsked('skills', '&tally=x')).status, 422);
+    assert.equal((await viewAsked('nope')).status, 400, 'a view that is none fails the closed list the query declares');
+  });
+});
+
 test('GET /api/stats?selector= keeps the facts of the runs one of its selectors takes by their labels, and a malformed one is a 422', async () => {
   const day = '?from=2026-09-28&to=2026-09-28';
   const tries = async (query: string) => {

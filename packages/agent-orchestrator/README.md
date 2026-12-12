@@ -35,7 +35,7 @@ wf approve r-xyz plan --message "ship the second reading"   # it waits at its ga
 nemia retry r-xyz --round   # the review still asks for more after the last round it allows: once more
 nemia approve r-xyz --message "the findings are follow-up work"   # or: enough, go on with what is there
 wf say r-xyz implement "Widen the scope to apps/api too."   # tell a running step something, on its record
-wf stats --by agent  # what the runs add up to: the last 14 days against the 14 before, a row per day and per step
+wf stats --by agent  # what the runs add up to: the range against the same number of days before it, a row per day and per step
 ```
 
 **Nemia has no builtin workflows, agents or skills.** A repository writes its own, one folder each under `<repo>/workflows/`, and a
@@ -236,7 +236,7 @@ flows: the runs finished and merged, the rounds a loop took to be accepted, the 
 that merged on their first try, the cost and wall time of a merged run, and per step its tries, their
 time and cost, its checks' verdicts, its waits at a gate, the calls its harness refused it, the
 skills its sessions loaded, each rule its skills declare, kept or broken, and each count its workflow
-declares over its closeouts (`tally:`). It prints tiles — the last 14 days against the 14 before — a
+declares over its closeouts (`tally:`). It prints tiles — the range against the same number of days just before it — a
 row per UTC day, a row per step
 and agent, a row per call a step was refused (with the runs it came back in), a row per skill a step was offered, loaded or touched the paths of (with how many tries were offered it and what it costs each turn), a row per rule a step's
 skills declare, and a row per day, step and tally.
@@ -263,7 +263,7 @@ wf stats --json                            # what GET /api/stats answers
   non-zero, as `wf decide` reads it; a check a person stopped is unfinished, whatever its code. One table (`checkVerdictOf`) serves the
   listing, the stats and the meter. A gate wait runs from the try's end to its approval; for a try
   that answered an earlier try's session, from the end of that answer's turn (`gateWaitOf`).
-- **`--line` ends with how many of the last 14 days there were**, where any.
+- **`--view` answers one view** (`headline`, or a tab of the Stats page: `overview`, `steps`, `agents`, `skills`, `checks`) as JSON, each against the same number of days before its range and with no tallies; `all`, the default, is the whole read, and the only one with tallies, `--by` and `--line`.
 - **A refused call counts where each ended attempt's record says them**: every call each ended attempt of a try's
   own session was denied, one per call, where the runtime wrote `denials` on the end (`[]` for none denied); one end
   without it leaves the try unmeasured (`deniedCallsOf`). `denied` is their mean per measured try (`0.5/try`); a step's row sums them,

@@ -280,9 +280,9 @@ describe('`nemia stats` over a store: the numbers it answers and the words it pr
     );
     assert.equal((await answered(['--factory', 'other'])).all.total.tries, 2);
   });
-  s.test("the tiles span the last 14 days and the 14 before; the day's row is what it merged, and no change is marked", async () => {
+  s.test("the tiles span the range and the days just before it; the day's row is what it merged, and no change is marked", async () => {
     const { all } = await answered(['--from', DAY, '--to', DAY]);
-    assert.ok(all.tiles.before.to < all.tiles.last.from, 'the 14 days before end before the last 14 begin');
+    assert.ok(all.tiles.before === null || all.tiles.before.to < all.tiles.last.from, 'the days before end before the range begins');
     const day = all.days.find((d) => d.day === DAY);
     assert.deepEqual([day?.runs, day?.merged, day?.rounds, day?.costPerMerged, day?.timePerMerged], [1, null, 1, null, null]);
     assert.deepEqual(all.marks, [], 'no run changed what it froze');

@@ -1,7 +1,14 @@
-/** The flow numbers of every run in the store, for the board: what `nemia stats --json` prints. */
+/**
+ * The flow numbers of every run in the store, for the board: what `nemia stats --json` prints. `view` picks what is answered: `all`
+ * (the default, the whole read with its tallies), `headline`, or a tab of the Stats page (`overview`, `steps`, `agents`, `skills`,
+ * `checks`), each against the same number of days just before its range; only `all` takes `by` and `tally`. The overview of one
+ * factory (`ofFactory`) carries its workflow and agent counts, as the factory's lists count them.
+ */
 import { STATS, statsQueryOf, type QueryKey, type Stats } from 'agent-orchestrator';
 import type { StatsQuery } from 'objects';
 import type { Served } from '../layer.ts';
+import { agentCountOf } from '../agents/index.ts';
+import { workflowCountOf } from '../workflows/index.ts';
 
 /** `GET /api/stats`' query, as objects' `StatsQuery` declares it. */
 /** The query `StatsQuery` declares, and the label queries the api read off the request (`selectorsOf`, server/server.ts). */
@@ -14,6 +21,7 @@ export type { Stats };
  * off `ofFactory` and `ofRepo`, since `factory` and `repo` name the place every route is answered in (`served`).
  */
 const QUERY_KEYS: Record<QueryKey, keyof StatsAsked> = {
+  view: 'view',
   from: 'from',
   to: 'to',
   by: 'by',
@@ -47,9 +55,11 @@ const QUERY_KEYS: Record<QueryKey, keyof StatsAsked> = {
  *   with no record of the current shape is not counted yet. `?selector=`, given again for another, keeps the facts of the runs one of
  *   them takes by their labels, as `nemia stats -l` keeps them (OR across repeats, each run's whole map read as `GET /api/runs` reads
  *   it, the labels read where they live); a selector the package's grammar refuses is a 422 naming the key or the clause.
- * @param query The request's query: the days, the key to go by, and the values each fact is kept by.
+ * @param query The request's query: the view, the days, the key to go by, and the values each fact is kept by.
+ * @param served What the request is served with: its memo, its store and where it is answered.
  */
-export async function statsOf(query: StatsAsked, { memo, inRequest }: Served) {
+export async function statsOf(query: StatsAsked, served: Served) {
+  const { memo, inRequest } = served;
   const given = Object.fromEntries(
     (Object.entries(QUERY_KEYS) as [QueryKey, keyof StatsAsked][]).flatMap(([key, name]) => {
       const value = query[name];
@@ -58,5 +68,8 @@ export async function statsOf(query: StatsAsked, { memo, inRequest }: Served) {
   );
   statsQueryOf(given, (key) => `?${QUERY_KEYS[key]}=`);
   const selector = query.selector === undefined ? undefined : [...query.selector];
-  return inRequest(STATS.handler({ ...given, ...(selector?.length ? { selector } : {}) }, { series: memo.series }));
+  const answer = await inRequest(STATS.handler({ ...given, ...(selector?.length ? { selector } : {}) }, { series: memo.series }));
+  const factory = given.factory;
+  if (answer.view !== 'overview' || factory === undefined) return answer;
+  return { ...answer, factory: { workflows: await workflowCountOf(served, factory), agents: await agentCountOf(served, factory) } };
 }

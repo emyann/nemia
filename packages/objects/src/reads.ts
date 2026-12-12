@@ -186,7 +186,7 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'server.server': ONE,
   'server.daemon': ONE,
   'server.models': ONE,
-  'server.stats': { shape: 'part', narrow: ['from', 'to'] },
+  'server.stats': { shape: 'part', narrow: ['view', 'from', 'to'] },
   'server.paused': ONE,
   'server.wait': ONE,
   'server.feed': { shape: 'stream', why: 'sent one line at a time, never built as one answer' },

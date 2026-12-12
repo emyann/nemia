@@ -932,6 +932,10 @@ export type SeriesSpan = (typeof SERIES_SPANS)[number];
 export const STATS_BY = ['agent', 'step', 'factory', 'workflow', 'repo'] as const;
 export type StatsBy = (typeof STATS_BY)[number];
 
+/** The views `GET /api/stats` answers: the whole read (`all`, the default), a light `headline`, and one for each Stats tab. */
+export const STATS_VIEWS = ['all', 'headline', 'overview', 'steps', 'agents', 'skills', 'checks'] as const;
+export type StatsView = (typeof STATS_VIEWS)[number];
+
 /**
  * The events of the feed's stream: `opened`, the first, sent the moment it opens so a proxy hands its head on, which every reader skips; a
  * line's, by what it is about (`store`, `daemon`, `factory`, `step`, `removed`, `run`); where it has read to (`bookmark`); a label query's

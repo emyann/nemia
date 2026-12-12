@@ -70,14 +70,17 @@ const spanOfSpec = spec<(median: number, slowest: number, axis: number) => Span>
       description: 'The bar starts no earlier than the axis and ends no later than its end, its median never past its slowest end',
       condition: ({ output }) => output.from >= 0 && output.from <= output.to && output.to <= WHOLE,
     },
-    medianAtTheEnds: {
-      description: "A median at or past the axis's end is drawn at the end, and a median of nothing at the start",
-      condition: ({ input: [median, , axis], output }) =>
-        (median >= axis ? output.from === WHOLE : true) && (median > 0 || output.from === 0),
+    medianAtItsShare: {
+      description: 'A median inside the axis is drawn at its share of it, and one past it at the end',
+      condition: ({ input: [median, , axis], output }) => median > axis || nearShare(output.from, median, axis),
     },
-    slowestAtTheEnd: {
-      description: "A slowest tenth at or past the axis's end ends the whisker at the axis's end",
-      condition: ({ input: [, slowest, axis], output }) => slowest < axis || output.to === WHOLE,
+    slowestAtItsShare: {
+      description: 'A slowest tenth inside the axis and no faster than the median ends the whisker at its share of the axis',
+      condition: ({ input: [median, slowest, axis], output }) => slowest > axis || slowest < median || nearShare(output.to, slowest, axis),
+    },
+    medianPastTheEnd: {
+      description: "A median past the axis's end is drawn at the end",
+      condition: ({ input: [median, , axis], output }) => median <= axis || output.from === WHOLE,
     },
     noWhiskerWhenFaster: {
       description: 'A slowest tenth faster than the median draws no whisker: the bar ends at the median',

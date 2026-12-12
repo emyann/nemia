@@ -98,7 +98,7 @@ export const SparklineEmpty: StoryObj<Sized> = {
     </Column>
   ),
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-sparkline]')).not.toBeNull();
+    await waitFor(() => expect(canvasElement.querySelector('[data-sparkline] .recharts-surface')).not.toBeNull());
     await expect(lines(canvasElement).length).toBe(0);
   },
 };
@@ -157,6 +157,37 @@ export const CompareBarsNarrow: StoryObj<Sized> = {
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(barsOf(canvasElement).length).toBe(STEPS.length));
     await expect(columnScrolls(canvasElement)).toBe(false);
+  },
+};
+
+/**
+ * Names longer than their slots, as an agent's full name is: each is cut to its slot, the whole name kept in its title, and none
+ * overlaps.
+ */
+export const CompareBarsLongNames: StoryObj<Sized> = {
+  args: { width: 360 },
+  render: ({ width }) => (
+    <Column width={width}>
+      <CompareBars
+        rows={[
+          { name: 'approve-candidates', now: 40, before: 35, figure: '40' },
+          { name: 'implementation', now: 90, before: null, figure: '90' },
+          { name: 'review-a-change', now: 60, before: 70, figure: '60' },
+          { name: 'land', now: 20, before: 25, figure: '20' },
+        ]}
+        label="Runs by step, long names"
+      />
+    </Column>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(barsOf(canvasElement).length).toBe(4));
+    const names = [...canvasElement.querySelectorAll<SVGTextElement>('text:has(> title)')].map((one) => one.getBoundingClientRect());
+    await expect(names.length).toBe(4);
+    for (const [at, box] of names.entries()) {
+      const next = names[at + 1];
+      if (next) await expect(box.right, 'a name stops before the next begins').toBeLessThanOrEqual(next.left);
+    }
+    await expect(canvasElement.querySelector('text > title')?.textContent).toBe('approve-candidates');
   },
 };
 

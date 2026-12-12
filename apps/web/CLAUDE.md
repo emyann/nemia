@@ -3,7 +3,7 @@
 The board owns what a person sees and clicks. It reaches the api over HTTP alone: it imports no package, names no store path, and builds
 no command of its own — a command or a store folder it shows is text the api answered.
 
-The board is Vite, React, TanStack Router and Query, React Flow, Recharts 3 (pinned exactly, with the `react-is` of React 19 that the root's `package.json` hoists for it), and shadcn's components on React Aria (`aria-nova`). Its node tests
+The board is Vite, React, TanStack Router and Query, React Flow, Recharts 3 (pinned exactly, with the `react-is` of React 19, which the root's `overrides` pins for it), and shadcn's components on React Aria (`aria-nova`). Its node tests
 (`test/*.test.ts`) load `src/` as Node does; its e2e (`test/e2e/`) drives the built app in Chromium.
 
 Two component families draw from one palette. shadcn's is down to its alert (`src/components/ui/alert.tsx`), which waits on the kit's

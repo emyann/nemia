@@ -268,7 +268,11 @@ test("a page's content fades in under a head that does not, and under reduced mo
 const drawn = (page: Page) =>
   page.evaluate(() => ({
     heights: [...document.querySelectorAll('[data-bar] rect')].map((bar) => bar.getAttribute('height')),
-    paths: [...document.querySelectorAll('[data-sparkline] path.recharts-line-curve')].map((line) => line.getAttribute('d')),
+    paths: [...document.querySelectorAll('[data-sparkline] path.recharts-line-curve')].map((line) => [
+      line.getAttribute('d'),
+      line.getAttribute('stroke-dasharray'),
+      getComputedStyle(line).strokeDasharray,
+    ]),
   }));
 
 /** Resolves once the page has drawn frames for this long, which a timer of the test's own would not say. */

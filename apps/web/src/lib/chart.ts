@@ -25,7 +25,7 @@ export const spanOf: SpanOf = (median: number, slowest: number, axis: number) =>
   const from = shareOf(median, axis);
   const past = median > axis || slowest > axis;
   if (past) return { from, to: 1000, past };
-  return { from, to: slowest < median ? from : Math.max(from, shareOf(slowest, axis)), past };
+  return { from, to: slowest < median ? from : shareOf(slowest, axis), past };
 };
 
 /**

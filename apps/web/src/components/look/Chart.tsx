@@ -101,8 +101,9 @@ export function SplitBar({ parts, label }: { parts: readonly SplitPart[]; label:
 }
 
 /**
- * One bar of the compared bars: its name, its figure now,
- * the same for the window before (`null` where it has none), and the figure said above it. */
+ * One bar of the compared bars: its name, its figure now, the same for the window before (`null` where it has none), and the figure
+ * said above it.
+ */
 export type CompareRow = { name: string; now: number; before: number | null; figure: string };
 
 /** The room a row of the compared bars asks for before its box scrolls, in pixels. */
@@ -111,12 +112,32 @@ const ROW_ROOM = 48;
 /** The room above the tallest bar for the figure said over it, in pixels. */
 const FIGURE_ROOM = 18;
 
+/** What a character of a name under a bar asks for, in pixels, which says how many of them fit the bar's slot. */
+const GLYPH_ROOM = 7;
+
 /** The name under a bar of the compared bars, in the quiet ink. */
-const NameTick = ({ x, y, payload }: { x?: number | string; y?: number | string; payload?: { value?: string } }) => (
-  <text x={x} y={Number(y) + 12} textAnchor="middle" fill={QUIET} style={SVG_TEXT}>
-    {payload?.value}
-  </text>
-);
+const NameTick = ({
+  x,
+  y,
+  width,
+  visibleTicksCount,
+  payload,
+}: {
+  x?: number | string;
+  y?: number | string;
+  width?: number | string;
+  visibleTicksCount?: number;
+  payload?: { value?: string };
+}) => {
+  const name = String(payload?.value ?? '');
+  const fits = Math.max(3, Math.floor(Number(width ?? 0) / Math.max(1, visibleTicksCount ?? 1) / GLYPH_ROOM));
+  return (
+    <text x={x} y={Number(y) + 12} textAnchor="middle" fill={QUIET} style={SVG_TEXT}>
+      <title>{name}</title>
+      {name.length > fits ? `${name.slice(0, fits - 1)}…` : name}
+    </text>
+  );
+};
 
 /**
  * Bars for each of a set, now against the window before: a bar in ink over a hatched slot, its figure above it and a dashed tick across
@@ -138,6 +159,8 @@ export function CompareBars({ rows, label, height = 176 }: { rows: readonly Comp
           margin={{ top: FIGURE_ROOM, right: 0, bottom: 0, left: 0 }}
           barCategoryGap={8}
           accessibilityLayer={false}
+          role="img"
+          aria-label={label}
         >
           <defs>
             <pattern id={hatch} patternUnits="userSpaceOnUse" width={6} height={6} patternTransform="rotate(45)">

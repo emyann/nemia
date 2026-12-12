@@ -67,10 +67,6 @@ const settingsShownSpec = spec<(settings: readonly SettingRead[], show: Settings
       description: 'M is every setting the template declares',
       condition: ({ input: [settings], output }) => output.total === settings.length,
     },
-    changedIsCounted: {
-      description: 'N is every setting the factory holds a value for that is not its default',
-      condition: ({ input: [settings], output }) => output.changed === settings.flatMap((s) => (isChanged(s) ? [s] : [])).length,
-    },
     changedShowsTheChanged: {
       description: 'Asked for the changed, where some setting changed, exactly the changed settings are shown',
       condition: ({ input: [settings, show], output }) =>
@@ -116,11 +112,6 @@ const settingsShownSpec = spec<(settings: readonly SettingRead[], show: Settings
           }),
         ),
     },
-    atDefaultCounted: {
-      description: "A heading's count at default is every setting of its group the factory left at its default",
-      condition: ({ input: [settings], output }) =>
-        output.groups.every((g) => g.atDefault === settings.flatMap((s) => (s.group === g.group && !isChanged(s) ? [s] : [])).length),
-    },
     flatWithoutGroups: {
       description: 'A template that names no group reads as one flat list, under no heading',
       condition: ({ input: [settings], output }) =>
@@ -131,6 +122,27 @@ const settingsShownSpec = spec<(settings: readonly SettingRead[], show: Settings
 
 /** `settingsShown`'s type, which src/lib/templateInspector.ts takes. */
 export type SettingsShown = Implementation<typeof settingsShownSpec>;
+
+/**
+ * `settingsShown`'s two counts, held by a test (apps/web/test/template-inspector.test.ts) and not by the verifier: tsverify knows the
+ * length of a filtered array only as none or some (its `docs/reads.md`, *Folds*), so no count of matching settings is proved, whether
+ * written with `.filter`, `.flatMap` or a counting loop. No function takes an `Implementation` of it; the test runs each law on the
+ * real function, as `packages/objects/contracts/tool-sets.contract.ts` leaves `keptCounted` to its test.
+ */
+export const settingsCountedSpec = spec<(settings: readonly SettingRead[], show: SettingsShow) => SettingsShownList>({
+  requires: ({ input: [settings] }) => settings.every((s, i) => firstNamed(settings, i, s.name)),
+  ensures: {
+    changedIsCounted: {
+      description: 'N is every setting the factory holds a value for that is not its default',
+      condition: ({ input: [settings], output }) => output.changed === settings.filter(isChanged).length,
+    },
+    atDefaultCounted: {
+      description: "A heading's count at default is every setting of its group the factory left at its default",
+      condition: ({ input: [settings], output }) =>
+        output.groups.every((g) => g.atDefault === settings.filter((s) => s.group === g.group && !isChanged(s)).length),
+    },
+  },
+});
 
 /** A hire: the step, as `<workflow>/<step>`, and the agent that does it. */
 export type HireRead = { readonly at: string; readonly agent: string };

@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { statsChecksHandlers, statsChecksWeek } from '../../../.storybook/fixtures/stats-checks';
 import { statsHandlers, statsOverviewEmpty, statsOverviewWeek } from '../../../.storybook/fixtures/stats';
+import { statsStepsHandlers, statsStepsWeek } from '../../../.storybook/fixtures/statsSteps';
 import { statsSearch } from '@/lib/routeLoads';
 import { StatsPage } from './StatsPage';
 
@@ -121,14 +122,23 @@ export const NothingCounted: Story = {
   },
 };
 
-/** A tab still being built, opened from the address; Overview brings the numbers back. */
+/** The Steps tab opened from the address: pressing a row puts it in the address, and Overview drops it again. */
 export const StepsTab: Story = {
   render: () => <Routed width={WIDE.width as number} />,
-  parameters: { at: '/factories/nemia/stats?tab=steps' },
+  parameters: {
+    at: '/factories/nemia/stats?tab=steps',
+    msw: { handlers: [...statsStepsHandlers(statsStepsWeek), ...statsHandlers(statsOverviewWeek)] },
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await waitFor(() => expect(canvasElement.querySelector('[data-stats-coming="steps"]')).not.toBeNull());
+    await waitFor(() => expect(canvasElement.querySelector('[data-stats-step-row]')).not.toBeNull(), { timeout: 5000 });
+    await userEvent.click(canvasElement.querySelector('[data-stats-step-row="implement.grace"]') as HTMLElement);
+    await waitFor(() => expect(canvasElement.querySelector('[data-at]')?.getAttribute('data-at')).toContain('row=implement.grace'));
+    await expect(
+      within(canvasElement.querySelector('[data-stats-panel]') as HTMLElement).getByRole('heading', { name: 'implement' }),
+    ).toBeVisible();
     await userEvent.click(canvas.getByRole('tab', { name: 'Overview' }));
     await loaded(canvasElement);
+    await expect(canvasElement.querySelector('[data-at]')?.getAttribute('data-at')).not.toContain('row=');
   },
 };

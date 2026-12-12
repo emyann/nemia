@@ -1499,7 +1499,7 @@
     },
     {
       "term": "Cards",
-      "meaning": "an item of a list a step signed off with (a field marked `\"x-shape\": \"cards\"`): a name, the `resourceVersion` the step read, a body and label edits, which a card node's `forEach:` files, writes or removes (`CardItem`, `packages/agent-orchestrator/src/card-node/cards.ts`).",
+      "meaning": "an item of a list a step signed off with (a field marked `\"x-shape\": \"cards\"`): a name, the `resourceVersion` the step read, a body, label edits and the names of files of the run's own card it is to carry, which a card node's `forEach:` files, writes or removes (`CardItem`, `packages/agent-orchestrator/src/card-node/cards.ts`).",
       "type": "CardItem"
     },
     {

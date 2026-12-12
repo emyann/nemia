@@ -29,6 +29,11 @@
 # The client's config, which holds each context's token: `config headers` prints one, the rest write it, and a pairing writes a new one.
 - Bash(nemia config:*)
 - Bash(nemia pair:*)
+# The client's config file itself (`${XDG_CONFIG_HOME:-~/.config}/nemia/config.yaml`): each remote context's token and the person's
+# `local-token`, which a request to the api would present as the person's. Read by the Read tool at its default place, and by the
+# shell under any folder that ends `nemia/config`; a config moved by `XDG_CONFIG_HOME` is reached by the shell's line alone.
+- Read(~/.config/nemia/**)
+- Bash(*nemia/config*)
 # A new release's carry, run in process after an upgrade.
 - Bash(nemia doctor carry:*)
 # A person's own Claude Code session started in a factory's home, rendered into the client's cache.

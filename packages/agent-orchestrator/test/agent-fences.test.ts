@@ -37,7 +37,8 @@
  *
  * sdlc's machine denies (`MACHINE_DENIES`), what nemia does on this machine without its api, are planted on the tests' implementer, an
  * auto step, and refuse each command about this machine the table does not class `read`, and run each read, and each spelling that drops
- * the session's token, which leaves the client presenting the owner's credential, or reads that credential.
+ * the session's token, which leaves the client presenting the owner's credential, or reads that credential or the client's config.
+ * Iris's denies, without `git grep`'s own (`git-grep.deny.yaml`, the three dontAsk agents'), run a search whose pattern holds a capital O.
  *
  * The read-within-reach rule of the repository's skills is counted as `nemia stats` counts it (`rulesOfTry`), and no tsconfig of the
  * checkout makes `tsc --noEmit` write (`buildInfoConfigs`).
@@ -572,8 +573,8 @@ const ASSIGNED_BEFORE_NEMIA_DENY = 'Bash(*=* nemia *)';
 /** The read set planted on a read-only agent's allow: git's questions and the text tools, sdlc's lines less the proposal. */
 const READ_SET_ALLOWS = less(fenceLines('read-only.allow.yaml'), PROPOSE_ALLOW);
 
-/** sdlc's read-only denies as written: the read set's, gh's and nemia's. */
-const READ_ONLY_DENIES = fenceLines('read-only.deny.yaml');
+/** sdlc's read-only denies as written: the read set's, `git grep`'s, gh's and nemia's. */
+const READ_ONLY_DENIES = [...fenceLines('read-only.deny.yaml'), ...fenceLines('git-grep.deny.yaml')];
 
 /** Whether a rule is a deny of gh's, which a test of gh's reads plants on its own (`GH_DENIES`). */
 const ofGh = (rule: string) => /^Bash\((?:\*=\* )?gh /.test(rule);
@@ -1684,6 +1685,21 @@ test("sdlc's machine denies, on an auto step, refuse each spelling that drops th
   assert.deepEqual(runsUnder(fence, drops, { dontAsk: false }), []);
   const without = autoPlanted(less(MACHINE_DENIES, 'Bash(*WF_SESSION_TOKEN*)', 'Bash(env:*)'));
   assert.deepEqual(runsUnder(without, drops.slice(0, 3), { dontAsk: false }), drops.slice(0, 3).map(shown), 'without them, each runs');
+});
+
+test("Iris's denies on an auto step run a search holding a capital O, which git grep's own denies, the three dontAsk agents', refuse", () => {
+  const iris = autoPlanted([...fenceLines('read-only.deny.yaml'), ...MACHINE_DENIES]);
+  const searches = ['git grep -n StepOutput', 'git grep -n -e StepOutput -e Other HEAD'].map(bashOf);
+  assert.deepEqual(runsUnder(iris, searches, { dontAsk: false }), searches.map(shown));
+  const kept = autoPlanted([...fenceLines('read-only.deny.yaml'), ...fenceLines('git-grep.deny.yaml')]);
+  assert.deepEqual(runsUnder(kept, searches, { dontAsk: false }), []);
+});
+
+test("sdlc's machine denies, on an auto step, refuse a read of the client's config, which keeps the person's tokens", () => {
+  const reads: Call[] = [{ tool: 'Read', path: '/home/u/.config/nemia/config.yaml' }, bashOf('cat ~/.config/nemia/config.yaml')];
+  assert.deepEqual(runsUnder(autoPlanted(MACHINE_DENIES), reads, { dontAsk: false }), []);
+  const without = autoPlanted(less(MACHINE_DENIES, 'Read(~/.config/nemia/**)', 'Bash(*nemia/config*)'));
+  assert.deepEqual(runsUnder(without, reads, { dontAsk: false }), reads.map(shown), 'without them, each runs');
 });
 
 test('REFUSED: without its line, an auto step runs the pass of the daemon', () => {

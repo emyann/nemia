@@ -105,9 +105,12 @@ it back, and the run stays in its history and ends succeeded. A run that has no 
 refuses such a workflow unless the run starts from a card.
 
 With `forEach: cleanup.cards`, a card node acts on each card of a list that an earlier step handed on. Each item has a name, the
-`resourceVersion` the step read, a body and its label edits. `create` files each card under a name made from the run, the node and the
-item, so a retry files nothing twice; two cards may share a title. `patch` writes the whole body and the label edits of each card, at
-the version the step read. `delete` removes each card that is not started, and never the run's own card. A card that is gone, started, written since the
+`resourceVersion` the step read, a body, its label edits and `files`: the names of files that the run's own card carries, as
+`nemia get cards` lists them. `create` files each card under a name made from the run, the node and the item, so a retry files nothing
+twice; two cards may share a title. A card it files carries each named file under the same name and the same File, with no bytes
+copied. `patch` writes the whole body and the label edits of each card, at the version the step read. A `patch` that names files
+replaces the card's files with them, and one with empty `files` keeps the card's own. A name that the run's card does not carry, or any
+name in a run started from no card, stops the node: its record names the file and the card, and the next pass tries again. `delete` removes each card that is not started, and never the run's own card. A card that is gone, started, written since the
 step read it, or the run's own is skipped with a line, never failed. The node's record says one line for each card.
 sdlc's [front door](/sdlc/#its-workflows) is a routing workflow.
 

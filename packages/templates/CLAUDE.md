@@ -14,7 +14,7 @@ A workflow of a template is the folder a factory holds: `WORKFLOW.md` (its descr
   script is never rendered, so a script takes what it needs as a flag (`--check <name>`).
 - `sdlc/fences/` — the fence lines several of sdlc's agents share, each a YAML list of strings with each rule's reason beside it, named
   by an agent's list as `- { path: fences/<file>.yaml }` and written out whole by the render: the three read-only agents on `dontAsk` take
-  `read-only.allow.yaml`, `read-only.deny.yaml`, `help.allow.yaml` (a tool's help and version) and `store-reads.allow.yaml` (the store's reads through nemia, each verb held to the `read` class by `test/fences.test.ts`), Iris, read-only on `auto` with no allow list, `read-only.deny.yaml` and `machine.deny.yaml` (what nemia does on this machine without its api), the writers `writers.deny.yaml`, the browser's users `browser.*.yaml` and
+  `read-only.allow.yaml`, `read-only.deny.yaml`, `git-grep.deny.yaml` (`git grep`'s pager and pattern files), `help.allow.yaml` (a tool's help and version) and `store-reads.allow.yaml` (the store's reads through nemia, each verb held to the `read` class by `test/fences.test.ts`), Iris, read-only on `auto` with no allow list, `read-only.deny.yaml` and `machine.deny.yaml` (what nemia does on this machine without its api, the session's token and the person's credentials), the writers `writers.deny.yaml`, the browser's users `browser.*.yaml` and
   `run-code.deny.yaml`. A rule many agents keep goes in a file there, never copied into each; `test/fences.test.ts` reads them and
   proves on the rendered fences what each runs. A line holding a `${{ settings.… }}` stays on the agent: a shared file's lines are not
   rendered with the settings.

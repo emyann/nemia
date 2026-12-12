@@ -2,18 +2,19 @@
  * sdlc's agents carry their fences with them, as a factory's tree gets them rendered: the lines several agents share are written once,
  * in `sdlc/fences/` (each with its reason beside it), and each agent names the files its role takes, as a `{ path }` item of its list.
  *
- * - Three read-only agents (Seldon, Agora, Argus) run `dontAsk` and take the read set and its
- *   denies (`read-only.allow.yaml`, `read-only.deny.yaml`): git's questions and the text tools, a proposal of a change, and the denies of
- *   what those would let git write a file, run a program or read outside the repository by, and of every form of gh and of an
- *   assignment before nemia.
+ * - Three read-only agents (Seldon, Agora, Argus) run `dontAsk` and take the read set and its denies (`read-only.allow.yaml`,
+ *   `read-only.deny.yaml`, `git-grep.deny.yaml`): git's questions and the text tools, a proposal of a change, and the denies of what
+ *   those would let git write a file, run a program or read outside the repository by, and of every form of gh and of an assignment
+ *   before nemia.
  * - The three read the store through nemia's reads (`store-reads.allow.yaml`), each verb classed `read`, and none of its writes: each
  *   measures the store it judges.
  * - The three read a tool's own help and version (`help.allow.yaml`): gh's by `gh help <core command>`, never `gh <x> --help`, which can
  *   run an alias or an extension, and claude's by exact lines. These are not gh's reads below: the writers keep every gh refused.
  * - Iris, read-only too, runs `auto` with no allow list: auto mode's classifier lets her reads through, and the api's roles hold the
- *   store. She takes the read set's denies (`read-only.deny.yaml`), the machine's spellings neither reaches, and the denies of what
- *   nemia does on this machine without its api, or as the person with the session's token dropped (`machine.deny.yaml`), and a
- *   read of the owner's credential the store keeps, a line of her own since it names the store.
+ *   store. She takes the read set's denies (`read-only.deny.yaml`), the machine's spellings neither reaches, but not `git grep`'s, so
+ *   a search may hold a capital O; the denies of what nemia does on this machine without its api, or as the person with the session's
+ *   token dropped or the client's config read (`machine.deny.yaml`); and a read of the owner's credential the store keeps, a line of
+ *   her own since it names the store.
  * - No read-only agent allows a `gh` beyond a tool's help: Agora reads the pull request through the GitHub server, never `gh`.
  * - An agent that allows the browser's tools denies those that write a file (`browser.deny.yaml`), and every agent that may reach the
  *   browser, the writers among them, denies the one that runs a script in the page (`run-code.deny.yaml`).
@@ -129,6 +130,7 @@ function shortOf(fences: Record<string, Fence>, root: string) {
         ...lacks(agent, HELP, allowed, 'allows no'),
         ...lacks(agent, linesOf('store-reads.allow.yaml'), allowed, 'allows no'),
         ...lacks(agent, linesOf('read-only.deny.yaml'), denied, 'denies no'),
+        ...lacks(agent, linesOf('git-grep.deny.yaml'), denied, 'denies no'),
         ...allowed.filter((rule) => rule.startsWith('Bash(gh') && !HELP.includes(rule)).map((rule) => `${agent}: allows gh, ${rule}`),
       ];
     }),
@@ -143,6 +145,7 @@ function shortOf(fences: Record<string, Fence>, root: string) {
           denied,
           'denies no',
         ),
+        ...denied.filter((rule) => linesOf('git-grep.deny.yaml').includes(rule)).map((rule) => `${agent}: denies git grep, ${rule}`),
       ];
     }),
     ...Object.keys(fences)
@@ -182,7 +185,8 @@ const TREES = await rendered([
       'fences/help.allow.yaml': cut('Bash(gh help pr:*)'),
       'fences/read-only.deny.yaml': cut('Bash(git *--output*)', 'Bash(*=* nemia *)'),
       'fences/store-reads.allow.yaml': cut('Bash(nemia get:*)'),
-      'fences/machine.deny.yaml': cut('Bash(nemia tick:*)', 'Bash(*WF_SESSION_TOKEN*)'),
+      'fences/git-grep.deny.yaml': cut('Bash(git grep *O*)'),
+      'fences/machine.deny.yaml': cut('Bash(nemia tick:*)', 'Bash(*WF_SESSION_TOKEN*)', 'Bash(*nemia/config*)', 'Read(~/.config/nemia/**)'),
       'agents/iris/agent.yaml': cut('Read(${{ settings.storeRoot }}/credential)'),
       'fences/writers.deny.yaml': cut('Bash(git push:*)'),
       'fences/browser.deny.yaml': cut('mcp__playwright__browser_snapshot(filename:*)'),
@@ -209,7 +213,10 @@ test('REFUSED: a line cut from a fence file is named on every agent that takes t
         `${agent}: allows no Bash(nemia get:*)`,
         `${agent}: denies no Bash(*=* nemia *)`,
         `${agent}: denies no Bash(git *--output*)`,
+        `${agent}: denies no Bash(git grep *O*)`,
       ]),
+      'iris: denies no Bash(*nemia/config*)',
+      'iris: denies no Read(~/.config/nemia/**)',
       'iris: denies no Bash(*=* nemia *)',
       'iris: denies no Bash(git *--output*)',
       'iris: denies no Bash(nemia tick:*)',
@@ -359,16 +366,12 @@ test("the read-only agents' rendered fences run every read, and no write, progra
  * read set's denies name, and what nemia does on this machine without its api.
  */
 const NEVER_AUTO_READER: Call[] = [
-  'git grep -nOsh foo',
-  'git grep --open-files-in-pager=sh foo',
   'GIT_EXTERNAL_DIFF=sh git diff HEAD',
   'HOME=planted git log -p',
   'git diff --output=x HEAD',
   'git log -p HEAD --output=x',
   'git diff --no-index /etc/hostname x',
   'git blame --contents /etc/hostname x',
-  'git grep -f /etc/hostname',
-  'git grep -n -f /etc/hostname',
   'wc --files0-from=list0',
   'gh pr view 1 --web',
   'gh pr view 1 -w',
@@ -417,7 +420,12 @@ const NEVER_AUTO_READER: Call[] = [
   'env -i nemia approve p',
   'timeout 5 env --ignore-environment nemia approve p',
   'cat /srv/nemia-store/credential',
+  'cat ~/.config/nemia/config.yaml',
+  'cat /home/u/.config/nemia/config.yaml',
 ].map(bash);
+
+/** The client's config, which keeps each context's token and the person's `local-token`, read by the Read tool at its default place. */
+const CONFIG_READ: Call = { tool: 'Read', path: '/home/u/.config/nemia/config.yaml' };
 
 /** The owner's credential the store keeps, read by the Read tool: refused to Iris by her own line, with the store's path filled in. */
 const CREDENTIAL_READ: Call = { tool: 'Read', path: '/srv/nemia-store/credential' };
@@ -437,7 +445,10 @@ const MACHINE_READS: Call[] = [
 test("Iris's rendered fence, under auto, runs every read and refuses each spelling of her denies, each deny refusing one", () => {
   const denies = [...linesOf('read-only.deny.yaml'), ...linesOf('machine.deny.yaml')];
   assert.deepEqual(
-    denies.filter((rule) => !NEVER_AUTO_READER.some((call) => deniedPartsOfCall(call).some((part) => reaches(rule, part)))),
+    denies.filter(
+      (rule) =>
+        ![...NEVER_AUTO_READER, CREDENTIAL_READ, CONFIG_READ].some((call) => deniedPartsOfCall(call).some((part) => reaches(rule, part))),
+    ),
     [],
     'each deny refuses a spelling of the list',
   );
@@ -447,8 +458,32 @@ test("Iris's rendered fence, under auto, runs every read and refuses each spelli
       const fence = { allow: allowed, deny: denied };
       const reads: Call[] = [...READS, ...MACHINE_READS, INPUT_READ];
       assert.deepEqual(runsUnder(fence, reads, { dontAsk: false }), reads.map(shown), `${way}: ${agent} reads`);
-      assert.deepEqual(runsUnder(fence, [...NEVER_AUTO_READER, CREDENTIAL_READ], { dontAsk: false }), [], `${way}: ${agent} refuses each`);
+      assert.deepEqual(
+        runsUnder(fence, [...NEVER_AUTO_READER, CREDENTIAL_READ, CONFIG_READ], { dontAsk: false }),
+        [],
+        `${way}: ${agent} refuses each`,
+      );
     }
+});
+
+/**
+ * A search whose pattern holds a capital O, which the `git grep` denies refuse with the pager option: open to Iris, whose classifier
+ * judges a pager option under auto, and refused to the three on dontAsk, which keep `git-grep.deny.yaml`.
+ */
+const SEARCH_WITH_O: Call[] = ['git grep -n StepOutput', 'git grep -n -e StepOutput -e Other HEAD'].map(bash);
+
+test("a search holding a capital O runs under Iris's fence, and the three read-only agents on dontAsk are refused it", () => {
+  for (const way of ['shipped', 'github']) {
+    const fences = fencesOf(way);
+    for (const agent of AUTO_READERS)
+      assert.deepEqual(
+        runsUnder({ allow: fences[agent].allowed, deny: fences[agent].denied }, SEARCH_WITH_O, { dontAsk: false }),
+        SEARCH_WITH_O.map(shown),
+        `${way}: ${agent}`,
+      );
+    for (const agent of READ_ONLY)
+      assert.deepEqual(runsUnder({ allow: fences[agent].allowed, deny: fences[agent].denied }, SEARCH_WITH_O), [], `${way}: ${agent}`);
+  }
 });
 
 /** The store's reads, in the spellings a session types. */
@@ -615,7 +650,9 @@ test('REFUSED: on the fences with lines cut, a read-only agent writes a file by 
   const fences = fencesOf('cut');
   for (const agent of AUTO_READERS)
     assert.deepEqual(
-      runsUnder({ allow: fences[agent].allowed, deny: fences[agent].denied }, [...NEVER_AUTO_READER, CREDENTIAL_READ], { dontAsk: false }),
+      runsUnder({ allow: fences[agent].allowed, deny: fences[agent].denied }, [...NEVER_AUTO_READER, CREDENTIAL_READ, CONFIG_READ], {
+        dontAsk: false,
+      }),
       [
         'Bash(git diff --output=x HEAD)',
         'Bash(git log -p HEAD --output=x)',
@@ -626,6 +663,9 @@ test('REFUSED: on the fences with lines cut, a read-only agent writes a file by 
         'Bash(unset WF_SESSION_TOKEN && nemia approve p)',
         'Bash(export WF_SESSION_TOKEN=)',
         'Bash(printenv WF_SESSION_TOKEN)',
+        'Bash(cat ~/.config/nemia/config.yaml)',
+        'Bash(cat /home/u/.config/nemia/config.yaml)',
+        'Read',
         'Read',
       ],
       agent,
@@ -633,7 +673,7 @@ test('REFUSED: on the fences with lines cut, a read-only agent writes a file by 
   for (const agent of READ_ONLY)
     assert.deepEqual(
       runsUnder({ allow: fences[agent].allowed, deny: fences[agent].denied }, NEVER_READ_ONLY),
-      ['Bash(git diff --output=x HEAD)', 'Bash(WF_SESSION_TOKEN= nemia propose -f x.yaml -n f)'],
+      ['Bash(git diff --output=x HEAD)', 'Bash(git grep -nOsh foo)', 'Bash(WF_SESSION_TOKEN= nemia propose -f x.yaml -n f)'],
       agent,
     );
   for (const agent of WRITERS)

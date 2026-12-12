@@ -142,7 +142,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
 - Its checks are *Check your work*; a new agent of sdlc is named in *Where things are*.
 - **Every agent of sdlc's team reads the repository through git**, and the rules that fence it are sdlc's own: the lines several agents
   share are in `packages/templates/sdlc/fences/`, each with its reason beside it — the read set of the three read-only agents on `dontAsk` (Seldon, Agora, Argus) and what it would let
-  git or gh write, run or read outside by (`read-only.allow.yaml`, `read-only.deny.yaml`), the writers' refusals (`writers.deny.yaml`,
+  git or gh write, run or read outside by (`read-only.allow.yaml`, `read-only.deny.yaml`, and `git-grep.deny.yaml`, `git grep`'s own, which Iris does not take), the writers' refusals (`writers.deny.yaml`,
   Grace's list), the store's reads the three take (`store-reads.allow.yaml`: `nemia get`, `inbox`, `ls`, `step`, `stats`), the browser's, and what nemia does on this machine without its api (`machine.deny.yaml`), which Iris takes beside `read-only.deny.yaml`: she runs `auto` with no allow list, the api's roles holding the store — and each agent names the files its role takes. Read a file's reasons before you add a
   verb or a deny: a verb is added by asking what file it can be made to write and what program it can be made to run. The denies hold
   the spellings as typed: one the shell rejoins (quoted, escaped, brace-split, built from a `$`) passes them. None of the three allows a `gh` beyond a tool's help (Agora reads the pull request through the GitHub server); the three read a tool's own help and version, gh's by `gh help <core command>` (never `gh

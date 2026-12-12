@@ -31,7 +31,7 @@ const disorder = (css: string) => {
     const value = declared(css, name);
     return value === undefined ? [] : [{ name, ms: Number.parseFloat(value) }];
   });
-  return steps.slice(1).flatMap((next, i) => (steps[i]!.ms > next.ms ? [`${steps[i]!.name} > ${next.name}`] : []));
+  return steps.slice(1).flatMap((next, i) => (steps[i].ms > next.ms ? [`${steps[i].name} > ${next.name}`] : []));
 };
 
 describe("the look's motion tokens", () => {

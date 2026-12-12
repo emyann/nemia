@@ -7,8 +7,7 @@
  * template with no groups read as a flat list; and a YOURS mark where the factory hires another agent than the template does.
  * Nothing here knows a template's names: a group is the word the template wrote.
  */
-import { assume, type Implementation, spec } from '@emyann/tsverify';
-import { groupPlace, hirePlace, settingPlace } from '../src/lib/template-inspector/placesIn.ts';
+import { type Implementation, spec } from '@emyann/tsverify';
 
 /**
  * A setting as the view reads it, in the order the template declares it: its name, the group the template names for it (null for
@@ -40,45 +39,33 @@ const isChanged = (s: SettingRead) => s.value !== null && s.value !== s.fallback
 /** Whether the setting `s` is shown, under its own group. */
 const shownIn = (out: SettingsShownList, s: SettingRead) => out.groups.some((g) => g.group === s.group && g.names.includes(s.name));
 
-/**
- * Where the template first names a group, and where a setting stands: `findIndex`, which the verifier does not read, so declared here with
- * what the laws lean on.
- */
-export const groupPlaceOf = assume(groupPlace, {
-  pure: true,
-  ensures: {
-    firstOfTheGroup: {
-      description: 'The place is of the first setting of the group, -1 where none is',
-      condition: ({ input: [settings, group], output }) =>
-        output === -1
-          ? settings.every((s) => s.group !== group)
-          : output >= 0 && settings.at(output)?.group === group && settings.every((s, i) => s.group !== group || i >= output),
-    },
-  },
-});
+/** Whether no setting before the place `i` in `settings` has the name `name`: the setting at `i` is the first of that name. */
+const firstNamed = (settings: readonly SettingRead[], i: number, name: string) => settings.every((t, j) => j >= i || t.name !== name);
 
-/** Where the setting `name` stands in the template's order, -1 where it is not there. */
-export const settingPlaceOf = assume(settingPlace, {
-  pure: true,
-  ensures: {
-    thePlaceOfTheName: {
-      description: 'The place is of a setting of that name, -1 where none is',
-      condition: ({ input: [settings, name], output }) =>
-        output === -1 ? settings.every((s) => s.name !== name) : output >= 0 && settings.at(output)?.name === name,
-    },
-  },
-});
+/** Whether the template names the group `group` for some setting. */
+const named = (settings: readonly SettingRead[], group: string | null) => settings.some((s) => s.group === group);
+
+/**
+ * Whether the template first names the group `a` before it first names `b`, the place a missing group has (-1) coming first: `b` is
+ * named, and `a` is not, or a setting of `a` stands before every setting of `b`.
+ */
+const groupFirstBefore = (settings: readonly SettingRead[], a: string | null, b: string | null) =>
+  named(settings, b) && (!named(settings, a) || settings.some((s, j) => s.group === a && settings.every((t, k) => t.group !== b || j < k)));
+
+/**
+ * Whether the setting called `a` stands before the one called `b` in the template's order, a missing name's place (-1) coming first:
+ * `b` is there, and `a` is not, or a setting called `a` stands before one called `b`.
+ */
+const settingBefore = (settings: readonly SettingRead[], a: string, b: string) =>
+  settings.some((s) => s.name === b) &&
+  (!settings.some((s) => s.name === a) || settings.some((s, j) => s.name === a && settings.some((t, k) => t.name === b && j < k)));
 
 const settingsShownSpec = spec<(settings: readonly SettingRead[], show: SettingsShow) => SettingsShownList>({
-  requires: ({ input: [settings] }) => settings.every((s, i) => settingPlace(settings, s.name) === i),
+  requires: ({ input: [settings] }) => settings.every((s, i) => firstNamed(settings, i, s.name)),
   ensures: {
     totalIsEveryDeclared: {
       description: 'M is every setting the template declares',
       condition: ({ input: [settings], output }) => output.total === settings.length,
-    },
-    changedIsCounted: {
-      description: 'N is every setting the factory holds a value for that is not its default',
-      condition: ({ input: [settings], output }) => output.changed === settings.filter(isChanged).length,
     },
     changedShowsTheChanged: {
       description: 'Asked for the changed, where some setting changed, exactly the changed settings are shown',
@@ -108,7 +95,7 @@ const settingsShownSpec = spec<(settings: readonly SettingRead[], show: Settings
       condition: ({ input: [settings], output }) =>
         output.groups.every((g, i) => {
           const before = output.groups.at(i - 1);
-          return i === 0 || before === undefined || g.group === null || groupPlace(settings, before.group) < groupPlace(settings, g.group);
+          return i === 0 || before === undefined || g.group === null || groupFirstBefore(settings, before.group, g.group);
         }),
     },
     ungroupedLast: {
@@ -121,14 +108,9 @@ const settingsShownSpec = spec<(settings: readonly SettingRead[], show: Settings
         output.groups.every((g) =>
           g.names.every((n, i) => {
             const before = g.names.at(i - 1);
-            return i === 0 || before === undefined || settingPlace(settings, before) < settingPlace(settings, n);
+            return i === 0 || before === undefined || settingBefore(settings, before, n);
           }),
         ),
-    },
-    atDefaultCounted: {
-      description: "A heading's count at default is every setting of its group the factory left at its default",
-      condition: ({ input: [settings], output }) =>
-        output.groups.every((g) => g.atDefault === settings.filter((s) => s.group === g.group && !isChanged(s)).length),
     },
     flatWithoutGroups: {
       description: 'A template that names no group reads as one flat list, under no heading',
@@ -140,6 +122,27 @@ const settingsShownSpec = spec<(settings: readonly SettingRead[], show: Settings
 
 /** `settingsShown`'s type, which src/lib/templateInspector.ts takes. */
 export type SettingsShown = Implementation<typeof settingsShownSpec>;
+
+/**
+ * `settingsShown`'s two counts, held by a test (apps/web/test/template-inspector.test.ts) and not by the verifier: tsverify knows the
+ * length of a filtered array only as none or some (its `docs/reads.md`, *Folds*), so no count of matching settings is proved, whether
+ * written with `.filter`, `.flatMap` or a counting loop. No function takes an `Implementation` of it; the test runs each law on the
+ * real function, as `packages/objects/contracts/tool-sets.contract.ts` leaves `keptCounted` to its test.
+ */
+export const settingsCountedSpec = spec<(settings: readonly SettingRead[], show: SettingsShow) => SettingsShownList>({
+  requires: ({ input: [settings] }) => settings.every((s, i) => firstNamed(settings, i, s.name)),
+  ensures: {
+    changedIsCounted: {
+      description: 'N is every setting the factory holds a value for that is not its default',
+      condition: ({ input: [settings], output }) => output.changed === settings.filter(isChanged).length,
+    },
+    atDefaultCounted: {
+      description: "A heading's count at default is every setting of its group the factory left at its default",
+      condition: ({ input: [settings], output }) =>
+        output.groups.every((g) => g.atDefault === settings.filter((s) => s.group === g.group && !isChanged(s)).length),
+    },
+  },
+});
 
 /** A hire: the step, as `<workflow>/<step>`, and the agent that does it. */
 export type HireRead = { readonly at: string; readonly agent: string };
@@ -153,21 +156,22 @@ export type HireRow = { readonly at: string; readonly agent: string; readonly te
 /** The agent `hires` names for the step `at`, null where it names none. */
 const agentIn = (hires: readonly HireRead[], at: string) => hires.find((h) => h.at === at)?.agent ?? null;
 
-/** Where the step `at` stands in `hires`, -1 where it is not there. */
-export const hirePlaceOf = assume(hirePlace, {
-  pure: true,
-  ensures: {
-    thePlaceOfTheStep: {
-      description: 'The place is of a hire of that step, -1 where none is',
-      condition: ({ input: [hires, at], output }) =>
-        output === -1 ? hires.every((h) => h.at !== at) : output >= 0 && hires.at(output)?.at === at,
-    },
-  },
-});
+/** Whether `hires` hires into the step `at`. */
+const hiresInto = (hires: readonly HireRead[], at: string) => hires.some((h) => h.at === at);
+
+/** Whether no hire before the place `i` in `hires` is of the step `at`: the hire at `i` is the first of that step. */
+const firstHire = (hires: readonly HireRead[], i: number, at: string) => hires.every((g, j) => j >= i || g.at !== at);
+
+/**
+ * Whether the step `a` stands before the step `b` in `hires`, a missing step's place (-1) coming first: `b` is there, and `a` is
+ * not, or a hire of `a` stands before one of `b`.
+ */
+const hireBefore = (hires: readonly HireRead[], a: string, b: string) =>
+  hiresInto(hires, b) && (!hiresInto(hires, a) || hires.some((g, j) => g.at === a && hires.some((h, k) => h.at === b && j < k)));
 
 const hiresOfSpec = spec<(template: readonly HireRead[], factory: readonly HireRead[]) => readonly HireRow[]>({
   requires: ({ input: [template, factory] }) =>
-    template.every((h, i) => hirePlace(template, h.at) === i) && factory.every((h, i) => hirePlace(factory, h.at) === i),
+    template.every((h, i) => firstHire(template, i, h.at)) && factory.every((h, i) => firstHire(factory, i, h.at)),
   ensures: {
     everyStepOnce: {
       description: 'Every step either the template or the factory hires into is one row',
@@ -177,8 +181,7 @@ const hiresOfSpec = spec<(template: readonly HireRead[], factory: readonly HireR
     },
     noOtherStep: {
       description: 'A row is a step the template or the factory hires into',
-      condition: ({ input: [template, factory], output }) =>
-        output.every((r) => hirePlace(template, r.at) >= 0 || hirePlace(factory, r.at) >= 0),
+      condition: ({ input: [template, factory], output }) => output.every((r) => hiresInto(template, r.at) || hiresInto(factory, r.at)),
     },
     theFactoryDoesIt: {
       description: "The factory's hire does the step where it names one, the template's otherwise",
@@ -200,10 +203,8 @@ const hiresOfSpec = spec<(template: readonly HireRead[], factory: readonly HireR
         output.every((r, i) => {
           const before = output.at(i - 1);
           if (i === 0 || before === undefined) return true;
-          const was = hirePlace(template, before.at);
-          const now = hirePlace(template, r.at);
-          if (now >= 0) return was >= 0 && was < now;
-          return was >= 0 || hirePlace(factory, before.at) < hirePlace(factory, r.at);
+          if (hiresInto(template, r.at)) return hiresInto(template, before.at) && hireBefore(template, before.at, r.at);
+          return hiresInto(template, before.at) || hireBefore(factory, before.at, r.at);
         }),
     },
   },

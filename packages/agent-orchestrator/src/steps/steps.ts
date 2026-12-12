@@ -48,16 +48,21 @@ export const stepsReadOf: StepsReadOf = (run) => {
   return run.filed ? 'refused' : 'folder';
 };
 
+/** What the refusal of a run whose frozen steps once read says of the way on: the run is kept, never removed, its record its history. */
+const KEPT =
+  'The run and its history are kept as they are, and it is not advanced: report these words to whoever maintains your nemia, and a release that reads it reads the run again.';
+
 /**
  * The refusal of a run whose record names frozen steps that do not read: the `steps.json` under their digest is missing, unreadable, or
- * in a shape no release reads. Like a folder that does not load, it leaves that run out of a pass and stops no other.
+ * in a shape no release reads. Like a folder that does not load, it leaves that run out of a pass and stops no other. It says to keep the
+ * run (`KEPT`), never to remove it: the steps read when the run was started.
  * @param run The run, named by its id.
  * @param hex The digest of the frozen steps its record names (`stepsFiles`).
  * @param why The words of the read that failed.
  */
 export const unreadSteps = (run: Pick<Run, 'id' | 'workflowDir'>, hex: string, why: string) => {
   const said = `the steps it froze at nemia start, ${hex}, do not read: ${/[.!?]$/.test(why) ? why : `${why}.`}`;
-  return new UnloadedFolder(run, said, `run ${run.id}: ${said} Remove the run, nemia delete runs/${run.id}, and start it again.`);
+  return new UnloadedFolder(run, said, `run ${run.id}: ${said} ${KEPT}`);
 };
 
 /**

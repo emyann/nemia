@@ -18,7 +18,8 @@ your recommended answer. When the person confirms, sign off `done` with the inte
 not made is an open question, never an answer you chose for them. If someone else answered for them, say who, beside each answer.
 
 `cards` is empty unless the interview proposed follow-up work that is not this intent's: those are filed in the inbox once the person approves,
-whichever way the intent goes next. The intent itself is never a card.
+whichever way the intent goes next. The intent itself is never a card. A follow-up about a file handed with the card (a screenshot, a
+log) names it in its `files`, so the follow-up's run is handed it too.
 
 Anthropic's Agent SDK is documented at https://code.claude.com/docs/en/agent-sdk/overview, and the installed
 `@anthropic-ai/claude-agent-sdk` carries its own `sdk.d.ts`, the version actually in use: when a fact you need is the SDK's, read

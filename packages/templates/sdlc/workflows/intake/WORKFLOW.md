@@ -11,7 +11,7 @@ handsBack: [intent]
 
 **Refuses:** a settled change (build or quick), a question.
 
-**Runs:** a product engineer interviews the person, a round of questions at a time. The intent and its proposed route (build, quick or end) are approved together at one gate.
+**Runs:** a product engineer interviews the person, a round of questions at a time. The intent and its proposed route are approved together at one gate.
 
 **Costs:** rounds of a person's time; no code.
 

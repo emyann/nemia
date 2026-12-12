@@ -4,7 +4,8 @@
  * entry) — in flight on a list asked by state, as the tick leaves such a run where it is and counts it. So does a run waiting on it,
  * whose parent's task is read to see if it succeeded. So does a run whose frozen steps do not read (the `steps.json` its record names by
  * digest is missing), which the list says unjudged naming that digest. A run's own page refuses in those words, the cap on runs in flight
- * counts each, unjudged, as the tick counts them, and the one whose steps do not read is removed as `nemia delete runs` says to. A pass
+ * counts each, unjudged, as the tick counts them, and the one whose steps do not read can still be removed. A run whose steps were frozen
+ * before the node kinds (an agent's keys naming `when` and `input`) is judged as any other: finished, it is no run in flight. A pass
  * has read where the runs' branches stand (`passStanding`), which the list reads off `standing.json`.
  *
  * At shipped defaults: the api's own engine over a store this file seeds, the harness's fake `claude` (test/harness.ts) first on PATH.
@@ -112,6 +113,31 @@ signedOff('r-bad-implement');
 taskJournalAppended(root, 'r-bad-implement', jsonl([MISWRITTEN]));
 writeRun('r-bad', { implement: { taskId: 'r-bad-implement', branch: 'wf/r-bad/implement' } }, { factory: 'pipao' });
 
+/**
+ * A step frozen before the node kinds: its `when`, and its agent's keys and given values naming `when` and `input`, keys a node no
+ * longer has.
+ */
+const BEFORE_KINDS = [
+  {
+    name: 'implement',
+    after: [],
+    place: 'git',
+    body: 'Implement it.',
+    harness: 'codex',
+    when: ['go'],
+    input: [],
+    agent: { name: 'builder', keys: ['after', 'place', 'input', 'when'], body: '', given: { harness: 'codex', when: 'go' } },
+  },
+];
+
+branchMerged('wf/r-before/implement');
+signedOff('r-before-implement');
+writeRun(
+  'r-before',
+  { implement: { taskId: 'r-before-implement', branch: 'wf/r-before/implement' } },
+  { stepsFiles: keepSteps(root, BEFORE_KINDS) },
+);
+
 branchMerged('wf/r-lost/implement');
 signedOff('r-lost-implement');
 writeRun('r-lost', { implement: { taskId: 'r-lost-implement', branch: 'wf/r-lost/implement' } }, { stepsFiles: MISSING });
@@ -128,13 +154,14 @@ describe('a run whose task journal holds an entry no runtime wrote is answered o
       const list = await runListOf(app);
       const runs = new Map(list.items.map((run) => [run.metadata.name, run]));
       const unjudged = new Map((list.unjudged ?? []).map((entry) => [entry.name, { namespace: entry.namespace, unreadable: entry.error }]));
-      assert.deepEqual([...runs.keys(), ...unjudged.keys()].sort(), ['r-bad', 'r-child', 'r-good', 'r-lost', 'r-sibling']);
+      assert.deepEqual([...runs.keys(), ...unjudged.keys()].sort(), ['r-bad', 'r-before', 'r-child', 'r-good', 'r-lost', 'r-sibling']);
 
       const good = runs.get('r-good')!;
       assert.equal(good.status.status, 'succeeded');
       assert.ok(!unjudged.has('r-good'), 'judged');
       assert.ok(runs.has('r-sibling'), 'a run waiting on a run whose tasks read is judged as ever');
       assert.equal(good.metadata.namespace, 'pipao', 'judged, a run names the factory its record names');
+      assert.equal(runs.get('r-before')?.status.status, 'succeeded', 'a run frozen before the node kinds is judged, and finished');
       assert.equal(runs.get('r-sibling')!.metadata.namespace, 'default', 'and a record that names none is the default factory');
 
       const bad = unjudged.get('r-bad')!;
@@ -156,6 +183,10 @@ describe('a run whose task journal holds an entry no runtime wrote is answered o
           ['r-lost', 'inFlight'],
         ],
         'counted in flight, as the tick counts it',
+      );
+      assert.ok(
+        !byState.items.some((run) => run.metadata.name === 'r-before'),
+        'the run frozen before the node kinds is finished, so the runs in flight do not count it',
       );
 
       const child = unjudged.get('r-child')!;
@@ -200,7 +231,7 @@ describe('a run whose task journal holds an entry no runtime wrote is answered o
       }
     },
   );
-  s.test('the run whose steps do not read is removed as its words say, nemia delete runs/<id>, and the others stay', async () => {
+  s.test('the run whose steps do not read can still be removed, nemia delete runs/<id>, and the others stay', async () => {
     const gone = await app.request('/api/namespaces/default/runs/r-lost?whole=true', {
       method: 'DELETE',
       headers: { 'content-type': 'application/json' },

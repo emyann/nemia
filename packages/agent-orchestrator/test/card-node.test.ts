@@ -2,8 +2,9 @@
  * A card node with `forEach:` acts on each card of a list a step signed off with, in order: `create` files each under a name the run, the
  * node and the item give it (`<run>-<node>-<item>`), `patch` writes the cards as read, `delete` removes the cards not started; a
  * card it must leave (gone, the run's own, started, written since) is skipped and said. The node reads `sent: { cards }` once every card
- * is done, and a pass run again — after a crash, with `sent` forgotten — files, writes and removes nothing twice. Each story one test
- * on the stage (`story.ts`).
+ * is done, and a pass run again — after a crash, with `sent` forgotten — files, writes and removes nothing twice. A card filed or written
+ * carries the files of the run's own card its item names, by the same File; a name the run's card does not carry, or any name in a run
+ * started from no card, refuses the node. Each story one test on the stage (`story.ts`).
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
@@ -16,7 +17,9 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
-import { advanceRun, inboxDir, runWith, startFromInbox } from '../src/runner.ts';
+import { advanceRun, inboxDir, runWith, startFromInbox, startRun } from '../src/runner.ts';
+import { StoreRoot } from '../src/config/root.store.ts';
+import { FileDoor } from '../src/start/files.store.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 import { CardDoor } from '../src/cards/cards.store.ts';
@@ -50,21 +53,51 @@ const aRepo = (verb: string) => {
   return repo;
 };
 
-/** Files the card `name`, for the workflow `act`, labelled `area: old`, with the body `body`. */
-const filed = (name: string, body = 'Old body.\n') => {
+/** Files the card `name`, for the workflow `act`, labelled `area: old`, with the body `body`, carrying `files` (a name to a File's id). */
+const filed = (name: string, body = 'Old body.\n', files: Record<string, string> = {}) => {
   fs.mkdirSync(inboxDir(ROOT), { recursive: true });
-  const text = `---\nworkflow: act\nlabels:\n  area: old\n---\n${body}`;
+  const held = Object.entries(files).map(([n, id]) => `\n  ${n}: ${id}`);
+  const text = `---\nworkflow: act\nlabels:\n  area: old${held.length ? `\nfiles:${held.join('')}` : ''}\n---\n${body}`;
   fs.writeFileSync(path.join(inboxDir(ROOT), `${name}.md`), text);
   return name;
 };
 
-const item = (name: string, over: Partial<{ resourceVersion: string | null; body: string | null; labels: string[] }> = {}) => ({
+const item = (
+  name: string,
+  over: Partial<{ resourceVersion: string | null; body: string | null; labels: string[]; files: string[] }> = {},
+) => ({
   name,
   resourceVersion: null,
   body: null,
   labels: [] as string[],
+  files: [] as string[],
   ...over,
 });
+
+/** The id of a File of the default namespace kept with `text`, as an upload keeps one, through the File door at the store's root. */
+const kept = (text: string) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const now = Date.now();
+      const door = yield* FileDoor;
+      const begun = yield* door.files.begin('default', now);
+      assert.ok(begun);
+      begun.write(Buffer.from(text));
+      begun.close();
+      const file = yield* door.files.keep('default', {
+        id: begun.id,
+        name: 'upload.txt',
+        mediaType: 'text/plain',
+        size: Buffer.byteLength(text),
+        digest: begun.digest(),
+        createdAt: new Date(now).toISOString(),
+      });
+      return file.id;
+    }).pipe(Effect.provideService(StoreRoot, ROOT)),
+  );
+
+/** The files the card `name` carries, as its text reads. */
+const filesOf = (name: string) => parseInboxCard(`${name}.md`, cardText(ROOT, name) ?? '').files;
 
 const versionOf = (name: string) =>
   stage.runWith(
@@ -76,10 +109,16 @@ const versionOf = (name: string) =>
 
 const pass = (id: string) => stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, id)));
 
-/** A run of the workflow `act` started from the card `own`, its plan signed off with the cards `cards()` builds, before the node's pass. */
-const planned = async (verb: string, own: string, cards: (repo: string) => Promise<unknown[]>) => {
+/**
+ * A run of the workflow `act` started from the card `own` (from no card where null), its plan signed off with the cards `cards()`
+ * builds, before the node's pass.
+ */
+const planned = async (verb: string, own: string | null, cards: (repo: string) => Promise<unknown[]>) => {
   const repo = aRepo(verb);
-  const { run } = await stage.runPlaced(startFromInbox({ name: filed(own), callerRepo: repo, isolate: false }));
+  const run =
+    own === null
+      ? await stage.runPlaced(startRun({ brief: 'act on them', repo, workflowDir: path.join(repo, 'workflows', 'act') }))
+      : (await stage.runPlaced(startFromInbox({ name: own, callerRepo: repo, isolate: false }))).run;
   assert.deepEqual((await pass(run.id)).filed, ['plan']);
   stage.board().settle(`${run.id}-plan`, 'succeeded', {
     outcome: 'done',
@@ -109,7 +148,7 @@ describe('a create node files each card of its list under a name the run, the no
   beforeAll(async () => {
     const t = teardowns();
     id = (
-      await planned('create', 'maker-a1', async () => [
+      await planned('create', filed('maker-a1'), async () => [
         item('a', { body: 'Do a.\n', labels: ['area=run-core'] }),
         item('b', { body: 'Do b.\n' }),
       ])
@@ -146,7 +185,7 @@ describe('a patch node writes the cards as read, and leaves the run’s own card
     const t = teardowns();
     const started = filed('started-c3');
     id = (
-      await planned('patch', 'own-b2', async (repo) => {
+      await planned('patch', filed('own-b2'), async (repo) => {
         await stage.runPlaced(startFromInbox({ name: started, callerRepo: repo, isolate: false }));
         const free = filed('free-d4');
         const moved = filed('moved-e5');
@@ -194,7 +233,7 @@ describe('a delete node removes the cards not started, never the run’s own', (
   beforeAll(async () => {
     const t = teardowns();
     id = (
-      await planned('delete', 'own-g7', async (repo) => {
+      await planned('delete', filed('own-g7'), async (repo) => {
         const started = filed('busy-h8');
         await stage.runPlaced(startFromInbox({ name: started, callerRepo: repo, isolate: false }));
         const free = filed('free-i9');
@@ -217,4 +256,80 @@ describe('a delete node removes the cards not started, never the run’s own', (
     assert.ok(!cardNames(ROOT).includes('free-i9'));
     assert.ok(cardNames(ROOT).includes('busy-h8') && cardNames(ROOT).includes('own-g7'));
   });
+});
+
+describe("a card filed or written from a list carries the files of the run's card its item names, by the same File", () => {
+  let id!: string;
+  let shot!: string;
+  let old!: string;
+  beforeAll(async () => {
+    const t = teardowns();
+    shot = await kept('a screenshot');
+    const notes = await kept('some notes');
+    old = await kept('an old picture');
+    id = (
+      await planned('create', filed('shots-j1', 'Look at ![it](shot.png).\n', { 'shot.png': shot, 'notes.txt': notes }), async () => [
+        item('a', { body: 'Follow up on the shot.\n', files: ['shot.png'] }),
+        item('b', { body: 'Do b.\n' }),
+      ])
+    ).id;
+    return t.end;
+  });
+  const s = story(test);
+  s.test('the card whose item names a file carries it under its name and File id, and the other carries none', async () => {
+    await pass(id);
+    assert.deepEqual(
+      sentOf(id).map((c) => c.act),
+      ['create', 'create'],
+    );
+    assert.deepEqual(filesOf(`${id}-act-a`), [{ name: 'shot.png', file: shot }]);
+    assert.equal(filesOf(`${id}-act-b`), undefined);
+  });
+  s.test("a patch naming a file replaces the card's files with it, and a patch naming none keeps the card's own", async () => {
+    const repo = aRepo('patch');
+    const swapped = filed('swapped-k2', 'Old body.\n', { 'old.png': old });
+    const keeping = filed('keeping-l3', 'Old body.\n', { 'old.png': old });
+    const own = filed('shots-m4', 'Look.\n', { 'shot.png': shot });
+    const { run } = await stage.runPlaced(startFromInbox({ name: own, callerRepo: repo, isolate: false }));
+    assert.deepEqual((await pass(run.id)).filed, ['plan']);
+    stage.board().settle(`${run.id}-plan`, 'succeeded', {
+      outcome: 'done',
+      summary: 'planned',
+      artifacts: [],
+      needs: null,
+      cards: [
+        item(swapped, { resourceVersion: await versionOf(swapped), files: ['shot.png'] }),
+        item(keeping, { resourceVersion: await versionOf(keeping), body: 'New body.\n' }),
+      ],
+    });
+    await pass(run.id);
+    assert.deepEqual(
+      sentOf(run.id).map((c) => c.act),
+      ['patch', 'patch'],
+    );
+    assert.deepEqual(filesOf(swapped), [{ name: 'shot.png', file: shot }]);
+    assert.deepEqual(filesOf(keeping), [{ name: 'old.png', file: old }]);
+    forgetSent(run.id);
+    await pass(run.id);
+    assert.equal(sentOf(run.id)[0]?.act, 'patched', 'a card that carries the files named already is not written again');
+  });
+});
+
+describe('REFUSED: an item naming a file the run’s card does not carry, or any file in a run started from no card', () => {
+  for (const [row, own] of [
+    ['a name the run’s card does not carry', 'other-n5'],
+    ['a run started from no card', null],
+  ] as const) {
+    test(row, async () => {
+      const shot = await kept('a screenshot');
+      const { id } = await planned('create', own === null ? null : filed(own, 'Look.\n', { 'shot.png': shot }), async () => [
+        item('c', { body: 'Do c.\n', files: ['missing.png'] }),
+      ]);
+      await pass(id);
+      const step = runRecord(ROOT, id).steps.act;
+      assert.ok(step?.refused?.message.includes('missing.png'), 'the node is refused, naming the file');
+      assert.equal(step?.sent, undefined, 'and has not acted');
+      assert.ok(!cardNames(ROOT).includes(`${id}-act-c`), 'no card is filed');
+    });
+  }
 });

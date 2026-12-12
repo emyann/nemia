@@ -15,8 +15,9 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { inheritedLabels, parseLabelEdits, type Labels } from '../labels/labels.ts';
 import { CardName } from '../inbox/inbox.model.ts';
 import { cardText, fromLine, parseInboxCard, sendBackStep, type InboxCard } from '../inbox/index.ts';
+import { cardFilesJudged } from '../inbox/inbox.store.ts';
 import { withKey } from '../frontmatter/frontmatter.ts';
-import { replaceCard } from '../card-write/card-write.verb.ts';
+import { filesKept, replaceCard } from '../card-write/card-write.verb.ts';
 import { Conflict, Missing } from '../refusal/refusal.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { cardActOf, cardsOf, type CardItem } from './index.ts';
@@ -26,6 +27,12 @@ type Standing = { card: InboxCard | undefined; filed: boolean; versionNow: strin
 
 /** A card's name as the Card door takes it. */
 type CardNameOf = ReturnType<typeof CardName.read>;
+
+/** The files a card carries, each its name in the card and the File it names. */
+type CardFiles = NonNullable<InboxCard['files']>;
+
+/** The run's own card as the pass read it, its name and the files it carries: undefined for a run started from no card. */
+type OwnCard = { card: string; files: CardFiles } | undefined;
 
 /** What a card node's pass reads of the run: the run, the notes the pass leaves, and the closeouts its list is read from. */
 export type CardPass = {
@@ -155,8 +162,9 @@ const standing = Effect.fnUntraced(function* (door: CardDoorShape, run: Run, nam
  * @param card The card as it stands.
  * @param item The item of the list.
  * @param version The `resourceVersion` the step read.
+ * @param files The files the item names, read on the run's own card: none keeps the card's own.
  */
-const writeOf = (card: InboxCard, item: CardItem, version: string) =>
+const writeOf = (card: InboxCard, item: CardItem, version: string, files: CardFiles) =>
   ({
     metadata: { resourceVersion: version, labels: { ...relabelled(card.labels ?? {}, item.labels) } },
     spec: {
@@ -167,18 +175,57 @@ const writeOf = (card: InboxCard, item: CardItem, version: string) =>
       ...(card.model !== undefined ? { model: card.model } : {}),
       ...(card.from !== undefined ? { from: card.from } : {}),
       ...(card.after !== undefined ? { after: card.after } : {}),
-      ...(card.files !== undefined ? { files: card.files } : {}),
+      ...(files.length ? { files: [...files] } : card.files !== undefined ? { files: card.files } : {}),
       body: item.body ?? card.body,
     },
   }) satisfies CardWrite;
 
-/** Whether `card` already reads as the patch of `item` makes it: its body and its labels. */
-const readsAsPatched = (card: InboxCard, item: CardItem) => {
+/** Whether `held` are the very files of `files`, in their order. */
+const sameFiles = (held: CardFiles, files: CardFiles) =>
+  held.length === files.length && held.every((h, i) => h.name === files[i]?.name && h.file === files[i]?.file);
+
+/**
+ * Whether `card` already reads as the patch of `item` makes it: its body, its labels and the files it names, read on the run's own card
+ * as `files` (undefined where they could not be).
+ */
+const readsAsPatched = (card: InboxCard, item: CardItem, files: CardFiles | undefined) => {
   const want = relabelled(card.labels ?? {}, item.labels);
   const have = card.labels ?? {};
   const sameLabels = Object.keys(want).length === Object.keys(have).length && Object.entries(want).every(([k, v]) => have[k] === v);
-  return sameLabels && (item.body === null || item.body.trimEnd() === card.body.trimEnd());
+  const sameBody = item.body === null || item.body.trimEnd() === card.body.trimEnd();
+  const filesRead = item.files.length === 0 || (files !== undefined && sameFiles(card.files ?? [], files));
+  return sameLabels && sameBody && filesRead;
 };
+
+/**
+ * The files an item names, each read on the run's own card by its name there, or why one cannot be: a name the run's card does not
+ * carry, or any name in a run started from no card. A card of a list carries a File by reference, never another copy of its bytes.
+ * @param item The item of the list.
+ * @param own The run's own card, undefined for a run started from no card.
+ */
+const filesNamed = (item: CardItem, own: OwnCard) => {
+  const files: { name: string; file: string }[] = [];
+  for (const name of item.files) {
+    if (own === undefined)
+      return `its \`files\` names \`${name}\`, and this run was started from no card: a card of the list carries only files of the run's card, so this one carries none; give the file to its card by hand (nemia inbox attach <card> <path>)`;
+    const held = own.files.find((f) => f.name === name);
+    if (held === undefined)
+      return `its \`files\` names \`${name}\`, which the run's card ${own.card} does not carry: a card of the list carries only the files of the run's card, as nemia get cards/${own.card} lists them; give it to the card by hand (nemia inbox attach <card> <path>)`;
+    files.push({ name: held.name, file: held.file });
+  }
+  return files satisfies CardFiles;
+};
+
+/** The run's own card as it stands, read once on a pass whose list names a file: its files none where the card is gone or does not read. */
+const ownCardOf = Effect.fnUntraced(function* (door: CardDoorShape, run: Run) {
+  const name = run.from?.inbox;
+  if (name === undefined) return undefined;
+  const card$ = cardNameOf(name);
+  const text = card$ === undefined ? null : yield* Effect.orElseSucceed(door.cards.read(card$), () => null);
+  const card = text === null ? undefined : parsed(name, text);
+  const own: OwnCard = { card: name, files: card?.files ?? [] };
+  return own;
+});
 
 /** The pass carried out `act` on a card, or left it for it: the card's act. */
 const said = (act: CardAct) => ({ act });
@@ -196,7 +243,14 @@ const fileOne = Effect.fnUntraced(function* (
   item: CardItem,
   name: string,
   card$: CardNameOf,
+  named: CardFiles,
 ) {
+  const namespace = run.factory ?? DEFAULT_NAMESPACE;
+  const judged = named.length
+    ? yield* Effect.result(Effect.flatMap(filesKept(namespace, named), (kept) => cardFilesJudged(name, kept, [], false)))
+    : undefined;
+  if (judged?._tag === 'Failure') return stopped(node, name, 'filed', judged.failure.message);
+  const files = judged?._tag === 'Success' ? judged.success : [];
   const text = cardText(
     {
       name,
@@ -204,7 +258,7 @@ const fileOne = Effect.fnUntraced(function* (
       body: item.body ?? '',
       ...(run.factory !== undefined && run.factory !== DEFAULT_NAMESPACE ? { factory: run.factory } : {}),
     },
-    { from: fromLine([run.id]), labels: relabelled({}, item.labels) },
+    { from: fromLine([run.id]), labels: relabelled({}, item.labels), ...(files.length ? { files } : {}) },
   );
   const filed = yield* Effect.result(door.cards.add(card$, text));
   if (filed._tag === 'Success') return said('create');
@@ -212,9 +266,9 @@ const fileOne = Effect.fnUntraced(function* (
 });
 
 /** Write the card `card` as the item of a `patch` node says, at the version the step read, as `nemia apply` writes a card. */
-const writeOne = Effect.fnUntraced(function* (run: Run, node: StepSpec, item: CardItem, card: InboxCard) {
+const writeOne = Effect.fnUntraced(function* (run: Run, node: StepSpec, item: CardItem, card: InboxCard, named: CardFiles) {
   const written = yield* Effect.result(
-    replaceCard(card.name, run.factory ?? DEFAULT_NAMESPACE, writeOf(card, item, item.resourceVersion ?? '')),
+    replaceCard(card.name, run.factory ?? DEFAULT_NAMESPACE, writeOf(card, item, item.resourceVersion ?? '', named)),
   );
   if (written._tag === 'Success') return said('patch');
   if (written.failure instanceof Conflict) return said('written');
@@ -233,28 +287,33 @@ const cardInNamespace = (at$: { card: InboxCard | undefined } | undefined, names
   at$?.card !== undefined && (at$.card.factory ?? DEFAULT_NAMESPACE) === namespace ? at$.card : undefined;
 
 /** What `cardActOf` is asked of one card: the node's verb, how the card stands now and what the item says. */
-const askOf = (verb: NodeCard, at$: Standing | undefined, card: InboxCard | undefined, item: CardItem) => ({
+const askOf = (verb: NodeCard, at$: Standing | undefined, card: InboxCard | undefined, item: CardItem, files: CardFiles | undefined) => ({
   verb,
   there: verb === 'create' ? at$?.filed === true : card !== undefined,
   own: at$?.own === true,
   started: at$?.started === true,
   versionRead: item.resourceVersion ?? '',
   versionNow: at$?.versionNow ?? '',
-  reads: verb === 'patch' && card !== undefined && readsAsPatched(card, item),
+  reads: verb === 'patch' && card !== undefined && readsAsPatched(card, item, files),
 });
 
 /**
  * What a card node does to one card of its list: decide (`cardActOf`) from the card as it stands now and carry the act out through the
- * Card door, where a race (a name taken, a card written since, a card gone) turns the act into the skip it is.
+ * Card door, where a race (a name taken, a card written since, a card gone) turns the act into the skip it is. A card to file or write
+ * whose item names a file the run's own card does not carry (`filesNamed`) is refused, as a card the door will not take is.
  */
-const actOne = Effect.fnUntraced(function* (door: CardDoorShape, run: Run, node: StepSpec, item: CardItem, name: string) {
+const actOne = Effect.fnUntraced(function* (door: CardDoorShape, run: Run, node: StepSpec, item: CardItem, name: string, own: OwnCard) {
   const at$ = yield* standing(door, run, name);
   const card = cardInNamespace(at$, run.factory ?? DEFAULT_NAMESPACE);
-  const act = cardActOf(askOf(node.card ?? 'patch', at$, card, item));
+  const named = filesNamed(item, own);
+  const act = cardActOf(askOf(node.card ?? 'patch', at$, card, item, typeof named === 'string' ? undefined : named));
   if (at$ === undefined) return said(act);
-  if (act === 'create') return yield* fileOne(door, run, node, item, name, at$.card$);
-  if (act === 'patch' && card !== undefined) return yield* writeOne(run, node, item, card);
   if (act === 'delete') return yield* removeOne(door, node, name, at$.card$);
+  const writes = act === 'create' || (act === 'patch' && card !== undefined);
+  if (writes && typeof named === 'string') return stopped(node, name, act === 'create' ? 'filed' : 'written', named);
+  const files = typeof named === 'string' ? [] : named;
+  if (act === 'create') return yield* fileOne(door, run, node, item, name, at$.card$, files);
+  if (act === 'patch' && card !== undefined) return yield* writeOne(run, node, item, card, files);
   return said(act);
 });
 
@@ -279,10 +338,11 @@ const actOnList = Effect.fnUntraced(function* (f: CardPass, door: CardDoorShape,
   if (!closeout || 'error' in closeout) return refuse(`${node.name}: ${producer} has no closeout to read the cards of ${field} from`);
   const items = cardsOf(closeout.output?.[field]);
   if (!Array.isArray(items)) return refuse(`${node.name}: ${producer}'s \`${field}\` cannot be acted on as cards: ${items.error}`);
+  const own = items.some((i) => i.files.length > 0) ? yield* ownCardOf(door, run) : undefined;
   const done: { card: string; act: CardAct }[] = [];
   for (const item of items) {
     const name = node.card === 'create' ? `${run.id}-${node.name}-${item.name}` : item.name;
-    const acted = yield* actOne(door, run, node, item, name);
+    const acted = yield* actOne(door, run, node, item, name, own);
     if ('refused' in acted) return refuse(acted.refused);
     done.push({ card: name, act: acted.act });
   }

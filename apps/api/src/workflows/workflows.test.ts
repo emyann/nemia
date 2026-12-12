@@ -19,7 +19,7 @@ import { app, runtime } from '../app.ts';
 import { ReadMemo } from '../layer.ts';
 import { Effect } from 'effect';
 import { filesHeld, LISTED_WITHOUT } from 'objects';
-import { BUILTIN_WORKFLOWS, definitionRevisionNow, StoreRoot } from 'agent-orchestrator';
+import { definitionRevisionNow, StoreRoot } from 'agent-orchestrator';
 import { listedOf, objectOf } from '../../test/run-reads.ts';
 import { listWorkflows, specOf } from './workflows.ts';
 import { engine, builtinGitPlace, hireRefusalOf, loadWorkflows, settingsOf } from 'agent-orchestrator';
@@ -259,12 +259,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
       assert.match(refused, /review: `afer` is not a key a node has/);
 
       const every = await everyOrigin<WorkflowListing>(app, 'workflows', 'default', ON_REPO);
-      const shipped = every.filter((w) => w.from === 'builtin');
-      assert.deepEqual(
-        shipped.map((w) => [w.name, w.dir, w.error]),
-        [['stats-review', path.join(BUILTIN_WORKFLOWS, 'stats-review'), null]],
-      );
-      const listing = every.filter((w) => w.from !== 'builtin');
+      const listing = every;
       for (const w of listing)
         assert.equal(
           w.version,

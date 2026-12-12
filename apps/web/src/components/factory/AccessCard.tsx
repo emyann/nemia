@@ -67,7 +67,7 @@ export function AccessCard({ factory }: { factory: Pick<Factory, 'name' | 'acces
     <Card variant="outlined" data-factory-access-section={factory.name} data-access-mode={factory.access} classNames={{ content: 'gap-3' }}>
       <CardContent
         headline={
-          <Title size="medium" component="h3">
+          <Title size="medium" component="h2">
             Access <Tag variant="tonal">{factory.access === 'refuse' ? 'Enforce' : 'Watch'}</Tag>
           </Title>
         }

@@ -48,7 +48,7 @@ export function NemiaCard({ name }: { name: string }) {
     <Card variant="outlined" data-nemia-factory-binding classNames={{ content: 'gap-3' }}>
       <CardContent
         headline={
-          <Title size="medium" component="h3">
+          <Title size="medium" component="h2">
             Nemia{' '}
             {data !== undefined && (
               <Tag variant={here.length > 0 ? 'tonal' : 'outlined'} data-nemia-state={here.length > 0 ? 'on' : 'off'}>

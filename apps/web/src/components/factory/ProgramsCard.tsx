@@ -39,7 +39,7 @@ export function ProgramsCard({ name }: { name: string }) {
     <Card variant="outlined" data-factory-programs={name} classNames={{ content: 'gap-3' }}>
       <CardContent
         headline={
-          <Title size="medium" component="h3">
+          <Title size="medium" component="h2">
             Programs <span className="text-on-surface-variant">{data?.length ?? ''}</span>
           </Title>
         }

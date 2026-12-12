@@ -49,6 +49,8 @@ export function OutlineReader({
   const at = Math.min(picked, Math.max(items.length - 1, 0));
   const item = items[at];
   const range: Segment = item?.segment ?? { start: 0, end: words.length };
+  const group = item === undefined ? undefined : outline.groups.find((g) => g.items[0] === item);
+  const intro = group === undefined ? '' : words.slice(group.intro.start, group.intro.end).replace(/^#{1,6}\s.*\n?/, '').trim();
   const writing = useMutation({
     mutationFn: (next: string) => save(next),
     onSuccess: () => setDoing('reading'),
@@ -108,6 +110,7 @@ export function OutlineReader({
         </div>
         {doing === 'reading' ? (
           <div data-reader-text className="min-w-0 text-body-medium">
+            {intro !== '' && <div data-reader-intro className="mb-3 text-on-surface-variant"><Markdown>{intro}</Markdown></div>}
             {words.trim() === '' ? (
               <span className="text-on-surface-variant">Nothing written yet.</span>
             ) : (

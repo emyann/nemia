@@ -109,7 +109,7 @@ export function FoldersCard({ factory }: { factory: Pick<Factory, 'name' | 'volu
     <Card variant="outlined" data-factory-volumes={factory.name} classNames={{ content: 'gap-4' }}>
       <CardContent
         headline={
-          <Title size="medium" component="h3">
+          <Title size="medium" component="h2">
             Folders <span className="text-on-surface-variant">{factory.volumes.length}</span>
           </Title>
         }

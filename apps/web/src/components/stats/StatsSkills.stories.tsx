@@ -34,6 +34,7 @@ function Routed({ width }: { width: number }) {
 const meta: Meta<typeof StatsSkills> = {
   title: 'Pages/StatsSkills',
   component: StatsSkills,
+  args: { factory: 'nemia', range: 7, span: { from: '2026-12-05', to: '2026-12-11' }, row: undefined },
   tags: ['network'],
   parameters: { at: '/factories/nemia/stats?tab=skills&row=implement-a-change', msw: { handlers: statsSkillsHandlers(statsSkillsWeek) } },
 };
@@ -93,7 +94,7 @@ export const Choose: Story = {
     const at = () => canvasElement.querySelector('[data-at]')?.getAttribute('data-at') ?? '';
     await loaded(canvasElement);
     const look = canvasElement.querySelector('[data-stats-skill="look"]');
-    await userEvent.click(within(look as HTMLElement).getAllByRole('gridcell')[1] as HTMLElement);
+    await userEvent.click(within(look as HTMLElement).getAllByRole('gridcell')[1]);
     await waitFor(() => expect(at()).toContain('row=look'));
     await waitFor(() => expect(heading(canvasElement)).toBe('look'));
     await userEvent.click(within(canvasElement).getByRole('link', { name: 'write-a-spec' }));

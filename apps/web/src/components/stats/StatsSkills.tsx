@@ -102,13 +102,14 @@ function SkillsTable({
           selectionBehavior="replace"
           disallowEmptySelection
           selectedKeys={[selected]}
-          onSelectionChange={(keys) =>
+          onSelectionChange={(keys) => {
+            const [key] = keys === 'all' ? [] : keys;
             void navigate({
               to: '.',
-              search: (search: Record<string, unknown>) => statsSearch({ ...search, row: [...keys][0] }),
+              search: (search: Record<string, unknown>) => statsSearch({ ...search, row: key }),
               resetScroll: false,
-            })
-          }
+            });
+          }}
         >
           <TableHeader>
             <Column isRowHeader>Skill</Column>
@@ -151,7 +152,9 @@ function NeverLoaded({ rows, range }: { rows: readonly SkillRow[]; range: StatsR
           {rows.map((row) => (
             <li key={row.skill}>
               <CutTag edge>
-                <span className="px-3 py-1 font-mono text-body-small">{row.skill}</span>
+                <Body size="small" component="span" className="px-3 py-1 font-mono">
+                  {row.skill}
+                </Body>
               </CutTag>
             </li>
           ))}

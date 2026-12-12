@@ -1,4 +1,7 @@
-/** What the first card's cost line, an agent page's history and a factory's Stats page read of `GET /api/stats`: the light `headline` view, and one view for each tab. */
+/**
+ * What the first card's cost line, an agent page's history and a factory's Stats page read of `GET /api/stats`: its light `headline`
+ * view, and one view for each tab.
+ */
 import { queryOptions } from '@tanstack/react-query';
 import type { Schema } from 'effect';
 import { StatsAgents, StatsChecks, StatsHeadlineView, StatsOverview, StatsSkills, StatsSteps } from 'objects';

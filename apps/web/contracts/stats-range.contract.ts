@@ -82,12 +82,12 @@ const changeOfSpec = spec<(now: number | null, before: number | null) => Change>
     timesFromDouble: {
       description: 'A figure at least twice the one before is said as how many times it is',
       condition: ({ input: [now, before], output }) =>
-        !comparable(now, before) || (output.kind === 'times') === ((now ?? 0) >= 2 * (before ?? 0)),
+        !comparable(now, before) || (output.kind === 'times') === (now ?? 0) >= 2 * (before ?? 0),
     },
     percentBelowDouble: {
       description: 'A figure under twice the one before is said as a percent up or down',
       condition: ({ input: [now, before], output }) =>
-        !comparable(now, before) || (output.kind === 'percent') === ((now ?? 0) < 2 * (before ?? 0)),
+        !comparable(now, before) || (output.kind === 'percent') === (now ?? 0) < 2 * (before ?? 0),
     },
     theNearestPercent: {
       description: 'A percent is the change over the figure before, to the nearest whole percent, a half rounded up',

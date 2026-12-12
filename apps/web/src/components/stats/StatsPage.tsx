@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Segment, SegmentedButton, Tab, TabList, TabPanel, Tabs } from '@/components/ui/ds';
 import { RANGE_WORDS, STATS_RANGES, STATS_TABS, statsSpanOf, type StatsRange, type StatsTab } from '@/lib/stats';
+import { useNow } from '@/lib/useNow';
 import { statsSearch, statsTabSearch } from '@/lib/routeLoads';
 import { StatsAgents } from './StatsAgents';
 import { StatsChecks } from './StatsChecks';
@@ -9,7 +10,10 @@ import { StatsSkills } from './StatsSkills';
 import { StatsSteps } from './StatsSteps';
 
 /** What a tab is called on its button. */
-const TAB_WORDS = { overview: 'Overview', steps: 'Steps', agents: 'Agents', skills: 'Skills', checks: 'Checks' } as const satisfies Record<StatsTab, string>;
+const TAB_WORDS = { overview: 'Overview', steps: 'Steps', agents: 'Agents', skills: 'Skills', checks: 'Checks' } as const satisfies Record<
+  StatsTab,
+  string
+>;
 
 /** The body each tab draws, by its tab. */
 const BODIES = { overview: StatsOverview, steps: StatsSteps, agents: StatsAgents, skills: StatsSkills, checks: StatsChecks } as const;
@@ -29,7 +33,7 @@ const SEGMENT = { icon: 'hidden', label: 'flex items-center gap-2 whitespace-now
  */
 export function StatsPage({ factory, tab, range, row }: { factory: string; tab: StatsTab; range: StatsRange; row: string | undefined }) {
   const navigate = useNavigate();
-  const span = statsSpanOf(Date.now(), range);
+  const span = statsSpanOf(useNow(60_000), range);
   return (
     <Tabs
       data-stats-page

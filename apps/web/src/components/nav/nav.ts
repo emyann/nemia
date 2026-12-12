@@ -12,7 +12,17 @@ const under = (to: string) => (path: string) => path === to || path.startsWith(`
 type StorePlace = 'home' | 'waiting' | 'library' | 'stats' | 'account' | 'nemia';
 
 /** A place of a factory, by its key: its lists, then its settings, which the sidebar draws as a control and not a line. */
-export type FactoryPlace = 'inbox' | 'runs' | 'proposals' | 'workflows' | 'agents' | 'skills' | 'mcp' | 'permissions' | 'stats' | 'settings';
+export type FactoryPlace =
+  | 'inbox'
+  | 'runs'
+  | 'proposals'
+  | 'workflows'
+  | 'agents'
+  | 'skills'
+  | 'mcp'
+  | 'permissions'
+  | 'stats'
+  | 'settings';
 
 /**
  * Where a page sits in the frame: at the store's level, under a line of the sidebar, her role line or her face (`chat`, her chat's

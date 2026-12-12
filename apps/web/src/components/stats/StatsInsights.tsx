@@ -9,7 +9,10 @@ import { RANGE_WORDS, type StatsRange } from '@/lib/stats';
 const FILTERS = ['all', 'access', 'speed', 'quality'] as const;
 
 /** What a filter is called on its button. */
-const FILTER_WORDS = { all: 'All', access: 'Access', speed: 'Speed', quality: 'Quality' } as const satisfies Record<(typeof FILTERS)[number], string>;
+const FILTER_WORDS = { all: 'All', access: 'Access', speed: 'Speed', quality: 'Quality' } as const satisfies Record<
+  (typeof FILTERS)[number],
+  string
+>;
 
 /** The icon of each kind of insight. */
 const ICONS = { access: Shield, speed: Hourglass, quality: CircleX } as const satisfies Record<StatsInsight['kind'], unknown>;

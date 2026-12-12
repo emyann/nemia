@@ -164,6 +164,25 @@ const QUOTA: Quota = {
   said: null,
 };
 
+/** A UTC day, `YYYY-MM-DD`, moved by `days` days. */
+const shifted = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * `overview` as it reads for the range a request asks: every day it holds moved by the days the request's last day is from its own, so
+ * the page's window (worked out from the clock, which is not the fixture's) holds the days the fixture draws, whenever it is drawn.
+ */
+const askedFor = (overview: StatsOverview, from: string | null, to: string | null) => {
+  const by = to === null ? 0 : Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${overview.to}T00:00:00Z`)) / 86_400_000);
+  return {
+    ...overview,
+    from: from ?? overview.from,
+    to: to ?? overview.to,
+    before: overview.before === null ? null : { from: shifted(overview.before.from, by), to: shifted(overview.before.to, by) },
+    days: overview.days.map((day) => ({ ...day, day: shifted(day.day, by) })),
+    marks: overview.marks.map((mark) => ({ ...mark, day: shifted(mark.day, by) })),
+  } satisfies StatsOverview;
+};
+
 /** What a story's stats read does: answers `answer`, never answers (`'out'`), or is refused with a 500 (`'refused'`). */
 export type StatsAnswer = StatsOverview | 'out' | 'refused';
 
@@ -173,12 +192,13 @@ export type StatsAnswer = StatsOverview | 'out' | 'refused';
  * @param quota What the quota read answers; none by default draws the week's window.
  */
 export const statsHandlers = (answer: StatsAnswer, quota: Quota = QUOTA) => [
-  http.get('/api/stats', () =>
-    answer === 'out'
+  http.get('/api/stats', ({ request }) => {
+    const asked = new URL(request.url).searchParams;
+    return answer === 'out'
       ? new Promise<never>(() => {})
       : answer === 'refused'
         ? HttpResponse.json({ error: 'the store could not be read: run nemia doctor' }, { status: 500 })
-        : HttpResponse.json(answer),
-  ),
+        : HttpResponse.json(askedFor(answer, asked.get('from'), asked.get('to')));
+  }),
   partsAt('/api/daemon', { quota }),
 ];

@@ -33,6 +33,78 @@ function summaryOf(data: OverviewRead, range: StatsRange) {
   return `${data.range.runs} runs finished${clause}.`;
 }
 
+/** One quota window the system reported: its latest use against its axis, with its peak reached on. */
+function QuotaMeter({ row, label }: { row: OverviewRead['quota'][number]; label: string }) {
+  return (
+    <div data-stats-quota={row.window} className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <Label size="small" component="span" className="uppercase">
+          {row.harness} {label} limit
+        </Label>
+        <Body size="small" component="span" className="font-mono">
+          {row.latest}% used
+        </Body>
+      </div>
+      <RuleBar value={row.latest} axis={100} reach={row.peak} />
+      <Body size="small" className="m-0 text-on-surface-variant">
+        Peaked at {row.peak}%: past it, runs wait for a slot.
+      </Body>
+    </div>
+  );
+}
+
+/** The days the factory's agents, steps and skills changed on, newest first. */
+function Changes({ marks }: { marks: OverviewRead['marks'] }) {
+  const changes = changesOf(marks);
+  if (changes.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <Label size="small" component="h3" className="m-0 uppercase">
+        Changes
+      </Label>
+      <ul className="m-0 flex list-none flex-col p-0">
+        {changes.map((change) => (
+          <li key={change.day} className="grid grid-cols-[4rem_minmax(0,1fr)] gap-x-3 border-t border-outline-variant py-2">
+            <Label size="small" component="span" className="uppercase text-on-surface-variant">
+              {dayWords(change.day)}
+            </Label>
+            <div className="min-w-0">
+              <Body size="small" className="m-0 break-words">
+                {change.title}
+              </Body>
+              {change.skills.length > 0 && (
+                <Body size="small" className="m-0 break-words text-on-surface-variant">
+                  {change.skills.join(', ')}
+                </Body>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The range summed up in a sentence, and Ask Nemia, which is placed and not wired yet. */
+function Summary({ data, range }: { data: OverviewRead; range: StatsRange }) {
+  return (
+    <div className="flex flex-col gap-2 bg-surface-container-high p-4">
+      <Title size="small" component="h3" className="m-0">
+        Your {RANGE_WORDS[range].noun}, summarized
+      </Title>
+      <Body size="small" className="m-0 text-on-surface-variant">
+        {summaryOf(data, range)} Ask Nemia what changed and what to fix first.
+      </Body>
+      <div className="flex flex-wrap items-center gap-3">
+        <CutPress isDisabled>Ask Nemia</CutPress>
+        <Body size="small" component="span" className="text-on-surface-variant">
+          Coming in a later version
+        </Body>
+      </div>
+    </div>
+  );
+}
+
 /**
  * The factory beside the Overview: its name, its workflow and agent counts, each quota window the system reported with its latest use
  * and its peak, the days its agents, steps and skills changed on, and the summary with Ask Nemia, which is not wired yet.
@@ -42,9 +114,7 @@ function summaryOf(data: OverviewRead, range: StatsRange) {
  * @param props.range The range, which names the windows the words speak of.
  */
 export function StatsFactoryPanel({ factory, data, range }: { factory: string; data: OverviewRead; range: StatsRange }) {
-  const quota = useQuery(quotaQuery);
-  const windows = quota.data?.windows ?? [];
-  const changes = changesOf(data.marks);
+  const windows = useQuery(quotaQuery).data?.windows ?? [];
   return (
     <aside data-stats-panel className="min-w-0 @container/panel">
       <CutFrame size={28} className="flex flex-col gap-5 p-5">
@@ -65,61 +135,14 @@ export function StatsFactoryPanel({ factory, data, range }: { factory: string; d
           </Sticker>
         </div>
         {data.quota.map((row) => (
-          <div key={`${row.harness}/${row.window}`} data-stats-quota={row.window} className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <Label size="small" component="span" className="uppercase">
-                {row.harness} {windows.find((one) => one.key === row.window)?.label ?? row.window} limit
-              </Label>
-              <Body size="small" component="span" className="font-mono">
-                {row.latest}% used
-              </Body>
-            </div>
-            <RuleBar value={row.latest} axis={100} reach={row.peak} />
-            <Body size="small" className="m-0 text-on-surface-variant">
-              Peaked at {row.peak}%: past it, runs wait for a slot.
-            </Body>
-          </div>
+          <QuotaMeter
+            key={`${row.harness}/${row.window}`}
+            row={row}
+            label={windows.find((one) => one.key === row.window)?.label ?? row.window}
+          />
         ))}
-        {changes.length > 0 && (
-          <div className="flex flex-col gap-1">
-            <Label size="small" component="h3" className="m-0 uppercase">
-              Changes
-            </Label>
-            <ul className="m-0 flex list-none flex-col p-0">
-              {changes.map((change) => (
-                <li key={change.day} className="grid grid-cols-[4rem_minmax(0,1fr)] gap-x-3 border-t border-outline-variant py-2">
-                  <Label size="small" component="span" className="uppercase text-on-surface-variant">
-                    {dayWords(change.day)}
-                  </Label>
-                  <div className="min-w-0">
-                    <Body size="small" className="m-0 break-words">
-                      {change.title}
-                    </Body>
-                    {change.skills.length > 0 && (
-                      <Body size="small" className="m-0 break-words text-on-surface-variant">
-                        {change.skills.join(', ')}
-                      </Body>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        <div className="flex flex-col gap-2 bg-surface-container-high p-4">
-          <Title size="small" component="h3" className="m-0">
-            Your {RANGE_WORDS[range].noun}, summarized
-          </Title>
-          <Body size="small" className="m-0 text-on-surface-variant">
-            {summaryOf(data, range)} Ask Nemia what changed and what to fix first.
-          </Body>
-          <div className="flex flex-wrap items-center gap-3">
-            <CutPress isDisabled>Ask Nemia</CutPress>
-            <Body size="small" component="span" className="text-on-surface-variant">
-              Coming in a later version
-            </Body>
-          </div>
-        </div>
+        <Changes marks={data.marks} />
+        <Summary data={data} range={range} />
       </CutFrame>
     </aside>
   );

@@ -75,7 +75,19 @@ function cardsOf(data: OverviewRead, range: StatsRange) {
 }
 
 /** A number card: its label, its figure beside its two windows as a line, and its change in text. */
-function NumberCard({ label, figure, line, before, now }: { label: string; figure: string; line: string; before: (number | null)[]; now: (number | null)[] }) {
+function NumberCard({
+  label,
+  figure,
+  line,
+  before,
+  now,
+}: {
+  label: string;
+  figure: string;
+  line: string;
+  before: (number | null)[];
+  now: (number | null)[];
+}) {
   return (
     <CutFrame size={16} className="flex min-w-0 flex-col gap-2 p-4">
       <Label size="small" component="span" className="uppercase text-on-surface-variant">
@@ -169,7 +181,8 @@ function Spend({ data, range }: { data: OverviewRead; range: StatsRange }) {
       )}
       {top !== undefined && top.costUsd !== null && top.tries > 0 && (
         <Body size="small" className="m-0 text-on-surface-variant">
-          {top.step.charAt(0).toUpperCase() + top.step.slice(1)} is most of it: {top.tries} tries at {dollars(top.costUsd / top.tries)} each.
+          {top.step.charAt(0).toUpperCase() + top.step.slice(1)} is most of it: {top.tries} tries at {dollars(top.costUsd / top.tries)}{' '}
+          each.
         </Body>
       )}
       {spent === null && (

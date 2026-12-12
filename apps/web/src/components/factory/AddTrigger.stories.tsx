@@ -97,12 +97,14 @@ const sent: { name: string; body: unknown }[] = [];
  * taken.
  */
 export const Sent: StoryObj<typeof AddTrigger> = {
-  tags: ['network'],
+  tags: ['network', 'overlay'],
   render: () => {
     const [client] = useState(() => seeded([]));
     return (
       <QueryClientProvider client={client}>
-        <AddTrigger factory={FACTORY} workflows={WORKFLOWS} triggers={[held('build-cards', 'x=y', 'build')]} isOpen onClose={fn()} />
+        <div style={{ minHeight: 720 }}>
+          <AddTrigger factory={FACTORY} workflows={WORKFLOWS} triggers={[held('build-cards', 'x=y', 'build')]} isOpen onClose={fn()} />
+        </div>
       </QueryClientProvider>
     );
   },

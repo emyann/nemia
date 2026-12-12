@@ -69,7 +69,10 @@ function RowMenu({ name, onRemove, pending }: { name: string; onRemove: () => vo
   );
 }
 
-/** A card of the tab: its glyph in a box, its title with a count, its line, its Add and its body. */
+/**
+ * A card of the tab: its glyph in a box, its title with a count, its line, its Add and its body. Its Add waits (`isDisabled`) until the
+ * triggers are read: a form that does not know them would name a trigger already taken, or offer a workflow already scheduled.
+ */
 function Section({
   kind,
   glyph,
@@ -78,6 +81,7 @@ function Section({
   line,
   add,
   onAdd,
+  isDisabled,
   children,
 }: {
   kind: 'triggers' | 'schedules';
@@ -87,6 +91,7 @@ function Section({
   line: string;
   add: string;
   onAdd: () => void;
+  isDisabled: boolean;
   children: ReactNode;
 }) {
   return (
@@ -106,7 +111,7 @@ function Section({
             {line}
           </Body>
         </div>
-        <Button variant="outlined" data-automation-add={kind} onPress={onAdd}>
+        <Button variant="outlined" data-automation-add={kind} isDisabled={isDisabled} onPress={onAdd}>
           {add}
         </Button>
       </div>
@@ -334,6 +339,7 @@ export function AutomationTab({ factory }: { factory: Pick<Factory, 'name' | 'wo
         line="Start a workflow when something happens: a card is given its labels."
         add="Add a trigger"
         onAdd={() => setAdding('trigger')}
+        isDisabled={data === undefined}
       >
         <Listed
           list={cards}
@@ -364,6 +370,7 @@ export function AutomationTab({ factory }: { factory: Pick<Factory, 'name' | 'wo
         line="Start a workflow at set times, whatever happens: every weekday at 9 AM, every hour."
         add="Add a schedule"
         onAdd={() => setAdding('schedule')}
+        isDisabled={data === undefined}
       >
         <Listed
           list={timed}

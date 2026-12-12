@@ -86,7 +86,7 @@ const served = (items: readonly Trigger[], width = 960) =>
     );
   } satisfies Story['render'];
 
-/** The triggers still read. */
+/** The triggers still read: each Add waits, since a form that does not know the triggers could replace one. */
 export const Reading: Story = {
   render: (args) => (
     <Unread>
@@ -95,7 +95,11 @@ export const Reading: Story = {
       </div>
     </Unread>
   ),
-  play: saysReading('Reading the triggers…'),
+  play: async (context) => {
+    await saysReading('Reading the triggers…')(context);
+    await expect(within(context.canvasElement).getByRole('button', { name: 'Add a trigger' })).toBeDisabled();
+    await expect(within(context.canvasElement).getByRole('button', { name: 'Add a schedule' })).toBeDisabled();
+  },
 };
 
 /** Nothing set: each card says so, with its own Add. */

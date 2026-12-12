@@ -84,12 +84,14 @@ const sent: { name: string; body: unknown }[] = [];
 
 /** The dialog open: a workflow, a cron and a brief typed and Add pressed sends the api the schedule, with no zone where none is typed. */
 export const Sent: StoryObj<typeof AddSchedule> = {
-  tags: ['network'],
+  tags: ['network', 'overlay'],
   render: () => {
     const [client] = useState(() => seeded([]));
     return (
       <QueryClientProvider client={client}>
-        <AddSchedule factory={FACTORY} workflows={WORKFLOWS} scheduled={['janitor']} isOpen onClose={fn()} />
+        <div style={{ minHeight: 720 }}>
+          <AddSchedule factory={FACTORY} workflows={WORKFLOWS} scheduled={['janitor']} isOpen onClose={fn()} />
+        </div>
       </QueryClientProvider>
     );
   },

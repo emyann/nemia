@@ -570,6 +570,7 @@ export const filed = (name: string, extra: Partial<import('../src/lib/api/factor
       home: null,
     },
     untrusted: [],
+    upgrade: null,
     volumes: [],
     costLines: {},
     workflowRepos: {},

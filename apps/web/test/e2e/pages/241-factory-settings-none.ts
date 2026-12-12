@@ -26,7 +26,13 @@ export default {
     const asked = wordsReads(page);
     await page.goto(new URL('/factories/default/settings', page.url()).href, { waitUntil: 'load' });
     await idle(page);
-    await expectVisible(page.locator('[data-default-factory]'), 'the default factory says it keeps no settings');
+    await expectVisible(
+      page.locator('[data-factory-settings="default"] [data-nemia-factory-binding]'),
+      'the default factory has her section',
+    );
+    await expectVisible(page.locator('[data-factory-settings="default"] [data-factory-access-section]'), 'and its access');
+    await expectCount(page.getByRole('tablist'), 0, 'and no tabs: General alone');
+    await expectCount(page.locator('[data-factory-volumes]'), 0, 'nor folders, which it does not keep');
     await page.goto(new URL(`/factories/${UNKNOWN}/settings`, page.url()).href, { waitUntil: 'load' });
     await idle(page);
     await expectVisible(page.locator(`[data-no-factory="${UNKNOWN}"]`), 'a name no factory has says no factory is named so');

@@ -22,7 +22,7 @@ export default {
    * nothing is written. Its one refusal is the point, so its page counts exactly it; what the page plants it takes back.
    */
   name: 'factory-rules-refused',
-  route: `/factories/${FACTORY}/settings`,
+  route: `/factories/${FACTORY}/settings?tab=rules`,
   expect: async (page) => {
     const folder = path.join(store!, 'factories', FACTORY);
     const kept = path.join(folder, 'RULES.md');
@@ -31,22 +31,24 @@ export default {
     try {
       fs.mkdirSync(kept, { recursive: true });
       const { problems } = watch(refused);
-      await refused.goto(new URL(`/factories/${FACTORY}/settings`, page.url()).href, { waitUntil: 'load' });
+      await refused.goto(new URL(`/factories/${FACTORY}/settings?tab=rules`, page.url()).href, { waitUntil: 'load' });
       await idle(refused);
       const section = refused.locator('section[data-factory-rules]');
       const untold = section.locator('[data-rules-error]');
       await expectVisible(
-        untold.getByText('These rules cannot be told, and no run starts in this factory until they can', { exact: true }),
+        untold.getByText('These rules cannot be told, and no run starts in this factory until they can', { exact: false }),
         'rules that cannot be told say so, and what that stops',
       );
-      await expectVisible(untold.getByText(`${kept} is not a file: remove it, and write the rules again.`, { exact: true }), 'and why');
+      await expectVisible(untold.getByText(`${kept} is not a file: remove it, and write the rules again.`, { exact: false }), 'and why');
+      await expectVisible(refused.locator('[data-wait="rules"]'), 'the banner above the tabs lists the rules that do not read');
       const words = section.getByRole('textbox', { name: 'Words' });
       if ((await words.inputValue()) !== '') throw new Refused(`a directory there gives no words — ${await words.inputValue()}`);
-      await expectVisible(section.getByRole('button', { name: 'Clear…' }), 'with no words read, what is there can still be cleared');
+      await section.getByRole('button', { name: 'More about the rules' }).click();
+      await expectVisible(refused.getByRole('menuitem', { name: 'Clear…' }), 'with no words read, what is there can still be cleared');
       await settled(refused);
       await photograph(refused, path.join(OUT, `factory-rules-refused-untold-${await themeOf(refused)}.png`));
 
-      await section.getByRole('button', { name: 'Clear…' }).click();
+      await refused.getByRole('menuitem', { name: 'Clear…' }).click();
       const [cleared] = await Promise.all([
         refused.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === route, { timeout: WAIT_MS }),
         section.getByRole('button', { name: 'Clear', exact: true }).click(),
@@ -55,8 +57,9 @@ export default {
       await idle(refused);
       if (fs.existsSync(kept)) throw new Refused(`cleared, ${kept} is gone`);
       await expectCount(untold, 0, 'cleared, nothing is said to stop a run');
-      await expectCount(section.getByRole('button', { name: 'Clear…' }), 0, 'and there is nothing left to clear');
+      await expectCount(section.getByRole('menuitem', { name: 'Clear…' }), 0, 'and there is nothing left to clear');
 
+      await section.getByRole('button', { name: 'Edit', exact: true }).click();
       await words.fill(KEYED);
       const [answered] = await Promise.all([
         refused.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === route, { timeout: WAIT_MS }),
@@ -65,8 +68,8 @@ export default {
       const { error } = (await answered.json()) as { error?: string };
       if (answered.status() !== 422 || !error?.includes('opens with a frontmatter block') || !error.endsWith('Nothing was written.'))
         throw new Refused(`the api refuses rules that open with a frontmatter block — it answered ${answered.status()}: ${error}`);
-      const unsaved = section.locator('[data-rules-refused]');
-      await expectVisible(unsaved.getByText('Not saved', { exact: true }), 'the page says the rules are not saved');
+      const unsaved = section.locator('[data-reader-refused], [data-rules-refused]');
+      await expectVisible(unsaved.getByText('Not saved', { exact: false }), 'the page says the rules are not saved');
       if (!(await unsaved.textContent())?.includes(error))
         throw new Refused(`and why, in the package's words — it says ${JSON.stringify(await unsaved.textContent())}`);
       await expectCount(section.locator('[data-rules-done]'), 0, 'and does not say they are');

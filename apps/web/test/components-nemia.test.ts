@@ -37,7 +37,7 @@ type AskQuestion = import('../src/lib/api/chat.ts').AskQuestion;
  */
 async function nemiaWith(status: Record<string, unknown>, facts: string[] = [], factory?: string) {
   const { NemiaPage } = await import('../src/components/nemia/NemiaPage.tsx');
-  const { NemiaFactoryBinding } = await import('../src/components/nemia/NemiaFactoryBinding.tsx');
+  const { NemiaCard } = await import('../src/components/factory/NemiaCard.tsx');
   const client = new QueryClient();
   client.setQueryData(['nemia', 'status'], {
     task: null,
@@ -60,7 +60,7 @@ async function nemiaWith(status: Record<string, unknown>, facts: string[] = [], 
     createElement(
       QueryClientProvider,
       { client },
-      factory === undefined ? createElement(NemiaPage) : createElement(NemiaFactoryBinding, { name: factory }),
+      factory === undefined ? createElement(NemiaPage) : createElement(NemiaCard, { name: factory }),
     ),
   );
 }

@@ -28,6 +28,7 @@ function Section({
   error,
   waiting,
   label,
+  anchor,
   children,
 }: {
   name: string;
@@ -37,10 +38,11 @@ function Section({
   error: unknown;
   waiting: boolean;
   label: string;
+  anchor?: string;
   children: ReactNode;
 }) {
   return (
-    <section data-section={name} aria-label={word} className="flex flex-col gap-4">
+    <section data-section={name} id={anchor} aria-label={word} className="flex flex-col gap-4">
       <SectionHead count={count} word={word} tone={tone} />
       {error ? <ReadTrouble what={`the ${word.toLowerCase()}`} error={error} /> : waiting ? <SectionReading label={label} /> : children}
     </section>
@@ -149,12 +151,13 @@ export function RolesPage({ factory }: { factory?: string }) {
       </Section>
       <Section
         name="ungranted"
-        word="Calls no role granted"
+        word="Noted calls"
+        anchor="noted-calls"
         count={read.rows.length}
         tone={read.rows.length === 0 ? 'rest' : 'yours'}
         error={read.callsError}
         waiting={read.callsWaiting}
-        label="Reading the calls no role granted…"
+        label="Reading the noted calls…"
       >
         <UngrantedCalls rows={read.rows} roles={read.roles.items} bindings={read.bindings.items} atStore={factory === undefined} />
       </Section>

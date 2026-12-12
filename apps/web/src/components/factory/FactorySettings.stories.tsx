@@ -110,7 +110,7 @@ const waiting = () =>
         to: '3.11.0',
         conflicts: [
           { at: 'templates/flow/WORKFLOW.md', proposal: { name: 'resolve-build', phase: 'Pending' } },
-          { at: 'agents/grace.md', proposal: null },
+          { at: 'agents/implementer.md', proposal: null },
         ],
       },
       untrusted: [{ place: '/work/nemia', harness: 'sandbox', withheld: 'its hooks and MCP servers', never: null }],

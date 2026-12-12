@@ -60,7 +60,10 @@ export const outlineOf = (words: string) => {
   return { groups: empty && rest.length > 0 ? rest : groups } satisfies Outline;
 };
 
-/** The items of an outline, in the file's order. */
+/**
+ * The items of an outline, in the file's order.
+ * @param outline The file cut.
+ */
 export const itemsOf = (outline: Outline) => outline.groups.flatMap((g) => g.items);
 
 /**

@@ -15,7 +15,6 @@ const KEPT = ['template', 'automation', 'rules'] as const;
 /**
  * The tabs offered, in the strip's order, and the one open.
  * @public tsverify proves it through this export.
- * @param input What decides them: whether the factory is the default one, whether it is made from a template, and the tab asked.
  */
 export const settingsTabs: SettingsTabs = ({ isDefault, templated, asked }) => {
   const offered: SettingsTab[] = isDefault
@@ -29,8 +28,6 @@ export const settingsTabs: SettingsTabs = ({ isDefault, templated, asked }) => {
 /**
  * What waits on the person, in the banner's order, what stops the most first.
  * @public tsverify proves it through this export.
- * @param input What the banner reads: whether the factory's file and its rules do not read, and how many conflicts wait, programs are Down
- * and places are not trusted.
  */
 export const waitsOf: WaitsOf = ({ error, rulesRefused, conflicts, down, untrusted }) => {
   const waits: SettingsWait[] = [];

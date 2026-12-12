@@ -16,6 +16,7 @@ type BranchRow = { id: string; name: string; detail: string | null };
  * @param props.template The template's name, which heads the trail.
  * @param props.rows What the branch holds.
  * @param props.marked The id of the row picked, if any.
+ * @param props.read Whether the branch's read has answered; where not, an empty list says so, not that the template brings none.
  */
 export function BranchView({
   factory,
@@ -24,6 +25,7 @@ export function BranchView({
   template,
   rows,
   marked,
+  read,
 }: {
   factory: Factory;
   branch: string;
@@ -31,13 +33,14 @@ export function BranchView({
   template: string;
   rows: readonly BranchRow[];
   marked: string | null;
+  read: boolean;
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-4" data-template-view={branch}>
       <ViewHead factory={factory.name} label="Branch" trail={[{ node: 'template', name: template }]} title={title} />
       {rows.length === 0 ? (
         <Body size="medium" component="p" className="text-on-surface-variant">
-          This template brings none.
+          {read ? 'This template brings none.' : 'Not read yet.'}
         </Body>
       ) : (
         <ul className="flex flex-col divide-y divide-outline-variant border border-outline-variant">

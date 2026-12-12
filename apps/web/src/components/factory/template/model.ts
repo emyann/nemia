@@ -111,15 +111,18 @@ const fileNodes = (files: TemplateFiles | undefined) => {
   return top;
 };
 
-/** A branch of the tree: its children, its count, and dimmed where it has none. */
-const branch = (id: string, name: string, glyph: GlyphName, children: TreeNode[], word: string | null = null) => ({
-  id,
-  name,
-  glyph,
-  word: children.length === 0 ? 'None' : (word ?? String(children.length)),
-  empty: children.length === 0,
-  children,
-});
+/** A branch of the tree: its children, its count, and dimmed where it has none; `items` undefined while its read is out. */
+const branch = (id: string, name: string, glyph: GlyphName, items: TreeNode[] | undefined, word: string | null = null) => {
+  const children = items ?? [];
+  return {
+    id,
+    name,
+    glyph,
+    word: items === undefined ? null : children.length === 0 ? 'None' : (word ?? String(children.length)),
+    empty: items !== undefined && children.length === 0,
+    children,
+  };
+};
 
 /** A leaf of the tree. */
 const leaf = (id: string, name: string, glyph: GlyphName, word: string | null = null) => ({
@@ -130,6 +133,18 @@ const leaf = (id: string, name: string, glyph: GlyphName, word: string | null = 
   empty: false,
   children: [],
 });
+
+/**
+ * The Rules node: its count where the rules hold bold-led items, `Written` where they are text without them, `None` and dimmed where
+ * they are blank, and nothing said while the read is out.
+ * @param rules The rules text, undefined while the files are not read.
+ */
+const rulesNode = (rules: string | undefined) => {
+  const blank = rules !== undefined && rules.trim() === '';
+  const count = rules === undefined ? 0 : itemsOf(outlineOf(rules)).length;
+  const word = rules === undefined ? null : blank ? 'None' : count === 0 ? 'Written' : `${count} ${count === 1 ? 'rule' : 'rules'}`;
+  return { ...leaf('rules', 'Rules', 'doc', word), empty: blank } satisfies TreeNode;
+};
 
 /**
  * The tree of everything the template brings, for the factory `factory`: the template at its root, then Workflows (each opening to its
@@ -143,8 +158,6 @@ export const treeOf = (applied: Applied, factory: Factory) => {
   const rows = hireRows(t, factory);
   const reads = settingReads(t, factory.template?.settings ?? {});
   const changed = reads.filter((s) => s.value !== null && s.value !== s.fallback).length;
-  const rules = applied.files?.rules;
-  const ruleCount = rules === undefined ? 0 : itemsOf(outlineOf(rules)).length;
   const workflows = (applied.workflows ?? []).map((w) => {
     const steps = stepsOf(w, rows);
     return {
@@ -153,24 +166,24 @@ export const treeOf = (applied: Applied, factory: Factory) => {
     };
   });
   const children = [
-    branch('workflows', 'Workflows', 'workflows', workflows),
+    branch('workflows', 'Workflows', 'workflows', applied.workflows === undefined ? undefined : workflows),
     branch(
       'agents',
       'Agents',
       'agents',
-      (applied.agents ?? []).map((a) => leaf(`agent:${a.metadata.name}`, a.metadata.name, 'agents', a.spec.role ?? null)),
+      applied.agents?.map((a) => leaf(`agent:${a.metadata.name}`, a.metadata.name, 'agents', a.spec.role ?? null)),
     ),
     branch(
       'skills',
       'Skills',
       'skills',
-      (applied.skills ?? []).map((s) => leaf(`skill:${s.metadata.name}`, s.metadata.name, 'skills')),
+      applied.skills?.map((s) => leaf(`skill:${s.metadata.name}`, s.metadata.name, 'skills')),
     ),
     branch(
       'programs',
       'Programs',
       'program',
-      (applied.programs ?? []).map((p) => leaf(`program:${p.metadata.name}`, p.metadata.name, 'program')),
+      applied.programs?.map((p) => leaf(`program:${p.metadata.name}`, p.metadata.name, 'program')),
     ),
     branch(
       'triggers',
@@ -193,11 +206,8 @@ export const treeOf = (applied: Applied, factory: Factory) => {
       ),
       empty: reads.length === 0,
     },
-    {
-      ...leaf('rules', 'Rules', 'doc', ruleCount === 0 ? 'None' : `${ruleCount} ${ruleCount === 1 ? 'rule' : 'rules'}`),
-      empty: ruleCount === 0,
-    },
-    branch('files', 'Files', 'folder', fileNodes(applied.files)),
+    rulesNode(applied.files?.rules),
+    branch('files', 'Files', 'folder', applied.files === undefined ? undefined : fileNodes(applied.files)),
     branch(
       'mcp',
       'MCP servers',
@@ -253,6 +263,26 @@ export const readFileOf = (path: string, content: string) => {
 };
 
 /**
+ * The keys a frontmatter sets, each with its whole value: a key's own line, then the indented lines and list items under it, a list
+ * joined by commas and any other continuation by spaces, the `>` or `|` of a block scalar dropped.
+ * @param front The text between the two `---` lines.
+ */
+const keysOf = (front: string) => {
+  const keys: { key: string; first: string; rest: string[] }[] = [];
+  for (const line of front.split(/\r?\n/)) {
+    const at = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line);
+    if (at?.[1] !== undefined) keys.push({ key: at[1], first: at[2] ?? '', rest: [] });
+    else if (line.trim() !== '') keys.at(-1)?.rest.push(line.trim());
+  }
+  return keys.map(({ key, first, rest }) => {
+    const items = rest.every((r) => r.startsWith('- '));
+    const lines = items ? rest.map((r) => r.slice(2).trim()) : rest;
+    const head = first === '' || /^[>|][+-]?$/.test(first) ? [] : [first];
+    return { key, text: [...head, ...lines].filter((x) => x !== '').join(items && head.length === 0 ? ', ' : ' ') };
+  });
+};
+
+/**
  * A file's text read: a markdown file with frontmatter gives its keys, one `key: value` a line, and the body under them.
  * @param path The file's path, which says whether it is markdown.
  * @param text The file's text.
@@ -261,10 +291,7 @@ export const readText = (path: string, text: string) => {
   const markdown = path.endsWith('.md');
   const front = markdown ? /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text) : null;
   if (front === null) return { kind: 'text', text, keys: [], body: text, markdown } satisfies FileRead;
-  const keys = (front[1] ?? '').split('\n').flatMap((line) => {
-    const at = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line);
-    return at === null || at[1] === undefined ? [] : [{ key: at[1], text: at[2] ?? '' }];
-  });
+  const keys = keysOf(front[1] ?? '');
   return { kind: 'text', text, keys, body: front[2] ?? '', markdown } satisfies FileRead;
 };
 

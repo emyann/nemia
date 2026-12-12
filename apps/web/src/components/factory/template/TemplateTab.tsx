@@ -58,6 +58,7 @@ function branchOf({ applied, factory, tree, node }: Shown) {
       template={applied.template.metadata.name}
       rows={branchRows(applied, shown)}
       marked={shown.id === node.id ? null : node.id}
+      read={shown.word !== null}
     />
   );
 }
@@ -131,7 +132,7 @@ export function TemplateTab({ factory, node }: { factory: Factory; node: string 
       </nav>
       <div className="min-w-0" data-template-inspector>
         <Inspector applied={applied} factory={factory} tree={tree} node={picked} />
-        {(workflows.isError || agents.isError) && (
+        {[workflows, agents, skills, programs, files].some((q) => q.isError) && (
           <Body size="small" component="p" className="pt-2 text-failure">
             Some of what the template brings could not be read.
           </Body>

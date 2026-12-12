@@ -15,33 +15,24 @@ const QUICK_MS = 10_000;
 /** A workflow's or a step's name: not empty, and no `/` in it. */
 const aName = (name: string) => name.length > 0 && !name.includes('/');
 
-/** Where the key's first `/` stands, after the workflow. */
-const firstCut = (key: string) => key.indexOf('/');
-
-/** Where the key's second `/` stands, after the step; -1 where the key ends at the step. */
-const secondCut = (key: string) => key.indexOf('/', firstCut(key) + 1);
-
 const checkKeyOfSpec = spec<(workflow: string, step: string, check: string | null) => string>({
   requires: ({ input: [workflow, step, check] }) => aName(workflow) && aName(step) && (check === null || check.length > 0),
   ensures: {
     theWorkflowFirst: {
-      description: 'A key starts with its workflow, up to its first /',
-      condition: ({ input: [workflow], output }) => firstCut(output) === workflow.length && output.slice(0, firstCut(output)) === workflow,
+      description: 'A key starts with its workflow and a /',
+      condition: ({ input: [workflow], output }) => output.startsWith(workflow + '/'),
     },
     theStepSecond: {
-      description: "A key names its step after the workflow, up to the second / or the key's end",
-      condition: ({ input: [, step], output }) => {
-        const end = secondCut(output) === -1 ? output.length : secondCut(output);
-        return output.slice(firstCut(output) + 1, end) === step;
-      },
+      description: 'A key names its step right after the workflow',
+      condition: ({ input: [workflow, step], output }) => output.startsWith(workflow + '/' + step),
     },
     allChecksEndAtTheStep: {
-      description: "The row of all a step's checks together is keyed by its workflow and step alone",
-      condition: ({ input: [, , check], output }) => (secondCut(output) === -1) === (check === null),
+      description: "The row of all a step's checks together is keyed by its workflow and step alone, and no other row is",
+      condition: ({ input: [workflow, step, check], output }) => (output === workflow + '/' + step) === (check === null),
     },
     theCheckLast: {
-      description: "A named check's key ends with its name, after the second /",
-      condition: ({ input: [, , check], output }) => check === null || output.slice(secondCut(output) + 1) === check,
+      description: "A named check's key ends with its name, after a /",
+      condition: ({ input: [, , check], output }) => check === null || output.endsWith('/' + check),
     },
   },
 });

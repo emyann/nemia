@@ -37,7 +37,7 @@ describe('stepFileKeys', () => {
     assert.deepEqual(by.kind?.value, { type: 'mark', word: 'condition', kind: 'condition' });
     assert.equal(by.output?.value.type, 'file');
     assert.deepEqual(by.disallowedTools?.value, { type: 'chips', items: ['x'], many: 'disallowed tools' });
-    assert.deepEqual(by.tools?.value, { type: 'chips', items: ['Read', 'Bash'] });
+    assert.deepEqual(by.tools?.value, { type: 'chips', items: ['Read', 'Bash'], many: 'tools' });
     assert.deepEqual(by.remote?.value, { type: 'text', text: 'true', mono: true });
     assert.deepEqual(by.rounds?.value, { type: 'text', text: '3', mono: true });
   });

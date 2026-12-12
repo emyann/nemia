@@ -14,9 +14,8 @@ import { MOTION, motionOf } from '@/lib/motion';
 const loadFeatures = () => import('@/lib/motionFeatures').then((file) => file.default);
 
 /**
- * Motion for everything under it: the lean `m` parts draw at once, and their features load after. The board's frame and each story's
- * stage hold one.
- * @param children What draws under the root.
+ * Motion for everything under it, its `children`: the lean `m` parts draw at once, and their features load after. The board's frame
+ * and each story's stage hold one.
  */
 export function MotionRoot({ children }: { children: ReactNode }) {
   return <LazyMotion features={loadFeatures}>{children}</LazyMotion>;
@@ -24,10 +23,8 @@ export function MotionRoot({ children }: { children: ReactNode }) {
 
 /**
  * The items of one list, which come, go and change place together. A change of `view` (a new page of results, a filter, a sort) draws the
- * list again at once, and so does its first draw: only an item that comes or goes within one view moves.
- * @param view What the list shows, as a word: the group is drawn again whenever it changes.
- * @param onExited Called once every item that was leaving has gone, for `useEmptied`.
- * @param children The list's `Moving` items, each with its own key.
+ * list again at once, and so does its first draw: only an item that comes or goes within one view moves. `onExited` is called once every
+ * item that was leaving has gone, for `useEmptied`; `children` are the list's `Moving` items, each with its own key.
  */
 export function MovingGroup({ view = '', onExited, children }: { view?: string; onExited?: () => void; children: ReactNode }) {
   return (
@@ -77,8 +74,8 @@ type MovingOwn = {
 
 /**
  * One item of a `MovingGroup`: it fades in as it arrives (unless it came with the list), and as it leaves it fades out in place, marked
- * `data-leaving`, `inert` and `aria-hidden` from the moment it goes so a person and a test reach only what stays.
- * @param as The element it draws (`li` or `div`), or a component that takes a `ref` and a `style`. Defaults to `div`.
+ * `data-leaving`, `inert` and `aria-hidden` from the moment it goes so a person and a test reach only what stays. `as` is the element
+ * it draws (`li` or `div`) or a component that takes a `ref` and a `style`, `div` by default.
  */
 export function Moving<T extends ElementType = 'div'>({
   as,
@@ -118,8 +115,6 @@ let framed = false;
 /**
  * A page's content, which fades in when the person moves to another page, its frame (the sidebar, the head, the tabs, the machine bar)
  * staying still. Give it a `key` that names the page drawn, so a change of page draws it new; the page it replaces goes at once.
- * @param className The box's classes: it takes the place of the page's column, so it passes the column's layout on.
- * @param children The page.
  */
 export function PageFade({ className, children }: { className?: string; children: ReactNode }) {
   const still = useReducedMotion() ?? false;

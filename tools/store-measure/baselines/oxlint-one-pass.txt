@@ -1,0 +1,230 @@
+oxlint one pass (--type-aware --type-check) against today's two passes (tsrs, then oxlint)
+=========================================================================================
+
+Card: ci: Measure one oxlint pass for types and lint against today's two. Measured 2026-12-12 on the
+server (8 cores, 15 GiB, load average 7 to 11 from the other runs during the measure), on one tree: main
+at 1ed5812fb, merged into this run's branch. Tools: tsrs 0.20.1-ts7.1.0-beta (TypeScript 7.1.0-beta),
+oxlint 1.89.0, oxlint-tsgolint 7.0.2005, oxfmt 0.71.0, tsc 6.0.3 for a third opinion.
+
+Recommendation, in short: keep both. Do not switch implement's local check, nor the scripts, to the one
+pass. On this tree it saves about 7 s of a 62 s check, raises peak memory rather than lowering it, fails on
+main with four type errors tsrs does not report, reports lint errors that come and go between runs of the
+same tree, and leaves the 74 files of the vendored kit unchecked.
+
+
+1. Time and peak memory
+-----------------------
+
+Each command was run three times, one at a time, from the workspace root. Peak memory is the largest sum
+of RSS over the command's whole process tree, sampled every 50 ms (measure.mjs, section 6). "One process"
+is the largest single process at any sample.
+
+  command                                             run   wall    peak tree   one process   exit
+  npm run typecheck -- --force                         1    18.5 s   4456 MiB     1037 MiB      0
+                                                       2    17.8 s   4596 MiB     1037 MiB      0
+                                                       3    18.3 s   4641 MiB     1036 MiB      0
+  npm run lint                                         1    49.2 s   5381 MiB     4470 MiB      0
+                                                       2    42.0 s   5781 MiB     4885 MiB      0
+                                                       3    40.4 s   5010 MiB     4105 MiB      0
+  oxlint --type-aware --type-check; oxfmt --check      1    56.3 s   5716 MiB     4817 MiB      1
+                                                       2    55.2 s   5729 MiB     4817 MiB      1
+                                                       3    53.9 s   5910 MiB     5041 MiB      1
+  npm run lint:fast (for reference: no type rules)     1    12.3 s    997 MiB      660 MiB      0
+                                                       2    12.3 s    987 MiB      673 MiB      0
+                                                       3    12.5 s    989 MiB      440 MiB      0
+
+Means:
+  - today's two, one after the other (the local check's order): 18.2 s + 43.9 s = 62.1 s; peak is the
+    larger of the two, 5.4 GiB (5.0 to 5.8 GiB).
+  - the one pass: 55.1 s; peak 5.7 GiB (5.6 to 5.8 GiB). Three earlier runs of oxlint alone, before oxfmt
+    was added to the timed line, gave 54.8, 49.7 and 61.0 s and peaks of 6.5, 6.5 and 5.6 GiB.
+  - saved: about 7 s (11%) of wall time. Peak memory: none saved; the one pass is equal or higher, since
+    tsgolint's single process grows to 4.8 to 6.0 GiB once it also keeps the compiler's diagnostics.
+
+Why so little is saved: tsrs is cheap here (18 s, about 1 GiB per process, packages in parallel under
+turbo). The cost of the lint is its type-aware part, tsgolint: 44 s and 4 to 5 GiB against 12 s and 1 GiB
+for lint:fast. Asking tsgolint for the compiler's diagnostics as well removes tsrs's 18 s but adds about
+11 s to tsgolint.
+
+Notes on the method:
+  - typecheck is timed with --force, so turbo replays nothing (its output says "Cached: 0 cached, 11
+    total"). A plain npm run typecheck in a step's check may replay a cached pass and cost almost nothing.
+  - The one pass's line uses ";" so that oxfmt runs even though oxlint fails (see section 2), and is
+    timed in full.
+  - The machine was shared, so walls vary by several seconds between runs of one command.
+
+
+2. Does the one pass report the same type errors as tsrs?
+----------------------------------------------------------
+
+No. Two kinds of difference, and one kind of agreement.
+
+2a. On main, with nothing planted, the one pass fails. tsrs exits 0; the one pass reports four compiler
+errors that tsrs does not. All four come back in every run whose output was kept (five on main, one on each
+branch below):
+
+  file                                                  error    tsrs   tsc 6.0.3
+  apps/cli/src/commands/factories/move.ts:84            TS2322   ok     same error
+  apps/api/src/board/board.test.ts:153                  TS2322   ok     ok
+  apps/web/src/components/inbox/CardPage.stories.tsx:109 TS2345  ok     (not run)
+  apps/web/test/components-factory.test.ts:135          TS2345   ok     (not run)
+
+tsgolint checks with its own build of the TypeScript compiler (oxlint-tsgolint 7.0.2005, built on
+typescript-go 7.0), not with tsrs's 7.1.0-beta, so the three compilers do not agree on inference: tsc 6
+agrees with tsgolint on move.ts and with tsrs on board.test.ts. CI judges types with tsrs, so switching
+would make the check red on a main CI calls green, or would need these four lines rewritten for an older
+compiler.
+
+2b. Lint errors that come and go. With --type-check, typescript/no-unnecessary-type-assertion reports
+errors in orchestrator tests that npm run lint (without --type-check) never reported in its three runs.
+They differ from run to run of the same tree:
+
+  run                     lines reported
+  main, first try         run-object.test.ts:104, run-object.test.ts:118, upgrade-switch.test.ts:218
+  main, timed run 1       upgrade-switch.test.ts:218
+  main, timed run 2       run-object.test.ts:104, run-object.test.ts:118
+  main, timed run 3       none
+  main, planted           src/adopt/adopt.verb.test.ts:294
+  board-prove-the-...     run-object.test.ts:104, run-object.test.ts:118
+  the two other branches  none
+
+(paths under packages/agent-orchestrator/). These files are in the orchestrator's test/tsconfig.json
+program, which also includes ../../../tools; the likely cause is that a file reached from more than one
+program is typed in whichever program tsgolint takes first. Not proven further. A check that fails at
+random is not one to put in front of every round.
+
+2c. Planted errors. Four trees: main (1ed5812fb) and three recent branches, wf/stats-nemia-ships-the-
+stats-senj/run (2d8bcb2fa), wf/board-prove-the-template-ins-57uz/run (0cd39f2df) and wf/board-the-stats-
+page-s-skill-3xk6/run (35ff25e8b). In each, the same four lines were appended, both passes run, and the
+files restored with git checkout (nothing planted was committed):
+
+  where                                               planted line                                   tsrs   one pass
+  a package's src: packages/agent-runtime/src/core/domain.ts
+                                                      export const plantedSrc: number = 'planted'    yes    yes
+  a test under a test/tsconfig.json: packages/agent-orchestrator/test/ambient.ts
+                                                      export const plantedTest: number = 'planted'   yes*   yes
+                                                      const plantedList: string[] = [];
+                                                      export const plantedFirst: string = plantedList[0]
+                                                                                                    no     no   (right:
+                                                      noUncheckedIndexedAccess is off in test/tsconfig.json, and both
+                                                      passes read the test under it)
+  the board: apps/web/src/main.tsx                    export const plantedBoard: number = 'planted'  yes    yes
+  the vendored kit: apps/web/src/components/ui/ds/index.ts
+                                                      export const plantedKit: number = 'planted'    yes    NO
+
+Same result on all four trees.
+  * The orchestrator's typecheck is "tsrs --noEmit && tsrs --noEmit -p test", so with the src error
+    planted too, its test program never ran under turbo; run alone, npx tsrs --noEmit -p
+    packages/agent-orchestrator/test reports ambient.ts(94,14) TS2322.
+  - tsrs reports the src error once per program that imports domain.ts (agent-runtime, agent-orchestrator,
+    templates, api, cli, guards); the one pass once, in the file.
+
+
+3. What tsrs checks that the one pass would not
+-----------------------------------------------
+
+Files in some package's tsconfig (npx tsrs --listFilesOnly -p <each project>) that oxlint does not lint
+(npx oxlint --type-aware --debug=files), outside node_modules: 76.
+
+  - apps/web/src/components/ui/ds/** — 74 files: the vendored design system kit, ignored in .oxlintrc.json.
+    A type error in the kit is unchecked; the planted plantedKit line shows it. The kit's types are still
+    read when a board file uses them, so an error a kit change causes in the board's own files is still
+    reported there.
+  - apps/web/src/routeTree.gen.ts — the route tree TanStack Router's plugin writes, ignored too: an error
+    in it is unchecked (it is generated, but a stale tree against changed routes shows up there first).
+  - tools/design-system/src/kit/kit-map.json — a JSON import, no code.
+
+Ignored by .oxlintrc.json but in no tsconfig, so lost by neither: apps/web/.claude/** and
+apps/web/.storybook/public/** (the MSW worker).
+
+The other way, the one pass lints seven files no tsconfig includes: the vitest.config.ts of api, cli, docs,
+agent-orchestrator, agent-runtime, objects and templates (whether tsgolint type-checks a file outside every
+tsconfig was not measured).
+
+Type errors are reported only in files oxlint lints, so switching would need the kit and the route tree
+either linted (with every lint rule turned off for them by an override) or kept under tsrs.
+
+
+4. Recommendation
+-----------------
+
+Keep both: npm run typecheck (tsrs), then npm run lint (oxlint with typeAware). Reasons, from above:
+
+  1. The one pass is red on main (four compiler errors tsrs and CI do not report: a different compiler
+     version) and red at random (no-unnecessary-type-assertion under --type-check). Either alone rules it out
+     for the local check.
+  2. What it would save is small: about 7 s of 62 s.
+  3. It saves no memory: peak 5.7 GiB against 5.4 GiB, with one process at up to 6 GiB.
+  4. It leaves the kit and the route tree without a type check.
+
+Where the memory is: the type-aware lint (tsgolint), 4 to 5 GiB in one process, against about 1 GiB per
+tsrs process. If implement's memory is the aim, the arrangement worth measuring next is the lint's, not
+the typecheck's: for example tsgolint across fewer programs at once, or the type-aware rules run per
+package. Neither is measured here.
+
+Worth trying again when tsgolint is built on the same compiler as tsrs (TypeScript 7.1) and
+--type-check is no longer experimental.
+
+
+5. Commands, to run again
+-------------------------
+
+From the workspace root, one at a time:
+
+  node measure.mjs typecheck -- 'npm run typecheck -- --force > out.txt 2>&1'
+  node measure.mjs lint      -- 'npm run lint > out.txt 2>&1'
+  node measure.mjs one       -- '{ npx oxlint --type-aware --type-check -f unix > out.txt 2>&1; e=$?; npx oxfmt --check > fmt.txt 2>&1; f=$?; [ $e -eq 0 ] && [ $f -eq 0 ]; }'
+  node measure.mjs lintfast  -- 'npm run lint:fast > out.txt 2>&1'
+
+  npx tsrs --listFilesOnly -p <project>      for each of the 17 tsconfig projects
+  npx oxlint --type-aware --debug=files
+  npx tsc --noEmit -p apps/cli ; npx tsc --noEmit -p apps/api/test
+
+Planted errors: for each tree, git checkout --detach <ref>, append the lines of section 2c, then
+npx turbo run typecheck --force --continue and npx oxlint --type-aware --type-check -f unix, then
+git checkout -- . to restore.
+
+
+6. measure.mjs
+--------------
+
+// measure.mjs: node measure.mjs <label> -- <shell command>
+// Runs the command under bash, samples every process descendant's RSS (/proc/<pid>/statm) every 50 ms,
+// and prints one JSON line: wall seconds, peak RSS of the process tree (sum), peak of one process, exit code.
+import { spawn } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
+const [label, sep, ...rest] = process.argv.slice(2);
+const cmd = rest.join(' ');
+const page = 4096;
+const t0 = performance.now();
+const child = spawn('bash', ['-c', cmd], { stdio: ['ignore', 'pipe', 'pipe'] });
+let out = '';
+child.stdout.on('data', (d) => (out += d));
+child.stderr.on('data', (d) => (out += d));
+let peak = 0, peakOne = 0, procs = 0;
+function sample() {
+  const kids = new Map();
+  for (const p of readdirSync('/proc')) {
+    if (!/^\d+$/.test(p)) continue;
+    try {
+      const st = readFileSync('/proc/' + p + '/stat', 'utf8');
+      const ppid = Number(st.slice(st.lastIndexOf(')') + 2).split(' ')[1]);
+      (kids.get(ppid) ?? kids.set(ppid, []).get(ppid)).push(Number(p));
+    } catch {}
+  }
+  const todo = [child.pid]; let sum = 0, n = 0;
+  while (todo.length) {
+    const pid = todo.pop();
+    try { const rss = Number(readFileSync('/proc/' + pid + '/statm', 'utf8').split(' ')[1]) * page; sum += rss; n++; if (rss > peakOne) peakOne = rss; } catch {}
+    for (const k of kids.get(pid) ?? []) todo.push(k);
+  }
+  if (sum > peak) { peak = sum; procs = n; }
+}
+const timer = setInterval(sample, 50);
+child.on('exit', (code) => {
+  clearInterval(timer);
+  const wall = (performance.now() - t0) / 1000;
+  const mib = (b) => Math.round(b / 1048576);
+  console.error(out.slice(-4000));
+  console.log(JSON.stringify({ label, cmd, wall: Number(wall.toFixed(1)), peakTreeMiB: mib(peak), peakOneMiB: mib(peakOne), procsAtPeak: procs, exit: code }));
+});

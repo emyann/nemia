@@ -564,12 +564,41 @@ repository), since a theme change alone cannot say it:
    roles in both schemes. The four meanings are written by hand beside the
    theme until then.
 
-## Elevation and motion
+## Elevation
 
 No shadow, and no colour: height says no meaning. What is raised takes the
 ladder's Raised rung and a hairline that grows plainer as it rises, from
-`outline-variant` to `outline` to the text's ink. Motion is short and
-decisive.
+`outline-variant` to `outline` to the text's ink.
+
+## Motion
+
+Motion is short and decisive, and it is rare. When in doubt, it does not move.
+Motion shows where a thing went, and nothing else.
+
+**What moves.** An item that comes, goes or changes place: a card arriving in
+or leaving the Inbox, a run that waits on you leaving once you answer it, the
+cards around it closing the gap. A change of page, as a quick fade of the
+page's content alone.
+
+**What never moves.** A value that changes in place (a count, a clock, a cost,
+a state's word). The frame: the sidebar, the head, the tabs and the machine
+bar. Anything a person did not cause to come or go. A whole new page of
+results (a pager, a sort or a filter) is drawn at once.
+
+**How.** Fades, folds and moves of place only: no slide, no scale, no bounce,
+no overshoot. 110 ms to leave and 180 ms to arrive or close a gap, on the
+standard easing. Nothing runs longer than 300 ms in all. A simple state change
+(a hover, a chevron, a colour) is CSS, as the kit draws it.
+
+**Reduced motion.** A person who asked their system for reduced motion sees
+nothing move, fades included: the change is drawn at once.
+
+**Restraint.** A motion a person notices often is a motion to remove. A
+change to the board names each motion it adds and what it tells the person,
+or says that nothing moves, and its story shows the part moving and still.
+
+**The library.** Motion, through the look's `Moving` parts alone. Everything
+else stays CSS.
 
 ## Scroll bars
 

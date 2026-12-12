@@ -120,6 +120,19 @@ export const ringedCut = (source: string) =>
 export const handCuts = (source: string) =>
   (source.match(/clipPath|clip-path|polygon\(|\bcut(?:Shape|Ring|Points|Edge|Hold)\(/g) ?? []) satisfies string[];
 
+/** The files of `src` that may import Motion: the look's motion parts, and the file that loads its features, by their paths from `src`. */
+const MOTION_FILES = ['components/look/Moving.tsx', 'lib/motionFeatures.ts'];
+
+/**
+ * Each file of `sources`, texts by their path from `src`, that imports Motion (`motion` or `framer-motion`) and is neither of
+ * `MOTION_FILES`.
+ */
+export const motionOutside = (sources: Readonly<Record<string, string>>) =>
+  Object.keys(sources).filter(
+    (file) =>
+      !MOTION_FILES.includes(file) && /(?:from\s*|import\s*\(?\s*)['"](?:motion|framer-motion)(?:\/[\w-]+)*['"]/.test(sources[file] ?? ''),
+  ) satisfies string[];
+
 /** The one file that writes a grain's tile, by its path from `src`. */
 const GRAIN = 'components/look/grain.css';
 
@@ -205,6 +218,28 @@ describe("the cut and the grain in the board's source: no ring a clip breaks, th
     assert.match(composer, /<CutField\s+size=\{COMPOSER_CUT\}/, 'its edge is drawn in its cut, never a ring a clip breaks');
     assert.match(composer, /<CutIconPress\s+cut=\{COMPOSER_CUT\}/, 'the send in the same cut, its ring a band in it');
     assert.doesNotMatch(composer, /ring-outline-variant|ring-inset/, 'and no rectangular edge is left on it');
+  });
+  test("REFUSED: Motion imported outside the look's motion parts", () => {
+    const sources = Object.fromEntries(
+      filesUnder(SRC)
+        .filter((file) => /\.tsx?$/.test(file) && ours(`src/${file}`))
+        .map((file) => [file, fs.readFileSync(path.join(SRC, file), 'utf8')]),
+    );
+    assert.ok(
+      MOTION_FILES.every((file) => file in sources),
+      'the motion files are read',
+    );
+    assert.deepEqual(motionOutside({ 'components/inbox/X.tsx': "import { m } from 'motion/react';" }), ['components/inbox/X.tsx']);
+    assert.deepEqual(motionOutside({ 'routes/x.tsx': "import { motion } from 'framer-motion';" }), ['routes/x.tsx']);
+    assert.deepEqual(motionOutside({ 'routes/x.tsx': "const features = await import('motion/react');" }), ['routes/x.tsx']);
+    assert.deepEqual(
+      motionOutside({
+        'components/look/Moving.tsx': "import { m } from 'motion/react';",
+        'lib/motionFeatures.ts': "export { domMax } from 'motion/react';",
+      }),
+      [],
+    );
+    assert.deepEqual(motionOutside(sources), [], "only the look's motion parts and its features file import Motion");
   });
   test("REFUSED: a grain's tile written outside the look's grain, which holds three, each once", () => {
     const sources = Object.fromEntries(

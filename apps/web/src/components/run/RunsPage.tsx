@@ -9,7 +9,7 @@ import { finishedRunsQuery, openRunsQuery } from '@/lib/api/runs';
 import { troubleOf } from '@/lib/api/read';
 import { trailOf } from '@/lib/finished';
 import { ink } from '@/lib/meaning';
-import { Reading, ScanLines, SectionHead } from '../look';
+import { Moving, MovingGroup, Reading, ScanLines, SectionHead, useEmptied } from '../look';
 import { Body, Button, Skeleton } from '../ui/ds';
 import { judged } from '@/lib/api/judged';
 import { useBar } from '@/lib/useBar';
@@ -144,11 +144,13 @@ export function RunsPage({ at, onLabel }: { at: RunsAt; onLabel: (selector: stri
   const { data: finished } = useSuspenseQuery(finishedRunsQuery(at.factory, trail, at.l));
   const asOf = new Date(open.asOf);
   const { counts } = open;
+  const view = `${at.factory ?? ''}|${at.l ?? ''}`;
+  const emptied = useEmptied(open.waiting.length, view);
   const among = [...open.waiting, ...open.inFlight].filter((run) => judged(run));
   return (
     <Frame state="loaded">
       <SelectorField key={at.l ?? ''} selector={at.l} onSelect={onLabel} />
-      {open.waiting.length === 0 ? (
+      {emptied.drawn ? (
         <section data-section="waiting" className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <SectionHead count={counts.waiting} word="Waiting on you" tone="yours" />
           <Nothing>Nothing waits on you.</Nothing>
@@ -157,9 +159,13 @@ export function RunsPage({ at, onLabel }: { at: RunsAt; onLabel: (selector: stri
       ) : (
         <Section name="waiting" head={<SectionHead count={counts.waiting} word="Waiting on you" tone="yours" />} foot={<AcrossFactories />}>
           <div data-cards className="grid grid-cols-1 gap-4 @5xl/page:grid-cols-2">
-            {open.waiting.map((run) => (
-              <WaitingCard key={run.id} run={run} among={among} asOf={asOf} />
-            ))}
+            <MovingGroup view={view} onExited={emptied.onExited}>
+              {open.waiting.map((run) => (
+                <Moving key={run.id} moved="card" className="grid min-w-0">
+                  <WaitingCard run={run} among={among} asOf={asOf} />
+                </Moving>
+              ))}
+            </MovingGroup>
           </div>
         </Section>
       )}

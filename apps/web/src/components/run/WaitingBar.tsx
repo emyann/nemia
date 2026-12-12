@@ -9,7 +9,7 @@ import { bellHash, bellRows, type BellRow } from '@/lib/bell';
 import { RouteLink } from '../agent/AgentParts';
 import { FactoryTag } from '../factory/FactoryTag';
 import { BarPanel } from '../frame/BarPanel';
-import { Reading } from '@/components/look';
+import { Moving, MovingGroup, Reading, useEmptied } from '@/components/look';
 import { Skeleton } from '@/components/ui/ds';
 import { troubleOf } from '@/lib/api/read';
 import { cn } from '@/lib/utils';
@@ -18,7 +18,7 @@ import { focusRing } from '@/components/ui/ds/utils';
 /** One run waiting on you: its title, its factory and what it waits for, a link to its run's page at its gate, or at its top for none. */
 function WaitingRow({ row }: { row: BellRow }) {
   return (
-    <li>
+    <Moving as="li" moved="row">
       <RouteLink
         to="/runs/$runId"
         params={{ runId: row.run }}
@@ -38,7 +38,7 @@ function WaitingRow({ row }: { row: BellRow }) {
           <span className="font-mono">{row.run}</span>
         </span>
       </RouteLink>
-    </li>
+    </Moving>
   );
 }
 
@@ -52,14 +52,17 @@ const countWords = (count: number) => `${count} ${count === 1 ? 'run' : 'runs'},
 export function WaitingBar() {
   const runs = useQuery(openRunsQuery());
   const rows = runs.data ? bellRows(runs.data.waiting) : null;
+  const emptied = useEmptied(rows?.length ?? 0);
   return (
     <BarPanel title="Waiting on you" description={rows ? countWords(rows.length) : 'Across every factory'}>
       {rows ? (
-        rows.length ? (
+        !emptied.drawn ? (
           <ul data-waiting className="space-y-2">
-            {rows.map((row) => (
-              <WaitingRow key={row.run} row={row} />
-            ))}
+            <MovingGroup onExited={emptied.onExited}>
+              {rows.map((row) => (
+                <WaitingRow key={row.run} row={row} />
+              ))}
+            </MovingGroup>
           </ul>
         ) : (
           <p data-waiting className="text-body-medium text-on-surface-variant">

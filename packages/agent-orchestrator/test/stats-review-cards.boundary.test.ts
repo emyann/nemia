@@ -24,7 +24,7 @@ const card = (title: string, over: Record<string, unknown> = {}) => ({
     .replace(/^-|-$/g, '')
     .slice(0, 30),
   resourceVersion: null,
-  body: `${title}\n\nCorrection (fence): allow Bash(git log:*) in agora.\n\nEvidence: 12 refused calls of Bash(git log) against 3.\n`,
+  body: `${title}\n\nCorrection (fence): allow Bash(git log:*) in reviewer.\n\nEvidence: 12 refused calls of Bash(git log) against 3.\n`,
   labels: [] as string[],
   ...over,
 });
@@ -86,8 +86,8 @@ function refused(root: string, ran: ReturnType<typeof run>, before: Record<strin
 
 test('a closeout fit to file passes the check, which files nothing and starts nothing', async (t) => {
   const { env, root, wf } = await reviewRun(t);
-  const first = card('Allow agora the log it reads');
-  const second = card('Send seldon’s reads to Grep', { name: 'seldon-grep' });
+  const first = card('Allow reviewer the log it reads');
+  const second = card('Send implementer’s reads to Grep', { name: 'implementer-grep' });
   const runsBefore = runFolderNames(root);
   const ran = run(env, [closeoutFile([first, second])], wf);
   assert.equal(ran.code, 0, ran.err);
@@ -103,9 +103,9 @@ test('a closeout with no card passes', async (t) => {
 
 test('REFUSED: a title the factory’s inbox already has, in other case and spacing, is sent back to the reviewer', async (t) => {
   const { env, root, wf } = await reviewRun(t);
-  plant(root, 'allow-agora-the-log-k2q9', `---\nfactory: acme\n---\n#  ALLOW agora   the Log it reads\n\nfiled by hand\n`);
+  plant(root, 'allow-reviewer-the-log-k2q9', `---\nfactory: acme\n---\n#  ALLOW reviewer   the Log it reads\n\nfiled by hand\n`);
   const before = inbox(root);
-  refused(root, run(env, [closeoutFile([card('Allow agora the log it reads'), card('Keep git push refused')])], wf), before);
+  refused(root, run(env, [closeoutFile([card('Allow reviewer the log it reads'), card('Keep git push refused')])], wf), before);
 });
 
 test('REFUSED: an inbox card whose file starts with a byte order mark still reads its title', async (t) => {
@@ -118,7 +118,7 @@ test('REFUSED: an inbox card whose file starts with a byte order mark still read
 
 test('a title another factory’s inbox has is no refusal', async (t) => {
   const { env, root, wf } = await reviewRun(t);
-  plant(root, 'keep-git-push-refu-p1p0', `---\nfactory: pipao\n---\nKeep git push refused\n`);
+  plant(root, 'keep-git-push-refu-p1p0', `---\nfactory: mill\n---\nKeep git push refused\n`);
   assert.equal(run(env, [closeoutFile([card('Keep git push refused')])], wf).code, 0);
   assert.equal(Object.keys(inbox(root)).length, 1);
 });
@@ -164,7 +164,7 @@ test('REFUSED: two cards with the same name, or the same title in other case and
 test('REFUSED: a card of a kind that is none the stats review files', async (t) => {
   const { env, root, wf } = await reviewRun(t);
   const before = inbox(root);
-  const bad = card('Deny agora the push');
+  const bad = card('Deny reviewer the push');
   const ran = run(
     env,
     [closeoutFile([card('A ready card'), bad], { corrections: [correction(card('A ready card')), correction(bad, { kind: 'deny' })] })],
@@ -215,7 +215,7 @@ test('in a factory that sets no label settings, with no repository, a card with 
 
 test('under the factory’s own label settings, a card that gives every required key and a value it names passes', async (t) => {
   const { env, wf } = await reviewRun(t, { labels: LABELS });
-  const ours = card('Allow agora the log it reads', { labels: ['work=fix', 'area=agents'] });
+  const ours = card('Allow reviewer the log it reads', { labels: ['work=fix', 'area=agents'] });
   assert.equal(run(env, [closeoutFile([ours])], wf).code, 0);
 });
 

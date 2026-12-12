@@ -169,21 +169,21 @@ test('a verdict on a card no longer in play, or of another factory, is skipped; 
   const artifacts = scratch('nemia-groom-artifacts-');
   plant(root, 'filed-today-n3w1', 'Filed on the last day\n', new Date('2026-09-28T12:00:00Z'));
   plant(root, 'still-good-st4n', 'Still good\n');
-  plant(root, 'pipao-idea-p1p0', 'Another factory’s idea\n', LONG_AGO, 'pipao');
+  plant(root, 'mill-idea-p1p0', 'Another factory’s idea\n', LONG_AGO, 'mill');
   plant(root, 'no-factory-d3f0', 'A card of no factory\n', LONG_AGO, null);
   const closeout = closeoutFile({
     verdicts: [
       verdict('gone-away-g0n3', 'replaced', { by: 'nothing' }),
-      verdict('pipao-idea-p1p0', 'replaced', { by: 'nothing' }),
+      verdict('mill-idea-p1p0', 'replaced', { by: 'nothing' }),
       verdict('still-good-st4n', 'standing'),
     ],
   });
   const ran = run(env, wf, repo, artifacts, [closeout]);
   assert.equal(ran.code, 0, ran.err);
-  assert.ok(ran.out.includes('gone-away-g0n3') && ran.out.includes('pipao-idea-p1p0'), 'each skipped verdict is said');
+  assert.ok(ran.out.includes('gone-away-g0n3') && ran.out.includes('mill-idea-p1p0'), 'each skipped verdict is said');
   assert.deepEqual(Object.keys(written(artifacts)), ['groom.md']);
   const listed = run(env, wf, repo, scratch('nemia-groom-artifacts-'), [
-    closeoutFile({ verdicts: [verdict('pipao-idea-p1p0', 'replaced', { by: 'nothing' })], remove: [item('pipao-idea-p1p0', '1')] }),
+    closeoutFile({ verdicts: [verdict('mill-idea-p1p0', 'replaced', { by: 'nothing' })], remove: [item('mill-idea-p1p0', '1')] }),
   ]);
   assert.equal(listed.code, 1, 'listing a card of another factory is refused');
 });

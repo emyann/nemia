@@ -920,6 +920,9 @@ export const AGENTS_FOLDER = 'agents';
  */
 export const SKILLS_FOLDER = 'skills';
 
+/** The folder of a repository's, a tree's or a store's workflows: `workflows/`, which holds workflow folders, beside `agents/` and `skills/`. */
+export const WORKFLOWS_FOLDER = 'workflows';
+
 /**
  * The folder of carried files, beside the workflows that share them: `carried/`, what a template's own `carried/` is rendered into, copied
  * byte for byte. A run freezes it beside its workflow's copy and tells its checks and sessions where as `WF_CARRIED_FILES`, so no workflow

@@ -19,7 +19,6 @@ import { AGENTS_FOLDER, CARRIED_FOLDER, HOME_FOLDER, SKILLS_FOLDER } from '../..
 import { isMap, listItemsOf, withSharedLines, type ReadFolder } from '../../template/index.ts';
 import { expressionsIn, settingsWritten, type SettingsDeclared } from '../../setting/setting.ts';
 import { substitute, type Settings } from './settings.ts';
-import { BUILTIN_WORKFLOW_NAMES } from '../../folder/folder.store.ts';
 
 /** What a template's own files are filled with: the settings its manifest declares, and the values of every setting. */
 type Fill = { declared: SettingsDeclared; held: Settings };
@@ -383,8 +382,9 @@ function renderRules(rules: string | undefined, out: Rendered) {
  * setting the manifest declares, and a block of a harness the agent does not run on.
  * @param read The template as read, which passes its check.
  * @param settings The settings' values to render with, by name: the manifest's declared ones are read, the others are the workflows'.
+ * @param shipped The workflows Nemia ships, which the factory lists beside the template's own.
  */
-export function renderFactory(read: TemplateRead, settings: Settings) {
+export function renderFactory(read: TemplateRead, settings: Settings, shipped: readonly string[]) {
   const declared = (read.folder.documents.get('nemia.yaml') as { spec?: { settings?: SettingsDeclared } } | null)?.spec?.settings ?? {};
   const fill: Fill = { declared, held: settings };
   const manifest = specAt(read, 'nemia.yaml', fill);
@@ -396,7 +396,7 @@ export function renderFactory(read: TemplateRead, settings: Settings) {
   const labelValues = renderedLabelValues(manifest.labelValues, writtenSpec?.labelValues);
   const requiredLabels = renderedRequiredLabels(manifest.requiredLabels, writtenSpec?.requiredLabels);
   const wiring: Wiring = {
-    workflows: [...new Set([...workflows, ...BUILTIN_WORKFLOW_NAMES])].sort(),
+    workflows: [...new Set([...workflows, ...shipped])].sort(),
     hires,
     ...(revisions === undefined ? {} : { revisions }),
     ...triggers.wiring,

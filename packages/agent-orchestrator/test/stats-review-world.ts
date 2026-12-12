@@ -12,10 +12,11 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { REPO } from 'test-kit/repo';
 import { SERVING_VARIABLES, SESSION_VARIABLES } from '../src/config/config.store.ts';
+import { BUILTIN_WORKFLOWS } from '../src/folder/folder.store.ts';
 import { cardNames, cardText, runsNow } from 'agent-orchestrator/testing';
 
 /** The shipped workflow's scripts, by file: what the review's checks run (`$WF_WORKFLOW_FILES/<script>.ts`). */
-export const SCRIPTS = path.join(import.meta.dirname, '..', 'workflows', 'stats-review');
+export const SCRIPTS = path.join(BUILTIN_WORKFLOWS, 'stats-review');
 
 /**
  * The environment a store under `root` is served and typed in: a store, an engine and a home of its own, with the daemon's per-session and
@@ -134,8 +135,8 @@ export async function world(t: TestContext) {
 /** The factory with no repository: it lists the shipped review and no workflow of its own, and is on no template. */
 export const BARE = 'bare';
 
-/** The factories with a repository the inbox holds cards of, each with the workflows it attaches beside the shipped review: acme is the review's own, and pipao another's. */
-const FACTORIES: Readonly<Record<string, readonly string[]>> = { acme: ['build'], pipao: ['intake'] };
+/** The factories with a repository the inbox holds cards of, each with the workflows it attaches beside the shipped review: acme is the review's own, and mill another's. */
+const FACTORIES: Readonly<Record<string, readonly string[]>> = { acme: ['build'], mill: ['intake'] };
 
 /** `nemia` typed in the world `env`, as a person sets the factory up: refused, the test fails with what it said. */
 function nemia(env: NodeJS.ProcessEnv, argv: readonly string[]) {

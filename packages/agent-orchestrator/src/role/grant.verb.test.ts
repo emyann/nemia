@@ -174,6 +174,6 @@ test('argus reads the stats, runs and cards of his own factory by that binding, 
       assert.equal((yield* grantAnswered(request('delete', 'cards', 'acme'), argus)).decision, 'ungranted');
       assert.equal((yield* grantAnswered(request('create', 'cards', 'acme'), argus)).decision, 'ungranted');
       assert.equal((yield* grantAnswered(request('get', 'stats', 'beta'), argus)).decision, 'ungranted');
-      assert.equal((yield* grantAnswered(request('get', 'stats', 'acme'), { ...argus, name: 'grace' })).decision, 'ungranted');
+      assert.equal((yield* grantAnswered(request('get', 'stats', 'acme'), { ...argus, name: 'implementer' })).decision, 'ungranted');
     }),
   ));

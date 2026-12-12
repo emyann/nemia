@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { needsDeclaredIn } from './needs.model.ts';
 import { firstPiece } from '../piece/piece.ts';
-import { AGENTS_FOLDER, CARRIED_FOLDER, isReadme, isWorkflowPage, SKILLS_FOLDER, WorkflowError, type StepSpec } from '../step/step.ts';
+import { AGENTS_FOLDER, CARRIED_FOLDER, isReadme, isWorkflowPage, SKILLS_FOLDER, WORKFLOWS_FOLDER, WorkflowError, type StepSpec } from '../step/step.ts';
 import {
   codexModeLine,
   formerKeyLine,
@@ -219,7 +219,7 @@ export function workflowsIn(dir: string, entries?: readonly string[]) {
  * in it, with the agents and skills they name in `agents/` and `skills/` beside them, where a workflow's agents and skills are looked
  * for first (`lookupRoots`). A bare name no other place holds is found here, last (`workflowFolder`).
  */
-export const BUILTIN_WORKFLOWS = path.join(import.meta.dirname, '..', '..', 'workflows');
+export const BUILTIN_WORKFLOWS = path.join(import.meta.dirname, '..', '..', WORKFLOWS_FOLDER);
 
 /** The names of the workflows Nemia ships, sorted: on the list of every new factory (`nemia factory add`, a template's render). */
 export const BUILTIN_WORKFLOW_NAMES: readonly string[] = workflowsIn(BUILTIN_WORKFLOWS);

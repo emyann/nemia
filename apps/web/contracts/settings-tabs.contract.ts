@@ -25,7 +25,7 @@ const settingsTabsSpec = spec<(read: SettingsTabsRead) => SettingsTabsShown>({
   ensures: {
     generalAlwaysFirst: {
       description: 'Every factory offers General, first',
-      condition: ({ output }) => output.offered.length >= 1 && output.offered[0] === 'general',
+      condition: ({ output }) => output.offered.length >= 1 && output.offered.at(0) === 'general',
     },
     defaultShowsGeneralAlone: {
       description: 'The default factory offers General and nothing else',
@@ -42,7 +42,7 @@ const settingsTabsSpec = spec<(read: SettingsTabsRead) => SettingsTabsShown>({
     },
     inTheStripsOrder: {
       description: 'The tabs are offered once each, in the order General, Template, Automation, Rules',
-      condition: ({ output }) => output.offered.every((tab, i) => i === 0 || PLACE[output.offered[i - 1] ?? 'general'] < PLACE[tab]),
+      condition: ({ output }) => output.offered.every((tab, i) => i === 0 || PLACE[output.offered.at(i - 1) ?? 'general'] < PLACE[tab]),
     },
     theAskedTabOpensWhereOffered: {
       description: 'The tab the address asks opens where the factory offers it',

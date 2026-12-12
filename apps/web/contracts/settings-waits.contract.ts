@@ -66,7 +66,7 @@ const waitsOfSpec = spec<(read: SettingsWaitsRead) => readonly SettingsWait[]>({
     },
     whatStopsMostFirst: {
       description: 'Each wait is listed once, what stops the most first',
-      condition: ({ output }) => output.every((wait, i) => i === 0 || PLACE[output[i - 1] ?? 'error'] < PLACE[wait]),
+      condition: ({ output }) => output.every((wait, i) => i === 0 || PLACE[output.at(i - 1) ?? 'error'] < PLACE[wait]),
     },
   },
 });

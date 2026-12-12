@@ -10,7 +10,7 @@ export const NAME = 'fix-the-typo-on-the-runs-page-k2q9';
 export const TITLE = 'Fix the typo on the runs page';
 
 /** The card's file as written, and the keys it sets. */
-export const SOURCE = ['---', 'workflow: build', 'labels:', '  area: board', '---', `# ${TITLE}`, '', 'The heading says "Runs" twice.'].join('\n');
+const SOURCE = ['---', 'workflow: build', 'labels:', '  area: board', '---', `# ${TITLE}`, '', 'The heading says "Runs" twice.'].join('\n');
 
 /** The card as its page reads it, filed and not started, carrying no file. */
 export const card = (over: Partial<InboxCardPage> = {}) =>
@@ -47,9 +47,9 @@ export const neighbour = (name: string, title: string, over: Partial<InboxEntry>
   [chainCardQuery(name).queryKey, { ...unstartedCard(name, FACTORY), title, ...over }] satisfies [readonly unknown[], unknown];
 
 /** A picture the api serves, as a story's request for it is answered: a drawing, so the preview has something to show. */
-export const DRAWING =
+const DRAWING =
   '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="steelblue"/><circle cx="110" cy="90" r="50" fill="gold"/></svg>';
-export const FILE_ID = (n: number) => `file_${String(n).repeat(32)}`;
+const FILE_ID = (n: number) => `file_${String(n).repeat(32)}`;
 export const served = [
   http.get(
     '/api/namespaces/:namespace/files/:id/content',

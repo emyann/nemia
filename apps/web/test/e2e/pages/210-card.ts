@@ -63,7 +63,7 @@ export default {
     await scrollFrame(page, 0);
     await expectSource(file, body, `nemia get card ${rich.name}`, before ?? '');
     await page.getByRole('tab', { name: /^Files/ }).click();
-    await expectVisible(page.locator('[data-file-tree], [data-file-picker]').first(), "the Files tab holds the card's files as a tree");
+    await expectVisible(page.locator('[data-file-row]').first(), "the Files tab holds the card's files as a tree");
     if (!new URL(page.url()).searchParams.has('tab', 'files'))
       throw new Refused(`the Files tab is kept in the address — it is ${page.url()}`);
     await page.goBack();

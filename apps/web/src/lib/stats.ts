@@ -6,7 +6,7 @@
 import type { StatsView } from 'objects';
 import type { Change, ChangeOf, StatsRange, StatsRangeOf, UtcDayOf } from '../../contracts/stats-range.contract.ts';
 
-export type { Change, StatsRange };
+export type { StatsRange };
 
 /** The milliseconds of one UTC day. */
 const DAY_MS = 86_400_000;

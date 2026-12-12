@@ -26,6 +26,7 @@ function Routed({ width }: { width: number }) {
 const meta: Meta<typeof StatsPage> = {
   title: 'Pages/StatsPage',
   component: StatsPage,
+  args: { factory: 'nemia', tab: 'overview', range: 7, row: undefined },
   tags: ['network'],
   parameters: { at: '/factories/nemia/stats', msw: { handlers: statsHandlers(statsOverviewWeek) } },
 };

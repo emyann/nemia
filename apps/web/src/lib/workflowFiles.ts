@@ -50,7 +50,8 @@ const nodeRows = (node: NodeUse, files: readonly string[]) => {
  * then the files no node uses.
  * @param asked The folder's files and the workflow's nodes.
  */
-export const workflowFilesTree: WorkflowFilesTree = ({ files, nodes }: FilesAsked) => {
+export const workflowFilesTree: WorkflowFilesTree = (asked: FilesAsked) => {
+  const { files, nodes } = asked;
   const page = files.includes(PAGE) ? [{ id: PAGE, file: PAGE, agent: null, depth: 0, node: null, word: null } satisfies FileRow] : [];
   const foot = files
     .filter((file) => file !== PAGE && !usedBy(nodes, file))

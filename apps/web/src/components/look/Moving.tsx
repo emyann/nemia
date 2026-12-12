@@ -84,7 +84,7 @@ export function Moving<T extends ElementType = 'div'>({
   ...rest
 }: MovingOwn & { as?: T } & Omit<ComponentPropsWithoutRef<T>, 'as' | 'moved' | 'folds'>) {
   const still = useReducedMotion() ?? false;
-  const present = useIsPresent();
+  const present = useIsPresent() || still;
   const [folding, setFolding] = useState(false);
   const Part = partOf(as ?? 'div');
   const motion = motionOf({ moved, still, first: false }, MOTION);

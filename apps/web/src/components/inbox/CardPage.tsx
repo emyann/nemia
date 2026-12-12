@@ -17,7 +17,7 @@ import { CardActions } from './CardActions';
 import { CardAside, asideShown } from './CardAside';
 import { CardFile } from './CardFile';
 import { CardFilesTab } from './CardFilesTab';
-import { LabelsMissingTag, StateTag } from './InboxCard';
+import { LabelsMissingTag, StateTag, stuckOf } from './InboxCard';
 import { Refused, Tried } from './InboxParts';
 
 /** The tick's last try of the card's start, saying the repository its factory wires for the card's workflow. */
@@ -37,7 +37,7 @@ function CardLabels({ card }: { card: InboxCardPage }) {
           labels={card.labels}
           edit={(edits) => labelCard(card, edits).then(() => queryClient.invalidateQueries({ queryKey: ['inbox'] }))}
         />
-        <Button variant="text" size="xsmall" onPress={() => setEditing(false)}>
+        <Button variant="outlined" size="xsmall" onPress={() => setEditing(false)}>
           Done
         </Button>
       </div>
@@ -46,15 +46,12 @@ function CardLabels({ card }: { card: InboxCardPage }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <LabelTags labels={card.labels} />
-      <Button variant="text" size="xsmall" onPress={() => setEditing(true)}>
+      <Button variant="outlined" size="xsmall" onPress={() => setEditing(true)}>
         Edit labels
       </Button>
     </div>
   );
 }
-
-/** Whether the card waits on one only a person can release, and is not queued. */
-const stuckOf = (card: InboxCardPage) => card.state === 'filed' && (card.waits ?? []).some((w) => w.stalled);
 
 /** The card's head: its title with the inbox glyph on the title's first line, its action and menu, a line of what it is, and its labels. */
 function CardHeader({ card, onRefused }: { card: InboxCardPage; onRefused: (refusal: Omit<CardRefusal, 'entry'> | null) => void }) {

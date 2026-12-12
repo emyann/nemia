@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CARD_FILES_BYTES_MOST, CARD_FILES_MOST, type CardFileStatus } from 'objects';
 import { Body, Button, DropZone, FileTrigger } from '@/components/ui/ds';
 import { FileTree, FileView, Glyph, Pending, type FileContent, type FileTreeRow } from '@/components/look';
-import { attachToCard, cardFileTextQuery, cardFileUrl, detachFromCard, type InboxCardPage } from '@/lib/api/inbox';
+import { attachToCard, cardFileUrl, detachFromCard, type InboxCardPage } from '@/lib/api/inbox';
+import { cardFileTextQuery } from '@/lib/cardFileText';
 import { extensionOf, fileFormOf, languageOf, READ_MOST, treeWordOf } from '@/lib/fileForms';
 import { startedCard } from '@/lib/inbox';
 import { Markdown } from '../markdown/Markdown';
@@ -194,7 +195,7 @@ export function CardFilesTab({
             file={opened}
             remove={
               canChange ? (
-                <Button variant="text" size="xsmall" isDisabled={detach.isPending} onPress={() => detach.mutate(opened.name)}>
+                <Button variant="outlined" size="xsmall" isDisabled={detach.isPending} onPress={() => detach.mutate(opened.name)}>
                   Remove
                 </Button>
               ) : undefined

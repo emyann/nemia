@@ -1,3 +1,4 @@
+import { Children } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { Run } from 'objects';
@@ -6,12 +7,16 @@ import { ReadRefusal } from '@/lib/api/read';
 import { runObjectQuery } from '@/lib/api/run';
 import { chainCardQuery, type InboxCardPage } from '@/lib/api/inbox';
 import { workflowNameOf } from '@/lib/api/workflows';
+import { startedCard } from '@/lib/inbox';
 import { Instant } from '../time/Instant';
 import { CardStateChip, SentBackBy } from './InboxParts';
 
-/** Whether the card has a run, a send-back or a neighbour in a chain to say: the aside is not drawn for a card with none. */
-export const asideShown = (card: Pick<InboxCardPage, 'startedAs' | 'sentBackBy' | 'after' | 'followedBy'>) =>
-  card.startedAs.length > 0 || (card.sentBackBy?.length ?? 0) > 0 || (card.after?.length ?? 0) > 0 || card.followedBy.length > 0;
+/**
+ * Whether the card has a run, a send-back or a neighbour in a chain to say: the aside is not drawn for a card with none.
+ * @param card The card, as its page reads it.
+ */
+export const asideShown = (card: InboxCardPage) =>
+  startedCard(card) || (card.sentBackBy?.length ?? 0) > 0 || (card.after?.length ?? 0) > 0 || card.followedBy.length > 0;
 
 /** A run is read again unless it is gone (404) or its steps do not read (502), which another read will not mend. */
 const retryRun = (count: number, error: unknown) =>
@@ -24,9 +29,8 @@ const unreadWords = (error: unknown) =>
 /** Where a run is, when it started and what it has cost: the line under its id. */
 function RunLine({ run }: { run: Run }) {
   const { status } = run;
-  const waiting = status.steps.find((step) => step.phase === 'waiting')?.name;
-  const working = status.steps.find((step) => step.phase === 'running')?.name;
-  const where = waiting !== undefined ? `waits on you at ${waiting}` : working !== undefined ? `at ${working}` : null;
+  const waiting = status.waitingOnYou.at(0);
+  const where = waiting === undefined ? null : `waits on you at ${waiting}`;
   return (
     <Body size="small" colorRole="on-surface-variant" component="p" className="flex flex-wrap gap-x-1.5">
       {where !== null && <span>{where}</span>}
@@ -96,6 +100,7 @@ function ChainRow({ name }: { name: string }) {
 
 /** A section of the aside: its heading and its list. */
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
+  if (Children.count(children) === 0) return null;
   return (
     <section aria-label={label} className="space-y-2">
       <Title size="small" component="h2">
@@ -115,13 +120,11 @@ function Section({ label, children }: { label: string; children: React.ReactNode
 export function CardAside({ card }: { card: InboxCardPage }) {
   return (
     <aside aria-label="Runs and chain" className="min-w-0 space-y-6">
-      {card.startedAs.length > 0 && (
-        <Section label="Runs">
-          {card.startedAs.map((id) => (
-            <RunRow key={id} id={id} />
-          ))}
-        </Section>
-      )}
+      <Section label="Runs">
+        {card.startedAs.map((id) => (
+          <RunRow key={id} id={id} />
+        ))}
+      </Section>
       {card.sentBackBy !== undefined && <SentBackBy runs={card.sentBackBy} />}
       {(card.after?.length ?? 0) > 0 && (
         <Section label="Runs after">

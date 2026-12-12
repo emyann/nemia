@@ -226,8 +226,8 @@ export const Wide: Story = {
 
 const CSS_SOURCE = [
   '.card {',
-  '  color: #1a1a1a;',
-  '  border: 1px solid rgb(0 0 0 / 20%);',
+  '  color: inherit;',
+  '  border: 1px solid currentColor;',
   '}',
   '',
   '@media (width < 40rem) {',
@@ -330,7 +330,7 @@ export const LongLineWraps: Story = {
 const PICTURE =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#6b7fd7"/><circle cx="110" cy="90" r="50" fill="#f2c94c"/></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="steelblue"/><circle cx="110" cy="90" r="50" fill="gold"/></svg>',
   );
 
 /** A picture the api serves as itself, previewed and contained. */

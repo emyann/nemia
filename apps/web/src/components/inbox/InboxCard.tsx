@@ -23,8 +23,12 @@ export type CardSize = 'regular' | 'compact';
 const whereOf = (entry: InboxEntry) =>
   `${entry.factory ?? 'no factory'} / ${entry.workflow === null ? 'no workflow' : workflowNameOf(entry.workflow)}`;
 
-/** Whether a card waits on one only a person can release, and is not queued: the artboard's stuck. */
-const stuckOf = (entry: InboxEntry) => entry.state === 'filed' && (entry.waits ?? []).some((w) => w.stalled);
+/**
+ * Whether a card waits on one only a person can release, and is not queued: the artboard's stuck.
+ *
+ * @param entry The card, as the inbox reads it.
+ */
+export const stuckOf = (entry: InboxEntry) => entry.state === 'filed' && (entry.waits ?? []).some((w) => w.stalled);
 
 /**
  * The tick's last try of a card's start, saying the repository its factory wires for the card's workflow, which the Card does not carry.
@@ -34,7 +38,11 @@ function TriedHere({ entry }: { entry: InboxEntry & { tried: NonNullable<InboxEn
   return <Tried entry={{ ...entry, factoryRepo: factoryRepoOf(entry, factories) }} />;
 }
 
-/** The tag a card wears: its one word, in its meaning, its sentence on hover; none for a card filed that says nothing. */
+/**
+ * The tag a card wears: its one word, in its meaning, its sentence on hover; none for a card filed that says nothing.
+ *
+ * @param props.entry The card, as the inbox reads it.
+ */
 export function StateTag({ entry }: { entry: InboxEntry }) {
   const tag = cardTag(entry);
   if (tag === null) return null;
@@ -89,6 +97,8 @@ function LabelValues({ labels }: { labels: Readonly<Record<string, string>> }) {
 /**
  * The tag a card wears where it lacks label keys its factory requires: the keys, quiet in the colour of what a person weighs, and on
  * hover the sentence that names the values its factory takes; none where it lacks none. It refuses nothing.
+ *
+ * @param props.entry The card, as the inbox reads it.
  */
 export function LabelsMissingTag({ entry }: { entry: InboxEntry }) {
   const said = labelsMissingSaid(entry.labelsMissing);

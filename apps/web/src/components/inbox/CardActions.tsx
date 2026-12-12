@@ -106,8 +106,9 @@ function CardPrimary({
     );
   }
   if (!startable(entry)) return null;
-  if (onPage && (entry.state === 'refused' || stuck)) return null;
+  if (onPage && stuck) return null;
   if (entry.state === 'refused') {
+    if (onPage) return null;
     return (
       <Button variant="outlined" size={size} href={`/inbox/${encodeURIComponent(entry.name)}`}>
         Edit

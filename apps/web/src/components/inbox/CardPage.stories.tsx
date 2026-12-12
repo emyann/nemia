@@ -1,57 +1,15 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { http, HttpResponse } from 'msw';
-import { expect, within } from 'storybook/test';
-import { cardFileTextQuery, cardQuery, chainCardQuery, type InboxCardPage, type InboxEntry } from '@/lib/api/inbox';
+import { expect, waitFor, within } from 'storybook/test';
+import { cardQuery, chainCardQuery, type InboxCardPage } from '@/lib/api/inbox';
+import { cardFileTextQuery } from '@/lib/cardFileText';
 import { factoriesQuery } from '@/lib/api/factories';
 import { ReadRefusal } from '@/lib/api/read';
 import { runObjectQuery } from '@/lib/api/run';
-import { factoryView, FACTORY, seeded, unstartedCard } from '../../../.storybook/fixtures/proposals';
-import { onTheFloor } from '../../../.storybook/fixtures/runs';
+import { factoryView, FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
+import { card, FILES, neighbour, NAME, run, served, TEXTS, TITLE, type Seed } from '../../../.storybook/fixtures/cards';
 import { settled } from '../../../.storybook/play';
 import { CardPage } from './CardPage';
-
-const NAME = 'fix-the-typo-on-the-runs-page-k2q9';
-const TITLE = 'Fix the typo on the runs page';
-
-/** The card's file as written, and the keys it sets. */
-const SOURCE = ['---', 'workflow: build', 'labels:', '  area: board', '---', `# ${TITLE}`, '', 'The heading says "Runs" twice.'].join('\n');
-
-/** The card as its page reads it, filed and not started, carrying no file. */
-const card = (over: Partial<InboxCardPage> = {}) =>
-  ({
-    ...unstartedCard(NAME, FACTORY),
-    title: TITLE,
-    labels: { area: 'board', work: 'fix' },
-    body: `# ${TITLE}\n\nThe heading says "Runs" twice.`,
-    source: SOURCE,
-    keys: [{ key: 'workflow', meaning: 'what runs the card when it is started', value: { type: 'text', text: 'build', mono: true } }],
-    files: [],
-    ...over,
-  }) satisfies InboxCardPage;
-
-/** A run of the card, as the run page reads it: `phase`, and its steps all in `phase` or at work on `implement`. */
-const run = (id: string, phase: 'running' | 'waiting' | 'succeeded' | 'failed', usd: number | null) => {
-  const base = onTheFloor.items[0];
-  const stepPhase = phase === 'running' ? 'running' : phase;
-  return {
-    ...base,
-    metadata: { ...base.metadata, name: id },
-    status: {
-      ...base.status,
-      phase,
-      cost: usd === null ? null : { usd, measured: 1, unmeasured: 0 },
-      steps: base.status.steps.map((step, i) => ({ ...step, phase: i === 0 ? stepPhase : 'pending' })),
-    },
-  };
-};
-
-/** The card of the chain `name`, as the aside reads it. */
-const neighbour = (name: string, title: string, over: Partial<InboxEntry> = {}) =>
-  [chainCardQuery(name).queryKey, { ...unstartedCard(name, FACTORY), title, ...over }] satisfies [readonly unknown[], unknown];
-
-/** What a story seeds besides the card: its runs and neighbours. */
-type Seed = ReadonlyArray<readonly [readonly unknown[], unknown]>;
 
 /** The page over `page` at `width`, every read answered from the seed. */
 const drawn = (
@@ -67,17 +25,6 @@ const drawn = (
     </QueryClientProvider>
   );
 };
-
-/** A picture the api serves, as a story's request for it is answered: a drawing, so the preview has something to show. */
-const DRAWING =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#6b7fd7"/><circle cx="110" cy="90" r="50" fill="#f2c94c"/></svg>';
-const FILE_ID = (n: number) => `file_${String(n).repeat(32)}`;
-const served = [
-  http.get(
-    '/api/namespaces/:namespace/files/:id/content',
-    () => new HttpResponse(DRAWING, { headers: { 'content-type': 'image/svg+xml' } }),
-  ),
-];
 
 /**
  * An inbox card's page, one story a state: filed, working, waiting and done, a refused start, a card that does not read, a card sent
@@ -110,7 +57,7 @@ export const Filed: Story = {
   },
 };
 
-/** A card whose run is at work: its Open run, outlined, no Start, and the run in the aside, at its step. */
+/** A card whose run is at work: its Open run, outlined, no Start, and the run in the aside, tagged working. */
 export const Working: Story = {
   render: () =>
     drawn(card({ state: 'running', phase: 'working', startedAs: ['fix-it-r1'], filedAt: '2026-12-01T09:00:00.000Z' }), {
@@ -120,7 +67,7 @@ export const Working: Story = {
     const page = within(canvasElement);
     await expect(page.getByRole('link', { name: 'Open run' })).toBeVisible();
     await expect(page.queryByRole('button', { name: 'Start' })).toBeNull();
-    await expect(canvasElement.querySelector('[data-card-run="fix-it-r1"]')).toHaveTextContent('at ');
+    await expect(canvasElement.querySelector('[data-card-run="fix-it-r1"]')).toHaveTextContent('working');
     await settled(canvasElement);
   },
 };
@@ -225,21 +172,6 @@ export const SentBack: Story = {
   },
 };
 
-/** The attached files of the Files stories: a note, a picture, a style sheet, a binary, a file no longer kept. */
-const FILES: InboxCardPage['files'] = [
-  { name: 'notes.md', file: FILE_ID(1), mediaType: 'application/octet-stream', size: 64, inText: false, kept: true },
-  { name: 'shot-of-the-runs-page-heading.png', file: FILE_ID(2), mediaType: 'image/png', size: 2048, inText: true, kept: true },
-  { name: 'page.css', file: FILE_ID(3), mediaType: 'application/octet-stream', size: 90, inText: false, kept: true },
-  { name: 'archive.zip', file: FILE_ID(4), mediaType: 'application/octet-stream', size: 3_000_000, inText: false, kept: true },
-  { name: 'old-log.txt', file: FILE_ID(5), inText: false, kept: false },
-];
-
-/** The text of the attached files read as text. */
-const TEXTS = [
-  [FILE_ID(1), '# Notes\n\nSee the **heading**.'],
-  [FILE_ID(3), '.title {\n  color: #1a1a1a;\n}'],
-] as const;
-
 /** The page on the Files tab, `file` open, with the files' text seeded. */
 const filesOf = (file: string | undefined, over: Partial<InboxCardPage> = {}, width = 1040) => {
   const page = card({ files: FILES, ...over });
@@ -262,7 +194,9 @@ export const FilesMarkdown: Story = {
   render: () => filesOf('notes.md'),
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await expect(await page.findByText('Stored as application/octet-stream: read as text and highlighted by its extension.')).toBeVisible();
+    await waitFor(() =>
+      expect(page.getByText('Stored as application/octet-stream: read as text and highlighted by its extension.')).toBeVisible(),
+    );
     await expect(page.getByRole('button', { name: 'Remove' })).toBeVisible();
     await settled(canvasElement);
   },
@@ -272,7 +206,7 @@ export const FilesMarkdown: Story = {
 export const FilesPicture: Story = {
   render: () => filesOf('shot-of-the-runs-page-heading.png'),
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByRole('img', { name: 'shot-of-the-runs-page-heading.png' })).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByRole('img', { name: 'shot-of-the-runs-page-heading.png' })).toBeVisible());
     await settled(canvasElement);
   },
 };
@@ -281,7 +215,7 @@ export const FilesPicture: Story = {
 export const FilesCss: Story = {
   render: () => filesOf('page.css'),
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByRole('region', { name: 'Source of page.css' })).toBeVisible();
+    await waitFor(() => expect(within(canvasElement).getByRole('region', { name: 'Source of page.css' })).toBeVisible());
     await settled(canvasElement);
   },
 };

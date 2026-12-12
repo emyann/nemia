@@ -5,7 +5,7 @@
  */
 import type { PictureMediaType } from 'objects';
 import type { FileFormOf, LanguageOf, NameCutOf, SourceLanguage } from '../../contracts/file-form.contract.ts';
-import type { GlyphName } from '../components/look/Glyph.tsx';
+import type { GlyphName } from '@/components/look';
 
 /** The most bytes of a file the board reads to know whether it is text and to show it: a larger one is said by its name, size and type. */
 export const READ_MOST = 1024 * 1024;
@@ -99,7 +99,7 @@ export const textOfBytes = (bytes: Uint8Array) => {
 };
 
 /** What a tree's row for a file says: its glyph and one word. */
-export type TreeWord = { glyph: GlyphName; word: string };
+type TreeWord = { glyph: GlyphName; word: string };
 
 /**
  * The glyph and word of a file's row in a tree, from its name and stored type alone: a picture, markdown, a file the reader highlights or

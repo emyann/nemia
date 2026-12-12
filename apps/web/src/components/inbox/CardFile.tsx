@@ -11,7 +11,7 @@ const isPictureType = (mediaType: string | undefined) => PICTURE_TYPES.some((typ
  * @param body The card's body.
  * @param title The card's title, the first line of its body.
  */
-export const withoutTitle = (body: string, title: string | null) => {
+const withoutTitle = (body: string, title: string | null) => {
   const [first = '', ...rest] = body.split('\n');
   if (title === null || first.replace(/^#+\s*/, '').trim() !== title.trim()) return body;
   return rest.join('\n').replace(/^\n+/, '');

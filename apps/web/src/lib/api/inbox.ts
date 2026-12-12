@@ -21,7 +21,6 @@ import {
   filedNamespace,
 } from 'objects';
 import { selectorKey } from './selector.ts';
-import { textOfBytes } from '../fileForms.ts';
 import { ReadRefusal } from './read.ts';
 import { cards, files, type StartFiles } from './objects.ts';
 import { factoryIn, namespaceOf } from './namespace.ts';
@@ -400,20 +399,6 @@ export const chainCardQuery = (name: string) =>
           throw error;
         },
       ),
-    retry: (count, error) => !(error instanceof ReadRefusal && error.status === 404) && count < 3,
-  });
-
-/**
- * An attached file's text, for the reader: its bytes (`files.bytes`) read as text (`textOfBytes`), null where they are not text. A File's
- * bytes never change under its id, so they are read once.
- * @param card The card: its factory, which is its namespace.
- * @param file The File's id.
- */
-export const cardFileTextQuery = (card: Pick<InboxEntry, 'factory'>, file: string) =>
-  queryOptions({
-    queryKey: ['card-file', namespaceOf(card.factory), file],
-    queryFn: async ({ signal }) => textOfBytes(await files.bytes(namespaceOf(card.factory), file, signal)),
-    staleTime: Infinity,
     retry: (count, error) => !(error instanceof ReadRefusal && error.status === 404) && count < 3,
   });
 

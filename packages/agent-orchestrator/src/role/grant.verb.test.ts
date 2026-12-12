@@ -153,7 +153,8 @@ test('the built-in bindings include system:owner, which binds admin to the user 
 test('the built-in system:stats-review binding gives the agent argus the ClusterRole view in the factory asked about, and in no other', () =>
   on(
     Effect.gen(function* () {
-      const bound = (factory: string | null) => boundGrantsFor(factory).pipe(Effect.map((grants) => grants.filter((grant) => grant.binding.name === 'system:stats-review')));
+      const bound = (factory: string | null) =>
+        boundGrantsFor(factory).pipe(Effect.map((grants) => grants.filter((grant) => grant.binding.name === 'system:stats-review')));
       const [acme] = yield* bound('acme');
       assert.deepEqual(acme?.binding, { kind: 'RoleBinding', name: 'system:stats-review', namespace: 'acme' });
       assert.deepEqual(acme?.subjects, [{ kind: 'Agent', name: 'argus' }]);
@@ -167,8 +168,17 @@ test('the built-in system:stats-review binding gives the agent argus the Cluster
 test('argus reads the stats, runs and cards of his own factory by that binding, writes nothing, and reads no other factory', () =>
   on(
     Effect.gen(function* () {
-      const argus = { kind: 'subject', holds: 'agent', name: 'argus', factory: 'acme', run: 'run-1', step: 'argus', workflow: 'stats-review' } as const;
-      const request = (verb: string, resource: string, factory: string) => ({ resource, subresource: null, verb, factory, name: null, run: null }) as never;
+      const argus = {
+        kind: 'subject',
+        holds: 'agent',
+        name: 'argus',
+        factory: 'acme',
+        run: 'run-1',
+        step: 'argus',
+        workflow: 'stats-review',
+      } as const;
+      const request = (verb: string, resource: string, factory: string) =>
+        ({ resource, subresource: null, verb, factory, name: null, run: null }) as never;
       for (const resource of ['stats', 'cards', 'runs', 'factories'])
         assert.equal((yield* grantAnswered(request('get', resource, 'acme'), argus)).decision, 'granted', resource);
       assert.equal((yield* grantAnswered(request('delete', 'cards', 'acme'), argus)).decision, 'ungranted');

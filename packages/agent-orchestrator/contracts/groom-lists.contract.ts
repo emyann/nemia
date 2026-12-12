@@ -1,5 +1,6 @@
 /**
- * Whether the reviewer's lists hold one card as his verdict on it asks (`packages/agent-orchestrator/workflows/stats-review/groom.ts`, `listingOf`, run by
+ * Whether the reviewer's lists hold one card as his verdict on it asks (`packages/agent-orchestrator/workflows/stats-review/groom.ts`,
+ * `listingOf`, run by
  * his check `groom` before his gate): the card nodes after the gate act on his `remove` list (`card: delete`) and his `amend` list
  * (`card: patch`) as he signed them off, so the check holds each card in them to his verdict on it, to the version the card stands at
  * when the check reads it, and, for an amendment, to his facts applied to its body as served. Pure: the check reads the card as the api

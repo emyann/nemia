@@ -206,6 +206,18 @@ const foundFactoryBy = (s: Served, wired: string | undefined) =>
   wired !== undefined && s.repoNamed && s.repo !== undefined && s.repo !== wired ? { repoFoundFactory: s.repo } : {};
 
 /**
+ * The repository a start in the request's factory is named: the one its wiring gives, none where the factory works on none (a start of a
+ * run of folders), else the one the request names (`repoNeeded`).
+ * @param s The request's services.
+ * @param wiredNow The factory's wired repository, being read: undefined for no factory, null for a factory with no repository.
+ */
+async function repoOfStart(s: Served, wiredNow: Promise<string | null | undefined> | undefined) {
+  const wired = wiredNow === undefined ? undefined : await wiredNow;
+  const named = wired ?? undefined;
+  return { named, repo: wired === null ? undefined : (named ?? repoNeeded(s)) };
+}
+
+/**
  * A run started in the request's namespace off its decoded body, as `nemia start <brief> --workflows <folder> --repo <repo> --after
  * <runId> --from <runId>` starts one: what the Run's `create` runs (objects/runs.ts), the request placed in the namespace's factory and on
  * its `?repo=` (`placedIn`). Through the entry's handler (`START`); refused as `startOf` says, by its status (`START_REFUSALS`). Its
@@ -231,13 +243,11 @@ const foundFactoryBy = (s: Served, wired: string | undefined) =>
 export async function runStart(s: Served, body: RunStart, namespace: string) {
   const { home, factory } = s;
   const wiredIn = (name: string) => s.inRequest(wiredRepoFor(name, path.basename(body.workflow)));
-  const wiredNow = factory === undefined ? undefined : await wiredIn(factory.name);
-  const named = wiredNow ?? undefined;
-  const repo = wiredNow === null ? undefined : (named ?? repoNeeded(s));
+  const { named, repo } = await repoOfStart(s, factory === undefined ? undefined : wiredIn(factory.name));
   const first = startOf(body, repo, home, factory?.tree);
   if ('status' in first && factory !== undefined) throw declaredAs(START_REFUSALS, first);
   const found = factory ? { factory, repo } : await foundFactory(s, repo ?? repoNeeded(s), first);
-  const wired = named ?? ((found.factory === undefined ? undefined : await wiredIn(found.factory.name)) ?? undefined);
+  const wired = named ?? (found.factory === undefined ? undefined : await wiredIn(found.factory.name)) ?? undefined;
   const at = wired ?? found.repo ?? repo;
   const asked = at === repo && found.factory?.tree === factory?.tree ? first : startOf(body, at, home, found.factory?.tree);
   if ('status' in asked) throw declaredAs(START_REFUSALS, asked);

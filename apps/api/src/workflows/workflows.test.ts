@@ -19,7 +19,7 @@ import { app, runtime } from '../app.ts';
 import { ReadMemo } from '../layer.ts';
 import { Effect } from 'effect';
 import { filesHeld, LISTED_WITHOUT } from 'objects';
-import { definitionRevisionNow, StoreRoot } from 'agent-orchestrator';
+import { BUILTIN_WORKFLOWS, definitionRevisionNow, StoreRoot } from 'agent-orchestrator';
 import { listedOf, objectOf } from '../../test/run-reads.ts';
 import { listWorkflows, specOf } from './workflows.ts';
 import { engine, builtinGitPlace, hireRefusalOf, loadWorkflows, settingsOf } from 'agent-orchestrator';
@@ -258,7 +258,14 @@ describe("a person reads the workflows on the board, opens a step's page, and is
       const refused = loaderRefusal(broken);
       assert.match(refused, /review: `afer` is not a key a node has/);
 
-      const listing = await everyOrigin<WorkflowListing>(app, 'workflows', 'default', ON_REPO);
+      const every = await everyOrigin<WorkflowListing>(app, 'workflows', 'default', ON_REPO);
+      const shipped = every.filter((w) => w.from === 'builtin');
+      assert.deepEqual(
+        shipped.map((w) => [w.name, w.dir, w.error]),
+        [['stats-review', path.join(BUILTIN_WORKFLOWS, 'stats-review'), null]],
+        'the workflow Nemia ships is listed last, from its own folder, whatever the repository and the library hold',
+      );
+      const listing = every.filter((w) => w.from !== 'builtin');
       for (const w of listing)
         assert.equal(
           w.version,
@@ -800,7 +807,7 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
     assert.equal(unknown.status, 404);
     const { error } = (await unknown.json()) as { error: string };
     assert.ok(error.startsWith("No workflow 'nope' in "), error);
-    assert.ok(error.includes('broken (repo), good (repo), mine (user).'), error);
+    assert.ok(error.includes('broken (repo), good (repo), mine (user), stats-review (builtin).'), error);
     for (const workflow of ['..', 'good/../mine', 'NOTES.txt', '.draft', '.git', '.vscode', 'agents'])
       assert.equal(
         (await post({ workflow, brief: 'Do it.' })).status,

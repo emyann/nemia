@@ -177,7 +177,8 @@ export const stepFiles = (entries: readonly string[]) =>
 /**
  * What a factory gives one workflow's steps: the agents it hires into them — the factory's name, the workflow's (its folder's name, as a
  * hire names it) and the agent each step is hired, by step — and its rules, the words every step with an agent is told (`rules`), none
- * when it keeps none, and whether the factory works on a repository (`factory.repository`, read in a step's text); true where it is not said.
+ * when it keeps none, and whether the factory works on a repository (`factory.repository`, read in a step's text); true where it is not
+ * said.
  */
 export type Fills = {
   factory: string;
@@ -258,7 +259,15 @@ export function parseFolder(
   const byFile = [...files].sort(([a], [b]) => (`${a}.md` < `${b}.md` ? -1 : `${a}.md` > `${b}.md` ? 1 : 0));
   const declared = pageSettings(read?.('WORKFLOW.md'));
   const steps = byFile.map(([name, text]) =>
-    parseWorkflow(name, stepFilled(name, text, declared, fills?.settings, { repository: fills?.repository ?? true }), read, agents, skills, hireOf(fills, name), fills?.rules),
+    parseWorkflow(
+      name,
+      stepFilled(name, text, declared, fills?.settings, { repository: fills?.repository ?? true }),
+      read,
+      agents,
+      skills,
+      hireOf(fills, name),
+      fills?.rules,
+    ),
   );
   for (const step of steps) {
     const refused = stepModelRefusal(step, lists);
@@ -346,12 +355,12 @@ const blankAsked = (key: string, value: unknown) =>
   (Array.isArray(value) ? value.map(String).join(', ') : String(value)).replaceAll(',', '').trim() === '';
 
 /** `value`, a frontmatter value, with each expression in each of its strings written. */
-// oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
 function valueFilled(
   value: FrontmatterValue,
   declared: SettingsDeclared,
   held: SettingsHeld | undefined,
   facts: LoadFacts | undefined,
+  // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
 ): FrontmatterValue {
   if (typeof value === 'string') return settingsWritten(value, declared, held, PAGE_SETTINGS, facts);
   if (Array.isArray(value)) return value.map((item) => valueFilled(item as FrontmatterValue, declared, held, facts));
@@ -369,13 +378,7 @@ function valueFilled(
  * @param held The values the factory holds; none where it holds none.
  * @param facts What the load knows (`factory.repository`); undefined leaves that expression as written.
  */
-export function stepFilled(
-  name: string,
-  text: string,
-  declared: SettingsDeclared,
-  held: SettingsHeld | undefined,
-  facts?: LoadFacts,
-) {
+export function stepFilled(name: string, text: string, declared: SettingsDeclared, held: SettingsHeld | undefined, facts?: LoadFacts) {
   try {
     const found = FRONTMATTER_AT.exec(text);
     const head = found?.[0] ?? '';

@@ -1,5 +1,6 @@
 /**
- * The stats review's `amendment` (`workflows/stats review/groom.ts`), the pure function that places each stale fact the reviewer found in a card's body:
+ * The stats review's `amendment` (`workflows/stats review/groom.ts`), the pure function that places each stale fact the reviewer found in
+ * a card's body:
  * one row per refusal and per accepting case. Facts apply in order, each `was` found exactly once in the body as the facts before it
  * left it and replaced by its `now`; a fact it cannot place exactly once is refused by its index, so no amendment is a guess.
  */

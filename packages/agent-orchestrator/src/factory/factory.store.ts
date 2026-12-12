@@ -647,7 +647,12 @@ function scheduleRefusal(factory: Factory, opts: { workflow: string; cron: strin
     wired: 'repo' in wired || wired.refused === 'none',
   });
   if (refused === null) return undefined;
-  return scheduleRepoRefusalWords(factory, opts.workflow, refused, 'refused' in wired && wired.refused !== 'none' ? wired.refused : undefined);
+  return scheduleRepoRefusalWords(
+    factory,
+    opts.workflow,
+    refused,
+    'refused' in wired && wired.refused !== 'none' ? wired.refused : undefined,
+  );
 }
 
 /**

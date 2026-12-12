@@ -45,7 +45,8 @@ export const workflowPlace = Effect.fn('workflowPlace')(function* (place: {
 
 /**
  * The folder of the workflow `name` for a card started on `repo` (none where the factory works on none): in the factory's `tree`, then in
- * the repository, then in yours (`<home>/workflows`), then among Nemia's (`workflowFolder`), as a factory looks a name up. Refused as a `WorkflowError`: where it is the card's own `workflow:`
+ * the repository, then in yours (`<home>/workflows`), then among Nemia's (`workflowFolder`), as a factory looks a name up. Refused as a
+ * `WorkflowError`: where it is the card's own `workflow:`
  * (`card`), in the card's file and line, then `workflowFolder`'s words.
  */
 function cardWorkflow(home: string, name: string, card: InboxCard | undefined, repo: string | undefined, tree?: string) {

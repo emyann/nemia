@@ -1,5 +1,6 @@
 /**
- * the stats review's check on the reviewer's cards (`workflows/stats review/cards.ts`), driven as his check drives it: `node cards.ts check <closeout>`,
+ * the stats review's check on the reviewer's cards (`workflows/stats review/cards.ts`), driven as his check drives it: `node cards.ts
+ * check <closeout>`,
  * with a scratch store as `WF_ROOT`, a bounded subprocess, a stats review run in the factory acme (`WF_RUN`), and `nemia` on the PATH as a
  * factory has it: the client (`apps/cli`), asking the api served on the scratch store, whose inbox the check reads titles in. The check
  * files nothing and writes nothing; each refusal has a fixture that breaks its rule, and leaves the inbox as it was. A refusal is held
@@ -149,11 +150,7 @@ test('REFUSED: a card whose body has no title, or whose name is no short lowerca
 test('REFUSED: two cards with the same name, or the same title in other case and spacing', async (t) => {
   const { env, root, wf } = await reviewRun(t);
   const before = inbox(root);
-  refused(
-    root,
-    run(env, [closeoutFile([card('Keep git push refused'), card('keep  GIT push refused', { name: 'other' })])], wf),
-    before,
-  );
+  refused(root, run(env, [closeoutFile([card('Keep git push refused'), card('keep  GIT push refused', { name: 'other' })])], wf), before);
   refused(
     root,
     run(env, [closeoutFile([card('Keep git push refused'), card('Another card')].map((c) => ({ ...c, name: 'same' })))], wf),
@@ -232,7 +229,10 @@ test('REFUSED: under the settings, a value the factory does not name, a key it d
 test('REFUSED: a label not spelled key=value, or a key twice, with settings or without', async (t) => {
   const withSettings = await reviewRun(t, { labels: LABELS });
   const before = inbox(withSettings.root);
-  for (const labels of [['work=fix', 'area=agents', 'loose'], ['work=fix', 'work=docs', 'area=agents']]) {
+  for (const labels of [
+    ['work=fix', 'area=agents', 'loose'],
+    ['work=fix', 'work=docs', 'area=agents'],
+  ]) {
     refused(withSettings.root, run(withSettings.env, [closeoutFile([card('A card', { labels })])], withSettings.wf), before);
   }
 });

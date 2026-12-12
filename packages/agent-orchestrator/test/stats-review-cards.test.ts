@@ -12,7 +12,13 @@ const rows: Array<{ name: string; labels: string[]; is: ReturnType<typeof labels
   {
     name: 'labels read by key and value',
     labels: ['work=fix', 'area=a'],
-    is: { kind: 'read', labels: [{ key: 'work', value: 'fix' }, { key: 'area', value: 'a' }] },
+    is: {
+      kind: 'read',
+      labels: [
+        { key: 'work', value: 'fix' },
+        { key: 'area', value: 'a' },
+      ],
+    },
   },
   { name: 'a label with no = is refused, by its index', labels: ['work=fix', 'work'], is: { kind: 'unread', label: 1 } },
   { name: 'a label with no key is refused', labels: ['=fix'], is: { kind: 'unread', label: 0 } },
@@ -29,7 +35,13 @@ const rows: Array<{ name: string; labels: string[]; is: ReturnType<typeof labels
   {
     name: 'a key given twice still reads: the verdict refuses it',
     labels: ['work=fix', 'work=docs'],
-    is: { kind: 'read', labels: [{ key: 'work', value: 'fix' }, { key: 'work', value: 'docs' }] },
+    is: {
+      kind: 'read',
+      labels: [
+        { key: 'work', value: 'fix' },
+        { key: 'work', value: 'docs' },
+      ],
+    },
   },
 ];
 

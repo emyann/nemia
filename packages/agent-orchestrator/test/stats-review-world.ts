@@ -1,5 +1,6 @@
 /**
- * The served world the stats review's scripts are driven in (`stats-review-cards.boundary.test.ts`, `stats-review-groom.boundary.test.ts`): a scratch store served by
+ * The served world the stats review's scripts are driven in (`stats-review-cards.boundary.test.ts`,
+ * `stats-review-groom.boundary.test.ts`): a scratch store served by
  * the api, `--no-tick`, with `nemia` first on the PATH as a factory has it, the client asking that api, and the factories the cards
  * are read in. Shared by both, so the world is set up one way.
  */
@@ -124,7 +125,9 @@ export async function world(t: TestContext) {
     const repo = path.join(at, 'repos', factory);
     fs.mkdirSync(repo, { recursive: true });
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo });
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@nemia.invalid', 'commit', '-q', '--allow-empty', '-m', 'start'], { cwd: repo });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@nemia.invalid', 'commit', '-q', '--allow-empty', '-m', 'start'], {
+      cwd: repo,
+    });
     nemia(env, ['factory', 'add', factory, '--volume', `${repo}:rw`, '--no-trust']);
     attach(env, factory, workflows);
   }
@@ -135,7 +138,10 @@ export async function world(t: TestContext) {
 /** The factory with no repository: it lists the shipped review and no workflow of its own, and is on no template. */
 export const BARE = 'bare';
 
-/** The factories with a repository the inbox holds cards of, each with the workflows it attaches beside the shipped review: acme is the review's own, and mill another's. */
+/**
+ * The factories with a repository the inbox holds cards of, each with the workflows it attaches beside the shipped review: acme is the
+ * review's own, and mill another's.
+ */
 const FACTORIES: Readonly<Record<string, readonly string[]>> = { acme: ['build'], mill: ['intake'] };
 
 /** `nemia` typed in the world `env`, as a person sets the factory up: refused, the test fails with what it said. */
@@ -196,10 +202,7 @@ export const typed = (env: NodeJS.ProcessEnv, argv: string[]) => {
  * `BARE` has none, so its run is one of folders), never ticked: the run's name, which the check is handed as `WF_RUN` and reads its
  * factory by. The factory's label settings are set first where `labels` gives them.
  */
-export async function reviewRun(
-  t: TestContext,
-  over: { factory?: string; labels?: Parameters<typeof labelSettings>[2] } = {},
-) {
+export async function reviewRun(t: TestContext, over: { factory?: string; labels?: Parameters<typeof labelSettings>[2] } = {}) {
   const { env, root } = await world(t);
   const factory = over.factory ?? 'acme';
   if (over.labels !== undefined) labelSettings(env, factory, over.labels);

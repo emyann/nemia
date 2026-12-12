@@ -151,7 +151,8 @@ function blocksOf(text: string) {
 }
 
 /**
- * Each setting's expression in `text` with the offset it stands at, in order: the blocks of whole lines (each a `case`) and the inline ones,
+ * Each setting's expression in `text` with the offset it stands at, in order: the blocks of whole lines (each a `case`) and the inline
+ * ones,
  * those inside a block's texts too. `factory.repository` is no setting and is not among them.
  * @param text The text looked in.
  */

@@ -64,7 +64,8 @@ export function labelsRead(labels: readonly string[]) {
 }
 
 /**
- * Whether a card's labels fit the factory's own label settings, as `contracts/card-labels.contract.ts` words it: no key twice, every key one
+ * Whether a card's labels fit the factory's own label settings, as `contracts/card-labels.contract.ts` words it: no key twice, every key
+ * one
  * the factory names, every value one it names for its key, and every key it requires given.
  *
  * @param labels The card's labels, read.
@@ -328,7 +329,8 @@ function inboxTitles(factory: string) {
 }
 
 /**
- * The options the check line hands the script after the closeout, read: `--sign-runs <n>`, `--skill-window-days <n>` and `--kept "<names>"`.
+ * The options the check line hands the script after the closeout, read: `--sign-runs <n>`, `--skill-window-days <n>` and `--kept
+ * "<names>"`.
  */
 function optionsOf(args: readonly string[]) {
   const given = new Map<string, string>();

@@ -1,6 +1,8 @@
 /**
- * the stats review's groom (`workflows/stats review/groom.ts`), driven as the reviewer's check drives it: `node groom.ts <closeout>`, in the served
- * world `stats-review-cards.boundary.test.ts` checks in (`stats-review-world.ts`), with a scratch git repository as `WF_WORKSPACE` whose `main` is the base
+ * the stats review's groom (`workflows/stats review/groom.ts`), driven as the reviewer's check drives it: `node groom.ts <closeout>`, in
+ * the served
+ * world `stats-review-cards.boundary.test.ts` checks in (`stats-review-world.ts`), with a scratch git repository as `WF_WORKSPACE` whose
+ * `main` is the base
  * (`WF_BASE_REF`) and a scratch `WF_ARTIFACTS`. The subject is the card really served, at the version it stands at: the check holds
  * the reviewer's `remove` and `amend` lists to his verdicts, writes the report alone, changes no card, and each refusal writes nothing.
  * A refusal is held by its exit and by

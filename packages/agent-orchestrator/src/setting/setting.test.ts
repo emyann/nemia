@@ -19,7 +19,12 @@ describe('the expression grammar', () => {
   }> = [
     { say: 'the fact factory.repository, inline', text: '${{ factory.repository }}', facts: { repository: true }, out: 'true' },
     { say: 'the fact in a case, true', text: "${{ case(factory.repository, 'git', 'folder') }}", facts: { repository: true }, out: 'git' },
-    { say: 'the fact in a case, false', text: "${{ case(factory.repository, 'git', 'folder') }}", facts: { repository: false }, out: 'folder' },
+    {
+      say: 'the fact in a case, false',
+      text: "${{ case(factory.repository, 'git', 'folder') }}",
+      facts: { repository: false },
+      out: 'folder',
+    },
     {
       say: 'the fact in a block, false',
       text: 'a\n${{ if factory.repository }}\nT\n${{ else }}\nF\n${{ end }}\nb\n',
@@ -93,7 +98,10 @@ describe('the expression grammar', () => {
   });
 
   test('expressionsIn leaves the fact factory.repository out, which is no setting to declare', () => {
-    assert.deepEqual(expressionsIn("${{ factory.repository }} ${{ case(factory.repository, 'a', 'b') }}\n${{ if factory.repository }}\nx\n${{ end }}"), []);
+    assert.deepEqual(
+      expressionsIn("${{ factory.repository }} ${{ case(factory.repository, 'a', 'b') }}\n${{ if factory.repository }}\nx\n${{ end }}"),
+      [],
+    );
   });
 
   test('expressionsIn finds the names a text reads, blocks and inline', () => {

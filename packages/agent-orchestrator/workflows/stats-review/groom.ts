@@ -1,5 +1,6 @@
 /**
- * `node groom.ts <closeout.json>` — the stats review's verdicts on the inbox's cards, checked against the lists the reviewer signed off with and turned
+ * `node groom.ts <closeout.json>` — the stats review's verdicts on the inbox's cards, checked against the lists the reviewer signed off
+ * with and turned
  * into a report a person reads at his gate. The run's card nodes act on the lists once they approve (`remove-cards`, `card: delete`
  * over `remove`; `amend-cards`, `card: patch` over `amend`); this check writes no card and no plan.
  *

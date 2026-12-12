@@ -1,5 +1,6 @@
 /**
- * What the stats review's skill cards read of `nemia stats --json` (`skillCardFacts`, `workflows/stats review/skill-cards.ts`): each field of one
+ * What the stats review's skill cards read of `nemia stats --json` (`skillCardFacts`, `workflows/stats review/skill-cards.ts`): each
+ * field of one
  * card's facts, narrowed off the stats of its factory over the skill window. The verdict over them is proved by its contract
  * (`contracts/skill-cards.contract.ts`); this holds the narrowing, which the contract does not.
  */

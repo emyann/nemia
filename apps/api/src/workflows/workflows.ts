@@ -179,8 +179,10 @@ export const keyRows = (step: StepSpec) => NODE_KEYS.map((key) => ({ key, value:
 export const stepSourceOf = (dir: string, name: string) => fs.readFileSync(path.join(dir, `${name}.md`), 'utf8');
 
 /**
- * Where workflows are read from, in the order they are listed: the repository's, then yours, then Nemia's own (`BUILTIN_WORKFLOWS`) — and, in a
- * factory made from a template, its `tree` first, read as the repository's and shadowing its folder of the same name, as a start looks for a
+ * Where workflows are read from, in the order they are listed: the repository's, then yours, then Nemia's own (`BUILTIN_WORKFLOWS`) —
+ * and, in a
+ * factory made from a template, its `tree` first, read as the repository's and shadowing its folder of the same name, as a start looks
+ * for a
  * bare name.
  * @param repo The repository's folder, or undefined where the factory works on none.
  * @param home The store's root folder, whose workflows/ is yours.
@@ -241,7 +243,14 @@ export function loadedAt(loaded: Readonly<Record<string, FolderLoaded>>, dir: st
  * @param inRequest What runs a program over the request's services, which read each folder's version.
  * @param factory The factory whose attached workflows alone are listed; undefined for every one.
  */
-export async function listWorkflows(e: Engine['Service'], on: RunsOn, repo: string | undefined, home: string, inRequest: InRequest, factory?: Factory) {
+export async function listWorkflows(
+  e: Engine['Service'],
+  on: RunsOn,
+  repo: string | undefined,
+  home: string,
+  inRequest: InRequest,
+  factory?: Factory,
+) {
   const folders = unshadowed(
     sourcesOf(repo, home, factory?.tree).flatMap(({ from, dir }) =>
       foldersIn(dir)

@@ -5,7 +5,8 @@
  * --json --by step --factory <the run's factory> --from <window's first day> --to <its last>` and the factory's kept skills, narrows them
  * to the facts of one card (`SkillCardFacts`), hands them here, and the card is sent back where it is refused.
  *
- * So the stats review suggests and never acts, and what it suggests stands on numbers: a skill is suggested for retiring only where a step was
+ * So the stats review suggests and never acts, and what it suggests stands on numbers: a skill is suggested for retiring only where a
+ * step was
  * offered it and no step loaded it, never one the person chose to keep; a new skill only on a sign the stats hold in `signRuns` runs or
  * more, never one a step it names is already offered, and, where it would list a step past its harness's budget, only paired with one of
  * that step's skills to retire.

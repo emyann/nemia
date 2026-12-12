@@ -920,7 +920,10 @@ export const AGENTS_FOLDER = 'agents';
  */
 export const SKILLS_FOLDER = 'skills';
 
-/** The folder of a repository's, a tree's or a store's workflows: `workflows/`, which holds workflow folders, beside `agents/` and `skills/`. */
+/**
+ * The folder of a repository's, a tree's or a store's workflows: `workflows/`, which holds workflow folders, beside `agents/` and
+ * `skills/`.
+ */
 export const WORKFLOWS_FOLDER = 'workflows';
 
 /**

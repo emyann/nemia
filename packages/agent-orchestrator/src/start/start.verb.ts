@@ -904,6 +904,23 @@ const refusedAtStart = (opts: Pick<StartOptions, 'gates' | 'from' | 'startedBy' 
   cardlessRefusal(steps, opts.from?.inbox ?? null) ??
   (opts.startedBy === undefined ? requiredTakeOf(opts.workflowDir) : undefined);
 
+/**
+ * Why a start may not go on with the repository it was given, or undefined: a repository named for a run of folders, which has none; no
+ * repository for a run that works on one, in the factory's wiring's words (`nemia apply -f volume.yaml`); and a repository outside the
+ * factory's volumes.
+ * @param opts What the start is told.
+ * @param folder Whether the steps are a run of folders.
+ * @param factory The factory the run is started in, or undefined for the default.
+ * @param home The store's root.
+ */
+function repoRefusal(opts: StartOptions, folder: boolean, factory: Factory | undefined, home: string) {
+  const { repo } = opts;
+  if (folder) return opts.repoNamed && repo !== undefined ? repoNamedRefusal(home, repo) : undefined;
+  if (repo !== undefined) return factory ? outsideRefusal(factory, repo) : undefined;
+  const wired = factory === undefined ? undefined : wiredRepo(factory, path.basename(path.resolve(opts.workflowDir)));
+  return wired !== undefined && 'message' in wired ? wired.message : 'the factory works on no repository, and this workflow works on one.';
+}
+
 export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
   const home = yield* StoreRoot;
   const edits = yield* labelEditsOf(opts);
@@ -927,16 +944,9 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
     opts.modelSaid,
   );
   const folder = isFolderTeam(steps);
-  if (folder && opts.repoNamed && opts.repo !== undefined)
-    return yield* Effect.fail(new Invalid({ message: repoNamedRefusal(home, opts.repo) }));
   const { repo } = opts;
-  if (!folder && repo === undefined) {
-    const wired = factory === undefined ? undefined : wiredRepo(factory, path.basename(path.resolve(opts.workflowDir)));
-    const said = wired !== undefined && 'message' in wired ? wired.message : 'the factory works on no repository, and this workflow works on one.';
-    return yield* Effect.fail(new Invalid({ message: said }));
-  }
-  const outside = factory && !folder && repo !== undefined ? outsideRefusal(factory, repo) : undefined;
-  if (outside) return yield* Effect.fail(new Invalid({ message: outside }));
+  const unplaced = repoRefusal(opts, folder, factory, home);
+  if (unplaced) return yield* Effect.fail(new Invalid({ message: unplaced }));
   const refusedGates = refusedAtStart(opts, steps);
   if (refusedGates) return yield* Effect.fail(new Invalid({ message: refusedGates }));
   const inputs = yield* tried(() => inputsOf(opts.inputs ?? [], opts.cardFiles));

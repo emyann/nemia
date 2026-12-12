@@ -94,7 +94,10 @@ export const builtinClusterRoles = (at: string) =>
       }) satisfies ClusterRole,
   );
 
-/** The name of the built-in RoleBinding, in every factory, that lets the stats reviewer (the Agent `argus`) read that factory (`system:stats-review`). */
+/**
+ * The name of the built-in RoleBinding, in every factory, that lets the stats reviewer (the Agent `argus`) read that factory
+ * (`system:stats-review`).
+ */
 export const STATS_REVIEW_NAME = 'system:stats-review';
 
 /** The Agent the built-in `system:stats-review` binding names: the stats reviewer Nemia ships (`workflows/agents/argus.md`). */

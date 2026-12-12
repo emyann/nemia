@@ -491,7 +491,11 @@ test('every workflow sdlc ships loads as a start loads it, each way, every step 
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .sort();
-  assert.deepEqual(workflows, ['build', 'front-door', 'intake', 'quick'], 'the stats review is Nemia\'s, shipped by the package, and sdlc ships none of it');
+  assert.deepEqual(
+    workflows,
+    ['build', 'front-door', 'intake', 'quick'],
+    "the stats review is Nemia's, shipped by the package, and sdlc ships none of it",
+  );
   for (const name of ['set', 'plain', 'own'])
     for (const workflow of workflows) {
       const steps = loaded(name, workflow);

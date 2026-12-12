@@ -97,9 +97,7 @@ const cardLabelsSpec = spec<(labels: readonly CardLabel[], rules: FactoryLabels)
     firstFaultIsRefused: {
       description: 'A refusal at a label is the first label that is not sound: every label before it is',
       condition: ({ input: [labels, rules], output }) =>
-        output.kind === 'labelled' ||
-        output.label < 0 ||
-        labels.slice(0, output.label).every((_, i) => sound(labels, rules, i)),
+        output.kind === 'labelled' || output.label < 0 || labels.slice(0, output.label).every((_, i) => sound(labels, rules, i)),
     },
   },
 });

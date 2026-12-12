@@ -13,7 +13,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { needsDeclaredIn } from './needs.model.ts';
 import { firstPiece } from '../piece/piece.ts';
-import { AGENTS_FOLDER, CARRIED_FOLDER, isReadme, isWorkflowPage, SKILLS_FOLDER, WORKFLOWS_FOLDER, WorkflowError, type StepSpec } from '../step/step.ts';
+import {
+  AGENTS_FOLDER,
+  CARRIED_FOLDER,
+  isReadme,
+  isWorkflowPage,
+  SKILLS_FOLDER,
+  WORKFLOWS_FOLDER,
+  WorkflowError,
+  type StepSpec,
+} from '../step/step.ts';
 import {
   codexModeLine,
   formerKeyLine,
@@ -267,14 +276,23 @@ export function workflowFolder(given: string, from: string, repo: string | undef
   );
   const where = bare ? roots.find((root) => isFolder(path.join(root, given))) : undefined;
   if (where !== undefined) return workflowDirAt(path.resolve(where, given)) satisfies WorkflowDir as WorkflowDir;
+  throw new WorkflowError(noFolderRefusal(at, bare ? given : undefined, workflows));
+}
+
+/**
+ * What `workflowFolder` refuses with: where it looked and what could be named instead, the repository's workflows and the ones Nemia ships.
+ * @param at The path looked at first.
+ * @param name The bare name looked for, or undefined where a path was given.
+ * @param workflows The repository's `workflows/`, or undefined where the factory works on none.
+ */
+function noFolderRefusal(at: string, name: string | undefined, workflows: string | undefined) {
   const theirs = workflows === undefined ? [] : workflowsIn(workflows);
   const shipped = ` Nemia ships: ${BUILTIN_WORKFLOW_NAMES.join(', ')}.`;
-  throw new WorkflowError(
-    `no workflow folder at ${at}${bare && workflows !== undefined ? `, nor a workflow named ${given} in ${workflows}` : ''}. ` +
-      (theirs.length
-        ? `The repository's workflows are: ${theirs.join(', ')} — name one, or give the path to a workflow folder.${shipped}`
-        : `Give the path to a workflow folder${workflows === undefined ? '' : `, or the name of a folder of steps under ${workflows}`}.${shipped}`),
-  );
+  const looked = name !== undefined && workflows !== undefined ? `, nor a workflow named ${name} in ${workflows}` : '';
+  const instead = theirs.length
+    ? `The repository's workflows are: ${theirs.join(', ')} — name one, or give the path to a workflow folder.`
+    : `Give the path to a workflow folder${workflows === undefined ? '' : `, or the name of a folder of steps under ${workflows}`}.`;
+  return `no workflow folder at ${at}${looked}. ${instead}${shipped}`;
 }
 
 /**

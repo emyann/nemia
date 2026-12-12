@@ -275,7 +275,11 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
       ]);
       assert.deepEqual(factoryFiles(), ['pipao']);
       const volumes = [a, b].map((r) => ({ path: r, readOnly: false, name: volumeBase(r) }));
-      assert.deepEqual(fileOf('pipao'), { volumes, workflows: ['stats-review'], generation: 1 }, 'an add lists the shipped review, and its generation 1');
+      assert.deepEqual(
+        fileOf('pipao'),
+        { volumes, workflows: ['stats-review'], generation: 1 },
+        'an add lists the shipped review, and its generation 1',
+      );
       assert.deepEqual(readFactoryAt(ROOT, 'pipao'), {
         name: 'pipao',
         volumes,
@@ -285,7 +289,10 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
         generation: 1,
       });
       const listed = readFactoriesAt(ROOT).find((f) => f.name === 'pipao');
-      assert.ok(listed && !('error' in listed) && listed.workflows.join() === 'stats-review', 'it has attached only the shipped review, and hired and scheduled none');
+      assert.ok(
+        listed && !('error' in listed) && listed.workflows.join() === 'stats-review',
+        'it has attached only the shipped review, and hired and scheduled none',
+      );
     },
   );
   s.test(

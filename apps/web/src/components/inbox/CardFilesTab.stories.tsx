@@ -1,0 +1,67 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, fn, userEvent } from 'storybook/test';
+import { cardFileTextQuery } from '@/lib/cardFileText';
+import { card, FILES, served, TEXTS } from '../../../.storybook/fixtures/cards';
+import { seeded } from '../../../.storybook/fixtures/proposals';
+import { settled } from '../../../.storybook/play';
+import { CardFilesTab } from './CardFilesTab';
+
+/**
+ * The Files tab: a tree of the card's own file and its attached files, the drop zone under it
+ * before the start, and the open file in the reader.
+ */
+const withFiles = card({ files: FILES });
+
+const meta: Meta<typeof CardFilesTab> = {
+  title: 'Pages/Card files',
+  component: CardFilesTab,
+  tags: ['network'],
+  args: { card: withFiles, open: undefined, onOpen: fn() },
+  parameters: { msw: { handlers: served } },
+  render: (args) => (
+    <QueryClientProvider client={seeded(TEXTS.map(([id, text]) => [cardFileTextQuery(args.card, id).queryKey, text] as const))}>
+      <div className="@container/page" style={{ width: 1040 }}>
+        <CardFilesTab {...args} />
+      </div>
+    </QueryClientProvider>
+  ),
+};
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** The card's own file open, its attached files listed under a folder, each with its glyph and word. */
+export const Tree: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-file-row]')).toHaveLength(7);
+    await settled(canvasElement);
+  },
+};
+
+/** A card with no file: the tree holds its own file alone, and the drop zone invites more. */
+export const NoFiles: Story = {
+  args: { card: card() },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-file-row]')).toHaveLength(1);
+    await expect(canvasElement.querySelector('[aria-label="Files to attach to the card"]')).toBeVisible();
+    await settled(canvasElement);
+  },
+};
+
+/** A text file stored as bytes, read as text and highlighted by its extension, with the note that says so. */
+export const OpenedSource: Story = {
+  args: { open: 'page.css' },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-source]')).toHaveAttribute('data-language', 'css');
+    await settled(canvasElement);
+  },
+};
+/** A press on a file's row opens it by its name. */
+export const PressARow: Story = {
+  play: async ({ args, canvasElement }) => {
+    const row = (id: string) => canvasElement.querySelector(`[data-file-tree] [data-file-row="${id}"]`) as HTMLElement;
+    await userEvent.click(row('file:page.css'));
+    await expect(args.onOpen).toHaveBeenLastCalledWith('page.css');
+    await settled(canvasElement);
+  },
+};

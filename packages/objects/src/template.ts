@@ -8,7 +8,7 @@
  * Applying it stays a Factory's action. Plain Schemas of JSON, as every object of this package is.
  */
 import { Schema, Struct } from 'effect';
-import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
+import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
 import { REVISIONS_POLICIES, TEMPLATE_PARAMETER_TYPES } from './words.ts';
 
 /** Text as a template writes it: the words themselves, or a file of the template (`{ path }`). */
@@ -66,9 +66,18 @@ export const TemplateSpec = Schema.Struct({
 });
 export type TemplateSpec = typeof TemplateSpec.Type;
 
+/** A card trigger a template gives: its name, the labels it matches and the workflow a matching card is sent to. */
+export const TemplateTrigger = Schema.Struct({
+  name: Schema.String.annotate({ description: "The trigger's name." }),
+  labelSelector: Schema.String.annotate({ description: 'The labels a card must match, as the manifest writes them.' }),
+  workflow: Schema.String.annotate({ description: 'The workflow of the template a matching card is sent to.' }),
+}).annotate({ description: 'A card trigger of a template: the labels it matches and the workflow it sends a matching card to.' });
+export type TemplateTrigger = typeof TemplateTrigger.Type;
+
 /**
  * What Nemia read of it: where it is read from (`source`), its content's digest (absent where its tree does not read), the names of its
- * workflows, agents and skills, sorted, and each problem that stops it being read or applied, as a person reads one.
+ * workflows, agents, skills and programs, its triggers, its access files and its MCP servers, sorted, and each problem that stops it
+ * being read or applied, as a person reads one.
  */
 export const TemplateStatus = Schema.Struct({
   source: Schema.String.annotate({ description: 'Where the template is read from.' }),
@@ -76,6 +85,14 @@ export const TemplateStatus = Schema.Struct({
   workflows: Schema.Array(Schema.String).annotate({ description: 'The names of its workflows, sorted.' }),
   agents: Schema.Array(Schema.String).annotate({ description: 'The names of its agents, sorted.' }),
   skills: Schema.Array(Schema.String).annotate({ description: 'The names of its skills, sorted.' }),
+  programs: Schema.Array(Schema.String).annotate({ description: 'The names of its programs, sorted.' }),
+  triggers: Schema.Array(TemplateTrigger).annotate({
+    description: 'The card triggers it gives a factory made from it, by name, as its manifest writes them.',
+  }),
+  access: Schema.Array(Schema.String).annotate({
+    description: 'The paths of its access files (roles, role bindings and cluster role bindings), sorted.',
+  }),
+  mcpServers: Schema.Array(Schema.String).annotate({ description: 'The names of the MCP servers its agents use, sorted.' }),
   problems: Schema.optionalKey(
     Schema.Array(Schema.String).annotate({ description: 'Each problem that stops it being read or applied, as a person reads one.' }),
   ),
@@ -84,6 +101,25 @@ export const TemplateStatus = Schema.Struct({
     'What Nemia read of the template: where it is read from, its digest, its workflows, agents and skills, and each problem that stops it being read or applied.',
 });
 export type TemplateStatus = typeof TemplateStatus.Type;
+
+/** One file of a template: its path, its mode and its bytes in base64. */
+export const TemplateFile = Schema.Struct({
+  path: Schema.String.annotate({ description: "The file's path in the template, with /." }),
+  mode: describedNumber("The file's permission bits."),
+  content: Schema.String.annotate({ description: "The file's bytes, base64." }),
+}).annotate({ description: 'One file of a template, its bytes in base64.' });
+export type TemplateFile = typeof TemplateFile.Type;
+
+/** The files of the template a factory applied, at the version it applied, and its rules text where it gives rules. */
+export const TemplateFiles = Schema.Struct({
+  name: Schema.String.annotate({ description: "The template's name." }),
+  version: Schema.String.annotate({ description: 'The version the factory applied.' }),
+  files: Schema.Array(TemplateFile).annotate({ description: 'Every file of the template at that version, by path.' }),
+  rules: Schema.optionalKey(
+    Schema.String.annotate({ description: "The text of the factory's rules the template gives; absent where it gives none." }),
+  ),
+}).annotate({ description: 'The files of the template a factory applied, at the version it applied, and the text of its rules.' });
+export type TemplateFiles = typeof TemplateFiles.Type;
 
 /** A template, as an object. */
 export const Template = Schema.Struct({

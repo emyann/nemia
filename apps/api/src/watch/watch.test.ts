@@ -24,6 +24,7 @@ import { appOf, liveOf } from '../app.ts';
 import { ENDPOINTS } from '../objects/endpoints.ts';
 import { Beats } from '../layer.ts';
 import { WatchPage } from './watch.ts';
+import { plantAppliedFactory } from '../../test/applied-factory.ts';
 import { until, type Waiter } from '../../test/waits.ts';
 import {
   compactedAt,
@@ -46,6 +47,7 @@ const { app: served, runtime } = appOf(
   Layer.merge(liveOf(), Layer.succeed(Beats)({ ...Beats.defaultValue(), watch: '50 millis', feed: '50 millis' })),
 );
 const app = passing(served, runtime);
+plantAppliedFactory(root, 'sdlc');
 const WatchEvent = watchEventOf(WatchedObject);
 type WatchEvent = typeof WatchEvent.Type;
 

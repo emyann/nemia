@@ -1,8 +1,7 @@
 /**
- * The parts of an inbox card the Inbox page and a card's page draw: its state's chip and the runs it was started as, a tick's try and a
+ * The parts of an inbox card the Inbox page and a card's page draw: its state's chip, the runs that sent it back, a tick's try and a
  * refusal.
  */
-import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { type CardState, type InboxEntry } from '../../lib/api/inbox.ts';
 import { triedLine, type CardRefusal } from '../../lib/inbox';
@@ -27,31 +26,6 @@ export function CardStateChip({ state }: { state: CardState }) {
       className={`inline-flex items-center whitespace-nowrap px-1.5 py-0.5 font-mono leading-none ${container[hue]}`}
     >
       {word}
-    </Body>
-  );
-}
-
-/**
- * The runs a card was started as, each linked to its page, then the chip of its state (`CardStateChip`) — its run's phase — where it has
- * one: none while a start made from the page waits for the inbox to say so. In rest itself, a started card being no fault; what it is
- * worth to a person is its chip's. `after` is said after the runs, on the Inbox page what Remove does to it.
- */
-export function StartedAs({ startedAs, state, after }: { startedAs: readonly string[]; state: CardState | null; after?: ReactNode }) {
-  return (
-    <Body size="medium" colorRole="on-surface-variant" data-started-as className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-      <span>
-        Started as{' '}
-        {startedAs.map((id, i) => (
-          <span key={id}>
-            {i > 0 && ', '}
-            <Link to="/runs/$runId" params={{ runId: id }} className="font-mono underline underline-offset-2">
-              {id}
-            </Link>
-          </span>
-        ))}
-      </span>{' '}
-      {state !== null && <CardStateChip state={state} />}
-      {after !== undefined && <span>{after}</span>}
     </Body>
   );
 }

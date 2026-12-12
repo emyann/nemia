@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import type { Key } from 'react-aria-components';
 import { Body, Select, SelectItem, Tree, TreeItem } from '@/components/ui/ds';
+import { FileName } from './FileName';
 import { Glyph, type GlyphName } from './Glyph';
 
 /**
@@ -33,11 +34,9 @@ const parentsOf = (branches: readonly Branch[]): string[] =>
 /** A row's name, with its glyph. */
 function Name({ row }: { row: FileTreeRow }) {
   return (
-    <span className="inline-flex min-w-0 items-center gap-2">
+    <span className="inline-flex max-w-full min-w-0 items-center gap-2">
       <Glyph name={row.glyph} size={16} className="text-on-surface-variant" />
-      <span data-file-name title={row.name} className="truncate font-mono">
-        {row.name}
-      </span>
+      <FileName name={row.name} className="font-mono" />
     </span>
   );
 }
@@ -67,17 +66,20 @@ function Item({ branch }: { branch: Branch }) {
  * @param props.rows The files, in order, each with its depth and its word.
  * @param props.selected The id of the row that is open.
  * @param props.onOpen What a press on a row, or a choice in the picker, does with the row's id.
+ * @param props.foot What stands under the tree, and under the picker where it is narrow: a drop zone for more files.
  */
 export function FileTree({
   label,
   rows,
   selected,
   onOpen,
+  foot,
 }: {
   label: string;
   rows: readonly FileTreeRow[];
   selected: string;
   onOpen: (id: string) => void;
+  foot?: ReactNode;
 }) {
   const branches = useMemo(() => nested(rows), [rows]);
   const open = useMemo(() => parentsOf(branches), [branches]);
@@ -86,7 +88,7 @@ export function FileTree({
     if (typeof first === 'string' && first !== selected) onOpen(first);
   };
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 space-y-3">
       <div data-file-picker className="@3xl/page:hidden">
         <Select
           label="File"
@@ -115,6 +117,7 @@ export function FileTree({
           ))}
         </Tree>
       </div>
+      {foot}
     </div>
   );
 }

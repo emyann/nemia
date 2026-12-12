@@ -208,7 +208,7 @@ describe('the builtin templates as objects, and their renders', () => {
     assert.equal(failedWith(templateTree('torn'), folder), 'Invalid');
     assert.equal(run(templateObject('asks'), folder).status.problems, undefined);
   });
-  test("a template's documents are its workflows, agents and skills, by name, sorted", () => {
+  test("a template's documents are its workflows, agents, skills and programs by name, and its access files by path, sorted", () => {
     assert.deepEqual(
       templateDocumentsOf([
         'nemia.yaml',
@@ -219,8 +219,17 @@ describe('the builtin templates as objects, and their renders', () => {
         'agents/z/instructions.md',
         'skills/s/SKILL.md',
         'skills/s/more/SKILL.md',
+        'programs/p/program.yaml',
+        'roles/r/role.yaml',
+        'roles/r/notes.md',
       ]),
-      { workflows: ['a', 'b'], agents: ['z'], skills: ['s'] },
+      {
+        workflows: ['a', 'b'],
+        agents: ['z'],
+        skills: ['s'],
+        programs: ['p'],
+        access: ['roles/r/notes.md', 'roles/r/role.yaml'],
+      },
     );
   });
 });

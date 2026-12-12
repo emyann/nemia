@@ -27,7 +27,7 @@ import { told } from '../../../test/typed.ts';
 import { names } from '../../../test/assessed.ts';
 import type { PlaceTrust } from '../../trust/trust.ts';
 import { factoryController } from '../../controller/factory.verb.ts';
-import { appliedDir, treeDir } from './applied.store.ts';
+import { appliedDir, appliedSourceDir, treeDir } from './applied.store.ts';
 import { factoriesNow, factoryText, keysUnder, plantFactory, plantKey, readStatus, recordText } from '../../../testing.ts';
 import { appliedKey } from '../door/index.ts';
 import { Effect, Fiber, PubSub } from 'effect';
@@ -520,6 +520,9 @@ describe('a builtin template, named: applied, recorded by its name, read whereve
     assert.equal(recordOf('named').settings?.budget, 3);
     const status = await programsAt(ROOT, s.builtins).reconciled(templated('named'));
     assert.deepEqual([status.conditions[0].reason, status.version], ['Rendered', '0.1.0']);
+    const kept = path.join(appliedSourceDir(ROOT, 'named'), 'team', 'nemia.yaml');
+    assert.match(fs.readFileSync(kept, 'utf8'), /version: 0\.1\.0/, "the template's own files are kept beside the base");
+    assert.equal(fs.statSync(kept).mode & 0o222, 0, 'read-only');
     assert.ok(fs.existsSync(path.join(treeDir(ROOT, 'named'), 'workflows/dev/review.md')), 'the tree is seeded');
   });
   test('the name, not the folder: the templates moved elsewhere, the old folder gone, read the same, and the file is unchanged', async () => {
@@ -554,6 +557,20 @@ describe('a builtin template, named: applied, recorded by its name, read whereve
     assert.deepEqual(recordOf('named').volumes, volumes, 'an upgrade keeps the volumes');
     assert.deepEqual(recordOf('named').harnessSettings, harnessSettings, 'and the harness settings');
     assert.equal((await programsAt(ROOT, s.builtins).reconciled(templated('named'))).conditions[0].reason, 'Upgraded');
+    assert.match(
+      fs.readFileSync(path.join(appliedSourceDir(ROOT, 'named'), 'team', 'nemia.yaml'), 'utf8'),
+      /version: 0\.2\.0/,
+      'an upgrade keeps the source it applied',
+    );
+  });
+  test('a template that moved is drift: no source is kept for a base that is not its render', async () => {
+    const dir = path.join(s.builtins, 'team');
+    fs.rmSync(appliedSourceDir(ROOT, 'named'), { recursive: true, force: true });
+    edit(dir, 'nemia.yaml', (spec) => {
+      spec.version = '0.3.0';
+    });
+    await programsAt(ROOT, s.builtins).reconciled(templated('named'));
+    assert.equal(fs.existsSync(appliedSourceDir(ROOT, 'named')), false, 'no source is kept while the template is at another version');
   });
   test('REFUSED by the controller: a recorded name no builtin template has any longer is TemplateInvalid, its base and tree kept', async () => {
     const digest = readStatus(ROOT, 'named')?.digest;

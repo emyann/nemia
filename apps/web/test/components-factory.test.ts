@@ -58,42 +58,6 @@ test('REFUSED: the start in a factory of several repositories offers no reposito
   assert.match(html, /<option value="dev">dev<\/option><\/select>/, 'the workflows the factory offers, by name');
 });
 
-/** A factory's rules as its settings page draws them over the api's answer `read`: the file is `/store/factories/hiring/RULES.md`. */
-async function rulesMarkup(read: { words: string | null; error: string | null }) {
-  const { FactoryRules } = await import('../src/components/factory/FactoryRules.tsx');
-  const { factoryRulesQuery } = await import('../src/lib/api/factories.ts');
-  const answer = { name: 'hiring', file: '/store/factories/hiring/RULES.md', ...read };
-  return routedWith(createElement(FactoryRules, { name: 'hiring' }), [[factoryRulesQuery('hiring').queryKey, answer]]);
-}
-
-test("a factory's rules draw their words, where they are kept and who is told them; Clear is offered only while a file is kept", async () => {
-  const kept = await rulesMarkup({ words: 'Never push on a Friday.', error: null });
-  assert.match(kept, /<section aria-label="Rules" data-factory-rules="true"/);
-  assert.match(kept, /data-rules-told[^>]*>Told to every agent hired into this factory, after its custom instructions and before/);
-  assert.match(kept, /<textarea[^>]*>Never push on a Friday\.<\/textarea>/);
-  assert.match(kept, /data-rules-file[^>]*>\/store\/factories\/hiring\/RULES\.md</);
-  assert.match(kept, />Clear…</, 'rules kept: they can be cleared');
-  assert.doesNotMatch(kept, /data-rules-error|data-rules-refused|data-rules-done/, 'rules that read say no trouble, and nothing done yet');
-  const none = await rulesMarkup({ words: null, error: null });
-  assert.match(none, /<textarea[^>]*><\/textarea>/);
-  assert.doesNotMatch(none, />Clear…<|data-rules-error/, 'no file kept: nothing to clear, and nothing wrong');
-});
-
-test("a factory's rules that cannot be told say why and what they stop, and what is there can be cleared, words read or not", async () => {
-  const why = '/store/factories/hiring/RULES.md is not a file: remove it, and write the rules again.';
-  const untold = await rulesMarkup({ words: null, error: why });
-  const alert = /<div[^>]*data-rules-error="true"[^>]*>[^]*?<\/div><\/div>/.exec(untold)?.[0] ?? '';
-  assert.match(alert, /role="alert"/, untold);
-  assert.match(alert, /These rules cannot be told, and no run starts in this factory until they can/);
-  assert.ok(alert.includes(why), alert);
-  assert.match(untold, /<textarea[^>]*><\/textarea>/, 'no words were read');
-  assert.match(untold, />Clear…</, 'with no words read, what is at the file can still be cleared');
-  const keyed = await rulesMarkup({ words: '---\ntools: Bash\n---\nUse Bash.', error: 'RULES.md opens with a frontmatter block.' });
-  assert.match(keyed, /data-rules-error="true"[^]*RULES\.md opens with a frontmatter block\./);
-  assert.match(keyed, /<textarea[^>]*>---\ntools: Bash\n---\nUse Bash\.<\/textarea>/, 'the words are given beside it, to mend');
-  assert.match(keyed, />Clear…</);
-});
-
 /** A factory's template as the api answers it: applied at `applied`, with `conditions`. */
 const template = (applied: string | null, conditions: import('../src/lib/api/factories.ts').FactoryCondition[] = []) => ({
   source: '/drafts/team',
@@ -189,46 +153,6 @@ test("FactoryTrust says each place that is not trusted, what is withheld and the
   const two = renderToStaticMarkup(createElement(FactoryTrust, { factory: filed('nemia', { untrusted: [place, home] }) }));
   assert.match(two, /2 places are not trusted/);
   assert.match(two, /Trust them:/);
-});
-
-test("FactoryVolumes says a writable volume is worked on, each path with its mark, its Remove and the api's line; with none, the line that adds one; the form under them", async () => {
-  const { FactoryVolumes } = await import('../src/components/factory/FactoryVolumes.tsx');
-  const volume = (path: string, readOnly: boolean) => ({
-    path,
-    name: readOnly ? 'notes' : null,
-    readOnly,
-    origin: null,
-    claudeMd: false,
-    skills: true,
-    commands: { rm: `nemia delete volumes/${path} -n nemia` },
-  });
-  const factory = filed('nemia', { volumes: [volume('/home/me/notes', true), volume('/home/me/scratch', false)] });
-  const drawn = (f: typeof factory) =>
-    renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(FactoryVolumes, { factory: f })));
-  const html = drawn(factory);
-  assert.match(html, /data-factory-volumes="nemia"/);
-  assert.deepEqual(
-    [...html.matchAll(/data-factory-volume="([^"]*)"/g)].map((m) => m[1]),
-    ['/home/me/notes', '/home/me/scratch'],
-    "each volume, in the api's order",
-  );
-  const [, notes = '', scratch = ''] = html.split(/data-factory-volume="/);
-  assert.match(notes, /data-volume-mark="ro"[^>]*><span[^>]*>:ro</);
-  assert.match(scratch, /data-volume-mark="rw"[^>]*><span[^>]*>:rw</);
-  assert.match(notes, /data-volume-role="read"/, 'a read-only volume is read');
-  assert.match(scratch, /data-volume-role="worked-on"/, 'the writable one is worked on');
-  assert.match(notes, /data-volume-remove="\/home\/me\/notes"/, 'each row has its Remove');
-  assert.match(notes, /data-volume-switch="claudeMd"/, 'each row has its CLAUDE.md switch');
-  assert.match(notes, /data-volume-switch="skills"/, 'and its skills switch');
-  assert.match(html, /data-volume-switches-reach/, 'said once: a switch reaches the runs started after it');
-  assert.match(html, /data-volume-form/, 'the form that gives one');
-  assert.ok(notes.includes('nemia delete volumes//home/me/notes -n nemia'), "the api's line that takes it back");
-  assert.ok(scratch.includes('nemia delete volumes//home/me/scratch -n nemia'));
-  assert.doesNotMatch(html, /data-no-volumes/);
-  const none = drawn(filed('nemia'));
-  assert.match(none, /data-no-volumes/);
-  assert.ok(none.includes('nemia apply -f volume.yaml -n nemia'), `the api's line that adds one: ${none}`);
-  assert.doesNotMatch(none, /data-factory-volume=/);
 });
 
 test('REFUSED: the start of a card that names no factory draws no start form before a factory is picked — a Factory list with nothing chosen; and with no factory to offer, the line that files one', async () => {

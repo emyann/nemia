@@ -417,6 +417,7 @@ const factoryOn = (name: string, repos: string[], error: string | null = null) =
       home: null,
     },
     untrusted: [],
+    upgrade: null,
     volumes: [],
     costLines: {},
     workflowRepos: {},

@@ -35,7 +35,7 @@ export default {
     const config = path.join(store!, 'factories', FACTORY, 'harness', 'claude', '.claude.json');
     const place = path.join(store!, 'hkb-v2');
     const [filed, trusts] = [storedFactory(file), fs.existsSync(config) ? fs.readFileSync(config, 'utf8') : undefined];
-    const caution = page.locator(`article[data-factory-settings="${FACTORY}"] [data-untrusted="${FACTORY}"]`);
+    const caution = page.locator(`article[data-factory-settings="${FACTORY}"] [data-wait="untrusted"]`);
     const denied = page.locator(`#step-${FAKE.refused} [data-fact="denied"]`);
     try {
       storeFactory(file, JSON.stringify({ volumes: worked([place]) }, null, 2));
@@ -47,7 +47,7 @@ export default {
       const { trust } = factory.commands;
       await expectVisible(caution.locator(`[data-untrusted-place="${place}"]`), "the factory's settings say the place that is not trusted");
       await expectVisible(caution.getByText(factory.untrusted[0].withheld), 'and what is withheld there, in the words the api gave');
-      await expectTexts(caution.locator('[data-trust-command] code'), [trust], "with the line that trusts it, the api's");
+      await expectVisible(caution.getByRole('button', { name: 'Trust' }), 'with Trust, which trusts it');
       await settled(page);
       await photograph(page, path.join(OUT, `factory-untrusted-settings-${await themeOf(page)}.png`), { fullPage: true });
 
@@ -65,7 +65,7 @@ export default {
       fs.writeFileSync(config, JSON.stringify({ projects: { ...held.projects, [place]: { hasTrustDialogAccepted: true } } }, null, 2));
       await visit(page, SETTINGS);
       await expectVisible(page.locator(`article[data-factory-settings="${FACTORY}"]`), "trusted, the factory's settings are drawn");
-      await expectCount(page.locator('[data-untrusted]'), 0, 'and its settings say no place is untrusted');
+      await expectCount(page.locator('[data-wait="untrusted"]'), 0, 'and its settings say no place is untrusted');
       await visit(page, RUN);
       await openFold(partOf(page, FAKE.refused), 'detail');
       await expectVisible(denied.locator('[data-denied]'), `${FAKE.refused}'s denied row still names its calls`);

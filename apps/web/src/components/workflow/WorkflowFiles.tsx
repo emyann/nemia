@@ -55,34 +55,40 @@ function StepFile({ workflow, step, folder }: { workflow: WorkflowListing; step:
       glyph={<MarkOutline kind={kind} size={16} />}
       name={`${step}.md`}
       kind={kind}
-      path={`${workflow.dir}/${step}.md`}
-      source={textOf(workflow, `${step}.md`)}
-      keys={stepFileKeys(keys, form?.keys ?? [])}
-    >
-      {listed !== undefined && <InThisFactory step={listed} folder={folder} />}
-      {listed?.output ? <SignsOffWith output={listed.output} folder={folder} /> : null}
-      {words.trim() !== '' ? (
-        <Body size="medium" component="div" className="contents">
-          <Markdown top>{words}</Markdown>
-        </Body>
-      ) : (
-        <Body size="medium" component="p" data-no-note>
-          No note of its own: the session is told what its agent&apos;s file says.{' '}
-          {agent && (
-            <RouteLink
-              {...workflowLink(folder.place, folder.from, folder.workflow, undefined, undefined, {
-                file: `${agent}.md`,
-                agent,
-                under: step,
-              })}
-              className="font-mono underline underline-offset-2"
-            >
-              {agent}.md
-            </RouteLink>
-          )}
-        </Body>
-      )}
-    </FileView>
+      about={[`${workflow.dir}/${step}.md`]}
+      content={{
+        form: 'markdown',
+        source: textOf(workflow, `${step}.md`),
+        keys: stepFileKeys(keys, form?.keys ?? []),
+        read: (
+          <>
+            {listed !== undefined && <InThisFactory step={listed} folder={folder} />}
+            {listed?.output ? <SignsOffWith output={listed.output} folder={folder} /> : null}
+            {words.trim() !== '' ? (
+              <Body size="medium" component="div" className="contents">
+                <Markdown top>{words}</Markdown>
+              </Body>
+            ) : (
+              <Body size="medium" component="p" data-no-note>
+                No note of its own: the session is told what its agent&apos;s file says.{' '}
+                {agent && (
+                  <RouteLink
+                    {...workflowLink(folder.place, folder.from, folder.workflow, undefined, undefined, {
+                      file: `${agent}.md`,
+                      agent,
+                      under: step,
+                    })}
+                    className="font-mono underline underline-offset-2"
+                  >
+                    {agent}.md
+                  </RouteLink>
+                )}
+              </Body>
+            )}
+          </>
+        ),
+      }}
+    />
   );
 }
 
@@ -98,12 +104,10 @@ function AgentFile({ workflow, row, folder, uses }: { workflow: WorkflowListing;
         glyph={<Glyph name="schema" size={16} />}
         name={row.file}
         kind="schema"
-        path={`${agent.dir}/${row.file}`}
-        source={agent.schema?.text ?? ''}
-        keys={[]}
-      >
-        <Joins steps={uses} workflow={workflow} row={row} folder={folder} />
-      </FileView>
+        about={[`${agent.dir}/${row.file}`]}
+        content={{ form: 'source', source: agent.schema?.text ?? '', language: 'json' }}
+        note={<Joins steps={uses} workflow={workflow} row={row} folder={folder} />}
+      />
     );
   }
   return (
@@ -111,16 +115,22 @@ function AgentFile({ workflow, row, folder, uses }: { workflow: WorkflowListing;
       glyph={<Glyph name="agents" size={16} />}
       name={row.file}
       kind="agent"
-      path={agent.file}
-      source={agent.source}
-      keys={agentFileKeys(agent, form)}
-    >
-      {agent.body.trim() !== '' && (
-        <Body size="medium" component="div" className="contents">
-          <Markdown top>{agent.body}</Markdown>
-        </Body>
-      )}
-    </FileView>
+      about={[agent.file]}
+      content={{
+        form: 'markdown',
+        source: agent.source,
+        keys: agentFileKeys(agent, form),
+        read: (
+          <>
+            {agent.body.trim() !== '' && (
+              <Body size="medium" component="div" className="contents">
+                <Markdown top>{agent.body}</Markdown>
+              </Body>
+            )}
+          </>
+        ),
+      }}
+    />
   );
 }
 
@@ -143,16 +153,22 @@ function Opened({
         glyph={<Glyph name="workflows" size={16} />}
         name="WORKFLOW.md"
         kind="workflow"
-        path={`${workflow.dir}/WORKFLOW.md`}
-        source={textOf(workflow, 'WORKFLOW.md')}
-        keys={pageFileKeys(workflow)}
-      >
-        {workflow.body?.trim() ? (
-          <Body size="medium" component="div" className="contents">
-            <Markdown top>{workflow.body}</Markdown>
-          </Body>
-        ) : null}
-      </FileView>
+        about={[`${workflow.dir}/WORKFLOW.md`]}
+        content={{
+          form: 'markdown',
+          source: textOf(workflow, 'WORKFLOW.md'),
+          keys: pageFileKeys(workflow),
+          read: (
+            <>
+              {workflow.body?.trim() ? (
+                <Body size="medium" component="div" className="contents">
+                  <Markdown top>{workflow.body}</Markdown>
+                </Body>
+              ) : null}
+            </>
+          ),
+        }}
+      />
     );
   }
   if (row.node !== null) return <StepFile workflow={workflow} step={row.node} folder={folder} />;
@@ -163,12 +179,10 @@ function Opened({
         glyph={<Glyph name="schema" size={16} />}
         name={row.file}
         kind="schema"
-        path={`${workflow.dir}/${row.file}`}
-        source={text}
-        keys={[]}
-      >
-        <Joins steps={usesOf(row)} workflow={workflow} row={row} folder={folder} />
-      </FileView>
+        about={[`${workflow.dir}/${row.file}`]}
+        content={{ form: 'source', source: text, language: 'json' }}
+        note={<Joins steps={usesOf(row)} workflow={workflow} row={row} folder={folder} />}
+      />
     );
   }
   return (
@@ -176,14 +190,20 @@ function Opened({
       glyph={<Glyph name="step" size={16} />}
       name={row.file}
       kind="file"
-      path={`${workflow.dir}/${row.file}`}
-      source={text}
-      keys={[]}
-    >
-      <Body size="medium" component="div" className="contents">
-        <Markdown top>{text}</Markdown>
-      </Body>
-    </FileView>
+      about={[`${workflow.dir}/${row.file}`]}
+      content={{
+        form: 'markdown',
+        source: text,
+        keys: [],
+        read: (
+          <>
+            <Body size="medium" component="div" className="contents">
+              <Markdown top>{text}</Markdown>
+            </Body>
+          </>
+        ),
+      }}
+    />
   );
 }
 

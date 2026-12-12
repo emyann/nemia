@@ -78,7 +78,17 @@ test('a template prints its version and description, and its first problem with 
     kind: 'Template',
     metadata: meta('sdlc'),
     spec: { version: '3.11.0', description: 'The team that builds Nemia.', parameters: {}, hires: {} },
-    status: { source: '/t/sdlc', workflows: ['build', 'quick'], agents: ['implementer'], skills: [], problems: ['a\nb', 'c'] },
+    status: {
+      source: '/t/sdlc',
+      workflows: ['build', 'quick'],
+      agents: ['implementer'],
+      skills: [],
+      programs: [],
+      triggers: [],
+      access: [],
+      mcpServers: [],
+      problems: ['a\nb', 'c'],
+    },
   } satisfies TemplateListed;
   const table = templateTable(page('TemplateList', [template]));
   assert.deepEqual(table.rows[0]?.cells, [

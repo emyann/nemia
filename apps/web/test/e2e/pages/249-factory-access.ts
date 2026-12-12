@@ -42,7 +42,7 @@ export default {
       await expectVisible(section.and(page.locator('[data-access-mode="record"]')), 'the factory reads record');
       await settled(page);
       await photograph(page, path.join(OUT, `factory-access-record-${await themeOf(page)}.png`), { fullPage: true });
-      await section.getByRole('button', { name: 'Switch to refuse' }).click();
+      await section.locator('label', { hasText: 'Enforce' }).click();
       const dialog = page.locator('[data-access-dialog]');
       await expectVisible(dialog, 'the dialog the switch to refuse opens');
       await expectVisible(
@@ -52,7 +52,7 @@ export default {
       await expectVisible(dialog.locator('[data-offer-create]'), 'with a rule offered to add');
       await settled(page);
       await photograph(page, path.join(OUT, `factory-access-dialog-${await themeOf(page)}.png`), { fullPage: true });
-      await dialog.getByRole('button', { name: 'Refuse' }).click();
+      await dialog.getByRole('button', { name: 'Enforce' }).click();
       await expectVisible(section.and(page.locator('[data-access-mode="refuse"]')), 'the factory reads refuse');
       const refused = await page.request.get(listing, asAgent);
       if (refused.status() !== 403) throw new Refused(`at refuse the agent's call is refused — it answered ${refused.status()}`);
@@ -64,7 +64,7 @@ export default {
         "Home marks the factory's line refuse",
       );
       await page.goto(api(`/factories/${FACTORY}/settings`), { waitUntil: 'load' });
-      await page.locator(`[data-factory-access-section="${FACTORY}"]`).getByRole('button', { name: 'Switch to record' }).click();
+      await page.locator(`[data-factory-access-section="${FACTORY}"]`).locator('label', { hasText: 'Watch' }).click();
       await expectVisible(page.locator('[data-access-mode="record"]'), 'switched back, the factory reads record');
       const again = await page.request.get(listing, asAgent);
       if (again.status() !== 200) throw new Refused(`back at record the agent's call is answered — it answered ${again.status()}`);

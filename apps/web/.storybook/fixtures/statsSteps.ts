@@ -131,6 +131,10 @@ export const statsStepsWeek = {
   ],
 } satisfies StatsSteps;
 
+/** The address's `row` of the first step and of the one with checks, which a story names. */
+export const FIRST_ROW = 'intake.iris';
+export const CHECKED_ROW = 'implement.grace';
+
 /** A range that counted nothing: no rows, no window before. */
 export const statsStepsEmpty = { ...statsStepsWeek, steps: [], before: null } satisfies StatsSteps;
 

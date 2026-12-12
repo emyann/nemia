@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
-import { statsStepsEmpty, statsStepsHandlers, statsStepsWeek } from '../../../.storybook/fixtures/statsSteps';
+import { CHECKED_ROW, FIRST_ROW, statsStepsEmpty, statsStepsHandlers, statsStepsWeek } from '../../../.storybook/fixtures/statsSteps';
 import { StatsSteps } from './StatsSteps';
 
 /** The room of a board at 1440 pixels with the rail open. */
@@ -44,7 +44,7 @@ export const Week: Story = {
   play: async ({ canvasElement }) => {
     await loaded(canvasElement);
     await expect(canvasElement.querySelectorAll('[data-stats-step-row]')).toHaveLength(6);
-    await expect(canvasElement.querySelector('[data-stats-step-row="intake.iris"]')?.getAttribute('aria-selected')).toBe('true');
+    await expect(canvasElement.querySelector(`[data-stats-step-row="${FIRST_ROW}"]`)?.getAttribute('aria-selected')).toBe('true');
     await expect(
       within(canvasElement.querySelector('[data-stats-panel]') as HTMLElement).getByRole('heading', { name: 'intake' }),
     ).toBeVisible();
@@ -55,12 +55,12 @@ export const Week: Story = {
 
 /** The same week in a narrow column (360 px) on the implement step: the panel stacks under the table, which scrolls inside its own box. */
 export const Narrow: Story = {
-  args: { row: 'implement.grace' },
+  args: { row: CHECKED_ROW },
   parameters: { room: NARROW },
   play: async ({ canvasElement }) => {
     await loaded(canvasElement);
     const panel = canvasElement.querySelector('[data-stats-panel]') as HTMLElement;
-    await expect(canvasElement.querySelector('[data-stats-step-row="implement.grace"]')?.getAttribute('aria-selected')).toBe('true');
+    await expect(canvasElement.querySelector(`[data-stats-step-row="${CHECKED_ROW}"]`)?.getAttribute('aria-selected')).toBe('true');
     await expect(within(panel).getByRole('heading', { name: 'implement' })).toBeVisible();
     await expect(within(panel).getByText('local check · build')).toBeVisible();
     await expect(within(panel).getByText('41 times, 26 runs')).toBeVisible();

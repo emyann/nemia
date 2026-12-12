@@ -107,8 +107,6 @@ function askWords(row: StepRow) {
 /**
  * The selected step beside the table: its tries and spend, its checks, what it was refused, its memory, and Ask Nemia, which is not
  * wired yet.
- * @param row The selected step's row of the steps view.
- * @param range The range, which words what was or was not counted.
  */
 export function StatsStepPanel({ row, range }: { row: StepRow; range: StatsRange }) {
   return (

@@ -1,6 +1,6 @@
 ---
 name: groom-the-inbox
-description: "Read each card in play in the inbox against the repository and say, per card, done (the commit on the base that landed it), replaced (the decision or card that did), stale (each fact that moved, what it said and what it says now) or standing, reading closely only what the period touched. For the janitor's step, which proposes and changes no card: once a person approves the verdicts at its gate, the run's card nodes remove each done or replaced card and amend each stale one, skipping a card written since."
+description: "Read each card in play in the inbox against the repository and say, per card, done (the commit on the base that landed it), replaced (the decision or card that did), stale (each fact that moved, what it said and what it says now) or standing, reading closely only what the period touched. For the stats review's step, which proposes and changes no card: once a person approves the verdicts at its gate, the run's card nodes remove each done or replaced card and amend each stale one, skipping a card written since."
 ---
 
 # Groom the inbox
@@ -9,9 +9,8 @@ A card that was true when it was filed goes stale as the repository moves: its p
 lands under another card, a later decision replaces it. A design that starts from a stale card designs against a repository that is
 no longer there. You say which is which; a person decides.
 
-1. **List the cards in play of your run's factory**, and only them: `nemia get cards`, bare, lists the cards in play with how old each
-   is, and a card's file says its factory in its `factory:` line (none: the factory `default`). Another factory's cards are its own
-   janitor's: give them no verdict, since the check grooms the run's factory's cards alone and skips a verdict on any other. Read each card's text in the inbox folder your
+1. **List the cards in play of your run's factory**, and only them: `nemia get cards -n <factory>` lists the cards in play with how old each
+   is, and a card's file says its factory in its `factory:` line (none: the factory `default`). Another factory's cards are its own: give them no verdict, since the check grooms the run's factory's cards alone and skips a verdict on any other. Read each card's text in the inbox folder your
    brief names, with Read, Grep and Glob: its name is its file's, without `.md`.
 2. **Take what moved on the base in the period**: `git log --since=<the period's first day> --name-only <the base>`, one call, the period
    being the one `read-the-stats` chose. A brief that says **Groom every card** reads every card closely, whatever the period.
@@ -29,7 +28,7 @@ no longer there. You say which is which; a person decides.
      there once (quote more around it where it is found twice), a `now`, what the repository says now, and a `why`, where it moved. The
      check applies them in order, each to the body as the facts before it left it, and refuses one it cannot place.
    - `standing`: it holds as written.
-   Leave `commit`, `by` and `facts` empty where the verdict takes none. List each `done` or `replaced` card in `remove`, and each `stale` card in `amend` with its whole body as you read it and each fact applied, each at the `resourceVersion` `nemia get cards -o json` served when you read it; a standing card is in neither.
+   Leave `commit`, `by` and `facts` empty where the verdict takes none. List each `done` or `replaced` card in `remove`, and each `stale` card in `amend` with its whole body as you read it and each fact applied, each at the `resourceVersion` `nemia get cards -n <factory> -o json` served when you read it; a standing card is in neither.
 6. **Change nothing.** You remove, amend and start no card. The check holds your lists to your verdicts and writes the report; once a person approves it at your gate,
    the run's card nodes remove each card you judged done or replaced and amend each one you judged stale by your facts, skipping a card written or started since. A card filed from your corrections this run
    is not in play before the period's last day, and needs no verdict.

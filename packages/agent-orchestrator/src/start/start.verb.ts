@@ -135,10 +135,14 @@ const stepsIn = Effect.fnUntraced(function* (workflowDir: string, places: Places
  * A workflow folder's steps as a start in `factory` on `repo` reads them (`stepsIn`), its agents and skills looked up where the start
  * looks (`startPlaces`): what a card's own `gate:` is judged against, so a card's gate and `--gate` read the same workflow.
  * @param workflowDir The workflow's folder.
- * @param repo The repository the run is started on.
+ * @param repo The repository the run is started on; undefined where the factory works on none.
  * @param factory The factory the run is started in, or undefined for the default.
  */
-export const startedSteps = Effect.fn('startedSteps')(function* (workflowDir: string, repo: string, factory: Factory | undefined) {
+export const startedSteps = Effect.fn('startedSteps')(function* (
+  workflowDir: string,
+  repo: string | undefined,
+  factory: Factory | undefined,
+) {
   const home = yield* StoreRoot;
   return yield* stepsIn(workflowDir, startPlaces(home, { repo, ...(factory ? { factory: factory.name } : {}) }, factory), factory);
 });
@@ -323,7 +327,8 @@ function undeclaredRefusal(steps: readonly StepSpec[], home: string) {
 /** What `nemia start` is told: the brief, the repository and the workflow folder, and what `startRun` says of each of the rest. */
 export type StartOptions = {
   brief: string;
-  repo: string;
+  /** The repository the run works on; none where the factory works on none, which only a run of folders is started in. */
+  repo?: string | undefined;
   repoNamed?: boolean;
   workflowDir: string;
   isolate?: boolean;
@@ -758,7 +763,8 @@ export const repoFor = (name: string | undefined, named: string | undefined, fal
 
 /**
  * The repository a run of the workflow named `workflow` works on in the factory `name` (`wiredRepo`): the one its wiring names by folder
- * name, else its only one; none for the default factory, which is no file and has no wiring. Refused, `Invalid`, in
+ * name, else its only one; undefined for the default factory, which is no file and has no wiring, and null for a factory that works on none
+ * (a start there is refused where the workflow works on a repository: `startRun`). Refused, `Invalid`, in
  * `workflowRepoRefusal`'s words naming `nemia edit factories/<factory>`: a
  * factory of several repositories that names none for it, or a name none or two of them have; and as `start` refuses the factory.
  * @param name The factory's name.
@@ -769,6 +775,7 @@ export const wiredRepoFor = Effect.fnUntraced(function* (name: string, workflow:
   if (factory === undefined) return undefined;
   const of = wiredRepo(factory, workflow);
   if ('repo' in of) return of.repo;
+  if (of.refused === 'none') return null;
   return yield* Effect.fail(new Invalid({ message: of.message }));
 });
 
@@ -920,8 +927,15 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
     opts.modelSaid,
   );
   const folder = isFolderTeam(steps);
-  if (folder && opts.repoNamed) return yield* Effect.fail(new Invalid({ message: repoNamedRefusal(home, opts.repo) }));
-  const outside = factory && !folder ? outsideRefusal(factory, opts.repo) : undefined;
+  if (folder && opts.repoNamed && opts.repo !== undefined)
+    return yield* Effect.fail(new Invalid({ message: repoNamedRefusal(home, opts.repo) }));
+  const { repo } = opts;
+  if (!folder && repo === undefined) {
+    const wired = factory === undefined ? undefined : wiredRepo(factory, path.basename(path.resolve(opts.workflowDir)));
+    const said = wired !== undefined && 'message' in wired ? wired.message : 'the factory works on no repository, and this workflow works on one.';
+    return yield* Effect.fail(new Invalid({ message: said }));
+  }
+  const outside = factory && !folder && repo !== undefined ? outsideRefusal(factory, repo) : undefined;
   if (outside) return yield* Effect.fail(new Invalid({ message: outside }));
   const refusedGates = refusedAtStart(opts, steps);
   if (refusedGates) return yield* Effect.fail(new Invalid({ message: refusedGates }));
@@ -950,7 +964,7 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
     ...handedSaved(handedThrough),
   };
   const stepRecords = Object.fromEntries(steps.map((s) => [s.name, { taskId: null }]));
-  const run = yield* folder ? folderRun(id, told, stepRecords) : repositoryRun(id, told, stepRecords, opts.repo, isolate);
+  const run = yield* folder || repo === undefined ? folderRun(id, told, stepRecords) : repositoryRun(id, told, stepRecords, repo, isolate);
   const forgotten = <A>(effect: Effect.Effect<A, Refusal>) =>
     Effect.onError(effect, () => Effect.ignore(door.runs.forget(RunId.read(run.id))));
   yield* forgotten(tried(() => copyInputs(home, run, inputs, cards)));

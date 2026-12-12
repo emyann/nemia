@@ -3,12 +3,11 @@
  * a card carries (`cardFilesAt`). Beneath the verbs: it imports no engine and no verb, so the verbs that start runs (`inbox.verb.ts`,
  * `send/send.verb.ts`) share it with no import between them.
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
-import { workflowDirAt, workflowFolder } from '../folder/folder.store.ts';
+import { workflowFolder } from '../folder/folder.store.ts';
 import { unattachedRefusal, wiredRepo, type Factory } from '../factory/factory.ts';
 import { inboxDir } from '../record/files.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
@@ -35,8 +34,8 @@ export const workflowPlace = Effect.fn('workflowPlace')(function* (place: {
   const unattached = filed === undefined ? undefined : unattachedRefusal(filed, name);
   if (unattached !== undefined) return yield* Effect.fail(new Invalid({ message: unattached }));
   const wired = filed === undefined ? { repo: place.callerRepo } : wiredRepo(filed, name);
-  if (!('repo' in wired)) return yield* Effect.fail(new Invalid({ message: wired.message }));
-  const { repo } = wired;
+  if (!('repo' in wired) && wired.refused !== 'none') return yield* Effect.fail(new Invalid({ message: wired.message }));
+  const repo = 'repo' in wired ? wired.repo : undefined;
   const workflowDir = yield* Effect.try({
     try: () => cardWorkflow(home, name, place.card, repo, filed?.tree),
     catch: (err) => err as WorkflowError,
@@ -45,16 +44,14 @@ export const workflowPlace = Effect.fn('workflowPlace')(function* (place: {
 });
 
 /**
- * The folder of the workflow `name` for a card started on `repo`: in the factory's `tree`, then in the repository (`workflowFolder`), then
- * in yours (`<home>/workflows`), as a factory looks a name up. Refused as a `WorkflowError`: where it is the card's own `workflow:`
+ * The folder of the workflow `name` for a card started on `repo` (none where the factory works on none): in the factory's `tree`, then in
+ * the repository, then in yours (`<home>/workflows`), then among Nemia's (`workflowFolder`), as a factory looks a name up. Refused as a `WorkflowError`: where it is the card's own `workflow:`
  * (`card`), in the card's file and line, then `workflowFolder`'s words.
  */
-function cardWorkflow(home: string, name: string, card: InboxCard | undefined, repo: string, tree?: string) {
+function cardWorkflow(home: string, name: string, card: InboxCard | undefined, repo: string | undefined, tree?: string) {
   try {
-    return workflowFolder(name, inboxDir(home), repo, tree);
+    return workflowFolder(name, inboxDir(home), repo, tree, home);
   } catch (err) {
-    const yours = path.join(home, 'workflows', name);
-    if (fs.statSync(yours, { throwIfNoEntry: false })?.isDirectory()) return workflowDirAt(yours);
     throw new WorkflowError(
       card === undefined ? (err as Error).message : `${card.file}: \`workflow: ${name}\` — ${(err as Error).message}`,
     );

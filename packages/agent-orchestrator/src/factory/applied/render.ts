@@ -19,6 +19,7 @@ import { AGENTS_FOLDER, CARRIED_FOLDER, HOME_FOLDER, SKILLS_FOLDER } from '../..
 import { isMap, listItemsOf, withSharedLines, type ReadFolder } from '../../template/index.ts';
 import { expressionsIn, settingsWritten, type SettingsDeclared } from '../../setting/setting.ts';
 import { substitute, type Settings } from './settings.ts';
+import { BUILTIN_WORKFLOW_NAMES } from '../../folder/folder.store.ts';
 
 /** What a template's own files are filled with: the settings its manifest declares, and the values of every setting. */
 type Fill = { declared: SettingsDeclared; held: Settings };
@@ -395,7 +396,7 @@ export function renderFactory(read: TemplateRead, settings: Settings) {
   const labelValues = renderedLabelValues(manifest.labelValues, writtenSpec?.labelValues);
   const requiredLabels = renderedRequiredLabels(manifest.requiredLabels, writtenSpec?.requiredLabels);
   const wiring: Wiring = {
-    workflows,
+    workflows: [...new Set([...workflows, ...BUILTIN_WORKFLOW_NAMES])].sort(),
     hires,
     ...(revisions === undefined ? {} : { revisions }),
     ...triggers.wiring,

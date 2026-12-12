@@ -6,7 +6,8 @@ import { Effect } from 'effect';
 import type { RoleRule } from 'objects';
 import type { BoundGrant, GrantCaller, GrantRequest } from '../../contracts/role-grant.contract.ts';
 import { grantOf } from './grant.ts';
-import { builtinClusterRoleBindings, builtinClusterRoles } from './builtin.ts';
+import { builtinClusterRoleBindings, builtinClusterRoles, builtinStatsReviewBinding } from './builtin.ts';
+import { FactoryDoor } from '../factory/door/factories.store.ts';
 import { RoleDoor, type RoleDoorShape } from './role.store.ts';
 
 /**
@@ -30,7 +31,7 @@ export const rulesOfRoleRef = (
 
 /**
  * The bindings of the factory `factory` (none where null: a request in no factory), every ClusterRoleBinding and Nemia's built-in ones
- * (`system:owner`, `system:discovery`), each with its role's rules: a Role of the binding's namespace, or a ClusterRole written or
+ * (`system:owner`, `system:discovery`, and in the factory its `system:stats-review`), each with its role's rules: a Role of the binding's namespace, or a ClusterRole written or
  * built in. A role that
  * is gone gives no rules.
  * @param factory The factory the request acts in, or null where it acts in none.
@@ -66,8 +67,20 @@ export const boundGrantsFor = (factory: string | null) =>
         rules: yield* clusterRules(binding.spec.roleRef.name),
       });
     }
+    if (factory !== null) grants.push(statsReviewGrant(factory, yield* clusterRules('view')));
     return grants;
   });
+
+/** The grant of the built-in `system:stats-review` binding in the factory `factory`, whose role has `rules`. */
+const statsReviewGrant = (factory: string, rules: readonly RoleRule[]) => {
+  const binding = builtinStatsReviewBinding(factory, new Date(0).toISOString());
+  return {
+    binding: { kind: 'RoleBinding', name: binding.metadata.name, namespace: factory },
+    subjects: binding.spec.subjects,
+    role: binding.spec.roleRef,
+    rules,
+  } satisfies BoundGrant;
+};
 
 /**
  * Every binding of the store, each with its role's rules: every factory's RoleBindings (a Role of the binding's namespace, or a
@@ -105,6 +118,8 @@ export const boundGrantsEverywhere = Effect.gen(function* () {
       rules: yield* clusterRules(binding.spec.roleRef.name),
     });
   }
+  const viewRules = yield* clusterRules('view');
+  for (const factory of yield* (yield* FactoryDoor).factories.listed()) grants.push(statsReviewGrant(factory.name, viewRules));
   return grants;
 });
 

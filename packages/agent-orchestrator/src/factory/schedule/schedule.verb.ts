@@ -43,11 +43,13 @@ const started = (r: Read, due: string) =>
           message: `The factory ${r.factory.name} is no longer filed, so its schedule of ${r.workflow} starts nothing: see the factories with nemia get factories. Nothing was started.`,
         }),
       );
+    const home = yield* StoreRoot;
+    const at = repo ?? undefined;
     return yield* startRun({
       brief: r.schedule.brief,
-      repo,
+      ...(at === undefined ? {} : { repo: at }),
       repoNamed: false,
-      workflowDir: workflowFolder(r.workflow, path.join(r.factory.tree ?? repo, 'workflows'), repo, r.factory.tree),
+      workflowDir: workflowFolder(r.workflow, path.join(r.factory.tree ?? at ?? home, 'workflows'), at, r.factory.tree, home),
       factory: r.factory.name,
       scheduled: { factory: r.factory.name, workflow: r.workflow, due },
     });

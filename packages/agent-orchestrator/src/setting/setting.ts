@@ -4,7 +4,9 @@
  * `spec.settings`), held by the factory with one value for every run in it, and written into a text with one spelling,
  * `${{ settings.<name> }}`. A text may choose between written texts by a boolean setting: inline, `${{ case(settings.<name>, '<then>',
  * '<otherwise>') }}`, or as a block of whole lines, `${{ if settings.<name> }}`, `${{ else }}` and `${{ end }}`, parsed into the same
- * `case` (no nesting, a boolean only). A shell's `$VAR` and `${VAR}` are no expression, and stay as they are. Pure.
+ * `case` (no nesting, a boolean only). `factory.repository` is no setting but a fact of the load (`FACT_REPOSITORY`): true where the
+ * workflow is loaded for a repository, read in the same three forms, written where a workflow is loaded and left as written where a
+ * template is rendered. A shell's `$VAR` and `${VAR}` are no expression, and stay as they are. Pure.
  */
 import type { Expression, ExpressionWritten } from '../../contracts/expression-written.contract.ts';
 import type { SettingValue, SettingValueOf } from '../../contracts/setting-value.contract.ts';
@@ -21,6 +23,9 @@ export type SettingDeclaration = {
   default?: SettingValue;
   group?: string;
 };
+
+/** What a load knows of itself, written where a workflow's text reads `factory.repository`: whether it works on a repository. */
+export type LoadFacts = { readonly repository: boolean };
 
 /** The settings a page or a manifest declares, by name. */
 export type SettingsDeclared = Readonly<Record<string, SettingDeclaration>>;
@@ -66,19 +71,25 @@ export const expressionWritten: ExpressionWritten = (expression, value) => {
   return { kind: 'written', text: value ? expression.then : expression.otherwise };
 };
 
-const INLINE =
-  /\$\{\{\s*(?:settings\.([A-Za-z_][A-Za-z0-9_]*)|case\(\s*settings\.([A-Za-z_][A-Za-z0-9_]*)\s*,\s*'([^']*)'\s*,\s*'([^']*)'\s*\))\s*\}\}/g;
+/** The name a load's fact about its repository is written by. */
+export const FACT_REPOSITORY = 'factory.repository';
 
-const IF_LINE = /^[ \t]*\$\{\{\s*if\s+settings\.([A-Za-z_][A-Za-z0-9_]*)\s*\}\}[ \t]*$/;
+const INLINE =
+  /\$\{\{\s*(?:(settings\.[A-Za-z_][A-Za-z0-9_]*|factory\.repository)|case\(\s*(settings\.[A-Za-z_][A-Za-z0-9_]*|factory\.repository)\s*,\s*'([^']*)'\s*,\s*'([^']*)'\s*\))\s*\}\}/g;
+
+const IF_LINE = /^[ \t]*\$\{\{\s*if\s+(settings\.[A-Za-z_][A-Za-z0-9_]*|factory\.repository)\s*\}\}[ \t]*$/;
 const ELSE_LINE = /^[ \t]*\$\{\{\s*else\s*\}\}[ \t]*$/;
 const END_LINE = /^[ \t]*\$\{\{\s*end\s*\}\}[ \t]*$/;
 const BLOCK_WORD = /\$\{\{\s*(?:if\b|else\s*\}\}|end\s*\}\})/;
 
+/** The name an expression's reference `ref` stands for: a setting's, without its `settings.`, or the fact's own. */
+const nameOf = (ref: string) => ref.replace(/^settings\./, '');
+
 /** The expression a match of `INLINE` is. */
 const expressionOf = (match: RegExpMatchArray) =>
   match[1] === undefined
-    ? ({ kind: 'case', name: match[2] ?? '', then: match[3] ?? '', otherwise: match[4] ?? '' } satisfies Expression)
-    : ({ kind: 'plain', name: match[1] } satisfies Expression);
+    ? ({ kind: 'case', name: nameOf(match[2] ?? ''), then: match[3] ?? '', otherwise: match[4] ?? '' } satisfies Expression)
+    : ({ kind: 'plain', name: nameOf(match[1]) } satisfies Expression);
 
 /** A block of whole lines read from a text: where it stands (its first character, and the one after its last line) and the `case` it is. */
 type Block = { start: number; end: number; expression: Extract<Expression, { kind: 'case' }> };
@@ -126,7 +137,7 @@ function blocksOf(text: string) {
     const next = at + line.length + 1;
     const own = line.replace(/\r$/, '');
     const ifs = IF_LINE.exec(own);
-    if (ifs) open = blockOpened(open, ifs[1] ?? '', at, next);
+    if (ifs) open = blockOpened(open, nameOf(ifs[1] ?? ''), at, next);
     else if (ELSE_LINE.test(own)) blockElsed(open, at, next);
     else if (END_LINE.test(own)) {
       if (!open) throw blockMistake('an end with no if');
@@ -140,8 +151,8 @@ function blocksOf(text: string) {
 }
 
 /**
- * Each expression in `text` with the offset it stands at, in order: the blocks of whole lines (each a `case`) and the inline ones, those
- * inside a block's texts too.
+ * Each setting's expression in `text` with the offset it stands at, in order: the blocks of whole lines (each a `case`) and the inline ones,
+ * those inside a block's texts too. `factory.repository` is no setting and is not among them.
  * @param text The text looked in.
  */
 export const expressionsIn = (text: string) =>
@@ -151,33 +162,51 @@ export const expressionsIn = (text: string) =>
       const expression = expressionOf(match);
       return { name: expression.name, index: match.index, expression };
     }),
-  ].sort((a, b) => a.index - b.index);
+  ]
+    .filter(({ name }) => name !== FACT_REPOSITORY)
+    .sort((a, b) => a.index - b.index);
 
 /**
  * `text` with each expression in it replaced by what `write` gives it: a block first, as its chosen passage, then each inline expression
  * of what is left.
  * @param text The text whose expressions are replaced.
- * @param write What an expression is replaced by, given the expression the parser found.
+ * @param write What an expression is replaced by, given the expression the parser found; undefined leaves it as written.
  */
-function writeExpressions(text: string, write: (expression: Expression) => string) {
+function writeExpressions(text: string, write: (expression: Expression) => string | undefined) {
   let out = text;
-  for (const block of blocksOf(text).reverse()) out = out.slice(0, block.start) + write(block.expression) + out.slice(block.end);
-  return out.replace(INLINE, (...match: string[]) => write(expressionOf(match as unknown as RegExpMatchArray)));
+  for (const block of blocksOf(text).reverse()) {
+    const written = write(block.expression);
+    if (written !== undefined) out = out.slice(0, block.start) + written + out.slice(block.end);
+  }
+  return out.replace(INLINE, (...match: string[]) => write(expressionOf(match as unknown as RegExpMatchArray)) ?? (match[0] as string));
 }
 
 /**
  * `text` with each expression in it written with the value `held` gives, or the default `declared` holds (`settingValue`,
  * `expressionWritten`). Refused, each saying what to do: a setting nothing declares (declare it under `where`), a value of another type
  * than its declaration's (`nemia edit factories/<factory>`), a setting with neither a value nor a default, and a `case` or block over a
- * setting that is no boolean.
+ * setting that is no boolean. `factory.repository` is written from `facts`, never from a declaration or a held value.
  * @param text The text to write.
  * @param declared The settings the text's reader declares, by name.
  * @param held The values the factory holds, by name; none where it holds none.
  * @param where Where a setting is declared for this text, as a refusal names it: the page's `settings:`, or the manifest's `spec.settings`.
+ * @param facts What the load knows, where the text is a workflow's being loaded: whether it works on a repository. Undefined where the text
+ * is only rendered, which leaves `factory.repository` written as it is.
  */
-export function settingsWritten(text: string, declared: SettingsDeclared, held: SettingsHeld | undefined, where: string) {
+export function settingsWritten(
+  text: string,
+  declared: SettingsDeclared,
+  held: SettingsHeld | undefined,
+  where: string,
+  facts?: LoadFacts,
+) {
   return writeExpressions(text, (expression) => {
     const { name } = expression;
+    if (name === FACT_REPOSITORY) {
+      if (facts === undefined) return undefined;
+      const fact = expressionWritten(expression, facts.repository);
+      return fact.kind === 'written' ? fact.text : undefined;
+    }
     const own = Object.hasOwn(declared, name) ? declared[name] : undefined;
     const given = held !== undefined && Object.hasOwn(held, name) ? held[name] : undefined;
     const read = settingValue(own, given);

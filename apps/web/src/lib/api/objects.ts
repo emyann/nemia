@@ -483,6 +483,23 @@ export const files = {
     });
   },
   /**
+   * The bytes of the File `id` in `namespace` (`GET /api/namespaces/:namespace/files/:id/content`), for the reader to show as text. Rejects
+   * with a `ReadRefusal` of the api's words where it refuses (404 for a file no longer kept).
+   * @param namespace The namespace that keeps the file.
+   * @param id The File's id.
+   * @param signal Aborts the read.
+   */
+  bytes: async (namespace: string, id: string, signal?: AbortSignal) => {
+    const url = urlOf(`/api/namespaces/${encodeURIComponent(namespace)}/files/${encodeURIComponent(id)}/content`, undefined);
+    const res = await globalThis.fetch(sentTo(url), signal ? { signal } : undefined);
+    if (res.ok) return new Uint8Array(await res.arrayBuffer());
+    const said = await res.json().then(
+      (body: unknown) => Option.getOrUndefined(Schema.decodeUnknownOption(Said)(body))?.error,
+      () => undefined,
+    );
+    throw new ReadRefusal(said ?? `GET ${url.pathname} answered ${res.status} ${res.statusText}`, res.status);
+  },
+  /**
    * Each file `listed` uploaded to `namespace`'s files, one after another, in order, and named among a start's inputs by its id, as `nemia
    * start --input` names each: a file already in `sent`, uploaded by an earlier press of the same form, is named by the id it was answered
    * and not sent again, and each one uploaded now is set there. `onSent` is told how many are uploaded, after each. Rejects with the

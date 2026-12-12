@@ -7,30 +7,9 @@
 
 import { cn } from '@/lib/utils';
 import { type HTMLAttributes, useEffect, useState } from 'react';
-import type { HighlighterCore } from 'shiki/core';
+import { grammarOf, HIGHLIGHT_LIMIT, highlighterOf } from '@/lib/highlight';
 
 export type CodeLanguage = 'json' | 'bash' | 'diff' | 'typescript' | 'tsx' | 'markdown' | 'text';
-
-/** Past this many characters a block is shown as it is: a long tool result is read, not admired. */
-const HIGHLIGHT_LIMIT = 20_000;
-
-let highlighter: Promise<HighlighterCore> | undefined;
-const highlighterOf = () =>
-  (highlighter ??= Promise.all([import('shiki/core'), import('shiki/engine/javascript')]).then(
-    ([{ createHighlighterCore }, { createJavaScriptRegexEngine }]) =>
-      createHighlighterCore({
-        themes: [import('shiki/themes/github-light-high-contrast.mjs'), import('shiki/themes/one-dark-pro.mjs')],
-        langs: [
-          import('shiki/langs/json.mjs'),
-          import('shiki/langs/bash.mjs'),
-          import('shiki/langs/diff.mjs'),
-          import('shiki/langs/typescript.mjs'),
-          import('shiki/langs/tsx.mjs'),
-          import('shiki/langs/markdown.mjs'),
-        ],
-        engine: createJavaScriptRegexEngine(),
-      }),
-  ));
 
 /**
  * The code as shiki draws it twice, once in a light theme and once in a dark one: the two HTML strings, in that order.
@@ -41,8 +20,8 @@ const highlighterOf = () =>
 async function highlightCode(code: string, language: Exclude<CodeLanguage, 'text'>) {
   const shiki = await highlighterOf();
   return [
-    shiki.codeToHtml(code, { lang: language, theme: 'github-light-high-contrast' }),
-    shiki.codeToHtml(code, { lang: language, theme: 'one-dark-pro' }),
+    shiki.codeToHtml(code, { lang: grammarOf(language), theme: 'github-light-high-contrast' }),
+    shiki.codeToHtml(code, { lang: grammarOf(language), theme: 'one-dark-pro' }),
   ] as const;
 }
 

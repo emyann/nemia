@@ -56,6 +56,7 @@ export default {
       await photograph(page, path.join(OUT, `labels-runs-${theme}.png`), { fullPage: true });
 
       await load(page, `/inbox/${CARD}`);
+      await page.getByRole('button', { name: 'Edit labels' }).click();
       const edit = page.locator('[data-labels-edit]');
       await edit.getByRole('textbox', { name: 'Add a label' }).fill('size=wide');
       await edit.getByRole('button', { name: 'Add' }).click();

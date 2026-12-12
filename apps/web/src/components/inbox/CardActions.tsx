@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Ellipsis, X } from 'lucide-react';
 import { Body, Button, IconButton, Menu, SideSheet, Checkbox, snackbar } from '@/components/ui/ds';
-import { CutComboBox } from '@/components/look';
+import { CutComboBox, CutPress } from '@/components/look';
 import { factoriesQuery } from '@/lib/api/factories';
 import { cardBodyQuery, dropCard, inboxPageQuery, queueCard, setCardAfter, setCardFrom, startCard, type InboxEntry } from '@/lib/api/inbox';
 import { type Started } from '@/lib/api/workflows';
@@ -41,27 +41,8 @@ const useRead = () => {
   return () => void queryClient.invalidateQueries({ queryKey: ['inbox'] });
 };
 
-/**
- * The one Start of a card, and what stands beside it. A card not started and not queued: Start, which queues it where it waits on cards
- * not yet done (it runs once they are, and when there is room), starts it at once where it names a factory and a workflow and waits on
- * nothing, with its body as the brief, staying on the page with a notice that offers Open, and opens its start where it names either not,
- * or has no body. A
- * card queued shows no Start; its menu takes the start back. A card whose start was refused, or that waits on a card only a person can
- * release, shows Edit, which opens what to change. A card started shows Open run.
- */
-function CardPrimary({
-  entry,
-  stuck,
-  onSheet,
-  onRefused,
-  size = 'xsmall',
-}: {
-  entry: InboxEntry;
-  stuck: boolean;
-  onSheet: (sheet: Sheet) => void;
-  onRefused: Refused;
-  size?: 'xsmall' | 'small';
-}) {
+/** The two ways a card's Start goes: queued where it waits on cards not done, or begun at once with its body as the brief. */
+function useStart(entry: InboxEntry, onSheet: (sheet: Sheet) => void, onRefused: Refused) {
   const navigate = useNavigate();
   const read = useRead();
   const queue = useMutation({
@@ -86,8 +67,38 @@ function CardPrimary({
     onError: (error) => onRefused({ action: 'start', message: error.message }),
     onSettled: read,
   });
+  return { queue, begin };
+}
+
+/**
+ * The one Start of a card, and what stands beside it. A card not started and not queued: Start, which queues it where it waits on cards
+ * not yet done (it runs once they are, and when there is room), starts it at once where it names a factory and a workflow and waits on
+ * nothing, with its body as the brief, staying on the page with a notice that offers Open, and opens its start where it names either not,
+ * or has no body. A
+ * card queued shows no Start; its menu takes the start back. A card whose start was refused, or that waits on a card only a person can
+ * release, shows Edit, which opens what to change. A card started shows Open run. On the card's own page (`onPage`) the one action is a
+ * filled Start; Open run shows only while the run is at work or waits and nothing after it has ended; a refused card shows none (its
+ * menu starts it) and Edit is left out, since the page is where it is edited.
+ */
+function CardPrimary({
+  entry,
+  stuck,
+  onSheet,
+  onRefused,
+  size = 'xsmall',
+  onPage,
+}: {
+  entry: InboxEntry;
+  stuck: boolean;
+  onSheet: (sheet: Sheet) => void;
+  onRefused: Refused;
+  size?: 'xsmall' | 'small';
+  onPage: boolean;
+}) {
+  const { queue, begin } = useStart(entry, onSheet, onRefused);
   const run = entry.startedAs.at(-1);
   if (startedCard(entry) && run !== undefined) {
+    if (onPage && entry.phase !== 'working' && entry.phase !== 'waiting') return null;
     return (
       <Button variant="outlined" size={size} href={`/runs/${encodeURIComponent(run)}`}>
         Open run
@@ -95,7 +106,9 @@ function CardPrimary({
     );
   }
   if (!startable(entry)) return null;
+  if (onPage && stuck) return null;
   if (entry.state === 'refused') {
+    if (onPage) return null;
     return (
       <Button variant="outlined" size={size} href={`/inbox/${encodeURIComponent(entry.name)}`}>
         Edit
@@ -110,17 +123,20 @@ function CardPrimary({
     );
   }
   if (entry.state === 'queued') return null;
+  const press = () => {
+    if (!queueable(entry)) return onSheet('start');
+    if (entry.waits !== undefined) return queue.mutate();
+    begin.mutate();
+  };
+  const disabled = queue.isPending || begin.isPending;
+  if (onPage)
+    return (
+      <CutPress isDisabled={disabled} onPress={press}>
+        Start
+      </CutPress>
+    );
   return (
-    <Button
-      variant="outlined"
-      size={size}
-      isDisabled={queue.isPending || begin.isPending}
-      onPress={() => {
-        if (!queueable(entry)) return onSheet('start');
-        if (entry.waits !== undefined) return queue.mutate();
-        begin.mutate();
-      }}
-    >
+    <Button variant="outlined" size={size} isDisabled={disabled} onPress={press}>
       Start
     </Button>
   );
@@ -147,11 +163,13 @@ function CardMenu({
   chain,
   onSheet,
   onRefused,
+  onPage,
 }: {
   entry: InboxEntry;
   chain: readonly InboxEntry[] | null;
   onSheet: (sheet: Sheet) => void;
   onRefused: Refused;
+  onPage: boolean;
 }) {
   const read = useRead();
   const remove = useMutation({
@@ -174,7 +192,9 @@ function CardMenu({
     ...(open && chain !== null && chain.length > 1 && chainOffered(chain).length > 0
       ? [{ id: 'chain', label: 'Start chain…', onAction: () => onSheet('chain') }]
       : []),
-    ...(open ? [{ id: 'edit', label: 'Edit', onAction: () => void navigate({ to: '/inbox/$name', params: { name: entry.name } }) }] : []),
+    ...(open && !onPage
+      ? [{ id: 'edit', label: 'Edit', onAction: () => void navigate({ to: '/inbox/$name', params: { name: entry.name } }) }]
+      : []),
     ...(open ? [{ id: 'after', label: 'Run it after…', onAction: () => onSheet('after') }] : []),
     ...(open ? [{ id: 'reads', label: 'Runs it reads…', onAction: () => onSheet('reads') }] : []),
     { id: 'copy', label: 'Copy its name', onAction: () => copyAndSay(entry.name, (said) => sayCopied(said, entry.name)) },
@@ -391,7 +411,8 @@ function ChainSheet({
 
 /**
  * A card's actions: its one Start (`CardPrimary`), its menu (`CardMenu`) and the sheet each opens, which this holds the open one of.
- * `stuck` is a card that waits on one only a person can release, whose Start is Edit.
+ * `stuck` is a card that waits on one only a person can release, whose Start is Edit. `onPage` is the card's own page, whose Start is
+ * filled and whose menu has no Edit.
  */
 export function CardActions({
   entry,
@@ -399,18 +420,20 @@ export function CardActions({
   stuck,
   onRefused,
   size,
+  onPage = false,
 }: {
   entry: InboxEntry;
   chain: readonly InboxEntry[] | null;
   stuck: boolean;
   onRefused: Refused;
   size?: 'xsmall' | 'small';
+  onPage?: boolean;
 }) {
   const [sheet, setSheet] = useState<Sheet>(null);
   return (
     <>
-      <CardPrimary entry={entry} stuck={stuck} onSheet={setSheet} onRefused={onRefused} size={size} />
-      <CardMenu entry={entry} chain={chain} onSheet={setSheet} onRefused={onRefused} />
+      <CardPrimary entry={entry} stuck={stuck} onSheet={setSheet} onRefused={onRefused} size={size} onPage={onPage} />
+      <CardMenu entry={entry} chain={chain} onSheet={setSheet} onRefused={onRefused} onPage={onPage} />
       <CardSheet entry={entry} chain={chain} sheet={sheet} onClose={() => setSheet(null)} onRefused={onRefused} />
     </>
   );

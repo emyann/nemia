@@ -128,19 +128,25 @@ function RepoAgentFile({ agent, keyForm }: { agent: AgentListing; keyForm: Param
         glyph={<Glyph name="agents" size={20} />}
         name={agent.file.split('/').at(-1) ?? agent.file}
         kind="agent"
-        path={agent.file}
-        source={agent.source}
-        keys={agentFileKeys(agent, keyForm)}
-      >
-        {agent.body.trim() !== '' && (
-          <section aria-label="Instructions" className="space-y-2">
-            <Title size="small" component="h3">
-              Instructions
-            </Title>
-            <Markdown>{agent.body}</Markdown>
-          </section>
-        )}
-      </FileView>
+        about={[agent.file]}
+        content={{
+          form: 'markdown',
+          source: agent.source,
+          keys: agentFileKeys(agent, keyForm),
+          read: (
+            <>
+              {agent.body.trim() !== '' && (
+                <section aria-label="Instructions" className="space-y-2">
+                  <Title size="small" component="h3">
+                    Instructions
+                  </Title>
+                  <Markdown>{agent.body}</Markdown>
+                </section>
+              )}
+            </>
+          ),
+        }}
+      />
       <section aria-label="What it can do" className="space-y-2">
         <Title size="small" component="h2">
           What it can do

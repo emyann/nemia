@@ -65,7 +65,7 @@ export type WorkflowListing = {
   body: string | null;
   steps: ListedStep[];
   /** Each step's file as it writes it: the name and the keys its own file sets, with their values as written. */
-  nodes?: Array<{ name: string; keys: Record<string, unknown> }>;
+  nodes: Array<{ name: string; keys: Record<string, unknown> }>;
   graph: RunGraph;
   /** The `.json` files beside the steps, which an `output:` may name. */
   schemas: string[];

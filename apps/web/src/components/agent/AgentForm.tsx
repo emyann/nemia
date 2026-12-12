@@ -15,7 +15,7 @@ import {
 import type { AgentListing, AgentRoleKey } from '../../lib/api/agents.ts';
 import type { KeyForm } from '../../lib/api/builder.ts';
 import type { HarnessModels } from '../../lib/api/models.ts';
-import { GivenSkills, Skills } from './AgentParts';
+import { Skills } from './AgentParts';
 import { Markdown } from '../markdown/Markdown';
 import { cn } from '../../lib/utils';
 import { SkillPicker } from './SkillPicker';
@@ -55,7 +55,7 @@ const HINTS: Partial<Record<AgentRoleKey, string>> = {
 /**
  * An agent's form: its name, what it is for, what it says it can do, how its sessions run — each role key it sets — its result schema, and
  * its instructions. Every change is the draft's; nothing is judged here that the package judges on save, and a refusal of the last save is
- * shown above the fields in the package's words. `readOnly` draws the repository's, which the board does not write.
+ * shown above the fields in the package's words.
  *
  * `onSave` is handed the draft and resolves once written, or rejects with the refusal; the form keeps what was typed either way.
  */
@@ -63,7 +63,6 @@ export function AgentForm({
   listing,
   keyForm,
   models,
-  readOnly = false,
   saving,
   refusal,
   onSave,
@@ -74,7 +73,6 @@ export function AgentForm({
   keyForm: KeyForm | undefined;
   /** The models each harness lists, as the api serves them: the model is picked from its harness's, free text where none is recorded. */
   models?: HarnessModels | undefined;
-  readOnly?: boolean;
   saving: boolean;
   refusal: ReactNode;
   onSave: (draft: ReturnType<typeof draftOf>) => void;
@@ -95,7 +93,6 @@ export function AgentForm({
       hint={HINTS[key] ?? meaningOf(keyForm, key)}
       value={form.keys[key]}
       onChange={(v) => setKey(key, v)}
-      readOnly={readOnly}
       mono
     />
   );
@@ -111,7 +108,6 @@ export function AgentForm({
         value={form.keys[key]}
         choices={choices}
         onChange={(v) => setKey(key, v)}
-        readOnly={readOnly}
       />
     );
   };
@@ -123,12 +119,12 @@ export function AgentForm({
       className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!readOnly) onSave(draftOf(form));
+        onSave(draftOf(form));
       }}
     >
       {refusal}
 
-      <Identity form={form} setForm={setForm} listing={listing} readOnly={readOnly} />
+      <Identity form={form} setForm={setForm} listing={listing} />
 
       <fieldset className="space-y-3">
         <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">What it can do</legend>
@@ -139,7 +135,7 @@ export function AgentForm({
         <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">How its sessions run</legend>
         <div className="grid gap-4 @md/page:grid-cols-2 @3xl/page:grid-cols-3">
           {choice('harness')}
-          <ModelField ids={modelIds} value={form.keys.model} onChange={(v) => setKey('model', v)} readOnly={readOnly} />
+          <ModelField ids={modelIds} value={form.keys.model} onChange={(v) => setKey('model', v)} />
           {choice('effort')}
           {text('context')}
           {choice('permissionMode')}
@@ -152,30 +148,21 @@ export function AgentForm({
             hint="mcp: — the servers its sessions load, by the names the checkout's .mcp.json gives them, comma-separated. Empty, they load none."
             value={form.mcp}
             onChange={(mcp) => setForm((f) => ({ ...f, mcp }))}
-            readOnly={readOnly}
             mono
             placeholder={listing ? undefined : 'playwright'}
           />
         </div>
       </fieldset>
 
-      <ResultSchema form={form} setForm={setForm} listing={listing} readOnly={readOnly} />
+      <ResultSchema form={form} setForm={setForm} listing={listing} />
 
       <fieldset className="space-y-4">
         <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">What its sessions are told</legend>
-        {readOnly ? (
-          <div className="space-y-2">
-            <p className="text-body-small font-medium">Skills</p>
-            <GivenSkills rows={listing?.given ?? []} none="It gives no skills." />
-          </div>
-        ) : (
-          <AgentSkills form={form} setForm={setForm} listing={listing} onCopied={onSkillCopied} />
-        )}
-        {!readOnly && <SkillToolNote form={form} setKey={setKey} />}
+        <AgentSkills form={form} setForm={setForm} listing={listing} onCopied={onSkillCopied} />
+        <SkillToolNote form={form} setKey={setKey} />
         <HarnessPrompt
           value={form.harnessPrompt}
           onChange={(picked) => setForm((f) => ({ ...f, harnessPrompt: pickHarnessPrompt(picked, listing?.harnessPrompt ?? '') }))}
-          readOnly={readOnly}
         />
       </fieldset>
 
@@ -184,21 +171,18 @@ export function AgentForm({
         hint="What every node that names it is told, in markdown: on Claude Code, after Claude Code's own prompt, and a node's own note is its brief; on codex, first in its brief, before the node's own note."
         value={form.body}
         onChange={(body) => setForm((f) => ({ ...f, body }))}
-        readOnly={readOnly}
         markdown
         area="min-h-72"
         placeholder={listing ? undefined : 'You write the notes of a change…'}
       />
 
-      {!readOnly && (
-        <SaveRow
-          saving={saving}
-          isNew={!listing}
-          changed={changed}
-          onDiscard={listing ? () => setForm(formOf(listing)) : undefined}
-          footer={footer}
-        />
-      )}
+      <SaveRow
+        saving={saving}
+        isNew={!listing}
+        changed={changed}
+        onDiscard={listing ? () => setForm(formOf(listing)) : undefined}
+        footer={footer}
+      />
     </form>
   );
 }
@@ -264,17 +248,7 @@ function SaveRow({
  * The agent's model: picked from the ids its harness lists (`ids`), an alias being refused where a step runs it (the load judges a step's
  * model on the step's own harness, which may not be the agent's); free text, said not checked, where no list of its harness is recorded.
  */
-function ModelField({
-  ids,
-  value,
-  onChange,
-  readOnly,
-}: {
-  ids: readonly string[] | undefined;
-  value: string;
-  onChange: (value: string) => void;
-  readOnly: boolean;
-}) {
+function ModelField({ ids, value, onChange }: { ids: readonly string[] | undefined; value: string; onChange: (value: string) => void }) {
   if (ids) {
     return (
       <Choice
@@ -283,7 +257,6 @@ function ModelField({
         value={value}
         choices={ids}
         onChange={onChange}
-        readOnly={readOnly}
       />
     );
   }
@@ -293,7 +266,6 @@ function ModelField({
       hint="Not checked: no list of this harness's models is recorded yet."
       value={value}
       onChange={onChange}
-      readOnly={readOnly}
       mono
     />
   );
@@ -331,17 +303,7 @@ export function GeneratedCard({ listing }: { listing: AgentListing | null }) {
  * The result schema the agent's nodes declare: the file its `output:` names, beside the agent, and the schema's text, pasted. Each field
  * sets its line of `form` through `setForm`.
  */
-function ResultSchema({
-  form,
-  setForm,
-  listing,
-  readOnly,
-}: {
-  form: Form;
-  setForm: Dispatch<SetStateAction<Form>>;
-  listing: AgentListing | null;
-  readOnly: boolean;
-}) {
+function ResultSchema({ form, setForm, listing }: { form: Form; setForm: Dispatch<SetStateAction<Form>>; listing: AgentListing | null }) {
   return (
     <fieldset className="space-y-3">
       <legend className="mb-2 text-label-medium text-on-surface-variant uppercase">Result schema</legend>
@@ -351,7 +313,6 @@ function ResultSchema({
           hint={`output: — a JSON Schema beside the agent. Pasting one with no file names it ${schemaFileFor(form.name)}.`}
           value={form.keys.output}
           onChange={(output) => setForm((f) => ({ ...f, keys: { ...f.keys, output } }))}
-          readOnly={readOnly}
           mono
           placeholder={listing ? undefined : schemaFileFor(form.name)}
         />
@@ -361,7 +322,6 @@ function ResultSchema({
           hint="What the closeout of each node that names it declares, for a node that produces a handoff of it. Empty, it declares none."
           value={form.schemaText}
           onChange={(schemaText) => setForm((f) => ({ ...f, schemaText }))}
-          readOnly={readOnly}
           mono
           area="min-h-24"
         />
@@ -374,17 +334,7 @@ function ResultSchema({
  * Who the agent is, at the head of its form: its name, which is its file's and what a node names it by, the job it holds, and when to
  * attach it. Each field sets its line of `form` through `setForm`.
  */
-function Identity({
-  form,
-  setForm,
-  listing,
-  readOnly,
-}: {
-  form: Form;
-  setForm: Dispatch<SetStateAction<Form>>;
-  listing: AgentListing | null;
-  readOnly: boolean;
-}) {
+function Identity({ form, setForm, listing }: { form: Form; setForm: Dispatch<SetStateAction<Form>>; listing: AgentListing | null }) {
   return (
     <div className="grid gap-4 @md/page:grid-cols-2">
       <Field
@@ -396,7 +346,6 @@ function Identity({
         }
         value={form.name}
         onChange={(name) => setForm((f) => ({ ...f, name }))}
-        readOnly={readOnly}
         mono
         placeholder={listing ? undefined : 'scribe'}
       />
@@ -405,7 +354,6 @@ function Identity({
         hint="The job it holds: “Product engineer”. Its name is its own, and a node names it by that."
         value={form.role}
         onChange={(role) => setForm((f) => ({ ...f, role }))}
-        readOnly={readOnly}
         placeholder={listing ? undefined : 'Note writer'}
       />
       <Field
@@ -413,7 +361,6 @@ function Identity({
         hint="When to attach it to a node: “Use this when…”"
         value={form.description}
         onChange={(description) => setForm((f) => ({ ...f, description }))}
-        readOnly={readOnly}
         placeholder={listing ? undefined : 'Use this when a change needs its notes written.'}
       />
     </div>
@@ -430,7 +377,7 @@ export function Field({
   hint,
   value,
   onChange,
-  readOnly,
+  readOnly = false,
   mono = false,
   markdown = false,
   area,
@@ -441,7 +388,7 @@ export function Field({
   hint: string | null | undefined;
   value: string;
   onChange: (value: string) => void;
-  readOnly: boolean;
+  readOnly?: boolean;
   mono?: boolean;
   markdown?: boolean;
   area?: string;
@@ -506,14 +453,12 @@ function Choice({
   value,
   choices,
   onChange,
-  readOnly,
 }: {
   label: string;
   hint: string | null | undefined;
   value: string;
   choices: readonly string[];
   onChange: (value: string) => void;
-  readOnly: boolean;
 }) {
   const words = value && !choices.includes(value) ? [...choices, value] : choices;
   return (
@@ -522,7 +467,6 @@ function Choice({
       supportingText={hint || undefined}
       value={value || UNSET}
       onChange={(key) => onChange(key === UNSET || key == null ? '' : String(key))}
-      isDisabled={readOnly}
       className="w-full"
     >
       <SelectItem id={UNSET} label="unset" />
@@ -577,7 +521,7 @@ function SkillToolNote({ form, setKey }: { form: Form; setKey: (key: AgentRoleKe
  * until a person picks another (`pickHarnessPrompt`). A word the file has that is none of these is shown as written: the package says what
  * is wrong with it.
  */
-function HarnessPrompt({ value, onChange, readOnly }: { value: string; onChange: (value: string) => void; readOnly: boolean }) {
+function HarnessPrompt({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const shown = harnessPromptShown(value);
   const known = HARNESS_PROMPT_CHOICES.some((choice) => choice.value === shown);
   const [experts, setExperts] = useState(shown === 'replace');
@@ -594,7 +538,6 @@ function HarnessPrompt({ value, onChange, readOnly }: { value: string; onChange:
       label="Claude Code's prompt"
       value={known ? shown : null}
       onChange={onChange}
-      isDisabled={readOnly}
       className="flex-col gap-2"
       supportingText={
         <>

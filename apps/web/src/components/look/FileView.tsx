@@ -46,7 +46,7 @@ function Chips({ items, many }: { items: readonly string[]; many: string }) {
         aria-expanded={open}
         data-fold
         onPress={() => setOpen((was) => !was)}
-        className={cn(open && '[&_svg]:rotate-180')}
+        className={cn('-ml-3', open && '[&_svg]:rotate-180')}
       >
         {items.length} {many}
       </Button>
@@ -66,15 +66,11 @@ function Value({ value }: { value: FileValue }) {
     );
   if (value.type === 'chips') return <Chips items={value.items} many={value.many ?? 'items'} />;
   if (value.type === 'file')
-    return value.open === undefined ? (
+    return (
       <span className="inline-flex items-center gap-1.5 font-mono wrap-anywhere">
         <Glyph name="schema" size={16} />
         {value.name}
       </span>
-    ) : (
-      <Button variant="text" size="xsmall" icon={() => <Glyph name="schema" size={16} />} onPress={value.open} className="font-mono">
-        {value.name}
-      </Button>
     );
   return <span className={cn(value.mono && 'font-mono', 'wrap-anywhere')}>{value.text}</span>;
 }

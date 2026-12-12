@@ -279,6 +279,7 @@ describe('orderOf, listUnsetWords, listOf, listedWith, descriptionSent, bodySent
         version: '0',
         error: null,
         unfilled: null,
+        nodes: [],
       }) satisfies WorkflowListing;
     const list = [w('dev', 'repo'), w('ui', 'repo'), w('mine', 'user')];
     assert.deepEqual(

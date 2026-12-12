@@ -158,13 +158,27 @@ function Outline({ kind, mark }: { kind: NodeKind; mark: StepMark | null }) {
  * One node's outline in a box 28 wide and `tall` high about its centre, grown by its scale `k` (a node at work or waiting on you
  * ×1.15, by a transform and never by the layout): stacked where it starts one run for each item, ringed where it is at work (`pulse.css`).
  */
-function NodeShape({ kind, mark, k, each, tall }: { kind: NodeKind; mark: StepMark | null; k: number; each: boolean; tall: number }) {
+function NodeShape({
+  kind,
+  mark,
+  k,
+  each,
+  tall,
+  side = 28,
+}: {
+  kind: NodeKind;
+  mark: StepMark | null;
+  k: number;
+  each: boolean;
+  tall: number;
+  side?: number;
+}) {
   const grown = mark === 'alive' || mark === 'yours' ? 1.15 : 1;
   const ring = kind === 'step' ? diamond(7.4) : 'M-7.4,0 a7.4,7.4 0 1,0 14.8,0 a7.4,7.4 0 1,0 -14.8,0';
   return (
     <svg
-      width="28"
-      height={tall}
+      width={side}
+      height={(tall * side) / 28}
       viewBox={`-14 ${-tall / 2} 28 ${tall}`}
       aria-hidden="true"
       className="pointer-events-none overflow-visible"
@@ -523,11 +537,11 @@ export function MarkOutline(props: { kind: NodeKind; gate?: boolean; each?: bool
       style={size === 28 ? undefined : { width: size, height: size }}
       className="relative inline-grid size-7 shrink-0 place-items-center text-on-surface-variant"
     >
-      <NodeShape kind={kind} mark={null} k={size / 28} each={each} tall={28} />
+      <NodeShape kind={kind} mark={null} k={1} each={each} tall={28} side={size} />
       {gate && (
         <svg
-          width="28"
-          height="28"
+          width={size}
+          height={size}
           viewBox="-14 -14 28 28"
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-visible"

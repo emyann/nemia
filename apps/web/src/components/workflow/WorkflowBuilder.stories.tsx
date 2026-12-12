@@ -18,6 +18,7 @@ const LISTING: WorkflowListing = {
   version: '1',
   error: null,
   unfilled: null,
+  nodes: [],
 };
 
 /** The workflow builder: here while the keys a step may set are read, the shape of the step's fields beside its graph. */

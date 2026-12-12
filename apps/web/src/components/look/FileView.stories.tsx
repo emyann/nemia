@@ -39,7 +39,7 @@ const stepKeys: FileKey[] = [
   { key: 'kind', meaning: MEANINGS.kind, value: { type: 'mark', word: 'step', kind: 'step' } },
   { key: 'place', meaning: MEANINGS.place, value: { type: 'text', text: 'folder', mono: true } },
   { key: 'owner', meaning: MEANINGS.owner, value: { type: 'text', text: 'Sam' } },
-  { key: 'output', meaning: MEANINGS.output, value: { type: 'file', name: 'draft.schema.json', open: () => {} } },
+  { key: 'output', meaning: MEANINGS.output, value: { type: 'file', name: 'draft.schema.json' } },
   { key: 'reviewers', meaning: MEANINGS.reviewers, value: { type: 'chips', items: ['mara', 'ines'], many: 'reviewers' } },
   { key: 'notes', meaning: MEANINGS.notes, value: { type: 'chips', items: NOTES, many: 'notes' } },
 ];
@@ -63,7 +63,7 @@ const agentKeys: FileKey[] = [
     value: { type: 'chips', items: ['proofread', 'tidy-up'], many: 'skills' },
   },
   { key: 'notes', meaning: MEANINGS.notes, value: { type: 'chips', items: NOTES, many: 'notes' } },
-  { key: 'output', meaning: MEANINGS.output, value: { type: 'file', name: 'editor.schema.json', open: () => {} } },
+  { key: 'output', meaning: MEANINGS.output, value: { type: 'file', name: 'editor.schema.json' } },
 ];
 
 const CARD_SOURCE = ['---', 'workflow: tidy', 'model: write=opus', '---', 'Fix the typo on the runs page.'].join('\n');

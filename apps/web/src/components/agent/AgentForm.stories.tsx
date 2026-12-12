@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { skillsQuery } from '@/lib/api/skills';
 import { AgentForm } from './AgentForm';
-import { critic, scribe, skillPlaces } from '../../../.storybook/fixtures/agents';
+import { scribe, skillPlaces } from '../../../.storybook/fixtures/agents';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 
 /** An agent's form, the skills it can be given seeded: an agent of yours to write, the repository's read-only, and a new one. */
@@ -30,16 +30,6 @@ export const Yours: Story = {
     await userEvent.click(form.getByRole('button', { name: 'For experts' }));
     await expect(form.getByRole('radio', { name: /^Only my instructions/ })).toBeVisible();
     await expect(form.getByRole('button', { name: 'Add Skill to its tools' })).toBeVisible();
-  },
-};
-
-/** The repository's: read, not written, its instructions drawn as markdown and no Save. */
-export const Theirs: Story = {
-  args: { listing: critic, readOnly: true },
-  play: async ({ canvasElement }) => {
-    const form = within(canvasElement);
-    await expect(form.getByRole('textbox', { name: 'Name' })).toHaveAttribute('readonly');
-    await expect(form.queryByRole('button', { name: 'Save' })).toBeNull();
   },
 };
 

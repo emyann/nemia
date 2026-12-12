@@ -10,13 +10,13 @@ import type { KeyRow } from './api/library.ts';
 
 /**
  * A value as a key's row draws it: `text`, in mono or not; `mark`, a node's kind as its word with its outline; `chips`, a list of names,
- * folded behind its count and its `many` word where long; `file`, a file beside this one, a link where `open` is given.
+ * folded behind its count and its `many` word where long; `file`, a file beside this one, named with its glyph.
  */
 export type FileValue =
   | { type: 'text'; text: string; mono?: boolean }
   | { type: 'mark'; word: string; kind: NodeKind }
   | { type: 'chips'; items: readonly string[]; many?: string }
-  | { type: 'file'; name: string; open?: () => void };
+  | { type: 'file'; name: string };
 
 /** One key a file sets: the key, what it means (null where none is served) and its value. */
 export type FileKey = { key: string; meaning: string | null; value: FileValue };
@@ -53,15 +53,13 @@ const lineOf = (value: unknown) => (typeof value === 'string' ? value : JSON.str
  * The row of a key set in a step's file, typed by the form the package gives the key (`NODE_KEY_FORM`).
  * @param key The key.
  * @param value The key's value as the file writes it.
- * @param open What opening a file the key names does, where the page can.
  */
-const stepValue = (key: string, value: unknown, open: ((file: string) => void) | undefined) => {
+const stepValue = (key: string, value: unknown) => {
   const form = (NODE_KEY_FORM as Readonly<Record<string, string>>)[key];
   if (key === 'kind' && typeof value === 'string' && isKind(value)) return { type: 'mark', word: value, kind: value } satisfies FileValue;
   if (form === 'tokens' && typeof value === 'number')
     return { type: 'text', text: value % 1000 === 0 ? `${value / 1000}k` : String(value), mono: true } satisfies FileValue;
-  if (form === 'schema' && typeof value === 'string')
-    return { type: 'file', name: value, open: open && (() => open(value)) } satisfies FileValue;
+  if (form === 'schema' && typeof value === 'string') return { type: 'file', name: value } satisfies FileValue;
   if (form === 'list' || form === 'skills' || form === 'steps') {
     return { type: 'chips', items: itemsOf(value), many: manyOf(key) } satisfies FileValue;
   }
@@ -73,14 +71,13 @@ const stepValue = (key: string, value: unknown, open: ((file: string) => void) |
  * one the step's page serves.
  * @param nodeKeys The keys the file writes, as it writes them (the Workflow's `spec.nodes[].keys`).
  * @param meanings The step page's rows, whose meanings are served for every key.
- * @param open What opening a schema file the step names does.
  */
-export const stepFileKeys = (nodeKeys: Readonly<Record<string, unknown>>, meanings: readonly KeyRow[], open?: (file: string) => void) =>
+export const stepFileKeys = (nodeKeys: Readonly<Record<string, unknown>>, meanings: readonly KeyRow[]) =>
   NODE_KEYS.flatMap((key) => {
     const value = nodeKeys[key];
     if (value === undefined || value === null) return [];
     const meaning = meanings.find((row) => row.key === key)?.meaning;
-    const row: FileKey = { key, meaning: meaning === undefined ? null : meaningLine(meaning), value: stepValue(key, value, open) };
+    const row: FileKey = { key, meaning: meaning === undefined ? null : meaningLine(meaning), value: stepValue(key, value) };
     return [row];
   });
 
@@ -89,12 +86,10 @@ export const stepFileKeys = (nodeKeys: Readonly<Record<string, unknown>>, meanin
  * `harnessPrompt`; none for a key it leaves out. A list is split on its commas.
  * @param agent The agent as the board reads it.
  * @param keyForm The step's form, whose key lines say what a key means; none yet while it is read.
- * @param open What opening the schema file its `output` names does.
  */
 export const agentFileKeys = (
   agent: Pick<AgentListing, 'role' | 'description' | 'keys' | 'skills' | 'mcp' | 'harnessPrompt'>,
   keyForm: Pick<KeyForm, 'keys'> | undefined,
-  open?: (file: string) => void,
 ) => {
   const lines: Readonly<Record<string, string | null | undefined>> = {
     ...agent.keys,
@@ -110,7 +105,7 @@ export const agentFileKeys = (
     const form = (NODE_KEY_FORM as Readonly<Record<string, string>>)[key];
     const value: FileValue =
       form === 'schema'
-        ? { type: 'file', name: line, open: open && (() => open(line)) }
+        ? { type: 'file', name: line }
         : form === 'list' || form === 'skills'
           ? { type: 'chips', items: listItems(line), many: manyOf(key) }
           : { type: 'text', text: line, mono: form !== undefined || key === 'harnessPrompt' };

@@ -62,7 +62,7 @@ const viewed = (listing: WorkflowListing = workflow()) =>
   }) satisfies WorkflowListing;
 
 /** `listing` as a list of workflows carries it: without its body, nor each step's body, own note and layers. */
-const rowOf = ({ body: _, steps, ...listing }: WorkflowListing) =>
+const rowOf = ({ body: _, nodes: _nodes, steps, ...listing }: WorkflowListing) =>
   ({
     ...listing,
     steps: steps.map(({ body: _body, layers: _layers, own, ...step }) => ({ ...step, own: own && { keys: own.keys } })),

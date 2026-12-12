@@ -89,6 +89,7 @@ const listing = (name: string, from: 'repo' | 'user', dir: string, error: string
     version: '0',
     error,
     unfilled: null,
+    nodes: [],
   }) satisfies WorkflowListing;
 
 const WORKFLOWS = [

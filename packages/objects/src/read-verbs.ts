@@ -84,7 +84,8 @@ const TEMPLATE_PREVIEW =
   "the board's preview of a template rendered with its defaults: a verb waits on the template verbs leaving this machine (`template` is a machine verb), and `nemia get templates <name>` reads the template itself";
 
 /** A factory's applied template, as the board reads it. */
-const APPLIED_TEMPLATE = "the board's view of the template a factory applied, at the version it applied: `nemia get factories <name>` reads the factory itself";
+const APPLIED_TEMPLATE =
+  "the board's view of the template a factory applied, at the version it applied: `nemia get factories <name>` reads the factory itself";
 
 /** A skill's files, which the skill object serves already. */
 const SKILL_FILES =

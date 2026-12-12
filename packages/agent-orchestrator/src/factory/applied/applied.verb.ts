@@ -129,8 +129,14 @@ function renderOpened(read: OpenTemplate, given: readonly string[], held: Settin
       return { path: copy.path, bytes: Buffer.from(from.bytes), mode: from.mode };
     }),
   ];
-  const source: Entry[] = read.files.map((file) => ({ path: `${read.name}/${file.path}`, bytes: Buffer.from(file.bytes), mode: file.mode }));
-  return { name: read.name, version: spec.version, params, entries, source, dropped } satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
+  const source: Entry[] = read.files.map((file) => ({
+    path: `${read.name}/${file.path}`,
+    bytes: Buffer.from(file.bytes),
+    mode: file.mode,
+  }));
+  return { name: read.name, version: spec.version, params, entries, source, dropped } satisfies RenderedAt | Unrendered as
+    | RenderedAt
+    | Unrendered;
 }
 
 /** A condition, as Kubernetes words one. */

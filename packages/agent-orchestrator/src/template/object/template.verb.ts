@@ -107,9 +107,7 @@ export function templateDocumentsOf(files: readonly string[]) {
       .filter((parts) => parts.length === 3 && parts[0] === holder && parts[2] === leaf)
       .map((parts) => parts[1] ?? '')
       .sort();
-  const access = files
-    .filter((file) => ACCESS_HOLDERS.some((holder) => file.startsWith(`${holder}/`)))
-    .sort();
+  const access = files.filter((file) => ACCESS_HOLDERS.some((holder) => file.startsWith(`${holder}/`))).sort();
   return {
     workflows: named('workflows', 'WORKFLOW.md'),
     agents: named('agents', 'agent.yaml'),
@@ -128,7 +126,8 @@ function triggersOf(doc: unknown) {
   const written = isMap(spec.triggers) ? spec.triggers : {};
   return Object.entries(written)
     .flatMap(([name, trigger]) => {
-      if (!isMap(trigger) || typeof trigger.selector !== 'string' || !isMap(trigger.target) || typeof trigger.target.name !== 'string') return [];
+      if (!isMap(trigger) || typeof trigger.selector !== 'string' || !isMap(trigger.target) || typeof trigger.target.name !== 'string')
+        return [];
       return [{ name, selector: trigger.selector, workflow: trigger.target.name }];
     })
     .sort((a, b) => a.name.localeCompare(b.name));

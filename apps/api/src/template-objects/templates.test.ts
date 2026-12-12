@@ -52,6 +52,12 @@ const manifest = (name: string, parameters?: string) =>
     ...(parameters === undefined ? [] : ['  parameters:', parameters]),
     '  hires:',
     '    press/draft: drafter',
+    '  triggers:',
+    '    door:',
+    '      selector: kind=draft',
+    '      target:',
+    '        kind: Workflow',
+    '        name: press',
     '',
   ].join('\n');
 
@@ -72,11 +78,16 @@ function template(folder: string, name: string, parameters?: string) {
       '  role: Drafter',
       '  description: Drafts a page.',
       '  skills: [inking]',
+      '  mcp: [notes]',
       '  harness: claude',
       '',
     ].join('\n'),
   );
   write(path.join(at, 'agents', 'drafter', 'instructions.md'), 'You draft.\n');
+  write(
+    path.join(at, 'roles', 'reader', 'role.yaml'),
+    'apiVersion: nemia.dev/v1alpha1\nkind: Role\nmetadata:\n  name: reader\nspec:\n  rules:\n    - resources: [runs]\n      resourceNames: []\n      verbs: [get]\n',
+  );
   write(path.join(at, 'skills', 'inking', 'SKILL.md'), '---\nname: inking\ndescription: Ink a draft.\n---\n\nInk it.\n');
   write(
     path.join(at, 'programs', 'proofing', 'program.yaml'),
@@ -128,6 +139,10 @@ test('the builtin templates are listed and read as Templates', async () => {
   assert.equal(one.status, 200);
   const mill = Schema.decodeUnknownSync(Template)(one.body);
   assert.deepEqual(mill.status.workflows, ['press']);
+  assert.deepEqual(mill.status.programs, ['proofing']);
+  assert.deepEqual(mill.status.triggers, [{ name: 'door', selector: 'kind=draft', workflow: 'press' }]);
+  assert.deepEqual(mill.status.access, ['roles/reader/role.yaml']);
+  assert.deepEqual(mill.status.mcpServers, ['notes']);
   assert.equal(mill.status.problems, undefined, 'the scratch template reads');
 });
 

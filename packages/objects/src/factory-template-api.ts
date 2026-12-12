@@ -9,14 +9,7 @@ import { Table } from './table.ts';
 import { Template, TemplateFiles } from './template.ts';
 import { definitionErrors, listQuery, objectErrors } from './api-errors.ts';
 import { factoryParams } from './api-params.ts';
-import {
-  AgentListObject,
-  AgentObject,
-  SkillListObject,
-  SkillObject,
-  WorkflowListObject,
-  WorkflowObject,
-} from './definition-api.ts';
+import { AgentListObject, AgentObject, SkillListObject, SkillObject, WorkflowListObject, WorkflowObject } from './definition-api.ts';
 import { Program, ProgramList } from './program.ts';
 
 /** A factory's name and the name of one of its applied template's documents. */
@@ -33,7 +26,7 @@ export class FactoryTemplateGroup extends HttpApiGroup.make('factoryTemplate').a
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Reads the template a factory applied, at the version it applied, even where the template Nemia ships now is at another: its description, its parameters with their defaults, its hires, and the names of its workflows, agents, skills, programs, triggers, access files and MCP servers. Answers the Template.",
+    'Reads the template a factory applied, at the version it applied, even where the template Nemia ships now is at another: its description, its parameters with their defaults, its hires, and the names of its workflows, agents, skills, programs, triggers, access files and MCP servers. Answers the Template.',
   ),
   HttpApiEndpoint.get('workflows', '/api/factories/:name/template/workflows', {
     params: factoryParams,
@@ -48,7 +41,10 @@ export class FactoryTemplateGroup extends HttpApiGroup.make('factoryTemplate').a
     params: documentParams,
     success: WorkflowObject,
     error: definitionErrors,
-  }).annotate(OpenApi.Description, "Reads one workflow of the template a factory applied, as it was rendered for the factory. Answers the Workflow."),
+  }).annotate(
+    OpenApi.Description,
+    'Reads one workflow of the template a factory applied, as it was rendered for the factory. Answers the Workflow.',
+  ),
   HttpApiEndpoint.get('agents', '/api/factories/:name/template/agents', {
     params: factoryParams,
     query: listQuery,
@@ -62,7 +58,10 @@ export class FactoryTemplateGroup extends HttpApiGroup.make('factoryTemplate').a
     params: documentParams,
     success: AgentObject,
     error: definitionErrors,
-  }).annotate(OpenApi.Description, 'Reads one agent of the template a factory applied, as it was rendered for the factory. Answers the Agent.'),
+  }).annotate(
+    OpenApi.Description,
+    'Reads one agent of the template a factory applied, as it was rendered for the factory. Answers the Agent.',
+  ),
   HttpApiEndpoint.get('skills', '/api/factories/:name/template/skills', {
     params: factoryParams,
     query: listQuery,
@@ -76,7 +75,10 @@ export class FactoryTemplateGroup extends HttpApiGroup.make('factoryTemplate').a
     params: documentParams,
     success: SkillObject,
     error: definitionErrors,
-  }).annotate(OpenApi.Description, 'Reads one skill of the template a factory applied, as it was rendered for the factory. Answers the Skill.'),
+  }).annotate(
+    OpenApi.Description,
+    'Reads one skill of the template a factory applied, as it was rendered for the factory. Answers the Skill.',
+  ),
   HttpApiEndpoint.get('programs', '/api/factories/:name/template/programs', {
     params: factoryParams,
     query: listQuery,
@@ -90,13 +92,16 @@ export class FactoryTemplateGroup extends HttpApiGroup.make('factoryTemplate').a
     params: documentParams,
     success: Program,
     error: definitionErrors,
-  }).annotate(OpenApi.Description, 'Reads one program of the template a factory applied: the line it runs and the conditions it writes. Answers the Program.'),
+  }).annotate(
+    OpenApi.Description,
+    'Reads one program of the template a factory applied: the line it runs and the conditions it writes. Answers the Program.',
+  ),
   HttpApiEndpoint.get('files', '/api/factories/:name/template/files', {
     params: factoryParams,
     success: TemplateFiles.annotate({ identifier: 'TemplateFiles' }),
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Reads every file of the template a factory applied, at the version it applied, in base64, and the text of the rules its base holds. Answers TemplateFiles.",
+    'Reads every file of the template a factory applied, at the version it applied, in base64, and the text of the rules its base holds. Answers TemplateFiles.',
   ),
 ) {}

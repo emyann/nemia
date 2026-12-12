@@ -2,8 +2,9 @@
  * A factory made from a template, on disk, beside its file: `$WF_ROOT/factories/<name>/tree/`, the folder it runs from, today's format
  * (`treeDir`), the person's once seeded; `applied/`, the template as last rendered, read-only, the base an upgrade will merge from
  * (`appliedDir`); `applied-source/<template>/`, the template's own files as the door read them when it was applied, read-only, kept beside
- * the base so a read of the template at the version applied has its manifest (`appliedSourceDir`, `replaceSource`); what the controller last observed is a row of the `applied` table, named for the
- * factory (`appliedKey`), read as its text (`statusOf`, `statusText`). The tree's wiring, `factory.json`, is
+ * the base so a read of the template at the version applied has its manifest (`appliedSourceDir`, `replaceSource`); what the controller
+ * last observed is a row of the `applied` table, named for the factory (`appliedKey`), read as its text (`statusOf`, `statusText`).
+ * The tree's wiring, `factory.json`, is
  * read and written whole here (`readTreeWiring`, `writeTreeWiring`) for the factory's verbs; a folder is staged whole beside its place
  * and renamed onto it, so no reader sees half of one (`stageFolder`), and swapped whole for an upgrade (`swapTree`, `replaceBase`); the
  * person's choices for an upgrade's conflicts, and the proposals that resolve a workflow's, are `resolutions.json` (`readResolutions`,

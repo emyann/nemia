@@ -8,7 +8,7 @@
  * Applying it stays a Factory's action. Plain Schemas of JSON, as every object of this package is.
  */
 import { Schema, Struct } from 'effect';
-import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
+import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
 import { REVISIONS_POLICIES, TEMPLATE_PARAMETER_TYPES } from './words.ts';
 
 /** Text as a template writes it: the words themselves, or a file of the template (`{ path }`). */
@@ -69,7 +69,8 @@ export type TemplateTrigger = typeof TemplateTrigger.Type;
 
 /**
  * What Nemia read of it: where it is read from (`source`), its content's digest (absent where its tree does not read), the names of its
- * workflows, agents, skills and programs, its triggers, its access files and its MCP servers, sorted, and each problem that stops it being read or applied, as a person reads one.
+ * workflows, agents, skills and programs, its triggers, its access files and its MCP servers, sorted, and each problem that stops it
+ * being read or applied, as a person reads one.
  */
 export const TemplateStatus = Schema.Struct({
   source: Schema.String.annotate({ description: 'Where the template is read from.' }),
@@ -97,7 +98,7 @@ export type TemplateStatus = typeof TemplateStatus.Type;
 /** One file of a template: its path, its mode and its bytes in base64. */
 export const TemplateFile = Schema.Struct({
   path: Schema.String.annotate({ description: "The file's path in the template, with /." }),
-  mode: Schema.Number.annotate({ description: "The file's permission bits." }),
+  mode: describedNumber("The file's permission bits."),
   content: Schema.String.annotate({ description: "The file's bytes, base64." }),
 }).annotate({ description: 'One file of a template, its bytes in base64.' });
 export type TemplateFile = typeof TemplateFile.Type;

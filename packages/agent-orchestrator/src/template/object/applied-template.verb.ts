@@ -18,22 +18,25 @@ import { atRevisions, objectsListed, type ObjectQuery } from '../../object/liste
 import { Conflict, Missing } from '../../refusal/refusal.ts';
 import { programObjectsOf, templateAt, type TemplateTreeRendered } from './template.verb.ts';
 
-/** What the factory `name`'s template read needs of the disk: its kept source's folder, its base's folder, and what the base was applied as. */
+/** What a read of the factory `name`'s template needs of the disk: its kept source, its base, and what the base was applied as. */
 const appliedOf = Effect.fn('appliedOf')(function* (name: string) {
   const home = yield* StoreRoot;
   const factory = yield* factoryOrNone(name);
   const fix = `GET /api/factories lists the factories`;
-  if (factory === undefined)
-    return yield* Effect.fail(new Missing({ message: `There is no factory named ${name}: ${fix}.` }));
+  if (factory === undefined) return yield* Effect.fail(new Missing({ message: `There is no factory named ${name}: ${fix}.` }));
   if (factory.template === undefined)
     return yield* Effect.fail(
-      new Missing({ message: `The factory ${name} was not made from a template, so it has none applied: nemia factory adopt ${name} --template <template> takes it over.` }),
+      new Missing({
+        message: `The factory ${name} was not made from a template, so it has none applied: nemia factory adopt ${name} --template <template> takes it over.`,
+      }),
     );
   const status = yield* (yield* FactoryDoor).status.read(FactoryName.read(name));
   const base = appliedDir(home, name);
   if (typeof status?.version !== 'string' || status.digest === null || status.digest === undefined || !entriesIn(base).length)
     return yield* Effect.fail(
-      new Missing({ message: `The factory ${name} has no base yet: its template is applied on the next pass of the controller; ask again then.` }),
+      new Missing({
+        message: `The factory ${name} has no base yet: its template is applied on the next pass of the controller; ask again then.`,
+      }),
     );
   const kept = appliedSourceDir(home, name);
   const named = status.template ?? (fs.existsSync(kept) ? fs.readdirSync(kept)[0] : undefined);
@@ -74,7 +77,9 @@ export const appliedTemplateTree = Effect.fn('appliedTemplateTree')(function* (n
   const wiring = treeWiringOf(entriesIn(applied.base));
   if (!('wiring' in wiring))
     return yield* Effect.fail(
-      new Missing({ message: `The base of ${name} holds no wiring that reads: nemia factory upgrade ${name} --to <version> renders it again.` }),
+      new Missing({
+        message: `The base of ${name} holds no wiring that reads: nemia factory upgrade ${name} --to <version> renders it again.`,
+      }),
     );
   return {
     name: applied.template,
@@ -106,7 +111,9 @@ export const appliedTemplateProgram = Effect.fn('appliedTemplateProgram')(functi
   const found = programObjectsOf(yield* appliedTemplateTree(name)).find((one) => one.metadata.name === program);
   if (found === undefined)
     return yield* Effect.fail(
-      new Missing({ message: `The template of ${name} declares no program named ${program}: GET /api/factories/${name}/template/programs lists them.` }),
+      new Missing({
+        message: `The template of ${name} declares no program named ${program}: GET /api/factories/${name}/template/programs lists them.`,
+      }),
     );
   return found;
 });

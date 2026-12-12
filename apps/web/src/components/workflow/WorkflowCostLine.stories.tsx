@@ -73,7 +73,7 @@ export const Refused: Story = {
   parameters: {
     msw: [
       http.get('/api/factories/:name', () =>
-        HttpResponse.json({ error: 'nemia does not offer build, so it sets no line for it.' }, { status: 422 }),
+        HttpResponse.json({ error: 'This factory does not offer build, so it sets no line for it.' }, { status: 422 }),
       ),
     ],
   },

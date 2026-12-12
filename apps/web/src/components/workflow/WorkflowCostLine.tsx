@@ -22,9 +22,9 @@ const SAID: Record<Change['kind'], { done: string; refused: string }> = {
 
 /**
  * The cost line of `workflow` in `factory`, marked `data-workflow-cost-line` with the workflow's name.
- * @param factory The named factory whose `costLines` the line is written in.
- * @param workflow The workflow's folder name, which keys its line.
- * @param usd The line now set, in dollars, or null where none is.
+ * @param props.factory The named factory whose `costLines` the line is written in.
+ * @param props.workflow The workflow's folder name, which keys its line.
+ * @param props.usd The line now set, in dollars, or null where none is.
  */
 export function WorkflowCostLine({ factory, workflow, usd }: { factory: string; workflow: string; usd: number | null }) {
   const queryClient = useQueryClient();

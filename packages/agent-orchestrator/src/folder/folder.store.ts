@@ -29,6 +29,7 @@ import {
   agentsDir,
   agentsFolderRefusal,
   pageFilled,
+  pageSettings,
   parseFolder,
   stepFiles,
   workflowPageComposed,
@@ -301,6 +302,20 @@ export function workflowDescription(dir: string) {
 export function workflowBody(dir: string) {
   const text = workflowPageText(dir);
   return text === null ? null : workflowPageParts(text).body;
+}
+
+/**
+ * The settings the page of the folder `dir` declares (`settings:`), by name: none where the folder has no page, the page declares none
+ * or its declarations do not read. Never throws: a folder whose settings cannot be read serves none, and the load says why.
+ * @param dir The workflow's folder.
+ */
+export function workflowSettings(dir: string) {
+  try {
+    return pageSettings(workflowPageText(dir) ?? undefined);
+  } catch (err) {
+    if (!(err instanceof WorkflowError)) throw err;
+    return {};
+  }
 }
 
 /** The text of the page `WORKFLOW.md` of the folder `dir`, any case, frontmatter and all, without a leading byte order mark; or null. */

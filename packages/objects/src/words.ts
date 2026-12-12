@@ -641,6 +641,18 @@ export type EventWaits = (typeof EVENT_WAITS)[number];
 /** The type of a value a template's parameter takes when the template is applied. */
 export const TEMPLATE_PARAMETER_TYPES = ['string', 'number', 'boolean'] as const;
 
+/** Who declares a field of a step's merged output: its agent, or the step itself. */
+export const OUTPUT_DECLARERS = ['agent', 'step'] as const;
+
+/** One of `OUTPUT_DECLARERS`. */
+export type OutputDeclarerBy = (typeof OUTPUT_DECLARERS)[number];
+
+/** The types a workflow's page gives a setting it declares. */
+export const SETTING_TYPES = ['string', 'number', 'boolean'] as const;
+
+/** One of `SETTING_TYPES`. */
+export type SettingType = (typeof SETTING_TYPES)[number];
+
 /** One of `TEMPLATE_PARAMETER_TYPES`. */
 export type TemplateParameterType = (typeof TEMPLATE_PARAMETER_TYPES)[number];
 

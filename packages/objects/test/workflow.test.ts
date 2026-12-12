@@ -16,6 +16,14 @@ const step = {
   hired: null,
   layers: null,
   mcp: [],
+  output: {
+    file: 'route.schema.json',
+    schema: { type: 'object', properties: { title: { type: 'string' }, handsOver: { type: 'string' } }, required: ['title', 'handsOver'] },
+    owners: {
+      title: { by: 'agent', name: 'architect', file: 'architect.schema.json' },
+      handsOver: { by: 'step', name: 'design', file: 'route.schema.json' },
+    },
+  },
 };
 
 const workflow = {
@@ -37,6 +45,8 @@ const workflow = {
     },
     steps: [step],
     schemas: ['design.json'],
+    sources: [{ path: 'WORKFLOW.md', text: '---\ndescription: An intent to main.\n---\n' }],
+    settings: { lightMemoryRequest: { type: 'string', description: 'The memory a light step asks.', default: '1Gi' } },
     folderTeam: false,
     error: null,
     unfilled: null,
@@ -96,4 +106,18 @@ test("a spec carries the folder's other text files, each a path and its text; a 
   const decode = Schema.decodeUnknownSync(Workflow);
   assert.throws(() => decode({ ...workflow, spec: { ...workflow.spec, files: [{ path: 'check.ts' }] } }), 'a file carries its text');
   assert.equal(taken('workflows', 'replace', { ...write, spec: { ...spec, files: [{ path: 1, text: '' }] } }), undefined);
+});
+
+test("a status serves each step's output with who declares each field, the folder's markdown and its settings; a declarer, a setting type or a source without its text refused", () => {
+  const decode = Schema.decodeUnknownSync(Workflow);
+  const withStatus = (status: object) => ({ ...workflow, status: { ...workflow.status, ...status } });
+  const output = step.output;
+  assert.doesNotThrow(() => decode(withStatus({ steps: [{ ...step, output: null }] })), 'a step that declares none');
+  const owner = (by: string) => ({ ...output, owners: { ...output.owners, title: { by, name: 'x', file: 'x.json' } } });
+  assert.throws(() => decode(withStatus({ steps: [{ ...step, output: owner('person') }] })), 'a declarer is the agent or the step');
+  assert.throws(
+    () => decode(withStatus({ settings: { when: { type: 'date', description: 'When.' } } })),
+    'a setting type is one of SETTING_TYPES',
+  );
+  assert.throws(() => decode(withStatus({ sources: [{ path: 'WORKFLOW.md' }] })), 'a source holds its text');
 });

@@ -37,6 +37,8 @@ export const asWorkflowListing = (o: Obj) => {
     graph: { roots: s.graph.roots, nodes: s.graph.nodes, edges: s.graph.edges.filter((e) => e.kind !== 'consumes') },
     schemas: s.schemas,
     files: o.spec.files ?? [],
+    sources: s.sources,
+    settings: s.settings,
     folderTeam: s.folderTeam,
     version: o.metadata.resourceVersion,
     error: s.error,

@@ -128,7 +128,7 @@ function triggersOf(doc: unknown) {
     .flatMap(([name, trigger]) => {
       if (!isMap(trigger) || typeof trigger.selector !== 'string' || !isMap(trigger.target) || typeof trigger.target.name !== 'string')
         return [];
-      return [{ name, selector: trigger.selector, workflow: trigger.target.name }];
+      return [{ name, labelSelector: trigger.selector, workflow: trigger.target.name }];
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -175,7 +175,12 @@ function servedSpec(doc: unknown, place: string, declared: Readonly<Record<strin
   return { spec, problems };
 }
 
-/** The builtin template `name`, at `place`, as an object: read through the door and checked, or listed with why it does not read. */
+/**
+ * The template `name`, at `place`, as an object: read through the door and checked, or listed with why it does not read.
+ * @param name The template's name.
+ * @param place The folder or archive the template is read from.
+ * @param at The revisions its `resourceVersion` is counted from.
+ */
 export const templateAt = Effect.fn('templateAt')(function* (name: string, place: string, at: AtRevisions) {
   const door = yield* TemplateDoor;
   const read = yield* Effect.result(door.templates.read(TemplateSource.read(place)));
@@ -281,7 +286,10 @@ export const templateTree = Effect.fn('templateTree')(function* (name: string) {
   } satisfies TemplateTreeRendered;
 });
 
-/** The programs of a render, as objects: its digest the version of each. */
+/**
+ * The programs of a render, as objects: its digest the version of each.
+ * @param tree The render: where it is read from, its digest and its programs.
+ */
 export const programObjectsOf = (tree: Pick<TemplateTreeRendered, 'source' | 'digest' | 'programs'>) =>
   Object.entries(tree.programs)
     .sort(([a], [b]) => a.localeCompare(b))

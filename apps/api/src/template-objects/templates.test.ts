@@ -140,7 +140,7 @@ test('the builtin templates are listed and read as Templates', async () => {
   const mill = Schema.decodeUnknownSync(Template)(one.body);
   assert.deepEqual(mill.status.workflows, ['press']);
   assert.deepEqual(mill.status.programs, ['proofing']);
-  assert.deepEqual(mill.status.triggers, [{ name: 'door', selector: 'kind=draft', workflow: 'press' }]);
+  assert.deepEqual(mill.status.triggers, [{ name: 'door', labelSelector: 'kind=draft', workflow: 'press' }]);
   assert.deepEqual(mill.status.access, ['roles/reader/role.yaml']);
   assert.deepEqual(mill.status.mcpServers, ['notes']);
   assert.equal(mill.status.problems, undefined, 'the scratch template reads');

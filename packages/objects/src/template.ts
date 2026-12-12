@@ -59,12 +59,12 @@ export const TemplateSpec = Schema.Struct({
 });
 export type TemplateSpec = typeof TemplateSpec.Type;
 
-/** A card trigger a template gives: its name, the label selector it matches and the workflow a matching card is sent to. */
+/** A card trigger a template gives: its name, the labels it matches and the workflow a matching card is sent to. */
 export const TemplateTrigger = Schema.Struct({
   name: Schema.String.annotate({ description: "The trigger's name." }),
-  selector: Schema.String.annotate({ description: 'The label selector a card must match, as the manifest writes it.' }),
+  labelSelector: Schema.String.annotate({ description: 'The labels a card must match, as the manifest writes them.' }),
   workflow: Schema.String.annotate({ description: 'The workflow of the template a matching card is sent to.' }),
-}).annotate({ description: 'A card trigger of a template: a label selector and the workflow it sends a matching card to.' });
+}).annotate({ description: 'A card trigger of a template: the labels it matches and the workflow it sends a matching card to.' });
 export type TemplateTrigger = typeof TemplateTrigger.Type;
 
 /**

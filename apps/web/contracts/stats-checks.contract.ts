@@ -23,16 +23,17 @@ const checkKeyOfSpec = spec<(workflow: string, step: string, check: string | nul
       condition: ({ input: [workflow], output }) => output.startsWith(workflow + '/'),
     },
     theStepSecond: {
-      description: 'A key names its step right after the workflow',
-      condition: ({ input: [workflow, step], output }) => output.startsWith(workflow + '/' + step),
+      description: 'A key names its step right after the workflow, and ends there or at a /',
+      condition: ({ input: [workflow, step], output }) =>
+        output === workflow + '/' + step || output.startsWith(workflow + '/' + step + '/'),
     },
     allChecksEndAtTheStep: {
       description: "The row of all a step's checks together is keyed by its workflow and step alone, and no other row is",
       condition: ({ input: [workflow, step, check], output }) => (output === workflow + '/' + step) === (check === null),
     },
     theCheckLast: {
-      description: "A named check's key ends with its name, after a /",
-      condition: ({ input: [, , check], output }) => check === null || output.endsWith('/' + check),
+      description: "A named check's key is its workflow, step and name, each after a /",
+      condition: ({ input: [workflow, step, check], output }) => check === null || output === workflow + '/' + step + '/' + check,
     },
   },
 });

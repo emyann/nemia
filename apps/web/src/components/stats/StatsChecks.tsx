@@ -93,7 +93,9 @@ function CheckPanel({ row, rows, range }: { row: CheckRow; rows: readonly CheckR
           </div>
           <div className="flex flex-col gap-2 bg-surface-container-high p-4">
             <Body size="small" className="m-0 text-on-surface-variant">
-              Ask Nemia why {nameOf(row)} fails, and what would catch it sooner.
+              {row.check === null
+                ? `Ask Nemia why the ${row.step} checks fail, and what would catch it sooner.`
+                : `Ask Nemia why ${row.check} fails, and what would catch it sooner.`}
             </Body>
             <div className="flex flex-wrap items-center gap-3">
               <CutPress isDisabled>Ask Nemia</CutPress>
@@ -116,10 +118,10 @@ function CheckTableRow({ row, range }: { row: CheckRow; range: StatsRange }) {
     <Row id={key} data-stats-check={key} className={FRAMED_ROW}>
       <Cell className="py-2.5">
         <span className="flex min-w-0 flex-col">
-          <Body size="large" component="span" className="truncate font-medium">
+          <Body size="large" component="span" className="break-words font-medium">
             {nameOf(row)}
           </Body>
-          <Body size="small" component="span" className="truncate text-on-surface-variant">
+          <Body size="small" component="span" className="break-words text-on-surface-variant">
             {row.workflow} · {row.step}
           </Body>
         </span>
@@ -226,7 +228,7 @@ function QuickStrip({ names, runs }: { names: readonly string[]; runs: number })
           Always pass, under 10 s
         </Label>
         <Body size="small" className="m-0 break-words">
-          {named}: {runs} runs.
+          {named}: {runs} {runs === 1 ? 'run' : 'runs'}.
         </Body>
       </div>
     </CutFrame>

@@ -40,10 +40,7 @@ export default {
         'rules that cannot be told say so, and what that stops',
       );
       await expectVisible(untold.getByText(`${kept} is not a file: remove it, and write the rules again.`, { exact: false }), 'and why');
-      await expectVisible(
-        refused.locator('[data-wait="rules"]'),
-        "the banner above the tabs lists the rules that do not read",
-      );
+      await expectVisible(refused.locator('[data-wait="rules"]'), 'the banner above the tabs lists the rules that do not read');
       const words = section.getByRole('textbox', { name: 'Words' });
       if ((await words.inputValue()) !== '') throw new Refused(`a directory there gives no words — ${await words.inputValue()}`);
       await section.getByRole('button', { name: 'More about the rules' }).click();

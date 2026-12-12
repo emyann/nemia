@@ -50,6 +50,59 @@ function Calls({ factory, rows }: { factory: string; rows: Parameters<typeof Ung
   );
 }
 
+type Dry = ReturnType<typeof useMutation<Awaited<ReturnType<typeof setAccess>>, Error, void>>;
+type Switch = ReturnType<typeof useMutation<Awaited<ReturnType<typeof setAccess>>, Error, Factory['access']>>;
+
+/** The dialog that asks before Enforce: the dry run's calls, each offered as a rule, and Enforce or Not now. */
+function EnforceDialog({
+  factory,
+  asking,
+  close,
+  preview,
+  switched,
+}: {
+  factory: string;
+  asking: boolean;
+  close: () => void;
+  preview: Dry;
+  switched: Switch;
+}) {
+  return (
+    <ModalDialog isOpen={asking} onClose={close} title={`Enforce access in ${factory}`} className={CUT_MODAL}>
+      {asking && (
+        <CutFrame size={24} className="w-[920px] max-w-full">
+          <div data-access-dialog className="flex max-h-[calc(100dvh-2rem-2px)] flex-col gap-4 overflow-y-auto p-4">
+            <div className="flex items-center justify-between gap-4">
+              <Title size="medium" component="h2" className="m-0">
+                Block calls no role grants in {factory}?
+              </Title>
+              <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={close} className="shrink-0" />
+            </div>
+            {preview.isError ? (
+              <Refusal error={preview.error} not="Not read" />
+            ) : preview.data === undefined ? (
+              <Body size="medium" colorRole="on-surface-variant">
+                Reading the calls that would be refused…
+              </Body>
+            ) : (
+              <Calls factory={factory} rows={preview.data.refused} />
+            )}
+            {switched.isError && <Refusal error={switched.error} not="Not switched" />}
+            <div className="flex flex-wrap items-center gap-2">
+              <CutPress data-access-confirm pending={switched.isPending} onPress={() => switched.mutate('refuse')}>
+                Enforce
+              </CutPress>
+              <Button variant="outlined" data-access-cancel onPress={close}>
+                Not now
+              </Button>
+            </div>
+          </div>
+        </CutFrame>
+      )}
+    </ModalDialog>
+  );
+}
+
 /** The access card of `factory`, marked `data-factory-access-section` with its name, with its two tiles and its dialog. */
 export function AccessCard({ factory }: { factory: Pick<Factory, 'name' | 'access'> }) {
   const queryClient = useQueryClient();
@@ -99,38 +152,7 @@ export function AccessCard({ factory }: { factory: Pick<Factory, 'name' | 'acces
           Roles
         </TextLink>
       </p>
-      <ModalDialog isOpen={asking} onClose={close} title={`Enforce access in ${factory.name}`} className={CUT_MODAL}>
-        {asking && (
-          <CutFrame size={24} className="w-[920px] max-w-full">
-            <div data-access-dialog className="flex max-h-[calc(100dvh-2rem-2px)] flex-col gap-4 overflow-y-auto p-4">
-              <div className="flex items-center justify-between gap-4">
-                <Title size="medium" component="h2" className="m-0">
-                  Block calls no role grants in {factory.name}?
-                </Title>
-                <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={close} className="shrink-0" />
-              </div>
-              {preview.isError ? (
-                <Refusal error={preview.error} not="Not read" />
-              ) : preview.data === undefined ? (
-                <Body size="medium" colorRole="on-surface-variant">
-                  Reading the calls that would be refused…
-                </Body>
-              ) : (
-                <Calls factory={factory.name} rows={preview.data.refused} />
-              )}
-              {switched.isError && <Refusal error={switched.error} not="Not switched" />}
-              <div className="flex flex-wrap items-center gap-2">
-                <CutPress data-access-confirm pending={switched.isPending} onPress={() => switched.mutate('refuse')}>
-                  Enforce
-                </CutPress>
-                <Button variant="outlined" data-access-cancel onPress={close}>
-                  Not now
-                </Button>
-              </div>
-            </div>
-          </CutFrame>
-        )}
-      </ModalDialog>
+      <EnforceDialog factory={factory.name} asking={asking} close={close} preview={preview} switched={switched} />
     </Card>
   );
 }

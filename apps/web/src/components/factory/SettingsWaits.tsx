@@ -21,6 +21,99 @@ function Row({ wait, head, children }: { wait: SettingsWait; head: string; child
   );
 }
 
+type Shown = Pick<Factory, 'name' | 'error' | 'upgrade' | 'untrusted'>;
+
+const MONO = `font-mono text-body-small break-words whitespace-pre-wrap ${ink.failure}`;
+
+/** The rows that read a file or an upgrade: the factory's file, its rules and the conflicts of an upgrade. */
+function FileRow({ wait, factory, rulesError }: { wait: 'error' | 'rules' | 'conflicts'; factory: Shown; rulesError: string | null }) {
+  if (wait === 'error')
+    return (
+      <Row wait={wait} head="This factory's file does not read">
+        <span className={MONO}>{factory.error}</span>
+      </Row>
+    );
+  if (wait === 'rules')
+    return (
+      <Row wait={wait} head="The rules file does not read, so no run starts here">
+        <span className={MONO}>{rulesError}</span>
+        <TextLink to="/factories/$factory/settings" params={{ factory: factory.name }} search={{ tab: 'rules' }}>
+          Open the rules
+        </TextLink>
+      </Row>
+    );
+  const conflicts = factory.upgrade?.conflicts ?? [];
+  return (
+    <Row
+      wait={wait}
+      head={`The upgrade to ${factory.upgrade?.to ?? ''} has conflicts in ${conflicts.length} ${conflicts.length === 1 ? 'file' : 'files'}`}
+    >
+      {conflicts.map((c) => (
+        <span key={c.at} data-wait-conflict={c.at} className="font-mono text-body-small [overflow-wrap:anywhere]">
+          {c.at}
+          {c.proposal !== null && (
+            <>
+              {' '}
+              <TextLink to="/factories/$factory/proposals/$name" params={{ factory: factory.name, name: c.proposal.name }}>
+                Its proposal
+              </TextLink>
+            </>
+          )}
+        </span>
+      ))}
+    </Row>
+  );
+}
+
+/** The row of the programs that are Down, each with its words. */
+function DownRow({ downs }: { downs: readonly Program[] }) {
+  return (
+    <Row wait="down" head={downs.length === 1 ? 'A program is down' : `${downs.length} programs are down`}>
+      {downs.map((p) => (
+        <span key={p.metadata.name} className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-body-small text-on-surface">{p.metadata.name}</span>
+          <MeaningTag hue="failure">Down</MeaningTag>
+          {p.status?.message !== undefined && <span className="[overflow-wrap:anywhere]">{p.status.message}</span>}
+        </span>
+      ))}
+    </Row>
+  );
+}
+
+/** The row of the places a harness does not trust, with Trust where a person may give it. */
+function UntrustedRow({ factory }: { factory: Shown }) {
+  const queryClient = useQueryClient();
+  const trust = useMutation({
+    mutationFn: () => trustFactory(factory.name),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['factories'] }),
+  });
+  return (
+    <Row
+      wait="untrusted"
+      head={factory.untrusted.length === 1 ? 'A place is not trusted' : `${factory.untrusted.length} places are not trusted`}
+    >
+      {factory.untrusted.map((u) => (
+        <span key={`${u.harness} ${u.place}`} data-untrusted-place={u.place} className="[overflow-wrap:anywhere]">
+          <span className="font-mono text-body-small text-on-surface">{u.place}</span> is not trusted for {u.harness}. Withheld:{' '}
+          {u.withheld}.{u.never !== null && <> {u.never}</>}
+        </span>
+      ))}
+      {factory.untrusted.some((u) => u.never === null) && (
+        <div>
+          <Button variant="outlined" size="small" data-trust-give isDisabled={trust.isPending} onPress={() => trust.mutate()}>
+            Trust
+          </Button>
+        </div>
+      )}
+      {trust.isError && (
+        <span role="alert" className={ink.failure}>
+          Not trusted: {trust.error.message}
+        </span>
+      )}
+    </Row>
+  );
+}
+
 /**
  * The banner of `factory`. `programs` are its programs as read, `rulesError` why its rules file does not read (null where it does),
  * and a press of Trust trusts its places and reads the factories again.
@@ -30,21 +123,15 @@ export function SettingsWaits({
   programs,
   rulesError,
 }: {
-  factory: Pick<Factory, 'name' | 'error' | 'upgrade' | 'untrusted'>;
+  factory: Shown;
   programs: readonly Program[] | undefined;
   rulesError: string | null;
 }) {
-  const queryClient = useQueryClient();
-  const trust = useMutation({
-    mutationFn: () => trustFactory(factory.name),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['factories'] }),
-  });
   const downs = programs?.filter((p) => p.status?.phase === 'Down') ?? [];
-  const conflicts = factory.upgrade?.conflicts ?? [];
   const waits = waitsOf({
     error: factory.error !== null,
     rulesRefused: rulesError !== null,
-    conflicts: conflicts.length,
+    conflicts: factory.upgrade?.conflicts.length ?? 0,
     down: downs.length,
     untrusted: factory.untrusted.length,
   });
@@ -55,72 +142,12 @@ export function SettingsWaits({
         <h2 className={`text-title-medium ${ink.yours}`}>Waits on you</h2>
         <ul className="flex flex-col gap-3">
           {waits.map((wait) =>
-            wait === 'error' ? (
-              <Row key={wait} wait={wait} head="This factory's file does not read">
-                <span className={`font-mono text-body-small break-words whitespace-pre-wrap ${ink.failure}`}>{factory.error}</span>
-              </Row>
-            ) : wait === 'rules' ? (
-              <Row key={wait} wait={wait} head="The rules file does not read, so no run starts here">
-                <span className={`font-mono text-body-small break-words whitespace-pre-wrap ${ink.failure}`}>{rulesError}</span>
-                <TextLink to="/factories/$factory/settings" params={{ factory: factory.name }} search={{ tab: 'rules' }}>
-                  Open the rules
-                </TextLink>
-              </Row>
-            ) : wait === 'conflicts' ? (
-              <Row
-                key={wait}
-                wait={wait}
-                head={`The upgrade to ${factory.upgrade?.to ?? ''} has conflicts in ${conflicts.length} ${conflicts.length === 1 ? 'file' : 'files'}`}
-              >
-                {conflicts.map((c) => (
-                  <span key={c.at} data-wait-conflict={c.at} className="font-mono text-body-small [overflow-wrap:anywhere]">
-                    {c.at}
-                    {c.proposal !== null && (
-                      <>
-                        {' '}
-                        <TextLink to="/factories/$factory/proposals/$name" params={{ factory: factory.name, name: c.proposal.name }}>
-                          Its proposal
-                        </TextLink>
-                      </>
-                    )}
-                  </span>
-                ))}
-              </Row>
-            ) : wait === 'down' ? (
-              <Row key={wait} wait={wait} head={downs.length === 1 ? 'A program is down' : `${downs.length} programs are down`}>
-                {downs.map((p) => (
-                  <span key={p.metadata.name} className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-body-small text-on-surface">{p.metadata.name}</span>
-                    <MeaningTag hue="failure">Down</MeaningTag>
-                    {p.status?.message !== undefined && <span className="[overflow-wrap:anywhere]">{p.status.message}</span>}
-                  </span>
-                ))}
-              </Row>
+            wait === 'down' ? (
+              <DownRow key={wait} downs={downs} />
+            ) : wait === 'untrusted' ? (
+              <UntrustedRow key={wait} factory={factory} />
             ) : (
-              <Row
-                key={wait}
-                wait={wait}
-                head={factory.untrusted.length === 1 ? 'A place is not trusted' : `${factory.untrusted.length} places are not trusted`}
-              >
-                {factory.untrusted.map((u) => (
-                  <span key={`${u.harness} ${u.place}`} data-untrusted-place={u.place} className="[overflow-wrap:anywhere]">
-                    <span className="font-mono text-body-small text-on-surface">{u.place}</span> is not trusted for {u.harness}. Withheld:{' '}
-                    {u.withheld}.{u.never !== null && <> {u.never}</>}
-                  </span>
-                ))}
-                {factory.untrusted.some((u) => u.never === null) && (
-                  <div>
-                    <Button variant="outlined" size="small" data-trust-give isDisabled={trust.isPending} onPress={() => trust.mutate()}>
-                      Trust
-                    </Button>
-                  </div>
-                )}
-                {trust.isError && (
-                  <span role="alert" className={ink.failure}>
-                    Not trusted: {trust.error.message}
-                  </span>
-                )}
-              </Row>
+              <FileRow key={wait} wait={wait} factory={factory} rulesError={rulesError} />
             ),
           )}
         </ul>

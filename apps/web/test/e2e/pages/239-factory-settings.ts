@@ -31,18 +31,6 @@ async function wrote(page: Page, what: string, press: () => Promise<void>) {
   await idle(page);
 }
 
-/** Open the menu named `menu` and press its item `item`. */
-async function choose(page: Page, menu: string, item: string) {
-  await page.getByRole('button', { name: menu }).click();
-  await page.getByRole('menuitem', { name: item }).click();
-}
-
-/** The address, as the router keeps it: the path and the search. */
-const addressOf = (page: Page) => {
-  const url = new URL(page.url());
-  return `${url.pathname}${url.search}`;
-};
-
 /** The tabs offered, each pressed in turn, its place in the address, and the tab kept on a reload. */
 async function walkTabs(page: Page) {
   const base = `/factories/${FACTORY}/settings`;
@@ -53,7 +41,11 @@ async function walkTabs(page: Page) {
   const names = (await tabs.allTextContents()).map((t) => t.replace(/\s*\d+$/, ''));
   if (JSON.stringify(names) !== JSON.stringify(['General', 'Automation', 'Rules']))
     throw new Refused(`a factory with no template offers General, Automation and Rules — it offers ${JSON.stringify(names)}`);
-  for (const [tab, search] of [['Rules', '?tab=rules'], ['Automation', '?tab=automation'], ['General', '']] as const) {
+  for (const [tab, search] of [
+    ['Rules', '?tab=rules'],
+    ['Automation', '?tab=automation'],
+    ['General', ''],
+  ] as const) {
     await page.getByRole('tab', { name: new RegExp(`^${tab}`) }).click();
     await page.waitForURL((url) => url.pathname === base && url.search === search, { timeout: WAIT_MS });
     await expectVisible(page.getByRole('tab', { name: new RegExp(`^${tab}`), selected: true }), `${tab} is the open tab`);
@@ -107,7 +99,8 @@ async function keepRules(page: Page, kept: string) {
   if ((await box.inputValue()) !== RULE) throw new Refused(`Edit holds the rule's own words — ${await box.inputValue()}`);
   await box.fill(EDITED);
   await wrote(page, 'Save', () => section.getByRole('button', { name: 'Save', exact: true }).click());
-  if (fs.readFileSync(kept, 'utf8') !== `${EDITED}\n`) throw new Refused(`edited in place, the file holds the edit — ${fs.readFileSync(kept, 'utf8')}`);
+  if (fs.readFileSync(kept, 'utf8') !== `${EDITED}\n`)
+    throw new Refused(`edited in place, the file holds the edit — ${fs.readFileSync(kept, 'utf8')}`);
   await settled(page);
   await photograph(page, path.join(OUT, `factory-settings-rules-${await themeOf(page)}.png`));
   await page.getByRole('button', { name: 'More about the rules' }).click();

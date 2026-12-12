@@ -28,13 +28,20 @@ const SWITCHES: ReadonlyArray<{ key: SwitchKey; label: string; means: string }> 
   {
     key: 'skills',
     label: 'Offer its skills',
-    means: "A repository's skills, its dependencies' included, are offered to the runs that work in it; a read-only folder's to every run. On unless you turn it off.",
+    means:
+      "A repository's skills, its dependencies' included, are offered to the runs that work in it; a read-only folder's to every run. On unless you turn it off.",
   },
 ];
 
 /** A folder's name as a person reads it: its origin without `.git`, else the last segment of its path. */
 const nameOf = (v: FactoryVolume) =>
-  v.origin !== null ? v.origin.replace(/\/+$/, '').replace(/\.git$/, '').split(/[/:]/).pop() || v.origin : v.path.replace(/\/+$/, '').split('/').pop() || v.path;
+  v.origin !== null
+    ? v.origin
+        .replace(/\/+$/, '')
+        .replace(/\.git$/, '')
+        .split(/[/:]/)
+        .pop() || v.origin
+    : v.path.replace(/\/+$/, '').split('/').pop() || v.path;
 
 /** Where a folder lives: its origin's host, else this machine. */
 const hostOf = (v: FactoryVolume) => {
@@ -44,7 +51,13 @@ const hostOf = (v: FactoryVolume) => {
 };
 
 /** One folder: its glyph, name, role, host, its two switches (wrapping under the name where the page is narrow) and its menu. */
-function FolderRow({ volume: v, held, onRemove, onSwitch, asked }: {
+function FolderRow({
+  volume: v,
+  held,
+  onRemove,
+  onSwitch,
+  asked,
+}: {
   volume: FactoryVolume;
   held: boolean;
   asked: { key: SwitchKey; on: boolean } | undefined;
@@ -85,7 +98,9 @@ function FolderRow({ volume: v, held, onRemove, onSwitch, asked }: {
         ))}
         <Menu
           placement="bottom end"
-          triggerButton={<IconButton variant="standard" size="xsmall" icon={Ellipsis} aria-label={`Actions on ${nameOf(v)}`} data-volume-menu={v.path} />}
+          triggerButton={
+            <IconButton variant="standard" size="xsmall" icon={Ellipsis} aria-label={`Actions on ${nameOf(v)}`} data-volume-menu={v.path} />
+          }
           items={[{ id: 'remove', label: 'Remove', onAction: onRemove, isDisabled: held }]}
         />
       </div>
@@ -100,7 +115,11 @@ export function FoldersCard({ factory }: { factory: Pick<Factory, 'name' | 'volu
     mutationFn: (asked) => {
       if (asked.kind === 'remove') return volumes.delete(factory.name, asked.name);
       const held = factory.volumes.find((v) => v.name === asked.name);
-      return volumes.put(factory.name, asked.name, { path: held?.path ?? asked.name, readOnly: held?.readOnly ?? true, [asked.key]: asked.on });
+      return volumes.put(factory.name, asked.name, {
+        path: held?.path ?? asked.name,
+        readOnly: held?.readOnly ?? true,
+        [asked.key]: asked.on,
+      });
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['factories'] }),
   });

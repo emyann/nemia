@@ -40,10 +40,72 @@ function HeadMenu({ line }: { line: string }) {
   );
 }
 
-/** The settings of the factory `name`, its tab and reader as the address keeps them in `search`. */
-export function FactorySettings({ name, search }: { name: string; search: { tab?: Exclude<SettingsTab, 'general'>; open?: 'instruction' } }) {
-  const { data: factories } = useSuspenseQuery(factoriesQuery);
+/** The page's frame: the scan lines, the wide grid and the article marked with the factory's name. */
+function Page({ name, gap, children }: { name: string; gap: string; children: React.ReactNode }) {
+  return (
+    <ScanLines className="min-h-full">
+      <FrameGrid span="wide">
+        <article data-factory-settings={name} className={`flex flex-col ${gap}`}>
+          {children}
+        </article>
+      </FrameGrid>
+    </ScanLines>
+  );
+}
+
+type Tabbed = Record<SettingsTab, React.ReactNode>;
+
+/** The tabs offered, the open one kept in the address: a press goes to its `?tab=`, General to none. */
+function TabStrip({
+  name,
+  shown,
+  label,
+  content,
+}: {
+  name: string;
+  shown: ReturnType<typeof settingsTabs>;
+  label: Tabbed;
+  content: Tabbed;
+}) {
   const navigate = useNavigate();
+  return (
+    <Tabs
+      selectedKey={shown.open}
+      onSelectionChange={(key) => {
+        const tab = shown.offered.find((each) => each === key);
+        void navigate({
+          to: '/factories/$factory/settings',
+          params: { factory: name },
+          search: tab === undefined || tab === 'general' ? {} : { tab },
+          resetScroll: false,
+        });
+      }}
+    >
+      <TabList aria-label="Settings" isScrollable>
+        {shown.offered.map((tab) => (
+          <Tab key={tab} id={tab}>
+            {label[tab]}
+          </Tab>
+        ))}
+      </TabList>
+      {shown.offered.map((tab) => (
+        <TabPanel key={tab} id={tab} className="pt-4">
+          {content[tab]}
+        </TabPanel>
+      ))}
+    </Tabs>
+  );
+}
+
+/** The settings of the factory `name`, its tab and reader as the address keeps them in `search`. */
+export function FactorySettings({
+  name,
+  search,
+}: {
+  name: string;
+  search: { tab?: Exclude<SettingsTab, 'general'>; open?: 'instruction' };
+}) {
+  const { data: factories } = useSuspenseQuery(factoriesQuery);
   const factory = factories.find((f) => f.name === name);
   const templated = factory?.template != null;
   const { data: programs } = useQuery({ ...factoryProgramsQuery(name), enabled: templated });
@@ -60,16 +122,12 @@ export function FactorySettings({ name, search }: { name: string; search: { tab?
   );
   if (factory === undefined)
     return (
-      <ScanLines className="min-h-full">
-        <FrameGrid span="wide">
-          <article data-factory-settings={name} className="flex flex-col gap-8">
-            {head}
-            <p data-no-factory={name} className="text-body-medium text-on-surface-variant">
-              No factory is named {name}: every factory is listed on Home.
-            </p>
-          </article>
-        </FrameGrid>
-      </ScanLines>
+      <Page name={name} gap="gap-8">
+        {head}
+        <p data-no-factory={name} className="text-body-medium text-on-surface-variant">
+          No factory is named {name}: every factory is listed on Home.
+        </p>
+      </Page>
     );
   const shown = settingsTabs({ isDefault: factory.default, templated, asked: search.tab });
   const nemiaOn = nemia?.bindings.some((b) => b.factory === null || b.factory === name) ?? false;
@@ -95,46 +153,21 @@ export function FactorySettings({ name, search }: { name: string; search: { tab?
     general: 'General',
     template: 'Template',
     automation: 'Automation',
-    rules: ruleCount === undefined ? 'Rules' : <>Rules <span className="text-on-surface-variant">{ruleCount}</span></>,
+    rules:
+      ruleCount === undefined ? (
+        'Rules'
+      ) : (
+        <>
+          Rules <span className="text-on-surface-variant">{ruleCount}</span>
+        </>
+      ),
   };
   return (
-    <ScanLines className="min-h-full">
-      <FrameGrid span="wide">
-        <article data-factory-settings={name} className="flex flex-col gap-6">
-          {head}
-          <SettingsGlance factory={factory} programs={programs} nemiaOn={nemiaOn} />
-          <SettingsWaits factory={factory} programs={programs} rulesError={rules?.error ?? null} />
-          {shown.offered.length === 1 ? (
-            content.general
-          ) : (
-            <Tabs
-              selectedKey={shown.open}
-              onSelectionChange={(key) => {
-                const tab = shown.offered.find((each) => each === key);
-                void navigate({
-                  to: '/factories/$factory/settings',
-                  params: { factory: name },
-                  search: tab === undefined || tab === 'general' ? {} : { tab },
-                  resetScroll: false,
-                });
-              }}
-            >
-              <TabList aria-label="Settings" isScrollable>
-                {shown.offered.map((tab) => (
-                  <Tab key={tab} id={tab}>
-                    {label[tab]}
-                  </Tab>
-                ))}
-              </TabList>
-              {shown.offered.map((tab) => (
-                <TabPanel key={tab} id={tab} className="pt-4">
-                  {content[tab]}
-                </TabPanel>
-              ))}
-            </Tabs>
-          )}
-        </article>
-      </FrameGrid>
-    </ScanLines>
+    <Page name={name} gap="gap-6">
+      {head}
+      <SettingsGlance factory={factory} programs={programs} nemiaOn={nemiaOn} />
+      <SettingsWaits factory={factory} programs={programs} rulesError={rules?.error ?? null} />
+      {shown.offered.length === 1 ? content.general : <TabStrip name={name} shown={shown} label={label} content={content} />}
+    </Page>
   );
 }

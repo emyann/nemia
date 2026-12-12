@@ -62,6 +62,59 @@ function PathForm({ data, pending, onChange }: { data: Instruction; pending: boo
   );
 }
 
+/** The question before the store's words go: Clear, or Keep them. */
+function ClearAsks({ pending, onClear, onKeep }: { pending: boolean; onClear: () => void; onKeep: () => void }) {
+  return (
+    <span data-instruction-clear-asks className="flex flex-wrap items-center gap-2 text-body-small text-on-surface-variant">
+      Remove the words the store keeps?
+      <Button variant="outlined" color="error" size="xsmall" isDisabled={pending} onPress={onClear}>
+        Clear
+      </Button>
+      <Button variant="outlined" size="xsmall" isDisabled={pending} onPress={onKeep}>
+        Keep them
+      </Button>
+    </span>
+  );
+}
+
+/** What a person needs to know of an instruction read from a folder's file: it is not written here. */
+function FolderNote({ data }: { data: Instruction }) {
+  return (
+    <p className="text-body-small text-on-surface-variant">
+      {data.words === null && data.error === null ? 'No file there yet: the factory has no instruction until one is written there. ' : ''}
+      It is edited in the checkout, with the code it speaks of: this page does not write it.
+      {data.stored &&
+        " The store still holds an instruction for this factory, unread while the folder's file is: keep it in the store to read it again."}
+    </p>
+  );
+}
+
+/** The ⋯ of the reader: where the instruction is kept. */
+function KeptMenu({
+  data,
+  ask,
+  onPlace,
+  onClear,
+}: {
+  data: Instruction;
+  ask: (change: Change) => void;
+  onPlace: () => void;
+  onClear: () => void;
+}) {
+  return (
+    <Menu
+      placement="bottom end"
+      triggerButton={<IconButton variant="standard" size="xsmall" icon={Ellipsis} aria-label="Where it is kept" data-instruction-menu />}
+      items={[
+        ...(data.store ? [] : [{ id: 'store', label: 'Keep it in the store', onAction: () => ask({ kind: 'store' }) }]),
+        ...(data.store || data.path !== null ? [{ id: 'reset', label: 'Back to NEMIA.md', onAction: () => ask({ kind: 'reset' }) }] : []),
+        { id: 'path', label: 'Read another file…', onAction: onPlace },
+        ...(data.store && data.stored ? [{ id: 'clear', label: 'Clear…', onAction: onClear }] : []),
+      ]}
+    />
+  );
+}
+
 /** The instruction of the factory `name`, marked `data-factory-instruction`. */
 export function InstructionReader({ name }: { name: string }) {
   const queryClient = useQueryClient();
@@ -92,7 +145,9 @@ export function InstructionReader({ name }: { name: string }) {
       </TextLink>
       <div className="flex flex-col gap-1">
         <h2 className="text-title-large">What Nemia reads here</h2>
-        <p className="text-body-medium text-on-surface-variant">Read by whoever operates this factory, before acting here. No step is told it.</p>
+        <p className="text-body-medium text-on-surface-variant">
+          Read by whoever operates this factory, before acting here. No step is told it.
+        </p>
       </div>
       {data === undefined ? (
         error instanceof Error ? (
@@ -113,24 +168,8 @@ export function InstructionReader({ name }: { name: string }) {
               This file does not read, so it is not the instruction: {data.error}
             </p>
           )}
-          {!data.store && (
-            <p className="text-body-small text-on-surface-variant">
-              {data.words === null && data.error === null ? 'No file there yet: the factory has no instruction until one is written there. ' : ''}
-              It is edited in the checkout, with the code it speaks of: this page does not write it.
-              {data.stored && ' The store still holds an instruction for this factory, unread while the folder\'s file is: keep it in the store to read it again.'}
-            </p>
-          )}
-          {asking && (
-            <span data-instruction-clear-asks className="flex flex-wrap items-center gap-2 text-body-small text-on-surface-variant">
-              Remove the words the store keeps?
-              <Button variant="outlined" color="error" size="xsmall" isDisabled={change.isPending} onPress={() => ask({ kind: 'clear' })}>
-                Clear
-              </Button>
-              <Button variant="outlined" size="xsmall" isDisabled={change.isPending} onPress={() => setAsking(false)}>
-                Keep them
-              </Button>
-            </span>
-          )}
+          {!data.store && <FolderNote data={data} />}
+          {asking && <ClearAsks pending={change.isPending} onClear={() => ask({ kind: 'clear' })} onKeep={() => setAsking(false)} />}
           {placing && <PathForm key={data.path ?? ''} data={data} pending={change.isPending} onChange={ask} />}
           {change.isError && (
             <p role="alert" data-instruction-refused className={`font-mono text-body-small break-words whitespace-pre-wrap ${ink.failure}`}>
@@ -143,18 +182,7 @@ export function InstructionReader({ name }: { name: string }) {
             label="What Nemia reads here"
             editable={data.store}
             save={(words) => writeInstruction(name, words).then(wrote)}
-            menu={
-              <Menu
-                placement="bottom end"
-                triggerButton={<IconButton variant="standard" size="xsmall" icon={Ellipsis} aria-label="Where it is kept" data-instruction-menu />}
-                items={[
-                  ...(data.store ? [] : [{ id: 'store', label: 'Keep it in the store', onAction: () => ask({ kind: 'store' }) }]),
-                  ...(data.store || data.path !== null ? [{ id: 'reset', label: 'Back to NEMIA.md', onAction: () => ask({ kind: 'reset' }) }] : []),
-                  { id: 'path', label: 'Read another file…', onAction: () => setPlacing(true) },
-                  ...(data.store && data.stored ? [{ id: 'clear', label: 'Clear…', onAction: () => setAsking(true) }] : []),
-                ]}
-              />
-            }
+            menu={<KeptMenu data={data} ask={ask} onPlace={() => setPlacing(true)} onClear={() => setAsking(true)} />}
           />
         </div>
       )}

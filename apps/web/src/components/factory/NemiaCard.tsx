@@ -10,7 +10,7 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Button, Card, CardContent, Select, SelectItem, Tag, Title } from '@/components/ui/ds';
 import type { TurnOnRole } from '../../../contracts/nemia-turn-on.contract.ts';
 import { factoryInstructionQuery } from '@/lib/api/factories';
-import { bindNemia, nemiaQuery, unbindNemia } from '@/lib/api/nemia';
+import { bindNemia, nemiaQuery, unbindNemia, type NemiaBinding } from '@/lib/api/nemia';
 import { isTurnOnRole, roleLine, roleWord, TURN_ON_ROLES } from '@/lib/nemia';
 import { itemsOf, outlineOf } from '@/lib/outline';
 import { ink } from '@/lib/meaning';
@@ -26,7 +26,11 @@ function Reads({ name }: { name: string }) {
     <div data-nemia-reads className="flex flex-col gap-1 border-t border-outline-variant pt-3">
       <span className="text-label-medium text-on-surface-variant">What Nemia reads here</span>
       <span className="text-body-medium">{words === null ? 'Nothing yet' : (title ?? 'NEMIA.md')}</span>
-      {words !== null && <span className="text-body-small text-on-surface-variant">{items} {items === 1 ? 'item' : 'items'}</span>}
+      {words !== null && (
+        <span className="text-body-small text-on-surface-variant">
+          {items} {items === 1 ? 'item' : 'items'}
+        </span>
+      )}
       <TextLink to="/factories/$factory/settings" params={{ factory: name }} search={{ open: 'instruction' }} data-nemia-reads-link>
         {words === null ? 'Write it' : 'Read it'}
       </TextLink>
@@ -34,7 +38,68 @@ function Reads({ name }: { name: string }) {
   );
 }
 
-/** The card for the factory `name`, marked `data-nemia-factory-binding`; `reads` is false for the default factory, which keeps no instruction. */
+/** One binding that makes Nemia work here, with Turn off where it is this factory's own. */
+function BoundRow({ binding: b, pending, onOff }: { binding: NemiaBinding; pending: boolean; onOff: () => void }) {
+  return (
+    <div data-nemia-binding={b.binding} data-role={b.role} className="flex flex-col gap-1">
+      <span className="flex flex-wrap items-center gap-2 text-body-medium">
+        {isTurnOnRole(b.role) ? roleLine(b.role) : b.role}
+        {b.factory === null && <Tag variant="outlined">Every factory</Tag>}
+      </span>
+      {b.factory !== null && (
+        <div>
+          <Button variant="outlined" size="xsmall" data-nemia-turn-off isDisabled={pending} onPress={onOff}>
+            Turn off
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** What a factory without Nemia offers: the role to give her, and Turn on. */
+function Unbound({
+  role,
+  onRole,
+  pending,
+  onOn,
+}: {
+  role: TurnOnRole;
+  onRole: (role: TurnOnRole) => void;
+  pending: boolean;
+  onOn: () => void;
+}) {
+  return (
+    <div data-nemia-unbound className="flex flex-col gap-2">
+      <span className="text-body-medium">Nemia does not operate this factory.</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
+          aria-label="Her role here"
+          value={role}
+          onChange={(key) => {
+            const picked = String(key);
+            if (isTurnOnRole(picked)) onRole(picked);
+          }}
+          data-nemia-role
+          className="w-40"
+        >
+          {TURN_ON_ROLES.map((each) => (
+            <SelectItem key={each} id={each} label={roleWord(each)} />
+          ))}
+        </Select>
+        <Button variant="outlined" size="xsmall" data-nemia-turn-on isDisabled={pending} onPress={onOn}>
+          Turn on
+        </Button>
+      </div>
+      <span className="text-body-small text-on-surface-variant">{roleLine(role)}</span>
+    </div>
+  );
+}
+
+/**
+ * The card for the factory `name`, marked `data-nemia-factory-binding`; `reads` is false for the default factory, which keeps no
+ * instruction.
+ */
 export function NemiaCard({ name, reads = true }: { name: string; reads?: boolean }) {
   const queryClient = useQueryClient();
   const { data, error } = useQuery(nemiaQuery);
@@ -62,44 +127,15 @@ export function NemiaCard({ name, reads = true }: { name: string; reads?: boolea
       {data ? (
         here.length > 0 ? (
           here.map((b) => (
-            <div key={`${b.factory ?? 'every'}/${b.binding}`} data-nemia-binding={b.binding} data-role={b.role} className="flex flex-col gap-1">
-              <span className="flex flex-wrap items-center gap-2 text-body-medium">
-                {isTurnOnRole(b.role) ? roleLine(b.role) : b.role}
-                {b.factory === null && <Tag variant="outlined">Every factory</Tag>}
-              </span>
-              {b.factory !== null && (
-                <div>
-                  <Button variant="outlined" size="xsmall" data-nemia-turn-off isDisabled={turnOff.isPending} onPress={() => turnOff.mutate(b.binding)}>
-                    Turn off
-                  </Button>
-                </div>
-              )}
-            </div>
+            <BoundRow
+              key={`${b.factory ?? 'every'}/${b.binding}`}
+              binding={b}
+              pending={turnOff.isPending}
+              onOff={() => turnOff.mutate(b.binding)}
+            />
           ))
         ) : (
-          <div data-nemia-unbound className="flex flex-col gap-2">
-            <span className="text-body-medium">Nemia does not operate this factory.</span>
-            <div className="flex flex-wrap items-center gap-2">
-              <Select
-                aria-label="Her role here"
-                value={role}
-                onChange={(key) => {
-                  const picked = String(key);
-                  if (isTurnOnRole(picked)) setRole(picked);
-                }}
-                data-nemia-role
-                className="w-40"
-              >
-                {TURN_ON_ROLES.map((each) => (
-                  <SelectItem key={each} id={each} label={roleWord(each)} />
-                ))}
-              </Select>
-              <Button variant="outlined" size="xsmall" data-nemia-turn-on isDisabled={turnOn.isPending} onPress={() => turnOn.mutate()}>
-                Turn on
-              </Button>
-            </div>
-            <span className="text-body-small text-on-surface-variant">{roleLine(role)}</span>
-          </div>
+          <Unbound role={role} onRole={setRole} pending={turnOn.isPending} onOn={() => turnOn.mutate()} />
         )
       ) : error instanceof Error ? (
         <ReadTrouble what="her bindings" error={error} className="text-on-surface-variant" />

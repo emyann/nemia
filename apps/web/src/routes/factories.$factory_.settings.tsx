@@ -1,7 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { FactorySettings } from '@/components/factory/FactorySettings';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { factoriesQuery, factoryInstructionQuery, factoryProgramsQuery, factoryRulesQuery, factorySchedulesQuery } from '@/lib/api/factories';
+import {
+  factoriesQuery,
+  factoryInstructionQuery,
+  factoryProgramsQuery,
+  factoryRulesQuery,
+  factorySchedulesQuery,
+} from '@/lib/api/factories';
 import { nemiaQuery } from '@/lib/api/nemia';
 import { settingsSearch } from '@/lib/factorySettings';
 

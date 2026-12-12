@@ -29,7 +29,8 @@ export const settingsTabs: SettingsTabs = ({ isDefault, templated, asked }) => {
 /**
  * What waits on the person, in the banner's order, what stops the most first.
  * @public tsverify proves it through this export.
- * @param read What the banner reads: the factory's file and its rules not reading, the conflicts waiting, the programs Down and the places not trusted.
+ * @param read What the banner reads: whether the factory's file and its rules do not read, and how many conflicts wait, programs are Down
+ * and places are not trusted.
  */
 export const waitsOf: WaitsOf = ({ error, rulesRefused, conflicts, down, untrusted }) => {
   const waits: SettingsWait[] = [];

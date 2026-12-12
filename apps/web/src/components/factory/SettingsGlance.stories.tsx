@@ -22,7 +22,8 @@ type Story = StoryObj<typeof meta>;
 export const WithTemplate: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    for (const label of ['Template', 'Programs', 'Nemia', 'Access']) await expect(page.getByRole('link', { name: new RegExp(label) })).toBeVisible();
+    for (const label of ['Template', 'Programs', 'Nemia', 'Access'])
+      await expect(page.getByRole('link', { name: new RegExp(label) })).toBeVisible();
     await expect(page.getByText('1 running')).toBeVisible();
   },
 };

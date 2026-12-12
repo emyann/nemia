@@ -3,6 +3,7 @@
  * Pending, Waiting, Running or Down. Drawn for a templated factory only; it says so where the template declares none.
  */
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import type { Program } from 'objects';
 import { MeaningTag } from '@/components/look';
 import { Card, CardContent, Title } from '@/components/ui/ds';
@@ -14,7 +15,7 @@ import type { Hue } from '@/lib/meaning';
 const HUE: Record<NonNullable<Program['status']>['phase'], Hue> = { Pending: 'grey', Waiting: 'grey', Running: 'alive', Down: 'failure' };
 
 /** One program: its name, what it writes and since when, and its state. */
-function ProgramLine({ program: p }: { program: Program }) {
+function ProgramLine({ program: p, now }: { program: Program; now: Date }) {
   const phase = p.status?.phase ?? 'Pending';
   return (
     <li data-factory-program={p.metadata.name} className="flex min-w-0 items-center gap-3">
@@ -22,7 +23,7 @@ function ProgramLine({ program: p }: { program: Program }) {
         <span className="truncate font-mono text-body-medium">{p.metadata.name}</span>
         <span className="truncate text-body-small text-on-surface-variant">
           writes {p.spec.writes.length === 0 ? 'no condition' : p.spec.writes.join(', ')}
-          {p.status?.since !== undefined && <> · since {instantWords(new Date(p.status.since), new Date())}</>}
+          {p.status?.since !== undefined && <> · since {instantWords(new Date(p.status.since), now)}</>}
         </span>
       </div>
       <MeaningTag hue={HUE[phase]} data-program-phase={phase}>
@@ -35,6 +36,7 @@ function ProgramLine({ program: p }: { program: Program }) {
 /** The programs of the factory `name`, read now. */
 export function ProgramsCard({ name }: { name: string }) {
   const { data } = useQuery(factoryProgramsQuery(name));
+  const [now] = useState(() => new Date());
   return (
     <Card variant="outlined" data-factory-programs={name} classNames={{ content: 'gap-3' }}>
       <CardContent
@@ -51,7 +53,7 @@ export function ProgramsCard({ name }: { name: string }) {
       ) : (
         <ul className="flex flex-col gap-3">
           {data.map((p) => (
-            <ProgramLine key={p.metadata.name} program={p} />
+            <ProgramLine key={p.metadata.name} program={p} now={now} />
           ))}
         </ul>
       )}

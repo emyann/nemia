@@ -20,9 +20,7 @@ const shaped = (
   width: number,
   search: Parameters<typeof FactorySettings>[0]['search'] = {},
   name = FACTORY,
-) => (
-  <QueryClientProvider client={seed}>{column(width, <FactorySettings name={name} search={search} />)}</QueryClientProvider>
-);
+) => <QueryClientProvider client={seed}>{column(width, <FactorySettings name={name} search={search} />)}</QueryClientProvider>;
 
 /** The sideways scroll of the page is none. */
 const noSideways = () => expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
@@ -41,14 +39,24 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** A templated factory, wide: four tabs, the four cards in two columns, Rules with its count, and a press on Rules opens it in the address. */
+/** A templated factory, wide: four tabs, the four cards in two columns, Rules with its count; a press on Rules puts it in the address. */
 export const WithTemplate: Story = {
   render: () => shaped(settingsSeeded(settingsFactory()), 1100),
   play: async ({ canvasElement, userEvent }) => {
     const page = within(canvasElement);
     await page.findByRole('tablist', { name: 'Settings' });
-    await expect(page.getAllByRole('tab').map((tab) => tab.textContent?.replace(/\s+\d+$/, ''))).toEqual(['General', 'Template', 'Automation', 'Rules']);
-    for (const card of ['[data-factory-volumes]', '[data-nemia-factory-binding]', '[data-factory-programs]', '[data-factory-access-section]'])
+    await expect(page.getAllByRole('tab').map((tab) => tab.textContent?.replace(/\s+\d+$/, ''))).toEqual([
+      'General',
+      'Template',
+      'Automation',
+      'Rules',
+    ]);
+    for (const card of [
+      '[data-factory-volumes]',
+      '[data-nemia-factory-binding]',
+      '[data-factory-programs]',
+      '[data-factory-access-section]',
+    ])
       await expect(canvasElement.querySelector(card), card).not.toBeNull();
     await expect(canvasElement.querySelector('[data-settings-waits]'), 'nothing waits').toBeNull();
     await userEvent.click(page.getByRole('tab', { name: /Rules/ }));
@@ -184,7 +192,9 @@ export const RuleEditing: Story = {
     await userEvent.type(box, '- **Ask first.** Always.');
     await userEvent.click(page.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(sent.length).toBe(1));
-    await expect(sent[0]).toEqual({ rules: RULES_WORDS.replace('- **Ask first.** Nothing lands on main without a person reading it.', '- **Ask first.** Always.') });
+    await expect(sent[0]).toEqual({
+      rules: RULES_WORDS.replace('- **Ask first.** Nothing lands on main without a person reading it.', '- **Ask first.** Always.'),
+    });
   },
 };
 

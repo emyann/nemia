@@ -10,7 +10,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { CutPress } from '@/components/look';
 import { Button, TextField } from '@/components/ui/ds';
 import { ink } from '@/lib/meaning';
-import { itemsOf, outlineOf, withAdded, withSegment, type Segment } from '@/lib/outline';
+import { itemsOf, outlineOf, withAdded, withSegment, type Outline, type OutlineItem, type Segment } from '@/lib/outline';
 import { Markdown } from '../markdown/Markdown';
 
 /** What the reader is doing to the file: reading, editing the picked item (or the whole file where it has none), or adding one. */
@@ -18,6 +18,178 @@ type Doing = 'reading' | 'editing' | 'adding';
 
 /** A segment's text as the reader shows it: a list entry's marker taken off, its lead kept. */
 const shown = (text: string) => text.replace(/^(?:[-*+]|\d+[.)])\s+/, '').trimEnd();
+
+/** The intro of the group an item opens, without its heading line: what stands between the heading and the item. */
+const introOf = (words: string, outline: Outline, item: OutlineItem | undefined) => {
+  const group = item === undefined ? undefined : outline.groups.find((g) => g.items[0] === item);
+  if (group === undefined) return '';
+  return words
+    .slice(group.intro.start, group.intro.end)
+    .replace(/^#{1,6}\s.*\n?/, '')
+    .trim();
+};
+
+/** The outline: each group's title over its items, the picked one marked, a press picking one. */
+function OutlineNav({
+  outline,
+  label,
+  at,
+  onPick,
+}: {
+  outline: Outline;
+  label: string;
+  at: number | undefined;
+  onPick: (number: number) => void;
+}) {
+  return (
+    <nav aria-label={label} data-outline className="flex min-w-0 flex-col gap-1 @3xl/page:w-72 @3xl/page:shrink-0">
+      {outline.groups.map((g, gi) => (
+        <Fragment key={gi}>
+          {g.title !== null && g.items.length > 0 && <span className="px-3 pt-2 text-label-medium text-on-surface-variant">{g.title}</span>}
+          {g.items.map((it) => (
+            <Button
+              key={it.number}
+              variant="text"
+              size="small"
+              data-outline-item={it.number}
+              aria-current={at === it.number ? 'true' : undefined}
+              className={at === it.number ? 'justify-start bg-secondary-container' : 'justify-start'}
+              onPress={() => onPick(it.number)}
+            >
+              {it.number}. {it.title}
+            </Button>
+          ))}
+        </Fragment>
+      ))}
+    </nav>
+  );
+}
+
+/** What a person types to change the file: the box, Save the one filled action, Cancel and the line beside them. */
+function ItemForm({
+  doing,
+  noun,
+  note,
+  draft,
+  unchanged,
+  pending,
+  onDraft,
+  onSubmit,
+  onCancel,
+}: {
+  doing: 'editing' | 'adding';
+  noun: string | undefined;
+  note: string | undefined;
+  draft: string;
+  unchanged: boolean;
+  pending: boolean;
+  onDraft: (draft: string) => void;
+  onSubmit: () => void;
+  onCancel: () => void;
+}) {
+  const adding = doing === 'adding';
+  return (
+    <form
+      aria-label={adding ? `Add a ${noun ?? 'item'}` : 'Edit in place'}
+      className="flex flex-col gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!unchanged) onSubmit();
+      }}
+    >
+      <TextField
+        multiline
+        label={adding ? `New ${noun ?? 'item'}` : 'Words'}
+        value={draft}
+        onChange={onDraft}
+        inputClassName="min-h-40 font-mono"
+        placeholder={adding ? '- **Its lead.** What it says.' : undefined}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <CutPress type="submit" pending={pending} isDisabled={unchanged}>
+          Save
+        </CutPress>
+        <Button variant="outlined" isDisabled={pending} onPress={onCancel}>
+          Cancel
+        </Button>
+        {note !== undefined && <span className="text-body-small text-on-surface-variant">{note}</span>}
+      </div>
+    </form>
+  );
+}
+
+/** Previous and Next, each held at its end of the file. */
+function Steps({ at, count, onStep }: { at: number; count: number; onStep: (to: number) => void }) {
+  return (
+    <div className="flex gap-2">
+      <Button variant="outlined" size="xsmall" isDisabled={at === 0} onPress={() => onStep(at - 1)}>
+        Previous
+      </Button>
+      <Button variant="outlined" size="xsmall" isDisabled={at === count - 1} onPress={() => onStep(at + 1)}>
+        Next
+      </Button>
+    </div>
+  );
+}
+
+/** The picked item as it reads: its group's intro where it opens the group, then its own text. */
+function ItemText({ words, intro, text }: { words: string; intro: string; text: string | undefined }) {
+  return (
+    <div data-reader-text className="min-w-0 text-body-medium">
+      {intro !== '' && (
+        <div data-reader-intro className="mb-3 text-on-surface-variant">
+          <Markdown>{intro}</Markdown>
+        </div>
+      )}
+      {words.trim() === '' ? <span className="text-on-surface-variant">Nothing written yet.</span> : <Markdown>{text ?? words}</Markdown>}
+    </div>
+  );
+}
+
+/** Why the file was not written, in the api's words. */
+function Refused({ message }: { message: string }) {
+  return (
+    <p role="alert" data-reader-refused className={`font-mono text-body-small break-words whitespace-pre-wrap ${ink.failure}`}>
+      Not saved: {message}
+    </p>
+  );
+}
+
+/** The head of the reader: where it is in the file, Edit and Add where it may, and the reader's ⋯. */
+function ReaderHead({
+  place,
+  editable,
+  noun,
+  menu,
+  onBegin,
+}: {
+  place: string;
+  editable: boolean;
+  noun: string | undefined;
+  menu: ReactNode;
+  onBegin: (doing: 'editing' | 'adding') => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span data-reader-place className="text-label-medium text-on-surface-variant">
+        {place}
+      </span>
+      <span className="ml-auto flex items-center gap-2">
+        {editable && (
+          <Button variant="outlined" size="xsmall" data-reader-edit onPress={() => onBegin('editing')}>
+            Edit
+          </Button>
+        )}
+        {editable && noun !== undefined && (
+          <Button variant="outlined" size="xsmall" data-reader-add onPress={() => onBegin('adding')}>
+            Add a {noun}
+          </Button>
+        )}
+        {menu}
+      </span>
+    </div>
+  );
+}
 
 /**
  * The reader of `words`. `editable` is whether this page writes the file (a folder's file is read only); `note` is the line beside
@@ -49,117 +221,56 @@ export function OutlineReader({
   const at = Math.min(picked, Math.max(items.length - 1, 0));
   const item = items[at];
   const range: Segment = item?.segment ?? { start: 0, end: words.length };
-  const group = item === undefined ? undefined : outline.groups.find((g) => g.items[0] === item);
-  const intro = group === undefined ? '' : words.slice(group.intro.start, group.intro.end).replace(/^#{1,6}\s.*\n?/, '').trim();
-  const writing = useMutation({
-    mutationFn: (next: string) => save(next),
-    onSuccess: () => setDoing('reading'),
-  });
+  const writing = useMutation({ mutationFn: (next: string) => save(next), onSuccess: () => setDoing('reading') });
   const begin = (next: Doing) => {
     writing.reset();
     setDraft(next === 'adding' ? '' : words.slice(range.start, range.end).trimEnd());
     setDoing(next);
   };
-  const submit = () => writing.mutate(doing === 'adding' ? withAdded(words, outline, draft) : withSegment(words, range, draft));
-  const unchanged = doing === 'adding' ? draft.trim() === '' : draft.trim() === words.slice(range.start, range.end).trim();
+  const was = words.slice(range.start, range.end).trim();
+  const reading = doing === 'reading';
   return (
     <div data-outline-reader className="flex min-w-0 flex-col gap-4 @3xl/page:flex-row @3xl/page:items-start">
       {items.length > 0 && (
-        <nav aria-label={label} data-outline className="flex min-w-0 flex-col gap-1 @3xl/page:w-72 @3xl/page:shrink-0">
-          {outline.groups.map((g, gi) => (
-            <Fragment key={gi}>
-              {g.title !== null && g.items.length > 0 && <span className="px-3 pt-2 text-label-medium text-on-surface-variant">{g.title}</span>}
-              {g.items.map((it) => (
-                <Button
-                  key={it.number}
-                  variant="text"
-                  size="small"
-                  data-outline-item={it.number}
-                  aria-current={items[at]?.number === it.number ? 'true' : undefined}
-                  className={items[at]?.number === it.number ? 'justify-start bg-secondary-container' : 'justify-start'}
-                  onPress={() => {
-                    setPicked(it.number - 1);
-                    setDoing('reading');
-                  }}
-                >
-                  {it.number}. {it.title}
-                </Button>
-              ))}
-            </Fragment>
-          ))}
-        </nav>
+        <OutlineNav
+          outline={outline}
+          label={label}
+          at={item?.number}
+          onPick={(number) => {
+            setPicked(number - 1);
+            setDoing('reading');
+          }}
+        />
       )}
       <section aria-label="Reader" data-reader className="flex min-w-0 flex-1 flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span data-reader-place className="text-label-medium text-on-surface-variant">
-            {item === undefined ? 'The whole file' : `${at + 1} of ${items.length}`}
-          </span>
-          <span className="ml-auto flex items-center gap-2">
-            {editable && doing === 'reading' && (
-              <Button variant="outlined" size="xsmall" data-reader-edit onPress={() => begin('editing')}>
-                Edit
-              </Button>
-            )}
-            {editable && noun !== undefined && doing === 'reading' && (
-              <Button variant="outlined" size="xsmall" data-reader-add onPress={() => begin('adding')}>
-                Add a {noun}
-              </Button>
-            )}
-            {menu}
-          </span>
-        </div>
-        {doing === 'reading' ? (
-          <div data-reader-text className="min-w-0 text-body-medium">
-            {intro !== '' && <div data-reader-intro className="mb-3 text-on-surface-variant"><Markdown>{intro}</Markdown></div>}
-            {words.trim() === '' ? (
-              <span className="text-on-surface-variant">Nothing written yet.</span>
-            ) : (
-              <Markdown>{item === undefined ? words : shown(words.slice(range.start, range.end))}</Markdown>
-            )}
-          </div>
+        <ReaderHead
+          place={item === undefined ? 'The whole file' : `${at + 1} of ${items.length}`}
+          editable={editable && reading}
+          noun={noun}
+          menu={menu}
+          onBegin={begin}
+        />
+        {reading ? (
+          <ItemText
+            words={words}
+            intro={introOf(words, outline, item)}
+            text={item === undefined ? undefined : shown(words.slice(range.start, range.end))}
+          />
         ) : (
-          <form
-            aria-label={doing === 'adding' ? `Add a ${noun ?? 'item'}` : 'Edit in place'}
-            className="flex flex-col gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!unchanged) submit();
-            }}
-          >
-            <TextField
-              multiline
-              label={doing === 'adding' ? `New ${noun ?? 'item'}` : 'Words'}
-              value={draft}
-              onChange={setDraft}
-              inputClassName="min-h-40 font-mono"
-              placeholder={doing === 'adding' ? '- **Its lead.** What it says.' : undefined}
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              <CutPress type="submit" pending={writing.isPending} isDisabled={unchanged}>
-                Save
-              </CutPress>
-              <Button variant="outlined" isDisabled={writing.isPending} onPress={() => setDoing('reading')}>
-                Cancel
-              </Button>
-              {note !== undefined && <span className="text-body-small text-on-surface-variant">{note}</span>}
-            </div>
-          </form>
+          <ItemForm
+            doing={doing}
+            noun={noun}
+            note={note}
+            draft={draft}
+            unchanged={doing === 'adding' ? draft.trim() === '' : draft.trim() === was}
+            pending={writing.isPending}
+            onDraft={setDraft}
+            onSubmit={() => writing.mutate(doing === 'adding' ? withAdded(words, outline, draft) : withSegment(words, range, draft))}
+            onCancel={() => setDoing('reading')}
+          />
         )}
-        {writing.isError && (
-          <p role="alert" data-reader-refused className={`font-mono text-body-small break-words whitespace-pre-wrap ${ink.failure}`}>
-            Not saved: {writing.error.message}
-          </p>
-        )}
-        {doing === 'reading' && items.length > 1 && (
-          <div className="flex gap-2">
-            <Button variant="outlined" size="xsmall" isDisabled={at === 0} onPress={() => setPicked(at - 1)}>
-              Previous
-            </Button>
-            <Button variant="outlined" size="xsmall" isDisabled={at === items.length - 1} onPress={() => setPicked(at + 1)}>
-              Next
-            </Button>
-          </div>
-        )}
+        {writing.isError && <Refused message={writing.error.message} />}
+        {reading && items.length > 1 && <Steps at={at} count={items.length} onStep={setPicked} />}
       </section>
     </div>
   );

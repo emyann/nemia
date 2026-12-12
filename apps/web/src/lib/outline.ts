@@ -27,7 +27,7 @@ const titled = (lead: string) => lead.replace(/[.:;,\s]+$/, '');
  * a paragraph without a lead belongs to the item before it, or to the group's intro.
  * @param words The file's text.
  */
-export const outlineOf = (words: string): Outline => {
+export const outlineOf = (words: string) => {
   const groups: OutlineGroup[] = [];
   let group: OutlineGroup = { title: null, intro: { start: 0, end: 0 }, items: [] };
   let number = 0;
@@ -57,7 +57,7 @@ export const outlineOf = (words: string): Outline => {
   groups.push(group);
   const [first, ...rest] = groups;
   const empty = first !== undefined && first.intro.end <= first.intro.start && first.items.length === 0;
-  return { groups: empty && rest.length > 0 ? rest : groups };
+  return { groups: empty && rest.length > 0 ? rest : groups } satisfies Outline;
 };
 
 /** The items of an outline, in the file's order. */

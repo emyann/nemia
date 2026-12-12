@@ -99,8 +99,9 @@ export type FactoryVolume = {
  * workflows it offers — null for the default factory, which offers every workflow found — its hires, `<workflow>/<step>` to an agent's
  * name. `error` says why its file does not read, null for every other. `template` is the template it is made from,
  * null for one that is not; `untrusted` each of its places a harness does not trust now; `volumes` each folder its runs reach;
- * `upgrade` the upgrade waiting on the person, null where none waits; `costLines` the line it sets per workflow, none where it sets none; `workflowRepos` the repository each workflow it attaches works on,
- * by the workflow's name to the repository's folder name, `{}` where it names none (`startRepo`).
+ * `upgrade` the upgrade waiting on the person, null where none waits; `costLines` the line it sets per workflow, none where it sets none;
+ * `workflowRepos` the repository each workflow it attaches works on, by the workflow's name to the repository's folder name, `{}`
+ * where it names none (`startRepo`).
  */
 export type Factory = {
   name: string;

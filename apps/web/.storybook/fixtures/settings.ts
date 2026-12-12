@@ -28,7 +28,7 @@ const program = (name: string, writes: string[], status: Program['status']) =>
   }) satisfies Program;
 
 /** Its programs: one running, one waiting, and, where `down`, one down with why. */
-export const programs = (down: boolean): Program[] => [
+export const programs = (down: boolean) => [
   program('ci-watch', ['ci'], { phase: 'Running', restarts: 0, since: '2026-12-10T08:00:00.000Z' }),
   program('land', ['landed', 'turn'], { phase: 'Waiting', restarts: 0, since: '2026-12-10T08:00:00.000Z', message: 'waiting for a slot' }),
   ...(down ? [program('base-ci', ['base-ci'], { phase: 'Down', restarts: 3, since: '2026-12-10T09:00:00.000Z', message: 'base-ci exited 1: gh is not logged in' })] : []),
@@ -77,13 +77,14 @@ export const instructionAnswer = (words: string | null) => ({
 const cloned = { path: '/work/nemia', name: 'nemia', readOnly: false, origin: 'git@github.com:acme/nemia.git', claudeMd: true, skills: true };
 
 /** The factory a person made, from a template, with its folders and the line that opens its home. */
-export const settingsFactory = (over: Partial<Factory> = {}): Factory => ({
-  ...factoryView(FACTORY),
-  commands: { ...factoryView(FACTORY).commands, home: homeLine },
-  template: rendered,
-  volumes: [cloned, ...volumes],
-  ...over,
-});
+export const settingsFactory = (over: Partial<Factory> = {}) =>
+  ({
+    ...factoryView(FACTORY),
+    commands: { ...factoryView(FACTORY).commands, home: homeLine },
+    template: rendered,
+    volumes: [cloned, ...volumes],
+    ...over,
+  }) satisfies Factory;
 
 /** The cache a page story draws over: the factory, and what its parts read. */
 export const settingsSeeded = (factory: Factory, rules: string | null = RULES_WORDS, rulesError: string | null = null, nemiaOn = true) =>

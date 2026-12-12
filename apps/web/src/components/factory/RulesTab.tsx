@@ -45,6 +45,21 @@ function WholeFile({ words, onSave, onCancel }: { words: string; onSave: (words:
   );
 }
 
+/** The question before the rules go: Clear, or Keep them. */
+function ClearAsks({ pending, onClear, onKeep }: { pending: boolean; onClear: () => void; onKeep: () => void }) {
+  return (
+    <span data-rules-clear-asks className="flex flex-wrap items-center gap-2 text-body-small text-on-surface-variant">
+      Remove the rules of this factory?
+      <Button variant="outlined" color="error" size="xsmall" isDisabled={pending} onPress={onClear}>
+        Clear
+      </Button>
+      <Button variant="outlined" size="xsmall" isDisabled={pending} onPress={onKeep}>
+        Keep them
+      </Button>
+    </span>
+  );
+}
+
 /** The rules of the factory `name`, marked `data-factory-rules`. */
 export function RulesTab({ name }: { name: string }) {
   const queryClient = useQueryClient();
@@ -91,17 +106,7 @@ export function RulesTab({ name }: { name: string }) {
           These rules cannot be told, and no run starts in this factory until they can: {data.error}
         </p>
       )}
-      {asking && (
-        <span data-rules-clear-asks className="flex flex-wrap items-center gap-2 text-body-small text-on-surface-variant">
-          Remove the rules of this factory?
-          <Button variant="outlined" color="error" size="xsmall" isDisabled={clear.isPending} onPress={() => clear.mutate()}>
-            Clear
-          </Button>
-          <Button variant="outlined" size="xsmall" isDisabled={clear.isPending} onPress={() => setAsking(false)}>
-            Keep them
-          </Button>
-        </span>
-      )}
+      {asking && <ClearAsks pending={clear.isPending} onClear={() => clear.mutate()} onKeep={() => setAsking(false)} />}
       {clear.isError && (
         <p role="alert" data-rules-refused className={`font-mono text-body-small break-words whitespace-pre-wrap ${ink.failure}`}>
           Not cleared: {clear.error.message}

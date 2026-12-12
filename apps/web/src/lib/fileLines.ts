@@ -21,7 +21,7 @@ export const fileLines = (text: string) => {
  * @param lines The file's lines.
  */
 export const frontmatterLines: FrontmatterLines = (lines) => {
-  if (lines[0] !== '---') return 0;
-  const closing = lines.findIndex((line, i) => i > 0 && line === '---');
-  return closing === -1 ? 0 : closing + 1;
+  if (lines.at(0) !== '---') return 0;
+  for (let i = 1; i < lines.length; i++) if (lines.at(i) === '---') return i + 1;
+  return 0;
 };

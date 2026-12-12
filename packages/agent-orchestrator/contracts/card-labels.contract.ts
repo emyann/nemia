@@ -36,7 +36,8 @@ export type CardLabelsVerdict =
   | { readonly kind: 'labelled' }
   | { readonly kind: 'refused'; readonly reason: CardLabelRefusal; readonly label: number };
 
-const repeats = (labels: readonly CardLabel[], i: number) => labels.slice(0, i).some((l) => l.key === labels[i]?.key);
+const at = (labels: readonly CardLabel[], i: number) => labels.find((_, j) => j === i);
+const repeats = (labels: readonly CardLabel[], i: number) => labels.slice(0, i).some((l) => l.key === at(labels, i)?.key);
 const valuesOf = (rules: FactoryLabels, key: string) => rules.values.find((v) => v.key === key);
 const named = (rules: FactoryLabels, key: string) => rules.required.includes(key) || valuesOf(rules, key) !== undefined;
 const badValue = (rules: FactoryLabels, label: CardLabel) => {
@@ -44,7 +45,7 @@ const badValue = (rules: FactoryLabels, label: CardLabel) => {
   return values !== undefined && !values.values.includes(label.value);
 };
 const sound = (labels: readonly CardLabel[], rules: FactoryLabels, i: number) => {
-  const label = labels[i];
+  const label = at(labels, i);
   return label !== undefined && !repeats(labels, i) && named(rules, label.key) && !badValue(rules, label);
 };
 const allSound = (labels: readonly CardLabel[], rules: FactoryLabels) => labels.every((_, i) => sound(labels, rules, i));
@@ -78,13 +79,13 @@ const cardLabelsSpec = spec<(labels: readonly CardLabel[], rules: FactoryLabels)
         (output.kind === 'refused' &&
           inRange(labels, output.label) &&
           !repeats(labels, output.label) &&
-          !named(rules, labels[output.label]?.key ?? '')),
+          !named(rules, at(labels, output.label)?.key ?? '')),
     },
     valueNamesAValueOutsideItsKey: {
       description: "A refusal for a value names a label, not a repeat, whose key's values the factory names and which is none of them",
       condition: ({ input: [labels, rules], output }) => {
         if (!refusedAs(output, 'value') || output.kind !== 'refused') return true;
-        const label = labels[output.label];
+        const label = at(labels, output.label);
         return inRange(labels, output.label) && label !== undefined && !repeats(labels, output.label) && badValue(rules, label);
       },
     },

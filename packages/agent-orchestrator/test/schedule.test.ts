@@ -275,6 +275,17 @@ test('across the end of daylight saving in Montreal, 2026-11-01, a daily fire at
   assert.deepEqual(scheduledDues(), ['2026-10-31T05:30:00.000Z', '2026-11-01T05:30:00.000Z', '2026-11-02T06:30:00.000Z']);
 });
 
+test('a factory with no repository schedules the shipped stats-review, and its fire starts a run of it', async (t) => {
+  aStore(t, '2026-10-04T12:00:00Z');
+  addFactoryAt(ROOT, { name: 'bare', volumes: [] });
+  attachWorkflowAt(ROOT, { factory: 'bare', workflow: 'stats-review' });
+  setScheduleAt(ROOT, { factory: 'bare', workflow: 'stats-review', cron: '0 9 * * 1', tz: 'America/Montreal', brief: 'Read the stats' });
+  vi.setSystemTime(Date.parse(MONDAY) + 30_000);
+  const id = startedBy(await runWith(runtime(), tickRun()));
+  const run = listRuns(ROOT).find((r) => r.id === id);
+  assert.deepEqual([run?.factory, run?.scheduled?.due], ['bare', MONDAY]);
+});
+
 /** The schedule `schedule` planted in the factory `name`'s file by hand, as an older `nemia` wrote it: no write's refusal reads it. */
 const planted = (name: string, workflow: string, schedule: Record<string, string>) => {
   const was = JSON.parse(factoryText(ROOT, name) ?? '{}') as Record<string, unknown>;

@@ -39,7 +39,7 @@ description: "Read a factory's stats since the stats review's last run, against 
 8. **Write each card whole**, as an item of `cards` with a `corrections` entry: a short name; a body whose first line is its title,
    one line, what to correct, then the correction exactly — the rule, or the line and the file it goes in — the evidence, the numbers of
    both periods, and the agent; and its labels, each `<key>=<value>`, as your step's note says the factory takes them. The card is filed in
-   this factory, and the front door routes it once a person moves it into the sprint: it names no factory and no workflow. A correction
+   this factory, and a person decides what to start: it names no factory and no workflow. A correction
    about another factory's runs says so in its text.
 9. **Sign off** with the period, the period it is compared with, the skill window, the report in markdown — what moved, with its numbers, and the
    corrections — and the cards. No card is filed by you: once a person approves your report, the run's card node files them, and a person decides which to start.

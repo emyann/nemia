@@ -25,7 +25,15 @@ import { grantCallerOf, type ProposalCaller } from '../caller/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { atRevisions, type AtRevisions } from '../object/listed.verb.ts';
 import type { WatchedKind } from '../list-watch/index.ts';
-import { BUILTIN_ROLE_NAMES, DISCOVERY_NAME, OWNER_BINDING_NAME, builtinClusterRoleBindings, builtinClusterRoles } from './builtin.ts';
+import {
+  BUILTIN_ROLE_NAMES,
+  DISCOVERY_NAME,
+  OWNER_BINDING_NAME,
+  STATS_REVIEW_NAME,
+  builtinClusterRoleBindings,
+  builtinClusterRoles,
+  builtinStatsReviewBinding,
+} from './builtin.ts';
 import { credentialVerdictOf, escalationOf, userGrantsOf, type Escalation, type GrantedRules } from './escalation.ts';
 import { boundGrantsEverywhere, rulesOfRoleRef } from './grant.verb.ts';
 import { RoleDoor, type RoleCollection, type RoleDoorShape, type RoleRecord } from './role.store.ts';
@@ -40,7 +48,7 @@ type Serving<Spec, Obj> = {
   readonly namespaced: boolean;
   readonly collection: (door: RoleDoorShape) => RoleCollection<Spec>;
   readonly object: (record: RoleRecord<Spec>, at: AtRevisions) => Obj;
-  readonly builtins?: (at: AtRevisions) => readonly Obj[];
+  readonly builtins?: (at: AtRevisions, namespace: string | null) => readonly Obj[];
   readonly builtinNames?: readonly string[];
   readonly granted: (door: RoleDoorShape, namespace: string | null, spec: Spec) => Effect.Effect<readonly GrantedRules[], Refusal>;
 };
@@ -74,12 +82,12 @@ function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string 
       Effect.gen(function* () {
         const revisions = yield* at;
         const records = yield* serving.collection(yield* RoleDoor).list(namespace);
-        return [...(serving.builtins?.(revisions) ?? []), ...records.map((record) => serving.object(record, revisions))];
+        return [...(serving.builtins?.(revisions, namespace) ?? []), ...records.map((record) => serving.object(record, revisions))];
       }),
     get: (namespace: string | null, name: string) =>
       Effect.gen(function* () {
         const revisions = yield* at;
-        const builtin = serving.builtins?.(revisions).find((object) => object.metadata.name === name);
+        const builtin = serving.builtins?.(revisions, namespace).find((object) => object.metadata.name === name);
         if (builtin !== undefined) return builtin;
         const record = yield* serving.collection(yield* RoleDoor).read(namespace, name);
         if (record === undefined)
@@ -184,6 +192,15 @@ const bindings = verbsOf<RoleBindingSpec, RoleBinding>({
   granted: (door, namespace, spec) =>
     Effect.map(rulesOfRef(door, namespace, spec.roleRef), (rules) => [{ scope: namespace, rules }] satisfies readonly GrantedRules[]),
   collection: (door) => door.bindings,
+  builtinNames: [STATS_REVIEW_NAME],
+  builtins: (at, namespace) =>
+    namespace === null
+      ? []
+      : [builtinStatsReviewBinding(namespace, BUILTIN_SINCE)].map((binding) => ({
+          ...binding,
+          spec: { roleRef: { ...binding.spec.roleRef }, subjects: binding.spec.subjects.map((s) => ({ ...s })) },
+          metadata: { ...binding.metadata, resourceVersion: at.stamp(undefined, binding.metadata.name) },
+        })),
   object: (record, at) => ({
     apiVersion: API_VERSION,
     kind: 'RoleBinding',

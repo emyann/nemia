@@ -21,6 +21,7 @@ import { DENIED, feedLineWords, upgraded } from '../src/feed/index.ts';
 import { skillFolders, skillRead } from '../src/skills/skills.store.ts';
 import { WAITS_ON_PERSON } from '../src/retry/waits.ts';
 import { SHIPPED_NEMIA, nemiaDefinition } from '../src/nemia/nemia.store.ts';
+import { BUILTIN_WORKFLOWS } from '../src/folder/folder.store.ts';
 
 const SHIPPED = path.join(import.meta.dirname, '..', 'nemia');
 
@@ -70,6 +71,18 @@ const skillsNamed = (files: Map<string, string>) =>
 test("what ships with Nemia names no agent of this repository's team, no doc of its own and no playbook of its operator", () => {
   assert.ok(TEAM.length > 0, 'the team is read');
   assert.deepEqual(oursIn(shipped()), []);
+});
+
+/** What sdlc's way of working says and no factory's need hold: its front door, its sprint, and the workflow the review replaced. */
+const SDLC_WAYS = ['front door', 'sprint', 'janitor'];
+
+test("what ships as a workflow names no agent of this repository's team, no doc of its own and none of sdlc's ways of working", () => {
+  const files = shipped(BUILTIN_WORKFLOWS);
+  assert.ok(files.has('stats-review/WORKFLOW.md'), 'the shipped workflows are read');
+  const ways = [...files].flatMap(([file, text]) =>
+    SDLC_WAYS.filter((word) => text.toLowerCase().includes(word)).map((word) => `${file}: ${word}`),
+  );
+  assert.deepEqual([...oursIn(files), ...ways], []);
 });
 
 test('REFUSED: a skill of hers that names an agent of the team, or the playbook, is named', () => {

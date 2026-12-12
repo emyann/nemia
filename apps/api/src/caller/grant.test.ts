@@ -2,10 +2,11 @@
  * What the roles' judgement reads of a request (`grantRequestOf`): the table's verb, resource and sub-resource, the name and factory
  * the path names, and the run it reaches.
  */
-import '../../test/harness.ts';
+import { root } from '../../test/harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import type { ProposalCaller } from 'agent-orchestrator';
+import { grantAnswered, StoreRoot, type ProposalCaller } from 'agent-orchestrator';
+import { Effect } from 'effect';
 import { grantCallerOf, grantRequestOf } from './grant.ts';
 
 const SESSION: ProposalCaller = {
@@ -49,4 +50,17 @@ test('a retry is the runs resource, its retry sub-resource and the run as its na
     step: 'implement',
     workflow: 'build',
   });
+});
+
+test('a factory read names the factory it reads, so the stats reviewer of that factory is granted it, and no other factory', async () => {
+  const reviewer: ProposalCaller = { ...SESSION, agent: 'argus', workflow: 'stats-review', step: 'argus' };
+  const judged = grantRequestOf('factories.get', { name: 'acme' }, {}, reviewer);
+  assert.equal(judged?.request.factory, 'acme');
+  const answer = (name: string) => {
+    const read = grantRequestOf('factories.get', { name }, {}, reviewer);
+    assert.ok(read);
+    return Effect.runPromise(Effect.provideService(grantAnswered(read.request, grantCallerOf(reviewer)), StoreRoot, root));
+  };
+  assert.equal((await answer('acme')).decision, 'granted');
+  assert.equal((await answer('other')).decision, 'ungranted');
 });

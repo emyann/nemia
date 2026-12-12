@@ -71,13 +71,24 @@ export function labelsRead(labels: readonly string[]) {
  * @param rules The factory's `requiredLabels` and `labelValues`.
  */
 export const cardLabelsVerdict: CardLabelsVerdictOf = (labels, rules) => {
-  for (let i = 0; i < labels.length; i++) {
-    const label = labels[i];
-    if (label === undefined) continue;
-    if (labels.slice(0, i).some((l) => l.key === label.key)) return { kind: 'refused', reason: 'twice', label: i };
-    const values = rules.values.find((v) => v.key === label.key);
-    if (!rules.required.includes(label.key) && values === undefined) return { kind: 'refused', reason: 'unnamed', label: i };
-    if (values !== undefined && !values.values.includes(label.value)) return { kind: 'refused', reason: 'value', label: i };
+  const at = (i: number) => labels.find((_, j) => j === i);
+  const repeats = (i: number) => labels.slice(0, i).some((l) => l.key === at(i)?.key);
+  const valuesOf = (key: string) => rules.values.find((v) => v.key === key);
+  const named = (key: string) => rules.required.includes(key) || valuesOf(key) !== undefined;
+  const wrongValue = (label: CardLabel) => {
+    const values = valuesOf(label.key);
+    return values !== undefined && !values.values.includes(label.value);
+  };
+  const sound = (i: number) => {
+    const label = at(i);
+    return label !== undefined && !repeats(i) && named(label.key) && !wrongValue(label);
+  };
+  const fault = labels.map((_, i) => i).find((i) => !sound(i));
+  const label = fault === undefined ? undefined : at(fault);
+  if (fault !== undefined && label !== undefined) {
+    if (repeats(fault)) return { kind: 'refused', reason: 'twice', label: fault };
+    if (!named(label.key)) return { kind: 'refused', reason: 'unnamed', label: fault };
+    return { kind: 'refused', reason: 'value', label: fault };
   }
   if (rules.required.some((key) => !labels.some((l) => l.key === key))) return { kind: 'refused', reason: 'missing', label: -1 };
   return { kind: 'labelled' };
@@ -427,8 +438,11 @@ function factoryLabels(factory: string) {
   let spec: { requiredLabels?: unknown; labelValues?: unknown } = {};
   try {
     spec = (JSON.parse(ran.stdout) as { spec?: typeof spec }).spec ?? {};
-  } catch {
-    spec = {};
+  } catch (err) {
+    throw new Refusal(
+      `nemia get factories/${factory} -o json printed no JSON (${(err as Error).message}), so the labels the factory takes are not known: run the check again once it answers`,
+      { cause: err },
+    );
   }
   const required = Array.isArray(spec.requiredLabels) ? spec.requiredLabels.filter((k): k is string => typeof k === 'string') : [];
   const named = spec.labelValues !== null && typeof spec.labelValues === 'object' ? Object.entries(spec.labelValues) : [];

@@ -266,7 +266,9 @@ export function workflowFolder(given: string, from: string, repo: string | undef
   if (isFolder(at)) return workflowDirAt(at) satisfies WorkflowDir as WorkflowDir;
   const bare = !/[\\/]/.test(given) && given !== '.' && given !== '..';
   const agentsRefused =
-    bare && given === AGENTS_FOLDER ? agentsFolderRefusal(path.join(repo ?? BUILTIN_WORKFLOWS, 'workflows', given)) : undefined;
+    bare && given === AGENTS_FOLDER
+      ? agentsFolderRefusal(path.join(repo === undefined ? BUILTIN_WORKFLOWS : path.join(repo, WORKFLOWS_FOLDER), given))
+      : undefined;
   if (agentsRefused !== undefined) throw new WorkflowError(agentsRefused);
   if (bare && tree !== undefined && isFolder(path.join(tree, 'workflows', given)))
     return workflowDirAt(path.resolve(tree, 'workflows', given)) satisfies WorkflowDir as WorkflowDir;

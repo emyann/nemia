@@ -31,6 +31,8 @@ export const ROOTS = [
   'packages/agent-runtime/src',
   'packages/agent-orchestrator/src',
   'packages/agent-orchestrator/place',
+  'packages/agent-orchestrator/workflows/stats-review/groom.ts',
+  'packages/agent-orchestrator/workflows/stats-review/skill-cards.ts',
   'packages/objects/src',
   'apps/api/src/guard.ts',
   'apps/api/src/mcp',

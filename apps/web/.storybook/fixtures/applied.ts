@@ -1,0 +1,215 @@
+/**
+ * The template a factory applied, as the api answers the Template tab's reads, for its stories (`Factory/TemplateTab`): an invented
+ * template, `mill`, with two groups of settings and one setting of none, three workflows, two agents, one hire the factory changed, a
+ * skill, a program, a trigger, an access file, and files of its own, one of them not text. Each is what the api serves of its kind, with
+ * the keys the tab reads; the story's query client holds each under its query's key (`appliedSeeded`).
+ */
+import type { AgentList, ProgramList, SkillList, Template, TemplateFiles, TemplateList, WorkflowList } from 'objects';
+import type { Factory } from '../../src/lib/api/factories';
+import { ReadRefusal } from '../../src/lib/api/read';
+import {
+  appliedAgentsQuery,
+  appliedFilesQuery,
+  appliedProgramsQuery,
+  appliedSkillsQuery,
+  appliedTemplateQuery,
+  appliedWorkflowsQuery,
+  templatesQuery,
+} from '../../src/lib/api/templates';
+import { FACTORY, seeded } from './proposals';
+import { settingsSeeded, settingsFactory } from './settings';
+
+const AT = '2026-12-01T10:00:00.000Z';
+
+/** Names an object as the api serves it. */
+const named = (name: string) => ({ name, creationTimestamp: AT, resourceVersion: `${name}-1` });
+
+/** The `mill` template as it was applied, at 2.0.0. */
+export const MILL: Template = {
+  apiVersion: 'nemia/v1',
+  kind: 'Template',
+  metadata: named('mill'),
+  spec: {
+    version: '2.0.0',
+    description: 'A small mill: orders are cast, packed and sent, and the floor is swept.',
+    parameters: {
+      heat: { type: 'number', description: 'How hot the furnace runs, in hundreds of degrees.', default: 3, group: 'Mill floor' },
+      shift: { type: 'string', description: 'Which shift the floor works.', default: 'day', group: 'Mill floor' },
+      courier: { type: 'string', description: 'How the orders leave the mill.', default: 'van', group: 'Dispatch' },
+      label: { type: 'string', description: 'The text printed on each parcel.', default: '', group: 'Dispatch' },
+      notes: { type: 'string', description: 'A line the foreman keeps.', default: 'none' },
+    },
+    hires: { 'cast/pour': 'smith', 'ship/load': 'courier' },
+    rules: { path: 'rules.md' },
+  },
+  status: {
+    source: 'builtin:mill',
+    digest: 'sha256:2',
+    workflows: ['cast', 'ship', 'tidy'],
+    agents: ['courier', 'smith'],
+    skills: ['weigh'],
+    programs: ['watch'],
+    triggers: [{ name: 'on-order', labelSelector: 'kind=order', workflow: 'cast' }],
+    access: ['access/roles.yaml'],
+    mcpServers: [],
+  },
+};
+
+/** A template whose parameters name no group: its settings read as a flat list. */
+export const FLAT: Template = {
+  ...MILL,
+  spec: {
+    ...MILL.spec,
+    parameters: Object.fromEntries(Object.entries(MILL.spec.parameters).map(([k, p]) => [k, { type: p.type, description: p.description, default: p.default }])),
+  },
+};
+
+/** One node of a workflow's graph, and the step it resolves to. */
+type Node = { name: string; kind: 'step' | 'condition' | 'command'; gate?: boolean };
+
+/** A workflow as the factory was given it, its steps in order. */
+const workflow = (name: string, description: string, nodes: readonly Node[]) =>
+  ({
+    apiVersion: 'nemia/v1',
+    kind: 'Workflow',
+    metadata: { ...named(name), namespace: FACTORY },
+    spec: { description, nodes: nodes.map((n) => ({ name: n.name, keys: {} })) },
+    status: {
+      origin: 'factory',
+      dir: `/tree/workflows/${name}`,
+      graph: { roots: [nodes[0]?.name ?? ''], edges: [], nodes: nodes.map((n) => ({ name: n.name, kind: n.kind })) },
+      steps: nodes.map((n) => ({
+        name: n.name,
+        spec: n.gate === true ? { gate: 'true' } : {},
+        own: null,
+        hired: null,
+        mcp: [],
+      })),
+      schemas: [],
+      sources: [],
+      settings: {},
+      folderTeam: false,
+      error: null,
+      unfilled: null,
+    },
+  }) as unknown as WorkflowList['items'][number];
+
+/** The template's workflows. */
+export const WORKFLOWS: WorkflowList['items'] = [
+  workflow('cast', 'Pours an order into its mould and packs it.', [
+    { name: 'pour', kind: 'step' },
+    { name: 'check', kind: 'condition' },
+    { name: 'pack', kind: 'step', gate: true },
+  ]),
+  workflow('ship', 'Loads a packed order and sends it.', [
+    { name: 'load', kind: 'step' },
+    { name: 'send', kind: 'command' },
+  ]),
+  workflow('tidy', 'Sweeps the floor.', [{ name: 'sweep', kind: 'step' }]),
+];
+
+/** An agent as the factory was given it. */
+const agent = (name: string, role: string, description: string, skills: string | null) =>
+  ({
+    apiVersion: 'nemia/v1',
+    kind: 'Agent',
+    metadata: { ...named(name), namespace: FACTORY },
+    spec: { role, description, keys: { model: 'sonnet', effort: 'high' }, skills },
+    status: { origin: 'factory', dir: '/tree/agents', file: `/tree/agents/${name}.md`, usedBy: [], fills: [], factories: [], given: [] },
+  }) as unknown as AgentList['items'][number];
+
+/** The template's agents. */
+export const AGENTS: AgentList['items'] = [
+  agent('courier', 'Carrier', 'Takes a packed order to its door.', null),
+  agent('smith', 'Caster', 'Pours the metal and checks the mould.', 'weigh'),
+];
+
+/** The template's skills. */
+export const SKILLS: SkillList['items'] = [
+  {
+    apiVersion: 'nemia/v1',
+    kind: 'Skill',
+    metadata: { ...named('weigh'), namespace: FACTORY },
+    spec: { description: 'Weighs a pour against its order.' },
+    status: { origin: 'factory' },
+  } as unknown as SkillList['items'][number],
+];
+
+/** The template's programs. */
+export const PROGRAMS: ProgramList['items'] = [
+  {
+    apiVersion: 'nemia/v1',
+    kind: 'Program',
+    metadata: named('watch'),
+    spec: { run: 'node watch.js', writes: ['furnace-lit'] },
+  },
+];
+
+/** A file's bytes in base64, as the api serves them. */
+const file = (path: string, text: string) => ({ path, mode: 420, content: btoa(text) });
+
+/** The template's files, one of which is not text. */
+export const FILES: TemplateFiles = {
+  name: 'mill',
+  version: '2.0.0',
+  files: [
+    file('nemia.yaml', 'version: 2.0.0\ndescription: A small mill.\n'),
+    file('agents/smith.md', '---\nrole: Caster\nmodel: sonnet\n---\n\nPour the metal, then **check** the mould.\n'),
+    file('access/roles.yaml', 'kind: Role\nmetadata:\n  name: pourer\n'),
+    file('rules.md', '# Rules\n\n1. Never pour on a Friday.\n2. Weigh every order.\n'),
+    { path: 'tools/die.bin', mode: 420, content: btoa(String.fromCharCode(255, 254, 0, 1)) },
+  ],
+  rules: '# Rules\n\n1. Never pour on a Friday.\n2. Weigh every order.\n',
+};
+
+/** What `/api/templates` lists: `mill` at the version a person would upgrade to. */
+export const BUILTIN = (version: string) => [
+  { ...MILL, spec: { ...MILL.spec, version, instruction: undefined, rules: undefined } } as unknown as TemplateList['items'][number],
+];
+
+/** The factory made from `mill`: two settings changed, and one hire of its own where the template hires another. */
+export const millFactory = (over: Partial<Factory> = {}) =>
+  settingsFactory({
+    hires: { 'ship/load': 'smith' },
+    template: {
+      source: 'builtin:mill',
+      version: '2.0.0',
+      settings: { heat: 5, courier: 'bike' },
+      applied: '2.0.0',
+      conditions: [
+        { type: 'Applied', status: 'True', reason: 'Rendered', message: 'its tree is the template at 2.0.0' },
+        { type: 'ConflictsPending', status: 'False', reason: 'NoUpgrade', message: 'nothing to merge' },
+      ],
+    },
+    ...over,
+  });
+
+/** What the tab reads, each under its query's key; `template` and `files` may be left out, or a read refused with `refused`. */
+export const appliedSeeded = (
+  factory: Factory,
+  applied: { template?: Template; files?: TemplateFiles; builtin?: TemplateList['items'] } = {},
+  refused: string | null = null,
+) => {
+  const client = settingsSeeded(factory);
+  const data: [readonly unknown[], unknown][] = [
+    [appliedWorkflowsQuery(FACTORY).queryKey, WORKFLOWS],
+    [appliedAgentsQuery(FACTORY).queryKey, AGENTS],
+    [appliedSkillsQuery(FACTORY).queryKey, SKILLS],
+    [appliedProgramsQuery(FACTORY).queryKey, PROGRAMS],
+    [appliedFilesQuery(FACTORY).queryKey, applied.files ?? FILES],
+    [templatesQuery.queryKey, applied.builtin ?? BUILTIN('2.0.0')],
+    ...(refused === null ? [[appliedTemplateQuery(FACTORY).queryKey, applied.template ?? MILL] as [readonly unknown[], unknown]] : []),
+  ];
+  for (const [key, value] of data) client.setQueryData(key, value);
+  if (refused !== null)
+    client.getQueryCache().build(client, { queryKey: appliedTemplateQuery(FACTORY).queryKey }).setState({
+      status: 'error',
+      error: new ReadRefusal(refused, 404),
+      fetchStatus: 'idle',
+      errorUpdateCount: 1,
+      errorUpdatedAt: Date.now(),
+    });
+  return client;
+};
+
+export { seeded };

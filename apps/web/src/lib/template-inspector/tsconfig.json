@@ -1,0 +1,7 @@
+{
+  // The board's own options, with `noUncheckedIndexedAccess`: tsverify reads the code through the nearest tsconfig, and without it
+  // refuses the contract's read of a list's elements (`contracts/template-inspector.contract.ts`).
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": { "noUncheckedIndexedAccess": true },
+  "include": ["*.ts", "../../../contracts/template-inspector.contract.ts"]
+}

@@ -27,6 +27,8 @@ export const GLYPH_NAMES = [
   'step',
   'folder',
   'schema',
+  'template',
+  'program',
   'picture',
   'doc',
   'code',
@@ -59,6 +61,8 @@ const LINES: Record<GlyphName, string> = {
   audit: 'M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4',
   step: 'M2 12h5 M7 7h10v10H7z M17 12h5',
   folder: 'M3 6h6l2 2h10v11H3z',
+  template: 'M4 4h16v16H4z M4 9h16 M9 9v11',
+  program: 'M4 5h16v14H4z M7 10l3 2-3 2 M12 15h5',
   schema:
     'M9 4.5c-2 0-2.5 1-2.5 2.5v2.5c0 1.2-.8 2-2 2.5c1.2 .5 2 1.3 2 2.5V17c0 1.5 .5 2.5 2.5 2.5 M15 4.5c2 0 2.5 1 2.5 2.5v2.5c0 1.2 .8 2 2 2.5c-1.2 .5-2 1.3-2 2.5V17c0 1.5-.5 2.5-2.5 2.5',
   picture: 'M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4 M15 9h.01',

@@ -16,6 +16,7 @@ import { workflowsQuery, type PagePlace } from '@/lib/api/workflows';
 import { pagePlaceOf } from '@/lib/factories';
 import { trailOf } from '@/lib/finished';
 import { loadWorkflowsIn } from '@/lib/placed';
+import { STATS_TABS, type StatsTab } from '@/lib/stats';
 
 /** What the runs page reads of its address: the factory its path names, none for every factory's, its trail and its label selector. */
 export type RunsAt = { factory?: string; older?: string; l?: string };
@@ -97,6 +98,27 @@ export const workflowSearch = (search: Record<string, unknown>) =>
     ...(typeof search.under === 'string' && search.under !== '' ? { under: search.under } : {}),
     ...pagePlaceOf(search),
   }) satisfies { build?: true; tab?: 'files'; file?: string; agent?: string; under?: string; repo?: string };
+
+/**
+ * A factory's Stats page's search: the tab, the range in days and the selected row's key, each left out where it is the default (the
+ * overview, a week) or not valid.
+ * @param search The page's search, as the router parsed it.
+ */
+export const statsSearch = (search: Record<string, unknown>) =>
+  ({
+    ...(STATS_TABS.some((tab) => tab !== 'overview' && tab === search.tab) ? { tab: search.tab as Exclude<StatsTab, 'overview'> } : {}),
+    ...(String(search.range) === '14' || String(search.range) === '30' ? { range: Number(search.range) as 14 | 30 } : {}),
+    ...(typeof search.row === 'string' && search.row !== '' ? { row: search.row } : {}),
+  }) satisfies { tab?: Exclude<StatsTab, 'overview'>; range?: 14 | 30; row?: string };
+
+/**
+ * A factory's Stats page's search after a press on `tab`: the range kept, the tab set (left out for the overview), the row dropped, so
+ * each tab opens on its own first row.
+ * @param search The page's search now.
+ * @param tab The tab pressed.
+ */
+export const statsTabSearch = (search: Record<string, unknown>, tab: StatsTab) =>
+  statsSearch({ range: search.range, ...(tab === 'overview' ? {} : { tab }) });
 
 /**
  * A card's page's search: `tab` and `file`, while its Files tab shows a file.

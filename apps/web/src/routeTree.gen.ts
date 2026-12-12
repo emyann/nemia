@@ -43,6 +43,7 @@ import { Route as FactoriesFactoryPermissionsRouteImport } from './routes/factor
 import { Route as FactoriesFactoryRolesRouteImport } from './routes/factories.$factory_.roles'
 import { Route as FactoriesFactorySettingsRouteImport } from './routes/factories.$factory_.settings'
 import { Route as FactoriesFactorySkillsRouteImport } from './routes/factories.$factory_.skills'
+import { Route as FactoriesFactoryStatsRouteImport } from './routes/factories.$factory_.stats'
 import { Route as FactoriesFactoryVolumeRouteImport } from './routes/factories.$factory_.volume'
 import { Route as FactoriesFactoryWorkflowsRouteImport } from './routes/factories.$factory_.workflows'
 import { Route as LabelsKeyValueRouteImport } from './routes/labels.$key.$value'
@@ -233,6 +234,11 @@ const FactoriesFactorySkillsRoute = FactoriesFactorySkillsRouteImport.update({
   path: '/factories/$factory/skills',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FactoriesFactoryStatsRoute = FactoriesFactoryStatsRouteImport.update({
+  id: '/factories/$factory_/stats',
+  path: '/factories/$factory/stats',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FactoriesFactoryVolumeRoute = FactoriesFactoryVolumeRouteImport.update({
   id: '/factories/$factory_/volume',
   path: '/factories/$factory/volume',
@@ -366,6 +372,7 @@ export interface FileRoutesByFullPath {
   '/factories/$factory/roles': typeof FactoriesFactoryRolesRoute
   '/factories/$factory/settings': typeof FactoriesFactorySettingsRoute
   '/factories/$factory/skills': typeof FactoriesFactorySkillsRoute
+  '/factories/$factory/stats': typeof FactoriesFactoryStatsRoute
   '/factories/$factory/volume': typeof FactoriesFactoryVolumeRoute
   '/factories/$factory/workflows': typeof FactoriesFactoryWorkflowsRoute
   '/labels/$key/$value': typeof LabelsKeyValueRoute
@@ -419,6 +426,7 @@ export interface FileRoutesByTo {
   '/factories/$factory/roles': typeof FactoriesFactoryRolesRoute
   '/factories/$factory/settings': typeof FactoriesFactorySettingsRoute
   '/factories/$factory/skills': typeof FactoriesFactorySkillsRoute
+  '/factories/$factory/stats': typeof FactoriesFactoryStatsRoute
   '/factories/$factory/volume': typeof FactoriesFactoryVolumeRoute
   '/factories/$factory/workflows': typeof FactoriesFactoryWorkflowsRoute
   '/labels/$key/$value': typeof LabelsKeyValueRoute
@@ -473,6 +481,7 @@ export interface FileRoutesById {
   '/factories/$factory_/roles': typeof FactoriesFactoryRolesRoute
   '/factories/$factory_/settings': typeof FactoriesFactorySettingsRoute
   '/factories/$factory_/skills': typeof FactoriesFactorySkillsRoute
+  '/factories/$factory_/stats': typeof FactoriesFactoryStatsRoute
   '/factories/$factory_/volume': typeof FactoriesFactoryVolumeRoute
   '/factories/$factory_/workflows': typeof FactoriesFactoryWorkflowsRoute
   '/labels/$key/$value': typeof LabelsKeyValueRoute
@@ -528,6 +537,7 @@ export interface FileRouteTypes {
     | '/factories/$factory/roles'
     | '/factories/$factory/settings'
     | '/factories/$factory/skills'
+    | '/factories/$factory/stats'
     | '/factories/$factory/volume'
     | '/factories/$factory/workflows'
     | '/labels/$key/$value'
@@ -581,6 +591,7 @@ export interface FileRouteTypes {
     | '/factories/$factory/roles'
     | '/factories/$factory/settings'
     | '/factories/$factory/skills'
+    | '/factories/$factory/stats'
     | '/factories/$factory/volume'
     | '/factories/$factory/workflows'
     | '/labels/$key/$value'
@@ -634,6 +645,7 @@ export interface FileRouteTypes {
     | '/factories/$factory_/roles'
     | '/factories/$factory_/settings'
     | '/factories/$factory_/skills'
+    | '/factories/$factory_/stats'
     | '/factories/$factory_/volume'
     | '/factories/$factory_/workflows'
     | '/labels/$key/$value'
@@ -688,6 +700,7 @@ export interface RootRouteChildren {
   FactoriesFactoryRolesRoute: typeof FactoriesFactoryRolesRoute
   FactoriesFactorySettingsRoute: typeof FactoriesFactorySettingsRoute
   FactoriesFactorySkillsRoute: typeof FactoriesFactorySkillsRoute
+  FactoriesFactoryStatsRoute: typeof FactoriesFactoryStatsRoute
   FactoriesFactoryVolumeRoute: typeof FactoriesFactoryVolumeRoute
   FactoriesFactoryWorkflowsRoute: typeof FactoriesFactoryWorkflowsRoute
   LabelsKeyValueRoute: typeof LabelsKeyValueRoute
@@ -947,6 +960,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FactoriesFactorySkillsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/factories/$factory_/stats': {
+      id: '/factories/$factory_/stats'
+      path: '/factories/$factory/stats'
+      fullPath: '/factories/$factory/stats'
+      preLoaderRoute: typeof FactoriesFactoryStatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/factories/$factory_/volume': {
       id: '/factories/$factory_/volume'
       path: '/factories/$factory/volume'
@@ -1104,6 +1124,7 @@ const rootRouteChildren: RootRouteChildren = {
   FactoriesFactoryRolesRoute: FactoriesFactoryRolesRoute,
   FactoriesFactorySettingsRoute: FactoriesFactorySettingsRoute,
   FactoriesFactorySkillsRoute: FactoriesFactorySkillsRoute,
+  FactoriesFactoryStatsRoute: FactoriesFactoryStatsRoute,
   FactoriesFactoryVolumeRoute: FactoriesFactoryVolumeRoute,
   FactoriesFactoryWorkflowsRoute: FactoriesFactoryWorkflowsRoute,
   LabelsKeyValueRoute: LabelsKeyValueRoute,

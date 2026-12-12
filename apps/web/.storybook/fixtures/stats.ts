@@ -1,0 +1,184 @@
+/**
+ * What a factory's Stats page reads, typed by `objects`: the overview of a week with the figures of the round-2 target, the overview of a
+ * range that counted nothing, and the handlers that answer `GET /api/stats` and the quota read, or leave the stats read out or refused.
+ */
+import { http, HttpResponse } from 'msw';
+import type { StatsOverview } from 'objects';
+import type { Quota } from '@/lib/api/quota';
+import { partsAt } from './parts';
+
+/** The headline of a day or a window that counted nothing. */
+const NOTHING = {
+  runs: 0,
+  merged: null,
+  rounds: null,
+  costPerMerged: null,
+  timePerMerged: null,
+  tries: 0,
+  refused: 0,
+  gateWaitMs: null,
+  deniedPerTry: null,
+  skillsPerTry: null,
+  spentUsd: null,
+  costPerRun: null,
+  timePerRun: null,
+} satisfies StatsOverview['range'];
+
+/** The runs of each day, the window before and then the week; the figures of a card's line follow them. */
+const RUNS_PER_DAY = [30, 28, 25, 31, 24, 22, 10, 14, 12, 20, 8, 15, 9, 13] as const;
+
+const MINUTE = 60_000;
+
+/** The days of the two windows, 28 Nov to 4 Dec before and 5 to 11 Dec now, each with the figures a card draws a line of. */
+const DAYS = RUNS_PER_DAY.map((runs, at) => ({
+  ...NOTHING,
+  day: new Date(Date.UTC(2026, 10, 28 + at)).toISOString().slice(0, 10),
+  runs,
+  costPerRun: at < 7 ? 12 + at : 14 + (at % 4) * 2,
+  timePerRun: (at < 7 ? 100 + at * 10 : 200 + (at % 5) * 60) * MINUTE,
+  gateWaitMs: at < 7 ? 3 * MINUTE : (at % 3) * 40 * MINUTE,
+})) satisfies StatsOverview['days'];
+
+/** A week of a factory with five steps, six agents, four insights, one quota window and four days of changes, as the target draws it. */
+export const statsOverviewWeek = {
+  view: 'overview',
+  from: '2026-12-05',
+  to: '2026-12-11',
+  filters: { factory: 'nemia' },
+  unreadable: [],
+  before: { from: '2026-11-28', to: '2026-12-04' },
+  range: {
+    ...NOTHING,
+    runs: 91,
+    merged: 80,
+    tries: 741,
+    refused: 120,
+    spentUsd: 1496,
+    costPerRun: 16.39,
+    timePerRun: 306 * MINUTE,
+    gateWaitMs: 70 * MINUTE,
+    deniedPerTry: 0.82,
+  },
+  previous: { ...NOTHING, runs: 175, merged: 160, tries: 1200, spentUsd: 2347, costPerRun: 13.43, timePerRun: 137 * MINUTE, gateWaitMs: 3 * MINUTE },
+  days: DAYS,
+  steps: [
+    { step: 'intake', agent: 'iris', tries: 49, costUsd: 118, checks: { passed: 0, refused: 0, unfinished: 0 } },
+    { step: 'design', agent: 'seldon', tries: 80, costUsd: 221, checks: { passed: 0, refused: 0, unfinished: 0 } },
+    { step: 'implement', agent: 'grace', tries: 370, costUsd: 930, checks: { passed: 300, refused: 70, unfinished: 0 } },
+    { step: 'review', agent: 'agora', tries: 147, costUsd: 205, checks: { passed: 0, refused: 0, unfinished: 0 } },
+    { step: 'land', agent: 'otto', tries: 83, costUsd: 22, checks: { passed: 83, refused: 0, unfinished: 0 } },
+  ],
+  agents: [
+    { agent: 'iris', tries: 49, deniedPerTry: 2.62, before: 0.88 },
+    { agent: 'seldon', tries: 80, deniedPerTry: 0.47, before: 0.5 },
+    { agent: 'grace', tries: 370, deniedPerTry: 0.45, before: 0.4 },
+    { agent: 'agora', tries: 147, deniedPerTry: 0.2, before: 0.25 },
+    { agent: 'otto', tries: 83, deniedPerTry: 0, before: 0 },
+    { agent: 'usher', tries: 12, deniedPerTry: 0, before: null },
+  ],
+  marks: [
+    { day: '2026-12-09', kind: 'agent', name: 'agora', run: 'r-1', since: 'r-0' },
+    { day: '2026-12-09', kind: 'skill', name: 'implement-a-change', run: 'r-1', since: 'r-0' },
+    { day: '2026-12-09', kind: 'skill', name: 'review-a-change', run: 'r-1', since: 'r-0' },
+    { day: '2026-12-09', kind: 'skill', name: 'write-a-spec', run: 'r-1', since: 'r-0' },
+    { day: '2026-12-07', kind: 'agent', name: 'iris', run: 'r-2', since: 'r-0' },
+    { day: '2026-12-07', kind: 'skill', name: 'ds-build', run: 'r-2', since: 'r-0' },
+    { day: '2026-12-07', kind: 'skill', name: 'ds-theme', run: 'r-2', since: 'r-0' },
+    { day: '2026-12-06', kind: 'skill', name: 'write-a-spec', run: 'r-3', since: 'r-0' },
+  ],
+  insights: [
+    {
+      rule: 'agent-blocked-more',
+      kind: 'access',
+      action: 'review-access',
+      finding: 'iris gets blocked far more often: 2.62 times per try, up from 0.88.',
+      detail: 'Mostly cd, git and ls. iris was edited on Dec 7.',
+      agent: 'iris',
+      step: null,
+      call: null,
+    },
+    {
+      rule: 'runs-slower',
+      kind: 'speed',
+      action: 'see-runs',
+      finding: 'Runs take more than twice as long: 5h 06m, up from 2h 17m.',
+      detail: 'The 7 runs on Dec 9 averaged 27h each, and approvals waited 1h 10m on average (3m last week).',
+      agent: null,
+      step: null,
+      call: null,
+    },
+    {
+      rule: 'checks-fail',
+      kind: 'quality',
+      action: 'see-checks',
+      finding: "Most build changes fall their checks: 69% of Implement's checks failed.",
+      detail: 'CI fails 56% of the time, the local check 29%. In quick it is 40%.',
+      agent: null,
+      step: 'implement',
+      call: null,
+    },
+    {
+      rule: 'call-blocked-often',
+      kind: 'access',
+      action: 'allow',
+      finding: 'grace was blocked from cd 41 times while implementing.',
+      detail: 'Allowing it, or one line in the implement-a-change skill, saves a turn each time.',
+      agent: 'grace',
+      step: 'implement',
+      call: 'cd',
+    },
+  ],
+  quota: [{ harness: 'claude', window: 'seven_day', latest: 24, peak: 99 }],
+  factory: { workflows: 5, agents: 7 },
+} satisfies StatsOverview;
+
+/** A range that counted nothing: no figure, no window before, no rows. */
+export const statsOverviewEmpty = {
+  ...statsOverviewWeek,
+  range: NOTHING,
+  previous: null,
+  before: null,
+  days: [],
+  steps: [],
+  agents: [],
+  marks: [],
+  insights: [],
+  quota: [],
+  factory: { workflows: 0, agents: 0 },
+} satisfies StatsOverview;
+
+/** The quota the live read answers: the week's window, labelled as the harness names it. */
+const QUOTA: Quota = {
+  state: 'fresh',
+  askedAt: '2026-12-11T10:00:00.000Z',
+  ageMs: 60_000,
+  againAt: '2026-12-11T10:05:00.000Z',
+  subscription: 'max',
+  windows: [
+    { key: 'five_hour', label: '5-hour', usedPercentage: 12, resetsAt: '2026-12-11T14:00:00.000Z', reset: false, marked: false },
+    { key: 'seven_day', label: 'weekly', usedPercentage: 24, resetsAt: '2026-12-15T10:00:00.000Z', reset: false, marked: false },
+  ],
+  last: null,
+  keepMs: 300_000,
+  markAt: 80,
+  said: null,
+};
+
+/** What a story's stats read does: answers `answer`, never answers (`'out'`), or is refused with a 500 (`'refused'`). */
+export type StatsAnswer = StatsOverview | 'out' | 'refused';
+
+/**
+ * The handlers of a Stats page's reads: `GET /api/stats` answered as `answer` says, and the quota the panel names its limit by.
+ * @param answer What the stats read does.
+ * @param quota What the quota read answers; none by default draws the week's window.
+ */
+export const statsHandlers = (answer: StatsAnswer, quota: Quota = QUOTA) => [
+  http.get('/api/stats', () =>
+    answer === 'out'
+      ? new Promise<never>(() => {})
+      : answer === 'refused'
+        ? HttpResponse.json({ error: 'the store could not be read: run nemia doctor' }, { status: 500 })
+        : HttpResponse.json(answer),
+  ),
+  partsAt('/api/daemon', { quota }),
+];

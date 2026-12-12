@@ -369,7 +369,15 @@ describe('GET /api/stats?view=: one view for each tab, against the same number o
   const VIEWS = ['headline', 'overview', 'steps', 'agents', 'skills', 'checks'] as const;
   const viewAsked = async (view: string, more = '') => {
     const res = await app.request(`/api/stats?view=${view}&from=2026-09-28&to=2026-09-28${more}`);
-    return { status: res.status, body: (await res.json()) as { view: string; error?: string; before?: unknown; factory?: { workflows: number; agents: number } | null } };
+    return {
+      status: res.status,
+      body: (await res.json()) as {
+        view: string;
+        error?: string;
+        before?: unknown;
+        factory?: { workflows: number; agents: number } | null;
+      },
+    };
   };
   test('each view answers as itself, with no tallies, and the tabs compare with the days before', async () => {
     for (const view of VIEWS) {
@@ -386,7 +394,8 @@ describe('GET /api/stats?view=: one view for each tab, against the same number o
   test("the overview of one factory counts its workflows and agents as the factory's lists do", async () => {
     const { status, body } = await viewAsked('overview', '&ofFactory=default');
     assert.equal(status, 200, body.error);
-    const count = async (kind: string) => ((await (await app.request(`/api/namespaces/default/${kind}`)).json()) as { items: unknown[] }).items.length;
+    const count = async (kind: string) =>
+      ((await (await app.request(`/api/namespaces/default/${kind}`)).json()) as { items: unknown[] }).items.length;
     assert.deepEqual(body.factory, { workflows: await count('workflows'), agents: await count('agents') });
     assert.equal((await viewAsked('overview')).body.factory, null, 'with no factory there is none to count');
   });

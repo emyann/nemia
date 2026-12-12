@@ -32,7 +32,7 @@ export const labelRun = (namespace: string, id: string, edits: readonly string[]
 export const labelCard = (card: { name: string; factory: string | null }, edits: readonly string[], overwrite = false) =>
   cards.labels(namespaceOf(card.factory), card.name, { labels: edits, overwrite });
 
-/** What the label page reads of `GET /api/stats`: the headline view, whose `total.spentUsd` sums every try of the runs the selector takes. */
+/** What the label page reads of `GET /api/stats`: the headline view, whose `total.spentUsd` sums every try of the selector's runs. */
 export type LabelStats = typeof StatsHeadlineView.Type;
 
 /**
@@ -43,9 +43,10 @@ export const labelStatsQuery = (selector: string) =>
   queryOptions({
     queryKey: ['stats', ...selectorKey(selector)],
     queryFn: () =>
-      call((c) => c.server.stats({ query: { view: 'headline' } }), read(StatsHeadlineView, selector.trim() === '' ? undefined : { selector: selector.trim() })).then(
-        (stats) => decoded('GET /api/stats', StatsHeadlineView, stats),
-      ),
+      call(
+        (c) => c.server.stats({ query: { view: 'headline' } }),
+        read(StatsHeadlineView, selector.trim() === '' ? undefined : { selector: selector.trim() }),
+      ).then((stats) => decoded('GET /api/stats', StatsHeadlineView, stats)),
   });
 
 /**

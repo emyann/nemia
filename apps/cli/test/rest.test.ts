@@ -170,14 +170,13 @@ test('`nemia pairings approve <code>` approves the pairing a client asked for, w
 
 test('`nemia stats` prints its tiles and rows, one line with --line, the whole answer with --json, and keeps the runs -l takes', async () => {
   const words = await typed(['stats']);
-  assert.match(words.out, /^\S+ → \S+, against the same number of days before \(\S+ → \S+\)/m);
   assert.match(words.out, /^ {2}runs/m);
   const line = (await typed(['stats', '--line'])).out.split('\n');
   assert.equal(line.length, 2, 'one line');
-  assert.match(line[0] ?? '', /^stats, the range \(the days before it\): .* runs finished, /);
+  assert.match(line[0] ?? '', / runs finished, .* checks refused, /);
   const json = JSON.parse((await typed(['stats', '--json', '--by', 'factory'])).out) as { by: string; groups: unknown[] };
   assert.equal(json.by, 'factory');
-  assert.match((await typed(['stats', '-l', 'team=core', '-l', 'team=infra'])).out, /against the same number of days before/m);
+  assert.match((await typed(['stats', '-l', 'team=core', '-l', 'team=infra'])).out, /^ {2}runs/m);
   const skills = JSON.parse((await typed(['stats', '--view', 'skills'])).out) as { view: string; tallies?: unknown };
   assert.equal(skills.view, 'skills');
   assert.equal('tallies' in skills, false);

@@ -227,7 +227,8 @@ export const PauseTimeoutWrite = Schema.Struct({
 export type PauseTimeoutWrite = typeof PauseTimeoutWrite.Type;
 
 /**
- * `GET /api/stats`' query: `view` what it answers, `from` and `to` UTC days, `by` what the rows go by, and the facts kept by `agent`, `step`, `workflow`,
+ * `GET /api/stats`' query: `view` what it answers, `from` and `to` UTC days, `by` what the rows go by, and the facts kept by `agent`,
+ * `step`, `workflow`,
  * `ofFactory` and `ofRepo` (named so beside `factory` and `repo`, which name the place every route is answered in). Each kept as the text
  * it was sent as, refused in the package's words, a 422. `labelSelector`, a label query given once or again (`nemia stats -l`), the runs
  * whose labels one of them takes; the api reads its former key off the request beside it, the retired spelling this table holds no
@@ -262,7 +263,8 @@ export const StatsQuery = {
 };
 
 /**
- * `GET /api/stats` with `view` all: the flow numbers of every run in the store, as `nemia stats --json` prints them — the range, what the rows go by,
+ * `GET /api/stats` with `view` all: the flow numbers of every run in the store, as `nemia stats --json` prints them — the range, what
+ * the rows go by,
  * the filters, every run's group and each group's, the runs that did not read, and the system's health over the range. A group is read
  * by the board's own reader.
  */
@@ -285,9 +287,11 @@ export const StatsAll = Schema.Struct({
 export type StatsAll = typeof StatsAll.Type;
 
 /** `GET /api/stats`' answer: the whole read, or one view of it, told apart by `view`. */
-export const Stats = Schema.Union([StatsAll, StatsHeadlineView, StatsOverview, StatsSteps, StatsAgents, StatsSkills, StatsChecks]).annotate({
-  description: "The answer of the view asked: the whole read (all), the headline, or a tab's overview, steps, agents, skills or checks.",
-});
+export const Stats = Schema.Union([StatsAll, StatsHeadlineView, StatsOverview, StatsSteps, StatsAgents, StatsSkills, StatsChecks]).annotate(
+  {
+    description: "The answer of the view asked: the whole read (all), the headline, or a tab's overview, steps, agents, skills or checks.",
+  },
+);
 export type Stats = typeof Stats.Type;
 
 /**

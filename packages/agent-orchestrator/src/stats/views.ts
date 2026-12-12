@@ -119,7 +119,14 @@ function stepsOf(frame: Frame) {
       denials: denialRowsOf(of)
         .slice(0, CALLS_KEPT)
         .map(({ call, count, runs }) => ({ call, count, runs })),
-      checkRows: checkRowsOf(of).map(({ workflow, check, count, medianMs, p90Ms, refused }) => ({ workflow, check, count, medianMs, p90Ms, refused })),
+      checkRows: checkRowsOf(of).map(({ workflow, check, count, medianMs, p90Ms, refused }) => ({
+        workflow,
+        check,
+        count,
+        medianMs,
+        p90Ms,
+        refused,
+      })),
       memory: memory.length ? memoryOf(memory) : null,
       before: before({
         tries: was.length,
@@ -166,7 +173,8 @@ function skillsOf(frame: Frame) {
     const named = tries.filter((t) => t.offered?.some((o) => o.skill === row.skill) || t.skills?.includes(row.skill));
     const cost = named
       .filter((t) => t.offered?.some((o) => o.skill === row.skill))
-      .at(-1)?.offered?.find((o) => o.skill === row.skill);
+      .at(-1)
+      ?.offered?.find((o) => o.skill === row.skill);
     const prior = was.find((p) => p.skill === row.skill);
     return {
       skill: row.skill,
@@ -188,7 +196,12 @@ function checksOf(frame: Frame) {
   const before = beforeIn(frame);
   const named = (tries: readonly TryFact[]) => checkRowsOf(tries).map((r) => ({ ...r, check: r.check as string | null }));
   const together = (tries: readonly TryFact[]) =>
-    [...grouped(tries.filter((t) => t.check === 'passed' || t.check === 'refused'), (t) => [t.workflow, t.step])].map(([, of]) => {
+    [
+      ...grouped(
+        tries.filter((t) => t.check === 'passed' || t.check === 'refused'),
+        (t) => [t.workflow, t.step],
+      ),
+    ].map(([, of]) => {
       const ms = of.flatMap((t) => (t.checkMs === null ? [] : [t.checkMs]));
       return {
         workflow: of[0].workflow,

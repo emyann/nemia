@@ -5,11 +5,18 @@
  * null, never 0. A row is keyed by the names the facts carry, never by a name of this repository's team. Pure.
  */
 import { Schema } from 'effect';
-import { STATS_MARK_KINDS, StatsHeadline, StatsHealth } from './stats-read.ts';
+import { describedNumber } from './meta.ts';
+import { STATS_MARK_KINDS, StatsHeadline } from './stats-read.ts';
 
 const text = (description: string) => Schema.String.annotate({ description });
-const count = (description: string) => Schema.Number.annotate({ description });
+const count = describedNumber;
 const measured = (description: string) => Schema.NullOr(Schema.Number).annotate({ description });
+const verdicts = (description: string) =>
+  Schema.Struct({
+    passed: count('Its tries whose check passed.'),
+    refused: count('Its tries whose check refused.'),
+    unfinished: count('Its tries whose check had not ended.'),
+  }).annotate({ description });
 const list = <S extends Schema.Top>(item: S, description: string) => Schema.Array(item).annotate({ description });
 
 /** The head every view carries: the range, the filters kept and the runs left out. */
@@ -17,13 +24,17 @@ const head = <V extends string>(view: V) => ({
   view: Schema.Literal(view).annotate({ description: 'The view this answer is of.' }),
   from: Schema.NullOr(Schema.String).annotate({ description: 'The first day of the range, as YYYY-MM-DD; null where no fact has a day.' }),
   to: text('The last day of the range, as YYYY-MM-DD.'),
-  filters: Schema.Record(Schema.String, Schema.String).annotate({ description: 'The filters the facts were kept by, each a name and its value.' }),
+  filters: Schema.Record(Schema.String, Schema.String).annotate({
+    description: 'The filters the facts were kept by, each a name and its value.',
+  }),
   unreadable: list(Schema.String, 'The ids of the runs that did not read.'),
 });
 
 /** What a tab view adds to the head: the window before the range, null where the range has no first day. */
 const compared = {
-  before: Schema.NullOr(Schema.Struct({ from: text('The first day of the window before.'), to: text('The last day of the window before.') })).annotate({
+  before: Schema.NullOr(
+    Schema.Struct({ from: text('The first day of the window before.'), to: text('The last day of the window before.') }),
+  ).annotate({
     description: 'The same number of UTC days just before the range, both ends included; null where the range has no first day.',
   }),
 };
@@ -59,17 +70,20 @@ export const StatsOverview = Schema.Struct({
   ...head('overview'),
   ...compared,
   range: StatsHeadline.annotate({ description: 'The headline numbers over the range.' }),
-  previous: Schema.NullOr(StatsHeadline).annotate({ description: 'The headline numbers over the window before; null where it counted nothing.' }),
-  days: list(Schema.Struct({ ...StatsHeadline.fields, day: text('The UTC day.') }), 'A headline for each day from the window before through the range.'),
+  previous: Schema.NullOr(StatsHeadline).annotate({
+    description: 'The headline numbers over the window before; null where it counted nothing.',
+  }),
+  days: list(
+    Schema.Struct({ ...StatsHeadline.fields, day: text('The UTC day.') }),
+    'A headline for each day from the window before through the range.',
+  ),
   steps: list(
     Schema.Struct({
       step: text('The step.'),
-      agent: Schema.NullOr(Schema.String).annotate({ description: 'The step\'s agent; null where it names none.' }),
+      agent: Schema.NullOr(Schema.String).annotate({ description: "The step's agent; null where it names none." }),
       tries: count('Its tries in the range.'),
       costUsd: measured('What they cost, in US dollars; null where none was measured.'),
-      checks: Schema.Struct({ passed: Schema.Number, refused: Schema.Number, unfinished: Schema.Number }).annotate({
-        description: 'Its tries by the verdict of their checks.',
-      }),
+      checks: verdicts('Its tries by the verdict of their checks.'),
     }),
     'A row per step and agent over the range.',
   ),
@@ -83,8 +97,18 @@ export const StatsOverview = Schema.Struct({
     'A row per agent over the range.',
   ),
   ...marks,
-  quota: StatsHealth.fields.quota.annotate({ description: 'Each harness quota window the system reported over the range: its latest and its peak use, in percent.' }),
-  factory: Schema.NullOr(Factory).annotate({ description: "The factory's workflow and agent counts; null where the read is not of one factory." }),
+  quota: list(
+    Schema.Struct({
+      harness: text('The harness that reported the window.'),
+      window: text('The window, as the harness names it.'),
+      latest: count('The latest use of it, in percent.'),
+      peak: count('The highest use of it over the range, in percent.'),
+    }),
+    'Each harness quota window the system reported over the range.',
+  ),
+  factory: Schema.NullOr(Factory).annotate({
+    description: "The factory's workflow and agent counts; null where the read is not of one factory.",
+  }),
 });
 export type StatsOverview = typeof StatsOverview.Type;
 
@@ -105,9 +129,7 @@ export const StatsSteps = Schema.Struct({
       costTries: count('How many of them had a cost measured.'),
       ranMs: measured('Their session and check run time, in ms; null where none was measured.'),
       gateWaitMs: measured('The mean wait for a person at a gate, in ms; null where none was measured.'),
-      checks: Schema.Struct({ passed: Schema.Number, refused: Schema.Number, unfinished: Schema.Number }).annotate({
-        description: 'Its tries by the verdict of their checks.',
-      }),
+      checks: verdicts('Its tries by the verdict of their checks.'),
       deniedPerTry: measured('The mean calls refused a try; null where none was measured.'),
       denials: list(Denial, 'The five calls refused most, most first.'),
       checkRows: list(
@@ -163,7 +185,11 @@ export const StatsAgents = Schema.Struct({
         Schema.Struct({
           ...Denial.fields,
           commands: list(
-            Schema.Struct({ command: text('The refused command, redacted and cut at 300 characters.'), count: count('How many times.'), runs: count('In how many runs.') }),
+            Schema.Struct({
+              command: text('The refused command, redacted and cut at 300 characters.'),
+              count: count('How many times.'),
+              runs: count('In how many runs.'),
+            }),
             'The most frequent commands refused under the call.',
           ),
         }),
@@ -203,10 +229,17 @@ export const StatsSkills = Schema.Struct({
       listed: measured('The tokens of its listing; null where not read.'),
       perTurn: measured('The tokens it costs each turn; null where not read.'),
       rules: list(
-        Schema.Struct({ rule: text('The rule.'), says: text('What it says.'), kept: count('The tries that kept it.'), broken: count('The tries that broke it.') }),
+        Schema.Struct({
+          rule: text('The rule.'),
+          says: text('What it says.'),
+          kept: count('The tries that kept it.'),
+          broken: count('The tries that broke it.'),
+        }),
         'Each rule it declares.',
       ),
-      before: Schema.NullOr(Schema.Struct({ offered: measured('The tries offered it.'), loaded: count('The tries that loaded it.') })).annotate({
+      before: Schema.NullOr(
+        Schema.Struct({ offered: measured('The tries offered it.'), loaded: count('The tries that loaded it.') }),
+      ).annotate({
         description: 'The same figures over the window before; null where that counted nothing.',
       }),
     }),
@@ -224,12 +257,16 @@ export const StatsChecks = Schema.Struct({
     Schema.Struct({
       workflow: text('The workflow.'),
       step: text('The step.'),
-      check: Schema.NullOr(Schema.String).annotate({ description: "The check's name; null for all the step's checks together, by each try's verdict." }),
+      check: Schema.NullOr(Schema.String).annotate({
+        description: "The check's name; null for all the step's checks together, by each try's verdict.",
+      }),
       count: count('How many tries ran it to a verdict.'),
       medianMs: measured('The median ms it ran.'),
       p90Ms: measured('The 90th percentile of the ms it ran.'),
       refused: count('The share of those tries it refused, from 0 to 1.'),
-      before: Schema.NullOr(Schema.Struct({ count: count('Its tries in the window before.'), refused: measured('The share it refused, from 0 to 1.') })).annotate({
+      before: Schema.NullOr(
+        Schema.Struct({ count: count('Its tries in the window before.'), refused: measured('The share it refused, from 0 to 1.') }),
+      ).annotate({
         description: 'The same figures over the window before; null where that counted nothing.',
       }),
     }),

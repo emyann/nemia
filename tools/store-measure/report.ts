@@ -15,7 +15,8 @@
  *   journal (`passEngine`). The place answers reads and refuses every write (`readOnlyPlace`); the fence refuses any child process but a
  *   read of git, a write outside the copy and a signal (`installFence`). What the pass files lands in the copy's journals and goes no
  *   further.
- * - `runList`, `stats`: `GET /api/runs` and `GET /api/stats`, asked of the api in this process (`app.request`), over an app built
+ * - `runList`, `stats` and one row for each of its views (`statsHeadline`, `statsOverview`, `statsSteps`, `statsAgents`, `statsSkills`,
+ *   `statsChecks`, by `?view=`): `GET /api/runs` and `GET /api/stats`, asked of the api in this process (`app.request`), over an app built
  *   afresh for each cold call (its `ReadMemo` new) and kept for the warm ones. `statsRecording` is the writing of every
  *   run's stats rows on the copy (`statsRecorded`), the one journal walk the stats now cost, timed cold and then warm; `stats` only reads
  *   the rows it wrote (`run_facts`, `tries`, `checks`) and opens no journal; the header gives their number and size. `runListHundred`:
@@ -774,6 +775,12 @@ const statsReads = async (
 ) => ({
   statsRecording: await recorded(),
   stats: await overApps(fresh, (app) => get(app, '/api/stats'), repeat),
+  statsHeadline: await overApps(fresh, (app) => get(app, '/api/stats?view=headline'), repeat),
+  statsOverview: await overApps(fresh, (app) => get(app, '/api/stats?view=overview'), repeat),
+  statsSteps: await overApps(fresh, (app) => get(app, '/api/stats?view=steps'), repeat),
+  statsAgents: await overApps(fresh, (app) => get(app, '/api/stats?view=agents'), repeat),
+  statsSkills: await overApps(fresh, (app) => get(app, '/api/stats?view=skills'), repeat),
+  statsChecks: await overApps(fresh, (app) => get(app, '/api/stats?view=checks'), repeat),
 });
 
 /** What the copy at `wf` holds that the counts name beside the runs: the records the Run model refuses, and the rows of the stats. */

@@ -59,6 +59,20 @@ const isDay = (text: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text)) && new Date(text).toISOString().slice(0, 10) === text;
 
 /**
+ * What `--view` refuses: a view that is none, and a flag only the whole read takes given with another view.
+ * @param args The command line's arguments, by key.
+ */
+function viewRefusal(args: Args) {
+  const view = textIn(args, 'view');
+  if (view === undefined) return null;
+  if (!(STATS_VIEWS as readonly string[]).includes(view))
+    return `--view takes one of ${STATS_VIEWS.join(', ')}, not ${JSON.stringify(view)}.`;
+  if (view === 'all') return null;
+  const dropped = (['by', 'tally'] as const).find((key) => textIn(args, key) !== undefined) ?? (args.line === true ? 'line' : undefined);
+  return dropped ? `--${dropped} goes with the whole read: drop it, or drop --view ${view}.` : null;
+}
+
+/**
  * What `nemia stats` refuses of its flags before anything is read, or null: a value empty or starting `--`, in what the flag takes; a key
  * to go by that is not one of `STATS_BY`; a day that is not a real `YYYY-MM-DD`; a `--from` after the `--to`.
  * @param args The command line's arguments, by key.
@@ -69,13 +83,8 @@ export function statsRefusal(args: Args) {
     return value !== undefined && (!value || value.startsWith('--'));
   });
   if (left) return statsTakes(left);
-  const view = textIn(args, 'view');
-  if (view !== undefined && !(STATS_VIEWS as readonly string[]).includes(view))
-    return `--view takes one of ${STATS_VIEWS.join(', ')}, not ${JSON.stringify(view)}.`;
-  if (view !== undefined && view !== 'all') {
-    const dropped = (['by', 'tally'] as const).find((key) => textIn(args, key) !== undefined) ?? (args.line === true ? 'line' : undefined);
-    if (dropped) return `--${dropped} goes with the whole read: drop it, or drop --view ${view}.`;
-  }
+  const viewRefused = viewRefusal(args);
+  if (viewRefused) return viewRefused;
   const by = textIn(args, 'by');
   if (by !== undefined && !(STATS_BY as readonly string[]).includes(by))
     return `--by takes one of ${STATS_BY.join(', ')}, not ${JSON.stringify(by)}.`;

@@ -46,7 +46,19 @@ const tryOn = (day: string, more: Partial<TryFact> = {}) =>
 
 /** A run that finished on `day`. */
 const runOn = (day: string) =>
-  ({ run: `r-${day}`, factory: 'f', workflow: 'flow', repo: null, day, steps: ['work'], agents: ['doer'], rounds: [], merged: true, costUsd: 2, wallMs: 10 }) satisfies RunFact;
+  ({
+    run: `r-${day}`,
+    factory: 'f',
+    workflow: 'flow',
+    repo: null,
+    day,
+    steps: ['work'],
+    agents: ['doer'],
+    rounds: [],
+    merged: true,
+    costUsd: 2,
+    wallMs: 10,
+  }) satisfies RunFact;
 
 const viewOf = (facts: Partial<Facts>, view: StatsQuery['view'], query: StatsQuery = {}) =>
   statsViewOf({ tries: [], runs: [], frozen: [], ...facts }, { view, ...RANGE, ...query }, NOW);
@@ -56,7 +68,10 @@ const TALLY_KEYS = ['tallies', 'talliesLeft', 'groups', 'all'];
 
 describe('the views of the stats, each over the range and the same number of days before it', () => {
   test('the overview counts the range and the seven days before it apart, and its days span both', () => {
-    const answer = viewOf({ tries: [tryOn('2026-12-07'), tryOn('2026-12-01'), tryOn('2026-12-02')], runs: [runOn('2026-12-07'), runOn('2026-12-01')] }, 'overview');
+    const answer = viewOf(
+      { tries: [tryOn('2026-12-07'), tryOn('2026-12-01'), tryOn('2026-12-02')], runs: [runOn('2026-12-07'), runOn('2026-12-01')] },
+      'overview',
+    );
     assert.equal(answer?.view, 'overview');
     if (answer?.view !== 'overview') return;
     assert.deepEqual(answer.before, { from: '2026-11-29', to: '2026-12-05' });
@@ -87,7 +102,12 @@ describe('the views of the stats, each over the range and the same number of day
   test('one skill offered in two steps is one row, summing both, with its rules', () => {
     const offered = [{ skill: 'review', listed: 10, perTurn: 2 }];
     const tries = [
-      tryOn('2026-12-07', { step: 'a', offered, skills: ['review'], rules: [{ skill: 'review', rule: 'r1', says: 'be kind', broken: false }] }),
+      tryOn('2026-12-07', {
+        step: 'a',
+        offered,
+        skills: ['review'],
+        rules: [{ skill: 'review', rule: 'r1', says: 'be kind', broken: false }],
+      }),
       tryOn('2026-12-08', { step: 'b', offered, skills: [], rules: [{ skill: 'review', rule: 'r1', says: 'be kind', broken: true }] }),
     ];
     const answer = viewOf({ tries }, 'skills');

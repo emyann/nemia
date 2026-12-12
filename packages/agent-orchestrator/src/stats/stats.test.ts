@@ -1029,12 +1029,13 @@ describe('`statsOf`: the facts bucketed by UTC day and by a key, filtered, total
       },
     },
     {
-      name: 'the tiles are the range and the same number of days just before it, whatever day it is: a try on the range\'s first day is in the last, one the day before it in the before',
+      name: "the tiles are the range and the same number of days just before it, whatever day it is: a try on the range's first day is in the last, one the day before it in the before",
       check: () => {
         const r = readOf('t', [step('implement', [])], {
           implement: [{ end: at(12, '2026-09-17'), cause: 'retries' }, { end: at(12, '2026-09-16') }],
         });
-        const { last, before } = statsOf(factsOfAll(r), { from: '2026-09-17', to: '2026-09-30' }, new Date('2026-12-12T08:00:00.000Z')).all.tiles;
+        const { last, before } = statsOf(factsOfAll(r), { from: '2026-09-17', to: '2026-09-30' }, new Date('2026-12-12T08:00:00.000Z')).all
+          .tiles;
         assert.deepEqual([last.from, last.to, last.tries], ['2026-09-17', '2026-09-30', 1]);
         assert.deepEqual([before.from, before.to, before.tries], ['2026-09-03', '2026-09-16', 1]);
       },

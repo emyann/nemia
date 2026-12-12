@@ -932,7 +932,7 @@ export type SeriesSpan = (typeof SERIES_SPANS)[number];
 export const STATS_BY = ['agent', 'step', 'factory', 'workflow', 'repo'] as const;
 export type StatsBy = (typeof STATS_BY)[number];
 
-/** The views `GET /api/stats` answers: the whole read (`all`, the default), a light `headline`, and one for each tab of a factory's Stats page. */
+/** The views `GET /api/stats` answers: the whole read (`all`, the default), a light `headline`, and one for each Stats tab. */
 export const STATS_VIEWS = ['all', 'headline', 'overview', 'steps', 'agents', 'skills', 'checks'] as const;
 export type StatsView = (typeof STATS_VIEWS)[number];
 

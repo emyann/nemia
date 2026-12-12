@@ -72,7 +72,7 @@ test("under a remote context, each verb reads and writes that context's store, p
   assert.match((await typed(['status'])).out, /^Nemia is bound nowhere/m);
   assert.match((await typed(['daemon', '--include', 'passes'])).out, /^no pass is kept yet/);
   assert.match((await typed(['series'])).out, /^nothing is kept for 24h yet/);
-  assert.match((await typed(['stats', '--line'])).out, /^stats, the range/);
+  assert.match((await typed(['stats', '--line'])).out, / runs finished, /);
   assert.match((await typed(['pairings', 'ls'])).out, /^no pairing is kept/);
   assert.match((await typed(['open', '--no-browser', '--base', 'http://box:8787'])).out, /^http:\/\/box:8787\//);
   assert.match((await typed(['record', 'r-nobody', '--include', 'concluded'], 2)).err, /r-nobody/);

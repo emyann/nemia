@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReactNode } from 'react';
 import { expect, waitFor } from 'storybook/test';
+import { Body } from '@/components/ui/ds';
 import { CompareBars, RangeBar, RuleBar, Sparkline, SplitBar, type CompareRow, type SplitPart } from './Chart';
 
 /**
@@ -178,7 +179,9 @@ export const CompareBarsMany: StoryObj<Sized> = {
 /** One labelled rule: its words, then the rule under them. */
 const Rule = ({ words, children }: { words: string; children: ReactNode }) => (
   <div style={{ display: 'grid', gap: 6, marginBottom: 16 }}>
-    <span className="text-body-small text-on-surface-variant">{words}</span>
+    <Body size="small" component="span" className="text-on-surface-variant">
+      {words}
+    </Body>
     {children}
   </div>
 );

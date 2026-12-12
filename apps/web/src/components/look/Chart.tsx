@@ -10,6 +10,9 @@ const INK = 'var(--md-sys-color-on-surface)';
 /** The chart's second ink: a tick, a whisker, a label, and at 45% what the window before draws as a series. */
 const QUIET = 'var(--md-sys-color-on-surface-variant)';
 
+/** The type of text inside a chart's SVG, where the kit's primitive cannot stand: the body role's size, from its token. */
+const SVG_TEXT = { fontSize: 'var(--md-sys-typescale-body-small-size)' } satisfies CSSProperties;
+
 /** How much of the quiet ink a series of the window before keeps. */
 const BEFORE_OPACITY = 0.45;
 
@@ -108,6 +111,13 @@ const ROW_ROOM = 48;
 /** The room above the tallest bar for the figure said over it, in pixels. */
 const FIGURE_ROOM = 18;
 
+/** The name under a bar of the compared bars, in the quiet ink. */
+const NameTick = ({ x, y, payload }: { x?: number | string; y?: number | string; payload?: { value?: string } }) => (
+  <text x={x} y={Number(y) + 12} textAnchor="middle" fill={QUIET} style={SVG_TEXT}>
+    {payload?.value}
+  </text>
+);
+
 /**
  * Bars for each of a set, now against the window before: a bar in ink over a hatched slot, its figure above it and a dashed tick across
  * its slot at where the window before stood. The chart takes its width from its box; where the rows ask for more room than it has, the
@@ -134,7 +144,7 @@ export function CompareBars({ rows, label, height = 176 }: { rows: readonly Comp
               <line x1={0} y1={0} x2={0} y2={6} stroke="var(--md-sys-color-outline-variant)" strokeWidth={1} />
             </pattern>
           </defs>
-          <XAxis dataKey="name" interval={0} axisLine={false} tickLine={false} tick={{ fill: QUIET, className: 'text-body-small' }} />
+          <XAxis dataKey="name" interval={0} axisLine={false} tickLine={false} tick={NameTick} />
           <YAxis hide domain={[0, top]} />
           <Bar
             dataKey="now"
@@ -155,7 +165,8 @@ export function CompareBars({ rows, label, height = 176 }: { rows: readonly Comp
                     y={Math.min(y, tickAt ?? y) - 4}
                     textAnchor="middle"
                     fill={INK}
-                    className="font-mono text-body-small"
+                    className="font-mono"
+                    style={SVG_TEXT}
                   >
                     {rows[index]?.figure}
                   </text>

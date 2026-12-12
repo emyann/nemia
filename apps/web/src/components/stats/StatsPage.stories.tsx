@@ -41,14 +41,18 @@ const loaded = (canvas: HTMLElement) =>
   });
 
 /**
- * The Overview at 1440 pixels: four cards in a row, the panel beside the column. Its play filters the insights to Speed, moves the range to
- * a month, and finds the three actions that are not wired disabled.
+ * The Overview at 1440 pixels: four cards in a row, the panel beside the column. Its play finds the three actions that are not wired
+ * disabled, filters the insights to Speed, and moves the range to a month, which keeps the filter.
  */
 export const OverviewWide: Story = {
   render: () => <Routed width={1136} />,
   play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement);
     await loaded(canvasElement);
+    await step('Review access and Allow are placed and not wired', async () => {
+      await expect(canvas.getByRole('button', { name: 'Review access' })).toBeDisabled();
+      await expect(canvas.getByRole('button', { name: 'Allow cd' })).toBeDisabled();
+    });
     await step('Speed keeps the speed rows alone', async () => {
       await userEvent.click(within(canvas.getByLabelText('Insights')).getByText('Speed'));
       const rows = [...canvasElement.querySelectorAll('[data-stats-insight]')];
@@ -61,8 +65,22 @@ export const OverviewWide: Story = {
       await userEvent.click(canvas.getByText('Month'));
       await waitFor(() => expect(canvasElement.querySelector('[data-at]')?.getAttribute('data-at')).toContain('range=30'));
       await loaded(canvasElement);
+      await expect(canvasElement.querySelectorAll('[data-stats-insight]')).toHaveLength(1);
     });
     (document.activeElement as HTMLElement | null)?.blur();
+  },
+};
+
+/** See checks leads to the Checks tab, keeping the range, in the address. */
+export const SeeChecks: Story = {
+  render: () => <Routed width={1136} />,
+  parameters: { at: '/factories/nemia/stats?range=14' },
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    await userEvent.click(within(canvasElement).getByRole('link', { name: 'See checks' }));
+    await waitFor(() => expect(canvasElement.querySelector('[data-at]')?.getAttribute('data-at')).toMatch(/tab=checks/));
+    await expect(canvasElement.querySelector('[data-at]')?.getAttribute('data-at')).toContain('range=14');
+    await waitFor(() => expect(canvasElement.querySelector('[data-stats-coming="checks"]')).not.toBeNull());
   },
 };
 

@@ -40,7 +40,7 @@ function cardsOf(data: OverviewRead, range: StatsRange) {
   const waitBefore = previous?.gateWaitMs ?? null;
   const wait =
     now.gateWaitMs !== null && waitBefore !== null
-      ? `${now.gateWaitMs >= waitBefore ? '+' : '-'}${durationWords(Math.abs(now.gateWaitMs - waitBefore), 'minute')} · ${durationWords(waitBefore, 'minute')} ${before}`
+      ? `${now.gateWaitMs === waitBefore ? 'no change' : `${now.gateWaitMs > waitBefore ? '+' : '-'}${durationWords(Math.abs(now.gateWaitMs - waitBefore), 'minute')}`} · ${durationWords(waitBefore, 'minute')} ${before}`
       : `nothing counted ${before}`;
   return [
     {
@@ -129,25 +129,35 @@ function StepsStrip({ data, range }: { data: OverviewRead; range: StatsRange }) 
           how many times each step ran {RANGE_WORDS[range].now} · {all} in all
         </Body>
       </div>
-      <CutFrame size={16}>
-        <ul className="m-0 grid list-none gap-px p-0" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(12rem, 1fr))' }}>
-          {data.steps.map((row) => (
-            <li key={`${row.step}/${row.agent}`} data-stats-step={row.step} className="flex min-w-0 items-center justify-between gap-2 p-4">
-              <div className="min-w-0">
-                <Body size="medium" className="m-0 font-medium">
-                  {row.step}
-                </Body>
-                <Body size="small" className="m-0 text-on-surface-variant">
-                  {[row.agent, checksLine(row.checks)].filter((part) => part !== null).join(' · ')}
-                </Body>
-              </div>
-              <Headline size="medium" component="span" className="font-brand">
-                {row.tries}
-              </Headline>
-            </li>
-          ))}
-        </ul>
-      </CutFrame>
+      {data.steps.length === 0 ? (
+        <Body size="small" className="m-0 text-on-surface-variant">
+          No step ran {RANGE_WORDS[range].now}.
+        </Body>
+      ) : (
+        <CutFrame size={16}>
+          <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-px p-0">
+            {data.steps.map((row) => (
+              <li
+                key={`${row.step}/${row.agent}`}
+                data-stats-step={row.step}
+                className="flex min-w-0 items-center justify-between gap-2 p-4"
+              >
+                <div className="min-w-0">
+                  <Body size="medium" className="m-0 font-medium">
+                    {row.step}
+                  </Body>
+                  <Body size="small" className="m-0 text-on-surface-variant">
+                    {[row.agent, checksLine(row.checks)].filter((part) => part !== null).join(' · ')}
+                  </Body>
+                </div>
+                <Headline size="medium" component="span" className="font-brand">
+                  {row.tries}
+                </Headline>
+              </li>
+            ))}
+          </ul>
+        </CutFrame>
+      )}
     </section>
   );
 }
@@ -156,6 +166,7 @@ function StepsStrip({ data, range }: { data: OverviewRead; range: StatsRange }) 
 function Spend({ data, range }: { data: OverviewRead; range: StatsRange }) {
   const rows = data.steps.filter((row) => row.costUsd !== null && row.costUsd > 0).sort((a, b) => (b.costUsd ?? 0) - (a.costUsd ?? 0));
   const spent = data.range.spentUsd;
+  const counted = rows.reduce((sum, row) => sum + (row.costUsd ?? 0), 0);
   const top = rows[0];
   return (
     <CutFrame size={16}>
@@ -178,7 +189,7 @@ function Spend({ data, range }: { data: OverviewRead; range: StatsRange }) {
               name: row.step,
               value: Math.round((row.costUsd ?? 0) * 100),
               figure: dollars(row.costUsd),
-              note: `${row.step} · ${Math.round((100 * (row.costUsd ?? 0)) / spent)}%`,
+              note: `${row.step} · ${Math.round((100 * (row.costUsd ?? 0)) / counted)}%`,
             }))}
           />
         )}
@@ -255,7 +266,10 @@ function OverviewReading() {
  * its own view for the range.
  */
 export function StatsOverview({ factory, range, span }: StatsTabProps) {
-  const read = useQuery(statsViewQuery('overview', factory, span));
+  const read = useQuery({
+    ...statsViewQuery('overview', factory, span),
+    placeholderData: (previous, query) => (query?.queryKey[2] === factory ? previous : undefined),
+  });
   if (read.isError) return <ReadTrouble what="this factory's stats" error={read.error} />;
   if (read.data === undefined)
     return (

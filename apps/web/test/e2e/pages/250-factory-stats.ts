@@ -53,7 +53,7 @@ export default {
     const week = await first;
     if (week === undefined || !week.ok() || daysOf(week.url()) !== 7)
       throw new Refused(`the overview asks for a week, answered: ${week?.status()} ${week?.url()}`);
-    await expectVisible(page.locator('[data-stats-overview]'), 'the Overview draws');
+    await expectVisible(page.locator('[data-stats-overview]:not([data-stats-overview="reading"])'), 'the Overview draws');
     await idle(page);
 
     const month = overviewRead(page);
@@ -69,6 +69,6 @@ export default {
 
     await page.getByRole('tab', { name: 'Overview' }).click();
     await expectAt(page, `/factories/${FACTORY}/stats`, { range: '30' }, 'Overview drops the tab and keeps the range');
-    await expectVisible(page.locator('[data-stats-overview]'), 'the Overview draws again');
+    await expectVisible(page.locator('[data-stats-overview]:not([data-stats-overview="reading"])'), 'the Overview draws again');
   },
 } satisfies PageSpec;

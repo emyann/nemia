@@ -43,6 +43,17 @@ describe('statsSpanOf: the last N UTC days, today included, whatever the browser
     assert.deepEqual(statsSpanOf(late, 30), { from: '2026-11-13', to: '2026-12-12' });
   });
 
+  test('the same span in the zone furthest ahead of UTC, where 23:30Z is already the next local day', () => {
+    const zone = process.env.TZ;
+    process.env.TZ = 'Pacific/Kiritimati';
+    try {
+      assert.deepEqual(statsSpanOf(late, 7), { from: '2026-12-06', to: '2026-12-12' });
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
+  });
+
   test('the range and the day are the contract’s: today is counted, and an instant falls on its UTC day', () => {
     assert.deepEqual(statsRangeOf(20_800, 14), { from: 20_787, to: 20_800 });
     assert.equal(utcDayOf(Date.parse('2026-12-12T23:59:59Z')), utcDayOf(Date.parse('2026-12-12T00:00:00Z')));

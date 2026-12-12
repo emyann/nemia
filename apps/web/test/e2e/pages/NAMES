@@ -90,7 +90,7 @@ hold-put-refused
 auto-rules
 streaming
 factory-template
-factory-schedules
+factory-automation
 factory-rules-refused
 factory-workflows
 unknown-address

@@ -8,7 +8,6 @@ import {
   factoryInstructionQuery,
   factoryProgramsQuery,
   factoryRulesQuery,
-  factorySchedulesQuery,
   factoryTriggersQuery,
   type Factory,
 } from '../../src/lib/api/factories';
@@ -93,7 +92,6 @@ export const settingsSeeded = (factory: Factory, rules: string | null = RULES_WO
     [factoryProgramsQuery(FACTORY).queryKey, programs(factory.untrusted.length > 0)],
     [factoryRulesQuery(FACTORY).queryKey, rulesAnswer(rules, rulesError)],
     [factoryInstructionQuery(FACTORY).queryKey, instructionAnswer(NEMIA_WORDS)],
-    [factorySchedulesQuery(FACTORY).queryKey, []],
     [factoryTriggersQuery(FACTORY).queryKey, []],
     [nemiaQuery.queryKey, { ...nemiaStatus(null), bindings: nemiaOn ? [{ factory: FACTORY, binding: 'nemia', role: 'edit' }] : [] }],
   ]);

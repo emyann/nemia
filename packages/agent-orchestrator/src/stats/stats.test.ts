@@ -1011,7 +1011,7 @@ const HEALTH = {
   quota: [{ harness: 'h', window: 'week', latest: 41.6, peak: 50 }],
 };
 
-describe('`statsOf`: the facts bucketed by UTC day and by a key, filtered, totalled per step, and tiled over the last 14 days', () => {
+describe('`statsOf`: the facts bucketed by UTC day and by a key, filtered, totalled per step, and tiled over the range and the days before it', () => {
   rowsOf([
     {
       name: 'a try falls on the UTC day it ended: 23:59Z and 00:01Z the next morning are two days',
@@ -1029,14 +1029,15 @@ describe('`statsOf`: the facts bucketed by UTC day and by a key, filtered, total
       },
     },
     {
-      name: 'the tiles are the last 14 days to today and the 14 before: a try on today-13 is in the last, one on today-14 in the before',
+      name: "the tiles are the range and the same number of days just before it, whatever day it is: a try on the range's first day is in the last, one the day before it in the before",
       check: () => {
         const r = readOf('t', [step('implement', [])], {
           implement: [{ end: at(12, '2026-09-17'), cause: 'retries' }, { end: at(12, '2026-09-16') }],
         });
-        const { last, before } = statsOf(factsOfAll(r), {}, new Date('2026-09-30T08:00:00.000Z')).all.tiles;
+        const { last, before } = statsOf(factsOfAll(r), { from: '2026-09-17', to: '2026-09-30' }, new Date('2026-12-12T08:00:00.000Z')).all
+          .tiles;
         assert.deepEqual([last.from, last.to, last.tries], ['2026-09-17', '2026-09-30', 1]);
-        assert.deepEqual([before.from, before.to, before.tries], ['2026-09-03', '2026-09-16', 1]);
+        assert.deepEqual([before?.from, before?.to, before?.tries], ['2026-09-03', '2026-09-16', 1]);
       },
     },
     {
@@ -1044,7 +1045,7 @@ describe('`statsOf`: the facts bucketed by UTC day and by a key, filtered, total
       check: () => {
         const r = readOf('bg', planner, { design: [{ end: at(1) }, { end: at(1, JOBS_DAY), denied: ['Write(/x)'] }] });
         const { all } = statsOf(factsOfAll(r), {}, JOBS_NOW);
-        assert.deepEqual([all.tiles.before.deniedPerTry, all.tiles.last.deniedPerTry], [null, 1]);
+        assert.deepEqual([all.tiles.before, all.tiles.last.deniedPerTry], [null, 1]);
       },
     },
     {
@@ -1343,7 +1344,7 @@ describe('what `nemia stats` prints is made of: null where nothing was measured,
     {
       name: 'a fortnight with no run finished measured no round and recorded no landing',
       check: () => {
-        for (const tile of [empty.all.tiles.last, empty.all.tiles.before]) assert.deepEqual([tile.rounds, tile.merged], [null, null]);
+        assert.deepEqual([empty.all.tiles.last.rounds, empty.all.tiles.last.merged, empty.all.tiles.before], [null, null, null]);
       },
     },
     {
@@ -1463,6 +1464,11 @@ const QUERIES: Array<{ name: string; given: Parameters<typeof statsQueryOf>[0]; 
   { name: 'REFUSED: a day that does not exist', given: { to: '2026-02-30' }, query: 'refused' },
   { name: 'REFUSED: a from after its to', given: { from: '2026-09-02', to: '2026-09-01' }, query: 'refused' },
   { name: 'REFUSED: an empty filter', given: { factory: '' }, query: 'refused' },
+  { name: 'a view is taken as given', given: { view: 'skills', from: '2026-09-01' }, query: { view: 'skills', from: '2026-09-01' } },
+  { name: 'the whole read takes a key to go by', given: { view: 'all', by: 'agent' }, query: { view: 'all', by: 'agent' } },
+  { name: 'REFUSED: a view it does not know', given: { view: 'nope' }, query: 'refused' },
+  { name: 'REFUSED: a key to go by with a view of a tab', given: { view: 'steps', by: 'agent' }, query: 'refused' },
+  { name: 'REFUSED: a tally key with a view of a tab', given: { view: 'skills', tally: 'x.y' }, query: 'refused' },
 ];
 
 describe('`statsQueryOf`: a query off what a person gave, refused by its kind where a key, a day or a range is no such thing', () => {

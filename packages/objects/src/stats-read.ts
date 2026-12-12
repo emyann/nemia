@@ -7,6 +7,7 @@
  * null, never 0. Pure.
  */
 import { Schema } from 'effect';
+import { describedNumber } from './meta.ts';
 
 const KI = 1024;
 const MI = KI * KI;
@@ -28,20 +29,29 @@ const Measured = Schema.NullOr(Schema.Number);
 
 /** The numbers of a group, a day or a tile: runs, merges, rounds, cost and time per merged run, tries and waits. */
 export const StatsHeadline = Schema.Struct({
-  runs: Schema.Number,
-  merged: Measured,
-  rounds: Measured,
-  costPerMerged: Measured,
-  timePerMerged: Measured,
-  tries: Schema.Number,
-  refused: Schema.Number,
-  gateWaitMs: Measured,
-  deniedPerTry: Measured,
-  skillsPerTry: Measured,
+  runs: describedNumber('The runs that finished on the days counted.'),
+  merged: Measured.annotate({ description: 'How many of them merged; null where none recorded whether it merged.' }),
+  rounds: Measured.annotate({ description: 'The mean rounds a loop took to its approval; null where no loop ended.' }),
+  costPerMerged: Measured.annotate({ description: 'The mean cost of a merged run, in US dollars; null where none was measured.' }),
+  timePerMerged: Measured.annotate({
+    description: 'The mean ms a merged run took, its first filing to its last end; null where none was measured.',
+  }),
+  tries: describedNumber('The tries that ended on the days counted.'),
+  refused: describedNumber('How many of those had a check that refused.'),
+  gateWaitMs: Measured.annotate({ description: 'The mean ms a try waited at a gate for a person; null where none was measured.' }),
+  deniedPerTry: Measured.annotate({ description: 'The mean calls refused a try; null where no try measured them.' }),
+  skillsPerTry: Measured.annotate({ description: 'The mean skills a try loaded; null where no try measured them.' }),
+  spentUsd: Measured.annotate({
+    description: 'What the tries in range cost, in US dollars: the sum of those measured; null where none was.',
+  }),
+  costPerRun: Measured.annotate({ description: 'The mean cost of a finished run in range, in US dollars; null where none was measured.' }),
+  timePerRun: Measured.annotate({
+    description: 'The mean ms from the first filing to the last end of a finished run in range; null where none was measured.',
+  }),
 });
 export type StatsHeadline = typeof StatsHeadline.Type;
 
-/** A tile: a headline over the days from `from` to `to`. */
+/** A tile: a headline over the days from `from` to `to`: the range, or the same number of days just before it. */
 const StatsTile = Schema.Struct({ ...StatsHeadline.fields, from: Schema.String, to: Schema.String });
 
 /** The kinds of what a run froze that a change mark names. */
@@ -132,7 +142,12 @@ export const StatsGroup = Schema.Struct({
   total: StatsHeadline,
   days: Schema.Array(Schema.Struct({ ...StatsHeadline.fields, day: Schema.String })),
   steps: Schema.Array(StatsStepRow),
-  tiles: Schema.Struct({ last: StatsTile, before: StatsTile }),
+  tiles: Schema.Struct({
+    last: StatsTile,
+    before: Schema.NullOr(StatsTile).annotate({
+      description: 'The same over the days just before the range; null where they counted no run and no try.',
+    }),
+  }),
   marks: Schema.Array(
     Schema.Struct({
       day: Schema.String,

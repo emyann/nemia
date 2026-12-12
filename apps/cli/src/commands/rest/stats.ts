@@ -3,8 +3,8 @@
  * [--line|--json]`:
  * the flow numbers of every run in the store, asked of `GET /api/stats` (`server.stats`), each flag as its query key — `--factory` and
  * `--repo` as `ofFactory` and `ofRepo`, each `-l` a `labelSelector` of its own, so two are either, as on the old path — then printed as
- * JSON (`--json`), one line (`--line`) or in words (`stats-lines.ts`), its groups and health read by `objects`' `StatsGroup` and
- * `StatsHealth`.
+ * JSON (`--json`, and always for a `--view` but `all`), one line (`--line`) or in words (`stats-lines.ts`), its groups and health read by
+ * `objects`' `StatsGroup` and `StatsHealth`.
  */
 import { Schema } from 'effect';
 import { type Args, STATS_WORDS, StatsGroup, StatsHealth, StatsKeyedGroup } from 'objects';
@@ -23,6 +23,7 @@ const queryOf = (args: Args) => {
   };
   const selectors = listArg(args, 'selector');
   return {
+    ...given('view'),
     ...given('from'),
     ...given('to'),
     ...given('by'),
@@ -51,7 +52,7 @@ const readAs = <S extends Schema.Top & { readonly DecodingServices: never }>(sch
  */
 export async function stats(args: Args) {
   const answer = await asked(COMMAND, (c) => c.server.stats({ query: queryOf(args) }));
-  if (switchArg(args, 'json')) {
+  if (switchArg(args, 'json') || answer.view !== 'all') {
     said([JSON.stringify(answer, null, 2)]);
     return 0;
   }

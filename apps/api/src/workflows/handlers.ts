@@ -342,6 +342,16 @@ async function libraryReplaced(s: Served, name: string, payload: WorkflowWrite) 
   return libraryAt(s, name, 'user');
 }
 
+/**
+ * How many workflows the namespace's list answers: the count `GET /api/namespaces/:namespace/workflows` makes of them.
+ * @param s What the request is served with.
+ * @param namespace The namespace the workflows are in.
+ */
+export async function workflowCountOf(s: Served, namespace: string) {
+  const placed: Served = { ...s, ...(await s.placedIn(namespace)) };
+  return (await workflowObjectsOf(placed, servedOf(heldIn(placed), originIn(placed, undefined)), namespace)).length;
+}
+
 export const workflowsHandlers = readsBounded(Api, 'workflows', (handlers) =>
   handlers
     .handle('list', ({ params: { namespace }, query }) =>

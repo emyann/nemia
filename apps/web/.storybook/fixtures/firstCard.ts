@@ -8,7 +8,7 @@
  */
 import { delay, http, HttpResponse } from 'msw';
 import { partsAt } from './parts';
-import type { AllFactoryCommands, Card, CardStarted, Factory, FactoryList, FactoryVolume, Milestones, Quota, Workflow, WorkflowList } from 'objects';
+import type { AllFactoryCommands, Card, CardStarted, Factory, FactoryList, FactoryVolume, Milestones, Quota, StatsHeadlineView, Workflow, WorkflowList } from 'objects';
 import { UNSET } from '../../src/lib/builder';
 
 /** The factory the card is filed in. */
@@ -60,17 +60,30 @@ const factoryFixture = (name: string, workflows: string[], volumes: FactoryVolum
 }) satisfies Factory;
 
 /** The stats of a workflow's merged runs: `merged` of them, each about 14 minutes and $3.20, or none. */
-const statsOf = (merged: number) => ({
-  from: null,
-  to: '2026-11-18',
-  by: null,
-  tally: null,
-  filters: {},
-  all: { total: { runs: merged, merged, costPerMerged: merged ? 3.2 : null, timePerMerged: merged ? 14 * 60_000 : null } },
-  groups: [],
-  unreadable: [],
-  health: {},
-});
+const statsOf = (merged: number) =>
+  ({
+    view: 'headline',
+    from: null,
+    to: '2026-11-18',
+    filters: {},
+    unreadable: [],
+    total: {
+      runs: merged,
+      merged,
+      rounds: null,
+      costPerMerged: merged ? 3.2 : null,
+      timePerMerged: merged ? 14 * 60_000 : null,
+      tries: 0,
+      refused: 0,
+      gateWaitMs: null,
+      deniedPerTry: null,
+      skillsPerTry: null,
+      spentUsd: null,
+      costPerRun: null,
+      timePerRun: null,
+    },
+    marks: [],
+  }) satisfies StatsHeadlineView;
 
 /** The milestones, the landing `done` or next. */
 const milestonesOf = (succeeded: boolean) => ({

@@ -143,7 +143,7 @@ export function InboxPage({ at, onSearch }: { at: InboxView; onSearch: (patch: P
       )}
       <LabelFilter.Provider value={filterBy}>
         <section aria-label="Cards" className="flex flex-col gap-(--frame-gutter)">
-          {page.entries.length > 0 && (
+          {!emptied.drawn && (
             <SectionHead
               count={page.entries.length + trail.length * INBOX_PAGE + page.remaining}
               word={page.entries.length + trail.length * INBOX_PAGE + page.remaining === 1 ? 'Card' : 'Cards'}

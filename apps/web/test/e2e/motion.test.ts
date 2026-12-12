@@ -106,7 +106,7 @@ test("a trace's running title shimmers, and holds still where the person asked f
  * What one frame of a pressed story shows of the items `watch` names: how many, how many leave, their opacities and heights, and
  * the box's.
  */
-type Frame = { count: number; leaving: number; opacity: number[]; height: number[]; box: number; transform: string[] };
+type Frame = { count: number; leaving: number; reached: number; opacity: number[]; height: number[]; box: number; transform: string[] };
 
 /**
  * Presses the button called `press` in the story and reads `count` frames, the first one in the same turn as the press: the items
@@ -125,6 +125,9 @@ const pressed = (page: Page, press: string, watch: string, box: string, count: n
           frames.push({
             count: items.length,
             leaving: items.filter((one) => one.hasAttribute('data-leaving')).length,
+            reached: items.filter(
+              (one) => one.hasAttribute('data-leaving') && one.hasAttribute('inert') && one.getAttribute('aria-hidden') === 'true',
+            ).length,
             opacity: items.map((one) => Number(getComputedStyle(one).opacity)),
             height: items.map((one) => one.getBoundingClientRect().height),
             box: document.querySelector(box)?.getBoundingClientRect().height ?? 0,
@@ -161,7 +164,11 @@ test('a card that leaves fades in place and is out of reach, the others closing 
     const left = await pressed(page, 'Remove one', '[data-moving]', '[data-moving-box]', 40);
     assert.ok(
       left.some((frame) => frame.count === 4 && frame.leaving === 1),
-      'the card is still drawn as it leaves, and out of reach',
+      'the card is still drawn as it leaves',
+    );
+    assert.ok(
+      left.every((frame) => frame.reached === frame.leaving),
+      'and a leaving card is inert and hidden from the first frame it is marked',
     );
     assert.ok(
       left.some((frame) => frame.leaving === 1 && frame.opacity.some((opacity) => opacity < 1)),
@@ -208,6 +215,29 @@ test('a row that leaves fades and folds, and the frame follows; under reduced mo
   await opened('look-moving--rows', true, async (page) => {
     const left = await pressed(page, 'Remove one', '[data-moving]', '[data-moving-box]', 20);
     assert.ok(left.every((frame) => frame.leaving === 0) && left.at(-1)?.count === 2, 'gone at once');
+  });
+});
+
+test('the first page of a window is drawn whole at once, not faded in', WAITED, async () => {
+  await opened('look-moving--page', false, async (page) => {
+    await page.addInitScript(() => {
+      const seen: number[] = [];
+      Object.assign(window, { pageFadeSeen: seen });
+      const watch = () => {
+        const page = document.querySelector('[data-page-fade]');
+        if (page) seen.push(Number(getComputedStyle(page).opacity));
+        if (seen.length < 30) requestAnimationFrame(watch);
+      };
+      requestAnimationFrame(watch);
+    });
+    await page.reload();
+    await page.locator('[data-page-fade]').waitFor();
+    await page.waitForFunction(() => (window as unknown as { pageFadeSeen: number[] }).pageFadeSeen.length >= 30);
+    const seen = await page.evaluate(() => (window as unknown as { pageFadeSeen: number[] }).pageFadeSeen);
+    assert.ok(
+      seen.every((opacity) => opacity === 1),
+      `the page is whole at its first frame: ${seen}`,
+    );
   });
 });
 

@@ -136,7 +136,8 @@ export const Page: StoryObj<{ page: number }> = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvasElement.querySelector('[data-page-name]')).toHaveTextContent('Page 1');
-    await expect(canvas.getByRole('button', { name: 'Next page' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Next page' }));
+    await waitFor(() => expect(canvasElement.querySelector('[data-page-name]')).toHaveTextContent('Page 2'));
     atRest();
   },
 };

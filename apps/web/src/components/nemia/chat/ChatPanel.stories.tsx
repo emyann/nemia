@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, fn, userEvent, waitFor } from 'storybook/test';
 import type { NemiaStatus } from '@/lib/api/nemia';
 import { unreadChat } from '@/lib/chatFollowing';
 import { UP } from '@/lib/presence';
@@ -22,6 +22,8 @@ const CHAT: NemiaChat = {
   kept: null,
   answers: new Map(),
   stopping: null,
+  draft: null,
+  ask: () => undefined,
   send: () => undefined,
   answer: () => undefined,
   stop: () => undefined,
@@ -154,5 +156,60 @@ export const WordsRefused: StoryObj<typeof ChatPanel> = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-refused]')).toHaveTextContent('The ask was answered already.');
     await expect(canvasElement.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message to Nemia"]')?.value).toBe('Only the title');
+  },
+};
+
+/** One question of hers waits for words, and a page asked her about a factory: the words wait in the focused composer. */
+const ASKED: NemiaChat = {
+  ...CHAT,
+  draft: { words: 'In the factory shop, from 2026-12-05 to 2026-12-11: What changed, and what should I fix first?', id: 1 },
+  state: {
+    ...CHAT.state,
+    events: [
+      {
+        kind: 'question',
+        id: 'q:call-1',
+        call: 'call-1',
+        at: '2026-10-15T17:40:00.000Z',
+        text: 'What should the board show?',
+        questions: [
+          {
+            question: 'What should the board show?',
+            header: 'Summary',
+            options: [{ label: 'The first line', description: 'Cut at a word.', recommended: false }],
+            multiSelect: false,
+          },
+        ],
+      },
+    ],
+  },
+};
+
+/** Enter sends the asked words as a message, and files no answer to her question. */
+export const Asked: StoryObj<typeof ChatPanel> = {
+  args: { chat: { ...ASKED, send: fn(), answer: fn() }, nemia: RESTING, presence: UP },
+  render,
+  play: async ({ canvasElement, args }) => {
+    const field = canvasElement.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message to Nemia"]');
+    await waitFor(() => expect(field).toHaveFocus());
+    await expect(field?.value).toBe(ASKED.draft?.words);
+    await userEvent.keyboard('{Enter}');
+    await expect(args.chat.send).toHaveBeenCalledWith(ASKED.draft?.words);
+    await expect(args.chat.answer).not.toHaveBeenCalled();
+  },
+};
+
+/** The same in a 360 px sheet: the composer holds the words whole, inside the sheet. */
+export const AskedNarrow: StoryObj<typeof ChatPanel> = {
+  args: Asked.args,
+  render: (args) => (
+    <div style={{ ...SHEET, width: 360 }}>
+      <ChatPanel {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const field = canvasElement.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message to Nemia"]');
+    await waitFor(() => expect(field).toHaveFocus());
+    await expect(field?.value).toBe(ASKED.draft?.words);
   },
 };

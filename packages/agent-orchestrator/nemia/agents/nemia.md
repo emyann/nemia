@@ -95,7 +95,8 @@ check that did not finish, run again; a check that refused the work, report with
 `denied:` and the call a harness refused — its reason is `ToolDenied`, the one your subscription asks for — read it with the
 `grant-access` skill and propose the grant, or say why the deny stands. To write a card, use the `write-a-card` skill; to make a
 factory, the `create-a-factory` skill; to find or write an agent for a step, the `recruit-or-create` skill; to have a workflow read the
-store and propose work, the `commission-a-workflow` skill.
+store and propose work, the `commission-a-workflow` skill. When the person asks about one factory over a range of days, your recap
+is that one, with the `recap-a-factory` skill, and your offer of a full review there starts the stats review.
 
 A digest said to you with no wake line is not news for the person: keep what it changes as pending facts and stay silent.
 

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { StatsSkills as SkillsRead } from 'objects';
+import { useAskNemia } from '@/components/frame/HerSheet';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { CutFrame, CutPress, CutTag, Reading, RuleBar, Sticker, TextLink } from '@/components/look';
 import { Body, Cell, Column, Label, Title, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
@@ -237,8 +238,36 @@ function Fact({ name, value }: { name: string; value: string }) {
   );
 }
 
-/** The selected skill: what it loaded, its change against the window before in words, its numbers, and Ask Nemia, which is not wired. */
-function SkillPanel({ row, marks, range }: { row: SkillRow; marks: SkillsRead['marks']; range: StatsRange }) {
+/** What the selected skill's panel asks Nemia, and its button, which opens her chat on the factory and the days. */
+function AskSkill({ factory, skill, span }: { factory: string; skill: string; span: StatsTabProps['span'] }) {
+  const ask = useAskNemia();
+  const question = `Why do tries skip ${skill}, and should its description say when to load it?`;
+  return (
+    <div className="flex flex-col gap-2 bg-surface-container-high p-4">
+      <Body size="small" className="m-0 text-on-surface-variant">
+        {question}
+      </Body>
+      <div className="flex flex-wrap items-center gap-3">
+        <CutPress onPress={() => ask({ factory, from: span.from, to: span.to, question })}>Ask Nemia</CutPress>
+      </div>
+    </div>
+  );
+}
+
+/** The selected skill: what it loaded, its change against the window before in words, its numbers, and Ask Nemia. */
+function SkillPanel({
+  factory,
+  row,
+  marks,
+  range,
+  span,
+}: {
+  factory: string;
+  row: SkillRow;
+  marks: SkillsRead['marks'];
+  range: StatsRange;
+  span: StatsTabProps['span'];
+}) {
   const before = RANGE_WORDS[range].before;
   const percent = loadPercentOf({ offered: row.offered, loaded: row.loaded });
   const change = loadChangeOf({ offered: row.offered, loaded: row.loaded }, row.before);
@@ -294,17 +323,7 @@ function SkillPanel({ row, marks, range }: { row: SkillRow; marks: SkillsRead['m
               {row.perTurn !== null && <Fact name="each turn" value={`${row.perTurn} tokens`} />}
             </ul>
           </div>
-          <div className="flex flex-col gap-2 bg-surface-container-high p-4">
-            <Body size="small" className="m-0 text-on-surface-variant">
-              Ask Nemia why tries skip it, and whether its description should say when to load it.
-            </Body>
-            <div className="flex flex-wrap items-center gap-3">
-              <CutPress isDisabled>Ask Nemia</CutPress>
-              <Body size="small" component="span" className="text-on-surface-variant">
-                Coming in a later version
-              </Body>
-            </div>
-          </div>
+          <AskSkill factory={factory} skill={row.skill} span={span} />
         </div>
       </CutFrame>
     </aside>
@@ -378,7 +397,7 @@ export function StatsSkills({ factory, range, span, row }: StatsTabProps) {
           {rows.some((one) => one.rules.length > 0) && <Rules rows={rows} />}
         </div>
       </div>
-      {selected !== undefined && <SkillPanel row={selected} marks={read.data.marks} range={range} />}
+      {selected !== undefined && <SkillPanel factory={factory} row={selected} marks={read.data.marks} range={range} span={span} />}
     </div>
   );
 }

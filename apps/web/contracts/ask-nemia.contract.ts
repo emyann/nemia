@@ -13,20 +13,19 @@ export type AskAbout = { readonly factory: string; readonly from: string; readon
 const aDay = (day: string) => day.length === 10;
 
 const askWordsSpec = spec<(about: AskAbout) => string>({
-  requires: ({ input: [about] }) =>
-    about.factory.length > 0 && aDay(about.from) && aDay(about.to) && about.from <= about.to && about.question.length > 0,
+  requires: ({ input: [about] }) => about.factory.length > 0 && aDay(about.from) && aDay(about.to) && about.question.length > 0,
   ensures: {
     namesTheFactory: {
       description: 'The words name the factory, so she reads that factory and no other',
-      condition: ({ input: [about], output }) => output.includes(`factory ${about.factory},`),
+      condition: ({ input: [about], output }) => output.includes('factory ' + about.factory + ','),
     },
     namesTheRange: {
       description: 'The words name the range from its first day to its last, as nemia stats takes them',
-      condition: ({ input: [about], output }) => output.includes(`from ${about.from} to ${about.to}`),
+      condition: ({ input: [about], output }) => output.includes('from ' + about.from + ' to ' + about.to),
     },
     endsWithTheQuestion: {
       description: "The page's question closes the words, after the factory and the range",
-      condition: ({ input: [about], output }) => output.endsWith(`: ${about.question}`),
+      condition: ({ input: [about], output }) => output.endsWith(': ' + about.question),
     },
   },
 });

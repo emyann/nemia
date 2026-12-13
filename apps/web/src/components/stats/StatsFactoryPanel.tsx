@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import type { StatsOverview as OverviewRead } from 'objects';
+import { useAskNemia } from '@/components/frame/HerSheet';
 import { CutFrame, CutPress, RuleBar, Sticker } from '@/components/look';
 import { Body, Headline, Label, Title } from '@/components/ui/ds';
 import { quotaQuery } from '@/lib/api/quota';
 import { dayWords } from '@/lib/instant';
-import { changeOf, RANGE_WORDS, type StatsRange } from '@/lib/stats';
+import { changeOf, RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
 
 /** The changes of each day, newest first: the agents and steps named, then the skills. */
 function changesOf(marks: OverviewRead['marks']) {
@@ -85,8 +86,9 @@ function Changes({ marks }: { marks: OverviewRead['marks'] }) {
   );
 }
 
-/** The range summed up in a sentence, and Ask Nemia, which is placed and not wired yet. */
-function Summary({ data, range }: { data: OverviewRead; range: StatsRange }) {
+/** The range summed up in a sentence, and Ask Nemia, which opens her chat on this factory and these days. */
+function Summary({ factory, data, range, span }: { factory: string; data: OverviewRead; range: StatsRange; span: StatsTabProps['span'] }) {
+  const ask = useAskNemia();
   return (
     <div className="flex flex-col gap-2 bg-surface-container-high p-4">
       <Title size="small" component="h3" className="m-0">
@@ -96,10 +98,9 @@ function Summary({ data, range }: { data: OverviewRead; range: StatsRange }) {
         {summaryOf(data, range)} Ask Nemia what changed and what to fix first.
       </Body>
       <div className="flex flex-wrap items-center gap-3">
-        <CutPress isDisabled>Ask Nemia</CutPress>
-        <Body size="small" component="span" className="text-on-surface-variant">
-          Coming in a later version
-        </Body>
+        <CutPress onPress={() => ask({ factory, from: span.from, to: span.to, question: 'What changed, and what should I fix first?' })}>
+          Ask Nemia
+        </CutPress>
       </div>
     </div>
   );
@@ -107,9 +108,19 @@ function Summary({ data, range }: { data: OverviewRead; range: StatsRange }) {
 
 /**
  * The factory beside the Overview: its name, its workflow and agent counts, each quota window the system reported with its latest use
- * and its peak, the days its agents, steps and skills changed on, and the summary with Ask Nemia, which is not wired yet.
+ * and its peak, the days its agents, steps and skills changed on, and the summary with Ask Nemia.
  */
-export function StatsFactoryPanel({ factory, data, range }: { factory: string; data: OverviewRead; range: StatsRange }) {
+export function StatsFactoryPanel({
+  factory,
+  data,
+  range,
+  span,
+}: {
+  factory: string;
+  data: OverviewRead;
+  range: StatsRange;
+  span: StatsTabProps['span'];
+}) {
   const windows = useQuery(quotaQuery).data?.windows ?? [];
   return (
     <aside data-stats-panel className="min-w-0 @container/panel">
@@ -139,7 +150,7 @@ export function StatsFactoryPanel({ factory, data, range }: { factory: string; d
             />
           ))}
           <Changes marks={data.marks} />
-          <Summary data={data} range={range} />
+          <Summary factory={factory} data={data} range={range} span={span} />
         </div>
       </CutFrame>
     </aside>

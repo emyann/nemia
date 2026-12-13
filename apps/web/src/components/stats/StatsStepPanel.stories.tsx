@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { AsksHer } from '../../../.storybook/asksHer';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { statsStepsWeek } from '../../../.storybook/fixtures/statsSteps';
 import { StatsStepPanel } from './StatsStepPanel';
 
@@ -7,8 +8,13 @@ import { StatsStepPanel } from './StatsStepPanel';
 const meta: Meta<typeof StatsStepPanel> = {
   title: 'Pages/StatsStepPanel',
   component: StatsStepPanel,
-  args: { range: 7, row: statsStepsWeek.steps[2] },
+  args: { factory: 'nemia', range: 7, span: { from: '2026-12-05', to: '2026-12-11' }, row: statsStepsWeek.steps[2] },
   decorators: [
+    (Story) => (
+      <AsksHer>
+        <Story />
+      </AsksHer>
+    ),
     (Story) => (
       <div className="@container/page" style={{ width: 320 }}>
         <Story />
@@ -24,7 +30,10 @@ type Story = StoryObj<typeof StatsStepPanel>;
 export const WithChecks: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText('41 times, 26 runs')).toBeVisible();
-    await expect(within(canvasElement).getByRole('button', { name: 'Ask Nemia' })).toBeDisabled();
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Ask Nemia' }));
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-asked]')?.textContent).toContain('In the factory nemia, from 2026-12-05 to 2026-12-11: '),
+    );
   },
 };
 

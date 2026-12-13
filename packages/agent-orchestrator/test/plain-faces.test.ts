@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { programOf } from 'test-kit/compiler';
 import { ScriptTarget } from 'tsrs/ast';
-import { ModuleKind, ModuleResolutionKind, SymbolFlags } from 'tsrs/sync';
+import { ModuleKind, ModuleResolutionKind } from 'tsrs/sync';
 import type { Type } from 'tsrs/sync';
 
 const PACKAGE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -42,8 +42,7 @@ const promisedExports = (files: string[]) => {
     return roots.flatMap((root) => {
       const entry = checker.getSymbolOfSourceFile(root)!;
       return checker.getExportsOfModule(entry).flatMap((name) => {
-        const symbol = name.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(name) : name;
-        const faced = answers(checker.getTypeOfSymbol(symbol)).some((a) => promise(a) || methods(a).some(promise));
+        const faced = answers(checker.getTypeOfSymbol(name)).some((a) => promise(a) || methods(a).some(promise));
         return faced ? [`${path.relative(PACKAGE, root)}: ${name.name}`] : [];
       });
     });

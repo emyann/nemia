@@ -11,7 +11,7 @@ import { StatsInsights } from './StatsInsights';
 const meta: Meta<typeof StatsInsights> = {
   title: 'Pages/StatsInsights',
   component: StatsInsights,
-  args: { insights: statsOverviewWeek.insights, factory: 'nemia', range: 7, span: { from: '2026-12-05', to: '2026-12-11' } },
+  args: { insights: statsOverviewWeek.insights, factory: 'acme', range: 7, span: { from: '2026-12-05', to: '2026-12-11' } },
   decorators: [
     (Story) => (
       <AsksHer>
@@ -44,20 +44,22 @@ export const None: Story = { args: { insights: [] } };
 
 /** Review access asks her which of the agent's blocked actions to allow, and sends nothing. */
 export const ReviewAccess: Story = {
+  args: { insights: [{ ...statsOverviewWeek.insights[0], agent: 'implementer' }] },
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Review access' }));
     await expect(canvasElement.querySelector('[data-asked]')?.textContent).toBe(
-      "In the factory nemia, from 2026-12-05 to 2026-12-11: Which of iris's blocked actions should it be allowed? Propose the narrowest permission for each, for me to accept or refuse.",
+      "In the factory acme, from 2026-12-05 to 2026-12-11: Which of implementer's blocked actions should it be allowed? Propose the narrowest permission for each, for me to accept or refuse.",
     );
   },
 };
 
 /** Allow cd asks her whether the agent should be allowed that call in its step. */
 export const AllowCd: Story = {
+  args: { insights: [{ ...statsOverviewWeek.insights[3], agent: 'implementer', step: 'build' }] },
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Allow cd' }));
     await expect(canvasElement.querySelector('[data-asked]')?.textContent).toBe(
-      'In the factory nemia, from 2026-12-05 to 2026-12-11: Should grace be allowed cd in implement? Propose the narrowest permission, or say why the block should stay.',
+      'In the factory acme, from 2026-12-05 to 2026-12-11: Should implementer be allowed cd in build? Propose the narrowest permission, or say why the block should stay.',
     );
   },
 };
@@ -65,7 +67,7 @@ export const AllowCd: Story = {
 /** At 360 px a 60-character call is cut with an ellipsis in the button, and the row does not scroll sideways. */
 export const Narrow: Story = {
   args: {
-    insights: [{ ...statsOverviewWeek.insights[3], call: 'Bash(cd /home/nemia/some/very/long/path/to/a/workspace/folder)' }],
+    insights: [{ ...statsOverviewWeek.insights[3], call: 'Bash(cd /srv/some/very/long/path/to/a/workspace/folder/here)' }],
   },
   decorators: [
     (Story) => (

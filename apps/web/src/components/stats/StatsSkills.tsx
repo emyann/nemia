@@ -1,20 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { StatsSkills as SkillsRead } from 'objects';
-import { useAskNemia } from '@/components/frame/HerSheet';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutFrame, CutPress, CutTag, Reading, RuleBar, Sticker, TextLink } from '@/components/look';
+import { CutFrame, CutTag, Reading, RuleBar, TextLink } from '@/components/look';
 import { Body, Cell, Column, Label, Title, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { factorySkillsQuery } from '@/lib/api/skills';
 import { statsViewQuery } from '@/lib/api/stats';
 import { definitionLink } from '@/lib/factoryAddress';
 import { dayWords } from '@/lib/instant';
 import { statsSearch } from '@/lib/routeLoads';
-import { loadChangeOf, loadPercentOf } from '@/lib/skillLoad';
+import { loadPercentOf } from '@/lib/skillLoad';
 import { RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
-
-/** A skill's row of the view. */
-type SkillRow = SkillsRead['skills'][number];
+import { SkillStats, type SkillRow } from './SkillStats';
 
 /** A figure with its unit under it, in the mono the table's numbers are drawn in. */
 function Figure({ value, unit }: { value: number | null; unit: string }) {
@@ -31,12 +28,15 @@ function Figure({ value, unit }: { value: number | null; unit: string }) {
 }
 
 /** A skill's name as a link to its page where the factory's skill list says where it is read from, plain text where it does not. */
-function SkillName({ factory, skill, from }: { factory: string; skill: string; from: string | undefined }) {
-  return from === undefined ? <span>{skill}</span> : <TextLink {...definitionLink('skill', from, skill, { factory })}>{skill}</TextLink>;
+function SkillName({ factory, skill, from, range }: { factory: string; skill: string; from: string | undefined; range: StatsRange }) {
+  if (from === undefined) return <span>{skill}</span>;
+  const link = definitionLink('skill', from, skill, { factory });
+  const kept = range === 7 || link.to !== '/factories/$factory/skills/$skill' ? link : { ...link, search: { ...link.search, range } };
+  return <TextLink {...kept}>{skill}</TextLink>;
 }
 
 /** One skill's row of the table: its name and steps, its counts, its load rate against the window before and that rate. */
-function SkillTableRow({ row, factory, from }: { row: SkillRow; factory: string; from: string | undefined }) {
+function SkillTableRow({ row, factory, from, range }: { row: SkillRow; factory: string; from: string | undefined; range: StatsRange }) {
   const percent = loadPercentOf({ offered: row.offered, loaded: row.loaded });
   const was = row.before === null ? null : loadPercentOf(row.before);
   return (
@@ -44,7 +44,7 @@ function SkillTableRow({ row, factory, from }: { row: SkillRow; factory: string;
       <Cell>
         <span className="flex flex-col whitespace-nowrap py-2">
           <Body size="large" component="span" className="font-medium">
-            <SkillName factory={factory} skill={row.skill} from={from} />
+            <SkillName factory={factory} skill={row.skill} from={from} range={range} />
           </Body>
           <Body size="small" component="span" className="text-on-surface-variant">
             {row.steps.join(', ')}
@@ -121,7 +121,7 @@ function SkillsTable({
           </TableHeader>
           <TableBody>
             {rows.map((row) => (
-              <SkillTableRow key={row.skill} row={row} factory={factory} from={froms.get(row.skill)} />
+              <SkillTableRow key={row.skill} row={row} factory={factory} from={froms.get(row.skill)} range={range} />
             ))}
           </TableBody>
         </Table>
@@ -224,37 +224,7 @@ function Rules({ rows }: { rows: readonly SkillRow[] }) {
   );
 }
 
-/** One of the numbers of a skill: its name and what it counts. */
-function Fact({ name, value }: { name: string; value: string }) {
-  return (
-    <li className="flex flex-wrap justify-between gap-x-3 border-t border-outline-variant py-2">
-      <Body size="small" component="span" className="text-on-surface-variant">
-        {name}
-      </Body>
-      <Body size="small" component="span" className="font-mono">
-        {value}
-      </Body>
-    </li>
-  );
-}
-
-/** What the selected skill's panel asks Nemia, and its button, which opens her chat on the factory and the days. */
-function AskSkill({ factory, skill, span }: { factory: string; skill: string; span: StatsTabProps['span'] }) {
-  const ask = useAskNemia();
-  const question = `Why do tries skip ${skill}, and should its description say when to load it?`;
-  return (
-    <div className="flex flex-col gap-2 bg-surface-container-high p-4">
-      <Body size="small" className="m-0 text-on-surface-variant">
-        {question}
-      </Body>
-      <div className="flex flex-wrap items-center gap-3">
-        <CutPress onPress={() => ask({ factory, from: span.from, to: span.to, question })}>Ask Nemia</CutPress>
-      </div>
-    </div>
-  );
-}
-
-/** The selected skill: what it loaded, its change against the window before in words, its numbers, and Ask Nemia. */
+/** The selected skill: its heading, then the stats the skill's own page draws too. */
 function SkillPanel({
   factory,
   row,
@@ -268,18 +238,11 @@ function SkillPanel({
   range: StatsRange;
   span: StatsTabProps['span'];
 }) {
-  const before = RANGE_WORDS[range].before;
-  const percent = loadPercentOf({ offered: row.offered, loaded: row.loaded });
-  const change = loadChangeOf({ offered: row.offered, loaded: row.loaded }, row.before);
   const edited = marks
     .filter((mark) => mark.kind === 'skill' && mark.name === row.skill)
     .map((mark) => mark.day)
     .sort()
     .at(-1);
-  const step = row.steps.length === 1 ? ` ${row.steps[0]}` : '';
-  const sentence = row.offered === null ? `Loaded in ${row.loaded} tries` : `Loaded in ${row.loaded} of ${row.offered}${step} tries`;
-  const changed =
-    change.kind === 'none' ? '' : change.kind === 'same' ? `, the same as ${before}` : `, ${change.kind} from ${change.from}% ${before}`;
   return (
     <aside data-stats-skill-panel className="min-w-0">
       <CutFrame size={28}>
@@ -296,34 +259,7 @@ function SkillPanel({
               {edited === undefined ? '' : ` · edited ${dayWords(edited)}`}
             </Body>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <Sticker hue="ink" label="Loaded">
-              {row.loaded}
-            </Sticker>
-            <Sticker hue="ink" label="Load rate">
-              {percent === null ? '—' : `${percent}%`}
-            </Sticker>
-          </div>
-          <Body size="medium" className="m-0">
-            {sentence}
-            {changed}.{row.rules.length > 0 && " A try that skips it misses the skill's rules."}
-          </Body>
-          <div className="flex flex-col gap-1">
-            <Label size="small" component="h3" className="m-0 uppercase">
-              In numbers
-            </Label>
-            <ul className="m-0 flex list-none flex-col p-0">
-              <Fact name="offered" value={row.offered === null ? '—' : `${row.offered} tries`} />
-              <Fact name="loaded" value={`${row.loaded} tries`} />
-              {row.loads !== row.loaded && <Fact name="times loaded" value={String(row.loads)} />}
-              {row.before !== null && row.before.offered !== null && row.before.offered > 0 && (
-                <Fact name={before} value={`${row.before.loaded} of ${row.before.offered}, ${loadPercentOf(row.before)}%`} />
-              )}
-              {row.listed !== null && <Fact name="in the skill list" value={`${row.listed} tokens`} />}
-              {row.perTurn !== null && <Fact name="each turn" value={`${row.perTurn} tokens`} />}
-            </ul>
-          </div>
-          <AskSkill factory={factory} skill={row.skill} span={span} />
+          <SkillStats row={row} factory={factory} range={range} span={span} />
         </div>
       </CutFrame>
     </aside>

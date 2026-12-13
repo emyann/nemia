@@ -30,6 +30,8 @@ import { skillList } from '@/lib/agents';
 import { cn } from '@/lib/utils';
 import { useNow } from '@/lib/useNow';
 import type { Activity } from '@/lib/atWork';
+import { AgentStatsSection } from '@/components/stats/AgentStats';
+import type { StatsRange } from '@/lib/stats';
 import { ActivityLine, useAgentActivity, WorkingSection } from './AgentActivity';
 import { AgentInstructions } from './AgentInstructions';
 import { AgentFace, nodesOf, RouteLink } from './AgentParts';
@@ -438,8 +440,9 @@ function Skills({ agent, factory, reads }: { agent: Listing; factory: string; re
  * and its MCP servers, each by where it comes from. Nothing here is written: the factory owns the agent.
  * @param props.name The agent's name.
  * @param props.factory The factory the agent is read in.
+ * @param props.range The days its stats cover, from the address.
  */
-export function FactoryAgentPage({ name, factory }: { name: string; factory: string }) {
+export function FactoryAgentPage({ name, factory, range }: { name: string; factory: string; range: StatsRange }) {
   const { data: agent } = useSuspenseQuery(agentQuery('factory', name, { factory }));
   const now = useNow(30_000);
   const activity = useAgentActivity(name, factory);
@@ -462,6 +465,7 @@ export function FactoryAgentPage({ name, factory }: { name: string; factory: str
         </div>
         <div data-column="right" className="flex min-w-0 flex-col gap-9">
           <WorkingSection activity={activity} />
+          <AgentStatsSection agent={name} factory={factory} range={range} />
           <Skills agent={agent} factory={factory} reads={reads} />
           <ServersSection mcp={agent.mcp} gives={reads.gives} read={reads.stepsRead} />
         </div>

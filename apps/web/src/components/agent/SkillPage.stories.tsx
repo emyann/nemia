@@ -3,9 +3,16 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { skillQuery, type SkillDetail } from '@/lib/api/skills';
+import { statsViewQuery } from '@/lib/api/stats';
+import { statsSpanOf } from '@/lib/stats';
 import { SkillPage } from './SkillPage';
 import { skillDetail } from '../../../.storybook/fixtures/agents';
+import { AsksHer } from '../../../.storybook/asksHer';
 import { seeded } from '../../../.storybook/fixtures/proposals';
+import { statsSkillsWeek } from '../../../.storybook/fixtures/stats-skills';
+
+/** The week the page reads its stats for, as of when the story file loads. */
+const WEEK = statsSpanOf(Date.now(), 7);
 
 /** A skill's page, its read seeded: its form, the switch that loads it every turn, and whom it changes. */
 const meta: Meta<typeof SkillPage> = {
@@ -34,8 +41,37 @@ export const Named: Story = {
   ...over(skillDetail),
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
+    await expect(canvasElement.querySelector('[data-skill-stats]')).toBeNull();
     await expect(await page.findByRole('switch', { name: /Load it every turn/ })).not.toBeChecked();
     await expect(page.getByRole('switch', { name: /Load it every turn/ })).toBeEnabled();
+  },
+};
+
+/** A factory's skill with a range: its stats come under the header, no wider than 40rem. Without a factory none are drawn. */
+export const InAFactory: Story = {
+  args: { from: 'factory', name: 'implement-a-change', place: { factory: 'nemia' }, range: 7 },
+  render: (args) => (
+    <QueryClientProvider
+      client={seeded([
+        [
+          skillQuery('factory', 'implement-a-change', { factory: 'nemia' }).queryKey,
+          { ...skillDetail, skill: { ...skillDetail.skill, name: 'implement-a-change', from: 'factory' } },
+        ],
+        [statsViewQuery('skills', 'nemia', WEEK).queryKey, statsSkillsWeek],
+      ])}
+    >
+      <AsksHer>
+        <Suspense>
+          <SkillPage {...args} />
+        </Suspense>
+      </AsksHer>
+    </QueryClientProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-skill-stats]')).not.toBeNull());
+    const stats = canvasElement.querySelector('[data-skill-stats]') as HTMLElement;
+    await expect(stats.getBoundingClientRect().width).toBeLessThanOrEqual(640);
+    await expect(stats.compareDocumentPosition(canvasElement.querySelector('header') as Element)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
   },
 };
 

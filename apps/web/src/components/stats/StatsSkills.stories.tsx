@@ -21,7 +21,7 @@ function Routed({ width }: { width: number }) {
   });
   return (
     <div className="@container/page" style={{ width } satisfies CSSProperties}>
-      <StatsSkills factory="nemia" range={7} span={{ from: '2026-12-05', to: '2026-12-11' }} row={search.row} />
+      <StatsSkills factory="nemia" range={search.range ?? 7} span={{ from: '2026-12-05', to: '2026-12-11' }} row={search.row} />
     </div>
   );
 }
@@ -79,6 +79,18 @@ export const Narrow: Story = {
     await expect(box && box.scrollWidth > box.clientWidth).toBe(true);
     await expect(root && root.scrollWidth <= root.clientWidth).toBe(true);
     await expect(panel && box && panel.getBoundingClientRect().top >= box.getBoundingClientRect().bottom).toBe(true);
+  },
+};
+
+/** At a month a skill's link to its factory page carries the range; a built-in skill's page has no factory, so its link has none. */
+export const LinksKeepRange: Story = {
+  render: () => <Routed width={1136} />,
+  parameters: { at: '/factories/nemia/stats?tab=skills&range=30' },
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    const page = within(canvasElement);
+    await expect(page.getByRole('link', { name: 'write-a-spec' }).getAttribute('href')).toContain('range=30');
+    await expect(page.getByRole('link', { name: 'grilling' }).getAttribute('href')).not.toContain('range=');
   },
 };
 

@@ -2,12 +2,12 @@ import { useNavigate } from '@tanstack/react-router';
 import { Tab, TabList, TabPanel, Tabs } from '@/components/ui/ds';
 import { STATS_TABS, statsSpanOf, type StatsRange, type StatsTab } from '@/lib/stats';
 import { useNow } from '@/lib/useNow';
-import { statsSearch, statsTabSearch } from '@/lib/routeLoads';
+import { statsTabSearch } from '@/lib/routeLoads';
 import { StatsAgents } from './StatsAgents';
 import { StatsChecks } from './StatsChecks';
 import { StatsOverview } from './StatsOverview';
+import { RangeButtons } from './StatsRange';
 import { StatsSkills } from './StatsSkills';
-import { StatsRangeControl } from './StatsShared';
 import { StatsSteps } from './StatsSteps';
 
 /** What a tab is called on its button. */
@@ -29,11 +29,7 @@ export function StatsPage({ factory, tab, range, row }: { factory: string; tab: 
   const span = statsSpanOf(useNow(60_000), range);
   return (
     <div data-stats-page className="relative flex flex-col gap-3">
-      <StatsRangeControl
-        range={range}
-        searchOf={statsSearch}
-        className="w-auto self-start @2xl/page:absolute @2xl/page:z-10 @2xl/page:top-1 @2xl/page:right-0"
-      />
+      <RangeButtons range={range} className="w-auto self-start @2xl/page:absolute @2xl/page:z-10 @2xl/page:top-1 @2xl/page:right-0" />
       <Tabs
         selectedKey={tab}
         keyboardActivation="manual"

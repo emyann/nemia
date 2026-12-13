@@ -13,6 +13,7 @@ import { finishedRunsQuery, openRunsQuery } from '@/lib/api/runs';
 import { skillsQuery } from '@/lib/api/skills';
 import { storeQuery } from '@/lib/api/store';
 import { workflowsQuery, type PagePlace } from '@/lib/api/workflows';
+import { definitionSearch } from '@/lib/factoryAddress';
 import { pagePlaceOf } from '@/lib/factories';
 import { trailOf } from '@/lib/finished';
 import { loadWorkflowsIn } from '@/lib/placed';
@@ -100,6 +101,15 @@ export const workflowSearch = (search: Record<string, unknown>) =>
   }) satisfies { build?: true; tab?: 'files'; file?: string; agent?: string; under?: string; repo?: string };
 
 /**
+ * The search of a factory's agent or skill page: where it is read from (`definitionSearch`) and the stats' range.
+ * @param search The page's search, as the router parsed it.
+ */
+export const definitionStatsSearch = (search: Record<string, unknown>) => ({
+  ...definitionSearch(search),
+  ...statsRangeSearch(search),
+});
+
+/**
  * A factory's Stats page's search: the tab, the range in days and the selected row's key, each left out where it is the default (the
  * overview, a week) or not valid.
  * @param search The page's search, as the router parsed it.
@@ -107,12 +117,13 @@ export const workflowSearch = (search: Record<string, unknown>) =>
 export const statsSearch = (search: Record<string, unknown>) =>
   ({
     ...(STATS_TABS.some((tab) => tab !== 'overview' && tab === search.tab) ? { tab: search.tab as Exclude<StatsTab, 'overview'> } : {}),
-    ...(String(search.range) === '14' || String(search.range) === '30' ? { range: Number(search.range) as 14 | 30 } : {}),
+    ...statsRangeSearch(search),
     ...(typeof search.row === 'string' && search.row !== '' ? { row: search.row } : {}),
   }) satisfies { tab?: Exclude<StatsTab, 'overview'>; range?: 14 | 30; row?: string };
 
 /**
- * The Stats page across factories' search: `range`, left out at the week.
+ * The range a page keeps in its address (the Stats page across factories', and an agent's or a skill's page's stats): 14 or
+ * 30 days, left out for a week or a value that is not one.
  * @param search The page's search, as the router parsed it.
  */
 export const statsRangeSearch = (search: Record<string, unknown>) =>

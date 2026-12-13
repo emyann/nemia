@@ -4,7 +4,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { statsSearch, statsTabSearch } from '../src/lib/routeLoads.ts';
+import { definitionStatsSearch, statsSearch, statsTabSearch } from '../src/lib/routeLoads.ts';
 import { changeOf, changeWords, dayString, statsRangeOf, statsSpanOf, utcDayOf } from '../src/lib/stats.ts';
 
 describe('statsSearch: the address keeps a tab, a range and a row, and leaves out what is a default or not valid', () => {
@@ -22,6 +22,20 @@ describe('statsSearch: the address keeps a tab, a range and a row, and leaves ou
       range: 14,
       row: 'build/implement',
     });
+  });
+});
+
+describe('definitionStatsSearch: an item page keeps its place and the range', () => {
+  test('a range of 14 or 30 is kept, as a number or as text', () => {
+    assert.deepEqual(definitionStatsSearch({ range: '30', from: 'repo', repo: 'r' }), { from: 'repo', repo: 'r', range: 30 });
+    assert.deepEqual(definitionStatsSearch({ range: 14 }), { range: 14 });
+  });
+
+  test('a range of 7, text or none is left out', () => {
+    assert.deepEqual(definitionStatsSearch({ range: 7 }), {});
+    assert.deepEqual(definitionStatsSearch({ range: '7' }), {});
+    assert.deepEqual(definitionStatsSearch({ range: 'x' }), {});
+    assert.deepEqual(definitionStatsSearch({}), {});
   });
 });
 

@@ -9,6 +9,8 @@ import { costWords, drawnSkill, preloadWords, reachWords } from '@/lib/skills';
 import { invalidateSkills } from '@/lib/agentWrites';
 import { FACTORY_WAY } from '@/lib/factories';
 import type { PagePlace } from '@/lib/api/workflows';
+import { SkillStatsSection } from '@/components/stats/SkillStats';
+import type { StatsRange } from '@/lib/stats';
 
 const code = (text: string) => <code className="font-mono text-body-small break-all">{text}</code>;
 
@@ -24,8 +26,14 @@ const SKILL_FILE = 'border-b border-outline-variant pb-2 font-mono text-body-sma
  * version a save or the switch brings. A write of the page is read back at once as the form's own, so its words do not read as unsaved. A
  * write refused as stale reads the skill again: a form with unsaved words keeps them and says the file moved; one without shows the file as
  * it now reads, and says beside the refusal that it has been read again since.
+ *
+ * In a factory's page, given a `range`, the skill's stats for the range come under the header.
+ * @param props.from Where the skill is read from.
+ * @param props.name The skill's name.
+ * @param props.place The factory and the repository it is read in.
+ * @param props.range The days its stats cover, from the address.
  */
-export function SkillPage({ from, name, place }: { from: string; name: string; place: PagePlace }) {
+export function SkillPage({ from, name, place, range }: { from: string; name: string; place: PagePlace; range?: StatsRange }) {
   const { data: detail } = useSuspenseQuery(skillQuery(from, name, place));
   const queryClient = useQueryClient();
   const mine = detail.skill.from === 'user';
@@ -34,7 +42,6 @@ export function SkillPage({ from, name, place }: { from: string; name: string; p
   const shown = drawnSkill(drawn, detail, changed);
   if (shown !== drawn) setDrawn(shown);
   const moved = shown.version !== detail.version;
-
   const wroteIt = async (now: SkillSaved) => {
     queryClient.setQueryData(skillQuery(from, name, place).queryKey, now);
     setDrawn(now);
@@ -51,8 +58,7 @@ export function SkillPage({ from, name, place }: { from: string; name: string; p
     onSuccess: wroteIt,
     onError: readAgainIfStale,
   });
-  const error = save.error ?? toggle.error;
-  const refusedAt = save.error ? save.variables?.version : toggle.variables?.version;
+  const [error, refusedAt] = save.error ? [save.error, save.variables?.version] : [toggle.error, toggle.variables?.version];
   const readPast = error instanceof SkillRefusal && error.status === 409 && !moved && refusedAt !== detail.version;
   const { skill } = detail;
 
@@ -76,6 +82,7 @@ export function SkillPage({ from, name, place }: { from: string; name: string; p
         <Elsewhere detail={detail} />
       </header>
 
+      <StatsUnder skill={name} place={place} range={range} />
       {skill.error !== null && (
         <div data-skill-error className="space-y-1 border border-failure bg-failure-container px-3 py-2">
           <p className="text-body-medium font-medium text-on-failure-container">Does not read as a skill, so no agent can be given it:</p>
@@ -130,6 +137,16 @@ export function SkillPage({ from, name, place }: { from: string; name: string; p
         )}
       />
     </article>
+  );
+}
+
+/** The skill's stats for the range, in a box no wider than 40rem: drawn in a factory's page that was given a range, nowhere else. */
+function StatsUnder({ skill, place, range }: { skill: string; place: PagePlace; range: StatsRange | undefined }) {
+  if (place.factory === undefined || range === undefined) return null;
+  return (
+    <div className="max-w-[40rem]">
+      <SkillStatsSection skill={skill} factory={place.factory} range={range} />
+    </div>
   );
 }
 

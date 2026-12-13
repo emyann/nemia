@@ -46,14 +46,21 @@ const VIEWS = { overview: StatsOverview, steps: StatsSteps, agents: StatsAgents,
  * @param span The first and last UTC day of the range, as YYYY-MM-DD.
  * @param span.from The first day.
  * @param span.to The last day.
+ * @param filter What the read is kept to, where it is.
+ * @param filter.agent Only this agent's row.
  */
-export const statsViewQuery = <V extends StatsTab>(view: V, factory: string, span: { from: string; to: string }) => {
+export const statsViewQuery = <V extends StatsTab>(
+  view: V,
+  factory: string,
+  span: { from: string; to: string },
+  filter: { agent?: string } = {},
+) => {
   const schema = VIEWS[view] as unknown as Schema.Decoder<(typeof VIEWS)[V]['Type']>;
   return queryOptions({
-    queryKey: ['stats', 'view', factory, view, span.from, span.to],
+    queryKey: ['stats', 'view', factory, view, span.from, span.to, ...(filter.agent === undefined ? [] : [filter.agent])],
     queryFn: () =>
-      call((c) => c.server.stats({ query: { view, ofFactory: factory, from: span.from, to: span.to } }), read(schema)).then((stats) =>
-        decoded('GET /api/stats', schema, stats),
+      call((c) => c.server.stats({ query: { view, ofFactory: factory, from: span.from, to: span.to, ...filter } }), read(schema)).then(
+        (stats) => decoded('GET /api/stats', schema, stats),
       ),
   });
 };

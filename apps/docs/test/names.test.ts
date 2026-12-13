@@ -11,9 +11,9 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
 import { tablesIn } from '../src/glossary.ts';
 import { scratch } from 'test-kit/scratch';
+import { parsed } from 'test-kit/compiler';
 import { namesOf } from 'test-kit/words';
 
 const APP = path.join(import.meta.dirname, '..');
@@ -81,14 +81,7 @@ const staleCitations = (file: string, text: string, known: Known) =>
 const namesIn = (root: string, files: string[]) =>
   files
     .filter((f) => /\.tsx?$/.test(f) && !f.startsWith('apps/docs/test/') && fs.existsSync(path.join(root, f)))
-    .reduce(
-      (names, f) =>
-        namesOf(
-          ts.createSourceFile(f, fs.readFileSync(path.join(root, f), 'utf8'), ts.ScriptTarget.Latest, true, f.endsWith('x') ? 4 : 3),
-          names,
-        ),
-      new Set<string>(),
-    );
+    .reduce((names, f) => namesOf(parsed(f, fs.readFileSync(path.join(root, f), 'utf8')), names), new Set<string>());
 
 let known: Known | undefined;
 /** The names the repository's code has, read from the files git knows of under its four source tops, and its entries. */

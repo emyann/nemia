@@ -100,7 +100,7 @@ describe('a command node that exits non-zero is a failed command, offered its co
 });
 
 describe('a command node asks the memory its step names', () => {
-  test('memoryRequest: is filed as its task\'s requests.memory, and a node that names none is filed with no resources', async () => {
+  test("memoryRequest: is filed as its task's requests.memory, and a node that names none is filed with no resources", async () => {
     const asking = await nodeFiled('memoryRequest: 256Mi\n');
     assert.deepEqual(stage.board().tasks.get(`${asking}-file-notes`)?.spec.resources, { requests: { memory: '256Mi' } });
     const plain = await nodeFiled();

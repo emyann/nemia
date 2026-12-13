@@ -454,7 +454,11 @@ test("the light steps and the implement steps ask the memory the factory sets, 1
     assert.equal(front('plain').memoryRequest, plain, `plain: ${workflow}/${step}`);
     assert.equal(front('set').memoryRequest, set, `set: ${workflow}/${step}`);
     assert.equal(Object.hasOwn(front('own'), 'memoryRequest'), false, `own: ${workflow}/${step} writes no line`);
-    assert.equal(loaded('plain', workflow).find((one) => one.name === step)?.memoryRequest, plain, `${workflow}/${step} is loaded with its ask`);
+    assert.equal(
+      loaded('plain', workflow).find((one) => one.name === step)?.memoryRequest,
+      plain,
+      `${workflow}/${step} is loaded with its ask`,
+    );
   }
   for (const workflow of ['build', 'quick'])
     for (const step of workflow === 'build' ? ['design', 'review'] : ['review'])

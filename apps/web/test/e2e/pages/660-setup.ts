@@ -248,6 +248,19 @@ async function runsFix(page: Page) {
 /** What the harness's install prints, in two chunks. */
 const INSTALLED = ['added 1 package in 2s\n', 'linked into the tools folder\n'] as const;
 
+/**
+ * Takes back a planted install and the fix held for it, in this order: the read first (`unplant`), then the page reloaded on the api's
+ * own read, which names no install, so nothing follows the fix's output any more, and only then the output (`unroute`). Unrouted while
+ * the page still follows it, a stream opened again (an EventSource reconnects a few seconds after a stream that did not end, a fix still
+ * running) reaches the api, which never started the fix, and is answered 404.
+ */
+async function letGo(page: Page, unplant: () => Promise<void>, unroute: () => Promise<void>) {
+  await unplant();
+  await page.reload();
+  await idle(page);
+  await unroute();
+}
+
 /** What a failed install prints. */
 const FAILED = ['npm error code E404\n'] as const;
 
@@ -360,11 +373,8 @@ async function asksAndActivates(page: Page) {
       'a reload keeps it: the read says the harness is installed, and its sign-in is still asked',
     );
   } finally {
-    await unroute();
-    await unplant();
+    await letGo(page, unplant, unroute);
   }
-  await page.reload();
-  await idle(page);
   await expectVisible(page.locator('section[data-harness-choice="asked"]'), 'with nothing planted, the question is asked again');
 }
 
@@ -390,11 +400,8 @@ async function reloadMidInstall(page: Page) {
     await settled(page);
     await photograph(page, path.join(OUT, `setup-harness-installing-reloaded-${await themeOf(page)}.png`));
   } finally {
-    await unroute();
-    await unplant();
+    await letGo(page, unplant, unroute);
   }
-  await page.reload();
-  await idle(page);
 }
 
 /**
@@ -435,11 +442,8 @@ async function failedInstall(page: Page) {
     if (start?.need !== first.install.name || (start.index ?? 0) !== 0)
       throw new Refused(`Activate again starts the first fix of ${first.install.name} — it sent ${JSON.stringify(start)}`);
   } finally {
-    await unroute();
-    await unplant();
+    await letGo(page, unplant, unroute);
   }
-  await page.reload();
-  await idle(page);
 }
 
 /**

@@ -506,7 +506,8 @@ the group is empty (review, round 2). What that leaves (`bin/ae-worker.ts`, `tes
   renaming the old file aside first would show a live session's run file absent for an instant. Until 2026-11-13 the look came
   before the temp write, so the window was the whole write, and main's `ci` went red at `da83c96a9` on a run file removed in
   it and made again (`test/detached.test.ts`, *taken away while it writes its status*, which freezes the worker there).
-  Nothing in the runtime removes a run file; a person or a test does.
+  Nothing in the runtime removes a run file; a person or a test does. A test that removes one at a moment of its own freezes the
+  worker outside the instant first (`takenAwayOutsideItsRename`): one that landed in it made the file again and failed `ci` (2026-12-12).
 - **The parent going is not a stop.** The worker is detached to outlive the engine that started it, and an engine restarted
   adopts it by its run file. A test that starts a worker stops it itself: every test root comes from `test-kit/scratch`,
   whose hooks stop what runs in a root and remove it, and `test/leaks.test.ts` runs a failing test file to prove that

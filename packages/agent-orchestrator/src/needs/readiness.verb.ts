@@ -298,9 +298,7 @@ function memorySetOf(env: Env) {
       check: checkMemoryRequest(env),
       reserved: memoryReserved(env),
       at: maxConcurrent(env),
-    } satisfies
-      | MemorySet
-      | { readonly refused: string } as MemorySet | { readonly refused: string };
+    } satisfies MemorySet | { readonly refused: string } as MemorySet | { readonly refused: string };
   } catch (refused) {
     if (!isRefusal(refused)) throw refused;
     return { refused: refused.message } satisfies MemorySet | { readonly refused: string } as MemorySet | { readonly refused: string };

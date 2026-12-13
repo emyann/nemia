@@ -648,7 +648,12 @@ const machineOf = (options: EngineOptions) => {
     const reading = read();
     if (reading === undefined) return undefined;
     const slice = reading.slice ?? sliceRead();
-    return { totalBytes: reading.totalBytes, availableBytes: reading.availableBytes, reservedBytes, ...(slice === undefined ? {} : { slice }) };
+    return {
+      totalBytes: reading.totalBytes,
+      availableBytes: reading.availableBytes,
+      reservedBytes,
+      ...(slice === undefined ? {} : { slice }),
+    };
   };
 };
 

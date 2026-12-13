@@ -10,7 +10,7 @@
  * Admission holds the rest back while memory is short, and holds a waiting check's memory against the newer sessions (the runtime's
  * `admission.contract.ts`), so what the machine must give at once is every session and one check: then no run's check waits for good.
  * A check asks 3 GiB: one of its commands at a time peaks at one to three gigabytes (a typecheck, a type-aware lint, a suite at two
- * workers held near 2 GB, the repository's `CLAUDE.md`), and several of them at once took the machine (2026-12-10).
+ * workers held near 2 GB, the repository's `CLAUDE.md`), and several of them at once, with the sessions' own runs, took the machine.
  *
  * Why each: a session with its test suite and its browser holds about 1.4 GiB on average (seven held about 10 GB of 16 on the owner's
  * laptop), so each asks 2.5 GiB of the machine; one CPU is left to the daemon and the machine; a limit is a ceiling, not a reservation,
@@ -89,8 +89,7 @@ const sizedForSpec = spec<(machine: Machine) => Sized>({
         'The requests of every session at once fit what the machine allocates, its memory less the floor, and a check’s beside them wherever more than one session runs',
       condition: ({ input: [m], output }) =>
         output.maxConcurrent * output.memoryRequestMiB <= allocatable(m, output) &&
-        (output.maxConcurrent === 1 ||
-          output.maxConcurrent * output.memoryRequestMiB + output.checkRequestMiB <= allocatable(m, output)),
+        (output.maxConcurrent === 1 || output.maxConcurrent * output.memoryRequestMiB + output.checkRequestMiB <= allocatable(m, output)),
     },
     aCheckAsksItsShare: {
       description:
@@ -237,7 +236,8 @@ const memoryFitSpec = spec<(configured: Configured) => MemoryFit>({
       },
     },
     overSaysHowManyFit: {
-      description: 'An over verdict says how many sessions would fit in what the machine allocates beside the check, none where the check alone does not',
+      description:
+        'An over verdict says how many sessions would fit in what the machine allocates beside the check, none where the check alone does not',
       condition: ({ input: [c], output }) => {
         if (output.verdict !== 'over') return true;
         const per = perSession(c);

@@ -45,7 +45,11 @@ describe("a slice's memory off its cgroup folder: its ceiling and its working se
     assert.equal(sliceFolderOf(7, 'sessions.slice'), '/sys/fs/cgroup/user.slice/user-7.slice/user@7.service/sessions.slice');
   });
   test('the working set is its use less the inactive file memory', () => {
-    const dir = planted({ 'memory.max': '12884901888\n', 'memory.current': '5000\n', 'memory.stat': 'anon 1\ninactive_file 1200\nactive_file 9\n' });
+    const dir = planted({
+      'memory.max': '12884901888\n',
+      'memory.current': '5000\n',
+      'memory.stat': 'anon 1\ninactive_file 1200\nactive_file 9\n',
+    });
     assert.deepEqual(sliceMemoryOf(dir), { maxBytes: 12884901888, usedBytes: 3800 });
   });
   test('a ceiling of max reads no slice', () => {

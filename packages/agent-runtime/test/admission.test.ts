@@ -786,7 +786,10 @@ const aheadOf = (pass: AdmissionPass, out: Admitted, id: string) => {
 const admittedBefore = (pass: AdmissionPass, out: Admitted, id: string) =>
   sumOf(
     pass.waiting
-      .slice(0, pass.waiting.findIndex((w) => w.id === id))
+      .slice(
+        0,
+        pass.waiting.findIndex((w) => w.id === id),
+      )
       .filter((w) => out.admit.includes(w.id))
       .map((w) => w.needBytes),
   );
@@ -966,7 +969,13 @@ describe("admitting, the whole pass: each law design wrote of it, and the order 
     );
     assert.ok(answers.some((o) => o.waits.some((x) => x.wait.for === 'memory')));
     assert.ok(
-      all.some((p, i) => p.waiting.some((w) => aheadOf(p, answers[i] ?? { admit: [], waits: [] }, w.id) > 0 && waitOf(answers[i] ?? { admit: [], waits: [] }, w.id)?.for === 'memory')),
+      all.some((p, i) =>
+        p.waiting.some(
+          (w) =>
+            aheadOf(p, answers[i] ?? { admit: [], waits: [] }, w.id) > 0 &&
+            waitOf(answers[i] ?? { admit: [], waits: [] }, w.id)?.for === 'memory',
+        ),
+      ),
       'a wait that memory held for a higher waiter ahead caused',
     );
     assert.ok(
@@ -975,7 +984,9 @@ describe("admitting, the whole pass: each law design wrote of it, and the order 
     );
     assert.ok(
       all.some((p, i) =>
-        p.waiting.some((w) => w.needBytes > 0 && aheadOf(p, answers[i] ?? { admit: [], waits: [] }, w.id) > 0 && answers[i]?.admit.includes(w.id)),
+        p.waiting.some(
+          (w) => w.needBytes > 0 && aheadOf(p, answers[i] ?? { admit: [], waits: [] }, w.id) > 0 && answers[i]?.admit.includes(w.id),
+        ),
       ),
       'a waiter admitted beside memory held ahead',
     );
@@ -1006,7 +1017,7 @@ describe("admitting, the whole pass: each law design wrote of it, and the order 
   });
 });
 
-describe("a slice bounds admission, and a check that waits for memory keeps its place: three 3Gi checks at priority 2 on a slice with 7Gi left admit two, the third waits, and a newer 1Gi session at priority 1 waits behind it though 1Gi is free", () => {
+describe('a slice bounds admission, and a check that waits for memory keeps its place: three 3Gi checks at priority 2 on a slice with 7Gi left admit two, the third waits, and a newer 1Gi session at priority 1 waits behind it though 1Gi is free', () => {
   let b!: { engine: import('../src/index.ts').EngineShape; sessions: Map<string, Sighting>; journal: AsyncJournal };
   const machine = { totalBytes: 16 * GI, availableBytes: 16 * GI, slice: { maxBytes: 8 * GI, usedBytes: GI } };
   beforeAll(async () => {
@@ -1058,7 +1069,11 @@ describe('admitting and roomOf: the rows a person reads the whole pass by', () =
     const holders: Holder[] = [{ pool: 'a', needBytes: 3, running: false, kept: false }];
     assert.equal(roomOf({ ...machine(16, 16, 1), slice: { maxBytes: 8, usedBytes: 2 } }, holders), Math.min(15 - 3, 8 - 3, 8 - 2 - 3));
     assert.equal(roomOf({ ...machine(16, 16, 1), slice: { maxBytes: 8, usedBytes: 0 } }, holders), 5);
-    assert.equal(roomOf({ ...machine(16, 16, 1), slice: { maxBytes: 99, usedBytes: 0 } }, holders), 12, 'a slice larger than the machine changes nothing');
+    assert.equal(
+      roomOf({ ...machine(16, 16, 1), slice: { maxBytes: 99, usedBytes: 0 } }, holders),
+      12,
+      'a slice larger than the machine changes nothing',
+    );
   });
   test('a waiter that waits for memory holds its need against a lower priority and no other: a smaller one of its own priority passes, one of a lower priority waits, and a need no room could give holds nothing', () => {
     const base = { ceiling: 9, ceilings: {}, kept: NO_KEPT, holders: [] };
@@ -1068,7 +1083,11 @@ describe('admitting and roomOf: the rows a person reads the whole pass by', () =
     assert.deepEqual(held.waits[1], { id: 'lower', wait: { for: 'memory', needBytes: 2, roomBytes: 0 } });
     const never = admitting({ ...base, machine: machine(16, 4, 1), waiting: [w('huge', 20, 2), w('lower', 2, 1)] });
     assert.deepEqual(never.admit, ['lower']);
-    const sliced = admitting({ ...base, machine: { ...machine(16, 16, 1), slice: { maxBytes: 4, usedBytes: 0 } }, waiting: [w('huge', 5, 2), w('lower', 2, 1)] });
+    const sliced = admitting({
+      ...base,
+      machine: { ...machine(16, 16, 1), slice: { maxBytes: 4, usedBytes: 0 } },
+      waiting: [w('huge', 5, 2), w('lower', 2, 1)],
+    });
     assert.deepEqual(sliced.admit, ['lower']);
   });
   test('a waiter that does not fit is passed by a smaller one behind it, and a need of nothing always fits', () => {

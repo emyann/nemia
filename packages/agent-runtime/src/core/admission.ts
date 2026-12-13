@@ -86,8 +86,9 @@ const keptLeft = (kept: number, need: number) => (need >= kept ? 0 : kept - need
  * What a pass decides of one waiter, in turn: a turn that may take kept room takes a kept place of its pool while one is free, any
  * other a place under the ceiling, and one with neither waits for a slot; one that needs more than the room left to it — the room the
  * machine has left, less the kept memory still free where its turn may not take kept room and the memory held for the waiters ahead
- * of it — waits for memory, told its need, that room and the kept memory withheld; any other is admitted, its need taken off the room (and off the kept memory, for a turn that may
- * take it) and its place counted. A waiter that needs nothing always fits, and with no reading of the machine only the places decide.
+ * of it — waits for memory, told its need, that room and the kept memory withheld; any other is admitted, its need taken off the room
+ * (and off the kept memory, for a turn that may take it) and its place counted. A waiter that needs nothing always fits, and with no
+ * reading of the machine only the places decide.
  * Proved by `contracts/admission.contract.ts`.
  * @param one The waiter: its pool, need and whether it may take kept room, the ceiling, its pool's count under the ceiling and kept
  * places free, the room left (null with no reading) and the kept memory free.
@@ -109,6 +110,20 @@ export const admitOne: AdmitOne = (one) => {
     keptSlots: keptPlace ? one.keptSlots - 1 : one.keptSlots,
     keptBytes,
   };
+};
+
+/** The need of a waiter that waits for memory, held against the waiters behind it of a lower priority than its own. */
+type Held = { readonly priority: number; readonly needBytes: number };
+
+/**
+ * The memory held against a waiter of `priority`: the sum of the needs held for the waiters ahead of it of a higher priority.
+ * @param held What the waiters before it hold, each with its priority.
+ * @param priority The waiter's priority.
+ */
+const heldAgainst = (held: readonly Held[], priority: number) => {
+  let sum = 0;
+  for (const h of held) if (h.priority > priority) sum += h.needBytes;
+  return sum;
 };
 
 /**
@@ -144,10 +159,9 @@ export const admitting = (pass: AdmissionPass) => {
   const admit: string[] = [];
   const waits: { id: string; wait: AdmissionWait }[] = [];
   const most = pass.machine === null ? null : mostRoomOf(pass.machine);
-  const heldFor: { priority: number; needBytes: number }[] = [];
+  const heldFor: Held[] = [];
   for (const w of pass.waiting) {
-    let aheadBytes = 0;
-    for (const h of heldFor) if (h.priority > w.priority) aheadBytes += h.needBytes;
+    const aheadBytes = heldAgainst(heldFor, w.priority);
     const answer = admitOne({
       ceiling: Object.hasOwn(pass.ceilings, w.pool) ? (pass.ceilings[w.pool] ?? null) : pass.ceiling,
       inPool: inPool.get(w.pool) ?? 0,
@@ -345,15 +359,13 @@ export function toAdmit(views: readonly AdmissionView[], rule: AdmissionRule) {
     running: RUNS_IN[v.phase],
     kept: turnPriority(v) >= kept.priority,
   }));
-  const waiting = queued
-    .sort(byTurn)
-    .map((v) => ({
-      id: v.id,
-      pool: poolOf(v.state.harness),
-      needBytes: needOf(v, rule),
-      kept: turnPriority(v) >= kept.priority,
-      priority: turnPriority(v),
-    }));
+  const waiting = queued.sort(byTurn).map((v) => ({
+    id: v.id,
+    pool: poolOf(v.state.harness),
+    needBytes: needOf(v, rule),
+    kept: turnPriority(v) >= kept.priority,
+    priority: turnPriority(v),
+  }));
   return admitting({
     ceiling,
     ceilings: rule.ceilings ?? {},

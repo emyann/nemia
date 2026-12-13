@@ -1,9 +1,9 @@
 /**
  * How much work a machine takes (`sizedFor`): the sessions at once, the memory limit and the request of each, the request of a check, and
  * the floor kept for the daemon and the machine, read off its memory and CPUs when `nemia service install --size auto` writes its unit
- * (`WF_MAX_CONCURRENT`, `WF_MEMORY_LIMIT`, `WF_MEMORY_REQUEST`, `WF_CHECK_MEMORY_REQUEST`; the floor, `WF_MEMORY_RESERVED`, is its default and
- * not written). Each session asks its share of the memory (`MIB_PER_SESSION`), a check asks its own (`MIB_PER_CHECK`), the requests of
- * all the sessions and one check beside them fit the machine less the floor (`reservedFor`), one CPU is left to the
+ * (`WF_MAX_CONCURRENT`, `WF_MEMORY_LIMIT`, `WF_MEMORY_REQUEST`, `WF_CHECK_MEMORY_REQUEST`; the floor, `WF_MEMORY_RESERVED`, is its
+ * default and not written). Each session asks its share of the memory (`MIB_PER_SESSION`), a check asks its own (`MIB_PER_CHECK`),
+ * the requests of all the sessions and one check beside them fit the machine less the floor (`reservedFor`), one CPU is left to the
  * daemon and the machine, and each is held under half the machine. And whether the settings a daemon runs under fit its machine
  * (`memoryFit`), and whether the slice its sessions run under holds them to what the machine allocates (`ceilingFit`), each of which
  * `nemia doctor` says. Pure: the verbs read the machine (`os.totalmem()`, `os.availableParallelism()`).
@@ -25,7 +25,8 @@ const MIB_PER_CHECK = 3072;
 export const reservedFor = (memoryMiB: number) => Math.max(1024, Math.floor(memoryMiB / 8));
 
 /**
- * The sessions at once, the limit and the request of each, the request of a check and the floor kept, in MiB, on a machine of `memoryMiB` and `cpus`.
+ * The sessions at once, the limit and the request of each, the request of a check and the floor kept, in MiB, on a machine of
+ * `memoryMiB` and `cpus`.
  * @param machine The machine's memory, in MiB, and its CPUs.
  */
 export const sizedFor: SizedFor = (machine) => {

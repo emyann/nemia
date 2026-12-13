@@ -303,7 +303,8 @@ export const admissionWords = (wait: HeldBack) =>
       : `waits for a session slot: ${wait.pool} has ${wait.ceiling} at work (WF_MAX_CONCURRENT)`;
 
 /**
- * Each step's note with why the runtime holds its task or its checks' queued (`admissionWords`, each named check said by its name), after the note's own words: read off
+ * Each step's note with why the runtime holds its task or its checks' queued (`admissionWords`, each named check said by its
+ * name), after the note's own words: read off
  * the views on every pass, so a step whose tasks wait for nothing reads as it did. In the note and not the word, so the word and the
  * codes stay the engine's and a room that moves leaves the feed's word alone.
  */

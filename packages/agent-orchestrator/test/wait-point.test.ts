@@ -73,8 +73,13 @@ function realProgram() {
   const config = configOf(path.join(ROOT, 'packages/agent-orchestrator/tsconfig.json'));
   assert.deepEqual(config.errors, [], 'the package reads its tsconfig');
   const { program, checker } = programOf(config.fileNames, config.options);
-  assert.deepEqual(program.getProgramDiagnostics(), [], 'the program over the real src builds');
-  assert.deepEqual(program.getGlobalDiagnostics(), [], 'the real src finds its libraries');
+  try {
+    assert.deepEqual(program.getProgramDiagnostics(), [], 'the program over the real src builds');
+    assert.deepEqual(program.getGlobalDiagnostics(), [], 'the real src finds its libraries');
+  } catch (error) {
+    program.dispose();
+    throw error;
+  }
   const sources = config.fileNames
     .filter((file) => file.startsWith(path.join(ROOT, SRC) + '/'))
     .map((file) => program.getSourceFile(file)!);
@@ -153,8 +158,13 @@ const FIX =
 
 /** What read breaks of the rule, each a sentence naming the file, the line and the fix, with own the files that may read and complete. */
 function breaks(read: Read, own: readonly string[] = OWN, rules: readonly Rule[] = RULES) {
-  const sites = sitesOf(read, rules);
-  read.program.dispose();
+  const sites = (() => {
+    try {
+      return sitesOf(read, rules);
+    } finally {
+      read.program.dispose();
+    }
+  })();
   const out = sites
     .filter((s) => !own.some((o) => s.file.startsWith(o)))
     .map((s) => s.file + ':' + s.line + ' is a ' + s.rule + ' outside the wait point: ' + FIX);
@@ -190,6 +200,7 @@ const one = (text: string, file = AT) =>
 const FIXTURES: Readonly<Record<Rule, readonly string[]>> = {
   fields: [
     'export const f = (run: Run) => run.hold;\n',
+    'export const f = (run: Run | undefined) => run?.hold;\n',
     "export const f = (run: Run) => run['approvals'];\n",
     'export const f = (run: Run) => {\n  const { released } = run;\n  return released;\n};\n',
     "export const f = (run: Pick<Run, 'hold'>) => run.hold;\n",

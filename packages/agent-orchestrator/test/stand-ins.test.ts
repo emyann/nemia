@@ -111,6 +111,7 @@ const WORDS = [
   "import type { Engine } from '../src/runtime-client.ts';\nconst e = made() as Engine;\nconst f = { view } as Other;\n",
   "import type { Engine } from '../src/runtime-client.ts';\nexport const promised = (fake: object): Engine => Object.fromEntries(entries) as unknown as Engine;\n",
   "import type { Engine } from '../src/runtime-client.ts';\nfunction made(): Engine {\n  const inner = () => ({ view });\n  return wrap(inner());\n}\n",
+  "import type { Engine } from '../src/runtime-client.ts';\nfunction made(): Engine {\n  const inner = () => {\n    return { view };\n  };\n  return wrap(inner());\n}\n",
   "import type { Engine } from '../src/runtime-client.ts';\nconst later = async (): Promise<Engine> => ({ view });\nconst other = (): Other => ({ view });\n",
   "import { Effect } from 'effect';\nimport { EngineService } from '../src/runtime-client.ts';\nEffect.provideService(EngineService, PlaceService, place);\n",
   "execFileSync('npm', ['run', 'git']);\nexecSync('npx gitlab');\n",

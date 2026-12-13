@@ -192,6 +192,23 @@ test("the contract says the place's words: no name it exports and no property of
   }
 });
 
+test('REFUSED: a git word under a mapped utility, a union and an intersection of an exported type', () => {
+  const door = [
+    'export type A = Readonly<{ head: string }>;',
+    'export type B = Record<string, { lineHead: string }>;',
+    'export type C = { one: { isDetached: boolean } | { locked: boolean } };',
+    'export type D = { staged: boolean } & { prunable: boolean };',
+  ].join('\n');
+  assert.deepEqual(gitWords(namesIn(door)), [
+    'head (head)',
+    'isDetached (detached)',
+    'lineHead (head)',
+    'locked (locked)',
+    'prunable (prunable)',
+    'staged (staged)',
+  ]);
+});
+
 test('REFUSED: a git word in a nested property of an exported type, and an allowed word let through', () => {
   const door = [
     'type Inner = { lineHead: string };',

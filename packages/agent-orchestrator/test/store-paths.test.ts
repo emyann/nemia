@@ -415,6 +415,12 @@ test('an exception lets its declarations through, and no other root of its file'
   ]);
 });
 
+test('REFUSED: a function seed is tainted by its returns alone, and an exception goes through a parameter', () => {
+  for (const fixture of FIXTURES.returns) assert.equal(breaks(one(fixture), {}, ['returns']).length, 1, fixture);
+  const excepted = { [AGENTS]: { through: ['stepFilesDir', 'step'], why: 'its own' } };
+  assert.deepEqual(breaks(one(AGENTS_TEXT, AGENTS), excepted), []);
+});
+
 test('REFUSED: an exception with no why, one through a name its file does not declare, one not needed, one for no file', () => {
   const texts = one(AGENTS_TEXT, AGENTS);
   assert.deepEqual(breaks(texts, { [AGENTS]: { through: ['stepFilesDir'], why: ' ' } }), [

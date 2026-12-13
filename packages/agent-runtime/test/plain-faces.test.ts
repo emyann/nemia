@@ -77,6 +77,7 @@ test('REFUSED: a function that answers a Promise, and one that answers an object
   assert.deepEqual(promisedExports(['test/fixtures/promise-face.ts']), [
     'test/fixtures/promise-face.ts: promiseFace',
     'test/fixtures/promise-face.ts: promiseEngine',
+    'test/fixtures/promise-face.ts: renamedFace',
   ]);
   assert.deepEqual(
     unexempted(['src/index.ts: until', 'src/vocabulary.ts: until', 'src/testing.ts: until', 'src/testing.ts: promiseFace']),

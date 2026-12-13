@@ -10,6 +10,9 @@ export const promiseFace = (n: number) => Effect.runPromise(Effect.succeed(n)) s
 /** An engine whose verbs answer Promises: refused. */
 export const promiseEngine = () => ({ file: (brief: string) => Effect.runPromise(Effect.succeed(brief)) satisfies Promise<string>, size: () => 1 });
 
+/** The first face under another name, as an entry re-exports one: refused too. */
+export { promiseFace as renamedFace };
+
 /** A pure function: taken. */
 export const pure = (n: number) => (n + 1);
 

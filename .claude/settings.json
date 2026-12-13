@@ -13,7 +13,6 @@
       "Bash(npm run lint)",
       "Bash(npm run lint:fast)",
       "Bash(npx turbo run typecheck --force)",
-      "Bash(npx tsc --noEmit:*)",
       "Bash(npx tsrs --noEmit:*)",
       "Bash(npx oxlint:*)",
       "Bash(npx tsverify:*)",

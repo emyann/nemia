@@ -70,8 +70,8 @@
     "react/purity": "error",
     // From the suspicious category, the rules that find a bug or needless code rather than a style.
     "preserve-caught-error": "error",
-    // Not typescript/consistent-return: tsc requires a value on every path of a function that returns one (noImplicitReturns, set by the
-    // root tsconfig.base.json), and the rule misreads what tsc understands (an exhaustive switch, `assert.fail`, an effect that returns
+    // Not typescript/consistent-return: the compiler requires a value on every path of a function that returns one (noImplicitReturns, set by the
+    // root tsconfig.base.json), and the rule misreads what the compiler understands (an exhaustive switch, `assert.fail`, an effect that returns
     // its cleanup only when it set something up).
     "no-unmodified-loop-condition": "error",
     // Not typescript/no-unnecessary-type-conversion: a draft the board sends is typed as its current shape, and a page opened before a
@@ -82,7 +82,7 @@
     // (`holdOpen: 'yes'`), and its fix to `!x` let that caller through; the refusal's own test caught it. On in the files that decode
     // what they read (the first override).
     "typescript/no-unnecessary-type-arguments": "error",
-    // An `as T` or a `!` that tells tsc what it already knows is noise that hides the casts that matter.
+    // An `as T` or a `!` that tells the compiler what it already knows is noise that hides the casts that matter.
     "typescript/no-unnecessary-type-assertion": "error",
     "unicorn/no-array-fill-with-reference-type": "error",
     // The size and complexity limits. The sizes skip blank lines and comments, so a JSDoc is never a reason to split. max-lines is a stop

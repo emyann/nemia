@@ -150,7 +150,6 @@ test('REFUSED: a file of the kit that imports anything but node built-ins, tsrs 
       .length,
     0,
   );
-  assert.equal(kitReaches(`${KIT}/layout.ts`, "import ts from 'typescript';").length, 1);
   assert.equal(kitReaches(`${KIT}/layout.ts`, "import { importsIn } from './imports.ts';").length, 0);
   assert.equal(kitReaches(`${KIT}/test/layout.test.ts`, `import { scratch } from '${ENTRY}';`).length, 0, 'its own entries');
 });

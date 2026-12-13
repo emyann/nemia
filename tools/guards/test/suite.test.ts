@@ -22,7 +22,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import { configOf } from 'test-kit/compiler';
 import { REPO, suiteOf, workspaces } from 'test-kit/repo';
 import { scratch } from 'test-kit/scratch';
 
@@ -175,8 +175,8 @@ function typecheckedBy(dir: string, script: string) {
     if (words[0] !== 'tsrs') return [];
     const project = words.includes('-p') ? words[words.indexOf('-p') + 1] : '.';
     const file = project.endsWith('.json') ? path.join(dir, project) : path.join(dir, project, 'tsconfig.json');
-    const read = ts.readConfigFile(file, (f) => ts.sys.readFile(f));
-    assert.equal(read.error, undefined, `${file} does not parse`);
-    return ts.parseJsonConfigFileContent(read.config, ts.sys, path.dirname(file)).fileNames.map((f) => path.resolve(f));
+    const read = configOf(file);
+    assert.deepEqual(read.errors, [], `${file} does not parse`);
+    return read.fileNames.map((f) => path.resolve(f));
   });
 }

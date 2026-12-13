@@ -8,7 +8,18 @@
  * Run as a program it prints today's counts as the baseline's text, for the change that lowers them:
  * `node tools/guards/test/params.ts` from the root.
  */
-import ts from 'typescript';
+import {
+  getAllJSDocTags,
+  isArrowFunction,
+  isFunctionDeclaration,
+  isFunctionExpression,
+  isIdentifier,
+  isJSDocParameterTag,
+  isVariableStatement,
+  SyntaxKind,
+} from 'tsrs/ast';
+import type { SignatureDeclaration, Statement } from 'tsrs/ast';
+import { parsed } from 'test-kit/compiler';
 import { files, notOurs, textOf } from 'test-kit/repo';
 
 /** A shipped source: a package's or an app's `src`, its tests and its stories aside. */
@@ -16,39 +27,41 @@ const SHIPPED = /^(?:packages|apps)\/[\w-]+\/src\/.+\.tsx?$/;
 const ASIDE = /\.(?:test|stories)\.tsx?$/;
 
 /** The function a statement exports, where it exports one: the declaration itself, or the arrow or function a `const` is given. */
-const exportedFunctions = (statement: ts.Statement) => {
-  const exported = ts.canHaveModifiers(statement) && ts.getModifiers(statement)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+const exportedFunctions = (statement: Statement) => {
+  const exported =
+    (isFunctionDeclaration(statement) || isVariableStatement(statement)) &&
+    statement.modifiers?.some((m) => m.kind === SyntaxKind.ExportKeyword);
   if (!exported) {
-    const made: ts.SignatureDeclaration[] = [];
+    const made: SignatureDeclaration[] = [];
     return made;
   }
-  if (ts.isFunctionDeclaration(statement)) {
-    const made: ts.SignatureDeclaration[] = [statement];
+  if (isFunctionDeclaration(statement)) {
+    const made: SignatureDeclaration[] = [statement];
     return made;
   }
-  if (!ts.isVariableStatement(statement)) {
-    const made: ts.SignatureDeclaration[] = [];
+  if (!isVariableStatement(statement)) {
+    const made: SignatureDeclaration[] = [];
     return made;
   }
   {
-    const made: ts.SignatureDeclaration[] = statement.declarationList.declarations.flatMap((declaration) => {
+    const made: SignatureDeclaration[] = statement.declarationList.declarations.flatMap((declaration) => {
       const given = declaration.initializer;
-      return given !== undefined && (ts.isArrowFunction(given) || ts.isFunctionExpression(given)) ? [given] : [];
+      return given !== undefined && (isArrowFunction(given) || isFunctionExpression(given)) ? [given] : [];
     });
     return made;
   }
 };
 
 /** Whether `fn`'s doc and its signature disagree: a named parameter with no `@param` of its name, or a `@param` that names none. */
-const disagrees = (fn: ts.SignatureDeclaration) => {
-  const named = fn.parameters.flatMap((p) => (ts.isIdentifier(p.name) && p.name.text !== 'this' ? [p.name.text] : []));
-  const tagged = ts.getAllJSDocTags(fn, ts.isJSDocParameterTag).flatMap((tag) => (ts.isIdentifier(tag.name) ? [tag.name.text] : []));
+const disagrees = (fn: SignatureDeclaration) => {
+  const named = fn.parameters.flatMap((p) => (isIdentifier(p.name) && p.name.text !== 'this' ? [p.name.text] : []));
+  const tagged = getAllJSDocTags(fn, isJSDocParameterTag).flatMap((tag) => (isIdentifier(tag.name) ? [tag.name.text] : []));
   return named.some((name) => !tagged.includes(name)) || tagged.some((name) => !named.includes(name));
 };
 
 /** How many exported functions of `text`, the source at `file`, have a doc that disagrees with their parameters. */
 export const owedIn = (file: string, text: string) => {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const source = parsed(file, text);
   return source.statements.flatMap(exportedFunctions).filter((fn) => fn.parameters.length > 0 && disagrees(fn)).length;
 };
 

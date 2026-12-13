@@ -11,8 +11,22 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import ts from 'typescript';
+import {
+  isArrayLiteralExpression,
+  isIdentifier,
+  isImportDeclaration,
+  isInterfaceDeclaration,
+  isNamedImports,
+  isObjectLiteralExpression,
+  isStringLiteral,
+  isStringLiteralLikeNode,
+  isTypeLiteralNode,
+  isTypeQueryNode,
+  isVariableStatement,
+} from 'tsrs/ast';
+import type { Node } from 'tsrs/ast';
 import { NODE_KEYS } from 'agent-orchestrator/workflow';
+import { parsed } from 'test-kit/compiler';
 import { files, textOf } from 'test-kit/repo';
 
 /** The step keys, as objects lists them (the orchestrator's copy is typed by that list). */
@@ -40,23 +54,23 @@ const DEBT: Readonly<Record<string, number>> = {
 };
 
 /** The name a member is written under, where it is written as a name or a string. */
-const memberName = (name: ts.PropertyName | undefined) =>
-  name !== undefined && (ts.isIdentifier(name) || ts.isStringLiteral(name)) ? name.text : undefined;
+const memberName = (name: Node | undefined) =>
+  name !== undefined && (isIdentifier(name) || isStringLiteral(name)) ? name.text : undefined;
 
 /** How many step keys `node` lists, where it is an array of strings, an object or a type; zero for anything else. */
-const keysListed = (node: ts.Node) => {
-  if (ts.isArrayLiteralExpression(node)) {
-    const named = node.elements.filter((e) => ts.isStringLiteralLike(e) && KEYS.has(e.text)).length;
+const keysListed = (node: Node) => {
+  if (isArrayLiteralExpression(node)) {
+    const named = node.elements.filter((e) => isStringLiteralLikeNode(e) && KEYS.has(e.text)).length;
     return { count: named, at: AT_LEAST.array };
   }
-  const members: readonly ts.Node[] | undefined = ts.isObjectLiteralExpression(node)
+  const members: readonly Node[] | undefined = isObjectLiteralExpression(node)
     ? node.properties
-    : ts.isTypeLiteralNode(node) || ts.isInterfaceDeclaration(node)
+    : isTypeLiteralNode(node) || isInterfaceDeclaration(node)
       ? node.members
       : undefined;
   if (members === undefined) return { count: 0, at: Infinity };
   const named = members.filter((m) => {
-    const name = 'name' in m ? memberName(m.name as ts.PropertyName | undefined) : undefined;
+    const name = 'name' in m ? memberName(m.name as Node | undefined) : undefined;
     return name !== undefined && KEYS.has(name);
   }).length;
   return { count: named, at: AT_LEAST.members };
@@ -64,12 +78,12 @@ const keysListed = (node: ts.Node) => {
 
 /** Each list of the step keys `text` writes, as `<line>: <how many keys>`. */
 const listsIn = (file: string, text: string) => {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const source = parsed(file, text);
   const found: string[] = [];
-  const visit = (node: ts.Node) => {
+  const visit = (node: Node) => {
     const { count, at } = keysListed(node);
-    if (count >= at) found.push(`${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${count} step keys`);
-    ts.forEachChild(node, visit);
+    if (count >= at) found.push(`${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}: ${count} step keys`);
+    node.forEachChild(visit);
   };
   visit(source);
   return found;
@@ -125,25 +139,25 @@ test.each(['NODE_KEYS', 'NODE_KIND_KEYS'])("the parser's copy of %s is typed by 
   const file = 'packages/agent-orchestrator/src/step/step.ts';
   const text = textOf(file);
   assert.ok(text !== undefined, `${file} is read`);
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const source = parsed(file, text);
   const fromObjects = new Set(
     source.statements.flatMap((s) =>
-      ts.isImportDeclaration(s) &&
-      ts.isStringLiteral(s.moduleSpecifier) &&
+      isImportDeclaration(s) &&
+      isStringLiteral(s.moduleSpecifier) &&
       s.moduleSpecifier.text === 'objects' &&
       s.importClause?.namedBindings !== undefined &&
-      ts.isNamedImports(s.importClause.namedBindings)
+      isNamedImports(s.importClause.namedBindings)
         ? s.importClause.namedBindings.elements.filter((e) => (e.propertyName ?? e.name).text === name).map((e) => e.name.text)
         : [],
     ),
   );
   const declared = source.statements
-    .filter(ts.isVariableStatement)
+    .filter(isVariableStatement)
     .flatMap((s) => [...s.declarationList.declarations])
-    .find((d) => ts.isIdentifier(d.name) && d.name.text === name);
+    .find((d) => isIdentifier(d.name) && d.name.text === name);
   const typed = declared?.type;
   assert.ok(
-    typed !== undefined && ts.isTypeQueryNode(typed) && ts.isIdentifier(typed.exprName) && fromObjects.has(typed.exprName.text),
+    typed !== undefined && isTypeQueryNode(typed) && isIdentifier(typed.exprName) && fromObjects.has(typed.exprName.text),
     `${file}'s ${name} is typed \`typeof\` objects' ${name}, imported from 'objects': type it so, as \`${name}: typeof SERVED_${name}\``,
   );
 });

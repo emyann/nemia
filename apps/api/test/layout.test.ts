@@ -13,8 +13,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
-import { importsIn, resolved, withoutComments, type Import } from 'test-kit/imports';
+import { importsIn, parsedJsonc, resolved, withoutComments, type Import } from 'test-kit/imports';
 import { cycles, depthBreaks, namelessBreaks, starExports, testImports, valueGraph } from 'test-kit/layout';
 
 const API = path.join(import.meta.dirname, '..');
@@ -33,9 +32,7 @@ const read = (file: string) => fs.readFileSync(path.join(API, file), 'utf8');
 
 /** Every path under `apps/api/` an override of the lint config names by file, a glob left out, from the config's text. */
 function apiPathsIn(config: string) {
-  const parsed = ts.parseConfigFileTextToJson('.oxlintrc.json', config);
-  assert.equal(parsed.error, undefined, '.oxlintrc.json reads');
-  const overrides = (parsed.config as { overrides?: Array<{ files?: string[]; excludeFiles?: string[] }> }).overrides ?? [];
+  const overrides = (parsedJsonc(config) as { overrides?: Array<{ files?: string[]; excludeFiles?: string[] }> }).overrides ?? [];
   return overrides
     .flatMap((o) => [...(o.files ?? []), ...(o.excludeFiles ?? [])])
     .filter((f) => f.startsWith('apps/api/') && !/[*?[{]/.test(f));

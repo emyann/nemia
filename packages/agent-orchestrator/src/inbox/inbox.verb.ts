@@ -292,7 +292,7 @@ const cardGates = Effect.fn('cardGates')(function* (
   card: InboxCard,
   flags: readonly string[],
   workflowDir: WorkflowDir,
-  repo: string,
+  repo: string | undefined,
   filed: Factory | undefined,
 ) {
   if (card.gate !== undefined) {

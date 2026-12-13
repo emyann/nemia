@@ -290,7 +290,7 @@ export type FolderLoaded = { steps: StepSpec[] } | { error: string };
 export const foldersLoaded = Effect.fn('foldersLoaded')(function* (
   dirs: readonly string[],
   places: Places,
-  factory?: Pick<Factory, 'name' | 'hires' | 'tree'>,
+  factory?: Pick<Factory, 'name' | 'hires' | 'tree'> & { volumes?: Factory['volumes'] },
 ) {
   const home = yield* StoreRoot;
   const door = yield* WorkflowDoor;

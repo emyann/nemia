@@ -25,8 +25,9 @@ export type KeyRow = typeof KeyRow.Type;
  */
 export const WorkflowStepPage = Schema.Struct({
   workflow: Schema.String.annotate({ description: 'The workflow the step is of.' }),
-  from: Schema.Literals(['repo', 'user']).annotate({
-    description: "Where the workflow is read from: the factory's repository, or the person's library (`user`).",
+  from: Schema.Literals(['repo', 'user', 'builtin']).annotate({
+    description:
+      "Where the workflow is read from: the factory's repository, the person's library (`user`), or the workflows Nemia ships (`builtin`).",
   }),
   dir: Schema.String.annotate({ description: "The workflow's folder." }),
   step: Schema.String.annotate({ description: "The step's name." }),

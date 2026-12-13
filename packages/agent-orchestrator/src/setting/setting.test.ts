@@ -9,7 +9,41 @@ const DECLARED = {
 } as const;
 
 describe('the expression grammar', () => {
-  const rows: ReadonlyArray<{ say: string; text: string; held?: Record<string, string | number | boolean>; out: string }> = [
+  const rows: ReadonlyArray<{
+    say: string;
+    text: string;
+    held?: Record<string, string | number | boolean>;
+    facts?: { repository: boolean };
+    declared?: Record<string, { type: 'string'; description: string; default: string }>;
+    out: string;
+  }> = [
+    { say: 'the fact factory.repository, inline', text: '${{ factory.repository }}', facts: { repository: true }, out: 'true' },
+    { say: 'the fact in a case, true', text: "${{ case(factory.repository, 'git', 'folder') }}", facts: { repository: true }, out: 'git' },
+    {
+      say: 'the fact in a case, false',
+      text: "${{ case(factory.repository, 'git', 'folder') }}",
+      facts: { repository: false },
+      out: 'folder',
+    },
+    {
+      say: 'the fact in a block, false',
+      text: 'a\n${{ if factory.repository }}\nT\n${{ else }}\nF\n${{ end }}\nb\n',
+      facts: { repository: false },
+      out: 'a\nF\nb\n',
+    },
+    {
+      say: 'the fact left as written where no facts are given, as in a template render',
+      text: "${{ case(factory.repository, 'git', 'folder') }}",
+      out: "${{ case(factory.repository, 'git', 'folder') }}",
+    },
+    {
+      say: 'a held setting named repository does not change the fact',
+      text: '${{ factory.repository }} ${{ settings.repository }}',
+      held: { repository: 'x' },
+      facts: { repository: false },
+      out: 'false x',
+      declared: { repository: { type: 'string', description: 'a word', default: 'y' } },
+    },
     { say: 'a plain expression', text: 'a ${{ settings.name }} b ${{settings.name}}', out: 'a hi b hi' },
     { say: 'the factory wins over the default', text: '${{ settings.name }}', held: { name: 'yo' }, out: 'yo' },
     { say: 'a number and a boolean as words', text: '${{ settings.n }} ${{ settings.github }}', held: { n: 3 }, out: '3 true' },
@@ -41,7 +75,7 @@ describe('the expression grammar', () => {
   ];
   for (const row of rows)
     test(row.say, () => {
-      assert.equal(settingsWritten(row.text, DECLARED, row.held, 'a page'), row.out);
+      assert.equal(settingsWritten(row.text, { ...DECLARED, ...row.declared }, row.held, 'a page', row.facts), row.out);
     });
 
   for (const text of [
@@ -61,6 +95,13 @@ describe('the expression grammar', () => {
     assert.throws(() => settingsWritten('${{ settings.n }}', DECLARED, undefined, 'a page'), SettingError);
     assert.throws(() => settingsWritten("${{ case(settings.name, 'a', 'b') }}", DECLARED, undefined, 'a page'), SettingError);
     assert.throws(() => settingsWritten('${{ settings.toString }}', DECLARED, undefined, 'a page'), SettingError);
+  });
+
+  test('expressionsIn leaves the fact factory.repository out, which is no setting to declare', () => {
+    assert.deepEqual(
+      expressionsIn("${{ factory.repository }} ${{ case(factory.repository, 'a', 'b') }}\n${{ if factory.repository }}\nx\n${{ end }}"),
+      [],
+    );
   });
 
   test('expressionsIn finds the names a text reads, blocks and inline', () => {

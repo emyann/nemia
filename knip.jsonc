@@ -18,8 +18,8 @@
       "entry": ["bin/*.ts", "test/fixtures/**/*.ts"]
     },
     "packages/agent-orchestrator": {
-      // The bins, and the fixtures and the child its tests spawn by path.
-      "entry": ["bin/*.ts", "test/fixtures/**/*.ts", "test/exporting-child.ts"]
+      // The bins, the fixtures and the child its tests spawn by path, and the scripts of the workflow Nemia ships, which a run executes by path from its frozen copy.
+      "entry": ["bin/*.ts", "test/fixtures/**/*.ts", "test/exporting-child.ts", "workflows/**/*.ts"]
     },
     "packages/templates": {
       // What a run executes by path from its frozen copy: a template's carried scripts and its workflows' scripts, and the release cut.

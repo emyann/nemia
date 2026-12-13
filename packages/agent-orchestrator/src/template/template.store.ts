@@ -16,7 +16,7 @@ import path from 'node:path';
 import { LineCounter, parse, parseAllDocuments, stringify, type Document } from 'yaml';
 import type { Agent, SkillsFound } from '../agents/agents.ts';
 import { outsideRefusal, type Factory, workedOn } from '../factory/factory.ts';
-import { workflowsIn } from '../folder/folder.store.ts';
+import { BUILTIN_WORKFLOW_NAMES, workflowsIn } from '../folder/folder.store.ts';
 import { needsDeclaredIn } from '../folder/needs.model.ts';
 import { stepFiles } from '../folder/folder.ts';
 import { placesOf } from '../folder/lookup.store.ts';
@@ -457,8 +457,8 @@ export type ExportAsk = { dir: string; from: string; factory?: FactoryParts };
  * only those it attaches), the agents and skills they name as the Agent and Skill doors found them over `lookupsOf`'s roots (`found`),
  * the factory's hires, instruction and rules; and checked. Answers the folder, its name, its tree, and where each part came from; the
  * Template door writes it. Refused, nothing written: a folder that is no name, a factory whose repositories are not `from`, a workflow it
- * attaches that `from` lacks, what `draftOf` refuses, and a draft that does not pass its own check (Invalid), each problem by name; a
- * `from` with no workflows/ (Missing).
+ * attaches that `from` lacks (but a builtin one, which every factory lists and no repository holds), what `draftOf` refuses, and a
+ * draft that does not pass its own check (Invalid), each problem by name; a `from` with no workflows/ (Missing).
  * @param ask Where the template is written (`dir`), the repository it is exported from (`from`), and the factory, where one is given.
  * @param packageSkills Nemia's own skills, the place's and the builtin ones, a template may name.
  * @param found The agents and skills the Agent and Skill doors found over `lookupsOf`'s roots.
@@ -474,7 +474,9 @@ export function exportTree(ask: ExportAsk, packageSkills: readonly string[], fou
     throw new Missing({ message: `${from} holds no workflows/, the folder export reads: name the repository that does, with --from.` });
   const refusals: string[] = [];
   const factory = ask.factory === undefined ? undefined : factorySource(ask.factory, from, refusals);
-  const workflows = workflowSources(root, factory?.workflows ?? workflowsIn(root), ask.factory?.factory.name, refusals);
+  const held = new Set(workflowsIn(root));
+  const own = (factory?.workflows ?? [...held]).filter((name) => held.has(name) || !BUILTIN_WORKFLOW_NAMES.includes(name));
+  const workflows = workflowSources(root, own, ask.factory?.factory.name, refusals);
   const draft = draftOf({ template: name, workflows, factory: factory?.source, ...lookups(found) });
   refusals.push(...draft.refusals);
   if (refusals.length) throw new Invalid({ message: `${dir} was not written:\n${refusals.map((r) => `  ${r}`).join('\n')}` });

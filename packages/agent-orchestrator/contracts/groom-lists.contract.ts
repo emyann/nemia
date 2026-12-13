@@ -1,32 +1,33 @@
 /**
- * Whether Argus's lists hold one card as his verdict on it asks (`packages/templates/sdlc/workflows/janitor/groom.ts`, `listingOf`, run by
+ * Whether the reviewer's lists hold one card as his verdict on it asks (`packages/agent-orchestrator/workflows/stats-review/groom.ts`,
+ * `listingOf`, run by
  * his check `groom` before his gate): the card nodes after the gate act on his `remove` list (`card: delete`) and his `amend` list
  * (`card: patch`) as he signed them off, so the check holds each card in them to his verdict on it, to the version the card stands at
  * when the check reads it, and, for an amendment, to his facts applied to its body as served. Pure: the check reads the card as the api
  * serves it and the verdict and the lists from the closeout, works out where the card is listed and whether the amended body is his
  * facts applied (`amendment`), and hands both here.
  *
- * It is the sdlc part of the janitor's judgement; the generic card node's own decision carries out the rest after the
- * gate (agent-orchestrator, `contracts/card-act.contract.ts`): a card is acted on only at the version Argus read, and the
+ * It is the stats review's own part of the judgement; the generic card node's own decision carries out the rest after the
+ * gate (agent-orchestrator, `contracts/card-act.contract.ts`): a card is acted on only at the version the reviewer read, and the
  * check refuses before the gate a list that does not say what his verdicts say.
  *
  * The words of a refusal are the check's, never these laws': only which refusal is due.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
-/** A verdict's word, as Argus's closeout gives it, or `none` where no verdict names the card. */
+/** A verdict's word, as the reviewer's closeout gives it, or `none` where no verdict names the card. */
 export type GroomVerdict = 'done' | 'replaced' | 'stale' | 'standing' | 'none';
 
-/** Where Argus listed the card: in neither list, once in `remove`, once in `amend`, or more than once in all. */
+/** Where the reviewer listed the card: in neither list, once in `remove`, once in `amend`, or more than once in all. */
 export type Listed = 'nowhere' | 'remove' | 'amend' | 'twice';
 
 /** One card as the check reads it. */
 export type Listing = {
-  /** Argus's verdict on the card. */
+  /** the reviewer's verdict on the card. */
   readonly verdict: GroomVerdict;
   /** The api serves the card in the run's factory, in play: still the inbox's to decide. */
   readonly inPlay: boolean;
-  /** Where Argus listed it. */
+  /** Where the reviewer listed it. */
   readonly listed: Listed;
   /** The `resourceVersion` the one item that lists it names; read only where it is listed once. */
   readonly versionRead: string;
@@ -101,5 +102,5 @@ const listingOfSpec = spec<(listing: Listing) => ListingVerdict>({
   },
 });
 
-/** `listingOf`'s type, which the janitor's groom.ts takes: whether Argus's lists hold one card as his verdict on it asks. */
+/** `listingOf`'s type, which the stats review's groom.ts takes: whether the reviewer's lists hold one card as his verdict on it asks. */
 export type ListingOf = Implementation<typeof listingOfSpec>;

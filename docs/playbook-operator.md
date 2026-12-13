@@ -101,7 +101,7 @@ Around these four sit two more, which are not the factory's:
   loads at its start. It is not on the agents, nor on a step.
 - *Read with Read, Grep and Glob, never `grep` in Bash, and no `cd` but the bare one into the workspace, in a call of its own; `cat`, `head`, `tail`, `wc`, `cut` and `ls` only inside the workspace.* This is the **agent's** craft, true anywhere. Iris's
   vendored skill does not say it, so it goes in her body.
-- *Argus reads the inbox's cards.* This is the janitor **step's** `reads: [inbox]`, a mount held by machinery, not a sentence.
+- *Argus reads the inbox's cards.* This is the stats-review **step's** `reads: [inbox]`, a mount held by machinery, not a sentence.
 - *Install a release after the landings the factory should run on.* This is the **factory's**: Nemia building Nemia installs its own
   landings with `nemia upgrade`, which replaced the hand restart after a code landing. It is not Nemia's system instruction.
 - *Ask the owner past about $80.* This is the person's **custom instruction**.
@@ -388,7 +388,7 @@ the machine, 1 GiB at least. A step that does not fit waits, and `nemia get runs
 free`. A server already installed keeps the settings its person wrote: nothing rewrites its unit. With a limit and no request, each
 session asks its whole limit, so a machine sized for its sessions' limits may admit fewer than `WF_MAX_CONCURRENT`. A step's check asks
 its step's `checkMemory:` where it names one. A step's sessions ask its
-`memoryRequest:` where it names one, apart from its limit: sdlc's light steps (front-door's door and answer, intake, the janitor's argus), whose sessions run no test, build or typecheck, name the factory's `lightMemoryRequest` setting, `1Gi` by default, so
+`memoryRequest:` where it names one, apart from its limit: sdlc's light steps (front-door's door and answer, intake), whose sessions run no test, build or typecheck, name the factory's `lightMemoryRequest` setting, `1Gi` by default, so
 a routing call is admitted while heavy sessions wait; `--set lightMemoryRequest=` asks the daemon's default again. Pick each number from
 the peaks measured, never by guess: `nemia stats` says, for each workflow step, the median, p90 and highest peak its sessions reached,
 what they asked and how many peaked above it, and a run's step page says each try's peak beside its request and limit. A peak is kept
@@ -445,7 +445,7 @@ step that is refused, stop, read what the refusal names, and tell the owner; the
    OTEL_EXPORTER_OTLP_ENDPOINT="$OTEL_EXPORTER_OTLP_ENDPOINT" --env NEMIA_TOOL_DETAILS=1 --env NEMIA_DAEMON_START=off`, one `--env` per
    line recorded in step 2, the collector's address set in that shell first. The installed `nemia` writes the unit onto
    `releases/current/apps/api` with this shell's `WF_ROOT` and PATH, so the steps' bare `nemia` (Argus's `nemia stats`, and the `nemia get` reads
-   of the janitor's checks) is the installed one. The unit holding the store, it restarts it: `restarted nemia.service,
+   of the stats review's checks) is the installed one. The unit holding the store, it restarts it: `restarted nemia.service,
    which held the store`. That restart is the system's own, with no take-over, which is why step 7 paused.
 9. **Verify,** then resume:
    - `nemia service status`: the unit runs, from `releases/current`, and holds the store.
@@ -453,7 +453,7 @@ step that is refused, stop, read what the refusal names, and tell the owner; the
      sessions still at work and no new ones on it.
    - `systemctl --user cat nemia.service`: the `Environment=` lines of step 2, the release's bin first on PATH, and the drop-in still
      listed after the file.
-   - `nemia resume`: each parked session goes on as the same try, and the janitor's next run files its cards.
+   - `nemia resume`: each parked session goes on as the same try, and the stats review's next run files its cards.
 10. **Approve no landing** until `nemia version`'s `sessions:` names no `checkout` session: a landing's fast-forward still moves the
     files under them.
 11. **If the new unit does not hold the store** (step 9 fails, or `nemia service status` says it stopped): `journalctl --user -u
@@ -502,8 +502,8 @@ The owner's own tokens (the board's, the laptop's, `local`) are not touched: eac
 - **Write a brief for the level it acts at:** a build card's brief fences its scope ("Build this card and no more", an Out: list, the
   cost line) and points to the intent it serves. It never carries a rule that belongs to an agent, the factory or a step: change that
   level instead.
-- **The janitor, on demand:** `nemia start "Read the stats" --workflows janitor --factory nemia`. The run waits at Argus's gate with his report. Approving it files one card per correction in
-  the inbox, never started, and removes or amends the cards he judged done, replaced or stale. Triage the new cards there: start one, or fold several into one card.
+- **The stats review, on demand:** `nemia start "Read the stats" --workflows stats-review --factory nemia`. The run waits at Argus's gate with his report. Approving it files one card per correction in
+  the inbox, never started, and removes or amends the cards he judged done, replaced or stale (where the factory has a repository). To run it on a schedule, add one: `nemia apply -f schedule.yaml -n nemia stats-review --cron "0 9 * * 1" --brief "Read the stats"`. Triage the new cards there: start one, or fold several into one card.
 
 ## Consent
 
@@ -530,7 +530,7 @@ mount or a skill change. Met on 2026-10-04 and 05, each now a card:
 | What a step could not do | The fix |
 |---|---|
 | A reviewer could not read the pictures it judged | later steps mount earlier steps' artifact folders read-only (`a-step-reads-what-the-steps-so99`) |
-| Argus could not read the inbox's cards his skill sends him to | the janitor step's `reads: [inbox]` (`the-team-reads-with-its-own-jikw`) |
+| Argus could not read the inbox's cards his skill sends him to | the stats-review step's `reads: [inbox]` (`the-team-reads-with-its-own-jikw`) |
 | A step did not know which folders it was handed, and globbed the parent | the brief names every mount by path, from the function that mounts it (`a-step-is-told-which-folders-fyrq`) |
 | A reviewer could not ask git whether main was merged | read-only git for the reviewer (same card) |
 | A designer could not read the check logs or the journals it was asked to measure | the operator measured and handed the numbers over; a step's read of the store is still to come |

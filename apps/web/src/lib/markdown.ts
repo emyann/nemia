@@ -28,7 +28,7 @@ const FENCES: Readonly<Record<string, Exclude<CodeLanguage, 'text'>>> = {
 };
 
 /**
- * The language a fenced block is highlighted in, from its `language-*` class as the markdown pipeline writes it: ```` ```bash ```` gives
+ * The language a fenced block is highlighted in, from its `language-*` class as the markdown pipeline writes it: a fence marked bash gives
  * `language-bash`. A fence the code block has no grammar for, and a block with no fence word, are `text`: shown as written.
  * @param className The code element's class, as the pipeline gives it: a string, a list of them, or anything else for none.
  */

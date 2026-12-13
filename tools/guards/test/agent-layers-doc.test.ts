@@ -14,7 +14,9 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import { isAsExpression, isObjectLiteralExpression, isPropertyAssignment, isStringLiteralLikeNode, isVariableDeclaration } from 'tsrs/ast';
+import type { Node, ObjectLiteralExpression } from 'tsrs/ast';
+import { parsed } from 'test-kit/compiler';
 import { REPO } from 'test-kit/repo';
 
 /** Where the code heads the layers. */
@@ -22,21 +24,21 @@ const LAYERS_FILE = 'packages/agent-orchestrator/src/workflow/layers.ts';
 
 /** `LAYER_HEADINGS` as `LAYERS_FILE` declares it: each key's heading, read from the object literal by the TypeScript parser. */
 function readHeadings() {
-  const source = ts.createSourceFile(LAYERS_FILE, fs.readFileSync(path.join(REPO, LAYERS_FILE), 'utf8'), ts.ScriptTarget.Latest, true);
-  let literal: ts.ObjectLiteralExpression | undefined;
-  const visit = (node: ts.Node) => {
-    if (ts.isVariableDeclaration(node) && node.name.getText(source) === 'LAYER_HEADINGS' && node.initializer) {
-      const value = ts.isAsExpression(node.initializer) ? node.initializer.expression : node.initializer;
-      if (ts.isObjectLiteralExpression(value)) literal = value;
+  const source = parsed(LAYERS_FILE, fs.readFileSync(path.join(REPO, LAYERS_FILE), 'utf8'));
+  let literal: ObjectLiteralExpression | undefined;
+  const visit = (node: Node) => {
+    if (isVariableDeclaration(node) && node.name.getText() === 'LAYER_HEADINGS' && node.initializer) {
+      const value = isAsExpression(node.initializer) ? node.initializer.expression : node.initializer;
+      if (isObjectLiteralExpression(value)) literal = value;
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(source);
   assert.ok(literal, `${LAYERS_FILE} declares no LAYER_HEADINGS object: read the headings here from where the code now keeps them`);
   return Object.fromEntries(
     literal.properties.flatMap((property) =>
-      ts.isPropertyAssignment(property) && ts.isStringLiteralLike(property.initializer)
-        ? [[property.name.getText(source), property.initializer.text]]
+      isPropertyAssignment(property) && isStringLiteralLikeNode(property.initializer)
+        ? [[property.name.getText(), property.initializer.text]]
         : [],
     ),
   );

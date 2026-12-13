@@ -7,7 +7,7 @@
  *
  * - `registry` reads each row's lifecycle, refuses what is malformed, and resolves its type to its words through the checker.
  * - `unregistered` is rule (a): a closed state at a door whose words no row registers.
- * - `scan` builds one TypeScript program for each scanned workspace, from its tsconfig, and counts each comparison of a registered
+ * - `scan` builds one tsrs program for each scanned workspace, from its tsconfig, and counts each comparison of a registered
  *   lifecycle with a word (`===`, `!==`, `==`, `!=`, a `case`) per type and file, outside that type's own files: rule (b). The expression
  *   is judged by its declared type (a property's or a variable's), so a narrowing before it hides nothing. It also lists each call of a
  *   machine's writer, found by symbol and never by name: rule (c).
@@ -16,7 +16,23 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import {
+  isBinaryExpression,
+  isCallExpression,
+  isCaseClause,
+  isNoSubstitutionTemplateLiteral,
+  isNonNullExpression,
+  isParenthesizedExpression,
+  isPropertyAccessExpression,
+  isStringLiteral,
+  isSwitchStatement,
+  ScriptTarget,
+  SyntaxKind,
+} from 'tsrs/ast';
+import type { Node } from 'tsrs/ast';
+import { JsxEmit, ModuleKind, ModuleResolutionKind, SymbolFlags } from 'tsrs/sync';
+import type { Symbol, Type } from 'tsrs/sync';
+import { configOf, programOf } from 'test-kit/compiler';
 import { tablesIn, type Lifecycle, type Table } from '../../../apps/docs/src/glossary.ts';
 import { repositoryHits, wordsOf, type Closed } from './closed-state.ts';
 import { files, ours, REPO } from 'test-kit/repo';
@@ -103,24 +119,19 @@ function lifecycleBreaks(root: string, file: string, term: string, life: unknown
  * @param workspace The workspace, by path from the root.
  */
 function optionsOf(root: string, workspace: string) {
-  const base: ts.CompilerOptions = {
+  const base: Parameters<typeof programOf>[1] = {
     allowImportingTsExtensions: true,
     noEmit: true,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-    target: ts.ScriptTarget.ES2022,
-    jsx: ts.JsxEmit.ReactJSX,
+    module: ModuleKind.ESNext,
+    moduleResolution: ModuleResolutionKind.Bundler,
+    target: ScriptTarget.ES2022,
+    jsx: JsxEmit.ReactJSX,
     strict: true,
     skipLibCheck: true,
   };
   const at = path.join(root, workspace, 'tsconfig.json');
   if (!fs.existsSync(at)) return base;
-  const read = ts.readConfigFile(at, (file) => ts.sys.readFile(file));
-  if (read.error) return base;
-  return {
-    ...ts.parseJsonConfigFileContent(read.config, ts.sys, path.join(root, workspace)).options,
-    noEmit: true,
-  } satisfies ts.CompilerOptions;
+  return { ...configOf(at).options, noEmit: true } satisfies Parameters<typeof programOf>[1];
 }
 
 /**
@@ -169,23 +180,25 @@ export function registry(root: string, tables: readonly Table[], listed: readonl
         ),
       );
     const where = new Map(mine.map((row) => [row.type, declaring(row.type)]));
-    const program = ts.createProgram(
+    const { program, checker } = programOf(
       [...new Set([...where.values()].flatMap((file) => (file ? [path.join(root, file)] : [])))],
       optionsOf(root, workspace),
     );
-    const checker = program.getTypeChecker();
-    for (const row of mine) {
-      const file = where.get(row.type);
-      const source = file ? program.getSourceFile(path.join(root, file)) : undefined;
-      const module = source && checker.getSymbolAtLocation(source);
-      const symbol = module && checker.getExportsOfModule(module).find((exported) => exported.name === row.type);
-      const target = symbol && symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-      const words = target && wordsOf(checker.getDeclaredTypeOfSymbol(target), checker);
-      if (words) rows.push({ ...row, words });
-      else
-        faults.push(
-          `${row.table}'s ${row.term} registers ${row.type}, which no source of ${workspace} exports as a union of two or more string words: name the closed union as an exported type in its own file, or take the lifecycle off`,
-        );
+    try {
+      for (const row of mine) {
+        const file = where.get(row.type);
+        const module = file ? checker.getSymbolOfSourceFile(path.join(root, file)) : undefined;
+        const symbol = module && checker.getExportsOfModule(module).find((exported) => exported.name === row.type);
+        const target = symbol && symbol.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+        const words = target && wordsOf(checker.getDeclaredTypeOfSymbol(target), checker);
+        if (words) rows.push({ ...row, words });
+        else
+          faults.push(
+            `${row.table}'s ${row.term} registers ${row.type}, which no source of ${workspace} exports as a union of two or more string words: name the closed union as an exported type in its own file, or take the lifecycle off`,
+          );
+      }
+    } finally {
+      program.dispose();
     }
   }
   return { rows, faults } satisfies { rows: Row[]; faults: string[] };
@@ -229,29 +242,25 @@ export function scan(root: string, listed: readonly string[], rows: readonly Row
   for (const workspace of scanned) {
     const sources = listed.filter((file) => under(file, workspace) && isSource(file));
     if (sources.length === 0) continue;
-    const program = ts.createProgram(
+    const { program, checker } = programOf(
       sources.map((file) => path.join(root, file)),
       optionsOf(root, workspace),
     );
-    const checker = program.getTypeChecker();
     const fromRoot = (file: string) => path.relative(root, path.resolve(file)).split(path.sep).join('/');
+    const writerNames = new Set(machines.flatMap(({ life }) => life.writers));
 
-    const declaredType = (expression: ts.Expression) => {
-      let inner = expression;
-      while (ts.isParenthesizedExpression(inner) || ts.isNonNullExpression(inner)) inner = inner.expression;
-      const symbol = checker.getSymbolAtLocation(ts.isPropertyAccessExpression(inner) ? inner.name : inner);
-      const own =
-        symbol && symbol.flags & (ts.SymbolFlags.Property | ts.SymbolFlags.Variable) ? checker.getTypeOfSymbol(symbol) : undefined;
-      return own ?? checker.getTypeAtLocation(inner);
+    const wordsMemo = new Map<number, string[] | undefined>();
+    const wordsOfType = (type: Type) => {
+      if (!wordsMemo.has(type.id)) wordsMemo.set(type.id, wordsOf(type, checker));
+      return wordsMemo.get(type.id);
     };
 
-    const count = (file: string, expression: ts.Expression) => {
-      const type = declaredType(expression);
-      const words = wordsOf(type, checker);
+    const count = (file: string, type: Type) => {
+      const words = wordsOfType(type);
       const matched = words && byWords.get(keyOf(words));
       const lifecycles = matched?.filter((row) => row.lifecycle.is !== 'not-a-lifecycle');
       if (!lifecycles?.length) return;
-      const alias = type.aliasSymbol?.name ?? checker.getNonNullableType(type).aliasSymbol?.name;
+      const alias = type.getAliasSymbol()?.name ?? checker.getNonNullableType(type).getAliasSymbol()?.name;
       const own = lifecycles.flatMap((row) => ('files' in row.lifecycle ? row.lifecycle.files : []));
       const stores = lifecycles.flatMap((row) => (row.lifecycle.is === 'machine' ? [row.lifecycle.store] : []));
       if ([...own, ...stores].some((claimed) => under(file, claimed))) return;
@@ -260,49 +269,94 @@ export function scan(root: string, listed: readonly string[], rows: readonly Row
       counts[chosen.type] = { ...counts[chosen.type], [file]: (counts[chosen.type]?.[file] ?? 0) + 1 };
     };
 
-    const isWord = (node: ts.Node) => ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node);
+    const isWord = (node: Node) => isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node);
     const COMPARING = new Set([
-      ts.SyntaxKind.EqualsEqualsEqualsToken,
-      ts.SyntaxKind.ExclamationEqualsEqualsToken,
-      ts.SyntaxKind.EqualsEqualsToken,
-      ts.SyntaxKind.ExclamationEqualsToken,
+      SyntaxKind.EqualsEqualsEqualsToken,
+      SyntaxKind.ExclamationEqualsEqualsToken,
+      SyntaxKind.EqualsEqualsToken,
+      SyntaxKind.ExclamationEqualsToken,
     ]);
 
-    const writerOf = (call: ts.CallExpression) => {
-      const callee = ts.isPropertyAccessExpression(call.expression) ? call.expression.name : call.expression;
-      const symbol = checker.getSymbolAtLocation(callee);
-      const target = symbol && symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-      return target?.declarations?.flatMap((declaration) => {
-        const top =
-          ts.isFunctionDeclaration(declaration) ||
-          (ts.isVariableDeclaration(declaration) && ts.isSourceFile(declaration.parent.parent.parent));
-        if (!top) return [];
-        const declared = fromRoot(declaration.getSourceFile().fileName);
-        return machines
-          .filter(({ life }) => life.store === declared && life.writers.includes(target.name))
-          .map(({ row }) => ({ type: row.type, writer: target.name })) satisfies { type: string; writer: string }[];
-      });
+    const aliased = new Map<number, Symbol>();
+    const resolvedSymbol = (symbol: Symbol) => {
+      if (!(symbol.flags & SymbolFlags.Alias)) return symbol;
+      let target = aliased.get(symbol.id);
+      if (target === undefined) {
+        target = checker.getAliasedSymbol(symbol);
+        aliased.set(symbol.id, target);
+      }
+      return target;
     };
 
-    const visit = (file: string) => {
-      const read = (node: ts.Node) => {
-        if (ts.isBinaryExpression(node) && COMPARING.has(node.operatorToken.kind)) {
-          if (isWord(node.right)) count(file, node.left);
-          else if (isWord(node.left)) count(file, node.right);
-        } else if (ts.isCaseClause(node) && isWord(node.expression)) {
-          const block = node.parent.parent;
-          if (ts.isSwitchStatement(block)) count(file, block.expression);
-        } else if (ts.isCallExpression(node) && machines.length > 0) {
-          for (const found of writerOf(node) ?? []) writerCalls.push({ ...found, file });
+    const writing = new Map<number, { type: string; writer: string }[]>();
+    const writersOf = (target: Symbol) => {
+      let found = writing.get(target.id);
+      if (found === undefined) {
+        found = target.declarations.flatMap((handle) => {
+          if (handle.kind !== SyntaxKind.FunctionDeclaration && handle.kind !== SyntaxKind.VariableDeclaration) return [];
+          const declaration = handle.resolve();
+          if (declaration === undefined) return [];
+          const top = handle.kind === SyntaxKind.FunctionDeclaration || declaration.parent.parent.parent.kind === SyntaxKind.SourceFile;
+          if (!top) return [];
+          const declared = fromRoot(declaration.getSourceFile().fileName);
+          return machines
+            .filter(({ life }) => life.store === declared && life.writers.includes(target.name))
+            .map(({ row }) => ({ type: row.type, writer: target.name })) satisfies { type: string; writer: string }[];
+        });
+        writing.set(target.id, found);
+      }
+      return found;
+    };
+
+    const stripped = (expression: Node) => {
+      let inner = expression;
+      while (isParenthesizedExpression(inner) || isNonNullExpression(inner)) inner = inner.expression;
+      return inner;
+    };
+
+    try {
+      for (const file of sources) {
+        const source = program.getSourceFile(path.join(root, file));
+        if (!source) continue;
+        const operands: Node[] = [];
+        const callees: Node[] = [];
+        const read = (node: Node) => {
+          if (isBinaryExpression(node) && COMPARING.has(node.operatorToken.kind)) {
+            if (isWord(node.right)) operands.push(stripped(node.left));
+            else if (isWord(node.left)) operands.push(stripped(node.right));
+          } else if (isCaseClause(node) && isWord(node.expression)) {
+            const block = node.parent.parent;
+            if (isSwitchStatement(block)) operands.push(stripped(block.expression));
+          } else if (isCallExpression(node) && machines.length > 0) {
+            callees.push(isPropertyAccessExpression(node.expression) ? node.expression.name : node.expression);
+          }
+          node.forEachChild(read);
+        };
+        read(source);
+        const locations = [...operands.map((inner) => (isPropertyAccessExpression(inner) ? inner.name : inner)), ...callees];
+        const symbols = locations.length > 0 ? checker.getSymbolAtLocation(locations) : [];
+        const declared = operands
+          .map((_, i) => symbols[i])
+          .map((symbol) => (symbol && symbol.flags & (SymbolFlags.Property | SymbolFlags.Variable) ? symbol : undefined));
+        const bySymbol = declared.flatMap((symbol) => (symbol ? [symbol] : []));
+        const byLocation = operands.filter((_, i) => declared[i] === undefined);
+        const symbolTypes = bySymbol.length > 0 ? checker.getTypeOfSymbol(bySymbol) : [];
+        const locationTypes = byLocation.length > 0 ? checker.getTypeAtLocation(byLocation) : [];
+        let fromSymbol = 0;
+        let fromLocation = 0;
+        for (const [i] of operands.entries()) {
+          const type = declared[i] === undefined ? locationTypes[fromLocation++] : symbolTypes[fromSymbol++];
+          if (type) count(file, type);
         }
-        ts.forEachChild(node, read);
-      };
-      return read;
-    };
-
-    for (const file of sources) {
-      const source = program.getSourceFile(path.join(root, file));
-      if (source) visit(file)(source);
+        for (const [i] of callees.entries()) {
+          const symbol = symbols[operands.length + i];
+          const target = symbol && resolvedSymbol(symbol);
+          if (!target || !writerNames.has(target.name)) continue;
+          for (const found of writersOf(target)) writerCalls.push({ ...found, file });
+        }
+      }
+    } finally {
+      program.dispose();
     }
   }
   return { counts, writerCalls } satisfies Scan;

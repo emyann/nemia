@@ -10,9 +10,10 @@ import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import ts from 'typescript';
 import { machineTempDir, scratch } from 'test-kit/scratch';
 import { vitestIn } from 'test-kit/probe';
+import { isCallExpression, isImportExpression, type Node } from 'tsrs/ast';
+import { parsed } from 'test-kit/compiler';
 import { app } from '../src/app.ts';
 import { engine, SERVING_VARIABLES, SESSION_VARIABLES, tickRun, withProposalsPass } from 'agent-orchestrator';
 import { runWith } from './builtin-place.ts';
@@ -20,11 +21,12 @@ import { runWith } from './builtin-place.ts';
 /** What a file's text loads with `import()`, each as its call is written: never one in a string, a comment or a type (`import('…').T`). */
 function importCalls(text: string) {
   const found: string[] = [];
-  const visit = (node: ts.Node) => {
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) found.push(node.getText());
-    ts.forEachChild(node, visit);
+  const source = parsed('test.ts', text);
+  const visit = (node: Node) => {
+    if (isCallExpression(node) && isImportExpression(node.expression)) found.push(node.getText(source));
+    node.forEachChild(visit);
   };
-  visit(ts.createSourceFile('test.ts', text, ts.ScriptTarget.Latest, true));
+  visit(source);
   return found;
 }
 

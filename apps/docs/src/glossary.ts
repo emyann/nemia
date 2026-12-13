@@ -6,7 +6,22 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import { API, ScriptKind } from 'tsrs/sync';
+import {
+  isClassDeclaration,
+  isEnumDeclaration,
+  isExportDeclaration,
+  isFunctionDeclaration,
+  isIdentifier,
+  isInterfaceDeclaration,
+  isNamedExports,
+  isTypeAliasDeclaration,
+  isVariableStatement,
+  SyntaxKind,
+  type ModifierLike,
+  type NodeArray,
+  type SourceFile,
+} from 'tsrs/ast';
 import type { Heading, List, ListItem, Paragraph, PhrasingContent, Root } from 'mdast';
 
 /**
@@ -211,34 +226,41 @@ const isSource = (file: string) =>
   /\.tsx?$/.test(file) && !file.endsWith('.d.ts') && !/\.test\.tsx?$/.test(file) && !file.split('/').includes('test');
 
 /** The names a source file exports: a type, an interface, a class, a const or let, a function, an enum, and a named re-export. */
-const exportsOf = (file: string, text: string) => {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-  const exported = (node: ts.Node) =>
-    ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+const exportsOf = (source: SourceFile) => {
+  const exported = (modifiers: NodeArray<ModifierLike> | undefined) => (modifiers ?? []).some((m) => m.kind === SyntaxKind.ExportKeyword);
   return source.statements.flatMap((node) => {
-    if (ts.isExportDeclaration(node))
-      return node.exportClause && ts.isNamedExports(node.exportClause) ? node.exportClause.elements.map((e) => e.name.text) : [];
-    if (!exported(node)) return [];
-    if (ts.isVariableStatement(node))
-      return node.declarationList.declarations.flatMap((d) => (ts.isIdentifier(d.name) ? [d.name.text] : []));
+    if (isExportDeclaration(node))
+      return node.exportClause && isNamedExports(node.exportClause) ? node.exportClause.elements.map((e) => e.name.text) : [];
+    if (isVariableStatement(node))
+      return exported(node.modifiers) ? node.declarationList.declarations.flatMap((d) => (isIdentifier(d.name) ? [d.name.text] : [])) : [];
     if (
-      ts.isTypeAliasDeclaration(node) ||
-      ts.isInterfaceDeclaration(node) ||
-      ts.isClassDeclaration(node) ||
-      ts.isFunctionDeclaration(node) ||
-      ts.isEnumDeclaration(node)
+      isTypeAliasDeclaration(node) ||
+      isInterfaceDeclaration(node) ||
+      isClassDeclaration(node) ||
+      isFunctionDeclaration(node) ||
+      isEnumDeclaration(node)
     )
-      return node.name ? [node.name.text] : [];
+      return exported(node.modifiers) && node.name ? [node.name.text] : [];
     return [];
   });
 };
 
 /**
  * Each term's type that no source file of its table's workspace exports, a fault naming the table, the type and the fix.
+ * It starts one tsrs child on its first parse and closes it before it returns.
  * @param root The repository's root folder, from which each table's workspace is read.
  * @param tables Every glossary table of the repository, whose terms' types are looked for.
  */
 export const typeFaults = (root: string, tables: Table[]) => {
+  let api: API | undefined;
+  const namesIn = (file: string, text: string) => {
+    const lease = (api ??= new API()).createSourceFile(file, text, { scriptKind: file.endsWith('x') ? ScriptKind.TSX : ScriptKind.TS });
+    try {
+      return exportsOf(lease.sourceFile);
+    } finally {
+      lease.dispose();
+    }
+  };
   const exports = new Map<string, Set<string>>();
   const exportedBy = (workspace: string) => {
     let names = exports.get(workspace);
@@ -246,27 +268,31 @@ export const typeFaults = (root: string, tables: Table[]) => {
       names = new Set(
         filesOf(root, [workspace])
           .filter(isSource)
-          .flatMap((f) => exportsOf(f, fs.readFileSync(path.join(root, f), 'utf8'))),
+          .flatMap((f) => namesIn(f, fs.readFileSync(path.join(root, f), 'utf8'))),
       );
       exports.set(workspace, names);
     }
     return names;
   };
-  return tables.flatMap((table) =>
-    table.terms.flatMap(
-      (term) =>
-        (term.type && !exportedBy(workspaceOf(table.file)).has(term.type)
-          ? [
-              {
-                kind: 'no-export',
-                context: table.context,
-                type: term.type,
-                says: `${table.file}: the term ${term.term} names the type ${term.type}, which no source of ${workspaceOf(table.file)} exports: name a type it exports, or take the type off`,
-              },
-            ]
-          : []) satisfies Fault[],
-    ),
-  ) satisfies Fault[];
+  try {
+    return tables.flatMap((table) =>
+      table.terms.flatMap(
+        (term) =>
+          (term.type && !exportedBy(workspaceOf(table.file)).has(term.type)
+            ? [
+                {
+                  kind: 'no-export',
+                  context: table.context,
+                  type: term.type,
+                  says: `${table.file}: the term ${term.term} names the type ${term.type}, which no source of ${workspaceOf(table.file)} exports: name a type it exports, or take the type off`,
+                },
+              ]
+            : []) satisfies Fault[],
+      ),
+    ) satisfies Fault[];
+  } finally {
+    api?.close();
+  }
 };
 
 /**

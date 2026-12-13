@@ -3,13 +3,14 @@
  * link. A table the fence omits, an id of the fence no table has, and a type its workspace does not export are each refused, naming
  * the context and the type; the repository's own tables and page hold none of them.
  */
-import { test } from 'vitest';
+import { onTestFinished, test } from 'vitest';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Code, Heading, List, Root, RootContent } from 'mdast';
 import { fenceFaults, glossarySections, idsOf, remarkGlossary, tablesIn, typeFaults, type Fault } from '../src/glossary.ts';
-import { scratch } from 'test-kit/scratch';
+import { runningIn, scratch } from 'test-kit/scratch';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 const PAGE = path.join(ROOT, 'apps', 'docs', 'src', 'content', 'docs', 'glossary.mdx');
@@ -174,6 +175,46 @@ test('REFUSED: a type no source of the table’s workspace exports', () => {
     { kind: 'no-export', context: 'runtime', type: 'Probe' },
     { kind: 'no-export', context: 'runtime', type: 'Card' },
   ]);
+});
+
+const CHILD_SCRIPT = [
+  'const { typeFaults, tablesIn } = await import(process.argv[1]);',
+  "console.log('loaded');",
+  "process.stdin.once('data', () => { console.log(typeFaults(process.argv[2], tablesIn(process.argv[2])).length); console.log('drawn'); });",
+  'setInterval(() => {}, 1000);',
+].join('\n');
+
+const until = async (ready: () => boolean) => {
+  for (let tries = 0; tries < 400 && !ready(); tries++) await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.ok(ready(), 'the condition did not come in 20 s');
+};
+
+test('typeFaults starts a tsrs child only while it reads the sources, and closes it before it returns', async () => {
+  const repo = repoWith({
+    'packages/rt/glossary.json': table('runtime', 'packages/rt', [{ term: 'Task', meaning: 'the unit of work.', type: 'Task' }]),
+    'packages/rt/src/task.ts': 'export type Task = { id: string };\n',
+  });
+  const cwd = scratch('docs-glossary-child-');
+  const child = spawn(
+    process.execPath,
+    ['--input-type=module', '-e', CHILD_SCRIPT, path.join(import.meta.dirname, '..', 'src', 'glossary.ts'), repo],
+    {
+      cwd,
+      stdio: ['pipe', 'pipe', 'inherit'],
+    },
+  );
+  onTestFinished(() => {
+    child.kill('SIGKILL');
+  });
+  const seen: string[] = [];
+  child.stdout.on('data', (chunk: Buffer) => seen.push(...String(chunk).split('\n').filter(Boolean)));
+  const apis = () => runningIn([cwd, repo]).filter((p) => p.args.includes('--api'));
+  await until(() => seen.includes('loaded'));
+  assert.deepEqual(apis(), [], 'no child once the module is loaded');
+  child.stdin.write('go\n');
+  await until(() => seen.includes('drawn'));
+  assert.equal(seen.at(-2), '0', 'the type is exported, so no fault');
+  await until(() => apis().length === 0);
 });
 
 test('the repository’s page lists every table in the map’s order, and every type of a table is exported by its workspace', () => {

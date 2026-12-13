@@ -1,13 +1,13 @@
 /**
  * A workflow folder's files read as the spec a Workflow object carries (`WorkflowSpec` of objects): each step, a `.md` file that is not
  * its page or a README, by its name, its frontmatter's keys in the form the spec carries them (`servedKeys`) and its body, in the
- * order of their names; its page, WORKFLOW.md, as `description`, `needs` and `body`; and the folder's other text files (`files`),
- * sorted by name. One reading for the folder on disk (`workflowSpecAt`,
+ * order of their names; its page, WORKFLOW.md, as `description`, `needs`, `takes`, `handsBack`, `settings` and `body`; and the folder's
+ * other text files (`files`), sorted by name. One reading for the folder on disk (`workflowSpecAt`,
  * `current.verb.ts`) and for a folder composed from an upgrade's merge (`nemia factory resolve`); and the other way, a step of the spec as
  * the draft a write takes (`stepDraftOf`). Pure.
  */
 import { isReadme, isWorkflowPage, splitFrontmatter } from '../step/step.ts';
-import { isMarkdown, pageHanding, workflowPageParts } from '../folder/folder.ts';
+import { isMarkdown, pageHanding, pageSettingsListed, workflowPageParts } from '../folder/folder.ts';
 import { frontmatterValues, MAP_KEYS, readFrontmatter } from '../frontmatter/frontmatter.ts';
 import { NODE_KEY_FORM, type Need, type WorkflowNode } from 'objects';
 import type { StepDraft } from '../workflow/index.ts';
@@ -112,6 +112,7 @@ export function workflowSpecOf(files: readonly FolderText[]) {
   const page = byName.find((f) => isWorkflowPage(f.name));
   const parts = page === undefined ? undefined : workflowPageParts(page.text);
   const hand = page === undefined ? undefined : pageHanding(page.text);
+  const settings = pageSettingsListed(parts?.settings);
   const steps = byName
     .filter((f) => f.name.endsWith('.md') && !isReadme(f.name) && !isWorkflowPage(f.name))
     .map((f) => {
@@ -125,6 +126,7 @@ export function workflowSpecOf(files: readonly FolderText[]) {
     ...(Array.isArray(parts?.needs) && parts.needs.length > 0 && { needs: parts.needs as Need[] }),
     ...(hand !== undefined && hand.takes.length > 0 && { takes: hand.takes }),
     ...(hand !== undefined && hand.handsBack.length > 0 && { handsBack: hand.handsBack }),
+    ...(settings.length > 0 && { settings }),
     ...(parts?.body != null && { body: parts.body }),
     nodes: steps,
     ...(others.length > 0 && { files: others }),

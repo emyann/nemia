@@ -73,8 +73,11 @@ const NEEDS = [
   { name: 'browser', message: 'a browser', check: 'which chromium' },
 ];
 
+/** The setting the planted page declares, as a spec lists it. */
+const SETTING = { name: 'budget', type: 'number', description: 'dollars for a review', default: 7, group: 'Spending' };
+
 /** The page planted: a frontmatter with its description, another key and the needs, then the body. */
-const PAGE = `---\ndescription: Plan and ship.\nneeds:\n${NEEDS.map((n) => `  - name: ${n.name}\n    message: ${n.message}\n    check: ${n.check}\n`).join('')}owner: team\n---\n# dev\n\nBuild it.\n`;
+const PAGE = `---\ndescription: Plan and ship.\nneeds:\n${NEEDS.map((n) => `  - name: ${n.name}\n    message: ${n.message}\n    check: ${n.check}\n`).join('')}settings:\n  budget:\n    type: number\n    description: dollars for a review\n    default: 7\n    group: Spending\nowner: team\n---\n# dev\n\nBuild it.\n`;
 
 /** The factory made from a template whose tree the Workflow proposals write. */
 const FACTORY = 'acme';
@@ -140,6 +143,7 @@ describe('a Workflow read as the api serves it and proposed back leaves its page
       const { version, spec } = await servedDev(home);
       assert.equal(spec.description, 'Plan and ship.', 'the read serves the description');
       assert.deepEqual(spec.needs, NEEDS, 'and the needs');
+      assert.deepEqual(spec.settings, [SETTING], 'and the setting it declares, with its group');
       assert.equal(spec.body, '# dev\n\nBuild it.\n', 'and the body');
       const object = devProposed(version, spec);
       const preview = previewOf(object, spec);
@@ -179,6 +183,22 @@ test('a Workflow given a description and needs writes both, its body kept', asyn
   assert.deepEqual(workflowNeeds(path.dirname(page)), needs);
   assert.equal(workflowDescription(path.dirname(page)), 'Composed.');
   assert.equal(workflowBody(path.dirname(page)), '# dev\n\nBuild it.\n');
+});
+
+test("a Workflow given settings writes them, one left out keeps the page's own, and an empty list takes them away", async () => {
+  const { home, page } = plantedNeeds('wf-apply-settings-');
+  const { version, spec } = await servedDev(home);
+  const { settings: _settings, ...without } = spec;
+  await ran(objectWritten({ home }, FACTORY, devProposed(version, { ...without, body: '# dev\n\nAgain.\n' })));
+  assert.match(fs.readFileSync(page, 'utf8'), /group: Spending/, 'left out, the setting stays with its group');
+  const next = [SETTING, { name: 'limit', type: 'string', description: 'a limit', default: 'high', group: 'Spending' }];
+  const again = await servedDev(home);
+  await ran(objectWritten({ home }, FACTORY, devProposed(again.version, { ...again.spec, settings: next })));
+  assert.deepEqual((await servedDev(home)).spec.settings, next, 'given, they are the whole list');
+  const last = await servedDev(home);
+  await ran(objectWritten({ home }, FACTORY, devProposed(last.version, { ...last.spec, settings: [] })));
+  assert.equal((await servedDev(home)).spec.settings, undefined, 'an empty list takes them away');
+  assert.doesNotMatch(fs.readFileSync(page, 'utf8'), /settings:/);
 });
 
 test('REFUSED: a Workflow whose description runs over two lines is not written', async () => {

@@ -25,6 +25,26 @@ const jumpTo = (id: string) => (event: MouseEvent) => {
 };
 
 /**
+ * What a change widens by, one line each, wrapping, the whole text kept; nothing where it widens nothing.
+ * @param props.lines The change's `widenedBy`, or undefined.
+ * @param props.className Where the list stands, beside its siblings.
+ */
+function WidenedBy({ lines, className }: { lines: readonly string[] | undefined; className: string }) {
+  if (lines === undefined || lines.length === 0) return null;
+  return (
+    <ul data-proposal-widened-by className={`flex flex-col gap-0.5 ${className}`}>
+      {lines.map((line) => (
+        <li key={line}>
+          <Body size="small" component="span" className="min-w-0 break-words text-on-surface-variant">
+            {line}
+          </Body>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
  * The aside's contents: each object of `entries` with its kind, name, WIDENS where it widens and counts, and each field under it with its
  * counts, every row a link to its diff.
  * @param props.proposal The proposal, whose phase colours WIDENS.
@@ -49,6 +69,7 @@ export function ChangesContents({ proposal, entries }: { proposal: Proposal; ent
             {entry.change.access === 'widens' && <WidensMark phase={proposal.status.phase} />}
             <DiffCount added={entry.lines.added} removed={entry.lines.removed} />
           </a>
+          <WidenedBy lines={entry.change.widenedBy} className="pl-6" />
           {entry.fields.length > 0 && (
             <ul className="flex flex-col gap-0.5 pl-6">
               {entry.fields.map((field, at) => {
@@ -129,6 +150,7 @@ export function ChangesFolded({
                 </Body>
               </a>
             )}
+            <WidenedBy lines={entry.change.widenedBy} className="mb-1 pl-7" />
             <ul className="flex flex-col gap-1 pb-2 pl-7">
               {entry.fields.map((field) => {
                 const counts = fieldLines(field);

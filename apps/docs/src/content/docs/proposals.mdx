@@ -26,7 +26,7 @@ McpServer, a Role or a RoleBinding (who may do what, see below), and the Factory
 or deleted, in Kubernetes' terms. An object with a `resourceVersion` is an update at that version. One without is created. One marked
 `verb: delete` is removed.
 
-A Workflow's spec carries its description, needs and body (the three parts of its WORKFLOW.md), its steps, and the folder's other text files (`spec.files`), so a proposal can change a script
+A Workflow's spec carries its description, needs, what a run takes and hands back, the settings it declares and its body (the parts of its WORKFLOW.md), its steps, and the folder's other text files (`spec.files`), so a proposal can change a script
 next to the steps. When given, `spec.files` is the complete set, so any text file it leaves out is removed. A file that isn't text is
 never touched. The Workflow's `resourceVersion` covers every file in the folder, so if a script is edited after the proposal read it,
 the proposal becomes stale. A Skill's spec carries its folder's other text files the same way (`spec.files`, at any depth). An
@@ -34,9 +34,11 @@ Agent's spec carries the result schema its `output:` names (`spec.output`, its f
 conflict in a factory upgrade produces this kind of proposal, for the object that owns the conflicted file (see
 [Factories](/factories/)).
 
-For each object, Nemia works out whether the change widens access: whether the agent it changes would allow a rule it didn't
-before, stop refusing one it refused, or run in a permission mode that reaches further. A proposal that widens access says so when it
-is listed, and a rule has to accept that explicitly (see [below](#roles-and-rules)).
+For each object, Nemia works out whether the change widens access: whether the object it changes would allow a rule it didn't
+before, stop refusing one it refused, or run in a permission mode that reaches further. Removing an object never widens access: what it
+refused went with what it let through. A proposal that widens access says so when it is listed, with one line under each change for
+every rule it lets through anew, every refusal it drops and a mode that reaches further, and a rule has to accept that explicitly (see
+[below](#roles-and-rules)).
 
 ## Who proposes, and who approves
 

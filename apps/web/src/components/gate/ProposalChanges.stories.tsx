@@ -74,6 +74,40 @@ export const FoldedApplied: Story = {
   },
 };
 
+/** `p` with each of its changes saying what it widens by, as the machinery serves it. */
+const told = (p: Proposal) => ({
+  ...p,
+  status: {
+    ...p.status,
+    changes: p.status.changes.map((change) => ({
+      ...change,
+      widenedBy: ['implement: allow Bash(curl *)', 'implement: no longer denies Bash(ssh *)'],
+    })),
+  },
+});
+
+/**
+ * The same proposal with the lines each change widens by under its header, in the chat's width: each wraps whole.
+ */
+export const WidenedByLines: Story = {
+  args: { name: 'person-w14y1' },
+  render: (args) => drawn(told(implementWidened(args.name)), 'chat', 360),
+  play: async ({ canvasElement }) => {
+    const lists = [...canvasElement.querySelectorAll('[data-proposal-widened-by]')];
+    await expect(lists.length).toBe(2);
+    await expect(lists[0]?.querySelectorAll('li').length).toBe(2);
+  },
+};
+
+/** The same lines in the aside's contents and at a wide width. */
+export const WidenedByLinesWide: Story = {
+  args: { name: 'person-w14y1' },
+  render: (args) => drawn(told(implementWidened(args.name)), 'contents', 900),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-proposal-widened-by]').length).toBe(2);
+  },
+};
+
 /**
  * The page's folds of the same proposal: both stand folded, since the whole diffs stand just under them, and each opens on a link to
  * its diff.

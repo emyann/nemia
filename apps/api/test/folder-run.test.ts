@@ -57,6 +57,12 @@ fs.mkdirSync(onRepo, { recursive: true });
 fs.writeFileSync(path.join(onRepo, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(onRepo, 'implement.md'), '---\nkind: step\nplace: git\n---\nMake the change.\n');
 
+/** A workflow whose page declares a setting that does not read (no type), so its loader refuses it and its status says why. */
+const loose = path.join(root, 'workflows', 'loose');
+fs.mkdirSync(loose, { recursive: true });
+fs.writeFileSync(path.join(loose, 'WORKFLOW.md'), '---\ndescription: A test workflow.\nsettings:\n  x:\n    description: d\n---\n');
+fs.writeFileSync(path.join(loose, 'implement.md'), '---\nkind: step\nplace: git\n---\nMake the change.\n');
+
 const at = '2026-09-19T00:10:00.000Z';
 const work = path.join(root, 'runs', 'f-notes', 'work');
 
@@ -392,6 +398,19 @@ describe('a folder team as the board finds and files for it, the repository a pl
     );
     assert.equal(listed.find((w) => w.name === 'change')?.folderTeam, false, 'a team that works on a repository is not one');
   });
+  s.test(
+    'a workflow whose page declares a setting that does not read is listed with its error, its spec leaving the setting out',
+    async () => {
+      const listed = await listedIn<{ name: string; error: string | null }>(app(), 'workflows');
+      assert.notEqual(listed.find((w) => w.name === 'loose')?.error ?? null, null, 'listed, its status says why it does not load');
+      const read = await app().request('/api/namespaces/default/workflows/loose');
+      assert.equal(read.status, 200);
+      const { spec, status } = (await read.json()) as { spec: { settings?: unknown; nodes: unknown[] }; status: { error: string | null } };
+      assert.notEqual(status.error, null, 'read, its status says why too');
+      assert.equal(spec.settings, undefined, 'the setting that does not read is not served as one');
+      assert.equal(spec.nodes.length, 1, 'and its steps are served');
+    },
+  );
   s.test(
     "REFUSED: POST /api/namespaces/default/cards files a card for a folder team with a repository — filed by the workflow's name without one, refused with one, as for any team",
     async () => {

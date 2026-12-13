@@ -8,7 +8,38 @@
  * Paths are from the workspace root.
  */
 import path from 'node:path';
-import ts from 'typescript';
+import {
+  SyntaxKind,
+  isAsExpression,
+  isAwaitExpression,
+  isCallExpression,
+  isConditionalExpression,
+  isExportAssignment,
+  isExportDeclaration,
+  isIdentifier,
+  isImportDeclaration,
+  isJsxAttribute,
+  isJsxElement,
+  isJsxExpression,
+  isJsxOpeningElement,
+  isJsxSelfClosingElement,
+  isJsxSpreadAttribute,
+  isJsxText,
+  isNamedExports,
+  isNamedImports,
+  isNamespaceImport,
+  isObjectLiteralExpression,
+  isParenthesizedExpression,
+  isPropertyAccessExpression,
+  isPropertyAssignment,
+  isSatisfiesExpression,
+  isStringLiteral,
+  isStringLiteralLikeNode,
+  isVariableDeclaration,
+  isVariableStatement,
+} from 'tsrs/ast';
+import type { Expression, JsxOpeningElement, JsxSelfClosingElement, Node, ObjectLiteralExpression, SourceFile } from 'tsrs/ast';
+import { parsed } from 'test-kit/compiler';
 import type { MapGaps } from '../contracts/destinations.contract.ts';
 import type * as Classes from '../src/lib/classes.ts';
 import { owesAStory } from './e2e/stories/touched.ts';
@@ -32,24 +63,24 @@ type StoryFact = { name: string; args: boolean; todo: boolean };
 export type StoryModule = { title: string | null; stories: StoryFact[] };
 
 /** The object literal `node` is, under any `satisfies`, `as` or parentheses, or undefined for anything else. */
-const objectOf = (node: ts.Expression | undefined) => {
+const objectOf = (node: Expression | undefined) => {
   let at = node;
-  while (at && (ts.isSatisfiesExpression(at) || ts.isAsExpression(at) || ts.isParenthesizedExpression(at))) at = at.expression;
-  return (at && ts.isObjectLiteralExpression(at) ? at : undefined) satisfies ts.ObjectLiteralExpression | undefined;
+  while (at && (isSatisfiesExpression(at) || isAsExpression(at) || isParenthesizedExpression(at))) at = at.expression;
+  return (at && isObjectLiteralExpression(at) ? at : undefined) satisfies ObjectLiteralExpression | undefined;
 };
 
 /** The property `name` of `object`, written as a key with a value. */
-const propertyOf = (object: ts.ObjectLiteralExpression | undefined, name: string) => {
+const propertyOf = (object: ObjectLiteralExpression | undefined, name: string) => {
   for (const one of object?.properties ?? [])
-    if (ts.isPropertyAssignment(one) && (ts.isIdentifier(one.name) || ts.isStringLiteral(one.name)) && one.name.text === name)
-      return one.initializer satisfies ts.Expression | undefined;
-  return undefined satisfies ts.Expression | undefined;
+    if (isPropertyAssignment(one) && (isIdentifier(one.name) || isStringLiteral(one.name)) && one.name.text === name)
+      return one.initializer satisfies Expression | undefined;
+  return undefined satisfies Expression | undefined;
 };
 
 /** Whether `object` sets its a11y test to the word that only warns, under `parameters`. */
-const todoIn = (object: ts.ObjectLiteralExpression | undefined) => {
+const todoIn = (object: ObjectLiteralExpression | undefined) => {
   const test = propertyOf(objectOf(propertyOf(objectOf(propertyOf(object, 'parameters')), 'a11y')), 'test');
-  return test !== undefined && ts.isStringLiteral(test) && test.text === 'todo';
+  return test !== undefined && isStringLiteral(test) && test.text === 'todo';
 };
 
 /**
@@ -57,21 +88,21 @@ const todoIn = (object: ts.ObjectLiteralExpression | undefined) => {
  * @param source The story module's text.
  */
 export const storyModuleOf = (source: string) => {
-  const file = ts.createSourceFile('story.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const consts = new Map<string, ts.ObjectLiteralExpression | undefined>();
+  const file = parsed('story.tsx', source);
+  const consts = new Map<string, ObjectLiteralExpression | undefined>();
   const exported: string[] = [];
-  let meta: ts.ObjectLiteralExpression | undefined;
+  let meta: ObjectLiteralExpression | undefined;
   let metaName: string | undefined;
   for (const statement of file.statements) {
-    if (ts.isVariableStatement(statement)) {
-      const isExported = statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) ?? false;
+    if (isVariableStatement(statement)) {
+      const isExported = statement.modifiers?.some((m) => m.kind === SyntaxKind.ExportKeyword) ?? false;
       for (const declaration of statement.declarationList.declarations) {
-        if (!ts.isIdentifier(declaration.name)) continue;
+        if (!isIdentifier(declaration.name)) continue;
         consts.set(declaration.name.text, objectOf(declaration.initializer));
         if (isExported) exported.push(declaration.name.text);
       }
-    } else if (ts.isExportAssignment(statement)) {
-      if (ts.isIdentifier(statement.expression)) metaName = statement.expression.text;
+    } else if (isExportAssignment(statement)) {
+      if (isIdentifier(statement.expression)) metaName = statement.expression.text;
       else meta = objectOf(statement.expression);
     }
   }
@@ -80,7 +111,7 @@ export const storyModuleOf = (source: string) => {
   const metaArgs = propertyOf(meta, 'args') !== undefined;
   const metaTodo = todoIn(meta);
   return {
-    title: title && ts.isStringLiteralLike(title) ? title.text : null,
+    title: title && isStringLiteralLikeNode(title) ? title.text : null,
     stories: exported.map((name) => {
       const story = consts.get(name);
       return { name, args: metaArgs || propertyOf(story, 'args') !== undefined, todo: metaTodo || todoIn(story) };
@@ -145,33 +176,33 @@ const canonicalOf = (file: string, spec: string) => {
  * `export … from` count as imports.
  */
 const importedNames = (source: string) => {
-  const file = ts.createSourceFile('x.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const file = parsed('x.tsx', source);
   const found: { spec: string; names: string[] }[] = [];
-  const visit = (node: ts.Node) => {
-    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+  const visit = (node: Node) => {
+    if (isImportDeclaration(node) && isStringLiteral(node.moduleSpecifier)) {
       const clause = node.importClause;
       const names: string[] = [];
       if (!clause) names.push('*');
       else {
         if (clause.name) names.push('default');
         const bindings = clause.namedBindings;
-        if (bindings && ts.isNamespaceImport(bindings)) names.push('*');
-        if (bindings && ts.isNamedImports(bindings)) for (const one of bindings.elements) names.push((one.propertyName ?? one.name).text);
+        if (bindings && isNamespaceImport(bindings)) names.push('*');
+        if (bindings && isNamedImports(bindings)) for (const one of bindings.elements) names.push((one.propertyName ?? one.name).text);
       }
       found.push({ spec: node.moduleSpecifier.text, names });
-    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+    } else if (isExportDeclaration(node) && node.moduleSpecifier && isStringLiteral(node.moduleSpecifier)) {
       const clause = node.exportClause;
-      const names = clause && ts.isNamedExports(clause) ? clause.elements.map((one) => (one.propertyName ?? one.name).text) : ['*'];
+      const names = clause && isNamedExports(clause) ? clause.elements.map((one) => (one.propertyName ?? one.name).text) : ['*'];
       found.push({ spec: node.moduleSpecifier.text, names });
     } else if (
-      ts.isCallExpression(node) &&
-      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      isCallExpression(node) &&
+      node.expression.kind === SyntaxKind.ImportKeyword &&
       node.arguments[0] &&
-      ts.isStringLiteralLike(node.arguments[0])
+      isStringLiteralLikeNode(node.arguments[0])
     ) {
       found.push({ spec: node.arguments[0].text, names: ['*'] });
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(file);
   return found satisfies { spec: string; names: string[] }[];
@@ -214,14 +245,14 @@ const INPUT_KINDS = ['checkbox', 'radio'];
  * ` type="<kind>"` where `element` sets its `type` to a literal of `INPUT_KINDS`, else nothing: a spread or another type is a plain
  * input.
  */
-const typeOf = (element: ts.JsxOpeningElement | ts.JsxSelfClosingElement) => {
+const typeOf = (element: JsxOpeningElement | JsxSelfClosingElement) => {
   for (const one of element.attributes.properties) {
-    if (!ts.isJsxAttribute(one) || !ts.isIdentifier(one.name) || one.name.text !== 'type') continue;
+    if (!isJsxAttribute(one) || !isIdentifier(one.name) || one.name.text !== 'type') continue;
     const at = one.initializer;
     const value =
-      at && ts.isStringLiteral(at)
+      at && isStringLiteral(at)
         ? at.text
-        : at && ts.isJsxExpression(at) && at.expression && ts.isStringLiteralLike(at.expression)
+        : at && isJsxExpression(at) && at.expression && isStringLiteralLikeNode(at.expression)
           ? at.expression.text
           : null;
     return value !== null && INPUT_KINDS.includes(value) ? ` type="${value}"` : '';
@@ -232,9 +263,9 @@ const typeOf = (element: ts.JsxOpeningElement | ts.JsxSelfClosingElement) => {
 /**
  * Whether a JSX element sits inside the look's `CutField`, which draws the frame of a field and leaves its input to the page.
  */
-const framedByCutField = (element: ts.Node) => {
+const framedByCutField = (element: Node) => {
   for (let at = element.parent; at; at = at.parent)
-    if (ts.isJsxElement(at) && ts.isIdentifier(at.openingElement.tagName) && at.openingElement.tagName.text === 'CutField') return true;
+    if (isJsxElement(at) && isIdentifier(at.openingElement.tagName) && at.openingElement.tagName.text === 'CutField') return true;
   return false;
 };
 
@@ -251,20 +282,16 @@ const framedByCutField = (element: ts.Node) => {
 export const handDrawn = (file: string, source: string) => {
   if (!file.startsWith(`${SRC}/`) || ofAnotherSystem(file)) return [] satisfies string[];
   const found = new Set<string>();
-  const tree = ts.createSourceFile('x.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const tree = parsed('x.tsx', source);
   const controls: readonly string[] = CONTROL_ELEMENTS;
-  const visit = (node: ts.Node) => {
-    if (
-      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
-      ts.isIdentifier(node.tagName) &&
-      controls.includes(node.tagName.text)
-    )
+  const visit = (node: Node) => {
+    if ((isJsxOpeningElement(node) || isJsxSelfClosingElement(node)) && isIdentifier(node.tagName) && controls.includes(node.tagName.text))
       found.add(
         node.tagName.text === 'input' && framedByCutField(node)
           ? '<CutField><input>'
           : `<${node.tagName.text}${node.tagName.text === 'input' ? typeOf(node) : ''}>`,
       );
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(tree);
   const strings: readonly string[] = CONTROL_STRINGS;
@@ -290,31 +317,31 @@ const buttonModuleOf = (file: string, spec: string) => {
 /**
  * Each name `file`'s source binds to the kit's button: an import by the name it binds, and a `routeLink(<one>)` assigned to a name.
  */
-const buttonBindings = (file: string, tree: ts.SourceFile) => {
+const buttonBindings = (file: string, tree: SourceFile) => {
   const bound = new Set<string>();
   for (const node of tree.statements) {
-    if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier) || !node.importClause) continue;
+    if (!isImportDeclaration(node) || !isStringLiteral(node.moduleSpecifier) || !node.importClause) continue;
     const names = buttonModuleOf(file, node.moduleSpecifier.text);
     if (!names) continue;
     const clause = node.importClause;
     if (clause.name && names.includes('default')) bound.add(clause.name.text);
-    if (clause.namedBindings && ts.isNamedImports(clause.namedBindings))
+    if (clause.namedBindings && isNamedImports(clause.namedBindings))
       for (const one of clause.namedBindings.elements) if (names.includes((one.propertyName ?? one.name).text)) bound.add(one.name.text);
   }
-  const visit = (node: ts.Node) => {
+  const visit = (node: Node) => {
     if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
+      isVariableDeclaration(node) &&
+      isIdentifier(node.name) &&
       node.initializer &&
-      ts.isCallExpression(node.initializer) &&
-      ts.isIdentifier(node.initializer.expression) &&
+      isCallExpression(node.initializer) &&
+      isIdentifier(node.initializer.expression) &&
       node.initializer.expression.text === 'routeLink' &&
       node.initializer.arguments[0] &&
-      ts.isIdentifier(node.initializer.arguments[0])
+      isIdentifier(node.initializer.arguments[0])
     ) {
       if (bound.has(node.initializer.arguments[0].text)) bound.add(node.name.text);
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(tree);
   return bound;
@@ -327,22 +354,22 @@ const FILLED_VARIANTS = ['filled', 'fab'];
 const TEXT_VARIANTS = ['text'];
 
 /** The literal a variant's value is, each branch of a conditional; null where one is no literal. */
-const variantsOf = (value: ts.Expression) => {
+const variantsOf = (value: Expression) => {
   const literals: string[] = [];
   const open = [value];
   for (let at = open.pop(); at; at = open.pop()) {
-    if (ts.isStringLiteralLike(at)) literals.push(at.text);
-    else if (ts.isParenthesizedExpression(at)) open.push(at.expression);
-    else if (ts.isConditionalExpression(at)) open.push(at.whenTrue, at.whenFalse);
+    if (isStringLiteralLikeNode(at)) literals.push(at.text);
+    else if (isParenthesizedExpression(at)) open.push(at.expression);
+    else if (isConditionalExpression(at)) open.push(at.whenTrue, at.whenFalse);
     else return null;
   }
   return literals;
 };
 
 /** Whether a JSX element holds a word of its own as text: a button of words, not of an icon or a face. */
-const hasWords = (node: ts.JsxOpeningElement | ts.JsxSelfClosingElement) =>
-  ts.isJsxOpeningElement(node) && ts.isJsxElement(node.parent)
-    ? node.parent.children.some((child) => ts.isJsxText(child) && child.text.trim() !== '')
+const hasWords = (node: JsxOpeningElement | JsxSelfClosingElement) =>
+  isJsxOpeningElement(node) && isJsxElement(node.parent)
+    ? node.parent.children.some((child) => isJsxText(child) && child.text.trim() !== '')
     : false;
 
 /**
@@ -351,19 +378,13 @@ const hasWords = (node: ts.JsxOpeningElement | ts.JsxSelfClosingElement) =>
  * `variant?` (a variant it cannot read, or props spread with none); null for an outlined, tonal or elevated one, and a text one of an
  * icon or a face alone.
  */
-const formOf = (node: ts.JsxOpeningElement | ts.JsxSelfClosingElement) => {
+const formOf = (node: JsxOpeningElement | JsxSelfClosingElement) => {
   let spread = false;
   for (const one of node.attributes.properties) {
-    if (ts.isJsxSpreadAttribute(one)) spread = true;
-    if (!ts.isJsxAttribute(one) || !ts.isIdentifier(one.name) || one.name.text !== 'variant') continue;
+    if (isJsxSpreadAttribute(one)) spread = true;
+    if (!isJsxAttribute(one) || !isIdentifier(one.name) || one.name.text !== 'variant') continue;
     const at = one.initializer;
-    const value = !at
-      ? null
-      : ts.isStringLiteral(at)
-        ? [at.text]
-        : ts.isJsxExpression(at) && at.expression
-          ? variantsOf(at.expression)
-          : null;
+    const value = !at ? null : isStringLiteral(at) ? [at.text] : isJsxExpression(at) && at.expression ? variantsOf(at.expression) : null;
     if (value === null) return 'variant?' as const;
     if (value.some((v) => FILLED_VARIANTS.includes(v))) return 'filled' as const;
     if (value.some((v) => TEXT_VARIANTS.includes(v)) && hasWords(node)) return 'text' as const;
@@ -382,19 +403,15 @@ const formOf = (node: ts.JsxOpeningElement | ts.JsxSelfClosingElement) => {
  */
 export const buttonForms = (file: string, source: string) => {
   if (!file.startsWith(`${SRC}/`) || ofAnotherSystem(file)) return [] satisfies string[];
-  const tree = ts.createSourceFile('x.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const tree = parsed('x.tsx', source);
   const bound = buttonBindings(file, tree);
   const found = new Set<string>();
-  const visit = (node: ts.Node) => {
-    if (
-      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
-      ts.isIdentifier(node.tagName) &&
-      bound.has(node.tagName.text)
-    ) {
+  const visit = (node: Node) => {
+    if ((isJsxOpeningElement(node) || isJsxSelfClosingElement(node)) && isIdentifier(node.tagName) && bound.has(node.tagName.text)) {
       const form = formOf(node);
       if (form) found.add(`<${node.tagName.text} ${form}>`);
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(tree);
   return [...found] satisfies string[];
@@ -418,32 +435,32 @@ export const mapGaps: MapGaps = (taken, mapped) => ({
  * @param source A story module's text.
  */
 export const seenOnceFound = (source: string) => {
-  const tree = ts.createSourceFile('x.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const tree = parsed('x.tsx', source);
   const lines: number[] = [];
-  const found = (node: ts.Expression) =>
-    ts.isAwaitExpression(node) &&
-    ts.isCallExpression(node.expression) &&
+  const found = (node: Expression) =>
+    isAwaitExpression(node) &&
+    isCallExpression(node.expression) &&
     /^findBy|^findAllBy/.test(
-      ts.isPropertyAccessExpression(node.expression.expression)
+      isPropertyAccessExpression(node.expression.expression)
         ? node.expression.expression.name.text
-        : ts.isIdentifier(node.expression.expression)
+        : isIdentifier(node.expression.expression)
           ? node.expression.expression.text
           : '',
     );
-  const visit = (node: ts.Node) => {
-    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'toBeVisible') {
-      let on: ts.Expression = node.expression.expression;
-      if (ts.isPropertyAccessExpression(on) && on.name.text === 'not') on = on.expression;
+  const visit = (node: Node) => {
+    if (isCallExpression(node) && isPropertyAccessExpression(node.expression) && node.expression.name.text === 'toBeVisible') {
+      let on: Expression = node.expression.expression;
+      if (isPropertyAccessExpression(on) && on.name.text === 'not') on = on.expression;
       if (
-        ts.isCallExpression(on) &&
-        ts.isIdentifier(on.expression) &&
+        isCallExpression(on) &&
+        isIdentifier(on.expression) &&
         on.expression.text === 'expect' &&
         on.arguments[0] &&
         found(on.arguments[0])
       )
         lines.push(tree.getLineAndCharacterOfPosition(node.getStart()).line + 1);
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(tree);
   return lines satisfies number[];

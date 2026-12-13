@@ -954,3 +954,21 @@ export const GIVEN_PLUGIN = 'nemia-given';
 
 /** The folder of the run's plugins' folder that holds the plugin of the skills the factory gives the run (`GIVEN_PLUGIN`). */
 export const GIVEN_FOLDER = 'given';
+
+/**
+ * What a step's process runs with, a container's `resources`: its `memory:` as `limits.memory` and its `memoryRequest:` as
+ * `requests.memory`, either or both, or nothing, where the engine's defaults stand (`WF_MEMORY_LIMIT`, `WF_MEMORY_REQUEST`). The runtime
+ * gives a request alone the engine's default limit beside it. Filed on a session, inside `localFields`, since the runtime refuses
+ * resources on a remote agent, and on a command node's task; a check is filed without them, asking its step's `checkMemory:` instead
+ * (`checkRequestOf`).
+ * @param step The step whose `memory:` and `memoryRequest:` are read.
+ */
+export const resourcesOf = (step: Pick<StepSpec, 'memory' | 'memoryRequest'>) =>
+  step.memory === undefined && step.memoryRequest === undefined
+    ? {}
+    : {
+        resources: {
+          ...(step.memory === undefined ? {} : { limits: { memory: step.memory } }),
+          ...(step.memoryRequest === undefined ? {} : { requests: { memory: step.memoryRequest } }),
+        },
+      };

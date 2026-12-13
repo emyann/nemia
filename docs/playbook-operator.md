@@ -388,8 +388,8 @@ the machine, 1 GiB at least. A step that does not fit waits, and `nemia get runs
 free`. A server already installed keeps the settings its person wrote: nothing rewrites its unit. With a limit and no request, each
 session asks its whole limit, so a machine sized for its sessions' limits may admit fewer than `WF_MAX_CONCURRENT`. A step's check asks
 its step's `checkMemory:` where it names one. A step's sessions ask its
-`memoryRequest:` where it names one, apart from its limit: sdlc's light steps (front-door's door and answer, intake), whose sessions run no test, build or typecheck, name the factory's `lightMemoryRequest` setting, `1Gi` by default, so
-a routing call is admitted while heavy sessions wait; `--set lightMemoryRequest=` asks the daemon's default again. Pick each number from
+`memoryRequest:` where it names one, apart from its limit, and so does a command node's task: sdlc's light steps (front-door's door and answer, intake, and the approve-candidates step of build and quick), which run no test, build or typecheck, name the factory's `lightMemoryRequest` setting, `1Gi` by default, so
+a routing call is admitted while heavy sessions wait; its implement steps, which build, typecheck and run tests, name `implementMemoryRequest`, `4Gi` by default, so admission counts what they use. Keep that ask within the machine's idle room (its available memory, less `WF_MEMORY_RESERVED` and the room kept for a person's turn): an ask that never fits waits in the queue with no word to anyone. `--set lightMemoryRequest=` or `--set implementMemoryRequest=` asks the daemon's default again. Pick each number from
 the peaks measured, never by guess: `nemia stats` says, for each workflow step, the median, p90 and highest peak its sessions reached,
 what they asked and how many peaked above it, and a run's step page says each try's peak beside its request and limit. A peak is kept
 only for a session run under a memory limit (`WF_MEMORY_LIMIT`, or a step's `memory:`); Nemia sets no number from it. To size it:

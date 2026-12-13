@@ -70,12 +70,13 @@ const accessChangeSpec = spec<(before: Access, after: Access | null) => AccessCh
 /** `accessChange`'s type, which `src/propose/access.ts` takes. */
 export type AccessChangeOf = Implementation<typeof accessChangeSpec>;
 
-/** Whether `after` holds a rule `before` does not: how many of them. */
-const gainedCount = (before: readonly string[], after: readonly string[]) => after.filter((rule) => !before.includes(rule)).length;
-
 /**
  * What a change widens, one line a person reads for each gain: each allow it gains, each deny it loses, and a mode that reaches further,
  * in the order `accessChange` weighs them; none for a removal (`after` null). What a resolution's proposal says it widens.
+ *
+ * The exact count, one line for each allow gained, each deny lost and one for a mode that reaches further, is held by
+ * `src/propose/access.test.ts`, not by a law here: tsverify 0.9.2 cannot count a filtered array (tsverify card
+ * verifier-prove-a-first-index-q6tf, in progress), the same pattern as `keptCounted` in objects' tool-sets contract.
  */
 const widenedBySpec = spec<(before: Access, after: Access | null) => readonly string[]>({
   ensures: {
@@ -86,13 +87,6 @@ const widenedBySpec = spec<(before: Access, after: Access | null) => readonly st
     saidExactlyWhenItWidens: {
       description: 'A change says what it widens exactly where it widens access',
       condition: ({ input: [before, after], output }) => output.length > 0 === (after !== null && widening(before, after)),
-    },
-    oneLineEachGain: {
-      description: 'One line for each allow gained, each deny lost, and one for a mode that reaches further',
-      condition: ({ input: [before, after], output }) =>
-        after === null ||
-        output.length ===
-          gainedCount(before.allows, after.allows) + gainedCount(after.denies, before.denies) + (after.mode > before.mode ? 1 : 0),
     },
   },
 });

@@ -81,10 +81,13 @@ export function WorkflowPage({ from, name, address, building, files = null }: Om
  */
 type Asked = { from: string; name: string; address: PagePlace; building: boolean; files: FileAsked | null };
 
-/** The workflow `name` read from `from` with no factory, tagged with the factories it is in; or that none is listed by that name. */
+/**
+ * The workflow `name` read from `from` with no factory, tagged with the factories it is in; or that none is listed by that name. One
+ * Nemia ships (`builtin`) is read by its name, the list holding the person's alone.
+ */
 function Everywhere({ from, name, address, building, files, factories }: Asked & { factories: readonly Factory[] | undefined }) {
   const { data: all } = useSuspenseQuery(workflowsQuery);
-  const listed = all.find((w) => fromMatches(w.from, from) && w.name === name);
+  const listed = from === 'builtin' ? { from } : all.find((w) => fromMatches(w.from, from) && w.name === name);
   if (!listed) return <NotListed from={from} name={name} />;
   return <EverywhereWhole from={listed.from} name={name} address={address} building={building} files={files} factories={factories} />;
 }

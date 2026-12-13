@@ -9,6 +9,9 @@ import { OUT, dropStoredFactory, storeFactory, store } from '../world.ts';
 
 const { good, yours } = WORKFLOWS;
 
+/** The workflow Nemia ships, which a factory may attach by its name. */
+const BUILTIN_WORKFLOW = 'stats-review';
+
 /** The factory the page files, made from a template, on a repository that is not the checkout, its workflows in its tree. */
 const TREED = 'treed';
 /** The template it is made from, as `nemia factory add --template` writes it into its file. */
@@ -33,6 +36,8 @@ const TREE_RUN = { id: 'e2e-treed-finished', title: "A run of the factory's own 
 const TWIN = { name: 'twin', repos: ['one', 'two'] };
 /** A name no factory has. */
 const GONE = 'gone';
+/** The factory the page files, attaching the workflow Nemia ships (`BUILTIN_WORKFLOW`). */
+const SHIPPED = 'shipped';
 
 /** A step file with no agent, told `body`. */
 const stepFile = (body: string) => `---\nkind: step\nharness: claude\nmodel: sonnet\nplace: git\n---\n${body}\n`;
@@ -302,6 +307,26 @@ export default {
         `${FACTORIES.bare}, which does not offer ${good.name}, says so, with the line that attaches it`,
       );
       await shoot('not-offered');
+
+      storeFactory(
+        SHIPPED,
+        `${JSON.stringify({ volumes: worked([path.join(store!, 'elsewhere')]), workflows: [BUILTIN_WORKFLOW] }, null, 2)}\n`,
+      );
+      try {
+        await goto(page, `/workflows?factory=${SHIPPED}`);
+        const shipped = card(BUILTIN_WORKFLOW);
+        await expectVisible(shipped.locator('[data-builtin-tag]'), `${SHIPPED} attaches ${BUILTIN_WORKFLOW}, and its card says Built in`);
+        await shoot('built-in');
+        await shipped.locator('[data-builtin-tag]').click();
+        await page.waitForURL((url) => url.pathname === `/workflows/builtin/${BUILTIN_WORKFLOW}`);
+        await idle(page);
+        await expectVisible(
+          page.locator(`article[aria-label="Workflow ${BUILTIN_WORKFLOW}"]`),
+          'the tag leads to the builtin workflow page in the Library, which reads with no factory',
+        );
+      } finally {
+        dropStoredFactory(SHIPPED);
+      }
 
       await goto(page, '/workflows');
       await expectCount(card(OWN.name), 0, "with no factory picked, the tree's own workflow is not listed");

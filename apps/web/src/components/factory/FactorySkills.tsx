@@ -17,6 +17,7 @@ import { Body, Button, Label, Select, SelectItem, Skeleton, Tag } from '@/compon
 import { CutFrame, CutPress, Plate, Reading, ReadingLines, TextLink } from '@/components/look';
 import { AddSkill } from './AddSkill';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { BuiltinTag } from '@/components/library/BuiltinTag';
 import { TrustTag } from '@/components/library/TrustTag';
 import { definitionLink } from '@/lib/factoryAddress';
 import { ink } from '@/lib/meaning';
@@ -56,7 +57,7 @@ const storedWords = (skill: Pick<FactorySkillRow, 'storedIn' | 'volume'>) => {
     case 'library':
       return 'Your library';
     case 'builtin':
-      return "Nemia's own";
+      return 'Built in';
     case null:
       return 'Nowhere';
   }
@@ -122,7 +123,7 @@ function StoredCell({ skill }: { skill: FactorySkillRow }) {
         Stored in
       </Label>
       <Body size="medium" component="span">
-        {storedWords(skill)}
+        {skill.storedIn === 'builtin' ? <BuiltinTag kind="skill" name={skill.name.split('@')[0] ?? skill.name} /> : storedWords(skill)}
       </Body>
       {skill.installed !== null && (
         <Body size="small" component="span" colorRole="on-surface-variant" data-skill-installed className="break-words">

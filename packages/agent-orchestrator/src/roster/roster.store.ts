@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Result } from 'effect';
 import { AGENTS_FOLDER, WorkflowError } from '../step/step.ts';
-import { agentUsers } from '../folder/folder.store.ts';
+import { agentUsers, BUILTIN_WORKFLOWS } from '../folder/folder.store.ts';
 import { customInstructionsFile, readCopyRecord, sourceVersion } from '../agents/read.store.ts';
 import { cardSkills } from '../skills/read.store.ts';
 import type { AgentSkill } from '../skills/index.ts';
@@ -71,8 +71,8 @@ export const agentSkillsFound = Effect.fn('agentSkillsFound')(function* (dir: st
 });
 
 /**
- * Where an agent may be, in order: the repository's `workflows/agents`, then the store `home`'s, yours. The board's two places
- * (`sourcesOf`, apps/api); yours alone where there is no repository.
+ * Where an agent may be, in order: the repository's `workflows/agents`, then the store `home`'s, yours, then Nemia's builtin workflows'.
+ * The board's places (`sourcesOf`, apps/api); yours alone where there is no repository.
  * @param repo The repository's folder, or undefined where there is none.
  * @param home The store's folder.
  */
@@ -80,6 +80,7 @@ const agentPlaces = (repo: string | undefined, home: string) =>
   [
     ...(repo === undefined ? [] : [{ from: 'repo' as const, dir: path.join(path.resolve(repo), 'workflows', AGENTS_FOLDER) }]),
     { from: 'user', dir: path.join(home, 'workflows', AGENTS_FOLDER) },
+    { from: 'builtin', dir: path.join(BUILTIN_WORKFLOWS, AGENTS_FOLDER) },
   ] satisfies Array<{ from: AgentPlace; dir: string }>;
 
 /**
@@ -118,6 +119,7 @@ const findAgent = Effect.fn('findAgent')(function* (name: string, repo: string |
         }. nemia get agents lists them.`,
       ),
     );
+  if (found.length > 1 && from === undefined) found.splice(0, found.length, ...found.filter((p) => p.from !== 'builtin'));
   if (found.length > 1)
     return yield* Effect.fail(
       new WorkflowError(

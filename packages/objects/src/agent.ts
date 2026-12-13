@@ -15,11 +15,11 @@ import { AGENT_SOURCE_PLACES, DEFINITION_ORIGINS } from './words.ts';
 
 const Text = Schema.NullOr(Schema.String);
 
-/** Where an agent of a step is, by the place a start reads it from. */
-const AgentPlace = Schema.Literals(['repo', 'user']);
+/** Where an agent of a step is, by the place a start reads it from: the repository, the user library, or Nemia's builtin workflows. */
+const AgentPlace = Schema.Literals(['repo', 'user', 'builtin']);
 
 /** Where a step an agent fills is read from: either place an agent is, or the tree of a factory made from a template (`factory`). */
-const FillPlace = Schema.Literals(['factory', 'repo', 'user']);
+const FillPlace = Schema.Literals(['factory', 'repo', 'user', 'builtin']);
 
 /**
  * An agent as its file says it: `role:`, `description:`, its harness keys (`keys`, each line as written), `skills:`, `mcp:` and
@@ -64,14 +64,17 @@ export type AgentSpec = typeof AgentSpec.Type;
 
 /** A step that names the agent (`usedBy`), and one it fills in the factory, hired or by its own `agent:` line (`fills`). */
 export const AgentUser = Schema.Struct({
-  from: AgentPlace.annotate({ description: 'The place the step reads the agent from: the repository or the user library (`user`).' }),
+  from: AgentPlace.annotate({
+    description:
+      "The place the step reads the agent from: the repository, the user library (`user`) or Nemia's builtin workflows (`builtin`).",
+  }),
   workflow: Schema.String.annotate({ description: 'The workflow the step is in.' }),
   step: Schema.String.annotate({ description: "The step's name." }),
 });
 export const AgentFill = Schema.Struct({
   from: FillPlace.annotate({
     description:
-      'Where the step is read from: the repository, the user library (`user`), or the tree of a factory made from a template (`factory`).',
+      "Where the step is read from: the repository, the user library (`user`), Nemia's builtin workflows (`builtin`), or the tree of a factory made from a template (`factory`).",
   }),
   workflow: Schema.String.annotate({ description: 'The workflow the step is in.' }),
   step: Schema.String.annotate({ description: "The step's name." }),

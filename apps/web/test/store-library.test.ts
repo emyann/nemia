@@ -17,32 +17,47 @@ const server = (name: string, origin?: 'user' | 'builtin', factories?: string[])
     status: { ...(origin ? { origin } : {}), ...(factories ? { factories } : {}) },
   }) satisfies McpServer;
 
-test("the library's items, each kind in its order and each by name, with their origin, the factories that use them, and a changed builtin", () => {
+test("the library's two groups: the user's items, then every builtin, each kind in its order and each by name, with the factories that use them, a changed builtin and a builtin the user's copy replaces", () => {
   const skill = skillObject(consistentSkill({ skill: skillRow({ name: 'tidy', from: 'user', found: null }) }));
-  const items = libraryItemsOf(
-    [{ ...skill, status: { ...skill.status, origin: 'user', factories: ['shop'], builtinChanged: true } }],
-    [agentObject(listedAgent({ name: 'implementer', from: 'builtin' }, ['acme']))],
-    [server('zeta', 'builtin', ['mill']), server('alpha')],
-    [workflowObject(workflow({ name: 'dev', from: 'user' }))],
+  const builtinTidy = { ...skill, status: { ...skill.status, origin: 'builtin' as const, factories: [] } };
+  const { user, builtin } = libraryItemsOf(
+    {
+      skills: [{ ...skill, status: { ...skill.status, origin: 'user', factories: ['shop'], builtinChanged: true } }],
+      agents: [],
+      servers: [server('zeta', 'builtin', ['mill']), server('alpha')],
+      workflows: [workflowObject(workflow({ name: 'dev', from: 'user' }))],
+    },
+    {
+      skills: [builtinTidy],
+      agents: [agentObject(listedAgent({ name: 'implementer', from: 'builtin' }, ['acme']))],
+      workflows: [workflowObject(workflow({ name: 'stats-review', from: 'builtin' }))],
+    },
   );
   assert.deepEqual(
-    items.map((one) => `${one.kind}.${one.name}`),
-    ['Skill.tidy', 'Agent.implementer', 'McpServer.alpha', 'McpServer.zeta', 'Workflow.dev'],
-  );
-  assert.deepEqual(
-    items.map((one) => [one.origin, [...one.factories], one.builtinChanged]),
-    [
-      ['user', ['shop'], true],
-      ['builtin', ['acme'], false],
-      ['user', [], false],
-      ['builtin', ['mill'], false],
-      ['user', [], false],
-    ],
+    user.map((one) => `${one.kind}.${one.name}`),
+    ['Skill.tidy', 'McpServer.alpha', 'Workflow.dev'],
     'a server that says no origin is the user library’s',
   );
   assert.deepEqual(
-    items.map((one) => one.description),
-    ['Read a diff.', 'Reviews a change.', null, null, 'An intent to main.'],
+    builtin.map((one) => [`${one.kind}.${one.name}`, one.origin, [...one.factories], one.shadowed]),
+    [
+      ['Skill.tidy', 'builtin', [], true],
+      ['Agent.implementer', 'builtin', ['acme'], false],
+      ['McpServer.zeta', 'builtin', ['mill'], false],
+      ['Workflow.stats-review', 'builtin', [], false],
+    ],
+  );
+  assert.deepEqual(
+    user.map((one) => [one.factories.length, one.builtinChanged]),
+    [
+      [1, true],
+      [0, false],
+      [0, false],
+    ],
+  );
+  assert.deepEqual(
+    user.map((one) => one.description),
+    ['Read a diff.', null, 'An intent to main.'],
     'each says what it is for as its object does; a server says nothing',
   );
 });
@@ -55,6 +70,7 @@ const item = (kind: LibraryItem['kind'], name: string) =>
     origin: 'user',
     factories: [],
     builtinChanged: false,
+    shadowed: false,
   }) satisfies LibraryItem;
 
 const source = (place: AgentSource['place'], name: string, error: string | null = null) =>

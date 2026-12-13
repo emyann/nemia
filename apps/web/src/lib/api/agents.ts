@@ -51,10 +51,15 @@ const ROLE_KEYS: readonly AgentRoleKey[] = [
 ];
 
 /** A node that names an agent: the step of a workflow in the agent's own place. */
-export type AgentUser = { from: Extract<DefinitionOrigin, 'repo' | 'user'>; workflow: string; step: string };
+export type AgentUser = { from: Extract<DefinitionOrigin, 'repo' | 'user' | 'builtin'>; workflow: string; step: string };
 
 /** A step an agent fills, hired or named by its own `agent:` line: read from either place, or from a factory's own tree (`factory`). */
-export type AgentFill = { from: Extract<DefinitionOrigin, 'factory' | 'repo' | 'user'>; workflow: string; step: string; hired: boolean };
+export type AgentFill = {
+  from: Extract<DefinitionOrigin, 'factory' | 'repo' | 'user' | 'builtin'>;
+  workflow: string;
+  step: string;
+  hired: boolean;
+};
 
 /**
  * An agent as the board reads it, off its Agent object: its keys as its file writes them, its instructions, the result schema its

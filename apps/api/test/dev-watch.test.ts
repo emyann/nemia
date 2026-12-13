@@ -49,7 +49,10 @@ function workspaceFile(spec: string, packages: Package[]) {
   return undefined;
 }
 
-/** The imports a source text names, relative and bare alike, read with its comments left out: imports, re-exports, `import()` and `require()`, never a resolve. */
+/**
+ * The imports a source text names, relative and bare alike, read with its comments left out: imports, re-exports, `import()` and
+ * `require()`, never a resolve.
+ */
 const importsOf = (text: string) => specifiersIn(withoutComments(text), { calls: ['import', 'require'] });
 
 /**

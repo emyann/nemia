@@ -11,7 +11,7 @@ export type { ObserveCount } from '../core/engine/index.ts';
 import { claudeCodeOps, type Attached } from '../harness/claude/index.ts';
 import { DEFAULT_HARNESSES } from './default-harnesses.ts';
 import { memoryBytesOf, memoryQuantityRefusal } from '../core/memory.ts';
-import { machineMemory, type MachineReading } from './machine.ts';
+import { machineMemory, sliceFolderOf, sliceMemoryOf, type MachineReading } from './machine.ts';
 import type { TaskResources } from '../core/domain.ts';
 import { detachedOps, type HarnessSpec } from '../harness/detached/detached.ts';
 import { CAPABILITIES } from '../harness/declaration.ts';
@@ -107,7 +107,8 @@ export type EngineOptions = {
   /**
    * The machine's memory as one reading gives it, asked once per pass while `reserved` is given: its total and what is available
    * now, in bytes, or `undefined` where it cannot be read, and that pass admits by the ceiling alone. Absent: `/proc/meminfo`
-   * (`machineMemory`). A test plants its own.
+   * (`machineMemory`), and with `cgroupParent` given, the slice's ceiling and working set (`sliceMemoryOf`): a reading of its own may carry
+   * `slice`. A test plants its own.
    */
   machine?: () => MachineReading | undefined;
   /**
@@ -637,10 +638,17 @@ export const optionsRefusalOf = (options: Omit<EngineOptions, 'root'>) => {
 const machineOf = (options: EngineOptions) => {
   const reservedBytes = options.reserved === undefined ? undefined : memoryBytesOf(options.reserved.memory);
   if (reservedBytes === undefined) return undefined;
-  const read = options.machine ?? machineMemory;
+  const read: () => MachineReading | undefined = options.machine ?? machineMemory;
+  const uid = process.getuid?.();
+  const sliceRead =
+    options.machine === undefined && options.cgroupParent !== undefined && uid !== undefined
+      ? () => sliceMemoryOf(sliceFolderOf(uid, options.cgroupParent ?? ''))
+      : () => undefined;
   return () => {
     const reading = read();
-    return reading === undefined ? undefined : { totalBytes: reading.totalBytes, availableBytes: reading.availableBytes, reservedBytes };
+    if (reading === undefined) return undefined;
+    const slice = reading.slice ?? sliceRead();
+    return { totalBytes: reading.totalBytes, availableBytes: reading.availableBytes, reservedBytes, ...(slice === undefined ? {} : { slice }) };
   };
 };
 

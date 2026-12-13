@@ -92,6 +92,8 @@ test('a workflow the template removes, which the factory overlaid, goes when its
     assert.equal(proposal.status.widens, false, 'removing a workflow widens nothing');
     assert.ok(proposal.status.changes.every((c) => c.access !== 'widens' && c.widenedBy === undefined));
   }
+  const removal = decided.flatMap((p) => p.status.changes).find((c) => c.resource === 'workflows' && c.name === 'triage');
+  assert.equal(removal?.access, 'narrows', 'the removal narrows what the workflow reached');
   assert.ok(
     decided.some((p) => p.spec.objects.some((o) => o.kind === 'Workflow' && o.metadata.name === 'triage' && o.verb === 'delete')),
     'the workflow is proposed removed',

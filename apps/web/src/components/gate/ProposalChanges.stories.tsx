@@ -81,7 +81,7 @@ const told = (p: Proposal) => ({
     ...p.status,
     changes: p.status.changes.map((change) => ({
       ...change,
-      widenedBy: ['implement: allow Bash(curl *)', 'implement: no longer denied: Bash(ssh *)'],
+      widenedBy: ['implement: allow Bash(curl *)', 'implement: no longer denies Bash(ssh *)'],
     })),
   },
 });

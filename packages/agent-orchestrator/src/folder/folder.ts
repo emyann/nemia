@@ -585,23 +585,31 @@ export const workflowPageWritten: WorkflowPageWrittenOf = (disk, given, same) =>
   };
 };
 
+/** The types a setting may declare, as the page says them. */
+const SETTING_KINDS: readonly unknown[] = ['string', 'number', 'boolean'];
+
 /**
  * The settings a page's `settings:` declares as a list by name, in the page's order, each with the parts a spec carries (type, what it is
- * for, default, group). A declaration that is no map reads as a setting with no type, which the write's checks refuse; none where the page
- * declares none.
+ * for, default, group). Only a declaration that reads is listed: a map with a type of string, number or boolean and a default, where it has
+ * one, of that kind of value. One that does not read is left out, the page's own loader refusing it (`status.error`), so the spec served
+ * for such a folder is still a Workflow's.
  * @param settings The page's `settings:` as its frontmatter reads it (`workflowPageParts`), or undefined.
  */
 export function pageSettingsListed(settings: unknown) {
   if (settings === null || typeof settings !== 'object' || Array.isArray(settings)) return [] as PageSetting[];
-  return Object.entries(settings as Record<string, unknown>).map(([name, value]) => {
+  return Object.entries(settings as Record<string, unknown>).flatMap(([name, value]) => {
     const one = value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
-    return {
-      name,
-      type: one.type as PageSetting['type'],
-      description: typeof one.description === 'string' ? one.description : '',
-      ...(one.default !== undefined && { default: one.default as string | number | boolean }),
-      ...(typeof one.group === 'string' && { group: one.group }),
-    } satisfies PageSetting;
+    const scalar = ['string', 'number', 'boolean'].includes(typeof one.default);
+    if (!SETTING_KINDS.includes(one.type) || (one.default !== undefined && !scalar)) return [];
+    return [
+      {
+        name,
+        type: one.type as PageSetting['type'],
+        description: typeof one.description === 'string' ? one.description : '',
+        ...(one.default !== undefined && { default: one.default as string | number | boolean }),
+        ...(typeof one.group === 'string' && { group: one.group }),
+      } satisfies PageSetting,
+    ];
   });
 }
 

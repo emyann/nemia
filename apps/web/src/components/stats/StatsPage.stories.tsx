@@ -51,17 +51,17 @@ const loaded = (canvas: HTMLElement) =>
   });
 
 /**
- * The Overview at 1440 pixels: four cards in a row, the panel beside the column. Its play finds the two actions that are not wired
- * disabled, filters the insights to Speed, and moves the range to a month, which keeps the filter.
+ * The Overview at 1440 pixels: four cards in a row, the panel beside the column. Its play finds Review access and Allow cd
+ * enabled, filters the insights to Speed, and moves the range to a month, which keeps the filter.
  */
 export const OverviewWide: Story = {
   render: () => <Routed width={1136} />,
   play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement);
     await loaded(canvasElement);
-    await step('Review access and Allow are placed and not wired', async () => {
-      await expect(canvas.getByRole('button', { name: 'Review access' })).toBeDisabled();
-      await expect(canvas.getByRole('button', { name: 'Allow cd' })).toBeDisabled();
+    await step('Review access and Allow cd are on', async () => {
+      await expect(canvas.getByRole('button', { name: 'Review access' })).toBeEnabled();
+      await expect(canvas.getByRole('button', { name: 'Allow cd' })).toBeEnabled();
     });
     await step('Speed keeps the speed rows alone', async () => {
       await userEvent.click(within(canvas.getByLabelText('Insights')).getByText('Speed'));

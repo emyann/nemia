@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { StatsAgents as AgentsRead } from 'objects';
+import { useAskNemia } from '@/components/frame/HerSheet';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { CutField, CutFrame, CutPress, Reading, Sticker, TextLink } from '@/components/look';
 import { Body, GridList, GridListItem, Headline, Label, Skeleton, Title } from '@/components/ui/ds';
@@ -8,7 +9,7 @@ import { statsViewQuery } from '@/lib/api/stats';
 import { dayWords } from '@/lib/instant';
 import { dollars } from '@/lib/money';
 import { statsSearch } from '@/lib/routeLoads';
-import { RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
+import { RANGE_WORDS, reviewAccessQuestion, type StatsRange, type StatsTabProps } from '@/lib/stats';
 import { agentShownOf, editedOnOf } from '@/lib/statsAgents';
 
 /** One row of the view that names an agent. */
@@ -183,7 +184,20 @@ function Skills({ row, range }: { row: AgentRow; range: StatsRange }) {
 }
 
 /** The selected agent beside the cards: its figures, how it was blocked, the calls and commands refused, its skills, Review access. */
-function AgentPanel({ row, range, edited }: { row: AgentRow; range: StatsRange; edited: string | null }) {
+function AgentPanel({
+  row,
+  factory,
+  range,
+  span,
+  edited,
+}: {
+  row: AgentRow;
+  factory: string;
+  range: StatsRange;
+  span: StatsTabProps['span'];
+  edited: string | null;
+}) {
+  const ask = useAskNemia();
   return (
     <aside data-stats-panel data-stats-agent-panel={row.agent} className="min-w-0 @container/panel">
       <CutFrame size={28}>
@@ -218,10 +232,9 @@ function AgentPanel({ row, range, edited }: { row: AgentRow; range: StatsRange; 
               Nemia proposes the narrowest permission for each blocked action, for you to accept or refuse.
             </Body>
             <div className="flex flex-wrap items-center gap-3">
-              <CutPress isDisabled>Review access</CutPress>
-              <Body size="small" component="span" className="text-on-surface-variant">
-                Coming in a later version
-              </Body>
+              <CutPress onPress={() => ask({ factory, from: span.from, to: span.to, question: reviewAccessQuestion(row.agent) })}>
+                Review access
+              </CutPress>
             </div>
           </div>
         </div>
@@ -343,7 +356,9 @@ export function StatsAgents({ factory, range, span, row }: StatsTabProps) {
           </Body>
         )}
       </div>
-      {open !== undefined && <AgentPanel row={open} range={range} edited={editedOnOf(data.marks, open.agent)} />}
+      {open !== undefined && (
+        <AgentPanel row={open} factory={factory} range={range} span={span} edited={editedOnOf(data.marks, open.agent)} />
+      )}
     </div>
   );
 }

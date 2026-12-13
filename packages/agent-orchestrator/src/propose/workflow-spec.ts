@@ -1,8 +1,8 @@
 /**
  * A workflow folder's files read as the spec a Workflow object carries (`WorkflowSpec` of objects): each step, a `.md` file that is not
  * its page or a README, by its name, its frontmatter's keys in the form the spec carries them (`servedKeys`) and its body, in the
- * order of their names; its page, WORKFLOW.md, as `description`, `needs`, `takes`, `handsBack`, `settings` and `body`; and the folder's other text files (`files`),
- * sorted by name. One reading for the folder on disk (`workflowSpecAt`,
+ * order of their names; its page, WORKFLOW.md, as `description`, `needs`, `takes`, `handsBack`, `settings` and `body`; and the folder's
+ * other text files (`files`), sorted by name. One reading for the folder on disk (`workflowSpecAt`,
  * `current.verb.ts`) and for a folder composed from an upgrade's merge (`nemia factory resolve`); and the other way, a step of the spec as
  * the draft a write takes (`stepDraftOf`). Pure.
  */

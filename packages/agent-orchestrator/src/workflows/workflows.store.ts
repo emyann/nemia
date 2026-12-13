@@ -337,8 +337,7 @@ function workflowFiles(home: string) {
             ),
           ),
         ),
-      remove: (dir, users) =>
-        Effect.flatMap(knownIn(home), (known) => fromThrow(() => removeWorkflowAt(home, dir, users, known))),
+      remove: (dir, users) => Effect.flatMap(knownIn(home), (known) => fromThrow(() => removeWorkflowAt(home, dir, users, known))),
       hints: (dir) => formerKeyLines(dir),
     },
   } satisfies WorkflowLayer;

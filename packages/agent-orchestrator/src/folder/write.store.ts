@@ -258,9 +258,9 @@ export type WorkflowRemoved = { dir: string; removed: string[] };
  * of a tree the store knows (`known`, a factory's own copy of its template), and every file in it.
  *
  * Refused, and nothing removed: the folder of agents or of skills (`agentsFolderRefusal`), a folder anywhere but directly under yours or a
- * known tree's — a repository's workflow is not removed here (`Invalid`); a folder that is a link, since removing it would leave whatever it points at
- * (`Invalid`); a folder not there, or a file of that name (`Missing`); and a folder something still needs, `users` being one sentence each
- * naming the command that frees it, which the caller gathers (`Conflict`).
+ * known tree's — a repository's workflow is not removed here (`Invalid`); a folder that is a link, since removing it would leave
+ * whatever it points at (`Invalid`); a folder not there, or a file of that name (`Missing`); and a folder something still needs, `users`
+ * being one sentence each naming the command that frees it, which the caller gathers (`Conflict`).
  * @param home The store's root folder.
  * @param dir The workflow folder to remove.
  * @param users One sentence for each thing that still needs the workflow; none where not given.

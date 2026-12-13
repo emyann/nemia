@@ -990,6 +990,7 @@ test('widening: an Agent proposal adding an allowedTools rule widens, a rule tha
     p.status.changes.map((c) => [c.resource, c.access]),
     [['agents', 'widens']],
   );
+  assert.ok(p.status.changes[0]?.widenedBy?.includes('allow Bash(git diff *)'), 'the change says what it widens by, a line for each rule');
   assert.equal((await refusalOf(approveProgram(agentOf('reviewer', 'widen'), 'widen', p.metadata.name, PLACE))).reason, 'no-rule');
   const applied = await run(approveProgram(OWNER, 'widen', p.metadata.name, PLACE));
   assert.equal(applied.status.phase, 'applied');
@@ -1003,6 +1004,7 @@ test('widening: an Agent proposal adding an allowedTools rule widens, a rule tha
   };
   const q = await run(proposeProgram(agentOf('shipper', 'widen'), 'widen', { title: 'A change', objects: [same] }, PLACE));
   assert.equal(q.status.widens, false);
+  assert.equal(q.status.changes[0]?.widenedBy, undefined, 'a change that widens nothing says nothing');
   assert.equal((await run(approveProgram(agentOf('reviewer', 'widen'), 'widen', q.metadata.name, PLACE))).status.phase, 'applied');
 });
 

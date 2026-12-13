@@ -36,7 +36,8 @@ const stood = eachTest(testEngine);
 heldUnasked(stood);
 
 /** The factory `name`, read as the controller reads it. */
-const templated = (name: string) => readFactoryAt(ROOT, name);
+const templated = (name: string) =>
+  readFactoryAt(ROOT, name) as ReturnType<typeof readFactoryAt> & { template: NonNullable<ReturnType<typeof readFactoryAt>['template']> };
 
 /** The text of `file` under `dir`. */
 const textIn = (dir: string, file: string) => fs.readFileSync(path.join(dir, file), 'utf8');
@@ -59,11 +60,12 @@ function released(dir: string, without?: string) {
   const file = path.join(dir, 'nemia.yaml');
   const doc = parse(fs.readFileSync(file, 'utf8'));
   doc.spec.version = '0.2.0';
-  for (const hire of Object.keys(doc.spec.hires ?? {})) if (without !== undefined && hire.startsWith(`${without}/`)) delete doc.spec.hires[hire];
+  for (const hire of Object.keys(doc.spec.hires ?? {}))
+    if (without !== undefined && hire.startsWith(`${without}/`)) delete doc.spec.hires[hire];
   fs.writeFileSync(file, stringify(doc, { lineWidth: 0 }));
 }
 
-/** Upgrade `name` to 0.2.0, resolve each conflict it waits on with `--theirs`, and approve each proposal that wrote; the proposals, read after. */
+/** Upgrade `name` to 0.2.0, resolve each conflict it waits on with `--theirs`, approve each proposal that wrote, and read them after. */
 async function resolvedAndApproved(name: string) {
   await main(['factory', 'upgrade', name, '--to', '0.2.0']);
   const waiting = await reconciled(templated(name));
@@ -101,7 +103,7 @@ test('a workflow the template removes, which the factory overlaid, goes when its
   assert.ok(fs.existsSync(path.join(tree, 'workflows/dev/WORKFLOW.md')), 'and nothing the template kept');
 });
 
-test("one file of a workflow conflicts while its page moves in the release to declare a setting a step now reads: the resolution writes the page whole", async () => {
+test('one file of a workflow conflicts while its page moves in the release to declare a setting a step now reads: the resolution writes the page whole', async () => {
   vi.spyOn(console, 'log');
   const dir = await applied('moved');
   const tree = treeDir(ROOT, 'moved');
@@ -109,7 +111,12 @@ test("one file of a workflow conflicts while its page moves in the release to de
   setKey(tree, review, 'memoryRequest', '4Gi');
   released(dir);
   setKey(dir, review, 'memoryRequest', '8Gi');
-  setKey(dir, 'workflows/dev/WORKFLOW.md', 'settings', '{ lightMemory: { type: string, description: memory of a light step, default: 1Gi, group: Memory } }');
+  setKey(
+    dir,
+    'workflows/dev/WORKFLOW.md',
+    'settings',
+    '{ lightMemory: { type: string, description: memory of a light step, default: 1Gi, group: Memory } }',
+  );
   setKey(dir, 'workflows/dev/ship.md', 'memoryRequest', '${{ settings.lightMemory }}');
   const decided = await resolvedAndApproved('moved');
   for (const proposal of decided) assert.equal(proposal.status.phase, 'applied', proposal.status.message);

@@ -708,8 +708,7 @@ export const WorkflowStatus = Schema.Struct({
       "Every markdown file directly in the folder (WORKFLOW.md, each step's file, a README) as written, sorted by name, served even where the folder does not load.",
   }),
   settings: Schema.Record(Schema.String, WorkflowSetting).annotate({
-    description:
-      'The settings WORKFLOW.md declares, by name; none where it declares none. A write gives them in its spec.',
+    description: 'The settings WORKFLOW.md declares, by name; none where it declares none. A write gives them in its spec.',
   }),
   folderTeam: Schema.Boolean.annotate({ description: 'Whether every step works in a folder.' }),
   error: Text.annotate({ description: 'Why the workflow does not load; null where it does.' }),

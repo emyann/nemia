@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import ts from 'typescript';
+import { parsedJsonc } from 'test-kit/imports';
 import { ours } from 'test-kit/repo';
 import { scratch } from 'test-kit/scratch';
 
@@ -44,9 +44,11 @@ type Measures = Record<string, Partial<Record<Rule, number>>>;
 
 /** `.oxlintrc.json`, read as oxlint reads it: JSON with comments. */
 function readConfig() {
-  const parsed = ts.parseConfigFileTextToJson('.oxlintrc.json', fs.readFileSync(path.join(ROOT, '.oxlintrc.json'), 'utf8'));
-  if (parsed.error) throw new Error(ts.flattenDiagnosticMessageText(parsed.error.messageText, '\n'));
-  return parsed.config as Config;
+  try {
+    return parsedJsonc(fs.readFileSync(path.join(ROOT, '.oxlintrc.json'), 'utf8')) as Config;
+  } catch (error) {
+    throw new Error(`.oxlintrc.json does not parse: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+  }
 }
 
 const isLimit = (rule: string): rule is Rule => (RULES as readonly string[]).includes(rule);

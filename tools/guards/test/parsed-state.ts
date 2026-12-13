@@ -9,7 +9,17 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import {
+  isAsExpression,
+  isCallExpression,
+  isIdentifier,
+  isNonNullExpression,
+  isParenthesizedExpression,
+  isPropertyAccessExpression,
+  isSatisfiesExpression,
+} from 'tsrs/ast';
+import type { Expression, Node, PropertyAccessExpression } from 'tsrs/ast';
+import { parsed } from 'test-kit/compiler';
 import { files, REPO } from 'test-kit/repo';
 
 /** The string methods that take a state apart. */
@@ -23,18 +33,17 @@ export const namesState = (name: string) =>
   /(?:^|_)(?:status|phase|verdict|word)$/i.test(name) || /[a-z0-9](?:Status|Phase|Verdict|Word)$/.test(name);
 
 /** `node` with what changes no value taken off: parentheses, a `!`, an `as` and a `satisfies`. */
-const bare = (node: ts.Expression) => {
+const bare = (node: Expression) => {
   let at = node;
-  while (ts.isParenthesizedExpression(at) || ts.isNonNullExpression(at) || ts.isAsExpression(at) || ts.isSatisfiesExpression(at))
-    at = at.expression;
-  return at satisfies ts.Expression;
+  while (isParenthesizedExpression(at) || isNonNullExpression(at) || isAsExpression(at) || isSatisfiesExpression(at)) at = at.expression;
+  return at satisfies Expression;
 };
 
 /** The name `node` reads by, where it is a name or a member (`status`, `row.status`, `row?.status`), else undefined. */
-const nameOf = (node: ts.Expression) => {
+const nameOf = (node: Expression) => {
   const at = bare(node);
-  if (ts.isIdentifier(at)) return at.text satisfies string | undefined;
-  if (ts.isPropertyAccessExpression(at)) return at.name.text satisfies string | undefined;
+  if (isIdentifier(at)) return at.text satisfies string | undefined;
+  if (isPropertyAccessExpression(at)) return at.name.text satisfies string | undefined;
   return undefined satisfies string | undefined;
 };
 
@@ -43,21 +52,21 @@ const nameOf = (node: ts.Expression) => {
  * state's name, or any `.test` whose argument is one — a pattern literal's or a pattern kept in a name.
  */
 export const parsedStates = (text: string, file = 'source.tsx') => {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const source = parsed(file, text);
   const found: string[] = [];
-  const visit = (node: ts.Node) => {
-    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(bare(node.expression))) {
-      const callee = bare(node.expression) as ts.PropertyAccessExpression;
+  const visit = (node: Node) => {
+    if (isCallExpression(node) && isPropertyAccessExpression(bare(node.expression))) {
+      const callee = bare(node.expression) as PropertyAccessExpression;
       const method = callee.name.text;
       const of = PARSING.has(method) ? nameOf(callee.expression) : undefined;
       const tested = method === 'test' && node.arguments.length === 1 ? nameOf(node.arguments[0]) : undefined;
       const state = of !== undefined && namesState(of) ? of : tested !== undefined && namesState(tested) ? tested : undefined;
       if (state !== undefined) {
-        const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+        const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1;
         found.push(`${line}: .${method} of ${state}`);
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(source);
   return found satisfies string[];

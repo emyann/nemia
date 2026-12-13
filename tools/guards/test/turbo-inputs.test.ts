@@ -16,7 +16,21 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import {
+  isCallExpression,
+  isExportDeclaration,
+  isIdentifier,
+  isImportDeclaration,
+  isMetaProperty,
+  isNamedImports,
+  isNewExpression,
+  isNoSubstitutionTemplateLiteral,
+  isPropertyAccessExpression,
+  isStringLiteral,
+  isVariableDeclaration,
+} from 'tsrs/ast';
+import type { Node } from 'tsrs/ast';
+import { parsed } from 'test-kit/compiler';
 import { REPO, suiteOf, workspaces } from 'test-kit/repo';
 import { scratch } from 'test-kit/scratch';
 
@@ -36,24 +50,23 @@ function entries(root: string, dir: string) {
   return [...suite.setupFiles.map((file) => path.join(at, file)), ...files.map((file) => path.join(at, file))] satisfies string[];
 }
 
-const literal = (node: ts.Node) =>
-  (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) ? node.text : undefined) satisfies string | undefined;
+const literal = (node: Node) =>
+  (isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node) ? node.text : undefined) satisfies string | undefined;
 
-const isMeta = (node: ts.Node, name: string) =>
-  ts.isPropertyAccessExpression(node) && node.name.text === name && ts.isMetaProperty(node.expression);
+const isMeta = (node: Node, name: string) => isPropertyAccessExpression(node) && node.name.text === name && isMetaProperty(node.expression);
 
 /** The paths `file` builds from a folder it knows, as far as their literal parts go, and the files it imports by a relative path. */
 function readsOf(root: string, file: string) {
-  const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+  const source = parsed(file, fs.readFileSync(file, 'utf8'));
   const known = new Map<string, string>();
   const reads = new Set<string>();
   const imports: string[] = [];
   // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
-  const built = (node: ts.Node): { at: string; whole: boolean } | undefined => {
+  const built = (node: Node): { at: string; whole: boolean } | undefined => {
     if (isMeta(node, 'dirname')) return { at: path.dirname(file), whole: true };
-    if (ts.isIdentifier(node) && known.has(node.text)) return { at: known.get(node.text) ?? '', whole: true };
-    if (ts.isCallExpression(node)) {
-      const callee = node.expression.getText(source);
+    if (isIdentifier(node) && known.has(node.text)) return { at: known.get(node.text) ?? '', whole: true };
+    if (isCallExpression(node)) {
+      const callee = node.expression.getText();
       const [first, ...rest] = node.arguments;
       if (callee === 'fileURLToPath' && first) return built(first);
       if ((callee !== 'path.join' && callee !== 'path.resolve') || !first) return undefined;
@@ -70,30 +83,30 @@ function readsOf(root: string, file: string) {
       }
       return { at, whole };
     }
-    if (ts.isNewExpression(node) && node.expression.getText(source) === 'URL' && node.arguments?.length === 2) {
+    if (isNewExpression(node) && node.expression.getText() === 'URL' && node.arguments?.length === 2) {
       const [relative, base] = node.arguments;
       const text = literal(relative);
       if (text !== undefined && isMeta(base, 'url')) return { at: path.join(path.dirname(file), text), whole: true };
     }
     return undefined;
   };
-  const visit = (node: ts.Node) => {
-    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+  const visit = (node: Node) => {
+    if (isImportDeclaration(node) || isExportDeclaration(node)) {
       const from = node.moduleSpecifier && literal(node.moduleSpecifier);
       if (from?.startsWith('.')) imports.push(path.join(path.dirname(file), from));
-      const named = ts.isImportDeclaration(node) ? node.importClause?.namedBindings : undefined;
-      if (from === 'test-kit/repo' && named && ts.isNamedImports(named))
+      const named = isImportDeclaration(node) ? node.importClause?.namedBindings : undefined;
+      if (from === 'test-kit/repo' && named && isNamedImports(named))
         for (const element of named.elements)
           if ((element.propertyName ?? element.name).text === 'REPO') known.set(element.name.text, root);
       return;
     }
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+    if (isVariableDeclaration(node) && isIdentifier(node.name) && node.initializer) {
       const value = built(node.initializer);
       if (value?.whole) known.set(node.name.text, value.at);
     }
-    const value = ts.isCallExpression(node) || ts.isNewExpression(node) ? built(node) : undefined;
+    const value = isCallExpression(node) || isNewExpression(node) ? built(node) : undefined;
     if (value) reads.add(value.at);
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(source);
   return { reads: [...reads], imports } satisfies { reads: string[]; imports: string[] };

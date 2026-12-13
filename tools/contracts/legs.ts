@@ -24,7 +24,20 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import { API, ScriptKind } from 'tsrs/sync';
+import {
+  isCallExpression,
+  isExportDeclaration,
+  isExternalModuleReference,
+  isIdentifier,
+  isImportDeclaration,
+  isImportEqualsDeclaration,
+  isImportTypeNode,
+  isLiteralTypeNode,
+  isStringLiteralLikeNode,
+  SyntaxKind,
+} from 'tsrs/ast';
+import type { Node } from 'tsrs/ast';
 
 /** What `npm run contracts` proves, from the repository's root: each package's and app's code that a contract is written on. */
 export const ROOTS = [
@@ -170,6 +183,42 @@ const typeScriptUnder = (dir: string): string[] =>
     return e.isFile() && /\.tsx?$/.test(e.name) && !e.name.endsWith('.d.ts') ? [p] : [];
   });
 
+/**
+ * The process's one tsrs child, started the first time a file's imports are read: this tool is no test, so it does not take the test
+ * kit's.
+ */
+let api: API | undefined;
+
+/**
+ * The relative modules `file`, a TypeScript file, names, as its parsed tree gives them: an `import` or `export ... from`, an `import x =
+ * require('...')`, an `import('...')` or `require('...')` call, and an `import('...')` type, each with a string for its module.
+ * @param file The file's absolute path, whose ending says whether it is read as TSX.
+ */
+const relativeImports = (file: string) => {
+  const lease = (api ??= new API()).createSourceFile(file, fs.readFileSync(file, 'utf8'), {
+    scriptKind: file.endsWith('x') ? ScriptKind.TSX : ScriptKind.TS,
+  });
+  const { sourceFile } = lease;
+  lease.dispose();
+  const found: string[] = [];
+  const take = (node: Node | undefined) => {
+    if (node !== undefined && isStringLiteralLikeNode(node) && node.text.startsWith('.')) found.push(node.text);
+  };
+  const visit = (node: Node) => {
+    if (isImportDeclaration(node) || isExportDeclaration(node)) take(node.moduleSpecifier);
+    else if (isImportEqualsDeclaration(node) && isExternalModuleReference(node.moduleReference)) take(node.moduleReference.expression);
+    else if (
+      isCallExpression(node) &&
+      (node.expression.kind === SyntaxKind.ImportKeyword || (isIdentifier(node.expression) && node.expression.text === 'require'))
+    )
+      take(node.arguments[0]);
+    else if (isImportTypeNode(node) && isLiteralTypeNode(node.argument)) take(node.argument.literal);
+    node.forEachChild(visit);
+  };
+  visit(sourceFile);
+  return found satisfies string[];
+};
+
 /** The file a relative import names, as TypeScript finds it. */
 const imported = (from: string, specifier: string) => {
   const base = path.resolve(path.dirname(from), specifier);
@@ -205,9 +254,8 @@ export const contractFilesUnder = (root: string) => {
     .filter(
       (f) =>
         importsTsverify(f) ||
-        ts.preProcessFile(fs.readFileSync(f, 'utf8'), true, true).importedFiles.some((i) => {
-          if (!i.fileName.startsWith('.')) return false;
-          const target = imported(f, i.fileName);
+        relativeImports(f).some((specifier) => {
+          const target = imported(f, specifier);
           return target !== undefined && importsTsverify(target);
         }),
     )

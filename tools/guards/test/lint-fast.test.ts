@@ -15,7 +15,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import ts from 'typescript';
+import { parsedJsonc } from 'test-kit/imports';
 import { scratch } from 'test-kit/scratch';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
@@ -35,9 +35,11 @@ type Config = {
 
 /** A config's text read as oxlint reads it: JSON with comments. */
 const parse = (text: string, name: string) => {
-  const parsed = ts.parseConfigFileTextToJson(name, text);
-  if (parsed.error) throw new Error(ts.flattenDiagnosticMessageText(parsed.error.messageText, '\n'));
-  return parsed.config as Config;
+  try {
+    return parsedJsonc(text) as Config;
+  } catch (error) {
+    throw new Error(`${name} does not parse: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+  }
 };
 
 const read = (name: string) => fs.readFileSync(path.join(ROOT, name), 'utf8');

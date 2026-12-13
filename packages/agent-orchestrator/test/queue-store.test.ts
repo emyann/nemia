@@ -583,7 +583,7 @@ describe('a run keeps its momentum: its first steps are filed with none, and eve
     assert.deepEqual(priorityByStep(run.id), { left: 0, right: 0, join: 1 });
   });
   s.test(
-    "implement, its check, review looping back: round 2's implement, continued, its check, and a new session of review — each with 1",
+    "implement, its check, review looping back: round 2's implement, continued, and a new session of review each with 1, and each check with the checks' 2",
     async () => {
       const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
       fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
@@ -612,41 +612,44 @@ describe('a run keeps its momentum: its first steps are filed with none, and eve
       await toReview(2, false);
       assert.deepEqual(priorityByStep(run.id), {
         implement: 0,
-        'implement-check': 1,
+        'implement-check': 2,
         review: 1,
         'implement-try2': 1,
-        'implement-try2-check': 1,
+        'implement-try2-check': 2,
         'review-try2': 1,
       });
     },
   );
-  s.test("a try `retries:` files and its check each with 1, and a try `nemia retry` asks for with a person's priority", async () => {
-    const run = await runPlaced(
-      startRun({
-        brief: 'add a flag',
-        repo: aRepo(),
-        workflowDir: folderOf({ implement: 'check: npm test\nretries: 1', review: 'after: implement' }),
-        isolate: false,
-      }),
-    );
-    await advanced(run.id);
-    b.settle(`${run.id}-implement`, 'succeeded', SIGNED);
-    await advanced(run.id);
-    b.settle(`${run.id}-implement-check`, 'failed', undefined, 1);
-    assert.deepEqual((await advanced(run.id)).tried, ['implement']);
-    b.settle(`${run.id}-implement-try2`, 'succeeded', SIGNED);
-    assert.deepEqual((await advanced(run.id)).checked, ['implement']);
-    b.settle(`${run.id}-implement-try2-check`, 'failed', undefined, 1);
-    await runWith(b.e, retryRun(run.id, 'implement', { mode: 'fresh' }));
-    assert.deepEqual((await advanced(run.id)).tried, ['implement']);
-    assert.deepEqual(priorityByStep(run.id), {
-      implement: 0,
-      'implement-check': 1,
-      'implement-try2': 1,
-      'implement-try2-check': 1,
-      'implement-try3': ASKED_PRIORITY,
-    });
-  });
+  s.test(
+    "a try `retries:` files with 1 and its check with the checks' 2, and a try `nemia retry` asks for with a person's priority",
+    async () => {
+      const run = await runPlaced(
+        startRun({
+          brief: 'add a flag',
+          repo: aRepo(),
+          workflowDir: folderOf({ implement: 'check: npm test\nretries: 1', review: 'after: implement' }),
+          isolate: false,
+        }),
+      );
+      await advanced(run.id);
+      b.settle(`${run.id}-implement`, 'succeeded', SIGNED);
+      await advanced(run.id);
+      b.settle(`${run.id}-implement-check`, 'failed', undefined, 1);
+      assert.deepEqual((await advanced(run.id)).tried, ['implement']);
+      b.settle(`${run.id}-implement-try2`, 'succeeded', SIGNED);
+      assert.deepEqual((await advanced(run.id)).checked, ['implement']);
+      b.settle(`${run.id}-implement-try2-check`, 'failed', undefined, 1);
+      await runWith(b.e, retryRun(run.id, 'implement', { mode: 'fresh' }));
+      assert.deepEqual((await advanced(run.id)).tried, ['implement']);
+      assert.deepEqual(priorityByStep(run.id), {
+        implement: 0,
+        'implement-check': 2,
+        'implement-try2': 1,
+        'implement-try2-check': 2,
+        'implement-try3': ASKED_PRIORITY,
+      });
+    },
+  );
 });
 
 describe("the daemon's ceilings, as `nemia up`, `nemia tick` and `nemia get runs` read them: said in words before the first pass — REFUSED by name, exit 2, a value that does not read, before the store is taken or the engine asked", () => {

@@ -40,6 +40,8 @@ export default {
    * A factory's Stats page opens from its place in the sidebar, on the Overview and a week, with nothing in the address: it asks the
    * overview alone for seven UTC days. The Month button keeps `?range=30` in the address and asks again for thirty days; the Steps tab
    * keeps the range and asks the steps view for the same thirty days, and draws; Overview again drops the tab and keeps the range.
+   * Ask Nemia opens her chat with the factory and the thirty days in the composer and sends nothing, and at 360 pixels the composer
+   * stays in the window and the page does not scroll sideways.
    */
   name: 'factory-stats',
   route: `/factories/${FACTORY}/runs`,
@@ -72,5 +74,28 @@ export default {
     await page.getByRole('tab', { name: 'Overview' }).click();
     await expectAt(page, `/factories/${FACTORY}/stats`, { range: '30' }, 'Overview drops the tab and keeps the range');
     await expectVisible(page.locator('[data-stats-overview]:not([data-stats-overview="reading"])'), 'the Overview draws again');
+
+    const sent: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/nemia/chat/send') sent.push(request.url());
+    });
+    await page.locator('[data-stats-panel]').getByRole('button', { name: 'Ask Nemia' }).click();
+    const composer = page.locator('[data-chat-panel] textarea');
+    await expectVisible(composer, 'Ask Nemia opens her chat');
+    const words = await composer.inputValue();
+    if (!words.includes(`In the factory ${FACTORY}, from `) || !/from \d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d: /.test(words))
+      throw new Refused(`her composer holds the factory and the two days: ${words}`);
+    if (sent.length > 0) throw new Refused('the press sends nothing: the words wait for the person');
+
+    await page.setViewportSize({ width: 360, height: 780 });
+    await expectVisible(composer, 'at 360 pixels her chat is still shown');
+    const inside = () => {
+      const field = document.querySelector('[data-chat-panel] textarea')?.getBoundingClientRect();
+      return field !== undefined && field.left >= 0 && field.right <= innerWidth && field.bottom <= innerHeight;
+    };
+    await page.waitForFunction(inside, undefined, { timeout: WAIT_MS }).catch(() => undefined);
+    if (!(await page.evaluate(inside))) throw new Refused('at 360 pixels the composer is inside the window');
+    if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth))
+      throw new Refused('at 360 pixels the page does not scroll sideways');
   },
 } satisfies PageSpec;

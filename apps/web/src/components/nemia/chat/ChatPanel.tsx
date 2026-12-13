@@ -18,6 +18,9 @@
  * what they write answers that question (`wordsAnswer`) rather than being said to her as the next message; for a proposal, for
  * several questions and for none, it sends as it always does.
  *
+ * Words a page asked her with (`chat.draft`) wait in the composer, focused, and are sent as a message even while a question of hers
+ * waits on words: they are never filed as an answer to her.
+ *
  * Escape closes it in her sheet, as the frame's own bar closes on Escape; the page closes on nothing, being a page.
  */
 import { useEffect } from 'react';
@@ -62,6 +65,23 @@ const putBack = (answers: NemiaChat['answers'], inWords: ReturnType<typeof askIn
     ? { words: said.picks[0]?.words, key: `refused-${said.tries}` }
     : { words: undefined, key: 'composer' };
 };
+
+/**
+ * How the composer starts: on the words a page asked her with, focused and drawn afresh for each ask, else on what the api refused.
+ * @param draft The words a page asked her with, if any wait.
+ * @param back What the composer starts on and the key that draws it afresh, where an answer was refused and no page asked her.
+ */
+const startOf = (draft: NemiaChat['draft'], back: ReturnType<typeof putBack>) =>
+  draft === null ? { key: back.key, start: back.words } : { key: `draft-${draft.id}`, start: draft.words, focus: true };
+
+/**
+ * What the composer's send does: the words a page asked her with are said to her as a message even while a question waits on words;
+ * else they answer that question, and where none waits they are said to her.
+ * @param chat Her chat, whose `draft` says whether a page asked her.
+ * @param inWords The ask the composer's words answer, if there is one.
+ */
+const sendOf = (chat: NemiaChat, inWords: ReturnType<typeof askInWords>) => (text: string) =>
+  inWords === undefined || chat.draft !== null ? chat.send(text) : chat.answer(inWords.call, wordsAnswer(inWords, text));
 
 /**
  * The composer's stop: its label, its press, and pending while its write is out.
@@ -127,14 +147,13 @@ export function ChatPanel({ chat, nemia, presence, atWork, now, mode, onClose }:
       )}
       <div className="shrink-0">
         <Composer
-          key={back.key}
-          start={back.words}
+          {...startOf(chat.draft, back)}
           marks="chat"
           label="Message to Nemia"
           placeholder={composerWords(presence, inWords !== undefined, kept?.refused !== undefined)}
           off={presence.notSent}
           sendLabel="Send"
-          onSend={(text) => (inWords === undefined ? chat.send(text) : chat.answer(inWords.call, wordsAnswer(inWords, text)))}
+          onSend={sendOf(chat, inWords)}
           {...(composerButton(presence) === 'stop' ? { stop: stopOf(chat) } : {})}
         />
         {composerButton(presence) === 'stop' && <StopRefusal write={chat.stopping} />}

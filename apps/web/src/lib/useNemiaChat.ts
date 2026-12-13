@@ -59,6 +59,9 @@ export type NemiaChat = {
   kept: ChatKept | null;
   answers: ReadonlyMap<string, ChatAnswering>;
   stopping: ChatWrite | null;
+  /** Words a page put in her composer to be sent, with an id that is new for each ask; null when none waits. */
+  draft: ChatDraft | null;
+  ask: (words: string) => void;
   send: (text: string) => void;
   answer: (id: string, picks: readonly AskPick[]) => void;
   stop: () => void;
@@ -67,6 +70,9 @@ export type NemiaChat = {
   discardKept: () => void;
   markRead: (through: string) => void;
 };
+
+/** The words a page asked her with, waiting in the composer, under an id that changes for each ask. */
+export type ChatDraft = { words: string; id: number };
 
 /** What the read and the stream write into: the state they change, and the try they ask for again. */
 type Reader = { setState: Dispatch<SetStateAction<ChatFollowed>>; tryAgain: () => void };
@@ -184,6 +190,8 @@ function useHeldChat() {
   const [kept, setKept] = useState<ChatKept | null>(() => readKept());
   const [attempt, setAttempt] = useState(0);
   const marked = useRef<string | null>(null);
+  const [draft, setDraft] = useState<ChatDraft | null>(null);
+  const asked = useRef(0);
   const { answers, stopping, answer, stop } = useWrites(state.presence.answering);
 
   useEffect(() => reading({ setState, tryAgain: () => setAttempt((n) => n + 1) }), [attempt]);
@@ -215,10 +223,16 @@ function useHeldChat() {
     (text: string) => {
       const words = text.trim();
       if (!words) return;
+      setDraft(null);
       sendChat(words).then(took, (failure: unknown) => failed(words, new Date().toISOString(), failure));
     },
     [took, failed],
   );
+
+  const ask = useCallback((words: string) => {
+    asked.current += 1;
+    setDraft({ words, id: asked.current });
+  }, []);
 
   const sendKept = useCallback(() => {
     if (kept !== null) tryKept(kept.text).catch((failure: unknown) => failed(kept.text, kept.at, failure));
@@ -252,6 +266,8 @@ function useHeldChat() {
     kept,
     answers,
     stopping,
+    draft,
+    ask,
     send,
     answer,
     stop,
@@ -262,7 +278,8 @@ function useHeldChat() {
   };
 }
 
-const HeldChat = createContext<NemiaChat | null>(null);
+/** Her chat as the frame holds it; a story of a part that asks her puts a chat of its own here (`.storybook/asksHer.tsx`). @public */
+export const HeldChat = createContext<NemiaChat | null>(null);
 
 /**
  * Holds her chat, its read and its one stream, for as long as it is mounted: the frame mounts it once over every page

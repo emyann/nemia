@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { useAskNemia } from '@/components/frame/HerSheet';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { CutFrame, CutPress, FRAMED_BOX, FRAMED_ROW, FRAMED_TABLE, RangeBar, Reading, Sticker } from '@/components/look';
 import { Body, Cell, Column, Headline, Label, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
@@ -47,8 +48,25 @@ function Figure({ label, children }: { label: string; children: string }) {
   );
 }
 
-/** The selected check beside the table: its name, how often it ran and failed, its numbers, and Ask Nemia, which is not wired yet. */
-function CheckPanel({ row, rows, range }: { row: CheckRow; rows: readonly CheckRow[]; range: StatsRange }) {
+/** The selected check beside the table: its name, how often it ran and failed, its numbers, and Ask Nemia, which opens her chat on them. */
+function CheckPanel({
+  factory,
+  row,
+  rows,
+  range,
+  span,
+}: {
+  factory: string;
+  row: CheckRow;
+  rows: readonly CheckRow[];
+  range: StatsRange;
+  span: StatsTabProps['span'];
+}) {
+  const ask = useAskNemia();
+  const question =
+    row.check === null
+      ? `Why do the ${row.step} checks fail, and what would catch it sooner?`
+      : `Why does ${row.check} fail, and what would catch it sooner?`;
   const whole =
     row.check === null ? undefined : rows.find((one) => one.check === null && one.workflow === row.workflow && one.step === row.step);
   const wholeBefore = whole?.before?.refused ?? null;
@@ -93,15 +111,10 @@ function CheckPanel({ row, rows, range }: { row: CheckRow; rows: readonly CheckR
           </div>
           <div className="flex flex-col gap-2 bg-surface-container-high p-4">
             <Body size="small" className="m-0 text-on-surface-variant">
-              {row.check === null
-                ? `Ask Nemia why the ${row.step} checks fail, and what would catch it sooner.`
-                : `Ask Nemia why ${row.check} fails, and what would catch it sooner.`}
+              {question}
             </Body>
             <div className="flex flex-wrap items-center gap-3">
-              <CutPress isDisabled>Ask Nemia</CutPress>
-              <Body size="small" component="span" className="text-on-surface-variant">
-                Coming in a later version
-              </Body>
+              <CutPress onPress={() => ask({ factory, from: span.from, to: span.to, question })}>Ask Nemia</CutPress>
             </div>
           </div>
         </div>
@@ -291,7 +304,7 @@ export function StatsChecks({ factory, range, span, row }: StatsTabProps) {
         <ChecksTable rows={rows} selected={keyOf(chosen)} range={range} />
         {quick.names.length > 0 && <QuickStrip names={quick.names} runs={quick.runs} />}
       </div>
-      <CheckPanel row={chosen} rows={read.data.checks} range={range} />
+      <CheckPanel factory={factory} row={chosen} rows={read.data.checks} range={range} span={span} />
     </div>
   );
 }

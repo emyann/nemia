@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { AsksHer } from '../../../.storybook/asksHer';
 import { useRouterState } from '@tanstack/react-router';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -29,6 +30,13 @@ const meta: Meta<typeof StatsChecks> = {
   tags: ['network'],
   args: { factory: 'nemia', range: 7, span: { from: '2026-12-05', to: '2026-12-11' }, row: undefined },
   parameters: { at: '/factories/nemia/stats?tab=checks', msw: { handlers: statsChecksHandlers(statsChecksWeek) } },
+  decorators: [
+    (Story) => (
+      <AsksHer>
+        <Story />
+      </AsksHer>
+    ),
+  ],
 };
 export default meta;
 
@@ -53,8 +61,8 @@ export const Wide: Story = {
       await waitFor(() => expect(canvasElement.querySelector('[data-at]')?.textContent).toContain('row=build%2Fland%2Fturn'));
       await expect(canvasElement.querySelector('[data-panel-name]')?.textContent).toBe('turn');
     });
-    await step('Ask Nemia is placed and not wired', async () => {
-      await expect(canvas.getByRole('button', { name: 'Ask Nemia' })).toBeDisabled();
+    await step('Ask Nemia is on', async () => {
+      await expect(canvas.getByRole('button', { name: 'Ask Nemia' })).toBeEnabled();
     });
     (document.activeElement as HTMLElement | null)?.blur();
   },

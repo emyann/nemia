@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { AsksHer } from '../../../.storybook/asksHer';
 import { expect, waitFor } from 'storybook/test';
 import { statsHandlers, statsOverviewWeek } from '../../../.storybook/fixtures/stats';
 import { StatsOverview } from './StatsOverview';
@@ -16,6 +17,13 @@ const meta: Meta<typeof StatsOverview> = {
   tags: ['network'],
   args: WEEK,
   parameters: { msw: { handlers: statsHandlers(statsOverviewWeek) } },
+  decorators: [
+    (Story) => (
+      <AsksHer>
+        <Story />
+      </AsksHer>
+    ),
+  ],
 };
 export default meta;
 

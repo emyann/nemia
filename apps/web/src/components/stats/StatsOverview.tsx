@@ -300,7 +300,7 @@ export function StatsOverview({ factory, range, span }: StatsTabProps) {
         </div>
         <StatsInsights insights={data.insights} factory={factory} range={range} />
       </div>
-      <StatsFactoryPanel factory={factory} data={data} range={range} />
+      <StatsFactoryPanel factory={factory} data={data} range={range} span={span} />
     </div>
   );
 }

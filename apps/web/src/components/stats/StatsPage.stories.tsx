@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { AsksHer } from '../../../.storybook/asksHer';
 import { useRouterState } from '@tanstack/react-router';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -31,6 +32,13 @@ const meta: Meta<typeof StatsPage> = {
   args: { factory: 'nemia', tab: 'overview', range: 7, row: undefined },
   tags: ['network'],
   parameters: { at: '/factories/nemia/stats', msw: { handlers: statsHandlers(statsOverviewWeek) } },
+  decorators: [
+    (Story) => (
+      <AsksHer>
+        <Story />
+      </AsksHer>
+    ),
+  ],
 };
 export default meta;
 
@@ -43,7 +51,7 @@ const loaded = (canvas: HTMLElement) =>
   });
 
 /**
- * The Overview at 1440 pixels: four cards in a row, the panel beside the column. Its play finds the three actions that are not wired
+ * The Overview at 1440 pixels: four cards in a row, the panel beside the column. Its play finds the two actions that are not wired
  * disabled, filters the insights to Speed, and moves the range to a month, which keeps the filter.
  */
 export const OverviewWide: Story = {
@@ -60,8 +68,8 @@ export const OverviewWide: Story = {
       const rows = [...canvasElement.querySelectorAll('[data-stats-insight]')];
       await expect(rows.map((row) => row.getAttribute('data-stats-insight'))).toEqual(['speed']);
     });
-    await step('Ask Nemia is placed and not wired', async () => {
-      await expect(canvas.getByRole('button', { name: 'Ask Nemia' })).toBeDisabled();
+    await step('Ask Nemia is on', async () => {
+      await expect(canvas.getByRole('button', { name: 'Ask Nemia' })).toBeEnabled();
     });
     await step('Month moves the range into the address', async () => {
       await userEvent.click(canvas.getByText('Month'));

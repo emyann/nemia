@@ -10,7 +10,7 @@
  *
  * While the stop is `pending` its button shows the look's pending mark and is off.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpIcon } from 'lucide-react';
 import { CutField, CutIconPress, Pending } from '@/components/look';
 import { mark } from '@/lib/conversation';
@@ -32,8 +32,10 @@ const Key = ({ children }: { children: string }) => (
 
 type Props = {
   marks: string;
-  /** What the field holds to begin with: the words a caller's send was refused, put back to be sent again. */
+  /** What the field holds to begin with: words a caller puts there to be sent, or ones its send refused, put back to be sent again. */
   start?: string;
+  /** The field takes focus once, when it is drawn. */
+  focus?: boolean;
   label: string;
   placeholder: string;
   off: boolean;
@@ -44,8 +46,12 @@ type Props = {
 };
 
 /** The field, its button, and the hints: `onSend` takes what was written once there is something in it, `stop` ends the turn. */
-export function Composer({ marks, start = '', label, placeholder, off, sendLabel, onSend, stop }: Props) {
+export function Composer({ marks, start = '', label, placeholder, off, sendLabel, onSend, stop, focus = false }: Props) {
   const [text, setText] = useState(start);
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (focus) field.current?.focus();
+  }, [focus]);
   const form = useRef<HTMLFormElement>(null);
   const ready = text.trim() !== '' && !off;
   const stops = stop !== undefined;
@@ -64,6 +70,7 @@ export function Composer({ marks, start = '', label, placeholder, off, sendLabel
       <CutField size={COMPOSER_CUT} ground={off ? 'bg-surface-container' : 'bg-surface-container-high'}>
         <div className="flex min-h-13 items-end gap-2.5 py-1.5 pr-1.5 pl-3.5">
           <textarea
+            ref={field}
             aria-label={label}
             value={text}
             disabled={off}

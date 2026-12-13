@@ -79,14 +79,17 @@ export function reviewAccessQuestion(agent: string) {
 }
 
 /**
- * The question an insight's Allow or Review access asks: about its call where it names one, else about its agent's or its
- * step's blocked actions.
+ * The question an insight's Allow or Review access asks: Allow asks about its narrow call, Review access about a bare call where
+ * it names one, else about its agent's or its step's blocked actions.
  * @param insight The insight the button sits on.
  */
-export function accessQuestionOf(insight: { agent: string | null; step: string | null; call: string | null }) {
+export function accessQuestionOf(insight: { action: string; agent: string | null; step: string | null; call: string | null }) {
   const who = insight.agent ?? (insight.step === null ? 'the agent' : `the ${insight.step} step`);
   if (insight.call === null) return reviewAccessQuestion(who);
   const where = insight.step === null ? '' : ` in ${insight.step}`;
+  if (insight.action !== 'allow') {
+    return `${who} was blocked from ${insight.call}${where} again and again. Propose the narrowest permission for it, or say why the block should stay.`;
+  }
   return `Should ${who} be allowed ${insight.call}${where}? Propose the narrowest permission, or say why the block should stay.`;
 }
 

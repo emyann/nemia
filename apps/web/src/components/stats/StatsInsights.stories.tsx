@@ -81,3 +81,14 @@ export const Narrow: Story = {
     await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
   },
 };
+
+/** A Review access on an insight that names a bare call asks about that call, not about all the agent's blocked actions. */
+export const ReviewAccessBareCall: Story = {
+  args: { insights: [{ ...statsOverviewWeek.insights[0], agent: 'implementer', step: 'build', call: 'Bash' }] },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Review access' }));
+    await expect(canvasElement.querySelector('[data-asked]')?.textContent).toBe(
+      'In the factory acme, from 2026-12-05 to 2026-12-11: implementer was blocked from Bash in build again and again. Propose the narrowest permission for it, or say why the block should stay.',
+    );
+  },
+};

@@ -21,6 +21,7 @@
     "bin",
     "place",
     "contracts",
+    "workflows",
     "testing.ts"
   ],
   "exclude": [

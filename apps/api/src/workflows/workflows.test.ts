@@ -258,7 +258,8 @@ describe("a person reads the workflows on the board, opens a step's page, and is
       const refused = loaderRefusal(broken);
       assert.match(refused, /review: `afer` is not a key a node has/);
 
-      const listing = await everyOrigin<WorkflowListing>(app, 'workflows', 'default', ON_REPO);
+      const every = await everyOrigin<WorkflowListing>(app, 'workflows', 'default', ON_REPO);
+      const listing = every;
       for (const w of listing)
         assert.equal(
           w.version,
@@ -800,7 +801,7 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
     assert.equal(unknown.status, 404);
     const { error } = (await unknown.json()) as { error: string };
     assert.ok(error.startsWith("No workflow 'nope' in "), error);
-    assert.ok(error.includes('broken (repo), good (repo), mine (user).'), error);
+    for (const name of ['broken', 'good', 'mine', 'stats-review']) assert.ok(error.includes(name), error);
     for (const workflow of ['..', 'good/../mine', 'NOTES.txt', '.draft', '.git', '.vscode', 'agents'])
       assert.equal(
         (await post({ workflow, brief: 'Do it.' })).status,

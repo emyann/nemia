@@ -13,8 +13,11 @@ it and runs it.
 condition in the workflow.
 
 **Its entry point** is the folder itself. A repository keeps its workflows checked in, one folder each inside a `workflows` folder at
-its root, the same way it keeps its CI. Your own workflows live under `~/.agent-workflows/workflows/` (`WF_ROOT`). Nemia ships no
-built-in workflow: a factory's workflows belong to it, written by the people who run it.
+its root, the same way it keeps its CI. Your own workflows live under `~/.agent-workflows/workflows/` (`WF_ROOT`). Nemia ships
+one workflow of its own, **stats-review**, which reads how a factory's work went and proposes corrections as cards. Every new factory lists it
+from the start; take it off the factory's `workflows` list (`nemia edit factories/<factory>`) and a start of it is refused, as for any workflow a
+factory doesn't list. A start looks for a name in the factory's own workflows first, then its repository's, then yours, and last among Nemia's, so
+a workflow of your own named `stats-review` wins. Every other workflow belongs to the factory, written by the people who run it.
 
 ## A node
 
@@ -126,6 +129,8 @@ settings:
 A setting may also name a `group`, a heading the board reads it under. Every place that declares one setting names the same group, or none.
 
 A step file reads one as `${{ settings.github }}`, in its frontmatter or its body. The factory's value is written in when the workflow loads, so a run you start takes the values the factory holds then, and a run keeps the values it started with. A setting the page doesn't declare is refused, and so is a factory value of another type: `nemia edit factories/<factory>` mends it. To choose written text, `${{ case(settings.github, 'github', '') }}` gives its first text where the boolean is true and its second where it is false, and the lines `${{ if settings.github }}`, `${{ else }}` and `${{ end }}`, each alone on its line, keep only the passage between them that applies.
+
+A workflow may also read `${{ factory.repository }}`, which is true where the factory works on a repository. It takes the same forms as a setting, and a step uses it to run in folders where there is no repository: `place: ${{ case(factory.repository, 'git', 'folder') }}`. A factory with no repository can start a workflow written that way. A workflow whose steps work on a repository is refused there, with the line that adds one.
 
 **A setting is not control flow.** A setting fills in a value or chooses a passage of text, and that is all. What a run does next is decided by a `condition` node, which routes on a fact a step signed off with, on a script's answer, or on a judge's word, never on a test the workflow language evaluates itself. "Is this good enough?" isn't something a workflow language can evaluate. It is a judgment, and a judgment belongs to a step with an agent in it. A workflow describes a team, not a program.
 

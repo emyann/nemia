@@ -644,10 +644,15 @@ function scheduleRefusal(factory: Factory, opts: { workflow: string; cron: strin
   const refused = scheduleRepoRefusal({
     ...(repoNow === undefined ? {} : { repoNow: path.resolve(repoNow) }),
     ...(opts.repo === undefined ? {} : { repoSent: path.resolve(opts.repo) }),
-    wired: 'repo' in wired,
+    wired: 'repo' in wired || wired.refused === 'none',
   });
   if (refused === null) return undefined;
-  return scheduleRepoRefusalWords(factory, opts.workflow, refused, 'refused' in wired ? wired.refused : undefined);
+  return scheduleRepoRefusalWords(
+    factory,
+    opts.workflow,
+    refused,
+    'refused' in wired && wired.refused !== 'none' ? wired.refused : undefined,
+  );
 }
 
 /**

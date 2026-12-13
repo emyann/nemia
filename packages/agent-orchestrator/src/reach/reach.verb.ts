@@ -99,7 +99,7 @@ const factorySites = Effect.fnUntraced(function* (home: string, name: string) {
   for (const workflow of factory.workflows) {
     const read = yield* Effect.suspend(() =>
       door.workflows.read(
-        workflowFolder(workflow, path.join(factory.tree ?? repo, 'workflows'), repo, factory.tree),
+        workflowFolder(workflow, path.join(factory.tree ?? repo, 'workflows'), repo, factory.tree, home),
         { repo, home },
         factoryFills(home, factory, workflow).fills,
       ),

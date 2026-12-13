@@ -24,7 +24,14 @@ import {
   type FrontmatterValue,
 } from '../frontmatter/frontmatter.ts';
 import { checksOf, checksWritten } from '../check/index.ts';
-import { declarationsOf, SettingError, settingsWritten, type SettingsDeclared, type SettingsHeld } from '../setting/setting.ts';
+import {
+  declarationsOf,
+  SettingError,
+  settingsWritten,
+  type LoadFacts,
+  type SettingsDeclared,
+  type SettingsHeld,
+} from '../setting/setting.ts';
 import { flowOrdered, orderSteps, parseWorkflow, stepModelRefusal, validate, type ModelLists } from '../workflow/index.ts';
 import type { PageTake } from '../../contracts/workflow-page-written.contract.ts';
 import type { Agents, SkillsFound } from '../agents/agents.ts';
@@ -170,7 +177,8 @@ export const stepFiles = (entries: readonly string[]) =>
 /**
  * What a factory gives one workflow's steps: the agents it hires into them — the factory's name, the workflow's (its folder's name, as a
  * hire names it) and the agent each step is hired, by step — and its rules, the words every step with an agent is told (`rules`), none
- * when it keeps none.
+ * when it keeps none, and whether the factory works on a repository (`factory.repository`, read in a step's text); true where it is not
+ * said.
  */
 export type Fills = {
   factory: string;
@@ -178,6 +186,7 @@ export type Fills = {
   agents: Readonly<Record<string, string>>;
   rules?: string;
   settings?: Readonly<Record<string, string | number | boolean>>;
+  repository?: boolean;
 };
 
 /**
@@ -250,7 +259,15 @@ export function parseFolder(
   const byFile = [...files].sort(([a], [b]) => (`${a}.md` < `${b}.md` ? -1 : `${a}.md` > `${b}.md` ? 1 : 0));
   const declared = pageSettings(read?.('WORKFLOW.md'));
   const steps = byFile.map(([name, text]) =>
-    parseWorkflow(name, stepFilled(name, text, declared, fills?.settings), read, agents, skills, hireOf(fills, name), fills?.rules),
+    parseWorkflow(
+      name,
+      stepFilled(name, text, declared, fills?.settings, { repository: fills?.repository ?? true }),
+      read,
+      agents,
+      skills,
+      hireOf(fills, name),
+      fills?.rules,
+    ),
   );
   for (const step of steps) {
     const refused = stepModelRefusal(step, lists);
@@ -338,11 +355,16 @@ const blankAsked = (key: string, value: unknown) =>
   (Array.isArray(value) ? value.map(String).join(', ') : String(value)).replaceAll(',', '').trim() === '';
 
 /** `value`, a frontmatter value, with each expression in each of its strings written. */
-// oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
-function valueFilled(value: FrontmatterValue, declared: SettingsDeclared, held: SettingsHeld | undefined): FrontmatterValue {
-  if (typeof value === 'string') return settingsWritten(value, declared, held, PAGE_SETTINGS);
-  if (Array.isArray(value)) return value.map((item) => valueFilled(item as FrontmatterValue, declared, held));
-  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, valueFilled(inner, declared, held)]));
+function valueFilled(
+  value: FrontmatterValue,
+  declared: SettingsDeclared,
+  held: SettingsHeld | undefined,
+  facts: LoadFacts | undefined,
+  // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
+): FrontmatterValue {
+  if (typeof value === 'string') return settingsWritten(value, declared, held, PAGE_SETTINGS, facts);
+  if (Array.isArray(value)) return value.map((item) => valueFilled(item as FrontmatterValue, declared, held, facts));
+  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, valueFilled(inner, declared, held, facts)]));
 }
 
 /**
@@ -354,17 +376,18 @@ function valueFilled(value: FrontmatterValue, declared: SettingsDeclared, held: 
  * @param text The step's file, as written.
  * @param declared The settings the workflow's page declares.
  * @param held The values the factory holds; none where it holds none.
+ * @param facts What the load knows (`factory.repository`); undefined leaves that expression as written.
  */
-export function stepFilled(name: string, text: string, declared: SettingsDeclared, held: SettingsHeld | undefined) {
+export function stepFilled(name: string, text: string, declared: SettingsDeclared, held: SettingsHeld | undefined, facts?: LoadFacts) {
   try {
     const found = FRONTMATTER_AT.exec(text);
     const head = found?.[0] ?? '';
-    const body = settingsWritten(text.slice(head.length), declared, held, PAGE_SETTINGS);
+    const body = settingsWritten(text.slice(head.length), declared, held, PAGE_SETTINGS, facts);
     const block = (found?.[3] ?? '').replace(/\r\n/g, '\n');
     if (!found || !block.includes('${{')) return `${head}${body}`;
     const file = `${name}.md`;
     const pairs = readFrontmatter(file, block).entries.flatMap(({ key, value }) => {
-      const written = valueFilled(value, declared, held);
+      const written = valueFilled(value, declared, held, facts);
       if (blankAsked(key, written)) return [];
       const kept =
         key === 'checks' ? checksWritten(checksOf(path.posix.basename(file, '.md'), undefined, JSON.stringify(written)) ?? []) : written;

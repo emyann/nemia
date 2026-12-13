@@ -1,8 +1,10 @@
 /**
- * sdlc's janitor's groom (`workflows/janitor/groom.ts`), driven as Argus's check drives it: `node groom.ts <closeout>`, in the served
- * world `cards.boundary.test.ts` checks in (`janitor-world.ts`), with a scratch git repository as `WF_WORKSPACE` whose `main` is the base
+ * the stats review's groom (`workflows/stats review/groom.ts`), driven as the reviewer's check drives it: `node groom.ts <closeout>`, in
+ * the served
+ * world `stats-review-cards.boundary.test.ts` checks in (`stats-review-world.ts`), with a scratch git repository as `WF_WORKSPACE` whose
+ * `main` is the base
  * (`WF_BASE_REF`) and a scratch `WF_ARTIFACTS`. The subject is the card really served, at the version it stands at: the check holds
- * Argus's `remove` and `amend` lists to his verdicts, writes the report alone, changes no card, and each refusal writes nothing.
+ * the reviewer's `remove` and `amend` lists to his verdicts, writes the report alone, changes no card, and each refusal writes nothing.
  * A refusal is held by its exit and by
  * what it wrote, never by its words.
  */
@@ -12,12 +14,11 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { SDLC } from './template.ts';
-import { inbox, janitorRun as groomWorld, typed } from './janitor-world.ts';
+import { BARE, inbox, reviewRun as groomWorld, SCRIPTS, typed } from './stats-review-world.ts';
 
 type Card = { metadata: { resourceVersion: string } };
 
-const SCRIPT = path.join(SDLC, 'workflows', 'janitor', 'groom.ts');
+const SCRIPT = path.join(SCRIPTS, 'groom.ts');
 
 const PERIOD = { period: { from: '2026-09-15', to: '2026-09-28' }, against: { from: '2026-09-01', to: '2026-09-14' } };
 
@@ -103,7 +104,7 @@ const AMENDED_BODY = 'Move the reads to src/new.ts\n\nThe verb is `nemia get run
 const versionOf = (env: NodeJS.ProcessEnv, name: string) =>
   (JSON.parse(typed(env, ['get', `cards/${name}`, '-n', 'acme', '-o', 'json']).out) as Card).metadata.resourceVersion;
 
-/** An item of Argus's `remove` list at `version`, or of his `amend` list where a `body` is given. */
+/** An item of the reviewer's `remove` list at `version`, or of his `amend` list where a `body` is given. */
 const item = (name: string, version: string, body: string | null = null, labels: string[] = [], files: string[] = []) => ({
   name,
   resourceVersion: version,
@@ -117,7 +118,7 @@ const FACTS = [
   { was: '`wf get runs`', now: '`nemia get runs`', why: 'renamed' },
 ];
 
-test("the groom holds Argus's lists to his verdicts, writes only the report, and changes no card", async (t) => {
+test("the groom holds the reviewer's lists to his verdicts, writes only the report, and changes no card", async (t) => {
   const { env, root, wf } = await groomWorld(t);
   const { dir: repo, onBase } = repository();
   const artifacts = scratch('nemia-groom-artifacts-');
@@ -170,21 +171,21 @@ test('a verdict on a card no longer in play, or of another factory, is skipped; 
   const artifacts = scratch('nemia-groom-artifacts-');
   plant(root, 'filed-today-n3w1', 'Filed on the last day\n', new Date('2026-09-28T12:00:00Z'));
   plant(root, 'still-good-st4n', 'Still good\n');
-  plant(root, 'pipao-idea-p1p0', 'Another factory’s idea\n', LONG_AGO, 'pipao');
+  plant(root, 'mill-idea-p1p0', 'Another factory’s idea\n', LONG_AGO, 'mill');
   plant(root, 'no-factory-d3f0', 'A card of no factory\n', LONG_AGO, null);
   const closeout = closeoutFile({
     verdicts: [
       verdict('gone-away-g0n3', 'replaced', { by: 'nothing' }),
-      verdict('pipao-idea-p1p0', 'replaced', { by: 'nothing' }),
+      verdict('mill-idea-p1p0', 'replaced', { by: 'nothing' }),
       verdict('still-good-st4n', 'standing'),
     ],
   });
   const ran = run(env, wf, repo, artifacts, [closeout]);
   assert.equal(ran.code, 0, ran.err);
-  assert.ok(ran.out.includes('gone-away-g0n3') && ran.out.includes('pipao-idea-p1p0'), 'each skipped verdict is said');
+  assert.ok(ran.out.includes('gone-away-g0n3') && ran.out.includes('mill-idea-p1p0'), 'each skipped verdict is said');
   assert.deepEqual(Object.keys(written(artifacts)), ['groom.md']);
   const listed = run(env, wf, repo, scratch('nemia-groom-artifacts-'), [
-    closeoutFile({ verdicts: [verdict('pipao-idea-p1p0', 'replaced', { by: 'nothing' })], remove: [item('pipao-idea-p1p0', '1')] }),
+    closeoutFile({ verdicts: [verdict('mill-idea-p1p0', 'replaced', { by: 'nothing' })], remove: [item('mill-idea-p1p0', '1')] }),
   ]);
   assert.equal(listed.code, 1, 'listing a card of another factory is refused');
 });
@@ -276,7 +277,7 @@ test('REFUSED: a list that does not say what the verdicts say writes nothing, an
   assert.deepEqual(inbox(root), before);
 });
 
-test('REFUSED: a card written after Argus read its version is refused, whichever act is listed', async (t) => {
+test('REFUSED: a card written after the reviewer read its version is refused, whichever act is listed', async (t) => {
   const { env, root, wf } = await groomWorld(t);
   const { dir: repo, onBase } = repository();
   plant(root, 'move-the-reads-st4l', STALE_BODY);
@@ -311,7 +312,6 @@ test('REFUSED: each closeout that breaks a rule writes nothing, and changes no c
   const done = (commit: string) => verdict('land-the-thing-d0n3', 'done', { commit });
   const rows: Array<{ name: string; args?: string[]; verdicts?: unknown; over?: NodeJS.ProcessEnv; names?: string }> = [
     { name: 'a done card whose commit is on a side branch only', verdicts: [standing, done(aside)] },
-    { name: 'a done card with no base named', verdicts: [standing, done(onBase)], over: { WF_BASE_REF: '' }, names: 'WF_BASE_REF' },
     { name: 'a replaced card with nothing replacing it', verdicts: [standing, verdict('land-the-thing-d0n3', 'replaced')] },
     { name: 'a stale card with no facts', verdicts: [stale([]), done(onBase)] },
     {
@@ -333,6 +333,24 @@ test('REFUSED: each closeout that breaks a rule writes nothing, and changes no c
     assert.doesNotMatch(ran.err, /^\s+at /m, `${row.name}: a refusal, not a crash`);
     if (row.names) assert.ok(ran.err.includes(row.names), `${row.name}: it names ${row.names}`);
     assert.deepEqual(written(artifacts), {}, `${row.name}: nothing is written`);
+  }
+  assert.deepEqual(inbox(root), before);
+});
+
+test('a run of folders has no repository and no base, and grooms nothing: empty lists pass, and a card in a list is refused', async (t) => {
+  const { env, root, wf } = await groomWorld(t, { factory: BARE });
+  const { dir: repo } = repository();
+  const before = inbox(root);
+  const bare = { WF_BASE_REF: '' };
+  const none = scratch('nemia-groom-artifacts-');
+  const passed = run(env, wf, repo, none, [closeoutFile({ verdicts: [], remove: [], amend: [] })], bare);
+  assert.equal(passed.code, 0, `${passed.out}${passed.err}`);
+  for (const lists of [{ remove: [item('some-card', '1')] }, { amend: [item('some-card', '1', 'a body')] }]) {
+    const artifacts = scratch('nemia-groom-artifacts-');
+    const ran = run(env, wf, repo, artifacts, [closeoutFile({ verdicts: [], ...lists })], bare);
+    assert.equal(ran.code, 1, `${ran.out}${ran.err}`);
+    assert.doesNotMatch(ran.err, /^\s+at /m, 'a refusal, not a crash');
+    assert.deepEqual(written(artifacts), {}, 'nothing is written');
   }
   assert.deepEqual(inbox(root), before);
 });

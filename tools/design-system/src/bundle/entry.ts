@@ -1,7 +1,8 @@
 /**
  * The bundle's entry, generated from the checkout: the kit's door and the look's, a named export for each story file of the board
  * whose folder holds a component of the file's own name, `NemiaRoot` over the stories' own stage (`.storybook/stage.tsx`), the board's
- * icons as `Icons`, the shared packages' namespaces, and `__m`, every module of the board a story reaches, by its path under `src`.
+ * icons as `Icons`, the shared packages' namespaces (each the names the stories import from it), and `__m`, every module of the board
+ * a story reaches, by its path under `src`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,7 +10,7 @@ import * as esbuild from 'esbuild';
 import { SRC, STORYBOOK, WORK, writeIn } from '../paths.ts';
 import type { BoardStory } from '../stories/stories.ts';
 import { esbuildBase, pageGlobals, SHARED } from './page.ts';
-import { keyOf, seams } from './seams.ts';
+import { keyOf, kitSources, seams, sharedNamesOf } from './seams.ts';
 
 /** A board card: its story file and whether, and from where, the bundle exports a component of its name. */
 export type BoardCard = BoardStory & { readonly component: boolean; readonly from: string | null };
@@ -20,18 +21,22 @@ const LOOK_DOOR = path.join(SRC, 'components', 'look', 'index.ts');
 /** The kit's door. */
 const KIT_DOOR = path.join(SRC, 'components', 'ui', 'ds', 'index.ts');
 
-/** Every module of the board a story reaches, found by bundling every story file once with the seams collecting them. */
+/**
+ * Every module of the board a story reaches, and every file a story is bundled with that imports a shared package, found by bundling
+ * every story file once with the seams collecting them.
+ */
 const reached = async (stories: readonly BoardStory[], inert: string) => {
   const seen = new Set<string>();
+  const sharers = new Set<string>();
   const contents = stories.map((story, i) => `import * as s${i} from ${JSON.stringify(story.file)}; console.log(s${i});`).join('\n');
   await esbuild.build({
     ...esbuildBase,
     minify: false,
     stdin: { contents, resolveDir: SRC, loader: 'js' },
     format: 'esm',
-    plugins: [pageGlobals, seams({ inert, seen })],
+    plugins: [pageGlobals, seams({ inert, seen, sharers })],
   });
-  return [...seen].toSorted();
+  return { modules: [...seen].toSorted(), sharers };
 };
 
 /** The module beside a story file that exports the file's own name, if the stories reach it. */
@@ -86,13 +91,22 @@ export function NemiaRoot({ children, at = '/', marked = true }: { children?: Re
 `;
 
 /**
- * Writes the entry, NemiaRoot's module and the icons' module into the work folder, and says the entry's path and every board card.
+ * Writes the entry, NemiaRoot's module, the icons' module and a module per shared package into the work folder, and says the entry's
+ * path, every board card and each shared namespace with the names it holds.
  * @param stories the board's story files.
  * @param inert the module the stories' outside imports resolve to.
  * @param icons the lucide icons the board imports.
+ * @param kit the folder holding the kit's `stories/`, whose imports of a shared package its namespace holds too.
  */
-export const writeEntry = async (stories: readonly BoardStory[], inert: string, icons: readonly string[]) => {
-  const modules = await reached(stories, inert);
+export const writeEntry = async (stories: readonly BoardStory[], inert: string, icons: readonly string[], kit: string) => {
+  const { modules, sharers } = await reached(stories, inert);
+  const taken = sharedNamesOf([...sharers, ...kitSources(kit)]);
+  const shared = Object.entries(SHARED).map(([name, space]) => {
+    const names = taken.get(name) ?? [];
+    const file = path.join(WORK, 'shared', `${space}.ts`);
+    writeIn(file, names.length ? `export { ${names.join(', ')} } from ${JSON.stringify(name)};\n` : 'export {};\n');
+    return { space, from: name, names, file };
+  });
   const cards = boardCardsOf(stories, modules);
   const root = path.join(WORK, 'NemiaRoot.tsx');
   const iconsFile = path.join(WORK, 'icons.ts');
@@ -105,7 +119,7 @@ export const writeEntry = async (stories: readonly BoardStory[], inert: string, 
     ...named.map((card) => `export { ${card.base} } from ${JSON.stringify(path.join(SRC, card.from ?? ''))};`),
     `export { NemiaRoot } from ${JSON.stringify(root)};`,
     `export * as Icons from ${JSON.stringify(iconsFile)};`,
-    ...Object.entries(SHARED).map(([name, space]) => `export * as ${space} from ${JSON.stringify(name)};`),
+    ...shared.map(({ space, file }) => `export * as ${space} from ${JSON.stringify(file)};`),
     ...modules.map((file, i) => `import * as m${i} from ${JSON.stringify(file)};`),
     '/** Every module of the board a story reaches, by its path under src: a card takes its imports from here. */',
     'export const __m = {',
@@ -114,5 +128,5 @@ export const writeEntry = async (stories: readonly BoardStory[], inert: string, 
   ];
   const entry = path.join(WORK, 'entry.ts');
   writeIn(entry, `${lines.join('\n')}\n`);
-  return { entry, cards, modules };
+  return { entry, cards, modules, shared };
 };

@@ -7,7 +7,10 @@ import type { BuildOptions, Plugin } from 'esbuild';
 import path from 'node:path';
 import { REPO, SRC, WEB } from '../paths.ts';
 
-/** The packages whose one instance lives in the page's bundle, each under a namespace of `window.Nemia`: a story reaches that one. */
+/**
+ * The packages whose one instance lives in the page's bundle, each under a namespace of `window.Nemia` holding the names the stories
+ * import from it: a story reaches that one.
+ */
 export const SHARED: Readonly<Record<string, string>> = {
   'react-aria-components': 'Aria',
   '@tanstack/react-router': 'Router',
@@ -68,6 +71,25 @@ export const pageGlobals: Plugin = {
       if (asked.path.startsWith('react-dom')) return { contents: 'module.exports = window.ReactDOM;', loader: 'js' };
       return { contents: JSX_SHIM, loader: 'js' };
     });
+  },
+};
+
+/** A locale's strings file of React Aria or React Stately, under its `intl/` folder: `ar-AE.mjs`, `dnd/ru-RU.mjs`. */
+const LOCALE_STRINGS = /\/intl\/(?:[^/]+\/)?[a-z]{2}-[A-Z]{2}\.mjs$/;
+
+/**
+ * React Aria's and React Stately's own words in English alone: the strings of every other locale resolve to the `en-US` file beside
+ * them, so each dictionary still answers every locale, in English. The board is drawn in English, and the thirty-three other locales
+ * are a third of a megabyte of the script that no card reads.
+ */
+export const englishStrings: Plugin = {
+  name: 'english-strings',
+  setup(build) {
+    build.onResolve({ filter: LOCALE_STRINGS }, (asked) =>
+      asked.path.endsWith('/en-US.mjs') || !asked.importer.includes(`${path.sep}node_modules${path.sep}`)
+        ? undefined
+        : { path: path.join(asked.resolveDir, asked.path.replace(/[a-z]{2}-[A-Z]{2}\.mjs$/, 'en-US.mjs')) },
+    );
   },
 };
 

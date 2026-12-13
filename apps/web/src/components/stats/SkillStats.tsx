@@ -1,14 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import type { StatsSkills as SkillsRead } from 'objects';
 import { useAskNemia } from '@/components/frame/HerSheet';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutFrame, CutPress, Reading, Sticker, TextLink } from '@/components/look';
-import { Body, Label, Skeleton } from '@/components/ui/ds';
+import { CutPress, Sticker } from '@/components/look';
+import { Body, Label } from '@/components/ui/ds';
 import { statsViewQuery } from '@/lib/api/stats';
 import { loadChangeOf, loadPercentOf } from '@/lib/skillLoad';
 import { RANGE_WORDS, statsSpanOf, type StatsRange, type StatsTabProps } from '@/lib/stats';
 import { useNow } from '@/lib/useNow';
-import { RangeButtons } from './StatsRange';
+import { StatsSection } from './StatsRange';
 
 /** A skill's row of the view. */
 export type SkillRow = SkillsRead['skills'][number];
@@ -102,7 +101,6 @@ export function SkillStats({
     </>
   );
 }
-
 /**
  * A skill's stats under a Stats heading, on its own page: the range buttons, a link to the Stats page's Skills tab on its row where it
  * was loaded, and its figures for the range. Reads the factory's skills view, as the Skills tab does, and picks its row.
@@ -118,40 +116,16 @@ export function SkillStatsSection({ skill, factory, range }: { skill: string; fa
   });
   const row = read.data?.skills.find((one) => one.skill === skill);
   return (
-    <section aria-label="Stats" data-skill-stats={skill} className="min-w-0">
-      <CutFrame size={28}>
-        <div className="flex flex-col gap-5 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <Label size="medium" component="h2" className="m-0 uppercase">
-              Stats
-            </Label>
-            <RangeButtons range={range} />
-            <TextLink
-              to="/factories/$factory/stats"
-              params={{ factory }}
-              search={{ tab: 'skills', ...(row !== undefined && row.loaded > 0 ? { row: skill } : {}), ...(range === 7 ? {} : { range }) }}
-            >
-              <Body size="small" component="span">
-                See all skills
-              </Body>
-            </TextLink>
-          </div>
-          {read.isError ? (
-            <ReadTrouble what="this skill's stats" error={read.error} size="small" />
-          ) : read.data === undefined ? (
-            <Reading label="Reading this skill's stats…" className="flex flex-col gap-3">
-              <Skeleton className="h-16" />
-              <Skeleton className="h-32" />
-            </Reading>
-          ) : row === undefined ? (
-            <Body size="small" className="m-0 text-on-surface-variant">
-              Not offered to this factory's steps {RANGE_WORDS[range].now}.
-            </Body>
-          ) : (
-            <SkillStats row={row} factory={factory} range={range} span={span} />
-          )}
-        </div>
-      </CutFrame>
-    </section>
+    <StatsSection
+      mark={{ 'data-skill-stats': skill }}
+      kind="skills"
+      factory={factory}
+      range={range}
+      row={row !== undefined && row.loaded > 0 ? skill : undefined}
+      read={read}
+      empty={`Not offered to this factory's steps ${RANGE_WORDS[range].now}.`}
+    >
+      {row === undefined ? undefined : <SkillStats row={row} factory={factory} range={range} span={span} />}
+    </StatsSection>
   );
 }

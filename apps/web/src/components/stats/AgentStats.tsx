@@ -1,16 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import type { StatsAgents as AgentsRead } from 'objects';
 import { useAskNemia } from '@/components/frame/HerSheet';
-import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutFrame, CutPress, Reading, Sticker, TextLink } from '@/components/look';
-import { Body, Label, Skeleton } from '@/components/ui/ds';
+import { CutPress, Sticker } from '@/components/look';
+import { Body, Label } from '@/components/ui/ds';
 import { statsViewQuery } from '@/lib/api/stats';
 import { dayWords } from '@/lib/instant';
 import { dollars } from '@/lib/money';
 import { RANGE_WORDS, reviewAccessQuestion, statsSpanOf, type StatsRange, type StatsTabProps } from '@/lib/stats';
 import { editedOnOf } from '@/lib/statsAgents';
 import { useNow } from '@/lib/useNow';
-import { RangeButtons } from './StatsRange';
+import { StatsSection } from './StatsRange';
 
 /** One row of the view that names an agent. */
 export type AgentRow = AgentsRead['agents'][number] & { agent: string };
@@ -152,7 +151,6 @@ export function AgentStats({
     </>
   );
 }
-
 /**
  * An agent's stats under a Stats heading, on its own page: the range buttons, a link to the Stats page's Agents tab on its row, and the
  * agent's figures for the range. Reads only the agents view, kept to this agent, and keeps the figures on screen while a new range reads.
@@ -168,40 +166,18 @@ export function AgentStatsSection({ agent, factory, range }: { agent: string; fa
   });
   const row = read.data?.agents.find((one): one is AgentRow => one.agent === agent);
   return (
-    <section aria-label="Stats" data-agent-stats={agent} className="min-w-0">
-      <CutFrame size={28}>
-        <div className="flex flex-col gap-5 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <Label size="medium" component="h2" className="m-0 uppercase">
-              Stats
-            </Label>
-            <RangeButtons range={range} />
-            <TextLink
-              to="/factories/$factory/stats"
-              params={{ factory }}
-              search={{ tab: 'agents', row: agent, ...(range === 7 ? {} : { range }) }}
-            >
-              <Body size="small" component="span">
-                See all agents
-              </Body>
-            </TextLink>
-          </div>
-          {read.isError ? (
-            <ReadTrouble what="this agent's stats" error={read.error} size="small" />
-          ) : read.data === undefined ? (
-            <Reading label="Reading this agent's stats…" className="flex flex-col gap-3">
-              <Skeleton className="h-16" />
-              <Skeleton className="h-32" />
-            </Reading>
-          ) : row === undefined ? (
-            <Body size="small" className="m-0 text-on-surface-variant">
-              No try ran {RANGE_WORDS[range].now}.
-            </Body>
-          ) : (
-            <AgentStats row={row} factory={factory} range={range} span={span} edited={editedOnOf(read.data.marks, agent)} />
-          )}
-        </div>
-      </CutFrame>
-    </section>
+    <StatsSection
+      mark={{ 'data-agent-stats': agent }}
+      kind="agents"
+      factory={factory}
+      range={range}
+      row={agent}
+      read={read}
+      empty={`No try ran ${RANGE_WORDS[range].now}.`}
+    >
+      {row !== undefined && read.data !== undefined ? (
+        <AgentStats row={row} factory={factory} range={range} span={span} edited={editedOnOf(read.data.marks, agent)} />
+      ) : undefined}
+    </StatsSection>
   );
 }

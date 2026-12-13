@@ -42,6 +42,16 @@ names with how to stop it. That daemon has the service's environment, not your s
 `WF_MAX_CONCURRENT`, `WF_MAX_RUNS`, `WF_FOLDER_ROOTS` (the folders the board's folder field lists names under, the home by default) or
 `OTEL_EXPORTER_OTLP_ENDPOINT` come from `nemia service install --env`. `NEMIA_DAEMON_START=off` turns the start off.
 
+## Editor
+
+Nemia checks its types with tsrs, so your editor should use tsrs too, or it will show errors the typecheck does not.
+
+- **VS Code:** the repository's `.vscode/settings.json` already points the editor at tsrs. Install the recommended extension
+  (`TypeScriptTeam.native-preview`), trust the workspace when it asks, then run "TypeScript 7: Restart Server".
+- **VS Code on Windows:** set `js/ts.tsdk.path` to `./node_modules/@tsrs/win32-x64` in your user settings.
+- **Other editors:** start the language server `node_modules/tsrs/tsdk/tsgo --lsp --stdio`, and turn off any other TypeScript server
+  for the same files (`ts_ls`, `vtsls`) so results do not appear twice.
+
 ## No build step, except the web app
 
 The packages and the API are TypeScript that Node runs directly (type stripping, unflagged since Node 22.18; the floor

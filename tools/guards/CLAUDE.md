@@ -30,7 +30,7 @@ code of a layer. A tool beside the layers, not a layer: no package or app import
   under `os.tmpdir` by hand, and takes the root, the workspaces and git's file list from `test-kit/repo`, whose `REPO` and
   `workspaces` spawn nothing. No test imports a helper of another workspace's `test/`; `test/test-kit.test.ts` holds both, and the
   kit's own boundary, over every workspace.
-- **The repository-wide guards live here**: `names`, `others` and `local-paths` read every file git lists, `comments` and `limits`
+- **The repository-wide guards live here**: `names`, `others`, `local-paths` and `no-typescript` read every file git lists, `comments` and `limits`
   run oxlint with `.oxlintrc.json` and `lint/` over every package's code. `turbo.json` lists what they read among `guards#test`'s
   inputs.
 - **`test/test-rules.baseline.ts` only shrinks**: the pinned-words debt left is the runtime's, the api's and the web's; the

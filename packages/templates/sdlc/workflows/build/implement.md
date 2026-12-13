@@ -4,6 +4,7 @@ consumes: spec
 place: git
 mcp: "${{ case(settings.github, 'github', '') }}"
 context: 400k
+memoryRequest: ${{ settings.implementMemoryRequest }}
 budget: 50
 checks: [ { name: probe, run: 'node "${WF_CARRIED_FILES:?nemia check: probe.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/probe.ts" check', after: [] }, { name: parts, run: 'node "${WF_CARRIED_FILES:?nemia check: parts.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/parts.ts" check', after: [ probe ] }, { name: own, run: "{ ${{ settings.implementCheck }}; }", after: [ parts ] }, { name: push, run: 'if [ "${{ settings.github }}" = true ]; then node "${WF_CARRIED_FILES:?nemia check: pull-request.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/pull-request.ts" push --labels "${{ settings.pullRequestLabels }}"; fi', after: [ own ] }, { name: round, run: 'if [ "${{ settings.github }}" = true ]; then { ${{ settings.roundCheck }}; }; fi', after: [ push ] }, { name: local, run: "if [ \"${{ settings.github }}\" = true ] && node \"${WF_CARRIED_FILES:?nemia check: pull-request.ts is read from the frozen carried files of a run, which sets this: run this check in a run}/pull-request.ts\" declares-ci; then echo 'nemia ci: the CI context judges this head'; else { ${{ settings.localCheck }}; }; fi", after: [ round ] }, { name: ci, condition: ci, after: [ local ], enabled: "${{ settings.github }}" } ]
 retries: 2

@@ -727,6 +727,7 @@ const fileConditionCheck = Effect.fnUntraced(function* (f: Filing, name: string,
   if (standing === 'running') return;
   const written = writtenFor(run, name, condition);
   const step = stepNamed(f, name);
+  const byDefault = yield* setting('checkMemoryRequest');
   yield* asked(
     'file',
     e.file({
@@ -736,7 +737,7 @@ const fileConditionCheck = Effect.fnUntraced(function* (f: Filing, name: string,
       brief: `condition: ${condition}`,
       cwd: recordNamed(run, name).workspace ?? run.workspace,
       deadlineSeconds: CHECK_DEADLINE_SECONDS,
-      ...checkRequestOf(step),
+      ...checkRequestOf(step, byDefault),
       config: {
         command: ['sh', '-c', `printf '%s\\n' "$WF_CONDITION_MESSAGE"; exit ${standing === 'passed' ? 0 : 1}`],
         env: { WF_CONDITION: condition, WF_CONDITION_MESSAGE: written?.message ?? '' },

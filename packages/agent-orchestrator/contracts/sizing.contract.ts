@@ -178,8 +178,13 @@ const perSession = (c: Configured) => c.requestBytes ?? c.limitBytes;
 /** What a check asks where its step names nothing: the checks' own request, else what a session asks; null for neither. */
 const perCheck = (c: Configured) => c.checkRequestBytes ?? perSession(c);
 
-/** What the machine allocates beside one check, in bytes: its memory less the floor and the check's ask, below nothing where it is past. */
-const besideACheck = (c: Configured, check: number) => c.totalBytes - c.reservedBytes - check;
+/**
+ * What the machine allocates beside one check, in bytes: its memory less the floor and the check's ask, or with one session at once
+ * (which `sizedFor` keeps on a small machine though a check beside it would not fit) its memory less the floor alone, so a machine
+ * `--size auto` sized reads as fitting.
+ */
+const besideACheck = (c: Configured, check: number) =>
+  c.maxConcurrent === 1 ? c.totalBytes - c.reservedBytes : c.totalBytes - c.reservedBytes - check;
 
 /**
  * The most each session may ask with every session at once beside a check, in whole bytes, or -1 where the check alone is more than
@@ -235,17 +240,25 @@ const memoryFitSpec = spec<(configured: Configured) => MemoryFit>({
         );
       },
     },
-    overSaysHowManyFit: {
-      description:
-        'An over verdict says how many sessions would fit in what the machine allocates beside the check, none where the check alone does not',
+    overSaysNoneFitBesideACheckTooBig: {
+      description: 'An over verdict says no session fits where the check alone is more than the machine allocates beside it',
       condition: ({ input: [c], output }) => {
         if (output.verdict !== 'over') return true;
+        const check = perCheck(c);
+        return check !== null && (besideACheck(c, check) >= 0 || output.sessionsFit === 0);
+      },
+    },
+    overSaysHowManyFit: {
+      description:
+        'An over verdict, with more than one session at once, says how many sessions would fit in what the machine allocates beside the check',
+      condition: ({ input: [c], output }) => {
+        if (output.verdict !== 'over' || c.maxConcurrent === 1) return true;
         const per = perSession(c);
         const check = perCheck(c);
         if (per === null || check === null) return false;
-        const room = besideACheck(c, check);
+        const room = c.totalBytes - c.reservedBytes - check;
         const fit = output.sessionsFit;
-        return Number.isInteger(fit) && (room < 0 ? fit === 0 : fit * per <= room && (fit + 1) * per > room);
+        return room < 0 || (Number.isInteger(fit) && fit * per <= room && (fit + 1) * per > room);
       },
     },
     limitOverWhenOneSessionCouldTakeMore: {

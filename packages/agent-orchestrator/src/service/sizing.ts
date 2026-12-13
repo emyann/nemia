@@ -47,7 +47,8 @@ export const sizedFor: SizedFor = (machine) => {
 /**
  * Whether `configured` fits its machine: each session counted at its request, else its limit, as Kubernetes defaults a request, and
  * none where it has neither (`uncounted`); the sessions at once and a check beside them (at the checks' own request, else a session's
- * ask) over what the machine allocates (its memory less the floor), with how many sessions would fit beside the check — fewer than are
+ * ask; with one session at once, the session alone) over what the machine allocates (its memory less the floor), with how many
+ * sessions would fit beside the check — fewer than are
  * set; or, where they fit, one session's limit over it. `asked * 1` is `asked`: tsverify divides no value read off `number | null`,
  * even narrowed, and reads the product as a number.
  * @param configured The sessions at once, the limit and the request of each, the request of a check and the machine's memory and floor,
@@ -59,7 +60,7 @@ export const memoryFit: MemoryFitOf = (configured) => {
   const per = asked * 1;
   const check = (configured.checkRequestBytes ?? asked) * 1;
   const room = configured.totalBytes - configured.reservedBytes;
-  const beside = room - check;
+  const beside = configured.maxConcurrent === 1 ? room : room - check;
   if (beside < 0) return { verdict: 'over', perSessionBytes: per, perCheckBytes: check, sessionsFit: 0, allocatableBytes: room };
   if (per > Math.floor(beside / configured.maxConcurrent))
     return { verdict: 'over', perSessionBytes: per, perCheckBytes: check, sessionsFit: Math.floor(beside / per), allocatableBytes: room };

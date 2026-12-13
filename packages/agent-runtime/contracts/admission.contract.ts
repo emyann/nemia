@@ -30,8 +30,9 @@
  * A waiter that waits for memory keeps its turn: the memory it needs is held for it against every waiter after it of a lower
  * priority, as Kubernetes' scheduler tracks the resources reserved for a Pod it has nominated, so a smaller task of a lower priority
  * never takes, one pass after another, the room a higher one waits for. A waiter of the same priority may still pass it where it fits,
- * as a scheduler goes on to the next Pod. A need no room could ever give (above the machine's total less the floor, or the slice's
- * ceiling) holds nothing, or it would hold every lower turn back for good. Which needs are held for a waiter is the pass's to sum
+ * as a scheduler goes on to the next Pod. A need no room could give even once every holder ended (above the room
+ * before the pass and the holders' needs, the machine's total less the floor, or the slice's ceiling) holds nothing, or it would hold
+ * every lower turn back for good. Which needs are held for a waiter is the pass's to sum
  * (`aheadBytes`); what one waiter does with them is the law here.
  *
  * Pure: the pass hands it the tasks holding a slot and the queued tasks in the order a free slot goes to them (`byTurn`), and journals

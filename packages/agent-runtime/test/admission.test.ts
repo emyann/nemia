@@ -767,8 +767,12 @@ const underCeilingAfter = (pass: AdmissionPass, out: Admitted, pool: string) =>
 const keptFreeBefore = (pass: AdmissionPass) =>
   Math.max(0, pass.kept.bytes - sumOf(pass.holders.filter((h) => h.kept).map((h) => h.needBytes)));
 const roomAfter = (pass: AdmissionPass, m: MachineMemory, out: Admitted) => roomOf(m, pass.holders) - admittedNeed(pass, out);
-/** The most any room could give a waiter: the machine's total less the floor, and the slice's ceiling. */
-const mostRoom = (m: MachineMemory) => Math.min(m.totalBytes - m.reservedBytes, m.slice?.maxBytes ?? Infinity);
+/**
+ * The most any room could give a waiter once every holder ended: the room before the pass and their needs, within the machine's total
+ * less the floor and the slice's ceiling.
+ */
+const mostRoom = (pass: AdmissionPass, m: MachineMemory) =>
+  Math.min(roomOf(m, pass.holders) + promised(pass), m.totalBytes - m.reservedBytes, m.slice?.maxBytes ?? Infinity);
 /** The memory held for a waiter by the waiters before it of a higher priority that waited for memory, each a need some room could give. */
 const aheadOf = (pass: AdmissionPass, out: Admitted, id: string) => {
   const at = pass.waiting.findIndex((w) => w.id === id);
@@ -778,7 +782,7 @@ const aheadOf = (pass: AdmissionPass, out: Admitted, id: string) => {
   return sumOf(
     pass.waiting
       .slice(0, at)
-      .filter((w) => waitOf(out, w.id)?.for === 'memory' && w.needBytes <= mostRoom(m) && w.priority > (me?.priority ?? 0))
+      .filter((w) => waitOf(out, w.id)?.for === 'memory' && w.needBytes <= mostRoom(pass, m) && w.priority > (me?.priority ?? 0))
       .map((w) => w.needBytes),
   );
 };
@@ -1039,11 +1043,26 @@ describe('a slice bounds admission, and a check that waits for memory keeps its 
     assert.equal(view.admission, 'queued');
     assert.deepEqual(view.waits, { for: 'memory', needBytes: GI, roomBytes: 0 });
   });
-  s.test('the slice has room for the third: it is admitted before the newer session, which waits for what is left', async () => {
-    machine.slice = { maxBytes: 10 * GI, usedBytes: GI };
+  s.test('the two checks start, and the third and the session go on waiting: nothing has ended', async () => {
+    const pass = await Effect.runPromise(b.engine.tick());
+    assert.deepEqual(started(b.sessions), [nameFor('check-1', 1), nameFor('check-2', 1)]);
+    assert.equal(pass.views.find((v) => v.id === 'check-3')?.admission, 'queued');
+    assert.equal(pass.views.find((v) => v.id === 'session')?.admission, 'queued');
+  });
+  s.test('the first check ends: the third is admitted before the newer session, which waits for what is left', async () => {
+    b.sessions.set(nameFor('check-1', 1), { ...b.sessions.get(nameFor('check-1', 1))!, state: 'completed' });
+    machine.slice = { maxBytes: 8 * GI, usedBytes: 5 * GI };
     const pass = await Effect.runPromise(b.engine.tick());
     assert.equal(pass.views.find((v) => v.id === 'check-3')?.admission, 'admitted');
     assert.equal(pass.views.find((v) => v.id === 'session')?.admission, 'queued');
+  });
+  s.test('the third check starts and the second ends: room is left beside the third, and the session is admitted', async () => {
+    const started3 = await Effect.runPromise(b.engine.tick());
+    assert.equal(started3.views.find((v) => v.id === 'session')?.admission, 'queued', 'the third check is not yet in what the slice shows');
+    b.sessions.set(nameFor('check-2', 1), { ...b.sessions.get(nameFor('check-2', 1))!, state: 'completed' });
+    machine.slice = { maxBytes: 8 * GI, usedBytes: 4 * GI };
+    const pass = await Effect.runPromise(b.engine.tick());
+    assert.equal(pass.views.find((v) => v.id === 'session')?.admission, 'admitted');
   });
 });
 
@@ -1078,11 +1097,19 @@ describe('admitting and roomOf: the rows a person reads the whole pass by', () =
   test('a waiter that waits for memory holds its need against a lower priority and no other: a smaller one of its own priority passes, one of a lower priority waits, and a need no room could give holds nothing', () => {
     const base = { ceiling: 9, ceilings: {}, kept: NO_KEPT, holders: [] };
     const w = (id: string, needBytes: number, priority: number) => ({ id, pool: 'a', needBytes, kept: false, priority });
-    const held = admitting({ ...base, machine: machine(16, 4, 1), waiting: [w('check', 5, 2), w('same', 2, 2), w('lower', 2, 1)] });
+    const running: Holder[] = [{ pool: 'a', needBytes: 2, running: true, kept: false }];
+    const held = admitting({
+      ...base,
+      holders: running,
+      machine: machine(16, 4, 1),
+      waiting: [w('check', 5, 2), w('same', 2, 2), w('lower', 2, 1)],
+    });
     assert.deepEqual(held.admit, ['same']);
     assert.deepEqual(held.waits[1], { id: 'lower', wait: { for: 'memory', needBytes: 2, roomBytes: 0 } });
-    const never = admitting({ ...base, machine: machine(16, 4, 1), waiting: [w('huge', 20, 2), w('lower', 2, 1)] });
+    const never = admitting({ ...base, holders: running, machine: machine(16, 4, 1), waiting: [w('huge', 20, 2), w('lower', 2, 1)] });
     assert.deepEqual(never.admit, ['lower']);
+    const idle = admitting({ ...base, machine: machine(16, 4, 1), waiting: [w('check', 5, 2), w('lower', 2, 1)] });
+    assert.deepEqual(idle.admit, ['lower'], 'with nothing running to end, memory the runtime does not hold is not waited for');
     const sliced = admitting({
       ...base,
       machine: { ...machine(16, 16, 1), slice: { maxBytes: 4, usedBytes: 0 } },

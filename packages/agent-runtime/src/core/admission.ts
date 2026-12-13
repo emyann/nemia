@@ -53,13 +53,19 @@ export const roomOf = (m: MachineMemory, holders: readonly Holder[]) => {
 };
 
 /**
- * The most memory any room could ever give a waiter, in bytes: the machine's total less the floor, and the slice's ceiling where it
- * names one. A need above it is never held for a waiter, or it would hold every lower turn back for good.
+ * The most memory any room could give a waiter, in bytes, once what holds a slot ends: the room before the pass and every holder's
+ * need, within the machine's total less the floor and the slice's ceiling where it names one. A need above it is never held for a
+ * waiter, or it would hold every lower turn back for good, with nothing running to end and free it: the memory the runtime does not
+ * hold (the daemon, other processes) is not its to wait for.
  * @param m The machine's memory as the pass read it.
+ * @param room The room before the pass, from `roomOf`.
+ * @param holders The tasks holding a slot.
  */
-const mostRoomOf = (m: MachineMemory) => {
+const couldFree = (m: MachineMemory, room: number, holders: readonly Holder[]) => {
+  let freed = room;
+  for (const h of holders) freed += h.needBytes;
   const machine = m.totalBytes - m.reservedBytes;
-  return m.slice === undefined ? machine : Math.min(machine, m.slice.maxBytes);
+  return Math.min(freed, m.slice === undefined ? machine : Math.min(machine, m.slice.maxBytes));
 };
 
 /**
@@ -132,7 +138,8 @@ const heldAgainst = (held: readonly Held[], priority: number) => {
  * fill its kept places first, so its count under the ceiling is its holders less those in a kept place; the kept holders' needs use
  * up the kept memory first. A waiter that waits never stops the ones after it of its own priority or above, as a scheduler goes on to the
  * next Pod: a smaller one behind it may fit. A waiter that waits for memory, though, holds its need against every waiter after it of
- * a lower priority (`aheadBytes`), unless no room could ever give that need (`mostRoomOf`), so a smaller task of a lower priority never
+ * a lower priority (`aheadBytes`), unless no room could give that need even once every holder ended (`couldFree`), so a smaller task
+ * of a lower priority never
  * takes the room a higher one waits for. The laws of the whole pass, which sum over its waiters, are held by `test/admission.test.ts`.
  * @param pass The ceiling, the pools' own ceilings (none for a pool that has none), the room kept, the machine's memory (null
  * where it was not read), the holders of a slot and the waiters in
@@ -158,7 +165,7 @@ export const admitting = (pass: AdmissionPass) => {
   }
   const admit: string[] = [];
   const waits: { id: string; wait: AdmissionWait }[] = [];
-  const most = pass.machine === null ? null : mostRoomOf(pass.machine);
+  const most = pass.machine === null || room === null ? null : couldFree(pass.machine, room, pass.holders);
   const heldFor: Held[] = [];
   for (const w of pass.waiting) {
     const aheadBytes = heldAgainst(heldFor, w.priority);

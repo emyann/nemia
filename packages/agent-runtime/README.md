@@ -1246,8 +1246,9 @@ The machine-wide bound spans every pool, checks among them; the ceiling keeps it
 queued, and one behind it of the same or a higher priority that fits may pass it, as a scheduler goes on to the next Pod. A task that
 waits for memory holds its need against every task behind it of a lower priority, as Kubernetes' scheduler tracks the resources it
 reserves for a Pod it has nominated: a smaller task of a lower priority never takes, one pass after another, the room a higher one
-waits for. The room a wait names is the room left to that task, less what is held ahead of it. A need no room could ever give, above
-the machine's total less the floor or the slice's ceiling, holds nothing. With no `reserved`, or a pass whose
+waits for. The room a wait names is the room left to that task, less what is held ahead of it. A need no room could give even once
+every task holding a slot ended (above the room before the pass and their needs, the machine's total less the floor, or the slice's
+ceiling) holds nothing: memory the runtime does not hold is not waited for. With no `reserved`, or a pass whose
 reading answers nothing (not Linux), the ceiling alone admits. `Engine.layer` refuses a `reserved` it cannot read and a `machine`
 that is not a function.
 

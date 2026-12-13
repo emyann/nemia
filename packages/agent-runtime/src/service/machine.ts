@@ -1,7 +1,8 @@
 /**
  * The memory of the machine the engine runs on, as the kernel says it in `/proc/meminfo`: its total (`MemTotal`) and what it could
  * give a new process now without swapping (`MemAvailable`), each in bytes. Read once per pass by admission (`EngineOptions.machine`),
- * as kubelet reads a node's capacity; never by `decide`. It reads the host's memory, not a container's cgroup's.
+ * as kubelet reads a node's capacity; never by `decide`. It reads the host's memory, not a container's cgroup's, and, where the engine
+ * makes its scopes in a slice, that slice's ceiling and working set from its cgroup files (`sliceFolderOf`, `sliceMemoryOf`).
  */
 import fs from 'node:fs';
 import type { SliceMemory } from '../../contracts/admission.contract.ts';

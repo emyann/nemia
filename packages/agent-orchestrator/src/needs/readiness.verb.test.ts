@@ -571,6 +571,15 @@ test('memory-fit: the sessions at once, each at its request else its limit, agai
   const checkAsksAsASession = await fitOf({ WF_MAX_CONCURRENT: '5', WF_MEMORY_LIMIT: '7782Mi', WF_MEMORY_REQUEST: '2560Mi' });
   assert.equal(checkAsksAsASession?.state, 'missing', 'with no check request set, a check counts at a session’s ask');
   names(checkAsksAsASession?.message, 'WF_CHECK_MEMORY_REQUEST', 'WF_MEMORY_REQUEST');
+  const small = await read(
+    { ...facts({ PATH: '/usr/bin', WF_MAX_CONCURRENT: '1', WF_MEMORY_REQUEST: '2560Mi' }), memoryBytes: 6 * GIB },
+    identity('exit 0'),
+  );
+  assert.equal(
+    small.pieces.find((p) => p.name === 'memory-fit')?.state,
+    'met',
+    'one session and a check that do not fit together, as --size auto leaves a 6 GiB machine, are not counted beside each other',
+  );
   const checkOverLimit = await fitOf({ WF_MEMORY_LIMIT: '2Gi', WF_CHECK_MEMORY_REQUEST: '4Gi' });
   assert.equal(checkOverLimit?.state, 'missing', 'a check request above the limit is a setting the daemon refuses');
   names(checkOverLimit?.message, 'WF_CHECK_MEMORY_REQUEST=4Gi');

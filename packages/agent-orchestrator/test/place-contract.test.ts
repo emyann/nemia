@@ -8,7 +8,10 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import { isMappedTypeNode, isTypeAliasDeclaration, ScriptTarget } from 'tsrs/ast';
+import { ModuleKind, ModuleResolutionKind, ObjectFlags, SymbolFlags, TypeFlags } from 'tsrs/sync';
+import type { NodeHandle, Type } from 'tsrs/sync';
+import { programOf } from 'test-kit/compiler';
 import { testPlace } from '../place/memory/index.ts';
 import { PLACE_VERBS, type PlaceAnswers, type PlaceVerb } from '../src/place/place.ts';
 import { placeOver, type OwnVerbs } from './place-over.ts';
@@ -100,54 +103,63 @@ const wordsOf = (name: string) =>
     .map((word) => word.toLowerCase());
 
 /**
- * Every name `file` exports and every property name reachable from the types it exports, read by the TypeScript checker, so a member of a
+ * Every name `file` exports and every property name reachable from the types it exports, read by the compiler's checker, so a member of a
  * nested type or of a type reached through an alias is read and a word in prose is not. The walk stops at a type declared in another
  * file, Effect's and the language's own among them, but for a mapped utility (`Readonly`, `Record`), whose properties are the file's.
  */
 export function contractNames(file: string) {
-  const program = ts.createProgram([file], {
+  const { program, checker } = programOf([file], {
     allowImportingTsExtensions: true,
     noEmit: true,
-    module: ts.ModuleKind.NodeNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    target: ts.ScriptTarget.ES2022,
+    module: ModuleKind.NodeNext,
+    moduleResolution: ModuleResolutionKind.NodeNext,
+    target: ScriptTarget.ES2022,
     strict: true,
     skipLibCheck: true,
   });
-  const checker = program.getTypeChecker();
-  const source = program.getSourceFile(file);
-  const module = source && checker.getSymbolAtLocation(source);
-  assert.ok(module, `${file} is a module the checker reads`);
-  const here = (declaration: ts.Declaration) => path.resolve(declaration.getSourceFile().fileName) === path.resolve(file);
-  const names = new Set<string>();
-  const entered = new Set<ts.Type>();
-  const elsewhere = (type: ts.Type) => {
-    const symbol = type.aliasSymbol ?? (type.flags & ts.TypeFlags.Object ? type.symbol : undefined);
-    if (!symbol?.declarations?.length || symbol.declarations.some(here)) return false;
-    const mapped =
-      (type.flags & ts.TypeFlags.Object && (type as ts.ObjectType).objectFlags & ts.ObjectFlags.Mapped) ||
-      type.aliasSymbol?.declarations?.some((d) => ts.isTypeAliasDeclaration(d) && ts.isMappedTypeNode(d.type));
-    return !mapped;
-  };
-  const walk = (type: ts.Type) => {
-    if (entered.has(type)) return;
-    entered.add(type);
-    if (type.isUnion() || type.isIntersection()) return type.types.forEach(walk);
-    if (!(type.flags & ts.TypeFlags.Object)) return;
-    if (checker.isArrayType(type) || checker.isTupleType(type)) return checker.getTypeArguments(type as ts.TypeReference).forEach(walk);
-    if (type.getCallSignatures().length || type.getConstructSignatures().length || elsewhere(type)) return;
-    for (const info of checker.getIndexInfosOfType(type)) walk(info.type);
-    for (const property of checker.getPropertiesOfType(type)) {
-      if (property.declarations?.length && !property.declarations.some(here)) continue;
-      names.add(property.name);
-      walk(checker.getTypeOfSymbol(property));
+  try {
+    const module = checker.getSymbolOfSourceFile(file);
+    assert.ok(module, `${file} is a module the checker reads`);
+    const here = (declaration: NodeHandle) => {
+      const at = declaration.resolve();
+      return at !== undefined && path.resolve(at.getSourceFile().fileName) === path.resolve(file);
+    };
+    const names = new Set<string>();
+    const entered = new Set<number>();
+    const elsewhere = (type: Type) => {
+      const symbol = type.getAliasSymbol() ?? (type.flags & TypeFlags.Object ? type.getSymbol() : undefined);
+      if (!symbol?.declarations.length || symbol.declarations.some(here)) return false;
+      const mapped =
+        (type.isObjectType() && type.objectFlags & ObjectFlags.Mapped) ||
+        type.getAliasSymbol()?.declarations.some((d) => {
+          const node = d.resolve();
+          return node !== undefined && isTypeAliasDeclaration(node) && isMappedTypeNode(node.type);
+        });
+      return !mapped;
+    };
+    const walk = (type: Type) => {
+      if (entered.has(type.id)) return;
+      entered.add(type.id);
+      if (type.isUnionType() || type.isIntersectionType()) return type.getTypes().forEach(walk);
+      if (!(type.flags & TypeFlags.Object)) return;
+      if (checker.isArrayType(type) || checker.isTupleType(type))
+        return type.isTypeReference() ? checker.getTypeArguments(type).forEach(walk) : undefined;
+      if (type.getCallSignatures().length || type.getConstructSignatures().length || elsewhere(type)) return;
+      for (const info of checker.getIndexInfosOfType(type)) walk(info.valueType);
+      for (const property of checker.getPropertiesOfType(type)) {
+        if (property.declarations.length && !property.declarations.some(here)) continue;
+        names.add(property.name);
+        walk(checker.getTypeOfSymbol(property));
+      }
+    };
+    for (const exported of checker.getExportsOfModule(module)) {
+      names.add(exported.name);
+      if (exported.flags & (SymbolFlags.TypeAlias | SymbolFlags.Interface)) walk(checker.getDeclaredTypeOfSymbol(exported));
     }
-  };
-  for (const exported of checker.getExportsOfModule(module)) {
-    names.add(exported.name);
-    if (exported.flags & (ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Interface)) walk(checker.getDeclaredTypeOfSymbol(exported));
+    return [...names].sort();
+  } finally {
+    program.dispose();
   }
-  return [...names].sort();
 }
 
 /** Each name of `names` that says a refused word, with the word. */
@@ -178,6 +190,23 @@ test("the contract says the place's words: no name it exports and no property of
       `${word} is allowed and said: where the contract no longer says it, take it off`,
     );
   }
+});
+
+test('REFUSED: a git word under a mapped utility, a union and an intersection of an exported type', () => {
+  const door = [
+    'export type A = Readonly<{ head: string }>;',
+    'export type B = Record<string, { lineHead: string }>;',
+    'export type C = { one: { isDetached: boolean } | { locked: boolean } };',
+    'export type D = { staged: boolean } & { prunable: boolean };',
+  ].join('\n');
+  assert.deepEqual(gitWords(namesIn(door)), [
+    'head (head)',
+    'isDetached (detached)',
+    'lineHead (head)',
+    'locked (locked)',
+    'prunable (prunable)',
+    'staged (staged)',
+  ]);
 });
 
 test('REFUSED: a git word in a nested property of an exported type, and an allowed word let through', () => {

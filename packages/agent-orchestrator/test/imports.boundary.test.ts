@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import { parsedJsonc } from 'test-kit/imports';
 import { scratch } from 'test-kit/scratch';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
@@ -153,9 +153,7 @@ type Config = { rules?: Record<string, unknown>; overrides: Block[]; [key: strin
 
 /** `.oxlintrc.json`, read as oxlint reads it: JSON with comments. */
 function readConfig() {
-  const parsed = ts.parseConfigFileTextToJson('.oxlintrc.json', fs.readFileSync(path.join(ROOT, '.oxlintrc.json'), 'utf8'));
-  if (parsed.error) throw new Error(ts.flattenDiagnosticMessageText(parsed.error.messageText, '\n'));
-  return parsed.config as Config;
+  return parsedJsonc(fs.readFileSync(path.join(ROOT, '.oxlintrc.json'), 'utf8')) as Config;
 }
 
 /** The config's import rules alone: the top level's setting of the rule, and every override block that sets it, in order. */

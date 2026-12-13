@@ -179,6 +179,7 @@ export {
   workflowBody,
   workflowDescription,
   workflowFolder,
+  BUILTIN_WORKFLOWS,
   workflowNeeds,
   workflowPageOf,
   workflowPageRefused,

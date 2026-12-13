@@ -24,11 +24,12 @@ team that works it is the `sdlc` template's, `packages/templates/sdlc/agents/`, 
 - The store's names (`~/.agent-workflows`, `~/.agent-engine`) and the `wf/` prefix of a run's branches stay as they are: a card that
   renames them would orphan every record.
 
-## The janitor
+## The stats review
 
-Commission Argus when the stats are worth reading: `nemia start "Read the stats" --workflows janitor --factory nemia`, with a period in
-the message when the default is not the one wanted. His check files his proposals as inbox cards; nothing is started. Bring each card
-to the person as a card to start, fold into another or drop, with what its stats say.
+Commission Argus when the stats are worth reading: `nemia start "Read the stats" --workflows stats-review --factory nemia`, with a period in
+the message when the default is not the one wanted. The review is Nemia's own workflow, on every factory's list. After the person approves his
+report, the run's card nodes file his proposals as inbox cards; nothing is started. Bring each card to the person as a card to start, fold into
+another or drop, with what its stats say.
 
 ## What waits on the person
 

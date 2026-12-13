@@ -7,7 +7,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { factoryNameRefusal, fillsOf, type Factory } from '../factory.ts';
+import { factoryNameRefusal, fillsOf, workedOn, type Factory } from '../factory.ts';
 import { Conflict, Invalid } from '../../refusal/refusal.ts';
 import { factoryRulesRefusal, FACTORY_RULES_FILE, rulesFile } from './rules.ts';
 import { digestOf } from '../../revisions/revisions.ts';
@@ -89,14 +89,20 @@ export function rulesVersion(home: string, factory: Pick<Factory, 'name' | 'tree
  * where it can or there is none: a start refuses on it, and a read that only loads leaves the rules out. Refused: a name that is no slug
  * (`rulesFolder`, `Invalid`).
  * @param home The store's root ($WF_ROOT).
- * @param factory The factory: its name, its hires, its settings, and its tree where it was made from a template.
+ * @param factory The factory: its name, its hires, its settings, its volumes (whether it works on a repository; true where not given) and
+ * its tree where it was made from a template.
  * @param workflow The name of the workflow whose folder is read, whose hires are handed.
  */
-export function factoryFills(home: string, factory: Pick<Factory, 'name' | 'hires' | 'tree' | 'settings'>, workflow: string) {
+export function factoryFills(
+  home: string,
+  factory: Pick<Factory, 'name' | 'hires' | 'tree' | 'settings'> & { volumes?: Factory['volumes'] },
+  workflow: string,
+) {
   const { words, error } = readRules(rulesAt(home, factory));
   const rules = error === null && words !== null ? { rules: words } : {};
   const settings = factory.settings === undefined ? {} : { settings: factory.settings };
-  return { fills: { factory: factory.name, workflow, agents: fillsOf(factory.hires, workflow), ...rules, ...settings }, error };
+  const repository = factory.volumes === undefined || workedOn({ volumes: factory.volumes }).length > 0;
+  return { fills: { factory: factory.name, workflow, agents: fillsOf(factory.hires, workflow), repository, ...rules, ...settings }, error };
 }
 
 /**

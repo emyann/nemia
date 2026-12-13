@@ -117,7 +117,7 @@ const checkOf = (tree: string, workflow: string, step: string) => {
 const FILED = '${{ workspace }}';
 
 /** A file of a workflow's own folder, which keeps each setting expression as it is written until the workflow loads. */
-const WORKFLOW_FILE = /^workflows\/(build|front-door|intake|janitor|quick)\/[^/]+$/;
+const WORKFLOW_FILE = /^workflows\/(build|front-door|intake|quick)\/[^/]+$/;
 
 /** The steps whose check and note differ by way. */
 const WAYS = [
@@ -289,40 +289,6 @@ test('applied with no --set, each setting takes its default', () => {
   assert.ok(fs.readFileSync(path.join(tree, 'RULES.md'), 'utf8').includes('the top-level folders of the repository'));
 });
 
-const SKILL_FLAGS = '--sign-runs "3" --skill-window-days "30" --kept ""';
-
-test("the factory's label rules reach the janitor's check as their flag, and Argus's note, either way", () => {
-  for (const [name, rules] of [
-    ['set', 'work=fix:fix'],
-    ['plain', ''],
-  ] as const) {
-    const check = checkOf(treeOf(name), 'janitor', 'argus');
-    assert.ok(
-      check.includes(`/cards.ts" check "\${WF_CLOSEOUT:-}" --labels "${rules}" ${SKILL_FLAGS} && `),
-      `${name}: Argus's check holds the cards to the rules:\n${check}`,
-    );
-  }
-  assert.ok(stepIn(treeOf('set'), 'janitor', 'argus').body.includes('\nwork=fix:fix\n'), "Argus's note quotes the rules");
-});
-
-test('the janitor waits at Argus for one approval, and three card nodes act on his lists after it, each running no command', () => {
-  for (const name of ['set', 'plain'] as const) {
-    const tree = treeOf(name);
-    assert.equal(String(stepIn(tree, 'janitor', 'argus').front.gate), 'true', `${name}: Argus is gated`);
-    for (const [step, card, forEach] of [
-      ['file-cards', 'create', 'cleanup.cards'],
-      ['remove-cards', 'delete', 'cleanup.remove'],
-      ['amend-cards', 'patch', 'cleanup.amend'],
-    ] as const) {
-      const front = stepIn(tree, 'janitor', step).front;
-      assert.equal(front.card, card, `${name}: ${step} is card: ${card}`);
-      assert.equal(front.forEach, forEach, `${name}: ${step} acts on ${forEach}`);
-      assert.equal(front.after, undefined, `${name}: ${step} writes no after:, the order following from what it acts on`);
-      assert.equal(front.run, undefined, `${name}: ${step} runs no command`);
-    }
-  }
-});
-
 /**
  * What each workflow of sdlc waits on, step by step, in the order the loader works out: the order the hand-written `after:` lines
  * gave before.
@@ -347,7 +313,6 @@ const ORDER: Readonly<Record<string, Readonly<Record<string, readonly string[]>>
     'to-intake': ['door'],
     'to-quick': ['door'],
   },
-  janitor: { argus: [], 'file-cards': ['argus'], 'remove-cards': ['argus'], 'amend-cards': ['argus'] },
 };
 
 test("each workflow's order is worked out from what its nodes consume and from its routes, and is the order its after: lines gave", () => {
@@ -364,7 +329,7 @@ test("each workflow's order is worked out from what its nodes consume and from i
 });
 
 test('after: is written only where nothing is handed on: the reviews, the approval and the landing of build and quick', () => {
-  for (const workflow of ['build', 'quick', 'intake', 'front-door', 'janitor']) {
+  for (const workflow of ['build', 'quick', 'intake', 'front-door']) {
     const steps = loaded('plain', workflow);
     const written = steps.filter((s) => writtenAfter(s, steps).length > 0).map((s) => s.name);
     assert.deepEqual(written, workflow === 'build' || workflow === 'quick' ? ['review', 'approve-candidates', 'land'] : [], workflow);
@@ -464,10 +429,10 @@ test("the factory's local check holds no single quote, which the landing program
   assert.ok(manifest.includes('holds no single quote'), "localCheck's description says so");
 });
 
-test('nemia.yaml hires five agents and no release engineer, and its settings keep no memory for a land check', () => {
+test('nemia.yaml hires four agents and no release engineer, and its settings keep no memory for a land check', () => {
   const manifest = fs.readFileSync(path.join(SDLC, 'nemia.yaml'), 'utf8');
   assert.ok(!manifest.includes('landingCheckMemory'));
-  assert.match(manifest, /Five agents fill their steps/);
+  assert.match(manifest, /Four agents fill their steps/);
   assert.ok(manifest.includes('--gate review'), 'the description says where a person approves before a landing');
   assert.ok(!/^ {4}(build|quick)\/land:/m.test(manifest), 'no hire for a land step');
   assert.ok(!/\botto\b/i.test(manifest));
@@ -478,7 +443,6 @@ test("the light steps' sessions ask the memory the factory sets, 1Gi where it se
     ['front-door', 'door'],
     ['front-door', 'answer'],
     ['intake', 'intake'],
-    ['janitor', 'argus'],
   ];
   for (const [workflow, step] of light) {
     const front = (name: string) => stepIn(treeOf(name), workflow, step).front;
@@ -527,7 +491,11 @@ test('every workflow sdlc ships loads as a start loads it, each way, every step 
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .sort();
-  assert.deepEqual(workflows, ['build', 'front-door', 'intake', 'janitor', 'quick']);
+  assert.deepEqual(
+    workflows,
+    ['build', 'front-door', 'intake', 'quick'],
+    "the stats review is Nemia's, shipped by the package, and sdlc ships none of it",
+  );
   for (const name of ['set', 'plain', 'own'])
     for (const workflow of workflows) {
       const steps = loaded(name, workflow);
@@ -538,7 +506,7 @@ test('every workflow sdlc ships loads as a start loads it, each way, every step 
 });
 
 test('each workflow sdlc ships says what it is for in one line of at most 120 characters, and its rendered page holds that line and the body the template ships, with no README beside it', () => {
-  for (const workflow of ['build', 'front-door', 'intake', 'janitor', 'quick']) {
+  for (const workflow of ['build', 'front-door', 'intake', 'quick']) {
     const source = path.join(SDLC, 'workflows', workflow);
     const page = path.join(source, 'WORKFLOW.md');
     const description = (
@@ -642,7 +610,7 @@ test('REFUSED: a github that is no boolean, at apply, naming the --set that fixe
 
 test("each step that writes its own output has its schema beside it, the template's bytes, and so has each agent", () => {
   const tree = treeOf('set');
-  const owned = ['build', 'quick', 'intake', 'janitor', 'front-door'].flatMap((workflow) =>
+  const owned = ['build', 'quick', 'intake', 'front-door'].flatMap((workflow) =>
     fs
       .readdirSync(path.join(tree, 'workflows', workflow))
       .filter((leaf) => leaf.endsWith('.md') && leaf !== 'README.md' && leaf !== 'WORKFLOW.md')
@@ -662,7 +630,7 @@ test("each step that writes its own output has its schema beside it, the templat
     "quick's implement, intake's intake and the front door's door and answer write their own output, and no other step",
   );
   for (const file of owned) assert.ok(fs.readFileSync(path.join(tree, file)).equals(fs.readFileSync(path.join(SDLC, file))), file);
-  for (const agent of ['agora', 'argus', 'iris', 'seldon'])
+  for (const agent of ['agora', 'iris', 'seldon'])
     assert.ok(
       fs
         .readFileSync(path.join(tree, 'workflows', 'agents', `${agent}.schema.json`))
@@ -805,13 +773,13 @@ test('an intake that starts build without handing the intent it has is refused, 
   );
 });
 
-test('the team is five agents, and Ada is none of them', () => {
+test('the team is four agents, and Ada is none of them', () => {
   const agents = fs
     .readdirSync(path.join(treeOf('set'), 'workflows', 'agents'))
     .filter((leaf) => leaf.endsWith('.md'))
     .map((leaf) => leaf.slice(0, -'.md'.length))
     .sort();
-  assert.deepEqual(agents, ['agora', 'argus', 'grace', 'iris', 'seldon']);
+  assert.deepEqual(agents, ['agora', 'grace', 'iris', 'seldon']);
 });
 
 test("build's design, read with Seldon, declares the later steps' budgets as data: the budgets shape, expanded and required", () => {
@@ -929,7 +897,7 @@ test("REFUSED: a check that reads a script from the working folder where its fro
 test("each of sdlc's checks, either way, refuses with the variable it reads a frozen folder by unset, naming it, and runs nothing", () => {
   let read = 0;
   for (const name of ['set', 'plain'])
-    for (const workflow of ['build', 'quick', 'janitor'])
+    for (const workflow of ['build', 'quick'])
       for (const file of fs.readdirSync(path.join(treeOf(name), 'workflows', workflow)).filter((it) => it.endsWith('.md'))) {
         const check = checkOf(treeOf(name), workflow, file.replace(/\.md$/, ''));
         const taken = takenIn(name, check);

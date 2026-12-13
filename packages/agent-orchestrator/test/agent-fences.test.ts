@@ -940,7 +940,7 @@ const refusedOf = (compiler: Compiler) =>
  */
 const MEASURE_DENIES = COMPILERS.flatMap((compiler) => Object.keys(refusedOf(compiler)));
 
-/** The denies that keep intake and the janitor, which measure nothing, from the settings' allows of the compilers. */
+/** The denies that keep intake, which measures nothing, from the settings' allows of the compilers. */
 const MEASURELESS_DENIES = COMPILERS.map((compiler) => `Bash(npx ${compiler}:*)`);
 
 const bash = (command: string) => ({ tool: 'Bash', command }) satisfies Call;

@@ -218,13 +218,29 @@ export const ClusterRoleBindingSpec = Schema.Struct({
 }).annotate({ description: 'What a ClusterRoleBinding says: the ClusterRole it grants store-wide and to whom.' });
 export type ClusterRoleBindingSpec = typeof ClusterRoleBindingSpec.Type;
 
+/**
+ * Where a RoleBinding comes from: a RoleStatus's `user` or `template`, or `builtin`, one of Nemia's own in each factory
+ * (`system:stats-review`), served read-only.
+ */
+const RoleBindingStatus = Schema.Struct({
+  origin: Schema.Literals(ROLE_ORIGINS).annotate({
+    description:
+      "Who wrote the object: user, the person; template, the factory's template, which keeps it from the factory's tree; or builtin, one of Nemia's own bindings in the factory, served read-only.",
+  }),
+  factory: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'On a binding of a template: the factory whose tree ships it.',
+    }),
+  ),
+}).annotate({ description: 'Who wrote a RoleBinding.' });
+
 /** A RoleBinding in a factory's namespace. */
 export const RoleBinding = Schema.Struct({
   apiVersion: Schema.Literal(API_VERSION).annotate({ description: 'The version the object is served under, nemia/v1.' }),
   kind: Schema.Literal('RoleBinding').annotate({ description: 'What the object is: a RoleBinding, a role granted within one factory.' }),
   metadata: ObjectMeta,
   spec: RoleBindingSpec,
-  status: RoleStatus,
+  status: RoleBindingStatus,
 });
 export type RoleBinding = typeof RoleBinding.Type;
 

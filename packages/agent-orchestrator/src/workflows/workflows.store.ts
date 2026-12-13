@@ -101,7 +101,7 @@ export type WorkflowLayer = {
       places?: Places,
       fills?: Fills,
     ) => WorkflowWritten | Effect.Effect<WorkflowWritten, Refusal>;
-    readonly remove: (dir: string, users: readonly string[]) => WorkflowRemoved;
+    readonly remove: (dir: string, users: readonly string[]) => WorkflowRemoved | Effect.Effect<WorkflowRemoved, Refusal>;
     readonly hints: (dir: string) => readonly string[];
   };
 };
@@ -337,7 +337,7 @@ function workflowFiles(home: string) {
             ),
           ),
         ),
-      remove: (dir, users) => removeWorkflowAt(home, dir, users),
+      remove: (dir, users) => Effect.flatMap(knownIn(home), (known) => fromThrow(() => removeWorkflowAt(home, dir, users, known))),
       hints: (dir) => formerKeyLines(dir),
     },
   } satisfies WorkflowLayer;

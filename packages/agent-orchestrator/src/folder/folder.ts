@@ -33,7 +33,7 @@ import {
   type SettingsHeld,
 } from '../setting/setting.ts';
 import { flowOrdered, orderSteps, parseWorkflow, stepModelRefusal, validate, type ModelLists } from '../workflow/index.ts';
-import type { PageTake } from '../../contracts/workflow-page-written.contract.ts';
+import type { PageSetting, PageTake } from '../../contracts/workflow-page-written.contract.ts';
 import type { Agents, SkillsFound } from '../agents/agents.ts';
 import type { WorkflowDirRefusal } from '../../contracts/workflow-dir.contract.ts';
 import type { WorkflowVersionRefusal } from '../../contracts/workflow-version.contract.ts';
@@ -573,15 +573,45 @@ export const workflowPageWritten: WorkflowPageWrittenOf = (disk, given, same) =>
   const needsKept = given.needs === undefined || same.needs;
   const takesKept = given.takes === undefined || same.takes;
   const handsBackKept = given.handsBack === undefined || same.handsBack;
-  if (descriptionKept && bodyKept && needsKept && takesKept && handsBackKept) return undefined;
+  const settingsKept = given.settings === undefined || same.settings;
+  if (descriptionKept && bodyKept && needsKept && takesKept && handsBackKept && settingsKept) return undefined;
   return {
     description: given.description === undefined ? disk.description : given.description,
     needs: given.needs === undefined ? disk.needs : given.needs,
     takes: given.takes === undefined ? disk.takes : given.takes,
     handsBack: given.handsBack === undefined ? disk.handsBack : given.handsBack,
+    settings: given.settings === undefined ? disk.settings : given.settings,
     body: given.body === undefined ? disk.body : given.body,
   };
 };
+
+/** The types a setting may declare, as the page says them. */
+const SETTING_KINDS: readonly unknown[] = ['string', 'number', 'boolean'];
+
+/**
+ * The settings a page's `settings:` declares as a list by name, in the page's order, each with the parts a spec carries (type, what it is
+ * for, default, group). Only a declaration that reads is listed: a map with a type of string, number or boolean and a default, where it has
+ * one, of that kind of value. One that does not read is left out, the page's own loader refusing it (`status.error`), so the spec served
+ * for such a folder is still a Workflow's.
+ * @param settings The page's `settings:` as its frontmatter reads it (`workflowPageParts`), or undefined.
+ */
+export function pageSettingsListed(settings: unknown) {
+  if (settings === null || typeof settings !== 'object' || Array.isArray(settings)) return [] as PageSetting[];
+  return Object.entries(settings as Record<string, unknown>).flatMap(([name, value]) => {
+    const one = value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+    const scalar = ['string', 'number', 'boolean'].includes(typeof one.default);
+    if (!SETTING_KINDS.includes(one.type) || (one.default !== undefined && !scalar)) return [];
+    return [
+      {
+        name,
+        type: one.type as PageSetting['type'],
+        description: typeof one.description === 'string' ? one.description : '',
+        ...(one.default !== undefined && { default: one.default as string | number | boolean }),
+        ...(typeof one.group === 'string' && { group: one.group }),
+      } satisfies PageSetting,
+    ];
+  });
+}
 
 /**
  * The text of the page a write writes over `onDisk`, the page the folder has (`workflowPageWritten`): the description, the needs and the
@@ -597,19 +627,29 @@ export function workflowPageComposed(
     readonly needs?: readonly unknown[];
     readonly takes?: readonly PageTake[];
     readonly handsBack?: readonly string[];
+    readonly settings?: readonly PageSetting[];
     readonly body?: string | null;
   },
 ) {
   const parts = workflowPageParts(onDisk);
+  const diskSettings = pageSettingsListed(parts.settings);
   const diskNeeds = Array.isArray(parts.needs) ? parts.needs : [];
   const disk = pageHanding(onDisk);
   const written = workflowPageWritten(
-    { description: parts.description, needs: diskNeeds as never, takes: disk.takes, handsBack: disk.handsBack, body: parts.body },
+    {
+      description: parts.description,
+      needs: diskNeeds as never,
+      takes: disk.takes,
+      handsBack: disk.handsBack,
+      settings: diskSettings,
+      body: parts.body,
+    },
     { ...given, needs: given.needs as never },
     {
       needs: given.needs !== undefined && isDeepStrictEqual(given.needs, diskNeeds),
       takes: given.takes !== undefined && isDeepStrictEqual(given.takes, disk.takes),
       handsBack: given.handsBack !== undefined && isDeepStrictEqual(given.handsBack, disk.handsBack),
+      settings: given.settings !== undefined && isDeepStrictEqual(given.settings, diskSettings),
     },
   );
   if (written === undefined) return undefined;
@@ -625,7 +665,16 @@ export function workflowPageComposed(
     );
   }
   if (written.handsBack.length > 0) keys.handsBack = written.handsBack;
-  if (parts.settings !== undefined) keys.settings = parts.settings;
+  if (given.settings === undefined || isDeepStrictEqual(given.settings, diskSettings)) {
+    if (parts.settings !== undefined) keys.settings = parts.settings;
+  } else if (written.settings.length > 0) {
+    keys.settings = Object.fromEntries(
+      written.settings.map(({ name, type, description, default: given, group }) => [
+        name,
+        { type, description, ...(given !== undefined && { default: given }), ...(group !== undefined && { group }) },
+      ]),
+    );
+  }
   Object.assign(keys, parts.others);
   const head = Object.keys(keys).length > 0 ? `---\n${frontmatterOfValues(keys)}---\n` : '';
   return head + (written.body ?? '');

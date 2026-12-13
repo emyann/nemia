@@ -22,11 +22,13 @@ Under `<dir>`:
 
 - `project/` — the artifact's files, what a person publishes:
   - `components/bundle.js`, the script: the kit's door, the look's door, a component per story file whose folder holds one of the
-    file's name, `NemiaRoot`, the board's icons as `Icons`, the namespaces `Aria`, `Router`, `Query`, `Dates`, `Flow`, `Objects`, and
-    `__m` (every module of the board a story reaches). Its header (`@ds-bundle`) lists the components that have a card.
+    file's name, `NemiaRoot`, the board's icons as `Icons`, the namespaces `Aria`, `Router`, `Query`, `Dates`, `Flow`, `Objects`, each
+    holding the names the stories import from its package, and `__m` (every module of the board a story reaches). React Aria's and
+    React Stately's own words are in English alone: every locale reads the `en-US` strings. Its header (`@ds-bundle`) lists the components that have a card.
   - `components/bundle.css`, the stylesheet, Tailwind over the board's styles, dark answering to `data-theme` as well as the system,
     the faces and the symbols declared at its end.
-  - `components/index.d.ts`, each component's own props, the icons, and the helper types they name: documentation, never compiled.
+  - `components/index.d.ts`, each component's own props, the icons, each shared namespace with the names it holds, and the helper
+    types they name: documentation, never compiled.
   - `components/<Card>/preview.html` and `README.md` for each card, and `components/Cover/preview.html`.
   - `tokens.json`, `fonts/`, `README.md` (the brand book, from `src/docs/brand.md`) and `design-system.json` (the index).
 - `shots/` — the verification's pictures: every card in both themes, `faces.png` and `icons.png`.
@@ -86,8 +88,9 @@ since the build a session could publish:
 - `<Card>@<theme>: …` — the card logged an error, asked outside the frame, got a 400 or more, a face did not load, or its root says
   another theme.
 - A face that does not load from `bundle.css` alone, an icon of the board missing from `Nemia.Icons` or not drawing.
-- A cap of the artifact passed: 6 MB for the script, 2 MB for the stylesheet, 1,024 files. The script's margin is under 1 MB: an
-  import that adds a heavy library to what a story reaches passes it; move it out of what the stories reach.
+- A cap of the artifact passed: 6 MB for the script, 2 MB for the stylesheet, 1,024 files. The script's margin is about 560 KB
+  (the whole script, header included, 5,730,736 bytes against 6,291,456, measured by CI on 2026-12-13): an import that adds a heavy library to what a story reaches
+  passes it; move it out of what the stories reach.
 - `the build stopped: …` — a stage could not go on: a kit release with no tag (`v<version>`), a kit story `PICK` names that the kit
   no longer has (`src/kit/kit-map.json`), a component with no guideline (`GUIDES`), a theme role with no usage (`src/tokens/usage.ts`),
   a story title in no known group, or a dark rule left on the system's word alone.

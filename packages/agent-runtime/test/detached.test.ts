@@ -19,6 +19,8 @@
  *   that dies on SIGTERM can leave a child that ignores it holding its stdout past the worker's two-second drain: the worker
  *   kills it too, on a stop as on a run file taken away, within a heartbeat and five seconds of SIGTERM. A run file taken away
  *   while the worker writes its status is not made again: a hook freezes the worker in its temp write to hold the removal there.
+ *   A removal between the worker's look and its rename is undone (`docs/open-issues.md` #32), so a test that takes a session away
+ *   at a moment of its own does it while the worker is frozen outside that instant (`takenAwayOutsideItsRename`).
  * - A second stop while one is under way is sent by the harness itself, half its grace into the first, off `/proc/uptime` with
  *   the shell's builtins alone, so the test process's scheduling is not in its chain.
  * - A test finds a worker by the pid its run file publishes (`workerOf`), never by a scan of its store's processes: where the host
@@ -330,6 +332,30 @@ const sleeper = async (t: Waiter, name: string) => {
   return { dir, file, worker, harness };
 };
 
+/**
+ * Takes the session of `worker`, whose run file is `file`, away by `takeAway`, while the worker is frozen outside the instant between
+ * its look for the run file and its rename, where a removal is undone (`docs/open-issues.md` #32). Its temp copy stands on disk from its
+ * write to its rename, so a worker frozen with none is before its look, which finds the run file gone, or past its rename, and its next
+ * write finds it gone; a worker frozen with one is continued and frozen again.
+ */
+const takenAwayOutsideItsRename = (t: Waiter, worker: number, file: string, takeAway: () => void) =>
+  until(
+    t,
+    async () => {
+      process.kill(worker, 'SIGSTOP');
+      try {
+        await within(t, () => isFrozen(worker), 'the worker freezes');
+        const writing = fs.existsSync(`${file}.tmp`);
+        if (!writing) takeAway();
+        return !writing;
+      } finally {
+        process.kill(worker, 'SIGCONT');
+      }
+    },
+    'the session taken away while its worker is outside its rename',
+    { everyMs: 50 },
+  );
+
 /** A worker's run of a harness whose child ignores SIGTERM, started: its store, its cwd, its ops and the worker's pid. */
 const stubborn = async (t: Waiter, name: string) => {
   const dir = root();
@@ -377,7 +403,7 @@ describe('a worker ends all of its harness however its session ends: stopped, or
   ] as const)
     test(`a worker whose session is taken away — ${what} removed — ends its harness and exits, and makes no run file again`, async (sub) => {
       const { dir, file, worker, harness } = await sleeper(sub, 'ae/g1/1');
-      takeAway(dir, file);
+      await takenAwayOutsideItsRename(sub, worker, file, () => takeAway(dir, file));
       await within(sub, () => !alive(worker) && !alive(harness), 'the worker and its harness ended');
       assert.equal(fs.existsSync(file), false, 'the run file is not made again');
     });

@@ -3,7 +3,7 @@
   "properties": {
     "period": {
       "type": "object",
-      "description": "The days the report reads: from the day the last janitor run ended, or the last 14 days when there was none, or the period the brief gives.",
+      "description": "The days the report reads: from the day the last review ended, or the last 14 days when there was none, or the period the brief gives.",
       "properties": {
         "from": {
           "type": "string",
@@ -41,7 +41,7 @@
     },
     "skillWindow": {
       "type": "object",
-      "description": "The days the skill cards read: the skill window's length in days (the factory's skillWindowDays, 30 by default), ending on the period's last day.",
+      "description": "The days the skill cards read: the skill window's length in days (the skillWindowDays setting, 30 by default), ending on the period's last day.",
       "properties": {
         "from": {
           "type": "string",
@@ -188,7 +188,7 @@
     },
     "cards": {
       "x-shape": "cards",
-      "description": "The cards to file in this factory's inbox, one per correction proposed, filed once a person approves: each item's `name` a short lowercase word (letters, digits, dashes, 40 characters at most) once each, `resourceVersion` null, `body` the card's whole final text with its title, one line, first (then the correction, the evidence with both periods, and for a skill card its skill lines), `labels` each <key>=<value>, which at least one of the factory's label rules reads, as the step's note gives them, and `files` the names of the files the card this run was started from carries that the correction is about, [] for none. None already in the inbox under the same title. Empty when nothing is worth correcting."
+      "description": "The cards to file in this factory's inbox, one per correction proposed, filed once a person approves: each item's `name` a short lowercase word (letters, digits, dashes, 40 characters at most) once each, `resourceVersion` null, `body` the card's whole final text with its title, one line, first (then the correction, the evidence with both periods, and for a skill card its skill lines), `labels` each <key>=<value>, each of a kind the factory takes (its requiredLabels and labelValues, as the step's note gives them), none where it names none, and `files` the names of the files the card this run was started from carries that the correction is about, [] for none. None already in the inbox under the same title. Empty when nothing is worth correcting."
     },
     "verdicts": {
       "type": "array",
@@ -208,7 +208,7 @@
               "stale",
               "standing"
             ],
-            "description": "done, its work landed on the base; replaced, a later decision or card took its place; stale, facts it says have moved; standing, it holds as written."
+            "description": "done, its work merged on the base; replaced, a later decision or card took its place; stale, facts it says have moved; standing, it holds as written."
           },
           "why": {
             "type": "string",
@@ -216,7 +216,7 @@
           },
           "commit": {
             "type": "string",
-            "description": "For done, the commit on the base that landed its work, by its hash; empty otherwise."
+            "description": "For done, the commit on the base that merged its work, by its hash; empty otherwise."
           },
           "by": {
             "type": "string",

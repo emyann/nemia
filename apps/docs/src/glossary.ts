@@ -88,7 +88,7 @@ export const tablesIn = (root: string) =>
     });
 
 /**
- * The ids a ```glossary fence lists, one a line, in its order.
+ * The ids a fence marked glossary lists, one a line, in its order.
  * @param fence The text inside the glossary fence of the page, one context's id a line.
  */
 export const idsOf = (fence: string) =>

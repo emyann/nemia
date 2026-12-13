@@ -94,6 +94,33 @@ export const builtinClusterRoles = (at: string) =>
       }) satisfies ClusterRole,
   );
 
+/**
+ * The name of the built-in RoleBinding, in every factory, that lets the stats reviewer (the Agent `argus`) read that factory
+ * (`system:stats-review`).
+ */
+export const STATS_REVIEW_NAME = 'system:stats-review';
+
+/** The Agent the built-in `system:stats-review` binding names: the builtin stats reviewer (`workflows/agents/argus.md`). */
+export const STATS_REVIEWER = 'argus';
+
+/**
+ * The built-in RoleBinding `system:stats-review` of the factory `factory`: the ClusterRole `view` bound to the stats reviewer there, so the
+ * builtin review reads its own factory in any factory, as Kubernetes binds its system components. It reaches no other factory.
+ * @param factory The factory the binding is in.
+ * @param at The time it is said to have been made.
+ */
+export const builtinStatsReviewBinding = (factory: string, at: string) =>
+  ({
+    apiVersion: API_VERSION,
+    kind: 'RoleBinding',
+    metadata: { name: STATS_REVIEW_NAME, namespace: factory, creationTimestamp: at, resourceVersion: '0' },
+    spec: {
+      roleRef: { kind: 'ClusterRole', name: 'view' },
+      subjects: [{ kind: 'Agent', name: STATS_REVIEWER }],
+    },
+    status: { origin: 'builtin' },
+  }) as const;
+
 /** The name of the built-in ClusterRoleBinding that binds `admin` to the user `owner` (`system:owner`), as `system:masters` is bound to
  * `cluster-admin`. */
 export const OWNER_BINDING_NAME = 'system:owner';

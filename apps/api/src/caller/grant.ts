@@ -18,7 +18,8 @@ const textOf = (value: unknown) => (typeof value === 'string' ? value : null);
 /**
  * The request the endpoint `endpoint` is as the roles judge it, and the command word that reaches it: none where the table has no row
  * for it. A list whose query asks `watch` is a watch. The name is the path's `name`, else its `runId`; the factory the path's
- * `namespace`, else the caller's own where the path names the caller's own run; the run the name where the resource is `runs`.
+ * `namespace`, else the factory a `factories` read names (a factory is read in its own namespace; its writes stay judged
+ * store-wide), else the caller's own where the path names the caller's own run; the run the name where the resource is `runs`.
  * @param endpoint The endpoint's name, `<group>.<endpoint>`.
  * @param params The request's path parameters.
  * @param query The request's query.
@@ -32,7 +33,10 @@ export const grantRequestOf = (endpoint: string, params: unknown, query: unknown
   const name = textOf(path.name) ?? textOf(path.runId);
   const runId = textOf(path.runId);
   const own = caller.kind === 'agent' && runId !== null && caller.run === runId;
-  const factory = textOf(path.namespace) ?? (own ? (caller.kind === 'agent' ? caller.factory : null) : null);
+  const factory =
+    textOf(path.namespace) ??
+    (row.resource === 'factories' && row.verb === 'get' && row.subresource === null ? name : null) ??
+    (own ? (caller.kind === 'agent' ? caller.factory : null) : null);
   const request = {
     verb: row.verb === 'list' && (asked === true || asked === 'true' || asked === '1') ? 'watch' : row.verb,
     resource: row.resource,

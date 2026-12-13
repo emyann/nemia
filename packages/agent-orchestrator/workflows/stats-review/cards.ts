@@ -1,17 +1,17 @@
 /**
- * `node cards.ts check <closeout.json> --labels "<rules>" --sign-runs <n> --skill-window-days <n> --kept "<names>"` — Argus's check
- * on the cards he proposes, before his gate: it holds what sdlc judges of them and writes nothing. The cards are filed after the gate by
- * the run's `file-cards` card node (`card: create`, over his `cards`); this check sends Argus back where a card it would file is not fit.
+ * `node cards.ts check <closeout.json> --sign-runs <n> --skill-window-days <n> --kept "<names>"` — the stats reviewer's check on the cards
+ * he proposes, before his gate: it holds what the review judges of them and writes nothing. The cards are filed after the gate by the
+ * run's `file-cards` card node (`card: create`, over his `cards`); this check sends him back where a card it would file is not fit.
  *
- * Takes the path of Argus's closeout, flat (`WF_CLOSEOUT`): its `period` and `against`, each a `from` and a `to` day, its `skillWindow`,
- * its `cards` (each a card node's item: a `name`, a `body` whose first line is its title, its `labels`, each `<key>=<value>`) and
- * its `corrections`, one for each of those cards by its `name`: its `kind` and, for a skill card, its `skill`. And the factory's label
- * rules, `--labels`, which its pull request is labelled by: apart by spaces, each `<key>=<value>:<label>`, empty where it names none.
+ * Takes the path of the reviewer's closeout, flat (`WF_CLOSEOUT`): its `period` and `against`, each a `from` and a `to` day, its
+ * `skillWindow`, its `cards` (each a card node's item: a `name`, a `body` whose first line is its title, its `labels`, each
+ * `<key>=<value>`) and its `corrections`, one for each of those cards by its `name`: its `kind` and, for a skill card, its `skill`.
  *
  * It holds each card to a body whose first line, its title, is one line, not empty, not another card's, and not the title of a card
  * the run's factory's inbox already holds (read with `nemia get cards -n <that factory> -o json`, compared without case or spacing, the
- * run's factory being the namespace `nemia get runs/<WF_RUN> -o json` serves the run in); to labels each spelled `<key>=<value>`, no key
- * twice, and, where there are rules, at least one rule reading them, so the run it starts can open its pull request.
+ * run's factory being the namespace `nemia get runs/<WF_RUN> -o json` serves the run in); to labels each spelled `<key>=<value>`, and
+ * fit to the factory's own label settings (`requiredLabels` and `labelValues`, read with `nemia get factories/<that factory> -o json`):
+ * `cardLabelsVerdict`, under `contracts/card-labels.contract.ts`. A factory that sets neither takes cards with no labels.
  *
  * A correction of the kind `new-skill` or `retire-skill` carries a `skill` (what it names, where it goes, when to load it, what it
  * covers, the steps, the skill it retires and the signs it cites), and the closeout a `skillWindow`, a `from` and a `to` of
@@ -20,80 +20,79 @@
  * whole, and holds each to `skillCardVerdict` (`skill-cards.ts`): a skill retired only where a step was offered it and none loaded it
  * in the window, never one of `--kept`; a new skill only on a sign `--sign-runs` runs or more came back in.
  *
- * Prints a line, and exits 0. Exits 1, naming the fix on stderr, when no closeout reached it, the first word is not `check`,
- * `--labels` is not given or holds a rule that is not `<key>=<value>:<label>`, `cards` or `corrections` is not a list of what it
- * should be, a card has no correction or a correction no card, a card's name is not a short lowercase word or is given twice, a title is
- * empty, two cards share a title or one is in the inbox already, a label is not spelled `<key>=<value>`, a key twice, or,
- * where there are rules, labels no rule reads, the run's factory is not known, or `against` is not as long as `period` or does not end
- * the day before it starts, the `skillWindow` is not as long as asked or does not end on the period's last day, or a skill card breaks the
- * verdict.
+ * Prints a line, and exits 0. Exits 1, naming the fix on stderr, when no closeout reached it, the first word is not `check`, `cards` or
+ * `corrections` is not a list of what it should be, a card has no correction or a correction no card, a card's name is not a short
+ * lowercase word or is given twice, a title is empty, two cards share a title or one is in the inbox already, a label is not spelled
+ * `<key>=<value>` or the factory does not take it, the run's factory is not known, or `against` is not as long as `period` or does not
+ * end the day before it starts, the `skillWindow` is not as long as asked or does not end on the period's last day, or a skill card
+ * breaks the verdict.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import type { CardLabel, CardLabelRefusal, CardLabelsVerdictOf, FactoryLabels } from '../../contracts/card-labels.contract.ts';
 import { SIGN_TALLY_KEYS, skillCardFacts, skillCardVerdict, type SkillOfCard, type SkillStats } from './skill-cards.ts';
 
-/** One card Argus proposes, as a card node's item: its name, its whole body, whose first line is its title, and its labels. */
+/** One card the reviewer proposes, as a card node's item: its name, its whole body, whose first line is its title, and its labels. */
 type Card = { name: string; body: string; labels: string[] };
 
 /** The correction a card is: its kind and, for a skill card, its skill, which the check judges. */
 type Correction = { card: string; kind: string; skill: SkillOfCard | null };
 
-/** A label rule of the factory's: a run whose label `key` is `value` gives its pull request the label `label`. */
-export type LabelRule = { key: string; value: string; label: string };
-
-/** The factory's rules, read, or the first that is not `<key>=<value>:<label>`. */
-export type Rules = { kind: 'rules'; rules: LabelRule[] } | { kind: 'refused'; rule: string };
-
 /**
- * Why `labelsChecked` will not file a card's labels: one not spelled `<key>=<value>`, a key given twice, or labels no rule reads.
+ * Why a card's label is not filed: one not spelled `<key>=<value>` (`form`, read by `labelsRead`), or what `cardLabelsVerdict` refuses.
  */
-export type LabelRefusal = 'form' | 'twice' | 'unmatched';
-
-/** A card's labels by key, or why not, with the label refused by its index (-1 where it is the labels together). */
-export type Labelled = { kind: 'labelled'; labels: Record<string, string> } | { kind: 'refused'; reason: LabelRefusal; label: number };
-
-/** A rule as written: a key with no `=`, a value with no `:`, and the label, each non-empty and with no whitespace. */
-const RULE = /^([^=\s]+)=([^:\s]+):(\S+)$/;
+export type LabelRefusal = 'form' | CardLabelRefusal;
 
 /** A key or a value of a label, as the store holds one: a name segment of 63 characters at most, alphanumeric at each end. */
 const SEGMENT = /^[A-Za-z0-9](?:[-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$/;
 
 /**
- * The factory's label rules, read from `given` as the pull request's script reads them; none where it is empty.
- *
- * @param given The rules as the check line hands them, apart by whitespace, each `<key>=<value>:<label>`.
- */
-export function labelRules(given: string) {
-  const rules: LabelRule[] = [];
-  for (const rule of given.split(/\s+/).filter(Boolean)) {
-    const named = RULE.exec(rule);
-    if (!named) return { kind: 'refused', rule } satisfies Rules;
-    rules.push({ key: named[1], value: named[2], label: named[3] });
-  }
-  return { kind: 'rules', rules } satisfies Rules;
-}
-
-/**
- * A card's labels checked against the factory's rules: each spelled `<key>=<value>`, no key twice, and, where there are rules, at least
- * one rule reading them, as the pull request's script asks of the run the card starts.
+ * A card's labels read: each as a key and a value, or the index of the first not spelled `<key>=<value>`.
  *
  * @param labels The card's labels, each `<key>=<value>`.
- * @param rules The factory's label rules; none asks no match.
  */
-export function labelsChecked(labels: readonly string[], rules: readonly LabelRule[]) {
-  const byKey: Record<string, string> = {};
+export function labelsRead(labels: readonly string[]) {
+  const read: CardLabel[] = [];
   for (const [i, label] of labels.entries()) {
     const at = label.indexOf('=');
     const key = label.slice(0, at);
     const value = label.slice(at + 1);
-    if (at < 0 || !SEGMENT.test(key) || !SEGMENT.test(value)) return { kind: 'refused', reason: 'form', label: i } satisfies Labelled;
-    if (Object.hasOwn(byKey, key)) return { kind: 'refused', reason: 'twice', label: i } satisfies Labelled;
-    byKey[key] = value;
+    if (at < 0 || !SEGMENT.test(key) || !SEGMENT.test(value)) return { kind: 'unread', label: i } as const;
+    read.push({ key, value });
   }
-  if (rules.length && !rules.some((r) => byKey[r.key] === r.value))
-    return { kind: 'refused', reason: 'unmatched', label: -1 } satisfies Labelled;
-  return { kind: 'labelled', labels: byKey } satisfies Labelled;
+  return { kind: 'read', labels: read } as const;
 }
+
+/**
+ * Whether a card's labels fit the factory's own label settings, as `contracts/card-labels.contract.ts` words it: no key twice, every key
+ * one the factory names, every value one it names for its key, and every key it requires given.
+ *
+ * @param labels The card's labels, read.
+ * @param rules The factory's `requiredLabels` and `labelValues`.
+ */
+export const cardLabelsVerdict: CardLabelsVerdictOf = (labels, rules) => {
+  const at = (i: number) => labels.find((_, j) => j === i);
+  const repeats = (i: number) => labels.slice(0, i).some((l) => l.key === at(i)?.key);
+  const valuesOf = (key: string) => rules.values.find((v) => v.key === key);
+  const named = (key: string) => rules.required.includes(key) || valuesOf(key) !== undefined;
+  const wrongValue = (label: CardLabel) => {
+    const values = valuesOf(label.key);
+    return values !== undefined && !values.values.includes(label.value);
+  };
+  const sound = (i: number) => {
+    const label = at(i);
+    return label !== undefined && !repeats(i) && named(label.key) && !wrongValue(label);
+  };
+  const fault = labels.map((_, i) => i).find((i) => !sound(i));
+  const label = fault === undefined ? undefined : at(fault);
+  if (fault !== undefined && label !== undefined) {
+    if (repeats(fault)) return { kind: 'refused', reason: 'twice', label: fault };
+    if (!named(label.key)) return { kind: 'refused', reason: 'unnamed', label: fault };
+    return { kind: 'refused', reason: 'value', label: fault };
+  }
+  if (rules.required.some((key) => !labels.some((l) => l.key === key))) return { kind: 'refused', reason: 'missing', label: -1 };
+  return { kind: 'labelled' };
+};
 
 /** Two days, the first and the last, `YYYY-MM-DD` in UTC. */
 type Period = { from: string; to: string };
@@ -121,16 +120,15 @@ const SKILL_WHY = {
 const WHY_NOT: Record<LabelRefusal, string> = {
   form: 'it is not <key>=<value>, each a name of letters, digits, -, _ and . up to 63 characters: spell it so',
   twice: 'its key is given twice: give each key one value',
-  unmatched: 'no rule of the factory reads them: give the labels at least one rule reads',
+  unnamed: 'the factory names no such key (its requiredLabels and labelValues): give a key it takes',
+  value: 'the factory does not take that value for its key: give one of the values it names',
+  missing: 'a key the factory requires is not given: add a label for it',
 };
 
 const DAY_MS = 86_400_000;
 
-/**
- * What the check hands cards.ts past the closeout: the factory's label rules, the runs a sign must come back in, the skill
- * window's days, and the kept skills.
- */
-type Options = { rules: LabelRule[]; signRuns: number; windowDays: number; kept: string[] };
+/** What the check hands cards.ts past the closeout: the runs a sign must come back in, the skill window's days, and the kept skills. */
+type Options = { signRuns: number; windowDays: number; kept: string[] };
 
 /** A title as two cards are compared on: no heading mark, no case, its spacing one space. */
 const normal = (title: string) =>
@@ -343,17 +341,17 @@ function inboxTitles(factory: string) {
 }
 
 /**
- * The options the check line hands the script after the closeout, read: `--labels "<rules>"`, `--sign-runs <n>`, `--skill-
- * window-days <n>` and `--kept "<names>"`.
+ * The options the check line hands the script after the closeout, read: `--sign-runs <n>`, `--skill-window-days <n>` and `--kept
+ * "<names>"`.
  */
 function optionsOf(args: readonly string[]) {
   const given = new Map<string, string>();
-  for (let i = 0; i < args.length; i += 2) given.set(args[i], args[i + 1] ?? '');
-  const names = ['--labels', '--sign-runs', '--skill-window-days', '--kept'];
+  for (let i = 0; i < args.length; i += 2) given.set(args[i] ?? '', args[i + 1] ?? '');
+  const names = ['--sign-runs', '--skill-window-days', '--kept'];
   if (args.length !== names.length * 2 || names.some((n) => !given.has(n)))
     throw new Refusal(
-      'the check gives cards.ts, after the closeout, `--labels "<rules>" --sign-runs <n> --skill-window-days <n> --kept "<names>"` and nothing else: ' +
-        "give them as the janitor's check line does, empty where the factory names none",
+      'the check gives cards.ts, after the closeout, `--sign-runs <n> --skill-window-days <n> --kept "<names>"` and nothing else: ' +
+        "give them as the review's check line does, empty where the factory names none",
     );
   const whole = (flag: string) => {
     const n = Number(given.get(flag));
@@ -363,14 +361,7 @@ function optionsOf(args: readonly string[]) {
       );
     return n;
   };
-  const read = labelRules(given.get('--labels') ?? '');
-  if (read.kind === 'refused')
-    throw new Refusal(
-      `\`${read.rule}\` is no label rule, which is each \`<key>=<value>:<label>\`, the rules apart by spaces: ` +
-        "correct the factory's pullRequestLabels setting",
-    );
   return {
-    rules: read.rules,
     signRuns: whole('--sign-runs'),
     windowDays: whole('--skill-window-days'),
     kept: (given.get('--kept') ?? '').split(/[\s,]+/).filter(Boolean),
@@ -379,11 +370,11 @@ function optionsOf(args: readonly string[]) {
 
 /**
  * The factory this run is in: its namespace, as `nemia get runs/<WF_RUN>` serves the run. Refuses where `WF_RUN` is unset or the run
- * does not read: the rules are this factory's, so a card is held to them only where it is filed for it.
+ * does not read: the label settings are this factory's, so a card is held to them only where it is filed for it.
  */
 function runFactory() {
   const run = process.env.WF_RUN;
-  if (!run) throw new Refusal('WF_RUN is not set, so the factory whose label rules these are is not known: run this check in a run');
+  if (!run) throw new Refusal('WF_RUN is not set, so the factory whose label settings these are is not known: run this check in a run');
   const ran = spawnSync('nemia', ['get', `runs/${run}`, '-o', 'json'], {
     cwd: process.env.WF_WORKSPACE || process.cwd(),
     encoding: 'utf8',
@@ -398,7 +389,7 @@ function runFactory() {
   if (ran.status !== 0 || typeof namespace !== 'string' || !namespace)
     throw new Refusal(
       `nemia get runs/${run} -o json served no namespace (${ran.error?.message ?? `exit ${ran.status}`}: ${(ran.stderr ?? '').trim()}), ` +
-        `so the factory whose label rules these are is not known: check nemia get runs/${run} -o yaml`,
+        `so the factory whose label settings these are is not known: check nemia get runs/${run} -o yaml`,
     );
   return namespace;
 }
@@ -428,18 +419,66 @@ function statsOf(factory: string, window: Period) {
   return { all: { steps: reads[0]?.stats.all?.steps ?? [], tallies } } satisfies SkillStats;
 }
 
-/** Refuses the first card whose labels break the rules, or whose title the factory's inbox already holds. */
-function checkCards(cards: readonly Card[], rules: readonly LabelRule[], factory: string) {
+/**
+ * The label settings of `factory`: its `requiredLabels` and its `labelValues`, as `nemia get factories/<factory> -o json` serves them,
+ * empty where it sets none. Refuses where the read fails.
+ * @param factory The run's factory.
+ */
+function factoryLabels(factory: string) {
+  const ran = spawnSync('nemia', ['get', `factories/${factory}`, '-o', 'json'], {
+    cwd: process.env.WF_WORKSPACE || process.cwd(),
+    encoding: 'utf8',
+    timeout: 60_000,
+  });
+  if (ran.status !== 0)
+    throw new Refusal(
+      `nemia get factories/${factory} -o json failed (${ran.error?.message ?? `exit ${ran.status}`}: ${(ran.stderr ?? '').trim()}), ` +
+        'so the labels the factory takes are not known: run the check again once it answers',
+    );
+  let spec: { requiredLabels?: unknown; labelValues?: unknown } = {};
+  try {
+    spec = (JSON.parse(ran.stdout) as { spec?: typeof spec }).spec ?? {};
+  } catch (err) {
+    throw new Refusal(
+      `nemia get factories/${factory} -o json printed no JSON (${(err as Error).message}), so the labels the factory takes are not known: run the check again once it answers`,
+      { cause: err },
+    );
+  }
+  const required = Array.isArray(spec.requiredLabels) ? spec.requiredLabels.filter((k): k is string => typeof k === 'string') : [];
+  const named = spec.labelValues !== null && typeof spec.labelValues === 'object' ? Object.entries(spec.labelValues) : [];
+  const values = named.map(([key, list]) => ({
+    key,
+    values: Array.isArray(list) ? list.filter((v): v is string => typeof v === 'string') : [],
+  }));
+  return { required, values } satisfies FactoryLabels;
+}
+
+/** What a factory takes, said for a refusal: its required keys and each key's values, or that it names none. */
+const takenBy = (rules: FactoryLabels) =>
+  rules.required.length || rules.values.length
+    ? `it requires ${rules.required.join(' ') || 'no key'}; its values: ${rules.values.map((v) => `${v.key}=${v.values.join('|')}`).join(' ') || 'none named'}`
+    : 'it names no label';
+
+/** The refusal `cardLabelsVerdict` gives `labels` under `rules`, or undefined where they fit. */
+const refusedBy = (labels: readonly CardLabel[], rules: FactoryLabels) => {
+  const verdict = cardLabelsVerdict(labels, rules);
+  return verdict.kind === 'refused' ? { reason: verdict.reason, label: verdict.label } : undefined;
+};
+
+/** Refuses the first card whose labels the factory does not take, or whose title the factory's inbox already holds. */
+function checkCards(cards: readonly Card[], factory: string) {
   const there = inboxTitles(factory);
+  const rules = factoryLabels(factory);
   for (const [i, card] of cards.entries()) {
     const title = titleOf(card);
     if (there.has(normal(title)))
       throw new Refusal(`card #${i + 1}, "${title}": the inbox already holds a card of that title: drop it, or title it as what it adds`);
-    const checked = labelsChecked(card.labels, rules);
-    if (checked.kind === 'refused')
+    const read = labelsRead(card.labels);
+    const refusal = read.kind === 'unread' ? { reason: 'form' as const, label: read.label } : refusedBy(read.labels, rules);
+    if (refusal !== undefined)
       throw new Refusal(
-        `card #${i + 1}, "${title}": ${checked.label < 0 ? 'its labels' : `its label ${JSON.stringify(card.labels[checked.label])}`}: ${WHY_NOT[checked.reason]} ` +
-          `(the rules: ${rules.map((r) => `${r.key}=${r.value}:${r.label}`).join(' ') || 'none'})`,
+        `card #${i + 1}, "${title}": ${refusal.label < 0 ? 'its labels' : `its label ${JSON.stringify(card.labels[refusal.label])}`}: ${WHY_NOT[refusal.reason]} ` +
+          `(the factory ${factory} takes: ${takenBy(rules)}; change it with nemia edit factories/${factory})`,
       );
   }
 }
@@ -472,18 +511,18 @@ function checkSkillCards(corrections: readonly Correction[], cards: readonly Car
 function main() {
   if (process.argv[2] !== 'check')
     throw new Refusal(
-      'the first word is check: type `node cards.ts check <closeout> --labels "<rules>" --sign-runs <n> --skill-window-days <n> --kept "<names>"`',
+      'the first word is check: type `node cards.ts check <closeout> --sign-runs <n> --skill-window-days <n> --kept "<names>"`',
     );
   const closeout = readCloseout(process.argv[3]);
   const options = optionsOf(process.argv.slice(4));
   const periods = checkPeriods(closeout);
   const window = checkWindow(closeout, options.windowDays, periods.period.to);
   const { cards, corrections } = cardsOf(closeout);
-  if (!cards.length) return console.log('nemia janitor: Argus proposed no correction, so no card is to be filed');
+  if (!cards.length) return console.log('nemia stats review: the review proposed no correction, so no card is to be filed');
   const factory = runFactory();
-  checkCards(cards, options.rules, factory);
+  checkCards(cards, factory);
   checkSkillCards(corrections, cards, factory, window, options);
-  console.log(`nemia janitor: ${cards.length} card(s) checked, each fit to file`);
+  console.log(`nemia stats review: ${cards.length} card(s) checked, each fit to file`);
 }
 
 if (import.meta.main) {
@@ -491,7 +530,7 @@ if (import.meta.main) {
     main();
   } catch (err) {
     if (!(err instanceof Refusal)) throw err;
-    console.error(`nemia janitor: ${err.message}`);
+    console.error(`nemia stats review: ${err.message}`);
     process.exitCode = 1;
   }
 }

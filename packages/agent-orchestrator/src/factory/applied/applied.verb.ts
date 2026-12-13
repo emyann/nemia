@@ -45,6 +45,7 @@ import {
   type Entry,
   type Status,
 } from './applied.store.ts';
+import { BUILTIN_WORKFLOW_NAMES } from '../../folder/folder.store.ts';
 import { overlaid, renderFactory, resolveSettings, type Settings } from './index.ts';
 import { transitionedAt } from './condition-time.ts';
 import { generationOf } from '../door/index.ts';
@@ -117,7 +118,7 @@ function renderOpened(read: OpenTemplate, given: readonly string[], held: Settin
   const { settings: params, refusals } = resolveSettings(declared, sets);
   if (refusals.length)
     return { problems: refusals, version: spec.version, name: read.name } satisfies RenderedAt | Unrendered as RenderedAt | Unrendered;
-  const rendered = renderFactory(read, params);
+  const rendered = renderFactory(read, params, BUILTIN_WORKFLOW_NAMES);
   if (rendered.refusals.length)
     return { problems: rendered.refusals, version: spec.version, name: read.name } satisfies RenderedAt | Unrendered as
       | RenderedAt

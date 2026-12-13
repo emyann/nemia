@@ -161,13 +161,13 @@ function scriptsOf(root: string) {
 test('REFUSED: a step whose check names a script the folder its variable names does not hold', () => {
   const root = path.join(scratch('nemia-check-scripts-'), 'sdlc');
   fs.cpSync(SDLC, root, { recursive: true });
-  const dir = path.join(root, 'workflows', 'janitor');
+  const dir = path.join(root, 'workflows', 'build');
   fs.writeFileSync(
     path.join(dir, 'planted.md'),
     `---\nkind: step\ncheck: node "\${WF_CARRIED_FILES:?run it in a run}/missing.ts" receipt\n---\n`,
   );
   fs.writeFileSync(path.join(dir, 'own.md'), '---\nkind: step\ncheck: node "$WF_WORKFLOW_FILES/landing.ts" receipt\n---\n');
-  assert.deepEqual(strays(root), ['janitor/own: workflows/janitor/landing.ts', 'janitor/planted: carried/missing.ts']);
+  assert.deepEqual(strays(root), ['build/own: workflows/build/landing.ts', 'build/planted: carried/missing.ts']);
 });
 
 test('REFUSED: a script of the carried folder that no check runs and no script a check runs imports', () => {

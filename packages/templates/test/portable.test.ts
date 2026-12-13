@@ -51,7 +51,7 @@ const PLANTED: Record<string, string> = {
   'change-a-contract': 'skills: implement-a-change, change-a-contract',
   tsverify: 'run `npx tsverify` on the contract',
   'apps/web': 'a change under apps/web is photographed',
-  'America/Montreal': 'nemia apply -f schedule.yaml -n f janitor --cron "0 9 * * 1" --tz America/Montreal',
+  'America/Montreal': 'nemia apply -f schedule.yaml -n f stats-review --cron "0 9 * * 1" --tz America/Montreal',
   '--factory nemia': 'nemia template export out --from . --factory nemia',
   'mcp: playwright': '\nmcp: playwright\n',
 };
@@ -117,7 +117,6 @@ const STEP_HOLDS: Record<string, string> = {
   intake: 'route.schema.json',
   implement: 'pull request',
   review: 'diff',
-  argus: 'nemia stats',
   next: 'nemia route',
   'to-build': 'workflow: build',
   'start-parts': 'workflow: build',
@@ -264,6 +263,6 @@ test('REFUSED: an agent that names a skill not its role’s, or an MCP server', 
 
 test("each agent of sdlc names only its role's skills, and no MCP server", () => {
   const files = sdlc();
-  assert.equal([...files.keys()].filter((file) => file.endsWith('/agent.yaml')).length, 5, 'the five agents are read');
+  assert.equal([...files.keys()].filter((file) => file.endsWith('/agent.yaml')).length, 4, 'the four agents are read');
   assert.deepEqual(foreign(files), []);
 });

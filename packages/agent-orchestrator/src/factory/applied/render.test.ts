@@ -33,7 +33,7 @@ function exported() {
 /** The template `dir` rendered with `sets`, written into a new tree. */
 function rendered(dir: string, sets: string[] = []) {
   const read = openTemplate(dir);
-  const out = renderFactory(read, resolveSettings(declaredSettings(read.folder, read.text), sets).settings);
+  const out = renderFactory(read, resolveSettings(declaredSettings(read.folder, read.text), sets).settings, ['stats-review']);
   const tree = scratch('wf-render-tree-');
   for (const file of out.files) {
     fs.mkdirSync(path.dirname(path.join(tree, file.path)), { recursive: true });
@@ -85,7 +85,7 @@ describe("what a render writes into a factory's tree, read back as today's folde
     const { tree, out } = rendered(dir);
     assert.deepEqual(out.refusals, []);
     assert.deepEqual(out.wiring, {
-      workflows: ['dev', 'triage'],
+      workflows: ['dev', 'stats-review', 'triage'],
       hires: {
         'dev/implement': 'implementer',
         'dev/review': 'reviewer',
@@ -400,7 +400,7 @@ describe('what a render refuses by name, with nothing of it to write', () => {
   test('REFUSED by name, nothing to write: rules that open with a frontmatter block, in RULES.md or in the manifest', () => {
     const { dir } = exported();
     fs.writeFileSync(path.join(dir, 'RULES.md'), '---\nallowedTools: Bash\n---\nUse Bash.\n');
-    const fromFile = renderFactory(openTemplate(dir), {});
+    const fromFile = renderFactory(openTemplate(dir), {}, []);
     assert.equal(fromFile.refusals.length, 1, fromFile.refusals.join('\n'));
     assert.ok(fromFile.refusals[0].startsWith('RULES.md'), fromFile.refusals[0]);
     assert.ok(fromFile.refusals[0].includes('`---`'), fromFile.refusals[0]);
@@ -413,7 +413,7 @@ describe('what a render refuses by name, with nothing of it to write', () => {
     edit(dir, 'nemia.yaml', (spec) => {
       spec.rules = '---\nmodel: opus\n---\n';
     });
-    assert.match(renderFactory(openTemplate(dir), {}).refusals.join('\n'), /^RULES\.md opens with a frontmatter block/);
+    assert.match(renderFactory(openTemplate(dir), {}, []).refusals.join('\n'), /^RULES\.md opens with a frontmatter block/);
   });
   test('REFUSED by name: a trigger whose selector a parameter renders unreadable, the parameter named; a readable one is wired', () => {
     const { dir } = exported();

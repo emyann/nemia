@@ -70,7 +70,7 @@ test('the names are read from the templates as they stand, and the kept words ar
   assert.ok(WORDS.templates.includes('sdlc'), 'a shipped template is read');
   for (const name of ['implement', 'review', 'quick', 'ciCheck', 'front-door'])
     assert.ok(WORDS.names.includes(name), `${name} is a name of a template`);
-  for (const field of ['findings', 'goal', 'verdicts']) assert.ok(WORDS.fields.includes(field), `${field} is a field of a template`);
+  for (const field of ['findings', 'goal']) assert.ok(WORDS.fields.includes(field), `${field} is a field of a template`);
   for (const kept of Object.keys(KEPT_NAMES))
     assert.ok(
       templateWords(new Set(Object.keys(KEPT_FIELDS))).names.includes(kept),

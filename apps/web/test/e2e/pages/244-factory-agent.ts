@@ -150,7 +150,15 @@ export default {
       const month = page.waitForResponse(
         (response) => {
           const url = new URL(response.url());
-          return url.pathname === '/api/stats' && url.searchParams.get('view') === 'agents' && url.searchParams.get('agent') === AGENT.name;
+          const days =
+            (Date.parse(`${url.searchParams.get('to')}T00:00:00Z`) - Date.parse(`${url.searchParams.get('from')}T00:00:00Z`)) / 86_400_000 +
+            1;
+          return (
+            url.pathname === '/api/stats' &&
+            url.searchParams.get('view') === 'agents' &&
+            url.searchParams.get('agent') === AGENT.name &&
+            days === 30
+          );
         },
         { timeout: 30_000 },
       );

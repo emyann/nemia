@@ -83,6 +83,17 @@ export const NotOffered: Story = {
   },
 };
 
+/** A skill offered and never loaded: Loaded 0, and the link to the Stats page names no row, which the Skills tab has none for. */
+export const NeverLoaded: Story = {
+  args: { skill: 'code-review' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('button', { name: 'Ask Nemia' }, { timeout: 5000 });
+    await expect(canvasElement.querySelector('[data-skill-stats]')).toHaveTextContent(/Loaded\s*0/);
+    await expect(canvas.getByRole('link', { name: 'See all skills' }).getAttribute('href')).not.toContain('row=');
+  },
+};
+
 /** Pressing Month writes `range=30` in the address. */
 export const MonthPressed: Story = {
   play: async ({ canvasElement }) => {

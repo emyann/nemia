@@ -121,9 +121,10 @@ export const MonthPressed: Story = {
     await loaded(canvasElement);
     await userEvent.click(canvas.getByRole('radio', { name: 'Month' }));
     await waitFor(() => expect(at(canvasElement)).toContain('range=30'));
-    await waitFor(() => expect(asked.some((one) => one.get('agent') === 'interviewer' && one.get('view') === 'agents')).toBe(true));
-    const last = asked.at(-1);
-    const days = Math.round((Date.parse(last?.get('to') ?? '') - Date.parse(last?.get('from') ?? '')) / 86_400_000) + 1;
-    await expect(days).toBe(30);
+    const days = (one: URLSearchParams) =>
+      Math.round((Date.parse(one.get('to') ?? '') - Date.parse(one.get('from') ?? '')) / 86_400_000) + 1;
+    await waitFor(() =>
+      expect(asked.some((one) => one.get('agent') === 'interviewer' && one.get('view') === 'agents' && days(one) === 30)).toBe(true),
+    );
   },
 };

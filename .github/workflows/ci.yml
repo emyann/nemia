@@ -177,7 +177,7 @@ jobs:
         if: steps.due.outputs.due == 'true'
 
   typecheck:
-    # Whole, on the same floor: tsc reads the repository's own TypeScript, not the runtime's.
+    # Whole, on the same floor: tsrs reads the repository's own TypeScript, not the runtime's.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

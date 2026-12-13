@@ -91,7 +91,7 @@ function FactoryRow({ row, range }: { row: Row; range: StatsRange }) {
   );
 }
 
-/** The machine's panel: each Claude limit with its use now and its peak, and how many sessions waited for a slot. */
+/** The machine's panel: each usage limit with its use now and its peak, and how many sessions waited for a slot. */
 function MachinePanel({ machine, range }: { machine: StatsFactories['machine']; range: StatsRange }) {
   const windows = useQuery(quotaQuery).data?.windows ?? [];
   const measured = machine.quota.length > 0 || machine.queued !== null;

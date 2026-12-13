@@ -6,8 +6,9 @@ import { cardsOf, NumberCard, QuotaMeter, StatsRangeControl } from './StatsShare
  * What the two Stats pages share: the four number cards, the range buttons and a limit's meter, as a factory's page and the page across
  * factories draw them. Nothing moves.
  */
-const meta: Meta = {
+const meta: Meta<{ range: 7 | 14 | 30; label: string }> = {
   title: 'Pages/StatsShared',
+  args: { range: 7, label: 'weekly' },
   decorators: [
     (Story) => (
       <div className="@container/page flex flex-col gap-4" style={{ width: 720 }}>
@@ -18,13 +19,13 @@ const meta: Meta = {
 };
 export default meta;
 
-type Story = StoryObj;
+type Story = StoryObj<{ range: 7 | 14 | 30; label: string }>;
 
 /** The four cards over a week, two to a row. */
 export const Cards: Story = {
-  render: () => (
+  render: ({ range }) => (
     <div className="grid grid-cols-2 gap-3">
-      {cardsOf(statsOverviewWeek, 7).map((card) => (
+      {cardsOf(statsOverviewWeek, range).map((card) => (
         <NumberCard
           key={card.id}
           label={card.label}
@@ -40,10 +41,12 @@ export const Cards: Story = {
 
 /** A limit's meter and the range buttons. */
 export const LimitAndRange: Story = {
-  render: () => (
+  render: ({ range, label }) => (
     <>
-      <StatsRangeControl range={14} searchOf={(search) => search} className="w-auto self-start" />
-      <QuotaMeter row={{ harness: 'claude', window: 'seven_day', latest: 24, peak: 99 }} label="weekly" />
+      <StatsRangeControl range={range} searchOf={(search) => search} className="w-auto self-start" />
+      {statsOverviewWeek.quota.map((row) => (
+        <QuotaMeter key={row.window} row={row} label={label} />
+      ))}
     </>
   ),
 };

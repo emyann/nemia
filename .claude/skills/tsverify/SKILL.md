@@ -75,7 +75,7 @@ export const shipping: Shipping = (total) => (total >= 50 ? 0 : 5)
 
 ## Calls, and what is taken on trust
 
-- **A call of a function typed `Implementation<S>` takes what `S` proves of it**, where `S`'s `requires` holds at the call,
+- **A call of a function typed `Implementation<S>` takes what `S` proves of it** on the branch that makes the call, where `S`'s `requires` holds there,
   and nothing of its body. What a caller needs of it is a law of `S`. When a counterexample "leans on `S` for `f`", either the
   caller does not meet `S`'s `requires` there, or `S` lacks the law: meet the one or add the other.
 - **`assume(f, { pure, ensures })`** declares a function with no spec that the verifier does not or should not read: a

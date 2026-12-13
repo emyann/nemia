@@ -107,7 +107,7 @@ export const EmptyYours: Story = {
   render: pageOver({ user: [], builtin: BUILT_IN }),
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await expect(await page.findByText('Nothing in your library yet.')).toBeVisible();
+    await waitFor(() => expect(page.getByText('Nothing in your library yet.')).toBeVisible());
     await expect(page.getByRole('region', { name: 'Workflows, built in' })).toBeVisible();
   },
 };
@@ -129,7 +129,8 @@ export const Shadowed: Story = {
     builtin: [{ ...builtin('Agent', 'argus', 'Reads the stats and says what to change.'), shadowed: true }],
   }),
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText('Your copy is used')).toBeVisible();
+    const page = within(canvasElement);
+    await waitFor(() => expect(page.getByText('Your copy is used')).toBeVisible());
   },
 };
 

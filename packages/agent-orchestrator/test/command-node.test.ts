@@ -33,16 +33,16 @@ const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null 
 
 /**
  * A run of `implement` then `file-notes`, a command node in the git place acting as `reviewer`, whose agent's closeout has fields of its
- * own: started, and ticked until the node is filed.
+ * own, its frontmatter given `lines` besides: started, and ticked until the node is filed.
  */
-const nodeFiled = async () => {
+const nodeFiled = async (lines = '') => {
   const dir = path.join(teamCopy(), 'notes');
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), '---\nkind: step\nplace: git\nagent: implementer\n---\nimplement it\n');
   fs.writeFileSync(
     path.join(dir, 'file-notes.md'),
-    '---\nkind: command\nafter: implement\nplace: git\nagent: reviewer\nrun: node notes.ts file\n---\n',
+    `---\nkind: command\nafter: implement\nplace: git\nagent: reviewer\n${lines}run: node notes.ts file\n---\n`,
   );
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, {});
@@ -96,5 +96,14 @@ describe('a command node that exits non-zero is a failed command, offered its co
     );
     names(offers[0]?.said ?? '', 'exit 1', `ae logs ${id}-file-notes`);
     assert.equal(/session/.test(offers[0]?.said ?? ''), false, 'a command node has no session to continue');
+  });
+});
+
+describe('a command node asks the memory its step names', () => {
+  test('memoryRequest: is filed as its task\'s requests.memory, and a node that names none is filed with no resources', async () => {
+    const asking = await nodeFiled('memoryRequest: 256Mi\n');
+    assert.deepEqual(stage.board().tasks.get(`${asking}-file-notes`)?.spec.resources, { requests: { memory: '256Mi' } });
+    const plain = await nodeFiled();
+    assert.equal(stage.board().tasks.get(`${plain}-file-notes`)?.spec.resources, undefined);
   });
 });

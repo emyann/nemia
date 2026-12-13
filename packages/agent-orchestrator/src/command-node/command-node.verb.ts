@@ -2,7 +2,8 @@
  * A command node (`run:`) filed as a command task under the id its node would get (`stepTaskId`): its shell line run with `sh -c` in its
  * first parent's workspace, told what a check is told (`CheckEnv`), its first parent's closeout (`WF_CLOSEOUT`) and files folder
  * (`WF_PARENT_ARTIFACTS`), the file it answers in (`WF_ANSWER`, read by the runtime once at exit) and a token minted for its task under
- * the agent it names (`WF_SESSION_TOKEN`), so the `nemia` it calls acts as that agent while it runs. What it said is read off its
+ * the agent it names (`WF_SESSION_TOKEN`), so the `nemia` it calls acts as that agent while it runs, asking the memory its `memory:` and
+ * `memoryRequest:` name (`resourcesOf`). What it said is read off its
  * attempt on every pass (`commandCloseout`). A verb, reaching the runtime through the client (`runtime-client.ts`).
  */
 import type { Refusal } from '../refusal/refusal.ts';
@@ -12,7 +13,7 @@ import { Effect } from 'effect';
 import { asked, type Engine } from '../runtime-client.ts';
 import { CHECK_DEADLINE_SECONDS, CHECK_NICENESS, checkEnvOf } from '../check/index.ts';
 import { stepTaskId, tryOf, type Run } from '../record/record.ts';
-import type { StepSpec } from '../step/step.ts';
+import { resourcesOf, type StepSpec } from '../step/step.ts';
 import { MOMENTUM } from '../status/status.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { artifactsDir } from '../record/record.store.ts';
@@ -96,6 +97,7 @@ export const fileCommand = Effect.fn('fileCommand')(function* (f: CommandFiling,
           niceness: CHECK_NICENESS,
           terminationMessagePath: answer,
         },
+        ...resourcesOf(step),
       }),
     );
   }

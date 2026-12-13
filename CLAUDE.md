@@ -177,7 +177,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
 - `packages/agent-orchestrator/docs/features.md` — what is still to build, in order.
 - `packages/agent-runtime/docs/open-issues.md` — what is still wrong or half-verified.
 - `.claude/skills/` — the repository's skills. Ours: `look` and `see-a-dashboard` (a dashboard of the side Grafana, rendered and
-  read); `change-a-contract`, `change-the-board` and `code-review` are the nemia factory's home's. Vendored
+  read); `change-a-contract`, `change-the-board` and `code-review` are the nemia factory's home's; the factory's own `running-tests-before-a-push` (in its tree, out of git, given to implement in build and quick) says how to choose and run the tests a change reaches and how to read a refused `ci`. Vendored
   unchanged, pinned in `skills-lock.json`
   and credited in `THIRD_PARTY_NOTICES.md`: `shadcn` (it is loaded, and its CLI runs, from `apps/web`, where `components.json` is:
   loaded from the root it refuses with `monorepo_root`), and `tsverify` (the verifier's, for a contract under a package's `contracts/` and the function it proves: taken by `npx

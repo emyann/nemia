@@ -3,7 +3,7 @@
  * widens; else an allow lost, a deny gained or a mode that reaches less narrows. Rules are compared as written. Pure.
  */
 import { fenceReach } from 'agent-runtime/vocabulary';
-import type { Access, AccessChangeOf } from '../../contracts/proposal-access.contract.ts';
+import type { Access, AccessChangeOf, WidenedByOf } from '../../contracts/proposal-access.contract.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { FENCE_KEYS } from '../workflow/index.ts';
 
@@ -15,15 +15,41 @@ const gained = (before: readonly string[], after: readonly string[]) => after.so
 
 /**
  * Whether going from `before` to `after` widens access, narrows it, or leaves it the same; widening is judged first, so a
- * change that does both widens.
+ * change that does both widens. An object removed (`after` null) never widens: what it let through goes with it.
  * @param before The object's access before the change; `NO_ACCESS` where it was not there.
- * @param after The object's access after the change; `NO_ACCESS` where it is no longer there.
+ * @param after The object's access after the change; null where it is no longer there.
  */
 export const accessChange: AccessChangeOf = (before, after) => {
+  if (after === null) return before.allows.length > 0 || before.mode > 0 ? 'narrows' : 'same';
   if (gained(before.allows, after.allows) || gained(after.denies, before.denies) || after.mode > before.mode) return 'widens';
   if (gained(after.allows, before.allows) || gained(before.denies, after.denies) || after.mode < before.mode) return 'narrows';
   return 'same';
 };
+
+/**
+ * One line for each way going from `before` to `after` widens access: each allow gained, each deny lost, and a mode that reaches
+ * further; none for an object removed (`after` null).
+ * @param before The object's access before the change.
+ * @param after The object's access after the change; null where it is no longer there.
+ */
+export const widenedBy: WidenedByOf = (before, after) => {
+  if (after === null) return [];
+  return [
+    ...after.allows.filter((rule) => !before.allows.includes(rule)),
+    ...before.denies.filter((rule) => !after.denies.includes(rule)),
+    ...(after.mode > before.mode ? ['a permission mode that reaches further'] : []),
+  ];
+};
+
+/**
+ * The lines of `widenedBy` as a person reads them: a lost deny, which `accessOf` wrote as `<step>: deny <rule>` or `deny <rule>`, said as
+ * `<step>: no longer denies <rule>`; each allow as it was written. Not part of the contract, which counts the lines and says nothing of
+ * their words.
+ * @param before The object's access before the change.
+ * @param after The object's access after the change; null where it is no longer there.
+ */
+export const widenedLines = (before: Access, after: Access | null) =>
+  widenedBy(before, after).map((line) => line.replace(/^((?:[^:]*: )?)deny /, '$1no longer denies '));
 
 /** An object's access where it is not there: nothing let through, nothing refused, the lowest mode. */
 const NO_ACCESS: Access = { allows: [], denies: [], mode: 0 };

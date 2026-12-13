@@ -92,6 +92,12 @@ export const ProposalChange = Schema.Struct({
   name: Schema.String.annotate({ description: 'The name of the object it changes.' }),
   verb: Schema.Literals(CHANGE_VERBS).annotate({ description: 'What it does to the object.' }),
   access: Schema.Literals(ACCESS_CHANGES).annotate({ description: 'What the change does to access.' }),
+  widenedBy: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description:
+        'What the change widens by, one line each: a rule it lets through anew, a deny it drops, and a permission mode that reaches further; absent where it widens nothing.',
+    }),
+  ),
 });
 export type ProposalChange = typeof ProposalChange.Type;
 

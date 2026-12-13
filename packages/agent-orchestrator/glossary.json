@@ -1172,7 +1172,7 @@
     },
     {
       "term": "Widens",
-      "meaning": "whether a proposal lets more through than what it changes did: an allow, tool, server or hire gained, a deny lost, or a permission mode that reaches further, read object by object by the machinery and never claimed by the agent (`accessOf`, `accessChange`, `packages/agent-orchestrator/src/propose/access.ts`). A Proposal rule takes a widening only where it says so."
+      "meaning": "whether a proposal lets more through than what it changes did: an allow, tool, server or hire gained, a deny lost, or a permission mode that reaches further, read object by object by the machinery and never claimed by the agent (`accessOf`, `accessChange`, `packages/agent-orchestrator/src/propose/access.ts`); an object removed never widens, and each change serves one line for each gain (`widenedBy`). A Proposal rule takes a widening only where it says so."
     },
     {
       "term": "Proposing run",

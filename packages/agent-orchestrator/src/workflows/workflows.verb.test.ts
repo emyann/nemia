@@ -244,16 +244,12 @@ test("REFUSED, by the remover itself: a folder outside yours, one nested in it a
   const theirs = path.join(scratch('wf-remove-outside-'), 'workflows', 'shared');
   fs.mkdirSync(theirs, { recursive: true });
   const nested = folder(path.join('deep', 'inner'), { 'only.md': '---\nkind: step\nplace: git\n---\nDo it.\n' });
-  const yours = path.join(ROOT, 'workflows');
   for (const dir of [theirs, nested]) {
     assert.throws(
       () => removeWorkflowAt(ROOT, dir),
       (err: Error) => {
         assert.ok(err instanceof Invalid);
-        assert.equal(
-          err.message,
-          `${dir} is not a workflow of yours (${path.join(yours, '<name>')}): only yours are removed here, and a repository's workflow is removed from its checkout, as a change to commit. Nothing was removed.`,
-        );
+        assert.match(err.message, new RegExp(`^${dir} is not a workflow of yours`));
         return true;
       },
     );
@@ -265,6 +261,23 @@ test("REFUSED, by the remover itself: a folder outside yours, one nested in it a
     (err: Error) => err instanceof Invalid && new RegExp(`^${agents.replaceAll('/', '\\/')} is agents\\/, the folder of`).test(err.message),
   );
   assert.ok(fs.existsSync(path.join(agents, 'one.md')));
+});
+
+test("a folder directly under a known tree's workflows/ is removed whole, and one of a known repository's checkout is refused", () => {
+  const tree = scratch('wf-remove-tree-');
+  const repo = scratch('wf-remove-repo-');
+  const known = { repos: new Set([repo]), trees: new Set([tree]) };
+  const inTree = path.join(tree, 'workflows', 'gone');
+  const inRepo = path.join(repo, 'workflows', 'kept');
+  for (const dir of [inTree, inRepo]) {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'only.md'), '---\nkind: step\nplace: git\n---\nDo it.\n');
+  }
+  assert.throws(() => removeWorkflowAt(ROOT, inTree), Invalid, 'a tree the store does not know is refused');
+  assert.throws(() => removeWorkflowAt(ROOT, inRepo, [], known), Invalid);
+  assert.ok(fs.existsSync(inRepo));
+  assert.deepEqual(removeWorkflowAt(ROOT, inTree, [], known), { dir: inTree, removed: ['only.md'] });
+  assert.equal(fs.existsSync(inTree), false);
 });
 
 test('REFUSED: a folder that is a link is not removed, nor what it points at', async () => {

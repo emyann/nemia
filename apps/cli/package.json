@@ -23,7 +23,6 @@
     "@modelcontextprotocol/client": "^2.4.0",
     "@types/node": "^24.19.2",
     "test-kit": "*",
-    "typescript": "^6.0.3",
     "vitest": "5.1.0"
   }
 }

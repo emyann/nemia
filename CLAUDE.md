@@ -49,10 +49,10 @@ holds what every change needs.
   `noUncheckedIndexedAccess` off), every tsconfig extending the root `tsconfig.base.json` (`noImplicitReturns`, which asks a value on
   every path of a function whose type is inferred);
   `tools/guards/test/suite.test.ts` refuses a test file no typecheck reads. tsrs, the Rust port of TypeScript 7.1's compiler, pinned
-  exactly at the root, checks the same files as tsc 6 in about a third of its memory (the seven packages' peaks ~2.3 GB against ~8.3
-  GB, measured 2026-11-02), so runs reaching their checks together no longer run the machine out of it. `typescript@6` stays, for
-  the 27 files that import its compiler API, the editor, and a step's `npx tsc --noEmit` where tsc 6 is still wanted: the steps
-  measure with `npx tsrs --noEmit`, the compiler `ci` judges with.
+  exactly at the root, is the repository's one compiler, in about a third of the memory tsc 6 took (the seven packages' peaks ~2.3 GB against ~8.3
+  GB, measured 2026-11-02), so runs reaching their checks together no longer run the machine out of it. No file imports `typescript`
+  and no `package.json` lists it (`tools/guards/test/no-typescript.test.ts`): source is read through `tsrs/ast`, `tsrs/sync` or
+  `test-kit/compiler`, and the steps measure with `npx tsrs --noEmit`, the compiler `ci` judges with. The editor's setup is `docs/working-on-nemia.md`, *Editor*.
 - `npm run lint` — oxlint (`.oxlintrc.json`) and `oxfmt --check` (`.oxfmtrc.json`); `npm run format` writes the layout. Every shipped
   `check:` runs it after the types. A rule turned off, or a line allowed with `oxlint-disable-next-line`, says why beside it. It extends
   `@interfere/landmines`' recommended config, pinned exactly, which holds how a test is written (no double but a watching spy, MSW for
@@ -157,9 +157,9 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   allow, and `npm test`; intake, which runs no test, `node --test` and `npx turbo run test` besides, while design and
   review keep the checks their notes name and are refused a build on that line (`npx turbo run test *build*`) and a file of the e2e's
   (`node --test *e2e/*`, the folder: the board's `test/e2e-*.test.ts` stay open). Design and review measure by the compiler and the
-  linter, which the settings allow (`npx tsrs --noEmit`, the compiler `ci` judges with, `npx tsc --noEmit` where tsc 6 is still
-  wanted, `npx oxlint`), and deny on that line what would write or watch, each compiler's options by their first letters in each case,
-  and tsrs's fast mode by `--fast` and by `TSRS_FAST` (`Bash(*=* npx tsrs *)`); intake denies all three whole.
+  linter, which the settings allow (`npx tsrs --noEmit`, the compiler `ci` judges with, `npx oxlint`), and deny on that line what would write or watch, the
+  compiler's options by their first letters in each case, and tsrs's fast mode by `--fast` and by `TSRS_FAST` (`Bash(*=* npx tsrs *)`);
+  intake denies both whole.
   The overlays allow Grace, who implements in build and quick, the drawing of a story's candidates (`npm run stories -- --candidates`)
   in each spelling a step types, so auto mode's classifier never judges it, and deny on both implement steps `--update` and `-u` beside
   it: the lines and their proof are `packages/agent-orchestrator/test/agent-fences.test.ts`'s (`CANDIDATE_ALLOWS`, `UPDATE_DENIES`).

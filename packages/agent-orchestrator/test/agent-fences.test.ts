@@ -29,10 +29,10 @@
  * nor a path of another shape (`NOT_CONTRACTS`); spelled with a leading `*` it writes none, and on a step over an agent that lacks them
  * the same lines are refused at load, a step's fence only narrowing its agent's.
  *
- * A read-only step measures types through the settings' allows of a compiler with `--noEmit` first (`measureAllow`): tsrs, which `ci`
- * judges with, and tsc 6 beside it. The denies of what would write or watch (`COMPILER_WRITES`), and tsrs's fast mode (`FAST`,
- * `FAST_BY_ENV`), are written for both from one list (`MEASURE_DENIES`) and planted on the reviewer, each proven the one that refuses
- * its own spellings; a step that measures nothing denies each compiler whole (`MEASURELESS_DENIES`). They are the lines the nemia
+ * A read-only step measures types through the settings' allow of tsrs, the one compiler, with `--noEmit` first (`measureAllow`), which
+ * `ci` judges with. The denies of what would write or watch (`COMPILER_WRITES`), and tsrs's fast mode (`FAST`, `FAST_BY_ENV`), are
+ * written from one list (`MEASURE_DENIES`) and planted on the reviewer, each proven the one that refuses its own spellings; the settings
+ * allow no `npx tsc`; a step that measures nothing denies the compiler whole (`MEASURELESS_DENIES`). They are the lines the nemia
  * factory's overlays carry.
  *
  * sdlc's machine denies (`MACHINE_DENIES`), what nemia does on this machine without its api, are planted on the tests' implementer, an
@@ -46,7 +46,7 @@
  * former denies of every flag of `npm run stories` (`FORMER_STORIES_DENIES`) are proven to refuse the drawing, so they go.
  *
  * The read-within-reach rule of the repository's skills is counted as `nemia stats` counts it (`rulesOfTry`), and no tsconfig of the
- * checkout makes `tsc --noEmit` write (`buildInfoConfigs`).
+ * checkout makes `tsrs --noEmit` write (`buildInfoConfigs`).
  *
  * Nemia, the store's own agent, ships outside any workflow folder (`nemia/agents/nemia.md`) and runs long-lived, outside any checkout this
  * suite reads: she is held to the same fence by her own deny, and to `git merge` and a pull request merged by `gh` besides; a mode but
@@ -857,8 +857,8 @@ test('REFUSED: the contract writes on a step over an agent that lacks them are r
   }
 });
 
-/** The compilers a read-only step measures types by: tsrs, which `npm run typecheck` and `ci` run, and tsc 6, still allowed beside it. */
-const COMPILERS = ['tsrs', 'tsc'] as const;
+/** The compilers a read-only step measures types by: tsrs alone, which `npm run typecheck` and `ci` run. */
+const COMPILERS = ['tsrs'] as const;
 type Compiler = (typeof COMPILERS)[number];
 
 /** The settings' allow of `compiler` run to measure: `--noEmit` first, so no allow reaches a build, an emit or a watch by its first one. */
@@ -875,8 +875,8 @@ const MEASURE_ARGS = [
 /**
  * The options that write or watch after `--noEmit`, by the deny that answers each, written after `npx <compiler> `, and the spellings it
  * refuses: the build-info file (`--incremental`, `--tsBuildInfoFile`), the config (`--init`), the trace and profile, the watch, an emit
- * turned back on by `false` or by a file of options (`@<file>`). Each compiler reads an option's name in any case and after one dash or
- * two (measured on tsc 6 and on tsrs 0.20.1, which also took `false` to emit and `--incremental` to write its build-info file), so
+ * turned back on by `false` or by a file of options (`@<file>`). tsrs reads an option's name in any case and after one dash or
+ * two (measured on tsrs 0.20.1, which also took `false` to emit and `--incremental` to write its build-info file), so
  * each spelling is one a session may type, and each deny holds the first letters of its option in one case (`-i` alone, the short
  * `--incremental`, as a word).
  */
@@ -922,42 +922,42 @@ const FAST_BY_ENV = [
   'FOO=1 TSRS_FAST=1 npx tsrs --noEmit',
 ];
 
-/** The refused spellings of `compiler`, by the deny of each: tsc's, and tsrs's with `--fast` and `TSRS_FAST` beside them. */
+/** The refused spellings of `compiler`, by the deny of each, with `--fast` and `TSRS_FAST` beside them. */
 const refusedOf = (compiler: Compiler) =>
   ({
     ...Object.fromEntries(
-      Object.entries(compiler === 'tsrs' ? { ...COMPILER_WRITES, ...FAST } : COMPILER_WRITES).map(([deny, spellings]) => [
+      Object.entries({ ...COMPILER_WRITES, ...FAST }).map(([deny, spellings]) => [
         `Bash(npx ${compiler} ${deny})`,
         spellings.map((args) => `npx ${compiler} --noEmit ${args}`),
       ]),
     ),
-    ...(compiler === 'tsrs' ? { [FAST_BY_ENV_DENY]: FAST_BY_ENV } : {}),
+    [FAST_BY_ENV_DENY]: FAST_BY_ENV,
   }) satisfies Record<string, string[]>;
 
 /**
- * The denies a read-only step that measures carries on its line, tsrs's and tsc's, each compiler's held equal by being written from the
- * one list: what the nemia factory's design and review write beside their tsc lines.
+ * The denies a read-only step that measures carries on its line, written from the one list: what the nemia factory's design and review
+ * write.
  */
 const MEASURE_DENIES = COMPILERS.flatMap((compiler) => Object.keys(refusedOf(compiler)));
 
-/** The denies that keep intake, which measures nothing, from the settings' allows of the compilers. */
+/** The denies that keep intake, which measures nothing, from the settings' allow of tsrs. */
 const MEASURELESS_DENIES = COMPILERS.map((compiler) => `Bash(npx ${compiler}:*)`);
 
 const bash = (command: string) => ({ tool: 'Bash', command }) satisfies Call;
 
-/** Every measure, by each compiler, and one behind a `timeout`. */
+/** Every measure, by tsrs, and one behind a `timeout`. */
 const MEASURES: Call[] = COMPILERS.flatMap((compiler) => [
   ...MEASURE_ARGS.map((args) => bash(`npx ${compiler} ${args}`)),
   bash(`timeout 300 npx ${compiler} --noEmit -p packages/agent-orchestrator`),
 ]);
 
-/** Every write, watch and `--fast`, by each compiler. */
+/** Every write, watch and `--fast`, by tsrs. */
 const MEASURE_WRITES: Call[] = COMPILERS.flatMap((compiler) => Object.values(refusedOf(compiler)).flat().map(bash));
 
-/** A write by each compiler behind a `timeout`, which a deny reaches as it reaches the part bare. */
+/** A write by tsrs behind a `timeout`, which a deny reaches as it reaches the part bare. */
 const WRAPPED_WRITES: Call[] = COMPILERS.map((compiler) => bash(`timeout 300 npx ${compiler} --noEmit --incremental`));
 
-/** A compiler with a first option that is not `--noEmit`, which emits, builds or watches: reached by no allow of the settings'. */
+/** tsrs with a first option that is not `--noEmit`, which emits, builds or watches: reached by no allow of the settings'. */
 const NO_EMIT_FIRST: Call[] = COMPILERS.flatMap((compiler) =>
   ['', ' -p packages/agent-runtime', ' --build', ' --project apps/api --strict'].map((args) => bash(`npx ${compiler}${args}`)),
 );
@@ -965,7 +965,15 @@ const NO_EMIT_FIRST: Call[] = COMPILERS.flatMap((compiler) =>
 /** The reviewer with the read set and the measure's denies planted, or `denies` in their place. */
 const measuring = (denies: readonly string[] = MEASURE_DENIES) => planted({ denies: [...READ_SET_DENIES, ...denies] }) satisfies Step;
 
-test("a dontAsk step with the measure's denies planted measures by tsrs and by tsc through the settings, and is refused each write, watch and --fast", () => {
+test('the settings allow no `npx tsc`: tsrs is the one compiler a step measures with', () => {
+  assert.deepEqual(
+    SETTINGS_ALLOWS.filter((allow) => allow.startsWith('Bash(npx tsc')),
+    [],
+    'remove the allow from .claude/settings.json',
+  );
+});
+
+test("a dontAsk step with the measure's denies planted measures by tsrs through the settings, and is refused each write, watch and --fast", () => {
   for (const compiler of COMPILERS)
     assert.ok(SETTINGS_ALLOWS.includes(measureAllow(compiler)), `${measureAllow(compiler)} is in the settings`);
   const step = measuring();
@@ -975,12 +983,8 @@ test("a dontAsk step with the measure's denies planted measures by tsrs and by t
   assert.deepEqual(runs(step, MEASURES, {}), [], "the measures are the settings' allows, not the step's");
 });
 
-test("REFUSED: without a deny of the measure's, by either compiler, a dontAsk step runs exactly the spellings that deny refuses", () => {
+test("REFUSED: without a deny of the measure's, a dontAsk step runs exactly the spellings that deny refuses", () => {
   const step = measuring();
-  assert.ok(
-    Object.keys(FAST).every((deny) => !MEASURE_DENIES.includes(`Bash(npx tsc ${deny})`)),
-    'tsc has no --fast to refuse',
-  );
   for (const compiler of COMPILERS)
     for (const [deny, spellings] of Object.entries(refusedOf(compiler))) {
       const open = { ...step, disallowedTools: less(step.disallowedTools ?? [], deny) };
@@ -992,7 +996,7 @@ test("REFUSED: without a deny of the measure's, by either compiler, a dontAsk st
     }
 });
 
-test("REFUSED: without the settings' allow of a compiler a step measures nothing by it, and with it allowed whole one that is not --noEmit first runs", () => {
+test("REFUSED: without the settings' allow of tsrs a step measures nothing by it, and with it allowed whole one that is not --noEmit first runs", () => {
   const step = measuring();
   for (const compiler of COMPILERS) {
     const allow = measureAllow(compiler);
@@ -1009,7 +1013,7 @@ test("REFUSED: without the settings' allow of a compiler a step measures nothing
   }
 });
 
-test('a step that measures nothing denies each compiler whole, and REFUSED without one of those denies it measures by that compiler', () => {
+test('a step that measures nothing denies tsrs whole, and REFUSED without that deny it measures by tsrs', () => {
   assert.deepEqual(runs(measuring(MEASURELESS_DENIES), [...MEASURES, ...MEASURE_WRITES]), []);
   for (const compiler of COMPILERS) {
     const reached = runs(measuring(less(MEASURELESS_DENIES, `Bash(npx ${compiler}:*)`)), MEASURES);
@@ -1296,7 +1300,7 @@ test("sdlc's read-within-reach rule is broken by a denied Glob, Grep or Read, as
 const NO_INPUTS = 18002;
 const NO_INPUTS_FOUND = 18003;
 
-/** The compiler options that make `tsc --noEmit` write a build-info file all the same. */
+/** The compiler options that make `tsrs --noEmit` write a build-info file all the same. */
 const BUILD_INFO_OPTIONS = ['incremental', 'composite'] as const;
 
 /**

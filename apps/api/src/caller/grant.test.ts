@@ -64,3 +64,12 @@ test('a factory read names the factory it reads, so the stats reviewer of that f
   assert.equal((await answer('acme')).decision, 'granted');
   assert.equal((await answer('other')).decision, 'ungranted');
 });
+
+test("a factory's own writes stay judged store-wide: a binding to admin in acme grants none of them on acme", async () => {
+  const caller: ProposalCaller = { ...SESSION, agent: 'argus', workflow: 'stats-review', step: 'argus' };
+  for (const endpoint of ['factories.delete', 'factories.setAccess', 'factories.put']) {
+    const judged = grantRequestOf(endpoint, { name: 'acme' }, {}, caller);
+    assert.ok(judged, endpoint);
+    assert.equal(judged.request.factory, null, endpoint);
+  }
+});

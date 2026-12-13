@@ -7,7 +7,8 @@ import { keyFormQuery } from '@/lib/api/builder';
 import { modelsQuery } from '@/lib/api/models';
 import { finishedRunsQuery, openRunsQuery, type OpenRuns } from '@/lib/api/runs';
 import { factorySkillsQuery } from '@/lib/api/skills';
-import { agentMarksQuery } from '@/lib/api/stats';
+import { agentMarksQuery, statsViewQuery } from '@/lib/api/stats';
+import { statsSpanOf } from '@/lib/stats';
 import { stepQuery } from '@/lib/api/workflows';
 import { FactoryAgentPage } from './FactoryAgentPage';
 import {
@@ -26,7 +27,12 @@ import {
   reviewStep,
   skillPlaces,
 } from '../../../.storybook/fixtures/reviewer';
+import { AsksHer } from '../../../.storybook/asksHer';
 import { seeded } from '../../../.storybook/fixtures/proposals';
+import { statsAgentsWeek } from '../../../.storybook/fixtures/statsAgents';
+
+/** The week the page reads its stats for, as of when the story file loads. */
+const WEEK = statsSpanOf(Date.now(), 7);
 
 /** The page with its reads seeded, the runs not finished being what the story is about. */
 function Seeded({ runs, width }: { runs: OpenRuns; width?: number }) {
@@ -43,11 +49,14 @@ function Seeded({ runs, width }: { runs: OpenRuns; width?: number }) {
         [stepQuery('factory', 'quick', 'review', place).queryKey, reviewStep('quick')],
         [factorySkillsQuery(FACTORY).queryKey, skillPlaces],
         [agentMarksQuery(AGENT, FACTORY).queryKey, marks],
+        [statsViewQuery('agents', FACTORY, WEEK, { agent: AGENT }).queryKey, statsAgentsWeek],
       ])}
     >
-      <Suspense>
-        <FactoryAgentPage name={AGENT} factory={FACTORY} />
-      </Suspense>
+      <AsksHer>
+        <Suspense>
+          <FactoryAgentPage name={AGENT} factory={FACTORY} range={7} />
+        </Suspense>
+      </AsksHer>
     </QueryClientProvider>
   );
   return width === undefined ? (
@@ -88,6 +97,11 @@ export const Idle: Story = {
     const [left, right] = ['left', 'right'].map((side) => canvasElement.querySelector(`[data-column="${side}"]`)?.getBoundingClientRect());
     await expect(Math.abs((left?.top ?? 0) - (right?.top ?? 1))).toBeLessThan(2);
     await expect(canvasElement.querySelector('[data-edited]')?.textContent).toBe('Edited 26 Nov');
+    const stats = canvasElement.querySelector('[data-column="right"] [data-agent-stats]');
+    await expect(stats).not.toBeNull();
+    await expect(stats?.compareDocumentPosition(canvasElement.querySelector('section[aria-label="Skills"]') as Element)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
     await waitFor(() => expect(canvasElement.querySelector('[data-plate-head]')).not.toBeNull());
     await expect(canvasElement.querySelector('[data-plate-head]')?.textContent).toBe(`Specagents/${AGENT}.md`);
     await expect(page.getByText('Opus 5.5')).toBeVisible();

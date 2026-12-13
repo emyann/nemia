@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { expectCount, expectVisible, idle, Refused } from '../checks.ts';
+import { expectCount, expectVisible, idle, Refused, WAIT_MS } from '../checks.ts';
 import { attachedFiles, attachedRun, lines, worked, write } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import {
@@ -124,7 +124,8 @@ export default {
    * A factory's own agent, read in its factory, is drawn read only: the frame's head names the agent as a person is named, its ring is lit
    * while a session of it is at work, and the line under its description names the run it works on, linked, with no Working section for
    * one session. A "Read only" tag says the factory owns it, the step it is hired into is a link, and Show all opens its instructions
-   * in a dialog named for it. The runner photographs it in both themes.
+   * in a dialog named for it. Its stats are drawn under a Stats heading, and Month keeps `?range=30` in the address and asks the
+   * agents view for this agent over thirty days. The runner photographs it in both themes.
    */
   name: 'factory-agent',
   route: `/factories/${FACTORY}`,
@@ -145,6 +146,22 @@ export default {
       await expectVisible(page.getByRole('dialog', { name: "Sentinel's instructions" }), 'Show all opens its instructions in a dialog');
       await page.keyboard.press('Escape');
       await expectCount(page.getByRole('dialog'), 0, 'which Escape closes');
+      await expectVisible(page.locator(`[data-agent-stats="${AGENT.name}"]`), 'its stats are drawn under the Stats heading');
+      const month = page.waitForResponse(
+        (response) => {
+          const url = new URL(response.url());
+          return url.pathname === '/api/stats' && url.searchParams.get('view') === 'agents' && url.searchParams.get('agent') === AGENT.name;
+        },
+        { timeout: 30_000 },
+      );
+      await page.locator('[data-agent-stats] [aria-label="Range"]').getByText('Month').click();
+      await page.waitForURL((url) => url.searchParams.get('range') === '30', { timeout: WAIT_MS }).catch(() => undefined);
+      if (new URL(page.url()).searchParams.get('range') !== '30') throw new Refused(`Month keeps range=30 in the address: ${page.url()}`);
+      const read = await month.catch(() => undefined);
+      const asked = read === undefined ? null : new URL(read.url()).searchParams;
+      const days =
+        asked === null ? 0 : (Date.parse(`${asked.get('to')}T00:00:00Z`) - Date.parse(`${asked.get('from')}T00:00:00Z`)) / 86_400_000 + 1;
+      if (days !== 30) throw new Refused(`Month asks the agents view for this agent over 30 days: ${read?.url()}`);
     } finally {
       takeBack();
       await goto(page, `/factories/${FACTORY}`).catch(() => undefined);

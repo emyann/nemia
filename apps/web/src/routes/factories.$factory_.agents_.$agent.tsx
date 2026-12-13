@@ -2,8 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { DefinitionTrail } from '../components/agent/AgentParts';
 import { AgentPage } from '../components/agent/AgentPage';
 import { FactoryAgentPage } from '../components/agent/FactoryAgentPage';
-import { loadAgent, loadFactoryAgent } from '@/lib/routeLoads';
-import { definitionSearch } from '../lib/factoryAddress';
+import { definitionStatsSearch, loadAgent, loadFactoryAgent } from '@/lib/routeLoads';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
@@ -11,7 +10,7 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
  * repository's where the search says so (`?from=repo`), on the repository it names, drawn as the agent page is.
  */
 export const Route = createFileRoute('/factories/$factory_/agents_/$agent')({
-  validateSearch: definitionSearch,
+  validateSearch: definitionStatsSearch,
   loaderDeps: ({ search }) => ({ from: search.from ?? 'factory', repo: search.repo }),
   loader: ({ context, deps: { from, repo }, params }) =>
     from === 'factory'
@@ -24,8 +23,8 @@ export const Route = createFileRoute('/factories/$factory_/agents_/$agent')({
 /** The agent's page, read off its address. */
 function Page() {
   const { factory, agent } = Route.useParams();
-  const { from, repo } = Route.useSearch();
-  if (from === undefined) return <FactoryAgentPage name={agent} factory={factory} />;
+  const { from, repo, range } = Route.useSearch();
+  if (from === undefined) return <FactoryAgentPage name={agent} factory={factory} range={range ?? 7} />;
   return <AgentPage from={from} name={agent} place={{ factory, ...(repo && { repo }) }} />;
 }
 

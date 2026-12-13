@@ -106,9 +106,9 @@ holds what every change needs.
 
 ## Rules the code keeps
 
-The rules the code keeps, and those of a commit, are the nemia factory's home standards, not this file's: its home's
-`.claude/rules/` (`code.md`, `git.md` and `effect.md`), which a step's session loads at its start, and which a person reads in a
-session of their own opened by `nemia factory home nemia <this repository>`. This file and each folder's `CLAUDE.md` hold the facts.
+The rules the code keeps, and those of a commit, are the nemia factory's rules, not this file's: under *The code*, *Effect* and
+*Git*, told to every step whatever its harness. A person reads them by `nemia factory words nemia`, or on the board in Settings ›
+Rules. This file and each folder's `CLAUDE.md` hold the facts.
 
 ## Git
 

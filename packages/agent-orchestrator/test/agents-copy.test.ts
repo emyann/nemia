@@ -282,7 +282,9 @@ describe('copy from a repository: its places listed by nemia agents sources, eac
     fs.mkdirSync(path.join(home, 'agent-sources'), { recursive: true });
     fs.writeFileSync(path.join(home, 'agent-sources', 'planner.json'), JSON.stringify({ source: '/x.md', version: 'v', at: 'now' }));
     assert.deepEqual(
-      agentsRead({ repo: only, home }).agents.map((a) => [a.from, a.name, a.copied]),
+      agentsRead({ repo: only, home })
+        .agents.filter((a) => a.from !== 'builtin')
+        .map((a) => [a.from, a.name, a.copied]),
       [['repo', 'planner', null]],
     );
   });

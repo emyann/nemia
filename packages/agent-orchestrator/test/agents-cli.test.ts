@@ -103,8 +103,12 @@ describe("nemia agents' handlers: both places read with what each agent can do, 
   s.test('nemia agents reads both places, the repository first, each agent by what it is for and what it says it can do', async () => {
     anAgent(YOURS, 'archivist', 'Files it away.');
     const read = await handled(AGENTS, { repo }, { e: noEngine(), env: ENV });
+    assert.ok(
+      read.agents.some((a) => a.from === 'builtin'),
+      'the agents Nemia ships are read last, from the builtin place',
+    );
     assert.deepEqual(
-      read.agents.map(({ name, from, description }) => ({ name, from, description })),
+      read.agents.filter((a) => a.from !== 'builtin').map(({ name, from, description }) => ({ name, from, description })),
       [
         { name: 'scribe', from: 'repo', description: 'Writes it down.' },
         { name: 'archivist', from: 'user', description: 'Files it away.' },

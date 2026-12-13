@@ -5,11 +5,11 @@ import { cn } from '@/lib/utils';
 import { definitionLink, workflowLink } from '@/lib/factoryAddress';
 import { RouteLink } from '../agent/AgentParts';
 
-/** What a builtin tag links to: a kind of definition Nemia ships, and its name. */
+/** What a builtin tag links to: a kind of definition Nemia comes with, and its name. */
 type Builtin = { kind: 'workflow' | 'agent' | 'skill'; name: string };
 
 /**
- * The "Built in" tag of a definition Nemia ships, drawn where a factory's list shows it beside the person's own: a linked tag, in the
+ * The "Built in" tag of a definition Nemia comes with, drawn where a factory's list shows it beside the person's own: a linked tag, in the
  * look of a factory's, whose address is the definition's page in the Library. Where a card's stretched link lies under it, raise it with
  * `relative z-10`.
  * @param props.kind Which kind of definition it is: a workflow, an agent or a skill.
@@ -20,7 +20,7 @@ export function BuiltinTag({ kind, name, className }: Builtin & { className?: st
   const props = {
     'data-builtin-tag': true,
     'aria-label': `Built in: ${name}, in the Library`,
-    title: 'Nemia ships this. Open it in the Library.',
+    title: 'This comes with Nemia. Open it in the Library.',
     className: cn(
       'inline-flex items-center gap-1 border border-outline-variant px-2 py-0.5 leading-none font-medium whitespace-nowrap text-on-surface-variant hover:border-on-surface-variant',
       focusRing(),

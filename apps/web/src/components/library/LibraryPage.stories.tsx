@@ -19,7 +19,7 @@ const item = (kind: LibraryItem['kind'], name: string, description: string | nul
     shadowed: false,
   }) satisfies LibraryItem;
 
-/** One item Nemia ships, with the factories that use it (none for none). */
+/** One item Nemia comes with, with the factories that use it (none for none). */
 const builtin = (kind: LibraryItem['kind'], name: string, description: string | null, factories: string[] = []) =>
   ({ ...item(kind, name, description), origin: 'builtin', factories }) satisfies LibraryItem;
 
@@ -30,7 +30,7 @@ const YOURS: LibraryItem[] = [
   item('McpServer', 'tracker', null),
 ];
 
-/** What Nemia ships: a skill, an agent, a server and a workflow, the workflow used by one factory. */
+/** What Nemia comes with: a skill, an agent, a server and a workflow, the workflow used by one factory. */
 const BUILT_IN: LibraryItem[] = [
   builtin('Skill', 'grilling', 'Interviews a person until the plan is clear.'),
   builtin('Agent', 'argus', 'Reads the stats and says what to change.'),
@@ -102,7 +102,7 @@ export const EveryNarrow: Story = {
   },
 };
 
-/** Nothing in your library yet: that group is one line, and Built in follows with what Nemia ships, readable with no factory. */
+/** Nothing in your library yet: that group is one line, and Built in follows with what Nemia comes with, readable with no factory. */
 export const EmptyYours: Story = {
   render: pageOver({ user: [], builtin: BUILT_IN }),
   play: async ({ canvasElement }) => {

@@ -221,10 +221,10 @@ export const listPlace = (address: PagePlace, factories: readonly Factory[]) => 
 };
 
 /**
- * The word for where a workflow read from `from` comes from, read in `factory`: `the user library` for one of the user library, anywhere;
- * `Built in` for one Nemia ships; `the factory's` for one of the factory's own tree; `this repository` for one read with no factory or in
- * the default one; `the factory's` in a named factory, whose folder its page prints — the word a route kept on Hono says `repo` for its
- * tree too (`sourceOf`).
+ * The word for where a workflow read from `from` comes from, read in `factory`: `the user library` for one of the user library,
+ * anywhere; `Built in` for one Nemia comes with; `the factory's` for one of the factory's own tree; `this repository` for one read
+ * with no factory or in the default one; `the factory's` in a named factory, whose folder its page prints — the word a route kept on
+ * Hono says `repo` for its tree too (`sourceOf`).
  * @param from Where the workflow was read from, as the list says it.
  * @param factory The factory's name it is read in, or undefined where it is read with none.
  */

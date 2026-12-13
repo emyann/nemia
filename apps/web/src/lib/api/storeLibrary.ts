@@ -23,7 +23,7 @@ export type LibraryItem = {
   shadowed: boolean;
 };
 
-/** The library's items in its two groups: the user library's, then what Nemia ships. */
+/** The library's items in its two groups: the user library's, then what Nemia comes with. */
 export type LibraryGroups = { user: LibraryItem[]; builtin: LibraryItem[] };
 
 /** The parts of a definition's status the library's page reads: its description, on its spec. */

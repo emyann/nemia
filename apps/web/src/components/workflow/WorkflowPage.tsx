@@ -83,7 +83,7 @@ type Asked = { from: string; name: string; address: PagePlace; building: boolean
 
 /**
  * The workflow `name` read from `from` with no factory, tagged with the factories it is in; or that none is listed by that name. One
- * Nemia ships (`builtin`) is read by its name, the list holding the person's alone.
+ * Nemia comes with (`builtin`) is read by its name, the list holding the person's alone.
  */
 function Everywhere({ from, name, address, building, files, factories }: Asked & { factories: readonly Factory[] | undefined }) {
   const { data: all } = useSuspenseQuery(workflowsQuery);

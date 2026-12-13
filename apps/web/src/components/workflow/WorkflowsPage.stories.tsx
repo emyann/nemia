@@ -127,7 +127,7 @@ export const InAFactory: Story = {
   },
 };
 
-/** A factory that attaches a workflow Nemia ships: its card carries the Built in tag, linked to the workflow's page in the Library. */
+/** A factory that attaches a workflow Nemia comes with: its card carries the Built in tag, linked to the workflow's page in the Library. */
 const BUILT_IN_CARD: WorkflowListing = { ...QUICK, name: 'stats-review', from: 'builtin', dir: '/nemia/workflows/stats-review' };
 
 /** The factory's page at `width` pixels with the builtin card beside one of the factory's own. */

@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { Tag } from '@/components/ui/ds';
+import { Tag, Title } from '@/components/ui/ds';
 import { TextLink } from '@/components/look';
 import { ListFilter, NothingMatches } from '../filter/ListFilter';
 import { HarnessImport } from './HarnessImport';
@@ -18,19 +18,20 @@ const FACTORY_PAGES = {
   Workflow: '/factories/$factory/workflows',
 } as const satisfies Record<LibraryKind, string>;
 
-/** The two groups of the page: the person's own library, and what Nemia ships. */
+/** The two groups of the page: the person's own library, and what Nemia comes with. */
 const GROUPS = [
   { group: 'user', heading: 'Your library', none: 'Nothing in your library yet.' },
   { group: 'builtin', heading: 'Built in', none: 'Nothing built in.' },
 ] as const;
 
 /**
- * The store's library, in no factory, in two groups: your library, then what Nemia ships (Built in). Each group draws each kind's items,
- * each with what it says it is for, the factories that use it and a link to its page (an MCP server has none, and is found by its name on
- * this page); a copy of a builtin that has changed since it was made, and a builtin your own copy replaces, are said so. A group that
- * holds nothing is one line. The agents a harness keeps for its user are offered to import. A factory adds an item on its own page for
- * that kind. The items are filtered by the address's `query` (`?q=`) as a person types, each keystroke handed to `onQuery`: while it
- * holds a text, a kind a group keeps nothing of is not drawn, and where the page keeps nothing at all it says nothing matches.
+ * The store's library, in no factory, in two groups: your library, then what Nemia comes with (Built in). Each group draws each
+ * kind's items, each with what it says it is for, the factories that use it and a link to its page (an MCP server has none, and is
+ * found by its name on this page); a copy of a builtin that has changed since it was made, and a builtin your own copy replaces, are
+ * said so. A group that holds nothing is one line. The agents a harness keeps for its user are offered to import. A factory adds an
+ * item on its own page for that kind. The items are filtered by the address's `query` (`?q=`) as a person types, each keystroke
+ * handed to `onQuery`: while it holds a text, a kind a group keeps nothing of is not drawn, and where the page keeps nothing at all
+ * it says nothing matches.
  */
 export function LibraryPage({ query, onQuery }: { query: string; onQuery: (query: string) => void }) {
   const { data } = useSuspenseQuery(libraryQuery());
@@ -41,8 +42,8 @@ export function LibraryPage({ query, onQuery }: { query: string; onQuery: (query
   return (
     <article className="flex flex-col gap-8" data-library-page>
       <p className="text-body-medium text-on-surface-variant">
-        What the store keeps for every factory: your own library, and what Nemia ships. A factory uses an item once it has added it, on its
-        Skills, Agents or MCP page; a workflow is attached.
+        What the store keeps for every factory: your own library, and what Nemia comes with. A factory uses an item once it has added it, on
+        its Skills, Agents or MCP page; a workflow is attached.
       </p>
       <ListFilter label="Filter the library" text={text} onText={setText} />
       {nothing && <NothingMatches text={text} onClear={() => setText('')} />}
@@ -72,7 +73,9 @@ function LibraryGroup({
   if (filtering && items.length === 0) return null;
   return (
     <section aria-label={heading} data-library-group={group} className="flex flex-col gap-6">
-      <h2 className="border-b border-outline-variant pb-1 text-title-large">{heading}</h2>
+      <Title size="large" component="h2" className="border-b border-outline-variant pb-1">
+        {heading}
+      </Title>
       {items.length === 0 ? (
         <p className="text-body-medium text-on-surface-variant">{none}</p>
       ) : (

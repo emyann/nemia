@@ -134,7 +134,7 @@ const heldIn = (s: Served) => {
   ];
 };
 
-/** The workflows Nemia ships, held at `builtin` whether or not a factory is named, none filtered by an attach. */
+/** The workflows Nemia comes with, held at `builtin` whether or not a factory is named, none filtered by an attach. */
 const builtinHeld = (s: Served) => foldersHeld({ ...s, factory: undefined }, 'builtin', 'builtin', BUILTIN_WORKFLOWS);
 
 /** What a namespace's single reads find: what it lists, and, in the default factory, which attaches none, the builtins by name. */

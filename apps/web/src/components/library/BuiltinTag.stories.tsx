@@ -3,9 +3,9 @@ import { expect, within } from 'storybook/test';
 import { page } from 'vitest/browser';
 import { BuiltinTag } from './BuiltinTag';
 
-/** The tag a factory's list puts on a definition Nemia ships: one story a kind, each linked to its page in the Library. */
+/** The tag a factory's list puts on a definition Nemia comes with: one story a kind, each linked to its page in the Library. */
 const meta: Meta<typeof BuiltinTag> = {
-  title: 'Library/BuiltinTag',
+  title: 'Store/BuiltinTag',
   component: BuiltinTag,
   args: { kind: 'workflow', name: 'stats-review' },
   render: (args) => (

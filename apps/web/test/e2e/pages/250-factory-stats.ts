@@ -89,9 +89,12 @@ export default {
 
     await page.setViewportSize({ width: 360, height: 780 });
     await expectVisible(composer, 'at 360 pixels her chat is still shown');
-    const box = await composer.boundingBox();
-    if (box === null || box.x < 0 || box.x + box.width > 360 || box.y + box.height > 780)
-      throw new Refused(`at 360 pixels the composer is inside the window: ${JSON.stringify(box)}`);
+    const inside = () => {
+      const field = document.querySelector('[data-chat-panel] textarea')?.getBoundingClientRect();
+      return field !== undefined && field.left >= 0 && field.right <= innerWidth && field.bottom <= innerHeight;
+    };
+    await page.waitForFunction(inside, undefined, { timeout: WAIT_MS }).catch(() => undefined);
+    if (!(await page.evaluate(inside))) throw new Refused('at 360 pixels the composer is inside the window');
     if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth))
       throw new Refused('at 360 pixels the page does not scroll sideways');
   },

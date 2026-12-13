@@ -1,5 +1,6 @@
 import { useRouterState } from '@tanstack/react-router';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { AsksHer } from '../../../.storybook/asksHer';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { statsAgentsEmpty, statsAgentsHandlers, statsAgentsWeek } from '../../../.storybook/fixtures/statsAgents';
 import { statsSearch } from '@/lib/routeLoads';
@@ -27,6 +28,13 @@ const meta: Meta<typeof StatsAgents> = {
   component: StatsAgents,
   tags: ['network'],
   args: { factory: 'acme', range: 7, span: SPAN, row: undefined },
+  decorators: [
+    (Story) => (
+      <AsksHer>
+        <Story />
+      </AsksHer>
+    ),
+  ],
   parameters: { at: '/factories/acme/stats?tab=agents&row=interviewer', msw: { handlers: statsAgentsHandlers(statsAgentsWeek) } },
 };
 export default meta;
@@ -52,7 +60,7 @@ const fits = async (canvas: HTMLElement) => {
 
 /**
  * At 1440 pixels: three cards to a row and the panel beside them, on interviewer, which the address names. Its play checks the order of the
- * cards, the name's link, Review access disabled, a refused command, and a press on another card moving the address and the panel.
+ * cards, the name's link, Review access asking her, a refused command, and a press on another card moving the address and the panel.
  */
 export const Wide: Story = {
   render: () => <Routed width={1136} />,
@@ -65,8 +73,11 @@ export const Wide: Story = {
       await expect(canvasElement.querySelector('[data-stats-agent-panel]')).toHaveAttribute('data-stats-agent-panel', 'interviewer');
       await expect(canvas.getByRole('link', { name: 'interviewer' })).toHaveAttribute('href', '/factories/acme/agents/interviewer');
     });
-    await step('Review access is placed and not wired', async () => {
-      await expect(canvas.getByRole('button', { name: 'Review access' })).toBeDisabled();
+    await step('Review access asks Nemia for the narrowest permission', async () => {
+      await userEvent.click(canvas.getByRole('button', { name: 'Review access' }));
+      await expect(canvasElement.querySelector('[data-asked]')?.textContent).toBe(
+        "In the factory acme, from 2026-12-05 to 2026-12-11: Which of interviewer's blocked actions should it be allowed? Propose the narrowest permission for each, for me to accept or refuse.",
+      );
       await expect(canvasElement.querySelector('[data-stats-agent-panel]')).toHaveTextContent('cd apps/web');
     });
     await step('the steps that name no agent are counted in a line, not drawn', async () => {

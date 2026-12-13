@@ -71,6 +71,26 @@ export function statsSpanOf(nowMs: number, range: StatsRange) {
 }
 
 /**
+ * The question Review access asks about an agent: which of its blocked actions to allow, the narrowest permission for each.
+ * @param agent The agent whose blocked actions are asked about.
+ */
+export function reviewAccessQuestion(agent: string) {
+  return `Which of ${agent}'s blocked actions should it be allowed? Propose the narrowest permission for each, for me to accept or refuse.`;
+}
+
+/**
+ * The question an insight's Allow or Review access asks: about its call where it names one, else about its agent's or its
+ * step's blocked actions.
+ * @param insight The insight the button sits on.
+ */
+export function accessQuestionOf(insight: { agent: string | null; step: string | null; call: string | null }) {
+  const who = insight.agent ?? (insight.step === null ? 'the agent' : `the ${insight.step} step`);
+  if (insight.call === null) return reviewAccessQuestion(who);
+  const where = insight.step === null ? '' : ` in ${insight.step}`;
+  return `Should ${who} be allowed ${insight.call}${where}? Propose the narrowest permission, or say why the block should stay.`;
+}
+
+/**
  * A change in the words a card says: `+22%`, `-48%`, `×2.2`, and null where there is none to say.
  * @param change The change `changeOf` worked out.
  */

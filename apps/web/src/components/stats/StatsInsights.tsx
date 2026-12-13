@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { CircleX, Hourglass, Shield } from 'lucide-react';
 import type { StatsInsight } from 'objects';
+import { useAskNemia } from '@/components/frame/HerSheet';
 import { CutTag, TextLink } from '@/components/look';
 import { Body, Button, Label, Segment, SegmentedButton } from '@/components/ui/ds';
-import { RANGE_WORDS, type StatsRange } from '@/lib/stats';
+import { accessQuestionOf, RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
 
 /** The kinds the filter offers: all of them, then each kind of insight. */
 const FILTERS = ['all', 'access', 'speed', 'quality'] as const;
@@ -23,8 +24,22 @@ const KIND_WORDS = { access: 'Access', speed: 'Speed', quality: 'Quality' } as c
 /** A filter button: its word on one line. */
 const SEGMENT = { icon: 'hidden', label: 'flex items-center gap-2 whitespace-nowrap' } as const;
 
-/** What an insight offers to do about it: a link where the page can follow it, a disabled button where the action is not wired yet. */
-function Action({ insight, factory, range }: { insight: StatsInsight; factory: string; range: StatsRange }) {
+/**
+ * What an insight offers to do about it: a link where the page can follow it, and where it is about access a button that asks Nemia
+ * for the narrowest permission.
+ */
+function Action({
+  insight,
+  factory,
+  range,
+  span,
+}: {
+  insight: StatsInsight;
+  factory: string;
+  range: StatsRange;
+  span: StatsTabProps['span'];
+}) {
+  const ask = useAskNemia();
   if (insight.action === 'see-runs')
     return (
       <TextLink to="/factories/$factory/runs" params={{ factory }}>
@@ -37,21 +52,38 @@ function Action({ insight, factory, range }: { insight: StatsInsight; factory: s
         See checks
       </TextLink>
     );
+  const label = insight.action === 'allow' ? (insight.call === null ? 'Allow' : `Allow ${insight.call}`) : 'Review access';
   return (
-    <Button variant="outlined" size="xsmall" isDisabled>
-      {insight.action === 'allow' ? (insight.call === null ? 'Allow' : `Allow ${insight.call}`) : 'Review access'}
+    <Button
+      variant="outlined"
+      size="xsmall"
+      className="min-w-0 max-w-full"
+      onPress={() => ask({ factory, from: span.from, to: span.to, question: accessQuestionOf(insight) })}
+    >
+      <span title={label} className="block max-w-56 truncate">
+        {label}
+      </span>
     </Button>
   );
 }
 
 /**
  * What is worth a look in the range: one row for each finding the api worked out, filtered All, Access, Speed or Quality, each with its
- * kind on a tag and its action. The filter is the page's own state, not the address's.
+ * kind on a tag and its action; Review access and Allow ask Nemia. The filter is the page's own state, not the address's.
  */
-export function StatsInsights({ insights, factory, range }: { insights: readonly StatsInsight[]; factory: string; range: StatsRange }) {
+export function StatsInsights({
+  insights,
+  factory,
+  range,
+  span,
+}: {
+  insights: readonly StatsInsight[];
+  factory: string;
+  range: StatsRange;
+  span: StatsTabProps['span'];
+}) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
   const shown = insights.filter((insight) => filter === 'all' || insight.kind === filter);
-  const unwired = insights.some((insight) => insight.action === 'allow' || insight.action === 'review-access');
   return (
     <section data-stats-insights className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -100,16 +132,11 @@ export function StatsInsights({ insights, factory, range }: { insights: readonly
                     {KIND_WORDS[insight.kind]}
                   </Label>
                 </CutTag>
-                <Action insight={insight} factory={factory} range={range} />
+                <Action insight={insight} factory={factory} range={range} span={span} />
               </li>
             );
           })}
         </ul>
-      )}
-      {unwired && (
-        <Body size="small" className="m-0 text-on-surface-variant">
-          Review access and Allow come in a later version.
-        </Body>
       )}
     </section>
   );

@@ -1,8 +1,9 @@
 /**
- * What `GET /api/stats` answers for each view but the whole read (`view` of `all`, `Stats`' first member): a light `headline`, `factories` (every factory
- * side by side and the machine), and one for each tab of a factory's Stats page. Each compares its range with the same number of UTC days just before it (`before`), and carries no
- * tallies. A figure of the window before is null where that window counted nothing, so it shows no change; a number nothing measured is
- * null, never 0. A row is keyed by the names the facts carry, never by a name of this repository's team. Pure.
+ * What `GET /api/stats` answers for each view but the whole read (`view` of `all`, `Stats`' first member): a light `headline`,
+ * `factories` (every factory side by side and the machine), and one for each tab of a factory's Stats page. Each compares its range
+ * with the same number of UTC days just before it (`before`), and carries no tallies. A figure of the window before is null where that
+ * window counted nothing, so it shows no change; a number nothing measured is null, never 0. A row is keyed by the names the facts
+ * carry, never by a name of this repository's team. Pure.
  */
 import { Schema } from 'effect';
 import { describedNumber } from './meta.ts';
@@ -152,7 +153,9 @@ export const StatsFactories = Schema.Struct({
     }),
     'A row per factory with a run or a try in the range or the window before, the most spent first, then by name; a factory whose spend was not measured last.',
   ),
-  machine: StatsHealth.annotate({ description: 'The system the factories share: its load, its queue and each quota window, over the range.' }),
+  machine: StatsHealth.annotate({
+    description: 'The system the factories share: its load, its queue and each quota window, over the range.',
+  }),
 });
 export type StatsFactories = typeof StatsFactories.Type;
 

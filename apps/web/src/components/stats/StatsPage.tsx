@@ -1,12 +1,13 @@
 import { useNavigate } from '@tanstack/react-router';
-import { Segment, SegmentedButton, Tab, TabList, TabPanel, Tabs } from '@/components/ui/ds';
-import { RANGE_WORDS, STATS_RANGES, STATS_TABS, statsSpanOf, type StatsRange, type StatsTab } from '@/lib/stats';
+import { Tab, TabList, TabPanel, Tabs } from '@/components/ui/ds';
+import { STATS_TABS, statsSpanOf, type StatsRange, type StatsTab } from '@/lib/stats';
 import { useNow } from '@/lib/useNow';
 import { statsSearch, statsTabSearch } from '@/lib/routeLoads';
 import { StatsAgents } from './StatsAgents';
 import { StatsChecks } from './StatsChecks';
 import { StatsOverview } from './StatsOverview';
 import { StatsSkills } from './StatsSkills';
+import { StatsRangeControl } from './StatsShared';
 import { StatsSteps } from './StatsSteps';
 
 /** What a tab is called on its button. */
@@ -18,9 +19,6 @@ const TAB_WORDS = { overview: 'Overview', steps: 'Steps', agents: 'Agents', skil
 /** The body each tab draws, by its tab. */
 const BODIES = { overview: StatsOverview, steps: StatsSteps, agents: StatsAgents, skills: StatsSkills, checks: StatsChecks } as const;
 
-/** A range button: its words on one line. */
-const SEGMENT = { icon: 'hidden', label: 'flex items-center gap-2 whitespace-nowrap' } as const;
-
 /**
  * A factory's Stats page: the tab row and the range over the tab's own body. The tab and the range are the address's, so a press
  * navigates: the range keeps the tab and the row, a tab keeps the range and drops the row. Each tab reads only its own view, for the
@@ -31,25 +29,11 @@ export function StatsPage({ factory, tab, range, row }: { factory: string; tab: 
   const span = statsSpanOf(useNow(60_000), range);
   return (
     <div data-stats-page className="relative flex flex-col gap-3">
-      <SegmentedButton
-        aria-label="Range"
+      <StatsRangeControl
+        range={range}
+        searchOf={statsSearch}
         className="w-auto self-start @2xl/page:absolute @2xl/page:z-10 @2xl/page:top-1 @2xl/page:right-0"
-        disallowEmptySelection
-        selectedKeys={[String(range)]}
-        onSelectionChange={(keys) =>
-          void navigate({
-            to: '.',
-            search: (search: Record<string, unknown>) => statsSearch({ ...search, range: [...keys][0] }),
-            resetScroll: false,
-          })
-        }
-      >
-        {STATS_RANGES.map((days) => (
-          <Segment key={days} id={String(days)} classNames={SEGMENT} className="flex-none basis-auto">
-            {RANGE_WORDS[days].label}
-          </Segment>
-        ))}
-      </SegmentedButton>
+      />
       <Tabs
         selectedKey={tab}
         keyboardActivation="manual"

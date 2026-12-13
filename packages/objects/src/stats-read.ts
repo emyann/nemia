@@ -238,11 +238,11 @@ export const StatsHealth = Schema.Struct({
   reads: said('The 95th percentile of the journal reads a pass made; null where none was kept.'),
   load: Schema.Struct({
     p95: said("The 95th percentile of the machine's load per core; null where none was kept."),
-    max: said("The highest load per core the machine reached; null where none was kept."),
+    max: said('The highest load per core the machine reached; null where none was kept.'),
   }).annotate({ description: "The machine's load per core over the range." }),
   queued: said('The most sessions waiting for a slot at once over the range; null where none was kept.'),
   waitMs: said('The longest ms a session waited for a slot over the range; null where none was kept.'),
-  checkLoad: said("The median load when a check started; null where none was kept."),
+  checkLoad: said('The median load when a check started; null where none was kept.'),
   quota: Schema.Array(
     Schema.Struct({
       harness: Schema.String.annotate({ description: 'The harness that reported the window.' }),

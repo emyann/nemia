@@ -287,11 +287,19 @@ export const StatsAll = Schema.Struct({
 export type StatsAll = typeof StatsAll.Type;
 
 /** `GET /api/stats`' answer: the whole read, or one view of it, told apart by `view`. */
-export const Stats = Schema.Union([StatsAll, StatsHeadlineView, StatsFactories, StatsOverview, StatsSteps, StatsAgents, StatsSkills, StatsChecks]).annotate(
-  {
-    description: "The answer of the view asked: the whole read (all), the headline, every factory side by side and the machine (factories), or a tab's overview, steps, agents, skills or checks.",
-  },
-);
+export const Stats = Schema.Union([
+  StatsAll,
+  StatsHeadlineView,
+  StatsFactories,
+  StatsOverview,
+  StatsSteps,
+  StatsAgents,
+  StatsSkills,
+  StatsChecks,
+]).annotate({
+  description:
+    "The answer of the view asked: the whole read (all), the headline, every factory side by side and the machine (factories), or a tab's overview, steps, agents, skills or checks.",
+});
 export type Stats = typeof Stats.Type;
 
 /**

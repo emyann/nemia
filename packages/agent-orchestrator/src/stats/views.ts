@@ -116,11 +116,12 @@ function overviewOf(frame: Frame, health: Health) {
 }
 
 /** The facts of `kept` that are of `factory`. */
-const ofFactory = (kept: Kept, factory: string): Kept => ({
-  runs: kept.runs.filter((r) => r.factory === factory),
-  tries: kept.tries.filter((t) => t.factory === factory),
-  marks: [],
-});
+const ofFactory = (kept: Kept, factory: string) =>
+  ({
+    runs: kept.runs.filter((r) => r.factory === factory),
+    tries: kept.tries.filter((t) => t.factory === factory),
+    marks: [],
+  }) satisfies Kept;
 
 /**
  * The factories view: the headline over every fact kept, and a row per factory found in the range or the window before it, most spent
@@ -281,7 +282,8 @@ function checksOf(frame: Frame) {
 /**
  * The stats of a store's facts for a query, as one view (`query.view`; the whole read, `statsOf`, where it names none): the headline, or a
  * tab of the Stats page, over the range (`from` to `to`, as `statsOf` keeps them) and the same number of days just before it, each row's
- * figure of that window null where it counted nothing, and no tallies. `healthOver` is read only by the overview, for its quota windows, and the factories view, for the machine.
+ * figure of that window null where it counted nothing, and no tallies. `healthOver` is read only by the overview, for its quota
+ * windows, and the factories view, for the machine.
  * @param facts The store's facts and marks.
  * @param query The view, the keys filtered on and the days kept.
  * @param now The time the stats are as of.

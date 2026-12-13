@@ -112,6 +112,15 @@ export const statsSearch = (search: Record<string, unknown>) =>
   }) satisfies { tab?: Exclude<StatsTab, 'overview'>; range?: 14 | 30; row?: string };
 
 /**
+ * The Stats page across factories' search: `range`, left out at the week.
+ * @param search The page's search, as the router parsed it.
+ */
+export const statsRangeSearch = (search: Record<string, unknown>) =>
+  (String(search.range) === '14' || String(search.range) === '30' ? { range: Number(search.range) as 14 | 30 } : {}) satisfies {
+    range?: 14 | 30;
+  };
+
+/**
  * A factory's Stats page's search after a press on `tab`: the range kept, the tab set (left out for the overview), the row dropped, so
  * each tab opens on its own first row.
  * @param search The page's search now.

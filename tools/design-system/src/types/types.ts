@@ -208,7 +208,10 @@ const typesIn = (api: API, entry: string, icons: readonly string[]) => {
   if (!source || !module) throw new Error(`TypeScript could not read the generated entry ${entry}: read the errors esbuild gave for it`);
   const exported = checker.getExportsOfModule(module);
   const resolved = (symbol: TsSymbol) => (symbol.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol);
-  const interfaces = exported.flatMap((symbol) => interfaceOf(checker, ours, symbol.name, resolved(symbol), source) ?? []);
+  const interfaces = exported
+    .map((symbol) => ({ name: symbol.name, text: interfaceOf(checker, ours, symbol.name, resolved(symbol), source) }))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .flatMap((one) => one.text ?? []);
   const helpers = helpersOf(program, ours, exported, resolved, interfaces.join('\n'));
   const text = [
     '/**',

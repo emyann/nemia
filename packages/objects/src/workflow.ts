@@ -579,6 +579,12 @@ export const WorkflowTake = Schema.Struct({
 });
 export type WorkflowTake = typeof WorkflowTake.Type;
 
+/** A setting a workflow's page declares, as its spec lists it: its name and what the page says of it. */
+const WorkflowSettingEntry = Schema.Struct({
+  name: Schema.String.annotate({ description: 'The setting by name, as a step reads it (`${{ settings.<name> }}`).' }),
+  ...WorkflowSetting.fields,
+});
+
 /**
  * A workflow as its files hold it, the shape a proposal carries: the three parts of its page, `WORKFLOW.md` (its `description`, one line
  * saying what it is for; its machine `needs`; and its `body`, markdown written for a reader choosing a workflow), each step's file
@@ -612,6 +618,12 @@ export const WorkflowSpec = Schema.Struct({
         "What the workflow hands back (`handsBack:` of its WORKFLOW.md's frontmatter): the things its nodes produce that a run hands back to whoever started it, whether or not a node of it consumes them too, by name; given on a write, their whole list, an empty one taking them away.",
     }),
   ),
+  settings: Schema.optionalKey(
+    Schema.Array(WorkflowSettingEntry).annotate({
+      description:
+        "The settings its WORKFLOW.md's frontmatter declares (`settings:`), each by name; given on a write, their whole list, an empty one taking them away; left out, the page's own are kept.",
+    }),
+  ),
   body: Schema.optionalKey(
     Text.annotate({
       description:
@@ -628,7 +640,7 @@ export const WorkflowSpec = Schema.Struct({
   ),
 }).annotate({
   description:
-    "The workflow as its files hold it, the shape a proposal carries: its description, needs, what a run takes and hands back, and body, each step's file in file-name order, and the folder's other text files.",
+    "The workflow as its files hold it, the shape a proposal carries: its description, needs, what a run takes and hands back, settings and body, each step's file in file-name order, and the folder's other text files.",
 });
 export type WorkflowSpec = typeof WorkflowSpec.Type;
 
@@ -697,7 +709,7 @@ export const WorkflowStatus = Schema.Struct({
   }),
   settings: Schema.Record(Schema.String, WorkflowSetting).annotate({
     description:
-      'The settings WORKFLOW.md declares, by name, for reading only: a write keeps them from the page; none where it declares none.',
+      'The settings WORKFLOW.md declares, by name; none where it declares none. A write gives them in its spec.',
   }),
   folderTeam: Schema.Boolean.annotate({ description: 'Whether every step works in a folder.' }),
   error: Text.annotate({ description: 'Why the workflow does not load; null where it does.' }),

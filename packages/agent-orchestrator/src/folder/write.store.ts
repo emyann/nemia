@@ -254,24 +254,28 @@ export function stepFilesOf(steps: readonly StepDraft[], agents: Agents, fills: 
 export type WorkflowRemoved = { dir: string; removed: string[] };
 
 /**
- * A workflow of yours removed whole: the folder `dir`, directly under `<home>/workflows/` of the store `home`, and every file in it.
+ * A workflow of yours removed whole: the folder `dir`, directly under `<home>/workflows/` of the store `home` or under the `workflows/`
+ * of a tree the store knows (`known`, a factory's own copy of its template), and every file in it.
  *
- * Refused, and nothing removed: the folder of agents or of skills (`agentsFolderRefusal`), a folder anywhere but directly under yours — a
- * repository's workflow is not removed here (`Invalid`); a folder that is a link, since removing it would leave whatever it points at
+ * Refused, and nothing removed: the folder of agents or of skills (`agentsFolderRefusal`), a folder anywhere but directly under yours or a
+ * known tree's — a repository's workflow is not removed here (`Invalid`); a folder that is a link, since removing it would leave whatever it points at
  * (`Invalid`); a folder not there, or a file of that name (`Missing`); and a folder something still needs, `users` being one sentence each
  * naming the command that frees it, which the caller gathers (`Conflict`).
  * @param home The store's root folder.
  * @param dir The workflow folder to remove.
  * @param users One sentence for each thing that still needs the workflow; none where not given.
+ * @param known What the store knows of its factories' repositories and trees (`knownIn`); none by default.
  */
-export function removeWorkflowAt(home: string, dir: string, users: readonly string[] = []) {
+export function removeWorkflowAt(home: string, dir: string, users: readonly string[] = [], known: Known = NO_KNOWN) {
   const at = path.resolve(dir);
   const yours = path.resolve(home, 'workflows');
   const folderRefused = agentsFolderRefusal(at);
   if (folderRefused) throw new Invalid({ message: folderRefused });
-  if (path.dirname(at) !== yours)
+  const holder = path.dirname(at);
+  const inTree = path.basename(holder) === 'workflows' && known.trees.has(path.dirname(holder));
+  if (holder !== yours && !inTree)
     throw new Invalid({
-      message: `${at} is not a workflow of yours (${path.join(yours, '<name>')}): only yours are removed here, and a repository's workflow is removed from its checkout, as a change to commit. Nothing was removed.`,
+      message: `${at} is not a workflow of yours (${path.join(yours, '<name>')}) nor of a factory's tree: only those are removed here, and a repository's workflow is removed from its checkout, as a change to commit. Nothing was removed.`,
     });
   const stat = fs.lstatSync(at, { throwIfNoEntry: false });
   if (stat?.isSymbolicLink())

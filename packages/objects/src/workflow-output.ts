@@ -15,6 +15,9 @@ export const WorkflowSetting = Schema.Struct({
       description: 'The value the setting takes where none is given, of its type; absent where the page gives none.',
     }),
   ),
+  group: Schema.optionalKey(
+    Schema.String.annotate({ description: 'The heading the page groups the setting under; absent where the page gives none.' }),
+  ),
 });
 export type WorkflowSetting = typeof WorkflowSetting.Type;
 

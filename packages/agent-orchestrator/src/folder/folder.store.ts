@@ -52,6 +52,7 @@ import {
 import { WorkflowDir } from './folder.model.ts';
 import { fenceKeyOf } from '../harness/harness.ts';
 import type { ModelLists } from '../workflow/index.ts';
+import type { PageSetting } from '../../contracts/workflow-page-written.contract.ts';
 import { entriesOf } from '../skills/read.store.ts';
 
 /**
@@ -411,10 +412,10 @@ export const workflowNeeds = (dir: string) => workflowNeedsRead(dir).needs;
 
 /**
  * The page a Workflow's `spec` writes into the folder `dir`, whichever writer writes it — the api's `PUT` and a proposal's apply alike:
- * each of its `description`, `needs`, `takes`, `handsBack` and `body` as given, each left out kept (`workflowPageComposed`).
+ * each of its `description`, `needs`, `takes`, `handsBack`, `settings` and `body` as given, each left out kept (`workflowPageComposed`).
  * Undefined where it changes nothing, the page left as it is.
  * @param dir The workflow's folder, whose page on disk the parts left out are kept from.
- * @param spec The Workflow's spec, of which its `description`, `needs`, `takes`, `handsBack` and `body` are read.
+ * @param spec The Workflow's spec, of which its `description`, `needs`, `takes`, `handsBack`, `settings` and `body` are read.
  */
 export const workflowPageOf = (
   dir: string,
@@ -423,6 +424,7 @@ export const workflowPageOf = (
     readonly needs?: readonly unknown[];
     readonly takes?: readonly { readonly name: string; readonly description: string; readonly optional: boolean }[];
     readonly handsBack?: readonly string[];
+    readonly settings?: readonly PageSetting[];
     readonly body?: string | null;
   },
 ) => workflowPageComposed(workflowPageText(dir) ?? '', spec);

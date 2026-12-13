@@ -325,7 +325,7 @@ export function StatsSteps({ factory, range, span, row }: StatsTabProps) {
           </>
         )}
       </div>
-      {current !== undefined && <StatsStepPanel row={current} range={range} />}
+      {current !== undefined && <StatsStepPanel factory={factory} row={current} range={range} span={span} />}
     </div>
   );
 }

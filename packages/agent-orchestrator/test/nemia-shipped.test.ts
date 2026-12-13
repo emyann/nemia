@@ -208,6 +208,7 @@ const SECTIONS: Record<string, string[]> = {
   'skills/bring-what-waits/SKILL.md': ["A factory's upgrade", "A factory's takeover"],
   'skills/create-a-factory/SKILL.md': ['1. Ask what it is for', '2. Propose a template, where one fits', '9. Stop, and say what stands'],
   'skills/write-a-card/SKILL.md': ['Its labels'],
+  'skills/recap-a-factory/SKILL.md': ['When', 'Read it', 'What it says', 'What to propose', 'Offer the review', 'Start it', 'Bring it'],
 };
 
 /** The sections of `SECTIONS` that `files` miss, a file not there missing them all: a line each, `<file>: <heading>`. */
@@ -216,7 +217,7 @@ const missingSections = (files: Map<string, string>) =>
     headings.filter((heading) => !(files.get(file) ?? '').includes(`\n## ${heading}\n`)).map((heading) => `${file}: ${heading}`),
   );
 
-test('her skills recruit-or-create, first-meeting, bring-what-waits, create-a-factory and write-a-card, and her instruction, keep their sections', () => {
+test('her skills recruit-or-create, first-meeting, bring-what-waits, create-a-factory, write-a-card and recap-a-factory, and her instruction, keep their sections', () => {
   assert.deepEqual(missingSections(shipped()), []);
 });
 

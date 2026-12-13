@@ -16,9 +16,11 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { nemiaQuery } from '@/lib/api/nemia';
 import { openRunsQuery } from '@/lib/api/runs';
 import { atWork } from '@/lib/footer';
+import { askWords } from '@/lib/askNemia';
 import { frameFold, sidebarCookie, sidebarOpenOf } from '@/lib/frameFold';
 import { useMedia } from '@/lib/useMedia';
 import { useBar } from '@/lib/useBar';
+import type { AskAbout } from '../../../contracts/ask-nemia.contract.ts';
 import { useNemiaChat } from '@/lib/useNemiaChat';
 import { useNow } from '@/lib/useNow';
 
@@ -71,6 +73,24 @@ export function useHerSheet() {
   const held = useContext(HerSheetContext);
   if (held === null) throw new Error('useHerSheet must be used within a HerSheetProvider: wrap the frame in it, as __root.tsx does.');
   return held;
+}
+
+/**
+ * A page's question to her about a factory over a range of days: puts its words in her composer, waiting for the person to send them,
+ * and shows her sheet. Any page of the board may call it.
+ */
+export function useAskNemia() {
+  const chat = useNemiaChat();
+  const sheet = useHerSheet();
+  const { ask } = chat;
+  const { show } = sheet;
+  return useCallback(
+    (about: AskAbout) => {
+      ask(askWords(about));
+      show();
+    },
+    [ask, show],
+  );
 }
 
 /** Whether the page is her chat's own: a matched route's `staticData` says it `ownsChat`. */

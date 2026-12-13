@@ -1,11 +1,12 @@
 import type { StatsSteps } from 'objects';
 import type { ReactNode } from 'react';
+import { useAskNemia } from '@/components/frame/HerSheet';
 import { CutFrame, CutPress, Sticker } from '@/components/look';
 import { Body, Headline, Label, Title } from '@/components/ui/ds';
 import { durationWords } from '@/lib/duration';
 import { dollars } from '@/lib/money';
 import { memoryWord } from '@/lib/queued';
-import { RANGE_WORDS, type StatsRange } from '@/lib/stats';
+import { RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
 
 /** A row of the steps view. */
 export type StepRow = StatsSteps['steps'][number];
@@ -96,19 +97,34 @@ function Memory({ row }: { row: StepRow }) {
   );
 }
 
-/** The sentence over Ask Nemia: what went over its memory, or what to ask. */
-function askWords(row: StepRow) {
+/** The sentence over Ask Nemia and the question it asks: what went over the step's memory, or what would make it cheaper or faster. */
+function askOf(row: StepRow) {
   const memory = row.memory;
-  if (memory !== null && memory.aboveAsked > 0 && memory.askedBytes !== null)
-    return `${memory.aboveAsked} of ${row.step}'s ${memory.measured} tries went over the ${memoryWord(memory.askedBytes)} they ask for. Ask Nemia what to change.`;
-  return `Ask Nemia what would make ${row.step} cheaper or faster.`;
+  if (memory !== null && memory.aboveAsked > 0 && memory.askedBytes !== null) {
+    const said = `${memory.aboveAsked} of ${row.step}'s ${memory.measured} tries went over the ${memoryWord(memory.askedBytes)} they ask for.`;
+    return { said, question: `${said} What should change?` };
+  }
+  const question = `What would make ${row.step} cheaper or faster?`;
+  return { said: question, question };
 }
 
 /**
- * The selected step beside the table: its tries and spend, its checks, what it was refused, its memory, and Ask Nemia, which is not
- * wired yet.
+ * The selected step beside the table: its tries and spend, its checks, what it was refused, its memory, and Ask Nemia, which opens her
+ * chat on the factory and the days with a question about the step.
  */
-export function StatsStepPanel({ row, range }: { row: StepRow; range: StatsRange }) {
+export function StatsStepPanel({
+  factory,
+  row,
+  range,
+  span,
+}: {
+  factory: string;
+  row: StepRow;
+  range: StatsRange;
+  span: StatsTabProps['span'];
+}) {
+  const ask = useAskNemia();
+  const asking = askOf(row);
   return (
     <aside data-stats-panel="step" className="min-w-0 @container/panel">
       <CutFrame size={28}>
@@ -142,13 +158,10 @@ export function StatsStepPanel({ row, range }: { row: StepRow; range: StatsRange
               About this step
             </Title>
             <Body size="small" className="m-0 text-on-surface-variant">
-              {askWords(row)}
+              {asking.said}
             </Body>
             <div className="flex flex-wrap items-center gap-3">
-              <CutPress isDisabled>Ask Nemia</CutPress>
-              <Body size="small" component="span" className="text-on-surface-variant">
-                Coming in a later version
-              </Body>
+              <CutPress onPress={() => ask({ factory, from: span.from, to: span.to, question: asking.question })}>Ask Nemia</CutPress>
             </div>
           </div>
         </div>

@@ -869,10 +869,7 @@ for (const era of ERAS)
     const listing = await skills.list();
     const names = shippedSkills();
     assert.ok(names.includes('operate'), 'operate ships in her folder');
-    assert.deepEqual(
-      listing.skills.map((s) => s.uri).sort(),
-      names.map((name) => `skill://${name}/SKILL.md`),
-    );
+    assert.deepEqual(listing.skills.map((s) => s.uri).sort(), names.map((name) => `skill://${name}/SKILL.md`).sort());
     if (era === 'modern') {
       assert.equal(listing.ttlMs, PORT_LIST_TTL_MS);
       assert.equal(listing.cacheScope, 'private');

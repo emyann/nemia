@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { AsksHer } from '../../../.storybook/asksHer';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { CHECKED_ROW, FIRST_ROW, statsStepsEmpty, statsStepsHandlers, statsStepsWeek } from '../../../.storybook/fixtures/statsSteps';
@@ -21,6 +22,11 @@ const meta: Meta<typeof StatsSteps> = {
   tags: ['network'],
   parameters: { msw: { handlers: statsStepsHandlers(statsStepsWeek) } },
   decorators: [
+    (Story) => (
+      <AsksHer>
+        <Story />
+      </AsksHer>
+    ),
     (Story, { parameters }) => (
       <div className="@container/page" style={parameters.room as CSSProperties}>
         <Story />
@@ -48,7 +54,7 @@ export const Week: Story = {
     await expect(
       within(canvasElement.querySelector('[data-stats-panel]') as HTMLElement).getByRole('heading', { name: 'intake' }),
     ).toBeVisible();
-    await expect(within(canvasElement).getByRole('button', { name: 'Ask Nemia' })).toBeDisabled();
+    await expect(within(canvasElement).getByRole('button', { name: 'Ask Nemia' })).toBeEnabled();
     await expect(canvasElement.querySelectorAll('[data-rule-bar]')).toHaveLength(11);
   },
 };

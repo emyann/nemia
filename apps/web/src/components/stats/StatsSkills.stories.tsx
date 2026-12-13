@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { AsksHer } from '../../../.storybook/asksHer';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
@@ -35,6 +36,13 @@ const meta: Meta<typeof StatsSkills> = {
   args: { factory: 'nemia', range: 7, span: { from: '2026-12-05', to: '2026-12-11' }, row: undefined },
   tags: ['network'],
   parameters: { at: '/factories/nemia/stats?tab=skills&row=implement-a-change', msw: { handlers: statsSkillsHandlers(statsSkillsWeek) } },
+  decorators: [
+    (Story) => (
+      <AsksHer>
+        <Story />
+      </AsksHer>
+    ),
+  ],
 };
 export default meta;
 
@@ -56,7 +64,7 @@ export const Week: Story = {
     await expect(canvasElement.querySelectorAll('[data-never-loaded] [data-cut-tag]')).toHaveLength(8);
     await expect(canvasElement.querySelectorAll('[data-skill-rule]')).toHaveLength(4);
     await expect(heading(canvasElement)).toBe('implement-a-change');
-    await expect(within(canvasElement).getByRole('button', { name: 'Ask Nemia' })).toBeDisabled();
+    await expect(within(canvasElement).getByRole('button', { name: 'Ask Nemia' })).toBeEnabled();
   },
 };
 

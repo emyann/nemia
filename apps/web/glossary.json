@@ -15,6 +15,11 @@
       }
     },
     {
+      "term": "Ask",
+      "meaning": "a page's question to Nemia about a factory over a range of days, which `useAskNemia` (`apps/web/src/components/frame/HerSheet.tsx`) puts in her composer as words (`askWords`, `apps/web/src/lib/askNemia.ts`, proved by `apps/web/contracts/ask-nemia.contract.ts`) and shows her sheet, the person sending them.",
+      "type": "AskAbout"
+    },
+    {
       "term": "Wait line",
       "meaning": "one condition a wait node waits on, as the step's head and glance draw it: its word, the writer's reason code in words and its whole message, from `apps/web/src/lib/waitLine.ts` (`waitLineOf`), proved by `apps/web/contracts/wait-line.contract.ts`.",
       "type": "WaitLine"

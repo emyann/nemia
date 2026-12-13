@@ -22,7 +22,7 @@
  * The ~1,760 assertions that pinned a sentence could not be unpinned in the run that wrote this rule; a baseline made them a debt a
  * later card walks down, where a lint rule could only be switched off. A floor at a shipped bound has no baseline: none is left.
  *
- * Each source is read with its comments blanked by TypeScript's own scanner (`withoutComments` of `test-kit/imports`), never a lexer of
+ * Each source is read with its comments blanked by tsrs's scanner (`withoutComments` of `test-kit/imports`), never a lexer of
  * this file's: a hand-written one once blanked the code after a `//` in a string, and every assertion it held passed the sweep unread.
  * The test files are git's list (`files` of `test-kit/repo`), less what `.gitattributes` marks another project's or generated (`ours`).
  *

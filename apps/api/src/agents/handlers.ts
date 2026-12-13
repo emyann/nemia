@@ -132,8 +132,8 @@ async function heldAll(s: Served) {
 }
 
 /**
- * What the namespace lists: `heldAll`, but in the default factory, which attaches nothing, none of Nemia's builtin agents, which the library
- * lists and a single read finds by name.
+ * What the namespace lists: `heldAll`, but in the default factory, which attaches nothing, none of Nemia's builtin agents, which the
+ * library lists and a single read finds by name.
  * @param s The request's services, its caller and the place it is answered in.
  */
 const listedIn = async (s: Served) => (await heldAll(s)).filter((h) => s.factory !== undefined || h.origin !== 'builtin');

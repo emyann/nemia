@@ -66,11 +66,11 @@ function filledIn(from: FillPlace, dir: string, workflow: string, hires: Readonl
 }
 
 /**
- * Every step `factory` fills on `repo` — in the workflows it attaches, of its tree's `workflows/` where it was made from a template, of the
- * repository's `workflows/`, of the store `home`'s and, in a factory, of Nemia's builtin ones, last — with its hires; with no factory, every step of every workflow, by what its file
- * names. A factory made from a template reads each workflow from the first of those that holds it, as a start in it reads one by its
- * name; any other, from each. In the order they are listed: by place, then workflow, then step; the store's alone where there is no
- * repository. Throws where a place's folder cannot be listed (`foldersIn`).
+ * Every step `factory` fills on `repo` — in the workflows it attaches, of its tree's `workflows/` where it was made from a template, of
+ * the repository's `workflows/`, of the store `home`'s and, in a factory, of Nemia's builtin ones, last — with its hires; with no
+ * factory, every step of every workflow, by what its file names. A factory made from a template reads each workflow from the first of
+ * those that holds it, as a start in it reads one by its name; any other, from each. In the order they are listed: by place, then
+ * workflow, then step; the store's alone where there is no repository. Throws where a place's folder cannot be listed (`foldersIn`).
  *
  * @param repo the repository whose `workflows/` is read, or none to read the store's alone
  * @param home the store, whose `workflows/` is read and whose agents a start finds

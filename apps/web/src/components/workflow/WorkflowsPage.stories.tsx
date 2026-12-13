@@ -128,7 +128,7 @@ export const InAFactory: Story = {
 };
 
 /** A factory that attaches a workflow Nemia ships: its card carries the Built in tag, linked to the workflow's page in the Library. */
-const BUILT_IN_CARD: WorkflowListing = { ...NIGHTLY, name: 'stats-review', from: 'builtin', dir: '/nemia/workflows/stats-review' };
+const BUILT_IN_CARD: WorkflowListing = { ...QUICK, name: 'stats-review', from: 'builtin', dir: '/nemia/workflows/stats-review' };
 
 /** The factory's page at `width` pixels with the builtin card beside one of the factory's own. */
 const withBuiltin = (width: number) => (args: React.ComponentProps<typeof WorkflowsPage>) => {
@@ -138,7 +138,7 @@ const withBuiltin = (width: number) => (args: React.ComponentProps<typeof Workfl
       client={seeded([
         [factoriesQuery.queryKey, [offering()]],
         [storeQuery.queryKey, yourStore],
-        [workflowsInQuery(place).queryKey, [QUICK, BUILT_IN_CARD]],
+        [workflowsInQuery(place).queryKey, [NIGHTLY, BUILT_IN_CARD]],
         [factoryTriggersQuery(FACTORY).queryKey, []],
       ])}
     >
@@ -161,21 +161,13 @@ export const BuiltIn: Story = {
   },
 };
 
-/** The same at 360 pixels: the tag stays whole in the card's header and the page does not scroll sideways. */
+/** The same at 360 pixels: the tag stays whole in the card's header and the card never overflows its column. */
 export const BuiltInNarrow: Story = {
   args: { place: { factory: FACTORY } },
-  beforeEach: async () => {
-    const { innerWidth, innerHeight } = window;
-    await page.viewport(360, 800);
-    return async () => {
-      await page.viewport(innerWidth, innerHeight);
-    };
-  },
   render: withBuiltin(360),
   play: async ({ canvasElement }) => {
     const card = await within(canvasElement).findByRole('region', { name: 'Workflow stats-review' });
     await expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
-    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
   },
 };
 

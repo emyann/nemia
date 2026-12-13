@@ -27,7 +27,7 @@ const builtin = (kind: LibraryItem['kind'], name: string, description: string | 
 const YOURS: LibraryItem[] = [
   item('Skill', 'write-a-note', 'Writes the notes of a change.'),
   item('Agent', 'scribe', 'Use this when a change needs its notes written.'),
-  item('McpServer', 'notes-server', null),
+  item('McpServer', 'tracker', null),
 ];
 
 /** What Nemia ships: a skill, an agent, a server and a workflow, the workflow used by one factory. */

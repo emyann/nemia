@@ -85,7 +85,7 @@ const widenedBySpec = spec<(before: Access, after: Access | null) => readonly st
     },
     saidExactlyWhenItWidens: {
       description: 'A change says what it widens exactly where it widens access',
-      condition: ({ input: [before, after], output }) => (output.length > 0) === (after !== null && widening(before, after)),
+      condition: ({ input: [before, after], output }) => output.length > 0 === (after !== null && widening(before, after)),
     },
     oneLineEachGain: {
       description: 'One line for each allow gained, each deny lost, and one for a mode that reaches further',

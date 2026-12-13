@@ -51,7 +51,7 @@ const buildParts = async (where: Layout) => {
   const kitFolder = await kitStories(version);
   const inert = inertModule(kitFolder);
   const icons = boardIcons();
-  const { entry, cards: board } = await writeEntry(boardStories(), inert, icons);
+  const { entry, cards: board } = await writeEntry(boardStories(), inert, icons, kitFolder);
   const kit = kitCards(kitFolder);
   const twice = board.filter((card) => kit.some((one) => one.name === card.base)).map((card) => card.base);
   if (twice.length) throw new Error(`a board card and a kit card share a name: ${twice.join(', ')}: rename the board's story file`);

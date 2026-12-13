@@ -34,18 +34,59 @@ const outsideNames = (text: string) =>
     )
     .filter((name) => /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name));
 
+/** Every TypeScript file under `dir`. */
+const sourcesUnder = (dir: string) =>
+  fs
+    .readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name))
+    .map((entry) => path.join(entry.parentPath, entry.name));
+
+/**
+ * The kit's story files and their helpers.
+ * @param kit the folder holding the kit's `stories/`.
+ */
+export const kitSources = (kit: string) => sourcesUnder(path.join(kit, 'stories'));
+
 /** Every source a story is bundled with: the board's stories, its Storybook's files and the kit's stories. */
-const sourcesOfStories = (kit: string) => [
-  ...storyFiles(path.join(SRC, 'components')),
-  ...fs
-    .readdirSync(STORYBOOK, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name))
-    .map((entry) => path.join(entry.parentPath, entry.name)),
-  ...fs
-    .readdirSync(path.join(kit, 'stories'), { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name))
-    .map((entry) => path.join(entry.parentPath, entry.name)),
-];
+const sourcesOfStories = (kit: string) => [...storyFiles(path.join(SRC, 'components')), ...sourcesUnder(STORYBOOK), ...kitSources(kit)];
+
+/** An import of one of the shared packages, by its exact name. */
+const SHARED_IMPORT = new RegExp(`^(${Object.keys(SHARED).map(literal).join('|')})$`);
+
+/** An import or a re-export with a `from`: its clause and the module it names. */
+const FROM = /\b(?:import|export)\s+((?:(?!\b(?:import|export)\b)[^'";])*?)\s*from\s*['"]([^'"]+)['"]/g;
+
+/**
+ * Each shared package `text` takes by value, with the name it takes; refused where it takes one whole (a namespace, a default, a
+ * re-export of everything), since the namespace of `window.Nemia` it reads holds only the names the stories import.
+ * @param text a source file's text.
+ * @param file its path, named in a refusal.
+ */
+export const sharedNamesIn = (text: string, file: string) =>
+  [...text.matchAll(FROM)]
+    .filter(([, clause = '', from = '']) => SHARED_IMPORT.test(from) && !/^type\s/.test(clause.trim()))
+    .flatMap(([, clause = '', from = '']) => {
+      const listed = /^\{([^}]*)\}$/.exec(clause.trim());
+      if (!listed)
+        throw new Error(
+          `${file} takes ${from} as \`${clause.trim()}\`: import each name it uses (\`import { … } from '${from}'\`), so the bundle's namespace holds it`,
+        );
+      return (listed[1] ?? '')
+        .split(',')
+        .map((part) => part.trim())
+        .filter((part) => part && !/^type\s/.test(part))
+        .map((part) => [from, part.split(/\s+as\s+/)[0] ?? ''] as const);
+    });
+
+/**
+ * The names the stories import from each shared package, sorted, an empty list for a package none imports.
+ * @param files the files that may import one: those the board's stories reach, and the kit's.
+ */
+export const sharedNamesOf = (files: Iterable<string>) => {
+  const taken = new Map(Object.keys(SHARED).map((name) => [name, new Set<string>()]));
+  for (const file of files) for (const [from, name] of sharedNamesIn(fs.readFileSync(file, 'utf8'), file)) taken.get(from)?.add(name);
+  return new Map([...taken].map(([name, names]) => [name, [...names].toSorted()]));
+};
 
 /**
  * The inert module every outside import resolves to: a stand-in that answers every property and call with itself, exported under each
@@ -70,6 +111,7 @@ export const keyOf = (file: string) => path.relative(SRC, file).replace(/\.(tsx?
 export type SeamOptions = {
   readonly inert: string;
   readonly seen?: Set<string>;
+  readonly sharers?: Set<string>;
   readonly kit?: boolean;
   readonly exported?: readonly string[];
   readonly extra?: (virtual: (filter: RegExp, contents: (asked: string) => string, resolveDir?: string) => void) => void;
@@ -104,7 +146,8 @@ const boardModules = (build: PluginBuild, seen: Set<string> | undefined) => {
 
 /**
  * The plugin a story is bundled under.
- * @param options what the stories read: the inert module, the set the board's modules a story reaches are collected in (discovery),
+ * @param options what the stories read: the inert module, the set the board's modules a story reaches are collected in (discovery), the
+ * set the files that import a shared package are collected in (discovery),
  * whether the story is the kit's (it reaches the bundle by the kit's package name alone), the bundle's export names, and further
  * virtual modules.
  */
@@ -121,6 +164,12 @@ export const seams = (options: SeamOptions) =>
           `export default k[${JSON.stringify(asked.split('/').pop())}];`,
         ].join('\n'),
       );
+      const sharers = options.sharers;
+      if (sharers)
+        build.onResolve({ filter: SHARED_IMPORT }, (asked) => {
+          sharers.add(asked.importer);
+          return undefined;
+        });
       for (const [name, space] of Object.entries(SHARED))
         virtual(new RegExp(`^${literal(name)}$`), () => `module.exports = window.Nemia.${space};`);
       virtual(OUTSIDE, () => options.inert);

@@ -401,7 +401,7 @@
     },
     {
       "term": "Memory peak",
-      "meaning": "the most memory a try's session reached, read off the cgroup's `memory.peak` the runtime records on each attempt (`Attempt.memory`), the largest over its attempts with the limit of the attempt that reached it (`tryPeakOf`, proved by `packages/agent-orchestrator/contracts/try-peak.contract.ts`), or none where none was measured, since the kernel keeps one only for a session run under a memory limit: never 0. Shown beside what the session asked, a step's `memoryRequest:` or the daemon's `WF_MEMORY_REQUEST`, on the run's step page (`StepFiled.memory`), and over a workflow step's tries, median, p90 and highest, by `nemia stats` (`memoryRowsOf`, `packages/agent-orchestrator/src/stats/stats.ts`), so a person picks the request from measures: Nemia sets none from it.",
+      "meaning": "the most memory a try's session reached, read off the cgroup's `memory.peak` the runtime records on each attempt (`Attempt.memory`), the largest over its attempts with the limit of the attempt that reached it (`tryPeakOf`, proved by `packages/agent-orchestrator/contracts/try-peak.contract.ts`), or none where none was measured, since the kernel keeps one only for a session run under a memory limit: never 0. Shown beside what the session asked, a step's `memoryRequest:` or the daemon's `WF_MEMORY_REQUEST` (`WF_CHECK_MEMORY_REQUEST` for a check), on the run's step page (`StepFiled.memory`), and over a workflow step's tries, median, p90 and highest, by `nemia stats` (`memoryRowsOf`, `packages/agent-orchestrator/src/stats/stats.ts`), so a person picks the request from measures: Nemia sets none from it.",
       "type": "TryPeak"
     },
     {
@@ -1353,7 +1353,7 @@
     },
     {
       "term": "Session variables",
-      "meaning": "the daemon's per-session variables, declared once (`SESSION_VARIABLES`, `packages/agent-orchestrator/src/config/config.store.ts`): `WF_SESSION_TOKEN`, `WF_MEMORY_LIMIT`, `WF_MEMORY_REQUEST`, `WF_MEMORY_RESERVED`, `WF_CGROUP_PARENT`, which a test's seat drops."
+      "meaning": "the daemon's per-session variables, declared once (`SESSION_VARIABLES`, `packages/agent-orchestrator/src/config/config.store.ts`): `WF_SESSION_TOKEN`, `WF_MEMORY_LIMIT`, `WF_MEMORY_REQUEST`, `WF_CHECK_MEMORY_REQUEST`, `WF_MEMORY_RESERVED`, `WF_CGROUP_PARENT`, which a test's seat drops."
     },
     {
       "term": "Serving variables",

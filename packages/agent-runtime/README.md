@@ -1236,8 +1236,18 @@ by `contracts/admission.contract.ts`; what the whole pass keeps, summed over its
 - it, and every task holding a slot with no process yet (admitted, or starting), fit the memory available now less the floor: what
   the machine has, so a process the runtime did not start (a build, a server) is counted.
 
+Where the engine makes its scopes in a slice (`cgroupParent`), the slice's own two bounds apply too, as the kubelet holds every Pod
+together to the node's allocatable memory: the requests of what holds a slot within the slice's ceiling (`memory.max`), and the
+newcomers within what the slice has left now, its ceiling less its working set (`memory.current` less `inactive_file`, the kubelet's
+`memory.available`), with no floor taken off either. The slice's folder is worked out from systemd's naming under the user manager
+(`sliceFolderOf`), read as plain files each pass; a slice with no ceiling, or whose files cannot be read, adds no bound.
+
 The machine-wide bound spans every pool, checks among them; the ceiling keeps its per-pool meaning. A task that does not fit stays
-queued, and one behind it that fits may pass it, as a scheduler goes on to the next Pod. With no `reserved`, or a pass whose
+queued, and one behind it of the same or a higher priority that fits may pass it, as a scheduler goes on to the next Pod. A task that
+waits for memory holds its need against every task behind it of a lower priority, as Kubernetes' scheduler tracks the resources it
+reserves for a Pod it has nominated: a smaller task of a lower priority never takes, one pass after another, the room a higher one
+waits for. The room a wait names is the room left to that task, less what is held ahead of it. A need no room could ever give, above
+the machine's total less the floor or the slice's ceiling, holds nothing. With no `reserved`, or a pass whose
 reading answers nothing (not Linux), the ceiling alone admits. `Engine.layer` refuses a `reserved` it cannot read and a `machine`
 that is not a function.
 
@@ -2395,7 +2405,7 @@ of pure code sits beside it.
 | `src/service/kept.ts` | the engine's `kept` verb, `keptVerbOf`, and `KeptRefused`: what the store and the harnesses keep on the disk by task (`KeptReport`), each harness asked once with every session, a path counted once, nothing removed |
 | `src/service/compact.ts` | the engine's `compact` verb, `compactVerbOf`, and `CompactRefused`: each harness with a `compact` asked to count, or with `{ yes: true }` rewrite, its ended sessions' captures (`CompactReport`) |
 | `src/service/bodies.ts` | the engine's verbs over the store's bodies, `sweep` and `removeBody`, behind a refusal of an argument they do not take (`BodyRefused`) |
-| `src/service/machine.ts` | the machine's memory as `/proc/meminfo` says it, its total and what is available now (`machineMemory`, `meminfoOf`): what a pass's admission reads once while the engine keeps a `reserved` floor |
+| `src/service/machine.ts` | the machine's memory as `/proc/meminfo` says it, its total and what is available now (`machineMemory`, `meminfoOf`), and the slice its scopes are made in (`sliceFolderOf`, `sliceMemoryOf`): what a pass's admission reads once while the engine keeps a `reserved` floor |
 | `src/service/mcp-state.ts` | the engine's `mcpState` verb, `mcpStateVerbOf`, and `McpStateRefused`: the state of each server a caller hands, read through Claude Code's own `query()` inside one short-lived session at the engine's root, and refused before one is opened where the record is no record of remote servers or no harness reads one |
 | `src/service/mcp-sign-in.ts` | the engine's `mcpSignIn`, `mcpSignInState` and `mcpSignOut`, `mcpSignInVerbsOf`, `mcpSignInCallback`, and `McpSignInRefused`: a waiting sign-in held in the engine's memory, by server name for a code and by callback port for the browser, until it connects, is cancelled or its time passes; its word moves only by `signInMove`, through the one store (`signInsHeld`); nothing journalled |
 | `src/service/harness-sign-in.ts` | the engine's `harnessSignIn`, `harnessSignInState`, `harnessSignInCode` and `harnessSignInCancel`, `harnessSignInVerbsOf` and `HarnessSignInRefused`: a harness's account sign-in held in memory by the harness's name, its word moving by `signInMove`; the pasted code read by `claudeLoginCodeOf` and kept nowhere; nothing journalled |

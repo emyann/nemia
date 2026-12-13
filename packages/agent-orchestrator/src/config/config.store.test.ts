@@ -17,6 +17,7 @@ import {
   maxRuns,
   memoryLimit,
   memoryRequest,
+  checkMemoryRequest,
   memoryReserved,
   metricsHourDays,
   metricsMinuteDays,
@@ -87,6 +88,12 @@ describe('REFUSED at shipped defaults: each WF_ variable set to what it does not
       ['2.5 GiB', '2gb', '1.5Gi', '0', 'lots'],
       'WF_MEMORY_REQUEST=2560Mi',
     ],
+    'WF_CHECK_MEMORY_REQUEST not a quantity the runtime reads — a spaced unit, a lower-case one, a fraction, zero': [
+      checkMemoryRequest,
+      'WF_CHECK_MEMORY_REQUEST',
+      ['3 GiB', '3gb', '1.5Gi', '0', 'lots'],
+      'WF_CHECK_MEMORY_REQUEST=3072Mi',
+    ],
     'WF_MEMORY_RESERVED not a quantity the runtime reads — a spaced unit, a lower-case one, a fraction, zero': [
       memoryReserved,
       'WF_MEMORY_RESERVED',
@@ -139,6 +146,18 @@ test('REFUSED: WF_MEMORY_REQUEST above WF_MEMORY_LIMIT, which no session could b
       },
       JSON.stringify(env),
     );
+});
+
+test('REFUSED: WF_CHECK_MEMORY_REQUEST above WF_MEMORY_LIMIT, which no check could be admitted under, exit 2, naming both', () => {
+  assert.throws(
+    () => checkMemoryRequest({ WF_CHECK_MEMORY_REQUEST: '9Gi', WF_MEMORY_LIMIT: '8Gi' }),
+    (err: unknown) => {
+      assert.ok(err instanceof Invalid, String(err));
+      assert.equal(err.exitCode, 2);
+      names(err.message, 'WF_CHECK_MEMORY_REQUEST=9Gi ', 'WF_MEMORY_LIMIT');
+      return true;
+    },
+  );
 });
 
 describe('each WF_ variable reads its default unset, empty or blank, and the values it takes', () => {
@@ -279,6 +298,16 @@ describe('each WF_ variable reads its default unset, empty or blank, and the val
         memoryRequest({ WF_MEMORY_REQUEST: '2Gi', WF_MEMORY_LIMIT: '7782Mi' }),
       ],
       ['2560Mi', '8Gi', '2Gi'],
+    ],
+    [
+      'WF_CHECK_MEMORY_REQUEST: unset or blank, none; a quantity, as written, at or under WF_MEMORY_LIMIT; in the settings',
+      () => [
+        checkMemoryRequest({}),
+        checkMemoryRequest({ WF_CHECK_MEMORY_REQUEST: ' ' }),
+        checkMemoryRequest({ WF_CHECK_MEMORY_REQUEST: ' 3Gi ', WF_MEMORY_LIMIT: '8Gi' }),
+        settingsOf({ WF_CHECK_MEMORY_REQUEST: '3072Mi' }).checkMemoryRequest,
+      ],
+      [undefined, undefined, '3Gi', '3072Mi'],
     ],
     ['WF_MEMORY_RESERVED a quantity, as written, padding trimmed', () => memoryReserved({ WF_MEMORY_RESERVED: ' 2Gi ' }), '2Gi'],
     [

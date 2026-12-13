@@ -143,6 +143,21 @@ describe('a queued step the runtime holds says why in its note: the memory it ne
     const note = implement(listed((id) => (id === 'c1' ? { for: 'memory', needBytes: 2 * GI, roomBytes: 0 } : undefined))).note;
     for (const fact of ['check', 'memory', '2Gi']) assert.ok(note?.includes(fact), fact);
   });
+  test('a step with named checks: each one that waits for memory is said by its name', () => {
+    const named = listing({
+      steps: STEPS,
+      run: run(
+        { implement: 't1', review: null },
+        { steps: { implement: { taskId: 't1', check: { taskId: 'c1', tasks: { types: 'c1', lint: 'c2' } } }, review: { taskId: null } } },
+      ),
+      phaseOf: phases({ t1: 'succeeded', c1: 'pending', c2: 'pending' }),
+      closeoutOf: () => undefined,
+      admissionWaitOf: (id) => (id === 'c2' ? { for: 'memory', needBytes: 3 * GI, roomBytes: 0 } : undefined),
+    });
+    const note = implement(named).note ?? '';
+    assert.ok(note.includes('check lint waits for memory'));
+    assert.ok(!note.includes('check types'));
+  });
   test('no wait: the listing is the one built without admissionWaitOf', () =>
     assert.deepEqual(
       listed(() => undefined),

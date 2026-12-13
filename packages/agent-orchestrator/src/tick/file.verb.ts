@@ -32,6 +32,7 @@ import {
   budgetUsdFor,
   holdsOpenOn,
   ASKED_PRIORITY,
+  CHECK_PRIORITY,
   MOMENTUM,
   stepMomentum,
   stepSpend,
@@ -91,6 +92,7 @@ import {
 } from './told.verb.ts';
 import { found, handedRunsFor, inboxViewed, recordNamed, stepNamed, taskToStop, tryTold } from './told.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { setting } from '../config/config.store.ts';
 
 /** A task as the engine is asked to file it (`e.file`). */
 type Spec = Parameters<Engine['file']>[0];
@@ -112,11 +114,16 @@ const resourcesOf = (step: StepSpec) =>
       };
 
 /**
- * What a step's check asks of the machine, a container's `resources`: its `checkMemory:` as `requests.memory` alone, or nothing, where
- * the engine's default request stands (`WF_MEMORY_REQUEST`). The runtime gives a request alone the engine's default limit beside it.
+ * What a step's check asks of the machine, a container's `resources`: its `checkMemory:`, else the daemon's default for a check
+ * (`WF_CHECK_MEMORY_REQUEST`), as `requests.memory` alone, or nothing, where the engine's default request stands (`WF_MEMORY_REQUEST`). The
+ * runtime gives a request alone the engine's default limit beside it.
+ * @param step The step whose check it is.
+ * @param byDefault What a check asks where its step names none, or undefined where the daemon gives none.
  */
-const checkRequestOf = (step: StepSpec) =>
-  step.checkMemory === undefined ? {} : { resources: { requests: { memory: step.checkMemory } } };
+const checkRequestOf = (step: StepSpec, byDefault?: string) => {
+  const memory = step.checkMemory ?? byDefault;
+  return memory === undefined ? {} : { resources: { requests: { memory } } };
+};
 
 /**
  * The pass's closer of the tasks held open that wait for a word: `closeWaiting` closes one, and answers with the engine's refusal as a
@@ -705,16 +712,17 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
     WF_CHECK: check.name,
   };
   yield* sessionTokenFor(run, step, taskId, tryOf(run, name));
+  const byDefault = yield* setting('checkMemoryRequest');
   yield* asked(
     'file',
     e.file({
       id: taskId,
       harness: 'check',
-      priority: MOMENTUM,
+      priority: CHECK_PRIORITY,
       brief: command,
       cwd: workspace,
       deadlineSeconds: CHECK_DEADLINE_SECONDS,
-      ...checkRequestOf(step),
+      ...checkRequestOf(step, byDefault),
       config: { command: checkArgv(command, firstThing), env, secretEnv: { [SESSION_TOKEN]: SESSION_SECRET }, niceness: CHECK_NICENESS },
     }),
   );
@@ -740,7 +748,7 @@ const fileConditionCheck = Effect.fnUntraced(function* (f: Filing, name: string,
     e.file({
       id: taskId,
       harness: 'check',
-      priority: MOMENTUM,
+      priority: CHECK_PRIORITY,
       brief: `condition: ${condition}`,
       cwd: recordNamed(run, name).workspace ?? run.workspace,
       deadlineSeconds: CHECK_DEADLINE_SECONDS,

@@ -221,9 +221,23 @@ const memoryFitSpec = spec<(configured: Configured) => MemoryFit>({
         return (output.verdict === 'over') === (per !== null && check !== null && per > eachMayAsk(c, check));
       },
     },
+    overNamesTheAsks: {
+      description: 'An over verdict names what each session and the check ask, and what the machine allocates',
+      condition: ({ input: [c], output }) => {
+        if (output.verdict !== 'over') return true;
+        const per = perSession(c);
+        const check = perCheck(c);
+        return (
+          per !== null &&
+          check !== null &&
+          output.perSessionBytes === per &&
+          output.perCheckBytes === check &&
+          output.allocatableBytes === c.totalBytes - c.reservedBytes
+        );
+      },
+    },
     overSaysHowManyFit: {
-      description:
-        'An over verdict names what each session and the check ask, what the machine allocates, and how many sessions would fit in it beside the check, none where the check alone does not',
+      description: 'An over verdict says how many sessions would fit in what the machine allocates beside the check, none where the check alone does not',
       condition: ({ input: [c], output }) => {
         if (output.verdict !== 'over') return true;
         const per = perSession(c);
@@ -231,13 +245,7 @@ const memoryFitSpec = spec<(configured: Configured) => MemoryFit>({
         if (per === null || check === null) return false;
         const room = besideACheck(c, check);
         const fit = output.sessionsFit;
-        return (
-          output.perSessionBytes === per &&
-          output.perCheckBytes === check &&
-          output.allocatableBytes === c.totalBytes - c.reservedBytes &&
-          Number.isInteger(fit) &&
-          (room < 0 ? fit === 0 : fit * per <= room && (fit + 1) * per > room)
-        );
+        return Number.isInteger(fit) && (room < 0 ? fit === 0 : fit * per <= room && (fit + 1) * per > room);
       },
     },
     limitOverWhenOneSessionCouldTakeMore: {

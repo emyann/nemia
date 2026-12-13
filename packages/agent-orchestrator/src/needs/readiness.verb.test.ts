@@ -547,17 +547,36 @@ test('memory-fit: the sessions at once, each at its request else its limit, agai
   assert.equal(over?.state, 'missing', 'six sessions at their 7.6 GiB limit do not fit 16 GiB less 2 GiB kept');
   assert.equal(over?.area, 'machine');
   assert.equal(over?.cost, 'server');
-  names(over?.message, '1 session', 'WF_MAX_CONCURRENT=1', 'WF_MEMORY_REQUEST', '14336 MiB');
+  names(over?.message, 'a check beside them', 'WF_CHECK_MEMORY_REQUEST', 'WF_MEMORY_REQUEST', '14336 MiB');
   assert.deepEqual(
     over?.fixes.map((f) => [f.command, f.kind]),
     [['nemia service install --size auto', 'typed']],
   );
-  const fits = await fitOf({ WF_MAX_CONCURRENT: '5', WF_MEMORY_LIMIT: '7782Mi', WF_MEMORY_REQUEST: '2560Mi' });
-  assert.equal(fits?.state, 'met', 'five sessions asking 2.5 GiB fit 14 GiB');
+  const fits = await fitOf({
+    WF_MAX_CONCURRENT: '4',
+    WF_MEMORY_LIMIT: '7782Mi',
+    WF_MEMORY_REQUEST: '2560Mi',
+    WF_CHECK_MEMORY_REQUEST: '3072Mi',
+  });
+  assert.equal(fits?.state, 'met', 'four sessions asking 2.5 GiB and a check asking 3 GiB fit 14 GiB');
   assert.deepEqual(fits?.fixes, []);
+  const withACheck = await fitOf({
+    WF_MAX_CONCURRENT: '5',
+    WF_MEMORY_LIMIT: '7782Mi',
+    WF_MEMORY_REQUEST: '2560Mi',
+    WF_CHECK_MEMORY_REQUEST: '3072Mi',
+  });
+  assert.equal(withACheck?.state, 'missing', 'five sessions fit alone, but not with a check beside them');
+  names(withACheck?.message, 'WF_CHECK_MEMORY_REQUEST', '3072 MiB', '4 sessions');
+  const checkAsksAsASession = await fitOf({ WF_MAX_CONCURRENT: '5', WF_MEMORY_LIMIT: '7782Mi', WF_MEMORY_REQUEST: '2560Mi' });
+  assert.equal(checkAsksAsASession?.state, 'missing', 'with no check request set, a check counts at a session’s ask');
+  names(checkAsksAsASession?.message, 'no WF_CHECK_MEMORY_REQUEST set');
+  const refusedCheck = await fitOf({ WF_MEMORY_LIMIT: '2Gi', WF_CHECK_MEMORY_REQUEST: '4Gi' });
+  assert.equal(refusedCheck?.state, 'missing', 'a check request above the limit is a setting the daemon refuses');
+  names(refusedCheck?.message, 'WF_CHECK_MEMORY_REQUEST=4Gi');
   const floored = await fitOf({ WF_MAX_CONCURRENT: '5', WF_MEMORY_REQUEST: '2560Mi', WF_MEMORY_RESERVED: '8Gi' });
   assert.equal(floored?.state, 'missing', 'a floor set higher leaves less to allocate');
-  names(floored?.message, 'WF_MEMORY_RESERVED', '3 sessions');
+  names(floored?.message, 'WF_MEMORY_RESERVED', '2 sessions');
   const limitOver = await fitOf({ WF_MAX_CONCURRENT: '2', WF_MEMORY_LIMIT: '15Gi', WF_MEMORY_REQUEST: '2Gi' });
   assert.equal(limitOver?.state, 'missing', 'one session may grow past what the machine allocates');
   names(limitOver?.message, 'WF_MEMORY_LIMIT');

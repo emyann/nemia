@@ -616,7 +616,7 @@ export function budgetUsdFor(cap: number | undefined, spent: Spend = NOTHING_SPE
 }
 
 /**
- * The momentum of every filing of a run after its first steps — a step after another, a try, a round, a check: the `priority` it is filed
+ * The momentum of every filing of a run after its first steps — a step after another, a try, a round: the `priority` it is filed
  * with, which the runtime's admission reads to choose the waiting task a free slot goes to when a pool is at its ceiling, higher first and
  * filing order within. A run's next step is filed a check and a pass after its last ended, and in filing order alone any run's first step
  * filed in that gap would take the slot; above them, a run in flight keeps its momentum. Nothing running is stopped for it, and it is read
@@ -625,8 +625,16 @@ export function budgetUsdFor(cap: number | undefined, spent: Spend = NOTHING_SPE
 export const MOMENTUM = 1;
 
 /**
+ * The priority every check of a step is filed at, a command check and a condition check: above every session's filing (`MOMENTUM` and
+ * below) and below a person's turn (`ASKED_PRIORITY`). A check that waits for memory then goes before a newer session and holds its
+ * memory against every session behind it (the runtime's admission holds a waiter's need against lower priorities), so a run's check, which
+ * the step's work has waited for, is never starved by sessions that take the room one after another.
+ */
+export const CHECK_PRIORITY = 2;
+
+/**
  * The priority of a turn a person is waiting on: the next turn after they answered a step, a try or a round they asked for (a `Retry` or
- * a `Round` `by: 'ask'`), and an upgrade they started. Above every filing of the work (`MOMENTUM` and below), below Nemia's own
+ * a `Round` `by: 'ask'`), and an upgrade they started. Above every filing of the work (`CHECK_PRIORITY` and below), below Nemia's own
  * session, so it goes before every waiting task but hers; and the threshold of the room the engine keeps for such turns (`keptRoom`,
  * `WF_KEPT_TURNS`), which nothing below it takes. Nothing running is stopped for it, and it is read at admission and nowhere else.
  */
@@ -634,8 +642,8 @@ export const ASKED_PRIORITY = 1000;
 
 /**
  * The momentum a step's own filing has, filed as its `priority` (`MOMENTUM`): none — 0 — for a run's first steps, which wait on nothing and
- * are filed as the run starts, so a newer run never goes before one in flight; `MOMENTUM` for a step after another. A try, a round and a
- * check are never a run's first filing, and carry `MOMENTUM` whatever step they are of.
+ * are filed as the run starts, so a newer run never goes before one in flight; `MOMENTUM` for a step after another. A try and a round
+ * are never a run's first filing, and carry `MOMENTUM` whatever step they are of.
  * @param step The step, what it waits on among it.
  */
 export const stepMomentum = (step: Pick<StepSpec, 'after'>) => (step.after.length ? MOMENTUM : 0);

@@ -85,6 +85,7 @@ const ENV: Env = {
   WF_MAX_RUNS: undefined,
   WF_DEFAULT_FACTORY_STARTS: '1',
   WF_VERIFY_REST: '1',
+  WF_CHECK_MEMORY_REQUEST: '3Gi',
 };
 /** A command line as a person types it: a verb the client holds on its entry's handler, its lines said (`told`); else `main`. */
 const stage = staged({ runWith, main: told, engineOf, env: ENV });
@@ -614,8 +615,8 @@ describe("a checked step, from its check's filing to `retries:` spent and the ru
       assert.equal(spec.brief, 'npm test && npm run typecheck', 'the brief is the frozen check line, not the one planted since');
       assert.deepEqual(
         [spec.resources, spec.priority],
-        [{ requests: { memory: '64Mi' } }, 1],
-        "the check asks its step's `checkMemory:` alone, the step's `memory:` and `memoryRequest:` its session's alone, at a step's momentum",
+        [{ requests: { memory: '64Mi' } }, 2],
+        "the check asks its step's `checkMemory:` alone, the step's `memory:` and `memoryRequest:` its session's alone, at the checks' priority",
       );
       const token = sessionSecrets(ROOT)(SESSION_SECRET, check1()) ?? '';
       assert.deepEqual(spec.config, {
@@ -886,7 +887,11 @@ describe('a check that ended stopped spends no retry, and `nemia retry --recheck
     assert.deepEqual([pass.tried, pass.checked, pass.filed], [['implement'], ['implement'], []]);
     assert.deepEqual(b.filings, [`${run.id}-implement`, check1(), check2()], 'a check, and no step');
     assert.equal(b.tasks.get(check2())!.spec.harness, 'check');
-    assert.equal('resources' in b.tasks.get(check2())!.spec, false, 'a step with no `checkMemory:` files its check under the defaults');
+    assert.deepEqual(
+      b.tasks.get(check2())!.spec.resources,
+      { requests: { memory: '3Gi' } },
+      'a step with no `checkMemory:` files its check asking the daemon’s default for a check, WF_CHECK_MEMORY_REQUEST',
+    );
     const rechecked = [{ taskId: `${run.id}-implement`, check: { taskId: check1(), tip: filedOn(run) }, cause: 'recheck' }];
     assert.deepEqual(filedAs(runRecord(ROOT, run.id).steps.implement), {
       taskId: `${run.id}-implement`,

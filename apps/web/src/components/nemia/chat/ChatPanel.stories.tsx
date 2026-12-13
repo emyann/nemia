@@ -185,9 +185,41 @@ const ASKED: NemiaChat = {
   },
 };
 
-/** Enter sends the asked words as a message, and files no answer to her question. */
+/** A page asked her while one question of hers waits: the words wait in the focused composer. */
 export const Asked: StoryObj<typeof ChatPanel> = {
-  args: { chat: { ...ASKED, send: fn(), answer: fn() }, nemia: RESTING, presence: UP },
+  args: { chat: ASKED, nemia: RESTING, presence: UP },
+  render,
+  play: async ({ canvasElement }) => {
+    const field = canvasElement.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message to Nemia"]');
+    await waitFor(() => expect(field).toHaveFocus());
+    await expect(field?.value).toBe(ASKED.draft?.words);
+  },
+};
+
+/**
+ * An answer the api refused is waiting to be put back, and a page asked her: the asked words win the composer, and Enter sends them as
+ * a message, filing no answer to her question.
+ */
+export const AskedSends: StoryObj<typeof ChatPanel> = {
+  args: {
+    chat: {
+      ...ASKED,
+      send: fn(),
+      answer: fn(),
+      answers: new Map([
+        [
+          'call-1',
+          {
+            picks: [{ question: 'What should the board show?', words: 'Only the title' }],
+            write: { kind: 'refused', error: new Error('The ask was answered already.') },
+            tries: 1,
+          },
+        ],
+      ]),
+    },
+    nemia: RESTING,
+    presence: UP,
+  },
   render,
   play: async ({ canvasElement, args }) => {
     const field = canvasElement.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message to Nemia"]');

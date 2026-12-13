@@ -39,6 +39,7 @@ export const ROOTS = [
   'apps/api/src/server/renewal.ts',
   'apps/cli/src',
   'apps/web/src/lib/api/read.ts',
+  'apps/web/src/lib/askNemia.ts',
   'apps/web/src/lib/atWork.ts',
   'apps/web/src/lib/statsSteps.ts',
   'apps/web/src/lib/brought.ts',

@@ -51,7 +51,7 @@ const loaded = (canvas: HTMLElement) =>
   });
 
 /**
- * The Overview at 1440 pixels: four cards in a row, the panel beside the column. Its play finds the three actions that are not wired
+ * The Overview at 1440 pixels: four cards in a row, the panel beside the column. Its play finds the two actions that are not wired
  * disabled, filters the insights to Speed, and moves the range to a month, which keeps the filter.
  */
 export const OverviewWide: Story = {

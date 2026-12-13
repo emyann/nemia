@@ -2,6 +2,10 @@
  * Her `recap-a-factory` skill, held by the commands it gives: no test runs her model, so what is proved is that each `nemia stats` and
  * `nemia start` line the skill types, its placeholders filled, is taken by its command's table and carries the factory and both days,
  * and that a start in a factory that took the workflow off its list is refused, the case the skill proposes it back for.
+ *
+ * The start is parsed, not run: a real start writes a run through the engine, a worktree and a planted factory, which this check of a
+ * skill's words does not need, and `factory-start.test.ts` already proves that a start writes a run with the brief it is given. This is
+ * the fallback the design allowed, taken here.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

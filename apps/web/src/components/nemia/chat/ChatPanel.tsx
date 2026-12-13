@@ -69,10 +69,10 @@ const putBack = (answers: NemiaChat['answers'], inWords: ReturnType<typeof askIn
 /**
  * How the composer starts: on the words a page asked her with, focused and drawn afresh for each ask, else on what the api refused.
  * @param draft The words a page asked her with, if any wait.
- * @param back What the composer starts on and the key that draws it afresh, where an answer was refused.
+ * @param back What the composer starts on and the key that draws it afresh, where an answer was refused and no page asked her.
  */
 const startOf = (draft: NemiaChat['draft'], back: ReturnType<typeof putBack>) =>
-  draft === null ? { key: back.key, start: back.words } : { key: `draft-${draft.id}`, start: back.words ?? draft.words, focus: true };
+  draft === null ? { key: back.key, start: back.words } : { key: `draft-${draft.id}`, start: draft.words, focus: true };
 
 /**
  * What the composer's send does: the words a page asked her with are said to her as a message even while a question waits on words;

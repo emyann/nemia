@@ -6,7 +6,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import { specifiersIn, withoutComments } from 'test-kit/imports';
 import { ALONE, LEGS, ROOTS, contractFilesUnder, legOf } from '../../contracts/legs.ts';
 import {
   claimsOf,
@@ -231,7 +231,7 @@ test("each extension lint's claim takes out is one .oxfmtrc.json skips, and the 
 
 test("due.ts imports Node's built-ins alone, so a job runs it before npm ci", () => {
   const source = fs.readFileSync(path.join(ROOT, 'tools', 'guards', 'due.ts'), 'utf8');
-  const imports = ts.preProcessFile(source, true, true).importedFiles.map((each) => each.fileName);
+  const imports = specifiersIn(withoutComments(source), { calls: ['import', 'require'] });
   assert.ok(imports.length > 0, 'due.ts imports something today');
   for (const name of imports) assert.ok(name.startsWith('node:'), `${name} is a built-in`);
 });

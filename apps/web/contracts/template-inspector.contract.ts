@@ -67,24 +67,10 @@ const settingsShownSpec = spec<(settings: readonly SettingRead[], show: Settings
       description: 'M is every setting the template declares',
       condition: ({ input: [settings], output }) => output.total === settings.length,
     },
-    changedShowsTheChanged: {
-      description: 'Asked for the changed, where some setting changed, exactly the changed settings are shown',
-      condition: ({ input: [settings, show], output }) =>
-        show === 'changed' && settings.some(isChanged) ? settings.every((s) => shownIn(output, s) === isChanged(s)) : true,
-    },
-    allShowsEvery: {
-      description: 'Asked for all, or where nothing changed (the switch is gone), every setting is shown',
-      condition: ({ input: [settings, show], output }) =>
-        show === 'all' || !settings.some(isChanged) ? settings.every((s) => shownIn(output, s)) : true,
-    },
     eachUnderItsGroup: {
       description: 'A name shown under a heading is a setting the template puts in that group',
       condition: ({ input: [settings], output }) =>
         output.groups.every((g) => g.names.every((n) => settings.some((s) => s.name === n && s.group === g.group))),
-    },
-    noEmptyHeading: {
-      description: 'A heading shows at least one setting',
-      condition: ({ output }) => output.groups.every((g) => g.names.length > 0),
     },
     eachHeadingOnce: {
       description: 'A group is one heading',
@@ -124,18 +110,48 @@ const settingsShownSpec = spec<(settings: readonly SettingRead[], show: Settings
 export type SettingsShown = Implementation<typeof settingsShownSpec>;
 
 /**
- * `settingsShown`'s two counts, held by a test (apps/web/test/template-inspector.test.ts) and not by the verifier: tsverify knows the
- * length of a filtered array only as none or some (its `docs/reads.md`, *Folds*), so no count of matching settings is proved, whether
- * written with `.filter`, `.flatMap` or a counting loop. No function takes an `Implementation` of it; the test runs each law on the
- * real function, as `packages/objects/contracts/tool-sets.contract.ts` leaves `keptCounted` to its test.
+ * The laws of `settingsShown` held by a test (apps/web/test/template-inspector.test.ts) and not by the verifier, each saying why
+ * beside it. No function takes an `Implementation` of it; the test runs each law on the real function, as
+ * `packages/objects/contracts/tool-sets.contract.ts` leaves `keptCounted` to its test.
  */
-export const settingsCountedSpec = spec<(settings: readonly SettingRead[], show: SettingsShow) => SettingsShownList>({
+export const settingsTestedSpec = spec<(settings: readonly SettingRead[], show: SettingsShow) => SettingsShownList>({
   requires: ({ input: [settings] }) => settings.every((s, i) => firstNamed(settings, i, s.name)),
   ensures: {
+    /**
+     * Held by the test: proving it needs every group a setting names to get a heading, which needs each group's first setting, an
+     * induction Z3 does not do (template-inspector.measure.md, *The one-line spec* and the shapes tried).
+     */
+    changedShowsTheChanged: {
+      description: 'Asked for the changed, where some setting changed, exactly the changed settings are shown',
+      condition: ({ input: [settings, show], output }) =>
+        show === 'changed' && settings.some(isChanged) ? settings.every((s) => shownIn(output, s) === isChanged(s)) : true,
+    },
+    /**
+     * Held by the test, for the same reason as `changedShowsTheChanged`: every group a setting names gets a heading, an induction Z3
+     * does not do (template-inspector.measure.md).
+     */
+    allShowsEvery: {
+      description: 'Asked for all, or where nothing changed (the switch is gone), every setting is shown',
+      condition: ({ input: [settings, show], output }) =>
+        show === 'all' || !settings.some(isChanged) ? settings.every((s) => shownIn(output, s)) : true,
+    },
+    /**
+     * Held by the test: the proof query runs out of work in every shape tried, from how the nested `flatMap`s are encoded rather
+     * than from the law (template-inspector.measure.md).
+     */
+    noEmptyHeading: {
+      description: 'A heading shows at least one setting',
+      condition: ({ output }) => output.groups.every((g) => g.names.length > 0),
+    },
+    /**
+     * Held by the test: tsverify knows the length of a filtered array only as none or some (its `docs/reads.md`, *Folds*), so no
+     * count of matching settings is proved, whether written with `.filter`, `.flatMap` or a counting loop.
+     */
     changedIsCounted: {
       description: 'N is every setting the factory holds a value for that is not its default',
       condition: ({ input: [settings], output }) => output.changed === settings.filter(isChanged).length,
     },
+    /** Held by the test, for the same reason as `changedIsCounted`. */
     atDefaultCounted: {
       description: "A heading's count at default is every setting of its group the factory left at its default",
       condition: ({ input: [settings], output }) =>

@@ -44,7 +44,7 @@ code of a layer. A tool beside the layers, not a layer: no package or app import
 - **`test/machines.baseline.ts` only shrinks, and is written from a measure**: each closed state type a door reaches has a `lifecycle` on its row of
   a glossary table (`apps/docs/src/glossary.ts`'s `Lifecycle`), and a registered lifecycle compared with a word outside its own files is counted
   per type and file. A new closed `phase`, `status` or `state` at a door gets its row; today's counts are printed by `node tools/guards/test/machines.ts`
-  (about a minute, the memory of a typecheck: never beside one).
+  (about ten seconds, 0.5 GB for its process; the tsrs child is the program's memory, so never beside a typecheck).
 - **A guard to copy from**: `test/contract-first.test.ts` with `test/contract-first.baseline.ts`. Its judgement is a pure function over
   paths and texts, so its refusal is proven on a planted fixture and never on the tree; what the tree still owes is named in a baseline
   that only shrinks, and an entry for something clean now is refused too.

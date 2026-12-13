@@ -16,7 +16,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import { specifiersIn, withoutComments } from 'test-kit/imports';
 
 const API = path.join(import.meta.dirname, '..');
 const ROOT = path.join(API, '..', '..');
@@ -49,9 +49,11 @@ function workspaceFile(spec: string, packages: Package[]) {
   return undefined;
 }
 
-/** The imports a source file names, relative and bare alike, as TypeScript reads them. */
-const importsOf = (file: string) =>
-  ts.preProcessFile(fs.readFileSync(file, 'utf8'), true, true).importedFiles.map((found) => found.fileName);
+/**
+ * The imports a source text names, relative and bare alike, read with its comments left out: imports, re-exports, `import()` and
+ * `require()`, never a resolve.
+ */
+const importsOf = (text: string) => specifiersIn(withoutComments(text), { calls: ['import', 'require'] });
 
 /**
  * Every file of this repository the process started at `entry` loads, `entry` included; a dependency under `node_modules` is no
@@ -64,7 +66,7 @@ function loaded(entry: string, packages: Package[]) {
     const file = queue.pop() as string;
     if (seen.has(file) || !fs.existsSync(file) || !fs.statSync(file).isFile()) continue;
     seen.add(file);
-    for (const spec of importsOf(file)) {
+    for (const spec of importsOf(fs.readFileSync(file, 'utf8'))) {
       if (spec.startsWith('node:')) continue;
       const next = spec.startsWith('.') ? path.resolve(path.dirname(file), spec) : workspaceFile(spec, packages);
       if (next !== undefined && !next.includes(`${path.sep}node_modules${path.sep}`)) queue.push(next);
@@ -98,6 +100,20 @@ test('the dev script watches the sources it loads, and nothing else', () => {
     `dev loads these and watches them not: \`${script}\``,
   );
   assert.ok(!under(path.join(ROOT, 'node_modules', 'jose', 'package.json'), paths), `dev watches node_modules: \`${script}\``);
+});
+
+test('the imports of a text are read as a scanner reads them: comments and resolves are no imports', () => {
+  const text = [
+    "import { a } from './a.ts';",
+    "import type { B } from './b.ts';",
+    "export * from 'agent-runtime';",
+    "import './side.ts';",
+    "const c = await import('./c.ts');",
+    "const d = require('./d.cjs');",
+    "// import { e } from './e.ts';",
+    "const at = import.meta.resolve('./f.ts');",
+  ].join('\n');
+  assert.deepEqual(importsOf(text), ['./a.ts', './b.ts', './c.ts', './d.cjs', './side.ts', 'agent-runtime']);
 });
 
 test('a source root outside every watched path is refused', () => {

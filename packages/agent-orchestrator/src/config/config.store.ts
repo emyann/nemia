@@ -103,6 +103,9 @@ const memory = quantity('WF_MEMORY_LIMIT');
 /** `WF_MEMORY_REQUEST`: a quantity; undefined, each session asking its limit, unset or blank. */
 const request = quantity('WF_MEMORY_REQUEST');
 
+/** `WF_CHECK_MEMORY_REQUEST`: a quantity; undefined, each check asking what a session does, unset or blank. */
+const checkRequest = quantity('WF_CHECK_MEMORY_REQUEST');
+
 /** `WF_MEMORY_RESERVED`: a quantity; undefined, the default floor, unset or blank. */
 const reserved = quantity('WF_MEMORY_RESERVED');
 
@@ -285,6 +288,32 @@ export const memoryRequest = (env: Env) => {
 };
 
 /**
+ * `WF_CHECK_MEMORY_REQUEST`, the memory every check the daemon files asks of the machine when its step names no `checkMemory:`, which the
+ * runtime admits it by: a Kubernetes quantity, as written, or undefined — a check asks what a session does (`WF_MEMORY_REQUEST`) — when
+ * unset, empty or blank. Refused in the runtime's words when it is anything else, and when it is above `WF_MEMORY_LIMIT`, since no task may
+ * ask more than it may hold.
+ * @param env The environment the variable is read from, as `process.env` holds it; its `WF_MEMORY_LIMIT` is read too.
+ */
+export const checkMemoryRequest = (env: Env) => {
+  const value = read(
+    checkRequest,
+    'WF_CHECK_MEMORY_REQUEST',
+    env,
+    (said) =>
+      `WF_CHECK_MEMORY_REQUEST=${said} is not a check's memory request: ${memoryQuantityRefusal(said.trim()) ?? ''} It is what each check asks of the machine, which the daemon admits it by, when its step names no \`checkMemory:\`, a Kubernetes quantity: WF_CHECK_MEMORY_REQUEST=3072Mi — or unset, for a check to ask what a session does.`,
+  );
+  const limit = memoryLimit(env);
+  if (value === undefined || limit === undefined) return value;
+  const asked = memoryBytesOf(value);
+  const held = memoryBytesOf(limit);
+  if (asked !== undefined && held !== undefined && asked > held)
+    throw new Invalid({
+      message: `WF_CHECK_MEMORY_REQUEST=${value} is above WF_MEMORY_LIMIT=${limit}: a check cannot ask more than it may hold. Lower WF_CHECK_MEMORY_REQUEST to WF_MEMORY_LIMIT or under (WF_CHECK_MEMORY_REQUEST=3072Mi), or raise WF_MEMORY_LIMIT.`,
+    });
+  return value;
+};
+
+/**
  * `WF_MEMORY_RESERVED`, the floor of the machine's memory the daemon keeps for itself and the machine, which it admits no session into:
  * a Kubernetes quantity, as written, or undefined — an eighth of the machine, 1 GiB at least (`reservedFor`) — when unset, empty or
  * blank. Refused in the runtime's words when it is anything else: read as the default, a mistyped value would keep a floor nobody set.
@@ -422,6 +451,7 @@ export const SESSION_VARIABLES = [
   'WF_SESSION_TOKEN',
   'WF_MEMORY_LIMIT',
   'WF_MEMORY_REQUEST',
+  'WF_CHECK_MEMORY_REQUEST',
   'WF_MEMORY_RESERVED',
   'WF_CGROUP_PARENT',
 ] as const;
@@ -445,6 +475,7 @@ export type Settings = {
   readonly metricsHourDays: number | undefined;
   readonly memoryLimit: string | undefined;
   readonly memoryRequest: string | undefined;
+  readonly checkMemoryRequest: string | undefined;
   readonly memoryReserved: string | undefined;
   readonly cgroupParent: string | undefined;
   readonly defaultFactoryStarts: boolean;
@@ -489,6 +520,9 @@ export const settingsOf = (env: Env) =>
     },
     get memoryRequest() {
       return memoryRequest(env);
+    },
+    get checkMemoryRequest() {
+      return checkMemoryRequest(env);
     },
     get memoryReserved() {
       return memoryReserved(env);

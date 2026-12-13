@@ -4,7 +4,9 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { meminfoOf } from './machine.ts';
+import fs from 'node:fs';
+import { scratch } from 'test-kit/scratch';
+import { meminfoOf, sliceFolderOf, sliceMemoryOf } from './machine.ts';
 
 const MEMINFO = [
   'MemTotal:       16318412 kB',
@@ -26,5 +28,34 @@ describe("meminfoOf: the machine's total and available memory in bytes off the k
   });
   test('an empty file: no reading', () => {
     assert.equal(meminfoOf(''), undefined);
+  });
+});
+
+describe("a slice's memory off its cgroup folder: its ceiling and its working set, and nothing where it has no ceiling or a file is missing", () => {
+  const planted = (files: Record<string, string>) => {
+    const dir = scratch('ae-slice-');
+    for (const [name, text] of Object.entries(files)) fs.writeFileSync(`${dir}/${name}`, text);
+    return dir;
+  };
+  test('a slice nests by the dashes of its name under the user manager', () => {
+    assert.equal(
+      sliceFolderOf(1000, 'nemia-sessions.slice'),
+      '/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/nemia.slice/nemia-sessions.slice',
+    );
+    assert.equal(sliceFolderOf(7, 'sessions.slice'), '/sys/fs/cgroup/user.slice/user-7.slice/user@7.service/sessions.slice');
+  });
+  test('the working set is its use less the inactive file memory', () => {
+    const dir = planted({
+      'memory.max': '12884901888\n',
+      'memory.current': '5000\n',
+      'memory.stat': 'anon 1\ninactive_file 1200\nactive_file 9\n',
+    });
+    assert.deepEqual(sliceMemoryOf(dir), { maxBytes: 12884901888, usedBytes: 3800 });
+  });
+  test('a ceiling of max reads no slice', () => {
+    assert.equal(sliceMemoryOf(planted({ 'memory.max': 'max\n', 'memory.current': '5\n', 'memory.stat': '' })), undefined);
+  });
+  test('a missing file reads no slice', () => {
+    assert.equal(sliceMemoryOf(planted({ 'memory.max': '100\n' })), undefined);
   });
 });

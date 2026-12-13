@@ -26,7 +26,14 @@ import { readFeed } from './feed-sync.ts';
 
 const ROOT = scratch('wf-condition-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
-const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_VERIFY_REST: '1', WF_MAX_CONCURRENT: undefined, WF_MAX_RUNS: undefined };
+const ENV: Env = {
+  ...process.env,
+  WF_ROOT: ROOT,
+  WF_VERIFY_REST: '1',
+  WF_CHECK_MEMORY_REQUEST: '3Gi',
+  WF_MAX_CONCURRENT: undefined,
+  WF_MAX_RUNS: undefined,
+};
 
 const stand = eachTest(testPlace);
 const engine = eachTest(testEngine);
@@ -148,6 +155,12 @@ test('a True written for the try files the check that passes the step, and the n
   await write(w, 'True', 1, 'green');
   await pass(w);
   assert.equal(checks(w).length, 1);
+  const spec = w.b.tasks.get(checks(w)[0] ?? '')?.spec;
+  assert.deepEqual(
+    [spec?.priority, spec?.resources],
+    [2, { requests: { memory: '3Gi' } }],
+    'a condition check goes at the checks’ priority and asks the checks’ default',
+  );
   w.b.settle(checks(w)[0] ?? '', 'succeeded', { exitCode: 0 });
   assert.deepEqual((await pass(w)).filed, ['review']);
 });

@@ -238,10 +238,10 @@ describe('a run waiting on you, read and landed: its screens, and what approving
       ]),
       [
         [0, true],
-        [1, undefined],
+        [2, undefined],
         [1, undefined],
       ],
-      'filed with their Remote Control, and each with its momentum as `priority`: a first step 0, its check and the step after it 1',
+      'filed with their Remote Control, and each with its priority: a first step 0, its check the checks’ 2, the step after it 1',
     );
   });
   s.test(

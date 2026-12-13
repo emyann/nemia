@@ -304,6 +304,9 @@ function sizedEnv(args: Args, at: Placed, host: ServiceHost, given: ReadonlyMap<
     ...(given.has('WF_MEMORY_REQUEST') || !memory || !asks
       ? []
       : [['WF_MEMORY_REQUEST', `${sized.memoryRequestMiB}Mi`] as [string, string]]),
+    ...(given.has('WF_CHECK_MEMORY_REQUEST') || !memory || !asks
+      ? []
+      : [['WF_CHECK_MEMORY_REQUEST', `${sized.checkRequestMiB}Mi`] as [string, string]]),
   ];
   const ceiling = sessionsCeiling(at, host, machine, sized.memoryReservedMiB, given);
   env.push(...ceiling.env);
@@ -655,8 +658,9 @@ const INSTALL: Command<Installed> = {
     'in flight of its sessions, stops that pid and starts the service',
     '(checks and jobs run on, as nemia service restart --help says).',
     "--size auto: the sessions at once and each one's memory limit and",
-    'request, read off this machine (WF_MAX_CONCURRENT, WF_MEMORY_LIMIT,',
-    'WF_MEMORY_REQUEST; neither memory one on macOS), each but one --env',
+    'request, and what a check asks, read off this machine',
+    '(WF_MAX_CONCURRENT, WF_MEMORY_LIMIT, WF_MEMORY_REQUEST,',
+    'WF_CHECK_MEMORY_REQUEST; no memory one on macOS), each but one --env',
     'gives; the floor kept, WF_MEMORY_RESERVED, is its default (an eighth',
     'of the machine, 1 GiB at least). On systemd it also writes',
     '<name>-sessions.slice, its MemoryMax at the machine less that floor,',

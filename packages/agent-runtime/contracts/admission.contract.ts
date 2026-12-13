@@ -22,6 +22,19 @@
  * take kept room (`kept`) takes a kept place before a place under the ceiling, so the work below it keeps the ceiling's full count while
  * no more of them run than there are kept places; one beyond them counts under the ceiling like any other.
  *
+ * Where the engine makes its tasks' scopes in a slice (`cgroupParent`), the slice the kernel holds them to bounds them too, as the
+ * kubelet holds every Pod together to the node's allocatable memory: the requests of what holds a slot within the slice's ceiling, and
+ * the newcomers with what holds a slot and has no process yet within what the slice has left now (its ceiling less its working set,
+ * the kubelet's `memory.available`), no floor taken off either, since the ceiling is already what the slice may take.
+ *
+ * A waiter that waits for memory keeps its turn: the memory it needs is held for it against every waiter after it of a lower
+ * priority, as Kubernetes' scheduler tracks the resources reserved for a Pod it has nominated, so a smaller task of a lower priority
+ * never takes, one pass after another, the room a higher one waits for. A waiter of the same priority may still pass it where it fits,
+ * as a scheduler goes on to the next Pod. A need no room could give even once every holder ended (above the room
+ * before the pass and the holders' needs, the machine's total less the floor, or the slice's ceiling) holds nothing, or it would hold
+ * every lower turn back for good. Which needs are held for a waiter is the pass's to sum
+ * (`aheadBytes`); what one waiter does with them is the law here.
+ *
  * Pure: the pass hands it the tasks holding a slot and the queued tasks in the order a free slot goes to them (`byTurn`), and journals
  * what it returns. Nothing is carried between passes: the next pass reads the machine again.
  *
@@ -32,10 +45,23 @@
 import { type Implementation, spec } from '@emyann/tsverify';
 
 /**
- * The machine as one pass read it: its total memory and the memory the kernel says is available (MemTotal, MemAvailable), and the
- * floor the engine keeps for the daemon and the machine (`reservedBytes`, kubelet's system-reserved), each in bytes.
+ * The slice the engine's scopes are made in, as one pass read it, in bytes: its ceiling (`memory.max`) and its working set
+ * (`memory.current` less the `inactive_file` of its `memory.stat`, the file-backed memory the kernel reclaims first, as the kubelet
+ * leaves it out of `memory.available`).
  */
-export type MachineMemory = { readonly totalBytes: number; readonly availableBytes: number; readonly reservedBytes: number };
+export type SliceMemory = { readonly maxBytes: number; readonly usedBytes: number };
+
+/**
+ * The machine as one pass read it: its total memory and the memory the kernel says is available (MemTotal, MemAvailable), the
+ * floor the engine keeps for the daemon and the machine (`reservedBytes`, kubelet's system-reserved), each in bytes, and the slice its
+ * scopes are made in (`slice`), absent where the engine names none, the slice has no ceiling, or its files could not be read.
+ */
+export type MachineMemory = {
+  readonly totalBytes: number;
+  readonly availableBytes: number;
+  readonly reservedBytes: number;
+  readonly slice?: SliceMemory;
+};
 
 /**
  * The room kept for the turns of a priority or higher, as one pass holds it: the places kept in each pool beyond its ceiling
@@ -51,8 +77,17 @@ export type KeptRoom = { readonly slots: number; readonly bytes: number };
  */
 export type Holder = { readonly pool: string; readonly needBytes: number; readonly running: boolean; readonly kept: boolean };
 
-/** A queued task waiting for its turn: its id, its pool, its need in bytes, and whether its turn may take kept room. */
-export type Waiter = { readonly id: string; readonly pool: string; readonly needBytes: number; readonly kept: boolean };
+/**
+ * A queued task waiting for its turn: its id, its pool, its need in bytes, whether its turn may take kept room, and its turn's
+ * priority (`priority`), by which the memory a waiter before it waits for is held against it.
+ */
+export type Waiter = {
+  readonly id: string;
+  readonly pool: string;
+  readonly needBytes: number;
+  readonly kept: boolean;
+  readonly priority: number;
+};
 
 /**
  * The ceiling of one pool as a pass holds it: the sessions at work at once in it, a whole number from 1, or null where no ceiling
@@ -107,9 +142,10 @@ const bytes = (n: number) => Number.isInteger(n) && n >= 0 && n <= MOST;
  * (`inPool`: the holders and those this pass admitted before it, less those in a kept place), the kept places of its pool still free
  * by then (`keptSlots`), the room the machine has left by then (`roomBytes`: the room before the pass less what it admitted before this
  * one, below nothing where the machine is already past it; null where the machine was not read), the kept memory still free by then
- * (`keptBytes`: the kept memory less what the kept holders and the kept waiters admitted before it need, at least nothing), its need,
- * its pool, and whether its turn may take kept room (`kept`). A pass asks this of each of its waiters in order, each one's counts and
- * room what the waiters before it left.
+ * (`keptBytes`: the kept memory less what the kept holders and the kept waiters admitted before it need, at least nothing), the memory
+ * held for the waiters before it of a higher priority that wait for memory (`aheadBytes`: the sum of their needs, each one some room
+ * could give), its need, its pool, and whether its turn may take kept room (`kept`). A pass asks this of each of its waiters in order,
+ * each one's counts and room what the waiters before it left.
  */
 export type OneWaiter = {
   readonly ceiling: PoolCeiling;
@@ -117,6 +153,7 @@ export type OneWaiter = {
   readonly keptSlots: number;
   readonly roomBytes: number | null;
   readonly keptBytes: number;
+  readonly aheadBytes: number;
   readonly needBytes: number;
   readonly pool: string;
   readonly kept: boolean;
@@ -146,8 +183,11 @@ const hasPlace = (one: OneWaiter) => underCeiling(one) || keptPlace(one);
 /** The kept memory withheld from the waiter: none for a turn that may take kept room, else what is still kept free. */
 const withheld = (one: OneWaiter) => (one.kept ? 0 : one.keptBytes);
 
-/** The room left to the waiter: the room the machine has left less the kept memory withheld from it, or null with no reading. */
-const roomFor = (one: OneWaiter) => (one.roomBytes === null ? null : one.roomBytes - withheld(one));
+/**
+ * The room left to the waiter: the room the machine has left less the kept memory withheld from it and the memory held for the
+ * waiters ahead of it, or null with no reading.
+ */
+const roomFor = (one: OneWaiter) => (one.roomBytes === null ? null : one.roomBytes - withheld(one) - one.aheadBytes);
 
 /** Whether the room left to the waiter takes its need: a need of nothing always fits, and with no reading only the places decide. */
 const fits = (one: OneWaiter) => {
@@ -170,6 +210,7 @@ const admitOneSpec = spec<(one: OneWaiter) => Admit | PassWait>({
       bytes(one.inPool) &&
       bytes(one.keptSlots) &&
       bytes(one.keptBytes) &&
+      bytes(one.aheadBytes) &&
       bytes(one.needBytes) &&
       (room === null || (Number.isInteger(room) && room >= -MOST && room <= MOST))
     );
@@ -191,8 +232,18 @@ const admitOneSpec = spec<(one: OneWaiter) => Admit | PassWait>({
     },
     needFitsTheRoom: {
       description:
-        'A waiter admitted on a machine read needs no more than the room left to it — the room the machine has left, less the kept memory still free where its turn may not take kept room — or nothing',
+        'A waiter admitted on a machine read needs no more than the room left to it — the room the machine has left, less the kept memory still free where its turn may not take kept room, less the memory held for the waiters of a higher priority ahead of it — or nothing',
       condition: ({ input: [one], output }) => output.for !== 'admitted' || fits(one),
+    },
+    theTurnsAheadKeepTheirMemory: {
+      description:
+        'A waiter of a lower priority is never admitted into the memory a waiter ahead of it waits for: on a machine read, with memory held ahead, it is admitted only where its need, or nothing, fits beside all of it',
+      condition: ({ input: [one], output }) =>
+        output.for !== 'admitted' ||
+        one.roomBytes === null ||
+        one.aheadBytes === 0 ||
+        one.needBytes === 0 ||
+        one.needBytes + one.aheadBytes <= one.roomBytes - withheld(one),
     },
     roomFallsByTheNeed: {
       description:
@@ -223,7 +274,7 @@ const admitOneSpec = spec<(one: OneWaiter) => Admit | PassWait>({
     },
     memoryWaitMeansItDidNotFit: {
       description:
-        'A waiter waits for memory exactly when its pool has a place for it and its need is more than the room left to it on a machine read, and is told its need, that room at least nothing, and the kept memory withheld from it where any is',
+        'A waiter waits for memory exactly when its pool has a place for it and its need is more than the room left to it on a machine read, and is told its need, that room — less the kept memory withheld and the memory held ahead — at least nothing, and the kept memory withheld from it where any is',
       condition: ({ input: [one], output }) => {
         const room = roomFor(one);
         const held = withheld(one);

@@ -387,7 +387,11 @@ each asks is `WF_MEMORY_REQUEST` (a Kubernetes quantity, `2560Mi`), else its lim
 the machine, 1 GiB at least. A step that does not fit waits, and `nemia get runs` says so in its note: `waits for memory: needs 6Gi, 2.5Gi
 free`. A server already installed keeps the settings its person wrote: nothing rewrites its unit. With a limit and no request, each
 session asks its whole limit, so a machine sized for its sessions' limits may admit fewer than `WF_MAX_CONCURRENT`. A step's check asks
-its step's `checkMemory:` where it names one. A step's sessions ask its
+its step's `checkMemory:` where it names one, else `WF_CHECK_MEMORY_REQUEST` (`3072Mi` from `--size auto`, the highest peak of one of its commands), else what a session asks.
+Admission reads the slice the sessions run under (`WF_CGROUP_PARENT`) as well as the machine: a task waits for what the slice has left, too. A
+check is admitted before any newer session, and a task that waits for memory holds its need against the lower-priority tasks behind it,
+so a waiting check is never starved. Such a task's note may read `waits for memory: needs 1Gi, 0 free` while the machine shows free
+memory: the room told is the room left to that task, less what is held ahead of it. A check that asks more than the room the machine has left, with nothing running to free it, waits for good, though it holds nothing back from other tasks: set `WF_CHECK_MEMORY_REQUEST` under it. A step's sessions ask its
 `memoryRequest:` where it names one, apart from its limit, and so does a command node's task: sdlc's light steps (front-door's door and answer, intake, and the approve-candidates step of build and quick), which run no test, build or typecheck, name the factory's `lightMemoryRequest` setting, `1Gi` by default, so
 a routing call is admitted while heavy sessions wait; its implement steps, which build, typecheck and run tests, name `implementMemoryRequest`, `4Gi` by default, so admission counts what they use. Keep that ask within the machine's idle room (its available memory, less `WF_MEMORY_RESERVED` and the room kept for a person's turn): an ask that never fits waits in the queue with no word to anyone. `--set lightMemoryRequest=` or `--set implementMemoryRequest=` asks the daemon's default again. Pick each number from
 the peaks measured, never by guess: `nemia stats` says, for each workflow step, the median, p90 and highest peak its sessions reached,
@@ -399,10 +403,11 @@ upgrade they start. `WF_KEPT_TURNS` (default 1, 0 for none) keeps that many plac
 of a session's ask of the memory, which no other work is admitted into, so a person's answer starts on the next pass while builds hold
 the rest. With it, the sessions at once can reach `WF_MAX_CONCURRENT` plus `WF_KEPT_TURNS` per pool; `nemia up` says the bound.
 
-1. **Read whether it fits**: `nemia doctor`. Its `memory-fit` piece says how many sessions fit, and what to set.
-2. **Size it**, either by `nemia service install --size auto`, which writes `WF_MAX_CONCURRENT`, `WF_MEMORY_LIMIT` and
-   `WF_MEMORY_REQUEST` for this machine (`--env` keeps what you give it), or by setting `WF_MEMORY_REQUEST` yourself, in the unit's
-   `--env` or the drop-in beside `WF_MEMORY_LIMIT`: `Environment=WF_MEMORY_REQUEST=2560Mi`, at or under the limit.
+1. **Read whether it fits**: `nemia doctor`. Its `memory-fit` piece counts every session at once and one check beside them, says how many sessions fit, and what to set.
+2. **Size it**, either by `nemia service install --size auto`, which writes `WF_MAX_CONCURRENT`, `WF_MEMORY_LIMIT`,
+   `WF_MEMORY_REQUEST` and `WF_CHECK_MEMORY_REQUEST` for this machine (`--env` keeps what you give it; a 16 GiB, 8 CPU machine gets four
+   sessions and a 3 GiB check), or by setting them yourself, in the unit's `--env` or the drop-in beside `WF_MEMORY_LIMIT`:
+   `Environment=WF_MEMORY_REQUEST=2560Mi`, at or under the limit.
 3. **Cap the sessions together.** Admission bounds what starts, not what grows: sessions admitted by their requests can still grow
    together toward their limits and take the machine. `nemia doctor`'s `sessions-slice` piece reads the ceiling of the slice the
    daemon's sessions run under (`WF_CGROUP_PARENT`) and says when there is no slice, it has no ceiling, or its ceiling is above what

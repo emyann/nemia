@@ -33,7 +33,9 @@ export type { RunsUnder } from '../../contracts/runs-under.contract.ts';
 /**
  * The room the machine has for newcomers before a pass admits any, in bytes: the lesser of its total less the floor and what every
  * holder needs (what is promised), and what is available now less the floor and what the holders with no process yet need (what the
- * kernel does not see yet). Below nothing where the machine is already past either.
+ * kernel does not see yet). Where the machine names the slice its scopes are made in (`slice`), the lesser too of the slice's ceiling less
+ * what every holder needs, and what the slice has left now (its ceiling less its working set) less what the holders with no process
+ * yet need, no floor taken off either. Below nothing where the machine is already past either.
  * Exported only for the tests that import it.
  * @param m The machine's memory as the pass read it, and the floor kept off it.
  * @param holders The tasks holding a slot, each with its need and whether its process is there.
@@ -45,7 +47,25 @@ export const roomOf = (m: MachineMemory, holders: readonly Holder[]) => {
     promised += h.needBytes;
     if (!h.running) unseen += h.needBytes;
   }
-  return Math.min(m.totalBytes - m.reservedBytes - promised, m.availableBytes - m.reservedBytes - unseen);
+  const machine = Math.min(m.totalBytes - m.reservedBytes - promised, m.availableBytes - m.reservedBytes - unseen);
+  const slice = m.slice;
+  return slice === undefined ? machine : Math.min(machine, slice.maxBytes - promised, slice.maxBytes - slice.usedBytes - unseen);
+};
+
+/**
+ * The most memory any room could give a waiter, in bytes, once what holds a slot ends: the room before the pass and every holder's
+ * need, within the machine's total less the floor and the slice's ceiling where it names one. A need above it is never held for a
+ * waiter, or it would hold every lower turn back for good, with nothing running to end and free it: the memory the runtime does not
+ * hold (the daemon, other processes) is not its to wait for.
+ * @param m The machine's memory as the pass read it.
+ * @param room The room before the pass, from `roomOf`.
+ * @param holders The tasks holding a slot.
+ */
+const couldFree = (m: MachineMemory, room: number, holders: readonly Holder[]) => {
+  let freed = room;
+  for (const h of holders) freed += h.needBytes;
+  const machine = m.totalBytes - m.reservedBytes;
+  return Math.min(freed, m.slice === undefined ? machine : Math.min(machine, m.slice.maxBytes));
 };
 
 /**
@@ -71,9 +91,10 @@ const keptLeft = (kept: number, need: number) => (need >= kept ? 0 : kept - need
 /**
  * What a pass decides of one waiter, in turn: a turn that may take kept room takes a kept place of its pool while one is free, any
  * other a place under the ceiling, and one with neither waits for a slot; one that needs more than the room left to it — the room the
- * machine has left, less the kept memory still free where its turn may not take kept room — waits for memory, told its need, that
- * room and the kept memory withheld; any other is admitted, its need taken off the room (and off the kept memory, for a turn that may
- * take it) and its place counted. A waiter that needs nothing always fits, and with no reading of the machine only the places decide.
+ * machine has left, less the kept memory still free where its turn may not take kept room and the memory held for the waiters ahead
+ * of it — waits for memory, told its need, that room and the kept memory withheld; any other is admitted, its need taken off the room
+ * (and off the kept memory, for a turn that may take it) and its place counted. A waiter that needs nothing always fits, and with no
+ * reading of the machine only the places decide.
  * Proved by `contracts/admission.contract.ts`.
  * @param one The waiter: its pool, need and whether it may take kept room, the ceiling, its pool's count under the ceiling and kept
  * places free, the room left (null with no reading) and the kept memory free.
@@ -84,7 +105,9 @@ export const admitOne: AdmitOne = (one) => {
   if (!keptPlace && one.ceiling !== null && one.inPool >= one.ceiling) return { for: 'slot', pool: one.pool, ceiling: one.ceiling };
   const room = one.roomBytes;
   const withheld = one.kept ? 0 : one.keptBytes;
-  if (room !== null && one.needBytes > 0 && one.needBytes > room - withheld) return memoryWait(one.needBytes, room - withheld, withheld);
+  if (room !== null && one.needBytes > 0 && one.needBytes > room - withheld - one.aheadBytes) {
+    return memoryWait(one.needBytes, room - withheld - one.aheadBytes, withheld);
+  }
   const keptBytes = one.kept ? keptLeft(one.keptBytes, one.needBytes) : one.keptBytes;
   return {
     for: 'admitted',
@@ -95,12 +118,29 @@ export const admitOne: AdmitOne = (one) => {
   };
 };
 
+/** The need of a waiter that waits for memory, held against the waiters behind it of a lower priority than its own. */
+type Held = { readonly priority: number; readonly needBytes: number };
+
+/**
+ * The memory held against a waiter of `priority`: the sum of the needs held for the waiters ahead of it of a higher priority.
+ * @param held What the waiters before it hold, each with its priority.
+ * @param priority The waiter's priority.
+ */
+const heldAgainst = (held: readonly Held[], priority: number) => {
+  let sum = 0;
+  for (const h of held) if (h.priority > priority) sum += h.needBytes;
+  return sum;
+};
+
 /**
  * Which waiters a pass admits, in turn, and why each other waits: `admitOne` taken at each waiter, handed its pool's count under the
  * ceiling, its pool's kept places still free, the room and the kept memory the waiters before it left. The kept holders of a pool
  * fill its kept places first, so its count under the ceiling is its holders less those in a kept place; the kept holders' needs use
- * up the kept memory first. A waiter that waits never stops the ones after it, as a scheduler goes on to the next Pod: a smaller one
- * behind it may fit. The laws of the whole pass, which sum over its waiters, are held by `test/admission.test.ts`.
+ * up the kept memory first. A waiter that waits never stops the ones after it of its own priority or above, as a scheduler goes on to the
+ * next Pod: a smaller one behind it may fit. A waiter that waits for memory, though, holds its need against every waiter after it of
+ * a lower priority (`aheadBytes`), unless no room could give that need even once every holder ended (`couldFree`), so a smaller task
+ * of a lower priority never
+ * takes the room a higher one waits for. The laws of the whole pass, which sum over its waiters, are held by `test/admission.test.ts`.
  * @param pass The ceiling, the pools' own ceilings (none for a pool that has none), the room kept, the machine's memory (null
  * where it was not read), the holders of a slot and the waiters in
  * turn.
@@ -125,19 +165,24 @@ export const admitting = (pass: AdmissionPass) => {
   }
   const admit: string[] = [];
   const waits: { id: string; wait: AdmissionWait }[] = [];
+  const most = pass.machine === null || room === null ? null : couldFree(pass.machine, room, pass.holders);
+  const heldFor: Held[] = [];
   for (const w of pass.waiting) {
+    const aheadBytes = heldAgainst(heldFor, w.priority);
     const answer = admitOne({
       ceiling: Object.hasOwn(pass.ceilings, w.pool) ? (pass.ceilings[w.pool] ?? null) : pass.ceiling,
       inPool: inPool.get(w.pool) ?? 0,
       keptSlots: keptSlots.get(w.pool) ?? pass.kept.slots,
       roomBytes: room,
       keptBytes,
+      aheadBytes,
       needBytes: w.needBytes,
       pool: w.pool,
       kept: w.kept,
     });
     if (answer.for !== 'admitted') {
       waits.push({ id: w.id, wait: answer });
+      if (answer.for === 'memory' && most !== null && w.needBytes <= most) heldFor.push({ priority: w.priority, needBytes: w.needBytes });
       continue;
     }
     room = answer.roomBytes;
@@ -321,9 +366,13 @@ export function toAdmit(views: readonly AdmissionView[], rule: AdmissionRule) {
     running: RUNS_IN[v.phase],
     kept: turnPriority(v) >= kept.priority,
   }));
-  const waiting = queued
-    .sort(byTurn)
-    .map((v) => ({ id: v.id, pool: poolOf(v.state.harness), needBytes: needOf(v, rule), kept: turnPriority(v) >= kept.priority }));
+  const waiting = queued.sort(byTurn).map((v) => ({
+    id: v.id,
+    pool: poolOf(v.state.harness),
+    needBytes: needOf(v, rule),
+    kept: turnPriority(v) >= kept.priority,
+    priority: turnPriority(v),
+  }));
   return admitting({
     ceiling,
     ceilings: rule.ceilings ?? {},

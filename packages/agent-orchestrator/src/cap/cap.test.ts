@@ -196,6 +196,8 @@ describe('`ceilingLines`: sessions at work per pool, and runs in flight — `no 
     assert.equal(asksItsLimit.length, 4);
     for (const fact of ['8Gi', '1024Mi', 'WF_MEMORY_REQUEST']) assert.ok(asksItsLimit[3]?.includes(fact), fact);
     assert.equal(ceilingLines({ sessions: 2, runs: 0, memory: '8Gi' }).length, 3, 'no floor given, no line');
+    const checked = ceilingLines({ sessions: 2, runs: 0, request: '2560Mi', checkRequest: '3072Mi', reserved: '2048Mi' }).at(-1) ?? '';
+    for (const fact of ['3072Mi', 'WF_CHECK_MEMORY_REQUEST']) assert.ok(checked.includes(fact), fact);
   });
   test("the room kept for a person's turn, said on a line of its own: the places, the bound it lifts to, and the memory where a floor is given", () => {
     const line = ceilingLines({ sessions: 2, kept: 1, runs: 0, request: '2560Mi', reserved: '2048Mi' }).at(-1) ?? '';

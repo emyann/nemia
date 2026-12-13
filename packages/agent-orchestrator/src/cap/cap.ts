@@ -119,7 +119,8 @@ export const slotWord = (slot: RunSlot) => `${SLOT_WAIT} (${slot.inFlight} of ${
  * each a pool, a blocked session holding no slot), and runs in flight (`WF_MAX_RUNS`) — `no cap` when none; and the memory limit each
  * session runs under when its step names none (`WF_MEMORY_LIMIT`), in the slice it names (`WF_CGROUP_PARENT`), on a line of its own
  * only where one is set; and, where the floor of the machine's memory is given (`reserved`), its admission by memory on a line of its
- * own: what each session asks (`request`, `WF_MEMORY_REQUEST`, else its limit) and the floor kept for the daemon and the machine
+ * own: what each session asks (`request`, `WF_MEMORY_REQUEST`, else its limit), what each check asks (`checkRequest`,
+ * `WF_CHECK_MEMORY_REQUEST`, else a session's) and the floor kept for the daemon and the machine
  * (`WF_MEMORY_RESERVED`, else its default), which no session is admitted into; and, where room is kept for a person's turn (`kept`,
  * `WF_KEPT_TURNS`), a line of its own: the places kept per pool beyond the ceiling, which only a person's turn takes, and the memory kept
  * with them where the floor is given.
@@ -133,6 +134,7 @@ export const ceilingLines = (c: {
   memory?: string;
   cgroupParent?: string;
   request?: string;
+  checkRequest?: string;
   reserved?: string;
 }) => [
   `sessions at work per pool: at most ${c.sessions} at once — claude, codex, checks each a pool, programs under none (WF_MAX_CONCURRENT)`,
@@ -145,7 +147,7 @@ export const ceilingLines = (c: {
   ...(c.reserved === undefined
     ? []
     : [
-        `sessions admitted by memory: a session waits until what it asks — ${c.request ?? (c.memory === undefined ? "its step's memory:, where it names one" : `its limit, ${c.memory}`)} — fits the machine above the ${c.reserved} kept for the daemon and the machine (WF_MEMORY_REQUEST, WF_MEMORY_RESERVED)`,
+        `sessions admitted by memory: a session waits until what it asks — ${c.request ?? (c.memory === undefined ? "its step's memory:, where it names one" : `its limit, ${c.memory}`)} — fits the machine above the ${c.reserved} kept for the daemon and the machine, and a check waits until what it asks — ${c.checkRequest ?? 'what a session asks'} — fits, going before a newer session (WF_MEMORY_REQUEST, WF_CHECK_MEMORY_REQUEST, WF_MEMORY_RESERVED)`,
       ]),
   ...(c.kept === undefined || c.kept === 0
     ? []

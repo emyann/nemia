@@ -303,7 +303,8 @@ export const admissionWords = (wait: HeldBack) =>
       : `waits for a session slot: ${wait.pool} has ${wait.ceiling} at work (WF_MAX_CONCURRENT)`;
 
 /**
- * Each step's note with why the runtime holds its task or its check's queued (`admissionWords`), after the note's own words: read off
+ * Each step's note with why the runtime holds its task or its checks' queued (`admissionWords`, each named check said by its
+ * name), after the note's own words: read off
  * the views on every pass, so a step whose tasks wait for nothing reads as it did. In the note and not the word, so the word and the
  * codes stay the engine's and a room that moves leaves the feed's word alone.
  */
@@ -317,7 +318,8 @@ const admissionNoted = ({ read, admissionWaitOf }: ListingInput, listed: Listing
     ...listed,
     steps: listed.steps.map((s) => {
       const rec = read.run.steps[s.name];
-      const words = [said(rec?.taskId, ''), said(rec?.check?.taskId, 'check ')].filter(Boolean);
+      const named = rec?.check?.tasks === undefined ? [] : Object.entries(rec.check.tasks).map(([name, id]) => said(id, `check ${name} `));
+      const words = [said(rec?.taskId, ''), ...(named.length ? named : [said(rec?.check?.taskId, 'check ')])].filter(Boolean);
       return words.length ? { ...s, note: [s.note, ...words].filter(Boolean).join(' · ') } : s;
     }),
   };

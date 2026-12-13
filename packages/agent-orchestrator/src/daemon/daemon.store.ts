@@ -58,6 +58,7 @@ export const ceilings = (config: Settings, totalBytes: () => number = os.totalme
   const memory = config.memoryLimit;
   const parent = config.cgroupParent;
   const request = config.memoryRequest;
+  const checkRequest = config.checkMemoryRequest;
   return {
     sessions: config.maxConcurrent,
     kept: config.keptTurns,
@@ -65,6 +66,7 @@ export const ceilings = (config: Settings, totalBytes: () => number = os.totalme
     ...(memory === undefined ? {} : { memory }),
     ...(parent === undefined ? {} : { cgroupParent: parent }),
     ...(request === undefined ? {} : { request }),
+    ...(checkRequest === undefined ? {} : { checkRequest }),
     reserved: config.memoryReserved ?? `${reservedFor(Math.floor(totalBytes() / 2 ** 20))}Mi`,
   };
 };

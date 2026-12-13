@@ -22,7 +22,7 @@ import {
   stepChecksDue,
 } from '../check/index.ts';
 import { isRemoteHarness, type StepSpec } from '../workflow.ts';
-import { checkLine, SHORTHAND_CHECK, stepChecks, type CheckSpec } from '../step/step.ts';
+import { checkLine, resourcesOf, SHORTHAND_CHECK, stepChecks, type CheckSpec } from '../step/step.ts';
 import { holdsOpen } from '../gate/gate.ts';
 import { standingOfCondition, writtenFor } from '../condition/condition.ts';
 import { checkTaskId, isRepositoryRun, stepTaskId, tryOf, type Run, type StepRecord, type StepStatus } from '../record/record.ts';
@@ -94,22 +94,6 @@ import { StoreRoot } from '../config/root.store.ts';
 
 /** A task as the engine is asked to file it (`e.file`). */
 type Spec = Parameters<Engine['file']>[0];
-
-/**
- * What a step's session runs with, a container's `resources`: its `memory:` as `limits.memory` and its `memoryRequest:` as
- * `requests.memory`, either or both, or nothing, where the engine's defaults stand (`WF_MEMORY_LIMIT`, `WF_MEMORY_REQUEST`). The runtime
- * gives a request alone the engine's default limit beside it. On a session alone, inside `localFields`, since the runtime refuses
- * resources on a remote agent; a check is filed without them, asking its step's `checkMemory:` instead (`checkRequestOf`).
- */
-const resourcesOf = (step: StepSpec) =>
-  step.memory === undefined && step.memoryRequest === undefined
-    ? {}
-    : {
-        resources: {
-          ...(step.memory === undefined ? {} : { limits: { memory: step.memory } }),
-          ...(step.memoryRequest === undefined ? {} : { requests: { memory: step.memoryRequest } }),
-        },
-      };
 
 /**
  * What a step's check asks of the machine, a container's `resources`: its `checkMemory:` as `requests.memory` alone, or nothing, where

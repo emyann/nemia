@@ -52,10 +52,11 @@ const TREES = await rendered([
       'landingInstall=x install',
       'approveCommand=node x/approve.ts',
       'lightMemoryRequest=768Mi',
+      'implementMemoryRequest=3Gi',
     ],
   },
   { name: 'plain', template: COPY },
-  { name: 'own', template: COPY, sets: ['implementCheck=echo own', 'lightMemoryRequest='] },
+  { name: 'own', template: COPY, sets: ['implementCheck=echo own', 'lightMemoryRequest=', 'implementMemoryRequest='] },
 ]);
 
 /** The tree of the factory `name`, which the controller seeded. */
@@ -438,20 +439,29 @@ test('nemia.yaml hires four agents and no release engineer, and its settings kee
   assert.ok(!/\botto\b/i.test(manifest));
 });
 
-test("the light steps' sessions ask the memory the factory sets, 1Gi where it sets none, and the daemon's default where it sets it empty", () => {
-  const light = [
-    ['front-door', 'door'],
-    ['front-door', 'answer'],
-    ['intake', 'intake'],
+test("the light steps and the implement steps ask the memory the factory sets, 1Gi and 4Gi where it sets none, and the daemon's default where it sets it empty", () => {
+  const asks = [
+    ['front-door', 'door', '1Gi', '768Mi'],
+    ['front-door', 'answer', '1Gi', '768Mi'],
+    ['intake', 'intake', '1Gi', '768Mi'],
+    ['build', 'approve-candidates', '1Gi', '768Mi'],
+    ['quick', 'approve-candidates', '1Gi', '768Mi'],
+    ['build', 'implement', '4Gi', '3Gi'],
+    ['quick', 'implement', '4Gi', '3Gi'],
   ];
-  for (const [workflow, step] of light) {
+  for (const [workflow, step, plain, set] of asks) {
     const front = (name: string) => stepIn(treeOf(name), workflow, step).front;
-    assert.equal(front('plain').memoryRequest, '1Gi', `plain: ${workflow}/${step}`);
-    assert.equal(front('set').memoryRequest, '768Mi', `set: ${workflow}/${step}`);
+    assert.equal(front('plain').memoryRequest, plain, `plain: ${workflow}/${step}`);
+    assert.equal(front('set').memoryRequest, set, `set: ${workflow}/${step}`);
     assert.equal(Object.hasOwn(front('own'), 'memoryRequest'), false, `own: ${workflow}/${step} writes no line`);
+    assert.equal(
+      loaded('plain', workflow).find((one) => one.name === step)?.memoryRequest,
+      plain,
+      `${workflow}/${step} is loaded with its ask`,
+    );
   }
   for (const workflow of ['build', 'quick'])
-    for (const step of workflow === 'build' ? ['design', 'implement', 'review'] : ['implement', 'review'])
+    for (const step of workflow === 'build' ? ['design', 'review'] : ['review'])
       assert.equal(
         loaded('plain', workflow).find((one) => one.name === step)?.memoryRequest,
         undefined,

@@ -76,6 +76,16 @@ settings:
     description: "The paths landingRefresh derives, apart by spaces (the ci-watch program also reads them where an implement step's pull request conflicts with its base), each a git glob from the repository's root (a * matches no /): the only paths where the landed commit may differ from git's plain merge of the reviewed head and the base, and the only files where the review lets a conflict with the base go, since the landing derives them again. Read only where github is true. It is written inside a double-quoted shell word, so it holds no quote, no $ and no backtick. Empty (the default) names none."
     default: ""
     group: Landing
+  implementMemoryRequest:
+    type: string
+    description: "The memory the sessions of build's and quick's implement steps ask of the machine, a Kubernetes quantity such as 4Gi, by which the daemon admits them: they build, typecheck and run tests, and peak well above the daemon's default request. Each session keeps its limit, the daemon's default. Set it within the room the machine has when idle, its available memory less the daemon's reserved floor and the room kept for a person's turn: an ask that never fits that room waits in the queue for good. A factory on a smaller machine or repository sets it lower. Read the peaks they reached (nemia stats, and a run's step page) before you set it. Empty asks the daemon's default request."
+    default: 4Gi
+    group: Machine
+  lightMemoryRequest:
+    type: string
+    description: "The memory the steps that run no test, build or typecheck ask of the machine, a Kubernetes quantity such as 1Gi, by which the daemon admits them: front-door's door and answer, intake's intake, and the approve-candidates step of build and quick. Each keeps its limit, the daemon's default. Read the peaks they reached (nemia stats, and a run's step page) before you set it. Empty asks the daemon's default request."
+    default: 1Gi
+    group: Machine
 ---
 **Takes:** a card that says what to change and leaves no decision (no taste call, no name, no choice between behaviours), whatever its size.
 

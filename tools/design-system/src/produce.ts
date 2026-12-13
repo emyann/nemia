@@ -51,7 +51,7 @@ const buildParts = async (where: Layout) => {
   const kitFolder = await kitStories(version);
   const inert = inertModule(kitFolder);
   const icons = boardIcons();
-  const { entry, cards: board } = await writeEntry(boardStories(), inert, icons, kitFolder);
+  const { entry, cards: board, shared } = await writeEntry(boardStories(), inert, icons, kitFolder);
   const kit = kitCards(kitFolder);
   const twice = board.filter((card) => kit.some((one) => one.name === card.base)).map((card) => card.base);
   if (twice.length) throw new Error(`a board card and a kit card share a name: ${twice.join(', ')}: rename the board's story file`);
@@ -68,7 +68,7 @@ const buildParts = async (where: Layout) => {
     ),
   );
   writeIn(path.join(where.project, 'tokens.json'), tokensOf(faces, components, version));
-  writeIn(path.join(where.project, 'components', 'index.d.ts'), typesOf(entry, icons));
+  writeIn(path.join(where.project, 'components', 'index.d.ts'), typesOf(entry, icons, shared));
   return { entry, board, kit, kitFolder, kitVersion: version, icons, body, exported, faces, inert } satisfies Built & { inert: string };
 };
 

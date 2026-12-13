@@ -92,7 +92,7 @@ export function NemiaRoot({ children, at = '/', marked = true }: { children?: Re
 
 /**
  * Writes the entry, NemiaRoot's module, the icons' module and a module per shared package into the work folder, and says the entry's
- * path and every board card.
+ * path, every board card and each shared namespace with the names it holds.
  * @param stories the board's story files.
  * @param inert the module the stories' outside imports resolve to.
  * @param icons the lucide icons the board imports.
@@ -105,7 +105,7 @@ export const writeEntry = async (stories: readonly BoardStory[], inert: string, 
     const names = taken.get(name) ?? [];
     const file = path.join(WORK, 'shared', `${space}.ts`);
     writeIn(file, names.length ? `export { ${names.join(', ')} } from ${JSON.stringify(name)};\n` : 'export {};\n');
-    return { space, file };
+    return { space, from: name, names, file };
   });
   const cards = boardCardsOf(stories, modules);
   const root = path.join(WORK, 'NemiaRoot.tsx');
@@ -128,5 +128,5 @@ export const writeEntry = async (stories: readonly BoardStory[], inert: string, 
   ];
   const entry = path.join(WORK, 'entry.ts');
   writeIn(entry, `${lines.join('\n')}\n`);
-  return { entry, cards, modules };
+  return { entry, cards, modules, shared };
 };

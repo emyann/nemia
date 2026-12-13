@@ -229,7 +229,12 @@ const REFUSALS: readonly Refused[] = [
     ['--from', '2026-09-30', '--to', '2026-09-01'],
     ['--from 2026-09-30', '--to 2026-09-01', 'earlier day first'],
   ],
-  ['stats, --view a view that is none', 'stats', ['--view', 'nope'], ['--view', 'all, headline, overview, steps, agents, skills, checks']],
+  [
+    'stats, --view a view that is none',
+    'stats',
+    ['--view', 'nope'],
+    ['--view', 'all, headline, overview, factories, steps, agents, skills, checks'],
+  ],
   ['stats, a view with --by', 'stats', ['--view', 'steps', '--by', 'agent'], ['--by', 'drop it']],
   ['stats, a view with --tally', 'stats', ['--view', 'agents', '--tally', 'x'], ['--tally', 'drop it']],
   ['stats, a view with --line', 'stats', ['--view', 'checks', '--line'], ['--line', 'drop it']],

@@ -5,6 +5,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
+import { healthOf } from '../series/series.ts';
 import { statsViewOf } from './views.ts';
 import type { Facts, RunFact, StatsQuery, TryFact } from './stats.ts';
 
@@ -191,6 +192,35 @@ describe('the views of the stats, each over the range and the same number of day
     }
     const headline = viewOf({ tries: [tryOn('2026-12-07')] }, 'headline');
     assert.equal(headline?.view === 'headline' ? headline.total.spentUsd : 'wrong view', 1);
+  });
+
+  test('the factories view has a row per factory against its window before, most spent first, and the machine', () => {
+    const health = { ...healthOf([]), queued: 3, waitMs: 90_000 };
+    const run = (day: string, factory: string) => ({ ...runOn(day), run: `${factory}-${day}`, factory });
+    const facts = {
+      tries: [
+        tryOn('2026-12-07', { run: 'a-1', factory: 'a', costUsd: 1 }),
+        tryOn('2026-12-08', { run: 'b-1', factory: 'b', costUsd: 5 }),
+        tryOn('2026-12-09', { run: 'c-1', factory: 'c', costUsd: null }),
+        tryOn('2026-12-01', { run: 'a-0', factory: 'a', costUsd: 2 }),
+      ],
+      runs: [run('2026-12-07', 'a'), run('2026-12-08', 'b'), run('2026-12-09', 'c'), run('2026-12-01', 'a')],
+      frozen: [],
+    } satisfies Facts;
+    const answer = statsViewOf(facts, { view: 'factories', ...RANGE }, NOW, [], () => health);
+    if (answer?.view !== 'factories') throw new Error('not the factories view');
+    assert.deepEqual(
+      answer.factories.map((f) => [f.factory, f.range.runs, f.range.spentUsd, f.before?.runs ?? null]),
+      [
+        ['b', 1, 5, null],
+        ['a', 1, 1, 1],
+        ['c', 1, null, null],
+      ],
+    );
+    assert.equal(answer.range.runs, 3);
+    assert.equal(answer.previous?.runs, 1);
+    assert.equal(answer.machine.queued, 3);
+    for (const key of [...TALLY_KEYS, 'steps', 'agents']) assert.equal(key in answer, false, `has ${key}`);
   });
 
   test('the whole read is the default view, and keeps its tallies', () => {

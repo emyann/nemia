@@ -1,13 +1,14 @@
 /**
- * What `GET /api/stats` answers for each view but the whole read (`view` of `all`, `Stats`' first member): a light `headline`, and one for
- * each tab of a factory's Stats page. Each compares its range with the same number of UTC days just before it (`before`), and carries no
- * tallies. A figure of the window before is null where that window counted nothing, so it shows no change; a number nothing measured is
- * null, never 0. A row is keyed by the names the facts carry, never by a name of this repository's team. Pure.
+ * What `GET /api/stats` answers for each view but the whole read (`view` of `all`, `Stats`' first member): a light `headline`,
+ * `factories` (every factory side by side and the machine), and one for each tab of a factory's Stats page. Each compares its range
+ * with the same number of UTC days just before it (`before`), and carries no tallies. A figure of the window before is null where that
+ * window counted nothing, so it shows no change; a number nothing measured is null, never 0. A row is keyed by the names the facts
+ * carry, never by a name of this repository's team. Pure.
  */
 import { Schema } from 'effect';
 import { describedNumber } from './meta.ts';
 import { STATS_INSIGHT_ACTIONS, STATS_INSIGHT_KINDS, STATS_INSIGHT_RULES } from './words.ts';
-import { STATS_MARK_KINDS, StatsHeadline } from './stats-read.ts';
+import { STATS_MARK_KINDS, StatsHeadline, StatsHealth } from './stats-read.ts';
 
 const text = (description: string) => Schema.String.annotate({ description });
 const count = describedNumber;
@@ -129,6 +130,34 @@ export const StatsOverview = Schema.Struct({
   }),
 });
 export type StatsOverview = typeof StatsOverview.Type;
+
+/** `view=factories`: every factory side by side against the window before, and the machine they share. */
+export const StatsFactories = Schema.Struct({
+  ...head('factories'),
+  ...compared,
+  range: StatsHeadline.annotate({ description: 'The headline numbers of every factory together over the range.' }),
+  previous: Schema.NullOr(StatsHeadline).annotate({
+    description: 'The headline numbers of every factory together over the window before; null where it counted nothing.',
+  }),
+  days: list(
+    Schema.Struct({ ...StatsHeadline.fields, day: text('The UTC day.') }),
+    'A headline of every factory together for each day from the window before through the range.',
+  ),
+  factories: list(
+    Schema.Struct({
+      factory: text('The factory, by the name its facts carry.'),
+      range: StatsHeadline.annotate({ description: "The factory's headline numbers over the range." }),
+      before: Schema.NullOr(StatsHeadline).annotate({
+        description: "The factory's headline numbers over the window before; null where it had no run and no try there.",
+      }),
+    }),
+    'A row per factory with a run or a try in the range or the window before, the most spent first, then by name; a factory whose spend was not measured last.',
+  ),
+  machine: StatsHealth.annotate({
+    description: 'The system the factories share: its load, its queue and each quota window, over the range.',
+  }),
+});
+export type StatsFactories = typeof StatsFactories.Type;
 
 /** A refused call, with its count. */
 const Denial = Schema.Struct({ call: text('The call refused.'), count: count('How many times.'), runs: count('In how many runs.') });

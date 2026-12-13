@@ -2,7 +2,7 @@ apiVersion: nemia.dev/v1alpha1
 kind: RoleBinding
 metadata:
   name: proposers
-  description: "The four agents whose fence allows `nemia propose`."
+  description: "The three agents whose fence allows `nemia propose`."
 spec:
   roleRef:
     kind: Role
@@ -14,5 +14,3 @@ spec:
       name: agora
     - kind: Agent
       name: iris
-    - kind: Agent
-      name: argus

@@ -67,11 +67,19 @@ describe('REFUSED: a write of the rules, nothing written', () => {
 test("a factory's fills for a workflow: its hires into that workflow alone, and its rules where they are told", () => {
   const factory = { name: 'filled', hires: { 'build/design': 'seldon', 'build/review': 'agora', 'other/step': 'zed' } };
   const agents = { design: 'seldon', review: 'agora' };
-  assert.deepEqual(factoryFills(ROOT, factory, 'build'), { fills: { factory: 'filled', workflow: 'build', agents }, error: null });
+  assert.deepEqual(factoryFills(ROOT, factory, 'build'), {
+    fills: { factory: 'filled', workflow: 'build', agents, repository: true },
+    error: null,
+  });
   assert.deepEqual(factoryFills(ROOT, factory, 'none').fills.agents, {});
+  assert.equal(
+    factoryFills(ROOT, { ...factory, volumes: [] }, 'build').fills.repository,
+    false,
+    'a factory with no volume works on no repository',
+  );
   writeRules(ROOT, factory, 'Never push on a Friday.');
   assert.deepEqual(factoryFills(ROOT, factory, 'build'), {
-    fills: { factory: 'filled', workflow: 'build', agents, rules: 'Never push on a Friday.' },
+    fills: { factory: 'filled', workflow: 'build', agents, repository: true, rules: 'Never push on a Friday.' },
     error: null,
   });
 });
@@ -82,7 +90,7 @@ test('REFUSED: rules that cannot be told are left out of the fills, and why is s
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, '---\nharness: claude\n---\nNever push.\n');
   const block = factoryFills(ROOT, factory, 'build');
-  assert.deepEqual(block.fills, { factory: 'untold', workflow: 'build', agents: { design: 'seldon' } });
+  assert.deepEqual(block.fills, { factory: 'untold', workflow: 'build', agents: { design: 'seldon' }, repository: true });
   assert.match(block.error ?? '', /opens with a frontmatter block/);
   const outside = path.join(ROOT, 'untold-elsewhere.md');
   fs.writeFileSync(outside, 'Words from elsewhere.\n');

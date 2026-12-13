@@ -29,6 +29,7 @@ import { FACTORY_WORDS } from './words.verb.ts';
 import { TEMPLATED_FACTORY_VERBS } from '../adopt/templated.verb.ts';
 import type { PlaceTrust } from '../trust/trust.ts';
 import { FACTORY_TRUST } from '../trust/trust.verb.ts';
+import { BUILTIN_WORKFLOW_NAMES } from '../folder/folder.store.ts';
 
 /**
  * A factory's own MCP servers, kept beside it as its row of the `servers` table, not in its own: one entry per server, with the
@@ -84,7 +85,7 @@ export const FACTORY_ADD: Served<Filed> = {
       yield* cloned(clonesOf(volumes));
       yield* writableRooted(volumes, 'Nothing was filed.');
       const stored = workedOn({ volumes }).length ? {} : { instruction: { store: true as const } };
-      const factory: Factory = { name, volumes, workflows: [], hires: {}, schedules: {}, ...stored };
+      const factory: Factory = { name, volumes, workflows: [...BUILTIN_WORKFLOW_NAMES], hires: {}, schedules: {}, ...stored };
       const file = yield* Effect.gen(function* () {
         const door = yield* FactoryDoor;
         return yield* door.factories.create(factory);

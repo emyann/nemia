@@ -11,8 +11,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { readWorkflow, type Workflow } from './ci-workflow.ts';
-import ts from 'typescript';
-import { loadProject, readContract, sourceFile } from '@emyann/tsverify/api';
+import { isIdentifier, isVariableStatement, SyntaxKind } from 'tsrs/ast';
+import { loadProject, readContract } from '@emyann/tsverify/api';
+import { parsed } from 'test-kit/compiler';
 import {
   ALONE,
   LEGS,
@@ -67,16 +68,25 @@ const contractsDrift = (workflow: Workflow, script: string | undefined) => {
 const rootScript = () =>
   (JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as { scripts?: Record<string, string> }).scripts?.contracts;
 
+/** The nearest `tsconfig.json` in `dir` or above it, or undefined. */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
+const configAbove = (dir: string): string | undefined => {
+  const here = path.join(dir, 'tsconfig.json');
+  if (fs.existsSync(here)) return here;
+  const up = path.dirname(dir);
+  return up === dir ? undefined : configAbove(up);
+};
+
 /** Whether the file at `file` (absolute) exports `name` as a contract tsverify reads, through the program its CLI reads it by. */
 const exportsContract = (file: string, name: string) => {
-  const config = ts.findConfigFile(path.dirname(file), (f) => ts.sys.fileExists(f));
+  const config = configAbove(path.dirname(file));
   assert.ok(config !== undefined, `a tsconfig.json above ${file}`);
   const project = loadProject([file], config);
-  const exported = sourceFile(project, file).statements.some(
+  const exported = parsed(file, fs.readFileSync(file, 'utf8')).statements.some(
     (stmt) =>
-      ts.isVariableStatement(stmt) &&
-      stmt.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) &&
-      stmt.declarationList.declarations.some((d) => ts.isIdentifier(d.name) && d.name.text === name),
+      isVariableStatement(stmt) &&
+      stmt.modifiers?.some((m) => m.kind === SyntaxKind.ExportKeyword) &&
+      stmt.declarationList.declarations.some((d) => isIdentifier(d.name) && d.name.text === name),
   );
   if (!exported) return false;
   try {

@@ -606,7 +606,7 @@ describe("a template's workflow is a factory's folder: export copies it, render 
       [],
     );
     const read = openedTree(first, readTemplate(first), packageSkillNames());
-    const out = renderFactory(read, {});
+    const out = renderFactory(read, {}, []);
     assert.deepEqual(out.refusals, []);
     const tree = scratch('wf-template-rendered-');
     for (const file of out.files) {

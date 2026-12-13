@@ -2,14 +2,14 @@
  * `yaml` is the orchestrator's one YAML parser, and two files alone import it, among the package's `src` and `bin`:
  * src/template/template.store.ts, whose pure files read a template's documents as the store hands them over, and
  * src/frontmatter/frontmatter.ts, the one reader and writer of every frontmatter block. A test beside its file is of no kind, and may read
- * back what a store wrote. Imports are read by TypeScript's own scan, so an import broken over lines, an `export … from` and a dynamic
+ * back what a store wrote. Imports are read by the test kit's scanner, so an import broken over lines, an `export … from` and a dynamic
  * `import()` are each found.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import { specifiersIn, withoutComments } from 'test-kit/imports';
 import { scratch } from 'test-kit/scratch';
 
 const PACKAGE = path.join(import.meta.dirname, '..');
@@ -34,9 +34,9 @@ function sourcesOf(dir: string) {
 function yamlImporters(dir: string) {
   return sourcesOf(dir)
     .filter((file) =>
-      ts
-        .preProcessFile(fs.readFileSync(path.join(dir, file), 'utf8'), true, true)
-        .importedFiles.some(({ fileName }) => fileName === 'yaml' || fileName.startsWith('yaml/')),
+      specifiersIn(withoutComments(fs.readFileSync(path.join(dir, file), 'utf8'))).some(
+        (spec) => spec === 'yaml' || spec.startsWith('yaml/'),
+      ),
     )
     .sort();
 }

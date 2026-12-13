@@ -59,7 +59,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import { configOf } from 'test-kit/compiler';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { readSkillRules, RULES_FILE } from '../src/skills/read.store.ts';
 import { scratch } from 'test-kit/scratch';
@@ -940,7 +940,7 @@ const refusedOf = (compiler: Compiler) =>
  */
 const MEASURE_DENIES = COMPILERS.flatMap((compiler) => Object.keys(refusedOf(compiler)));
 
-/** The denies that keep intake and the janitor, which measure nothing, from the settings' allows of the compilers. */
+/** The denies that keep intake, which measures nothing, from the settings' allows of the compilers. */
 const MEASURELESS_DENIES = COMPILERS.map((compiler) => `Bash(npx ${compiler}:*)`);
 
 const bash = (command: string) => ({ tool: 'Bash', command }) satisfies Call;
@@ -1292,6 +1292,10 @@ test("sdlc's read-within-reach rule is broken by a denied Glob, Grep or Read, as
   }
 });
 
+/** The codes a tsconfig with no files to compile raises: the config reads, and a fixture of `files: []` has none. */
+const NO_INPUTS = 18002;
+const NO_INPUTS_FOUND = 18003;
+
 /** The compiler options that make `tsc --noEmit` write a build-info file all the same. */
 const BUILD_INFO_OPTIONS = ['incremental', 'composite'] as const;
 
@@ -1304,9 +1308,12 @@ function buildInfoConfigs(repo = REPO) {
     .filter((file) => /(?:^|\/)tsconfig[^/]*\.json$/.test(file))
     .filter((file) => {
       const at = path.join(repo, file);
-      const read = ts.readConfigFile(at, (file) => ts.sys.readFile(file));
-      assert.equal(read.error, undefined, `${file} reads as a tsconfig`);
-      const { options } = ts.parseJsonConfigFileContent(read.config, ts.sys, path.dirname(at), undefined, at);
+      const { options, errors } = configOf(at);
+      assert.deepEqual(
+        errors.filter((error) => error.code !== NO_INPUTS && error.code !== NO_INPUTS_FOUND),
+        [],
+        `${file} reads as a tsconfig`,
+      );
       return BUILD_INFO_OPTIONS.some((option) => options[option] === true);
     }) satisfies string[];
 }

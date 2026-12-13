@@ -31,7 +31,25 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { withoutComments } from 'test-kit/imports';
-import ts from 'typescript';
+import {
+  isCallExpression,
+  isConditionalExpression,
+  isExportDeclaration,
+  isImportExpression,
+  isImportTypeNode,
+  isLiteralTypeNode,
+  isNamedExports,
+  isNamedImports,
+  isParenthesizedExpression,
+  isStringLiteral,
+  isStringLiteralLikeNode,
+  isImportDeclaration,
+  SyntaxKind,
+  type ExportDeclaration,
+  type ImportDeclaration,
+  type Node,
+} from 'tsrs/ast';
+import { parsed } from 'test-kit/compiler';
 
 const CLI = path.join(import.meta.dirname, '..');
 
@@ -99,60 +117,61 @@ const sourceTexts = () =>
   ) satisfies Map<string, string>;
 
 /** Whether an import or export's bindings are all types: `import type`, `export type`, or every named binding `type`. */
-function typesOnly(node: ts.ImportDeclaration | ts.ExportDeclaration) {
-  if (ts.isExportDeclaration(node))
+function typesOnly(node: ImportDeclaration | ExportDeclaration) {
+  if (isExportDeclaration(node))
     return (
       node.isTypeOnly ||
       (node.exportClause !== undefined &&
-        ts.isNamedExports(node.exportClause) &&
+        isNamedExports(node.exportClause) &&
         node.exportClause.elements.length > 0 &&
         node.exportClause.elements.every((e) => e.isTypeOnly))
     );
   const clause = node.importClause;
   if (clause === undefined) return false;
-  if (clause.isTypeOnly) return true;
+  if (clause.phaseModifier === SyntaxKind.TypeKeyword) return true;
   const named = clause.namedBindings;
   return (
     clause.name === undefined &&
     named !== undefined &&
-    ts.isNamedImports(named) &&
+    isNamedImports(named) &&
     named.elements.length > 0 &&
     named.elements.every((e) => e.isTypeOnly)
   );
 }
 
-/** Every module a file names, read by TypeScript: imports and re-exports, `import()`, `require()`, a resolve, and `import('x').T`. */
+/** Every module a file names, read by tsrs's parser: imports and re-exports, `import()`, `require()`, a resolve, and `import('x').T`. */
 function namedIn(file: string, text: string) {
   const out: Named[] = [];
-  const visit = (node: ts.Node) => {
-    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier))
+  const source = parsed(file, text);
+  const visit = (node: Node) => {
+    if ((isImportDeclaration(node) || isExportDeclaration(node)) && node.moduleSpecifier && isStringLiteral(node.moduleSpecifier))
       out.push({ spec: node.moduleSpecifier.text, way: 'static', typeOnly: typesOnly(node) });
-    else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal))
+    else if (isImportTypeNode(node) && isLiteralTypeNode(node.argument) && isStringLiteral(node.argument.literal))
       out.push({ spec: node.argument.literal.text, way: 'static', typeOnly: true });
-    else if (ts.isCallExpression(node)) {
-      const callee = node.expression.getText();
+    else if (isCallExpression(node)) {
+      const callee = node.expression.getText(source);
       const way: Way | undefined =
-        node.expression.kind === ts.SyntaxKind.ImportKeyword || callee === 'require'
+        isImportExpression(node.expression) || callee === 'require'
           ? 'dynamic'
           : callee === 'import.meta.resolve' || callee === 'require.resolve'
             ? 'resolve'
             : undefined;
       if (way !== undefined) for (const arg of node.arguments) for (const spec of literalsIn(arg)) out.push({ spec, way, typeOnly: false });
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
-  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS));
+  visit(source);
   return out satisfies Named[];
 }
 
 /** The strings an argument can be: a literal, or each branch of a conditional of literals (`wf ? 'a/wf' : 'a'`). */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
-const literalsIn = (node: ts.Node): string[] =>
-  ts.isStringLiteralLike(node)
+const literalsIn = (node: Node): string[] =>
+  isStringLiteralLikeNode(node)
     ? [node.text]
-    : ts.isConditionalExpression(node)
+    : isConditionalExpression(node)
       ? [...literalsIn(node.whenTrue), ...literalsIn(node.whenFalse)]
-      : ts.isParenthesizedExpression(node)
+      : isParenthesizedExpression(node)
         ? literalsIn(node.expression)
         : [];
 
@@ -267,6 +286,8 @@ test('the scan reads the client, its bins among it, and sees each way a file nam
     "const r = require('@a2a-js/sdk');",
     `const at = import.meta.resolve(wf ? '${ORCH}/bin/wf' : '${ORCH}/bin');`,
     "type F = import('../../api/src/app.ts').App;",
+    "export { type G } from './g.ts';",
+    "const q = require(('node:os'));",
     "// import { g } from 'nowhere'; in a comment is no import",
   ].join('\n');
   assert.deepEqual(
@@ -283,6 +304,8 @@ test('the scan reads the client, its bins among it, and sees each way a file nam
       'resolve value agent-orchestrator/bin/wf',
       'resolve value agent-orchestrator/bin',
       'static type ../../api/src/app.ts',
+      'static type ./g.ts',
+      'dynamic value node:os',
     ],
   );
 });

@@ -134,3 +134,21 @@ test('a factory on two repositories reads its draft with no `?repo=`, as `nemia 
   assert.equal(res.status, 200, JSON.stringify(answer));
   assert.deepEqual(answer.spec.nodes.find((s) => s.name === 'noted')?.keys.skills, ['tidy'], 'the hired step reads, its skill found');
 });
+
+describe('a factory that lists the workflow Nemia ships serves it, at origin builtin, from the package', () => {
+  test('GET /api/namespaces/<factory>/workflows?origin=builtin lists stats-review, and the default namespace lists none', async () => {
+    const repo = path.join(root, 'lister-repo');
+    fs.mkdirSync(repo, { recursive: true });
+    fs.writeFileSync(
+      path.join(root, 'factories', 'lister.json'),
+      JSON.stringify({ volumes: [{ path: repo, readOnly: false }], workflows: ['stats-review'] }),
+    );
+    const names = async (namespace: string) => {
+      const res = await app.request(`/api/namespaces/${namespace}/workflows?origin=builtin`);
+      assert.equal(res.status, 200);
+      return ((await res.json()) as { items: { metadata: { name: string } }[] }).items.map((item) => item.metadata.name);
+    };
+    assert.deepEqual(await names('lister'), ['stats-review']);
+    assert.deepEqual(await names('default'), []);
+  });
+});

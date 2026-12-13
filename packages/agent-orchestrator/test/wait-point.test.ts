@@ -1,6 +1,6 @@
 /**
  * A gate, a hold and a release are read and completed through the wait point (src/wait-point/), and no other way: over the orchestrator's
- * src, tests left out, read through the TypeScript checker, a file outside OWN is refused for any of three things, each proven by a
+ * src, tests left out, read through the compiler's checker, a file outside OWN is refused for any of three things, each proven by a
  * fixture that only it refuses, and an OWN entry its files are clean without is refused too:
  *
  * - fields: a read of the run's approvals, hold or released (a property access, an element access by a literal, a destructuring),
@@ -11,8 +11,24 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import {
+  isBindingElement,
+  isCallExpression,
+  isElementAccessExpression,
+  isIdentifier,
+  isObjectBindingPattern,
+  isObjectLiteralExpression,
+  isPropertyAccessExpression,
+  isPropertyAssignment,
+  isStringLiteralLikeNode,
+} from 'tsrs/ast';
+import type { Node, SourceFile } from 'tsrs/ast';
+import { ModuleKind, ModuleResolutionKind } from 'tsrs/sync';
+import type { Checker, Program, Symbol } from 'tsrs/sync';
+import { configOf, programOf } from 'test-kit/compiler';
+import { scratch } from 'test-kit/scratch';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 const SRC = 'packages/agent-orchestrator/src';
@@ -30,104 +46,107 @@ type Rule = 'fields' | 'completions' | 'gate-asks';
 const RULES: readonly Rule[] = ['fields', 'completions', 'gate-asks'];
 
 type Site = { file: string; line: number; rule: Rule };
-type Read = { program: ts.Program; sources: readonly ts.SourceFile[] };
+type Read = { program: Program; checker: Checker; sources: readonly SourceFile[]; base: string };
 
-/** One program over texts, resolved among themselves, no library read. */
-function programOf(texts: ReadonlyMap<string, string>) {
-  const sources = new Map(
-    [...texts].map(([file, text]) => ['/' + file, ts.createSourceFile('/' + file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)]),
-  );
-  const options: ts.CompilerOptions = { lib: ['lib.es5.d.ts'], types: [], noEmit: true, allowImportingTsExtensions: true };
-  const libs = path.dirname(ts.getDefaultLibFilePath({}));
-  const host: ts.CompilerHost = {
-    getSourceFile: (file) =>
-      sources.get(file) ??
-      (file.startsWith(libs) ? ts.createSourceFile(file, ts.sys.readFile(file) ?? '', ts.ScriptTarget.Latest) : undefined),
-    getDefaultLibFileName: () => path.join(libs, 'lib.d.ts'),
-    writeFile: () => {},
-    getCurrentDirectory: () => '/',
-    getCanonicalFileName: (file) => file,
-    useCaseSensitiveFileNames: () => true,
-    getNewLine: () => '\n',
-    fileExists: (file) => sources.has(file) || ts.sys.fileExists(file),
-    readFile: (file) => texts.get(file),
-    resolveModuleNames: (names, from) =>
-      names.map((name) => {
-        const resolvedFileName = path.posix.resolve(path.posix.dirname(from), name);
-        return sources.has(resolvedFileName) ? { resolvedFileName, extension: ts.Extension.Ts } : undefined;
-      }),
-  };
-  const program = ts.createProgram([...sources.keys()], options, host);
-  return { program, sources: program.getSourceFiles().filter((s) => sources.has(s.fileName)) } satisfies Read;
+/** One program over texts written under a scratch folder, resolved among themselves, the es5 library alone. */
+function programFrom(texts: ReadonlyMap<string, string>) {
+  const base = scratch('wf-wait-point-');
+  const roots = [...texts].map(([file, text]) => {
+    const at = path.join(base, file);
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.writeFileSync(at, text);
+    return at;
+  });
+  const { program, checker } = programOf(roots, {
+    lib: ['lib.es5.d.ts'],
+    types: [],
+    noEmit: true,
+    allowImportingTsExtensions: true,
+    module: ModuleKind.ESNext,
+    moduleResolution: ModuleResolutionKind.Bundler,
+  });
+  return { program, sources: roots.map((root) => program.getSourceFile(root)!), base, checker } satisfies Read;
 }
 
 /** The program over the orchestrator's real src, as its tsconfig reads it, tests left out. */
 function realProgram() {
-  const config = path.join(ROOT, 'packages/agent-orchestrator/tsconfig.json');
-  const parsed = ts.getParsedCommandLineOfConfigFile(config, {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {} });
-  assert.ok(parsed, 'the package reads its tsconfig');
-  const program = ts.createProgram(parsed.fileNames, parsed.options);
-  return { program, sources: program.getSourceFiles().filter((s) => rel(s.fileName).startsWith(SRC + '/')) } satisfies Read;
+  const config = configOf(path.join(ROOT, 'packages/agent-orchestrator/tsconfig.json'));
+  assert.deepEqual(config.errors, [], 'the package reads its tsconfig');
+  const { program, checker } = programOf(config.fileNames, config.options);
+  try {
+    assert.deepEqual(program.getProgramDiagnostics(), [], 'the program over the real src builds');
+    assert.deepEqual(program.getGlobalDiagnostics(), [], 'the real src finds its libraries');
+  } catch (error) {
+    program.dispose();
+    throw error;
+  }
+  const sources = config.fileNames
+    .filter((file) => file.startsWith(path.join(ROOT, SRC) + '/'))
+    .map((file) => program.getSourceFile(file)!);
+  return { program, checker, sources, base: ROOT } satisfies Read;
 }
 
-/** The path of file from the repository's root, as the fixtures spell it. */
-const rel = (file: string) => (file.startsWith(ROOT) ? path.relative(ROOT, file).split(path.sep).join('/') : file.replace(/^\//, ''));
+/** The path of file from the read's base, as the fixtures spell it. */
+const rel = (read: Read, file: string) => path.relative(read.base, file).split(path.sep).join('/');
 
 /** Whether symbol is declared in one of files. */
-const declaredIn = (symbol: ts.Symbol | undefined, files: readonly string[]) =>
-  symbol?.declarations?.some((d) => files.includes(rel(d.getSourceFile().fileName))) === true;
+const declaredIn = (read: Read, symbol: Symbol | undefined, files: readonly string[]) =>
+  symbol?.declarations.some((d) => {
+    const at = d.resolve();
+    return at !== undefined && files.includes(rel(read, at.getSourceFile().fileName));
+  }) === true;
 
 /** The literal an object literal gives of, where it gives one. */
-function ofOf(node: ts.Node) {
-  if (!ts.isObjectLiteralExpression(node)) return undefined;
+function ofOf(node: Node) {
+  if (!isObjectLiteralExpression(node)) return undefined;
   for (const p of node.properties)
-    if (ts.isPropertyAssignment(p) && ts.isIdentifier(p.name) && p.name.text === 'of' && ts.isStringLiteralLike(p.initializer))
+    if (isPropertyAssignment(p) && isIdentifier(p.name) && p.name.text === 'of' && isStringLiteralLikeNode(p.initializer))
       return p.initializer.text;
   return undefined;
 }
 
 /** Whether an argument is a literal of a gate's, or holds one. */
-const gateLiteral = (arg: ts.Node) =>
+const gateLiteral = (arg: Node) =>
   ofOf(arg) === 'gate' ||
-  (ts.isObjectLiteralExpression(arg) && arg.properties.some((p) => ts.isPropertyAssignment(p) && ofOf(p.initializer) === 'gate'));
+  (isObjectLiteralExpression(arg) && arg.properties.some((p) => isPropertyAssignment(p) && ofOf(p.initializer) === 'gate'));
 
 /** Each site of read that reads or completes a wait under rules, whatever its file. */
 function sitesOf(read: Read, rules: readonly Rule[]) {
-  const checker = read.program.getTypeChecker();
+  const { checker } = read;
   const out: Site[] = [];
-  const at = (source: ts.SourceFile, node: ts.Node, rule: Rule) =>
-    out.push({ file: rel(source.fileName), line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1, rule });
-  const fieldOf = (from: ts.Node, name: string) =>
-    declaredIn(checker.getApparentType(checker.getNonNullableType(checker.getTypeAtLocation(from))).getProperty(name), MODEL);
+  const at = (source: SourceFile, node: Node, rule: Rule) =>
+    out.push({ file: rel(read, source.fileName), line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1, rule });
+  const fieldOf = (from: Node, name: string) =>
+    declaredIn(read, checker.getApparentType(checker.getNonNullableType(checker.getTypeAtLocation(from))).getProperty(name), MODEL);
   for (const source of read.sources) {
-    const visit = (node: ts.Node) => {
+    const visit = (node: Node) => {
       if (rules.includes('fields')) {
-        if (ts.isPropertyAccessExpression(node) && FIELDS.includes(node.name.text) && fieldOf(node.expression, node.name.text))
+        if (isPropertyAccessExpression(node) && FIELDS.includes(node.name.text) && fieldOf(node.expression, node.name.text))
           at(source, node, 'fields');
         if (
-          ts.isElementAccessExpression(node) &&
-          ts.isStringLiteralLike(node.argumentExpression) &&
+          isElementAccessExpression(node) &&
+          isStringLiteralLikeNode(node.argumentExpression) &&
           FIELDS.includes(node.argumentExpression.text) &&
           fieldOf(node.expression, node.argumentExpression.text)
         )
           at(source, node, 'fields');
-        if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
+        if (isBindingElement(node) && isObjectBindingPattern(node.parent)) {
           const key = node.propertyName ?? node.name;
-          if ((ts.isIdentifier(key) || ts.isStringLiteralLike(key)) && FIELDS.includes(key.text) && fieldOf(node.parent, key.text))
+          if (key && (isIdentifier(key) || isStringLiteralLikeNode(key)) && FIELDS.includes(key.text) && fieldOf(node.parent, key.text))
             at(source, node, 'fields');
         }
       }
-      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      if (isCallExpression(node) && isPropertyAccessExpression(node.expression)) {
         const callee = node.expression;
-        const owner = ts.isPropertyAccessExpression(callee.expression) ? callee.expression.name.text : undefined;
+        const owner = isPropertyAccessExpression(callee.expression) ? callee.expression.name.text : undefined;
         if (rules.includes('completions') && owner && COMPLETIONS[owner]?.includes(callee.name.text)) {
           const method = checker.getApparentType(checker.getTypeAtLocation(callee.expression)).getProperty(callee.name.text);
-          if (declaredIn(method, STORE)) at(source, node, 'completions');
+          if (declaredIn(read, method, STORE)) at(source, node, 'completions');
         }
         if (rules.includes('gate-asks') && owner === 'asks' && ASKS.includes(callee.name.text) && node.arguments.some(gateLiteral))
           at(source, node, 'gate-asks');
       }
-      ts.forEachChild(node, visit);
+      node.forEachChild(visit);
     };
     visit(source);
   }
@@ -139,7 +158,13 @@ const FIX =
 
 /** What read breaks of the rule, each a sentence naming the file, the line and the fix, with own the files that may read and complete. */
 function breaks(read: Read, own: readonly string[] = OWN, rules: readonly Rule[] = RULES) {
-  const sites = sitesOf(read, rules);
+  const sites = (() => {
+    try {
+      return sitesOf(read, rules);
+    } finally {
+      read.program.dispose();
+    }
+  })();
   const out = sites
     .filter((s) => !own.some((o) => s.file.startsWith(o)))
     .map((s) => s.file + ':' + s.line + ' is a ' + s.rule + ' outside the wait point: ' + FIX);
@@ -164,7 +189,7 @@ const AT = SRC + '/new/new.verb.ts';
 
 /** A program over the fixture text, at file, beside the run's model and store. */
 const one = (text: string, file = AT) =>
-  programOf(
+  programFrom(
     new Map([
       [SRC + '/record/record.model.ts', MODEL_TEXT],
       [SRC + '/record/record.ts', STORE_TEXT],
@@ -175,6 +200,7 @@ const one = (text: string, file = AT) =>
 const FIXTURES: Readonly<Record<Rule, readonly string[]>> = {
   fields: [
     'export const f = (run: Run) => run.hold;\n',
+    'export const f = (run: Run | undefined) => run?.hold;\n',
     "export const f = (run: Run) => run['approvals'];\n",
     'export const f = (run: Run) => {\n  const { released } = run;\n  return released;\n};\n',
     "export const f = (run: Pick<Run, 'hold'>) => run.hold;\n",
@@ -230,7 +256,7 @@ test('an owner reads and completes as it likes, and an owner that needs none is 
 
 test("no file of the orchestrator's src reads or completes a wait but the record and the wait point", () => {
   const read = realProgram();
-  const files = read.sources.map((s) => rel(s.fileName));
+  const files = read.sources.map((s) => rel(read, s.fileName));
   assert.deepEqual(breaks(read), []);
   for (const o of OWN)
     assert.ok(

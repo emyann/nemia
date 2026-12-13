@@ -74,7 +74,15 @@ const agentKey = (t: TryFact) => t.agent;
 /** The marks of the range, as a view says them. */
 const marksOf = (frame: Frame) => frame.range.marks.map(({ day, kind, name, run, since }) => ({ day, kind, name, run, since }));
 
-/** The headline of the range and of the window before it, null where that counted nothing. */
+/** A headline for each day from the window before through the range, none where the range has no first day. */
+function daysOf(frame: Frame) {
+  const first = frame.window?.from ?? frame.from;
+  if (first === null) return [];
+  const span = within(frame.kept, first, frame.to);
+  return daysBetween(first, frame.to).map((day) => ({ day, ...headlineOf(within(span, day, day)) }));
+}
+
+/** The headline of the range and of the window before it, null where that counted nothing, and a headline each day. */
 function overviewHeadlinesOf(frame: Frame) {
   return {
     range: headlineOf(frame.range),
@@ -82,6 +90,7 @@ function overviewHeadlinesOf(frame: Frame) {
       frame.prior === null || beforeOf({ runs: frame.prior.runs.length, tries: frame.prior.tries.length }, 0) === null
         ? null
         : headlineOf(frame.prior),
+    days: daysOf(frame),
   };
 }
 
@@ -90,9 +99,7 @@ function overviewHeadlinesOf(frame: Frame) {
  * (`insights.ts`) and the quota.
  */
 function overviewOf(frame: Frame, health: Health) {
-  const first = frame.window?.from ?? frame.from;
-  const span = first === null ? frame.kept : within(frame.kept, first, frame.to);
-  const { range, previous } = overviewHeadlinesOf(frame);
+  const { range, previous, days } = overviewHeadlinesOf(frame);
   const agents = [...grouped(frame.range.tries, agentKey)].map(([key, of]) => ({
     agent: of[0].agent,
     tries: of.length,
@@ -105,7 +112,7 @@ function overviewOf(frame: Frame, health: Health) {
   return {
     range,
     previous,
-    days: first === null ? [] : daysBetween(first, frame.to).map((day) => ({ day, ...headlineOf(within(span, day, day)) })),
+    days,
     steps: stepRowsOf(frame.range.tries).map(({ step, agent, tries, costUsd, checks }) => ({ step, agent, tries, costUsd, checks })),
     agents,
     marks: marksOf(frame),
@@ -128,7 +135,7 @@ const ofFactory = (kept: Kept, factory: string) =>
  * first (a factory whose spend was not measured last, then by name), with the machine's health.
  */
 function factoriesOf(frame: Frame, health: Health) {
-  const { range, previous } = overviewHeadlinesOf(frame);
+  const { range, previous, days } = overviewHeadlinesOf(frame);
   const names = distinct(
     [frame.range, frame.prior ?? { runs: [], tries: [] }].flatMap((k) => [...k.runs, ...k.tries].map((f) => f.factory)),
   );
@@ -144,12 +151,10 @@ function factoriesOf(frame: Frame, health: Health) {
     })
     .filter((row) => row.range.runs > 0 || row.range.tries > 0 || row.before !== null)
     .sort((a, b) => (b.range.spentUsd ?? -1) - (a.range.spentUsd ?? -1) || (a.factory < b.factory ? -1 : a.factory > b.factory ? 1 : 0));
-  const first = frame.window?.from ?? frame.from;
-  const span = first === null ? frame.kept : within(frame.kept, first, frame.to);
   return {
     range,
     previous,
-    days: first === null ? [] : daysBetween(first, frame.to).map((day) => ({ day, ...headlineOf(within(span, day, day)) })),
+    days,
     factories,
     machine: health,
   };
@@ -283,7 +288,7 @@ function checksOf(frame: Frame) {
  * The stats of a store's facts for a query, as one view (`query.view`; the whole read, `statsOf`, where it names none): the headline, or a
  * tab of the Stats page, over the range (`from` to `to`, as `statsOf` keeps them) and the same number of days just before it, each row's
  * figure of that window null where it counted nothing, and no tallies. `healthOver` is read only by the overview, for its quota
- * windows, and the factories view, for the machine.
+ * windows, and by the factories view, for the machine.
  * @param facts The store's facts and marks.
  * @param query The view, the keys filtered on and the days kept.
  * @param now The time the stats are as of.

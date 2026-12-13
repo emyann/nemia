@@ -227,8 +227,10 @@ export type StatsGroup = typeof StatsGroup.Type;
 export const StatsKeyedGroup = Schema.Struct({ ...StatsGroup.fields, key: Schema.NullOr(Schema.String) });
 export type StatsKeyedGroup = typeof StatsKeyedGroup.Type;
 
-/** The system's health over the range: a pass's time, the store, the queue, the load, and each quota window. */
+/** A measure of the system's health, described: a number, or null where none was kept. */
 const said = (description: string) => Measured.annotate({ description });
+
+/** The system's health over the range: a pass's time, the store, the queue, the load, and each quota window. */
 export const StatsHealth = Schema.Struct({
   pass: Schema.Struct({
     p50: said("The median ms of a daemon's pass; null where none was kept."),

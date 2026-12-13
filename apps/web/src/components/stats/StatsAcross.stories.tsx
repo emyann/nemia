@@ -31,7 +31,7 @@ const at = (width: number) => [
 const rowsOf = (canvasElement: HTMLElement) =>
   [...canvasElement.querySelectorAll('[data-stats-factory]')].map((el) => el.getAttribute('data-stats-factory'));
 
-/** At 1440 pixels the table and the machine stand side by side. */
+/** In the frame's wide column (1136 pixels, in a 1440 pixel window) the table and the machine stand side by side. */
 export const Wide: Story = {
   decorators: at(1136),
   play: async ({ canvasElement }) => {

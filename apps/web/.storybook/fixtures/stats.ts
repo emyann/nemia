@@ -244,10 +244,18 @@ export const statsAcrossWeek = {
   },
 } satisfies StatsFactories;
 
-/** One factory only. */
+/** One factory only: the totals are its own row's, and each day's figures are cut to match. */
+const ONLY = statsAcrossWeek.factories[0];
 export const statsAcrossOne = {
   ...statsAcrossWeek,
-  factories: statsAcrossWeek.factories.slice(0, 1),
+  range: ONLY.range,
+  previous: ONLY.before,
+  days: statsAcrossWeek.days.map((day, at) => ({
+    ...day,
+    runs: Math.round((day.runs * ONLY.range.runs) / statsOverviewWeek.range.runs),
+    costPerRun: at < 7 ? (ONLY.before?.costPerRun ?? null) : ONLY.range.costPerRun,
+  })),
+  factories: [ONLY],
 } satisfies StatsFactories;
 
 /** A range with no run: no row, no window before and nothing measured on the machine. */

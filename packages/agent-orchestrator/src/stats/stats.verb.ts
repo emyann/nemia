@@ -258,7 +258,7 @@ const statsOver = Effect.fnUntraced(function* (query: StatsQuery, now: Date, { s
     );
   }
   const taken = selectors.length ? (((run: string) => ids.has(run)) satisfies (run: string) => boolean) : undefined;
-  const reads = query.view === undefined || query.view === 'all' || query.view === 'overview';
+  const reads = query.view === undefined || query.view === 'all' || query.view === 'overview' || query.view === 'factories';
   return statsViewOf(facts, query, now, unreadable, reads ? (from, to) => seriesHealth(home, from, to, series) : undefined, taken);
 });
 

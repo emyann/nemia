@@ -14,7 +14,7 @@ function Routed({ width }: { width: number }) {
   const search = statsSearch(useRouterState({ select: (state) => state.location.search }));
   return (
     <div className="@container/page" style={{ width }}>
-      <StatsAgents factory="acme" range={7} span={SPAN} row={search.row} />
+      <StatsAgents factory="acme" range={search.range ?? 7} span={SPAN} row={search.row} />
     </div>
   );
 }
@@ -83,6 +83,19 @@ export const Wide: Story = {
     await step('the steps that name no agent are counted in a line, not drawn', async () => {
       await expect(canvas.getByText('5 tries of steps that name no agent are not counted here.')).toBeInTheDocument();
     });
+  },
+};
+
+/** At a month the card's link to the agent's page carries the range, so its page opens on the same days. */
+export const LinkKeepsRange: Story = {
+  render: () => <Routed width={1136} />,
+  parameters: { at: '/factories/acme/stats?tab=agents&range=30' },
+  play: async ({ canvasElement }) => {
+    await loaded(canvasElement);
+    await expect(within(canvasElement).getByRole('link', { name: 'implementer' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('range=30'),
+    );
   },
 };
 

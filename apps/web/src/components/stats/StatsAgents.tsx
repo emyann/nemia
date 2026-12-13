@@ -1,25 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { StatsAgents as AgentsRead } from 'objects';
-import { useAskNemia } from '@/components/frame/HerSheet';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { CutField, CutFrame, CutPress, Reading, Sticker, TextLink } from '@/components/look';
+import { CutField, CutFrame, Reading, TextLink } from '@/components/look';
 import { Body, GridList, GridListItem, Headline, Label, Skeleton, Title } from '@/components/ui/ds';
 import { statsViewQuery } from '@/lib/api/stats';
 import { dayWords } from '@/lib/instant';
 import { dollars } from '@/lib/money';
 import { statsSearch } from '@/lib/routeLoads';
-import { RANGE_WORDS, reviewAccessQuestion, type StatsRange, type StatsTabProps } from '@/lib/stats';
+import { RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
 import { agentShownOf, editedOnOf } from '@/lib/statsAgents';
-
-/** One row of the view that names an agent. */
-type AgentRow = AgentsRead['agents'][number] & { agent: string };
-
-/** `1 time`, `2 times`. */
-const times = (count: number) => `${count} ${count === 1 ? 'time' : 'times'}`;
-
-/** `1 run`, `2 runs`. */
-const runs = (count: number) => `${count} ${count === 1 ? 'run' : 'runs'}`;
+import { AgentStats, type AgentRow } from './AgentStats';
 
 /** A figure a try, to two places, or a dash where none was measured. */
 const perTry = (figure: number | null) => (figure === null ? '—' : figure.toFixed(2));
@@ -73,7 +64,7 @@ function AgentCard({
         <div className="flex min-w-0 flex-col gap-3 p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <Title size="medium" component="h3" className="m-0 break-words">
-              <TextLink to="/factories/$factory/agents/$agent" params={{ factory, agent: row.agent }}>
+              <TextLink to="/factories/$factory/agents/$agent" params={{ factory, agent: row.agent }} search={range === 7 ? {} : { range }}>
                 {row.agent}
               </TextLink>
             </Title>
@@ -104,86 +95,7 @@ function AgentCard({
   );
 }
 
-/** How a line says the blocked figure now against the window before. */
-function blockedSentence(row: AgentRow, range: StatsRange) {
-  const { now, before } = RANGE_WORDS[range];
-  const figure = row.deniedPerTry;
-  if (figure === null) return `No blocked action was measured ${now}.`;
-  const earlier = row.before?.deniedPerTry ?? null;
-  if (earlier === null) return `Blocked ${figure.toFixed(2)} times a try ${now}; nothing counted ${before}.`;
-  const trend = figure > earlier ? `up from ${earlier.toFixed(2)}` : figure < earlier ? `down from ${earlier.toFixed(2)}` : `as ${before}`;
-  return `Blocked ${figure.toFixed(2)} times a try ${now}, ${trend}.`;
-}
-
-/** A call refused, its count, and the commands refused under it. */
-function Denials({ row, range }: { row: AgentRow; range: StatsRange }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <Label size="small" component="h3" className="m-0 uppercase">
-        Most blocked
-      </Label>
-      {row.denials.length === 0 ? (
-        <Body size="small" className="m-0 text-on-surface-variant">
-          Nothing was blocked {RANGE_WORDS[range].now}.
-        </Body>
-      ) : (
-        <ul className="m-0 flex list-none flex-col p-0">
-          {row.denials.map((denial) => (
-            <li key={denial.call} data-stats-denial={denial.call} className="flex flex-col gap-1 border-t border-outline-variant py-2">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <Body size="medium" component="span" className="min-w-0 break-words font-medium">
-                  {denial.call}
-                </Body>
-                <Body size="small" component="span" className="text-on-surface-variant">
-                  {times(denial.count)}, {runs(denial.runs)}
-                </Body>
-              </div>
-              {denial.commands.map((command) => (
-                <Body key={command.command} size="small" className="m-0 break-all font-mono text-on-surface-variant">
-                  {command.command} · {times(command.count)}, {runs(command.runs)}
-                </Body>
-              ))}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-/** The skills the agent loaded, each against the tries it was offered. */
-function Skills({ row, range }: { row: AgentRow; range: StatsRange }) {
-  const loaded = row.skills.filter((skill) => skill.tries > 0);
-  return (
-    <div className="flex flex-col gap-1">
-      <Label size="small" component="h3" className="m-0 uppercase">
-        Skills loaded
-      </Label>
-      {loaded.length === 0 ? (
-        <Body size="small" className="m-0 text-on-surface-variant">
-          No skill was loaded {RANGE_WORDS[range].now}.
-        </Body>
-      ) : (
-        <ul className="m-0 flex list-none flex-col p-0">
-          {loaded.map((skill) => (
-            <li key={skill.skill} className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-outline-variant py-2">
-              <Body size="medium" component="span" className="min-w-0 break-words">
-                {skill.skill}
-              </Body>
-              <Body size="small" component="span" className="text-on-surface-variant">
-                {skill.offered === null
-                  ? `${skill.tries} ${skill.tries === 1 ? 'try' : 'tries'}`
-                  : `${skill.tries} of ${skill.offered} tries`}
-              </Body>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-/** The selected agent beside the cards: its figures, how it was blocked, the calls and commands refused, its skills, Review access. */
+/** The selected agent beside the cards: its heading, then the stats the agent's own page draws too. */
 function AgentPanel({
   row,
   factory,
@@ -197,7 +109,6 @@ function AgentPanel({
   span: StatsTabProps['span'];
   edited: string | null;
 }) {
-  const ask = useAskNemia();
   return (
     <aside data-stats-panel data-stats-agent-panel={row.agent} className="min-w-0 @container/panel">
       <CutFrame size={28}>
@@ -213,30 +124,7 @@ function AgentPanel({
               {row.steps.join(', ')} · {edited === null ? 'not edited' : `edited ${dayWords(edited)}`}
             </Body>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <Sticker hue="ink" label="Tries">
-              {row.tries}
-            </Sticker>
-            <Sticker hue="ink" label="Spend">
-              {dollars(row.costUsd)}
-            </Sticker>
-          </div>
-          <Body size="small" className="m-0">
-            {blockedSentence(row, range)}
-            {edited === null ? '' : ` It was edited on ${dayWords(edited)}.`}
-          </Body>
-          <Denials row={row} range={range} />
-          <Skills row={row} range={range} />
-          <div className="flex flex-col gap-2 bg-surface-container-high p-4">
-            <Body size="small" className="m-0 text-on-surface-variant">
-              Nemia proposes the narrowest permission for each blocked action, for you to accept or refuse.
-            </Body>
-            <div className="flex flex-wrap items-center gap-3">
-              <CutPress onPress={() => ask({ factory, from: span.from, to: span.to, question: reviewAccessQuestion(row.agent) })}>
-                Review access
-              </CutPress>
-            </div>
-          </div>
+          <AgentStats row={row} factory={factory} range={range} span={span} edited={edited} />
         </div>
       </CutFrame>
     </aside>

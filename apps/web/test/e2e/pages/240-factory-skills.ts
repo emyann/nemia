@@ -13,7 +13,8 @@ export default {
    * where named from its control, and the row says so and keeps it after the page is read again. Add a skill opens the Add box with
    * neither choice made and Add held; a library skill the list lacks is added choosing Every run, its row reads so and has a Remove
    * (pictured in the box and added, at both widths), and Remove takes the row away; the factory's skill list is then put back as it
-   * was. The default factory, which has no list of its own, says so and draws none. Pictured in either theme.
+   * was. A factory skill's own page draws its stats. The default factory, which has no list of its own, says so and draws none.
+   * Pictured in either theme.
    */
   name: 'factory-skills',
   route: `/factories/${FACTORIES.hiring.name}/skills`,
@@ -28,6 +29,12 @@ export default {
       await expectVisible(page.locator('[data-factory-skill] [data-skill-stored]').first(), 'each row says where its skill is stored');
       await expectVisible(page.locator('[data-factory-skill] [data-skill-gets-control]').first(), 'and who gets it');
       await expectVisible(page.locator('[data-factory-skill] [data-skill-named]').first(), 'and who names it');
+
+      const own = page.locator('[data-factory-skill] a[href^="/factories/"]').first();
+      await own.click();
+      await expectVisible(page.locator('[data-skill-stats]'), "a factory skill's own page draws its stats under the header");
+      await page.goto(new URL(`/factories/${FACTORIES.hiring.name}/skills`, page.url()).href, { waitUntil: 'load' });
+      await idle(page);
 
       const every = page.locator('[data-factory-skill][data-skill-gets="one-repository"]').first();
       await expectVisible(every, 'at least one skill goes to the runs in one repository');

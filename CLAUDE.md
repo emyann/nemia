@@ -218,7 +218,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   `comments`, `limits`). A config guard that imports the orchestrator past its three entries stays in it.
 - `tools/test-kit/` — the test kit (`test-kit`), never shipped: what every workspace's tests share, each by its own entry —
   `test-kit/scratch` (every temporary root, reaped with what runs in it), `test-kit/checkpoints` (a story's checkpoints), `test-kit/repo`
-  (the root, the workspaces, git's file list), `test-kit/imports` (the import scanners), `test-kit/compiler` (a file's syntax tree, a program and its checker, a tsconfig, read through one tsrs child per test process), `test-kit/layout` (the folder rule's judgement,
+  (the root, the workspaces, git's file list), `test-kit/imports` (the import scanners), `test-kit/compiler` (a file's syntax tree, a program and its checker, a tsconfig, and a module's JavaScript, read through one tsrs child per test process), `test-kit/layout` (the folder rule's judgement,
   `docs/architecture.md`, *Folders, in every package*) and `test-kit/debt` (the door-debt counter). It imports only Node's built-ins, tsrs and
   Vitest, only tests import it, and each workspace lists it under `devDependencies` (`tools/guards/test/test-kit.test.ts`).
 - `tools/design-system/` — the board's Design System artifact (`window.Nemia` on React 18, its stylesheet, tokens, faces, types and a

@@ -14,7 +14,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Schema, SchemaAST } from 'effect';
 import * as objects from 'objects';
-import ts from 'typescript';
+import {
+  isCallExpression,
+  isIdentifier,
+  isObjectLiteralExpression,
+  isPropertyAccessExpression,
+  isSpreadAssignment,
+  isStringLiteral,
+} from 'tsrs/ast';
+import type { Node } from 'tsrs/ast';
+import { parsed } from 'test-kit/compiler';
 
 const DIR = path.resolve(import.meta.dirname, '../src/lib/api');
 
@@ -171,21 +180,21 @@ export function objectsShapes() {
 export function clientBreaks(texts: ReadonlyMap<string, string>, shapes: ReadonlyMap<string, string>) {
   const out: string[] = [];
   for (const [file, text] of texts) {
-    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-    const at = (node: ts.Node) => `${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}`;
-    const visit = (node: ts.Node) => {
-      if (ts.isCallExpression(node)) {
+    const source = parsed(file, text);
+    const at = (node: Node) => `${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}`;
+    const visit = (node: Node) => {
+      if (isCallExpression(node)) {
         const callee = node.expression;
         const fetches =
-          (ts.isIdentifier(callee) && callee.text === 'fetch') || (ts.isPropertyAccessExpression(callee) && callee.name.text === 'fetch');
+          (isIdentifier(callee) && callee.text === 'fetch') || (isPropertyAccessExpression(callee) && callee.name.text === 'fetch');
         if (fetches && file !== CLIENT)
           out.push(
             `${at(node)} calls fetch: read the api through the objects' client (${CLIENT}), as call((c) => c.<group>.<endpoint>(…))`,
           );
         const struct = callee.getText(source) === 'Schema.Struct' ? node.arguments[0] : undefined;
-        if (struct && ts.isObjectLiteralExpression(struct) && !struct.properties.some(ts.isSpreadAssignment)) {
+        if (struct && isObjectLiteralExpression(struct) && !struct.properties.some(isSpreadAssignment)) {
           const keys = struct.properties.flatMap((p) =>
-            p.name && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) ? [p.name.text] : [],
+            !isSpreadAssignment(p) && p.name && (isIdentifier(p.name) || isStringLiteral(p.name)) ? [p.name.text] : [],
           );
           const mirrored = keys.length >= SHAPED ? shapes.get(shapeOf(keys)) : undefined;
           if (mirrored !== undefined)
@@ -194,7 +203,7 @@ export function clientBreaks(texts: ReadonlyMap<string, string>, shapes: Readonl
             );
         }
       }
-      ts.forEachChild(node, visit);
+      node.forEachChild(visit);
     };
     visit(source);
   }

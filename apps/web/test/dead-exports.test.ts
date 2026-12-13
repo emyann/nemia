@@ -22,7 +22,32 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { resolved } from 'test-kit/imports';
-import ts from 'typescript';
+import {
+  SyntaxKind,
+  isAwaitExpression,
+  isCallExpression,
+  isExportAssignment,
+  isExportDeclaration,
+  isIdentifier,
+  isImportDeclaration,
+  isImportTypeNode,
+  isInterfaceDeclaration,
+  isLiteralTypeNode,
+  isNamedExports,
+  isNamedImports,
+  isNamespaceImport,
+  isObjectBindingPattern,
+  isOmittedExpression,
+  isParenthesizedExpression,
+  isPropertyAccessExpression,
+  isQualifiedName,
+  isStringLiteral,
+  isTypeAliasDeclaration,
+  isVariableDeclaration,
+  isVariableStatement,
+} from 'tsrs/ast';
+import type { BindingName, CallExpression, Identifier, ModifiersBase, Node, QualifiedName, SourceFile } from 'tsrs/ast';
+import { parsed } from 'test-kit/compiler';
 
 const WEB = path.join(import.meta.dirname, '..');
 
@@ -73,9 +98,11 @@ function target(texts: ReadonlyMap<string, string>, file: string, spec: string) 
     | undefined;
 }
 
+/** The modifiers a node is written with, where it takes any. */
+const modifiersOf = (node: Node) => (node as Partial<ModifiersBase>).modifiers ?? [];
+
 /** Whether a node carries the `export` keyword. */
-const exported = (node: ts.Node) =>
-  ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+const exported = (node: Node) => modifiersOf(node).some((m) => m.kind === SyntaxKind.ExportKeyword);
 
 /** A name read off a module: `'*'` stands for every name it has, `'*type'` for every type it declares. */
 type Use = { file: string; name: string };
@@ -94,82 +121,78 @@ type Facts = {
 
 /** Every name bound by a declaration's name, a destructured `const` included. */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
-const boundNames = (name: ts.BindingName): string[] =>
-  ts.isIdentifier(name) ? [name.text] : name.elements.flatMap((e) => (ts.isOmittedExpression(e) ? [] : boundNames(e.name)));
+const boundNames = (name: BindingName): string[] =>
+  isIdentifier(name)
+    ? [name.text]
+    : name.elements.flatMap((e) => (isOmittedExpression(e) || e.name === undefined ? [] : boundNames(e.name)));
 
 /** The names `binding` reads off a namespace in `sf`: each `binding.name`, or every name when the binding is read whole. */
-function namespaceReads(sf: ts.SourceFile, binding: ts.Identifier) {
+function namespaceReads(sf: SourceFile, binding: Identifier) {
   const names: string[] = [];
-  const visit = (node: ts.Node) => {
-    if (ts.isIdentifier(node) && node !== binding && node.text === binding.text) {
+  const visit = (node: Node) => {
+    if (isIdentifier(node) && node !== binding && node.text === binding.text) {
       const parent = node.parent;
-      if (ts.isPropertyAccessExpression(parent) && parent.expression === node) names.push(parent.name.text);
-      else if (ts.isQualifiedName(parent) && parent.left === node) names.push(parent.right.text);
-      else if (!(ts.isPropertyAccessExpression(parent) && parent.name === node)) names.push('*');
+      if (isPropertyAccessExpression(parent) && parent.expression === node) names.push(parent.name.text);
+      else if (isQualifiedName(parent) && parent.left === node) names.push(parent.right.text);
+      else if (!(isPropertyAccessExpression(parent) && parent.name === node)) names.push('*');
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(sf);
   return names satisfies string[];
 }
 
-/** What `file` declares, re-exports and imports, read by TypeScript's parser; a specifier outside `texts` is a package and is let be. */
+/** What `file` declares, re-exports and imports, read by tsrs's parser; a specifier outside `texts` is a package and is let be. */
 function factsOf(texts: ReadonlyMap<string, string>, file: string) {
-  const sf = ts.createSourceFile(
-    file,
-    texts.get(file) ?? '',
-    ts.ScriptTarget.Latest,
-    true,
-    file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-  );
+  const sf = parsed(file, texts.get(file) ?? '');
   const facts: Facts = { declared: [], types: [], forwarded: [], stars: [], uses: [] };
-  const to = (spec: ts.Expression | undefined) =>
-    (spec !== undefined && ts.isStringLiteral(spec) ? target(texts, file, spec.text) : undefined) satisfies string | undefined;
+  const to = (spec: Node | undefined) =>
+    (spec !== undefined && isStringLiteral(spec) ? target(texts, file, spec.text) : undefined) satisfies string | undefined;
   const use = (from: string | undefined, names: string[]) => {
     if (from !== undefined) for (const name of names) facts.uses.push({ file: from, name });
   };
   for (const statement of sf.statements) {
-    if (ts.isImportDeclaration(statement)) {
+    if (isImportDeclaration(statement)) {
       const from = to(statement.moduleSpecifier);
       const clause = statement.importClause;
       if (clause?.name) use(from, ['default']);
       const bindings = clause?.namedBindings;
-      if (bindings && ts.isNamespaceImport(bindings)) use(from, namespaceReads(sf, bindings.name));
-      if (bindings && ts.isNamedImports(bindings))
+      if (bindings && isNamespaceImport(bindings)) use(from, namespaceReads(sf, bindings.name));
+      if (bindings && isNamedImports(bindings))
         use(
           from,
           bindings.elements.map((e) => (e.propertyName ?? e.name).text),
         );
-    } else if (ts.isExportDeclaration(statement)) {
+    } else if (isExportDeclaration(statement)) {
       const from = to(statement.moduleSpecifier);
       const clause = statement.exportClause;
-      if (statement.moduleSpecifier === undefined && clause && ts.isNamedExports(clause))
+      if (statement.moduleSpecifier === undefined && clause && isNamedExports(clause))
         facts.declared.push(...clause.elements.map((e) => e.name.text));
       else if (from !== undefined && clause === undefined) facts.stars.push({ from, typeOnly: statement.isTypeOnly });
-      else if (from !== undefined && clause && ts.isNamedExports(clause))
+      else if (from !== undefined && clause && isNamedExports(clause))
         facts.forwarded.push(...clause.elements.map((e) => ({ name: (e.propertyName ?? e.name).text, from, as: e.name.text })));
       else if (from !== undefined) use(from, ['*']);
-    } else if (ts.isExportAssignment(statement)) facts.declared.push('default');
+    } else if (isExportAssignment(statement)) facts.declared.push('default');
     else if (exported(statement)) {
-      const isDefault = (ts.getModifiers(statement as ts.HasModifiers) ?? []).some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
+      const isDefault = modifiersOf(statement).some((m) => m.kind === SyntaxKind.DefaultKeyword);
       if (isDefault) facts.declared.push('default');
-      else if (ts.isVariableStatement(statement))
+      else if (isVariableStatement(statement))
         facts.declared.push(...statement.declarationList.declarations.flatMap((d) => boundNames(d.name)));
-      else if ('name' in statement && statement.name && ts.isIdentifier(statement.name as ts.Node)) {
-        facts.declared.push((statement.name as ts.Identifier).text);
-        if (ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement)) facts.types.push(statement.name.text);
+      else if ('name' in statement && statement.name && isIdentifier(statement.name as Node)) {
+        facts.declared.push((statement.name as Identifier).text);
+        if (isTypeAliasDeclaration(statement) || isInterfaceDeclaration(statement)) facts.types.push(statement.name.text);
       }
     }
   }
-  const visit = (node: ts.Node) => {
-    if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+  const visit = (node: Node) => {
+    if (isImportTypeNode(node) && isLiteralTypeNode(node.argument)) {
       const from = to(node.argument.literal);
       const qualifier = node.qualifier;
-      use(from, [qualifier === undefined ? '*' : ts.isIdentifier(qualifier) ? qualifier.text : leftmost(qualifier)]);
-    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      use(from, [qualifier === undefined ? '*' : isIdentifier(qualifier) ? qualifier.text : leftmost(qualifier)]);
+    } else if (isCallExpression(node) && node.expression.kind === SyntaxKind.ImportKeyword) {
       use(to(node.arguments[0]), dynamicReads(sf, node));
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(sf);
   return facts satisfies Facts;
@@ -177,21 +200,21 @@ function factsOf(texts: ReadonlyMap<string, string>, file: string) {
 
 /** The first name of a qualified name: `A` of `A.B.C`. */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
-const leftmost = (name: ts.QualifiedName): string => (ts.isIdentifier(name.left) ? name.left.text : leftmost(name.left));
+const leftmost = (name: QualifiedName): string => (isIdentifier(name.left) ? name.left.text : leftmost(name.left));
 
 /** The names a dynamic `import()` is read for: an object pattern's, a binding's reads, a member read at once, else every name. */
-function dynamicReads(sf: ts.SourceFile, call: ts.CallExpression) {
-  const awaited = ts.isAwaitExpression(call.parent) ? call.parent : undefined;
+function dynamicReads(sf: SourceFile, call: CallExpression) {
+  const awaited = isAwaitExpression(call.parent) ? call.parent : undefined;
   const holder = awaited?.parent;
-  if (holder && ts.isVariableDeclaration(holder)) {
-    if (ts.isObjectBindingPattern(holder.name))
+  if (holder && isVariableDeclaration(holder)) {
+    if (isObjectBindingPattern(holder.name))
       return holder.name.elements
-        .map((e) => (e.propertyName && ts.isIdentifier(e.propertyName) ? e.propertyName : e.name))
-        .map((n) => (ts.isIdentifier(n) ? n.text : '*')) satisfies string[];
-    if (ts.isIdentifier(holder.name)) return namespaceReads(sf, holder.name) satisfies string[];
+        .map((e) => (e.propertyName && isIdentifier(e.propertyName) ? e.propertyName : e.name))
+        .map((n) => (n !== undefined && isIdentifier(n) ? n.text : '*')) satisfies string[];
+    if (isIdentifier(holder.name)) return namespaceReads(sf, holder.name) satisfies string[];
   }
-  const paren = awaited && ts.isParenthesizedExpression(awaited.parent) ? awaited.parent : undefined;
-  if (paren && ts.isPropertyAccessExpression(paren.parent)) return [paren.parent.name.text] satisfies string[];
+  const paren = awaited && isParenthesizedExpression(awaited.parent) ? awaited.parent : undefined;
+  if (paren && isPropertyAccessExpression(paren.parent)) return [paren.parent.name.text] satisfies string[];
   return ['*'] satisfies string[];
 }
 

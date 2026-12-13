@@ -48,7 +48,7 @@ Nemia checks its types with tsrs, so your editor should use tsrs too, or it will
 
 - **VS Code:** the repository's `.vscode/settings.json` already points the editor at tsrs. Install the recommended extension
   (`TypeScriptTeam.native-preview`), trust the workspace when it asks, then run "TypeScript 7: Restart Server".
-- **VS Code on Windows:** set `js/ts.tsdk.path` to `./node_modules/@tsrs/win32-x64` in your user settings.
+- **Windows:** Nemia runs there in WSL. Open the checkout in WSL (VS Code's WSL extension) and the committed settings apply as they are.
 - **Other editors:** start the language server `node_modules/tsrs/tsdk/tsgo --lsp --stdio`, and turn off any other TypeScript server
   for the same files (`ts_ls`, `vtsls`) so results do not appear twice.
 

@@ -73,7 +73,7 @@ test('let through: tsrs, a package that starts with the name, a rule name, a lan
   for (const line of lines) assert.equal(importsOldCompiler(line), false, line);
 });
 
-test('REFUSED: a manifest that lists the old compiler in dependencies, devDependencies or peerDependencies', () => {
+test('REFUSED: a manifest that lists the old compiler in any field that lists a package', () => {
   for (const field of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
     assert.equal(listedIn('apps/api/package.json', { [field]: { [OLD]: '^6.0.3' } }).length, 1, field);
   }

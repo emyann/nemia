@@ -875,7 +875,7 @@ const MEASURE_ARGS = [
 /**
  * The options that write or watch after `--noEmit`, by the deny that answers each, written after `npx <compiler> `, and the spellings it
  * refuses: the build-info file (`--incremental`, `--tsBuildInfoFile`), the config (`--init`), the trace and profile, the watch, an emit
- * turned back on by `false` or by a file of options (`@<file>`). Each compiler reads an option's name in any case and after one dash or
+ * turned back on by `false` or by a file of options (`@<file>`). tsrs reads an option's name in any case and after one dash or
  * two (measured on tsrs 0.20.1, which also took `false` to emit and `--incremental` to write its build-info file), so
  * each spelling is one a session may type, and each deny holds the first letters of its option in one case (`-i` alone, the short
  * `--incremental`, as a word).
@@ -940,24 +940,24 @@ const refusedOf = (compiler: Compiler) =>
  */
 const MEASURE_DENIES = COMPILERS.flatMap((compiler) => Object.keys(refusedOf(compiler)));
 
-/** The denies that keep intake, which measures nothing, from the settings' allows of the compilers. */
+/** The denies that keep intake, which measures nothing, from the settings' allow of tsrs. */
 const MEASURELESS_DENIES = COMPILERS.map((compiler) => `Bash(npx ${compiler}:*)`);
 
 const bash = (command: string) => ({ tool: 'Bash', command }) satisfies Call;
 
-/** Every measure, by each compiler, and one behind a `timeout`. */
+/** Every measure, by tsrs, and one behind a `timeout`. */
 const MEASURES: Call[] = COMPILERS.flatMap((compiler) => [
   ...MEASURE_ARGS.map((args) => bash(`npx ${compiler} ${args}`)),
   bash(`timeout 300 npx ${compiler} --noEmit -p packages/agent-orchestrator`),
 ]);
 
-/** Every write, watch and `--fast`, by each compiler. */
+/** Every write, watch and `--fast`, by tsrs. */
 const MEASURE_WRITES: Call[] = COMPILERS.flatMap((compiler) => Object.values(refusedOf(compiler)).flat().map(bash));
 
-/** A write by each compiler behind a `timeout`, which a deny reaches as it reaches the part bare. */
+/** A write by tsrs behind a `timeout`, which a deny reaches as it reaches the part bare. */
 const WRAPPED_WRITES: Call[] = COMPILERS.map((compiler) => bash(`timeout 300 npx ${compiler} --noEmit --incremental`));
 
-/** A compiler with a first option that is not `--noEmit`, which emits, builds or watches: reached by no allow of the settings'. */
+/** tsrs with a first option that is not `--noEmit`, which emits, builds or watches: reached by no allow of the settings'. */
 const NO_EMIT_FIRST: Call[] = COMPILERS.flatMap((compiler) =>
   ['', ' -p packages/agent-runtime', ' --build', ' --project apps/api --strict'].map((args) => bash(`npx ${compiler}${args}`)),
 );
@@ -996,7 +996,7 @@ test("REFUSED: without a deny of the measure's, a dontAsk step runs exactly the 
     }
 });
 
-test("REFUSED: without the settings' allow of a compiler a step measures nothing by it, and with it allowed whole one that is not --noEmit first runs", () => {
+test("REFUSED: without the settings' allow of tsrs a step measures nothing by it, and with it allowed whole one that is not --noEmit first runs", () => {
   const step = measuring();
   for (const compiler of COMPILERS) {
     const allow = measureAllow(compiler);
@@ -1013,7 +1013,7 @@ test("REFUSED: without the settings' allow of a compiler a step measures nothing
   }
 });
 
-test('a step that measures nothing denies each compiler whole, and REFUSED without one of those denies it measures by that compiler', () => {
+test('a step that measures nothing denies tsrs whole, and REFUSED without that deny it measures by tsrs', () => {
   assert.deepEqual(runs(measuring(MEASURELESS_DENIES), [...MEASURES, ...MEASURE_WRITES]), []);
   for (const compiler of COMPILERS) {
     const reached = runs(measuring(less(MEASURELESS_DENIES, `Bash(npx ${compiler}:*)`)), MEASURES);

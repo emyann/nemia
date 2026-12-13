@@ -4,7 +4,11 @@
  * server attached, an agent hired into a step), the rules that refuse one (`denies`) and its permission mode as a rank (`mode`, higher
  * reaching further; a mode the reader does not know ranks highest). A fact the machinery computes, never an agent's claim: what a rule at
  * auto reads (`widens`), and what the board and her chat say under a proposal. Rules are compared as written: a rule rewritten in other
- * words is one dropped and one added, so a change of an allow's words reads as widening. Pure.
+ * words is one dropped and one added, so a change of an allow's words reads as widening.
+ *
+ * An object the change removes has no access after it (`null`): its denies fenced only what it let through itself, so losing them with
+ * it lets nothing through, and a removal never widens. It narrows where the object let anything through or reached any mode, and leaves
+ * access as it was where it did neither. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { AccessChange as ObjectsAccessChange } from 'objects';
@@ -26,30 +30,72 @@ const widening = (before: Access, after: Access) =>
 const narrowing = (before: Access, after: Access) =>
   gained(after.allows, before.allows) || gained(before.denies, after.denies) || after.mode < before.mode;
 
-const accessChangeSpec = spec<(before: Access, after: Access) => AccessChange>({
+/** Whether an object let anything through or reached any mode: what its removal takes away. */
+const reached = (before: Access) => before.allows.length > 0 || before.mode > 0;
+
+const accessChangeSpec = spec<(before: Access, after: Access | null) => AccessChange>({
   ensures: {
     allowGainedWidens: {
-      description: 'An object that lets through a rule it did not before widens access',
-      condition: ({ input: [before, after], output }) => !gained(before.allows, after.allows) || output === 'widens',
+      description: 'An object still there that lets through a rule it did not before widens access',
+      condition: ({ input: [before, after], output }) => after === null || !gained(before.allows, after.allows) || output === 'widens',
     },
     denyLostWidens: {
-      description: 'An object that no longer refuses a rule it refused before widens access',
-      condition: ({ input: [before, after], output }) => !gained(after.denies, before.denies) || output === 'widens',
+      description: 'An object still there that no longer refuses a rule it refused before widens access',
+      condition: ({ input: [before, after], output }) => after === null || !gained(after.denies, before.denies) || output === 'widens',
     },
     modeUpWidens: {
-      description: 'A permission mode that reaches further widens access',
-      condition: ({ input: [before, after], output }) => !(after.mode > before.mode) || output === 'widens',
+      description: 'An object still there whose permission mode reaches further widens access',
+      condition: ({ input: [before, after], output }) => after === null || !(after.mode > before.mode) || output === 'widens',
     },
     widensOnlyByAGain: {
-      description: 'A change widens access only where an allow is gained, a deny lost or the mode reaches further',
-      condition: ({ input: [before, after], output }) => output !== 'widens' || widening(before, after),
+      description: 'A change widens access only where an object still there gains an allow, loses a deny or reaches further',
+      condition: ({ input: [before, after], output }) => output !== 'widens' || (after !== null && widening(before, after)),
     },
     narrowsExactly: {
-      description: 'A change narrows access exactly where it reaches less somewhere and further nowhere',
-      condition: ({ input: [before, after], output }) => (output === 'narrows') === (!widening(before, after) && narrowing(before, after)),
+      description: 'A change to an object still there narrows access exactly where it reaches less somewhere and further nowhere',
+      condition: ({ input: [before, after], output }) =>
+        after === null || (output === 'narrows') === (!widening(before, after) && narrowing(before, after)),
+    },
+    removalNeverWidens: {
+      description: 'Removing an object never widens access: the denies it loses fenced only what it let through itself',
+      condition: ({ input: [, after], output }) => after !== null || output !== 'widens',
+    },
+    removalNarrowsWhatItReached: {
+      description: 'Removing an object narrows access where it let anything through or reached any mode, and leaves it the same otherwise',
+      condition: ({ input: [before, after], output }) => after !== null || output === (reached(before) ? 'narrows' : 'same'),
     },
   },
 });
 
 /** `accessChange`'s type, which `src/propose/access.ts` takes. */
 export type AccessChangeOf = Implementation<typeof accessChangeSpec>;
+
+/** Whether `after` holds a rule `before` does not: how many of them. */
+const gainedCount = (before: readonly string[], after: readonly string[]) => after.filter((rule) => !before.includes(rule)).length;
+
+/**
+ * What a change widens, one line a person reads for each gain: each allow it gains, each deny it loses, and a mode that reaches further,
+ * in the order `accessChange` weighs them; none for a removal (`after` null). What a resolution's proposal says it widens.
+ */
+const widenedBySpec = spec<(before: Access, after: Access | null) => readonly string[]>({
+  ensures: {
+    removalWidensNothing: {
+      description: 'Removing an object widens nothing, so nothing is said',
+      condition: ({ input: [, after], output }) => after !== null || output.length === 0,
+    },
+    saidExactlyWhenItWidens: {
+      description: 'A change says what it widens exactly where it widens access',
+      condition: ({ input: [before, after], output }) => (output.length > 0) === (after !== null && widening(before, after)),
+    },
+    oneLineEachGain: {
+      description: 'One line for each allow gained, each deny lost, and one for a mode that reaches further',
+      condition: ({ input: [before, after], output }) =>
+        after === null ||
+        output.length ===
+          gainedCount(before.allows, after.allows) + gainedCount(after.denies, before.denies) + (after.mode > before.mode ? 1 : 0),
+    },
+  },
+});
+
+/** `widenedBy`'s type, which `src/propose/access.ts` takes. */
+export type WidenedByOf = Implementation<typeof widenedBySpec>;

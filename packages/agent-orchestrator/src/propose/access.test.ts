@@ -4,7 +4,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { accessOf, widenedBy } from './access.ts';
+import { accessOf, widenedBy, widenedLines } from './access.ts';
 
 /** An access of `allows` and `denies` at `mode`. */
 const access = (allows: string[], denies: string[], mode = 1) => ({ allows, denies, mode });
@@ -31,9 +31,9 @@ test('every gain at once is one line each, an allow lost counting for none', () 
 
 test("a deny lost is said as the step's own line, as accessOf writes the deny, without saying deny twice", () => {
   const step = (denied: string) => ({ nodes: [{ name: 'implement', keys: denied === '' ? {} : { disallowedTools: denied } }] });
-  const workflow = widenedBy(accessOf('Workflow', 'dev', step('Bash(ssh *)')), accessOf('Workflow', 'dev', step('')));
+  const workflow = widenedLines(accessOf('Workflow', 'dev', step('Bash(ssh *)')), accessOf('Workflow', 'dev', step('')));
   assert.deepEqual(workflow, ['implement: no longer denies Bash(ssh *)']);
-  const agent = widenedBy(accessOf('Agent', 'a', { keys: { disallowedTools: 'Bash(x)' } }), accessOf('Agent', 'a', { keys: {} }));
+  const agent = widenedLines(accessOf('Agent', 'a', { keys: { disallowedTools: 'Bash(x)' } }), accessOf('Agent', 'a', { keys: {} }));
   assert.deepEqual(agent, ['no longer denies Bash(x)']);
 });
 

@@ -27,16 +27,6 @@ export const accessChange: AccessChangeOf = (before, after) => {
 };
 
 /**
- * A deny rule as `accessOf` writes it, `<step>: deny <rule>` or `deny <rule>`, as a line that says it is dropped: the step first, as the
- * rule has it, then `no longer denies` and the rule.
- * @param rule The deny as `accessOf` wrote it.
- */
-const noLongerDenied = (rule: string) => {
-  const at = rule.indexOf('deny ');
-  return at < 0 ? `no longer denies ${rule}` : `${rule.slice(0, at)}no longer denies ${rule.slice(at + 'deny '.length)}`;
-};
-
-/**
  * One line for each way going from `before` to `after` widens access: each allow gained, each deny lost, and a mode that reaches
  * further; none for an object removed (`after` null).
  * @param before The object's access before the change.
@@ -46,10 +36,20 @@ export const widenedBy: WidenedByOf = (before, after) => {
   if (after === null) return [];
   return [
     ...after.allows.filter((rule) => !before.allows.includes(rule)),
-    ...before.denies.filter((rule) => !after.denies.includes(rule)).map(noLongerDenied),
+    ...before.denies.filter((rule) => !after.denies.includes(rule)),
     ...(after.mode > before.mode ? ['a permission mode that reaches further'] : []),
   ];
 };
+
+/**
+ * The lines of `widenedBy` as a person reads them: a lost deny, which `accessOf` wrote as `<step>: deny <rule>` or `deny <rule>`, said as
+ * `<step>: no longer denies <rule>`; each allow as it was written. Not part of the contract, which counts the lines and says nothing of
+ * their words.
+ * @param before The object's access before the change.
+ * @param after The object's access after the change; null where it is no longer there.
+ */
+export const widenedLines = (before: Access, after: Access | null) =>
+  widenedBy(before, after).map((line) => line.replace(/^((?:[^:]*: )?)deny /, '$1no longer denies '));
 
 /** An object's access where it is not there: nothing let through, nothing refused, the lowest mode. */
 const NO_ACCESS: Access = { allows: [], denies: [], mode: 0 };

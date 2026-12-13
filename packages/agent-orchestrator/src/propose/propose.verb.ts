@@ -32,7 +32,7 @@ import {
 import { Conflict, Forbidden, Invalid, Missing } from '../refusal/refusal.ts';
 import { brokenBy } from '../door/door.store.ts';
 import { mayPropose } from '../approval/index.ts';
-import { accessChange, accessOf, widenedBy } from './access.ts';
+import { accessChange, accessOf, widenedLines } from './access.ts';
 import { workflowPageRefusal, workflowPageRefusalMessage } from '../folder/folder.ts';
 import { currentOf, readFresh, workflowStepsWritten, type ProposalPlace } from './current.verb.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
@@ -232,7 +232,7 @@ const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject)
     const merged = verb === 'delete' ? undefined : mergedSpec(object, now.spec);
     const after =
       verb === 'delete' ? null : accessOf(object.kind, object.metadata.name, yield* folderShaped(place, factory, object, merged));
-    const widened = widenedBy(before, after);
+    const widened = widenedLines(before, after);
     const change: ProposalChange = {
       resource: RESOURCE_PLURALS[object.kind],
       name: object.metadata.name,

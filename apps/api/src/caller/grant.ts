@@ -18,8 +18,8 @@ const textOf = (value: unknown) => (typeof value === 'string' ? value : null);
 /**
  * The request the endpoint `endpoint` is as the roles judge it, and the command word that reaches it: none where the table has no row
  * for it. A list whose query asks `watch` is a watch. The name is the path's `name`, else its `runId`; the factory the path's
- * `namespace`, else the factory a `factories` read names (a factory is read in its own namespace; its writes stay judged store-wide), else the caller's own where the path
- * names the caller's own run; the run the name where the resource is `runs`.
+ * `namespace`, else the factory a `factories` read names (a factory is read in its own namespace; its writes stay judged
+ * store-wide), else the caller's own where the path names the caller's own run; the run the name where the resource is `runs`.
  * @param endpoint The endpoint's name, `<group>.<endpoint>`.
  * @param params The request's path parameters.
  * @param query The request's query.

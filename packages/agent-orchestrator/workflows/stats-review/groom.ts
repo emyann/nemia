@@ -1,10 +1,11 @@
 /**
- * `node groom.ts <closeout.json>` — the janitor's verdicts on the inbox's cards, checked against the lists Argus signed off with and turned
- * into a report a person reads at Argus's gate. The run's card nodes act on the lists once they approve (`remove-cards`, `card: delete`
+ * `node groom.ts <closeout.json>` — the stats review's verdicts on the inbox's cards, checked against the lists the reviewer signed off
+ * with and turned
+ * into a report a person reads at his gate. The run's card nodes act on the lists once they approve (`remove-cards`, `card: delete`
  * over `remove`; `amend-cards`, `card: patch` over `amend`); this check writes no card and no plan.
  *
- * Takes the path of Argus's closeout, flat (`WF_CLOSEOUT`): its `period` (`to`, the last day read), its `verdicts`, one per card in
- * play, each a `card` by its name, a `verdict` (`done`, `replaced`, `stale` or `standing`), its `why`, the `commit` that landed a done
+ * Takes the path of the reviewer's closeout, flat (`WF_CLOSEOUT`): its `period` (`to`, the last day read), its `verdicts`, one per card in
+ * play, each a `card` by its name, a `verdict` (`done`, `replaced`, `stale` or `standing`), its `why`, the `commit` that merged a done
  * card's work, what replaced a replaced one (`by`), and a stale one's `facts`, each what the card says (`was`), what is true now (`now`)
  * and why; and its `remove` and `amend` lists, each item a card node's `{ name, resourceVersion, body, labels, files }`. It
  * grooms the cards of the run's own factory alone: the namespace `nemia get runs/<WF_RUN> -o json` serves the run in, a card of another
@@ -16,7 +17,7 @@
  * the card's body as served and his facts, a card no verdict asks an act on in neither, each at the `resourceVersion` the card stands at.
  * Then, under `WF_ARTIFACTS`, it writes `groom.md`, every verdict with what approval does to it (a done or replaced card is removed, a
  * stale one amended), and prints a line per done, replaced or stale card, the count of standing ones, and the path of `groom.md`, and
- * exits 0. A verdict on a card no longer in play, or gone, is skipped with a line: a person may have removed it while Argus read.
+ * exits 0. A verdict on a card no longer in play, or gone, is skipped with a line: a person may have removed it while the reviewer read.
  *
  * Exits 1, naming the fix on stderr and writing nothing, when no closeout reached it, it holds no `verdicts`, `remove` or `amend` list, a
  * list item is not what its act needs (a card to remove with a body or labels, one to amend with labels), a verdict's word is not one of
@@ -24,12 +25,13 @@
  * --is-ancestor`), a replaced card says nothing replaced it, a stale card has no facts or one `amendment` cannot place, a card of the run's
  * factory in play filed before the period's last day has no verdict, or the lists do not hold a card as its verdict asks; and when
  * `WF_ARTIFACTS` or `WF_RUN` is unset, the run serves no namespace, or `nemia` fails or prints more than it reads. Whether the factory
- * lands on GitHub or in the checkout, it reads and writes the same: the base is the branch the run's work lands on.
+ * lands on GitHub or in the checkout, it reads and writes the same: the base is the branch the run's work lands on. In a run of folders
+ * (no `WF_BASE_REF`: the factory has no repository) it grooms nothing, and refuses a closeout that lists a card to remove or amend.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { GroomVerdict, Listed, Listing, ListingOf, ListingVerdict } from '../../../contracts/groom-lists.contract.ts';
+import type { GroomVerdict, Listed, Listing, ListingOf, ListingVerdict } from '../../contracts/groom-lists.contract.ts';
 
 /** What a card's body says, what is true now, and why. */
 export type Fact = { was: string; now: string; why: string };
@@ -143,7 +145,7 @@ function verdictOf(value: unknown, i: number) {
   if (verdict.verdict === 'replaced' && !verdict.by.trim())
     throw new Refusal(`${on}: a replaced card says what replaced it, in \`by\`: the decision or the card`);
   if (verdict.verdict === 'done' && !/^[0-9a-f]{7,40}$/i.test(verdict.commit.trim()))
-    throw new Refusal(`${on}: a done card names the commit that landed its work, by its hash, in \`commit\``);
+    throw new Refusal(`${on}: a done card names the commit that merged its work, by its hash, in \`commit\``);
   return verdict;
 }
 
@@ -176,7 +178,7 @@ function nemia(args: readonly string[]) {
     throw new Refusal(
       `nemia ${args.join(' ')} printed more than the ${OUTPUT_BYTES >> 20} MiB the groom reads, and running it again prints as much: ` +
         'take the cards that are done or replaced out of the inbox with `nemia delete cards/<card>`, ' +
-        "or raise OUTPUT_BYTES in the janitor's groom.ts by a change to the template",
+        "or raise OUTPUT_BYTES in groom.ts of the stats-review workflow",
     );
   if (ran.status !== 0)
     throw new Refusal(
@@ -195,7 +197,7 @@ function nemia(args: readonly string[]) {
 
 /**
  * The factory this run is in: its namespace, as `nemia get runs/<WF_RUN>` serves the run. Refuses where `WF_RUN` is unset or the run
- * does not read: no other factory's cards are this janitor's to judge.
+ * does not read: no other factory's cards are this review's to judge.
  */
 function factory() {
   const run = process.env.WF_RUN;
@@ -213,15 +215,13 @@ function cards(namespace: string) {
   return new Map((page?.items ?? []).map((card) => [card.metadata.name, card]));
 }
 
-/** Refuses a done card whose commit is not on the base, or a base that is not named. */
-function checkLanded(verdicts: readonly Verdict[]) {
+/**
+ * Refuses a done card whose commit is not on the base.
+ * @param verdicts The closeout's verdicts.
+ * @param base The branch the run's work lands on (`WF_BASE_REF`).
+ */
+function checkMerged(verdicts: readonly Verdict[], base: string) {
   const done = verdicts.filter((v) => v.verdict === 'done');
-  if (!done.length) return;
-  const base = process.env.WF_BASE_REF;
-  if (!base)
-    throw new Refusal(
-      'WF_BASE_REF is not set, so no done card can be checked as landed: run this check in a run, which sets it to the base',
-    );
   for (const v of done) {
     const ran = spawnSync('git', ['merge-base', '--is-ancestor', v.commit.trim(), base], {
       cwd: workspace(),
@@ -230,12 +230,12 @@ function checkLanded(verdicts: readonly Verdict[]) {
     });
     if (ran.status !== 0)
       throw new Refusal(
-        `the card ${v.card} is said done by ${v.commit.trim()}, which is not on the base ${base}: name the commit on the base that landed it, or give another verdict`,
+        `the card ${v.card} is said done by ${v.commit.trim()}, which is not on the base ${base}: name the commit on the base that merged it, or give another verdict`,
       );
   }
 }
 
-/** One item of Argus's `remove` or `amend` list, as a card node reads it. */
+/** One item of the reviewer's `remove` or `amend` list, as a card node reads it. */
 type Item = { name: string; resourceVersion: string | null; body: string | null; labels: string[]; files: string[] };
 
 /**
@@ -279,7 +279,7 @@ function firstDifference(given: string, wanted: string) {
   return `line ${i + 1}: you wrote ${JSON.stringify(a[i] ?? '(nothing)')}, and the facts applied give ${JSON.stringify(b[i] ?? '(nothing)')}`;
 }
 
-/** What each refusal of `listingOf` asks of Argus. */
+/** What each refusal of `listingOf` asks of the reviewer. */
 const WHY_LISTED: Record<Exclude<ListingVerdict, 'holds'>, string> = {
   twice: 'is listed more than once: list a card once, in the one list its verdict asks',
   unasked:
@@ -304,7 +304,7 @@ function appliedFacts(name: string, verdict: Verdict | undefined, card: Served |
 /**
  * Holds the lists to the verdict on one card: `listingOf`'s word, and the refusal due where it is not `holds`.
  * @param name The card's name.
- * @param verdict Argus's verdict on it, if any.
+ * @param verdict the reviewer's verdict on it, if any.
  * @param card The card as served in the run's factory, if it is there.
  * @param wanted The body the verdict's facts make of the card, where it is stale and in play.
  * @param items The items of both lists that name it, each with the list it is in.
@@ -336,7 +336,7 @@ function checkListed(
 /**
  * Holds the lists to the verdicts, card by card, and refuses the first card they do not hold.
  * @param verdicts The closeout's verdicts.
- * @param lists Argus's `remove` and `amend` items.
+ * @param lists the reviewer's `remove` and `amend` items.
  * @param served The factory's cards, by name.
  * @param namespace The run's factory.
  */
@@ -367,21 +367,37 @@ const DOES = { done: 'Removed once approved.', replaced: 'Removed once approved.
 /** The report's section on `v`, with what approval does to it where it does anything. */
 function section(v: Verdict, card: Served, does: string | null) {
   const lines = [`## ${v.card}: ${v.verdict}`, '', card.status?.title ?? '(no title)', '', v.why.trim()];
-  if (v.verdict === 'done') lines.push('', `Landed by ${v.commit.trim()}.`);
+  if (v.verdict === 'done') lines.push('', `Merged by ${v.commit.trim()}.`);
   if (v.verdict === 'replaced') lines.push('', `Replaced by ${v.by.trim()}.`);
   for (const f of v.verdict === 'stale' ? v.facts : []) lines.push('', `- It says: ${f.was}`, `  Now: ${f.now}`, `  Why: ${f.why}`);
   if (does) lines.push('', does);
   return lines.join('\n');
 }
 
+/**
+ * What the check does in a run of folders, which has no repository and no base (`WF_BASE_REF` unset): nothing is groomed, so the closeout
+ * may list no card to remove or amend. Refuses one that does, saying so.
+ * @param closeout The closeout, parsed.
+ */
+function folderRun(closeout: Record<string, unknown>) {
+  const asked = (['remove', 'amend'] as const).filter((key) => Array.isArray(closeout[key]) && closeout[key].length > 0);
+  if (asked.length)
+    throw new Refusal(
+      `a factory with no repository grooms nothing, and the closeout lists cards in ${asked.join(' and ')}: give ${asked.join(' and ')} empty, and a verdict for none`,
+    );
+  console.log('nemia groom: this factory has no repository, so no card is groomed');
+}
+
 /** Checks the closeout whole, then holds the lists to the verdicts and writes the report. */
 function main() {
   const closeout = readCloseout(process.argv[2]);
+  const base = process.env.WF_BASE_REF;
+  if (!base) return folderRun(closeout);
   const to = lastDay(closeout);
   const verdicts = verdictsOf(closeout);
   const artifacts = process.env.WF_ARTIFACTS;
   if (!artifacts) throw new Refusal('WF_ARTIFACTS is not set, so there is nowhere to write the report: run this check in a run');
-  checkLanded(verdicts);
+  checkMerged(verdicts, base);
   const namespace = factory();
   const served = cards(namespace);
   const inPlay = (name: string) => served.get(name)?.status?.inPlay === true;
@@ -417,7 +433,7 @@ function main() {
     [
       `# The inbox groomed, to ${to}`,
       '',
-      "Each card in play, with its verdict. Approving this report at Argus's gate removes the cards judged done or replaced and amends the cards judged stale, each only if it has not been written since it was read here, and files the new cards. Sending it back changes nothing.",
+      "Each card in play, with its verdict. Approving this report at the reviewer's gate removes the cards judged done or replaced and amends the cards judged stale, each only if it has not been written since it was read here, and files the new cards. Sending it back changes nothing.",
       '',
       ...sections.flatMap((s) => [s, '']),
     ].join('\n'),

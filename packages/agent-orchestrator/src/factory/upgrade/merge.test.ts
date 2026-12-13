@@ -172,6 +172,18 @@ describe("a templated factory's tree merged three ways, row by row: by file, by 
       hires: { 'dev/implement': 'implementer', 'dev/review': 'designer' },
     });
   });
+  test('an upgrade onto a template listing the builtin workflow: a factory rendered before gains it, and one that took it off keeps it off', () => {
+    const wiring = (workflows: string[]) => `${JSON.stringify({ workflows, hires: {} }, null, 2)}\n`;
+    const listed = (merge: ReturnType<typeof mergeTrees>) => JSON.parse(composed(merge, {})['factory.json']).workflows;
+    const before = tree({ 'factory.json': wiring(['dev']) });
+    const gained = mergeTrees(before, before, tree({ 'factory.json': wiring(['dev', 'stats-review']) }));
+    assert.deepEqual(gained.conflicts, []);
+    assert.deepEqual(listed(gained), ['dev', 'stats-review']);
+    const listing = tree({ 'factory.json': wiring(['dev', 'stats-review']) });
+    const keptOff = mergeTrees(listing, tree({ 'factory.json': wiring(['dev']) }), listing);
+    assert.deepEqual(keptOff.conflicts, []);
+    assert.deepEqual(listed(keptOff), ['dev']);
+  });
   test('compose waits on every conflict, names those pending, and ignores a choice for an address that is no conflict', () => {
     const merge = mergeTrees(
       tree({ 'a.md': 'a\n', 'b.md': 'b\n' }),

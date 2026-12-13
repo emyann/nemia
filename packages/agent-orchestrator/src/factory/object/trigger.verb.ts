@@ -34,11 +34,10 @@ const stepsOf = Effect.fnUntraced(function* (factory: Factory, workflow: string)
   const home = yield* StoreRoot;
   const of = wiredRepo(factory, workflow);
   const repo = 'repo' in of ? of.repo : undefined;
-  const from = factory.tree ?? repo;
-  if (from === undefined) return undefined;
+  const from = factory.tree ?? repo ?? home;
   const read = yield* Effect.exit(
     Effect.gen(function* () {
-      const dir = yield* fromThrow(() => workflowFolder(workflow, path.join(from, 'workflows'), repo ?? from, factory.tree));
+      const dir = yield* fromThrow(() => workflowFolder(workflow, path.join(from, 'workflows'), repo, factory.tree, home));
       return yield* (yield* WorkflowDoor).workflows.read(
         dir,
         { home, ...(repo === undefined ? {} : { repo }) },

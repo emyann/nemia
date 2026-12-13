@@ -13,7 +13,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { needsDeclaredIn } from './needs.model.ts';
 import { firstPiece } from '../piece/piece.ts';
-import { AGENTS_FOLDER, CARRIED_FOLDER, isReadme, isWorkflowPage, SKILLS_FOLDER, WorkflowError, type StepSpec } from '../step/step.ts';
+import {
+  AGENTS_FOLDER,
+  CARRIED_FOLDER,
+  isReadme,
+  isWorkflowPage,
+  SKILLS_FOLDER,
+  WORKFLOWS_FOLDER,
+  WorkflowError,
+  type StepSpec,
+} from '../step/step.ts';
 import {
   codexModeLine,
   formerKeyLine,
@@ -214,6 +223,16 @@ export function workflowsIn(dir: string, entries?: readonly string[]) {
     .sort();
 }
 
+/**
+ * The folder of the builtin workflows (`workflows/` of the package), a workflow root of its own: each one a folder
+ * in it, with the agents and skills they name in `agents/` and `skills/` beside them, where a workflow's agents and skills are looked
+ * for first (`lookupRoots`). A bare name no other place holds is found here, last (`workflowFolder`).
+ */
+export const BUILTIN_WORKFLOWS = path.join(import.meta.dirname, '..', '..', WORKFLOWS_FOLDER);
+
+/** The names of the builtin workflows, sorted: on the list of every new factory (`nemia factory add`, a template's render). */
+export const BUILTIN_WORKFLOW_NAMES: readonly string[] = workflowsIn(BUILTIN_WORKFLOWS);
+
 const isFolder = (at: string) => Boolean(fs.statSync(at, { throwIfNoEntry: false })?.isDirectory());
 
 /**
@@ -230,34 +249,52 @@ export function workflowDirAt(dir: string) {
 /**
  * The workflow folder a person names: a path, relative to where it is written — the directory `nemia start` is typed in, the plan folder a
  * card is in — or, when no folder is there and it is a bare name, the workflow of that name in `tree`, the tree of a factory made from a
- * template, then in the repository: `dev` is `<tree>/workflows/dev`, else `<repo>/workflows/dev`. The path is looked at first, so a folder
- * a person points at is never shadowed by one of the tree's or the repository's.
+ * template, then in the repository, then in yours (`<home>/workflows`), then among the builtin workflows (`BUILTIN_WORKFLOWS`):
+ * `dev` is `<tree>/workflows/dev`, else `<repo>/workflows/dev`. The path is looked at first, so a folder a person points at is never
+ * shadowed by one of the tree's, the repository's or Nemia's.
  *
  * Answered as a `WorkflowDir`, absolute and resolved (`workflowDirAt`). Refused when none is a folder, naming where it looked and the
  * workflows the repository has. Whether the folder is a workflow is `loadWorkflows`' (`workflows/workflows.store.ts`) to say.
  * @param given The path or bare name the person wrote.
  * @param from The directory a relative path is resolved from.
- * @param repo The repository whose `workflows/` a bare name is looked up in.
+ * @param repo The repository whose `workflows/` a bare name is looked up in; undefined where the factory works on none.
  * @param tree The tree of a factory made from a template, looked in before the repository; undefined where there is none.
+ * @param home The store's root, whose `workflows/` is the person's library, looked in after the repository; undefined to look in none.
  */
-export function workflowFolder(given: string, from: string, repo: string, tree?: string) {
+export function workflowFolder(given: string, from: string, repo: string | undefined, tree?: string, home?: string) {
   const at = path.resolve(from, given);
   if (isFolder(at)) return workflowDirAt(at) satisfies WorkflowDir as WorkflowDir;
   const bare = !/[\\/]/.test(given) && given !== '.' && given !== '..';
-  const agentsRefused = bare && given === AGENTS_FOLDER ? agentsFolderRefusal(path.join(repo, 'workflows', given)) : undefined;
+  const agentsRefused =
+    bare && given === AGENTS_FOLDER
+      ? agentsFolderRefusal(path.join(repo === undefined ? BUILTIN_WORKFLOWS : path.join(repo, WORKFLOWS_FOLDER), given))
+      : undefined;
   if (agentsRefused !== undefined) throw new WorkflowError(agentsRefused);
   if (bare && tree !== undefined && isFolder(path.join(tree, 'workflows', given)))
     return workflowDirAt(path.resolve(tree, 'workflows', given)) satisfies WorkflowDir as WorkflowDir;
-  const workflows = path.join(repo, 'workflows');
-  if (bare && isFolder(path.join(workflows, given)))
-    return workflowDirAt(path.resolve(workflows, given)) satisfies WorkflowDir as WorkflowDir;
-  const theirs = workflowsIn(workflows);
-  throw new WorkflowError(
-    `no workflow folder at ${at}${bare ? `, nor a workflow named ${given} in ${workflows}` : ''}. ` +
-      (theirs.length
-        ? `The repository's workflows are: ${theirs.join(', ')} — name one, or give the path to a workflow folder.`
-        : `Give the path to a workflow folder, or the name of a folder of steps under ${workflows}.`),
+  const workflows = repo === undefined ? undefined : path.join(repo, 'workflows');
+  const roots = [workflows, home === undefined ? undefined : path.join(home, 'workflows'), BUILTIN_WORKFLOWS].filter(
+    (root) => root !== undefined,
   );
+  const where = bare ? roots.find((root) => isFolder(path.join(root, given))) : undefined;
+  if (where !== undefined) return workflowDirAt(path.resolve(where, given)) satisfies WorkflowDir as WorkflowDir;
+  throw new WorkflowError(noFolderRefusal(at, bare ? given : undefined, workflows));
+}
+
+/**
+ * What `workflowFolder` refuses with: where it looked and what could be named instead, the repository's workflows and the builtin ones.
+ * @param at The path looked at first.
+ * @param name The bare name looked for, or undefined where a path was given.
+ * @param workflows The repository's `workflows/`, or undefined where the factory works on none.
+ */
+function noFolderRefusal(at: string, name: string | undefined, workflows: string | undefined) {
+  const theirs = workflows === undefined ? [] : workflowsIn(workflows);
+  const builtin = ` The builtin workflows are: ${BUILTIN_WORKFLOW_NAMES.join(', ')}.`;
+  const looked = name !== undefined && workflows !== undefined ? `, nor a workflow named ${name} in ${workflows}` : '';
+  const instead = theirs.length
+    ? `The repository's workflows are: ${theirs.join(', ')} — name one, or give the path to a workflow folder.`
+    : `Give the path to a workflow folder${workflows === undefined ? '' : `, or the name of a folder of steps under ${workflows}`}.`;
+  return `no workflow folder at ${at}${looked}. ${instead}${builtin}`;
 }
 
 /**

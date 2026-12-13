@@ -15,6 +15,4 @@ spec:
     - kind: Agent
       name: iris
     - kind: Agent
-      name: argus
-    - kind: Agent
       name: grace

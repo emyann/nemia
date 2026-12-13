@@ -38,10 +38,18 @@ wf say r-xyz implement "Widen the scope to apps/api too."   # tell a running ste
 wf stats --by agent  # what the runs add up to: the range against the same number of days before it, a row per day and per step
 ```
 
-**Nemia has no builtin workflows, agents or skills.** A repository writes its own, one folder each under `<repo>/workflows/`, and a
-person theirs under `~/.agent-workflows/workflows/`; the board's builder and its Agents page write both. The names above —
-`dev`, `dev-planned` — are a repository's own folders, not ones this package brings. The tests run the machinery on a small team
-of their own, `test/fixtures/team/`, which is never built in.
+**Nemia ships one workflow, `stats-review`, with its agent Argus and two skills.** Every other workflow is a repository's own, one folder
+each under `<repo>/workflows/`, or a person's under `~/.agent-workflows/workflows/`; the board's builder and its Agents page write both. The
+names above — `dev`, `dev-planned` — are a repository's own folders, not ones this package brings. The shipped one lives in the package's
+`workflows/` (`stats-review/`, with `agents/argus.md` and `skills/` beside it, where a workflow's agents and skills are looked for first), is
+found last by a start, after the factory's tree, its repository and the person's library, and is on the list of every new factory (`nemia factory add`,
+and a template's render), which a person may take off: a start of a workflow a factory does not list is refused as for any. The tests run the machinery
+on a small team of their own, `test/fixtures/team/`, which is never built in.
+
+A workflow's text may read `${{ factory.repository }}`, true where the workflow is loaded for a factory that works on a repository, in the same
+inline, `case` and block forms as a setting. A step says `place: ${{ case(factory.repository, 'git', 'folder') }}` to run on the repository where
+there is one and in a folder of its own where there is none, so a factory with no repository starts such a workflow (a start of one whose steps work on a
+repository is still refused there, naming the volume to add).
 
 ## Following it: `nemia watch` and `ae watch`
 
@@ -3924,12 +3932,12 @@ file, since a run needs a factory and a repository and only the attachment knows
 wiring names for the workflow (`nemia edit factories/<factory>`), else the factory's only one, as a card's does:
 
 ```bash
-nemia apply -f schedule.yaml -n nemia janitor --cron "0 9 * * 1" --brief "Read the stats" --tz America/Montreal
-nemia delete schedules/janitor -n nemia
+nemia apply -f schedule.yaml -n nemia stats-review --cron "0 9 * * 1" --brief "Read the stats" --tz America/Montreal
+nemia delete schedules/stats-review -n nemia
 ```
 
 ```json
-{ "schedules": { "janitor": { "cron": "0 9 * * 1", "brief": "Read the stats", "tz": "America/Montreal", "since": "2026-10-08T12:00:00.000Z" } } }
+{ "schedules": { "stats-review": { "cron": "0 9 * * 1", "brief": "Read the stats", "tz": "America/Montreal", "since": "2026-10-08T12:00:00.000Z" } } }
 ```
 
 - **The words are cron**, five or six fields, read by Effect's `Cron` in `--tz` (an IANA zone; the machine's without it). A cron or a

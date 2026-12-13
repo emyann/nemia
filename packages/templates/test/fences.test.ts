@@ -50,7 +50,7 @@ import { copyOf, rendered, SDLC } from './template.ts';
 const STORE = '//srv/nemia-store';
 
 /** The agents of the team that read the repository and never write it, in dontAsk mode, each by its allow list. */
-const READ_ONLY = ['agora', 'argus', 'seldon'];
+const READ_ONLY = ['agora', 'seldon'];
 
 /** The agent of the team that reads the repository and never writes it, in auto mode, with no allow list. */
 const AUTO_READERS = ['iris'];
@@ -238,10 +238,10 @@ test('REFUSED: a deny over the runs, a read-only agent in another mode or with a
     seldon: { ...seldon, mode: 'auto' },
     grace: { ...fences.grace, denied: [...fences.grace.denied, `Edit(${STORE}/runs/**)`] },
     iris: { ...fences.iris, mode: 'dontAsk', tools: [...fences.iris.tools, 'Edit'], allowed: ['Bash(gh pr view:*)'] },
-    argus: { ...fences.argus, allowed: [...fences.argus.allowed, 'Bash(gh pr view:*)'] },
+    agora: { ...fences.agora, allowed: [...fences.agora.allowed, 'Bash(gh pr view:*)'] },
   };
   assert.deepEqual(shortOf(planted, STORE), [
-    'argus: allows gh, Bash(gh pr view:*)',
+    'agora: allows gh, Bash(gh pr view:*)',
     'seldon: runs auto',
     'iris: runs dontAsk',
     'iris: allows Bash(gh pr view:*)',
@@ -250,10 +250,10 @@ test('REFUSED: a deny over the runs, a read-only agent in another mode or with a
   ]);
 });
 
-test("sdlc's five agents carry their fences: the read set and its denies, the browser's, the store's, and the writers' refusals", () => {
+test("sdlc's four agents carry their fences: the read set and its denies, the browser's, the store's, and the writers' refusals", () => {
   for (const way of ['shipped', 'github']) {
     const fences = fencesOf(way);
-    assert.deepEqual(Object.keys(fences).sort(), ['agora', 'argus', 'grace', 'iris', 'seldon'], way);
+    assert.deepEqual(Object.keys(fences).sort(), ['agora', 'grace', 'iris', 'seldon'], way);
     assert.deepEqual(shortOf(fences, STORE), [], way);
     for (const [agent, { allowed, denied }] of Object.entries(fences))
       for (const [list, rules] of Object.entries({ allowed, denied }))
@@ -701,11 +701,11 @@ const promptsOf = (template: string) =>
 
 test('the refused-call paragraph is in RULES.md, which every step holds, and in no agent; REFUSED: a copy in an agent is named', () => {
   const prompts = promptsOf(SDLC);
-  assert.equal(prompts.size, 6, 'RULES.md and every agent are read');
+  assert.equal(prompts.size, 5, 'RULES.md and every agent are read');
   assert.deepEqual(refusedCallCopies(prompts), ['RULES.md']);
-  prompts.set('agents/argus/instructions.md', `${prompts.get('agents/argus/instructions.md')}\n${prompts.get('RULES.md')}`);
+  prompts.set('agents/agora/instructions.md', `${prompts.get('agents/agora/instructions.md')}\n${prompts.get('RULES.md')}`);
   prompts.set('RULES.md', '');
-  assert.deepEqual(refusedCallCopies(prompts), ['agents/argus/instructions.md']);
+  assert.deepEqual(refusedCallCopies(prompts), ['agents/agora/instructions.md']);
 });
 
 test('the read-only agents may move into their workspace, once its path is put in at filing, and nowhere else', () => {

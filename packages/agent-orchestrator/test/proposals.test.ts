@@ -29,7 +29,15 @@ import { thisProcess } from '../src/daemon/daemon.store.ts';
 import { ProposalDoor, proposalKeyspace } from '../src/proposal/proposal.store.ts';
 import { currentOf } from '../src/propose/current.verb.ts';
 import { OWNER } from '../src/caller/caller.ts';
-import { clusterRoleBindingPut, roleBindingGet, roleBindingPut, roleBindingRemove, roleGet, rolePut } from '../src/role/role.verb.ts';
+import {
+  clusterRoleBindingPut,
+  roleBindingGet,
+  roleBindingPut,
+  roleBindingRemove,
+  roleBindingsList,
+  roleGet,
+  rolePut,
+} from '../src/role/role.verb.ts';
 import { keepSteps, plantFactory, writeStatus } from '../testing.ts';
 import { confirmedFile, writeProposed } from '../src/auto/auto.store.ts';
 import { POLICY_CONFIRM, policyListOf } from '../src/auto/auto.verb.ts';
@@ -1123,6 +1131,19 @@ test('a Role and a RoleBinding are proposed, and approved by a caller that holds
   assert.equal(applied.status.phase, 'applied', applied.status.message);
   assert.deepEqual((await run(roleGet('access', 'reader'))).spec, role.spec);
   assert.deepEqual((await run(roleBindingGet('access', 'readers'))).spec, binding.spec);
+});
+
+test("every factory's role bindings list Nemia's own, which a write over it or a removal of it refuses", async () => {
+  factory('statsbound');
+  const named = 'system:stats-review';
+  const listed = (await run(roleBindingsList('statsbound'))).find((one) => one.metadata.name === named);
+  assert.equal(listed?.status.origin, 'builtin');
+  assert.equal(listed?.metadata.namespace, 'statsbound');
+  assert.deepEqual(listed?.spec.subjects, [{ kind: 'Agent', name: 'argus' }]);
+  assert.equal((await run(roleBindingGet('statsbound', named))).status.origin, 'builtin');
+  const spec = { roleRef: { kind: 'ClusterRole', name: 'view' }, subjects: [{ kind: 'User', name: 'ops' }] } as const;
+  assert.equal((await refusalOf(roleBindingPut(OWNER, 'statsbound', named, spec)))._tag, 'Invalid');
+  assert.equal((await refusalOf(roleBindingRemove('statsbound', named)))._tag, 'Invalid');
 });
 
 test("a waiting proposal's lines are counted against the definition as it stands now, from the memo until its file moves", async () => {

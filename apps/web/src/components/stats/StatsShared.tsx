@@ -7,7 +7,7 @@ import { dollars } from '@/lib/money';
 import { changeOf, changeWords, RANGE_WORDS, STATS_RANGES, type StatsRange } from '@/lib/stats';
 
 /** What a number card reads of an answer: the range's headline, the window before's and a headline for each day. */
-export type CardsRead = Pick<OverviewRead, 'range' | 'previous' | 'days'>;
+type CardsRead = Pick<OverviewRead, 'range' | 'previous' | 'days'>;
 
 /** What the two windows of a card's sparkline are cut from: a day's figure, in whole units, or null for a day that counted none. */
 type Figure = (day: CardsRead['days'][number]) => number | null;
@@ -23,7 +23,7 @@ const cents = (usd: number | null) => (usd === null ? null : Math.round(usd * 10
  * @param range The range, which names the window before.
  * @param extra What else the line says after the change.
  */
-export function changeLine(now: number | null, before: number | null, range: StatsRange, extra?: string) {
+function changeLine(now: number | null, before: number | null, range: StatsRange, extra?: string) {
   const change = changeWords(changeOf(now, before));
   return [change === null ? `nothing counted ${RANGE_WORDS[range].before}` : `${change} · vs ${RANGE_WORDS[range].before}`, extra]
     .filter((part) => part !== undefined)
@@ -116,10 +116,8 @@ const SEGMENT = { icon: 'hidden', label: 'flex items-center gap-2 whitespace-now
 
 /**
  * The week, 2 weeks and month buttons of a page of stats: a press navigates to the page's own search with the range set.
- * @param props The control's props.
- * @param props.range The range the page shows.
- * @param props.searchOf The page's search from the search now: it keeps what the page keeps and leaves the default range out.
- * @param props.className What places the control on the page.
+ * It takes the range the page shows, `searchOf`, the page's search from the search now (it keeps what the page keeps and leaves the
+ * default range out), and the `className` that places the control on the page.
  */
 export function StatsRangeControl({
   range,
@@ -156,9 +154,7 @@ export function StatsRangeControl({
 
 /**
  * One quota window the system reported: its latest use against its axis, with its peak reached on.
- * @param props The meter's props.
- * @param props.row The window's use, latest and peak.
- * @param props.label What the window is called.
+ * It takes the window's `row` (use, latest and peak) and the `label` the window is called.
  */
 export function QuotaMeter({ row, label }: { row: OverviewRead['quota'][number]; label: string }) {
   return (

@@ -112,12 +112,8 @@ function MachinePanel({ machine, range }: { machine: StatsFactories['machine']; 
               Nothing measured on this machine {RANGE_WORDS[range].now}.
             </Body>
           )}
-          {machine.quota.map((row) => (
-            <QuotaMeter
-              key={`${row.harness}/${row.window}`}
-              row={row}
-              label={windows.find((one) => one.key === row.window)?.label ?? row.window}
-            />
+          {machine.quota.map((row, at) => (
+            <QuotaMeter key={`${at}/${row.window}`} row={row} label={windows.find((one) => one.key === row.window)?.label ?? row.window} />
           ))}
           {machine.queued !== null && (
             <div data-stats-queued className="flex flex-col gap-1">
@@ -159,8 +155,7 @@ function AcrossReading() {
 /**
  * The Stats page across factories: the range, four number cards over every factory together, a row for each factory against the window
  * before, and the machine beside them where the page has room, under them where it has not. It reads one view for the range.
- * @param props The page's props.
- * @param props.range The range the address names.
+ * It takes the range the address names.
  */
 export function StatsAcross({ range }: { range: StatsRange }) {
   const span = statsSpanOf(useNow(60_000), range);

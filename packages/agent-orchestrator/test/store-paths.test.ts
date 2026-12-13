@@ -27,7 +27,32 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import {
+  SyntaxKind,
+  isAsExpression,
+  isBinaryExpression,
+  isBlock,
+  isCallExpression,
+  isExpression,
+  isFunctionDeclaration,
+  isIdentifier,
+  isImportDeclaration,
+  isNamedImports,
+  isNamespaceImport,
+  isNonNullExpression,
+  isParameterDeclaration,
+  isParenthesizedExpression,
+  isPropertyAccessExpression,
+  isReturnStatement,
+  isSatisfiesExpression,
+  isShorthandPropertyAssignment,
+  isSignatureDeclaration,
+  isStringLiteral,
+  isVariableDeclaration,
+} from 'tsrs/ast';
+import type { CallExpression, Expression, Identifier, Node, SignatureDeclaration, SourceFile } from 'tsrs/ast';
+import type { Checker, Symbol } from 'tsrs/sync';
+import { programOf } from 'test-kit/compiler';
 import { scratch } from 'test-kit/scratch';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
@@ -72,35 +97,34 @@ const EXCEPTIONS: Readonly<Record<string, Exception>> = {
 };
 
 /** `node` without the parentheses, `as`, `satisfies` and `!` around it. */
-function unwrapped(node: ts.Expression) {
+function unwrapped(node: Expression) {
   let at = node;
-  while (ts.isParenthesizedExpression(at) || ts.isAsExpression(at) || ts.isSatisfiesExpression(at) || ts.isNonNullExpression(at))
-    at = at.expression;
-  return at satisfies ts.Expression;
+  while (isParenthesizedExpression(at) || isAsExpression(at) || isSatisfiesExpression(at) || isNonNullExpression(at)) at = at.expression;
+  return at satisfies Expression;
 }
 
 /** The identifier a callee is rooted in: `fs` of `fs.promises.stat`, `list` of `list`. */
-function calleeRoot(call: ts.CallExpression) {
+function calleeRoot(call: CallExpression) {
   let at = unwrapped(call.expression);
-  while (ts.isPropertyAccessExpression(at)) at = unwrapped(at.expression);
-  return (ts.isIdentifier(at) ? at : undefined) satisfies ts.Identifier | undefined;
+  while (isPropertyAccessExpression(at)) at = unwrapped(at.expression);
+  return (isIdentifier(at) ? at : undefined) satisfies Identifier | undefined;
 }
 
 /** What a file's imports bind: the names of the store's roots, and each name bound to `fs` with the function it names, if one. */
 type Bindings = { roots: ReadonlySet<string>; fsNames: ReadonlyMap<string, string | undefined> };
 
 /** The bindings of a file's imports, each kind of `fs` import under `named` but the default and the namespace, which are `fs` itself. */
-function bindingsOf(source: ts.SourceFile, rules: readonly Rule[]) {
+function bindingsOf(source: SourceFile, rules: readonly Rule[]) {
   const roots = new Set(ROOTS);
   const fsNames = new Map<string, string | undefined>();
   for (const statement of source.statements) {
-    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+    if (!isImportDeclaration(statement) || !isStringLiteral(statement.moduleSpecifier)) continue;
     const clause = statement.importClause;
     const bindings = clause?.namedBindings;
     const fromFs = FS_MODULES.includes(statement.moduleSpecifier.text);
     if (fromFs && clause?.name) fsNames.set(clause.name.text, undefined);
-    if (fromFs && bindings && ts.isNamespaceImport(bindings)) fsNames.set(bindings.name.text, undefined);
-    if (!bindings || !ts.isNamedImports(bindings)) continue;
+    if (fromFs && bindings && isNamespaceImport(bindings)) fsNames.set(bindings.name.text, undefined);
+    if (!bindings || !isNamedImports(bindings)) continue;
     for (const element of bindings.elements) {
       const imported = (element.propertyName ?? element.name).text;
       if (fromFs && rules.includes('named')) fsNames.set(element.name.text, imported);
@@ -111,18 +135,18 @@ function bindingsOf(source: ts.SourceFile, rules: readonly Rule[]) {
 }
 
 /** The expressions a function returns: an arrow's expression body, else each `return`'s, a nested function's left out. */
-function returnsOf(fn: ts.SignatureDeclaration) {
-  const body = (fn as ts.FunctionLikeDeclaration).body;
-  if (!body) return [] satisfies ts.Expression[];
-  if (!ts.isBlock(body)) return [body] satisfies ts.Expression[];
-  const out: ts.Expression[] = [];
-  const visit = (node: ts.Node) => {
-    if (ts.isFunctionLike(node)) return;
-    if (ts.isReturnStatement(node) && node.expression) out.push(node.expression);
-    ts.forEachChild(node, visit);
+function returnsOf(fn: SignatureDeclaration) {
+  const body = 'body' in fn ? (fn.body as Node | undefined) : undefined;
+  if (!body) return [] satisfies Expression[];
+  if (!isBlock(body)) return (isExpression(body) ? [body] : []) satisfies Expression[];
+  const out: Expression[] = [];
+  const visit = (node: Node) => {
+    if (isSignatureDeclaration(node)) return;
+    if (isReturnStatement(node) && node.expression) out.push(node.expression);
+    node.forEachChild(visit);
   };
-  ts.forEachChild(body, visit);
-  return out satisfies ts.Expression[];
+  body.forEachChild(visit);
+  return out satisfies Expression[];
 }
 
 type Site = { line: number; callee: string };
@@ -131,39 +155,39 @@ type Site = { line: number; callee: string };
  * Each call of `source` that hands `fs` a path from the store's folders, by its line and its callee, under `rules`; a declaration
  * named in `through` taints nothing.
  */
-function sitesIn(source: ts.SourceFile, checker: ts.TypeChecker, through: readonly string[], rules: readonly Rule[]) {
+function sitesIn(source: SourceFile, checker: Checker, through: readonly string[], rules: readonly Rule[]) {
   const { roots, fsNames } = bindingsOf(source, rules);
-  const tainted = new Set<ts.Symbol>();
-  const symbolOf = (id: ts.Identifier) =>
-    (ts.isShorthandPropertyAssignment(id.parent)
+  const tainted = new Set<number>();
+  const symbolOf = (id: Identifier) =>
+    (isShorthandPropertyAssignment(id.parent)
       ? checker.getShorthandAssignmentValueSymbol(id.parent)
-      : checker.getSymbolAtLocation(id)) satisfies ts.Symbol | undefined;
-  const isRoot = (call: ts.CallExpression) => {
+      : checker.getSymbolAtLocation(id)) satisfies Symbol | undefined;
+  const isRoot = (call: CallExpression) => {
     const callee = unwrapped(call.expression);
-    return ts.isIdentifier(callee) && roots.has(callee.text);
+    return isIdentifier(callee) && roots.has(callee.text);
   };
   // oxlint-disable-next-line landmines-types/no-explicit-return-types -- it returns its own call, whose type inference cannot give
-  const holds = (node: ts.Node): boolean => {
-    if (ts.isCallExpression(node) && isRoot(node)) return true;
-    if (ts.isIdentifier(node)) {
+  const holds = (node: Node): boolean => {
+    if (isCallExpression(node) && isRoot(node)) return true;
+    if (isIdentifier(node)) {
       const symbol = symbolOf(node);
-      return symbol !== undefined && tainted.has(symbol);
+      return symbol !== undefined && tainted.has(symbol.id);
     }
-    if (ts.isFunctionLike(node)) return rules.includes('returns') && returnsOf(node).some(holds);
-    return ts.forEachChild(node, (child) => holds(child) || undefined) ?? false;
+    if (isSignatureDeclaration(node)) return rules.includes('returns') && returnsOf(node).some(holds);
+    return node.forEachChild((child) => holds(child) || undefined) ?? false;
   };
-  const seeds: Array<{ name: ts.Identifier; value: () => ts.Node[] }> = [];
-  const collect = (node: ts.Node) => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+  const seeds: Array<{ name: Identifier; value: () => Node[] }> = [];
+  const collect = (node: Node) => {
+    if (isVariableDeclaration(node) && isIdentifier(node.name) && node.initializer) {
       const init = node.initializer;
       seeds.push({ name: node.name, value: () => [init] });
     }
-    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier(node.left)) {
+    if (isBinaryExpression(node) && node.operatorToken.kind === SyntaxKind.EqualsToken && isIdentifier(node.left)) {
       const right = node.right;
       seeds.push({ name: node.left, value: () => [right] });
     }
-    if (ts.isFunctionDeclaration(node) && node.name) seeds.push({ name: node.name, value: () => [node] });
-    ts.forEachChild(node, collect);
+    if (isFunctionDeclaration(node) && node.name) seeds.push({ name: node.name, value: () => [node] });
+    node.forEachChild(collect);
   };
   collect(source);
   const live = seeds.filter((s) => !through.includes(s.name.text));
@@ -171,18 +195,18 @@ function sitesIn(source: ts.SourceFile, checker: ts.TypeChecker, through: readon
     grew = false;
     for (const seed of live) {
       const symbol = symbolOf(seed.name);
-      if (!symbol || tainted.has(symbol)) continue;
-      const isFunction = seed.value().some((v) => ts.isFunctionLike(unwrappedNode(v)));
+      if (!symbol || tainted.has(symbol.id)) continue;
+      const isFunction = seed.value().some((v) => isSignatureDeclaration(unwrappedNode(v)));
       if (!rules.includes(isFunction ? 'returns' : 'propagation')) continue;
       if (seed.value().some(holds)) {
-        tainted.add(symbol);
+        tainted.add(symbol.id);
         grew = true;
       }
     }
   }
   const sites: Site[] = [];
-  const visit = (node: ts.Node) => {
-    if (ts.isCallExpression(node)) {
+  const visit = (node: Node) => {
+    if (isCallExpression(node)) {
       const paths = pathArguments(node, fsNames, rules);
       if (paths.some(holds))
         sites.push({
@@ -190,68 +214,65 @@ function sitesIn(source: ts.SourceFile, checker: ts.TypeChecker, through: readon
           callee: node.expression.getText(source).replace(/\s+/g, ''),
         });
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(source);
   return sites satisfies Site[];
 }
 
 /** `node` unwrapped when it is an expression. */
-const unwrappedNode = (node: ts.Node) => (ts.isExpression(node) ? unwrapped(node) : node) satisfies ts.Node;
+const unwrappedNode = (node: Node) => (isExpression(node) ? unwrapped(node) : node) satisfies Node;
 
 /** The arguments a call hands `fs` as paths: none for a call that is no `fs` call nor a wrapper's. */
-function pathArguments(call: ts.CallExpression, fsNames: Bindings['fsNames'], rules: readonly Rule[]) {
+function pathArguments(call: CallExpression, fsNames: Bindings['fsNames'], rules: readonly Rule[]) {
   const root = calleeRoot(call);
   const callee = unwrapped(call.expression);
   const [first, second] = call.arguments;
-  if (!first) return [] satisfies ts.Expression[];
+  if (!first) return [] satisfies Expression[];
   if (root && fsNames.has(root.text)) {
-    const name = ts.isPropertyAccessExpression(callee) ? callee.name.text : fsNames.get(root.text);
+    const name = isPropertyAccessExpression(callee) ? callee.name.text : fsNames.get(root.text);
     return (
       rules.includes('targets') && name !== undefined && TWO_PATHS.includes(name) && second ? [first, second] : [first]
-    ) satisfies ts.Expression[];
+    ) satisfies Expression[];
   }
-  if (rules.includes('wrappers') && ts.isIdentifier(callee) && WRAPPERS.includes(callee.text)) return [first] satisfies ts.Expression[];
-  return [] satisfies ts.Expression[];
+  if (rules.includes('wrappers') && isIdentifier(callee) && WRAPPERS.includes(callee.text)) return [first] satisfies Expression[];
+  return [] satisfies Expression[];
 }
 
 /** Every name a file declares: a variable's, a function's, a parameter's. */
-function declaredIn(source: ts.SourceFile) {
+function declaredIn(source: SourceFile) {
   const names = new Set<string>();
-  const visit = (node: ts.Node) => {
+  const visit = (node: Node) => {
     if (
-      (ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node) || ts.isParameter(node)) &&
+      (isVariableDeclaration(node) || isFunctionDeclaration(node) || isParameterDeclaration(node)) &&
       node.name &&
-      ts.isIdentifier(node.name)
+      isIdentifier(node.name)
     )
       names.add(node.name.text);
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(source);
   return names satisfies Set<string>;
 }
 
-/** One program over `texts`, each file alone: no import resolved and no library read, so a symbol is the file's own. */
-function programOf(texts: ReadonlyMap<string, string>) {
-  const sources = new Map(
-    [...texts].map(([file, text]) => [file, ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)]),
+/**
+ * One program over `texts`, written under a scratch folder, each file alone: no import resolved and no library read, so a symbol is
+ * the file's own.
+ */
+function programFrom(texts: ReadonlyMap<string, string>) {
+  const base = scratch('wf-store-paths-');
+  const roots = [...texts].map(([file, text]) => {
+    const at = path.join(base, file);
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.writeFileSync(at, text);
+    return [file, at] as const;
+  });
+  const { program, checker } = programOf(
+    roots.map(([, at]) => at),
+    { noResolve: true, noLib: true, types: [], allowImportingTsExtensions: true, noEmit: true },
   );
-  const options: ts.CompilerOptions = { noResolve: true, noLib: true, types: [], allowImportingTsExtensions: true, noEmit: true };
-  const host: ts.CompilerHost = {
-    getSourceFile: (file) => sources.get(file),
-    getDefaultLibFileName: () => 'lib.d.ts',
-    writeFile: () => {},
-    getCurrentDirectory: () => '/',
-    getCanonicalFileName: (file) => file,
-    useCaseSensitiveFileNames: () => true,
-    getNewLine: () => '\n',
-    fileExists: (file) => sources.has(file),
-    readFile: (file) => texts.get(file),
-  };
-  return { sources, checker: ts.createProgram([...sources.keys()], options, host).getTypeChecker() } satisfies {
-    sources: Map<string, ts.SourceFile>;
-    checker: ts.TypeChecker;
-  };
+  const sources = new Map(roots.map(([file, at]) => [file, program.getSourceFile(at)!]));
+  return { sources, checker, program } satisfies { sources: Map<string, SourceFile>; checker: Checker; program: unknown };
 }
 
 const FIX =
@@ -264,24 +285,28 @@ function breaks(
   exceptions: Readonly<Record<string, Exception>> = EXCEPTIONS,
   rules: readonly Rule[] = RULES,
 ) {
-  const { sources, checker } = programOf(texts);
+  const { sources, checker, program } = programFrom(texts);
   const out: string[] = [];
-  for (const [file, source] of sources) {
-    if (OWN.includes(file)) continue;
-    for (const site of sitesIn(source, checker, exceptions[file]?.through ?? [], rules))
-      out.push(`${file}:${site.line} hands ${site.callee} a path under runsDir() or inboxDir(): ${FIX}`);
-  }
-  for (const [file, exception] of Object.entries(exceptions)) {
-    const source = sources.get(file);
-    if (!exception.why.trim()) out.push(`${file}'s exception says no why: say why its paths reach fs outside the Run door`);
-    if (!source) {
-      out.push(`${file} is excepted but is not read: where it moved, rename its entry; else take it off`);
-      continue;
+  try {
+    for (const [file, source] of sources) {
+      if (OWN.includes(file)) continue;
+      for (const site of sitesIn(source, checker, exceptions[file]?.through ?? [], rules))
+        out.push(`${file}:${site.line} hands ${site.callee} a path under runsDir() or inboxDir(): ${FIX}`);
     }
-    const declared = declaredIn(source);
-    const unknown = exception.through.filter((name) => !declared.has(name));
-    if (unknown.length) out.push(`${file}'s exception goes through ${unknown.join(', ')}, which it does not declare: name a declaration`);
-    else if (!sitesIn(source, checker, [], rules).length) out.push(`${file} hands fs no path of the store's: take its exception off`);
+    for (const [file, exception] of Object.entries(exceptions)) {
+      const source = sources.get(file);
+      if (!exception.why.trim()) out.push(`${file}'s exception says no why: say why its paths reach fs outside the Run door`);
+      if (!source) {
+        out.push(`${file} is excepted but is not read: where it moved, rename its entry; else take it off`);
+        continue;
+      }
+      const declared = declaredIn(source);
+      const unknown = exception.through.filter((name) => !declared.has(name));
+      if (unknown.length) out.push(`${file}'s exception goes through ${unknown.join(', ')}, which it does not declare: name a declaration`);
+      else if (!sitesIn(source, checker, [], rules).length) out.push(`${file} hands fs no path of the store's: take its exception off`);
+    }
+  } finally {
+    program.dispose();
   }
   return out satisfies string[];
 }

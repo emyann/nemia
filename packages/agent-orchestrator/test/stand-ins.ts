@@ -28,7 +28,38 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import {
+  SyntaxKind,
+  isArrayBindingPattern,
+  isAsExpression,
+  isAwaitExpression,
+  isBindingElement,
+  isBlock,
+  isCallExpression,
+  isExportDeclaration,
+  isExpression,
+  isExpressionStatement,
+  isForOfStatement,
+  isIdentifier,
+  isImportDeclaration,
+  isNamedImports,
+  isNamespaceExport,
+  isNamespaceImport,
+  isObjectBindingPattern,
+  isObjectLiteralExpression,
+  isParenthesizedExpression,
+  isPropertyAccessExpression,
+  isReturnStatement,
+  isSatisfiesExpression,
+  isSignatureDeclaration,
+  isStringLiteral,
+  isStringLiteralLikeNode,
+  isTypeReferenceNode,
+  isVariableDeclaration,
+  isVariableDeclarationList,
+} from 'tsrs/ast';
+import type { CallExpression, Expression, ImportClause, NamedExportBindings, Node, SourceFile, Statement, TypeNode } from 'tsrs/ast';
+import { parsed } from 'test-kit/compiler';
 import { calleeName, calleeRoot, factsOf, runsGit, unwrapped, type FileFacts } from './git-spawns.ts';
 
 const O = 'packages/agent-orchestrator';
@@ -126,25 +157,25 @@ export type Bound = { readonly module: string; readonly name: string; readonly t
 const moduleOf = (file: string, spec: string) => (spec.startsWith('.') ? path.posix.join(path.posix.dirname(file), spec) : spec);
 
 /** The name of a binding or specifier element, where it is a plain one. */
-const textOf = (node: ts.Node | undefined) =>
-  (node && (ts.isIdentifier(node) || ts.isStringLiteral(node)) ? node.text : undefined) satisfies string | undefined;
+const textOf = (node: Node | undefined) =>
+  (node && (isIdentifier(node) || isStringLiteral(node)) ? node.text : undefined) satisfies string | undefined;
 
 /** The names an import clause binds. */
-function clauseNames(clause: ts.ImportClause | undefined) {
+function clauseNames(clause: ImportClause | undefined) {
   if (!clause) return [] satisfies Named[];
   const names: Named[] = clause.name ? [{ name: 'default', local: clause.name.text, typeOnly: false }] : [];
   const bindings = clause.namedBindings;
-  if (bindings && ts.isNamespaceImport(bindings)) names.push({ name: '*', local: bindings.name.text, typeOnly: false });
-  if (bindings && ts.isNamedImports(bindings))
+  if (bindings && isNamespaceImport(bindings)) names.push({ name: '*', local: bindings.name.text, typeOnly: false });
+  if (bindings && isNamedImports(bindings))
     for (const e of bindings.elements)
       names.push({ name: textOf(e.propertyName) ?? e.name.text, local: e.name.text, typeOnly: e.isTypeOnly });
   return names satisfies Named[];
 }
 
 /** The names an `export … from` hands on: none of them local. */
-function exportNames(clause: ts.NamedExportBindings | undefined) {
+function exportNames(clause: NamedExportBindings | undefined) {
   if (!clause) return [] satisfies Named[];
-  if (ts.isNamespaceExport(clause)) return [{ name: '*', local: undefined, typeOnly: false }] satisfies Named[];
+  if (isNamespaceExport(clause)) return [{ name: '*', local: undefined, typeOnly: false }] satisfies Named[];
   return clause.elements.map((e) => ({
     name: textOf(e.propertyName) ?? textOf(e.name) ?? '',
     local: undefined,
@@ -153,13 +184,13 @@ function exportNames(clause: ts.NamedExportBindings | undefined) {
 }
 
 /** The names a dynamic import binds where its answer is declared: a destructuring's, or the whole module under one name. */
-function dynamicNames(call: ts.CallExpression) {
-  let at: ts.Node = call;
-  while (ts.isAwaitExpression(at.parent) || ts.isParenthesizedExpression(at.parent)) at = at.parent;
+function dynamicNames(call: CallExpression) {
+  let at: Node = call;
+  while (isAwaitExpression(at.parent) || isParenthesizedExpression(at.parent)) at = at.parent;
   const declared = at.parent;
-  if (!ts.isVariableDeclaration(declared) || declared.initializer !== at) return [] satisfies Named[];
-  if (ts.isIdentifier(declared.name)) return [{ name: '*', local: declared.name.text, typeOnly: false }] satisfies Named[];
-  if (!ts.isObjectBindingPattern(declared.name)) return [] satisfies Named[];
+  if (!isVariableDeclaration(declared) || declared.initializer !== at) return [] satisfies Named[];
+  if (isIdentifier(declared.name)) return [{ name: '*', local: declared.name.text, typeOnly: false }] satisfies Named[];
+  if (!isObjectBindingPattern(declared.name)) return [] satisfies Named[];
   return declared.name.elements.map((e) => ({
     name: textOf(e.propertyName) ?? textOf(e.name) ?? '',
     local: textOf(e.name),
@@ -168,24 +199,24 @@ function dynamicNames(call: ts.CallExpression) {
 }
 
 /** The import `node` is, in `file`: a static one, an `export … from`, or a dynamic one of a module written there. */
-function importOf(node: ts.Node, file: string) {
-  if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+function importOf(node: Node, file: string) {
+  if (isImportDeclaration(node) && isStringLiteral(node.moduleSpecifier)) {
     const clause = node.importClause;
     return {
       module: moduleOf(file, node.moduleSpecifier.text),
       names: clauseNames(clause),
-      typeOnly: clause?.isTypeOnly ?? false,
+      typeOnly: clause?.phaseModifier === SyntaxKind.TypeKeyword,
     } satisfies Import | undefined;
   }
-  if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier))
+  if (isExportDeclaration(node) && node.moduleSpecifier && isStringLiteral(node.moduleSpecifier))
     return {
       module: moduleOf(file, node.moduleSpecifier.text),
       names: exportNames(node.exportClause),
       typeOnly: node.isTypeOnly,
     } satisfies Import | undefined;
-  if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+  if (isCallExpression(node) && node.expression.kind === SyntaxKind.ImportKeyword) {
     const spec = node.arguments[0];
-    if (spec && ts.isStringLiteralLike(spec))
+    if (spec && isStringLiteralLikeNode(spec))
       return { module: moduleOf(file, spec.text), names: dynamicNames(node), typeOnly: false } satisfies Import | undefined;
   }
   return undefined satisfies Import | undefined;
@@ -197,25 +228,21 @@ const loads = (one: Import) => !one.typeOnly && (one.names.length === 0 || one.n
 /** What a clause reads of a file beside a node: its imports by their node, its bindings, and its string `const`s. */
 type Read = {
   readonly file: string;
-  readonly imports: ReadonlyMap<ts.Node, Import>;
+  readonly imports: ReadonlyMap<Node, Import>;
   readonly bindings: ReadonlyMap<string, Bound>;
   readonly facts: FileFacts;
 };
 
-/** `text` parsed as the TypeScript of `file`. */
-const parsed = (file: string, text: string) =>
-  ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS) satisfies ts.SourceFile;
-
 /** Every import of `source`, by its node. */
-function importsOf(file: string, source: ts.SourceFile) {
-  const imports = new Map<ts.Node, Import>();
-  const visit = (node: ts.Node) => {
+function importsOf(file: string, source: SourceFile) {
+  const imports = new Map<Node, Import>();
+  const visit = (node: Node) => {
     const one = importOf(node, file);
     if (one) imports.set(node, one);
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(source);
-  return imports satisfies Map<ts.Node, Import>;
+  return imports satisfies Map<Node, Import>;
 }
 
 /** What each local name `text` imports is bound to, in `file`. */
@@ -233,21 +260,21 @@ function boundBy(imports: Iterable<Import>) {
 }
 
 /** What a value expression names: an identifier's binding, or a member of a module bound whole. */
-function refOf(node: ts.Expression, read: Read) {
+function refOf(node: Expression, read: Read) {
   const at = unwrapped(node);
-  if (ts.isIdentifier(at)) return read.bindings.get(at.text) satisfies Bound | undefined;
-  if (!ts.isPropertyAccessExpression(at)) return undefined satisfies Bound | undefined;
+  if (isIdentifier(at)) return read.bindings.get(at.text) satisfies Bound | undefined;
+  if (!isPropertyAccessExpression(at)) return undefined satisfies Bound | undefined;
   const whole = unwrapped(at.expression);
-  const bound = ts.isIdentifier(whole) ? read.bindings.get(whole.text) : undefined;
+  const bound = isIdentifier(whole) ? read.bindings.get(whole.text) : undefined;
   return (bound?.name === '*' ? { ...bound, name: at.name.text } : undefined) satisfies Bound | undefined;
 }
 
 /** What a type names: a reference's binding, or a member of a module bound whole. */
-function typeRefOf(node: ts.TypeNode | undefined, read: Read) {
-  if (!node || !ts.isTypeReferenceNode(node)) return undefined satisfies Bound | undefined;
+function typeRefOf(node: TypeNode | undefined, read: Read) {
+  if (!node || !isTypeReferenceNode(node)) return undefined satisfies Bound | undefined;
   const name = node.typeName;
-  if (ts.isIdentifier(name)) return read.bindings.get(name.text) satisfies Bound | undefined;
-  const bound = ts.isIdentifier(name.left) ? read.bindings.get(name.left.text) : undefined;
+  if (isIdentifier(name)) return read.bindings.get(name.text) satisfies Bound | undefined;
+  const bound = isIdentifier(name.left) ? read.bindings.get(name.left.text) : undefined;
   return (bound?.name === '*' ? { ...bound, name: name.right.text } : undefined) satisfies Bound | undefined;
 }
 
@@ -259,24 +286,24 @@ const isOf = (bound: Bound | undefined, watched: Names) =>
 const valueOf = (bound: Bound | undefined, watched: Names) => isOf(bound, watched) && !bound?.typeOnly;
 
 /** Whether `node` binds a value of `watched`: an import that names one, or a member read of its module bound whole. */
-function bindsValue(node: ts.Node, read: Read, watched: Names) {
+function bindsValue(node: Node, read: Read, watched: Names) {
   const one = read.imports.get(node);
   if (one)
     return !one.typeOnly && watched.modules.includes(one.module) && one.names.some((n) => !n.typeOnly && watched.names.includes(n.name));
-  return ts.isPropertyAccessExpression(node) && valueOf(refOf(node, read), watched);
+  return isPropertyAccessExpression(node) && valueOf(refOf(node, read), watched);
 }
 
 /** The service `call` is called on by the member `member`: `X` of `X.member(…)`. */
-function calledOn(call: ts.Node, member: string, read: Read) {
-  if (!ts.isCallExpression(call)) return undefined satisfies Bound | undefined;
+function calledOn(call: Node, member: string, read: Read) {
+  if (!isCallExpression(call)) return undefined satisfies Bound | undefined;
   const callee = unwrapped(call.expression);
-  return (ts.isPropertyAccessExpression(callee) && callee.name.text === member ? refOf(callee.expression, read) : undefined) satisfies
+  return (isPropertyAccessExpression(callee) && callee.name.text === member ? refOf(callee.expression, read) : undefined) satisfies
     | Bound
     | undefined;
 }
 
 /** Whether `call` gives a service its implementation: a layer of `GIVERS`, or `provideService`. */
-function gives(call: ts.CallExpression, read: Read) {
+function gives(call: CallExpression, read: Read) {
   const name = calleeName(call) ?? '';
   if (name === 'provideService') return true;
   const root = calleeRoot(call);
@@ -284,46 +311,45 @@ function gives(call: ts.CallExpression, read: Read) {
 }
 
 /** A value said to be of a type. */
-type Typed = { readonly value: ts.Expression; readonly type: ts.TypeNode };
+type Typed = { readonly value: Expression; readonly type: TypeNode };
 
 /** What a function's body returns: an arrow's expression, or the value of each `return` of its block, a function inside it left out. */
-function returnedBy(body: ts.Node) {
-  if (!ts.isBlock(body)) return (ts.isExpression(body) ? [body] : []) satisfies ts.Expression[];
-  const values: ts.Expression[] = [];
-  const visit = (node: ts.Node) => {
-    if (ts.isFunctionLike(node)) return;
-    if (ts.isReturnStatement(node) && node.expression) values.push(node.expression);
-    ts.forEachChild(node, visit);
+function returnedBy(body: Node) {
+  if (!isBlock(body)) return (isExpression(body) ? [body] : []) satisfies Expression[];
+  const values: Expression[] = [];
+  const visit = (node: Node) => {
+    if (isSignatureDeclaration(node)) return;
+    if (isReturnStatement(node) && node.expression) values.push(node.expression);
+    node.forEachChild(visit);
   };
-  ts.forEachChild(body, visit);
-  return values satisfies ts.Expression[];
+  body.forEachChild(visit);
+  return values satisfies Expression[];
 }
 
 /**
  * The values `node` says are of a type, each with that type: an assertion's, a declaration's under its annotation, and what a function
  * returns under its return type.
  */
-function typed(node: ts.Node) {
-  if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node)) return [{ value: node.expression, type: node.type }] satisfies Typed[];
-  if (ts.isVariableDeclaration(node) && node.type && node.initializer)
-    return [{ value: node.initializer, type: node.type }] satisfies Typed[];
-  const type = ts.isFunctionLike(node) ? node.type : undefined;
-  const body = ts.isFunctionLike(node) && 'body' in node ? node.body : undefined;
+function typed(node: Node) {
+  if (isAsExpression(node) || isSatisfiesExpression(node)) return [{ value: node.expression, type: node.type }] satisfies Typed[];
+  if (isVariableDeclaration(node) && node.type && node.initializer) return [{ value: node.initializer, type: node.type }] satisfies Typed[];
+  const type = isSignatureDeclaration(node) ? node.type : undefined;
+  const body = isSignatureDeclaration(node) && 'body' in node ? node.body : undefined;
   return (type && body ? returnedBy(body).map((value) => ({ value, type })) : []) satisfies Typed[];
 }
 
 /** The argument of a call that gives a service which names the service: the first, or the second where the program comes first. */
-const tagGiven = (call: ts.CallExpression) =>
+const tagGiven = (call: CallExpression) =>
   (calleeName(call) === 'provideService' && call.arguments.length === 3 ? call.arguments[1] : call.arguments[0]) satisfies
-    | ts.Expression
+    | Expression
     | undefined;
 
 /** One clause of the rule: its name, the kind it measures, and whether a node of a file is a site of it. */
-export type Clause = { readonly name: string; readonly kind: Kind; readonly matches: (node: ts.Node, read: Read) => boolean };
+export type Clause = { readonly name: string; readonly kind: Kind; readonly matches: (node: Node, read: Read) => boolean };
 
 /** The clauses of the rule, each of which a test takes out to show it does work. */
 export const CLAUSES: readonly Clause[] = [
-  { name: 'git-spawn', kind: 'git', matches: (node, read) => ts.isCallExpression(node) && runsGit(node, read.facts) },
+  { name: 'git-spawn', kind: 'git', matches: (node, read) => isCallExpression(node) && runsGit(node, read.facts) },
   {
     name: 'starts',
     kind: 'process',
@@ -353,7 +379,7 @@ export const CLAUSES: readonly Clause[] = [
     name: 'engine-given',
     kind: 'hand',
     matches: (node, read) => {
-      const named = ts.isCallExpression(node) && gives(node, read) ? tagGiven(node) : undefined;
+      const named = isCallExpression(node) && gives(node, read) ? tagGiven(node) : undefined;
       const given = named && refOf(named, read);
       return ENGINE_TAGS.some((tag) => valueOf(given || undefined, tag));
     },
@@ -362,9 +388,7 @@ export const CLAUSES: readonly Clause[] = [
     name: 'engine-literal',
     kind: 'hand',
     matches: (node, read) => {
-      return typed(node).some(
-        (said) => ts.isObjectLiteralExpression(unwrapped(said.value)) && isOf(typeRefOf(said.type, read), ENGINE_TYPES),
-      );
+      return typed(node).some((said) => isObjectLiteralExpression(unwrapped(said.value)) && isOf(typeRefOf(said.type, read), ENGINE_TYPES));
     },
   },
 ];
@@ -381,11 +405,11 @@ function ownOf(file: string, text: string, clauses: readonly Clause[]) {
   const imports = importsOf(file, source);
   const read: Read = { file, imports, bindings: boundBy(imports.values()), facts: factsOf(source) };
   const sites: Site[] = [];
-  const visit = (node: ts.Node) => {
+  const visit = (node: Node) => {
     for (const clause of clauses)
       if (clause.matches(node, read))
         sites.push({ kind: clause.kind, clause: clause.name, line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1 });
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(source);
   return { sites, loaded: [...imports.values()].filter(loads).map((one) => one.module) } satisfies Own;
@@ -613,23 +637,21 @@ export const unlisted = (folders: readonly string[], standIns: readonly StandIn[
   folders.filter((name) => name !== PLACES.real && !standIns.some((s) => s.folder === `${PLACES.folder}/${name}`)) satisfies string[];
 
 /** Whether a statement declares one test for every walk told: `for (const [name, walk] of told(…)) test(name, walk);`. */
-function walksAll(statement: ts.Statement, told: ts.CallExpression, read: Read) {
-  if (!ts.isForOfStatement(statement) || unwrapped(statement.expression) !== told) return false;
-  const declared = ts.isVariableDeclarationList(statement.initializer) ? statement.initializer.declarations[0]?.name : undefined;
-  if (!declared || !ts.isArrayBindingPattern(declared) || declared.elements.length !== 2) return false;
-  const names = declared.elements.map((e) => (ts.isBindingElement(e) ? textOf(e.name) : undefined));
+function walksAll(statement: Statement, told: CallExpression, read: Read) {
+  if (!isForOfStatement(statement) || unwrapped(statement.expression) !== told) return false;
+  const declared = isVariableDeclarationList(statement.initializer) ? statement.initializer.declarations[0]?.name : undefined;
+  if (!declared || !isArrayBindingPattern(declared) || declared.elements.length !== 2) return false;
+  const names = declared.elements.map((e) => (isBindingElement(e) ? textOf(e.name) : undefined));
   const body =
-    ts.isBlock(statement.statement) && statement.statement.statements.length === 1
-      ? statement.statement.statements[0]
-      : statement.statement;
-  if (!ts.isExpressionStatement(body) || !ts.isCallExpression(body.expression)) return false;
+    isBlock(statement.statement) && statement.statement.statements.length === 1 ? statement.statement.statements[0] : statement.statement;
+  if (!isExpressionStatement(body) || !isCallExpression(body.expression)) return false;
   const call = body.expression;
   const test = refOf(call.expression, read);
   return (
     test?.module === 'vitest' &&
     test.name === 'test' &&
     call.arguments.length === 2 &&
-    call.arguments.every((arg, i) => ts.isIdentifier(arg) && arg.text === names[i])
+    call.arguments.every((arg, i) => isIdentifier(arg) && arg.text === names[i])
   );
 }
 
@@ -639,10 +661,10 @@ function sideBreak(standIn: StandIn, file: string, text: string) {
   const imports = importsOf(file, source);
   const read: Read = { file, imports, bindings: boundBy(imports.values()), facts: factsOf(source) };
   const walks: Names = { modules: [standIn.walks.file], names: [standIn.walks.told] };
-  const tellings: ts.CallExpression[] = [];
-  const visit = (node: ts.Node) => {
-    if (ts.isCallExpression(node) && valueOf(refOf(node.expression, read), walks)) tellings.push(node);
-    ts.forEachChild(node, visit);
+  const tellings: CallExpression[] = [];
+  const visit = (node: Node) => {
+    if (isCallExpression(node) && valueOf(refOf(node.expression, read), walks)) tellings.push(node);
+    node.forEachChild(visit);
   };
   visit(source);
   const how = `for (const [name, walk] of ${standIn.walks.told}(…)) test(name, walk);`;

@@ -28,8 +28,10 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import { SyntaxKind, isBinaryExpression, isCallExpression, isTemplateExpression } from 'tsrs/ast';
+import type { CallExpression, Node, SourceFile } from 'tsrs/ast';
 import { argumentsOf, calleeName, calleeRoot, factsOf, literalParts, runsGit, SPAWNS, stringOf, type FileFacts } from './git-spawns.ts';
+import { parsed as treeOf } from 'test-kit/compiler';
 import { workspaces } from 'test-kit/repo';
 import { scratch } from 'test-kit/scratch';
 
@@ -64,25 +66,25 @@ const GIT_SITES: Baseline = {};
 
 type Matcher = {
   name: 'spawn' | 'wrapper' | 'path' | 'script' | 'branch';
-  matches: (node: ts.Node, facts: FileFacts) => boolean;
+  matches: (node: Node, facts: FileFacts) => boolean;
 };
 
 /** A matcher of calls alone. */
-const ofCall = (matches: (call: ts.CallExpression, facts: FileFacts) => boolean) =>
-  ((node, facts) => ts.isCallExpression(node) && matches(node, facts)) satisfies Matcher['matches'];
+const ofCall = (matches: (call: CallExpression, facts: FileFacts) => boolean) =>
+  ((node, facts) => isCallExpression(node) && matches(node, facts)) satisfies Matcher['matches'];
 
 /** Whether a piece of text ends in the `wf/` a run's branch opens with, as a whole segment. */
 const endsInRunPrefix = (text: string) => /(^|[^\w])wf\/$/.test(text);
 
 /** Whether `node` builds the name of a run's branch: see the file's head. */
-function buildsBranch(node: ts.Node, facts: FileFacts) {
-  if (ts.isTemplateExpression(node))
+function buildsBranch(node: Node, facts: FileFacts) {
+  if (isTemplateExpression(node))
     return [node.head.text, ...node.templateSpans.slice(0, -1).map((span) => span.literal.text)].some(endsInRunPrefix);
-  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken)
+  if (isBinaryExpression(node) && node.operatorToken.kind === SyntaxKind.PlusToken)
     return endsInRunPrefix(stringOf(node.left, facts) ?? '');
-  if (ts.isCallExpression(node) && calleeName(node) === 'startsWith') {
+  if (isCallExpression(node) && calleeName(node) === 'startsWith') {
     const first = node.arguments[0];
-    return first !== undefined && !ts.isTemplateExpression(first) && (stringOf(first, facts) ?? '').startsWith('wf/');
+    return first !== undefined && !isTemplateExpression(first) && (stringOf(first, facts) ?? '').startsWith('wf/');
   }
   return false;
 }
@@ -132,32 +134,26 @@ type Site = { line: number; matcher: Matcher['name'] };
 function sitesIn(file: string, text: string, matchers: readonly Matcher[] = MATCHERS) {
   const { source, facts } = parsed(file, text);
   const sites: Site[] = [];
-  const visit = (node: ts.Node) => {
+  const visit = (node: Node) => {
     const matcher = matchers.find((m) => m.matches(node, facts));
     if (matcher) sites.push({ line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1, matcher: matcher.name });
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(source);
   return sites satisfies Site[];
 }
 
 /** Each file's syntax tree and facts, by its path, for the one text it was parsed from: a repository file is parsed once. */
-const trees = new Map<string, { text: string; source: ts.SourceFile; facts: FileFacts }>();
+const trees = new Map<string, { text: string; source: SourceFile; facts: FileFacts }>();
 
 /** `text` parsed as `file`, kept until the same file is given another text. */
 function parsed(file: string, text: string) {
   const kept = trees.get(file);
-  if (kept?.text === text) return kept satisfies { source: ts.SourceFile; facts: FileFacts };
-  const source = ts.createSourceFile(
-    file,
-    text,
-    ts.ScriptTarget.Latest,
-    true,
-    file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-  );
+  if (kept?.text === text) return kept satisfies { source: SourceFile; facts: FileFacts };
+  const source = treeOf(file, text);
   const tree = { text, source, facts: factsOf(source) };
   trees.set(file, tree);
-  return tree satisfies { source: ts.SourceFile; facts: FileFacts };
+  return tree satisfies { source: SourceFile; facts: FileFacts };
 }
 
 /** Each file's sites under a list of matchers, for the one text they were measured in. */
@@ -301,6 +297,7 @@ const PLANTS: Readonly<Record<Matcher['name'], readonly string[]>> = {
 
 /** Words that name git and run nothing: each must measure no site. */
 const WORDS = [
+  "import { spawnSync } from 'node:child_process';\nlet cmd = 'git';\ncmd = 'ls';\nspawnSync(cmd, []);\n",
   "export const documented = ['cd', 'diff', 'git', 'pwd'];\n",
   "const line = `${run}'s ${step} has its merge staged in ${repo} (MERGE_HEAD)`;\n",
   '/** Runs `git diff` and reads `.git/MERGE_HEAD`. */\nexport const x = 1;\n',

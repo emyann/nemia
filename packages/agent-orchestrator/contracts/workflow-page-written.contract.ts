@@ -3,19 +3,21 @@
  * writer writes it: the library's write (`PUT /api/workflows/<name>`), a proposal's apply, a factory upgrade's proposal, and the preview
  * of the spec a proposal will hold once written (`mergedSpec`).
  *
- * A Workflow's spec says the five parts of its page: its `description` (the frontmatter's `description:` line), its `needs` (the
+ * A Workflow's spec says the six parts of its page: its `description` (the frontmatter's `description:` line), its `needs` (the
  * frontmatter's `needs:` list), what a run of it `takes` (the frontmatter's `takes:`, each thing by name, with what it is and whether a
- * run may start without it), what it `handsBack` (the frontmatter's `handsBack:` list) and its `body` (the markdown below the
+ * run may start without it), what it `handsBack` (the frontmatter's `handsBack:` list), the `settings` it declares (the frontmatter's
+ * `settings:`, each by name, with its type, what it is for, its default and its group) and its `body` (the markdown below the
  * frontmatter). A part the write gives is written as given, `null` and an empty list included, which take the part away; a part it leaves
  * out keeps the page's own. The write writes nothing where every part it gives says what the page on disk says already, so a Workflow read
- * and proposed back leaves its page byte for byte.
+ * and proposed back leaves its page byte for byte. A factory upgrade's resolution gives the settings its merged page declares, so a step
+ * of the new release that reads a setting the release adds is written beside its declaration.
  *
  * The caller reads the parts on disk with the parser's one pattern (`FRONTMATTER`, src/step/step.ts), keeps the frontmatter's other keys,
  * and says, for each list given, whether it is the disk's (`same`): lists compared whole, which the laws take as given. Whether what is
  * written may be written (a description, on one line) is `workflowPageRefusal`'s, asked after.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { Need } from 'objects';
+import type { Need, WorkflowSetting } from 'objects';
 
 /** A thing a run of the workflow takes, as its page writes it: its name, what it is, and whether a run may start without it. */
 export type PageTake = {
@@ -24,15 +26,19 @@ export type PageTake = {
   readonly optional: boolean;
 };
 
+/** A setting the workflow declares, as its page writes it: its name, then its type, what it is for, its default and its group. */
+export type PageSetting = { readonly name: string } & WorkflowSetting;
+
 /**
- * A workflow's page as its spec says it: its description line, its machine needs, what a run takes, what it hands back and its body,
- * each none where it says none.
+ * A workflow's page as its spec says it: its description line, its machine needs, what a run takes, what it hands back, the settings it
+ * declares and its body, each none where it says none.
  */
 export type WorkflowPage = {
   readonly description: string | null;
   readonly needs: readonly Need[];
   readonly takes: readonly PageTake[];
   readonly handsBack: readonly string[];
+  readonly settings: readonly PageSetting[];
   readonly body: string | null;
 };
 
@@ -42,6 +48,7 @@ export type WorkflowPageGiven = {
   readonly needs?: readonly Need[];
   readonly takes?: readonly PageTake[];
   readonly handsBack?: readonly string[];
+  readonly settings?: readonly PageSetting[];
   readonly body?: string | null;
 };
 
@@ -50,6 +57,7 @@ export type PageListsSame = {
   readonly needs: boolean;
   readonly takes: boolean;
   readonly handsBack: boolean;
+  readonly settings: boolean;
 };
 
 const descriptionKept = (disk: WorkflowPage, given: WorkflowPageGiven) =>
@@ -58,6 +66,7 @@ const bodyKept = (disk: WorkflowPage, given: WorkflowPageGiven) => given.body ==
 const needsKept = (given: WorkflowPageGiven, same: PageListsSame) => given.needs === undefined || same.needs;
 const takesKept = (given: WorkflowPageGiven, same: PageListsSame) => given.takes === undefined || same.takes;
 const handsBackKept = (given: WorkflowPageGiven, same: PageListsSame) => given.handsBack === undefined || same.handsBack;
+const settingsKept = (given: WorkflowPageGiven, same: PageListsSame) => given.settings === undefined || same.settings;
 /**
  * As many items, the part of "the same list" tsverify proves: it models no identity between two lists or two records, so that each item
  * written is the one asked, in its order, is held by a test (test/workflow.test.ts).
@@ -75,7 +84,8 @@ const workflowPageWrittenSpec = spec<(disk: WorkflowPage, given: WorkflowPageGiv
           bodyKept(disk, given) &&
           needsKept(given, same) &&
           takesKept(given, same) &&
-          handsBackKept(given, same)),
+          handsBackKept(given, same) &&
+          settingsKept(given, same)),
     },
     givenDescriptionWritten: {
       description: 'A description the write gives is the one written, null taking it away',
@@ -114,6 +124,16 @@ const workflowPageWrittenSpec = spec<(disk: WorkflowPage, given: WorkflowPageGiv
       description: "What the workflow hands back, left out by the write, is as many things as the page's own",
       condition: ({ input: [disk, given], output }) =>
         output === undefined || given.handsBack !== undefined || asMany(output.handsBack, disk.handsBack),
+    },
+    givenSettingsWritten: {
+      description: 'Settings the write gives are as many as written, an empty list taking them away',
+      condition: ({ input: [, given], output }) =>
+        output === undefined || given.settings === undefined || asMany(output.settings, given.settings),
+    },
+    leftOutSettingsKept: {
+      description: "Settings the write leaves out are as many as the page's own",
+      condition: ({ input: [disk, given], output }) =>
+        output === undefined || given.settings !== undefined || asMany(output.settings, disk.settings),
     },
     givenBodyWritten: {
       description: 'A body the write gives is the one written, null leaving the page its frontmatter alone',

@@ -177,6 +177,22 @@ const iconsBlock = (icons: readonly string[]) => {
   ].join('\n');
 };
 
+/** A shared package's namespace of `window.Nemia`: its name, the package, and the names it holds. */
+type SharedSpace = { readonly space: string; readonly from: string; readonly names: readonly string[] };
+
+/** The shared packages' namespaces, each declaring only the names it holds, each typed as its package types it. */
+const sharedBlock = (shared: readonly SharedSpace[]) =>
+  shared
+    .map(({ space, from, names }) =>
+      [
+        `/** \`Nemia.${space}\`, from ${from}: only the names the stories take from it, the rest of the package left out of the script. */`,
+        `export declare namespace ${space} {`,
+        ...names.map((name) => `  const ${name}: typeof import(${JSON.stringify(from)}).${name};`),
+        '}',
+      ].join('\n'),
+    )
+    .join('\n\n');
+
 /** Each line not of a comment, with a type the entry reaches through a module import (an alias, a dot, a name) written by its name. */
 const plainNames = (text: string) => {
   const comment = (line: string) => /^\s*(\/\*\*|\*)/.test(line);
@@ -198,8 +214,9 @@ const plainNames = (text: string) => {
  * @param api the compiler to read through.
  * @param entry the generated entry.
  * @param icons the board's icons.
+ * @param shared the shared packages' namespaces.
  */
-const typesIn = (api: API, entry: string, icons: readonly string[]) => {
+const typesIn = (api: API, entry: string, icons: readonly string[], shared: readonly SharedSpace[]) => {
   const program = programOf(api, entry);
   const { checker } = program.getProject();
   const ours = oursBy(api);
@@ -215,14 +232,16 @@ const typesIn = (api: API, entry: string, icons: readonly string[]) => {
   const helpers = helpersOf(program, ours, exported, resolved, interfaces.join('\n'));
   const text = [
     '/**',
-    " * Nemia's components (the kit's, the look's parts, the board's components that have stories, and NemiaRoot) and the board's icons, as",
-    " * documentation: each component's props are the ones the code declares itself. A component also takes the props of the React Aria",
+    " * Nemia's components (the kit's, the look's parts, the board's components that have stories, and NemiaRoot), the board's icons and",
+    " * the shared packages' namespaces, as documentation: each component's props are the ones the code declares itself. A component also takes the props of the React Aria",
     " * component it is built on, and the DOM's, which are not listed. Never compiled.",
     ' */',
     '',
     interfaces.join('\n\n'),
     '',
     iconsBlock(icons),
+    '',
+    sharedBlock(shared),
     '',
     '/** Helper types. */',
     '',
@@ -238,11 +257,12 @@ const typesIn = (api: API, entry: string, icons: readonly string[]) => {
  * index.d.ts's text; refused past its cap. It reads through a tsrs child of its own, closed when the text is written or refused.
  * @param entry the generated entry.
  * @param icons the board's icons.
+ * @param shared the shared packages' namespaces, each with the names it holds.
  */
-export const typesOf = (entry: string, icons: readonly string[]) => {
+export const typesOf = (entry: string, icons: readonly string[], shared: readonly SharedSpace[]) => {
   const api = new API();
   try {
-    return typesIn(api, entry, icons);
+    return typesIn(api, entry, icons, shared);
   } finally {
     api.close();
   }

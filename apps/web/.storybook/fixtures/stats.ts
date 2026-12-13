@@ -3,7 +3,7 @@
  * range that counted nothing, and the handlers that answer `GET /api/stats` and the quota read, or leave the stats read out or refused.
  */
 import { http, HttpResponse } from 'msw';
-import type { StatsOverview } from 'objects';
+import type { StatsFactories, StatsOverview } from 'objects';
 import type { Quota } from '@/lib/api/quota';
 import { partsAt } from './parts';
 
@@ -201,4 +201,85 @@ export const statsHandlers = (answer: StatsAnswer, quota: Quota = QUOTA) => [
         : HttpResponse.json(askedFor(answer, asked.get('from'), asked.get('to')));
   }),
   partsAt('/api/daemon', { quota }),
+];
+
+/** What a factory of the page across factories counted over the week: `runs` runs at `cost` dollars each. */
+const factoryWeek = (runs: number, cost: number | null, minutes: number) =>
+  ({
+    ...NOTHING,
+    runs,
+    merged: runs,
+    tries: runs * 8,
+    spentUsd: cost === null ? null : Math.round(runs * cost),
+    costPerRun: cost,
+    timePerRun: minutes * MINUTE,
+    gateWaitMs: 12 * MINUTE,
+  }) satisfies StatsFactories['range'];
+
+/** Three factories over a week: the first spent most and doubled its runs, one is new to the range, one has no spend measured. */
+export const statsAcrossWeek = {
+  view: 'factories',
+  from: '2026-12-05',
+  to: '2026-12-11',
+  filters: {},
+  unreadable: [],
+  before: { from: '2026-11-28', to: '2026-12-04' },
+  range: statsOverviewWeek.range,
+  previous: statsOverviewWeek.previous,
+  days: statsOverviewWeek.days,
+  factories: [
+    { factory: 'nemia', range: factoryWeek(60, 18, 300), before: factoryWeek(30, 14, 240) },
+    { factory: 'hiring', range: factoryWeek(21, 9, 120), before: null },
+    { factory: 'notes', range: factoryWeek(10, null, 45), before: factoryWeek(12, null, 50) },
+  ],
+  machine: {
+    pass: { p50: 40, p95: 120 },
+    runs: 700,
+    reads: 30,
+    load: { p95: 1.2, max: 2.4 },
+    queued: 4,
+    waitMs: 14 * MINUTE,
+    checkLoad: 0.8,
+    quota: [{ harness: 'claude', window: 'seven_day', latest: 24, peak: 99 }],
+  },
+} satisfies StatsFactories;
+
+/** One factory only: the totals are its own row's, and each day's figures are cut to match. */
+const ONLY = statsAcrossWeek.factories[0];
+export const statsAcrossOne = {
+  ...statsAcrossWeek,
+  range: ONLY.range,
+  previous: ONLY.before,
+  days: statsAcrossWeek.days.map((day, at) => ({
+    ...day,
+    runs: Math.round((day.runs * ONLY.range.runs) / statsOverviewWeek.range.runs),
+    costPerRun: at < 7 ? (ONLY.before?.costPerRun ?? null) : ONLY.range.costPerRun,
+  })),
+  factories: [ONLY],
+} satisfies StatsFactories;
+
+/** A range with no run: no row, no window before and nothing measured on the machine. */
+export const statsAcrossEmpty = {
+  ...statsAcrossWeek,
+  range: NOTHING,
+  previous: null,
+  before: null,
+  days: [],
+  factories: [],
+  machine: { ...statsAcrossWeek.machine, queued: null, waitMs: null, quota: [] },
+} satisfies StatsFactories;
+
+/**
+ * The handlers of the page across factories: `GET /api/stats` answered as `answer` says, moved to the days the request asks for as the
+ * Overview's are, and the quota the panel names its limit by.
+ * @param answer What the stats read does.
+ */
+export const acrossHandlers = (answer: StatsFactories | 'out') => [
+  http.get('/api/stats', ({ request }) => {
+    const asked = new URL(request.url).searchParams;
+    if (answer === 'out') return new Promise<never>(() => {});
+    const moved = askedFor({ ...statsOverviewWeek, ...answer, view: 'overview' } as unknown as StatsOverview, asked.get('from'), asked.get('to'));
+    return HttpResponse.json({ ...answer, from: moved.from, to: moved.to, before: moved.before, days: moved.days });
+  }),
+  partsAt('/api/daemon', { quota: QUOTA }),
 ];

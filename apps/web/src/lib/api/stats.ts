@@ -1,10 +1,10 @@
 /**
- * What the first card's cost line, an agent page's history and a factory's Stats page read of `GET /api/stats`: its light `headline`
- * view, and one view for each tab.
+ * What the first card's cost line, an agent page's history, the Stats page across factories and a factory's Stats page read of
+ * `GET /api/stats`: its light `headline` view, its `factories` view, and one view for each tab.
  */
 import { queryOptions } from '@tanstack/react-query';
 import type { Schema } from 'effect';
-import { StatsAgents, StatsChecks, StatsHeadlineView, StatsOverview, StatsSkills, StatsSteps } from 'objects';
+import { StatsAgents, StatsChecks, StatsFactories, StatsHeadlineView, StatsOverview, StatsSkills, StatsSteps } from 'objects';
 import type { StatsTab } from '@/lib/stats';
 import { decoded } from './read.ts';
 import { call, read } from './objects.ts';
@@ -64,3 +64,18 @@ export const statsViewQuery = <V extends StatsTab>(
       ),
   });
 };
+
+/**
+ * What the Stats page across factories reads: the `factories` view over the range, every factory's figures beside the machine's.
+ * @param span The first and last UTC day of the range, as YYYY-MM-DD.
+ * @param span.from The first day.
+ * @param span.to The last day.
+ */
+export const statsFactoriesQuery = (span: { from: string; to: string }) =>
+  queryOptions({
+    queryKey: ['stats', 'factories', span.from, span.to],
+    queryFn: () =>
+      call((c) => c.server.stats({ query: { view: 'factories', from: span.from, to: span.to } }), read(StatsFactories)).then((stats) =>
+        decoded('GET /api/stats', StatsFactories, stats),
+      ),
+  });

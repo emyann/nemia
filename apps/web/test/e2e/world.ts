@@ -68,6 +68,10 @@ export const heard: unknown[] = [];
 const STATUS_PASS =
   "import { engine, runStatusesPassed, runWith, builtin, storeConfigLayer } from 'agent-orchestrator'; import { Effect } from 'effect'; const e = engine(process.env); console.log(JSON.stringify(await runWith(e, builtin(Effect.provide(runStatusesPassed(e), storeConfigLayer(process.env))))));";
 
+/** Each run's stats rows written from its journals now, as the tick's pass writes them (`statsRecorded`): what the stats are read from. */
+const STATS_PASS =
+  "import { engine, statsRecorded, runWith, builtin, storeConfigLayer } from 'agent-orchestrator'; import { Effect } from 'effect'; await runWith(engine(process.env), builtin(Effect.provide(statsRecorded(), storeConfigLayer(process.env))));";
+
 /** A pass's read of where the store's branches stand, as the tick's pass reads it and writes it down (`passStanding`). */
 const PASS =
   "import { engine, passStanding, RunDoor, runWith, builtin, storeConfigLayer } from 'agent-orchestrator'; import { Effect } from 'effect'; await runWith(engine(process.env), builtin(Effect.provide(Effect.flatMap(Effect.flatMap(RunDoor, (door) => door.runs.list()), (runs) => passStanding(runs)), storeConfigLayer(process.env))));";
@@ -502,6 +506,15 @@ export function standingPass() {
  */
 export function statusPass() {
   passOver(STATUS_PASS, "did not record the runs' status");
+}
+
+/**
+ * Each run's stats rows written now, from its journals, in a process of the api's package on the api's environment: the api ticks
+ * nothing in the e2e, and the stats read only the rows a pass writes, so a page that seeds a finished run and reads the stats runs this
+ * after `statusPass`. Throws, with what the process printed, where the pass failed.
+ */
+export function statsPass() {
+  passOver(STATS_PASS, "did not record the runs' stats");
 }
 
 /**

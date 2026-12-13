@@ -227,15 +227,31 @@ export type StatsGroup = typeof StatsGroup.Type;
 export const StatsKeyedGroup = Schema.Struct({ ...StatsGroup.fields, key: Schema.NullOr(Schema.String) });
 export type StatsKeyedGroup = typeof StatsKeyedGroup.Type;
 
+/** A measure of the system's health, described: a number, or null where none was kept. */
+const said = (description: string) => Measured.annotate({ description });
+
 /** The system's health over the range: a pass's time, the store, the queue, the load, and each quota window. */
 export const StatsHealth = Schema.Struct({
-  pass: Schema.Struct({ p50: Measured, p95: Measured }),
-  runs: Measured,
-  reads: Measured,
-  load: Schema.Struct({ p95: Measured, max: Measured }),
-  queued: Measured,
-  waitMs: Measured,
-  checkLoad: Measured,
-  quota: Schema.Array(Schema.Struct({ harness: Schema.String, window: Schema.String, latest: Schema.Number, peak: Schema.Number })),
+  pass: Schema.Struct({
+    p50: said("The median ms of a daemon's pass; null where none was kept."),
+    p95: said("The 95th percentile of the ms of a daemon's pass; null where none was kept."),
+  }).annotate({ description: "How long a daemon's pass took over the range." }),
+  runs: said('The most runs the store held over the range; null where none was kept.'),
+  reads: said('The 95th percentile of the journal reads a pass made; null where none was kept.'),
+  load: Schema.Struct({
+    p95: said("The 95th percentile of the machine's load per core; null where none was kept."),
+    max: said('The highest load per core the machine reached; null where none was kept.'),
+  }).annotate({ description: "The machine's load per core over the range." }),
+  queued: said('The most sessions waiting for a slot at once over the range; null where none was kept.'),
+  waitMs: said('The longest ms a session waited for a slot over the range; null where none was kept.'),
+  checkLoad: said('The median load when a check started; null where none was kept.'),
+  quota: Schema.Array(
+    Schema.Struct({
+      harness: Schema.String.annotate({ description: 'The harness that reported the window.' }),
+      window: Schema.String.annotate({ description: 'The window, as the harness names it.' }),
+      latest: describedNumber('The latest use of it, in percent.'),
+      peak: describedNumber('The highest use of it over the range, in percent.'),
+    }),
+  ).annotate({ description: 'Each harness quota window the system reported over the range.' }),
 });
 export type StatsHealth = typeof StatsHealth.Type;

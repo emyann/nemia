@@ -1,21 +1,19 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { ChartColumn } from 'lucide-react';
-import { EmptyState } from '@/components/ui/ds';
+import { StatsAcross } from '@/components/stats/StatsAcross';
+import { statsRangeSearch } from '@/lib/routeLoads';
 
-/** The rail's Stats, at /stats: a page to come, which says so. */
+/**
+ * The rail's Stats, at /stats: every factory side by side and the machine they share, over the last 7, 14 or 30 days against the same
+ * number of days before. The range is the address's search, left out at the week; each factory's row links to its own Stats page.
+ */
 export const Route = createFileRoute('/stats')({
-  component: StatsPage,
+  staticData: { frame: 'wide' },
+  validateSearch: statsRangeSearch,
+  component: StatsRoute,
 });
 
-/** What Stats shows today: that it is to come, and that nothing is counted here yet. */
-function StatsPage() {
-  return (
-    <div data-stats className="flex min-h-96 items-center">
-      <EmptyState
-        media={ChartColumn}
-        title="Stats is to come"
-        description="Nothing is counted here yet: this page waits for its own card."
-      />
-    </div>
-  );
+/** The page across factories, on the range its address names. */
+function StatsRoute() {
+  const { range } = Route.useSearch();
+  return <StatsAcross range={range ?? 7} />;
 }

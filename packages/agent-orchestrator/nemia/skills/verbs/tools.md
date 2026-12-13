@@ -716,13 +716,13 @@ Its arguments:
     runs whose labels it takes, as nemia get runs -l takes them
 ```
 
-Reads the flow numbers of every run in the store over the range and filters asked, as one view: all (the default, each group's numbers with tallies, the runs that did not read and the system's health), headline, or a tab of the Stats page (overview, steps, agents, skills, checks), each comparing the range with the same number of days just before it; the overview also carries its Insights, which fixed rules find over the range and the window before. Answers Stats.
+Reads the flow numbers of every run in the store over the range and filters asked, as one view: all (the default, each group's numbers with tallies, the runs that did not read and the system's health), headline, factories (every factory side by side, with the machine they share), or a tab of the Stats page (overview, steps, agents, skills, checks), each comparing the range with the same number of days just before it; the overview also carries its Insights, which fixed rules find over the range and the window before. Answers Stats.
 
 Calls `GET /api/stats`.
 
 Its arguments:
 
-- view (--view at a shell): What to answer: all (the default, the whole read with its tallies), headline, or one tab of the Stats page: overview, steps, agents, skills or checks. Only all takes by and tally.
+- view (--view at a shell): What to answer: all (the default, the whole read with its tallies), headline, factories (every factory side by side and the machine), or one tab of the Stats page: overview, steps, agents, skills or checks. Only all takes by and tally.
 - from (--from at a shell): The first UTC day of the range, as YYYY-MM-DD.
 - to (--to at a shell): The last UTC day of the range, as YYYY-MM-DD.
 - by (--by at a shell): What the rows go by: agent, step, factory, workflow or repo.

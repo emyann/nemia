@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import type { StatsOverview as OverviewRead } from 'objects';
 import { useAskNemia } from '@/components/frame/HerSheet';
-import { CutFrame, CutPress, RuleBar, Sticker } from '@/components/look';
+import { CutFrame, CutPress, Sticker } from '@/components/look';
 import { Body, Headline, Label, Title } from '@/components/ui/ds';
 import { quotaQuery } from '@/lib/api/quota';
 import { dayWords } from '@/lib/instant';
 import { changeOf, RANGE_WORDS, type StatsRange, type StatsTabProps } from '@/lib/stats';
+import { QuotaMeter } from './StatsShared';
 
 /** The changes of each day, newest first: the agents and steps named, then the skills. */
 function changesOf(marks: OverviewRead['marks']) {
@@ -32,26 +33,6 @@ function summaryOf(data: OverviewRead, range: StatsRange) {
         ? `, each costing ${Math.abs(change.percent)}% ${change.percent > 0 ? 'more' : 'less'} than ${RANGE_WORDS[range].before}`
         : '';
   return `${data.range.runs} runs finished${clause}.`;
-}
-
-/** One quota window the system reported: its latest use against its axis, with its peak reached on. */
-function QuotaMeter({ row, label }: { row: OverviewRead['quota'][number]; label: string }) {
-  return (
-    <div data-stats-quota={row.window} className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <Label size="small" component="span" className="uppercase">
-          {row.harness} {label} limit
-        </Label>
-        <Body size="small" component="span" className="font-mono">
-          {row.latest}% used
-        </Body>
-      </div>
-      <RuleBar value={row.latest} axis={100} reach={row.peak} />
-      <Body size="small" className="m-0 text-on-surface-variant">
-        Peaked at {row.peak}%: past it, runs wait for a slot.
-      </Body>
-    </div>
-  );
 }
 
 /** The days the factory's agents, steps and skills changed on, newest first. */

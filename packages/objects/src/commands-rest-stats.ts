@@ -37,7 +37,7 @@ The flow numbers of every run in the store, of every factory and repository: the
 a loop took to its approval, the share of merged runs that merged on their first try, the cost and wall time of a merged
 run, and per step its tries, their time and cost, its checks' verdicts and its waits at a gate. It prints tiles, the
 range (--from, the first day with a fact by default, to --to, today by default) against the same number of days just before it, a row per UTC day, and a row per
-step and agent. --view asks for one view instead: headline, or a tab of the Stats page (overview, steps, agents,
+step and agent. --view asks for one view instead: headline, factories (every factory side by side, with the machine), or a tab of the Stats page (overview, steps, agents,
 skills, checks), printed as JSON, each against the days before it; the overview carries the Insights its fixed rules find. A number nothing measured is
 absent, "—" in words and null in JSON, never 0. A tally that counts each value of a key keeps the 10 most counted
 values of each step, and says how many it left out; --tally answers one key whole, and only the whole read (--view all)

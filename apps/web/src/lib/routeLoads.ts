@@ -101,15 +101,6 @@ export const workflowSearch = (search: Record<string, unknown>) =>
   }) satisfies { build?: true; tab?: 'files'; file?: string; agent?: string; under?: string; repo?: string };
 
 /**
- * The range a page keeps in its address: 14 or 30 days, left out for a week or a value that is not one.
- * @param search The page's search, as the router parsed it.
- */
-const statsRangeSearch = (search: Record<string, unknown>) =>
-  (String(search.range) === '14' || String(search.range) === '30' ? { range: Number(search.range) as 14 | 30 } : {}) satisfies {
-    range?: 14 | 30;
-  };
-
-/**
  * The search of a factory's agent or skill page: where it is read from (`definitionSearch`) and the stats' range.
  * @param search The page's search, as the router parsed it.
  */
@@ -129,6 +120,16 @@ export const statsSearch = (search: Record<string, unknown>) =>
     ...statsRangeSearch(search),
     ...(typeof search.row === 'string' && search.row !== '' ? { row: search.row } : {}),
   }) satisfies { tab?: Exclude<StatsTab, 'overview'>; range?: 14 | 30; row?: string };
+
+/**
+ * The range a page keeps in its address (the Stats page across factories', and an agent's or a skill's page's stats): 14 or
+ * 30 days, left out for a week or a value that is not one.
+ * @param search The page's search, as the router parsed it.
+ */
+export const statsRangeSearch = (search: Record<string, unknown>) =>
+  (String(search.range) === '14' || String(search.range) === '30' ? { range: Number(search.range) as 14 | 30 } : {}) satisfies {
+    range?: 14 | 30;
+  };
 
 /**
  * A factory's Stats page's search after a press on `tab`: the range kept, the tab set (left out for the overview), the row dropped, so

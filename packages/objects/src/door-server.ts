@@ -59,6 +59,7 @@ export { HarnessCheck, HarnessTurn, MilestoneRead, Milestones, TurnStart, missin
 export {
   StatsAgents,
   StatsChecks,
+  StatsFactories,
   StatsHeadlineView,
   StatsInsight,
   StatsMark,

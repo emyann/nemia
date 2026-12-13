@@ -366,7 +366,7 @@ describe('GET /api/stats: what it counts over a store of several factories, null
 });
 
 describe('GET /api/stats?view=: one view for each tab, against the same number of days before the range', () => {
-  const VIEWS = ['headline', 'overview', 'steps', 'agents', 'skills', 'checks'] as const;
+  const VIEWS = ['headline', 'overview', 'factories', 'steps', 'agents', 'skills', 'checks'] as const;
   const viewAsked = async (view: string, more = '') => {
     const res = await app.request(`/api/stats?view=${view}&from=2026-09-28&to=2026-09-28${more}`);
     return {
@@ -388,6 +388,13 @@ describe('GET /api/stats?view=: one view for each tab, against the same number o
       assert.equal('tallies' in body || 'all' in body, false, `${view} carries none of the whole read`);
       if (view !== 'headline') assert.deepEqual(body.before, { from: '2026-09-27', to: '2026-09-27' }, view);
     }
+  });
+  test('the factories view carries the machine and no one factory', async () => {
+    const { status, body } = await viewAsked('factories');
+    assert.equal(status, 200, body.error);
+    const answer = body as typeof body & { machine?: unknown; factory?: unknown };
+    assert.equal(typeof answer.machine, 'object');
+    assert.equal('factory' in answer, false);
   });
   test('the whole read is the default view, and says so', async () => {
     assert.equal((await asked('?from=2026-09-28&to=2026-09-28')).body.view, 'all');

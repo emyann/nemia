@@ -1,10 +1,12 @@
 /**
- * The compiler's reads for tests, through one tsrs child for the whole process: a file's syntax tree, a program with its checker, and
- * a tsconfig. The child starts on the first call, and ends when its process does: its pipes close with the fork that holds them, which
+ * The compiler's reads for tests, through one tsrs child for the whole process: a file's syntax tree, a program with its checker, a
+ * tsconfig, and a module's JavaScript. The child starts on the first call, and ends when its process does: its pipes close with the
+ * fork that holds them, which
  * Vitest stops by a signal that runs no exit handler, so nothing here waits for one (`tools/test-kit/test/compiler.test.ts` kills a
  * process that started it, by each signal, and finds no child left). It imports no `vitest`, so a script run by `node` may use it.
  */
 import { API, ScriptKind } from 'tsrs/sync';
+import type { RawCompilerOptions } from 'tsrs/sync';
 
 let api: API | undefined;
 
@@ -33,6 +35,15 @@ export function programOf(roots: string[], options: Parameters<API['createProgra
   const program = child().createProgram(roots, options);
   return { program, checker: program.getProject().checker };
 }
+
+/**
+ * A module's JavaScript: `text` compiled alone, as the file `file`, with no type information.
+ * @param file The name the source is read under; its ending says its kind.
+ * @param text The source.
+ * @param options The compiler options, raw, as the enums of `tsrs/sync` and `tsrs/ast` give them.
+ */
+export const transpiled = (file: string, text: string, options: RawCompilerOptions) =>
+  child().transpileModule(text, { fileName: file, compilerOptions: options }).outputText;
 
 /**
  * What a tsconfig on disk says: its files, its options and its errors.

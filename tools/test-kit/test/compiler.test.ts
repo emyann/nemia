@@ -9,7 +9,9 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { isIdentifier, SyntaxKind } from 'tsrs/ast';
 import type { Node } from 'tsrs/ast';
-import { configOf, parsed, programOf } from 'test-kit/compiler';
+import { JsxEmit, ModuleKind } from 'tsrs/sync';
+import { ScriptTarget } from 'tsrs/ast';
+import { configOf, parsed, programOf, transpiled } from 'test-kit/compiler';
 import { runningIn, scratch } from 'test-kit/scratch';
 import { namesOf } from 'test-kit/words';
 
@@ -31,6 +33,19 @@ test('a file is read as TSX where its name ends in x, and its tree stays readabl
   assert.ok(namesOf(jsx).has('a'), 'the tree is read after the lease is given back');
   assert.equal(namesOf(parsed('a.ts', 'const first = 1;')).has('first'), true);
   assert.equal(namesOf(parsed('a.ts', 'const second = 1;')).has('first'), false, 'the same name read again holds its new text');
+});
+
+test("a module's JavaScript is transpiled from TSX", () => {
+  const text = "import type { A } from './a';\nexport const x = <p>{1}</p>;\n";
+  const out = transpiled('a.tsx', text, {
+    jsx: JsxEmit.ReactJSX,
+    module: ModuleKind.ESNext,
+    target: ScriptTarget.ES2022,
+    verbatimModuleSyntax: true,
+  });
+  assert.match(out, /react\/jsx-runtime/);
+  assert.equal(out.includes('import type'), false);
+  assert.equal(out.includes('<p>'), false);
 });
 
 test('a program answers through its checker', () => {

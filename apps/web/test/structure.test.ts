@@ -38,7 +38,23 @@ import fs from 'node:fs';
 import { builtinModules } from 'node:module';
 import path from 'node:path';
 import { specifiersIn, withoutComments } from 'test-kit/imports';
-import ts from 'typescript';
+import {
+  isExportDeclaration,
+  isIdentifier,
+  isImportDeclaration,
+  isJsxAttribute,
+  isJsxAttributes,
+  isJsxElement,
+  isJsxSelfClosingElement,
+  isJsxText,
+  isNoSubstitutionTemplateLiteral,
+  isStringLiteral,
+  isTemplateLiteralToken,
+  isTypeNode,
+  isVariableDeclaration,
+} from 'tsrs/ast';
+import type { Node } from 'tsrs/ast';
+import { parsed } from 'test-kit/compiler';
 import { KINDS } from 'objects';
 import { ASKING, CARD_WORDS, ENDED, HELD_TO_COME, NOW_WORDS, OFFERS, PAUSED, PERSON, PROPOSAL_WORDS, STANDING } from '../src/lib/words.ts';
 
@@ -288,11 +304,11 @@ function kindSchemaBreaks(texts: ReadonlyMap<string, string>) {
   for (const [file, text] of texts) {
     if (/^src\/lib\/api\/.*\.gen\.ts$/.test(file))
       out.push(`${file} is generated: a kind of objects is read through lib/api/objects.ts, so delete it and read the kind there`);
-    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-    const visit = (node: ts.Node) => {
+    const source = parsed(file, text);
+    const visit = (node: Node) => {
       if (
-        ts.isVariableDeclaration(node) &&
-        ts.isIdentifier(node.name) &&
+        isVariableDeclaration(node) &&
+        isIdentifier(node.name) &&
         KIND_NAMES.has(node.name.text) &&
         node.initializer !== undefined &&
         node.initializer.getText(source).startsWith('Schema.')
@@ -300,7 +316,7 @@ function kindSchemaBreaks(texts: ReadonlyMap<string, string>) {
         out.push(
           `${file} declares a Schema ${node.name.text}, a kind of objects: import its Schema from 'objects' and read it through lib/api/objects.ts`,
         );
-      ts.forEachChild(node, visit);
+      node.forEachChild(visit);
     };
     visit(source);
   }
@@ -657,18 +673,17 @@ const KIT = /^src\/components\/ui\//;
  */
 type Said = { text: string; whole: boolean; title: boolean; jsx: boolean };
 
-/** Every piece of text `text` says, read through TypeScript's tree: no comment, no module a file imports. */
+/** Every piece of text `text` says, read through tsrs's tree: no comment, no module a file imports. */
 function saidIn(file: string, text: string) {
-  const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+  const source = parsed(file, text);
   const out: Said[] = [];
-  const visit = (node: ts.Node, title: boolean) => {
-    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return;
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) out.push({ text: node.text, whole: true, title, jsx: false });
-    else if (ts.isTemplateLiteralToken(node)) out.push({ text: node.text, whole: false, title, jsx: false });
-    else if (ts.isJsxText(node)) out.push({ text: node.text, whole: true, title, jsx: true });
-    const inTitle = title || (ts.isJsxAttribute(node) && node.name.getText(source) === 'title');
-    ts.forEachChild(node, (child) => visit(child, inTitle));
+  const visit = (node: Node, title: boolean) => {
+    if (isImportDeclaration(node) || isExportDeclaration(node)) return;
+    if (isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node)) out.push({ text: node.text, whole: true, title, jsx: false });
+    else if (isTemplateLiteralToken(node)) out.push({ text: node.text, whole: false, title, jsx: false });
+    else if (isJsxText(node)) out.push({ text: node.text, whole: true, title, jsx: true });
+    const inTitle = title || (isJsxAttribute(node) && node.name.getText(source) === 'title');
+    node.forEachChild((child) => visit(child, inTitle));
   };
   visit(source, false);
   return out satisfies Said[];
@@ -732,33 +747,32 @@ const DRAWN_STATES: ReadonlyArray<[file: string, holder: string]> = [['src/lib/f
 type Drawn = { where: string; found: number; said: string[] };
 
 /**
- * Each place that draws a state, read through TypeScript's tree: the declaration named `holder`, or the JSX element that carries the
+ * Each place that draws a state, read through tsrs's tree: the declaration named `holder`, or the JSX element that carries the
  * attribute `holder`, and every text it says but a type's and an attribute's (a class name is no word of a person's).
  * @param texts the files of `src`, by path
  * @param places each place, by its file and its holder
  */
 const drawnStates = (texts: ReadonlyMap<string, string>, places: ReadonlyArray<[file: string, holder: string]>) =>
   places.map(([file, holder]) => {
-    const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-    const source = ts.createSourceFile(file, texts.get(file) ?? '', ts.ScriptTarget.Latest, true, kind);
+    const source = parsed(file, texts.get(file) ?? '');
     const drawn: Drawn = { where: `${file}:${holder}`, found: 0, said: [] };
-    const say = (node: ts.Node) => {
-      if (ts.isTypeNode(node) || ts.isJsxAttributes(node)) return;
-      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateLiteralToken(node) || ts.isJsxText(node))
+    const say = (node: Node) => {
+      if (isTypeNode(node) || isJsxAttributes(node)) return;
+      if (isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node) || isTemplateLiteralToken(node) || isJsxText(node))
         drawn.said.push(node.text.trim());
-      ts.forEachChild(node, say);
+      node.forEachChild(say);
     };
-    const holds = (node: ts.Node) =>
-      (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === holder) ||
-      ((ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) &&
-        (ts.isJsxElement(node) ? node.openingElement : node).attributes.properties.some(
-          (attribute) => ts.isJsxAttribute(attribute) && attribute.name.getText(source) === holder,
+    const holds = (node: Node) =>
+      (isVariableDeclaration(node) && isIdentifier(node.name) && node.name.text === holder) ||
+      ((isJsxElement(node) || isJsxSelfClosingElement(node)) &&
+        (isJsxElement(node) ? node.openingElement : node).attributes.properties.some(
+          (attribute) => isJsxAttribute(attribute) && attribute.name.getText(source) === holder,
         ));
-    const find = (node: ts.Node) => {
+    const find = (node: Node) => {
       if (holds(node)) {
         drawn.found += 1;
         say(node);
-      } else ts.forEachChild(node, find);
+      } else node.forEachChild(find);
     };
     find(source);
     return { ...drawn, said: drawn.said.filter(Boolean) } satisfies Drawn;

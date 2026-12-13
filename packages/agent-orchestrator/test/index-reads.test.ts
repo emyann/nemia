@@ -13,7 +13,9 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import { configOf } from 'test-kit/compiler';
+import { parsedJsonc } from 'test-kit/imports';
+import type { CompilerOptions } from 'tsrs/sync';
 
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 
@@ -29,7 +31,7 @@ type Block = { files: string[]; excludeFiles?: string[]; rules: Record<string, u
 type Lint = { overrides: Block[] };
 
 /** What a package gives the guard: its main tsconfig's parsed options and files, and the non-test files of its source. */
-type Package = { dir: string; options: ts.CompilerOptions; fileNames: string[]; folders: string[]; source: string[] };
+type Package = { dir: string; options: CompilerOptions; fileNames: string[]; folders: string[]; source: string[] };
 
 /** Why each package is not held under the flag and the rule, one line a reason; none when every one is. */
 function refusals(packages: Package[], lint: Lint) {
@@ -55,18 +57,15 @@ function refusals(packages: Package[], lint: Lint) {
 
 /** `.oxlintrc.json`, read as oxlint reads it: JSON with comments. */
 function readLint() {
-  const parsed = ts.parseConfigFileTextToJson('.oxlintrc.json', fs.readFileSync(path.join(ROOT, '.oxlintrc.json'), 'utf8'));
-  if (parsed.error) throw new Error(ts.flattenDiagnosticMessageText(parsed.error.messageText, '\n'));
-  return parsed.config as Lint;
+  return parsedJsonc(fs.readFileSync(path.join(ROOT, '.oxlintrc.json'), 'utf8')) as Lint;
 }
 
 /** A checked package as it is on disk, its paths from the repository's root. */
 function readPackage(dir: string) {
   const abs = path.join(ROOT, dir);
   const file = path.join(abs, 'tsconfig.json');
-  const read = ts.readConfigFile(file, (f) => ts.sys.readFile(f));
-  if (read.error) throw new Error(ts.flattenDiagnosticMessageText(read.error.messageText, '\n'));
-  const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, abs);
+  const parsed = configOf(file);
+  if (parsed.errors.length) throw new Error(`${file}: ${parsed.errors.map((error) => error.code).join(', ')}`);
   const fromRoot = (f: string) => path.relative(ROOT, path.resolve(abs, f)).split(path.sep).join('/');
   const folders = SOURCE.filter((folder) => fs.existsSync(path.join(abs, folder)));
   const source = folders.flatMap((folder) =>

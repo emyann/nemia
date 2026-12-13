@@ -12,7 +12,17 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import {
+  isCallExpression,
+  isIdentifier,
+  isNoSubstitutionTemplateLiteral,
+  isPropertyAccessExpression,
+  isStringLiteral,
+  isTemplateExpression,
+  isVariableDeclaration,
+} from 'tsrs/ast';
+import type { CallExpression, Expression, Node } from 'tsrs/ast';
+import { parsed } from 'test-kit/compiler';
 import { workspaces } from 'test-kit/repo';
 import { scratch } from 'test-kit/scratch';
 
@@ -28,31 +38,31 @@ const SPAWNS = ['execFileSync', 'execFile', 'spawn', 'spawnSync'];
 const SHELLS = ['exec', 'execSync'];
 
 /** The string `node` is: a literal, a template's head, or a `const` of the file that holds one; else `undefined`. */
-function stringOf(node: ts.Expression | undefined, consts: ReadonlyMap<string, string>) {
+function stringOf(node: Expression | undefined, consts: ReadonlyMap<string, string>) {
   if (!node) return undefined satisfies string | undefined;
-  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text satisfies string | undefined;
-  if (ts.isTemplateExpression(node)) return node.head.text satisfies string | undefined;
-  if (ts.isIdentifier(node)) return consts.get(node.text) satisfies string | undefined;
+  if (isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node)) return node.text satisfies string | undefined;
+  if (isTemplateExpression(node)) return node.head.text satisfies string | undefined;
+  if (isIdentifier(node)) return consts.get(node.text) satisfies string | undefined;
   return undefined satisfies string | undefined;
 }
 
 /** The name a call is called by: an identifier's, or the last name of a property access. */
-function calleeName(call: ts.CallExpression) {
-  if (ts.isIdentifier(call.expression)) return call.expression.text satisfies string | undefined;
-  if (ts.isPropertyAccessExpression(call.expression)) return call.expression.name.text satisfies string | undefined;
+function calleeName(call: CallExpression) {
+  if (isIdentifier(call.expression)) return call.expression.text satisfies string | undefined;
+  if (isPropertyAccessExpression(call.expression)) return call.expression.name.text satisfies string | undefined;
   return undefined satisfies string | undefined;
 }
 
 /** Each tool a source text spawns, as `<tool> (<call>, line <n>)`. */
 function spawnedIn(text: string, file = 'file.ts') {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const source = parsed(file, text);
   const consts = new Map<string, string>();
-  const calls: ts.CallExpression[] = [];
-  const visit = (node: ts.Node) => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && ts.isStringLiteral(node.initializer))
+  const calls: CallExpression[] = [];
+  const visit = (node: Node) => {
+    if (isVariableDeclaration(node) && isIdentifier(node.name) && node.initializer && isStringLiteral(node.initializer))
       consts.set(node.name.text, node.initializer.text);
-    if (ts.isCallExpression(node)) calls.push(node);
-    ts.forEachChild(node, visit);
+    if (isCallExpression(node)) calls.push(node);
+    node.forEachChild(visit);
   };
   visit(source);
   return calls.flatMap((call) => {

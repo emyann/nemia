@@ -10,7 +10,10 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import { programOf } from 'test-kit/compiler';
+import { ScriptTarget } from 'tsrs/ast';
+import { ModuleKind, ModuleResolutionKind } from 'tsrs/sync';
+import type { Type } from 'tsrs/sync';
 
 const PACKAGE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -33,27 +36,29 @@ const PROMISED = new Set<string>(['src/testing.ts: until']);
 /** The names of the functions each entry in `files` exports whose call answers a Promise, or methods that do, as `entry: name`. */
 const promisedExports = (files: string[]) => {
   const roots = files.map((f) => path.join(PACKAGE, f));
-  const program = ts.createProgram(roots, {
+  const { program, checker } = programOf(roots, {
     allowImportingTsExtensions: true,
     noEmit: true,
-    module: ts.ModuleKind.NodeNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    target: ts.ScriptTarget.ES2022,
+    module: ModuleKind.NodeNext,
+    moduleResolution: ModuleResolutionKind.NodeNext,
+    target: ScriptTarget.ES2022,
     strict: true,
     skipLibCheck: true,
   });
-  const checker = program.getTypeChecker();
-  const answers = (type: ts.Type) => type.getCallSignatures().map((s) => s.getReturnType());
-  const promise = (type: ts.Type) => checker.typeToString(type).startsWith('Promise<');
-  const methods = (type: ts.Type) => type.getProperties().flatMap((p) => answers(checker.getTypeOfSymbol(p)));
-  return roots.flatMap((root) => {
-    const entry = checker.getSymbolAtLocation(program.getSourceFile(root)!)!;
-    return checker.getExportsOfModule(entry).flatMap((name) => {
-      const symbol = name.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(name) : name;
-      const faced = answers(checker.getTypeOfSymbol(symbol)).some((a) => promise(a) || methods(a).some(promise));
-      return faced ? [`${path.relative(PACKAGE, root)}: ${name.name}`] : [];
+  try {
+    const answers = (type: Type) => type.getCallSignatures().map((s) => s.getReturnType());
+    const promise = (type: Type) => checker.typeToString(type).startsWith('Promise<');
+    const methods = (type: Type) => type.getProperties().flatMap((p) => answers(checker.getTypeOfSymbol(p)));
+    return roots.flatMap((root) => {
+      const entry = checker.getSymbolOfSourceFile(root)!;
+      return checker.getExportsOfModule(entry).flatMap((name) => {
+        const faced = answers(checker.getTypeOfSymbol(name)).some((a) => promise(a) || methods(a).some(promise));
+        return faced ? [`${path.relative(PACKAGE, root)}: ${name.name}`] : [];
+      });
     });
-  });
+  } finally {
+    program.dispose();
+  }
 };
 
 test('the entries read are the ones package.json exports', () => {
@@ -71,6 +76,7 @@ test('REFUSED: a function that answers a Promise, and one that answers an object
   assert.deepEqual(promisedExports(['test/fixtures/promise-face.ts']), [
     'test/fixtures/promise-face.ts: promiseFace',
     'test/fixtures/promise-face.ts: promiseEngine',
+    'test/fixtures/promise-face.ts: renamedFace',
   ]);
   assert.deepEqual(
     unexempted(['src/index.ts: until', 'src/vocabulary.ts: until', 'src/testing.ts: until', 'src/testing.ts: promiseFace']),

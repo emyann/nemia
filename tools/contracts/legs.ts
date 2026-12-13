@@ -67,6 +67,7 @@ export const ROOTS = [
   'apps/web/src/lib/ownRows.ts',
   'apps/web/src/lib/proposals.ts',
   'apps/web/src/lib/question-draft',
+  'apps/web/src/lib/template-inspector',
   'apps/web/src/lib/runResult.ts',
   'apps/web/src/lib/roles.ts',
   'apps/web/src/lib/runSays.ts',

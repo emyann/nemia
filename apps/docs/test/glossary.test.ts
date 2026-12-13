@@ -180,7 +180,22 @@ test('REFUSED: a type no source of the table’s workspace exports', () => {
 const CHILD_SCRIPT = [
   'const { typeFaults, tablesIn } = await import(process.argv[1]);',
   "console.log('loaded');",
-  "process.stdin.once('data', () => { console.log(typeFaults(process.argv[2], tablesIn(process.argv[2])).length); console.log('drawn'); });",
+  'let step = 0;',
+  "process.stdin.on('data', async () => {",
+  '  step += 1;',
+  '  if (step === 1) {',
+  '    const { API } = await import(process.argv[3]);',
+  '    const control = new API();',
+  "    control.createSourceFile('control.ts', 'const a = 1;', {}).dispose();",
+  '    globalThis.control = control;',
+  "    console.log('control-open');",
+  '  } else {',
+  '    globalThis.control.close();',
+  "    console.log('control-closed');",
+  '    console.log(typeFaults(process.argv[2], tablesIn(process.argv[2])).length);',
+  "    console.log('drawn');",
+  '  }',
+  '});',
   'setInterval(() => {}, 1000);',
 ].join('\n');
 
@@ -197,7 +212,14 @@ test('typeFaults starts a tsrs child only while it reads the sources, and closes
   const cwd = scratch('docs-glossary-child-');
   const child = spawn(
     process.execPath,
-    ['--input-type=module', '-e', CHILD_SCRIPT, path.join(import.meta.dirname, '..', 'src', 'glossary.ts'), repo],
+    [
+      '--input-type=module',
+      '-e',
+      CHILD_SCRIPT,
+      path.join(import.meta.dirname, '..', 'src', 'glossary.ts'),
+      repo,
+      import.meta.resolve('tsrs/sync'),
+    ],
     {
       cwd,
       stdio: ['pipe', 'pipe', 'inherit'],
@@ -211,6 +233,9 @@ test('typeFaults starts a tsrs child only while it reads the sources, and closes
   const apis = () => runningIn([cwd, repo]).filter((p) => p.args.includes('--api'));
   await until(() => seen.includes('loaded'));
   assert.deepEqual(apis(), [], 'no child once the module is loaded');
+  child.stdin.write('open\n');
+  await until(() => seen.includes('control-open'));
+  assert.equal(apis().length, 1, 'the matcher sees a child that is open');
   child.stdin.write('go\n');
   await until(() => seen.includes('drawn'));
   assert.equal(seen.at(-2), '0', 'the type is exported, so no fault');

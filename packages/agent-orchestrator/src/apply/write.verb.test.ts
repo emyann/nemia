@@ -63,7 +63,7 @@ test('REFUSED: a LibraryAdd whose name is no add, and one of an item the library
   assert.equal(await refused({ kind: 'LibraryAdd', metadata: { name: 'nothing' }, verb: 'create' }), 'Invalid');
   assert.equal(
     await refused({ kind: 'LibraryAdd', metadata: { name: 'Agent.nowhere' }, verb: 'create', spec: { kind: 'Agent', name: 'nowhere' } }),
-    'Missing',
+    'NotFound',
   );
 });
 

@@ -30,7 +30,7 @@ const set = (input: Record<string, unknown>) => handled(FACTORY_VOLUME_SET, inpu
 const stored = () => readFactoryAt(ROOT, 'mill').volumes;
 
 /** That `run` is refused with `tag`, naming `named`, and leaves the factory's file as it was. */
-async function refused(run: Promise<unknown>, tag: 'Invalid' | 'Missing' | 'Conflict', named: string) {
+async function refused(run: Promise<unknown>, tag: 'Invalid' | 'NotFound' | 'Conflict', named: string) {
   const before = factoryText(ROOT, 'mill');
   await assert.rejects(run, (err: Error & { _tag?: string }) => err._tag === tag && err.message.includes(named));
   assert.equal(factoryText(ROOT, 'mill'), before);
@@ -56,8 +56,8 @@ test('a second set of the other switch keeps the first', async () => {
   );
 });
 
-test('REFUSED, nothing written: a name the factory does not hold (Missing, naming those it holds)', async () => {
-  await refused(set({ factory: 'mill', volume: 'ghost', skills: false }), 'Missing', 'docs');
+test('REFUSED, nothing written: a name the factory does not hold (NotFound, naming those it holds)', async () => {
+  await refused(set({ factory: 'mill', volume: 'ghost', skills: false }), 'NotFound', 'docs');
 });
 
 test('REFUSED, nothing written: neither switch, and a switch neither on nor off (Invalid, naming the flag)', async () => {

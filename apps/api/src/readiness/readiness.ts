@@ -9,7 +9,7 @@
  *   phase and its exit code), so a reload, another browser or a shell reads the same install.
  * - `POST /api/readiness/fixes` — a need's fix filed on the engine as a command task (`startFix`), answered as it is filed (`pending`),
  *   or, where the same fix of that need is still pending or running, answered as it stands with nothing filed.
- *   Refused 404 (`Missing`) for no such need, factory or workflow; 422 (`Invalid`) for a workflow named without its factory, an index or
+ *   Refused 404 (`NotFound`) for no such need, factory or workflow; 422 (`Invalid`) for a workflow named without its factory, an index or
  *   an answer amiss, a fix a person types on the server (naming its command), and a workflow's or a repository's fix of a factory not
  *   trusted, naming `nemia factory trust <factory>`; 409 (`Conflict`) for a fix that takes a need away while an unfinished run needs it,
  *   naming `nemia cancel <run>` for each; 403 (`Forbidden`) unless the caller's roles grant it (`admin`'s alone), since a fix acts on the

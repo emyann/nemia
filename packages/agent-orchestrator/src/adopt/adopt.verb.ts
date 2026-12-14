@@ -65,8 +65,8 @@ type Asked = {
 
 /**
  * The takeover `args` ask, as `verb` reads it, refused in order before anything is written: the name (`refuseName`, the default
- * factory a `Conflict`); no `--template` (`Invalid`); the factory (`Missing`, naming those there are); one made from a template already
- * (`Conflict`, naming the upgrade); a name no builtin template has (`Missing`, `templatePlace`); and a template that does not render
+ * factory a `Conflict`); no `--template` (`Invalid`); the factory (`NotFound`, naming those there are); one made from a template already
+ * (`Conflict`, naming the upgrade); a name no builtin template has (`NotFound`, `templatePlace`); and a template that does not render
  * with the `--set` words given (`Invalid`, every problem). A bare `--template` word is a builtin name, anything else a path
  * (`sourceGiven`).
  */

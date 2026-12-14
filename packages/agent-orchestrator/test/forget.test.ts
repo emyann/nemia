@@ -315,7 +315,7 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
       assert.ok(hasBranch(repo, branch), 'its branch is kept');
     },
   );
-  s.test('a second `nemia delete runs` finds no such run: the Missing of the api, exit 2, its line saying so', async () => {
+  s.test('a second `nemia delete runs` finds no such run: the NotFound of the api, exit 2, its line saying so', async () => {
     const again = await typed('rm', id);
     assert.equal(again.error?.exitCode, 2);
     names(again.printed.join('\n'), `${id}  no such run — nothing to forget`);

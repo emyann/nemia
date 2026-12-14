@@ -53,7 +53,7 @@ import {
   decideRun,
   exitVerdicts,
   list,
-  Missing,
+  NotFound,
   phaseOfView,
   retryRun,
   sayRun,
@@ -1330,9 +1330,9 @@ describe('REFUSED: `nemia retry` as typed, before a run is read — exit 2, by n
     ],
   ];
   for (const [name, flags, facts] of rows) test(name, () => assert.rejects(typed(...flags), refusedAs('Invalid', ...facts)));
-  test('`--budget=<amount>` is read, and the run looked for: Missing', () =>
+  test('`--budget=<amount>` is read, and the run looked for: NotFound', () =>
     assert.rejects(typed('--budget=5'), (err: Error & { exitCode?: number }) => {
-      assert.ok(err instanceof Missing, err.message);
+      assert.ok(err instanceof NotFound, err.message);
       names(err.message, 'no such run: no-such-run', 'nemia get runs');
       return true;
     }));

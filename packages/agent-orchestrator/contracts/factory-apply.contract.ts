@@ -59,7 +59,9 @@ const heldRefusalSpec = spec<(held: boolean, changed: FactoryChanged) => Factory
     fieldsInOrder: {
       description: 'An Invalid names each field once, in the order of FACTORY_HELD_FIELDS',
       condition: ({ output }) =>
-        output === null || output.kind === 'NotFound' || output.fields.every((f, i) => i === 0 || rank(output.fields[i - 1] ?? f) < rank(f)),
+        output === null ||
+        output.kind === 'NotFound' ||
+        output.fields.every((f, i) => i === 0 || rank(output.fields[i - 1] ?? f) < rank(f)),
     },
   },
 });

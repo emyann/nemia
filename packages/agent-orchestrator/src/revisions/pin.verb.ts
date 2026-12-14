@@ -608,7 +608,7 @@ export const followPass = Effect.fn('followPass')(function* (run: Run, due: read
  * Refused (`Conflict`): a run that has filed nothing, which resolves its kinds afresh at its first filing anyway; a run whose factory
  * follows revisions, whose every filing takes what the files hold with no ask; a run whose pins are
  * already the newest of every kind, since nothing would be taken, and an ask nothing acts on is an ask the tick reads for ever; and a run
- * whose folder does not load, which has no revision to take. A run with no record is refused `Missing` by the store's read.
+ * whose folder does not load, which has no revision to take. A run with no record is refused `NotFound` by the store's read.
  */
 export const refreshRun = Effect.fn('refresh')(function* (id: string) {
   const run = yield* (yield* RunDoor).runs.read(RunId.read(id));

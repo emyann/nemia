@@ -12,7 +12,7 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { Layer } from 'effect';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { AGENTS_FOLDER, WorkflowError } from '../step/step.ts';
 import { customInstructionsRefusal, parseAgent, renderAgent, type Agent } from './agents.ts';
 import { lookedUp } from '../skills/index.ts';
@@ -84,14 +84,14 @@ function foundIn(held: Holding, dir: string, places: Places) {
   return out;
 }
 
-/** Refuse, as `Missing`, custom instructions for an agent `name` a run on `repo` could not name, but the store's own (`isStoreAgent`). */
+/** Refuse, as `NotFound`, custom instructions for an agent `name` a run on `repo` could not name, but the store's own (`isStoreAgent`). */
 function refuseNoAgent(held: Holding, name: string, repo: string | undefined) {
   if (isStoreAgent(name)) return;
   const at = repo === undefined ? undefined : path.posix.resolve(repo);
   const places = at === undefined ? { home: MEMORY_ROOT } : { repo: at, home: MEMORY_ROOT };
   if (foundIn(held, path.posix.join(at ?? MEMORY_ROOT, 'workflows', '_'), places).has(name)) return;
   const where = at === undefined ? 'in yours' : `where a run on ${at} looks for one, nor in yours`;
-  throw new Missing({ message: `no agent named ${name} ${where} (${MEMORY_AGENTS}). Name one that is there.` });
+  throw new NotFound({ message: `no agent named ${name} ${where} (${MEMORY_AGENTS}). Name one that is there.` });
 }
 
 /** A fresh Agent door over maps: no agent held, no custom instructions. */
@@ -106,7 +106,7 @@ export function agentDoorMemory() {
       read: (name, at) => {
         const held = folder(at.dir).get(name);
         if (held === undefined)
-          throw new Missing({ message: `${at.dir}/${name}.md is not there: name an agent the folder has, or write it first.` });
+          throw new NotFound({ message: `${at.dir}/${name}.md is not there: name an agent the folder has, or write it first.` });
         return parsed(name, held);
       },
       there: (name, at) => {
@@ -137,7 +137,7 @@ export function agentDoorMemory() {
         const dir = path.posix.resolve(at.dir);
         const agents = folder(dir);
         const held = agents.get(name);
-        if (held === undefined) throw new Missing({ message: `${AGENTS_FOLDER}/${name}.md is not there: it was removed already.` });
+        if (held === undefined) throw new NotFound({ message: `${AGENTS_FOLDER}/${name}.md is not there: it was removed already.` });
         agents.delete(name);
         folders.set(dir, agents);
         return { dir, removed: [`${name}.md`, ...(held.schema !== undefined ? [held.schema.file] : [])] };

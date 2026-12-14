@@ -4,7 +4,7 @@
  *
  * `libraryAddsOf`: a factory's adds are its record's where it has one, and else those its workflows resolve from the library today.
  * `libraryAddState`: an add is resolved, shadowed by the factory's own, or missing from the library. `libraryAddRefusal`: an add of a name
- * the library does not hold, or a removal of one not added, is Missing.
+ * the library does not hold, or a removal of one not added, is NotFound.
  */
 import type { LibraryAddRefusal, LibraryAddStateOf, LibraryAddsOf, LibraryRef, Origin } from '../../contracts/library-add.contract.ts';
 
@@ -42,8 +42,8 @@ const NOT_ADDED = 'The factory has not added that item: list its adds (`nemia ge
  * @param added Whether the factory has added it.
  */
 export const libraryAddRefusal: LibraryAddRefusal = (does, held, added) => {
-  if (does === 'add') return held ? null : { kind: 'Missing', message: NOT_HELD };
-  return added ? null : { kind: 'Missing', message: NOT_ADDED };
+  if (does === 'add') return held ? null : { kind: 'NotFound', message: NOT_HELD };
+  return added ? null : { kind: 'NotFound', message: NOT_ADDED };
 };
 
 /**

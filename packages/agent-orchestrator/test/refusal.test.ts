@@ -1,5 +1,5 @@
 /**
- * The orchestrator's refusals (`src/refusal/refusal.ts`): `Missing`, `Conflict` and `Invalid`, each an `Error` with its words and
+ * The orchestrator's refusals (`src/refusal/refusal.ts`): `NotFound`, `Conflict` and `Invalid`, each an `Error` with its words and
  * `exitCode` 2, tagged so an Effect picks it out by kind, and `isRefusal`, which tells one from any other error. What loads them is held
  * too: `agent-orchestrator/run` and `agent-orchestrator/workflow`, which the api loads, take `effect/Data`
  * and never the `effect` barrel, pinned by the modules a fresh `node` loads for each; and no file under `src` sets `exitCode: 2` on an
@@ -12,7 +12,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
-import { Conflict, Invalid, Missing, isRefusal } from '../src/refusal/refusal.ts';
+import { AlreadyExists, Conflict, Forbidden, Invalid, NotFound, isRefusal } from '../src/refusal/refusal.ts';
 import { maxRuns } from '../src/config/config.store.ts';
 import { unhold } from '../src/wait/wait.verb.ts';
 import { storeGiven } from './config-given.ts';
@@ -24,11 +24,21 @@ const PKG = path.join(import.meta.dirname, '..');
 
 /** Each refusal, by its row: what it is thrown as, and the exit code it carries — 2 for every kind. */
 const KINDS = [
-  ['Missing', () => new Missing({ message: 'the Missing words' }), 'Missing'],
+  ['NotFound', () => new NotFound({ message: 'the NotFound words' }), 'NotFound'],
+  [
+    'AlreadyExists',
+    () => new AlreadyExists({ message: 'the AlreadyExists words', details: { kind: 'Factory', name: 'dev' } }),
+    'AlreadyExists',
+  ],
   ['Conflict', () => new Conflict({ message: 'the Conflict words' }), 'Conflict'],
+  ['Forbidden', () => new Forbidden({ message: 'the Forbidden words', details: { causes: [{ reason: 'OwnerCredential' }] } }), 'Forbidden'],
   ['Invalid', () => new Invalid({ message: 'the Invalid words' }), 'Invalid'],
   ["a workflow's refusal is Invalid", () => new WorkflowError([{ reason: 'FieldValueInvalid', message: 'a step is wrong' }]), 'Invalid'],
-  ['a Conflict with the steps that hold what is asked of', () => new Conflict({ message: 'held', users: ['dev/review'] }), 'Conflict'],
+  [
+    'a Conflict with the steps that hold what is asked of',
+    () => new Conflict({ message: 'held', details: { users: ['dev/review'] } }),
+    'Conflict',
+  ],
 ] as const;
 
 describe('each refusal is an Error of its kind with its words and exit code 2, an Effect catches it by its tag, and isRefusal takes it', () => {
@@ -51,14 +61,14 @@ describe('each refusal is an Error of its kind with its words and exit code 2, a
       assert.equal(caught, `${tag} 2`);
     });
   test('a Conflict carries the steps that hold what is asked of, when that is why, and none otherwise', () => {
-    assert.deepEqual(new Conflict({ message: 'held', users: ['dev/review'] }).users, ['dev/review']);
+    assert.deepEqual(new Conflict({ message: 'held', details: { users: ['dev/review'] } }).details?.users, ['dev/review']);
     const bare = new Conflict({ message: 'the step is still running.' });
-    assert.equal(bare.users, undefined);
-    assert.equal(Object.hasOwn(bare, 'users'), false, 'no key for none, so its answer is `{ error }` alone');
+    assert.equal(bare.details, undefined);
+    assert.equal(Object.hasOwn(bare, 'details'), false, 'no key for none, so its answer is `{ error }` alone');
   });
   test('REFUSED by isRefusal: a plain Error carrying exitCode 2, an object shaped like one, and what is no Error', () => {
     assert.equal(isRefusal(Object.assign(new Error('by hand'), { exitCode: 2 })), false, 'an exit code alone is no kind');
-    assert.equal(isRefusal({ _tag: 'Missing', message: 'a look-alike', exitCode: 2 }), false);
+    assert.equal(isRefusal({ _tag: 'NotFound', message: 'a look-alike', exitCode: 2 }), false);
     assert.equal(isRefusal(undefined), false);
   });
   const thrown = async (made: () => unknown) => {
@@ -73,7 +83,7 @@ describe('each refusal is an Error of its kind with its words and exit code 2, a
     [
       'unhold of a run the store has not',
       () => Effect.runPromise(storeGiven(ROOT)(unhold('r-nope'))),
-      Missing,
+      NotFound,
       ['r-nope', 'nemia hold <runId> --off'],
     ],
     ['WF_MAX_RUNS that is no count', () => maxRuns({ WF_MAX_RUNS: 'two' }), Invalid, ['WF_MAX_RUNS=two', 'not a count']],
@@ -262,7 +272,7 @@ function untaggedRefusals(texts: Record<string, string>) {
   return Object.entries(texts).flatMap(([file, text]) =>
     [...text.matchAll(/\bexitCode\s*:\s*2\b/g)].map(
       (m) =>
-        `${file}:${text.slice(0, m.index).split('\n').length} sets exitCode: 2 by hand: throw new Missing, Conflict or Invalid ({ message }) from src/refusal/refusal.ts`,
+        `${file}:${text.slice(0, m.index).split('\n').length} sets exitCode: 2 by hand: throw new NotFound, Conflict or Invalid ({ message }) from src/refusal/refusal.ts`,
     ),
   );
 }
@@ -286,7 +296,7 @@ test('REFUSED: a refusal that sets exitCode: 2 by hand, on one line or across se
   );
 });
 
-test('no file under src sets exitCode: 2 by hand: each refusal is thrown as Missing, Conflict or Invalid', () => {
+test('no file under src sets exitCode: 2 by hand: each refusal is thrown as NotFound, Conflict or Invalid', () => {
   const files = fs
     .readdirSync(path.join(PKG, 'src'), { recursive: true, encoding: 'utf8' })
     .map((f) => `src/${f.split(path.sep).join('/')}`)

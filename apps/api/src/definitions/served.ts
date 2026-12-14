@@ -64,7 +64,7 @@ export function servedOf<T>(held: readonly Held<T>[], asked: Origin | undefined)
 }
 
 /**
- * The one of `name` served, or `Missing` naming where to list them.
+ * The one of `name` served, or `NotFound` naming where to list them.
  * @param held Every definition held, each with its name and origin.
  * @param name The definition's name.
  * @param asked The origin asked for, or undefined for the one the name resolves to.
@@ -123,7 +123,7 @@ export function writeGoes(
   const refused = definitionWriteRefusal(at, does, there, users);
   if (refused === null) return;
   const about = { kind, name } as const;
-  if (refused.kind === 'Missing') throw new NotFound({ message: refused.message, details: about });
+  if (refused.kind === 'NotFound') throw new NotFound({ message: refused.message, details: about });
   if (refused.kind === 'Conflict')
     throw new Conflict({ message: refused.message, details: { ...about, users: [...(refused.users ?? [])] } });
   throw new Invalid({

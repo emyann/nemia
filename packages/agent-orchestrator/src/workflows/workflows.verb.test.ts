@@ -23,7 +23,7 @@ import { definitionRevisionNow, indexSweep } from '../definition-index/definitio
 import { removeWorkflowAt } from '../folder/write.store.ts';
 import * as verbs from '../inbox/inbox.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { workflowDoorMemory } from './memory.store.ts';
 import { AgentDoor } from '../agents/agent-door.store.ts';
 import { agentDoorMemory } from '../agents/agent-memory.store.ts';
@@ -299,14 +299,14 @@ test('REFUSED: a folder that is a link is not removed, nor what it points at', a
 test('REFUSED: a name not there, or a file of that name, is missing', async () => {
   const none = path.join(ROOT, 'workflows', 'never');
   await assert.rejects(remove(none), (err: Error) => {
-    assert.ok(err instanceof Missing);
+    assert.ok(err instanceof NotFound);
     assert.equal(err.message, `${none} is not there: it was removed already.`);
     return true;
   });
   const file = path.join(ROOT, 'workflows', 'plain');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, 'not a folder');
-  await refused(file, Missing, `${file} is a file, not a workflow folder: nothing of yours is removed under that name.`);
+  await refused(file, NotFound, `${file} is a file, not a workflow folder: nothing of yours is removed under that name.`);
 });
 
 test('REFUSED: a run that froze no workflow reads it from the folder, and one that froze it does not stop the removal', async () => {

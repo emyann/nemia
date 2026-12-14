@@ -117,8 +117,8 @@ describe("a plugin installed from a marketplace catalog, and updated on the pers
   test('a catalog is added, and a plugin of it holding nothing the library takes is refused, writing nothing', async () => {
     await runWith(e, CATALOGS_ADD.handler({ source: market }));
     await refusedAs(runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'go-lsp' })), 'Invalid', 'go', 'lsp-server');
-    await refusedAs(runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'nope' })), 'Missing', 'nemia get catalog');
-    await refusedAs(runWith(e, PLUGINS_INSTALL.handler({ catalog: 'absent', plugin: 'kit' })), 'Missing', 'nemia catalogs add');
+    await refusedAs(runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'nope' })), 'NotFound', 'nemia get catalog');
+    await refusedAs(runWith(e, PLUGINS_INSTALL.handler({ catalog: 'absent', plugin: 'kit' })), 'NotFound', 'nemia catalogs add');
     assert.deepEqual(installedPlugins(ROOT), {});
   });
 
@@ -258,7 +258,7 @@ describe("a plugin installed from a marketplace catalog, and updated on the pers
     assert.match(fs.readFileSync(path.join(library(), 'greet', 'SKILL.md'), 'utf8'), /loudly/);
     await refusedAs(
       runWith(e, PLUGINS_UPDATE.handler({ catalog: 'plugmarket', plugin: 'ghost' })),
-      'Missing',
+      'NotFound',
       'nemia plugins add ghost@plugmarket',
     );
   });

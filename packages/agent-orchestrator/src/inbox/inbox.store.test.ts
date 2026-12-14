@@ -166,7 +166,7 @@ const judgedInbox = async (memo = informerMemo()) =>
  * about — never its sentence, which is nobody's to check. Read off the message, never `String(err)`, which starts with `Error: `.
  */
 const refusedWith =
-  (tag: 'Missing' | 'Conflict' | 'Invalid', ...named: string[]) =>
+  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...named: string[]) =>
   (err: Error & { exitCode?: number; _tag?: string }) => {
     assert.equal(err._tag, tag, err.message);
     assert.equal(err.exitCode, 2, err.message);
@@ -642,10 +642,10 @@ describe('REFUSED by name at shipped defaults: `nemia start` of an inbox card, b
     }
   };
   const fromInbox = (opts: Parameters<typeof startFromInbox>[0]) => runPlaced(startFromInbox(opts));
-  const rows: Record<string, () => [() => unknown, 'Missing' | 'Invalid', ...named: string[]]> = {
+  const rows: Record<string, () => [() => unknown, 'NotFound' | 'Invalid', ...named: string[]]> = {
     'a card not there, naming those there are': () => [
       () => starting(path.join(INBOX, 'cache-the-view.md')),
-      'Missing',
+      'NotFound',
       'no card cache-the-view in',
       `Its cards are: ${cards.join(', ')}.`,
       'nemia start <name>',
@@ -653,13 +653,13 @@ describe('REFUSED by name at shipped defaults: `nemia start` of an inbox card, b
     ],
     'a name with no card, typed without its .md, never started as a run asked to do its own path': () => [
       () => starting(path.join(INBOX, 'cache-the-views')),
-      'Missing',
+      'NotFound',
       'no card cache-the-views in',
       `Its cards are: ${cards.join(', ')}.`,
     ],
     'a file in the inbox that is not a card, not read as a brief': () => [
       () => starting(path.join(INBOX, 'notes.txt'), '--workflows', 'dev'),
-      'Missing',
+      'NotFound',
       'no card notes.txt in',
     ],
     'a card in a folder inside the inbox': () => [

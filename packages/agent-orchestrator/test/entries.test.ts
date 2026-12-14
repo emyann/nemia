@@ -210,7 +210,7 @@ const PINNED: Record<string, string[]> = {
     'transcriptKindsOf',
     'transcriptPaged',
     'MAX_EVERY_MS',
-    'Missing',
+    'NotFound',
     'PHASE_OF',
     'PHASES',
     'PRUNE',

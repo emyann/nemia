@@ -20,7 +20,7 @@ import path from 'node:path';
 import { Context, Effect, Layer } from 'effect';
 import { knownIn } from '../folder/known.store.ts';
 import { checked, doorOf, fromThrow, rootedDoor, type DoorOf } from '../door/door.store.ts';
-import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { Agent as AgentRecord, AgentName } from './agents.model.ts';
 import {
@@ -108,8 +108,8 @@ const unread = (draft: AgentDraft) => ({ ...draft, keys: { ...draft.keys, output
 
 /** The refusal `definitionVersionRefusal` chose, as the refusal of its kind. */
 const refusalOf = (refused: VersionRefused) =>
-  refused.kind === 'Missing'
-    ? new Missing({ message: refused.message })
+  refused.kind === 'NotFound'
+    ? new NotFound({ message: refused.message })
     : refused.kind === 'Conflict'
       ? new Conflict({ message: refused.message })
       : new Invalid({ message: refused.message });
@@ -195,7 +195,7 @@ export function agentFiles(home: string) {
       read: (name, at) => {
         const agent = loadAgents(at.dir).get(name);
         if (agent === undefined)
-          throw new Missing({
+          throw new NotFound({
             message: `${path.join(at.dir, `${name}.md`)} is not there: name an agent the folder has, or write it first.`,
           });
         if (agent instanceof Error) throw agent;

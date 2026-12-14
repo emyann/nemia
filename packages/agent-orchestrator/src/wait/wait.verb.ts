@@ -2,7 +2,7 @@
  * `nemia hold`: hold a run until other runs succeed, or until a person lifts it (`hold`), and lift a hold by hand (`unhold`), each
  * writing the
  * person's own file, refused before anything is written. A verb, reaching the runtime through the client (`runtime-client.ts`): each
- * verb is a program that fails with its refusal (`Invalid`, `Missing`, `Conflict`) and dies of anything else the store, git or the engine
+ * verb is a program that fails with its refusal (`Invalid`, `NotFound`, `Conflict`) and dies of anything else the store, git or the engine
  * throws.
  */
 import os from 'node:os';
@@ -15,7 +15,7 @@ import { assess } from '../tick/assess.ts';
 import { parentRead } from '../views/views.verb.ts';
 import { readRun } from '../tick/told.verb.ts';
 import { EngineService } from '../runtime-client.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { holdOf, holdWait } from '../wait-point/wait-point.ts';
@@ -32,7 +32,7 @@ export type Holding = { run: Run; hold: Hold };
  * held the same way until a person lifts it (`unhold`), and no tick does. No git is read.
  *
  * Fails before anything is written, with what to do instead: an id that is not a run's (`idRefusal`), and one named after `--until`, whose
- * fix keeps the run to hold (`Invalid`); a run not there (`Missing`); and what `holdRefusal` refuses (`Conflict`) — a run cancelled,
+ * fix keeps the run to hold (`Invalid`); a run not there (`NotFound`); and what `holdRefusal` refuses (`Conflict`) — a run cancelled,
  * pruned or succeeded, asked of the engine only for a run nothing else refuses, a run already held; and of each run named: twice, the run
  * itself, one not there, cancelled, already succeeded or released — and one that already waits on this run, through `--after` or a hold.
  * Writes the `hold` of the run's row, once: a hold two people put at once is the first one's, and the second is refused as
@@ -50,7 +50,7 @@ export const hold = Effect.fn('hold')(function* (id: string, until: readonly str
   }
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `no such run: ${id}. nemia hold takes a run by its id, as nemia get runs lists it: nemia hold <runId> [--until <runId>].`,
       }),
     );
@@ -104,7 +104,7 @@ function osUser() {
 
 /**
  * Lift a person's hold by hand — `nemia hold <run> --off`: the run goes on at the next tick, and what its steps asked while it was held is
- * asked again. Fails, before anything is written: an id that is not a run's (`Invalid`), a run not there (`Missing`), a run nobody holds,
+ * asked again. Fails, before anything is written: an id that is not a run's (`Invalid`), a run not there (`NotFound`), a run nobody holds,
  * and a hold lifted and put again since it was read, which is a person's newer word and stays (the Run door's `holds.lift` takes only the
  * hold read, by its `at`) — each a `Conflict`; dies of anything else the store throws. Reads no engine, so it requires nothing. Who lifts
  * it (`actor`, which the api hands of its caller) is kept beside the run (`unheld`), and the feed's lift of the hold carries it.
@@ -114,7 +114,7 @@ export const unhold = Effect.fn('unhold')(function* (id: string, actor?: Actor) 
   if (bad) return yield* Effect.fail(new Invalid({ message: bad }));
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `no such run: ${id}. nemia hold takes a run by its id, as nemia get runs lists it: nemia hold <runId> --off.`,
       }),
     );

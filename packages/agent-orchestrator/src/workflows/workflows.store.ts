@@ -26,7 +26,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Context, Effect, Layer, Schema } from 'effect';
 import { brokenBy, doorOf, fromThrow, rootedDoor, type DoorOf } from '../door/door.store.ts';
-import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { WorkflowError, type StepSpec as Step } from '../step/step.ts';
 import { stepField } from '../step/step.ts';
 import { cycleRefusal, cycleSteps, waitCauses, type StepDraft } from '../workflow/index.ts';
@@ -247,9 +247,9 @@ const draftedWorkflow = (dir: string, draft: WorkflowDraft) => ({
 });
 
 /** The refusal `workflowVersionRefusal` chose, as the refusal of its kind. */
-const refusalOf = (refused: { kind: 'Invalid' | 'Conflict' | 'Missing'; message: string }) =>
-  refused.kind === 'Missing'
-    ? new Missing({ message: refused.message })
+const refusalOf = (refused: { kind: 'Invalid' | 'Conflict' | 'NotFound'; message: string }) =>
+  refused.kind === 'NotFound'
+    ? new NotFound({ message: refused.message })
     : refused.kind === 'Conflict'
       ? new Conflict({ message: refused.message })
       : new Invalid({ message: refused.message });

@@ -9,7 +9,7 @@
  * - `POST /api/pairings` — a pairing asked for the client it names: its id, the short code the person approves, the secret its claim
  *   sends and when it lapses. 422 (`Invalid`) for a client's name out of its form.
  * - `POST /api/pairings/:id/claim` — the pairing claimed with its secret: `{ phase: 'waiting' }` while no person approved it, the client
- *   asking again; once approved, a person token minted now under the client's name and answered once. 404 (`Missing`) for an unknown id
+ *   asking again; once approved, a person token minted now under the client's name and answered once. 404 (`NotFound`) for an unknown id
  *   or a wrong secret, 409 (`Conflict`) for one claimed already or lapsed.
  * - `POST /api/links/claim` — a first-visit link claimed with its secret: a person token minted now and set as the board's HttpOnly
  *   cookie, as `POST /api/session` sets it (`cookieSent`, server/session.ts), answered `{ cookie: 'set', name }`, never the token. 404

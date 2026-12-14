@@ -11,7 +11,7 @@ import { Effect } from 'effect';
 import { StoreRoot } from '../../config/root.store.ts';
 import { API_VERSION, type McpServer, type McpServerList } from 'objects';
 import { partialOf } from '../../kind-table/index.ts';
-import { Missing, type Invalid } from '../../refusal/refusal.ts';
+import { NotFound, type Invalid } from '../../refusal/refusal.ts';
 import { BUILTIN_SERVERS, builtinServers } from '../servers/servers.store.ts';
 import { maskedHeaders, type FactoryServer } from '../servers/index.ts';
 import { FACTORY_SERVERS, serversRecorded, type ServerListed, type ServersListing } from '../servers/servers.verb.ts';
@@ -59,7 +59,7 @@ export const mcpServerOf = (s: ServerListed, namespace: string, filedAt: string,
 
 /**
  * The servers of the factory `namespace`, read now at `home`; none for the default factory, which the door answers with no listing;
- * `Missing` where no factory has the name.
+ * `NotFound` where no factory has the name.
  */
 const serversOf = Effect.fn('serversOf')(function* (home: string, namespace: string, at: AtRevisions) {
   const { factory, listing: filed } = yield* factoryFiled(home, namespace);
@@ -75,16 +75,16 @@ export const mcpServerList = Effect.fn('mcpServerList')(function* (home: string,
   return listed;
 });
 
-/** `Missing` for the server `name` the factory `namespace` records none of, saying how to list or record one. */
+/** `NotFound` for the server `name` the factory `namespace` records none of, saying how to list or record one. */
 const noServer = (namespace: string, name: string) =>
-  Effect.fail<Missing | Invalid>(
-    new Missing({
+  Effect.fail<NotFound | Invalid>(
+    new NotFound({
       message: `no server ${name} in the factory ${namespace}: list them with nemia get mcpservers -n ${namespace}, or record it with nemia apply -f server.yaml -n ${namespace}`,
     }),
   );
 
 /**
- * The server `name` of the factory `namespace` as an object; `Missing` where it has none of that name.
+ * The server `name` of the factory `namespace` as an object; `NotFound` where it has none of that name.
  * @param home The store's root.
  * @param namespace The factory's name.
  * @param name The server's name.
@@ -104,7 +104,7 @@ export const mcpServerObject = Effect.fn('mcpServerObject')(function* (
 
 /**
  * The metadata of the server `name` of the factory `namespace` (Kubernetes' `PartialObjectMetadata`), read from the factory's record
- * and its adds: the engine is never asked, so no harness session opens. The same metadata `mcpServerObject` carries; `Missing` where it
+ * and its adds: the engine is never asked, so no harness session opens. The same metadata `mcpServerObject` carries; `NotFound` where it
  * records none of that name.
  * @param home The store's root.
  * @param namespace The factory's name.

@@ -18,7 +18,7 @@ export const MemoryInput = Schema.Struct({ fact: Schema.optionalKey(Schema.Strin
 export type MemoryInput = typeof MemoryInput.Type;
 
 /**
- * `nemia memory [<fact>]`: the facts Nemia keeps, or one fact's words. Refused (`Missing`): a fact she does not keep, naming those she
+ * `nemia memory [<fact>]`: the facts Nemia keeps, or one fact's words. Refused (`NotFound`): a fact she does not keep, naming those she
  * does.
  */
 export const MEMORY: Served<NemiaMemory, MemoryInput> = {

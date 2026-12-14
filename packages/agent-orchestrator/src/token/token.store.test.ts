@@ -16,7 +16,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { seamUses, sourcesUnder } from 'test-kit/debt';
 import { Effect } from 'effect';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { SESSION_SECRET } from '../filed/filed.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { acted } from '../../test/door-walks.ts';
@@ -43,7 +43,7 @@ const ROOT = scratch('wf-person-tokens-');
 const aStore = () => fs.mkdtempSync(path.join(ROOT, 'store-'));
 
 /** Whether `act` throws the refusal `kind`, exit 2. */
-const refusedAs = (act: () => unknown, kind: typeof Conflict | typeof Missing | typeof Invalid) =>
+const refusedAs = (act: () => unknown, kind: typeof Conflict | typeof NotFound | typeof Invalid) =>
   assert.throws(act, (err: unknown) => err instanceof kind && err.exitCode === 2);
 
 test("a person's token is answered once, and its record holds no byte of it, in a keyspace readable by its owner alone", () => {
@@ -149,15 +149,15 @@ test('the tokens are listed by name and date, never by digest', () => {
   }
 });
 
-test('a token removed by its name is gone; REFUSED: a name the store holds no token under is Missing', () => {
+test('a token removed by its name is gone; REFUSED: a name the store holds no token under is NotFound', () => {
   const home = aStore();
   const token = mintStandingToken(home, 'laptop');
   const kept = mintStandingToken(home, 'phone');
   assert.equal(revokeStandingToken(home, 'laptop').name, 'laptop');
   assert.equal(standingTokenOf(home, tokenDigest(token)), null);
   assert.equal(standingTokenOf(home, tokenDigest(kept))?.name, 'phone', 'the other token stands');
-  refusedAs(() => revokeStandingToken(home, 'laptop'), Missing);
-  refusedAs(() => revokeStandingToken(aStore(), 'laptop'), Missing);
+  refusedAs(() => revokeStandingToken(home, 'laptop'), NotFound);
+  refusedAs(() => revokeStandingToken(aStore(), 'laptop'), NotFound);
   assert.equal(mintStandingToken(home, 'laptop').length, 43, 'a name removed may be used again');
 });
 

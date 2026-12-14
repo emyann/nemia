@@ -11,7 +11,7 @@ import { HARNESS_DECLARATIONS } from 'agent-runtime/vocabulary';
 import type { HarnessCheck, HarnessTurn, Need, ReadinessFix, TurnStart } from 'objects';
 import { asked, EngineService, type TaskView } from '../runtime-client.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { MOMENTUM } from '../status/status.ts';
 import { signInNeedOf } from '../needs/index.ts';
 import { checkKey, harnessCheckOf, needsMemo, NeedsMemory, needsOnce } from '../needs/needs.verb.ts';
@@ -148,7 +148,7 @@ const readingsOf = Effect.fnUntraced(function* (home: string) {
 });
 
 /**
- * Starts a check turn through the harness `start` names, and answers it as a `HarnessTurn`, its check `running`: refused (`Missing`)
+ * Starts a check turn through the harness `start` names, and answers it as a `HarnessTurn`, its check `running`: refused (`NotFound`)
  * for a harness that runs no check turn (`turnHarnesses`) — none of the runtime's, or one that runs no brief or declares no
  * `turnModel` — and (`Invalid`,
  * naming the fix) while its install or its sign-in is not met; the turn of that harness still running answered in place of a second,
@@ -165,7 +165,7 @@ export const startTurn = Effect.fn('startTurn')(function* (start: TurnStart) {
   const model = needs?.turnModel;
   if (declaration === undefined || needs === undefined || model === undefined || !declaration.runsBrief)
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `${start.harness} runs no check turn: name one of ${turnHarnesses().join(', ')} (nemia doctor lists the harnesses).`,
       }),
     );
@@ -214,7 +214,7 @@ export const startTurn = Effect.fn('startTurn')(function* (start: TurnStart) {
 });
 
 /**
- * The check turn `id` as it stands, read through the engine (`turnCheckOf`). Refused (`Missing`) for an id no turn was started under.
+ * The check turn `id` as it stands, read through the engine (`turnCheckOf`). Refused (`NotFound`) for an id no turn was started under.
  * @param id The turn's id.
  */
 export const turnOf = Effect.fn('turnOf')(function* (id: string) {
@@ -222,7 +222,7 @@ export const turnOf = Effect.fn('turnOf')(function* (id: string) {
   const record = readTurnRecord(home, id);
   if (record === undefined)
     return yield* Effect.fail(
-      new Missing({ message: `no check turn ${id} was started here: POST /api/readiness/turns starts one, and answers its id.` }),
+      new NotFound({ message: `no check turn ${id} was started here: POST /api/readiness/turns starts one, and answers its id.` }),
     );
   return yield* turnRead(record);
 });

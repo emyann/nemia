@@ -121,7 +121,7 @@ test('REFUSED: a subpath not in its exports, a relative path, import.meta.resolv
     'reach it through agent-orchestrator or agent-orchestrator/run or agent-orchestrator/workflow or agent-orchestrator/testing';
   const subpath = "const { foldFeed } = await import('agent-orchestrator/feed');";
   const effectFace =
-    "import { Missing } from 'agent-orchestrator/effect';\nimport { Invalid } from 'agent-orchestrator/src/refusal/refusal.ts';";
+    "import { NotFound } from 'agent-orchestrator/effect';\nimport { Invalid } from 'agent-orchestrator/src/refusal/refusal.ts';";
   const typeOnly = "import type { Tally } from 'agent-orchestrator/src/meter/tally.store.ts';";
   const resolved = "const f = await import(new URL('./feed.ts', import.meta.resolve('agent-orchestrator')).href);";
   const joined = "const f = await import(path.join(ROOT, 'packages', 'agent-orchestrator', 'src', 'feed.ts'));";

@@ -319,7 +319,7 @@ test('nemia token add mints a token for a user, answered once; ls lists it by na
     );
   await handled(TOKEN_RM, { name: 'cli-ops' }, over);
   assert.deepEqual(await callerBy(added.token), { kind: 'refused', reason: 'UnknownToken' });
-  await assert.rejects(handled(TOKEN_RM, { name: 'cli-ops' }, over), (err: unknown) => (err as { _tag?: string })._tag === 'Missing');
+  await assert.rejects(handled(TOKEN_RM, { name: 'cli-ops' }, over), (err: unknown) => (err as { _tag?: string })._tag === 'NotFound');
 });
 
 /**

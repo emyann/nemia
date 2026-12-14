@@ -27,7 +27,7 @@ export const sentTemplatesDir = (home: string) => path.join(home, 'templates-sen
 /**
  * The request's template of the `--template` word `given`, as `sourceGiven` reads it: a template's name is a builtin template's, sent by
  * its name; a file is an archive, sent as its bytes; a folder is packed as `nemia template pack` packs it. Refused: a place that is
- * neither (`Missing`, as an apply here refuses it), and a folder whose files cannot be packed (`Invalid`, each problem at its file).
+ * neither (`NotFound`, as an apply here refuses it), and a folder whose files cannot be packed (`Invalid`, each problem at its file).
  * @param given The `--template` word: a builtin template's name, an archive's path or a folder's.
  */
 export const templateGiven = (given: string) =>

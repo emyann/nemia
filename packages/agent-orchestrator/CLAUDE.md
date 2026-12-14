@@ -118,7 +118,18 @@ of its kind, never from an older file that looks alike:
 
 - **A new refusal chooses its kind, never a status**: the api reads the kind off `agent-orchestrator` and answers it by one
   map (`refusedAs` and `statusOf` in `apps/api/src/objects/refused.ts`), its status the one its `objects` error class declares; a
-  plain `Error` there is a 500.
+  plain `Error` there is a 500. The classes are `NotFound`, `AlreadyExists`, `Conflict`, `Invalid` and `Forbidden`
+  (`src/refusal/refusal.ts`), each answered as the `objects` class of its name; `AlreadyExists` is a `Conflict` class at 409 whose
+  reason says so.
+- **Every refusal carries `details`**, `objects`' `StatusDetails`: `kind` and `name` name the served object (`objects`' `KINDS`) that
+  holds what is refused, and `causes` what made it. A step, a try or a session names its `Run`, with a cause `field` such as
+  `steps[<name>]`. The steps that hold what a `Conflict` is about are `details.users`; a `Forbidden`'s reason is
+  `details.causes[0].reason`, and its `details` is required. A cause code is added only under `packages/objects/CLAUDE.md`'s rule.
+- **A create that meets a taken name throws `AlreadyExists`**, never `Conflict`; a client that read `Conflict` to mean "there already"
+  reads `AlreadyExists` in the same change.
+- **`tools/guards/test/refusal-details.test.ts` counts what is still owed**: each refusal built with no `details`, per file, against a
+  baseline that only shrinks (`refusal-details.baseline.ts`). A helper that builds refusals for its callers (`refuse` in
+  `agents.store.ts`, `refusalOf` in `workflows.store.ts`, the `REFUSED` table in `pause.store.ts`) escapes the count: read it too.
 
 ## Runs, phases and asks
 

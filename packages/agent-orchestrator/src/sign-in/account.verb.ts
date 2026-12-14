@@ -13,7 +13,7 @@
 import { Effect } from 'effect';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { EngineService, type HarnessSignInState } from '../runtime-client.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { needsOnce, NeedsMemory } from '../needs/needs.verb.ts';
 import { dropKeptToken, tokenOriginOf, TOKEN_NAME, TOKEN_VARIABLE } from './sign-in.store.ts';
 
@@ -30,12 +30,12 @@ const CONNECTED: Readonly<Record<HarnessSignInState['state'], boolean>> = {
 const served = (harness: string) => (state: HarnessSignInState) => ({ harness, ...state });
 
 /** A refusal of the engine's, in a refusal's kind: a sign-in that waits, or a code with none waiting, is a `Conflict`; no account
- * sign-in, `Missing`; any other `Invalid`. */
+ * sign-in, `NotFound`; any other `Invalid`. */
 const kindOf = (e: { readonly message: string; readonly reason: string }) =>
   e.reason === 'held' || e.reason === 'none-waiting'
     ? new Conflict({ message: e.message })
     : e.reason === 'no-account-sign-in'
-      ? new Missing({ message: e.message })
+      ? new NotFound({ message: e.message })
       : new Invalid({ message: e.message });
 
 /**

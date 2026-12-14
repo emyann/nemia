@@ -125,8 +125,8 @@ test('a write keeping every key leaves the file byte-equal', () => {
 
 describe('each refusal by its kind, and the file left as it was', () => {
   const rows: { name: string; write: CardWrite; name$?: string; namespace?: string; started?: boolean; says: [string, number] }[] = [
-    { name: 'no such card is Missing', write: asIs(), name$: 'gone-a1', says: ['Missing', 2] },
-    { name: 'a card in another namespace is Missing', write: asIs(), namespace: 'default', says: ['Missing', 2] },
+    { name: 'no such card is NotFound', write: asIs(), name$: 'gone-a1', says: ['NotFound', 2] },
+    { name: 'a card in another namespace is NotFound', write: asIs(), namespace: 'default', says: ['NotFound', 2] },
     { name: 'a started card is a Conflict', write: asIs(), started: true, says: ['Conflict', 2] },
     {
       name: 'a stale resourceVersion is a Conflict',
@@ -145,9 +145,9 @@ describe('each refusal by its kind, and the file left as it was', () => {
     },
     { name: 'no body is Invalid', write: { ...asIs(), spec: { ...asIs().spec, body: '' } }, says: ['Invalid', 2] },
     {
-      name: 'a from: naming a run the store lacks is Missing',
+      name: 'a from: naming a run the store lacks is NotFound',
       write: { ...asIs(), spec: { ...asIs().spec, from: ['nope-9z9z'] } },
-      says: ['Missing', 2],
+      says: ['NotFound', 2],
     },
     {
       name: 'a repo set on a card that has none is Invalid: it is retired',

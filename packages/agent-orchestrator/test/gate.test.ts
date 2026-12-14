@@ -148,7 +148,7 @@ const atItsGate = async (keys: Parameters<typeof planned>[0] = {}) => {
 
 /** Refused as `tag`, exit 2, its words naming each of `facts`. */
 const refusedAs =
-  (tag: 'Missing' | 'Conflict' | 'Invalid', ...facts: string[]) =>
+  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...facts: string[]) =>
   (err: Error & { exitCode?: number; _tag?: string }) => {
     assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
     for (const fact of facts) assert.ok(err.message.includes(fact), `${err.message} does not name ${fact}`);
@@ -801,7 +801,7 @@ describe('`nemia approve`, REFUSED with nothing written', () => {
       () => [`${gate.id} has no step "desing"`, 'plan, implement, review'],
     ],
     ['empty words', 'plan', '', 'Conflict', () => ['--message is empty']],
-  ] as Array<[string, string, string | undefined, 'Missing' | 'Conflict' | 'Invalid', () => string[]]>) {
+  ] as Array<[string, string, string | undefined, 'NotFound' | 'Conflict' | 'Invalid', () => string[]]>) {
     test(`REFUSED ${row}`, async () => {
       await assert.rejects(runWith(gate.e, approveRun(gate.id, step, words)), refusedAs(tag, ...facts()));
       assert.deepEqual(asksOf(gate.id), []);
@@ -836,7 +836,7 @@ describe('`nemia approve`, REFUSED with nothing written', () => {
   test('REFUSED a run not there', async () => {
     await assert.rejects(
       runWith(gate.e, approveRun('no-such-run-zz9z', 'plan')),
-      refusedAs('Missing', 'no such run: no-such-run-zz9z', 'nemia get runs'),
+      refusedAs('NotFound', 'no such run: no-such-run-zz9z', 'nemia get runs'),
     );
   });
   test('REFUSED a step not signed off yet: still running', async () => {

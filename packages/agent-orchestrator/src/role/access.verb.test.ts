@@ -64,7 +64,7 @@ test('the default factory has a mode too', () =>
     }),
   ));
 
-test('a dry run lists what a refuse would refuse and writes nothing; a factory the store does not list is Missing', () =>
+test('a dry run lists what a refuse would refuse and writes nothing; a factory the store does not list is NotFound', () =>
   on(
     Effect.gen(function* () {
       yield* ungrantedRecorded(IN_ACME, LIST_RUNS, 'get');
@@ -78,7 +78,7 @@ test('a dry run lists what a refuse would refuse and writes nothing; a factory t
       assert.equal(yield* accessModeOf('acme'), 'record');
       assert.deepEqual((yield* accessSet('acme', 'record', true)).refused, []);
       const missing = yield* Effect.flip(accessSet('nowhere', 'refuse', false));
-      assert.equal((missing as { _tag: string })._tag, 'Missing');
+      assert.equal((missing as { _tag: string })._tag, 'NotFound');
     }),
   ));
 

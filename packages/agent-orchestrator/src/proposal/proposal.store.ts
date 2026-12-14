@@ -9,7 +9,7 @@
  * `ProposalDoor`, its default rooted (`rootedDoor`) as the Factory door's is; a test gives it `proposalDoorMemory()` (`memory.store.ts`),
  * the same code over an in-memory keyspace. Both are built by `proposalDoorOver`, so a write is checked one way on both: the object as
  * `Proposal` decodes it, its namespace a factory's name and its name a proposal's. A proposal made at a name taken is `Conflict`, one
- * written back that is not there `Missing`, one written back from a revision it is no longer at `Conflict` (its `resourceVersion` is the
+ * written back that is not there `NotFound`, one written back from a revision it is no longer at `Conflict` (its `resourceVersion` is the
  * revision the writer read), one over the keyspace's ceiling `Invalid`. A proposal's phase is written by the door alone: `create` makes it
  * `waiting`, and `move` asks `proposalMove` (`machine.ts`) what an event does to the phase read, refuses (`Conflict`) where it does
  * nothing, and writes the phase it answers at the revision read, so a phase that changed since is the keyspace's own `Conflict`; a claim
@@ -38,7 +38,7 @@ import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { factoryNameRefusal } from '../factory/factory.ts';
 import { bytesKept, bytesRead } from '../start/files.store.ts';
 import { firstRefusal } from '../record/record.store.ts';
-import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { keyspaceAt, keyspaceFile, KeyRefused, RECORD_CEILING, type KeyTxn, type Keyspace } from '../keyspace/keyspace.store.ts';
 
 /** The process that applies a proposal: its pid, and when it started where the machine says, as `thisProcess` names it. */
@@ -141,7 +141,7 @@ const takenProposal = (factory: string, name: string) =>
  * @param name The name of the proposal it does not have.
  */
 const noProposal = (factory: string, name: string) =>
-  new Missing({ message: `${factory} has no proposal ${name}: list them with nemia get proposals -n ${factory}.` });
+  new NotFound({ message: `${factory} has no proposal ${name}: list them with nemia get proposals -n ${factory}.` });
 
 /** The keyspace's prefix of every proposal, and of the factory `factory`'s. */
 const PREFIX = '/registry/proposals/';

@@ -368,13 +368,13 @@ describe('a hand daemon handed to the service: install, --take-over <pid>, resta
     }
     resumePause(ROOT);
   });
-  s.test('uninstall stops, disables and removes the unit, then says how the lease stands; once more it is Missing', async () => {
+  s.test('uninstall stops, disables and removes the unit, then says how the lease stands; once more it is NotFound', async () => {
     const { host, events } = hostOf({ lease: lease(NEW, 'stopped'), unitPid: null });
     const done = await runWith(engineOf(engine().layer), uninstallService({}, host));
     assert.deepEqual(events, ['systemctl --user disable --now nemia.service', 'systemctl --user daemon-reload']);
     assert.equal(fs.existsSync(UNIT), false);
     assert.match(done.lines[1], new RegExp(`pid ${NEW} stopped`));
-    await assert.rejects(runWith(engineOf(engine().layer), uninstallService({}, host)), refusedWith('Missing', /no service nemia/));
+    await assert.rejects(runWith(engineOf(engine().layer), uninstallService({}, host)), refusedWith('NotFound', /no service nemia/));
   });
   s.test('install on a store nothing ticks writes the unit whole, enables it at login and starts it', async () => {
     const { host, events } = hostOf({ lease: { kind: 'none' }, unitPid: null });
@@ -536,15 +536,15 @@ describe('REFUSED: install, --take-over and restart, each by its kind and naming
     assert.deepEqual(events, []);
     assert.equal(readPause(ROOT), null);
   });
-  test('restart with no service installed: Missing, naming nemia service install', async () => {
+  test('restart with no service installed: NotFound, naming nemia service install', async () => {
     const { host, events } = hostOf({ lease: lease(OLD, 'stopped'), unitPid: null });
-    await assert.rejects(restart({}, host), refusedWith('Missing', /no service nemia/, /nemia service install/));
+    await assert.rejects(restart({}, host), refusedWith('NotFound', /no service nemia/, /nemia service install/));
     nothingWritten(events);
     assert.equal(readPause(ROOT), null);
   });
-  test('restart with no service installed beside a daemon: Missing, naming its --take-over line', async () => {
+  test('restart with no service installed beside a daemon: NotFound, naming its --take-over line', async () => {
     const { host, events } = hostOf({ lease: lease(OLD), unitPid: null });
-    await assert.rejects(restart({}, host), refusedWith('Missing', new RegExp(`nemia service install --take-over ${OLD}`)));
+    await assert.rejects(restart({}, host), refusedWith('NotFound', new RegExp(`nemia service install --take-over ${OLD}`)));
     nothingWritten(events);
     assert.equal(readPause(ROOT), null);
   });

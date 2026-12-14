@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Context, Effect, Layer } from 'effect';
 import { checked, doorOf, rootedDoor, type DoorOf } from '../../door/door.store.ts';
-import { Conflict, Invalid, Missing, type Refusal } from '../../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound, type Refusal } from '../../refusal/refusal.ts';
 import { ARCHIVE_LIMIT, contentDigest, packArchive, pathRefusals, unpackArchive, type TreeFile } from '../../archive/archive.ts';
 import { TemplateSource, TemplateTreeWrite } from './templates.model.ts';
 import { templateNameRefusal, type Problem } from './templates.ts';
@@ -30,7 +30,7 @@ export type TemplateTree = { name: string; files: TreeFile[]; problems: Problem[
 export type TreeWrite = { readonly name: string; readonly files: readonly TreeFile[] };
 
 /**
- * A layer of the Template door, as plain synchronous methods: a template read from its folder or archive (`Missing` where it is
+ * A layer of the Template door, as plain synchronous methods: a template read from its folder or archive (`NotFound` where it is
  * neither), a tree written as a new folder (`Conflict` where its place is no folder, or holds files), answering the folder, and a tree
  * packed as a new archive (`Conflict` where its place is taken), answering the archive and the digest of its content.
  */
@@ -86,7 +86,7 @@ const misnamed = (at: string, name: string) =>
  * @param source The place given.
  */
 export const noTemplateAt = (source: string) =>
-  new Missing({
+  new NotFound({
     message: `${source} is neither a folder nor a file: name a template's folder, the one that holds its nemia.yaml, or an archive nemia template pack wrote.`,
   });
 
@@ -253,7 +253,7 @@ export function builtinTemplatesIn(folder: string) {
 
 /**
  * The whole path a template's source is read at: a path as it is, and a template's name its folder among the builtin templates
- * (`BuiltinTemplates`). Refused `Missing` where no builtin template has that name, naming those there are and the `./<name>` spelling
+ * (`BuiltinTemplates`). Refused `NotFound` where no builtin template has that name, naming those there are and the `./<name>` spelling
  * of a folder.
  */
 export const templatePlace = Effect.fn('templatePlace')(function* (source: string) {
@@ -263,7 +263,7 @@ export const templatePlace = Effect.fn('templatePlace')(function* (source: strin
   if (builtins.includes(source)) return path.join(folder, source);
   const has = builtins.length ? `its builtin templates are ${builtins.join(', ')}` : 'it has no builtin template';
   return yield* Effect.fail(
-    new Missing({
+    new NotFound({
       message: `Nemia has no builtin template named ${source} (looked in ${folder}): ${has}. Name one of them, or a folder of that name by its path, ./${source}.`,
     }),
   );

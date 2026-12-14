@@ -6,7 +6,7 @@
  */
 import { Duration, Effect, Stream } from 'effect';
 import { EngineService, asked, type Engine, type TranscriptEvent } from '../runtime-client.ts';
-import { Missing, type Refusal } from '../refusal/refusal.ts';
+import { NotFound, type Refusal } from '../refusal/refusal.ts';
 import { isRunLine } from '../feed/index.ts';
 import { FeedDoor } from '../feed/feed.store.ts';
 import { followFeed } from '../feed/feed.verb.ts';
@@ -25,7 +25,7 @@ type Hold = { unstreamed: boolean };
 
 /**
  * The step `step` of the run `runId` as it stands (`StepNow`): its record's task, that task's last attempt, whether the journal has its
- * end, and whether the task settled. Refused (`Missing`) for a run the store has not and for a step with no task filed.
+ * end, and whether the task settled. Refused (`NotFound`) for a run the store has not and for a step with no task filed.
  */
 const stepNowOf = (e: Engine, runId: string, step: string) =>
   Effect.gen(function* () {
@@ -33,7 +33,7 @@ const stepNowOf = (e: Engine, runId: string, step: string) =>
     const taskId = run.steps[step]?.taskId ?? null;
     if (taskId === null)
       return yield* Effect.fail(
-        new Missing({
+        new NotFound({
           message: `run ${runId} has no session of a step \`${step}\` to follow: follow it once \`nemia get runs\` shows it filed.`,
         }),
       );
@@ -173,7 +173,7 @@ const onward = (o: Onward, at: FollowedAttempt | undefined, cursor: number, read
  * attempt's history from its start; or it ends with `settled`, the step's task settled with none after it. A feed line written while an
  * attempt is followed is read once it ends, from the cursor taken before it began.
  *
- * Refused (`Missing`) for a run the store has not and a step with no task filed; fails with the feed's refusal of its cursor; dies of what
+ * Refused (`NotFound`) for a run the store has not and a step with no task filed; fails with the feed's refusal of its cursor; dies of what
  * the engine fails with but a refusal to stream.
  * @param runId The run's id.
  * @param step The step's name.

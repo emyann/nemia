@@ -1,6 +1,6 @@
 /**
  * Each verb's program beside its plain face, as one table: run through Effect with its services given, a program answers what its face
- * answers on the same store; a refusal is the program's typed failure, picked out by its tag (`Missing`, `Conflict`, `Invalid`), and
+ * answers on the same store; a refusal is the program's typed failure, picked out by its tag (`NotFound`, `Conflict`, `Invalid`), and
  * the face's rejection, exit code 2; anything else is a defect the program dies of, which no `Effect.catch` recovers, and the face
  * rethrows as it was thrown. The rows are the verbs: the tick, what a person asks of a run (`nemia retry`, `--round`, `nemia approve`,
  * `nemia say`, `nemia cancel`), the views' reads, `nemia decide` and `nemia start`. That a face is its program over the engine it is
@@ -35,7 +35,7 @@ import { givenPlace } from './placed.ts';
 import { staged, type Board } from './story.ts';
 import {
   Conflict,
-  Missing,
+  NotFound,
   acceptRun,
   advanceRun,
   approveRun,
@@ -394,10 +394,10 @@ describe("each verb's program, given its services, answers what its plain face a
     );
     assert.deepEqual(b.stopped.slice(-2), [taskId, taskId], 'each asked the engine to stop the step');
   });
-  test('REFUSED as a typed failure: a run not there is a `Missing`, and a state that forbids the verb a `Conflict`, in the words its face rejects with', async () => {
+  test('REFUSED as a typed failure: a run not there is a `NotFound`, and a state that forbids the verb a `Conflict`, in the words its face rejects with', async () => {
     const b = stage.board();
-    assert.match(await recovered(b.e, approveRun('no-such-run', 'x'), 'Missing'), /no such run: no-such-run/);
-    assert.match(await recovered(b.e, acceptRun('no-such-run', undefined, ENOUGH), 'Missing'), /no such run: no-such-run/);
+    assert.match(await recovered(b.e, approveRun('no-such-run', 'x'), 'NotFound'), /no such run: no-such-run/);
+    assert.match(await recovered(b.e, acceptRun('no-such-run', undefined, ENOUGH), 'NotFound'), /no such run: no-such-run/);
 
     const run = await started(looped());
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
@@ -637,15 +637,15 @@ describe("each verb's program, given its services, answers what its plain face a
     );
     assert.deepStrictEqual(program, face);
   });
-  test("REFUSED: `nemia decide` of a run that is not there is its program's `Missing`, picked out by its tag, and its face's rejection, exit code 2", async () => {
+  test("REFUSED: `nemia decide` of a run that is not there is its program's `NotFound`, picked out by its tag, and its face's rejection, exit code 2", async () => {
     const e = stage.board().e;
     const err = await rejection(runWith(e, decideRun('no-such-run')), 'decide of no run');
-    assert.ok(err instanceof Missing, `a Missing, not ${String(err)}`);
+    assert.ok(err instanceof NotFound, `a NotFound, not ${String(err)}`);
     assert.equal(err.exitCode, 2);
     assert.match(err.message, /no such run: no-such-run/);
     const caught = await runPlaced(
       decideRun('no-such-run').pipe(
-        Effect.catchTag('Missing', (r) => Effect.succeed(r.message)),
+        Effect.catchTag('NotFound', (r) => Effect.succeed(r.message)),
         Effect.provide(Service.layer(e)),
       ),
     );

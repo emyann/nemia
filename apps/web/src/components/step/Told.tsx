@@ -7,8 +7,6 @@
  * drawn in its parts where the api split it (`TaskParts`): each run it was handed a block of its own, headed by how it was handed and
  * linked to that run.
  *
- * On a step's own page the same layers are what a run of it will be told, read now (`homes`): each beside where it lives, linked to where
- * it is edited, and the task left to the brief a run is started with.
  */
 import type { ReactNode } from 'react';
 import { Body, Label, Tag } from '@/components/ui/ds';
@@ -16,19 +14,6 @@ import type { StepLayers, TaskPart } from '../../lib/api/layers.ts';
 import { RouteLink } from '../agent/AgentParts';
 import { Markdown } from '../markdown/Markdown';
 import type { Frozen } from '../../lib/frozen';
-
-/**
- * Where each layer of a step lives, for its page: drawn beside the agent's instructions, your custom instructions, the factory's rules and
- * the step's policy, each a link to where it is edited or the file it is written in; and each skill, by its name, as a link to its page or
- * its name alone. `factory` is null where the page is read in no factory, which has no rules to tell.
- */
-export type LayerHomes = {
-  instructions: ReactNode;
-  custom: ReactNode;
-  factory: ReactNode;
-  words: ReactNode;
-  skill: (name: string) => ReactNode;
-};
 
 /**
  * What the board calls each layer of what a step is told, with its number in the precedence order: where two of them say different
@@ -43,34 +28,26 @@ export const FACTORY_RULES = "4. The factory's rules";
 export const STEP_POLICY = "5. The step's policy";
 
 /**
- * The level each layer's heading takes: one under the heading the fold sits beneath on its page. An h4 by default, under a run's part,
- * whose own headings are h3s; an h2 on a step's own page, straight under its h1. A level is not a size: every layer's title is drawn
- * the same whatever its level.
+ * The level each layer's heading takes: one under the heading the fold sits beneath. An h4 by default, under a run's part, whose own
+ * headings are h3s; a level is not a size: every layer's title is drawn the same whatever its level.
  */
-type LayerLevel = 2 | 3 | 4;
+type LayerLevel = 3 | 4;
 
 /** The level a layer's own words and blocks take, one under its heading's. */
-const UNDER = { 2: 3, 3: 4, 4: 5 } as const;
+const UNDER = { 3: 4, 4: 5 } as const;
 
 /** The level a block's own words take, under a layer's block: two under the layer's heading. */
-const DEEPER = { 2: 4, 3: 5, 4: 6 } as const;
+const DEEPER = { 3: 5, 4: 6 } as const;
 
 /** What the fold says of the numbers it heads its layers with. */
 const PRECEDENCE_NOTE = 'Where two of them say different things, the higher number wins, and the task is above them all.';
 
 /** What the fold says of a step with no agent: Nemia composed no layer above its own words, which are its policy. */
-const noAgent = (will: boolean) =>
-  `No agent: of the words Nemia composes, its own are all it ${will ? 'will be' : 'was'} told. ${PRECEDENCE_NOTE}`;
+const noAgent = `No agent: of the words Nemia composes, its own are all it was told. ${PRECEDENCE_NOTE}`;
 
 /** What the layer of the folder's files says: the session reads them where it works, and the board has none of them to draw. */
 export const FOLDER_FILES_SAID =
   'The files of the folder this step works in. The session reads them itself, wherever it works, and Nemia composes none of them.';
-
-/**
- * What the rules' layer says of a step told none on a page read in a factory: what is true of the step. Its listing leaves the rules out
- * where the factory wrote none, where what it keeps cannot be told, and where the step is on a remote agent, and says no more.
- */
-const NO_RULES_TOLD = 'This step is told none: the factory keeps none that can be told, or the step is on a remote agent';
 
 /**
  * What a step's policy is told after, in words: agent `agent`'s instructions, then your custom instructions and the factory's rules,
@@ -91,26 +68,23 @@ export function toldBefore(agent: string, layers: Pick<Frozen<StepLayers>, 'cust
 
 /**
  * The fold: `told`, the brief whole, drawn only where `layers` is null; `parts`, the task in its parts, where the api split it; `filed`
- * says whether it was told or would be told now. Nothing where there is neither. Given `homes`, `layers` are what a run of the step will
- * be told, read now: drawn open, each beside its home. `level` is the level each layer's heading takes (`LayerLevel`).
+ * says whether it was told or would be told now. Nothing where there is neither. `level` is the level each layer's heading takes
+ * (`LayerLevel`).
  */
 export function Told({
   told,
   layers,
   parts = null,
   filed,
-  homes,
   level = 4,
 }: {
   told: string | null;
   layers: Frozen<StepLayers> | null;
   parts?: Frozen<TaskPart[]> | null;
   filed: boolean;
-  homes?: LayerHomes;
   level?: LayerLevel;
 }) {
   if (!told && !layers) return null;
-  if (layers && homes) return <WillBeTold layers={layers} homes={homes} level={level} />;
   return (
     <Body size="medium" component="div" className="contents">
       <details data-told>
@@ -132,7 +106,7 @@ function Layers({ layers, parts, level }: { layers: Frozen<StepLayers>; parts: F
     <div className="mt-2 flex flex-col gap-3">
       {layers.agent === null ? (
         <Body size="small" colorRole="on-surface-variant">
-          {noAgent(false)}
+          {noAgent}
         </Body>
       ) : (
         <>
@@ -173,67 +147,6 @@ function Layers({ layers, parts, level }: { layers: Frozen<StepLayers>; parts: F
         )}
       </Layer>
     </div>
-  );
-}
-
-/**
- * What a run of a step will be told, read now from the files and frozen when a run starts: the layers in the order the session reads them,
- * each beside where it lives, the agent's instructions folded, the factory's rules where the page is read in a factory or some are told,
- * and the task left to the brief a run is started with.
- */
-function WillBeTold({ layers, homes, level }: { layers: Frozen<StepLayers>; homes: LayerHomes; level: LayerLevel }) {
-  return (
-    <Body size="medium" component="div" className="contents">
-      <details open data-told data-will-be-told>
-        <summary className="cursor-pointer text-on-surface-variant hover:text-on-surface">What it will be told</summary>
-        <div className="mt-2 flex flex-col gap-3">
-          <Body size="small" data-read-now>
-            Read now from the files, and frozen when a run starts: a run is told what they say then
-            {layers.agent === null
-              ? '.'
-              : `, ${layers.factory === null ? "the agent's words and yours" : "the agent's words, yours and the factory's rules"} ${layers.via === 'prompt' ? 'in its system prompt' : 'at the head of its brief'}. ${PRECEDENCE_NOTE}`}
-          </Body>
-          {layers.agent === null ? (
-            <Body size="small" colorRole="on-surface-variant">
-              {noAgent(true)}
-            </Body>
-          ) : (
-            <>
-              <Layer level={level} name="instructions" title={INSTRUCTIONS(layers.agent)} home={homes.instructions}>
-                <details data-instructions-fold>
-                  <Body size="small" component="summary" colorRole="on-surface-variant" className="cursor-pointer hover:text-on-surface">
-                    Read them
-                  </Body>
-                  <Words level={UNDER[level]} text={layers.instructions} none="Its file gives no instructions" />
-                </details>
-                <Skills word="Its skills:" skills={layers.agentSkills} link={homes.skill} />
-              </Layer>
-              <Layer level={level} name="custom" title={CUSTOM_INSTRUCTIONS} home={homes.custom}>
-                <Words level={UNDER[level]} text={layers.custom} none="None written" />
-              </Layer>
-            </>
-          )}
-          <Layer level={level} name="folder" title={FOLDER_FILES}>
-            <Body size="small" colorRole="on-surface-variant">
-              {FOLDER_FILES_SAID}
-            </Body>
-          </Layer>
-          {(layers.factory !== null || homes.factory) && (
-            <Layer level={level} name="factory" title={FACTORY_RULES} home={homes.factory ?? undefined}>
-              <Words level={UNDER[level]} text={layers.factory} none={NO_RULES_TOLD} />
-            </Layer>
-          )}
-          <Layer level={level} name="policy" title={STEP_POLICY} home={homes.words}>
-            <Words level={UNDER[level]} text={layers.policy || null} none="No words of its own" />
-            <Skills word="Adds the skills:" skills={layers.addedSkills} link={homes.skill} />
-            <Fence agent={layers.agent} fence={layers.fence} />
-          </Layer>
-          <Body size="small" data-layer="task">
-            Then the task: the brief a run is started with.
-          </Body>
-        </div>
-      </details>
-    </Body>
   );
 }
 

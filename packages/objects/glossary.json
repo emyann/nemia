@@ -215,6 +215,16 @@
       "type": "RuleVerdict"
     },
     {
+      "term": "Check failure action",
+      "meaning": "what a step's failure-policy rule does with a refused check it matches: `FailStep` waits on a person, `Count` is a try `retries:` counts (`CHECK_FAILURE_ACTIONS`, `packages/objects/src/words.ts`).",
+      "type": "CheckFailureAction"
+    },
+    {
+      "term": "Exit code operator",
+      "meaning": "how a failure-policy rule reads a check's exit code: among the listed codes (`In`) or not (`NotIn`) (`EXIT_CODE_OPERATORS`, `packages/objects/src/words.ts`).",
+      "type": "ExitCodeOperator"
+    },
+    {
       "term": "Rule tool kind",
       "meaning": "how a fence rule names its tool: with a scope (`scoped`), whole (`whole`), or as a tool of an MCP server (`server`) (`RULE_TOOL_KINDS`, `packages/objects/src/words.ts`).",
       "type": "RuleToolKind"

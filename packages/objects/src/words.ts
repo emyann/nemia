@@ -382,6 +382,18 @@ export const RULE_TOOL_KINDS = ['scoped', 'whole', 'server'] as const;
 /** One of `RULE_TOOL_KINDS`. */
 export type RuleToolKind = (typeof RULE_TOOL_KINDS)[number];
 
+/** What a step's `checkFailurePolicy:` rule does with a refused check it matches: `FailStep` waits on a person, `Count` is a try. */
+export const CHECK_FAILURE_ACTIONS = ['FailStep', 'Count'] as const;
+
+/** One of `CHECK_FAILURE_ACTIONS`. */
+export type CheckFailureAction = (typeof CHECK_FAILURE_ACTIONS)[number];
+
+/** How a policy rule reads a check's exit code: it is among the listed codes (`In`), or is not (`NotIn`). */
+export const EXIT_CODE_OPERATORS = ['In', 'NotIn'] as const;
+
+/** One of `EXIT_CODE_OPERATORS`. */
+export type ExitCodeOperator = (typeof EXIT_CODE_OPERATORS)[number];
+
 /** The five layers of instructions a step's session is told, in the order a person reads them. */
 export const TOLD_LAYERS = ['instructions', 'custom', 'folder', 'factory', 'policy'] as const;
 

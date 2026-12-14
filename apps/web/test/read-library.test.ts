@@ -103,6 +103,7 @@ describe("a step's page and a list of workflows are read in the place named, und
         },
       },
       recentRuns: [{ id: 'r-1', brief: 'Do it', createdAt: '2026-10-01T00:00:00Z', factory: 'f', filed: false }],
+      checks: { chain: [], retries: null, failurePolicy: [] },
     });
     apiAnswers(async (input) => {
       asked.push(String(input));

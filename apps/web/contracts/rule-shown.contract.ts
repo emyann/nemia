@@ -46,7 +46,8 @@ const ruleShownSpec = spec<(facts: RuleFacts, choice: RuleChoice) => boolean>({
         !(choice.text !== '' && !facts.rule.includes(choice.text) && !facts.tool.includes(choice.text)) || !output,
     },
     namedByToolShown: {
-      description: 'A rule the switch keeps is shown where its tool holds the typed text, though its own words do not: Bash finds every Bash rule',
+      description:
+        'A rule the switch keeps is shown where its tool holds the typed text, though its own words do not: Bash finds every Bash rule',
       condition: ({ input: [facts, choice], output }) =>
         !(switchKeeps(choice.shown, facts.verdict) && facts.tool.includes(choice.text)) || output,
     },

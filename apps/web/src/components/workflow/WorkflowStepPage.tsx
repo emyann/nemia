@@ -1,55 +1,114 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { Skills } from '../agent/AgentParts';
-import { WorkflowTrail } from './WorkflowPage';
-import { StepHire } from '../step/StepHire';
-import { RecentRuns, StepAgent, StepTold, StepWritten } from '../step/StepParts';
+import { useNavigate } from '@tanstack/react-router';
+import { FenceCount } from '@/components/look';
+import { Tab, TabList, TabPanel, Tabs } from '@/components/ui/ds';
 import { stepQuery, workflowQuery, type PagePlace } from '@/lib/api/workflows';
-import { fromWord } from '@/lib/factories';
-import { container } from '@/lib/meaning';
+import { STEP_TABS, type StepTab } from '@/lib/stepTabs';
+import { StepWritten } from '../step/StepParts';
+import { StepAgentTab } from '../step/page/StepAgentTab';
+import { StepHead } from '../step/page/StepHead';
+import { StepOverview } from '../step/page/StepOverview';
+import { Count } from '../step/page/Pane';
+import { StepMcp, StepSkills } from '../step/page/StepOwn';
+import { StepTools } from '../step/page/StepTools';
+import { WorkflowTrail } from './WorkflowPage';
+
+/** What each tab is called. */
+const NAMES = {
+  overview: 'Overview',
+  agent: 'Agent',
+  skills: 'Skills',
+  mcp: 'MCP',
+  tools: 'Tools',
+  file: 'File',
+} as const satisfies Record<StepTab, string>;
 
 /**
- * One step of a workflow, to read, in the factory picked: its agent, hired or named by its file (`StepAgent`), with what that agent says
- * it can do (`skills:`), a description of the work that fences nothing; hired and fired there (`StepHire`); what a run of it will be
- * told, read now, each layer beside where it is edited; its newest runs; then its file in the file reader (`StepWritten`). It edits and
- * starts nothing: each layer's home and its workflow's page do; a hire and a fire are the factory's.
+ * One step of a workflow, to read, in the factory picked, in tabs kept in the address (`?tab=`): its head (its name, agent, graph and
+ * flow), then Overview (what a run is told, its checks and keys), Agent (the agent as hired, with Hire and Fire), the step's own Skills,
+ * MCP and Tools, and its File, read-only. It edits and starts nothing: a hire and a fire are the factory's.
+ * @param props.from Where the workflow is read from.
+ * @param props.workflow The workflow's name.
+ * @param props.step The step's name.
+ * @param props.place The factory and repository the page is read in.
+ * @param props.tab The tab the address names; Overview where none.
  */
-export function WorkflowStepPage({ from, workflow, step, place }: { from: string; workflow: string; step: string; place: PagePlace }) {
+export function WorkflowStepPage({
+  from,
+  workflow,
+  step,
+  place,
+  tab = 'overview',
+}: {
+  from: string;
+  workflow: string;
+  step: string;
+  place: PagePlace;
+  tab?: StepTab;
+}) {
+  const navigate = useNavigate();
   const { data: page } = useSuspenseQuery(stepQuery(from, workflow, step, place));
   const { data: written } = useSuspenseQuery(workflowQuery(from, workflow, place));
-
+  const own = page.shares.step;
+  const allowed = own.rules.filter((rule) => rule.verdict === 'allow').length;
+  const open = (key: StepTab) =>
+    void navigate({
+      to: '.',
+      search: (search: Record<string, unknown>) => ({ ...search, tab: key === 'overview' ? undefined : key }),
+      resetScroll: false,
+    });
+  const label = (key: StepTab, count: React.ReactNode) => (
+    <>
+      {NAMES[key]}
+      {count}
+    </>
+  );
   return (
     <article className="space-y-6">
       <WorkflowTrail from={from} workflow={workflow} step={step} place={place} />
-
-      <header className="space-y-1">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="font-mono text-body-large font-semibold">{page.step}</h1>
-          <span className="text-body-small text-on-surface-variant">
-            a step of <span className="font-mono text-on-surface">{page.workflow}</span>
-          </span>
-          <span
-            data-from={page.from}
-            className={`px-2 py-0.5 text-body-small leading-none font-medium ${
-              page.from === 'user' ? container.grey : 'bg-surface-container-highest text-on-surface-variant'
-            }`}
-          >
-            {fromWord(page.from, place.factory)}
-          </span>
-        </div>
-        <StepAgent page={page} place={place} />
-        <Skills skills={page.agentSkills} className="pl-3" />
-        <StepHire from={from} workflow={workflow} step={step} place={place} />
-      </header>
-
-      <StepTold page={page} place={place} />
-      <RecentRuns page={page} />
-
-      <StepWritten
-        page={page}
-        nodeKeys={written.nodes.find((node) => node.name === step)?.keys ?? {}}
-        output={written.steps.find((one) => one.name === step)?.output ?? null}
-        place={place}
-      />
+      <StepHead page={page} workflow={written} place={place} />
+      <Tabs selectedKey={tab} onSelectionChange={(key) => open(STEP_TABS.find((one) => one === key) ?? 'overview')}>
+        <TabList aria-label="Step" isScrollable>
+          <Tab id="overview">Overview</Tab>
+          <Tab id="agent">Agent</Tab>
+          <Tab id="skills" aria-label={`Skills, ${own.skills.length}`}>
+            {label('skills', <Count n={own.skills.length} />)}
+          </Tab>
+          <Tab id="mcp" aria-label={`MCP, ${own.mcp.length}`}>
+            {label('mcp', <Count n={own.mcp.length} />)}
+          </Tab>
+          <Tab id="tools" aria-label={`Tools, ${allowed} allowed, ${own.rules.length - allowed} denied`}>
+            <span className="inline-flex items-center gap-2">
+              {NAMES.tools}
+              <FenceCount allowed={allowed} denied={own.rules.length - allowed} />
+            </span>
+          </Tab>
+          <Tab id="file">File</Tab>
+        </TabList>
+        <TabPanel id="overview" className="pt-6">
+          <StepOverview page={page} place={place} lines={page.source.split('\n').length - 1} onFile={() => open('file')} />
+        </TabPanel>
+        <TabPanel id="agent" className="pt-6">
+          <StepAgentTab page={page} place={place} />
+        </TabPanel>
+        <TabPanel id="skills" className="pt-6">
+          <StepSkills skills={own.skills} place={place} />
+        </TabPanel>
+        <TabPanel id="mcp" className="pt-6">
+          <StepMcp servers={own.mcp} />
+        </TabPanel>
+        <TabPanel id="tools" className="pt-6">
+          <StepTools rules={own.rules} />
+        </TabPanel>
+        <TabPanel id="file" className="pt-6">
+          <StepWritten
+            page={page}
+            nodeKeys={written.nodes.find((node) => node.name === step)?.keys ?? {}}
+            output={written.steps.find((one) => one.name === step)?.output ?? null}
+            place={place}
+          />
+        </TabPanel>
+      </Tabs>
     </article>
   );
 }

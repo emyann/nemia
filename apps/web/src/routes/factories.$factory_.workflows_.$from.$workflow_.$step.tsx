@@ -3,6 +3,7 @@ import { WorkflowStepPage } from '../components/workflow/WorkflowStepPage';
 import { WorkflowTrail } from '../components/workflow/WorkflowPage';
 import { stepQuery, workflowQuery } from '../lib/api/workflows.ts';
 import { pagePlaceOf } from '../lib/factories';
+import { stepTabSearch } from '../lib/stepTabs';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
@@ -11,7 +12,7 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
  * repository its search names (`?repo=`).
  */
 export const Route = createFileRoute('/factories/$factory_/workflows_/$from/$workflow_/$step')({
-  validateSearch: pagePlaceOf,
+  validateSearch: (search: Record<string, unknown>) => ({ ...pagePlaceOf(search), ...stepTabSearch(search) }),
   loaderDeps: ({ search: { repo } }) => ({ ...(repo && { repo }) }),
   loader: ({ context, params, deps }) =>
     Promise.all([
@@ -25,7 +26,8 @@ export const Route = createFileRoute('/factories/$factory_/workflows_/$from/$wor
 /** The step's page, read off its address. */
 function Page() {
   const { factory, from, workflow, step } = Route.useParams();
-  return <WorkflowStepPage from={from} workflow={workflow} step={step} place={{ ...Route.useSearch(), factory }} />;
+  const { tab, ...search } = Route.useSearch();
+  return <WorkflowStepPage from={from} workflow={workflow} step={step} place={{ ...search, factory }} tab={tab} />;
 }
 
 /** That the step could not be loaded, and why, under where its page is. */

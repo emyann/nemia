@@ -50,6 +50,40 @@ export const RULES_WORDS = [
   '',
 ].join('\n');
 
+/**
+ * A rules file of sections, as a factory's grows: rules at the top with long leads, a section with a lead paragraph, a section that is
+ * only a paragraph, and one whose plain bullets stand around a rule. Twelve entries: nine rules, and three sections' own text.
+ */
+export const SECTIONED_RULES = [
+  '- **Ask first.** Nothing lands on main without a person reading it.',
+  '- **When a call your work needs is refused, do not route around it in silence**: sign off with it at the top, as an open question.',
+  '- **A card routed wrong is said, not worked around.** Sign off blocked, saying which workflow it needs.',
+  '- **Leave nothing dead behind.** A change removes what it replaces.',
+  '',
+  '## Routing',
+  '',
+  "The front door's judge routes a card by what it asks, never by its size:",
+  '',
+  '- **intake**: an idea still loose.',
+  '- **quick**: a change the card settles.',
+  '',
+  '## The code',
+  '',
+  '- **The runtime owns how a session runs; the layers above own what it means.** The judgement stays a screen long.',
+  '- **Errors say what to do next.** A message names the fix.',
+  '',
+  '## Effect',
+  '',
+  'Before you read, write or judge a file that imports from `effect`, read the docs installed with the version the workspace pins.',
+  '',
+  '## Git',
+  '',
+  '- Commit on your branch, in small commits with plain messages.',
+  '- **A workflow step never pushes, never merges into the base branch, never force-deletes a branch.** The run does it in its place.',
+  '- If you are a workflow step, commit as you go.',
+  '',
+].join('\n');
+
 /** What the instruction reads, kept in the store. */
 export const NEMIA_WORDS = ['# Nemia builds Nemia', '', 'Ask before a change to the store.', '', '**Land.** Nothing on a Friday.', '**Review.** Read every line.', ''].join('\n');
 

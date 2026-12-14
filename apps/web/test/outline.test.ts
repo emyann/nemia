@@ -21,6 +21,27 @@ const RULES = [
   '',
 ].join('\n');
 
+const SECTIONED = [
+  '- **Ask first.** Nothing lands without a word.',
+  '',
+  '## The code',
+  '',
+  'Each path below is from the root of the workspace, and its facts are the CLAUDE.md of each folder you change, which you read first.',
+  '',
+  '- **Errors say what to do next.** A message names the fix.',
+  '',
+  '## Effect',
+  '',
+  'Before you read a file that imports `effect`, read its docs.',
+  '',
+  '## Git',
+  '',
+  '- Commit on your branch: small commits, plain messages.',
+  '- **A step never pushes.** The run does it.',
+  '- If you are a step, commit as you go.',
+  '',
+].join('\n');
+
 const NEMIA = ['# Nemia builds Nemia', 'An intro line.', '', '**One.** First.', '**Two.** Second.', '', 'Why: because.', ''].join('\n');
 
 const joined = (words: string) => {
@@ -39,10 +60,11 @@ describe('outlineOf', () => {
   it('cuts a file into segments that together are exactly the file', () => {
     assert.strictEqual(joined(RULES), RULES.length);
     assert.strictEqual(joined(NEMIA), NEMIA.length);
+    assert.strictEqual(joined(SECTIONED), SECTIONED.length);
     assert.strictEqual(joined(''), 0);
   });
 
-  it('names groups and items by their headings and bold leads, numbered across the file', () => {
+  it("names groups and items by their headings, bold leads and each group's own text, numbered across the file", () => {
     const outline = outlineOf(RULES);
     assert.deepStrictEqual(
       outline.groups.map((g) => g.title),
@@ -51,11 +73,36 @@ describe('outlineOf', () => {
     assert.deepStrictEqual(
       itemsOf(outline).map((i) => [i.number, i.title]),
       [
-        [1, 'Ask first'],
-        [2, 'Small commits'],
-        [3, 'intake'],
-        [4, 'backlog'],
+        [1, 'Told to every agent'],
+        [2, 'Ask first'],
+        [3, 'Small commits'],
+        [4, 'Cards go by what they ask'],
+        [5, 'intake'],
+        [6, 'backlog'],
       ],
+    );
+  });
+
+  it("gives every section of the file its entries, a section's paragraph and its plain bullets before a lead its own", () => {
+    const outline = outlineOf(SECTIONED);
+    assert.deepStrictEqual(
+      outline.groups.map((g) => [g.title, g.items.map((i) => i.title)]),
+      [
+        [null, ['Ask first']],
+        ['The code', ['Each path below is from the root of the workspace, and its facts are the…', 'Errors say what to do next']],
+        ['Effect', ['Before you read a file that imports effect, read its docs']],
+        ['Git', ['Commit on your branch', 'A step never pushes']],
+      ],
+    );
+    const effect = outline.groups[2]?.items[0];
+    assert.ok(effect);
+    assert.strictEqual(
+      SECTIONED.slice(effect.segment.start, effect.segment.end).trim(),
+      'Before you read a file that imports `effect`, read its docs.',
+    );
+    assert.deepStrictEqual(
+      itemsOf(outline).map((i) => i.number),
+      [1, 2, 3, 4, 5, 6],
     );
   });
 
@@ -78,7 +125,7 @@ describe('withSegment', () => {
   });
 
   it('changes only the range it replaces', () => {
-    const [first] = itemsOf(outlineOf(RULES));
+    const first = itemsOf(outlineOf(RULES)).find((i) => i.title === 'Ask first');
     assert.ok(first);
     const next = withSegment(RULES, first.segment, '- **Ask first.** Always.');
     assert.strictEqual(next, RULES.replace('- **Ask first.** Nothing lands without a word.', '- **Ask first.** Always.'));
@@ -87,7 +134,7 @@ describe('withSegment', () => {
 
 describe('withSegment, an item followed by a blank line', () => {
   it('keeps the blank line, with the box seeded as the reader seeds it', () => {
-    const second = itemsOf(outlineOf(RULES))[1];
+    const second = itemsOf(outlineOf(RULES)).find((i) => i.title === 'Small commits');
     assert.ok(second);
     const seeded = RULES.slice(second.segment.start, second.segment.end).trimEnd();
     assert.notStrictEqual(RULES.slice(second.segment.start, second.segment.end), seeded);

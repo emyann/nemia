@@ -34,7 +34,7 @@ export type WriteWay = ObjectsWriteWay;
  * (`users`, a `Conflict`'s, which the api serves on its error) and its words.
  */
 export type WriteRefused = {
-  readonly kind: 'Invalid' | 'Missing' | 'Conflict';
+  readonly kind: 'Invalid' | 'NotFound' | 'Conflict';
   readonly way?: WriteWay;
   readonly users?: readonly string[];
   readonly message: string;
@@ -100,10 +100,10 @@ const definitionWriteRefusalSpec = spec<
         "An action on a builtin goes on, judged by the action itself: a copy makes the person's, and a try says why it cannot run",
       condition: ({ input: [at, does, there], output }) => !(at === 'library' && does === 'act' && there === 'builtin') || output === null,
     },
-    noneIsMissing: {
-      description: 'A replace, a removal or an action at the library where nothing is at the name is Missing',
+    noneIsNotFound: {
+      description: 'A replace, a removal or an action at the library where nothing is at the name is NotFound',
       condition: ({ input: [at, does, there], output }) =>
-        !(at === 'library' && does !== 'create' && there === 'none') || output?.kind === 'Missing',
+        !(at === 'library' && does !== 'create' && there === 'none') || output?.kind === 'NotFound',
     },
     usersOnAConflictAlone: {
       description: 'A refusal names the factories that use the definition only where it is a Conflict',

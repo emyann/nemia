@@ -1,7 +1,7 @@
 /**
  * Whether a Factory written whole goes on (agent-orchestrator, `heldRefusal`), from whether the store holds the factory and which of
  * its held fields the write changes: `PUT /api/factories/:name`, which `apply` of a Factory calls from the port, the CLI and the board.
- * A write makes no factory: one is made by `nemia factory add`, so a write of a missing one is Missing, naming it. A Factory's parts
+ * A write makes no factory: one is made by `nemia factory add`, so a write of a missing one is NotFound, naming it. A Factory's parts
  * that are objects of their own — its hires, its volumes — are written as those objects, by `apply` of a Hire or a Volume, and its
  * template by their own verbs (`nemia factory upgrade`): a write whose spec changes any of them is Invalid,
  * naming each it changes, so the caller fixes them all at once. Every other field of the spec — its workflows and the repository each
@@ -25,11 +25,11 @@ const FACTORY_HELD_FIELDS: readonly FactoryHeldField[] = ['hires', 'volumes', 't
 const rank = (f: FactoryHeldField) => (f === 'hires' ? 0 : f === 'volumes' ? 1 : 2);
 
 /**
- * A refusal of a Factory's write: Missing where no factory has the name, or Invalid naming each held field the write changes, in
+ * A refusal of a Factory's write: NotFound where no factory has the name, or Invalid naming each held field the write changes, in
  * `FACTORY_HELD_FIELDS`' order; and its words, which say the command that does each.
  */
 export type FactoryApplyRefused =
-  | { readonly kind: 'Missing'; readonly message: string }
+  | { readonly kind: 'NotFound'; readonly message: string }
   | { readonly kind: 'Invalid'; readonly fields: readonly FactoryHeldField[]; readonly message: string };
 
 /** The words of an Invalid: some pure function of the fields it names, which the laws read no further. */
@@ -37,9 +37,9 @@ export const wording = [assume(heldWords, { pure: true })];
 
 const heldRefusalSpec = spec<(held: boolean, changed: FactoryChanged) => FactoryApplyRefused | null>({
   ensures: {
-    missingIsMissing: {
-      description: 'A write of a factory the store does not hold is Missing: a factory is made by nemia factory add, never by a write',
-      condition: ({ input: [held], output }) => held || output?.kind === 'Missing',
+    missingIsNotFound: {
+      description: 'A write of a factory the store does not hold is NotFound: a factory is made by nemia factory add, never by a write',
+      condition: ({ input: [held], output }) => held || output?.kind === 'NotFound',
     },
     eachHeldChangeNamed: {
       description: 'Of a factory held, a held field the write changes is named by the refusal, and one it leaves is not',
@@ -59,7 +59,7 @@ const heldRefusalSpec = spec<(held: boolean, changed: FactoryChanged) => Factory
     fieldsInOrder: {
       description: 'An Invalid names each field once, in the order of FACTORY_HELD_FIELDS',
       condition: ({ output }) =>
-        output === null || output.kind === 'Missing' || output.fields.every((f, i) => i === 0 || rank(output.fields[i - 1] ?? f) < rank(f)),
+        output === null || output.kind === 'NotFound' || output.fields.every((f, i) => i === 0 || rank(output.fields[i - 1] ?? f) < rank(f)),
     },
   },
 });

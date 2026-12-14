@@ -518,8 +518,8 @@ describe("a workflow's resolution made from a session: its agent's in its own fa
     vi.spyOn(console, 'log');
     await assert.rejects(
       resolveIn(token, 'theirs', SCRIPT_LINE, '--theirs'),
-      (err: Error & { _tag?: string; reason?: string; exitCode?: number }) =>
-        err._tag === 'Forbidden' && err.reason === 'OtherFactory' && err.exitCode === 2,
+      (err: Error & { _tag?: string; details?: { causes?: { reason?: string }[] }; exitCode?: number }) =>
+        err._tag === 'Forbidden' && err.details?.causes?.[0]?.reason === 'OtherFactory' && err.exitCode === 2,
     );
     assert.deepEqual(await proposalsOf('theirs'), []);
     const record = JSON.parse(fs.readFileSync(resolutionsFile(ROOT, 'theirs'), 'utf8'));

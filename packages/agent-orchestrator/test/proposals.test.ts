@@ -67,10 +67,11 @@ const refusalOf = async (program: Effect.Effect<unknown, unknown, any>) => {
   const err = (await run(Effect.flip(program))) as {
     _tag: string;
     exitCode?: number;
+    reason?: string;
     message?: string;
     details?: { causes?: readonly { reason?: string }[] };
   };
-  return { ...err, reason: err.details?.causes?.[0]?.reason };
+  return { _tag: err._tag, exitCode: err.exitCode, message: err.message, reason: err.reason ?? err.details?.causes?.[0]?.reason };
 };
 
 const STEP = '---\nkind: step\nplace: folder\nbudget: 5\n---\nPlan the change.\n';

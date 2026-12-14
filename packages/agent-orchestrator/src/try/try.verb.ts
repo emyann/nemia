@@ -48,10 +48,14 @@ function repoOnlySkills(reading: AgentReading, repo: string, found: SkillsFound)
  */
 const triedAgent = Effect.fnUntraced(function* ({ who, from, name, brief, repo, home }: TryAsked) {
   const where = yoursOnlyRefusal(who, 'agents', from, name, repo, home);
-  if (where) return yield* Effect.fail(new Invalid({ message: where }));
+  if (where)
+    return yield* Effect.fail(
+      new Invalid({ message: where, details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid', field: 'payload.place' }] } }),
+    );
   if (!brief.trim()) {
     return yield* Effect.fail(
       new Invalid({
+        details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueRequired', field: 'payload.brief' }] },
         message: `The brief is empty, and a try asks the agent to do something. Write what it should do — a sentence is enough.`,
       }),
     );
@@ -61,17 +65,29 @@ const triedAgent = Effect.fnUntraced(function* ({ who, from, name, brief, repo, 
   if (!reading) {
     return yield* Effect.fail(
       new NotFound({
+        details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueNotFound' }] },
         message: `Yours has no agent named '${name}' (${path.join(dir, `${name}.md`)}). nemia agents lists the agents there are.`,
       }),
     );
   }
   if (reading.error)
-    return yield* Effect.fail(new Invalid({ message: `${name} cannot be tried while its file does not read: ${reading.error}` }));
+    return yield* Effect.fail(
+      new Invalid({
+        message: `${name} cannot be tried while its file does not read: ${reading.error}`,
+        details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid' }] },
+      }),
+    );
   const untried = untriedOf({ ...reading, from: 'user', schemaFile: reading.schema?.file ?? null }, home);
-  if (untried) return yield* Effect.fail(new Invalid({ message: untried.why }));
+  if (untried)
+    return yield* Effect.fail(
+      new Invalid({ message: untried.why, details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid' }] } }),
+    );
   const found = repo ? yield* agentSkillsFound(reading.dir, repo, home) : undefined;
   const theirs = repoSkillsRefusal(name, found ? repoOnlySkills(reading, repo, found) : [], yourSkillsDir(home));
-  if (theirs) return yield* Effect.fail(new Invalid({ message: theirs }));
+  if (theirs)
+    return yield* Effect.fail(
+      new Invalid({ message: theirs, details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid' }] } }),
+    );
   return reading;
 });
 
@@ -84,6 +100,7 @@ export const tryAgent = Effect.fnUntraced(function* (asked: TryAsked) {
   if (moving) {
     return yield* Effect.fail(
       new Conflict({
+        details: { kind: 'Agent', name: asked.name, causes: [{ reason: 'TryRunning' }] },
         message: `A try of ${asked.name} is still running (${moving.id}): one at a time. Wait for it to end — its page shows how it goes — then try again.`,
       }),
     );

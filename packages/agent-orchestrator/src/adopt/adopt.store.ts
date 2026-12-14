@@ -46,6 +46,7 @@ export const adoptionAt = Effect.fn('adoptionAt')(function* (home: string, facto
   if (!('wiring' in read))
     return yield* Effect.fail(
       new Invalid({
+        details: { kind: 'Template', name: factory.name, causes: [{ reason: 'FieldValueInvalid', field: 'factory.json' }] },
         message: `the template's render ${'error' in read ? `has a factory.json that does not read: ${read.error}` : 'holds no factory.json, the wiring a tree runs by'}: correct the template, and check it with nemia template lint <folder>. ${notDone}`,
       }),
     );

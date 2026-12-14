@@ -42,6 +42,7 @@ const tryAlone = Effect.fnUntraced(function* (runId: string, home: string) {
   if (tryOf(run, home)) return;
   return yield* Effect.fail(
     new Conflict({
+      details: { kind: 'Run', name: run.id, causes: [{ reason: 'NotATry' }] },
       message: `${run.id} is a run of ${run.workflowDir}, and only a try — a run started from an agent's page — is removed here. Remove it with \`nemia delete runs/${run.id}\`, which says what it hands off and what it leaves.`,
     }),
   );
@@ -55,8 +56,11 @@ export const forgetRefusal = (forgot: Forgot) => {
   const { kind } = forgot;
   if (kind === 'forgotten') return null;
   const message = notForgottenLine({ ...forgot, kind });
-  if (kind === 'missing') return new NotFound({ message });
-  return new Conflict({ message: kind === 'refused' ? (forgot.refusal ?? message) : message });
+  if (kind === 'missing') return new NotFound({ message, details: { kind: 'Run', name: forgot.id } });
+  return new Conflict({
+    message: kind === 'refused' ? (forgot.refusal ?? message) : message,
+    details: { kind: 'Run', name: forgot.id, causes: [{ reason: kind === 'refused' ? 'InFlight' : 'InUse' }] },
+  });
 };
 
 /**
@@ -103,8 +107,17 @@ export type PruneInput = typeof PruneInput.Type;
  * @param pruning What `prune` judged of the run.
  */
 export const pruneRefusal = (pruning: Pruning) => {
-  if (pruning.kind === 'refused') return new Conflict({ message: pruning.refusal ?? pruneLines(pruning).join('\n') });
-  return pruning.kind === 'nothing' ? new Conflict({ message: `Nothing to prune: ${pruning.nothing}.` }) : null;
+  if (pruning.kind === 'refused')
+    return new Conflict({
+      message: pruning.refusal ?? pruneLines(pruning).join('\n'),
+      details: { kind: 'Run', name: pruning.id, causes: [{ reason: 'NotPrunable' }] },
+    });
+  return pruning.kind === 'nothing'
+    ? new Conflict({
+        message: `Nothing to prune: ${pruning.nothing}.`,
+        details: { kind: 'Run', name: pruning.id, causes: [{ reason: 'NothingToPrune' }] },
+      })
+    : null;
 };
 
 /**

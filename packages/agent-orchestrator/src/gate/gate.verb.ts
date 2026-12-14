@@ -4,10 +4,11 @@
  * service (`approveRun`, over `EngineService`), run by a caller with `runWith`.
  */
 import { Effect } from 'effect';
-import type { Actor } from 'objects';
+import type { Actor, CauseCode } from 'objects';
 import { tried } from '../runtime-client.ts';
 import { tryOf, type Approval, type AsksRead, type Run, type TakenBack } from '../record/record.ts';
 import { approvalRefusal, takeBackJudged } from './gate.ts';
+import type { ApprovalRefused } from '../../contracts/gate.contract.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { closeoutAsked, closeoutReader, exitVerdicts, spendReader, taskPhasesRead } from '../views/views.verb.ts';
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
@@ -16,6 +17,21 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { gateWait } from '../wait-point/wait-point.ts';
 import { WaitPoint, type GateResult } from '../wait-point/wait-point.store.ts';
+
+/**
+ * The refusal an approval's decider gave, as the run's: its cause and the field it is about, and the words.
+ * @param id The run.
+ * @param refused What `approvalRefusal` said.
+ */
+const approvalRefused = (id: string, refused: { readonly cause: CauseCode; readonly field?: string; readonly message: string }) =>
+  new Conflict({
+    message: refused.message,
+    details: {
+      kind: 'Run',
+      name: id,
+      causes: [{ reason: refused.cause, ...(refused.field !== undefined ? { field: refused.field } : {}) }],
+    },
+  });
 
 /**
  * What `nemia approve` did: the run, the approval as written, and its file; the caps it set for the steps after the gate, in the order the
@@ -54,6 +70,7 @@ export const approveRun = Effect.fn('approve')(function* (
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     return yield* Effect.fail(
       new NotFound({
+        details: { kind: 'Run', name: id },
         message: `no such run: ${id}. nemia approve takes a run by its id, as nemia get runs lists it: nemia approve <runId> <step>.`,
       }),
     );
@@ -77,7 +94,7 @@ export const approveRun = Effect.fn('approve')(function* (
     );
   const asksThen = yield* asksNow();
   const refused = yield* tried(() => refusal(run, asksThen));
-  if (refused) return yield* Effect.fail(new Conflict({ message: refused }));
+  if (refused) return yield* Effect.fail(approvalRefused(id, refused));
   const proposed = proposedBudgets(
     steps.find((s) => s.name === stepName),
     closeoutReader(views, run, steps)(stepName),
@@ -86,6 +103,7 @@ export const approveRun = Effect.fn('approve')(function* (
   if ('refused' in set) {
     return yield* Effect.fail(
       new Invalid({
+        details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: 'payload.budgets' }] },
         message: `${set.refused}. Give each step after ${stepName} at most one amount: nemia approve ${id} ${stepName} --budget <step>=<amount>, once for each step.`,
       }),
     );
@@ -105,17 +123,38 @@ export const approveRun = Effect.fn('approve')(function* (
     const { stray } = written;
     const now = yield* door.runs.read(RunId.read(id));
     const asksAfter = yield* asksNow();
-    const why = yield* tried(
-      () =>
-        refusal(now, asksAfter) ??
-        (stray !== null
-          ? `try ${approval.try} of ${stepName} cannot be approved: ${file} is already there, and it is not an approval — ${stray}. It opens no gate, and no tick moves it, so waiting would be for ever. Take it back — nemia approve ${id} ${stepName} --off, which sets it aside as it is — then approve again: nemia approve ${id} ${stepName}.`
-          : `try ${approval.try} of ${stepName} is already approved. What waits on it is filed on the next tick: nemia get runs ${id}.`),
-    );
-    return yield* Effect.fail(new Conflict({ message: why }));
+    const again = yield* tried(() => refusal(now, asksAfter));
+    if (again) return yield* Effect.fail(approvalRefused(id, again));
+    const lost: { cause: CauseCode; field: string; message: string } =
+      stray !== null
+        ? {
+            cause: 'NotWaiting',
+            field: `steps[${stepName}]`,
+            message: `try ${approval.try} of ${stepName} cannot be approved: ${file} is already there, and it is not an approval — ${stray}. It opens no gate, and no tick moves it, so waiting would be for ever. Take it back — nemia approve ${id} ${stepName} --off, which sets it aside as it is — then approve again: nemia approve ${id} ${stepName}.`,
+          }
+        : {
+            cause: 'Raced',
+            field: `steps[${stepName}]`,
+            message: `try ${approval.try} of ${stepName} is already approved. What waits on it is filed on the next tick: nemia get runs ${id}.`,
+          };
+    return yield* Effect.fail(approvalRefused(id, lost));
   }
   return { run, approval, file, caps, above: aboveTheWorkflow(caps, ceilingsOf(steps)) } satisfies Approved;
 });
+
+const TAKE_BACK_CAUSES = { unknown: 'FieldValueNotFound', unapproved: 'NotApproved', 'handed-on': 'HandedOn' } as const;
+
+/**
+ * The refusal of a take-back, by the stop `takeBackJudged` decided.
+ * @param id The run.
+ * @param stepName The step whose approval is taken back.
+ * @param judged What `takeBackJudged` refused: the stop and its words.
+ */
+const takeBackRefused = (id: string, stepName: string, judged: { refused: string; stop: keyof typeof TAKE_BACK_CAUSES }) =>
+  new Conflict({
+    message: judged.refused,
+    details: { kind: 'Run', name: id, causes: [{ reason: TAKE_BACK_CAUSES[judged.stop], field: `steps[${stepName}]` }] },
+  });
 
 /** What `nemia approve --off` did: the run, the approval as given, where it was set aside, and when and by whom it was taken back. */
 type TakenBackApproval = { run: Run; approval: Approval; file: string; takenBack: TakenBack };
@@ -134,25 +173,26 @@ export const takeBackRun = Effect.fn('approve-off')(function* (id: string, stepN
   if (!(yield* door.runs.exists(RunId.read(id))))
     return yield* Effect.fail(
       new NotFound({
+        details: { kind: 'Run', name: id },
         message: `no such run: ${id}. nemia approve --off takes a run by its id, as nemia get runs lists it: nemia approve <runId> <step> --off.`,
       }),
     );
   const run = yield* door.runs.read(RunId.read(id));
   const steps = yield* stepsOf(run);
   const judged = takeBackJudged(steps, run, stepName);
-  if ('refused' in judged) return yield* Effect.fail(new Conflict({ message: judged.refused }));
+  if ('refused' in judged) return yield* Effect.fail(takeBackRefused(id, stepName, judged));
   const { approval } = judged;
   const takenBack: TakenBack = { at: new Date().toISOString(), ...(actor ? { actor } : {}) };
   const moved = yield* (yield* WaitPoint).takeBack(gateWait(run, stepName, approval.try), takenBack);
   if (moved === null) {
     const now = takeBackJudged(steps, yield* door.runs.read(RunId.read(id)), stepName);
     return yield* Effect.fail(
-      new Conflict({
-        message:
-          'refused' in now
-            ? now.refused
-            : `try ${approval.try} of ${stepName}'s approval was set aside while it was being taken back. See where the run stands: nemia get runs ${id}.`,
-      }),
+      'refused' in now
+        ? takeBackRefused(id, stepName, now)
+        : new Conflict({
+            details: { kind: 'Run', name: id, causes: [{ reason: 'Raced', field: `steps[${stepName}]` }] },
+            message: `try ${approval.try} of ${stepName}'s approval was set aside while it was being taken back. See where the run stands: nemia get runs ${id}.`,
+          }),
     );
   }
   return { run, approval, file: moved.where, takenBack } satisfies TakenBackApproval;

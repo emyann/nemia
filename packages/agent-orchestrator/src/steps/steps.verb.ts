@@ -36,6 +36,7 @@ export const stepsOf = (run: Run) => {
     if (Option.isNone(root))
       return yield* Effect.fail(
         new Invalid({
+          details: { kind: 'Run', name: run.id },
           message: `run ${run.id}'s steps were read with no store root: provide StoreRoot where the program is composed (storeRootLayer, src/config/root.store.ts).`,
         }),
       );

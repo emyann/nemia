@@ -6,7 +6,7 @@
 import { RunId } from '../record/record.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { Effect, Schema } from 'effect';
-import { Actor, APPROVE_WORDS, approveRefusal, RunApprove } from 'objects';
+import { Actor, APPROVE_WORDS, approveRefusal, RunApprove, type CauseCode } from 'objects';
 import { Invalid } from '../refusal/refusal.ts';
 import { acceptWordsRefusal } from '../round/round.ts';
 import { acceptRun } from '../round/round.verb.ts';
@@ -69,18 +69,41 @@ type Next = 'step' | 'waiting' | 'nothing';
  * line that ends it, with the words it needs. Refused as what was typed, as `nemia accept` refused it, once the run is there to say which
  * yes is given; a run that is not there is refused as missing first.
  */
-function loopRefusal({ runId, step, answer, answers, message }: ApproveInput) {
+function loopRefusal({ runId, step, answer, answers, message }: ApproveInput): Said | null {
   const line = `nemia approve ${runId} ${step ?? '[<step>]'} --message "<why>"`;
   if (answer?.length || answers?.length)
-    return `${step ?? `${runId}'s loop`} is out of rounds, not at a gate, and ending a loop takes your words, not answers to questions: ${line}. To go round once more instead: nemia retry ${runId} ${step ?? '[<step>]'} --round.`;
-  return acceptWordsRefusal(message, `nemia approve ${runId} ${step ?? '[<step>]'}`);
+    return {
+      cause: 'FieldValueInvalid',
+      field: 'payload.answers',
+      message: `${step ?? `${runId}'s loop`} is out of rounds, not at a gate, and ending a loop takes your words, not answers to questions: ${line}. To go round once more instead: nemia retry ${runId} ${step ?? '[<step>]'} --round.`,
+    };
+  const words = acceptWordsRefusal(message, `nemia approve ${runId} ${step ?? '[<step>]'}`);
+  return words === null ? null : { cause: 'FieldValueRequired', field: 'payload.message', message: words };
 }
 
+/** What a flag of `nemia approve` is refused for: its cause, the key of the request it is about, and the words. */
+type Said = { readonly cause: CauseCode; readonly field?: string; readonly message: string };
+
+/**
+ * A flag of `nemia approve` refused, as `Invalid` on the run.
+ * @param runId The run.
+ * @param said The cause, its key and the words.
+ */
+const commandRefused = (runId: string, said: Said) =>
+  new Invalid({
+    message: said.message,
+    details: { kind: 'Run', name: runId, causes: [{ reason: said.cause, ...(said.field === undefined ? {} : { field: said.field }) }] },
+  });
+
 /** The refusal of `--budget` on ending a loop out of rounds, which sets no cap, or null. */
-function budgetsLoopRefusal(input: ApproveInput) {
+function budgetsLoopRefusal(input: ApproveInput): Said | null {
   const { runId, step } = input;
   return budgetsTyped(input).length
-    ? `${step ?? `${runId}'s loop`} is out of rounds, not at a gate, and ending a loop sets no step's cap: nemia approve ${runId} ${step ?? '[<step>]'} --message "<why>". To raise a step's cap, retry it with one: nemia retry ${runId} <step> --budget <amount>.`
+    ? {
+        cause: 'FieldValueInvalid',
+        field: 'payload.budgets',
+        message: `${step ?? `${runId}'s loop`} is out of rounds, not at a gate, and ending a loop sets no step's cap: nemia approve ${runId} ${step ?? '[<step>]'} --message "<why>". To raise a step's cap, retry it with one: nemia retry ${runId} <step> --budget <amount>.`,
+      }
     : null;
 }
 
@@ -92,7 +115,7 @@ const loopAccepted = Effect.fnUntraced(function* (input: ApproveInput) {
   const { runId, step, message: words, actor } = input;
   const door = (yield* RunDoor).runs;
   const refused = (yield* door.exists(RunId.read(runId))) ? (budgetsLoopRefusal(input) ?? loopRefusal(input)) : null;
-  if (refused) return yield* Effect.fail(new Invalid({ message: refused }));
+  if (refused) return yield* Effect.fail(commandRefused(runId, refused));
   const { acceptance, file } = yield* acceptRun(runId, step, words, actor);
   const waited = (yield* stepsOf(yield* door.read(RunId.read(runId)))).some((s) => s.after.includes(acceptance.step));
   const { step: looping, try: tryNo, at, message } = acceptance;
@@ -112,13 +135,17 @@ const takenBack = Effect.fnUntraced(function* (input: ApproveInput) {
   const { runId, step, actor } = input;
   if (input.answers?.length || input.budgets?.length || input.message !== undefined)
     return yield* Effect.fail(
-      new Invalid({
+      commandRefused(runId, {
+        cause: 'FieldValueNotSupported',
+        field: input.message !== undefined ? 'payload.message' : input.answers?.length ? 'payload.answers' : 'payload.budgets',
         message: `--off takes back an approval and gives none, so it takes no message, answers or budgets: nemia approve ${runId} ${step ?? '<step>'} --off.`,
       }),
     );
   if (step === undefined)
     return yield* Effect.fail(
-      new Invalid({
+      commandRefused(runId, {
+        cause: 'FieldValueRequired',
+        field: 'steps',
         message: `--off takes back the approval of a step, named: nemia approve ${runId} <step> --off, the step as nemia get runs ${runId} lists it.`,
       }),
     );
@@ -209,7 +236,8 @@ export const APPROVE: Served<
     if ((yield* approveForm(runId, step)) === 'loop') return yield* loopAccepted(input);
     const gated = step ?? '';
     const given = givenBudgets(input);
-    if (typeof given === 'string') return yield* Effect.fail(new Invalid({ message: given }));
+    if (typeof given === 'string')
+      return yield* Effect.fail(commandRefused(runId, { cause: 'FieldValueInvalid', field: 'payload.budgets', message: given }));
     const typed = input.answer ?? [];
     const message =
       input.answers !== undefined

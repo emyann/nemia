@@ -356,6 +356,47 @@ export const CONDITION_WRITE_REFUSALS = ['OwnStep', 'Unwritten', 'Undeclared', '
 /** One of `CONDITION_WRITE_REFUSALS`. */
 export type ConditionWriteRefusal = (typeof CONDITION_WRITE_REFUSALS)[number];
 
+/**
+ * Why a verb on a run, a start, a try or a store of the run lifecycle is refused where Kubernetes' causes cannot tell two refusals
+ * apart: the run's own state (`RunCancelled`, `RunPruned`, `RunHeld`, `RunSucceeded`), another writer winning (`Raced`), what a
+ * take-back, a hold, a pause, a forget, a start, an adoption, an archive, a need and a try each refuse. Each is a cause code of a
+ * `Status` (`CAUSE_CODES`).
+ */
+export const RUN_CAUSES = [
+  'RunCancelled',
+  'RunPruned',
+  'RunHeld',
+  'RunSucceeded',
+  'Raced',
+  'NotApproved',
+  'HandedOn',
+  'NoLoop',
+  'NotAsked',
+  'NotHeld',
+  'Released',
+  'Paused',
+  'NotPaused',
+  'NotATry',
+  'InFlight',
+  'NotPrunable',
+  'NothingToPrune',
+  'Untrusted',
+  'Unfilled',
+  'Unoffered',
+  'InUse',
+  'Templated',
+  'LeftBehind',
+  'TooLarge',
+  'NotAnArchive',
+  'NoRepository',
+  'ByPerson',
+  'NotInstalled',
+  'TryRunning',
+] as const;
+
+/** One of `RUN_CAUSES`. */
+export type RunCause = (typeof RUN_CAUSES)[number];
+
 /** What an MCP server's header value is served as: never a value a header is sent with. Sent back, it keeps the stored value. */
 export const HEADER_MASK = '********';
 
@@ -939,6 +980,7 @@ export const CAUSE_CODES = [
   ...GUARD_REFUSALS,
   ...RUNTIME_REFUSALS,
   ...CONDITION_WRITE_REFUSALS,
+  ...RUN_CAUSES,
   'OwnerCredential',
   'NoUser',
 ] as const;

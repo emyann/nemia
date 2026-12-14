@@ -5,7 +5,7 @@
  * run by a caller with `runWith`.
  */
 import { Effect } from 'effect';
-import type { Actor } from 'objects';
+import type { Actor, CauseCode } from 'objects';
 import { tried } from '../runtime-client.ts';
 import { type Acceptance, type Run } from '../record/record.ts';
 import { type RoundAsk } from '../status/status.ts';
@@ -16,6 +16,27 @@ import { closeoutAsked, closeoutReader, exitVerdicts, spendReader, taskPhasesRea
 import { Conflict, NotFound } from '../refusal/refusal.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
+
+/** A round or an acceptance refused: its cause, the field it is about where it has one, and the words that name the fix. */
+type Said = { readonly cause: CauseCode; readonly field?: string; readonly message: string };
+
+/**
+ * The run's refusal of a round or an acceptance, as a `Conflict` naming the run and its cause.
+ * @param id The run.
+ * @param said The cause the decider gave, with its field and words.
+ */
+const refused = (id: string, said: Said) =>
+  new Conflict({
+    message: said.message,
+    details: { kind: 'Run', name: id, causes: [{ reason: said.cause, ...(said.field === undefined ? {} : { field: said.field }) }] },
+  });
+
+/** What `roundAsk` and `acceptAsk` refuse with, read as a `Said`. */
+const saidOf = (now: { refusal: string; cause: CauseCode; field?: string }): Said => ({
+  cause: now.cause,
+  message: now.refusal,
+  ...(now.field === undefined ? {} : { field: now.field }),
+});
 
 export type RoundAsked = { run: Run; ask: RoundAsk; file: string };
 
@@ -50,7 +71,7 @@ export const roundRun = Effect.fn('round')(function* (id: string, stepName?: str
     );
 
   const first = answer((yield* (yield* RunDoor).asks.read(RunId.read(id))).rounds);
-  if ('refusal' in first) return yield* Effect.fail(new Conflict({ message: first.refusal }));
+  if ('refusal' in first) return yield* Effect.fail(refused(id, saidOf(first)));
   const ask: RoundAsk = {
     step: first.step,
     round: first.round,
@@ -62,18 +83,20 @@ export const roundRun = Effect.fn('round')(function* (id: string, stepName?: str
   const file = written.where;
   if (!written.written) {
     const now = answer((yield* (yield* RunDoor).asks.read(RunId.read(id))).rounds);
-    const why =
-      'refusal' in now
-        ? now.refusal
-        : strayAsk(
-            file,
-            written.stray,
-            `round ${ask.round} of ${ask.step}'s loop`,
-            `nemia retry ${id} ${ask.step} --round`,
-            `nemia retry ${id} ${ask.step} --round --off`,
-          );
+    if ('refusal' in now) return yield* Effect.fail(refused(id, saidOf(now)));
+    const stray = strayAsk(
+      file,
+      written.stray,
+      `round ${ask.round} of ${ask.step}'s loop`,
+      `nemia retry ${id} ${ask.step} --round`,
+      `nemia retry ${id} ${ask.step} --round --off`,
+    );
     return yield* Effect.fail(
-      new Conflict({ message: why ?? `round ${ask.round} of ${ask.step}'s loop is already asked for. Wait for it: nemia get runs ${id}.` }),
+      refused(id, {
+        cause: stray === undefined ? 'Raced' : 'NotWaiting',
+        field: `steps[${ask.step}]`,
+        message: stray ?? `round ${ask.round} of ${ask.step}'s loop is already asked for. Wait for it: nemia get runs ${id}.`,
+      }),
     );
   }
   return { run, ask, file } satisfies RoundAsked;
@@ -101,6 +124,7 @@ export const acceptRun = Effect.fn('accept')(function* (id: string, stepName?: s
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     return yield* Effect.fail(
       new NotFound({
+        details: { kind: 'Run', name: id },
         message: `no such run: ${id}. nemia approve takes a run by its id, as nemia get runs lists it: nemia approve <runId> [<step>] --message "<why>".`,
       }),
     );
@@ -122,8 +146,15 @@ export const acceptRun = Effect.fn('accept')(function* (id: string, stepName?: s
     );
 
   const first = answer(run, (yield* (yield* RunDoor).asks.read(RunId.read(id))).rounds);
-  if ('refusal' in first) return yield* Effect.fail(new Conflict({ message: first.refusal }));
-  if (message === undefined) return yield* Effect.fail(new Conflict({ message: acceptWordsRefusal(message, `nemia approve ${id}`) ?? '' }));
+  if ('refusal' in first) return yield* Effect.fail(refused(id, saidOf(first)));
+  if (message === undefined)
+    return yield* Effect.fail(
+      refused(id, {
+        cause: 'FieldValueRequired',
+        field: 'payload.message',
+        message: acceptWordsRefusal(message, `nemia approve ${id}`) ?? '',
+      }),
+    );
   const acceptance: Acceptance = {
     step: first.step,
     try: first.try,
@@ -139,7 +170,7 @@ export const acceptRun = Effect.fn('accept')(function* (id: string, stepName?: s
     const now = yield* door.runs.read(RunId.read(id));
     const rounds = (yield* door.asks.read(RunId.read(id))).rounds;
     const why = yield* tried(() => acceptedAlready(file, stray, acceptance, answer(now, rounds), id));
-    return yield* Effect.fail(new Conflict({ message: why }));
+    return yield* Effect.fail(refused(id, why));
   }
   return { run, acceptance, file } satisfies Accepted;
 });
@@ -148,9 +179,18 @@ export const acceptRun = Effect.fn('accept')(function* (id: string, stepName?: s
  * Why `acceptance` could not be written at `file` of the run `id`, read again: the refusal the look would now give (`now`), else the
  * file there that is not an acceptance, named with why (`stray`) and how to clear it, else the acceptance someone else wrote first.
  */
-function acceptedAlready(file: string, stray: string | null, acceptance: Acceptance, now: ReturnType<typeof acceptAsk>, id: string) {
-  if ('refusal' in now) return now.refusal;
+function acceptedAlready(file: string, stray: string | null, acceptance: Acceptance, now: ReturnType<typeof acceptAsk>, id: string): Said {
+  if ('refusal' in now) return saidOf(now);
+  const field = `steps[${acceptance.step}]`;
   return stray !== null
-    ? `try ${acceptance.try} of ${acceptance.step} cannot be accepted: ${file} is already there, and it is not an acceptance — ${stray}. It ends no loop, and no tick moves it, so waiting would be for ever. Take it back — nemia approve ${id} ${acceptance.step} --off, which sets it aside as it is — then accept again: nemia approve ${id} ${acceptance.step} --message "<why>".`
-    : `try ${acceptance.try} of ${acceptance.step} is already accepted. What waits on it is filed on the next tick: nemia get runs ${id}.`;
+    ? {
+        cause: 'NotWaiting',
+        field,
+        message: `try ${acceptance.try} of ${acceptance.step} cannot be accepted: ${file} is already there, and it is not an acceptance — ${stray}. It ends no loop, and no tick moves it, so waiting would be for ever. Take it back — nemia approve ${id} ${acceptance.step} --off, which sets it aside as it is — then accept again: nemia approve ${id} ${acceptance.step} --message "<why>".`,
+      }
+    : {
+        cause: 'Raced',
+        field,
+        message: `try ${acceptance.try} of ${acceptance.step} is already accepted. What waits on it is filed on the next tick: nemia get runs ${id}.`,
+      };
 }

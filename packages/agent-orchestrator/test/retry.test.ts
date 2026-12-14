@@ -1789,7 +1789,11 @@ describe('REFUSED: `nemia say` — exit 2, a Conflict, by name; nothing said and
     asked.length = 0;
   });
   test('by the package, before the engine is asked: a step the run does not have', () =>
-    assert.rejects(saying('deploy'), refusedAs('Conflict', `${run.id} has no step "deploy"`, 'implement, review')));
+    assert.rejects(saying('deploy'), (err: Error & { _tag?: string; details?: unknown }) => {
+      assert.equal(err._tag, 'NotFound');
+      assert.deepEqual(err.details, { kind: 'Run', name: run.id, causes: [{ reason: 'FieldValueNotFound', field: 'steps[deploy]' }] });
+      return true;
+    }));
   test('by the package: empty words for a step not filed yet, refused as the engine refuses them, and nothing kept', () =>
     assert.rejects(saying('review', ' \n '), refusedAs('Invalid', '`text` is empty', 'Give the words')));
   for (const phase of ['succeeded', 'failed', 'stopped'] as const)

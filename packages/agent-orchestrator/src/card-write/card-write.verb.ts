@@ -12,7 +12,7 @@ import { FileDoor } from '../start/files.store.ts';
 import type { CardWriteRefusal } from '../../contracts/card-write.contract.ts';
 import { CardDoor } from '../cards/cards.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { tried } from '../runtime-client.ts';
 import { contextRefusal } from '../start/index.ts';
 import { cardWriteRefusal } from './card-write.ts';
@@ -87,7 +87,7 @@ export const filesKept = Effect.fn('filesKept')(function* (namespace: string, re
 
 /**
  * The card `name` of `namespace`, read for a write, with its file, its text and the runs started from it: refused `Invalid` for a name no
- * card may have, and `Missing` where no card of that name is in the namespace.
+ * card may have, and `NotFound` where no card of that name is in the namespace.
  * @param name The card's name.
  * @param namespace Its namespace, its factory or `default`.
  */
@@ -101,7 +101,7 @@ const cardToWrite = Effect.fn('cardToWrite')(function* (name: string, namespace:
   const card = text === null ? null : yield* tried(() => parseInboxCard(`${name}.md`, text));
   if (text === null || card === null || (card.factory ?? DEFAULT_NAMESPACE) !== namespace)
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `no card ${name} in the namespace ${namespace}: list the cards with nemia get cards, a card's namespace being its factory, default for one that names none; file a new one with nemia inbox add "<idea>"`,
       }),
     );
@@ -120,11 +120,11 @@ const cardToWrite = Effect.fn('cardToWrite')(function* (name: string, namespace:
  * read the same, so a write of every key as it is leaves the file and its `resourceVersion` as they were.
  *
  * Refused before anything is written, exit 2: a name that is not a card's (`inboxNameRefusal`), no card of that name in the namespace
- * (`Missing`), a card that does not read, and what `cardWriteRefusal` refuses — a started card and a stale `resourceVersion` (`Conflict`,
+ * (`NotFound`), a card that does not read, and what `cardWriteRefusal` refuses — a started card and a stale `resourceVersion` (`Conflict`,
  * the version compared with the revision the card stands at now (`CardDoor`'s `revision`), which the api
  * serves), a `queued` changed, a retired `repo` set or changed, and no body (`Invalid`) — then a `spec.workflow` changed to what is no
  * workflow's name (`cardWorkflowRefusal`; an old
- * card's path sent back as read is kept), what `contextRefusal` refuses of `spec.from` (a run the store does not have, `Missing`), and
+ * card's path sent back as read is kept), what `contextRefusal` refuses of `spec.from` (a run the store does not have, `NotFound`), and
  * what `parseInboxCard` refuses of the card it would write (`Invalid`): a bad label, say; and a label it changes whose key the factory
  * names with a value it does not take (`labelValuesJudged`, `Invalid`), a value that stands on the card sent back as it is never judged.
  */
@@ -198,7 +198,7 @@ export const attachToCard = Effect.fn('attachToCard')(function* (name: string, n
 
 /**
  * The card `name` of `namespace` with the files of `names` taken off, through the Card door: refused `Conflict` for a started card, and
- * `Missing` for a name the card carries no file under, nothing written then.
+ * `NotFound` for a name the card carries no file under, nothing written then.
  * @param name The card's name.
  * @param namespace Its namespace, its factory or `default`.
  * @param names The names of the files to take off, as the card carries them.
@@ -209,7 +209,7 @@ export const detachFromCard = Effect.fn('detachFromCard')(function* (name: strin
   const unknown = names.find((n) => !held.some((f) => f.name === n));
   if (unknown !== undefined)
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `the card ${name} carries no file named ${unknown}: it carries ${held.map((f) => f.name).join(', ') || 'none'}. List them with nemia inbox files ${name}. Nothing was written.`,
       }),
     );

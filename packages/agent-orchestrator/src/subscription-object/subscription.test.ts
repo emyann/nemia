@@ -1,7 +1,7 @@
 /**
  * The subscriptions as objects (`subscriptionList`, `subscriptionObject`, subscription.verb.ts), over the Subscription door's memory
  * stand-in: each listed with its status from its own delivery (cursor, pending, since); a delivery written for another task or another
- * `from` read as the subscription's start; a get by name, and a `Missing`; a bad selector or limit `Invalid`. And over the files, a
+ * `from` read as the subscription's start; a get by name, and a `NotFound`; a bad selector or limit `Invalid`. And over the files, a
  * deliverer's file that does not read says why in `status.error`, the subscription read at its start. Kinds are asserted, never sentences.
  */
 import { describe, test } from 'vitest';
@@ -13,7 +13,7 @@ import { plantRow } from '../../testing.ts';
 import { subscriptionDoorMemory } from '../subscription/memory.store.ts';
 import { SubscriptionName } from '../feed/feed.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { scratch } from 'test-kit/scratch';
 import { aDelivery, aSubscription } from '../../test/subscription-walks.ts';
 import type { KeptDelivery, Subscription as Asked } from '../subscription/subscription.ts';
@@ -96,8 +96,8 @@ test('a get answers the subscription by its name, its version a keyspace revisio
   assert.match(one.metadata.resourceVersion, /^\d+$/);
 });
 
-test('a name no subscription has is Missing', () => {
-  assert.ok(failed(over({ subscriptions: { mill: aSubscription() } }, subscriptionObject('drafter'))) instanceof Missing);
+test('a name no subscription has is NotFound', () => {
+  assert.ok(failed(over({ subscriptions: { mill: aSubscription() } }, subscriptionObject('drafter'))) instanceof NotFound);
 });
 
 test('a bad labelSelector or limit is Invalid', () => {

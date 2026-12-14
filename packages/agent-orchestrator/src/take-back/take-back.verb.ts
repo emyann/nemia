@@ -8,7 +8,7 @@ import type { AskKey, Run, TakenBack } from '../record/record.ts';
 import type { RetryAsk } from '../retry/index.ts';
 import type { RoundAsk } from '../status/status.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
-import { Conflict, Missing } from '../refusal/refusal.ts';
+import { Conflict, NotFound } from '../refusal/refusal.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { askTakeBackJudged, askTakenAt, takeBackCommand, type AskTakenOf } from './take-back.ts';
@@ -33,7 +33,7 @@ type TakenBackAsk = {
  * aside under the run's asks' `done/`, with when and by whom (`actor`) written on it: never deleted. A record there that reads as no ask
  * (a stray) is set aside too, its text kept whole.
  *
- * Refused before anything is moved, exit 2, with what to do instead: a run not there (`Missing`); and what `askTakeBackJudged` refuses
+ * Refused before anything is moved, exit 2, with what to do instead: a run not there (`NotFound`); and what `askTakeBackJudged` refuses
  * (`Conflict`) — a step the run does not have, a loop's ask of a step that closes no loop, nothing asked, and an acceptance that has
  * handed on. An ask the pass spent between the look and the move is refused as the look then refuses it.
  * @param id The run's id.
@@ -45,7 +45,7 @@ export const takeBackAsk = Effect.fn('take-back')(function* (id: string, of: Ask
   const door = yield* RunDoor;
   if (!(yield* door.runs.exists(RunId.read(id))))
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `no such run: ${id}. A take-back takes a run by its id, as nemia get runs lists it: ${takeBackCommand(of, '<runId>', '<step>')}.`,
       }),
     );

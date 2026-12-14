@@ -2,7 +2,8 @@
  * `nemia release`: let go every run that waits on this one — `--after`, `nemia hold --until` and a card's `after:` alike — by a person's
  * hand, for a run that will not succeed on its own: one that failed and was merged by hand, or called off. It writes the person's own
  * file once and never takes it back, refused before anything is written. A verb, reaching the runtime through the client
- * (`runtime-client.ts`): the verb is a program that fails with its refusal (`Invalid`, `Missing`, `Conflict`) and dies of anything else the
+ * (`runtime-client.ts`): the verb is a program that fails with its refusal (`Invalid`, `NotFound`, `Conflict`) and dies of
+ * anything else the
  * store or the engine throws.
  */
 import { Effect } from 'effect';
@@ -12,7 +13,7 @@ import { idRefusal } from '../forget/forget.ts';
 import { assess } from '../tick/assess.ts';
 import { readRun } from '../tick/told.verb.ts';
 import { EngineService } from '../runtime-client.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { releasedOf, releaseWait } from '../wait-point/wait-point.ts';
@@ -28,7 +29,7 @@ export type Releasing = { run: Run; released: Released };
  * cannot be un-started. A waiter starts from its base branch as it is then, whatever the run did.
  *
  * Fails before anything is written, with what to do instead: an id that is not a run's (`idRefusal`, `Invalid`); a run not there
- * (`Missing`); and a run that has already succeeded, whose waiters it has freed already, or whose waiters were released before
+ * (`NotFound`); and a run that has already succeeded, whose waiters it has freed already, or whose waiters were released before
  * (`Conflict`). Dies of anything else the store or the engine throws.
  * @param id The run whose waiters are released.
  * @param actor The caller who releases them, kept beside the release where it is known.
@@ -39,7 +40,7 @@ export const release = Effect.fn('release')(function* (id: string, actor?: Actor
   const door = yield* RunDoor;
   if (!(yield* door.runs.exists(RunId.read(id))))
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `no such run: ${id}. nemia release takes the run others wait on, by its id, as nemia get runs lists it: nemia release <runId>.`,
       }),
     );

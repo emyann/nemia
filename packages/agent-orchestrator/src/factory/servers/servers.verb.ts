@@ -23,7 +23,7 @@ import { DEFAULT_HARNESS } from '../../harness/harness.ts';
 import { doorAt, FactoryDoor } from '../door/factories.store.ts';
 import { type Handled } from '../../command/entry.verb.ts';
 import { noFactoryLine } from '../factory.ts';
-import { Invalid, Missing } from '../../refusal/refusal.ts';
+import { Invalid, NotFound } from '../../refusal/refusal.ts';
 import { serversKey } from '../door/index.ts';
 import { addedServersReadable } from '../../library/library.verb.ts';
 import { HEADER_MASK, McpServerWrite, type McpTransport } from 'objects';
@@ -98,7 +98,7 @@ export const listedOf = (name: string, server: FactoryServers[string], state: Mc
 });
 
 /**
- * A factory's record of servers, read now through the Factory door, and no state read: the engine is never asked. Refused (`Missing`)
+ * A factory's record of servers, read now through the Factory door, and no state read: the engine is never asked. Refused (`NotFound`)
  * for a name the store has no factory under — a listing of nothing would read as a factory that records none — and never for the
  * default factory, which is no file.
  * @param factory The factory's name.
@@ -173,7 +173,7 @@ export const writeRefusal = (write: McpServerWrite) => {
 };
 
 /**
- * Refused (`Missing`), through the Factory door: a factory the store has no file for, and one whose file does not read. The default
+ * Refused (`NotFound`), through the Factory door: a factory the store has no file for, and one whose file does not read. The default
  * factory passes — the door answers it as its record, and gives it servers of its own, since every run and card that names no factory
  * runs in it.
  * @param name The factory's name.
@@ -188,7 +188,7 @@ export const factoryThere = (name: string, verb: string) =>
       const read = yield* Effect.result(door.factories.read(FactoryName.read(name)));
       if (read._tag === 'Success' && isDefaultFactory(read.success)) return;
       return yield* Effect.fail(
-        new Missing({
+        new NotFound({
           message: `${noFactoryLine(
             name,
             all.map((f) => f.name),
@@ -198,7 +198,7 @@ export const factoryThere = (name: string, verb: string) =>
     }
     if ('error' in found)
       return yield* Effect.fail(
-        new Missing({
+        new NotFound({
           message: `${found.file} ${found.error}, so no server is ${verb} for ${name}: fix or remove the file (nemia delete factories/${name}). Nothing was ${verb}.`,
         }),
       );
@@ -276,13 +276,13 @@ export const FACTORY_SERVER_RM: Handled<{ file: string; removed: string }, Serve
       if (!Object.hasOwn(record, name)) {
         if (addedNotRecorded(home, factory, record).some((a) => a.name === name))
           return yield* Effect.fail(
-            new Missing({
+            new NotFound({
               message: `${factory} added \`${name}\` from the library and records none of its own: take it off with nemia library rm McpServer ${name} --factory ${factory}. Nothing was removed.`,
             }),
           );
         const names = Object.keys(record);
         return yield* Effect.fail(
-          new Missing({
+          new NotFound({
             message: `${factory} records no server \`${name}\`: ${names.length ? `its servers are ${names.join(', ')}` : 'it records none'}. Nothing was removed.`,
           }),
         );

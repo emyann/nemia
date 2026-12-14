@@ -20,7 +20,7 @@ import path from 'node:path';
 import { Option, Result, Schema } from 'effect';
 import { Actor } from 'objects';
 import { oneLine } from '../record/record.ts';
-import { Conflict, Missing } from '../refusal/refusal.ts';
+import { Conflict, NotFound } from '../refusal/refusal.ts';
 import type { Identity } from '../daemon/daemon.ts';
 import { pauseModeOf, pauseMove, putEvent, type PauseEvent } from '../pause-machine/pause-machine.ts';
 import { pauseLapsed, RESUME_LINE, type Pause, type PauseHolder } from './pause.ts';
@@ -119,9 +119,9 @@ export const readPause = (home: string) => readPauseFile(home)?.pause ?? null;
 export const modeAt = (home: string) => pauseModeOf(readPause(home));
 
 /** What each refusal of the machine is thrown as, by what the caller was doing. */
-const REFUSED: Readonly<Record<'Conflict' | 'Missing', (message: string) => Conflict | Missing>> = {
+const REFUSED: Readonly<Record<'Conflict' | 'NotFound', (message: string) => Conflict | NotFound>> = {
   Conflict: (message) => new Conflict({ message }),
-  Missing: (message) => new Missing({ message }),
+  NotFound: (message) => new NotFound({ message }),
 };
 
 /** The move the machine answers `event` on the store as it stands, a refusal thrown as its kind with `refusal`'s words. */
@@ -184,7 +184,7 @@ export function putPause(
 
 /**
  * The store's pause with its timeout cut to 0, as `nemia pause --now` cuts every call in flight: since when, by whom and why kept as they
- * were put, the file written whole through a hidden file renamed over it. Answers the pause as written. Refuses (`Missing`) a store no
+ * were put, the file written whole through a hidden file renamed over it. Answers the pause as written. Refuses (`NotFound`) a store no
  * pause stands on.
  * @param home The store's root.
  */
@@ -192,7 +192,7 @@ export function cutPause(home: string) {
   const nothing = 'the store is not paused: there is nothing to cut (nemia pause --now puts one).';
   const move = moved(home, 'cut', () => nothing);
   const stands = readPauseFile(home);
-  if (stands === null) throw new Missing({ message: nothing });
+  if (stands === null) throw new NotFound({ message: nothing });
   if (move.kind === 'stays') return stands.pause;
   const pause: Pause = { ...stands.pause, timeoutMs: 0 };
   const file = pauseFile(home);
@@ -226,7 +226,7 @@ export function readResumed(home: string) {
 }
 
 /**
- * Lifts the store's pause and answers the pause lifted. Refuses (`Missing`) a store no pause stands on. Given who lifts it (`actor`), that
+ * Lifts the store's pause and answers the pause lifted. Refuses (`NotFound`) a store no pause stands on. Given who lifts it (`actor`), that
  * is written first, beside the pause's file (`resumedFile`), so the feed's lift of the pause names them.
  * @param home The store's root.
  * @param actor Who lifts the pause, or undefined where it is not known, in which case no lift is written beside it.
@@ -240,7 +240,7 @@ export function resumePause(home: string, actor?: Actor) {
     fs.unlinkSync(pauseFile(home));
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-    throw new Missing({ message: nothing });
+    throw new NotFound({ message: nothing });
   }
   return pause ?? { at: '', by: '' };
 }

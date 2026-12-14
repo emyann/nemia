@@ -23,7 +23,7 @@ import { EngineService as RunsEngine, engineOf } from '../src/runtime-client.ts'
 import { advanceRun, recordOf, startRun, stepTold, stepTries, stepTry, runWith as runEngine, RunObject, runObject } from '../src/runner.ts';
 import { tryShort } from '../src/object/run.verb.ts';
 import { artifactsDir } from '../src/record/record.store.ts';
-import { Missing } from '../src/refusal/refusal.ts';
+import { NotFound } from '../src/refusal/refusal.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import type { Env } from '../src/config/config.store.ts';
 
@@ -193,7 +193,7 @@ test('the sub-resources of a step: its tries, one, its closeout and what it was 
   }
   for (const asked of [viaRoot(stepTries(id, 'ghost')), viaRoot(stepTry(id, 'work', '9')), viaRoot(stepTold(id, 'ghost'))]) {
     const err = await refusal(asked);
-    assert.ok(err instanceof Missing, 'refused as missing');
+    assert.ok(err instanceof NotFound, 'refused as missing');
     assert.equal(err.exitCode, 2);
   }
 });

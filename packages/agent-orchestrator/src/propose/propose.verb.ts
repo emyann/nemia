@@ -29,7 +29,7 @@ import {
   type WorkflowNode,
   DEFAULT_NAMESPACE,
 } from 'objects';
-import { Conflict, Forbidden, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';
 import { brokenBy } from '../door/door.store.ts';
 import { mayPropose } from '../approval/index.ts';
 import { accessChange, accessOf, widenedLines } from './access.ts';
@@ -203,7 +203,7 @@ const proposalNameOf = (proposer: string) => {
 
 /**
  * The change `object` makes, read against what is there now: its resource, name, verb and access. Refused: a creation where something is
- * there already (`Conflict`), a change or removal of nothing (`Missing`), and one read at a version no longer served (`Conflict`).
+ * there already (`Conflict`), a change or removal of nothing (`NotFound`), and one read at a version no longer served (`Conflict`).
  */
 const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject) =>
   Effect.gen(function* () {
@@ -218,7 +218,7 @@ const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject)
       );
     if (verb !== 'create' && now.version === null)
       return yield* Effect.fail(
-        new Missing({
+        new NotFound({
           message: `${label} is not there to ${verb}: propose it with verb create, or list what is there (nemia get ${RESOURCE_PLURALS[object.kind]} -n ${factory}).`,
         }),
       );
@@ -315,7 +315,7 @@ export const proposeProgram = Effect.fn('proposeProgram')(function* (
   if (!mayPropose(caller, factory))
     return yield* Effect.fail(
       new Forbidden({
-        reason: 'OtherFactory',
+        details: { causes: [{ reason: 'OtherFactory' }] },
         message: `a session of ${caller.kind === 'agent' ? (caller.factory ?? 'the store') : 'the person'} proposes in its own factory, not ${factory}: propose there, or ask the person.`,
       }),
     );
@@ -379,7 +379,7 @@ export const undoProgram = Effect.fn('undoProgram')(function* (
   const applied = yield* door.read(factory, name);
   if (applied === undefined)
     return yield* Effect.fail(
-      new Missing({ message: `${factory} has no proposal ${name}: list them with nemia get proposals -n ${factory}.` }),
+      new NotFound({ message: `${factory} has no proposal ${name}: list them with nemia get proposals -n ${factory}.` }),
     );
   if (!PROPOSAL_OFFERS[applied.status.phase].undo || applied.status.before === undefined)
     return yield* Effect.fail(new Conflict({ message: notAppliedMessage(factory, name, applied.status.phase) }));

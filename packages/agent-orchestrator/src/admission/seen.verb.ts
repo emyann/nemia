@@ -20,7 +20,7 @@ import { gateBudgets } from '../gate-budgets/gate-budgets.ts';
  * verdict, each looping step that signed with whether it asks again and whether a person accepted it, whether any step is at its cap,
  * whether the step proposes a cap above a step's own `budget:`, whether its gate says the run's caps pass its cost line
  * (`GateBudgets.line`, the gate's one answer), what the run cost, and whether another step waits on the person. A step the run does not
- * have reads as one that signed nothing. Refused: no such run (`Missing`), and a record that does not read.
+ * have reads as one that signed nothing. Refused: no such run (`NotFound`), and a record that does not read.
  */
 export const seenOf = Effect.fnUntraced(function* (runId: string, stepName: string) {
   const run = yield* (yield* RunDoor).runs.read(RunId.read(runId));

@@ -23,7 +23,7 @@ const given = (change: Record<string, unknown>) => ({ ...served, ...change }) as
 
 const fieldsOf = (change: Record<string, unknown>) => {
   const refusal = factoryApplyRefusal(served, given(change));
-  return refusal === null || refusal.kind === 'Missing' ? [] : refusal.fields;
+  return refusal === null || refusal.kind === 'NotFound' ? [] : refusal.fields;
 };
 
 describe('a write that changes a held field is Invalid, naming it', () => {
@@ -46,6 +46,6 @@ describe('a write that changes a held field is Invalid, naming it', () => {
   for (const [what, change, fields] of rows) test(what, () => assert.deepEqual(fieldsOf(change), fields));
 });
 
-test('a factory the store does not hold is Missing', () => {
-  assert.equal(factoryApplyRefusal(null, served)?.kind, 'Missing');
+test('a factory the store does not hold is NotFound', () => {
+  assert.equal(factoryApplyRefusal(null, served)?.kind, 'NotFound');
 });

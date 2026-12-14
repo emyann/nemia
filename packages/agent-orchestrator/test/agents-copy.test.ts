@@ -69,7 +69,7 @@ const sourcesAt = (ask: { at?: string; home: string }) =>
 
 /** Refused by kind, exit 2, naming each of `facts` — what it refused and the flag or the command that fixes it. */
 const refusedWith =
-  (tag: 'Missing' | 'Conflict' | 'Invalid', ...facts: string[]) =>
+  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...facts: string[]) =>
   (err: Error & { exitCode?: number; _tag?: string }) => {
     assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
     names(err.message, ...facts);
@@ -236,7 +236,7 @@ describe('copy from a repository: its places listed by nemia agents sources, eac
         ours.some((s) => s.place === 'repository' && s.repo === repo && s.dir === path.join(repo, '.claude', 'agents')),
         "a repository's .claude/agents is listed under that repository",
       );
-      await assert.rejects(sourcesAt({ at: path.join(home, 'none'), home }), refusedWith('Missing', 'none is not a folder'));
+      await assert.rejects(sourcesAt({ at: path.join(home, 'none'), home }), refusedWith('NotFound', 'none is not a folder'));
     },
   );
   s.test('nemia agents sources lists the agents a harness keeps for its user, and a folder named from ~ under the home', async () => {
@@ -396,7 +396,7 @@ describe('REFUSED: a copy the library or its source cannot take, by kind and exi
   test('an agent file not there, naming it and nemia agents sources', async () => {
     const home = scratch('wf-agents-copy-home-');
     const file = path.join(home, 'nowhere', 'ghost.md');
-    await assert.rejects(copy({ file }, home), refusedWith('Missing', `${file} is not there`, 'nemia agents sources'));
+    await assert.rejects(copy({ file }, home), refusedWith('NotFound', `${file} is not there`, 'nemia agents sources'));
     assert.deepEqual(written(home), NOTHING);
   });
   test('a --keep naming no part of the copy', async () => {

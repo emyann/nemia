@@ -16,7 +16,7 @@ import type { Args } from '../command/command.ts';
 import type { Command } from '../command/entry.verb.ts';
 import { PlaceService, type Place } from '../place/place.store.ts';
 import type { PlaceOutcome, PlaceVerb } from '../place/place.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { awaited, tried } from '../runtime-client.ts';
 import { holderOfLease, takeOverLine, DEFAULT_NAME } from '../service/index.ts';
 import { timeoutFlag } from '../pause/pause.ts';
@@ -82,10 +82,10 @@ type Upgraded = {
 const repoOf = (args: Args, running: Running) =>
   path.resolve(typeof args.repo === 'string' ? args.repo : running.kind === 'install' ? running.source : running.root);
 
-/** The answer of a place verb, or refused: `Missing` in the place's words where it refused, `Conflict` where it could not be read. */
+/** The answer of a place verb, or refused: `NotFound` in the place's words where it refused, `Conflict` where it could not be read. */
 function answered<V extends PlaceVerb>(tag: string, outcome: PlaceOutcome<V>) {
   if ('answer' in outcome) return outcome.answer;
-  if ('refused' in outcome) throw new Missing({ message: `${BY} ${tag}: ${outcome.refused}` });
+  if ('refused' in outcome) throw new NotFound({ message: `${BY} ${tag}: ${outcome.refused}` });
   throw new Conflict({ message: `${BY} ${tag}: the git place did not answer (${outcome.unread.said}): nothing changed; run it again.` });
 }
 
@@ -123,7 +123,7 @@ function carried(tag: string, building: Building, archive: boolean, root: string
  * The release of `tag`: the one built already where it names the commit the tag names now, else built — exported, its commands run on a
  * trial store, the export's repository sealed away, `release.json` written last and the tree renamed into `releases/<tag>`. The build's
  * folder is taken away however it ends. Before it is placed, the new tree's carry runs on the store (`carried`). Refused: a tag the
- * repository lacks (`Missing`); one built at another commit, the tag moved, or a release of it placed meanwhile (`Conflict`); a tag with
+ * repository lacks (`NotFound`); one built at another commit, the tag moved, or a release of it placed meanwhile (`Conflict`); a tag with
  * no `release:check` script, a command that fails, or a carry that fails (`Invalid`). The pointer is
  * switched to it last, while the build's folder still stands, so the retention, which removes nothing while a build is under way, never
  * removes a release between the read that finds it built and the pointer naming it.

@@ -155,7 +155,7 @@ describe("a fresh run waits on its harness's needs until a signed-in program is 
       const held = await refusedBy(stage.runWith(b.e, given(startFix(removal))));
       assert.ok(held instanceof Conflict, String(held));
       assert.equal(held.exitCode, 2);
-      assert.deepEqual(held.users, [id]);
+      assert.deepEqual(held.details?.users, [id]);
       assert.match(held.message, new RegExp(`nemia cancel ${id}`));
       const before = b.filings.length;
       await stage.runWith(b.e, cancelRun(id));

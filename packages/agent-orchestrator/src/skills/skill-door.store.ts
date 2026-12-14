@@ -23,7 +23,7 @@ import path from 'node:path';
 import { Context, Effect, Layer } from 'effect';
 import { knownIn } from '../folder/known.store.ts';
 import { checked, doorOf, fromThrow, rootedDoor, type DoorOf } from '../door/door.store.ts';
-import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { definitionVersionRefusal, type DefinitionThere, type SkillsFound } from '../agents/agents.ts';
 import { Skill, SkillName } from '../agents/agents.model.ts';
 import type { VersionRefused } from '../folder/folder.ts';
@@ -119,8 +119,8 @@ const draftedSkill = (name: string, draft: SkillDraft) => ({
 
 /** The refusal `definitionVersionRefusal` chose, as the refusal of its kind. */
 const refusalOf = (refused: VersionRefused) =>
-  refused.kind === 'Missing'
-    ? new Missing({ message: refused.message })
+  refused.kind === 'NotFound'
+    ? new NotFound({ message: refused.message })
     : refused.kind === 'Conflict'
       ? new Conflict({ message: refused.message })
       : new Invalid({ message: refused.message });
@@ -162,7 +162,7 @@ export function skillDoorOver(layer: SkillLayer) {
           const there = yield* door.there(name, at);
           if (there.kind === 'none')
             return yield* Effect.fail(
-              new Missing({ message: `No skill ${name} in ${at}: list the skills there, and remove one it holds.` }),
+              new NotFound({ message: `No skill ${name} in ${at}: list the skills there, and remove one it holds.` }),
             );
           const refused = definitionVersionRefusal('skill', name, 'remove', there, version);
           if (refused !== null) return yield* Effect.fail(refusalOf(refused));

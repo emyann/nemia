@@ -119,7 +119,7 @@ const READ: Walk[] = [
       cancelled: true,
     },
   },
-  { name: 'an id never made is refused as missing', walk: ({ door }) => briefOf(door, 'w-never-made'), says: { refused: 'Missing' } },
+  { name: 'an id never made is refused as missing', walk: ({ door }) => briefOf(door, 'w-never-made'), says: { refused: 'NotFound' } },
 ];
 
 const CREATE: Walk[] = [

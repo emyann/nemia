@@ -19,7 +19,7 @@ import { RunId } from '../record/record.model.ts';
 import { artifactsDir } from '../record/record.store.ts';
 import { budgetOf, isRepositoryRun, overBudget, placeOf, type Run, stepSpend } from '../run.ts';
 import { LOOP_REPLIES, outputFields, type StepSpec } from '../workflow.ts';
-import { Conflict, Missing } from '../refusal/refusal.ts';
+import { Conflict, NotFound } from '../refusal/refusal.ts';
 import type { Retry } from '../retry/index.ts';
 import { stepRaise } from '../retry/index.ts';
 import { gatesOf, stepStatus } from '../status/status.ts';
@@ -480,7 +480,7 @@ const stepRead = Effect.fnUntraced(function* (runId: string, step: string) {
     );
   if (!at.names.includes(step))
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `Run ${runId} has no step '${step}': it has ${at.names.join(', ')}. Type \`nemia step ${runId} <step>\` with one of them.`,
       }),
     );
@@ -494,7 +494,7 @@ const tryIn = (runId: string, step: string, tries: readonly StepTry[], asked: st
   if (found) return Effect.succeed(found);
   const has = tries.length ? `it has tries ${tries.map((t) => t.try).join(', ')}` : 'it has no try yet';
   return Effect.fail(
-    new Missing({
+    new NotFound({
       message: `Step ${step} of run ${runId} has no try ${asked ?? ''}: ${has}. Type \`nemia step ${runId} ${step} --try <n>\` with one of them.`,
     }),
   );

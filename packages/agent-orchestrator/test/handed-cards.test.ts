@@ -143,11 +143,11 @@ describe('nemia start --card hands the run inbox cards: copied at start, mounted
     assert.deepEqual((await pass(id)).filed, ['review']);
     handed('review');
   });
-  s.test('a card that is not in the inbox is refused Missing, before anything is written', async () => {
+  s.test('a card that is not in the inbox is refused NotFound, before anything is written', async () => {
     const before = runsNow();
     await assert.rejects(
       stage.main(['start', 'again', '--workflows', twoSteps(), '--repo', repo, '--no-worktree', '--card', 'lists-lbpq']),
-      refusedAs('Missing'),
+      refusedAs('NotFound'),
     );
     assert.deepEqual(runsNow(), before, 'no run is written');
   });

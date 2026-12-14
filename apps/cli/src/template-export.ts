@@ -62,7 +62,7 @@ const partsOf = (factory: Factory, rules: FactoryRules, instruction: FactoryInst
 
 /**
  * `words`, a `template export` that names a factory, run on the orchestrator's CLI with the factory's parts read through the api and
- * handed on stdin; a factory the api does not have is its `Missing`, exit 2.
+ * handed on stdin; a factory the api does not have is its `NotFound`, exit 2.
  * @param words The words typed after the bin's name, the factory among them.
  * @param entry Which bin's entry the orchestrator's CLI is spawned by.
  * @param env The environment read for the context in use, the store and the token, and given the child.

@@ -358,12 +358,12 @@ describe('`nemia admit` refuses an --auto naming no agent', () => {
 });
 
 describe('The rules on disk refuse, by their kind, writing nothing', () => {
-  test('REFUSED (Missing, Conflict, Invalid): a rule not proposed, one in force already, a drop of one not in force, a name that is no agent', () => {
+  test('REFUSED (NotFound, Conflict, Invalid): a rule not proposed, one in force already, a drop of one not in force, a name that is no agent', () => {
     const home = proposed();
-    assert.equal(refusal(() => confirmRule(home, 'nemia', 'ghost', TRIES, NOW)).kind, 'Missing');
+    assert.equal(refusal(() => confirmRule(home, 'nemia', 'ghost', TRIES, NOW)).kind, 'NotFound');
     assert.equal(fs.existsSync(confirmedFile(home, 'nemia')), false);
     assert.equal(refusal(() => confirmRule(home, 'nemia', 'default', DEFAULT, NOW)).kind, 'Conflict', 'the default is in force already');
-    assert.equal(refusal(() => dropRule(home, 'nemia', 'tries', NOW)).kind, 'Missing');
+    assert.equal(refusal(() => dropRule(home, 'nemia', 'tries', NOW)).kind, 'NotFound');
     assert.equal(fs.existsSync(confirmedFile(home, 'nemia')), false);
     confirmRule(home, 'nemia', 'tries', TRIES, NOW);
     const { kind, message } = refusal(() => confirmRule(home, 'nemia', 'tries', TRIES, NOW));

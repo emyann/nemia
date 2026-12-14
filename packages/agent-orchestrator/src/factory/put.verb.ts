@@ -6,7 +6,7 @@
 import { Effect, Schema } from 'effect';
 import { FactorySpec } from 'objects';
 import { tried } from '../runtime-client.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import type { Handled } from '../command/entry.verb.ts';
 import type { Factory, RevisionsPolicy } from './factory.ts';
 import { FactoryDoor, filedFactory, refuseName, wiringChecked } from './door/factories.store.ts';
@@ -26,7 +26,7 @@ export const FactoryPutInput = Schema.Struct({
 export type FactoryPutInput = typeof FactoryPutInput.Type;
 
 /**
- * The refusal of a write of `spec` over the factory `name` as it is served (null when none is), read at `resourceVersion`: Missing,
+ * The refusal of a write of `spec` over the factory `name` as it is served (null when none is), read at `resourceVersion`: NotFound,
  * Invalid or Conflict.
  */
 function putRefusal(
@@ -37,7 +37,7 @@ function putRefusal(
 ) {
   const refusal = factoryApplyRefusal(served === null ? null : served.spec, spec);
   if (refusal !== null)
-    return refusal.kind === 'Missing' ? new Missing({ message: refusal.message }) : new Invalid({ message: refusal.message });
+    return refusal.kind === 'NotFound' ? new NotFound({ message: refusal.message }) : new Invalid({ message: refusal.message });
   const wrongRequired = requiredLabelsRefusal(spec.requiredLabels ?? []);
   if (wrongRequired !== undefined) return new Invalid({ message: `requiredLabels: ${wrongRequired}. Nothing was changed.` });
   if (served !== null && resourceVersion !== undefined && resourceVersion !== served.metadata.resourceVersion)
@@ -80,7 +80,7 @@ const wired = (was: Factory, spec: FactorySpec, lines: ReadonlyArray<readonly [s
 /**
  * A factory written whole (`PUT /api/factories/<name>`): its workflows and the repository each works on, its harness settings,
  * revisions policy, cost lines, label values, radius and first workflow, in one write of its record, at the `resourceVersion` it was read
- * at. Refused before anything is written: `Missing` for a name no factory has (`factoryApplyRefusal`), `Invalid` for a change of its
+ * at. Refused before anything is written: `NotFound` for a name no factory has (`factoryApplyRefusal`), `Invalid` for a change of its
  * hires, volumes or template, or a part the wiring or the settings refuse, `Conflict` for a record that moved since it was read.
  */
 export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null }, FactoryPutInput> = {
@@ -90,7 +90,7 @@ export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null },
       yield* tried(() => refuseName(name, 'write'));
       const home = yield* StoreRoot;
       const served = yield* factoryObject(home, name).pipe(
-        Effect.catch((e) => (e instanceof Missing ? Effect.succeed(null) : Effect.fail(e))),
+        Effect.catch((e) => (e instanceof NotFound ? Effect.succeed(null) : Effect.fail(e))),
       );
       const refusal = putRefusal(name, served, spec, resourceVersion);
       if (refusal !== null) return yield* Effect.fail(refusal);

@@ -26,7 +26,7 @@ import { engineOf, runWith, type EngineService } from '../runtime-client.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { createFactoryAt } from '../../testing.ts';
 import { toolsDir, type StoreRoot } from '../config/root.store.ts';
-import { Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { trustPlaces } from '../trust/trust.verb.ts';
 import { DEFAULT_HARNESS } from 'agent-runtime/vocabulary';
 import { signInNeedOf } from './harness.ts';
@@ -122,12 +122,12 @@ test('a fix is refused, nothing filed, where an answer is left out, no place dec
   assert.ok(left instanceof Invalid);
   assert.equal(left.exitCode, 2);
   const none = await refusedBy(startFix({ need: 'nothing' }));
-  assert.ok(none instanceof Missing);
+  assert.ok(none instanceof NotFound);
   const index = await refusedBy(startFix({ need: 'identity', index: 3, answers: { name: 'Lin', email: 'a@b' } }));
   assert.ok(index instanceof Invalid);
   const halfNamed = await refusedBy(startFix({ need: 'identity', factory: 'acme' }));
   assert.ok(halfNamed instanceof Invalid);
-  assert.ok((await refusedBy(fixOf('fix-none'))) instanceof Missing);
+  assert.ok((await refusedBy(fixOf('fix-none'))) instanceof NotFound);
   assert.deepEqual(engine().filings, []);
 });
 
@@ -189,10 +189,10 @@ const lostRecord = () => {
 test('a fix whose task the engine holds no filing of is no fix: read by id and followed it is refused, naming how to start it again', async () => {
   const lost = lostRecord();
   const read = await refusedBy(fixOf(lost.id));
-  assert.ok(read instanceof Missing);
+  assert.ok(read instanceof NotFound);
   assert.match(read.message, /nemia doctor fix/);
   const followed = await refusedBy(Effect.flatMap(followFix(lost.id, 1), (s) => Stream.runCollect(s)));
-  assert.ok(followed instanceof Missing);
+  assert.ok(followed instanceof NotFound);
 });
 
 test('a start of a fix is not held back by a fix whose task was never filed, and its last install is none', async () => {
@@ -259,7 +259,7 @@ test("a repository need named by its factory alone runs in the factory's reposit
   assert.equal(fix.factory, 'tooled');
   assert.equal(fix.workflow, undefined);
   const machine = await refusedBy(startFix({ need: 'toolchain' }));
-  assert.ok(machine instanceof Missing, 'a repository need is no need of the machine alone');
+  assert.ok(machine instanceof NotFound, 'a repository need is no need of the machine alone');
 });
 
 test("a workflow's need of scope repository is fixed in its factory's repository with its folders, where one with no scope is fixed in the store's", async () => {

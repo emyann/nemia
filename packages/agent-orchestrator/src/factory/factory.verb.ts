@@ -11,7 +11,7 @@
 import { Effect, Schema } from 'effect';
 import { FACTORY_ADD_WORDS, HireWrite } from 'objects';
 import { tried } from '../runtime-client.ts';
-import { Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid, NotFound } from '../refusal/refusal.ts';
 import type { Args } from '../command/command.ts';
 import { tableEntry, type Handled, type Served } from '../command/entry.verb.ts';
 import { unhiredFireRefusal, workedOn, type Factory, type FactoryTemplate, type Volume } from './factory.ts';
@@ -126,7 +126,7 @@ export const FACTORY_FIRE: Handled<{ file: string; fired: string }, FireInput> =
     Effect.gen(function* () {
       const { was, file } = yield* wire(factory, { verb: 'fire', step });
       const fired = was.hires[step];
-      if (fired === undefined) return yield* Effect.fail(new Missing({ message: unhiredFireRefusal(factory, step, was.hires) }));
+      if (fired === undefined) return yield* Effect.fail(new NotFound({ message: unhiredFireRefusal(factory, step, was.hires) }));
       return { file, fired };
     }),
 };

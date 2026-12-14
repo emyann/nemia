@@ -34,7 +34,7 @@ import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { FACTORY_NAME } from '../factory/factory.ts';
 import { fileLetGo } from '../inbox/index.ts';
 import { keyspaceAt, keyspaceFile, type Cell, type KeyTxn, type Keyspace } from '../keyspace/keyspace.store.ts';
-import { Conflict, Missing, type Refusal } from '../refusal/refusal.ts';
+import { Conflict, NotFound, type Refusal } from '../refusal/refusal.ts';
 
 /** A File's id: the prefix, then 32 hexadecimal digits of a random number, so no id is guessed from another. */
 const FILE_ID = new RegExp(`^${FILE_ID_PREFIX}[0-9a-f]{32}$`);
@@ -285,7 +285,7 @@ const keptIn = (open: Effect.Effect<Keyspace, Refusal>, home: string, namespace:
     yield* fromThrow(() => {
       const dir = filesDir(home, namespace);
       if (!FILE_ID.test(kept.id) || !namespaceKept(namespace) || !fs.existsSync(path.join(dir, `${kept.id}.part`)))
-        throw new Missing({
+        throw new NotFound({
           message: `no file ${kept.id} was begun in ${namespace}, or it was let go of on its way: upload it again, POST /api/namespaces/${namespace}/files.`,
         });
       fs.renameSync(path.join(dir, `${kept.id}.part`), path.join(dir, kept.id));

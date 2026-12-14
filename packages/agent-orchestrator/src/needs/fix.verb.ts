@@ -20,7 +20,7 @@ import { workflowNeedsRead } from '../folder/folder.store.ts';
 import { carriedDirOf } from '../frozen/frozen.store.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { toolsNeed } from '../release/nemia-link.store.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { assess } from '../tick/assess.ts';
@@ -86,20 +86,20 @@ type FixFound = {
 type Declared = { readonly fix: NeedFix; readonly origin: Origin };
 
 /**
- * The factory `name` of `all`, the store's factories as the Factory door lists them; refused (`Missing`) where there is none, or its
+ * The factory `name` of `all`, the store's factories as the Factory door lists them; refused (`NotFound`) where there is none, or its
  * record does not read.
  */
 function factoryNamed(all: readonly FactoryListing[], name: string) {
   const found = all.find((f) => f.name === name);
   if (found === undefined)
-    throw new Missing({
+    throw new NotFound({
       message: `${noFactoryLine(
         name,
         all.map((f) => f.name),
       )} Name a factory nemia get factories lists with --factory.`,
     });
   if ('error' in found)
-    throw new Missing({ message: `${found.file} ${found.error}: fix or remove the file (nemia delete factories/${name}).` });
+    throw new NotFound({ message: `${found.file} ${found.error}: fix or remove the file (nemia delete factories/${name}).` });
   return found;
 }
 
@@ -111,7 +111,7 @@ type Declaring = Pick<FixFound, 'listing' | 'folders' | 'repository'> & {
 
 /**
  * The need `start` names of the factory and workflow it names, as its files are now: the workflow's own, or a place need it fills, its
- * fixes before the place's. Refused (`Missing`) for a factory or a workflow that is not there.
+ * fixes before the place's. Refused (`NotFound`) for a factory or a workflow that is not there.
  */
 function workflowDeclaring(
   all: readonly FactoryListing[],
@@ -121,7 +121,7 @@ function workflowDeclaring(
   const listing = factoryNamed(all, start.factory);
   const workflow = factoryWorkflows([listing]).find((w) => w.workflow === start.workflow);
   if (workflow === undefined)
-    throw new Missing({
+    throw new NotFound({
       message: `the factory ${start.factory} offers no workflow ${start.workflow}: name one of ${listing.workflows.join(', ') || 'its workflows (it offers none)'} with --workflow.`,
     });
   const folders = { workflowFiles: workflow.dir, carriedFiles: carriedDirOf(workflow.dir) };
@@ -155,7 +155,7 @@ export function ownRepository(need: Need, workflow: FactoryWorkflow) {
 
 /**
  * The need `start` names of the factory it names alone: a place's repository need, its fix run in the factory's repository
- * (`factoryRepository`). Refused (`Missing`) for a factory that is not there, and (`Invalid`) for a need of no repository, which a
+ * (`factoryRepository`). Refused (`NotFound`) for a factory that is not there, and (`Invalid`) for a need of no repository, which a
  * workflow names with the factory.
  */
 function repositoryDeclaring(all: readonly FactoryListing[], placeNeeds: readonly Need[], start: FixStart & { factory: string }) {
@@ -206,7 +206,7 @@ function declaringOf(
 /**
  * The fix `start` asks for, found where it was declared: a machine need of the builtin places (`placeNeeds`) or of a harness
  * (`harnessNeeds`) when no factory is named, a place's repository need of the factory named alone (`repositoryDeclaring`), else a need of
- * the workflow named of the factory named (`workflowDeclaring`). Refused (`Missing`) for a factory, a workflow or a need that is not
+ * the workflow named of the factory named (`workflowDeclaring`). Refused (`NotFound`) for a factory, a workflow or a need that is not
  * there, and (`Invalid`) for a workflow named without its factory, and an index no fix of the need has.
  */
 function fixFound(
@@ -224,7 +224,7 @@ function fixFound(
     });
   const { need, declared, listing, folders, repository } = declaringOf(home, all, placeNeeds, harnessNeeds, start);
   if (need === undefined)
-    throw new Missing({
+    throw new NotFound({
       message: `no need ${start.need} is declared ${workflow === undefined ? 'by a builtin place nor a harness' : `by ${factory}'s workflow ${workflow} nor its place`}: nemia doctor lists every need with the command that fixes it.`,
     });
   const chosen = declared[index];
@@ -378,7 +378,7 @@ const refusedStart = Effect.fnUntraced(function* (
     return yield* Effect.fail(
       new Conflict({
         message: `${found.need.name} is needed by ${holding.length === 1 ? 'a run that has not finished' : `${holding.length} runs that have not finished`}: let ${holding.length === 1 ? 'it' : 'them'} finish, or stop each (${holding.map((id) => `nemia cancel ${id}`).join(', ')}), then nemia doctor fix ${found.need.name} --index ${found.index} again.`,
-        users: holding,
+        details: { users: holding },
       }),
     );
 });
@@ -424,17 +424,17 @@ const fixRead = (record: FixRecord, phase: FixPhase, view: TaskView | undefined,
   } satisfies Fix;
 };
 
-/** The record of the fix `id`, refused (`Missing`) where the store has none, naming how one is started. */
+/** The record of the fix `id`, refused (`NotFound`) where the store has none, naming how one is started. */
 const recordOf = (home: string, id: string) => {
   const record = readFixRecord(home, id);
   return record === undefined
-    ? Effect.fail(new Missing({ message: `no fix ${id} was started here: nemia doctor fix <need> starts one, and prints its id.` }))
+    ? Effect.fail(new NotFound({ message: `no fix ${id} was started here: nemia doctor fix <need> starts one, and prints its id.` }))
     : Effect.succeed(record);
 };
 
 /** The refusal for a fix whose task the engine holds no filing of: it is no fix, and the person starts it again. */
 const lostFix = (record: FixRecord) =>
-  new Missing({
+  new NotFound({
     message: `the fix ${record.id} is not at the runtime, which holds no filing of its task: nemia doctor fix ${record.need} starts it again.`,
   });
 
@@ -452,7 +452,7 @@ const sweptAfter = Effect.fnUntraced(function* (home: string, record: FixRecord,
 
 /**
  * The fix `id` as it stands, read through the engine: its phase, the end of what it printed (`FIX_TAIL_BYTES`), its exit code once
- * ended, and the pattern of its code. Refused (`Missing`) for an id no fix was started under, and for one whose task the engine holds no
+ * ended, and the pattern of its code. Refused (`NotFound`) for an id no fix was started under, and for one whose task the engine holds no
  * filing of, naming the command that starts it again. A fix seen settled for the first time has
  * the needs read again (`sweptAfter`).
  */
@@ -502,7 +502,7 @@ export type FixFollowed = { readonly kind: 'output'; readonly text: string } | {
 
 /**
  * The fix `id`'s output followed as it grows (`FIX_FOLLOW_MS`): each piece it printed since the last read, once and in order, from its
- * first byte, then its end (`ended`, `fixOf`), after which the stream is over. Refused (`Missing`) for an id no fix was started under.
+ * first byte, then its end (`ended`, `fixOf`), after which the stream is over. Refused (`NotFound`) for an id no fix was started under.
  * Ends with that refusal for a fix whose task the engine holds no filing of, naming the command that starts it again. Read off the
  * runtime's kept stream every time, never remembered past the follow: a reader that comes back reads it whole again.
  * @param id The fix's id.

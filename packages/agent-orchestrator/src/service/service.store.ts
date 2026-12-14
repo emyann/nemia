@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { wfRoot } from '../config/config.store.ts';
-import { Missing } from '../refusal/refusal.ts';
+import { NotFound } from '../refusal/refusal.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
 
 /** The package's own folder, whose checkout the service runs until a release is installed. */
@@ -82,19 +82,20 @@ function workspaceOf(file: string, checkout: string) {
 
 /**
  * Where the checkout this package runs from keeps its daemon: the first folder above the package whose `package.json` names it
- * (`"nemia": { "daemon": "<path>" }`), the entry it names, and the folder it runs in. Refused (`Missing`): no such folder, or an entry that
+ * (`"nemia": { "daemon": "<path>" }`), the entry it names, and the folder it runs in. Refused (`NotFound`): no such folder, or an
+ * entry that
  * is not there.
  * @param from The folder to look above. Left out, this package's own folder.
  */
 export function daemonEntry(from: string = PACKAGE) {
   const found = checkoutAbove(from);
   if (found === undefined)
-    throw new Missing({
+    throw new NotFound({
       message: `nemia service: no package.json above ${from} names the daemon to run: add "nemia": { "daemon": "apps/api/src/main.ts" } to the checkout's root package.json.`,
     });
   const entry = path.join(found.checkout, found.daemon);
   if (!fs.existsSync(entry))
-    throw new Missing({
+    throw new NotFound({
       message: `nemia service: ${found.checkout}/package.json names the daemon ${found.daemon}, which is not there: name the api's src/main.ts.`,
     });
   return { checkout: found.checkout, entry, cwd: workspaceOf(entry, found.checkout) };

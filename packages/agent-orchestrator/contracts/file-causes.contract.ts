@@ -10,6 +10,10 @@
  * `causePlaced` puts a cause on the file: where the reader already said its line (a line YAML refuses, a key no step has, a key set
  * twice), that place is kept; otherwise a cause about a key the file writes is placed where that key's value starts. A cause about a
  * key the file does not write (a key its agent gave it), or about no key, has no place: a client shows it above the file.
+ *
+ * The solver proves `causePlaced`'s four laws and, of `causesAnswered`'s, that no two causes answered are about one key and that a cause
+ * about no key is kept. The other four (`noneMadeUp`, `everyKeySaid`, `firstFoundOnAKey`, `foundOrder`) come back `bounded`, out of work
+ * over the nested reads of the list, with no counterexample: `test/file-causes.test.ts` holds them by examples.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { CauseCode } from 'objects';
@@ -26,11 +30,21 @@ export type PlacedCause = {
 /** Where the value of the key a cause's `field` names starts in the file, counted from 1: the line, and the column on it. */
 export type FieldSpot = { readonly field: string; readonly line: number; readonly column: number };
 
+/** Whether two causes are the same problem, said the same: one by its code, key, words and place. */
+const same = (a: PlacedCause, b: PlacedCause) =>
+  a.reason === b.reason && a.field === b.field && a.message === b.message && a.line === b.line && a.column === b.column;
+
 const causesAnsweredSpec = spec<(causes: readonly PlacedCause[]) => PlacedCause[]>({
+  requires: ({ input: [causes] }) =>
+    causes.every(
+      (c) =>
+        (c.line === undefined || (Number.isInteger(c.line) && c.line >= 1)) &&
+        (c.column === undefined || (Number.isInteger(c.column) && c.column >= 1)),
+    ),
   ensures: {
     noneMadeUp: {
       description: 'Every cause answered is one the reader found',
-      condition: ({ input: [causes], output }) => output.every((c) => causes.includes(c)),
+      condition: ({ input: [causes], output }) => output.every((c) => causes.some((d) => same(d, c))),
     },
     oneCauseAKey: {
       description: 'No two causes answered are about the same key',
@@ -43,19 +57,20 @@ const causesAnsweredSpec = spec<(causes: readonly PlacedCause[]) => PlacedCause[
     firstFoundOnAKey: {
       description: "A key's cause is the first found on it, never one a refusal before it left behind",
       condition: ({ input: [causes], output }) =>
-        output.every((c) => c.field === undefined || causes.find((d) => d.field === c.field) === c),
+        output.every(
+          (c) => c.field === undefined || causes.some((d, i) => same(d, c) && causes.slice(0, i).every((e) => e.field !== c.field)),
+        ),
     },
     wholeStepCausesKept: {
       description: 'A cause about no one key is always answered',
-      condition: ({ input: [causes], output }) => causes.every((c) => c.field !== undefined || output.includes(c)),
+      condition: ({ input: [causes], output }) => causes.every((c) => c.field !== undefined || output.some((d) => same(d, c))),
     },
     foundOrder: {
       description: 'Causes are answered in the order the reader found them, each once',
       condition: ({ input: [causes], output }) =>
-        output.every((c, i) => {
-          const before = output[i - 1];
-          return i === 0 || before === undefined || causes.indexOf(before) < causes.indexOf(c);
-        }),
+        output.every(
+          (c, i) => i === 0 || causes.some((d, k) => same(d, output.at(i - 1) ?? c) && causes.slice(k + 1).some((e) => same(e, c))),
+        ),
     },
   },
 });
@@ -64,6 +79,10 @@ const causesAnsweredSpec = spec<(causes: readonly PlacedCause[]) => PlacedCause[
 export type CausesAnswered = Implementation<typeof causesAnsweredSpec>;
 
 const causePlacedSpec = spec<(cause: PlacedCause, spots: readonly FieldSpot[]) => PlacedCause>({
+  requires: ({ input: [cause, spots] }) =>
+    (cause.line === undefined || (Number.isInteger(cause.line) && cause.line >= 1)) &&
+    (cause.column === undefined || (Number.isInteger(cause.column) && cause.column >= 1)) &&
+    spots.every((s) => Number.isInteger(s.line) && s.line >= 1 && Number.isInteger(s.column) && s.column >= 1),
   ensures: {
     saysTheSame: {
       description: 'A cause placed keeps its code, its key and its words',
@@ -72,8 +91,7 @@ const causePlacedSpec = spec<(cause: PlacedCause, spots: readonly FieldSpot[]) =
     },
     readerPlaceKept: {
       description: 'A cause the reader placed stays where the reader put it',
-      condition: ({ input: [cause], output }) =>
-        cause.line === undefined || (output.line === cause.line && output.column === cause.column),
+      condition: ({ input: [cause], output }) => cause.line === undefined || (output.line === cause.line && output.column === cause.column),
     },
     placedOnItsKey: {
       description: 'A cause about a key the file writes is placed where the value of that key starts',

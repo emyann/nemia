@@ -27,6 +27,7 @@ import { isDirectory } from '../record/record.store.ts';
 import { Invalid, type Refusal } from '../refusal/refusal.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { StepDraft } from '../workflow/index.ts';
+import type { StepText } from '../folder/write.store.ts';
 import { stillNeeded, type Fills } from '../folder/folder.ts';
 import { workflowDirAt } from '../folder/folder.store.ts';
 import type { Places } from '../skills/read.store.ts';
@@ -133,14 +134,15 @@ const yoursWorkflowDir = Effect.fn('yoursWorkflowDir')(function* (
 });
 
 /** The steps of a draft as the writer hands them, read by the command line off its draft folder and drafted by the builder. */
-const StepDrafts = Schema.declare((u: unknown): u is StepDraft[] => Array.isArray(u));
+const StepDrafts = Schema.declare((u: unknown): u is (StepDraft | StepText)[] => Array.isArray(u));
 
 /**
  * What `nemia apply -f workflow.yaml`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory`
  * whose tree), the folder's `name`, the repository it is judged on, the `version` it was read at, its steps (`draft`), its
  * WORKFLOW.md, and the other files the
  * draft folder carries (`files`, a script, a schema), each by its path and with its text; `whole` where they are the whole set of the
- * folder's other text files, as a Workflow's `spec.files` is, which the api sets and the command line's `--folder` never does.
+ * folder's other text files, as a Workflow's `spec.files` is, which the api sets and the command line's `--folder` never does; `dryRun`
+ * where every check is made and nothing is written. A step of `draft` may be sent as its file's text (`StepText`).
  */
 export const WorkflowWriteInput = Schema.Struct({
   from: Schema.String,
@@ -152,6 +154,7 @@ export const WorkflowWriteInput = Schema.Struct({
   page: Schema.optionalKey(Schema.String),
   files: Schema.optionalKey(Schema.Array(Schema.Struct({ path: Schema.String, text: Schema.String }))),
   whole: Schema.optionalKey(Schema.Boolean),
+  dryRun: Schema.optionalKey(Schema.Boolean),
 });
 export type WorkflowWriteInput = typeof WorkflowWriteInput.Type;
 
@@ -192,7 +195,7 @@ export type WorkflowStepInput = typeof WorkflowStepInput.Type;
  */
 export const WORKFLOWS_WRITE: Handled<WorkflowWritten & { version: string }, WorkflowWriteInput> = {
   input: WorkflowWriteInput,
-  handler: ({ draft: steps, page, files, whole, version, ...where }) =>
+  handler: ({ draft: steps, page, files, whole, version, dryRun, ...where }) =>
     Effect.flatMap(StoreRoot, (home) =>
       Effect.gen(function* () {
         const dir = yield* yoursWorkflowDir('nemia apply -f workflow.yaml', where, home);
@@ -209,11 +212,13 @@ export const WORKFLOWS_WRITE: Handled<WorkflowWritten & { version: string }, Wor
             ...(page !== undefined && { page }),
             ...(carried !== undefined && { files: carried }),
             ...(whole !== undefined && { whole }),
+            ...(dryRun === true && { dryRun }),
           },
           held,
           places,
           fills,
         );
+        if (dryRun === true) return { ...written, version: version ?? '' };
         yield* definitionsSwept();
         return {
           ...written,

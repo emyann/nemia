@@ -18,6 +18,7 @@ import { Layer } from 'effect';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import { renderStep } from '../workflow/index.ts';
 import { hiredLineOut, parseFolder, textIn, workflowInUse, workflowPageRefusalMessage } from '../folder/folder.ts';
+import { isStepText } from '../folder/write.store.ts';
 import { WorkflowDoor, workflowDoorOver, type WorkflowDefs, type WorkflowDraft, type WorkflowLayer } from './workflows.store.ts';
 import type { Fills, Found } from '../folder/folder.ts';
 
@@ -119,7 +120,9 @@ export function workflowDoorMemory(defs?: WorkflowDefs) {
         return held === undefined ? { kind: 'none' } : { kind: 'folder', version: versionOf(held) };
       },
       write: (dir, draft: WorkflowDraft, found, _places, fills) => {
-        const files = new Map(draft.steps.map((step) => [step.name, hiredLineOut(step.name, renderStep(step), fills)] as const));
+        const files = new Map(
+          draft.steps.map((step) => [step.name, isStepText(step) ? step.text : hiredLineOut(step.name, renderStep(step), fills)] as const),
+        );
         const before = workflows.get(dir);
         const page = pageLeft(dir, draft.page, before?.page);
         const given = new Map((draft.files ?? []).map((f) => [f.path, f.text] as const));
@@ -134,7 +137,7 @@ export function workflowDoorMemory(defs?: WorkflowDefs) {
         const held: Held = { files, carried, ...(page.text !== undefined && { page: page.text }) };
         const carriedKept = (draft.files ?? []).filter((f) => before?.carried?.get(f.path) === f.text).map((f) => f.path);
         const carriedWritten = (draft.files ?? []).map((f) => f.path).filter((file) => !carriedKept.includes(file));
-        workflows.set(dir, held);
+        if (draft.dryRun !== true) workflows.set(dir, held);
         const names = (m: ReadonlyMap<string, string> | undefined) => [...(m?.keys() ?? [])].map((name) => `${name}.md`);
         const now = new Set(names(files));
         const kept = names(files).filter((file) => before?.files.get(file.slice(0, -3)) === files.get(file.slice(0, -3)));

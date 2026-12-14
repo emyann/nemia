@@ -39,7 +39,7 @@ import {
   workflowTable,
 } from 'agent-orchestrator';
 import { BUILTIN_WORKFLOWS } from 'agent-orchestrator';
-import { WorkflowError } from 'agent-orchestrator/workflow';
+import { isStepText, renderStep, WorkflowError, type StepText } from 'agent-orchestrator/workflow';
 import {
   Api,
   API_VERSION,
@@ -50,6 +50,7 @@ import {
   type WorkflowFile,
   WorkflowSpec,
   type WorkflowNode,
+  type WorkflowNodeText,
   type WorkflowWrite,
 } from 'objects';
 import type { Served } from '../layer.ts';
@@ -87,7 +88,7 @@ type Folder = { from: WorkflowSource; dir: string };
 
 /** What a write sends, said by its refusals. */
 const SHAPE =
-  '`{ "metadata": { "resourceVersion": "<as the Workflow was read>" }, "spec": { "nodes": [{ "name", "keys", "body" }], "description"?, "needs"?, "takes"?: [{ "name", "description", "optional" }], "handsBack"?: ["<name>"], "settings"?: [{ "name", "type", "description", "default"?, "group"? }], "body"?, "files"?: [{ "path", "text" }] }, "schemas"?: [{ "file", "text" }] }`';
+  '`{ "metadata": { "resourceVersion": "<as the Workflow was read>" }, "spec": { "nodes": [{ "name", "keys", "body" } or { "name", "file" }], "description"?, "needs"?, "takes"?: [{ "name", "description", "optional" }], "handsBack"?: ["<name>"], "settings"?: [{ "name", "type", "description", "default"?, "group"? }], "body"?, "files"?: [{ "path", "text" }] }, "schemas"?: [{ "file", "text" }] }`';
 
 /**
  * A write's `spec.files`, refused 400 where one names a file `schemas` pastes too: a file holds one text, and either says it. Given, they
@@ -298,9 +299,16 @@ async function libraryAt(s: Served, name: string, asked?: Origin) {
   return one satisfies Workflow as Workflow;
 }
 
-/** The steps a write sends, as the builder drafts them, or the first refusal of one, thrown as the `Api`'s error. */
-const draftsOf = (steps: readonly WorkflowNode[], route: string) =>
+/**
+ * The steps a write sends, as the builder drafts them, or the first refusal of one, thrown as the `Api`'s error. A step sent as its
+ * file (`{ name, file }`) is handed on as its text, for the package's reader to judge as it judges a file on disk.
+ */
+const draftsOf = (steps: readonly (WorkflowNode | WorkflowNodeText)[], route: string) =>
   steps.map((step, i) => {
+    if ('file' in step) {
+      const text: StepText = { name: step.name, text: step.file };
+      return text;
+    }
     const draft = draftOf(stepBodyOf(step), i, route, SHAPE);
     if ('reason' in draft) throw readerRefused(draft);
     return draft;
@@ -324,7 +332,7 @@ const writing = (s: Served, name: string, read: string | undefined) => ({
  * The library's workflow `name` written over from `payload`, at the version it was read at, or made where nothing holds the
  * name, read back.
  */
-async function libraryReplaced(s: Served, name: string, payload: WorkflowWrite) {
+async function libraryReplaced(s: Served, name: string, payload: WorkflowWrite, dryRun: boolean) {
   const route = `PUT /api/workflows/${name}`;
   const there = thereOf(libraryHeld(s), name);
   writeGoes({ kind: 'Workflow', name }, 'library', there === 'none' ? 'create' : 'replace', there);
@@ -352,8 +360,42 @@ async function libraryReplaced(s: Served, name: string, payload: WorkflowWrite) 
       details: { kind: 'Workflow', name, causes: [{ reason: 'FieldValueRequired', field: 'payload.metadata.resourceVersion' }] },
     });
   const at = writing(s, name, given);
-  await write(at, steps, workflowPageOf(at.dir, payload.spec), schemas, files);
-  return libraryAt(s, name, 'user');
+  const page = workflowPageOf(at.dir, payload.spec);
+  const written = await write(at, steps, page, schemas, files, dryRun);
+  if (!dryRun) return libraryAt(s, name, 'user');
+  return previewed(s, name, there === 'none', written.workflow, written.steps, [
+    ...steps.map((step) => ({ name: `${step.name}.md`, text: isStepText(step) ? step.text : renderStep(step) })),
+    ...(page === undefined ? [] : [{ name: 'WORKFLOW.md', text: page }]),
+    ...(payload.spec.files ?? []).map((f) => ({ name: f.path, text: f.text })),
+    ...schemas.map((f) => ({ name: f.file, text: f.text })),
+  ]);
+}
+
+/**
+ * The workflow a dry run of a write answers: the object as it would read once written, built in memory from the steps the package read
+ * and the files it would write (`workflowSpecOf`), with nothing on disk changed. Its `resourceVersion` is the one the write was sent at.
+ * @param s The request's services, its caller and the place it is answered in.
+ * @param name The workflow's name.
+ * @param made Whether no folder is held under the name now: no factory attaches it yet.
+ * @param listing The folder as the write would leave it, as a listing holds it.
+ * @param steps The steps the package read of it.
+ * @param files The folder's files as the write would leave them, each by its name.
+ */
+async function previewed(
+  s: Served,
+  name: string,
+  made: boolean,
+  listing: WorkflowListing,
+  steps: Exclude<FolderLoaded, { error: string }>['steps'],
+  files: readonly { name: string; text: string }[],
+) {
+  const one = workflowObject(undefined, 'user', null, listing, { steps: [...steps] });
+  const factories = made ? [] : await s.inRequest(libraryUsers(s.home, { kind: 'Workflow', name }));
+  return {
+    ...one,
+    spec: workflowSpecOf(files),
+    status: { ...one.status, factories },
+  } satisfies Workflow as Workflow;
 }
 
 /**
@@ -411,7 +453,9 @@ export const workflowsHandlers = readsBounded(Api, 'workflows', (handlers) =>
       ),
     )
     .handle('getLibrary', ({ params: { name }, query }) => answeredWriteIn(LIBRARY, (s) => libraryAt(s, name, originIn(s, query.origin))))
-    .handle('replaceLibrary', ({ params: { name }, payload }) => answeredWriteIn(LIBRARY, (s) => libraryReplaced(s, name, payload)))
+    .handle('replaceLibrary', ({ params: { name }, payload, query }) =>
+      answeredWriteIn(LIBRARY, (s) => libraryReplaced(s, name, payload, query.dryRun === 'All')),
+    )
     .handle('deleteLibrary', ({ params: { name }, query }) =>
       answeredWriteIn(LIBRARY, async (s) => {
         const route = `DELETE /api/workflows/${name}`;

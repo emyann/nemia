@@ -41,6 +41,15 @@ import { NO_KNOWN, knownHolds, type Known } from './known.store.ts';
  */
 export type WorkflowWritten = { dir: string; steps: StepSpec[]; written: string[]; kept: string[]; removed: string[] };
 
+/** A step sent as its whole file, written byte for byte, its comments and layout as they are: its name and the file's text. */
+export type StepText = { name: string; text: string };
+
+/**
+ * Whether a step of a write is sent as its file's text.
+ * @param step The step, as a draft or as its text.
+ */
+export const isStepText = (step: StepDraft | StepText): step is StepText => 'text' in step;
+
 /** What a write of a workflow is given besides its steps: where it may be, what the store knows, the agents and skills found, its files. */
 type WorkflowWriteOptions = {
   anywhere?: boolean;
@@ -50,6 +59,7 @@ type WorkflowWriteOptions = {
   files?: readonly { path: string; text: string }[];
   whole?: boolean;
   fills?: Fills;
+  dryRun?: boolean;
 };
 
 /**
@@ -57,7 +67,7 @@ type WorkflowWriteOptions = {
  * @param steps The steps the folder is to hold.
  * @param at The folder, which a refusal of no steps names.
  */
-function refuseNames(steps: readonly StepDraft[], at: string) {
+function refuseNames(steps: readonly (StepDraft | StepText)[], at: string) {
   const refuse = (why: string | undefined, cause: Omit<FileCause, 'message'>) => {
     if (why) throw new WorkflowError([{ ...cause, message: why }]);
   };
@@ -112,13 +122,16 @@ function refuseNames(steps: readonly StepDraft[], at: string) {
  * @param dir The workflow folder to write.
  * @param steps The steps the folder is to hold, as the builder drafted them.
  * @param page The text of the folder's WORKFLOW.md to write, or undefined to leave it as it is.
+ * @param options Where it may be written, what the store knows, the agents and skills found, the files it carries, whether they are its
+ *   whole set, what its factory fills in, and `dryRun`: every judgement is made and nothing is written or removed, the answer listing what
+ *   a write would do. A step sent as its text (`StepText`) is written as it is, never rendered.
  */
 export function writeWorkflowAt(
   home: string,
   dir: string,
-  steps: readonly StepDraft[],
+  steps: readonly (StepDraft | StepText)[],
   page: string | undefined,
-  { anywhere = false, places, known, found, files = [], whole = false, fills }: WorkflowWriteOptions,
+  { anywhere = false, places, known, found, files = [], whole = false, fills, dryRun = false }: WorkflowWriteOptions,
 ) {
   const at = path.resolve(dir);
   const refuse = (why: string | undefined, cause: Omit<FileCause, 'message'> = { reason: 'FieldValueInvalid' }) => {
@@ -135,7 +148,10 @@ export function writeWorkflowAt(
   refuse(linkedRefusal(at, entries, page !== undefined, files));
   refuseNames(steps, at);
   const { agents, skills } = found;
-  const drafted = codexModeRefusal(steps, agents);
+  const drafted = codexModeRefusal(
+    steps.filter((step): step is StepDraft => !isStepText(step)),
+    agents,
+  );
   if (drafted) refuse(drafted.message, { reason: 'FieldValueNotSupported', field: stepField(drafted.step, undefined) });
   const texts = stepFilesOf(steps, agents, fills);
   const there = (file: string) => {
@@ -151,23 +167,26 @@ export function writeWorkflowAt(
     file === 'WORKFLOW.md' && page !== undefined ? page : (carried.get(file) ?? (dropped.includes(file) ? undefined : there(file)));
   const parsed = parseFolder(texts, read, agents, skills, fills, listedModels(home), startedPageBeside(at));
 
-  fs.mkdirSync(at, { recursive: true });
+  const act = (run: () => void) => (dryRun ? undefined : run());
+  act(() => fs.mkdirSync(at, { recursive: true }));
   const written: string[] = [];
   const kept: string[] = [];
   const put = (file: string, text: string, same: (now: string) => boolean) => {
     const now = there(file);
     if (now !== undefined && same(now)) return kept.push(file);
-    fs.writeFileSync(path.join(at, file), text);
+    act(() => fs.writeFileSync(path.join(at, file), text));
     return written.push(file);
   };
   const names = new Set(texts.map(([name]) => `${name}.md`));
   const removed = entries
     .filter((e) => e.isFile() && e.name.endsWith('.md') && !isReadme(e.name) && !isWorkflowPage(e.name) && !names.has(e.name))
     .map((e) => e.name);
-  for (const file of removed) fs.rmSync(path.join(at, file));
+  act(() => removed.forEach((file) => fs.rmSync(path.join(at, file))));
+  const sent = new Set(steps.filter(isStepText).map((step) => step.name));
   for (const [name, text] of texts) {
     const step = parsed.find((s) => s.name === name);
     put(`${name}.md`, text, (now) => {
+      if (sent.has(name)) return now === text;
       try {
         return isDeepStrictEqual(parseWorkflow(name, now, read, agents, skills, hireOf(fills, name), fills?.rules), step);
       } catch {
@@ -178,7 +197,7 @@ export function writeWorkflowAt(
   for (const [file, text] of carried) put(file, text, (now) => now === text);
   if (page !== undefined)
     put(entries.find((e) => e.isFile() && isWorkflowPage(e.name))?.name ?? WORKFLOW_PAGE, page, (there) => there === page);
-  for (const file of dropped) fs.rmSync(path.join(at, file));
+  act(() => dropped.forEach((file) => fs.rmSync(path.join(at, file))));
   return { dir: at, steps: parsed, written: written.sort(), kept: kept.sort(), removed: [...removed, ...dropped].sort() };
 }
 
@@ -261,10 +280,14 @@ function ownLine(step: StepDraft, agents: Agents) {
  * @param agents The agents a step may name, found where a run of the folder would look.
  * @param fills What a factory gives the workflow's steps, or undefined where none gives any.
  */
-export function stepFilesOf(steps: readonly StepDraft[], agents: Agents, fills: Fills | undefined) {
+export function stepFilesOf(steps: readonly (StepDraft | StepText)[], agents: Agents, fills: Fills | undefined) {
   const files: Array<readonly [string, string]> = [];
   const causes: FileCause[] = [];
   for (const step of steps) {
+    if (isStepText(step)) {
+      files.push([step.name, step.text]);
+      continue;
+    }
     try {
       files.push([step.name, hiredLineOut(step.name, renderStep(ownLine(step, agents)), fills)]);
     } catch (err) {

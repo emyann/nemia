@@ -9,6 +9,8 @@ import {
   CARRIED_FOLDER,
   FRONTMATTER,
   isReadme,
+  causePlaced,
+  causesAnswered,
   isWorkflowPage,
   refuse,
   SKILLS_FOLDER,
@@ -21,6 +23,7 @@ import {
   FRONTMATTER_AT,
   frontmatterOfValues,
   frontmatterValues,
+  keyPlacesOf,
   readFrontmatter,
   renderFrontmatter,
   type FrontmatterPair,
@@ -263,6 +266,10 @@ export function parseFolder(
   const declared = pageSettings(read?.('WORKFLOW.md'));
   const steps: StepSpec[] = [];
   const causes: FileCause[] = [];
+  const spots = byFile.flatMap(([name, text]) =>
+    keyPlacesOf(name, text).map(({ key, line, column }) => ({ field: stepField(name, key), line, column })),
+  );
+  const placed = (found: readonly FileCause[]) => causesAnswered(found.map((cause) => causePlaced(cause, spots))) as FileCause[];
   for (const [name, text] of byFile) {
     try {
       const step = parseWorkflow(
@@ -282,19 +289,25 @@ export function parseFolder(
       causes.push(...err.causes.map((cause) => ({ ...cause, field: stepField(name, cause.field) })));
     }
   }
-  const [first, ...rest] = causes;
+  const [first, ...rest] = placed(causes);
   if (first !== undefined) throw new WorkflowError([first, ...rest]);
   const page = pageHanding(read?.('WORKFLOW.md'));
-  validate(
-    steps,
-    { takes: page.takes.map(({ name, optional }) => ({ name, optional })), handsBack: page.handsBack },
-    started === undefined
-      ? undefined
-      : (workflow) => {
-          const text = started(workflow);
-          return text === undefined ? undefined : pageHanding(text).takes.map(({ name, optional }) => ({ name, optional }));
-        },
-  );
+  try {
+    validate(
+      steps,
+      { takes: page.takes.map(({ name, optional }) => ({ name, optional })), handsBack: page.handsBack },
+      started === undefined
+        ? undefined
+        : (workflow) => {
+            const text = started(workflow);
+            return text === undefined ? undefined : pageHanding(text).takes.map(({ name, optional }) => ({ name, optional }));
+          },
+    );
+  } catch (err) {
+    if (!(err instanceof WorkflowError)) throw err;
+    const [one, ...more] = placed(err.causes);
+    throw new WorkflowError([one ?? err.causes[0], ...more]);
+  }
   return orderSteps(flowOrdered(steps)) satisfies StepSpec[];
 }
 

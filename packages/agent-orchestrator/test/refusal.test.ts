@@ -1,6 +1,7 @@
 /**
- * The orchestrator's refusals (`src/refusal/refusal.ts`): `NotFound`, `Conflict` and `Invalid`, each an `Error` with its words and
- * `exitCode` 2, tagged so an Effect picks it out by kind, and `isRefusal`, which tells one from any other error. What loads them is held
+ * The orchestrator's refusals (`src/refusal/refusal.ts`): `NotFound`, `AlreadyExists`, `Conflict`, `Invalid` and
+ * `Forbidden`, each an `Error` with its words and `exitCode` 2, tagged so an Effect picks it out by kind, and
+ * `isRefusal`, which tells one from any other error. What loads them is held
  * too: `agent-orchestrator/run` and `agent-orchestrator/workflow`, which the api loads, take `effect/Data`
  * and never the `effect` barrel, pinned by the modules a fresh `node` loads for each; and no file under `src` sets `exitCode: 2` on an
  * object of its own, so a refusal is thrown as one of the classes.
@@ -272,7 +273,7 @@ function untaggedRefusals(texts: Record<string, string>) {
   return Object.entries(texts).flatMap(([file, text]) =>
     [...text.matchAll(/\bexitCode\s*:\s*2\b/g)].map(
       (m) =>
-        `${file}:${text.slice(0, m.index).split('\n').length} sets exitCode: 2 by hand: throw new NotFound, Conflict or Invalid ({ message }) from src/refusal/refusal.ts`,
+        `${file}:${text.slice(0, m.index).split('\n').length} sets exitCode: 2 by hand: throw new NotFound, AlreadyExists, Conflict, Invalid or Forbidden ({ message, details }) from src/refusal/refusal.ts`,
     ),
   );
 }
@@ -296,7 +297,7 @@ test('REFUSED: a refusal that sets exitCode: 2 by hand, on one line or across se
   );
 });
 
-test('no file under src sets exitCode: 2 by hand: each refusal is thrown as NotFound, Conflict or Invalid', () => {
+test('no file under src sets exitCode: 2 by hand: each refusal is thrown as NotFound, AlreadyExists, Conflict, Invalid or Forbidden', () => {
   const files = fs
     .readdirSync(path.join(PKG, 'src'), { recursive: true, encoding: 'utf8' })
     .map((f) => `src/${f.split(path.sep).join('/')}`)

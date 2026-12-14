@@ -1,7 +1,7 @@
 /**
  * The api's one map from a refusal to what it answers (`refusedAs`, src/objects/refused.ts): a refusal of the orchestrator's by its tag
  * as `objects`' class of its reason, a Status at that class's own status (`httpApiStatus`) — the orchestrator's `NotFound` the
- * `NotFound` 404,
+ * `NotFound` 404, `AlreadyExists` and
  * `Conflict` 409, `Invalid` 422, `Forbidden` 403 — and the api's own refusal of a session token, `Unauthorized` 401, each with its
  * cause, in its
  * own words; anything else an `InternalError` 500. Hono's routes answer with it (`answerError`, app.ts), a router mounted as app.ts

@@ -184,6 +184,20 @@ const signInRefusal = (name: unknown, server: unknown) => {
 const noClient = (name: string) =>
   `\`${name}\` names no OAuth client, and a sign-in is made through one. Give it \`oauth: { "clientId": "…" }\`, as its app is registered.`;
 
+/**
+ * Why a sign-in or sign-out of the server `name` is refused before anything is asked, by the check that refused: a name, a shape or a
+ * missing client is a `BadArgument`, an engine with no Claude Code harness `Unsupported`; undefined where nothing refuses.
+ * @param name The name the server is recorded under.
+ * @param server The server as recorded.
+ * @param noClaude Why the engine's harnesses cannot sign in, or undefined where one can.
+ */
+const signInRefused = (name: unknown, server: unknown, noClaude: () => string | undefined) => {
+  const malformed = signInRefusal(name, server);
+  if (malformed !== undefined) return { message: malformed, reason: 'BadArgument' } as const;
+  const unsupported = noClaude();
+  return unsupported === undefined ? undefined : ({ message: unsupported, reason: 'Unsupported' } as const);
+};
+
 /** Why the server `name` cannot be signed in to by the browser: its provider offers no code, and it names no callback port. */
 const noCallbackPort = (name: string) =>
   `\`${name}\` signs in by the browser, which needs a callback port, and it names none. Give it \`oauth: { "clientId": "…", "callbackPort": 8791 }\`, as its app is registered.`;
@@ -403,10 +417,10 @@ export const mcpSignInVerbsOf = (
 
   const mcpSignIn = Effect.fnUntraced(function* (name: string, server: RemoteMcpServer, folder?: string) {
     const key = signInKeyOf(name, folder);
-    const refused = signInRefusal(name, server) ?? noClaude();
+    const refused = signInRefused(name, server, noClaude);
+    if (refused) return yield* refuse(refused.message, refused.reason);
     const clientId = server.oauth?.clientId;
-    if (refused || clientId === undefined)
-      return yield* refuse(refused ?? noClient(name), clientId === undefined ? 'BadArgument' : 'Unsupported');
+    if (clientId === undefined) return yield* refuse(noClient(name), 'BadArgument');
     if (signInMove(signIns.read(key).state, 'start').kind === 'refused' || !devices.claim(key)) {
       return yield* refuseHeld(`a sign-in to \`${name}\` already waits. Type its code at the provider, or cancel it and sign in again.`);
     }
@@ -421,8 +435,8 @@ export const mcpSignInVerbsOf = (
 
   const mcpSignOut = Effect.fnUntraced(function* (name: string, server: RemoteMcpServer, folder?: string) {
     const key = signInKeyOf(name, folder);
-    const refused = signInRefusal(name, server) ?? noClaude();
-    if (refused) return yield* refuse(refused, signInRefusal(name, server) === undefined ? 'Unsupported' : 'BadArgument');
+    const refused = signInRefused(name, server, noClaude);
+    if (refused) return yield* refuse(refused.message, refused.reason);
     const ends = SIGN_OUT_ENDS[signIns.read(key).state];
     const port = portOf(key);
     if (ends === 'cancelled') {

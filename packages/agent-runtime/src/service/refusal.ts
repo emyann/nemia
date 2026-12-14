@@ -1,5 +1,5 @@
 /** A verb's refusal in words: what a caller that answers with a sentence and an exit code — `ae`, a layer above — says of one. */
-import { REFUSAL_REASONS, type RefusalReason } from '../core/refusal-reasons.ts';
+import type { RefusalReason } from '../core/refusal-reasons.ts';
 import { AdmitRefused, FileRefused, InputRefused, StopRefused } from '../core/engine/filing.ts';
 import { ReconcileRefused, TickRefused } from '../core/engine/engine.ts';
 import { BodyRefused } from '../core/engine/bodies.ts';
@@ -80,8 +80,7 @@ export class WordedRefusal extends Error {
 export const refusalWords = (verb: string) => (e: unknown) => {
   const { _tag, message, cause, reason } = (e ?? {}) as { _tag?: unknown; message?: unknown; cause?: unknown; reason?: unknown };
   if (typeof _tag !== 'string' || typeof message !== 'string') return e;
-  if (REFUSALS.has(_tag) && REFUSAL_REASONS.some((r) => r === reason))
-    return new WordedRefusal(`${verb}: ${message}`, reason as RefusalReason);
+  if (REFUSALS.has(_tag)) return new WordedRefusal(`${verb}: ${message}`, reason as RefusalReason);
   if (UNSENT.has(_tag)) return new Error(`${verb}: ${message}`, cause === undefined ? undefined : { cause });
   return e;
 };

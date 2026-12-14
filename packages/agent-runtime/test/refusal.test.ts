@@ -801,8 +801,9 @@ test("REFUSED at shipped defaults: Codex's arguments on a harness that is not Co
   const lone = builtEngine(
     Engine.layer({ root: scratch('ae-codex-bag-'), journal: asyncStore(memoryStore()), harnesses: { claude: 'claude' } }),
   );
-  await assert.rejects(Effect.runPromise(lone.file({ ...ok, harness: 'claude', config })), (e: Error) =>
-    e.message.startsWith('`codex` gives Codex arguments of its own, and the `claude`'),
+  await assert.rejects(
+    Effect.runPromise(lone.file({ ...ok, harness: 'claude', config })),
+    (e: Error) => (e as { _tag?: string; reason?: string })._tag === 'FileRefused' && (e as { reason?: string }).reason === 'BadArgument',
   );
 });
 
@@ -855,10 +856,11 @@ test('REFUSED: `mayAsk: true` on a session this runtime does not hold attached, 
   const asked = { ...ok, config: { mayAsk: true } };
   const job = await refused({ ...asked, harness: 'claude' });
   assert.equal(job._tag, 'FileRefused');
-  assert.ok(job.message.startsWith('`mayAsk: true` holds a call that would ask a person open'), job.message);
-  assert.ok(job.message.includes('runs this task as a job'), job.message);
+  assert.equal(job.reason, 'BadArgument');
+  assert.ok(job.message.includes('mayAsk: true'), job.message);
   const elsewhere = await refused({ ...asked, harness: 'codex' });
-  assert.match(elsewhere.message, /the `codex` harness has no session this runtime holds/);
+  assert.equal(elsewhere.reason, 'BadArgument');
+  assert.match(elsewhere.message, /`codex`/);
   assert.ok(
     await Effect.runPromise(engine.file({ ...ok, harness: 'claude', restartPolicy: 'Always', config: { mayAsk: true } })),
     'the long-lived `claude` session this runtime holds attached holds a call open, so it takes it',

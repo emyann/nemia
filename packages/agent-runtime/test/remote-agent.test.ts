@@ -579,14 +579,16 @@ describe('the engine refuses, when it is made or a task is filed, what a remote 
     const { e } = engineOn(await serve(t));
     const err = await refusal(() => Effect.runPromise(e.file(task({ config: { projectMcp: [] } }))));
     assert.equal(err._tag, 'FileRefused', err.message);
-    assert.match(err.message, /a remote A2A agent.*take `projectMcp` out of `config`/);
+    assert.equal((err as { reason?: string }).reason, 'BadArgument');
+    assert.match(err.message, /projectMcp/);
   });
   test('a task that carries harness arguments, on a remote agent, before anything is journalled', async (t) => {
     const s = await serve(t);
     const { e, root } = engineOn(s);
     const err = await refusal(() => Effect.runPromise(e.file(task({ config: { model: 'x' } }))));
     assert.equal(err._tag, 'FileRefused', err.message);
-    assert.match(err.message, /a remote A2A agent.*take `model` out of `config`/);
+    assert.equal((err as { reason?: string }).reason, 'BadArgument');
+    assert.match(err.message, /`model`/);
     assert.ok(!fs.existsSync(path.join(root, 'tasks')) || fs.readdirSync(path.join(root, 'tasks')).length === 0);
   });
 });
@@ -693,7 +695,8 @@ for (const bindings of BINDINGS) {
         await running(e, id);
         const err = await refusal(() => Effect.runPromise(e.say(id, 'hurry up')));
         assert.equal(err._tag, 'SayRefused', err.message);
-        assert.match(err.message, /runs on the `remote` remote A2A agent, whose Task takes/);
+        assert.equal((err as { reason?: string }).reason, 'WrongState');
+        assert.match(err.message, /`remote`/);
         assert.equal(calls(s, 'sendMessage') - sends, 1, 'nothing sent');
         assert.ok(!journalOf(root, id).some((ev) => ev.kind === 'said'));
         await Effect.runPromise(e.view(id));

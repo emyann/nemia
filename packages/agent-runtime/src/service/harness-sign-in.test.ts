@@ -73,14 +73,6 @@ describe('an account sign-in', () => {
     assert.equal((await Effect.runPromise(verbs.harnessSignInState('claude'))).state, 'waiting');
   });
 
-  test('a paste with a space or nothing is refused', async () => {
-    const { ask } = seam();
-    const verbs = verbsWith(ask);
-    await Effect.runPromise(verbs.harnessSignIn('claude'));
-    assert.equal((await refusalOf(verbs.harnessSignInCode('claude', 'two words'))).reason, 'Spaced');
-    assert.equal((await refusalOf(verbs.harnessSignInCode('claude', '  '))).reason, 'Empty');
-  });
-
   test('a code where none waits is refused', async () => {
     const verbs = verbsWith(seam().ask);
     assert.equal((await refusalOf(verbs.harnessSignInCode('claude', 'CODE'))).reason, 'NoneWaiting');

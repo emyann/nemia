@@ -618,7 +618,8 @@ describe('the engine refuses what it cannot be built from — a `maxConcurrent` 
         () => builtEngine(EngineService.layer({ journal: asyncStore(memoryJournal()), maxConcurrent } as unknown as EngineOptions)),
         (e: Error & { _tag?: string }) => {
           assert.equal(e._tag, 'EngineRefused', e.message);
-          assert.match(e.message, /^`maxConcurrent: .*` is not a ceiling\. Give the sessions/);
+          assert.equal((e as { reason?: string }).reason, 'BadArgument');
+          assert.match(e.message, /maxConcurrent/);
           return true;
         },
       );

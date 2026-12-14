@@ -12,8 +12,8 @@
  * service, each an Effect, which every verb takes as it is and every test hands one of (`engineOf` over a layer of its own). A
  * wrapper would be a second surface to keep in step with the first, and a place for behaviour to grow; this file holds none but that one.
  * A verb is an Effect program that requires the engine as a service (`EngineService`), run by its caller with `runWith`; it reads
- * the engine with `asked`, and lifts every other read with `tried` or `awaited`: a refusal is the program's failure, anything else a
- * defect it dies of.
+ * the engine with `asked`, which dies of every failure, a runtime refusal among them, as the orchestrator's `Refusal` its reason maps to;
+ * every other read it lifts with `tried` or `awaited`: a refusal is the program's failure, anything else a defect it dies of.
  */
 import os from 'node:os';
 import path from 'node:path';

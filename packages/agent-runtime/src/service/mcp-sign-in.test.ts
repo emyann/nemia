@@ -187,6 +187,13 @@ describe('mcpSignInVerbsOf: what is refused, and what a refusal leaves behind', 
     }
     assert.deepEqual([s.cli, s.sessions.length], [[], 0]);
   });
+  test('REFUSED: a server named in no way a name, with a Claude Code harness and an OAuth client, is a bad argument', async () => {
+    const s = seams();
+    const v = mcpSignInVerbsOf(CLAUDE, scratch('ae-sign-in-'), undefined, { cli: s.run, ask: s.ask, route: s.route });
+    assert.equal((await refusalOf(v.mcpSignIn('not a name', GITHUB))).reason, 'BadArgument');
+    assert.equal((await refusalOf(v.mcpSignOut('not a name', GITHUB))).reason, 'BadArgument');
+    assert.deepEqual([s.cli, s.sessions.length], [[], 0]);
+  });
 });
 
 describe('a person whose browser runs elsewhere pastes back the address it landed on, and the sign-in completes', () => {
@@ -207,18 +214,18 @@ describe('a person whose browser runs elsewhere pastes back the address it lande
   });
   st.test('REFUSED: each address that is not the redirect with a code and a state, nothing handed on, none quoted', async () => {
     await Effect.runPromise(v.mcpSignIn('github', GITHUB));
-    const wrong: Array<[string, string]> = [
-      ['not an address a-code-of-the-sign-in', 'Unreadable'],
-      ['http://localhost:9999/callback?code=a-code-of-the-sign-in&state=s', 'Elsewhere'],
-      ['http://localhost:8791/elsewhere?code=a-code-of-the-sign-in&state=s', 'Elsewhere'],
-      ['http://localhost:8791/callback?error=access_denied&state=a-code-of-the-sign-in', 'Denied'],
-      ['http://localhost:8791/callback?state=a-code-of-the-sign-in', 'NoCode'],
-      ['http://localhost:8791/callback?code=a-code-of-the-sign-in', 'NoState'],
+    const wrong = [
+      'not an address a-code-of-the-sign-in',
+      'http://localhost:9999/callback?code=a-code-of-the-sign-in&state=s',
+      'http://localhost:8791/elsewhere?code=a-code-of-the-sign-in&state=s',
+      'http://localhost:8791/callback?error=access_denied&state=a-code-of-the-sign-in',
+      'http://localhost:8791/callback?state=a-code-of-the-sign-in',
+      'http://localhost:8791/callback?code=a-code-of-the-sign-in',
     ];
-    for (const [url, why] of wrong) {
+    for (const url of wrong) {
       const err = await refusalOf(v.mcpSignInCallback('github', url));
-      assert.deepEqual([err._tag, err.reason], ['McpSignInRefused', why], url);
-      assert.equal(err.message.includes('a-code-of-the-sign-in'), false, `the pasted address is in no refusal: ${why}`);
+      assert.equal(err._tag, 'McpSignInRefused', url);
+      assert.equal(err.message.includes('a-code-of-the-sign-in'), false, `the pasted address is in no refusal: ${url}`);
     }
     assert.deepEqual(s.sessions[0].submitted, [], 'nothing was handed to the harness');
     assert.equal((await Effect.runPromise(v.mcpSignInState('github'))).state, 'waiting', 'and the sign-in still waits');

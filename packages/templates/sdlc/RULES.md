@@ -20,16 +20,3 @@
   blocked run, on the workflow it needs, or, with no `--workflow`, keeping its labels, `sdlc/stage=sprint` and `sdlc/state=ready-to-work`,
   for the door to route it again; and it cancels the blocked run. A run with no card behind it is sent on the same way: `nemia resend <run>
   [--workflow <workflow>]`. Nothing re-routes a card on its own.
-
-## Routing
-
-The front door's judge routes a card by what it asks, never by its size:
-
-- **intake**: an idea still loose — who it is for, what becomes true or what is in scope is not settled.
-- **build**: an intent settled that leaves a decision to make — a shape, a contract, a choice between ways — which a spec a person
-  approves settles first.
-- **quick**: a change the card settles, whatever its size, leaving nothing to decide.
-- **answer**: a question, answered by reading, that asks for no change.
-- **backlog**: a card that says too little to route, or that waits on something else.
-
-Where two routes both fit, the door asks rather than guesses.

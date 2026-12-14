@@ -53,12 +53,15 @@ const contextOfSpec = spec<(config: ClientConfig, asked: string | undefined) => 
         asked === undefined || asked === '' || asked === LOCAL_CONTEXT || (output.kind !== 'local' && output.name === asked),
     },
     aHeldContextIsAsked: {
-      description: 'A context the file holds is asked at its own address with its own token',
+      description: 'A context the file holds is asked by its name, at its own address, with its own token',
       condition: ({ input: [config, asked], output }) => {
         const name = named(config, asked);
         if (name === undefined || name === LOCAL_CONTEXT) return true;
         const context = held(config, name);
-        return context === undefined || (output.kind === 'remote' && output.server === context.server && output.token === context.token);
+        return (
+          context === undefined ||
+          (output.kind === 'remote' && output.name === name && output.server === context.server && output.token === context.token)
+        );
       },
     },
     anUnheldNameIsRefused: {

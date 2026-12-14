@@ -57,13 +57,15 @@ export type AgentGives = {
  * The agent's share and the step's own of step `step`'s skills, MCP servers and rules, read off the resolved step: the keys its file
  * writes (`StepAgent.keys`), what its agent's own file gives (`agent`), the denies it gave the step (`agentDenies`), and its harness's
  * grouping of a rule (`toolOf`, none where the harness declares no rules). A step with no agent has no agent's share. A step's
- * `allowedTools:` replaces its agent's list, so its share is the whole of it, and the agent's the agent's whole: the two do not add up.
+ * allow line replaces its agent's list, so its share is the whole of it, and the agent's the agent's whole: the two do not add up.
  * @param step The resolved step.
  * @param agent What the step's agent's own file gives, undefined where the step has no agent or its agent did not read.
  */
 export function stepSharesOf(step: StepSpec, agent?: AgentGives) {
   const named = step.agent ?? null;
-  const toolOf = rulesOf(step.harness)?.toolOf;
+  const rules = rulesOf(step.harness);
+  const toolOf = rules?.toolOf;
+  const lists = rules?.ruleLists;
   const cut = (key: NodeKey, resolved: readonly string[] | undefined, adds: boolean, given: readonly string[]) => {
     const ownWrites = named?.keys.includes(key) ?? false;
     return shareOf({
@@ -73,8 +75,10 @@ export function stepSharesOf(step: StepSpec, agent?: AgentGives) {
       adds,
     });
   };
-  const allow = cut('allowedTools', step.allowedTools, false, entriesOf(agent?.keys.allowedTools));
-  const deny = cut('disallowedTools', step.disallowedTools, true, named?.agentDenies ?? entriesOf(agent?.keys.disallowedTools));
+  const nothing = shareOf({ resolved: [], ownWrites: false, agent: named === null ? null : [], adds: true });
+  const allow = lists === undefined ? nothing : cut(lists.allow, step[lists.allow], false, entriesOf(agent?.keys[lists.allow]));
+  const deny =
+    lists === undefined ? nothing : cut(lists.deny, step[lists.deny], true, named?.agentDenies ?? entriesOf(agent?.keys[lists.deny]));
   const skills = cut('skills', named?.skills ?? step.skills, true, agent?.skills ?? []);
   const mcp = cut('mcp', named?.mcp ?? step.mcp, true, agent?.mcp ?? []);
   const rows = (verdict: 'allow' | 'deny', rules: readonly string[]) =>

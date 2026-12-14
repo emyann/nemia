@@ -1,8 +1,8 @@
 /**
- * A step's page says whose each rule, skill and server is and where each skill is found, over a factory made from the shipped `sdlc`
- * template: build/implement, its agent's share apart from its own, each rule's tool, each skill's origin (a tree's reading `factory`),
- * and where each key every harness takes comes from (a line the template writes by a setting reading `template`). The split itself is
- * proved (`shareOf`), so this holds the wiring: that the page reads the resolved step, the harness's grouping and the template's copy.
+ * A step's page says whose each rule, skill and server is, and where each skill is found, over a factory made from a builtin template
+ * (`mill`, written here: a product test reads none of the shipped team's files). Its step's agent's share is apart from its own, each
+ * rule has its tool, a tree's skill reads `factory`, and a key the template writes by a setting reads `template`. The split itself is
+ * proved (`shareOf`), so this holds the wiring: the resolved step, the harness's grouping and the template's copy.
  */
 import { root } from '../../test/harness.ts';
 import { beforeAll, expect, test } from 'vitest';
@@ -13,13 +13,76 @@ import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { BuiltinTemplates, testPlace } from 'agent-orchestrator/testing';
 import { reconcileOnce, StoreRoot } from 'agent-orchestrator';
-import { REPO } from 'test-kit/repo';
 import { scratch } from 'test-kit/scratch';
 import type { WorkflowStepPage } from 'objects';
 import { appOver, eachTest } from '../../test/placed.ts';
 
+const write = (file: string, text: string) => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+};
+
+/**
+ * A builtin template, `mill`: its step `press/draft` is filled by `drafter`, which denies a push and a server's tool and gives a skill,
+ * and a setting writes the step's memory request.
+ */
 const builtins = scratch('nemia-api-shares-builtins-');
-fs.cpSync(path.join(REPO, 'packages', 'templates', 'sdlc'), path.join(builtins, 'sdlc'), { recursive: true });
+const mill = path.join(builtins, 'mill');
+write(
+  path.join(mill, 'nemia.yaml'),
+  [
+    'apiVersion: nemia.dev/v1alpha1',
+    'kind: FactoryTemplate',
+    'metadata:',
+    '  name: mill',
+    '  description: A mill that presses drafts.',
+    'spec:',
+    '  version: 0.1.0',
+    '  hires:',
+    '    press/draft: drafter',
+    '',
+  ].join('\n'),
+);
+write(
+  path.join(mill, 'workflows', 'press', 'WORKFLOW.md'),
+  '---\ndescription: Press a draft.\nsettings:\n  mem:\n    type: string\n    description: The memory a draft asks for.\n    default: 2Gi\n---\nPress a draft.\n',
+);
+write(
+  path.join(mill, 'workflows', 'press', 'draft.md'),
+  '---\nkind: step\nplace: git\nmemoryRequest: ${{ settings.mem }}\ncontext: 400k\n---\nDraft the page.\n',
+);
+write(
+  path.join(mill, 'agents', 'drafter', 'agent.yaml'),
+  [
+    'apiVersion: nemia.dev/v1alpha1',
+    'kind: Agent',
+    'metadata:',
+    '  name: drafter',
+    'spec:',
+    '  role: Drafter',
+    '  description: Drafts a page.',
+    '  skills:',
+    '    - take-notes',
+    '  overridable:',
+    '    - fence',
+    '    - skills',
+    '  harness: claude',
+    '  claude:',
+    '    effort: medium',
+    '    context: 200k',
+    '    fence:',
+    '      permissionMode: dontAsk',
+    '      disallowedTools:',
+    '        - Bash(git push:*)',
+    '        - mcp__github__merge_pull_request',
+    '',
+  ].join('\n'),
+);
+write(path.join(mill, 'agents', 'drafter', 'instructions.md'), 'You draft the page the step names, and say what you drafted.\n');
+write(
+  path.join(mill, 'skills', 'take-notes', 'SKILL.md'),
+  '---\nname: take-notes\ndescription: Writes down what was decided.\n---\nWrite it.\n',
+);
 const repo = scratch('nemia-api-shares-repo-');
 
 const stand = eachTest(() => {
@@ -36,7 +99,7 @@ beforeAll(async () => {
   const made = await app().request('/api/factories', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'shipped', template: { name: 'sdlc' }, volumes: [`${repo}:rw`], noTrust: true }),
+    body: JSON.stringify({ name: 'shipped', template: { name: 'mill' }, volumes: [`${repo}:rw`], noTrust: true }),
   });
   assert.equal(made.status, 200, await made.clone().text());
   await Effect.runPromise(reconcileOnce().pipe(Effect.provideService(StoreRoot, root), Effect.provideService(BuiltinTemplates, builtins)));
@@ -44,12 +107,12 @@ beforeAll(async () => {
   const skill = path.join(tree, 'workflows', 'skills', 'planted');
   fs.mkdirSync(skill, { recursive: true });
   fs.writeFileSync(path.join(skill, 'SKILL.md'), '---\nname: planted\ndescription: Is planted by a test.\n---\nDo it.\n');
-  const step = path.join(tree, 'workflows', 'build', 'implement.md');
+  const step = path.join(tree, 'workflows', 'press', 'draft.md');
   fs.writeFileSync(
     step,
     fs.readFileSync(step, 'utf8').replace('kind: step\n', 'kind: step\nskills: planted\ndisallowedTools: Bash(npm test*)\n'),
   );
-  const res = await app().request('/api/namespaces/shipped/workflows/build/steps/implement');
+  const res = await app().request('/api/namespaces/shipped/workflows/press/steps/draft');
   assert.equal(res.status, 200, await res.clone().text());
   page = (await res.json()) as WorkflowStepPage;
 });

@@ -401,6 +401,9 @@ export const COMMON_KEYS = [
   'checkMemory',
 ] as const;
 
+/** The common key that is a harness's fence word, which its own key names (a permission mode, or a sandbox). */
+export const FENCE_COMMON_KEY = 'permissionMode' satisfies (typeof COMMON_KEYS)[number];
+
 /** One of `COMMON_KEYS`. */
 export type CommonKey = (typeof COMMON_KEYS)[number];
 

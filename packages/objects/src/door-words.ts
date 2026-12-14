@@ -66,6 +66,7 @@ export {
   RULE_TOOL_KINDS,
   TOLD_LAYERS,
   COMMON_KEYS,
+  FENCE_COMMON_KEY,
   type RuleVerdict,
   type RuleToolKind,
   type ToldLayer,

@@ -153,6 +153,8 @@ type StepOwn = { keys: NodeKey[]; body: string };
  * A step's value for `key`, as a row says it: a list joined, a count in digits, a context window in the package's one form (`200k`, as
  * `renderStep` writes it), `output:` as the file it names, `route:` as its line (`routeLine`), `checkFailurePolicy:` as its line
  * (`checkFailurePolicyLine`), and null for none.
+ * @param step The step, as the loader read it.
+ * @param key The key whose value is said.
  */
 export function keyValue(step: StepSpec, key: NodeKey) {
   const value = key === 'output' ? step.output?.file : key === 'agent' ? step.agent?.name : step[key];

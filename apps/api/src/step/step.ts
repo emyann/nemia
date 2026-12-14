@@ -27,7 +27,7 @@ import type { AgentReading, Factory, FactoryListing } from 'agent-orchestrator';
 import { toldLayers, type Run } from 'agent-orchestrator/run';
 import { fenceKeyOf, layerWordsOf, NODE_KEYS, stepSharesOf } from 'agent-orchestrator/workflow';
 import type { AgentGives, SkillsFound, StepSpec } from 'agent-orchestrator/workflow';
-import { COMMON_KEYS, DEFAULT_NAMESPACE, type WorkflowStepPage } from 'objects';
+import { COMMON_KEYS, DEFAULT_NAMESPACE, FENCE_COMMON_KEY, type WorkflowStepPage } from 'objects';
 import { givenSkills } from '../skills/skills.ts';
 import type { Served } from '../layer.ts';
 import { repoLayer } from '../factory/place.ts';
@@ -224,15 +224,15 @@ export const foundSkillsOf = (
 
 /**
  * The keys every harness takes, each with its value as the session gets it and where it came from (`settingOrigin`): the step's own file,
- * its template (`templated`, the keys the template's copy writes by a setting), its agent or the default. The fence word is
- * `permissionMode` on a harness whose fence is a mode, and the harness's own key where it names another.
+ * its template (`templated`, the keys the template's copy writes by a setting), its agent or the default. The fence word is the common
+ * key (`FENCE_COMMON_KEY`) on every harness, read under the harness's own key for it.
  * @param step The resolved step.
  * @param templated The keys its factory's template writes by one of its settings.
  * @param agent What the step's agent's own file gives, undefined where it has none or did not read.
  */
 export function settingsOf(step: StepSpec, templated: readonly string[], agent: AgentGives | undefined) {
   return COMMON_KEYS.map((common) => {
-    const named = common === 'permissionMode' ? (fenceKeyOf(step.harness) ?? common) : common;
+    const named = common === FENCE_COMMON_KEY ? (fenceKeyOf(step.harness) ?? common) : common;
     const key = NODE_KEYS.find((k) => k === named) ?? common;
     const value = keyValue(step, key);
     const given = step.agent?.given[key as keyof NonNullable<StepSpec['agent']>['given']];

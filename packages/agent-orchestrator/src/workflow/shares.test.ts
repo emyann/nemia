@@ -15,7 +15,7 @@ const step = {
   allowedTools: ['Bash(npm run x *)'],
   disallowedTools: ['SendMessage', 'Bash(git push:*)', 'Bash(npm test*)'],
   agent: {
-    name: 'grace',
+    name: 'implementer',
     keys: ['allowedTools', 'disallowedTools', 'skills', 'mcp'],
     given: {},
     agentDenies: ['SendMessage', 'Bash(git push:*)'],

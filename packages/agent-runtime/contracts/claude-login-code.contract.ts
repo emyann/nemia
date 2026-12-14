@@ -15,7 +15,7 @@
 import { type Implementation, spec } from '@emyann/tsverify';
 
 /** Why a paste is not handed on: it holds no code, it is a long-lived credential, or it holds a space or a line break inside it. */
-export type ClaudeLoginCodeRefusal = 'empty' | 'credential' | 'spaced';
+export type ClaudeLoginCodeRefusal = 'Empty' | 'Credential' | 'Spaced';
 
 /** A paste read: the code and the state to hand on, or why it is refused. */
 export type ClaudeLoginCode =
@@ -43,18 +43,18 @@ const isSpaced = (pasted: string) => pasted.includes(' ') || pasted.includes('\n
 const claudeLoginCodeSpec = spec<(pasted: string) => ClaudeLoginCode>({
   ensures: {
     noCodeIsEmpty: {
-      description: 'A paste with nothing before its first # (or nothing at all) is refused as empty',
-      condition: ({ input: [pasted], output }) => codePartOf(pasted) !== '' || (output.kind === 'refused' && output.reason === 'empty'),
+      description: 'A paste with nothing before its first # (or nothing at all) is refused Empty',
+      condition: ({ input: [pasted], output }) => codePartOf(pasted) !== '' || (output.kind === 'refused' && output.reason === 'Empty'),
     },
     aCredentialIsNeverHandedOn: {
-      description: 'A paste that is a long-lived token or key is refused as a credential, never handed on as a code',
+      description: 'A paste that is a long-lived token or key is refused Credential, never handed on as a code',
       condition: ({ input: [pasted], output }) =>
-        codePartOf(pasted) === '' || !isCredential(pasted) || (output.kind === 'refused' && output.reason === 'credential'),
+        codePartOf(pasted) === '' || !isCredential(pasted) || (output.kind === 'refused' && output.reason === 'Credential'),
     },
     aSpacedPasteIsRefused: {
-      description: 'A paste with a space or a line break inside it, and no credential, is refused as spaced',
+      description: 'A paste with a space or a line break inside it, and no credential, is refused Spaced',
       condition: ({ input: [pasted], output }) =>
-        codePartOf(pasted) === '' || isCredential(pasted) || !isSpaced(pasted) || (output.kind === 'refused' && output.reason === 'spaced'),
+        codePartOf(pasted) === '' || isCredential(pasted) || !isSpaced(pasted) || (output.kind === 'refused' && output.reason === 'Spaced'),
     },
     aCleanPasteIsSplitAtTheFirstHash: {
       description: 'Any other paste is handed on: the code before its first #, the state after it, an empty state where it has none',

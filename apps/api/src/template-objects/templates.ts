@@ -87,7 +87,7 @@ export const templatesHandlers = readsBounded(Api, 'templates', (handlers) =>
     .handle('workflow', ({ params: { name, doc } }) =>
       answeredWrite(async (s) => {
         const at = placedIn(s, await s.inRequest(templateTree(name)));
-        const one = servedNamed(treeWorkflowsHeld(at, 'builtin'), doc, undefined, listPath(name, 'workflows'));
+        const one = servedNamed(treeWorkflowsHeld(at, 'builtin'), doc, undefined, listPath(name, 'workflows'), 'Workflow');
         return theOne(await workflowObjectsOf(at, [one]), doc);
       }),
     )
@@ -103,7 +103,7 @@ export const templatesHandlers = readsBounded(Api, 'templates', (handlers) =>
     .handle('agent', ({ params: { name, doc } }) =>
       answeredWrite(async (s) => {
         const at = placedIn(s, await s.inRequest(templateTree(name)));
-        const one = servedNamed(await treeAgentsHeld(at, 'builtin'), doc, undefined, listPath(name, 'agents'));
+        const one = servedNamed(await treeAgentsHeld(at, 'builtin'), doc, undefined, listPath(name, 'agents'), 'Agent');
         return theOne(agentObjectsOf(at.home, [one]), doc);
       }),
     )
@@ -119,7 +119,7 @@ export const templatesHandlers = readsBounded(Api, 'templates', (handlers) =>
     .handle('skill', ({ params: { name, doc } }) =>
       answeredWrite(async (s) => {
         const at = placedIn(s, await s.inRequest(templateTree(name)));
-        const one = servedNamed(await treeSkillsHeld(at, 'builtin'), doc, undefined, listPath(name, 'skills'));
+        const one = servedNamed(await treeSkillsHeld(at, 'builtin'), doc, undefined, listPath(name, 'skills'), 'Skill');
         return theOne(await skillObjectsOf(at, [one]), doc);
       }),
     )

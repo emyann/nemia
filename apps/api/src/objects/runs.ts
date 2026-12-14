@@ -158,7 +158,7 @@ const one = (name: string, namespace?: string) =>
       const at = await s.inRequest(runRevisionOf(run.id));
       return at === undefined ? object : { ...object, metadata: { ...object.metadata, resourceVersion: String(at) } };
     });
-    if (object === null) return yield* Effect.fail(new NotFound({ message: noSuchRun(name) }));
+    if (object === null) return yield* Effect.fail(new NotFound({ message: noSuchRun(name), details: { kind: 'Run', name } }));
     if ('unjudged' in object) return yield* Effect.fail(new Unjudged({ message: object.unjudged }));
     return object;
   });
@@ -180,7 +180,7 @@ const treeOf = (s: Served, name: string | null | undefined) =>
 /** The run `name` the store at `home` has, or `Missing` in the store's words. */
 const found = async (home: string, name: string) => {
   const run = await findRun(home, name);
-  if (!run) throw new NotFound({ message: noSuchRun(name) });
+  if (!run) throw new NotFound({ message: noSuchRun(name), details: { kind: 'Run', name } });
   return run;
 };
 
@@ -203,7 +203,7 @@ const acted = <A, E extends ApiError = never>(at: At, work: (s: Served) => Promi
         if (run) await Effect.runPromise(runIn(run, at.namespace));
         if (at.step !== undefined) {
           const step = await taskOfStep(at.name, at.step, s.home);
-          if ('error' in step) throw new NotFound({ message: step.error });
+          if ('error' in step) throw new NotFound({ message: step.error, details: { kind: 'Run', name: at.name } });
         }
         try {
           return await work(s);
@@ -407,6 +407,7 @@ export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
         if (payload.workflow !== undefined && (payload.workflow === '' || /[\\/]/.test(payload.workflow)))
           throw new Refused({
             message: `\`workflow\` is a workflow's name, with no \`/\`: send the run on to one by name — nemia resend ${name} --workflow <name> — or leave it out for its factory's card triggers. Nothing was filed.`,
+            details: { kind: 'Run', name, causes: [{ reason: 'FieldValueInvalid', field: 'payload.workflow' }] },
           });
         const done = await s.inRequest(
           RESEND.handler(

@@ -258,17 +258,32 @@ export const feedOpened = (
   Effect.gen(function* () {
     const end = yield* Effect.flatMap(FeedDoor, (door) => door.lines.end()).pipe(Effect.provide(feedDoorAt(home)), Effect.orDie);
     const start = feedStartOf(end, query.from);
-    if (typeof start !== 'number') return yield* Effect.fail(new BadRequest({ message: start.error }));
+    if (typeof start !== 'number')
+      return yield* Effect.fail(
+        new BadRequest({ message: start.error, details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.from' }] } }),
+      );
     const cursor = lastEventId || query.after || undefined;
     const asked = cursor === undefined ? ({ kind: 'at', id: start } as const) : feedCursorOf(cursor, end);
-    if (asked.kind === 'refused') return yield* Effect.fail(new BadRequest({ message: asked.error }));
+    if (asked.kind === 'refused')
+      return yield* Effect.fail(
+        new BadRequest({ message: asked.error, details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.after' }] } }),
+      );
     const expired = asked.kind === 'expired' ? asked : undefined;
     const from = asked.kind === 'at' ? asked.id : end;
     const until = feedEndOf(end, query.until);
-    if (typeof until === 'object') return yield* Effect.fail(new BadRequest({ message: until.error }));
+    if (typeof until === 'object')
+      return yield* Effect.fail(
+        new BadRequest({ message: until.error, details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.until' }] } }),
+      );
     const given = typeof query.selector === 'string' ? [query.selector] : [...(query.selector ?? [])];
     const refused = selectorsRefusal(given);
-    if (refused) return yield* Effect.fail(new Invalid({ message: `${refused}. ${SELECTOR_ASKED}` }));
+    if (refused)
+      return yield* Effect.fail(
+        new Invalid({
+          message: `${refused}. ${SELECTOR_ASKED}`,
+          details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.selector' }] },
+        }),
+      );
     const selectors = parseSelectors(given);
     const hints = given.flatMap(formerHints).map(hinted);
     const said =

@@ -34,7 +34,7 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
  * into the namespace the start goes to, then named among its inputs by their ids (`startRun`, `startCard`); the button says how many
  * are sent. A file past the files api's limit keeps the form from starting. The ids of those uploaded are kept while the form lives, so a
  * start refused for another reason sends none of them again; a start the api took clears them with the brief, and one refused for a file
- * the api keeps no more (`files.unkept`) forgets that file's id, so the next press uploads it again.
+ * the api keeps no more (`files.unkept`, by the refusal's causes alone) forgets that file's id, so the next press uploads it again.
  *
  * A card's inbox is read again after any answer to its start. Taken, the card stays in it, `started`; refused, it may have left or
  * started behind the page's back — a 404 for a card dropped, a 409 for one started — and this form with it. So the caller given
@@ -83,7 +83,7 @@ export function StartRun({
       void runsMoved(queryClient);
       onStarted?.(started);
     },
-    onError: (error) => handed.refused(error, onRefused),
+    onError: (error, asked) => handed.refused(error, asked.files, onRefused),
     onSettled: () => {
       if (card) void queryClient.invalidateQueries({ queryKey: ['inbox'] });
     },
@@ -158,8 +158,8 @@ function useHandedFiles() {
     setSent(0);
     return { listed, sent: uploaded, onSent: setSent };
   };
-  const refused = (refusal: Error, told?: (message: string) => void) => {
-    startFiles.unkept(uploaded, refusal);
+  const refused = (refusal: Error, listed: readonly File[], told?: (message: string) => void) => {
+    startFiles.unkept(listed, uploaded, refusal);
     told?.(refusal.message);
   };
   const clear = () => {

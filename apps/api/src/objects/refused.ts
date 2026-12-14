@@ -24,13 +24,13 @@ import {
   RequestEntityTooLarge,
   Unauthorized,
   type StatusDetails,
+  type StatusReason,
   type TokenRefusal,
   Unjudged,
   UnsupportedMediaType,
   WriteFailed,
 } from 'objects';
 import { TaggedError } from 'effect/Data';
-import type { Refusal } from '../guard.ts';
 import type { Served } from '../layer.ts';
 
 /** The services of the request a handler answers, built by `served` in the mount that hands the request on (serve.ts). */
@@ -149,32 +149,56 @@ export const statusOf = (error: ApiError) => {
   return statusOfClass(kind);
 };
 
+/** The reasons the api's own readers refuse with, before the package is asked. */
+export type ReaderReason = Extract<
+  StatusReason,
+  'BadRequest' | 'NotFound' | 'Conflict' | 'AlreadyExists' | 'Invalid' | 'NotAcceptable' | 'ReadFailed'
+>;
+
 /**
- * One of the api's own refusals (`{ status, message }`, said by a reader before the package is asked) as the class among `kinds` — the
- * errors its endpoint declares — whose status it is: no status folded into another. One whose status no class of `kinds` answers is a
- * fault of the reader's, thrown as such.
- * @param kinds The error classes the endpoint declares.
+ * One of the api's own refusals, said by a reader before the package is asked: its reason (the class's, `REASON_CLASSES`), its words
+ * and what to do next, and the `details` of Kubernetes' Status where it has them — the causes at the request's fields, the kind and the
+ * name of the object it is about.
  */
-export const declaredAs = <K extends Exclude<ApiErrorClass, typeof Gone>>(
-  kinds: readonly K[],
-  { status, message, details }: { status: number; message: string; details?: StatusDetails },
-) => {
-  const kind = kinds.find((k) => statusOfClass(k) === status);
+export type Refusal = { reason: ReaderReason; message: string; details?: StatusDetails };
+
+/** The class that answers each reason of an api's own refusal, so a refusal is keyed by its reason, never by a status two reasons share. */
+const REASON_CLASSES = {
+  BadRequest,
+  NotFound,
+  Conflict,
+  AlreadyExists: Conflict,
+  Invalid,
+  NotAcceptable,
+  ReadFailed,
+} as const satisfies Record<ReaderReason, ApiErrorClass>;
+
+/**
+ * One of the api's own refusals (`Refusal`) as the class among `kinds` — the errors its endpoint declares — that answers its reason,
+ * carrying that reason: an `AlreadyExists` is a `Conflict` class at 409 and says so. One whose class `kinds` does not hold is a fault of
+ * the reader's, thrown as such.
+ * @param kinds The error classes the endpoint declares.
+ * @param refusal The refusal: its reason, its words and its details.
+ */
+export const declaredAs = <K extends Exclude<ApiErrorClass, typeof Gone>>(kinds: readonly K[], refusal: Refusal) => {
+  const { reason, message, details } = refusal;
+  const kind = kinds.find((k) => k === REASON_CLASSES[reason]);
   if (kind === undefined)
     throw new Error(
-      `A refusal of status ${status} reached an endpoint that declares none (${message}): declare its class on the endpoint.`,
+      `A refusal of reason ${reason} reached an endpoint that declares none (${message}): declare its class on the endpoint.`,
     );
-  return new kind({ message, ...(details ? { details } : {}) }) satisfies ApiError;
+  const body = { message, ...(details ? { details } : {}) };
+  return (reason === 'AlreadyExists' ? new Conflict({ ...body, reason }) : new kind(body)) satisfies ApiError;
 };
 
 /**
- * The errors a write of the api's own readers refuses with (`Refusal`), by status, as a card's and a definition's endpoints declare them.
+ * The errors a write of the api's own readers refuses with (`Refusal`), as a card's and a definition's endpoints declare them.
  */
 const READER_ERRORS = [BadRequest, NotFound, Conflict, Invalid] as const;
 
 /**
- * One of the api's own `Refusal`s as the `Api`'s error of its status: 400 `BadRequest`, 404 `NotFound`, 409 `Conflict`, 422 `Invalid`.
- * @param refusal The api's own refusal, its status and its words.
+ * One of the api's own `Refusal`s as the `Api`'s error of its reason: `BadRequest`, `NotFound`, `Conflict` (or `AlreadyExists`), `Invalid`.
+ * @param refusal The api's own refusal, its reason and its words.
  */
 export const readerRefused = (refusal: Refusal) => declaredAs(READER_ERRORS, refusal) satisfies ApiError;
 

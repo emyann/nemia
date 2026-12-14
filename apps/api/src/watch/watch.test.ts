@@ -449,15 +449,27 @@ test('a watch of the runs from a revision past the head is refused 400, and one 
 });
 
 test('the watch refuses watch=yes, and limit or continue beside watch=true, with 400 before any stream, a Table asked with 406; an unknown namespace is the list own refusal', async () => {
-  for (const query of ['watch=yes', 'watch=true&limit=2', 'watch=true&continue=YQ']) {
+  const causes = (body: unknown) => body as { reason: string; details?: { causes?: unknown } };
+  for (const [query, field] of [
+    ['watch=yes', 'query.watch'],
+    ['watch=true&limit=2', 'query.limit'],
+    ['watch=true&continue=YQ', 'query.continue'],
+    ['watch=true&resourceVersion=1&resourceVersion=2', 'query.resourceVersion'],
+  ] as const) {
     const res = await app.request(`/api/cards?${query}`);
     assert.equal(res.status, 400, query);
-    assert.equal(typeof ((await res.json()) as { message: unknown }).message, 'string', `${query} says why in its message`);
+    const refused = causes(await res.json());
+    assert.equal(refused.reason, 'BadRequest', query);
+    assert.deepEqual(
+      refused.details?.causes,
+      [{ reason: field === 'query.resourceVersion' ? 'FieldValueDuplicate' : 'FieldValueNotSupported', field }],
+      query,
+    );
   }
   for (const url of ['/api/cards?watch=true', '/api/runs?watch=true']) {
     const res = await app.request(url, { headers: { accept: TABLE_ACCEPT } });
     assert.equal(res.status, 406, `${url} asked as a Table: refused, never a stream of rows`);
-    assert.equal(typeof ((await res.json()) as { message: unknown }).message, 'string', `${url} says why in its message`);
+    assert.equal(causes(await res.json()).reason, 'NotAcceptable', url);
   }
   const plain = await app.request('/api/namespaces/nowhere/hires');
   const watched = await app.request('/api/namespaces/nowhere/hires?watch=true');

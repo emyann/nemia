@@ -88,11 +88,24 @@ type Asked = { from: string; name: string; address: PagePlace; building: boolean
  */
 function Everywhere({ from, name, address, building, files, factories }: Asked & { factories: readonly Factory[] | undefined }) {
   const { data: all } = useSuspenseQuery(workflowsQuery);
-  const { data: builtin } = useSuspenseQuery(builtinWorkflowsQuery);
-  const listed =
-    from === 'builtin' ? (builtin.includes(name) ? { from } : undefined) : all.find((w) => fromMatches(w.from, from) && w.name === name);
+  if (from === 'builtin')
+    return <BuiltinEverywhere name={name} address={address} building={building} files={files} factories={factories} />;
+  const listed = all.find((w) => fromMatches(w.from, from) && w.name === name);
   if (!listed) return <NotListed from={from} name={name} />;
   return <EverywhereWhole from={listed.from} name={name} address={address} building={building} files={files} factories={factories} />;
+}
+
+/** A workflow Nemia comes with, read by its name from the library's list of them; or that none is by that name. */
+function BuiltinEverywhere({
+  name,
+  address,
+  building,
+  files,
+  factories,
+}: Omit<Asked, 'from'> & { factories: readonly Factory[] | undefined }) {
+  const { data: builtin } = useSuspenseQuery(builtinWorkflowsQuery);
+  if (!builtin.includes(name)) return <NotListed from="builtin" name={name} />;
+  return <EverywhereWhole from="builtin" name={name} address={address} building={building} files={files} factories={factories} />;
 }
 
 /** The workflow `name` listed with no factory, read whole (`workflowQuery`): its body and each step's body and layers. */

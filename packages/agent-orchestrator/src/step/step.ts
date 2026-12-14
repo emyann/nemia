@@ -9,6 +9,7 @@ import { Invalid } from '../refusal/refusal.ts';
 import type { StatusCause } from 'objects';
 import type { HarnessPrompt } from '../agents/agents.ts';
 import type { CheckFailurePolicy } from '../../contracts/check-failure-policy.contract.ts';
+import type { CausePlaced, CausesAnswered } from '../../contracts/file-causes.contract.ts';
 import type {
   FieldShape,
   NodeCard,
@@ -874,6 +875,69 @@ export class WorkflowError extends Invalid {
 export function refuse(cause: FileCause): never {
   throw new WorkflowError([cause]);
 }
+
+/**
+ * Which of the causes a reader gathered a refused file answers with: a key keeps the first cause found on it, a cause about no key is
+ * always kept, in the order found. Proved by tsverify (`file-causes.contract.ts`).
+ * @param causes Every cause the reader gathered, in the order found.
+ */
+export const causesAnswered: CausesAnswered = (causes) =>
+  causes.filter((cause, at) => cause.field === undefined || !causes.slice(0, at).some((before) => before.field === cause.field));
+
+/**
+ * A cause put on the file: where the reader said its line, that place; otherwise where the value of its key starts, where the file writes
+ * the key; none for a cause about no key the file writes. Proved by tsverify (`file-causes.contract.ts`).
+ * @param cause The cause, with its place where the reader said one.
+ * @param spots Where each key the file writes starts, by its field.
+ */
+export const causePlaced: CausePlaced = (cause, spots) => {
+  if (cause.line !== undefined) return cause;
+  const spot = spots.find((s) => s.field === cause.field);
+  if (spot !== undefined) return { reason: cause.reason, field: cause.field, message: cause.message, line: spot.line, column: spot.column };
+  return { reason: cause.reason, field: cause.field, message: cause.message };
+};
+
+/** Whether a cause is about a whole step (`steps[<name>]`, no key): such causes are each kept, as ones about no key are. */
+const wholeStep = (cause: FileCause) => cause.field !== undefined && /^steps\[[^\]]*\]$/.test(cause.field);
+
+/**
+ * A reader's collector of problems: `run` carries out a judgement and keeps the causes of a `WorkflowError` it throws, answering
+ * undefined, so the reader goes on to the next key; `refused` throws what was gathered, as `causesAnswered` answers it, and nothing where
+ * nothing was. A reader that gathers reports every problem of a file, not its first.
+ */
+export function gathered() {
+  const causes: FileCause[] = [];
+  return {
+    causes,
+    run<T>(judge: () => T) {
+      try {
+        return judge();
+      } catch (err) {
+        if (!(err instanceof WorkflowError)) throw err;
+        causes.push(...err.causes);
+        return undefined;
+      }
+    },
+    refused(more: readonly FileCause[] = []) {
+      const all = [...new Set([...causes, ...more])];
+      const keyed = causesAnswered(all.filter((cause) => !wholeStep(cause)));
+      const [first, ...rest] = all.filter((cause) => wholeStep(cause) || keyed.includes(cause));
+      if (first !== undefined) throw new WorkflowError([first, ...rest]);
+    },
+  };
+}
+
+/** A step sent as its whole file, written byte for byte, its comments and layout as they are: its name and the file's text. */
+export type StepText = { name: string; text: string };
+
+/**
+ * Whether a step of a write is sent as its file's text.
+ * @param step The step, as a draft or as its text.
+ */
+export const isStepText = (step: { name: string }): step is StepText => 'text' in step;
+
+/** What `gathered` answers: the collector of one reading. */
+export type Gathered = ReturnType<typeof gathered>;
 
 /**
  * The routes a condition may answer, its `routes:` map's keys in the order its file writes them: none for a node that is no condition.

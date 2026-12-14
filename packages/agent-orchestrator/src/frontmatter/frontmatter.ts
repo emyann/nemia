@@ -15,13 +15,13 @@
  */
 import { Document, isMap, isScalar, isSeq, LineCounter, parseDocument, Scalar, stringify, YAMLSeq, type Node, type Pair } from 'yaml';
 import { firstPiece } from '../piece/piece.ts';
-import { LIST_KEYS, refuse, NODE_KEYS } from '../step/step.ts';
+import { LIST_KEYS, refuse, NODE_KEYS, splitFrontmatter, WorkflowError } from '../step/step.ts';
 
 /** A value a frontmatter key holds: text, a list, or a map, each scalar the string written. */
 export type FrontmatterValue = string | readonly FrontmatterValue[] | { readonly [key: string]: FrontmatterValue };
 
 /** One key of a block, in the order written, with the line of the file it opens on (the block opens on line 2, after `---`). */
-export type FrontmatterEntry = { key: string; value: FrontmatterValue; line: number };
+export type FrontmatterEntry = { key: string; value: FrontmatterValue; line: number; column?: number };
 
 /** A block read: its keys in order, a key set twice listed twice. */
 export type Frontmatter = { entries: FrontmatterEntry[] };
@@ -123,7 +123,9 @@ function formerRefusal(name: string, block: string) {
     }) ?? entries[0];
   const yaml = first === undefined ? '' : writtenPair(first.key, first.value).replace(/\n$/, '');
   const write = yaml.includes('\n') ? `as YAML, on its lines:\n${yaml}\n` : `as YAML, \`${yaml}\`, `;
-  return `${name}:${first?.line ?? FIRST_LINE}: the frontmatter is in the former line form, \`key: the rest of the line\`, which is no longer read. Write this line ${write}or rewrite every file of the folder as YAML, every value the same: nemia frontmatter rewrite <folder>.`;
+  const line = first?.line ?? FIRST_LINE;
+  const message = `${name}:${line}: the frontmatter is in the former line form, \`key: the rest of the line\`, which is no longer read. Write this line ${write}or rewrite every file of the folder as YAML, every value the same: nemia frontmatter rewrite <folder>.`;
+  return { line, message };
 }
 
 /**
@@ -142,19 +144,29 @@ export function readFrontmatter(name: string, block: string) {
   if (marker >= 0) {
     refuse({
       reason: 'FieldValueInvalid',
+      line: marker + FIRST_LINE,
+      column: 1,
       message: `${name}:${marker + FIRST_LINE}: a line of \`${block.split('\n')[marker]}\` inside the frontmatter would end it, and every line after it be lost. The frontmatter ends at the first line that is just \`---\`: delete this one, or put the rule in the body.`,
     });
   }
-  if (formerForm(doc, block)) refuse({ reason: 'FieldValueInvalid', message: formerRefusal(name, block) });
+  if (formerForm(doc, block)) refuse({ reason: 'FieldValueInvalid', column: 1, ...formerRefusal(name, block) });
   const [error] = doc.errors;
   if (error !== undefined) {
-    refuse({ reason: 'FieldValueInvalid', message: `${name}:${lineAt(error.pos[0])}: ${firstPiece(error.message, '\n')}. ${YAML_FIX}.` });
+    const at = counter.linePos(error.pos[0]);
+    refuse({
+      reason: 'FieldValueInvalid',
+      line: lineAt(error.pos[0]),
+      column: at.col,
+      message: `${name}:${lineAt(error.pos[0])}: ${firstPiece(error.message, '\n')}. ${YAML_FIX}.`,
+    });
   }
   const root = doc.contents;
   if (root === null || (isScalar(root) && (root.value === null || root.value === ''))) return { entries: [] };
   if (!isMap(root)) {
     refuse({
       reason: 'FieldValueInvalid',
+      line: lineAt(root.range?.[0]),
+      column: 1,
       message: `${name}:${lineAt(root.range?.[0])}: the frontmatter is not a map of keys, and every line of it is a key, a colon and its value: \`after: a, b\`. ${YAML_FIX}.`,
     });
   }
@@ -162,12 +174,36 @@ export function readFrontmatter(name: string, block: string) {
     if (!isScalar(key) || typeof key.value !== 'string' || !key.value) {
       refuse({
         reason: 'FieldValueInvalid',
+        line: lineAt((key as Node | null)?.range?.[0]),
+        column: 1,
         message: `${name}:${lineAt((key as Node | null)?.range?.[0])}: a frontmatter key is a word, written plain: \`after: a, b\`. ${YAML_FIX}.`,
       });
     }
-    return { key: key.value, value: valueOf(value), line: lineAt(key.range?.[0]) };
+    const line = lineAt(key.range?.[0]);
+    const valueRange = (value as Node | null)?.range;
+    const valueStart = valueRange === undefined || valueRange === null ? undefined : counter.linePos(valueRange[0]);
+    const keyEnd = key.range === undefined || key.range === null ? undefined : counter.linePos(key.range[1]);
+    const column = valueStart !== undefined && valueStart.line + FIRST_LINE - 1 === line ? valueStart.col : (keyEnd?.col ?? 1) + 1;
+    return { key: key.value, value: valueOf(value), line, column };
   });
   return { entries };
+}
+
+/**
+ * Where each top-level key of a step file's frontmatter starts its value: its line of the file and its column, counted from 1. None for a
+ * file with no frontmatter or whose frontmatter does not read, which the reader refuses with a line of its own.
+ * @param name What a refusal calls the file.
+ * @param text The step file's text.
+ */
+export function keyPlacesOf(name: string, text: string) {
+  try {
+    const { block } = splitFrontmatter(name, text);
+    if (block === null) return [];
+    return readFrontmatter(name, block).entries.map(({ key, line, column }) => ({ key, line, column: column ?? 1 }));
+  } catch (err) {
+    if (err instanceof WorkflowError) return [];
+    throw err;
+  }
 }
 
 /**

@@ -56,6 +56,7 @@ import {
 import { versionDigest, versionGathered, versionNamed, type VersionGathered } from '../folder/version.store.ts';
 import { knownIn, NO_KNOWN, type Known } from '../folder/known.store.ts';
 import { placesAroundAt, removeWorkflowAt, writeWorkflowAt, type WorkflowRemoved, type WorkflowWritten } from '../folder/write.store.ts';
+import { isStepText, type StepText } from '../step/step.ts';
 import { AgentDoor, agentDoorOver, agentFiles, type AgentDoorShape } from '../agents/agent-door.store.ts';
 import { SkillDoor, skillDoorOver, skillFiles, type SkillDoorShape } from '../skills/skill-door.store.ts';
 
@@ -69,11 +70,13 @@ export type CarriedFile = { readonly path: string; readonly text: string };
  * What a workflow is written from: its steps as the builder sends them, its WORKFLOW.md page where one is given, and the other
  * files its draft folder carries where given (`files`), which the command line reads off `--folder` and a Workflow's `spec.files`
  * gives. Where `whole`, the files are the whole set of the folder's other text files: one it does not carry is removed
- * (`writeWorkflowAt`), as a spec's `files` says; the command line's `--folder` never sets it.
+ * (`writeWorkflowAt`), as a spec's `files` says; the command line's `--folder` never sets it. A step may be sent as its file's text
+ * (`StepText`). Where `dryRun`, every judgement is made and nothing is written.
  */
 export type WorkflowDraft = {
-  readonly steps: readonly StepDraft[];
+  readonly steps: readonly (StepDraft | StepText)[];
   readonly page?: string;
+  readonly dryRun?: boolean;
   readonly files?: readonly CarriedFile[];
   readonly whole?: boolean;
 };
@@ -237,13 +240,16 @@ const workflowChecked = <A extends { readonly steps: readonly { readonly name: s
 const draftedWorkflow = (dir: string, draft: WorkflowDraft) => ({
   dir,
   name: path.basename(dir),
-  steps: draft.steps.map((step) => ({
-    name: step?.name,
-    after: step?.after ?? [],
-    ...(step?.loop != null && { loop: step.loop }),
-    ...(step?.gate != null && { gate: step.gate }),
-    ...(step?.check != null && { check: step.check }),
-  })),
+  steps: draft.steps.map((sent) => {
+    const step = isStepText(sent) ? undefined : sent;
+    return {
+      name: sent?.name,
+      after: step?.after ?? [],
+      ...(step?.loop != null && { loop: step.loop }),
+      ...(step?.gate != null && { gate: step.gate }),
+      ...(step?.check != null && { check: step.check }),
+    };
+  }),
 });
 
 /** The refusal `workflowVersionRefusal` chose, as the refusal of its kind. */
@@ -307,6 +313,7 @@ export function workflowDoorOver(layer: WorkflowLayer, defs?: WorkflowDefs) {
           yield* judged(dir, 'write', version, places);
           const found = yield* foundIn(dir, yield* door.around(dir, places));
           const written = yield* door.write(dir, draft, found, places, fills);
+          if (draft.dryRun === true) return { ...written, version: version ?? '' };
           const after = yield* thereOf(WorkflowDir.read(written.dir), places);
           if (after.kind !== 'folder')
             return yield* Effect.fail(
@@ -355,6 +362,7 @@ function workflowFiles(home: string) {
                 ...(places !== undefined && { places }),
                 ...(draft.files !== undefined && { files: draft.files }),
                 ...(draft.whole !== undefined && { whole: draft.whole }),
+                ...(draft.dryRun !== undefined && { dryRun: draft.dryRun }),
               }),
             ),
           ),

@@ -1782,7 +1782,7 @@ describe('REFUSED: `nemia say` — exit 2, a Conflict, by name; nothing said and
   for (const words of [[''], [' \n '], []])
     test(`by the engine, in its words: empty words, typed ${JSON.stringify(words)}`, async () => {
       ended(taskId, 'working');
-      await assert.rejects(saying('implement', words.join(' ')), refusedAs('Conflict', '`text` is empty', 'Give the words'));
+      await assert.rejects(saying('implement', words.join(' ')), refusedAs('Invalid', '`text` is empty', 'Give the words'));
     });
   test("each of those was the engine's to answer: it was asked once for each", () => {
     assert.deepEqual(asked, [taskId, taskId, taskId, taskId]);

@@ -18,9 +18,7 @@ export function FenceCount({ allowed, denied }: { allowed: number; denied: numbe
         {allowed}
         <span className="sr-only"> allowed,</span>
       </span>
-      <span aria-hidden className="text-outline-variant">
-        │
-      </span>
+      <span aria-hidden className="h-[1em] w-px bg-outline-variant" />
       <span data-against className={cn('inline-flex items-center gap-0.5', inkOf(denied, 'text-diff-removed-mark'))}>
         <Ban aria-hidden className="size-[1em]" />
         {denied}

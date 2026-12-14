@@ -48,6 +48,7 @@ const page = (extra: Partial<WorkflowStepPage> = {}) =>
     ],
     settings: [],
     recentRuns: [],
+    checks: { chain: [], retries: null, failurePolicy: [] },
     ...extra,
   }) satisfies WorkflowStepPage;
 

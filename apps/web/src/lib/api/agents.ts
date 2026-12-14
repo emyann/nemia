@@ -89,6 +89,8 @@ export type AgentListing = {
   harnessPrompt: string | null;
   /** The MCP servers its sessions load, as its `mcp:` line writes them: `playwright, docs`. Null where it names none. */
   mcp: string | null;
+  /** The keys a step that hires it may set itself, as its `overridable:` line writes them; null for none. */
+  overridable: string | null;
   /** The skills it gives, one row each in its order: where a start finds it and what it costs a turn, or why none is found. */
   given: GivenSkill[];
   source: string;
@@ -134,6 +136,7 @@ export const agentRowOf = (agent: AgentList['items'][number]) => {
     skills: spec.skills ?? null,
     harnessPrompt: spec.harnessPrompt ?? null,
     mcp: spec.mcp ?? null,
+    overridable: spec.overridable ?? null,
     given: status.given.map((g) => ({ ...g, entry: g.entry ? cardEntryOf(g.entry) : null, cost: g.cost ? { ...g.cost } : null })),
     version: agent.metadata.resourceVersion,
     usedBy: status.usedBy.map((u) => ({ ...u })),

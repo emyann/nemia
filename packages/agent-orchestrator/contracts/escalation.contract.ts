@@ -13,9 +13,9 @@
  * Proved here: what one permission asks of a writer (`permissionMissingOf`), what a user holds (`userGrantsOf`) and who mints or
  * retires a credential (`credentialVerdictOf`). Held by `test/escalation.test.ts`, as properties over generated scopes, rules and
  * holders, with a planted case for each: the four laws of `escalationOf`, over its scopes, rules, resources, verbs and names, and that
- * `userGrantsOf` gives each binding's own rules, not copies. The reason is the proof's size: under tsverify 0.10.0, `escalationOf` typed
- * by three of the four laws (each permission of a write held, or the one missing not held) ran Z3 out of memory and did not finish in
- * seven minutes; the laws go back into this contract when tsverify has `Pure<F>` for a function that answers one
+ * `userGrantsOf` gives each binding's own rules, not copies. The reason is the proof's size: under tsverify 0.10.2, `escalationOf` typed
+ * by two of the four laws (within only where each permission of a write is held, and the one missing not held) did not finish in five
+ * minutes; the laws go back into this contract when tsverify has `Pure<F>` for a function that answers one
  * permission. That the rules are the binding's own, not copies, compares objects, which tsverify does not prove.
  */
 import { type Implementation, spec } from '@emyann/tsverify';

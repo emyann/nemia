@@ -127,7 +127,7 @@ export const settingsTestedSpec = spec<(settings: readonly SettingRead[], show: 
   ensures: {
     /**
      * Held by the test: proving it needs every group a setting names to get a heading, which needs each group's first setting; tsverify
-     * 0.10.1 leaves it `bounded` (out of work, 13 s; template-inspector.measure.md).
+     * 0.10.2 leaves it `bounded` (out of work, 15 s; template-inspector.measure.md).
      */
     changedShowsTheChanged: {
       description: 'Asked for the changed, where some setting changed, exactly the changed settings are shown',
@@ -135,7 +135,7 @@ export const settingsTestedSpec = spec<(settings: readonly SettingRead[], show: 
         show === 'changed' && settings.some(isChanged) ? settings.every((s) => shownIn(output, s) === isChanged(s)) : true,
     },
     /**
-     * Held by the test, for the same reason as `changedShowsTheChanged`: every group a setting names gets a heading; tsverify 0.10.1
+     * Held by the test, for the same reason as `changedShowsTheChanged`: every group a setting names gets a heading; tsverify 0.10.2
      * leaves it `bounded` (out of work, 14 s; template-inspector.measure.md).
      */
     allShowsEvery: {
@@ -144,7 +144,7 @@ export const settingsTestedSpec = spec<(settings: readonly SettingRead[], show: 
         show === 'all' || !settings.some(isChanged) ? settings.every((s) => shownIn(output, s)) : true,
     },
     /**
-     * Held by the test: tsverify 0.10.1 leaves it `bounded` (out of work, 15 s), a count of the settings by a condition that reads the
+     * Held by the test: tsverify 0.10.2 leaves it `bounded` (out of work, 17 s), a count of the settings by a condition that reads the
      * heading's group, though it proves `changedIsCounted` in `settingsShownSpec`.
      */
     atDefaultCounted: {

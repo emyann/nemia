@@ -32,12 +32,20 @@ const versionIn = (objects: readonly Versioned[], key: string) => objects.find((
 const watchChangesSpec = spec<(sent: readonly Versioned[], now: readonly Versioned[]) => WatchChange[]>({
   requires: ({ input: [sent, now] }) => distinct(sent) && distinct(now),
   /**
-   * Narrowed to what tsverify proves today: each change said is the right one (the three `…OnlyThe…` laws), and no object is said twice.
-   * The other halves — every object new now is ADDED, every one sent at another version MODIFIED, every one gone DELETED — are held whole
-   * by `src/list-watch/list-watch.test.ts`: tsverify 0.10.0 leaves each `bounded` (out of work at the default `--work`, 18 to 24 s a
-   * law), and with them in the spec `modifiedOnlyTheChanged` and `deletedOnlyTheGone` run out of work too.
+   * Narrowed to what tsverify proves today: each change said is the right one (the three `…OnlyThe…` laws), every object sent at another
+   * version is MODIFIED, and no object is said twice. The other halves — every object new now is ADDED, every one gone DELETED — are held
+   * whole by `src/list-watch/list-watch.test.ts`: tsverify 0.10.2 leaves each `bounded` (out of work at the default `--work`, 22 and
+   * 27 s).
    */
   ensures: {
+    everyChangedModified: {
+      description: 'Every object the list holds now at another version than the one the watcher was sent is MODIFIED',
+      condition: ({ input: [sent, now], output }) =>
+        now.every(
+          (n) =>
+            !holds(sent, n.key) || versionIn(sent, n.key) === n.version || output.some((c) => c.type === 'MODIFIED' && c.key === n.key),
+        ),
+    },
     eachSaidOnce: {
       description: 'No object is said twice',
       condition: ({ output }) => output.every((c, i) => output.every((d, j) => j >= i || d.key !== c.key)),

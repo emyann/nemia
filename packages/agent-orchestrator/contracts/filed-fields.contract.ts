@@ -37,8 +37,8 @@ const filedFieldsSpec = spec<(filed: FiledWith, now: readonly string[], gave: re
     },
     /**
      * With `aMovedDefinitionOwesEveryFieldItGave`, the full law but its order: "owes exactly the fields its step declares now that its
-     * closeout gave, in the step's order". Written whole (`sameList` of the output and the filter), tsverify 0.10.0 leaves it `bounded`
-     * (out of work, 16 s): the order is held by `src/status/status.test.ts` (`owedFields`, a moved schema).
+     * closeout gave, in the step's order". Written whole (the output read element by element against the filter), tsverify 0.10.2 leaves it
+     * `bounded` (out of work, 8 s): the order is held by `src/status/status.test.ts` (`owedFields`, a moved schema).
      */
     aMovedDefinitionOwesNoFieldItLacks: {
       description:

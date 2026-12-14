@@ -123,7 +123,7 @@ const answered = (read: DecisionRead | DecisionUnjudged) => read;
  * an `error` on its entry, never a failed read. A folder run has no repository to ask, and a run that worked on its base branch itself no
  * standings. Beside them, the questions each step waiting on you asks now (`questionsWaiting`).
  *
- * Fails with `Missing` for a run the store does not have.
+ * Fails with `NotFound` for a run the store does not have.
  */
 export const decisionRead = Effect.fn('decisionRead')(function* (id: string, how: DecisionHow = {}) {
   const run = yield* (yield* RunDoor).runs.read(RunId.read(id));

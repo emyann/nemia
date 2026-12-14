@@ -178,9 +178,9 @@ export const CARD_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: aCard('After', { workflow: 'build' }),
     },
     {
-      name: 'REFUSED: no card is Missing, and none is filed',
+      name: 'REFUSED: no card is NotFound, and none is filed',
       walk: ({ door }) => ({ written: act(door.cards.rewrite(nameOf('gone-idea'), aCard('Anew'))), list: listed(door) }),
-      says: { written: { refused: 'Missing' }, list: [] },
+      says: { written: { refused: 'NotFound' }, list: [] },
     },
     {
       name: "REFUSED: a text breaking the model's Card is Invalid, the old text kept",

@@ -14,7 +14,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Result, Schema } from 'effect';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { floorAfter, parseVersion, STORE_READABLE_FROM, versionTag, type Version } from './floor.ts';
 import type { ReleasePlatform } from './release.ts';
 import { ranInto, releasesDir, type Building } from './release.store.ts';
@@ -54,7 +54,7 @@ const latestUrl = (source: string) => `${based(source)}/latest/download/${LATEST
 
 /**
  * The bytes at `url`: a `file:` URL read from the disk, any other fetched, sending only `CLIENT_NAME`. Refused, led by `by`: nothing
- * there (`Missing`, the URL named); a fetch that fails or answers anything but success (`Conflict`, run it again).
+ * there (`NotFound`, the URL named); a fetch that fails or answers anything but success (`Conflict`, run it again).
  * @param url The address to read: a `file:` URL, or one fetched over the network.
  * @param by The words that lead a refusal: the command or the work that asked.
  */
@@ -63,7 +63,7 @@ async function fetched(url: string, by: string) {
     try {
       return fs.readFileSync(fileURLToPath(url));
     } catch {
-      throw new Missing({ message: `${by}: ${url} is not there: check the tag and the download base in release.json (source).` });
+      throw new NotFound({ message: `${by}: ${url} is not there: check the tag and the download base in release.json (source).` });
     }
   }
   let response: Response;
@@ -73,7 +73,7 @@ async function fetched(url: string, by: string) {
     throw new Conflict({ message: `${by}: ${url} could not be reached (${(err as Error).message}): check the network and run it again.` });
   }
   if (response.status === 404)
-    throw new Missing({ message: `${by}: ${url} answered 404: no such release is published; check the tag, like nemia upgrade v1.3.0.` });
+    throw new NotFound({ message: `${by}: ${url} answered 404: no such release is published; check the tag, like nemia upgrade v1.3.0.` });
   if (!response.ok) throw new Conflict({ message: `${by}: ${url} answered ${response.status}: nothing changed; run it again.` });
   return Buffer.from(await response.arrayBuffer());
 }
@@ -128,7 +128,7 @@ async function awaitedAsset(source: string, tag: string, name: string, by: strin
   try {
     return await fetched(assetUrl(source, tag, name), by);
   } catch (err) {
-    if (!(err instanceof Missing)) throw err;
+    if (!(err instanceof NotFound)) throw err;
     const attached = await releaseAssets(source, tag);
     if (attached === undefined || attached.includes(name)) throw err;
     throw new Conflict({

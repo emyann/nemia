@@ -213,7 +213,7 @@
     },
     {
       "term": "Subscription door",
-      "meaning": "the one way a program reads and writes the store's subscriptions and their deliveries, by `SubscriptionName`: a name taken is `Conflict`, one dropped that is not there `Missing`, and each write is checked by the model on every layer, the files under the store's root or a test's memory stand-in.",
+      "meaning": "the one way a program reads and writes the store's subscriptions and their deliveries, by `SubscriptionName`: a name taken is `Conflict`, one dropped that is not there `NotFound`, and each write is checked by the model on every layer, the files under the store's root or a test's memory stand-in.",
       "type": "SubscriptionDoorShape"
     },
     {

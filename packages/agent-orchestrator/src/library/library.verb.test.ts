@@ -38,7 +38,7 @@ describe("a factory's adds: derived while unrecorded, written whole by its first
   });
   test('REFUSED: an add of a name the library does not hold, and nothing is written', () => {
     assert.throws(() => factoriesNow(home, writeLibraryAdd(home, 'default', 'add', { kind: 'Agent', name: 'nobody' })), {
-      _tag: 'Missing',
+      _tag: 'NotFound',
     });
     assert.equal(readLibraryAdds(home, 'default'), undefined);
   });
@@ -54,7 +54,7 @@ describe("a factory's adds: derived while unrecorded, written whole by its first
     const shipper = { kind: 'Agent', name: 'shipper' } as const;
     assert.equal(factoriesNow(home, libraryAddObject(home, 'default', shipper, true)).status.state, 'missing');
     factoriesNow(home, writeLibraryAdd(home, 'default', 'remove', shipper));
-    assert.throws(() => factoriesNow(home, writeLibraryAdd(home, 'default', 'remove', shipper)), { _tag: 'Missing' });
+    assert.throws(() => factoriesNow(home, writeLibraryAdd(home, 'default', 'remove', shipper)), { _tag: 'NotFound' });
   });
 });
 

@@ -530,7 +530,7 @@ describe('She asks, and the person answers: on the board, back through the call 
     const place = { tasks: [open.id], dir: open.dir, wakes: true, whyNot: null };
     const picks = [{ question: QUESTION, labels: ['Cut it on read'] }];
     const missing = await run(Effect.flip(chatAnswer(place, { id: 'call-9', picks })));
-    assert.equal(missing._tag, 'Missing');
+    assert.equal(missing._tag, 'NotFound');
     names(missing.message, 'call-9 is no question of this chat');
     const twice = await run(Effect.flip(chatAnswer(place, { id: 'call-1', picks })));
     assert.equal(twice._tag, 'Conflict');

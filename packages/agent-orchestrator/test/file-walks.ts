@@ -153,7 +153,7 @@ export const FILE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { refused: 'Invalid' },
     },
     {
-      name: 'REFUSED Missing: a File never begun',
+      name: 'REFUSED NotFound: a File never begun',
       walk: ({ door }) =>
         acted(
           door.files.keep('acme', {
@@ -165,7 +165,7 @@ export const FILE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
             createdAt: new Date(NOW).toISOString(),
           }),
         ),
-      says: { refused: 'Missing' },
+      says: { refused: 'NotFound' },
     },
   ],
   'files.read': [

@@ -14,7 +14,7 @@ import { Effect } from 'effect';
 import { type Event, type EventList, LIST_PAGE, type PageBounds } from 'objects';
 import { FeedDoor } from '../feed/feed.store.ts';
 import { listOf, selectorsRefused, type ObjectQuery } from '../object/listed.verb.ts';
-import { Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { parseSelectors, selects } from '../watch/selector.ts';
 import type { FeedLine } from '../feed/index.ts';
 import { eventOf } from './event.ts';
@@ -96,9 +96,9 @@ export const eventList = Effect.fn('eventList')(function* (query: EventQuery, bo
   return list;
 });
 
-/** The event named `name`, the cursor of its row, in `namespace` where one is given; `Missing` where there is none. */
+/** The event named `name`, the cursor of its row, in `namespace` where one is given; `NotFound` where there is none. */
 export const eventObject = Effect.fn('eventObject')(function* (name: string, namespace?: string) {
-  const missing = new Missing({
+  const missing = new NotFound({
     message: `no event ${JSON.stringify(name)}${namespace !== undefined ? ` in namespace ${namespace}` : ''}: an event is named by the cursor of its row in the feed — GET /api/events lists them`,
   });
   const door = yield* FeedDoor;

@@ -437,7 +437,7 @@ describe('REFUSED: a write or a removal the store will not make, by its kind and
       'dev/review',
       'removing it',
     );
-    assert.deepEqual(err._tag === 'Conflict' && err.users, ['dev/review']);
+    assert.deepEqual(err._tag === 'Conflict' && err.details?.users, ['dev/review']);
     const agent = loadAgents(AGENTS).get('reviewer') as Agent;
     refused(
       () => writeAgent(ROOT, AGENTS, { ...draftOf(agent), name: 'critic' }, { version: reviewer, from: 'reviewer' }),

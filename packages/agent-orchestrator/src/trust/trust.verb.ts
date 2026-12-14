@@ -15,7 +15,7 @@ import type { Served } from '../command/entry.verb.ts';
 import { noFactoryLine, workedOn } from '../factory/factory.ts';
 import { HARNESSES } from '../harness/harness.ts';
 import { PlaceService } from '../place/place.store.ts';
-import { Missing } from '../refusal/refusal.ts';
+import { NotFound } from '../refusal/refusal.ts';
 import type { PlaceTrust } from './trust.ts';
 import { rootOf } from './untrusted.verb.ts';
 
@@ -70,18 +70,18 @@ export const trustPlaces = Effect.fn('trustPlaces')(function* (
 export const TrustInput = Schema.Struct({ factory: Schema.String });
 export type TrustInput = typeof TrustInput.Type;
 
-/** The places of the factory `name`; refuses, as `Missing`, a name the store has no factory under, and one whose file does not read. */
+/** The places of the factory `name`; refuses, as `NotFound`, a name the store has no factory under, and one whose file does not read. */
 function placesOf(all: readonly FactoryListing[], name: string) {
   const found = all.find((f) => f.name === name);
   if (!found)
-    throw new Missing({
+    throw new NotFound({
       message: `${noFactoryLine(
         name,
         all.map((f) => f.name),
       )} Nothing was trusted.`,
     });
   if ('error' in found)
-    throw new Missing({
+    throw new NotFound({
       message: `${found.file} ${found.error}, so the factory ${name} names no place to trust: fix or remove the file (nemia delete factories/${name}). Nothing was trusted.`,
     });
   return workedOn(found);

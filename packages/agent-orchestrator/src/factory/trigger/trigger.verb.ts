@@ -8,7 +8,7 @@ import { Effect, Schema } from 'effect';
 import { type Handled } from '../../command/entry.verb.ts';
 import { wire } from '../wiring/wire.verb.ts';
 import { triggerSelectorRefusal, untriggeredRefusal, type CardTrigger } from '../factory.ts';
-import { Invalid, Missing } from '../../refusal/refusal.ts';
+import { Invalid, NotFound } from '../../refusal/refusal.ts';
 import { selectorsRefusal } from '../../watch/selector.ts';
 
 /**
@@ -55,7 +55,7 @@ export const FACTORY_UNTRIGGER: Handled<{ file: string; cleared: CardTrigger }, 
       const { was, file } = yield* wire(factory, { verb: 'untrigger', name });
       const cleared = was.triggers?.[name];
       if (cleared === undefined)
-        return yield* Effect.fail(new Missing({ message: untriggeredRefusal(factory, name, Object.keys(was.triggers ?? {})) }));
+        return yield* Effect.fail(new NotFound({ message: untriggeredRefusal(factory, name, Object.keys(was.triggers ?? {})) }));
       return { file, cleared };
     }),
 };

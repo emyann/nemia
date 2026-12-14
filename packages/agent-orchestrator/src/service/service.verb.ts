@@ -12,7 +12,7 @@ import type { Args, Flag } from '../command/command.ts';
 import { daemonLine } from '../daemon/daemon.ts';
 import { daemonStanding, thisProcess } from '../daemon/daemon.store.ts';
 import { putPause, readPause, resumePause } from '../pause/pause.store.ts';
-import { Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
+import { Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { asked, drained, EngineService, tried, type TaskView } from '../runtime-client.ts';
 import { DEFAULT_TIMEOUT_MS, timeoutOf, timeoutRefusal, type Finishing, type Pause } from '../pause/pause.ts';
 import { timeoutAt } from '../pause/pause-timeout.store.ts';
@@ -522,14 +522,14 @@ export type Uninstalled = { readonly name: string; readonly file: string; readon
 /**
  * Removes the service: stops it (SIGTERM, which writes `stoppedAt` where it held the store), disables it and deletes its file, and the
  * sessions' slice `--size auto` wrote beside it where there is one. A daemon
- * that is not the service is left alone. Refused (`Missing`): no service of that name installed.
+ * that is not the service is left alone. Refused (`NotFound`): no service of that name installed.
  */
 export const uninstallService = Effect.fn('uninstallService')(function* (args: Args, given?: ServiceHost) {
   const host = given ?? liveHost(yield* StoreRoot);
   return yield* tried(() => {
     const at = placed(args, host);
     if (readUnit(at.file) === null)
-      throw new Missing({
+      throw new NotFound({
         message: `nemia service uninstall: no service ${at.name} is installed (no ${at.file}): there is nothing to remove.`,
       });
     const run = ops(at, host);

@@ -57,7 +57,7 @@ const leftWhy = (runs: readonly string[]) =>
  * template as a request gives one (`templateGiven`), its instruction's words where they are kept in a folder of this machine that no
  * clone carries, and, unless `cards` is `stay`, its cards in play no run was started
  * from (`cards`) and those a run keeps (`left`). Nothing is written. Refused: the default factory (`Conflict`), which has no folder to
- * move; a factory not filed (`Missing`); a folder past what an archive holds and a template that cannot be packed (`Invalid`).
+ * move; a factory not filed (`NotFound`); a folder past what an archive holds and a template that cannot be packed (`Invalid`).
  */
 export const factoryExported = Effect.fn('factoryExported')(function* (name: string, how: { readonly cards?: MoveCards }) {
   const door = yield* FactoryDoor;
@@ -290,7 +290,7 @@ export const factoryImported = Effect.fn('factoryImported')(function* (
   yield* tried(() => refuseName(name, 'add'));
   const there = yield* Effect.result(door.factories.read(id));
   if (there._tag === 'Success') return yield* Effect.fail(filedHere(name));
-  if (there.failure._tag !== 'Missing') return yield* Effect.fail(there.failure);
+  if (there.failure._tag !== 'NotFound') return yield* Effect.fail(there.failure);
   const source = yield* tried(() => factorySent(name, write.export.file));
   if (source.template !== undefined && template === undefined)
     return yield* Effect.fail(

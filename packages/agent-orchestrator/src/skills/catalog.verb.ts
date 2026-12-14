@@ -17,7 +17,7 @@ import {
   type Catalog,
   type CatalogTrust,
 } from 'objects';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { agentNameRefusal } from '../agents/agents.ts';
@@ -150,7 +150,7 @@ const objectOf = (record: CatalogRecord, at: AtRevisions, home: string) => {
 };
 
 /**
- * The catalog `name`'s record, or `Missing` naming how to add one.
+ * The catalog `name`'s record, or `NotFound` naming how to add one.
  * @param name The catalog's name.
  */
 export const heldCatalog = (name: string) =>
@@ -158,7 +158,7 @@ export const heldCatalog = (name: string) =>
     const record = yield* (yield* CatalogDoor).catalogs.read(name);
     if (record === undefined)
       return yield* Effect.fail(
-        new Missing({
+        new NotFound({
           message: `there is no catalog ${name}: add one with nemia catalogs add <source>, and list them with nemia get catalogs.`,
         }),
       );
@@ -310,13 +310,13 @@ export const catalogsList = Effect.gen(function* () {
 });
 
 /**
- * The catalog `name` as an object; `Missing` where none is held.
+ * The catalog `name` as an object; `NotFound` where none is held.
  * @param name The catalog's name.
  */
 export const catalogGet = (name: string) => Effect.flatMap(heldCatalog(name), served);
 
 /**
- * The catalog `name` removed, as the object it was; `Missing` where none is held. Skills installed from it stay installed.
+ * The catalog `name` removed, as the object it was; `NotFound` where none is held. Skills installed from it stay installed.
  * @param name The catalog's name.
  */
 export const catalogRemove = (name: string) =>

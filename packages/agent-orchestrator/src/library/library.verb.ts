@@ -17,7 +17,7 @@ import { REPOSITORY_HOLDER } from '../skills/read.store.ts';
 import { librarySkillOrigin, readSkillList, writeSkillList } from '../skills/skill-list.store.ts';
 import { builtinServers, BUILTIN_SERVERS } from '../factory/servers/servers.store.ts';
 import { Effect } from 'effect';
-import { Missing, type Refusal } from '../refusal/refusal.ts';
+import { NotFound, type Refusal } from '../refusal/refusal.ts';
 import { atRevisions, objectsListed, type AtRevisions, type ObjectQuery } from '../object/listed.verb.ts';
 import { tried } from '../runtime-client.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -284,7 +284,7 @@ export function refOf(addname: string) {
 
 /**
  * Adds the item `ref` to the factory `name`, or takes the add off, writing its record whole from what it holds now (derived, where it has
- * no record yet). Refused (`Missing`) as `libraryAddRefusal` refuses: an add of what the library does not hold, a removal of what was
+ * no record yet). Refused (`NotFound`) as `libraryAddRefusal` refuses: an add of what the library does not hold, a removal of what was
  * never added.
  * @param home The store's root.
  * @param name The factory's name, `default` among them.
@@ -301,7 +301,7 @@ export const writeLibraryAdd = Effect.fn('writeLibraryAdd')(function* (
   const { adds } = yield* tried(() => addsIn(listing, home, name));
   const added = adds.some((a) => sameAdd(a, ref));
   const refused = libraryAddRefusal(does, libraryOrigin(home, ref) !== undefined, added);
-  if (refused !== null) return yield* Effect.fail(new Missing({ message: refused.message }));
+  if (refused !== null) return yield* Effect.fail(new NotFound({ message: refused.message }));
   const now = does === 'add' ? (added ? adds : [...adds, ref]) : adds.filter((a) => !sameAdd(a, ref));
   yield* tried(() => writeLibraryAdds(home, name, now));
   const at = yield* atRevisions('LibraryAdd', home);
@@ -454,7 +454,7 @@ export function addTemplateBuiltins(home: string, name: string, tree: string) {
 
 /**
  * The add `addname` (`<kind>.<name>`) of the factory `factory` written or taken off, as a program over the store's root: what the api's
- * LibraryAdd put and delete run. Refused (`Missing`) for a name that is no add, and as `writeLibraryAdd` refuses.
+ * LibraryAdd put and delete run. Refused (`NotFound`) for a name that is no add, and as `writeLibraryAdd` refuses.
  * @param factory The factory's name, `default` among them.
  * @param does Whether the item is added or its add taken off.
  * @param addname The add's object name, `<kind>.<name>`.
@@ -464,7 +464,7 @@ export const libraryAddWritten = (factory: string, does: 'add' | 'remove', addna
     const home = yield* StoreRoot;
     const ref = refOf(addname);
     if (ref === undefined)
-      return yield* Effect.fail(new Missing({ message: `${addname} is no add: name it <kind>.<name>, its kind Agent or McpServer.` }));
+      return yield* Effect.fail(new NotFound({ message: `${addname} is no add: name it <kind>.<name>, its kind Agent or McpServer.` }));
     return yield* writeLibraryAdd(home, factory, does, ref);
   }) satisfies Effect.Effect<LibraryAdd, Refusal, StoreRoot>;
 
@@ -489,7 +489,7 @@ export const libraryAddList = Effect.fn('libraryAddList')(function* (home: strin
 });
 
 /**
- * The factory `name`'s add `addname` (`<kind>.<name>`), with its state; `Missing` for a name that is no add of it.
+ * The factory `name`'s add `addname` (`<kind>.<name>`), with its state; `NotFound` for a name that is no add of it.
  * @param home The store's root.
  * @param name The factory's name, `default` among them.
  * @param addname The add's object name, `<kind>.<name>`.
@@ -501,7 +501,7 @@ export const libraryAddNamed = Effect.fn('libraryAddNamed')(function* (home: str
   const { recorded, adds } = addsIn(listing, home, name);
   if (ref === undefined || !adds.some((a) => sameAdd(a, ref)))
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `${name} has no add ${addname}: list them with GET /api/namespaces/${name}/libraryadds, or add it with nemia library add.`,
       }),
     );

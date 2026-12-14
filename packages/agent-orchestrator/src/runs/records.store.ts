@@ -18,7 +18,7 @@ import { fromThrow, type DoorOf } from '../door/door.store.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { mergeSpent } from '../merge/merge.ts';
 import { readPause } from '../pause/pause.store.ts';
-import { Conflict, Missing } from '../refusal/refusal.ts';
+import { Conflict, NotFound } from '../refusal/refusal.ts';
 import { spentAsks, type RetryAsk } from '../retry/index.ts';
 import { spentRoundAsks } from '../round/round.ts';
 import { routeAsk } from '../route/index.ts';
@@ -377,7 +377,7 @@ function runReads(home: string, held: Held) {
     read: (id) =>
       Effect.gen(function* () {
         const one = yield* oneOf(id);
-        if (one === undefined) return yield* new Missing({ message: `no such run: ${id}  (try 'nemia get runs')` });
+        if (one === undefined) return yield* new NotFound({ message: `no such run: ${id}  (try 'nemia get runs')` });
         const run = yield* fromThrow(() =>
           keptSteps(
             home,

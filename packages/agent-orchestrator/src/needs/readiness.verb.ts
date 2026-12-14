@@ -359,7 +359,7 @@ const unread = (totalBytes: number | undefined): totalBytes is undefined =>
 /**
  * Whether the slice the sessions run under (`WF_CGROUP_PARENT`) holds them together to what this machine allocates (`ceilingFit`): its
  * memory less the floor kept, as `memory-fit` reads it. Its ceiling is asked of systemd on every read (`systemctl --user show <slice>
- * -p MemoryMax --value`): `infinity` is none, digits are bytes. Missing where no slice is set (the user manager's own, which nothing
+ * -p MemoryMax --value`): `infinity` is none, digits are bytes. NotFound where no slice is set (the user manager's own, which nothing
  * caps), where it has no ceiling or one above what is allocated — naming `--size auto` for Nemia's own slice, `systemctl --user
  * set-property` for one the person named — or where a setting is one the daemon refuses, in its words; not known where the memory, the
  * cgroup v2 or systemd's answer could not be read.
@@ -429,7 +429,7 @@ function sessionsSlicePiece(facts: ReadinessFacts) {
  * Whether the settings the daemon runs under fit this machine (`memoryFit`): the sessions at once (`WF_MAX_CONCURRENT`), each counted
  * at its default request (`WF_MEMORY_REQUEST`), else its default limit (`WF_MEMORY_LIMIT`), and a check beside them at its own
  * (`WF_CHECK_MEMORY_REQUEST`, else a session's), against the machine's memory less the floor
- * kept (`WF_MEMORY_RESERVED`, else an eighth of it, 1 GiB at least: `reservedFor`), and one session's limit against the same. Missing,
+ * kept (`WF_MEMORY_RESERVED`, else an eighth of it, 1 GiB at least: `reservedFor`), and one session's limit against the same. NotFound,
  * naming how many fit and the setting to change, where they do not, or where a setting is one the daemon refuses, in its words; not
  * known where nothing is counted or the memory was not read.
  */

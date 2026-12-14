@@ -41,7 +41,7 @@ import {
 import { volumeOf, volumeRefusal, withVolume } from './volume/volume.ts';
 import { volumesFromRepos, type FileVolume } from './from-repos/from-repos.ts';
 import { firesOf } from './schedule/schedule.store.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { firstRefusal, isDirectory } from '../record/record.store.ts';
 import { CardTriggerSchema, readTreeWiring, statusOf, treeDir, treeTriggersOn, writeTreeWiring } from './applied/applied.store.ts';
 import { rewired, wiringRefusal, type WiringChange } from './wiring/wiring.ts';
@@ -400,9 +400,9 @@ function fileContentOf(content: FactoryFile | undefined, factory: Factory) {
   return next as FactoryFile;
 }
 
-/** That the store has no factory `name`, naming those it has: `Missing`, with what was not done. */
+/** That the store has no factory `name`, naming those it has: `NotFound`, with what was not done. */
 const noFactory = (held: FactoryHeld, name: string, notDone: string) =>
-  new Missing({
+  new NotFound({
     message: `${noFactoryLine(
       name,
       readFactoriesAt(held).map((f) => f.name),
@@ -412,7 +412,7 @@ const noFactory = (held: FactoryHeld, name: string, notDone: string) =>
 /**
  * `nemia delete factories/<name>`: the record of the factory `name` to remove, one that does not read included, since removing
  * it is its fix. Refused:
- * the name (`refuseName`), and a name with no factory (`Missing`), naming those there are. Answers the record's key.
+ * the name (`refuseName`), and a name with no factory (`NotFound`), naming those there are. Answers the record's key.
  * @param held What the store holds of its factories.
  * @param name The factory's name.
  */
@@ -423,7 +423,7 @@ export function removedFactory(held: FactoryHeld, name: string) {
 }
 
 /**
- * The factory `name`, as a run started in it reads it. Refused: a name that is no slug (`Invalid`), a name with no record (`Missing`,
+ * The factory `name`, as a run started in it reads it. Refused: a name that is no slug (`Invalid`), a name with no record (`NotFound`,
  * naming the factories there are, then `notDone`, what the caller did not do), and a record that does not read as a factory (`Invalid`,
  * quoting why). The default factory is no record, and is never asked for here.
  * @param held What the store holds of its factories.
@@ -563,7 +563,7 @@ function treeRewired(home: string, factory: Factory, notDone: string) {
  * other key of that kept — written here, since a tree is files; its generation one more where the write changes its spec, the tree's
  * wiring included, or `counted` says a change of it was made beside the record, its access mode (`generationWritten`). A record or a wiring
  * that says what it said already is not written again: `text` is then undefined. Answers the key of what changed — the tree's wiring
- * where that did, else the factory's record — and the text to write. Refused: a factory with no record (`Missing`, then `notDone`), a
+ * where that did, else the factory's record — and the text to write. Refused: a factory with no record (`NotFound`, then `notDone`), a
  * record or a tree's wiring that does not read (`Invalid`), and a tree's wiring to change before the tree is rendered (`Conflict`). The
  * name and the factory's invariants are its caller's to check.
  * @param held What the store holds of its factories.
@@ -617,7 +617,7 @@ export function wiringChecked(factory: Factory, change: WiringChange, onDisk: (f
   if (tree !== undefined && !own && !fs.existsSync(path.join(tree, 'factory.json')))
     throw new Conflict({ message: unrenderedTreeRefusal(factory.name, tree, `Nothing was ${DONE[change.verb]}.`) });
   const judged = wiringRefusal(factory, change);
-  if (judged) throw judged.kind === 'Missing' ? new Missing({ message: judged.message }) : new Invalid({ message: judged.message });
+  if (judged) throw judged.kind === 'NotFound' ? new NotFound({ message: judged.message }) : new Invalid({ message: judged.message });
   const templated = tree !== undefined && change.verb === 'detach' ? treeTriggersOn(tree, change.workflow) : [];
   const unowned = templated.filter((t) => factory.triggers === undefined || !Object.hasOwn(factory.triggers, t));
   if (unowned.length && change.verb === 'detach')

@@ -62,9 +62,17 @@ const PLACE = { home: ROOT, repo: ROOT };
 /** A program run over this test's engine, place and store. */
 const run = <A, E>(program: Effect.Effect<A, E, any>) => runWith(e(), program) satisfies Promise<A>;
 
-/** The refusal a program fails with, as it was: `_tag`, `exitCode` and, for `Forbidden`, its reason. */
-const refusalOf = async (program: Effect.Effect<unknown, unknown, any>) =>
-  (await run(Effect.flip(program))) as { _tag: string; exitCode?: number; reason?: string; message?: string };
+/** The refusal a program fails with: `_tag`, `exitCode` and, for `Forbidden`, its reason, the first cause of its `details`. */
+const refusalOf = async (program: Effect.Effect<unknown, unknown, any>) => {
+  const err = (await run(Effect.flip(program))) as {
+    _tag: string;
+    exitCode?: number;
+    reason?: string;
+    message?: string;
+    details?: { causes?: readonly { reason?: string }[] };
+  };
+  return { _tag: err._tag, exitCode: err.exitCode, message: err.message, reason: err.reason ?? err.details?.causes?.[0]?.reason };
+};
 
 const STEP = '---\nkind: step\nplace: folder\nbudget: 5\n---\nPlan the change.\n';
 
@@ -1118,7 +1126,7 @@ test('a Role and a RoleBinding are proposed, and approved by a caller that holds
       ['rolebindings', 'readers', 'create'],
     ],
   );
-  assert.equal((await refusalOf(roleGet('access', 'reader')))._tag, 'Missing', 'nothing is written while it waits');
+  assert.equal((await refusalOf(roleGet('access', 'reader')))._tag, 'NotFound', 'nothing is written while it waits');
   await bound('access', 'reviewer', ['roles', 'rolebindings'], ['update']);
   const refused = await refusalOf(approveProgram(agentOf('reviewer', 'access'), 'access', filed.metadata.name, PLACE));
   assert.deepEqual([refused._tag, refused.reason], ['Forbidden', 'Escalates']);

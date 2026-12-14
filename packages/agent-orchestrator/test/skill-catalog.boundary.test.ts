@@ -148,7 +148,7 @@ describe('a catalog read from a repository: its items listed, its trust label se
       'Conflict',
       'nemia get catalog',
     );
-    await refusedAs(runWith(e, catalogGet('nope')), 'Missing', 'nemia catalogs add');
+    await refusedAs(runWith(e, catalogGet('nope')), 'NotFound', 'nemia catalogs add');
   });
 
   test('REFUSED: the same repository twice, a name held, a folder URL and a repository of neither shape', async () => {

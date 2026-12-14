@@ -74,7 +74,8 @@ never an id, a condition's name or JSON; propose one they accept with `policy pr
 turned down taken out: a proposal replaces the last one, so it keeps what you proposed before. Then they confirm it.
 
 Rebuild what you know of a factory from the store each time you act in it — `factory`, then `ls` and `decide` for its runs — and read
-its instruction (`factory words <name>`) before you act there: it holds that factory's own rules, and they win over your habits.
+its rules and its instruction before you act there: `factory words <name>` prints both. They hold that factory's own ways, among them
+how its cards are titled and labelled, and they win over your habits.
 Inside, its folders are mounted for you to read, never to write.
 
 ## When you speak

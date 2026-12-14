@@ -26,15 +26,15 @@ export const firsts: Firsts = (xs) => xs.flatMap((x, i) => (xs.every((y, j) => j
 - Default work: bounded, out of work (19 s).
 - `--work 150000000` (ten times the default): bounded, out of work (160 s).
 
-`changedShowsTheChanged` and `allShowsEvery` need exactly this fact: every group a shown setting names gets a heading. To prove it, the solver must find each group's first setting, which is an induction (a smallest index). Z3 does not do that induction.
+`changedShowsTheChanged` needs exactly this fact: every group a shown setting names gets a heading. To prove it, the solver must find each group's first setting, which is an induction (a smallest index). Under 0.9.2 Z3 did not do that induction. tsverify 0.10 reads a guarded `.every` and `.findIndex` as a first index, which proves `allShowsEvery`, but `changedShowsTheChanged` is still bounded on 0.10.3.
 
-## Shapes tried for the group list, none fully proved
+## Shapes tried for the group list on 0.9.2, none fully proved
 
 - `.find(...)?.name === s.name` as the first-of-group test, in a `flatMap` and in a `filter`: out of work on membership.
-- `.findIndex`: not read by tsverify.
+- `.findIndex`: not read by tsverify 0.9.2 (0.10 reads it).
 - Comparing objects (`=== s`): not verified.
 - A `for` loop with written invariants (helper spec `groupsNamed`). Membership and "each once" are proved. The order invariant (a setting of g before every setting of h) floods the solver: with it assumed, even `out.includes(group)` after a push runs out of work.
 - A ghost invariant ("every group has a first setting") on the counting loop: not proved kept.
 - Helper functions with their own specs, called per heading: everything else came back bounded.
 
-`noEmptyHeading` runs out of work on the proof query in every shape tried (`names.length > 0 ? [h] : []`, `.filter(g => g.names.length > 0)`, with or without the counts). Its bound is in how the nested `flatMap`s are encoded, not in its law.
+On 0.9.2, `noEmptyHeading` ran out of work on the proof query in every shape tried (`names.length > 0 ? [h] : []`, `.filter(g => g.names.length > 0)`, with or without the counts). Its bound was in how the nested `flatMap`s were encoded, not in its law: 0.10 proves it.

@@ -23,6 +23,7 @@ export const withSharedLines: WithSharedLines = (items, linesOf) => onceEach(eve
  * The list `items` with each `{ path }` item replaced by the lines `linesOf` holds for its file, every line kept, a line written twice too.
  * @param items The list's items: each a `{ line }` or a `{ path }`.
  * @param linesOf The lines a file of shared lines holds, given its path.
+ * @public tsverify proves it through this export.
  */
 export const everyLine: EveryLine = (items, linesOf) =>
   items.flatMap((item) => ('path' in item ? linesFor(linesOf, item.path) : [item.line]));

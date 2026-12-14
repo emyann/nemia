@@ -397,6 +397,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
           dir: good,
           step: 'review',
           body: 'Review it.',
+          checks: { chain: [], retries: null, failurePolicy: [] },
           source: fs.readFileSync(path.join(good, 'review.md'), 'utf8'),
           keys: undefined,
           settings: undefined,

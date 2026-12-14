@@ -2,6 +2,8 @@
  * The engine as an Effect service: `Engine`, built by `Engine.layer(options)` over the harnesses, the store and the memo, whose verbs
  * are Effects with typed errors.
  */
+import type { RefusalReason } from '../core/refusal-reasons.ts';
+import { REFUSAL_REASONS } from '../core/refusal-reasons.ts';
 import { Cause, Context, Effect, Exit, Fiber, Layer, Schema, type Scope, type Stream } from 'effect';
 import {
   fold,
@@ -116,16 +118,19 @@ import { TaskId } from '../core/model.ts';
 
 /** Options an engine cannot be built from (`optionsRefusalOf`), and why. Nothing was built. */
 export class EngineRefused extends Schema.TaggedError<EngineRefused>()('EngineRefused', {
+  reason: Schema.Literals(REFUSAL_REASONS),
   message: Schema.String,
 }) {}
 
 /** A `list` handed something other than task ids, or more than one argument, and why. Nothing was read. */
 export class ListRefused extends Schema.TaggedError<ListRefused>()('ListRefused', {
+  reason: Schema.Literals(REFUSAL_REASONS),
   message: Schema.String,
 }) {}
 
 /** A transcript this engine will not read, and why: a task it has no record of, a harness that keeps none, a cursor no read gave. */
 export class TranscriptRefused extends Schema.TaggedError<TranscriptRefused>()('TranscriptRefused', {
+  reason: Schema.Literals(REFUSAL_REASONS),
   message: Schema.String,
 }) {}
 
@@ -134,6 +139,7 @@ export class TranscriptRefused extends Schema.TaggedError<TranscriptRefused>()('
  * reports no quota. Nothing was asked.
  */
 export class QuotaRefused extends Schema.TaggedError<QuotaRefused>()('QuotaRefused', {
+  reason: Schema.Literals(REFUSAL_REASONS),
   message: Schema.String,
 }) {}
 
@@ -159,6 +165,9 @@ export { cursorOf, isTranscriptCursor };
  */
 const readsOwnTranscript = (h: HarnessConfig) => declarationOf(h) !== undefined && !isRemote(h);
 
+/** A refusal's words as the one of a verb that tells several faults apart answers it, or `undefined` where there are none. */
+const badArgument = (message: string | undefined) => (message === undefined ? undefined : ({ reason: 'BadArgument', message } as const));
+
 /** Why an Engine verb only some harnesses answer found none to go to (`verbHarnessOf`). */
 type VerbRefusal = Extract<VerbHarness, { kind: 'refused' }>['reason'];
 
@@ -168,7 +177,7 @@ type Asked = { readonly attempt?: number };
 /** The attempt a transcript read names, the latest where it names none, or none where the task has none; refused as `attemptRefusal`. */
 const attemptAsked = <A extends { readonly n: number }>(attempts: readonly A[], attempt: number | undefined) => {
   const refused = attemptRefusal(attempts, attempt);
-  if (refused !== undefined) return Effect.fail(new TranscriptRefused({ message: refused }));
+  if (refused !== undefined) return Effect.fail(new TranscriptRefused({ reason: 'BadArgument', message: refused }));
   return Effect.succeed(attempt === undefined ? attempts.at(-1) : attempts.find((a) => a.n === attempt));
 };
 
@@ -451,7 +460,7 @@ export type EngineShape = {
    * time passes. No task is touched and nothing is journalled.
    *
    * Refused — `McpSignInRefused` — for a server with no OAuth client (or, by the browser, no callback port), an engine with no Claude
-   * Code harness, a provider that could not be asked or gave no code, and (`held: true`) a sign-in to the server that still waits, or a
+   * Code harness, a provider that could not be asked or gave no code, and (`Held`) a sign-in to the server that still waits, or a
    * callback port another browser sign-in still waits on.
    * `harnessFolder` is the harness folder of the caller the server is recorded for (`HarnessArgs.harnessFolder`): the harness runs under
    * it, so its
@@ -468,7 +477,7 @@ export type EngineShape = {
    * The address a person's browser was sent back to once they approved `name`'s sign-in by the browser, pasted where the browser runs
    * on another machine than this engine, handed to the waiting sign-in's session (`mcpSubmitOAuthCallbackUrl`); the sign-in then
    * settles as it would have had the browser reached the callback port, and its state is answered as it stands. The address is put in
-   * no refusal and no log. Refused — `McpSignInRefused`, its `callback` saying why — where no sign-in to `name` waits (`none-waiting`),
+   * no refusal and no log. Refused — `McpSignInRefused`, its `reason` saying why — where no sign-in to `name` waits (`NoneWaiting`),
    * and where the address is not that sign-in's redirect with a code and a state (`callbackRefusal`), nothing handed on.
    * The sign-in is the one kept for `name` and `harnessFolder`.
    */
@@ -484,7 +493,7 @@ export type EngineShape = {
    * A harness's own account signed in to, started (`service/harness-sign-in.ts`): answers the address the person opens, and when the
    * sign-in stops waiting, in a state that reads `waiting`. Held in this engine's memory until it settles, the person cancels it
    * (`harnessSignInCancel`) or its time passes; no task is touched and nothing is journalled. Refused — `HarnessSignInRefused` — for a
-   * harness with no account sign-in, `held` where one waits, and `not-started` where the harness gave no address.
+   * harness with no account sign-in, `Held` where one waits, and `NotStarted` where the harness gave no address.
    */
   readonly harnessSignIn: (harness: string) => Effect.Effect<HarnessSignInState, HarnessSignInRefused>;
   /**
@@ -494,7 +503,7 @@ export type EngineShape = {
   readonly harnessSignInState: (harness: string) => Effect.Effect<HarnessSignInState, HarnessSignInRefused>;
   /**
    * The one-time code the person pasted back for `harness`'s waiting sign-in, handed on; the answer is the state it ends in, `connected`
-   * with the account or `failed`. The code is in no refusal, no state and no log. Refused where none waits (`none-waiting`), or where
+   * with the account or `failed`. The code is in no refusal, no state and no log. Refused where none waits (`NoneWaiting`), or where
    * the paste is no code (`empty`, `credential`, `spaced`), nothing handed on.
    */
   readonly harnessSignInCode: (harness: string, code: string) => Effect.Effect<HarnessSignInState, HarnessSignInRefused>;
@@ -753,11 +762,12 @@ export const quotaRefusalOf = (reason: VerbRefusal, name: string, declared: read
  */
 const quotaVerbOf = (runners: Record<string, SeamOps>, declared: readonly Harnessed[], fallback: string) =>
   Effect.fnUntraced(function* (harness?: string) {
-    const refuse = (message: string) => Effect.fail(new QuotaRefused({ message }));
+    const refuse = (message: string, reason: RefusalReason = 'Unsupported') => Effect.fail(new QuotaRefused({ reason, message }));
     const args = [...arguments];
     if (args.length > 1 || (harness !== undefined && typeof harness !== 'string')) {
       return yield* refuse(
         `takes one harness's name, or nothing for the default harness (\`${fallback}\`); it was handed ${args.map((a) => JSON.stringify(a)).join(', ')}.`,
+        'BadArgument',
       );
     }
     const taken = verbHarnessIn('quota', harness, declared, fallback);
@@ -935,10 +945,32 @@ type AnswerOptions = { config?: HarnessArgs; priority?: number };
 const readOn = (journal: Layer.Layer<Journal>, taskId: string) =>
   Effect.flatMap(Journal, (j) => j.read(TaskId.read(taskId))).pipe(Effect.provide(journal));
 
+/** The ask counts a pass added to those `before` it, by harness, each harness it asked at all. */
+const observedSince = (before: Record<string, ObserveCount>, now: Record<string, ObserveCount>) =>
+  Object.fromEntries(
+    Object.entries(now).flatMap(([name, o]) => {
+      const b = before[name] ?? NONE;
+      return o.calls > b.calls
+        ? [
+            [
+              name,
+              {
+                calls: o.calls - b.calls,
+                ms: o.ms - b.ms,
+                listed: o.listed - b.listed,
+                spawned: o.spawned - b.spawned,
+                unread: o.unread - b.unread,
+              },
+            ],
+          ]
+        : [];
+    }),
+  );
+
 const make = (options: EngineOptions) =>
   Effect.gen(function* () {
     const refused = optionsRefusalOf(options);
-    if (refused) return yield* Effect.fail(new EngineRefused({ message: refused }));
+    if (refused) return yield* Effect.fail(new EngineRefused({ reason: 'BadArgument', message: refused }));
     const { root, claudeExecutable, harnessBin, cgroupParent } = options;
     const harnesses = options.harnesses ?? DEFAULT_HARNESSES;
     const fallback = fallbackOf(harnesses, options.defaultHarness);
@@ -955,7 +987,8 @@ const make = (options: EngineOptions) =>
     const byName = harnessedOf(harnesses, runners);
     const declared = Object.values(byName);
     const fallen = own(byName, fallback);
-    if (fallen === undefined) return yield* Effect.fail(new EngineRefused({ message: noFallbackRefusal(fallback, harnesses) }));
+    if (fallen === undefined)
+      return yield* Effect.fail(new EngineRefused({ reason: 'BadArgument', message: noFallbackRefusal(fallback, harnesses) }));
     const layer = Layer.mergeAll(journal, Runner.layer(composite(runners, fallback)), tickMemoLayer(), passReadsOf(options, harnesses));
     const go = <A, E>(e: Effect.Effect<A, E, Journal | Runner>) => e.pipe(Effect.provide(layer));
     const read = (taskId: string) => go(Effect.flatMap(Journal, (j) => j.read(TaskId.read(taskId))));
@@ -966,57 +999,41 @@ const make = (options: EngineOptions) =>
     const fileVerb = Effect.fn('Engine.file')(function* (spec: TaskSpec) {
       const task = { ...spec, harness: spec.harness ?? fallback, traceparent: options.telemetry ? yield* filingSpan : undefined };
       const refused = refusalOf(task) ?? argsRefusalOf(task) ?? harnessRefusalOf(task, harnesses);
-      if (refused) return yield* Effect.fail(new FileRefused({ message: refused }));
+      if (refused) return yield* Effect.fail(new FileRefused({ reason: 'BadArgument', message: refused }));
       return yield* go(file(task));
     });
 
     const tickVerb = Effect.fn('Engine.tick')(function* () {
       const refused = tickRefusalOf([...arguments]);
-      if (refused) return yield* Effect.fail(new TickRefused({ message: refused }));
+      if (refused) return yield* Effect.fail(new TickRefused({ reason: 'BadArgument', message: refused }));
       const t0 = performance.now();
       const before = observedNow();
       const report = yield* go(tick()).pipe(Effect.catchTag('TickMemoDiverged', (e) => Effect.die(e)));
-      const during = Object.fromEntries(
-        Object.entries(observedNow()).flatMap(([name, o]) => {
-          const b = before[name] ?? NONE;
-          return o.calls > b.calls
-            ? [
-                [
-                  name,
-                  {
-                    calls: o.calls - b.calls,
-                    ms: o.ms - b.ms,
-                    listed: o.listed - b.listed,
-                    spawned: o.spawned - b.spawned,
-                    unread: o.unread - b.unread,
-                  },
-                ],
-              ]
-            : [];
-        }),
-      );
+      const during = observedSince(before, observedNow());
       return { ...report, ms: performance.now() - t0, observed: during };
     });
 
     const listVerb = Effect.fn('Engine.list')(function* (taskIds?: readonly string[]) {
       const refused = listRefusalOf([...arguments]);
-      if (refused) return yield* Effect.fail(new ListRefused({ message: refused }));
+      if (refused) return yield* Effect.fail(new ListRefused({ reason: 'BadArgument', message: refused }));
       return yield* go(taskIds === undefined ? everyView() : viewsOf(taskIds));
     });
 
     const transcriptVerb = Effect.fn('Engine.transcript')(function* (taskId: string, after?: TranscriptCursor, asked: Asked = {}) {
-      const refuse = (message: string) => Effect.fail(new TranscriptRefused({ message }));
+      const refuse = (reason: RefusalReason, message: string) => Effect.fail(new TranscriptRefused({ reason, message }));
       const events = yield* read(taskId);
-      if (!events.length) return yield* refuse(unknownTask(taskId));
+      if (!events.length) return yield* refuse('UnknownTask', unknownTask(taskId));
       const state = fold(taskId, events);
       const { name: harness, runner, config: h } = harnessOf(state);
       const transcriptOf = runner.transcriptOf;
       if (!transcriptOf)
         return yield* refuse(
+          'Unsupported',
           `the \`${harness}\` harness keeps no conversation this engine can read. \`logs\` gives what its session printed.`,
         );
       if (after !== undefined && readsOwnTranscript(h) && !isTranscriptCursor(after)) {
         return yield* refuse(
+          'BadArgument',
           `\`${after}\` is not a cursor a transcript read gave. Pass the \`cursor\` the last read returned, or none to read from the start.`,
         );
       }
@@ -1028,16 +1045,17 @@ const make = (options: EngineOptions) =>
     });
 
     const answerVerb = Effect.fn('Engine.answer')(function* (taskId: string, text: string, options: AnswerOptions = {}) {
-      const refuse = (message: string) => Effect.fail(new InputRefused({ message }));
       const misplaced = answerOptionsRefusalOf(options);
-      if (misplaced) return yield* refuse(misplaced);
+      if (misplaced) return yield* Effect.fail(new InputRefused({ reason: 'BadArgument', message: misplaced }));
       const { config, priority } = options;
       const events = yield* read(taskId);
       const state = events.length ? fold(taskId, events) : undefined;
       const refused =
         answerRefusalOf(taskId, state, text, config, priority) ??
-        (state && config ? harnessRefusalOf({ ...filingOf(state, config), harness: harnessOf(state).name }, harnesses) : undefined);
-      if (refused) return yield* refuse(refused);
+        badArgument(
+          state && config ? harnessRefusalOf({ ...filingOf(state, config), harness: harnessOf(state).name }, harnesses) : undefined,
+        );
+      if (refused) return yield* Effect.fail(new InputRefused(refused));
       return yield* go(answer(taskId, text, config, priority));
     });
 

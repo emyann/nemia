@@ -104,11 +104,7 @@ test("os.homedir() is read in the CLI's entry and the harnesses' own homes, and 
   const refused = sources()
     .filter((f) => !(f in HOMEDIR_ALLOWED))
     .flatMap((f) => homedirRead(fs.readFileSync(path.join(SRC, f), 'utf8')).map((l) => `${f}:${l}`));
-  assert.deepEqual(
-    refused,
-    [],
-    "a root is given, never read from the person's home: take it as a required option, as EngineOptions and ClaudeOptions do",
-  );
+  assert.deepEqual(refused, [], 'a root is given, never read from the home');
   const stale = Object.keys(HOMEDIR_ALLOWED).filter((f) => homedirRead(fs.readFileSync(path.join(SRC, f), 'utf8')).length === 0);
   assert.deepEqual(stale, [], 'these read no home any more: take them out of HOMEDIR_ALLOWED, which only shrinks');
 });

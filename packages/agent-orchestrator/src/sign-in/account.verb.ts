@@ -13,7 +13,8 @@
 import { Effect } from 'effect';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { EngineService, type HarnessSignInState } from '../runtime-client.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid } from '../refusal/refusal.ts';
+import { runtimeRefused } from '../refusal/runtime-refusal.ts';
 import { needsOnce, NeedsMemory } from '../needs/needs.verb.ts';
 import { dropKeptToken, tokenOriginOf, TOKEN_NAME, TOKEN_VARIABLE } from './sign-in.store.ts';
 
@@ -28,15 +29,6 @@ const CONNECTED: Readonly<Record<HarnessSignInState['state'], boolean>> = {
 
 /** The engine's state of `harness`'s sign-in as the api serves it: named by its harness. */
 const served = (harness: string) => (state: HarnessSignInState) => ({ harness, ...state });
-
-/** A refusal of the engine's, in a refusal's kind: a sign-in that waits, or a code with none waiting, is a `Conflict`; no account
- * sign-in, `Missing`; any other `Invalid`. */
-const kindOf = (e: { readonly message: string; readonly reason: string }) =>
-  e.reason === 'held' || e.reason === 'none-waiting'
-    ? new Conflict({ message: e.message })
-    : e.reason === 'no-account-sign-in'
-      ? new Missing({ message: e.message })
-      : new Invalid({ message: e.message });
 
 /**
  * A sign-in of `harness` started: the address to open and when it stops waiting. Refused (`Invalid`) while the daemon's own environment
@@ -53,19 +45,19 @@ export const harnessSignIn = Effect.fn('harnessSignIn')(function* (harness: stri
       }),
     );
   const e = yield* EngineService;
-  return yield* e.harnessSignIn(harness).pipe(Effect.mapError(kindOf), Effect.map(served(harness)));
+  return yield* e.harnessSignIn(harness).pipe(Effect.mapError(runtimeRefused), Effect.map(served(harness)));
 });
 
 /** The state of `harness`'s last sign-in on this engine, from memory: `none`, `waiting`, `connected`, `expired` or `failed`. */
 export const harnessSignInState = Effect.fn('harnessSignInState')(function* (harness: string) {
   const e = yield* EngineService;
-  return yield* e.harnessSignInState(harness).pipe(Effect.mapError(kindOf), Effect.map(served(harness)));
+  return yield* e.harnessSignInState(harness).pipe(Effect.mapError(runtimeRefused), Effect.map(served(harness)));
 });
 
 /**
  * The code the person pasted back, handed to `harness`'s waiting sign-in: answers the state it ends in. Where it connects, a token the
  * store kept is taken away (`dropKeptToken`) and the needs swept once, where the process keeps a memory of them. Refused where none waits
- * (`Conflict`) and where the paste is no code (`Invalid`, saying what it was, never its text).
+ * (`Conflict`) and where the paste is no code (`Invalid`, saying what it was, never its text), each coded with the runtime's reason.
  * @param harness The harness whose waiting sign-in takes the code.
  * @param code What the person pasted.
  * @param env The daemon's environment.
@@ -78,7 +70,7 @@ export const harnessSignInCode = Effect.fn('harnessSignInCode')(function* (
   home: string,
 ) {
   const e = yield* EngineService;
-  const state = yield* e.harnessSignInCode(harness, code).pipe(Effect.mapError(kindOf));
+  const state = yield* e.harnessSignInCode(harness, code).pipe(Effect.mapError(runtimeRefused));
   if (!CONNECTED[state.state] || harness !== DEFAULT_HARNESS) return served(harness)(state);
   dropKeptToken(env, home);
   const memo = yield* NeedsMemory;
@@ -89,5 +81,5 @@ export const harnessSignInCode = Effect.fn('harnessSignInCode')(function* (
 /** `harness`'s waiting sign-in cancelled: its state reads `none`. */
 export const harnessSignInCancel = Effect.fn('harnessSignInCancel')(function* (harness: string) {
   const e = yield* EngineService;
-  return yield* e.harnessSignInCancel(harness).pipe(Effect.mapError(kindOf), Effect.map(served(harness)));
+  return yield* e.harnessSignInCancel(harness).pipe(Effect.mapError(runtimeRefused), Effect.map(served(harness)));
 });

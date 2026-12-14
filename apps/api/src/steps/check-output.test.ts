@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Schema } from 'effect';
-import { type CheckOutput, ReadFailed } from 'objects';
+import { type CheckOutput, NotFound } from 'objects';
 import { testEngine } from 'agent-runtime/testing';
 import { keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor } from '../../test/placed.ts';
@@ -96,11 +96,11 @@ describe("a try's check's output answers on its route, its query bound to the re
   test('REFUSED: before with from is a 422', async () => {
     assert.equal((await get(`${at}/1/check/output?before=3&from=1`)).status, 422);
   });
-  test('REFUSED: a check whose task the engine cannot read is a 502, ReadFailed', async () => {
+  test("REFUSED: a check whose task the engine never held is a 404 that carries the runtime's code, UnknownTask", async () => {
     const res = await app().request(`/api/runs/${GONE}/steps/implement/tries/1/check/output`);
-    assert.equal(res.status, 502);
-    const body = Schema.decodeUnknownSync(ReadFailed)(await res.json());
-    assert.ok(body.message.length > 0, 'it says what to do next');
+    assert.equal(res.status, 404);
+    const body = Schema.decodeUnknownSync(NotFound)(await res.json());
+    assert.equal(body.details?.causes?.[0]?.reason, 'UnknownTask');
   });
   test('REFUSED: last with limit is a 422, a stream that is none a 400, a try the step lacks a 404', async () => {
     assert.equal((await get(`${at}/1/check/output?last=2&limit=2`)).status, 422);

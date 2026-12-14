@@ -10,7 +10,8 @@
  */
 import { Effect } from 'effect';
 import { EngineService, mcpServerOf, tried } from '../../runtime-client.ts';
-import { Conflict, Invalid, Missing } from '../../refusal/refusal.ts';
+import { Missing } from '../../refusal/refusal.ts';
+import { runtimeRefused } from '../../refusal/runtime-refusal.ts';
 import { factoryThere, mcpFolderOf } from './servers.verb.ts';
 import { doorAt } from '../door/factories.store.ts';
 import { FactoryName } from '../factory.model.ts';
@@ -41,18 +42,11 @@ const recorded = (factory: string, server: string, home: string, verb: string) =
     }),
   );
 
-/**
- * A refusal of the engine's, in a refusal's kind: a port another sign-in waits on, or a callback pasted where no sign-in waits, is a
- * `Conflict`, anything else `Invalid`.
- */
-const kindOf = (e: { readonly message: string; readonly held: boolean; readonly callback?: string }) =>
-  e.held || e.callback === 'none-waiting' ? new Conflict({ message: e.message }) : new Invalid({ message: e.message });
-
 /** A sign-in to `server` of `factory` started: the code to type or the address to open, and when it stops waiting. */
 export const serverSignIn = Effect.fn('serverSignIn')(function* (factory: string, server: string, home: string) {
   const found = yield* recorded(factory, server, home, 'signed in to');
   const e = yield* EngineService;
-  return yield* e.mcpSignIn(server, found, mcpFolderOf(home, factory)).pipe(Effect.mapError(kindOf));
+  return yield* e.mcpSignIn(server, found, mcpFolderOf(home, factory)).pipe(Effect.mapError(runtimeRefused));
 });
 
 /** The state of `server`'s last sign-in on this engine, from memory: `none`, `waiting`, `connected`, `expired` or `failed`. */
@@ -76,12 +70,12 @@ export const serverSignInCallback = Effect.fn('serverSignInCallback')(function* 
 ) {
   yield* recorded(factory, server, home, 'signed in to');
   const e = yield* EngineService;
-  return yield* e.mcpSignInCallback(server, url, mcpFolderOf(home, factory)).pipe(Effect.mapError(kindOf));
+  return yield* e.mcpSignInCallback(server, url, mcpFolderOf(home, factory)).pipe(Effect.mapError(runtimeRefused));
 });
 
 /** `server`'s waiting sign-in cancelled, or its sign-in removed: a session handed it then reads `needs-auth` until a person signs in. */
 export const serverSignOut = Effect.fn('serverSignOut')(function* (factory: string, server: string, home: string) {
   const found = yield* recorded(factory, server, home, 'signed out of');
   const e = yield* EngineService;
-  return yield* e.mcpSignOut(server, found, mcpFolderOf(home, factory)).pipe(Effect.mapError(kindOf));
+  return yield* e.mcpSignOut(server, found, mcpFolderOf(home, factory)).pipe(Effect.mapError(runtimeRefused));
 });

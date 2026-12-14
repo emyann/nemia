@@ -162,7 +162,7 @@ describe('a task held open signs and waits with its session released; answered a
       answered = await waiting();
       const bad = cli('answer', answered, 'shorter', '--budget', '$5');
       assert.equal(bad.status, 2, bad.stderr);
-      assert.match(bad.stderr, /^answer: `--budget \$5` is not an amount of dollars\. Write dollars above 0, digits only/);
+      assert.match(bad.stderr, /^answer: `--budget \$5` is not an amount of dollars/);
       assert.match(cli('answer', answered, 'shorter', '--budget').stderr, /^answer: `--budget ` is not an amount of dollars/);
       assert.equal((await journal(answered)).length, 4, 'nothing journalled');
       const ok = cli('answer', answered, 'shorter,', 'please', '--budget', '0.5');

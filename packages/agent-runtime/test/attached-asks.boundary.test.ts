@@ -146,11 +146,7 @@ describe(
         Effect.flip(h.attached.ops.answer!({ name: NAME, sessionId: NAME }, { id: 'not-an-ask', answers: {} })),
       );
       assert.match(refused.message, /has no ask `not-an-ask` waiting on a person/);
-      assert.equal(
-        refused.refused,
-        true,
-        'and it is marked the refusal it is, which is what tells `answerAsk` to fail `AnswerRefused` rather than the `AnswerUnsent` a caller asks again on',
-      );
+      assert.equal(refused.refused, true, 'it is marked refused, so `answerAsk` fails `AnswerRefused`');
     });
     s.test('it is answered from outside, a multi-select joined and own words carried', async (st) => {
       const answers = { [ONE.question]: 'Neither of those, in my own words', [MANY.question]: 'The runs page, The chat' };
@@ -261,11 +257,7 @@ describe('an ask whose wait ended with no answer is closed as cut, so its answer
         h.attached.ops.answer!({ name: NAME, sessionId: NAME }, { id: ask.id, answers: { [ONE.question]: 'First line as it is' } }),
       ),
     );
-    assert.match(
-      refused.message,
-      /has no ask `.+` waiting on a person/,
-      'and no answer can reach that call again, which is why the wait is pointless',
-    );
+    assert.match(refused.message, /has no ask `.+` waiting on a person/, 'no answer can reach that call again');
   });
 });
 

@@ -95,9 +95,5 @@ test('no test makes a Claude Code runner or an engine over the default store', (
     ...besideTheCode(),
   ];
   const refused = files.flatMap((f) => rootlessRunners(fs.readFileSync(path.join(TEST, f), 'utf8')).map((l) => `${f}:${l}`));
-  assert.deepEqual(
-    refused,
-    [],
-    "give the runner or the engine a root from scratch(prefix): with none it writes into the person's own ~/.agent-engine",
-  );
+  assert.deepEqual(refused, [], 'give the runner or the engine a root from scratch(prefix)');
 });

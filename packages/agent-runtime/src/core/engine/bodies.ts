@@ -7,6 +7,7 @@
  * that names it, and reads each line back as the event appended, key for key (`resolver`). A text under `BODY_MIN_BYTES`, or one
  * that is no well-formed UTF-16, stays in its line. Nothing removes a body but `removeBody` and `sweep` (`core/engine/sweep.ts`).
  */
+import { REFUSAL_REASONS } from '../../core/refusal-reasons.ts';
 import { Effect, Schema } from 'effect';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -38,7 +39,10 @@ export const BODY_GRACE_MS = 24 * 60 * 60 * 1000;
 export class BodyError extends Schema.TaggedError<BodyError>()('BodyError', { message: Schema.String }) {}
 
 /** A body not removed, and why: a journal still names it, it was put within the grace, or there is no such body. */
-export class BodyRefused extends Schema.TaggedError<BodyRefused>()('BodyRefused', { message: Schema.String }) {}
+export class BodyRefused extends Schema.TaggedError<BodyRefused>()('BodyRefused', {
+  reason: Schema.Literals(REFUSAL_REASONS),
+  message: Schema.String,
+}) {}
 
 /** One body a store holds: its reference, the time of its latest put in ms since the epoch, and its size in bytes. */
 export type BodyEntry = { readonly ref: BodyRef; readonly atMs: number; readonly bytes: number };

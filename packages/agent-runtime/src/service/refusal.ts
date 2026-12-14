@@ -1,4 +1,5 @@
 /** A verb's refusal in words: what a caller that answers with a sentence and an exit code — `ae`, a layer above — says of one. */
+import { REFUSAL_REASONS, type RefusalReason } from '../core/refusal-reasons.ts';
 import { AdmitRefused, FileRefused, InputRefused, StopRefused } from '../core/engine/filing.ts';
 import { ReconcileRefused, TickRefused } from '../core/engine/engine.ts';
 import { BodyRefused } from '../core/engine/bodies.ts';
@@ -54,15 +55,33 @@ const REFUSALS = new Set(
 const UNSENT = new Set([SayUnsent, InterruptUnsent, AnswerUnsent].map((unsent) => unsent.identifier));
 
 /**
- * What `verb` failed with, `e`, in words: a refusal as an `Error` whose `exitCode` is 2 and whose message is led by the verb, a reach
- * that failed and may pass (`SayUnsent`, `InterruptUnsent`, `AnswerUnsent`) as an `Error` led by the verb with its `cause` and no
- * `exitCode`, and anything else — a `JournalError`, a `RunnerError` — as it is.
+ * A refusal worded for a caller of sentences: an `Error` led by the verb, whose `exitCode` is 2, keeping the refusal's `reason`
+ * (`REFUSAL_REASONS`), which `ae` prints beside the sentence and the layer above reads as the refusal's code.
+ */
+export class WordedRefusal extends Error {
+  readonly exitCode = 2;
+  readonly reason: RefusalReason;
+  /**
+   * @param message The words, led by the verb.
+   * @param reason The refusal's code.
+   */
+  constructor(message: string, reason: RefusalReason) {
+    super(message);
+    this.reason = reason;
+  }
+}
+
+/**
+ * What `verb` failed with, `e`, in words: a refusal as a `WordedRefusal` (an `Error` whose `exitCode` is 2, whose message is led by
+ * the verb, keeping its `reason`), a reach that failed and may pass (`SayUnsent`, `InterruptUnsent`, `AnswerUnsent`) as an `Error` led
+ * by the verb with its `cause` and no `exitCode`, and anything else — a `JournalError`, a `RunnerError` — as it is.
  * @param verb The name of the verb that failed, which leads the words.
  */
 export const refusalWords = (verb: string) => (e: unknown) => {
-  const { _tag, message, cause } = (e ?? {}) as { _tag?: unknown; message?: unknown; cause?: unknown };
+  const { _tag, message, cause, reason } = (e ?? {}) as { _tag?: unknown; message?: unknown; cause?: unknown; reason?: unknown };
   if (typeof _tag !== 'string' || typeof message !== 'string') return e;
-  if (REFUSALS.has(_tag)) return Object.assign(new Error(`${verb}: ${message}`), { exitCode: 2 });
+  if (REFUSALS.has(_tag) && REFUSAL_REASONS.some((r) => r === reason))
+    return new WordedRefusal(`${verb}: ${message}`, reason as RefusalReason);
   if (UNSENT.has(_tag)) return new Error(`${verb}: ${message}`, cause === undefined ? undefined : { cause });
   return e;
 };

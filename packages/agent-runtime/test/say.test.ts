@@ -162,7 +162,7 @@ describe(
       await heard(sub, () => (told().at(-1) === 'widen the scope to the api' ? true : undefined), 'the words `ae say` gave');
       const empty = await aeRun(['say', id, ''], env);
       assert.equal(empty.status, 2, empty.stderr);
-      assert.ok(empty.stderr.includes('`text`'), empty.stderr);
+      assert.ok(empty.stderr.trimEnd().endsWith('(BadArgument)'), empty.stderr);
       assert.equal((await Effect.runPromise(engine.view(id))).state.said.length, 3, 'the empty words journalled nothing');
 
       await Effect.runPromise(engine.stop(id));

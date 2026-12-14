@@ -49,6 +49,7 @@ export const endedOf = (root: string) =>
       const socket = wakeSocketOf(root);
       const refused = (why: string) =>
         new EndedRefused({
+          reason: 'NoSocket',
           message: `cannot listen for sessions' ends on ${socket} (${Buffer.byteLength(socket)} bytes): ${why}`,
         });
       if (yield* Effect.promise(() => listened(socket)))

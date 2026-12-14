@@ -127,7 +127,7 @@ describe('a second sign-in on a port a first one holds is refused until the firs
   const st = story(test);
   st.test('REFUSED: a second sign-in on a held port, naming the one that waits and its port', async () => {
     const err = await refusalOf(v.mcpSignIn('other', OTHER));
-    assert.deepEqual([err._tag, err.held], ['McpSignInRefused', true]);
+    assert.deepEqual([err._tag, err.reason], ['McpSignInRefused', 'Held']);
     assert.ok(err.message.includes('`github`'), err.message);
     assert.ok(err.message.includes('port 8791'), err.message);
     assert.equal(s.sessions.length, 1, 'no second session was opened');
@@ -165,9 +165,9 @@ test('REFUSED: two sign-ins asked at once on one port, the first not yet answere
   const first = Effect.runPromise(v.mcpSignIn('github', GITHUB));
   await until(() => asking);
   const second = await refusalOf(v.mcpSignIn('other', { ...GITHUB, url: 'https://other.example/mcp' }));
-  assert.deepEqual([second._tag, second.held], ['McpSignInRefused', true], 'the port is held from the first ask on');
+  assert.deepEqual([second._tag, second.reason], ['McpSignInRefused', 'Held'], 'the port is held from the first ask on');
   const out = await refusalOf(v.mcpSignOut('github', GITHUB));
-  assert.deepEqual([out._tag, out.held], ['McpSignInRefused', true], 'nothing to cancel while one is started');
+  assert.deepEqual([out._tag, out.reason], ['McpSignInRefused', 'Held'], 'nothing to cancel while one is started');
   answer();
   await first;
   assert.equal(s.sessions.length, 1, 'one session listens on the port');
@@ -181,7 +181,7 @@ describe('mcpSignInVerbsOf: what is refused, and what a refusal leaves behind', 
     const v = mcpSignInVerbsOf({ coder: codex }, scratch('ae-sign-in-'), undefined, { cli: s.run, ask: s.ask, route: s.route });
     for (const verb of [v.mcpSignIn('github', GITHUB), v.mcpSignOut('github', GITHUB)]) {
       const err = await refusalOf<unknown>(verb);
-      assert.deepEqual([err._tag, err.held], ['McpSignInRefused', false]);
+      assert.deepEqual([err._tag, err.reason], ['McpSignInRefused', 'Unsupported']);
       assert.ok(err.message.includes('no Claude Code harness'), err.message);
       assert.ok(err.message.includes('coder'), err.message);
     }
@@ -202,22 +202,22 @@ describe('a person whose browser runs elsewhere pastes back the address it lande
   const PASTED = 'http://localhost:8791/callback?code=a-code-of-the-sign-in&state=a-state-of-the-sign-in';
   st.test('REFUSED: a callback with no sign-in waiting for the server, nothing handed on', async () => {
     const err = await refusalOf(v.mcpSignInCallback('github', PASTED));
-    assert.deepEqual([err._tag, err.held, err.callback], ['McpSignInRefused', false, 'none-waiting']);
+    assert.deepEqual([err._tag, err.reason], ['McpSignInRefused', 'NoneWaiting']);
     assert.equal(err.message.includes('a-code-of-the-sign-in'), false, 'the pasted address is in no refusal');
   });
   st.test('REFUSED: each address that is not the redirect with a code and a state, nothing handed on, none quoted', async () => {
     await Effect.runPromise(v.mcpSignIn('github', GITHUB));
     const wrong: Array<[string, string]> = [
-      ['not an address a-code-of-the-sign-in', 'unreadable'],
-      ['http://localhost:9999/callback?code=a-code-of-the-sign-in&state=s', 'elsewhere'],
-      ['http://localhost:8791/elsewhere?code=a-code-of-the-sign-in&state=s', 'elsewhere'],
-      ['http://localhost:8791/callback?error=access_denied&state=a-code-of-the-sign-in', 'denied'],
-      ['http://localhost:8791/callback?state=a-code-of-the-sign-in', 'no-code'],
-      ['http://localhost:8791/callback?code=a-code-of-the-sign-in', 'no-state'],
+      ['not an address a-code-of-the-sign-in', 'Unreadable'],
+      ['http://localhost:9999/callback?code=a-code-of-the-sign-in&state=s', 'Elsewhere'],
+      ['http://localhost:8791/elsewhere?code=a-code-of-the-sign-in&state=s', 'Elsewhere'],
+      ['http://localhost:8791/callback?error=access_denied&state=a-code-of-the-sign-in', 'Denied'],
+      ['http://localhost:8791/callback?state=a-code-of-the-sign-in', 'NoCode'],
+      ['http://localhost:8791/callback?code=a-code-of-the-sign-in', 'NoState'],
     ];
     for (const [url, why] of wrong) {
       const err = await refusalOf(v.mcpSignInCallback('github', url));
-      assert.deepEqual([err._tag, err.held, err.callback], ['McpSignInRefused', false, why], url);
+      assert.deepEqual([err._tag, err.reason], ['McpSignInRefused', why], url);
       assert.equal(err.message.includes('a-code-of-the-sign-in'), false, `the pasted address is in no refusal: ${why}`);
     }
     assert.deepEqual(s.sessions[0].submitted, [], 'nothing was handed to the harness');
@@ -235,7 +235,7 @@ describe('a person whose browser runs elsewhere pastes back the address it lande
   });
   st.test('REFUSED: a second paste once it settled: none waits any more', async () => {
     const err = await refusalOf(v.mcpSignInCallback('github', PASTED));
-    assert.equal(err.callback, 'none-waiting');
+    assert.equal(err.reason, 'NoneWaiting');
     assert.deepEqual(s.sessions[0].submitted, [PASTED], 'handed on once');
   });
 });
@@ -252,7 +252,7 @@ test('REFUSED: a harness that does not take the pasted address answers its refus
   const v = mcpSignInVerbsOf(CLAUDE, scratch('ae-sign-in-'), undefined, { cli: s.run, ask, route: s.route });
   await Effect.runPromise(v.mcpSignIn('github', GITHUB));
   const err = await refusalOf(v.mcpSignInCallback('github', PASTED));
-  assert.deepEqual([err._tag, err.held], ['McpSignInRefused', false]);
+  assert.deepEqual([err._tag, err.reason], ['McpSignInRefused', 'BadArgument']);
   assert.equal(err.message.includes('a-code-of-the-sign-in'), false, err.message);
   s.sessions[0].settle({ connected: false, why: 'ended' });
   await until(() => s.sessions[0].ended);
@@ -339,7 +339,7 @@ describe('a person signs in by a code the provider takes, and their token is hel
     });
     st.test('REFUSED: a second sign-in to the server while it waits, held', async () => {
       const err = await refusalOf(v.mcpSignIn('github', DEVICE_GITHUB));
-      assert.deepEqual([err._tag, err.held], ['McpSignInRefused', true]);
+      assert.deepEqual([err._tag, err.reason], ['McpSignInRefused', 'Held']);
       assert.equal(err.message.includes(DEVICE_CODE), false);
     });
     st.test('the token is held once the person typed the code, at mode 0600, and the server reads connected', async () => {
@@ -400,7 +400,7 @@ describe('a person signs in by a code the provider takes, and their token is hel
     server.use(http.post('https://github.com/login/device/code', () => HttpResponse.json({ error: 'device_flow_disabled' })));
     const v = mcpSignInVerbsOf(CLAUDE, scratch('ae-sign-in-'), undefined, { pace: 0.001 });
     const err = await refusalOf(v.mcpSignIn('github', DEVICE_GITHUB));
-    assert.deepEqual([err._tag, err.held], ['McpSignInRefused', false]);
+    assert.deepEqual([err._tag, err.reason], ['McpSignInRefused', 'NotStarted']);
     assert.deepEqual(await Effect.runPromise(v.mcpSignInState('github')), { state: 'none' });
   });
 
@@ -409,7 +409,7 @@ describe('a person signs in by a code the provider takes, and their token is hel
     server.use(http.get('https://api.githubcopilot.com/.well-known/oauth-protected-resource/mcp/', () => HttpResponse.error()));
     const v = mcpSignInVerbsOf(CLAUDE, scratch('ae-sign-in-'), undefined, { pace: 0.001 });
     const err = await refusalOf(v.mcpSignIn('github', DEVICE_GITHUB));
-    assert.deepEqual([err._tag, err.held], ['McpSignInRefused', false]);
+    assert.deepEqual([err._tag, err.reason], ['McpSignInRefused', 'NotStarted']);
   });
 });
 
@@ -445,7 +445,7 @@ test('REFUSED: a sign-in by a code asked while one waits on the browser is held,
   const v = mcpSignInVerbsOf(CLAUDE, scratch('ae-sign-in-'), undefined, { cli: s.run, ask: s.ask, route });
   const started = await Effect.runPromise(v.mcpSignIn('github', GITHUB));
   const second = await refusalOf(v.mcpSignIn('github', GITHUB));
-  assert.equal(second.held, true);
+  assert.equal(second.reason, 'Held');
   assert.equal(asked, 1, 'the provider is not asked again');
   assert.deepEqual(await Effect.runPromise(v.mcpSignInState('github')), { state: 'waiting', until: started.until, started });
   s.sessions[0].settle({ connected: true });

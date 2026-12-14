@@ -30,45 +30,36 @@ import { deviceCodeOf, pollOnce, routeOf, type DeviceCode, type SignInRoute } fr
 import { dropToken, holdToken } from '../harness/mcp-token.ts';
 import type { RemoteMcpServer } from '../harness/seam.ts';
 import { verbHarnessOf, type HarnessDeclared } from '../harness/declaration.ts';
+import { REFUSAL_REASONS, type RefusalReason } from '../core/refusal-reasons.ts';
 import { callbackRefusal, pastedOf, redirectOf, redirectUriOf, type CallbackRefusal } from '../harness/mcp-callback.ts';
 import { mcpStateRefusal, type HarnessConfig } from './options.ts';
 import { declaredOf } from './verb-harness.ts';
 import { SIGN_OUT_ENDS, signInMove, type SignInEvent, type SignInWord } from './sign-in-machine.ts';
 
 /**
- * Why a pasted callback completes no sign-in: no sign-in waits for the server (`none-waiting`), or the address is refused as
- * `callbackRefusal` says.
- */
-const CALLBACK_REFUSALS = ['none-waiting', 'unreadable', 'elsewhere', 'denied', 'no-code', 'no-state'] as const satisfies readonly (
-  | 'none-waiting'
-  | CallbackRefusal
-)[];
-
-/**
- * A sign-in or sign-out this engine will not make, and why. `held` says it is refused because a sign-in already waits on the callback
- * port — another's sign-in, or this server's own — or a sign-in by a code already waits for this server, which passes once that one
- * settles or expires; every other refusal is the ask's own.
- * `callback` says why a pasted callback was refused (`mcpSignInCallback`), and is absent on every other refusal.
+ * A sign-in or sign-out this engine will not make, and why: `reason` is one of the runtime's closed words (`REFUSAL_REASONS`).
+ * `Held` says a sign-in already waits on the callback port — another's sign-in, or this server's own — or a sign-in by a code already
+ * waits for this server, which passes once that one settles or expires; `NoneWaiting` and the callback words say why a pasted
+ * callback was refused (`mcpSignInCallback`); every other reason is the ask's own.
  */
 export class McpSignInRefused extends Schema.TaggedError<McpSignInRefused>()('McpSignInRefused', {
   message: Schema.String,
-  held: Schema.Boolean,
-  callback: Schema.optionalKey(Schema.Literals(CALLBACK_REFUSALS)),
+  reason: Schema.Literals(REFUSAL_REASONS),
 }) {}
 
 /** The words of a refused callback for the server `name`, whose sign-in waits on `port`: each names what to paste instead. */
 const callbackWords = (name: string, port: number, why: CallbackRefusal) => {
   const redirect = redirectUriOf(port);
   switch (why) {
-    case 'unreadable':
+    case 'Unreadable':
       return `what was pasted for \`${name}\` is no address. Paste the whole address your browser was sent to after you approved, starting ${redirect}.`;
-    case 'elsewhere':
+    case 'Elsewhere':
       return `what was pasted for \`${name}\` is not the address its sign-in sends the browser back to. Paste the address your browser was sent to after you approved, starting ${redirect}.`;
-    case 'denied':
+    case 'Denied':
       return `the address pasted for \`${name}\` says the sign-in was refused at the provider. Sign in again, and approve the app there.`;
-    case 'no-code':
+    case 'NoCode':
       return `the address pasted for \`${name}\` carries no \`code\`. Paste the whole address your browser was sent to after you approved, query included.`;
-    case 'no-state':
+    case 'NoState':
       return `the address pasted for \`${name}\` carries no \`state\`. Paste the whole address your browser was sent to after you approved, query included.`;
   }
 };
@@ -77,8 +68,7 @@ const callbackWords = (name: string, port: number, why: CallbackRefusal) => {
 const noneWaiting = (name: string) =>
   new McpSignInRefused({
     message: `no sign-in to \`${name}\` waits on this engine, so there is nothing to complete. Sign in again, approve in your browser, then paste the address it lands on.`,
-    held: false,
-    callback: 'none-waiting',
+    reason: 'NoneWaiting',
   });
 
 /**
@@ -92,7 +82,7 @@ const noneWaiting = (name: string) =>
 export const callbackRefused = (name: string, port: number | undefined, url: string) => {
   if (port === undefined) return noneWaiting(name);
   const why = callbackRefusal(pastedOf(url), redirectOf(port));
-  return why === undefined ? undefined : new McpSignInRefused({ message: callbackWords(name, port, why), held: false, callback: why });
+  return why === undefined ? undefined : new McpSignInRefused({ message: callbackWords(name, port, why), reason: why });
 };
 
 /**
@@ -291,7 +281,10 @@ const devicesHeld = (signIns: SignInsHeld, root: string, pace: number) => {
     const code = yield* Effect.tryPromise({
       try: () => deviceCodeOf(route.deviceAuthorizationEndpoint, clientId),
       catch: (e) =>
-        new McpSignInRefused({ message: `no code was given to sign in to \`${name}\` with: ${(e as Error).message}`, held: false }),
+        new McpSignInRefused({
+          message: `no code was given to sign in to \`${name}\` with: ${(e as Error).message}`,
+          reason: 'NotStarted',
+        }),
     });
     const until = new Date(Date.now() + code.expiresInSeconds * 1000).toISOString();
     const started = { route: 'device', userCode: code.userCode, verificationUri: code.verificationUri, until } satisfies McpSignInStarted;
@@ -330,8 +323,8 @@ const routeAsked = (seams: SignInSeams, name: string, server: RemoteMcpServer) =
     try: () => (seams.route ?? routeOf)(server),
     catch: (e) =>
       new McpSignInRefused({
+        reason: 'NotStarted',
         message: `the provider of \`${name}\` could not be asked how to sign in: ${(e as Error).message}`,
-        held: false,
       }),
   });
 
@@ -344,8 +337,15 @@ const sessionAsked = (
 ) =>
   Effect.tryPromise({
     try: () => ask(name, server, how),
-    catch: (e) => new McpSignInRefused({ message: `the harness gave no address to sign in at: ${(e as Error).message}`, held: false }),
+    catch: (e) =>
+      new McpSignInRefused({ message: `the harness gave no address to sign in at: ${(e as Error).message}`, reason: 'NotStarted' }),
   });
+
+/** The failure of a sign-in verb for `message`, as `reason` says (`REFUSAL_REASONS`), a bad ask unless it says otherwise. */
+const refuse = (message: string, reason: RefusalReason = 'BadArgument') => Effect.fail(new McpSignInRefused({ message, reason }));
+
+/** The failure of a sign-in verb for something that holds what it asks (`Held`): another sign-in on its port, or on the server. */
+const refuseHeld = (message: string) => refuse(message, 'Held');
 
 /**
  * The four verbs over the harnesses this engine has, the hold of each waiting browser sign-in kept here by its callback port
@@ -370,7 +370,6 @@ export const mcpSignInVerbsOf = (
   const { byPort, claimed, waitsOn, portOf, settle, cancel } = portsHeld(signIns);
   const cwd = path.join(root, SIGN_IN_FOLDER);
   const withinMs = seams.withinMs ?? SIGN_IN_MS;
-  const refuse = (message: string, held = false) => Effect.fail(new McpSignInRefused({ message, held }));
   const declared = declaredOf(harnesses);
   const noClaude = () => (verbHarnessOf('mcp', undefined, declared).kind === 'taken' ? undefined : noSignInHarness(declared));
   const browser = Effect.fnUntraced(function* (name: string, server: RemoteMcpServer, folder: string | undefined) {
@@ -379,9 +378,8 @@ export const mcpSignInVerbsOf = (
     if (port === undefined) return yield* refuse(noCallbackPort(name));
     const waiting = waitsOn(port);
     if (waiting) {
-      return yield* refuse(
+      return yield* refuseHeld(
         `${waiting}, and the harness listens there for one at a time. Finish it in the browser, cancel it, or ask again after then.`,
-        true,
       );
     }
     claimed.set(port, { name, key });
@@ -407,9 +405,10 @@ export const mcpSignInVerbsOf = (
     const key = signInKeyOf(name, folder);
     const refused = signInRefusal(name, server) ?? noClaude();
     const clientId = server.oauth?.clientId;
-    if (refused || clientId === undefined) return yield* refuse(refused ?? noClient(name));
+    if (refused || clientId === undefined)
+      return yield* refuse(refused ?? noClient(name), clientId === undefined ? 'BadArgument' : 'Unsupported');
     if (signInMove(signIns.read(key).state, 'start').kind === 'refused' || !devices.claim(key)) {
-      return yield* refuse(`a sign-in to \`${name}\` already waits. Type its code at the provider, or cancel it and sign in again.`, true);
+      return yield* refuseHeld(`a sign-in to \`${name}\` already waits. Type its code at the provider, or cancel it and sign in again.`);
     }
     return yield* Effect.gen(function* () {
       const route = yield* routeAsked(seams, name, server);
@@ -423,7 +422,7 @@ export const mcpSignInVerbsOf = (
   const mcpSignOut = Effect.fnUntraced(function* (name: string, server: RemoteMcpServer, folder?: string) {
     const key = signInKeyOf(name, folder);
     const refused = signInRefusal(name, server) ?? noClaude();
-    if (refused) return yield* refuse(refused);
+    if (refused) return yield* refuse(refused, signInRefusal(name, server) === undefined ? 'Unsupported' : 'BadArgument');
     const ends = SIGN_OUT_ENDS[signIns.read(key).state];
     const port = portOf(key);
     if (ends === 'cancelled') {
@@ -432,7 +431,7 @@ export const mcpSignInVerbsOf = (
       signIns.move(key, 'sign-out');
       return { ended: ends } satisfies McpSignedOut;
     }
-    if (port !== undefined) return yield* refuse(`${waitsOn(port)}: it is being started. Ask again in a moment.`, true);
+    if (port !== undefined) return yield* refuseHeld(`${waitsOn(port)}: it is being started. Ask again in a moment.`);
     signIns.move(key, 'sign-out');
     if (dropToken(root, name, server)) return { ended: ends } satisfies McpSignedOut;
     const why = yield* Effect.promise(() => clearedFromClaude(cliFor(seams, executable, harnessBin), name, server, cwd, folder));
@@ -507,7 +506,7 @@ const callbackVerbOf = (byPort: ReadonlyMap<number, Held>, signIns: SignInsHeld)
       catch: (e) =>
         new McpSignInRefused({
           message: `the harness did not take the address pasted for \`${name}\`: ${withoutUrl((e as Error).message, url)}. Sign in again.`,
-          held: false,
+          reason: 'BadArgument',
         }),
     });
     return signIns.find(key) ?? ({ state: 'waiting', until: held.until } satisfies McpSignInState);

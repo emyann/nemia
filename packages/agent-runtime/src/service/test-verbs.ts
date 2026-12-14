@@ -80,17 +80,21 @@ export const declaredVerbsOf = (
   const fallback = harnesses.runsOn(undefined);
   const mcp = verbHarnessIn('mcp', undefined, declared, fallback).kind === 'taken';
   const signIn = <A>(asked: () => Effect.Effect<A, McpSignInRefused>, recordRefused: string | undefined) =>
-    recordRefused === undefined && !mcp ? Effect.fail(new McpSignInRefused({ message: noSignInHarness(declared), held: false })) : asked();
+    recordRefused === undefined && !mcp
+      ? Effect.fail(new McpSignInRefused({ message: noSignInHarness(declared), reason: 'Unsupported' }))
+      : asked();
   return {
     quota: (harness) => {
       const taken = verbHarnessIn('quota', harness, declared, fallback);
       if (taken.kind === 'refused')
-        return Effect.fail(new QuotaRefused({ message: quotaRefusalOf(taken.reason, harness ?? fallback, declared) }));
+        return Effect.fail(
+          new QuotaRefused({ reason: 'Unsupported', message: quotaRefusalOf(taken.reason, harness ?? fallback, declared) }),
+        );
       return unkept('quota')();
     },
     mcpState: (servers, folder) =>
       mcpStateRefusal(servers) === undefined && !mcp
-        ? Effect.fail(new McpStateRefused({ message: noMcpHarness(declared) }))
+        ? Effect.fail(new McpStateRefused({ reason: 'Unsupported', message: noMcpHarness(declared) }))
         : kept.mcpState(servers, folder),
     mcpSignIn: (name, server, folder) => signIn(() => kept.mcpSignIn(name, server, folder), mcpStateRefusal({ [name]: server })),
     mcpSignInState: kept.mcpSignInState,

@@ -48,7 +48,7 @@ describe('an account sign-in', () => {
     assert.equal(started.state, 'waiting');
     assert.equal(started.url, 'https://claude.ai/oauth/authorize?state=held');
     assert.ok(started.until);
-    assert.equal((await refusalOf(verbs.harnessSignIn('claude'))).reason, 'held');
+    assert.equal((await refusalOf(verbs.harnessSignIn('claude'))).reason, 'Held');
     assert.deepEqual(await Effect.runPromise(verbs.harnessSignInState('claude')), started);
   });
 
@@ -67,7 +67,7 @@ describe('an account sign-in', () => {
     const verbs = verbsWith(ask);
     await Effect.runPromise(verbs.harnessSignIn('claude'));
     const refused = await refusalOf(verbs.harnessSignInCode('claude', 'sk-ant-oat01-PLANTED'));
-    assert.equal(refused.reason, 'credential');
+    assert.equal(refused.reason, 'Credential');
     assert.ok(!JSON.stringify(refused).includes('PLANTED'));
     assert.deepEqual(sessions[0]?.submitted, []);
     assert.equal((await Effect.runPromise(verbs.harnessSignInState('claude'))).state, 'waiting');
@@ -77,13 +77,13 @@ describe('an account sign-in', () => {
     const { ask } = seam();
     const verbs = verbsWith(ask);
     await Effect.runPromise(verbs.harnessSignIn('claude'));
-    assert.equal((await refusalOf(verbs.harnessSignInCode('claude', 'two words'))).reason, 'spaced');
-    assert.equal((await refusalOf(verbs.harnessSignInCode('claude', '  '))).reason, 'empty');
+    assert.equal((await refusalOf(verbs.harnessSignInCode('claude', 'two words'))).reason, 'Spaced');
+    assert.equal((await refusalOf(verbs.harnessSignInCode('claude', '  '))).reason, 'Empty');
   });
 
   test('a code where none waits is refused', async () => {
     const verbs = verbsWith(seam().ask);
-    assert.equal((await refusalOf(verbs.harnessSignInCode('claude', 'CODE'))).reason, 'none-waiting');
+    assert.equal((await refusalOf(verbs.harnessSignInCode('claude', 'CODE'))).reason, 'NoneWaiting');
   });
 
   test('a code Claude rejects fails the sign-in, and its state quotes no code', async () => {
@@ -114,8 +114,8 @@ describe('an account sign-in', () => {
   test('a harness with no account sign-in is refused, and nothing is asked', async () => {
     const { ask, sessions } = seam();
     const verbs = verbsWith(ask);
-    assert.equal((await refusalOf(verbs.harnessSignIn('codex'))).reason, 'no-account-sign-in');
-    assert.equal((await refusalOf(verbs.harnessSignIn('nope'))).reason, 'no-account-sign-in');
+    assert.equal((await refusalOf(verbs.harnessSignIn('codex'))).reason, 'NoAccountSignIn');
+    assert.equal((await refusalOf(verbs.harnessSignIn('nope'))).reason, 'NoAccountSignIn');
     assert.equal(sessions.length, 0);
   });
 });

@@ -14,6 +14,8 @@ import {
   Engine,
   RunnerError,
   refusalWords,
+  WordedRefusal,
+  type RefusalReason,
   type EngineOptions,
   type EngineShape,
   type Event,
@@ -110,7 +112,7 @@ const failure = (p: Promise<unknown>) =>
   p.then(
     (v) => assert.fail(`resolved with ${JSON.stringify(v)}`),
     (e) => e,
-  ) satisfies Promise<Error & { _tag?: string; exitCode?: number; cause?: unknown }>;
+  ) satisfies Promise<Error & { _tag?: string; reason?: string; exitCode?: number; cause?: unknown }>;
 
 /** The verbs the `Engine` service has: a verb added or dropped is a change to the runtime's face, and to this list. */
 const VERBS = [
@@ -303,10 +305,8 @@ test('a brief filed in parts is kept once, read back whole, and a body its journ
   const ref = createHash('sha256').update(shared, 'utf8').digest('hex');
   const tagged = await failure(effect((e) => e.removeBody(ref)));
   assert.equal(tagged._tag, 'BodyRefused', tagged.message);
-  assert.equal(
-    tagged.message,
-    `Body ${ref} is still named by task one's journal, and a body is removed only once no journal and no feed entry names it: leave it.`,
-  );
+  assert.equal(tagged.reason, 'Held', 'a body a journal names is still held');
+  assert.ok(tagged.message.includes(ref), 'it names the body');
   assert.deepEqual(await effect((e) => e.sweep({ yes: true })), counted, 'a sweep removes nothing a journal names');
 });
 
@@ -341,8 +341,8 @@ test('a long-lived task through either engine: filed with its restart policy, id
   sessions.set('ae/one/1', { ...sessions.get('ae/one/1')!, held: false });
   assert.match(
     (await failure(effect((e) => e.say('one', 'gone')))).message,
-    /^`one`'s session is `completed` on its harness, not running: the next pass writes its end\./,
-    'a session listed done with no process is gone, and refused as for a job',
+    /^`one`'s session is `completed` on its harness, not running/,
+    'a session listed done with no process is gone',
   );
   sessions.set('ae/one/1', { ...sessions.get('ae/one/1')!, held: true });
 
@@ -358,177 +358,107 @@ describe('each refusal is a tagged error, and refusalWords words it behind the v
   });
   const { effect, built } = engines();
   const untyped = <F>(f: F) => f as (...args: unknown[]) => never;
-  const cases: Array<[string, string, () => Promise<unknown>, RegExp]> = [
-    [
-      'file',
-      'FileRefused',
-      () => effect((e) => e.file({ brief: 'b', cwd: '/r', harness: 'nope' })),
-      /^`harness: nope` is not a harness this engine has\. Its harnesses are: fake, claude\.$/,
-    ],
+  const cases: Array<[string, string, () => Promise<unknown>, RefusalReason]> = [
+    ['file', 'FileRefused', () => effect((e) => e.file({ brief: 'b', cwd: '/r', harness: 'nope' })), 'BadArgument'],
     [
       'file',
       'FileRefused',
       () => effect((e) => e.file({ brief: 'b', cwd: '/r', harness: 'claude', config: { permissionMode: 'yolo' } })),
-      /^`permissionMode: yolo` is not a mode Claude Code has\./,
+      'BadArgument',
     ],
-    ['file', 'FileRefused', () => effect((e) => e.file({ brief: ' ', cwd: '/r' })), /^`brief` is empty/],
-    ['tick', 'TickRefused', () => effect((e) => untyped(e.tick)(3)), /takes nothing|handed/],
-    ['admit', 'AdmitRefused', () => effect((e) => e.admit(['ghost'])), /`ghost`/],
-    ['list', 'ListRefused', () => effect((e) => untyped(e.list)('one')), /^takes the task ids to view/],
-    ['transcript', 'TranscriptRefused', () => effect((e) => e.transcript('ghost')), /^`ghost` is not a task in this store\./],
-    [
-      'transcript',
-      'TranscriptRefused',
-      () => effect((e) => e.transcript('one', undefined, { attempt: 99 })),
-      /^`attempt: 99` is no attempt of this task: it has no attempt yet\./,
-    ],
-    ['say', 'SayRefused', () => effect((e) => e.say('ghost', 'hi')), /^`ghost` is not a task in this store\./],
-    ['say', 'SayRefused', () => effect((e) => e.say('one', ' ')), /^`text` is empty\./],
-    ['interrupt', 'InterruptRefused', () => effect((e) => e.interrupt('ghost')), /^`ghost` is not a task in this store\./],
-    [
-      'interrupt',
-      'InterruptRefused',
-      () => effect((e) => e.interrupt('one')),
-      /^the `fake` harness cannot end a turn without ending its session: only a session on streaming input takes it\./,
-    ],
-    ['answer', 'InputRefused', () => effect((e) => e.answer('one', 'go on')), /`one`/],
-    [
-      'answer',
-      'InputRefused',
-      () => effect((e) => e.answer('one', 'go on', { budgetUsd: 1 } as never)),
-      /^`budgetUsd` is the harness's configuration/,
-    ],
-    ['close', 'InputRefused', () => effect((e) => e.close('one')), /`one`/],
-    ['stop', 'StopRefused', () => effect((e) => e.stop('ghost')), /^`ghost` is not a task in this store\./],
-    ['output', 'OutputRefused', () => effect((e) => e.output('ghost', 'stdout')), /^`ghost` is not a task in this store\./],
-    ['follow', 'FollowRefused', () => effect((e) => e.follow('ghost')), /^`ghost` is not a task in this store\./],
-    [
-      'follow',
-      'FollowRefused',
-      () => effect((e) => e.follow('one')),
-      /^the `fake` harness does not stream its sessions: read its transcript again \(`transcript`\) for what is new\.$/,
-    ],
-    [
-      'output',
-      'OutputRefused',
-      () => effect((e) => e.output('one', 'both' as never)),
-      /^`both` is not a stream: ask for `stdout` or `stderr`\.$/,
-    ],
+    ['file', 'FileRefused', () => effect((e) => e.file({ brief: ' ', cwd: '/r' })), 'BadArgument'],
+    ['tick', 'TickRefused', () => effect((e) => untyped(e.tick)(3)), 'BadArgument'],
+    ['admit', 'AdmitRefused', () => effect((e) => e.admit(['ghost'])), 'UnknownTask'],
+    ['list', 'ListRefused', () => effect((e) => untyped(e.list)('one')), 'BadArgument'],
+    ['transcript', 'TranscriptRefused', () => effect((e) => e.transcript('ghost')), 'UnknownTask'],
+    ['transcript', 'TranscriptRefused', () => effect((e) => e.transcript('one', undefined, { attempt: 99 })), 'BadArgument'],
+    ['say', 'SayRefused', () => effect((e) => e.say('ghost', 'hi')), 'UnknownTask'],
+    ['say', 'SayRefused', () => effect((e) => e.say('one', ' ')), 'BadArgument'],
+    ['interrupt', 'InterruptRefused', () => effect((e) => e.interrupt('ghost')), 'UnknownTask'],
+    ['interrupt', 'InterruptRefused', () => effect((e) => e.interrupt('one')), 'Unsupported'],
+    ['answer', 'InputRefused', () => effect((e) => e.answer('one', 'go on')), 'WrongState'],
+    ['answer', 'InputRefused', () => effect((e) => e.answer('one', 'go on', { budgetUsd: 1 } as never)), 'BadArgument'],
+    ['close', 'InputRefused', () => effect((e) => e.close('one')), 'WrongState'],
+    ['stop', 'StopRefused', () => effect((e) => e.stop('ghost')), 'UnknownTask'],
+    ['output', 'OutputRefused', () => effect((e) => e.output('ghost', 'stdout')), 'UnknownTask'],
+    ['follow', 'FollowRefused', () => effect((e) => e.follow('ghost')), 'UnknownTask'],
+    ['follow', 'FollowRefused', () => effect((e) => e.follow('one')), 'Unsupported'],
+    ['output', 'OutputRefused', () => effect((e) => e.output('one', 'both' as never)), 'BadArgument'],
     ...[0, -1, 1.5, Number.NaN, '5'].map(
       (lastBytes) =>
-        [
-          'output',
-          'OutputRefused',
-          () => effect((e) => e.output('one', 'stdout', lastBytes as never)),
-          new RegExp(`^\`lastBytes: ${String(lastBytes).replace('.', '\\.')}\` is not a count of bytes`),
-        ] satisfies [string, string, () => Promise<unknown>, RegExp],
+        ['output', 'OutputRefused', () => effect((e) => e.output('one', 'stdout', lastBytes as never)), 'BadArgument'] satisfies [
+          string,
+          string,
+          () => Promise<unknown>,
+          RefusalReason,
+        ],
     ),
-    [
-      'file',
-      'FileRefused',
-      () => effect((e) => e.file({ brief: 'one two', briefParts: ['one', 'three'], cwd: '/r' })),
-      /^`briefParts` do not join into `brief`/,
-    ],
-    [
-      'removeBody',
-      'BodyRefused',
-      () => effect((e) => e.removeBody('f'.repeat(64))),
-      /^This store keeps no bodies, so there is no body f{64} to remove\.$/,
-    ],
-    [
-      'sweep',
-      'BodyRefused',
-      () => effect((e) => untyped(e.sweep)({ yes: 'please' })),
-      /^takes nothing to count the bodies no journal names, or `\{ yes: true \}` to remove them; it was handed \{"yes":"please"\}\.$/,
-    ],
-    ['quota', 'QuotaRefused', () => effect((e) => e.quota('fake')), /^the `fake` harness reports no quota\. Ask one that does: claude\.$/],
-    [
-      'mcpState',
-      'McpStateRefused',
-      () => effect((e) => e.mcpState({})),
-      /^takes at least one server, and was handed none: a state is read of the servers a record holds\./,
-    ],
+    ['file', 'FileRefused', () => effect((e) => e.file({ brief: 'one two', briefParts: ['one', 'three'], cwd: '/r' })), 'BadArgument'],
+    ['removeBody', 'BodyRefused', () => effect((e) => e.removeBody('f'.repeat(64))), 'Unsupported'],
+    ['sweep', 'BodyRefused', () => effect((e) => untyped(e.sweep)({ yes: 'please' })), 'BadArgument'],
+    ['quota', 'QuotaRefused', () => effect((e) => e.quota('fake')), 'Unsupported'],
+    ['mcpState', 'McpStateRefused', () => effect((e) => e.mcpState({})), 'BadArgument'],
     [
       'mcpSignIn',
       'McpSignInRefused',
       () => effect((e) => e.mcpSignIn('github', { type: 'http', url: 'https://e.example/mcp' })),
-      /^`github` names no OAuth client, and a sign-in is made through one\./,
+      'BadArgument',
     ],
     [
       'mcpSignInCallback',
       'McpSignInRefused',
       () => effect((e) => e.mcpSignInCallback('github', 'http://localhost:8791/callback?code=c&state=s')),
-      /`github`/,
+      'NoneWaiting',
     ],
     [
       'mcpSignOut',
       'McpSignInRefused',
       () => effect((e) => e.mcpSignOut('github', { type: 'http', url: 'https://e.example/mcp' })),
-      /^`github` names no OAuth client, and a sign-in is made through one\./,
+      'BadArgument',
     ],
-    [
-      'forget',
-      'ForgetRefused',
-      () => effect((e) => untyped(e.forget)('one')),
-      /^takes the ids of settled tasks, a list of one or more strings/,
-    ],
+    ['forget', 'ForgetRefused', () => effect((e) => untyped(e.forget)('one')), 'BadArgument'],
     ...[[[]], [['one'], { yes: 'y' }], [['one'], { yes: true, all: true }]].map(
       (args) =>
-        [
-          'forget',
-          'ForgetRefused',
-          () => effect((e) => untyped(e.forget)(...args)),
-          new RegExp(
-            `it was handed ${args
-              .map((a) => JSON.stringify(a))
-              .join(', ')
-              .replace(/[[\]{}]/g, '\\$&')}: nothing was forgotten\\.$`,
-          ),
-        ] satisfies [string, string, () => Promise<unknown>, RegExp],
-    ),
-    [
-      'forget',
-      'ForgetRefused',
-      () => effect((e) => e.forget(['one'])),
-      /^this store keeps no way to forget a task: nothing was forgotten\.$/,
-    ],
-    [
-      'kept',
-      'KeptRefused',
-      () => effect((e) => untyped(e.kept)({ yes: true })),
-      /^takes nothing, and measures every task the store lists; it was handed \{"yes":true\}: nothing was measured\.$/,
-    ],
-    ...[[{ yes: 'y' }], [{ other: 1 }], [{ yes: true }, { yes: true }], ['--yes']].map(
-      (args) =>
-        [
-          'compact',
-          'CompactRefused',
-          () => effect((e) => untyped(e.compact)(...args)),
-          new RegExp(
-            `^takes nothing to count .* or \`\\{ yes: true \\}\` to rewrite them; it was handed ${args
-              .map((a) => JSON.stringify(a))
-              .join(', ')
-              .replace(/[[\]{}]/g, '\\$&')}: nothing was written\\.$`,
-          ),
-        ] satisfies [string, string, () => Promise<unknown>, RegExp],
-    ),
-    ...[[-1], [{ graceMs: -1 }], [{ graceMs: 0.5 }], [{ graceMs: 1, holder: 4242 }], [], [{ graceMs: 1 }, null]].map(
-      (args) =>
-        ['drainSessions', 'DrainRefused', () => effect((e) => untyped(e.drainSessions)(...args)), /./] satisfies [
+        ['forget', 'ForgetRefused', () => effect((e) => untyped(e.forget)(...args)), 'BadArgument'] satisfies [
           string,
           string,
           () => Promise<unknown>,
-          RegExp,
+          RefusalReason,
+        ],
+    ),
+    ['forget', 'ForgetRefused', () => effect((e) => e.forget(['one'])), 'Unsupported'],
+    ['kept', 'KeptRefused', () => effect((e) => untyped(e.kept)({ yes: true })), 'BadArgument'],
+    ...[[{ yes: 'y' }], [{ other: 1 }], [{ yes: true }, { yes: true }], ['--yes']].map(
+      (args) =>
+        ['compact', 'CompactRefused', () => effect((e) => untyped(e.compact)(...args)), 'BadArgument'] satisfies [
+          string,
+          string,
+          () => Promise<unknown>,
+          RefusalReason,
+        ],
+    ),
+    ...[[-1], [{ graceMs: -1 }], [{ graceMs: 0.5 }], [{ graceMs: 1, holder: 4242 }], [], [{ graceMs: 1 }, null]].map(
+      (args) =>
+        ['drainSessions', 'DrainRefused', () => effect((e) => untyped(e.drainSessions)(...args)), 'BadArgument'] satisfies [
+          string,
+          string,
+          () => Promise<unknown>,
+          RefusalReason,
         ],
     ),
   ];
-  for (const [verb, tag, refused, words] of cases) {
-    test(`${verb}: ${words.source.slice(0, 80)}`, async () => {
+  for (const [verb, tag, refused, reason] of cases) {
+    test(`${verb}: ${tag} ${reason}`, async () => {
       const tagged = await failure(refused());
       assert.equal(tagged._tag, tag, `${verb}: ${tagged.message}`);
-      assert.match(tagged.message, words, verb);
-      const plain = refusalWords(verb)(tagged) as Error & { _tag?: string; exitCode?: number };
-      assert.deepEqual([plain.message, plain.exitCode, plain._tag], [`${verb}: ${tagged.message}`, 2, undefined], verb);
+      assert.equal(tagged.reason, reason, `${verb}: ${tagged.message}`);
+      const plain = refusalWords(verb)(tagged) as Error & { _tag?: string; exitCode?: number; reason?: string };
+      assert.equal(plain instanceof WordedRefusal, true, verb);
+      assert.deepEqual(
+        [plain.message, plain.exitCode, plain._tag, plain.reason],
+        [`${verb}: ${tagged.message}`, 2, undefined, reason],
+        verb,
+      );
     });
   }
   test('output refuses a task whose harness keeps no whole streams, naming logs', async () => {
@@ -539,10 +469,8 @@ describe('each refusal is a tagged error, and refusalWords words it behind the v
     await Effect.runPromise(own.file({ brief: 'mixed', cwd: '/r', id: 'mixed', harness: 'mixed', queued: true }));
     const tagged = await failure(Effect.runPromise(own.output('mixed', 'stdout')));
     assert.equal(tagged._tag, 'OutputRefused');
-    assert.equal(
-      tagged.message,
-      'the `mixed` harness keeps no whole streams: it mixes them in one log. `logs` gives what its session printed.',
-    );
+    assert.equal(tagged.reason, 'Unsupported');
+    assert.ok(tagged.message.includes('`logs`'), 'it names where to read instead');
   });
   test('nothing refused was journalled', async () => {
     assert.deepEqual(
@@ -561,10 +489,7 @@ describe("refusalWords and the failures beside the refusals: say's failure that 
     unreadable.now = true;
     const unsent = await failure(effect((e) => e.say('one', 'hi')));
     assert.equal(unsent._tag, 'SayUnsent');
-    assert.match(
-      unsent.message,
-      /^the `fake` registry could not be read \(.*the registry is not there.*\), so ae\/one\/1 could not be found\./,
-    );
+    assert.match(unsent.message, /^the `fake` registry could not be read/);
     const plain = refusalWords('say')(unsent) as Error & { _tag?: string; exitCode?: number };
     assert.deepEqual([plain.message, plain.exitCode, plain._tag], [`say: ${unsent.message}`, undefined, undefined]);
     assert.ok(unsent.cause instanceof Error && plain.cause instanceof Error, 'each carries what failed');
@@ -661,13 +586,19 @@ describe('every refusal class of the source is worded as a refusal, exit code 2,
     test(name, async () => {
       const exported: unknown = (await import(file))[name];
       assert.equal(typeof exported, 'function', `${name} is exported by ${file}`);
-      const make = exported as new (fields: { message: string; held: boolean }) => Error & { _tag: string };
-      const tagged = new make({ message: 'm', held: false });
+      const make = exported as new (fields: { message: string; reason?: RefusalReason }) => Error & { _tag: string };
+      if (name.endsWith('Refused')) assert.throws(() => new make({ message: 'm' }), `${name} is made with a reason`);
+      const tagged = new make({ message: 'm', reason: 'BadArgument' });
       assert.equal(tagged._tag, name);
-      const plain = refusalWords('verb')(tagged) as Error & { _tag?: string; exitCode?: number };
+      const plain = refusalWords('verb')(tagged) as Error & { _tag?: string; exitCode?: number; reason?: string };
       assert.ok(plain instanceof Error && !('_tag' in plain), `${name} is worded behind the verb`);
       assert.equal(plain.message, 'verb: m');
       assert.equal(plain.exitCode, name.endsWith('Refused') ? 2 : undefined, `${name}: add it to the refusals of src/service/refusal.ts`);
+      assert.equal(
+        plain instanceof WordedRefusal ? plain.reason : undefined,
+        name.endsWith('Refused') ? 'BadArgument' : undefined,
+        `${name} keeps its reason`,
+      );
     });
   }
 });

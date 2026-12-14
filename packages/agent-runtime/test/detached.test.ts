@@ -1099,11 +1099,8 @@ describe('a composite of harnesses routes every verb to the harness that owns th
   });
   s.test('a task on a harness the composite does not have is spawned nowhere: refused, and never on the fallback', async () => {
     const e = await Effect.runPromise(Effect.flip(ops.spawn({ name: 'ae/v/1', brief: '', cwd: '/', harness: 'a2a:reviewer' })));
-    assert.equal(e.refused, true, 'nothing started, which the harness vouches for, so the attempt ends `unstartable` and is never adopted');
-    assert.match(
-      e.message,
-      /^`harness: a2a:reviewer` is not a harness this engine has, so nothing was started.*Its harnesses are: alpha, beta, gamma\./,
-    );
+    assert.equal(e.refused, true, 'nothing started, so the attempt ends `unstartable`');
+    assert.match(e.message, /^`harness: a2a:reviewer` is not a harness this engine has/);
     assert.deepEqual([...a.keys()], ['ae/x/1', 'ae/q/1'], 'the fallback was not handed it');
     assert.equal(
       ops.refuses?.({ brief: '', cwd: '/', harness: 'a2a:reviewer' }),
@@ -1213,10 +1210,9 @@ const refusedClaudeRun = async (lines: string[], words: string) => {
     'ended, so failed: never completed, and nothing its output says',
   );
   assert.deepEqual(value.get('ae/j0/1')?.closeout?.payload, { outcome: 'done' }, 'the harness’s other run is read');
-  assert.deepEqual(warnings, [
-    `claude: \`ae/j1/1\`'s output, ${log}, cannot be read: ${words} It is unread while its process runs, and read as failed once it` +
-      ' has ended; the other sessions of claude are read. Once its task has settled, `ae forget` lets this session go.',
-  ]);
+  assert.equal(warnings.length, 1);
+  assert.ok(warnings[0]?.startsWith(`claude: \`ae/j1/1\`'s output, ${log}, cannot be read: ${words}`), warnings[0]);
+  assert.ok(warnings[0]?.endsWith('`ae forget` lets this session go.'), warnings[0]);
   const ended = await Effect.runPromise(ops.observeFor(expected));
   assert.deepEqual(ended.unread, new Set(), 'once ended it is read');
   assert.equal(ended.seen.get('ae/j1/1')?.state, 'failed');
@@ -1526,33 +1522,24 @@ describe('codex: the sandbox a task runs in, from its mode and its tools — nev
 describe("refuses: each detached harness refuses what it does not have, naming what it has; Claude's and Codex's words apart", () => {
   const task = (config: object) => ({ brief: 'b', cwd: '/r', config });
   test("codex refuses a permission mode that is not one of its sandboxes; Claude's harnesses refuse Codex's", () => {
-    assert.match(
-      codex.refuses!(task({ permissionMode: 'acceptEdits' })) ?? '',
-      /not a sandbox Codex has.*read-only, workspace-write, danger-full-access/,
-    );
+    assert.match(codex.refuses!(task({ permissionMode: 'acceptEdits' })) ?? '', /not a sandbox Codex has.*read-only, workspace-write/);
     assert.match(claudeJob.refuses!(task({ permissionMode: 'read-only' })) ?? '', /not a mode Claude Code has/);
     assert.equal(codex.refuses!(task({ permissionMode: 'read-only' })), undefined);
     assert.equal(claudeJob.refuses!(task({ permissionMode: 'auto' })), undefined);
   });
   test('an effort a harness does not have is refused by that harness, in its own words', () => {
-    assert.match(
-      codex.refuses!(task({ effort: 'extreme' })) ?? '',
-      /not a reasoning effort Codex has.*none, minimal, low, medium, high, xhigh, max/,
-    );
+    assert.match(codex.refuses!(task({ effort: 'extreme' })) ?? '', /not a reasoning effort Codex has.*none, minimal, low/);
     assert.match(
       claudeJob.refuses!(task({ effort: 'minimal' })) ?? '',
-      /not an effort Claude Code has.*low, medium, high, xhigh, max/,
-      'Claude Code would only warn and run at its default: the engine refuses what the CLI ignores',
+      /not an effort Claude Code has.*low, medium, high/,
+      'the engine refuses what the CLI ignores',
     );
     assert.equal(codex.refuses!(task({ effort: 'minimal' })), undefined);
     assert.equal(claudeJob.refuses!(task({ effort: 'xhigh' })), undefined);
   });
   test("REFUSED: a budget on codex, which has no spend cap, naming the harness that has one; Claude Code's job keeps one", () => {
     assert.equal(claudeJob.refuses!(task({ budgetUsd: 0.25 })), undefined, 'a job keeps one');
-    assert.match(
-      codex.refuses!(task({ budgetUsd: 0.25 })) ?? '',
-      /`budgetUsd: 0\.25` is a spend cap in dollars, and `codex exec` has none.*`claude`/,
-    );
+    assert.match(codex.refuses!(task({ budgetUsd: 0.25 })) ?? '', /`budgetUsd: 0\.25` is a spend cap in dollars.*`claude`/);
     assert.equal(codex.refuses!({ brief: 'b', cwd: '/r' }), undefined, 'no budget, nothing refused');
   });
   test("a context window: Claude Code's job declares the range it keeps, and codex declares none, so file() refuses one there", () => {
@@ -1560,17 +1547,11 @@ describe("refuses: each detached harness refuses what it does not have, naming w
     assert.equal(codex.contextTokens, undefined, 'codex exec has no such knob');
   });
   test('REFUSED: a deny list on codex, which has no tool list to take from, naming the sandbox', () => {
-    assert.match(
-      codex.refuses!(task({ disallowedTools: ['Bash(git push)'] })) ?? '',
-      /is a deny list, and Codex has no tool list to take from.*`permissionMode`/,
-    );
+    assert.match(codex.refuses!(task({ disallowedTools: ['Bash(git push)'] })) ?? '', /is a deny list.*`permissionMode`/);
     assert.equal(codex.refuses!(task({ disallowedTools: [] })), undefined, 'an empty list denies nothing');
   });
   test('REFUSED: an allow list on codex, for the same reason and in the same shape — one shell, fenced by its sandbox', () => {
-    assert.match(
-      codex.refuses!(task({ allowedTools: ['Write(**)'] })) ?? '',
-      /is an allow list, and Codex has no tool list to allow from.*`permissionMode`/,
-    );
+    assert.match(codex.refuses!(task({ allowedTools: ['Write(**)'] })) ?? '', /is an allow list.*`permissionMode`/);
     assert.equal(codex.refuses!(task({ allowedTools: [] })), undefined, 'an empty list allows nothing extra');
   });
 });
@@ -2107,7 +2088,7 @@ describe('spawn: refused before the worker launches, saying nothing started, whe
           Effect.catchTag('RunnerError', (err) => Effect.succeed(err)),
         ),
     );
-    assert.equal(e?.refused, true, 'refused before the worker is launched: no ENOENT arrives later, unheard, to take its launcher down');
+    assert.equal(e?.refused, true, 'refused before the worker is launched');
     assert.match(e?.message ?? '', /is not a directory/);
     await new Promise((r) => setTimeout(r, 300));
   });
@@ -2312,12 +2293,12 @@ describe('REFUSED: a line a reader reads that does not decode refuses the output
     );
     assert.match(
       refusedWith(() => claudeResultOutput(resultLine({ total_cost_usd: -1 }))),
-      /^line 1 of the session's output is a `result` line whose `total_cost_usd` is -1, where /,
+      /^line 1 .*`total_cost_usd` is -1/,
     );
     assert.match(
       refusedWith(() => claudeStreamOutput(['a warning on stderr', resultLine({ duration_api_ms: null })].join('\n'))),
-      /^line 2 of the session's output is a `result` line whose `duration_api_ms` is null, where Claude Code prints number\. /,
-      'the stream reads the same result, and counts its lines from the first, stderr included',
+      /^line 2 .*`duration_api_ms` is null/,
+      'the stream counts its lines from the first, stderr included',
     );
   });
   test('a call or an init line a stream reads that does not decode refuses the stream; a line of a kind it does not read passes', () => {

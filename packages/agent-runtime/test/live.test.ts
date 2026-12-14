@@ -234,7 +234,7 @@ test.skipIf(skip)(
         assert.deepEqual(
           WRITTEN.filter((f) => fs.existsSync(path.join(open, f))),
           WRITTEN,
-          `control: the settings allow both, and both ran — refused, the checkout's settings were not applied: run this from a checkout Claude Code trusts. It said ${said('open')}`,
+          `control: the settings allow both, and both ran. It said ${said('open')}`,
         );
 
         assert.equal(views.fenced?.state.settled, 'succeeded', `fenced settled: ${views.fenced?.phase}`);

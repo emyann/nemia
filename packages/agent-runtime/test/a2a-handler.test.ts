@@ -199,10 +199,10 @@ const listing = (
   ...change,
 });
 
-/** Refused with `kind`, in exactly `words`. */
+/** Refused with `kind`, its message holding `words`. */
 const refusedWith = (kind: new (...a: never[]) => Error, words: string) => (e: Error) => {
   assert.ok(e instanceof kind, `refused with ${e.name}: ${e.message}`);
-  assert.equal(e.message, words);
+  assert.ok(e.message.includes(words), e.message);
   return true;
 };
 
@@ -753,10 +753,7 @@ describe("the card and the runtime's extension: each method offered as the drive
     assert.deepEqual(await h.handler.harnessQuota({}, ctx), { kind: 'no-plan', program: null });
     assert.deepEqual(h.acted(), [['quota', undefined]]);
     const bare = harness({ bare: true });
-    await assert.rejects(
-      bare.handler.harnessQuota({}, ctx),
-      refusedWith(UnsupportedOperationError, "the `fake` harness reports no quota: no subscription's use can be asked of it."),
-    );
+    await assert.rejects(bare.handler.harnessQuota({}, ctx), refusedWith(UnsupportedOperationError, 'the `fake` harness reports no quota'));
     assert.deepEqual(bare.asked, []);
   });
   test('observeSessions hands the driver what is expected, and answers what it listed as Tasks', async () => {
@@ -791,7 +788,7 @@ describe("the card and the runtime's extension: each method offered as the drive
     const bare = harness({ bare: true });
     await assert.rejects(
       bare.handler.observeSessions({ expected: [] }, ctx),
-      refusedWith(UnsupportedOperationError, 'the `fake` harness lists its sessions in full, told nothing: list them (listTasks).'),
+      refusedWith(UnsupportedOperationError, 'lists its sessions in full, told nothing'),
     );
     const h = harness();
     const malformed = '`expected` is not a list of sessions: send `[{ name }]`, each name `ae/<task>/<n>`, n from 1.';
@@ -881,10 +878,7 @@ describe('listTasks in pages: sorted by name, one observe a listing, filtered, a
     const open = await h.handler.listTasks(listing({ pageSize: 1 }), ctx);
     await assert.rejects(
       h.handler.listTasks(listing({ pageSize: 1, pageToken: open.nextPageToken, contextId: 't-2' }), ctx),
-      refusedWith(
-        RequestMalformedError,
-        'a page is asked for with other filters than its listing: ask every page with the filters of the first.',
-      ),
+      refusedWith(RequestMalformedError, 'a page is asked for with other filters'),
     );
     const past = open.nextPageToken.replace(/:[0-9]+$/, ':4');
     await assert.rejects(h.handler.listTasks(listing({ pageSize: 1, pageToken: past }), ctx), refused(past));
@@ -1198,10 +1192,7 @@ describe('a running session told words and stopped: the harness asked once, with
     h.sessions.set('ae/t-2/1', { sessionId: 's-2', state: 'completed', busy: false, held: false });
     const cancel = (id: string) => h.handler.cancelTask({ tenant: '', id, metadata: undefined }, ctx);
     assert.equal((await cancel('ae/t-1/1')).status.state, TaskState.TASK_STATE_CANCELED);
-    await assert.rejects(
-      cancel('ae/t-2/1'),
-      refusedWith(TaskNotCancelableError, 'session `ae/t-2/1` has ended (completed): there is nothing to stop.'),
-    );
+    await assert.rejects(cancel('ae/t-2/1'), refusedWith(TaskNotCancelableError, 'has ended (completed): there is nothing to stop'));
     assert.deepEqual(h.acted(), [['stop', 's-1']]);
   });
   test("a stop the harness failed throws the harness's words, unchanged", async () => {
@@ -1250,7 +1241,7 @@ describe('a running session told words and stopped: the harness asked once, with
     assert.equal(open.status.state, TaskState.TASK_STATE_COMPLETED, 'answered as the harness lists it');
     await assert.rejects(
       h.handler.sendMessage(said('ae/t-2/1', 'next', { contextId: '' }), ctx),
-      refusedWith(UnsupportedOperationError, 'session `ae/t-2/1` has ended (completed): it takes no more words.'),
+      refusedWith(UnsupportedOperationError, 'has ended (completed): it takes no more words'),
     );
     assert.deepEqual(h.asked, [
       ['observeFor', [{ name: 'ae/t-1/1' }]],

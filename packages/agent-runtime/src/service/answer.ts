@@ -6,6 +6,7 @@
  *
  * It is a verb written to a session (`src/service/written-verb.ts`), as `say` and `interrupt` are.
  */
+import { REFUSAL_REASONS, type RefusalReason } from '../core/refusal-reasons.ts';
 import type { Harnessed } from './harnessed.ts';
 import { Effect, Schema } from 'effect';
 import { isLive, type Event, type State } from '../core/index.ts';
@@ -15,6 +16,7 @@ import { handedOver, sessionReached, type WrittenVerb } from './written-verb.ts'
 
 /** An ask `answerAsk` will not answer, and why, in words that say what to do instead. Nothing was answered. */
 export class AnswerRefused extends Schema.TaggedError<AnswerRefused>()('AnswerRefused', {
+  reason: Schema.Literals(REFUSAL_REASONS),
   message: Schema.String,
 }) {}
 
@@ -41,7 +43,7 @@ export const noCallHeld = (name: string) =>
   `the \`${name}\` harness holds no call open for a person to answer: a question of its session's is denied where no person is there.`;
 
 /** `answerAsk`'s refusal, in its words. */
-const refused = (message: string) => new AnswerRefused({ message });
+const refused = (reason: RefusalReason, message: string) => new AnswerRefused({ reason, message });
 
 /** `answerAsk` as a verb written to a session: its reach is the runner's `answer`, which only a harness that holds a call open has. */
 const ANSWER: WrittenVerb<AnswerRefused, AnswerUnsent, NonNullable<Harnessed['runner']['answer']>> = {
@@ -74,12 +76,13 @@ export const answerVerbOf = (
     const { reach: take, last, name, sighting } = yield* sessionReached({ go, read, harnessOf }, ANSWER, taskId);
     if (!isLive(sighting.state)) {
       return yield* Effect.fail(
-        refused(`\`${taskId}\`'s session is \`${sighting.state}\` on its harness, so no call of it is waiting on a person.`),
+        refused('WrongState', `\`${taskId}\`'s session is \`${sighting.state}\` on its harness, so no call of it is waiting on a person.`),
       );
     }
     if (!(sighting.asks ?? []).some((ask) => ask.id === given.id)) {
       return yield* Effect.fail(
         refused(
+          'WrongState',
           `\`${taskId}\` has no ask \`${given.id}\` waiting on a person: read its asks again, and answer one its session still holds open.`,
         ),
       );

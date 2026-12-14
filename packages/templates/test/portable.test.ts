@@ -122,7 +122,7 @@ const STEP_HOLDS: Record<string, string> = {
   'start-parts': 'workflow: build',
   'to-quick': 'workflow: quick',
   'to-intake': 'workflow: intake',
-  door: 'Routing',
+  door: '## Routing',
   answer: 'change nothing',
   backlog: 'naming no workflow',
   'file-cards': 'No agent runs here',

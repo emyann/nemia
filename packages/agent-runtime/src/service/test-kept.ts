@@ -27,6 +27,7 @@ export const keptVerbOf = (tasks: Held, sizes: Map<string, TestKeeps>, failures:
     if (arguments.length > 0) {
       return Effect.fail(
         new KeptRefused({
+          reason: 'BadArgument',
           message: `takes nothing, and measures every task the store lists; it was handed ${[...arguments].map((a) => JSON.stringify(a)).join(', ')}: nothing was measured.`,
         }),
       );

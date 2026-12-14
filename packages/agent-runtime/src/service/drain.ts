@@ -2,6 +2,7 @@
  * The two drains' refusals, the holder's (`Engine.drain`) and the jobs' (`Engine.drainSessions`), each a `DrainRefused`, and what each pass
  * reads of an engine's options and its store beside its harnesses (`passReadsOf`).
  */
+import { REFUSAL_REASONS } from '../core/refusal-reasons.ts';
 import { Effect, Layer, Schema } from 'effect';
 import { SessionsDrained } from '../core/engine/index.ts';
 import { sessionDrainFile, sessionDrainOf } from '../core/engine/drain.ts';
@@ -12,6 +13,7 @@ import { fallbackOf } from './verb-harness.ts';
 
 /** A drain this engine will not put, and why: a holder that is no process id. Nothing was written. */
 export class DrainRefused extends Schema.TaggedError<DrainRefused>()('DrainRefused', {
+  reason: Schema.Literals(REFUSAL_REASONS),
   message: Schema.String,
 }) {}
 
@@ -30,7 +32,7 @@ const drainRefusalOf = (holder: unknown) =>
  */
 export const drainChecked = (holder: unknown) => {
   const refused = drainRefusalOf(holder);
-  return refused === undefined ? Effect.void : Effect.fail(new DrainRefused({ message: refused }));
+  return refused === undefined ? Effect.void : Effect.fail(new DrainRefused({ reason: 'BadArgument', message: refused }));
 };
 
 /**
@@ -53,7 +55,7 @@ const drainSessionsRefusalOf = (args: readonly unknown[]) => {
  */
 export const drainSessionsChecked = (args: readonly unknown[]) => {
   const refused = drainSessionsRefusalOf(args);
-  return refused === undefined ? Effect.void : Effect.fail(new DrainRefused({ message: refused }));
+  return refused === undefined ? Effect.void : Effect.fail(new DrainRefused({ reason: 'BadArgument', message: refused }));
 };
 
 /**

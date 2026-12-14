@@ -99,27 +99,27 @@ test('code outside packages/agent-runtime reaches it through agent-runtime, agen
 
 test('REFUSED: a subpath not in its exports, the retired ./effect among them, a relative path, import.meta.resolve, and a path built into src — each route', () => {
   const at = 'packages/agent-orchestrator/test/x.test.ts';
-  const refused = (text: string) => breaches(at, text, GUARDED);
+  const breached = (text: string) => breaches(at, text, GUARDED);
   const instead = 'reach it through agent-runtime or agent-runtime/vocabulary or agent-runtime/testing';
-  assert.deepEqual(refused("import { decide } from 'agent-runtime/src/domain.ts';"), [
+  assert.deepEqual(breached("import { decide } from 'agent-runtime/src/domain.ts';"), [
     `${at} imports agent-runtime/src/domain.ts, which is not an entry of agent-runtime: ${instead}`,
   ]);
-  assert.deepEqual(refused("import { Engine } from 'agent-runtime/effect';"), [
+  assert.deepEqual(breached("import { Engine } from 'agent-runtime/effect';"), [
     `${at} imports agent-runtime/effect, which is not an entry of agent-runtime: ${instead}`,
   ]);
-  assert.deepEqual(refused("import type { TaskView } from 'agent-runtime/engine';"), [
+  assert.deepEqual(breached("import type { TaskView } from 'agent-runtime/engine';"), [
     `${at} imports agent-runtime/engine, which is not an entry of agent-runtime: ${instead}`,
   ]);
-  assert.deepEqual(refused("import { fenceReach } from 'agent-runtime/vocabulary/x';"), [
+  assert.deepEqual(breached("import { fenceReach } from 'agent-runtime/vocabulary/x';"), [
     `${at} imports agent-runtime/vocabulary/x, which is not an entry of agent-runtime: ${instead}`,
   ]);
-  assert.deepEqual(refused("import { testEngine } from 'agent-runtime/testing/x';"), [
+  assert.deepEqual(breached("import { testEngine } from 'agent-runtime/testing/x';"), [
     `${at} imports agent-runtime/testing/x, which is not an entry of agent-runtime: ${instead}`,
   ]);
-  assert.deepEqual(refused("import pkg from 'agent-runtime/package.json' with { type: 'json' };"), [
+  assert.deepEqual(breached("import pkg from 'agent-runtime/package.json' with { type: 'json' };"), [
     `${at} imports agent-runtime/package.json, which is not an entry of agent-runtime: ${instead}`,
   ]);
-  assert.deepEqual(refused("import { codex } from '../../agent-runtime/src/runner-codex.ts';"), [
+  assert.deepEqual(breached("import { codex } from '../../agent-runtime/src/runner-codex.ts';"), [
     `${at} imports ../../agent-runtime/src/runner-codex.ts, a path into packages/agent-runtime: ${instead}`,
   ]);
   assert.deepEqual(
@@ -127,13 +127,13 @@ test('REFUSED: a subpath not in its exports, the retired ./effect among them, a 
     [`apps/api/test/x.test.ts imports ../../../packages/agent-runtime/src/domain.ts, a path into packages/agent-runtime: ${instead}`],
   );
   assert.deepEqual(
-    refused("const v = await import(new URL('./runner-claude-vocabulary.ts', import.meta.resolve('agent-runtime')).href);"),
+    breached("const v = await import(new URL('./runner-claude-vocabulary.ts', import.meta.resolve('agent-runtime')).href);"),
     [`${at}:1 resolves agent-runtime to build a path beside its entry: ${instead}`],
   );
-  assert.deepEqual(refused("const d = await import(path.join(ROOT, 'packages', 'agent-runtime', 'src', 'domain.ts'));"), [
+  assert.deepEqual(breached("const d = await import(path.join(ROOT, 'packages', 'agent-runtime', 'src', 'domain.ts'));"), [
     `${at}:1 builds a path into packages/agent-runtime/src: ${instead}`,
   ]);
-  assert.deepEqual(refused('const d = require(`${ROOT}/packages/agent-runtime/src/domain.ts`);'), [
+  assert.deepEqual(breached('const d = require(`${ROOT}/packages/agent-runtime/src/domain.ts`);'), [
     `${at}:1 builds a path into packages/agent-runtime/src: ${instead}`,
   ]);
 });

@@ -12,7 +12,7 @@ import type { Caller } from '../caller/index.ts';
 import { framedForStep, stepSpeaker, type Speaker } from '../chat/index.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { phaseOfView } from '../views/views-words.ts';
-import { Conflict } from '../refusal/refusal.ts';
+import { Conflict, Invalid, isRefusal } from '../refusal/refusal.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 
@@ -50,10 +50,10 @@ export type SaidWho = { readonly caller: Caller };
  *
  * Refused before the engine is asked, with what to do instead (`sayRefusal`): a step the run does not have, a cancelled run, a pruned
  * run's step not filed, a step whose tries are behind it with none filed now, and one whose task has settled — each a `Conflict`; and
- * empty words for a step not filed, a `Conflict` as the engine's is. Then the engine's refusals, each a `Conflict` in the engine's words —
- * empty words, an attempt not started, a harness with no way in, a session its harness does not list running — and a failure to
- * deliver, as the engine throws it, which journals nothing and has no exit code: ask again. Fails with a refusal, the verb's, the
- * engine's (`toldBy`) or one a read threw; dies of anything else, a failure to deliver included (`asked`).
+ * empty words for a step not filed, an `Invalid`, as the engine refuses them of a session. Then the engine's refusals, each a refusal of
+ * its own kind in the engine's words — empty words, an attempt not started, a harness with no way in, a session its harness does not
+ * list running — and a failure to deliver, as the engine throws it, which journals nothing and has no exit code: ask again. Fails with a
+ * refusal, the verb's, the engine's (`toldBy`) or one a read threw; dies of anything else, a failure to deliver included (`asked`).
  */
 export const sayRun = Effect.fn('say')(function* (id: string, stepName: string, text: string, by: SaidWho) {
   const from = stepSpeaker(by.caller);
@@ -75,13 +75,13 @@ export const sayRun = Effect.fn('say')(function* (id: string, stepName: string, 
 
 /**
  * Words for a step nothing of which is filed yet, kept beside the run's record (`said.put`), framed as they would be said to its session
- * (`framedForStep`), for its first try's brief. Empty words are refused `Conflict`, as the engine refuses them of a session, and nothing
+ * (`framedForStep`), for its first try's brief. Empty words are refused `Invalid`, as the engine refuses them of a session, and nothing
  * is kept.
  */
 const keptFor = Effect.fnUntraced(function* (run: Run, stepName: string, text: string, from: Speaker) {
   if (!text.trim())
     return yield* Effect.fail(
-      new Conflict({
+      new Invalid({
         message: `\`text\` is empty: there is nothing to keep for ${stepName}. Give the words: nemia say ${run.id} ${stepName} "<words>".`,
       }),
     );
@@ -90,18 +90,16 @@ const keptFor = Effect.fnUntraced(function* (run: Run, stepName: string, text: s
 });
 
 /**
- * The engine's `say` of `text` to the task `taskId`, in `nemia say`'s program: the `said` entry it journalled, or its refusal — an error it
- * fails with carrying exit code 2 — as a `Conflict` in its words; anything else it fails with, a failure to deliver among them, the
- * program dies of.
+ * The engine's `say` of `text` to the task `taskId`, in `nemia say`'s program: the `said` entry it journalled, or its refusal — the
+ * orchestrator's refusal `asked` died of (`isRefusal`), of the kind its code says — failed with as it is; anything else it fails with, a
+ * failure to deliver among them, the program dies of.
  */
 const toldBy = (e: Engine, taskId: string, text: string) =>
   Effect.exit(asked('say', e.say(taskId, text))).pipe(
     Effect.flatMap((exit) => {
       if (Exit.isSuccess(exit)) return Effect.succeed(exit.value);
       const err = Cause.squash(exit.cause);
-      return (err as { exitCode?: unknown }).exitCode === 2
-        ? Effect.fail(new Conflict({ message: (err as Error).message }))
-        : Effect.failCause(exit.cause);
+      return isRefusal(err) ? Effect.fail(err) : Effect.failCause(exit.cause);
     }),
   );
 

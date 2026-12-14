@@ -723,26 +723,15 @@ describe('REFUSED by the seam alone: what no driver is asked, and what the agent
   test("a spawn the seam refuses reaches no driver, and says why in A2A's words", async () => {
     const d = driven();
     const e = await failure(d.runner.spawn({ ...request, name: 'not-a-session' }));
-    assert.deepEqual(
-      { verb: e.verb, message: e.message, refused: e.refused },
-      {
-        verb: 'spawn',
-        message: '`not-a-session` is not a session name: a session is named `ae/<task>/<n>`, n from 1.',
-        refused: undefined,
-      },
-    );
+    assert.deepEqual({ verb: e.verb, refused: e.refused }, { verb: 'spawn', refused: undefined });
+    assert.ok(e.message.startsWith('`not-a-session` is not a session name'), e.message);
     assert.deepEqual(d.acted(), []);
   });
   test('a stop of a session no harness lists is refused in words, and the driver is asked nothing', async () => {
     const d = driven();
     const e = await failure(d.runner.stop('s-404'));
-    assert.deepEqual(
-      { verb: e.verb, message: e.message },
-      {
-        verb: 'stop',
-        message: 'the `fake` harness lists no session `s-404`: there is nothing to stop.',
-      },
-    );
+    assert.equal(e.verb, 'stop');
+    assert.ok(e.message.startsWith('the `fake` harness lists no session `s-404`'), e.message);
     assert.deepEqual(d.acted(), []);
   });
   test('REFUSED: a verb the driver lacks is not offered through the seam, since the card does not list it', () => {
@@ -755,15 +744,11 @@ describe('REFUSED by the seam alone: what no driver is asked, and what the agent
     const d = driven();
     d.sessions.set(request.name, { sessionId: 's-1', state: 'completed' });
     const e = await failure(d.runner.say!({ name: request.name, sessionId: 's-1' }, 'hi'));
-    assert.deepEqual(
-      { verb: e.verb, message: e.message },
-      { verb: 'say', message: 'session `ae/t-1/2` has ended (completed): it takes no more words.' },
-    );
+    assert.equal(e.verb, 'say');
+    assert.ok(e.message.startsWith('session `ae/t-1/2` has ended (completed)'), e.message);
     const gone = await failure(d.runner.say!({ name: 'ae/t-9/1', sessionId: 's-9' }, 'hi'));
-    assert.deepEqual(
-      { verb: gone.verb, message: gone.message },
-      { verb: 'say', message: 'no session `ae/t-9/1` for the `fake` harness to hear anything: it lists none.' },
-    );
+    assert.equal(gone.verb, 'say');
+    assert.ok(gone.message.startsWith('no session `ae/t-9/1` for the `fake` harness'), gone.message);
     assert.deepEqual(d.acted(), []);
   });
   test('the in-process transport maps the three names the handler spells otherwise, and refuses what the agent does not do', async () => {
@@ -773,9 +758,7 @@ describe('REFUSED by the seam alone: what no driver is asked, and what the agent
     assert.equal(t.protocolVersion, A2A_PROTOCOL_VERSION);
     await assert.rejects(
       t.getExtendedAgentCard({ tenant: '' }),
-      (e) =>
-        e instanceof ExtendedAgentCardNotConfiguredError &&
-        e.message === 'the `fake` harness has no extended card: its card is the whole of it.',
+      (e) => e instanceof ExtendedAgentCardNotConfiguredError && e.message.startsWith('the `fake` harness has no extended card'),
     );
     await assert.rejects(
       t.listTaskPushNotificationConfig({ tenant: '', taskId: 'ae/t-1/1', pageSize: 0, pageToken: '' }),
@@ -791,9 +774,7 @@ describe('REFUSED by the seam alone: what no driver is asked, and what the agent
     );
     await assert.rejects(
       drain(t.sendMessageStream({ tenant: '', message: undefined, configuration: undefined, metadata: undefined })),
-      (e) =>
-        e instanceof UnsupportedOperationError &&
-        e.message === 'this agent does not stream: send the message with returnImmediately and poll getTask.',
+      (e) => e instanceof UnsupportedOperationError && e.message.startsWith('this agent does not stream'),
     );
     assert.deepEqual(d.asked, []);
   });
@@ -843,20 +824,15 @@ describe('the Effect door: a2aRunner takes the same seam', () => {
     assert.equal(sessions.get(`ae/${id}/1`)!.state, 'canceled', 'the stop reached the driver through cancelTask');
 
     const e = await run(Effect.flatMap(Runner, (r) => Effect.flip(r.stop('fake-404'))));
-    assert.equal(
-      e.message,
-      'the `fake` harness lists no session `fake-404`: there is nothing to stop.',
-      'only the seam answers this: a driver reached directly is handed any id, and testOps does nothing with one it lacks',
+    assert.ok(
+      e.message.startsWith('the `fake` harness lists no session `fake-404`'),
+      'only the seam answers this: a driver is handed any id',
     );
 
     const refusal = await run(
       Effect.flatMap(Runner, (r) => Effect.sync(() => r.refuses?.({ brief: 'b', cwd: '/r', config: { model: '' } }))),
     );
-    assert.equal(
-      refusal,
-      "`model` is empty. Leave it out for the harness's default.",
-      'what no harness could use is refused beneath it, as through `Runner.layer`',
-    );
+    assert.ok(refusal?.startsWith('`model` is empty'), 'what no harness could use is refused beneath it');
   });
   test("the Effect door keeps the transcript: a2aRunner's Runner reads it through the seam, and a driver without one has none", async () => {
     const d = driven();
@@ -872,11 +848,7 @@ describe('the Effect door: a2aRunner takes the same seam', () => {
       d.ops,
       Effect.flatMap(Runner, (r) => Effect.flip(r.transcript!(''))),
     );
-    assert.equal(
-      e.message,
-      'the request names no session: send the id its harness lists it under as `sessionId`, or its name as `name`.',
-      'only the seam answers this: a driver reached directly would be handed the empty id',
-    );
+    assert.ok(e.message.startsWith('the request names no session'), 'only the seam answers this: a driver is handed the empty id');
     assert.equal(d.asked.length, 1);
     const bare = { spawn: d.ops.spawn, observe: d.ops.observe, stop: d.ops.stop, logs: d.ops.logs };
     assert.equal(

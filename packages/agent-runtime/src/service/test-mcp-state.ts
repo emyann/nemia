@@ -27,7 +27,7 @@ const mcpStateOf = (
 ) =>
   function (servers: Record<string, RemoteMcpServer>, folder?: string) {
     const refused = mcpStateRefusal(servers);
-    if (refused) return Effect.fail(new McpStateRefused({ message: refused }));
+    if (refused) return Effect.fail(new McpStateRefused({ reason: 'BadArgument', message: refused }));
     reads.push(Object.keys(servers));
     folders.push(folder);
     const why = failures.why;

@@ -2,6 +2,7 @@
  * The engine's `kept` verb, and what refuses it: what the store and the harnesses keep on the disk for the sessions the engine
  * ran, in bytes, by task. It removes nothing.
  */
+import { REFUSAL_REASONS } from '../core/refusal-reasons.ts';
 import type { Harnessed } from './harnessed.ts';
 import { Effect, Schema } from 'effect';
 import { nameFor, own, type State } from '../core/index.ts';
@@ -12,7 +13,10 @@ import { forgetVerbOf, journalBytesOf } from './forget.ts';
 import { compactVerbOf } from './compact.ts';
 
 /** Why `kept` measured nothing: an argument, where it takes none. */
-export class KeptRefused extends Schema.TaggedError<KeptRefused>()('KeptRefused', { message: Schema.String }) {}
+export class KeptRefused extends Schema.TaggedError<KeptRefused>()('KeptRefused', {
+  reason: Schema.Literals(REFUSAL_REASONS),
+  message: Schema.String,
+}) {}
 
 /**
  * What is kept on the disk for each task the store lists, in the store's order, in bytes as the file system counts them
@@ -129,6 +133,7 @@ const keptVerbOf = (store: StoreOps, runners: Record<string, SeamOps>, harnessNa
     if (arguments.length > 0) {
       return yield* Effect.fail(
         new KeptRefused({
+          reason: 'BadArgument',
           message: `takes nothing, and measures every task the store lists; it was handed ${[...arguments].map((a) => JSON.stringify(a)).join(', ')}: nothing was measured.`,
         }),
       );

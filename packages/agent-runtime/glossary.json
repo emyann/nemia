@@ -48,8 +48,26 @@
     },
     {
       "term": "Append refusal",
-      "meaning": "why the Task door refused an append, on `JournalError.reason`: `malformed-id`, `filed-twice`, `not-filed` or `attempt-out-of-order`.",
-      "type": "AppendRefusalReason"
+      "meaning": "why the Task door refused an append, on `JournalError.reason`: `MalformedId`, `FiledTwice`, `NotFiled` or `AttemptOutOfOrder`.",
+      "type": "AppendRefusalReason",
+      "retired": [
+        { "spelling": "malformed-id", "card": "errors: Runtime refusals keep their code up to the api" },
+        { "spelling": "filed-twice", "card": "errors: Runtime refusals keep their code up to the api" },
+        { "spelling": "not-filed", "card": "errors: Runtime refusals keep their code up to the api" },
+        { "spelling": "attempt-out-of-order", "card": "errors: Runtime refusals keep their code up to the api" }
+      ]
+    },
+    {
+      "term": "Refusal reason",
+      "meaning": "why a verb of the runtime refuses, a closed PascalCase word of the runtime's own on each `*Refused` (`reason`): `UnknownTask`, `UnknownBody`, `NoAccountSignIn`, `WrongState`, `Held`, `NoneWaiting`, `FiledTwice`, `Unsupported`, `BadArgument`, `MalformedId`, `NoSocket`, `NotStarted`, a pasted sign-in code's `Empty`, `Credential` or `Spaced`, and a pasted callback's `Unreadable`, `Elsewhere`, `Denied`, `NoCode` or `NoState`. `refusalWords` keeps it on a `WordedRefusal` and `ae` prints it beside the sentence (`packages/agent-runtime/src/core/refusal-reasons.ts`, `packages/agent-runtime/src/service/refusal.ts`).",
+      "type": "RefusalReason",
+      "retired": [
+        { "spelling": "none-waiting", "card": "errors: Runtime refusals keep their code up to the api" },
+        { "spelling": "no-account-sign-in", "card": "errors: Runtime refusals keep their code up to the api" },
+        { "spelling": "not-started", "card": "errors: Runtime refusals keep their code up to the api" },
+        { "spelling": "no-code", "card": "errors: Runtime refusals keep their code up to the api" },
+        { "spelling": "no-state", "card": "errors: Runtime refusals keep their code up to the api" }
+      ]
     },
     {
       "term": "Attempt",

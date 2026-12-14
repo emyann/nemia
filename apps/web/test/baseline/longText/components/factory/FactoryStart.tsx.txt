@@ -1,0 +1,7 @@
+apps/web/src/components/factory/FactoryStart.tsx#A run of one of the workflows the factory offers, with its hires, on one of its repositories; it shows in its Runs.
+apps/web/src/components/factory/FactoryStart.tsx#A run starts in a factory: pick the one it starts in, then its repository and workflow.
+apps/web/src/components/factory/FactoryStart.tsx#No factory is filed to start a run in: a run in none starts from the Workflows page.
+apps/web/src/components/factory/FactoryStart.tsx#No workflow the factory attaches is on {} : attach one there {} .
+apps/web/src/components/factory/FactoryStart.tsx#The default factory starts no run from here: start one from the Workflows page.
+apps/web/src/components/factory/FactoryStart.tsx#The factory {} offers no workflow yet: attach one with {} .
+apps/web/src/components/factory/FactoryStart.tsx#The factory {} works on {} repositories: its wiring says which one each workflow runs on.

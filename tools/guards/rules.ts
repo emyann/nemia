@@ -89,6 +89,7 @@ export const RULES: readonly Group[] = [
       'test/approved.test.ts',
       'test/folders.test.ts',
       'test/rulebook.test.ts',
+      'test/few-words.test.ts',
       'test/palette.test.ts',
       'test/shadcn-names.test.ts',
       'test/page-room.test.ts',

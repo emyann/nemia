@@ -1,0 +1,3 @@
+apps/web/src/components/factory/AddSchedule.tsx#Every workflow of this factory has a schedule. Remove one to set it again.
+apps/web/src/components/factory/AddSchedule.tsx#What each run is asked
+apps/web/src/components/factory/AddSchedule.tsx#When, as a cron

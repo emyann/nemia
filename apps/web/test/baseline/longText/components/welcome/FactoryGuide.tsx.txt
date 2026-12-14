@@ -1,0 +1,3 @@
+apps/web/src/components/welcome/FactoryGuide.tsx#A folder of markdown: each file a step, run in order, each step a session of an agent that hands what it made to the next. A gate waits on you.
+apps/web/src/components/welcome/FactoryGuide.tsx#The agent a factory puts in a step of a workflow it runs: the same workflow can be filled by other agents in another factory.
+apps/web/src/components/welcome/FactoryGuide.tsx#Who fills a step: one markdown file of its instructions, its model and its tools, and the fence of what it may run.

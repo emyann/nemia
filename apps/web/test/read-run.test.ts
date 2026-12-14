@@ -13,6 +13,7 @@ import { decisionQuery, type RunDecision } from '../src/lib/api/decision.ts';
 import { readTranscript, stepPathQuery, type StepPath } from '../src/lib/api/steps.ts';
 import { decidable, detail, step, machine, stepPath, transcript } from './run.fixture.ts';
 import { apiAnswers } from './network.ts';
+import { refusal as statusOf } from '../.storybook/fixtures/refusal';
 
 /** Every read answering `body` as JSON, with `status`, for the length of the test. */
 function answering(t: { onTestFinished: (fn: () => void) => void }, body: unknown, status = 200) {
@@ -77,7 +78,7 @@ describe("get, the run page's reads: each decodes what the api gives, keeps out 
     assert.deepEqual(read, tries());
   });
   test("a run gone is still the api's 404 in its words, never an answer unread", async (t) => {
-    answering(t, { error: "No run 'r-1' in this store." }, 404);
+    answering(t, statusOf(404, "No run 'r-1' in this store."), 404);
     const err: unknown = await readObject().then(
       () => assert.fail('a 404 was read'),
       (e: unknown) => e,

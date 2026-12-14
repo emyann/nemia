@@ -245,7 +245,7 @@ export default {
           `the raise is sent as wf retry --budget ${COSTLY.refused} sends it, a nudge with the amount as a number — the board sent ${JSON.stringify(sent)}`,
         );
       }
-      const { error } = (await answered.json()) as { error?: string };
+      const { message: error } = (await answered.json()) as { message?: string };
       const sentence = `--budget ${COSTLY.refused} is not above $4.25, what ${over.step}'s tries have cost: a try under it would read over budget again as soon as it ended.`;
       if (answered.status() !== 409 || !error?.startsWith(sentence)) {
         throw new Refused(

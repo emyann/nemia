@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { WriteRefusal } from '../src/lib/api/read.ts';
 import { files } from '../src/lib/api/objects.ts';
 import { apiAnswers } from './network.ts';
+import { refusal as statusOf } from '../.storybook/fixtures/refusal';
 
 /** An upload's answer: the file kept under `id`. */
 const kept = (id: string, name: string) => ({
@@ -29,7 +30,7 @@ function answering(t: { onTestFinished: (fn: () => void) => void }, answers: Arr
   const asked: string[] = [];
   apiAnswers(async (url: string | URL | Request) => {
     asked.push(String(url));
-    const [status, body] = answers[asked.length - 1] ?? [500, { error: 'no answer stubbed' }];
+    const [status, body] = answers[asked.length - 1] ?? [500, statusOf(500, 'no answer stubbed')];
     return new Response(JSON.stringify(body), { status });
   });
   return asked;
@@ -41,7 +42,7 @@ test('a file already sent is named by its id and not uploaded again, and the fir
   const first = new File(['a'], 'first.png');
   const second = new File(['b'], 'second.png');
   const third = new File(['c'], 'third.png');
-  const asked = answering(t, [[413, { error: 'past the limit' }]]);
+  const asked = answering(t, [[413, statusOf(413, 'past the limit')]]);
   const sent = new Map([[first, 'file_0123456789abcdef0123456789abcdef']]);
   const told: number[] = [];
   const refused = await files.uploaded('default', { listed: [first, second, third], sent, onSent: (n) => told.push(n) }).then(

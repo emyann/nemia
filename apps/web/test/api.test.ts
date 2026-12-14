@@ -13,6 +13,7 @@ import { decisionStamp } from '../src/lib/decide.ts';
 import { coded, decidable, type Word } from './run.fixture.ts';
 import { bell, until, WAITED } from './waits.ts';
 import { apiAnswers } from './network.ts';
+import { refusal as statusOf } from '../.storybook/fixtures/refusal';
 
 const { workflowNameOf } = await import('../src/lib/api/workflows.ts');
 
@@ -75,7 +76,7 @@ describe("startRun: posted as JSON, refused in the api's words, and an answer wi
       ],
     ];
     for (const [status, error] of refusals) {
-      answer = answered(status, { error });
+      answer = answered(status, statusOf(status, error));
       await assert.rejects(startRun(asked), (err: Error) => err.message === error, String(status));
     }
   });
@@ -214,7 +215,7 @@ describe("each ask of a run's page: posted as the api takes it, read back, and r
     );
 
     const refusal = "implement is not running: try 1's task settled `succeeded`, so no session of it is there to hear anything.";
-    answer = () => new Response(JSON.stringify({ error: refusal }), { status: 409 });
+    answer = () => new Response(JSON.stringify(statusOf(409, refusal)), { status: 409 });
     await assert.rejects(sayToStep('default', 'r-1', 'implement', 'Widen it.'), (err: Error) => err.message === refusal);
     answer = () => new Response('{}', { status: 202 });
     await assert.rejects(
@@ -251,7 +252,7 @@ describe("each ask of a run's page: posted as the api takes it, read back, and r
     const refusal =
       'working is still running, so there is nothing to try again until it ends. Wait for it: wf get runs r-1 (or stop the run: wf cancel r-1).';
     const sent: Array<{ url: string; init: RequestInit }> = [];
-    asking(t, 409, JSON.stringify({ error: refusal }), sent);
+    asking(t, 409, JSON.stringify(statusOf(409, refusal)), sent);
     await assert.rejects(askTry('default', 'r-1', 'working', { mode: 'continue' }), (err: Error) => err.message === refusal);
 
     apiAnswers(async () => new Response(JSON.stringify({ file: '/f' }), { status: 202 }));
@@ -279,7 +280,7 @@ describe("each ask of a run's page: posted as the api takes it, read back, and r
       file: '/store/runs/r-1.asks/retry-tokens-3',
       stopFirst: false,
     });
-    answer = () => answered(409, { error: refusal });
+    answer = () => answered(409, statusOf(409, refusal));
     await assert.rejects(askTry('default', 'r-1', 'tokens', { mode: 'continue', budget: 4 }), (err: Error) => err.message === refusal);
 
     answer = () => answered(202, { step: 'review', round: 3, file: '/store/runs/r 1.asks/round-review-3' });
@@ -290,7 +291,7 @@ describe("each ask of a run's page: posted as the api takes it, read back, and r
     });
     const words =
       '--budget 2 is not above $2.10, what implement has cost: the round would be held again as soon as it was asked for. Give more than $2.10: nemia retry r-1 review --round --budget <amount>.';
-    answer = () => answered(409, { error: words });
+    answer = () => answered(409, statusOf(409, words));
     await assert.rejects(askRound('default', 'r-1', 'review', { budget: 2 }), (err: Error) => err.message === words);
     answer = () => answered(202, { file: '/f' });
     await assert.rejects(
@@ -329,7 +330,7 @@ describe("a run's reads: gone on a 404 alone, its last read kept, any other fail
     const asked: string[] = [];
     apiAnswers(async (url: string) => {
       asked.push(url);
-      return new Response(JSON.stringify({ error: "No run 'r-1' in this store." }), {
+      return new Response(JSON.stringify(statusOf(404, "No run 'r-1' in this store.")), {
         status: 404,
         headers: { 'content-type': 'application/json' },
       });

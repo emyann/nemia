@@ -25,40 +25,43 @@ function answering(t: { onTestFinished: (fn: () => void) => void }, body: unknow
   return sent;
 }
 
-test('tokenAskOf: a 401 whose reason is TokenRequired or UnknownToken asks for a token; no other answer does', () => {
-  assert.deepEqual(tokenAskOf(401, { error: 'x', reason: 'TokenRequired', exposed: true }), {
-    reason: 'TokenRequired',
-    message: 'x',
-    exposed: true,
-  });
-  assert.deepEqual(tokenAskOf(401, { error: 'y', reason: 'UnknownToken', exposed: true }), {
-    reason: 'UnknownToken',
-    message: 'y',
-    exposed: true,
-  });
+/** A Status refusing with `reason` as its first cause, as the api answers one. */
+const refusal = (reason: string, message?: string, exposed?: unknown) => ({
+  kind: 'Status',
+  apiVersion: 'nemia/v1',
+  status: 'Failure',
+  code: 401,
+  reason: 'Unauthorized',
+  ...(message === undefined ? {} : { message }),
+  details: { causes: [{ reason }], ...(exposed === undefined ? {} : { exposed }) },
+});
+
+test('tokenAskOf: a 401 whose first cause is TokenRequired or UnknownToken asks for a token; no other answer does', () => {
+  assert.deepEqual(tokenAskOf(401, refusal('TokenRequired', 'x', true)), { reason: 'TokenRequired', message: 'x', exposed: true });
+  assert.deepEqual(tokenAskOf(401, refusal('UnknownToken', 'y', true)), { reason: 'UnknownToken', message: 'y', exposed: true });
   assert.deepEqual(
-    tokenAskOf(401, { reason: 'UnknownToken', exposed: true }),
+    tokenAskOf(401, refusal('UnknownToken', undefined, true)),
     { reason: 'UnknownToken', message: '', exposed: true },
     'no words: none said',
   );
   assert.deepEqual(
-    tokenAskOf(401, { error: 'x', reason: 'TokenRequired', exposed: false }),
+    tokenAskOf(401, refusal('TokenRequired', 'x', false)),
     { reason: 'TokenRequired', message: 'x', exposed: false },
     'a store served on this machine alone',
   );
   for (const said of [undefined, 'no', 0])
     assert.equal(
-      tokenAskOf(401, { error: 'x', reason: 'TokenRequired', exposed: said })?.exposed,
+      tokenAskOf(401, refusal('TokenRequired', 'x', said))?.exposed,
       true,
       `exposed ${String(said)}: not said false, so today's words`,
     );
   for (const [status, answer] of [
-    [401, { error: 'x', reason: 'SessionEnded' }],
-    [401, { error: 'x', reason: 'UserTokenRequired' }],
-    [401, { error: 'x' }],
+    [401, refusal('SessionEnded', 'x')],
+    [401, refusal('UserTokenRequired', 'x')],
+    [401, { message: 'x' }],
     [401, undefined],
-    [403, { error: 'x', reason: 'TokenRequired' }],
-    [200, { reason: 'TokenRequired' }],
+    [403, refusal('TokenRequired', 'x')],
+    [200, refusal('TokenRequired')],
   ] as const)
     assert.equal(tokenAskOf(status, answer), null, `${status} ${JSON.stringify(answer)}`);
 });
@@ -77,7 +80,7 @@ test('askToken: every listener is told once a refusal asks, the ask is read back
 });
 
 test('a read the api refuses 401 TokenRequired asks for a token, and still rejects as the refusal it is', async (t) => {
-  answering(t, { error: 'this store is marked exposed', reason: 'TokenRequired' }, 401);
+  answering(t, refusal('TokenRequired', 'this store is marked exposed'), 401);
   let told = 0;
   const stop = onTokenAsked(() => (told += 1));
   t.onTestFinished(stop);
@@ -115,13 +118,13 @@ test('signOut sends DELETE /api/session, with no bearer', async (t) => {
 });
 
 test('signIn of a token the api does not keep rejects with its 401, so the token page says it was refused', async (t) => {
-  answering(t, { error: 'no token the store keeps is this one', reason: 'UnknownToken' }, 401);
+  answering(t, refusal('UnknownToken', 'no token the store keeps is this one'), 401);
   await assert.rejects(signIn('never-minted'), (err: unknown) => err instanceof WriteRefusal && err.status === 401);
 });
 
 test("a refused signIn asks nothing more of the page: its 401 is the pasted token's, not the browser's", async (t) => {
   askToken({ reason: 'TokenRequired', message: 'asked', exposed: true });
-  answering(t, { error: 'no token the store keeps is this one', reason: 'UnknownToken' }, 401);
+  answering(t, refusal('UnknownToken', 'no token the store keeps is this one'), 401);
   await assert.rejects(signIn('never-minted'));
   assert.equal(tokenAsked()?.reason, 'TokenRequired');
 });

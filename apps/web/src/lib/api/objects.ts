@@ -195,8 +195,8 @@ const withHeaders = (sent: HeadersInit | undefined, more: Record<string, string>
   return headers;
 };
 
-/** What a refusal of the api's says: its `error`. The board's one reading of a refusal's words: every answer is read through `call`. */
-const Said = Schema.Struct({ error: Schema.String });
+/** What a refusal of the api's says: its Status `message`. The board's one reading of a refusal's words: every answer is read through `call`. */
+const Said = Schema.Struct({ message: Schema.String });
 
 /**
  * Runs `use` of the client: resolves with its answer, decoded; rejects with `how.refuse` of the api's words and status where it refused,
@@ -236,7 +236,7 @@ export async function call<A>(use: (client: Client) => Effect.Effect<A, unknown>
   const ask = how.headers?.authorization === undefined ? tokenAskOf(seen.status, body) : null;
   if (ask !== null) askToken(ask);
   if (seen.status >= 200 && seen.status < 300) return decoded(seen.route, how.schema, body, how.may);
-  const said = Option.getOrUndefined(Schema.decodeUnknownOption(Said)(body))?.error;
+  const said = Option.getOrUndefined(Schema.decodeUnknownOption(Said)(body))?.message;
   throw how.refuse(said ?? `${seen.route} answered ${seen.status} ${seen.statusText}`, seen.status, body);
 }
 
@@ -496,7 +496,7 @@ export const files = {
     const res = await globalThis.fetch(sentTo(url), signal ? { signal } : undefined);
     if (res.ok) return new Uint8Array(await res.arrayBuffer());
     const said = await res.json().then(
-      (body: unknown) => Option.getOrUndefined(Schema.decodeUnknownOption(Said)(body))?.error,
+      (body: unknown) => Option.getOrUndefined(Schema.decodeUnknownOption(Said)(body))?.message,
       () => undefined,
     );
     throw new ReadRefusal(said ?? `GET ${url.pathname} answered ${res.status} ${res.statusText}`, res.status);

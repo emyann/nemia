@@ -4,6 +4,7 @@ import { expect, fn, waitFor, within } from 'storybook/test';
 import type { Card, CardResent } from 'objects';
 import { FACTORY } from '../../../.storybook/fixtures/proposals';
 import { ResendCard } from './ResendCard';
+import { refusal } from '../../../.storybook/fixtures/refusal';
 
 /** The Card's `resend`, as the api serves it. */
 const RESEND = '/api/namespaces/:namespace/cards/:name/resend';
@@ -129,7 +130,7 @@ export const ToItsTriggers: Story = {
 export const Refused: Story = {
   args: { onRefused: fn() },
   parameters: {
-    msw: [http.post(RESEND, () => HttpResponse.json({ error: 'ship-it: its run ship-it-k2rq is still at work' }, { status: 409 }))],
+    msw: [http.post(RESEND, () => HttpResponse.json(refusal(409, 'ship-it: its run ship-it-k2rq is still at work'), { status: 409 }))],
   },
   play: async ({ args, canvasElement, userEvent }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Send on' }));

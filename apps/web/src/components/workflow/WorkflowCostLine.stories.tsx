@@ -3,6 +3,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { atRest, settled } from '../../../.storybook/play';
 import { WorkflowCostLine } from './WorkflowCostLine';
+import { refusal } from '../../../.storybook/fixtures/refusal';
 
 /**
  * A workflow's cost line, in the aside of its page, one story a state: none set, a line set, a Save still out and a write the api
@@ -73,7 +74,7 @@ export const Refused: Story = {
   parameters: {
     msw: [
       http.get('/api/factories/:name', () =>
-        HttpResponse.json({ error: 'This factory does not offer build, so it sets no line for it.' }, { status: 422 }),
+        HttpResponse.json(refusal(422, 'This factory does not offer build, so it sets no line for it.'), { status: 422 }),
       ),
     ],
   },

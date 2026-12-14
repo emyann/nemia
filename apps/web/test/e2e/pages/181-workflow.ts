@@ -121,7 +121,7 @@ export default {
           refused.waitForResponse((r) => r.request().method() === 'POST' && isRunStart(new URL(r.url()).pathname), { timeout: WAIT_MS }),
           form.getByRole('button', { name: 'Start', exact: true }).click(),
         ]);
-        const { error } = (await answered.json()) as { error?: string };
+        const { message: error } = (await answered.json()) as { message?: string };
         const sentence = `--after ${DIAMOND.cancelled.id}: ${DIAMOND.cancelled.id} was cancelled at ${cancelledAt()}, and a cancelled run never succeeds, so this run would wait for ever. Start it without --after ${DIAMOND.cancelled.id}.`;
         if (answered.status() !== 422 || error !== sentence) {
           throw new Refused(

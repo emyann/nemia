@@ -1,4 +1,4 @@
-import { photographBothWidths } from '../board.ts';
+import { photographBothWidths, refusal } from '../board.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled, watch } from '../checks.ts';
 import { contrastHolds } from '../runs-contrast.ts';
 import type { PageSpec } from '../visit.ts';
@@ -25,7 +25,7 @@ export default {
       const { problems } = watch(other);
       await other.route(
         (url) => url.pathname === '/api/runs' && url.searchParams.get('fieldSelector') === 'status.state=finished',
-        (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: WHY }) }),
+        (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify(refusal(500, WHY)) }),
       );
       await other.goto(new URL('/runs', page.url()).href, { waitUntil: 'load' });
       await idle(other);

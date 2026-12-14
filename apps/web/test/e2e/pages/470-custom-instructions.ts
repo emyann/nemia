@@ -78,7 +78,7 @@ async function refusedOn(page: Page, file: string) {
     const panel = refused.locator('section[data-custom-instructions]');
     await panel.getByRole('textbox', { name: 'Words' }).fill(CUSTOM.frontmatter);
     const [put] = await Promise.all([answered(refused, 'save'), panel.getByRole('button', { name: 'Save' }).click()]);
-    const { error } = (await put.json()) as { error?: string };
+    const { message: error } = (await put.json()) as { message?: string };
     if (put.status() !== 422 || !error?.includes('opens with a frontmatter block'))
       throw new Refused(`the package refuses words opening with ---, as 422 — the api answered ${put.status()}: ${JSON.stringify(error)}`);
     const shown = panel.locator('[data-custom-refused] p.font-mono');

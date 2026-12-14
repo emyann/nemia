@@ -56,8 +56,8 @@ export default {
       await expectVisible(section.and(page.locator('[data-access-mode="refuse"]')), 'the factory reads refuse');
       const refused = await page.request.get(listing, asAgent);
       if (refused.status() !== 403) throw new Refused(`at refuse the agent's call is refused — it answered ${refused.status()}`);
-      const reason = ((await refused.json()) as { reason?: string }).reason;
-      if (reason !== 'ungranted') throw new Refused(`the refusal's reason is ungranted — it said ${String(reason)}`);
+      const reason = ((await refused.json()) as { details?: { causes?: { reason?: string }[] } }).details?.causes?.[0]?.reason;
+      if (reason !== 'Ungranted') throw new Refused(`the refusal's first cause is Ungranted — it said ${String(reason)}`);
       await page.goto(api('/'), { waitUntil: 'load' });
       await expectVisible(
         page.locator(`[data-home-factory="${FACTORY}"] [data-factory-access="refuse"]`),

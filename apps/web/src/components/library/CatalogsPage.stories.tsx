@@ -7,6 +7,7 @@ import { catalogsQuery } from '@/lib/api/catalogs';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { MARKETPLACE, SKILL_REPOSITORY } from '../../../.storybook/fixtures/catalogs';
 import { CatalogsPage } from './CatalogsPage';
+import { refusal } from '../../../.storybook/fixtures/refusal';
 
 /** The Library's Catalogs, its read seeded; one story a state: none yet, one of each shape, and an add the api refuses. */
 const meta: Meta<typeof CatalogsPage> = {
@@ -63,7 +64,7 @@ export const AddRefused: Story = {
         HttpResponse.json({ apiVersion: 'nemia/v1', kind: 'CatalogList', metadata: { resourceVersion: '41' }, items: [MARKETPLACE] }),
       ),
       http.post('/api/catalogs', () =>
-        HttpResponse.json({ error: '/home/me/notes is no catalog: it holds no marketplace file and no SKILL.md.' }, { status: 422 }),
+        HttpResponse.json(refusal(422, '/home/me/notes is no catalog: it holds no marketplace file and no SKILL.md.'), { status: 422 }),
       ),
     ],
   },

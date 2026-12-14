@@ -8,6 +8,7 @@ import { catalogQuery } from '@/lib/api/catalogs';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { MARKETPLACE, SKILL_REPOSITORY } from '../../../.storybook/fixtures/catalogs';
 import { CatalogPage } from './CatalogPage';
+import { refusal } from '../../../.storybook/fixtures/refusal';
 
 /** One catalog's page, its read seeded; one story a state: a marketplace, a skill repository with an installed skill, and a label set. */
 const meta: Meta<typeof CatalogPage> = {
@@ -64,7 +65,7 @@ export const TrustChanged: Story = {
       http.put('/api/catalogs/my-skills', async ({ request }) => {
         const sent = (await request.json()) as CatalogWrite;
         if (sent.metadata.resourceVersion !== '42' || sent.spec.trust !== 'trusted' || sent.spec.source !== '/home/me/skills')
-          return HttpResponse.json({ error: 'the request is not what the page should send' }, { status: 422 });
+          return HttpResponse.json(refusal(422, 'the request is not what the page should send'), { status: 422 });
         held = { ...SKILL_REPOSITORY, spec: { ...SKILL_REPOSITORY.spec, trust: 'trusted' } };
         return HttpResponse.json(held);
       }),

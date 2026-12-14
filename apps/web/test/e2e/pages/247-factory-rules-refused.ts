@@ -65,7 +65,7 @@ export default {
         refused.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === route, { timeout: WAIT_MS }),
         section.getByRole('button', { name: 'Save', exact: true }).click(),
       ]);
-      const { error } = (await answered.json()) as { error?: string };
+      const { message: error } = (await answered.json()) as { message?: string };
       if (answered.status() !== 422 || !error?.includes('opens with a frontmatter block') || !error.endsWith('Nothing was written.'))
         throw new Refused(`the api refuses rules that open with a frontmatter block — it answered ${answered.status()}: ${error}`);
       const unsaved = section.locator('[data-reader-refused], [data-rules-refused]');

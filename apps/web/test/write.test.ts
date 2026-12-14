@@ -17,6 +17,7 @@ import { copySkill, saveSkill, SkillRefusal, type SkillDraft } from '../src/lib/
 import { BuildRefusal, saveWorkflow, startRun } from '../src/lib/api/workflows.ts';
 import { stepSpec, workflow, workflowObject } from './library.fixture.ts';
 import { apiAnswers } from './network.ts';
+import { refusal as statusOf } from '../.storybook/fixtures/refusal';
 
 /** Every request answered with `body` — as JSON, or as it is when a string — with `status`, for the length of the test: what was sent. */
 function answering(t: { onTestFinished: (fn: () => void) => void }, body: unknown, status = 200, statusText = '') {
@@ -97,7 +98,7 @@ describe("a write through the objects' client: sent as JSON, its answer decoded,
     );
   });
   test("REFUSED: a write the api refused rejects in its words and status, a WriteRefusal, or the caller's class", async (t) => {
-    answering(t, { error: 'changed since' }, 409);
+    answering(t, statusOf(409, 'changed since'), 409);
     const err = await rejection(pause());
     assert.ok(err instanceof WriteRefusal && !(err instanceof ReadRefusal), String(err));
     assert.equal(err.message, 'changed since');
@@ -108,10 +109,19 @@ describe("a write through the objects' client: sent as JSON, its answer decoded,
     assert.ok(gateway instanceof WriteRefusal, String(gateway));
     assert.match(gateway.message, /^DELETE \/api\/pause answered 502/);
 
-    answering(t, { error: 'taken', users: ['a'] }, 409);
+    answering(t, { ...statusOf(409, 'taken'), details: { users: ['a'] } }, 409);
     const built = await rejection(pause((words, status, body) => new AgentRefusal(words, [JSON.stringify(body)], status)));
     assert.ok(built instanceof AgentRefusal, String(built));
-    assert.deepEqual([built.message, built.users, built.status], ['taken', ['{"error":"taken","users":["a"]}'], 409]);
+    assert.deepEqual(
+      [built.message, built.users, built.status],
+      [
+        'taken',
+        [
+          '{"kind":"Status","apiVersion":"nemia/v1","status":"Failure","code":409,"reason":"Conflict","message":"taken","details":{"users":["a"]}}',
+        ],
+        409,
+      ],
+    );
   });
 });
 
@@ -165,7 +175,7 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
     answering(t, { id: 'r-1', removed: 'yes', engine: null });
     const err = await rejection(removeRun('default', 'r-1'));
     assert.ok(err instanceof UnreadAnswer && err.message.includes('at removed, the value is "yes"'), String(err));
-    answering(t, { error: 'r-1 is still running: cancel it first.' }, 409);
+    answering(t, statusOf(409, 'r-1 is still running: cancel it first.'), 409);
     const refused = await rejection(removeRun('default', 'r-1'));
     assert.ok(refused instanceof WriteRefusal && refused.status === 409, String(refused));
   });
@@ -185,7 +195,7 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
     answering(t, { id: 'r-1', lifted: false, hold: { at: 'now' } });
     const bare = await rejection(putHold('default', 'r-1', ['a-1'], ''));
     assert.ok(bare instanceof UnreadAnswer && bare.message.includes('before holding it again.'), String(bare));
-    answering(t, { error: 'r-1 waits on a-1, and a-1 already waits on r-1.' }, 409);
+    answering(t, statusOf(409, 'r-1 waits on a-1, and a-1 already waits on r-1.'), 409);
     const refused = await rejection(putHold('default', 'r-1', ['a-1'], ''));
     assert.ok(refused instanceof WriteRefusal && refused.status === 409, String(refused));
   });
@@ -203,7 +213,7 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
     answering(t, { step: 'plan', try: 1, at: 'now', message: null, file: '/f', extra: 1 }, 202);
     assert.deepEqual(await approveStep('default', 'r-1', 'plan', {}), { try: 1, at: 'now', message: null, file: '/f' });
     const words = 'plan is not waiting at its gate: it is running.';
-    answering(t, { error: words }, 422);
+    answering(t, statusOf(422, words), 422);
     for (const ask of [
       askTry('default', 'r-1', 'plan', { mode: 'continue' }),
       askRound('default', 'r-1', 'review', {}),
@@ -284,7 +294,11 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
       },
     });
 
-    const removing = answering(t, { error: 'build/implement still names implementer.', users: ['build/implement'] }, 409);
+    const removing = answering(
+      t,
+      { ...statusOf(409, 'build/implement still names implementer.'), details: { users: ['build/implement'] } },
+      409,
+    );
     const named = await rejection(removeAgent('implementer', 'v1'));
     assert.ok(named instanceof AgentRefusal, String(named));
     assert.deepEqual([named.message, named.users, named.status], ['build/implement still names implementer.', ['build/implement'], 409]);
@@ -293,7 +307,7 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
       ['DELETE', '/api/agents/implementer?resourceVersion=v1'],
       'the version it was read at is its query',
     );
-    answering(t, { error: 'another site' }, 403);
+    answering(t, statusOf(403, 'another site'), 403);
     const cross = await rejection(tryAgent('implementer', 'brief'));
     assert.ok(cross instanceof AgentRefusal, String(cross));
     assert.deepEqual([cross.users, cross.status], [[], 403]);
@@ -313,7 +327,7 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
       metadata: { resourceVersion: 'v1' },
       spec: { title: null, description: 'd', tags: [], examples: [], preload: false, body: '' },
     });
-    answering(t, { error: 's changed since it was read.' }, 409);
+    answering(t, statusOf(409, 's changed since it was read.'), 409);
     const changed = await rejection(saveSkill('s', 'v1', skillDraft));
     assert.ok(changed instanceof SkillRefusal && changed.status === 409, String(changed));
     answering(t, { skill: null, written: [] }, 201);
@@ -348,7 +362,19 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
       'a step with an agent sends its agent, the keys it sets itself and its own note; one with none, every key it sets and its body',
     );
     assert.equal(Object.hasOwn(spec, 'body'), false, 'a body unchanged is not sent');
-    answering(t, { error: 'a and b wait on each other.', steps: ['a', 'b'] }, 422);
+    answering(
+      t,
+      {
+        ...statusOf(422, 'a and b wait on each other.'),
+        details: {
+          causes: [
+            { reason: 'FieldValueInvalid', field: 'steps.a' },
+            { reason: 'FieldValueInvalid', field: 'steps.b' },
+          ],
+        },
+      },
+      422,
+    );
     const cycle = await rejection(saveWorkflow('w', save));
     assert.ok(cycle instanceof BuildRefusal, String(cycle));
     assert.deepEqual([cycle.message, cycle.steps, cycle.status], ['a and b wait on each other.', ['a', 'b'], 422]);

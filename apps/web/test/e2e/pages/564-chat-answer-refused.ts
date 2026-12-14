@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { herChat, openChat, photograph, themeOf, type HerAsk } from '../board.ts';
+import { herChat, openChat, photograph, refusal as statusOf, themeOf, type HerAsk } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, watch } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT } from '../world.ts';
@@ -54,7 +54,7 @@ export default {
           asked += 1;
           if (asked > 1) return route.continue();
           await released;
-          return route.fulfill({ status: 409, json: { error: WHY } });
+          return route.fulfill({ status: 409, json: statusOf(409, WHY) });
         },
       );
       await refused.goto(page.url(), { waitUntil: 'load' });

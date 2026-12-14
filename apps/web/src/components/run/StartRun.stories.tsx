@@ -6,6 +6,7 @@ import type { WorkflowListing } from '@/lib/api/workflows';
 import { StartRun } from './StartRun';
 import { noRuns } from '../../../.storybook/fixtures/runs';
 import { saysReading, Unread } from '../../../.storybook/unread';
+import { refusal } from '../../../.storybook/fixtures/refusal';
 
 /** A file named `name` of `size` bytes, as a browser hands one; its size set, so a story lists a large one without holding it. */
 const fileOf = (name: string, size: number, type = 'image/png') => {
@@ -114,8 +115,10 @@ const keepsNoMore = [
     const ids = ((await request.json()) as RunStart).inputs?.flatMap((input) => (input.file === undefined ? [] : [input.file])) ?? [];
     SENT.starts.push(ids);
     return SENT.starts.length === 1
-      ? HttpResponse.json({ error: `the input tides.png names the file ${ids[0]}, and default keeps no file by that id` }, { status: 422 })
-      : HttpResponse.json({ error: 'refused again, naming no file' }, { status: 409 });
+      ? HttpResponse.json(refusal(422, `the input tides.png names the file ${ids[0]}, and default keeps no file by that id`), {
+          status: 422,
+        })
+      : HttpResponse.json(refusal(409, 'refused again, naming no file'), { status: 409 });
   }),
 ];
 

@@ -19,6 +19,7 @@ import {
   rule,
 } from '../../../.storybook/fixtures/roles';
 import { UngrantedCalls } from './UngrantedCalls';
+import { refusal } from '../../../.storybook/fixtures/refusal';
 
 /** The calls no role granted on the Roles page, a story for each offer a row makes. */
 const meta: Meta<typeof UngrantedCalls> = {
@@ -167,7 +168,7 @@ export const Refused: Story = {
   parameters: {
     msw: [
       http.put('/api/namespaces/:namespace/roles/:name', () =>
-        HttpResponse.json({ error: 'only the person writes roles' }, { status: 403 }),
+        HttpResponse.json(refusal(403, 'only the person writes roles'), { status: 403 }),
       ),
     ],
   },

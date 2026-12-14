@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import './tsx.ts';
 import { at, routedWith, runWith, textsOf, threeTries } from './markup.fixture.ts';
 import { apiAnswers } from './network.ts';
+import { refusal } from '../.storybook/fixtures/refusal';
 
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
@@ -113,7 +114,7 @@ test('the tokens are read by GET /api/tokens, decoded as objects says them', asy
 });
 
 test('REFUSED: an agent reading the tokens is refused 403, rejected as the read refusal it is', async (t) => {
-  answering(t, { error: 'no role grants listing tokens', reason: 'ungranted' }, 403);
+  answering(t, refusal(403, 'no role grants listing tokens', 'Ungranted'), 403);
   await assert.rejects(
     async () => tokensQuery.queryFn!({} as never),
     (err: unknown) => err instanceof ReadRefusal && err.status === 403,
@@ -124,6 +125,6 @@ test('a token is retired by DELETE /api/tokens/{name}, and a refusal rejects as 
   const sent = answering(t, LISTED);
   assert.equal((await retireToken('ops')).name, 'ops');
   assert.deepEqual(sent, [{ method: 'DELETE', path: '/api/tokens/ops' }]);
-  answering(t, { error: 'no token is kept under gone', reason: 'missing' }, 404);
+  answering(t, refusal(404, 'no token is kept under gone', 'NotFound'), 404);
   await assert.rejects(retireToken('gone'), (err: unknown) => err instanceof WriteRefusal && err.status === 404);
 });

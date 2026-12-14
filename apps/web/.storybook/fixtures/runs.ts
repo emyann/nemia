@@ -6,6 +6,7 @@
  */
 import { http, HttpResponse } from 'msw';
 import type { Run, RunList, RunStepStatus } from 'objects';
+import { refusal } from './refusal';
 
 /** The instant every list is measured to, so a story draws the same words whatever day it is drawn on. */
 const AS_OF = '2026-11-15T18:00:00.000Z';
@@ -159,7 +160,7 @@ export const noRuns = [http.get('/api/runs', () => HttpResponse.json(listOf([], 
 export const REFUSED_WORDS = 'the store could not be read: run nemia doctor';
 
 /** The page's reads refused by the api, a 503 with its words. */
-export const refused = [http.get('/api/runs', () => HttpResponse.json({ error: REFUSED_WORDS }, { status: 503 }))];
+export const refused = [http.get('/api/runs', () => HttpResponse.json(refusal(503, REFUSED_WORDS), { status: 503 }))];
 
 /** A step as a run freezes it: its name, the agent it is given and, on a loop, how many rounds it may run. */
 const frozen = (name: string, agent: string, rounds: number | null = null) => ({

@@ -10,7 +10,7 @@ import path from 'node:path';
 import { Option, Result, Schema } from 'effect';
 import { agentNameRefusal } from '../agents/agents.ts';
 import { firstRefusal, When } from '../record/record.store.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import {
   RULE_ANSWERS,
   POLICY_FOLDER,
@@ -197,7 +197,8 @@ export function writeProposed(home: string, agent: string, proposed: Proposed) {
 /**
  * Confirms the rule `id` for `agent` in the store `home` at `now`, as the person read it in `words`: the rule it proposed, or the rule
  * that is built in (`default`), added to the person's list, which a first confirm seeds with the builtin rule. The list written. Refused,
- * writing nothing: a rule it did not propose (`Missing`), one whose words are no longer `words`, proposed again since (`Conflict`), and one
+ * writing nothing: a rule it did not propose (`NotFound`), one whose words are no longer `words`, proposed again since
+ * (`Conflict`), and one
  * in force already (`Conflict`).
  * @param home The store's root.
  * @param agent The agent's name.
@@ -208,7 +209,7 @@ export function writeProposed(home: string, agent: string, proposed: Proposed) {
 export function confirmRule(home: string, agent: string, id: string, words: string, now: Date) {
   const rule = id === DEFAULT_ID ? DEFAULT_POLICY : readProposed(home, agent)?.rules.find((r) => r.id === id);
   if (rule === undefined)
-    throw new Missing({
+    throw new NotFound({
       message: `${agent} proposed no rule ${id}: see what it proposed with nemia policy ${agent}, or ask it to propose again.`,
     });
   if (ruleWords(rule) !== words)
@@ -227,7 +228,7 @@ export function confirmRule(home: string, agent: string, id: string, words: stri
 
 /**
  * Drops the rule `id` from the person's list for `agent` in the store `home` at `now`, the builtin rule among them while they confirmed
- * none. The list written. Refused, writing nothing: a rule not in force (`Missing`).
+ * none. The list written. Refused, writing nothing: a rule not in force (`NotFound`).
  * @param home The store's root.
  * @param agent The agent's name.
  * @param id The rule's id.
@@ -236,7 +237,7 @@ export function confirmRule(home: string, agent: string, id: string, words: stri
 export function dropRule(home: string, agent: string, id: string, now: Date) {
   const rules = readConfirmed(home, agent)?.rules ?? [DEFAULT_POLICY];
   if (!rules.some((r) => r.id === id))
-    throw new Missing({
+    throw new NotFound({
       message: `no rule ${id} is in force for ${agent}: the rules in force are ${rules.map((r) => r.id).join(', ') || 'none'} (nemia policy ${agent}).`,
     });
   const confirmed = { since: now.toISOString(), rules: rules.filter((r) => r.id !== id) };

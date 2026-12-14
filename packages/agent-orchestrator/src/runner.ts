@@ -52,7 +52,7 @@ export {
 export { startUpgrade, upgradeOf, followUpgrade, upgradesRead, RunningCode, type UpgradeFollowed } from './release/upgrade-job.verb.ts';
 export { NeedsMemory, needsMemoryLayer, type NeedsMemo } from './needs/needs.verb.ts';
 export { toolsDir } from './config/root.store.ts';
-export { Conflict, Forbidden, Invalid, isRefusal, Missing, type Refusal } from './refusal/refusal.ts';
+export { AlreadyExists, Conflict, Forbidden, Invalid, isRefusal, NotFound, type Refusal } from './refusal/refusal.ts';
 export {
   type Env,
   maxConcurrent,

@@ -2244,7 +2244,7 @@ which code served the board. What was built, in `src/release/`:
   the take-over restarts it paused (`restartPlan`, `takeOver`). A daemon started by hand is named and left running, with the line that
   moves it; a service on the checkout gets the `service install` line that rewrites it; with no daemon, only the pointer moves.
 - **Refused, changing nothing**: a tag that climbs out of `releases/`, hides, holds a space or is `current` (`Invalid`); a tag the
-  repository lacks (`Missing`); a built tag that now names another commit (`Conflict`); no `release:check` script, or a command that
+  repository lacks (`NotFound`); a built tag that now names another commit (`Conflict`); no `release:check` script, or a command that
   fails (`Invalid`, naming its log, which is kept). A tag built at the same commit is switched to without a rebuild, so a rollback is
   an older tag. Class `ask`, the CLI's alone.
 - **`nemia version [--json]`** says this `nemia`'s release (an install's tag and commit, or the checkout), the store's pointer and the
@@ -2271,7 +2271,7 @@ A person installs a published per-platform archive with one command, and the dae
   and its `SHA256SUMS` from the download base the running release carries (`source`; a `file:` base is read from the disk), checks the
   one against the other, unpacks it into the build folder, runs its `bin/nemia version` on the trial store, writes `release.json` last
   and switches the pointer, as a build does; with no tag it reads the newest (`latest/download/latest.json`). A damaged archive or a
-  failing `nemia version` changes nothing (`Invalid`); a tag nothing is published under is `Missing`. The build path is as it was.
+  failing `nemia version` changes nothing (`Invalid`); a tag nothing is published under is `NotFound`. The build path is as it was.
 - **The store's floor** (`store.json`, `readableFrom`): the daemon raises it to `STORE_READABLE_FROM` as it takes the store and never
   lowers it (`floorAfter`); `nemia upgrade <tag>` below it is refused before anything is fetched or built (`Conflict`, naming the floor),
   on either path. Both judgements are proved by `contracts/store-floor.contract.ts`.
@@ -2425,7 +2425,7 @@ the rest folded into a digest.
 
 - **`nemia apply -f subscription.yaml… [--digest-every <minutes>]`** and **`nemia delete subscriptions/<name>`**, in the command
   table (`src/subscription/subscription.verb.ts`), and on the api as `POST` and `DELETE /api/subscriptions/:name`. The task is read off
-  the engine first: one never filed is refused (`Missing`), one not long-lived (`restartPolicy: Always`) is refused (`Invalid`), since its
+  the engine first: one never filed is refused (`NotFound`), one not long-lived (`restartPolicy: Always`) is refused (`Invalid`), since its
   session ends with its turn, and one settled (`Conflict`). The subscription's news starts at the feed's end (`from`). Nemia's own is put
   by her keeper (slice 5b, below); another subscriber is filed by hand with `ae`: `AE_ROOT=$WF_ROOT/engine ae file`, with
   `restartPolicy: Always` and `background: true`.

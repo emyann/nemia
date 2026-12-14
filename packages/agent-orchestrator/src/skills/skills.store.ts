@@ -2,7 +2,7 @@
  * What the board's skill picker and skill page read and write: one skill folder read (`skillRead`), the skills an agent gives, each read
  * where a start finds it (`givenSkills`), the skill folders of a folder of skills (`skillFolders`), the first of several that has a skill
  * (`skillDirIn`), a SKILL.md's text (`skillText`), the other text files of its folder (`skillOthers`); a skill copied whole from another
- * folder of skills (`copySkill`), and a skill made or changed (`writeSkill`), each write refused as `Missing`, `Conflict` or `Invalid`.
+ * folder of skills (`copySkill`), and a skill made or changed (`writeSkill`), each write refused as `NotFound`, `Conflict` or `Invalid`.
  *
  * Beneath the verbs, beside `record.store.ts`: it imports neither the engine nor a verb, and `runner.ts` re-exports it. A run
  * is changed by none of it: it froze its folder, and its agents' skills, at `nemia start`.
@@ -18,7 +18,7 @@ import type { VersionRefused } from '../folder/folder.ts';
 import { isWorkflowsHolderAt } from '../folder/write.store.ts';
 import { NO_KNOWN, type Known } from '../folder/known.store.ts';
 import { definitionVersionRefusal, type DefinitionThere } from '../agents/agents.ts';
-import { Conflict, Missing } from '../refusal/refusal.ts';
+import { Conflict, NotFound } from '../refusal/refusal.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
 
 /** One skill folder read now: its card entry, or null with `error` saying why no agent can be given it; and what it costs a turn. */
@@ -251,7 +251,7 @@ export function copySkill(
   if (!fs.lstatSync(skillFile, { throwIfNoEntry: false })?.isFile()) {
     refuse(
       `${path.resolve(from)} has no skill named ${name}: a skill is a folder holding a SKILL.md, and ${skillFile} is not there.`,
-      Missing,
+      NotFound,
     );
   }
   const files = (fs.readdirSync(source, { recursive: true }) as string[]).sort();
@@ -301,11 +301,12 @@ export function copySkill(
 }
 
 /**
- * A copy or a write of a skill refused, in the package's words: `words` thrown as `Missing` for a skill not there, as `Conflict` for a name
+ * A copy or a write of a skill refused, in the package's words: `words` thrown as `NotFound` for a skill not there, as `Conflict`
+ * for a name
  * already taken or a skill that changed since it was read, and as a `WorkflowError`, an `Invalid`, for anything else judged. Nothing is
  * thrown for no words.
  */
-const refuseSkill = (words: string | undefined, kind?: typeof Missing | typeof Conflict) => {
+const refuseSkill = (words: string | undefined, kind?: typeof NotFound | typeof Conflict) => {
   if (!words) return;
   if (kind) throw new kind({ message: words });
   throw new WorkflowError([{ reason: 'FieldValueInvalid', message: words }]);
@@ -340,10 +341,11 @@ export type SkillChange = (SkillDraft & { readonly files?: readonly SkillOther[]
 /** What `writeSkill` did: the skill's folder, its version now (`skillVersion`), and the files it wrote there. */
 export type SkillWritten = { dir: string; name: string; version: string; written: string[] };
 
-/** The version of the skill just written into `dir` (`skillVersion`); refused as `Missing`, `notThere` said, where its SKILL.md is gone. */
+/** The version of the skill just written into `dir` (`skillVersion`); refused as `NotFound`, `notThere` said, where its SKILL.md
+ * is gone. */
 function versionWritten(dir: string, notThere: string) {
   const version = skillVersion(dir);
-  if (version === null) throw new Missing({ message: `${notThere}: it was removed as it was written. Write it again.` });
+  if (version === null) throw new NotFound({ message: `${notThere}: it was removed as it was written. Write it again.` });
   return version;
 }
 
@@ -361,7 +363,7 @@ export function skillThere(dir: string) {
 /** A version judged refused (`definitionVersionRefusal`), thrown as the refusal of its kind; nothing for none. */
 const refuseVersion = (refused: VersionRefused | null) => {
   if (refused !== null)
-    refuseSkill(refused.message, refused.kind === 'Missing' ? Missing : refused.kind === 'Conflict' ? Conflict : undefined);
+    refuseSkill(refused.message, refused.kind === 'NotFound' ? NotFound : refused.kind === 'Conflict' ? Conflict : undefined);
 };
 
 /**
@@ -371,7 +373,7 @@ const refuseVersion = (refused: VersionRefused | null) => {
  *
  * Judged whole before a byte is written, each refusal by name: the place and the name as a copy judges them (`judgeSkillPlace`); a SKILL.md
  * that is not a file of the folder's own — a link — which the write would follow; for a skill made, a name already taken (a `Conflict`),
- * and a change of its `preload:` alone, which has no skill to change; for one changed, a skill not there (`Missing`) and one whose files
+ * and a change of its `preload:` alone, which has no skill to change; for one changed, a skill not there (`NotFound`) and one whose files
  * moved since the version was read (a `Conflict`); and a skill the card reader would refuse (`renderSkill`, `withPreload`), in its words,
  * an `Invalid` as the rest are. A skill whose SKILL.md does not read may be written — that is how it is mended — so only what is written
  * must read. A whole change that gives its other text files (`files`) gives the whole set of them (`filesWritten`): each path one inside

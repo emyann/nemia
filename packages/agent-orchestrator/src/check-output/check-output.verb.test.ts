@@ -21,7 +21,7 @@ import { eachTest, runGiven, runOver } from '../../test/placed.ts';
 import { engineOf } from '../runtime-client.ts';
 import { CHECK_OUTPUT, type CheckOutputInput } from '../object/commands.verb.ts';
 import { advanceRun, startRun, runWith as runEngine } from '../runner.ts';
-import { Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid, NotFound } from '../refusal/refusal.ts';
 import type { Env } from '../config/config.store.ts';
 
 const ROOT = scratch('wf-check-output-');
@@ -168,8 +168,8 @@ test('a try whose check is not filed answers no line, and a step with no check: 
   const none = await read({ runId: checked, step: 'work' });
   assert.deepEqual([none.taskId, none.lines, none.total], [null, [], 0]);
   const unchecked = await started([]);
-  assert.ok((await refusal(read({ runId: unchecked, step: 'work' }))) instanceof Missing);
-  assert.ok((await refusal(read({ runId: checked, step: 'work', try: '9' }))) instanceof Missing, 'a try it lacks');
+  assert.ok((await refusal(read({ runId: unchecked, step: 'work' }))) instanceof NotFound);
+  assert.ok((await refusal(read({ runId: checked, step: 'work', try: '9' }))) instanceof NotFound, 'a try it lacks');
 });
 
 test('a page asked wrong is refused as invalid, before the engine is read', async () => {

@@ -10,7 +10,7 @@
 import { Effect, Result } from 'effect';
 import type { Run, SpentRows } from '../record/record.ts';
 import { RunId } from '../record/record.model.ts';
-import { Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
 import { EngineService, type Engine, type TaskView } from '../runtime-client.ts';
 import { RunDoor } from '../runs/runs.store.ts';
@@ -109,7 +109,7 @@ export const statsRecorded = Effect.fn('statsRecorded')(function* () {
     const run = yield* Effect.result(door.read(RunId.read(id)));
     if (Result.isFailure(run)) {
       if (run.failure instanceof Invalid) sayOnStderr(`left out: ${run.failure.message}`);
-      else if (!(run.failure instanceof Missing)) return yield* Effect.fail(run.failure);
+      else if (!(run.failure instanceof NotFound)) return yield* Effect.fail(run.failure);
       continue;
     }
     if ((yield* rowsHeldOf(id)).facts) continue;

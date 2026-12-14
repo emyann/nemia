@@ -60,7 +60,7 @@ import { keyspaceHead } from '../list-watch/kind-watch.store.ts';
 import { contextRefusal } from '../start/index.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { defaultStartRefusal, type Factory } from '../factory/factory.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { keptParent, passParents, type Parents } from '../views/views.verb.ts';
 import { over, type Engine } from '../runtime-client.ts';
@@ -195,7 +195,7 @@ const cardFactory = Effect.fn('cardFactory')(function* (
  *
  * The record is written first, so taking `queued:` off, should it fail, leaves a card the record keeps out of the queue; it says so in
  * `queueLeft`. A started card is not started again (`startedRefusal`). Refused by name before anything is written, exit 2: a name that is
- * not a card's (`inboxNameRefusal`), a card not there (`Missing`) — naming the cards there are — a card that does not read, a card already
+ * not a card's (`inboxNameRefusal`), a card not there (`NotFound`) — naming the cards there are — a card that does not read, a card already
  * started (`Conflict`), no factory from either — `Invalid`, naming the line to write and `fix` (`unfactoredCardRefusal`), unless
  * `StoreConfig`'s `defaultFactoryStarts` — or the default factory named (`defaultStartRefusal`), what `cardPlace` refuses — no workflow by
  * its name, one the factory does not offer or wires no repository for, one that does not load — a `gate:` naming no step of it, in the
@@ -215,7 +215,7 @@ export const startFromInbox = Effect.fn('startFromInbox')(function* (opts: Inbox
   const text = yield* door.cards.read(name);
   if (text === null) {
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `${noCardLine(opts.name, yield* inboxCards())} Start one of those — nemia start <name> — or park the idea first: nemia inbox add "<idea>".`,
       }),
     );

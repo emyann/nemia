@@ -12,7 +12,7 @@
  * request's own `?factory=`, as the board's start of a card that names no factory sends it. A card filed names no repository (`filingOf`).
  *
  * A card's namespace is its factory, `default` for one that names none: a card read, dropped, started, queued or labelled under a
- * namespace it is not in is `Missing`, as one no card has the name of; a card filed under `default` names no factory, under another the
+ * namespace it is not in is `NotFound`, as one no card has the name of; a card filed under `default` names no factory, under another the
  * namespace's. `?labelSelector=` and its retired spelling `?selector=` are read the same, each given again for another (OR); a `limit`,
  * a token or a selector the package refuses is its `Invalid`, a 422. A list asked as a `Table` (`wantsTable`) answers the package's
  * (`cardTable`): the columns `nemia get cards` prints, never words of the api's own. Each entry is called by its `input`, through
@@ -32,7 +32,7 @@ import {
   INBOX_RM,
   dropInformed,
   LABEL_CARD,
-  Missing,
+  NotFound,
   noCardLine,
   replaceCard,
   inboxNameRefusal,
@@ -198,7 +198,7 @@ export const cardsHandlers = readsBounded(Api, 'cards', (handlers) =>
       answered(async (s) => {
         const card = await cardIn(s, namespace, name);
         const dropped = await s.inRequest(INBOX_RM.handler({ name }));
-        if (!dropped.removed) throw new Missing({ message: noCardLine(name, dropped.cards) });
+        if (!dropped.removed) throw new NotFound({ message: noCardLine(name, dropped.cards) });
         return card;
       }),
     )

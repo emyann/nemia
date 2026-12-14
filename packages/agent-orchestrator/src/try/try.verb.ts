@@ -12,7 +12,7 @@ import { tryOf } from '../summary/reads.verb.ts';
 import { judgedNow } from '../summary/summary.verb.ts';
 import { startRun } from '../start/start.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { skillNamesIn } from '../agents/read.store.ts';
 import { definitionRevisionsNow } from '../definition-index/definition-index.store.ts';
 import { digestOf } from '../revisions/revisions.ts';
@@ -60,7 +60,7 @@ const triedAgent = Effect.fnUntraced(function* ({ who, from, name, brief, repo, 
   const reading = yield* agentRead('user', dir, name, { repo, home, revisions: yield* definitionRevisionsNow() });
   if (!reading) {
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `Yours has no agent named '${name}' (${path.join(dir, `${name}.md`)}). nemia agents lists the agents there are.`,
       }),
     );

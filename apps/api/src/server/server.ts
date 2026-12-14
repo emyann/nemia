@@ -36,7 +36,7 @@
  *   refuses of its arguments — `why` or `by` blank or over its cap, a timeout out of its form or given with `now` — with 422
  *   (`Invalid`), and a pause that stands without `now` with 409 (`Conflict`).
  * - `DELETE /api/pause` — the store's pause lifted, as `nemia resume` lifts it (`RESUME`), and the sessions' drain with it; it reads no
- *   body. None standing is a 404 (`Missing`). Its 200 is `{ pause }`, the pause lifted.
+ *   body. None standing is a 404 (`NotFound`). Its 200 is `{ pause }`, the pause lifted.
  * - `GET /api/feed/stream` — the workflow feed followed, as server-sent events (`feedOpened`, gauges/feed.ts).
  * - `GET /api/feed/wait` — `nemia wait` (`WAIT`): the feed read from `?from=` (its end where none is given) until the first lines a
  *   `?labelSelector=` takes, given again for another, or `?for=` (4m where none is given) with none, answering

@@ -21,7 +21,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile, type Cell } from '../keyspace/keyspace.store.ts';
 import { labelsWhere } from '../keyspace/labels.store.ts';
 import { LIST_PAGE, RUN_OUTCOMES, RUN_STATES, type Run as RunObject, type RunList, type RunState, type RunUnjudged } from 'objects';
-import { Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { parseSelectors } from '../watch/selector.ts';
 import { listOf, selectorsRefused } from '../object/listed.verb.ts';
 import { badLimit, continuedAfter, continueToken, pageSizeOf } from '../object/page.ts';
@@ -255,7 +255,7 @@ export const runList = Effect.fn('runList')(function* (query: RunQuery) {
 });
 
 /**
- * Whether `run` is in `namespace`: `Missing` where it is not, in the words of a run no name matches, since a run is in exactly one
+ * Whether `run` is in `namespace`: `NotFound` where it is not, in the words of a run no name matches, since a run is in exactly one
  * namespace and a read or an action addressed under another finds none.
  * @param run The run read: its id, and the factory its record names.
  * @param namespace The namespace a read or an action addressed the run under.
@@ -264,7 +264,7 @@ export const runIn = (run: { readonly id: string; readonly factory?: string | un
   runNamespace(run.factory) === namespace
     ? Effect.void
     : Effect.fail(
-        new Missing({
+        new NotFound({
           message: `no run ${run.id} in the namespace ${namespace}: it is in ${runNamespace(run.factory)}, its factory's — address it under /api/namespaces/${runNamespace(run.factory)}/runs/${run.id}, or list the runs at /api/runs`,
         }),
       );

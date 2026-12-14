@@ -883,7 +883,7 @@ export type { DefinitionThere } from '../../contracts/definition-version.contrac
 /**
  * Why a write or a removal (`does`) of the agent or skill `name`, given the version `given` it was read at, does nothing, judged against
  * what is at its name now (`there`), or null where it goes on: a new write over nothing goes; a write given a version where none is held
- * now is `Missing`; a new write over what is there a `Conflict`; a removal of a held one with no version `Invalid`; and an act given a
+ * now is `NotFound`; a new write over what is there a `Conflict`; a removal of a held one with no version `Invalid`; and an act given a
  * version it is no longer at a `Conflict`. A removal where none is held goes on, to the remover's own refusal. Pure, the one judgement of
  * the Agent and Skill doors' layers, and proved by `contracts/definition-version.contract.ts`.
  * @param what What the definition is: an agent or a skill.
@@ -906,11 +906,11 @@ export const definitionVersionRefusal: DefinitionVersionRefusal = (what, name, d
   };
 };
 
-/** A write where no definition is held: `Missing` given a version it was read at, else a `Conflict` where something else is. */
+/** A write where no definition is held: `NotFound` given a version it was read at, else a `Conflict` where something else is. */
 const notHeldRefusal = (what: 'agent' | 'skill', named: string, kind: 'none' | 'other', given: string | undefined) => {
   if (given !== undefined)
     return {
-      kind: 'Missing',
+      kind: 'NotFound',
       message: `${named} is not there: it was removed since it was read. Write it as a new ${what} to have it back.`,
     } satisfies VersionRefused | null;
   if (kind === 'none') return null;

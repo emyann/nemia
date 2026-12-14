@@ -5,7 +5,7 @@
  * The rules: a code that connects takes away the token the daemon loaded from the store's file — the file and the variable both — and
  * sweeps the needs once, so the readiness read says the new state; a variable the daemon's own environment set is never changed, and a
  * sign-in is refused `Invalid` before the engine is asked while one is set; with no token kept nothing is removed; a code with none
- * waiting is a `Conflict`, a harness with no account sign-in `Missing`, and a pasted token `Invalid` and never handed on.
+ * waiting is a `Conflict`, a harness with no account sign-in `NotFound`, and a pasted token `Invalid` and never handed on.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -90,12 +90,12 @@ test('a token file written after the daemon started is removed too, so the next 
   assert.equal(env[TOKEN_VARIABLE], undefined);
 });
 
-test('REFUSED: no sign-in waiting is a Conflict, no account sign-in Missing, a pasted token Invalid and never handed on', async () => {
+test('REFUSED: no sign-in waiting is a Conflict, no account sign-in NotFound, a pasted token Invalid and never handed on', async () => {
   const home = scratch('wf-account-sign-in-refused-');
   const engine = testEngine();
   const run = <A, E>(p: Effect.Effect<A, E, EngineService | PlaceService>) => runWith(engineOf(engine.layer), p);
   assert.equal((await refusal(run(harnessSignInCode('claude', 'CODE', {}, home))))._tag, 'Conflict');
-  assert.equal((await refusal(run(harnessSignIn('nosuch', {}, home))))._tag, 'Missing');
+  assert.equal((await refusal(run(harnessSignIn('nosuch', {}, home))))._tag, 'NotFound');
   await run(harnessSignIn('claude', {}, home));
   assert.equal((await refusal(run(harnessSignIn('claude', {}, home))))._tag, 'Conflict');
   assert.equal((await refusal(run(harnessSignInCode('claude', 'sk-ant-oat01-PLANTED', {}, home))))._tag, 'Invalid');

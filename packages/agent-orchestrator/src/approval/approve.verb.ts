@@ -8,7 +8,7 @@
  */
 import { Effect } from 'effect';
 import { PROPOSAL_OFFERS, PROPOSAL_PHASES } from 'objects';
-import { Forbidden, Invalid, Missing } from '../refusal/refusal.ts';
+import { Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';
 import { phaseTakes, proposalPhaseSelector } from '../proposal/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
@@ -20,13 +20,13 @@ import { ProposalDoor } from '../proposal/proposal.store.ts';
 import { factsOf, standingOf } from './standing.verb.ts';
 import { proposalsCounted } from './lines.verb.ts';
 
-/** The proposal `name` of `factory`, refused (`Missing`) where none is. */
+/** The proposal `name` of `factory`, refused (`NotFound`) where none is. */
 const proposalAt = (factory: string, name: string) =>
   Effect.gen(function* () {
     const p = yield* (yield* ProposalDoor).proposals.read(factory, name);
     if (p === undefined)
       return yield* Effect.fail(
-        new Missing({ message: `${factory} has no proposal ${name}: list them with nemia get proposals -n ${factory}.` }),
+        new NotFound({ message: `${factory} has no proposal ${name}: list them with nemia get proposals -n ${factory}.` }),
       );
     return p;
   });
@@ -76,7 +76,7 @@ export const proposalsListed = Effect.fn('proposalsListed')(function* (
   };
 });
 
-/** The proposal `name` of `factory`; `Missing` where none is. */
+/** The proposal `name` of `factory`; `NotFound` where none is. */
 export const proposalGet = Effect.fn('proposalGet')(function* (factory: string, name: string) {
   return yield* proposalAt(factory, name);
 });
@@ -90,7 +90,7 @@ const recordedRunState: RunStateOf = (run) =>
   Effect.gen(function* () {
     const read = yield* Effect.result((yield* RunDoor).runs.read(RunId.read(run)));
     if (read._tag === 'Success') return read.success.cancelledAt === undefined ? undefined : 'cancelled';
-    if (read.failure._tag === 'Missing') return 'gone';
+    if (read.failure._tag === 'NotFound') return 'gone';
     return yield* Effect.fail(read.failure);
   });
 
@@ -111,7 +111,7 @@ export const approveProgram = Effect.fn('approveProgram')(function* (
   if (verdict.kind === 'refused')
     return yield* Effect.fail(
       new Forbidden({
-        reason: verdict.reason,
+        details: { causes: [{ reason: verdict.reason }] },
         message:
           verdict.reason === 'Ungranted'
             ? `${name} is not approved by this caller (ungranted): its roles must grant create on proposals/approve and each change the proposal makes. Bind it a role that does, written with nemia apply -f or on the board's Roles page, or ask a user who holds them to approve it: nemia proposals approve ${name} -n ${factory}.`

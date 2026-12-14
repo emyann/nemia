@@ -1,7 +1,7 @@
 /**
  * GET /api/runs/:runId/decision, the runs group's `decision` endpoint: the orchestrator's read model of a run's decision (`runDecision`,
  * whose judgement is told in `packages/agent-orchestrator/src/decide/decision.boundary.test.ts`) served as objects' `RunDecision` — a
- * decidable run's whole reading, `running`, `nothing`, and `Missing` for no run — beside the run object (`GET /api/runs/:id`), which says
+ * decidable run's whole reading, `running`, `nothing`, and `NotFound` for no run — beside the run object (`GET /api/runs/:id`), which says
  * the same of each step: what it consumed, that it was denied, an acceptance of a loop's try, a prune.
  */
 import { root } from '../../test/harness.ts';

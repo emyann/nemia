@@ -1,8 +1,10 @@
 /**
  * Every refusal the api answers, as `objects`' error classes, each carrying its own status (`httpApiStatus`): the one map from a refusal
  * to what the api answers (`refusedAs`), read by the `Api`'s handlers (`answered`, `answeredWrite`) and by Hono's routes still beside it
- * (`answerError`, app.ts) alike. The orchestrator's refusals by their tag — `Missing` a 404, `Conflict` a 409 with the `users` that hold
- * the thing, `Invalid` a 422, `Forbidden` a 403 with its reason — the api's own session-token refusal (`Unauthorized`, caller/caller.ts) a
+ * (`answerError`, app.ts) alike. The orchestrator's refusals by their tag, each as the class of the same name through one table
+ * (`REASON_CLASSES`) with its
+ * `details` as given — `NotFound` a 404, `AlreadyExists` and `Conflict` a 409, `Invalid` a 422, `Forbidden` a 403 — the api's own
+ * session-token refusal (`Unauthorized`, caller/caller.ts) a
  * 401, and an error of `objects`' a handler throws as it is. No status is written here: each is the class's own (`statusOf`).
  *
  * And what a handler reads its request's services through (`ServedNow`), and the place a namespace names (`answeredIn`).
@@ -10,7 +12,7 @@
 import { Context, Effect, Schema } from 'effect';
 import type { Context as HonoContext } from 'hono';
 import { HttpEffect, HttpServerResponse } from 'effect/http';
-import { isRefusal } from 'agent-orchestrator';
+import { isRefusal, type Refusal as OrchestratorRefusal } from 'agent-orchestrator';
 import {
   BadRequest,
   Conflict,
@@ -100,22 +102,7 @@ export const refusedAs = (err: unknown) => {
   if (classOf(err) !== undefined) return err as ApiError;
   if (err instanceof TokenRefused) return new Unauthorized({ message: err.message, ...tokenDetails(err) });
   if (!isRefusal(err)) return undefined;
-  switch (err._tag) {
-    case 'Missing':
-      return new NotFound({ message: err.message, ...(err.details ? { details: err.details } : {}) });
-    case 'Conflict':
-      return new Conflict({
-        message: err.message,
-        ...(err.users || err.details ? { details: { ...err.details, ...(err.users ? { users: [...err.users] } : {}) } } : {}),
-      });
-    case 'Invalid':
-      return new Invalid({ message: err.message, ...(err.details ? { details: err.details } : {}) });
-    case 'Forbidden':
-      return new Forbidden({
-        message: err.message,
-        details: { ...err.details, causes: [{ reason: err.reason }, ...(err.details?.causes ?? [])] },
-      });
-  }
+  return classed(err._tag, err);
 };
 
 /**
@@ -162,7 +149,8 @@ export type ReaderReason = Extract<
  */
 export type Refusal = { reason: ReaderReason; message: string; details?: StatusDetails };
 
-/** The class that answers each reason of an api's own refusal, so a refusal is keyed by its reason, never by a status two reasons share. */
+/** The class that answers each reason of an api's own refusal and each tag of the orchestrator's, so a refusal is keyed by its
+ * reason, never by a status two reasons share. */
 const REASON_CLASSES = {
   BadRequest,
   NotFound,
@@ -171,7 +159,21 @@ const REASON_CLASSES = {
   Invalid,
   NotAcceptable,
   ReadFailed,
-} as const satisfies Record<ReaderReason, ApiErrorClass>;
+  Forbidden,
+} as const satisfies Record<ReaderReason | OrchestratorRefusal['_tag'], ApiErrorClass>;
+
+/**
+ * The class of `REASON_CLASSES` that answers `reason`, made of `body`: an `AlreadyExists` is a `Conflict` class at 409 carrying
+ * that reason.
+ * @param reason The refusal's reason, or the orchestrator's tag.
+ * @param body The refusal's words and its `details`, passed through as given.
+ */
+const classed = (reason: keyof typeof REASON_CLASSES, body: { readonly message: string; readonly details?: StatusDetails }) => {
+  const fields = { message: body.message, ...(body.details ? { details: body.details } : {}) };
+  if (reason === 'AlreadyExists') return new Conflict({ ...fields, reason });
+  const kind = REASON_CLASSES[reason] as typeof NotFound;
+  return new kind(fields) satisfies ApiError;
+};
 
 /**
  * One of the api's own refusals (`Refusal`) as the class among `kinds` — the errors its endpoint declares — that answers its reason,
@@ -187,8 +189,7 @@ export const declaredAs = <K extends Exclude<ApiErrorClass, typeof Gone>>(kinds:
     throw new Error(
       `A refusal of reason ${reason} reached an endpoint that declares none (${message}): declare its class on the endpoint.`,
     );
-  const body = { message, ...(details ? { details } : {}) };
-  return (reason === 'AlreadyExists' ? new Conflict({ ...body, reason }) : new kind(body)) satisfies ApiError;
+  return classed(reason, { message, ...(details ? { details } : {}) }) as InstanceType<K>;
 };
 
 /**

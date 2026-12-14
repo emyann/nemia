@@ -19,7 +19,7 @@ import { eachTest, runOver } from '../../test/placed.ts';
 import { engineOf, runWith, type EngineService } from '../runtime-client.ts';
 import type { StoreRoot } from '../config/root.store.ts';
 import type { Env } from '../config/config.store.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { writeStoreFloor } from './archive.store.ts';
 import type { Running } from './release.ts';
 import { releaseDir, releasesDir, writeReleaseFile } from './release.store.ts';
@@ -145,9 +145,9 @@ describe('Settings upgrades the server, one upgrade at a time, never below the f
     assert.equal(refused.previous?.tag, 'v1.2.0');
     assert.equal(typeof refused.previous?.refused, 'string');
   });
-  s.test('an id no upgrade was started under is refused Missing', async () => {
-    assert.ok((await refusedBy(upgradeOf('upgrade-none'))) instanceof Missing);
-    assert.ok((await refusedBy(followUpgrade('upgrade-none'))) instanceof Missing);
+  s.test('an id no upgrade was started under is refused NotFound', async () => {
+    assert.ok((await refusedBy(upgradeOf('upgrade-none'))) instanceof NotFound);
+    assert.ok((await refusedBy(followUpgrade('upgrade-none'))) instanceof NotFound);
   });
 });
 
@@ -171,10 +171,10 @@ test('an upgrade whose task the engine holds no filing of is no upgrade: read by
   fs.rmSync(path.join(ROOT, 'upgrades'), { recursive: true, force: true });
   writeUpgradeRecord(ROOT, { id: 'upgrade-lost', tag: 'v1.4.0', taskId: 'upgrade-lost', startedAt: new Date().toISOString() });
   const read = await refusedBy(upgradeOf('upgrade-lost'));
-  assert.ok(read instanceof Missing);
+  assert.ok(read instanceof NotFound);
   assert.match(read.message, /POST \/api\/upgrades/);
   const followed = await refusedBy(Effect.flatMap(followUpgrade('upgrade-lost', 1), (s) => Stream.runCollect(s)));
-  assert.ok(followed instanceof Missing);
+  assert.ok(followed instanceof NotFound);
   assert.equal((await run(upgradesRead())).last, null);
   assert.equal((await run(startUpgrade({ tag: 'v1.4.0' }))).phase, 'pending');
 });

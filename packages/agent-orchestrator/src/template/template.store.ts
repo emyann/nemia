@@ -23,7 +23,7 @@ import { placesOf } from '../folder/lookup.store.ts';
 import { readKeys } from '../former/former.ts';
 import { MAP_KEYS } from '../frontmatter/frontmatter.ts';
 import { givenSkillOf } from '../keys/index.ts';
-import { Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { entriesOf, isBuiltinSkill, lookupRoots, packageSkillFolders, skillFiles } from '../skills/read.store.ts';
 import { splitFrontmatter, WorkflowError } from '../step/step.ts';
 import { firstPiece } from '../piece/piece.ts';
@@ -458,7 +458,7 @@ export type ExportAsk = { dir: string; from: string; factory?: FactoryParts };
  * the factory's hires, instruction and rules; and checked. Answers the folder, its name, its tree, and where each part came from; the
  * Template door writes it. Refused, nothing written: a folder that is no name, a factory whose repositories are not `from`, a workflow it
  * attaches that `from` lacks (but a builtin one, which every factory lists and no repository holds), what `draftOf` refuses, and a
- * draft that does not pass its own check (Invalid), each problem by name; a `from` with no workflows/ (Missing).
+ * draft that does not pass its own check (Invalid), each problem by name; a `from` with no workflows/ (NotFound).
  * @param ask Where the template is written (`dir`), the repository it is exported from (`from`), and the factory, where one is given.
  * @param packageSkills Nemia's own skills, the place's and the builtin ones, a template may name.
  * @param found The agents and skills the Agent and Skill doors found over `lookupsOf`'s roots.
@@ -471,7 +471,7 @@ export function exportTree(ask: ExportAsk, packageSkills: readonly string[], fou
   if (misnamed !== null) throw new Invalid({ message: `${dir}: ${misnamed}` });
   const root = path.join(from, 'workflows');
   if (!fs.statSync(root, { throwIfNoEntry: false })?.isDirectory())
-    throw new Missing({ message: `${from} holds no workflows/, the folder export reads: name the repository that does, with --from.` });
+    throw new NotFound({ message: `${from} holds no workflows/, the folder export reads: name the repository that does, with --from.` });
   const refusals: string[] = [];
   const factory = ask.factory === undefined ? undefined : factorySource(ask.factory, from, refusals);
   const held = new Set(workflowsIn(root));
@@ -503,22 +503,22 @@ function defaultOut(dir: string, name: string, version: unknown) {
 }
 
 /**
- * The folder `dir`, as a template's place, or refused where it is no folder (Missing): what pack packs.
+ * The folder `dir`, as a template's place, or refused where it is no folder (NotFound): what pack packs.
  * @param dir The folder's path.
  */
 export function folderAsked(dir: string) {
   if (!fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory())
-    throw new Missing({ message: `${dir} is no folder: name a template's folder, the one that holds its nemia.yaml.` });
+    throw new NotFound({ message: `${dir} is no folder: name a template's folder, the one that holds its nemia.yaml.` });
   return path.resolve(dir);
 }
 
 /**
- * The archive `archive`, as a template's place, or refused where it is no file (Missing): what unpack reads.
+ * The archive `archive`, as a template's place, or refused where it is no file (NotFound): what unpack reads.
  * @param archive The archive's path.
  */
 export function archiveAsked(archive: string) {
   if (!fs.statSync(archive, { throwIfNoEntry: false })?.isFile())
-    throw new Missing({ message: `${archive} is no file: name an archive nemia template pack wrote.` });
+    throw new NotFound({ message: `${archive} is no file: name an archive nemia template pack wrote.` });
   return path.resolve(archive);
 }
 

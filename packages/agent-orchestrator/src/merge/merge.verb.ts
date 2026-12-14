@@ -17,7 +17,7 @@ import { mergeWordOf } from '../branches/index.ts';
 import { strayAsk } from '../say/say.verb.ts';
 import { closeoutAsked, closeoutReader, exitVerdicts, spendReader, taskPhasesRead } from '../views/views.verb.ts';
 import type { Verdict } from '../check/index.ts';
-import { Conflict, Missing } from '../refusal/refusal.ts';
+import { Conflict, NotFound } from '../refusal/refusal.ts';
 import type { StepSpec } from '../step/step.ts';
 import { mergeAsk, mergeOffer, type MergeAsk } from './merge.ts';
 import type { Decision } from '../decide/decide.ts';
@@ -103,12 +103,12 @@ export function mergeOffers(
  * `nemia retry`, work whose trial merge onto the base is clean, and a base whose commit the trial
  * did not read. The trial is the place's (`trialMerges`), which touches no checkout. An ask written by someone else between the look and
  * the write is refused as the look would have refused it, and a file at the ask's name that does not read as one is named (`strayAsk`).
- * Fails with a refusal, the verb's or one a read threw (`Missing` for no such run); dies of anything else (`tried`).
+ * Fails with a refusal, the verb's or one a read threw (`NotFound` for no such run); dies of anything else (`tried`).
  */
 export const mergeRun = Effect.fn('merge')(function* (id: string, stepName?: string) {
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `no such run: ${id}. nemia refresh --base takes a run by its id, as nemia get runs lists it: nemia refresh <runId> [<step>] --base.`,
       }),
     );

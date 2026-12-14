@@ -78,7 +78,7 @@ const checkTemplateAt = (source: string) => checkedTree(readTemplate(source), pa
  * never `String(err)`, which starts with `Error: `.
  */
 const refusedWith =
-  (tag: 'Missing' | 'Conflict' | 'Invalid', ...named: Array<RegExp | string>) =>
+  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...named: Array<RegExp | string>) =>
   (err: Error & { exitCode?: number; _tag?: string }) =>
     err._tag === tag && err.exitCode === 2 && named.every((n) => (typeof n === 'string' ? err.message.includes(n) : n.test(err.message)));
 
@@ -429,7 +429,7 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     assert.throws(() => packTemplate({ dir, cwd }), refusedWith('Invalid', 'was not packed', /\n {2}nemia\.yaml:1:\d+: apiVersion/));
     assert.deepEqual(fs.readdirSync(cwd), []);
     fs.writeFileSync(path.join(cwd, 'mine.tgz'), 'mine');
-    assert.throws(() => packTemplate({ dir: path.join(cwd, 'mine.tgz'), cwd }), refusedWith('Missing', /is no folder/));
+    assert.throws(() => packTemplate({ dir: path.join(cwd, 'mine.tgz'), cwd }), refusedWith('NotFound', /is no folder/));
   });
   test('pack refuses a version that names no file where --out names none, and writes nothing in its folder or outside it', () => {
     const dir = exported();
@@ -454,7 +454,7 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
   });
   test('unpack refuses an archive that is no file, and writes nothing', () => {
     const beside = scratch('wf-template-unpack-');
-    assert.throws(() => unpackTemplate({ archive: path.join(beside, 'none.tgz'), dir: beside }), refusedWith('Missing', /is no file/));
+    assert.throws(() => unpackTemplate({ archive: path.join(beside, 'none.tgz'), dir: beside }), refusedWith('NotFound', /is no file/));
     assert.deepEqual(fs.readdirSync(beside), []);
   });
   test('unpack refuses an archive whose entry climbs out of its folder, and writes nothing at all', () => {
@@ -490,7 +490,7 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     );
     await assert.rejects(
       main(['template', 'lint', path.join(dir, 'none')], engineOf(engine().layer), undefined, undefined, ENV),
-      refusedWith('Missing', 'is neither a folder nor a file', "name a template's folder", 'or an archive'),
+      refusedWith('NotFound', 'is neither a folder nor a file', "name a template's folder", 'or an archive'),
     );
   });
 });

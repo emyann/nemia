@@ -2621,7 +2621,7 @@ test("a layer the run froze none of says so; a step with no agent draws no agent
   assert.doesNotMatch(agentless, /data-layer="instructions"|data-layer="custom"/);
   assert.match(
     agentless,
-    /No agent: of the words Nemia composes, its own are all it was told\. Where two of them say different things, the higher number wins, and the task is above them all\.[^]*data-layer="folder"[^]*data-layer="policy"/,
+    /No agent: its words are all it was told\. Where two of them say different things, the higher number wins, and the task is above them all\.[^]*data-layer="folder"[^]*data-layer="policy"/,
     "a step with no agent is still told the folder's files, and which number wins",
   );
 

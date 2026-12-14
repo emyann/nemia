@@ -40,7 +40,7 @@ export function SkillList({ skills, place }: { skills: readonly FoundSkill[]; pl
  */
 export function StepSkills({ skills, place }: { skills: readonly FoundSkill[]; place: PagePlace }) {
   return (
-    <Pane title="Skills" note="The skills this step's own file adds. Its agent's are on the Agent tab.">
+    <Pane title="Skills" note="Added by this step's file. Its agent's are on Agent.">
       {skills.length === 0 ? (
         <Body size="medium" colorRole="on-surface-variant">
           Its file adds none.
@@ -74,7 +74,7 @@ export function ServerList({ servers }: { servers: readonly string[] }) {
  */
 export function StepMcp({ servers }: { servers: readonly string[] }) {
   return (
-    <Pane title="MCP" note="The servers this step's own file loads. Its agent's are on the Agent tab.">
+    <Pane title="MCP" note="Loaded by this step's file. Its agent's are on Agent.">
       {servers.length === 0 ? (
         <Body size="medium" colorRole="on-surface-variant">
           Its file loads none.

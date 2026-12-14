@@ -107,7 +107,7 @@ export function StepTools({ rules }: { rules: readonly FenceRule[] }) {
   const allowed = rules.filter((rule) => rule.verdict === 'allow').length;
   const counts = { all: rules.length, allow: allowed, deny: rules.length - allowed };
   return (
-    <Pane title="Tools" note="The rules this step's own file adds. Its agent's are on the Agent tab.">
+    <Pane title="Tools" note="Added by this step's file. Its agent's are on Agent.">
       <div className="flex flex-col gap-3 @3xl:flex-row @3xl:items-end">
         <CutTextField
           label="Filter"

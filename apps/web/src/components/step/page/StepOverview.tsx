@@ -30,7 +30,7 @@ const failsOn = (rule: WorkflowStepPage['checks']['failurePolicy'][number]) =>
 function Told({ page }: { page: WorkflowStepPage }) {
   const textOf = (layer: ToldLayer) => (layer === 'policy' ? page.layers.policy : layer === 'folder' ? null : page.layers[layer]);
   return (
-    <Pane title="Told" note="What a run is told, read now. Where two layers differ, the higher number wins.">
+    <Pane title="Told" note="A run is told these. The higher number wins.">
       <ol className="divide-y divide-outline-variant border-y border-outline-variant">
         {page.layerWords.map(({ layer, words }, i) => {
           const [name, owner] = LAYERS[layer];

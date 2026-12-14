@@ -37,7 +37,7 @@ const DEEPER = 6;
 const PRECEDENCE_NOTE = 'Where two of them say different things, the higher number wins, and the task is above them all.';
 
 /** What the fold says of a step with no agent: Nemia composed no layer above its own words, which are its policy. */
-const noAgent = `No agent: of the words Nemia composes, its own are all it was told. ${PRECEDENCE_NOTE}`;
+const noAgent = `No agent: its words are all it was told. ${PRECEDENCE_NOTE}`;
 
 /** What the layer of the folder's files says: the session reads them where it works, and the board has none of them to draw. */
 export const FOLDER_FILES_SAID =

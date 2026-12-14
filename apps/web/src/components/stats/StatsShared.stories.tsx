@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { statsOverviewWeek } from '../../../.storybook/fixtures/stats';
-import { cardsOf, NumberCard, QuotaMeter, StatsRangeControl } from './StatsShared';
+import { RangeButtons } from './StatsRange';
+import { cardsOf, NumberCard, QuotaMeter } from './StatsShared';
 
 /**
  * What the two Stats pages share: the four number cards, the range buttons and a limit's meter, as a factory's page and the page across
@@ -43,7 +44,7 @@ export const Cards: Story = {
 export const LimitAndRange: Story = {
   render: ({ range, label }) => (
     <>
-      <StatsRangeControl range={range} searchOf={(search) => search} className="w-auto self-start" />
+      <RangeButtons range={range} />
       {statsOverviewWeek.quota.map((row) => (
         <QuotaMeter key={row.window} row={row} label={label} />
       ))}

@@ -35,12 +35,12 @@ const settingOriginSpec = spec<(stepSets: boolean, agentGives: boolean, template
     theTemplatesSetting: {
       description:
         "A setting the step's own file writes by one of its factory template's settings came from the template, whatever its agent gives",
-      condition: ({ input: [stepSets, _agentGives, templated = false], output }) =>
+      condition: ({ input: [stepSets, _agentGives, templated], output }) =>
         (output !== 'step' && output !== 'agent' && output !== 'default') === (stepSets && templated),
     },
     theStepWins: {
       description: "A setting the step's own file writes as plain text came from the step, whatever its agent gives",
-      condition: ({ input: [stepSets, _agentGives, templated = false], output }) => (output === 'step') === (stepSets && !templated),
+      condition: ({ input: [stepSets, _agentGives, templated], output }) => (output === 'step') === (stepSets && !templated),
     },
     thenTheAgent: {
       description: 'A setting the step does not write and its agent gives came from the agent',

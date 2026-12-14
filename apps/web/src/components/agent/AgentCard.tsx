@@ -5,6 +5,7 @@ import { definitionLink } from '../../lib/factoryAddress';
 import { AgentFace, FromBadge, RouteLink, Skills, UsedBy } from './AgentParts';
 import { personOf } from '@/lib/agentName';
 import { FactoryTags } from '../factory/FactoryTag';
+import { BuiltinTag } from '../library/BuiltinTag';
 import { cn } from '@/lib/utils';
 import { focusRing } from '@/components/ui/ds/utils';
 
@@ -57,7 +58,11 @@ export function AgentCard({
             {agent.role ?? 'No role yet'} · <span className="font-mono">{agent.name}</span>
           </p>
           <div className="flex flex-wrap items-center justify-center gap-1">
-            <FromBadge from={agent.from} />
+            {agent.from === 'builtin' ? (
+              <BuiltinTag kind="agent" name={agent.name} className="relative z-10" />
+            ) : (
+              <FromBadge from={agent.from} />
+            )}
             <FactoryTags names={agent.factories ?? []} linked className="relative z-10" />
           </div>
         </header>

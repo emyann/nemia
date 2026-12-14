@@ -10,8 +10,8 @@ export type LibraryKind = (typeof LIBRARY_KINDS)[number];
 
 /**
  * One item of the store's library, as its page draws it: its kind and name, what it says it is for (`null` where it says nothing, and
- * for an MCP server, which says nothing), whose it is (the user library's or Nemia's builtin), the factories that use it, and whether the
- * builtin it was copied from has changed since.
+ * for an MCP server, which says nothing), whose it is (the user library's or Nemia's builtin), the factories that use it, whether the
+ * builtin it was copied from has changed since, and, for a builtin, whether a copy in the user library of the same name is used instead.
  */
 export type LibraryItem = {
   kind: LibraryKind;
@@ -20,7 +20,11 @@ export type LibraryItem = {
   origin: 'user' | 'builtin';
   factories: readonly string[];
   builtinChanged: boolean;
+  shadowed: boolean;
 };
+
+/** The library's items in its two groups: the user library's, then what Nemia comes with. */
+export type LibraryGroups = { user: LibraryItem[]; builtin: LibraryItem[] };
 
 /** The parts of a definition's status the library's page reads: its description, on its spec. */
 type Held = {
@@ -38,6 +42,7 @@ const itemOf = (kind: LibraryKind) => (one: Held) =>
     origin: one.status.origin === 'builtin' ? 'builtin' : 'user',
     factories: one.status.factories ?? [],
     builtinChanged: one.status.builtinChanged === true,
+    shadowed: false,
   }) satisfies LibraryItem;
 
 /** A library server as a library item: its origin and factories read off its status, the user library's where none is said. */
@@ -47,27 +52,40 @@ const serverItem = (one: McpServer) =>
     status: { origin: one.status?.origin ?? 'user', factories: one.status?.factories },
   }) satisfies LibraryItem;
 
-/**
- * Every item of the store's library, the four kinds read together, each kind in its order and each item by name (`LIBRARY_KINDS`).
- *
- * @param skills the library's skills
- * @param agents the library's agents
- * @param servers the library's MCP servers
- * @param workflows the library's workflows
- */
-export function libraryItemsOf(
-  skills: readonly SkillList['items'][number][],
-  agents: readonly AgentList['items'][number][],
-  servers: readonly McpServer[],
-  workflows: readonly WorkflowList['items'][number][],
-) {
+/** What the library's lists answer, kind by kind. */
+type Lists = {
+  skills: readonly SkillList['items'][number][];
+  agents: readonly AgentList['items'][number][];
+  servers: readonly McpServer[];
+  workflows: readonly WorkflowList['items'][number][];
+};
+
+/** The items of `lists`, each kind in its order (`LIBRARY_KINDS`) and each item by name. */
+const itemsOf = ({ skills, agents, servers, workflows }: Lists) => {
   const byName = (a: LibraryItem, b: LibraryItem) => a.name.localeCompare(b.name);
   return [
     ...skills.map(itemOf('Skill')).sort(byName),
     ...agents.map(itemOf('Agent')).sort(byName),
     ...servers.map(serverItem).sort(byName),
-    ...workflows.map((one) => itemOf('Workflow')({ metadata: one.metadata, spec: one.spec, status: one.status })).sort(byName),
+    ...workflows.map(itemOf('Workflow')).sort(byName),
   ] satisfies LibraryItem[];
+};
+
+/**
+ * The store's library in its two groups: what the lists serve that is not a builtin is the user library's, and every builtin comes from
+ * the lists read at `?origin=builtin`, each kind in its order (`LIBRARY_KINDS`) and each item by name. A builtin whose name the user
+ * library holds too is said `shadowed`; a server is a builtin where it is served as one.
+ *
+ * @param served what the library's lists serve, the user's copy of a name first
+ * @param builtins the same lists read at `?origin=builtin`: each builtin, shadowed or not; the servers are those served
+ */
+export function libraryItemsOf(served: Lists, builtins: Omit<Lists, 'servers'>) {
+  const user = itemsOf(served).filter((one) => one.origin === 'user');
+  const held = new Set(user.map((one) => `${one.kind}.${one.name}`));
+  const builtin = itemsOf({ ...builtins, servers: served.servers })
+    .filter((one) => one.origin === 'builtin')
+    .map((one) => ({ ...one, shadowed: held.has(`${one.kind}.${one.name}`) }));
+  return { user, builtin } satisfies LibraryGroups;
 }
 
 /** The store's library, every kind, read once for the Library page. */
@@ -75,13 +93,19 @@ export const libraryQuery = () =>
   queryOptions({
     queryKey: ['library'],
     queryFn: async () => {
-      const [skills, agents, servers, workflows] = await Promise.all([
+      const [skills, agents, servers, workflows, builtinSkills, builtinAgents, builtinWorkflows] = await Promise.all([
         library.skills(),
         library.agents(),
         library.mcpServers(),
         library.workflows(),
+        library.skills('builtin'),
+        library.agents('builtin'),
+        library.workflows('builtin'),
       ]);
-      return libraryItemsOf(skills, agents, servers.items, workflows) satisfies LibraryItem[];
+      return libraryItemsOf(
+        { skills, agents, servers: servers.items, workflows },
+        { skills: builtinSkills, agents: builtinAgents, workflows: builtinWorkflows },
+      ) satisfies LibraryGroups;
     },
   });
 

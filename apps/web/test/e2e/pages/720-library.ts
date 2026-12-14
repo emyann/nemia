@@ -9,6 +9,10 @@ import { OUT, store } from '../world.ts';
 
 const IMPORTED = 'importee';
 
+/** The workflow Nemia ships, and the other kinds of builtin the Library lists beside it, which a store with no factory holds. */
+const BUILT_IN_WORKFLOW = 'stats-review';
+const BUILT_IN = [`Workflow.${BUILT_IN_WORKFLOW}`, 'Agent.argus', 'Skill.grilling', 'McpServer.github'];
+
 /**
  * The agents the harness keeps for its user, offered to import: a file the page plants where the api's harness keeps them (its config
  * folder, `CLAUDE_CONFIG_DIR` in `apiEnvOf`), listed by the api's own read. Its Import copies it through the api into the user library,
@@ -29,7 +33,7 @@ async function imports(page: Page) {
     await row.locator('[data-harness-import-press]').click();
     await expectVisible(row.locator('[data-harness-held]'), 'imported, it is in the library');
     await expectVisible(
-      page.locator(`[data-library-item="Agent.${IMPORTED}"] [data-library-origin="user"]`),
+      page.locator(`[data-library-group="user"] [data-library-item="Agent.${IMPORTED}"]`),
       `${IMPORTED} listed as the user library's`,
     );
     await photograph(page.locator('[data-harness-import]'), path.join(OUT, `library-import-${await themeOf(page)}.png`));
@@ -47,13 +51,37 @@ export default {
   route: '/library',
   expect: async (page) => {
     const { seeded, made } = AGENTS;
-    const skill = page.locator(`[data-library-item="Skill.${made.skill.id}"]`);
     await expectVisible(page.locator('[data-library-page]'), 'the Library page');
     await expectVisible(
-      page.locator(`[data-library-item="Agent.${seeded.name}"] [data-library-origin="user"]`),
+      page.locator(`[data-library-group="user"] [data-library-item="Agent.${seeded.name}"]`),
       `${seeded.name} listed as the user library's`,
     );
-    await expectVisible(skill.locator('[data-library-origin="user"]'), `${made.skill.id} listed as the user library's`);
+    await expectVisible(
+      page.locator(`[data-library-group="user"] [data-library-item="Skill.${made.skill.id}"]`),
+      `${made.skill.id} listed as the user library's`,
+    );
+    const built = page.locator('[data-library-group="builtin"]');
+    for (const item of BUILT_IN) await expectVisible(built.locator(`[data-library-item="${item}"]`), `${item} listed as built in`);
+    await built.locator(`[data-library-item="Workflow.${BUILT_IN_WORKFLOW}"] a`).first().click();
+    await page.waitForURL((url) => url.pathname === `/workflows/builtin/${BUILT_IN_WORKFLOW}`);
+    await idle(page);
+    await expectVisible(
+      page.locator(`article[aria-label="Workflow ${BUILT_IN_WORKFLOW}"]`),
+      'a builtin workflow opens read only, with its steps',
+    );
+    await page.goBack({ waitUntil: 'load' });
+    await idle(page);
+    await built.locator('[data-library-item="Agent.argus"] a').first().click();
+    await page.waitForURL((url) => url.pathname === '/agents/builtin/argus');
+    await idle(page);
+    await expectVisible(page.locator('article [data-agent-role]'), 'a builtin agent opens read only, with its definition');
+    await page.goBack({ waitUntil: 'load' });
+    await idle(page);
+    await page.goto(new URL('/workflows/builtin/no-such-workflow', page.url()).href, { waitUntil: 'load' });
+    await idle(page);
+    await expectVisible(page.locator('[data-not-listed]'), 'a builtin name Nemia does not come with says it is not listed');
+    await page.goBack({ waitUntil: 'load' });
+    await idle(page);
     await photograph(page, path.join(OUT, `library-page-${await themeOf(page)}.png`), { fullPage: true });
     await imports(page);
   },

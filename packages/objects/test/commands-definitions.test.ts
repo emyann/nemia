@@ -50,7 +50,12 @@ test("REFUSED, before anything is asked: each of nemia agents card's lines a per
     ['--repo= with nothing', AGENTS_CARD_WORDS, ['scribe', '--repo='], repoTakes],
     ['--from left out', AGENTS_CARD_WORDS, ['scribe', '--from'], fromTakes],
     ['--from followed by another flag', AGENTS_CARD_WORDS, ['scribe', '--from', '--repo', '.'], fromTakes],
-    ['--from that is neither place', AGENTS_CARD_WORDS, ['twin', '--from', 'elsewhere'], ['nemia agents card --from takes repo or user']],
+    [
+      '--from that is neither place',
+      AGENTS_CARD_WORDS,
+      ['twin', '--from', 'elsewhere'],
+      ['nemia agents card --from takes repo, user or builtin'],
+    ],
     [
       '--repo twice',
       AGENTS_CARD_WORDS,

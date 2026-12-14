@@ -15,6 +15,7 @@ import {
   fromMatches,
   workflowQuery,
   workflowsInQuery,
+  builtinWorkflowsQuery,
   workflowsQuery,
   type PagePlace,
   type Place,
@@ -81,12 +82,30 @@ export function WorkflowPage({ from, name, address, building, files = null }: Om
  */
 type Asked = { from: string; name: string; address: PagePlace; building: boolean; files: FileAsked | null };
 
-/** The workflow `name` read from `from` with no factory, tagged with the factories it is in; or that none is listed by that name. */
+/**
+ * The workflow `name` read from `from` with no factory, tagged with the factories it is in; or that none is listed by that name. One
+ * Nemia comes with (`builtin`) is read by its name, the list holding the person's alone.
+ */
 function Everywhere({ from, name, address, building, files, factories }: Asked & { factories: readonly Factory[] | undefined }) {
   const { data: all } = useSuspenseQuery(workflowsQuery);
+  if (from === 'builtin')
+    return <BuiltinEverywhere name={name} address={address} building={building} files={files} factories={factories} />;
   const listed = all.find((w) => fromMatches(w.from, from) && w.name === name);
   if (!listed) return <NotListed from={from} name={name} />;
   return <EverywhereWhole from={listed.from} name={name} address={address} building={building} files={files} factories={factories} />;
+}
+
+/** A workflow Nemia comes with, read by its name from the library's list of them; or that none is by that name. */
+function BuiltinEverywhere({
+  name,
+  address,
+  building,
+  files,
+  factories,
+}: Omit<Asked, 'from'> & { factories: readonly Factory[] | undefined }) {
+  const { data: builtin } = useSuspenseQuery(builtinWorkflowsQuery);
+  if (!builtin.includes(name)) return <NotListed from="builtin" name={name} />;
+  return <EverywhereWhole from="builtin" name={name} address={address} building={building} files={files} factories={factories} />;
 }
 
 /** The workflow `name` listed with no factory, read whole (`workflowQuery`): its body and each step's body and layers. */
@@ -492,8 +511,9 @@ function NotListed({ from, name }: { from: string; name: string }) {
     <div className="space-y-3">
       <WorkflowTrail from={from} workflow={name} place={{}} />
       <p data-not-listed className="text-body-medium text-on-surface-variant">
-        No workflow <span className="font-mono">{name}</span> is listed {from === 'user' ? 'among yours' : "in this repository's"}: it may
-        have been removed or renamed.
+        No workflow <span className="font-mono">{name}</span> is listed{' '}
+        {from === 'user' ? 'among yours' : from === 'builtin' ? 'among those Nemia comes with' : "in this repository's"}: it may have been
+        removed or renamed.
       </p>
     </div>
   );

@@ -134,6 +134,12 @@ const heldIn = (s: Served) => {
   ];
 };
 
+/** The workflows Nemia comes with, held at `builtin` whether or not a factory is named, none filtered by an attach. */
+const builtinHeld = (s: Served) => foldersHeld({ ...s, factory: undefined }, 'builtin', 'builtin', BUILTIN_WORKFLOWS);
+
+/** What a namespace's single reads find: what it lists, and, in the default factory, which attaches none, the builtins by name. */
+const readableIn = (s: Served) => (s.factory === undefined ? [...heldIn(s), ...builtinHeld(s)] : heldIn(s));
+
 /** The spec of a step in the object's words: the keys it serves, `shape` (a key the listing holds for its own use) left out. */
 const keysOf = (spec: ListedStep['spec']) => {
   const { shape: _shape, ...keys } = spec as ListedStep['spec'] & { shape?: unknown };
@@ -260,7 +266,7 @@ const listPath = (namespace: string) => `GET /api/namespaces/${namespace}/workfl
  * @param asked The origin asked for, or undefined for the one the name resolves to.
  */
 async function workflowAt(s: Served, namespace: string, name: string, asked?: Origin) {
-  const [one] = await workflowObjectsOf(s, [servedNamed(heldIn(s), name, asked, listPath(namespace))], namespace);
+  const [one] = await workflowObjectsOf(s, [servedNamed(readableIn(s), name, asked, listPath(namespace))], namespace);
   if (one === undefined) throw new Error(`${name} was served and then not read.`);
   return one satisfies Workflow;
 }
@@ -272,7 +278,7 @@ const LIBRARY = 'default';
 const LIBRARY_PATH = 'GET /api/workflows';
 
 /** The workflows the library holds: the person's and the builtins, at each origin. */
-const libraryHeld = (s: Served) => heldIn(s).filter((h) => h.origin === 'user' || h.origin === 'builtin');
+const libraryHeld = (s: Served) => [...heldIn(s).filter((h) => h.origin === 'user'), ...builtinHeld(s)];
 
 /** The library's objects of the workflows `served`, in no namespace, each with the factories that attach it. */
 const libraryObjectsOf = async (s: Served, served: Parameters<typeof workflowObjectsOf>[1]) =>
@@ -414,7 +420,7 @@ export const workflowsHandlers = readsBounded(Api, 'workflows', (handlers) =>
       answeredIn(namespace, async (s) => {
         const unattached = s.factory && unattachedRefusal(s.factory, name);
         if (unattached) throw new Missing({ error: unattached });
-        const { item } = servedNamed(heldIn(s), name, originIn(s, query.origin), listPath(namespace));
+        const { item } = servedNamed(readableIn(s), name, originIn(s, query.origin), listPath(namespace));
         return stepPage(s, { name, ...item }, step);
       }),
     )

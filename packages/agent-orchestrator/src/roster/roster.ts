@@ -12,8 +12,8 @@ import type { AgentSkill } from '../skills/index.ts';
 import { AGENT_KEYS, AGENT_OWN_KEYS, isCardFile, type AgentCardShape, type RoleKey } from '../agents/agents.ts';
 import type { Factory } from '../factory/factory.ts';
 
-/** The two places an agent is read from: the repository's `workflows/agents`, then your store's. */
-export type AgentPlace = 'repo' | 'user';
+/** The places an agent is read from: the repository's `workflows/agents`, then your store's, then Nemia's builtin workflows'. */
+export type AgentPlace = 'repo' | 'user' | 'builtin';
 
 /** A node that names an agent: the step `step` of the workflow `workflow`, read from `from` — the agent's own place. */
 export type AgentUser = { from: AgentPlace; workflow: string; step: string };

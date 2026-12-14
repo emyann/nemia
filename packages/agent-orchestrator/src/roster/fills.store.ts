@@ -14,6 +14,7 @@ import { stepFiles } from '../folder/folder.ts';
 import { fillsOf, type Factory, type FactoryListing, workedOn } from '../factory/factory.ts';
 import { lookupRoots, type Places } from '../skills/read.store.ts';
 import { foldersIn } from '../folder/lookup.store.ts';
+import { BUILTIN_WORKFLOWS } from '../folder/folder.store.ts';
 import type { FillPlace } from './roster.ts';
 
 /**
@@ -65,11 +66,11 @@ function filledIn(from: FillPlace, dir: string, workflow: string, hires: Readonl
 }
 
 /**
- * Every step `factory` fills on `repo` — in the workflows it attaches, of its tree's `workflows/` where it was made from a template, of the
- * repository's `workflows/` and of the store `home`'s — with its hires; with no factory, every step of every workflow, by what its file
- * names. A factory made from a template reads each workflow from the first of those that holds it, as a start in it reads one by its
- * name; any other, from each. In the order they are listed: by place, then workflow, then step; the store's alone where there is no
- * repository. Throws where a place's folder cannot be listed (`foldersIn`).
+ * Every step `factory` fills on `repo` — in the workflows it attaches, of its tree's `workflows/` where it was made from a template, of
+ * the repository's `workflows/`, of the store `home`'s and, in a factory, of Nemia's builtin ones, last — with its hires; with no
+ * factory, every step of every workflow, by what its file names. A factory made from a template reads each workflow from the first of
+ * those that holds it, as a start in it reads one by its name; any other, from each. In the order they are listed: by place, then
+ * workflow, then step; the store's alone where there is no repository. Throws where a place's folder cannot be listed (`foldersIn`).
  *
  * @param repo the repository whose `workflows/` is read, or none to read the store's alone
  * @param home the store, whose `workflows/` is read and whose agents a start finds
@@ -90,12 +91,13 @@ function workflowsFilled(repo: string | undefined, home: string, factory: Factor
     ...(tree === undefined ? [] : [{ from: 'factory' as const, dir: path.join(tree, 'workflows') }]),
     ...(repo === undefined ? [] : [{ from: 'repo' as const, dir: path.join(repo, 'workflows') }]),
     { from: 'user', dir: path.join(home, 'workflows') },
+    ...(factory === undefined ? [] : [{ from: 'builtin' as const, dir: BUILTIN_WORKFLOWS }]),
   ];
   const read = new Set<string>();
   return sources.flatMap(({ from, dir }) =>
     foldersIn(dir)
       .filter((workflow) => !factory || factory.workflows.includes(workflow))
-      .filter((workflow) => tree === undefined || !read.has(workflow))
+      .filter((workflow) => (tree === undefined && from !== 'builtin') || !read.has(workflow))
       .map((workflow) => {
         read.add(workflow);
         return { from, dir: path.join(dir, workflow), workflow };

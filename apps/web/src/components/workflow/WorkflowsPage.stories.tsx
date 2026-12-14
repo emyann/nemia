@@ -127,6 +127,50 @@ export const InAFactory: Story = {
   },
 };
 
+/** A factory that attaches a workflow Nemia comes with: its card carries the Built in tag, linked to the workflow's page in the Library. */
+const BUILT_IN_CARD: WorkflowListing = { ...QUICK, name: 'stats-review', from: 'builtin', dir: '/nemia/workflows/stats-review' };
+
+/** The factory's page at `width` pixels with the builtin card beside one of the factory's own. */
+const withBuiltin = (width: number) => (args: React.ComponentProps<typeof WorkflowsPage>) => {
+  const place = { factory: FACTORY, repo: '/work/nemia' };
+  return (
+    <QueryClientProvider
+      client={seeded([
+        [factoriesQuery.queryKey, [offering()]],
+        [storeQuery.queryKey, yourStore],
+        [workflowsInQuery(place).queryKey, [NIGHTLY, BUILT_IN_CARD]],
+        [factoryTriggersQuery(FACTORY).queryKey, []],
+      ])}
+    >
+      <Suspense>{column(width, <WorkflowsPage {...args} />)}</Suspense>
+    </QueryClientProvider>
+  );
+};
+
+/** A builtin's card on a factory's page, wide: the Built in tag links to `/workflows/builtin/stats-review`. */
+export const BuiltIn: Story = {
+  args: { place: { factory: FACTORY } },
+  render: withBuiltin(1100),
+  play: async ({ canvasElement }) => {
+    const card = await within(canvasElement).findByRole('region', { name: 'Workflow stats-review' });
+    await expect(within(card).getByRole('link', { name: 'Built in: stats-review, in the Library' })).toHaveAttribute(
+      'href',
+      '/workflows/builtin/stats-review',
+    );
+    await expect(canvasElement.querySelectorAll('[data-builtin-tag]').length).toBe(1);
+  },
+};
+
+/** The same at 360 pixels: the tag stays whole in the card's header and the card never overflows its column. */
+export const BuiltInNarrow: Story = {
+  args: { place: { factory: FACTORY } },
+  render: withBuiltin(360),
+  play: async ({ canvasElement }) => {
+    const card = await within(canvasElement).findByRole('region', { name: 'Workflow stats-review' });
+    await expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+  },
+};
+
 /** Three small workflows on a wide page: three to a row, every card's mark whole and standing at one height. */
 export const ThreeToARow: Story = {
   render: (args) => (

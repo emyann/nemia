@@ -59,8 +59,7 @@ export function WorkflowStepPage({
     });
   const label = (key: StepTab, count: React.ReactNode) => (
     <>
-      {NAMES[key]}
-      {count}
+      {NAMES[key]} {count}
     </>
   );
   return (
@@ -71,13 +70,9 @@ export function WorkflowStepPage({
         <TabList aria-label="Step" isScrollable>
           <Tab id="overview">Overview</Tab>
           <Tab id="agent">Agent</Tab>
-          <Tab id="skills" aria-label={`Skills, ${own.skills.length}`}>
-            {label('skills', <Count n={own.skills.length} />)}
-          </Tab>
-          <Tab id="mcp" aria-label={`MCP, ${own.mcp.length}`}>
-            {label('mcp', <Count n={own.mcp.length} />)}
-          </Tab>
-          <Tab id="tools" aria-label={`Tools, ${allowed} allowed, ${own.rules.length - allowed} denied`}>
+          <Tab id="skills">{label('skills', <Count n={own.skills.length} />)}</Tab>
+          <Tab id="mcp">{label('mcp', <Count n={own.mcp.length} />)}</Tab>
+          <Tab id="tools">
             <span className="inline-flex items-center gap-2">
               {NAMES.tools}
               <FenceCount allowed={allowed} denied={own.rules.length - allowed} />

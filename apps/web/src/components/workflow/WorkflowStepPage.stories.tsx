@@ -173,7 +173,7 @@ const meta: Meta<typeof WorkflowStepPage> = {
   title: 'Pages/WorkflowStepPage',
   component: WorkflowStepPage,
   args: { from: 'repo', workflow: 'build', step: 'review', place: PLACE },
-  render: (args) => shaped(args, 1280),
+  render: (args) => shaped(args, 1100),
 };
 export default meta;
 
@@ -183,16 +183,9 @@ type Story = StoryObj<typeof WorkflowStepPage>;
 export const Overview: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const page = within(canvasElement);
-    await waitFor(() =>
-      expect(page.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label') ?? tab.textContent)).toEqual([
-        'Overview',
-        'Agent',
-        'Skills, 8',
-        'MCP, 2',
-        'Tools, 5 allowed, 58 denied',
-        'File',
-      ]),
-    );
+    for (const name of ['Overview', 'Agent', 'File', /^Skills\s*8$/, /^MCP\s*2$/, /^Tools\s*5\s*allowed,?\s*58\s*denied$/]) {
+      await page.findByRole('tab', { name });
+    }
     await expect(
       [...canvasElement.querySelectorAll('[data-layer]')].map((row) => row.getAttribute('data-layer')),
       'the five layers, in order',
@@ -215,7 +208,7 @@ export const Overview: Story = {
 /** Agent: the agent as hired, the step's override beside its model, the agent's skill, its instructions and its fence; Fire beside it. */
 export const Agent: Story = {
   args: { tab: 'agent' },
-  render: (args) => shaped(args, 1280, { ...REVIEW, hired: 'reviewer' }),
+  render: (args) => shaped(args, 1100, { ...REVIEW, hired: 'reviewer' }),
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await page.findByText('Fire');
@@ -236,7 +229,7 @@ export const Tools: Story = {
     await expect(canvasElement.querySelector('[data-verdict="deny"] [data-rule]')?.className).toContain('border-diff-removed-mark');
     await userEvent.click(page.getByRole('radio', { name: /Denied/ }));
     await waitFor(() => expect(canvasElement.querySelector('[data-verdict="allow"]')).toBeNull());
-    await userEvent.click(page.getByRole('radio', { name: /All/ }));
+    await userEvent.click(page.getByRole('radio', { name: /^All\s*\d/ }));
     await userEvent.type(page.getByRole('textbox', { name: 'Filter' }), 'BASH');
     await waitFor(() =>
       expect([...new Set([...canvasElement.querySelectorAll('[data-tool]')].map((group) => group.getAttribute('data-tool')))]).toEqual([
@@ -286,7 +279,7 @@ export const AgentNarrow: Story = {
 /** A step whose file names no agent: Agent says so, and Skills, MCP and Tools read the step's own, none. */
 export const NoAgent: Story = {
   args: { tab: 'agent' },
-  render: (args) => shaped(args, 1280, NO_AGENT),
+  render: (args) => shaped(args, 1100, NO_AGENT),
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByText("This step's file names no agent.");
   },

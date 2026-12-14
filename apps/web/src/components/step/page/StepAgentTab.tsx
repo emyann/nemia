@@ -45,9 +45,11 @@ export function StepAgentTab({ page, place }: { page: WorkflowStepPage; place: P
         {read && (
           <dl className="grid gap-x-6 gap-y-1 text-body-medium @3xl:grid-cols-[max-content_minmax(0,1fr)]">
             {read.role && <Fact term="Role" value={read.role} />}
-            {Object.entries(read.keys).map(([key, value]) => (
-              <Fact key={key} term={key} value={value} beside={overrides.find((row) => row.key === key)} />
-            ))}
+            {Object.entries(read.keys)
+              .filter(([key]) => key !== 'allowedTools' && key !== 'disallowedTools')
+              .map(([key, value]) => (
+                <Fact key={key} term={key} value={value} beside={overrides.find((row) => row.key === key)} />
+              ))}
             <Fact term="A step may override" value={read.overridable ?? 'nothing'} />
           </dl>
         )}

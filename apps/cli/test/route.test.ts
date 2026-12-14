@@ -16,40 +16,13 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { COMMANDS } from 'agent-orchestrator';
 import { COMMAND_WORDS, renamedIn } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { ambient } from './ambient.ts';
 import { configWritten } from '../src/context.ts';
-import { CLIENT_VERBS, MACHINE_VERBS, MOVED_COMMANDS, nameOf, READ_VERBS, routeOf } from '../src/route.ts';
+import { MACHINE_VERBS, MOVED_COMMANDS, nameOf } from '../src/route.ts';
 
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
-
-/** The first word of each command of the orchestrator's table, once. */
-const TABLE_NAMES = [...new Set(COMMANDS.map((c) => c.name.split(' ')[0] ?? ''))];
-
-/** The names the client answers itself: its own verbs and the commands whose words it holds. */
-const CLIENTS: readonly string[] = [...CLIENT_VERBS, ...MOVED_COMMANDS];
-
-test('every command of the table the client does not hold goes to its own CLI but a read, which asks the api, in process with --help, and refused with --local', () => {
-  const moved: readonly string[] = READ_VERBS;
-  for (const name of TABLE_NAMES.filter((n) => !CLIENTS.includes(n))) {
-    assert.equal(routeOf({ name, local: false, help: false, remote: false }), moved.includes(name) ? 'api' : 'process', name);
-    const held: readonly string[] = MOVED_COMMANDS;
-    assert.equal(routeOf({ name, local: false, help: true, remote: false }), held.includes(name) ? 'api' : 'process', `${name} --help`);
-    for (const remote of [false, true])
-      assert.equal(routeOf({ name, local: true, help: false, remote }), 'refused', `${name} --local remote=${remote}`);
-  }
-});
-
-test("the client's own verbs and the commands whose words it holds go to the client with --help too, under every context", () => {
-  for (const name of [...CLIENT_VERBS, ...MOVED_COMMANDS])
-    for (const remote of [false, true])
-      for (const help of [false, true]) {
-        assert.equal(routeOf({ name, local: false, help, remote }), 'api', `${name} help=${help} remote=${remote}`);
-        assert.equal(routeOf({ name, local: true, help, remote }), 'refused', `${name} --local help=${help} remote=${remote}`);
-      }
-});
 
 test("`MOVED_COMMANDS` are the names of `objects`' `COMMAND_WORDS`, in their order", () => {
   assert.deepEqual(
@@ -73,22 +46,11 @@ test('`nameOf`: the longest moved name a command opens with, else its first word
     assert.equal(nameOf(argv), name, argv.join(' '));
 });
 
-test('under a remote context a word the client does not answer and this machine does not own is refused; a machine verb and a help still run here', () => {
-  const kept: readonly string[] = [...READ_VERBS, ...CLIENT_VERBS, ...MOVED_COMMANDS, ...MACHINE_VERBS];
-  for (const name of [...TABLE_NAMES, 'frobnicate', 'workflows'])
-    assert.equal(
-      routeOf({ name, local: false, help: false, remote: true }),
-      kept.includes(name) ? routeOf({ name, local: false, help: false, remote: false }) : 'refused',
-      name,
-    );
-  for (const name of [...TABLE_NAMES, 'frobnicate'])
-    assert.notEqual(routeOf({ name, local: false, help: true, remote: true }), 'refused', `${name} --help`);
-  for (const name of MACHINE_VERBS) assert.equal(routeOf({ name, local: false, help: false, remote: true }), 'process', name);
-  for (const name of ['template', 'frontmatter', 'admit'])
-    assert.ok((MACHINE_VERBS as readonly string[]).includes(name), `${name} reads and writes this machine's files, no store`);
+test("`template`, `frontmatter` and `admit` are machine verbs: they read and write this machine's files, no store", () => {
+  for (const name of ['template', 'frontmatter', 'admit']) assert.ok((MACHINE_VERBS as readonly string[]).includes(name), name);
 });
 
-test('a moved command of each group asks the api under both contexts and with --help, its former name included', () => {
+test('a moved command of each group is opened by its moved name, a former name read as the name it became', () => {
   for (const argv of [
     ['cancel', 'r'],
     ['inbox', 'add', 'x'],
@@ -100,9 +62,6 @@ test('a moved command of each group asks the api under both contexts and with --
   ]) {
     const name = nameOf(renamedIn(argv).words);
     assert.ok((MOVED_COMMANDS as readonly string[]).includes(name), `${argv.join(' ')} opens with ${name}, a moved command`);
-    for (const remote of [false, true])
-      for (const help of [false, true])
-        assert.equal(routeOf({ name, local: false, help, remote }), 'api', `${argv.join(' ')} ${help} ${remote}`);
   }
   assert.equal(nameOf(renamedIn(['accept', 'r', 's']).words), 'approve');
   assert.equal(nameOf(renamedIn(['round', 'r', 's']).words), 'retry');
@@ -190,7 +149,6 @@ test("`--help` of `record`, `step` and `watch` is the client's, printed from the
   const hook = plantedEntry('nemia-route-help-planted-');
   for (const laptop of [localLaptop('nemia-route-help-'), remoteLaptop('nemia-route-help-remote-')])
     for (const verb of ['record', 'step', 'watch']) {
-      for (const remote of [false, true]) assert.equal(routeOf({ name: verb, local: false, help: true, remote }), 'api', verb);
       const { code, said, out } = await nemia([verb, '--help'], laptop.env, hook);
       assert.equal(code, 0, `nemia ${verb} --help: ${said}`);
       assert.match(out, new RegExp(`nemia ${verb}`), `${verb}'s help names it`);

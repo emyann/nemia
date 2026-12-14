@@ -77,6 +77,23 @@ const atItsGate = (
   );
 };
 
+/**
+ * Why an approval is refused, as the cause code its refusal carries: words given blank (`FieldValueRequired`), a step the run does not
+ * have (`FieldValueNotFound`), the run cancelled, pruned or held (`RunCancelled`, `RunPruned`, `RunHeld`), or the step not waiting at its
+ * gate (`NotWaiting`). Each is a word of `objects`' `CAUSE_CODES`.
+ */
+export type ApprovalCause = 'FieldValueRequired' | 'FieldValueNotFound' | 'RunCancelled' | 'RunPruned' | 'RunHeld' | 'NotWaiting';
+
+/** An approval refused: its cause, the field it is about where it has one, and the words that name the fix. */
+export type ApprovalRefused = { readonly cause: ApprovalCause; readonly field?: string; readonly message: string };
+
+/** Whether the words given with an approval may ride on it: none given, or not blank. */
+const wordsTaken = (message: string | undefined) => message === undefined || message.trim() !== '';
+
+/** Whether nothing said before the run's own state refuses the approval: its words are taken and the workflow has the step. */
+const askedOfAKnownStep = (steps: readonly StepSpec[], name: string, message: string | undefined) =>
+  wordsTaken(message) && steps.some((s) => s.name === name);
+
 const approvalRefusalSpec = spec<
   (
     steps: readonly StepSpec[],
@@ -89,7 +106,7 @@ const approvalRefusalSpec = spec<
     verdictOf?: (step: string) => Verdict | undefined,
     asks?: readonly RetryAsk[],
     spendOf?: SpendOf,
-  ) => string | null
+  ) => ApprovalRefused | null
 >({
   /**
    * A run holds a record of each of its steps: `nemia start` writes one for each (start.verb.ts). Each step's name appears once among
@@ -164,6 +181,48 @@ const approvalRefusalSpec = spec<
           (step !== undefined && holdsOpen(step, run, p, c ?? (() => undefined), a ?? (() => false), steps, s ?? (() => undefined), v))
         );
       },
+    },
+    blankWordsAreAskedFor: {
+      description: 'Words given blank are refused as the message the approval asks for, whatever else is so of the run',
+      condition: ({ input: [, , , message], output }) =>
+        wordsTaken(message) || (output?.cause === 'FieldValueRequired' && output.field === 'payload.message'),
+    },
+    anUnknownStepIsNotFound: {
+      description: 'A step the workflow does not have, asked with words that ride, is refused as a step not found, by its name',
+      condition: ({ input: [steps, , name, message], output }) =>
+        !wordsTaken(message) ||
+        steps.some((s) => s.name === name) ||
+        (output?.cause === 'FieldValueNotFound' && output.field === `steps[${name}]`),
+    },
+    aCancelledRunIsSaidCancelled: {
+      description: 'An approval of a known step of a cancelled run is refused as the run cancelled',
+      condition: ({ input: [steps, run, name, message], output }) =>
+        !askedOfAKnownStep(steps, name, message) || !run.cancelledAt || output?.cause === 'RunCancelled',
+    },
+    aPrunedRunIsSaidPruned: {
+      description: 'An approval of a known step of a pruned run nobody cancelled is refused as the run pruned',
+      condition: ({ input: [steps, run, name, message], output }) =>
+        !askedOfAKnownStep(steps, name, message) || Boolean(run.cancelledAt) || !run.pruned || output?.cause === 'RunPruned',
+    },
+    aHeldRunIsSaidHeld: {
+      description: 'An approval of a known step of a held run nobody cancelled or pruned is refused as the run held',
+      condition: ({ input: [steps, run, name, message], output }) =>
+        !askedOfAKnownStep(steps, name, message) ||
+        Boolean(run.cancelledAt) ||
+        Boolean(run.pruned) ||
+        !run.hold ||
+        output?.cause === 'RunHeld',
+    },
+    elseItIsNotAtItsGate: {
+      description:
+        'Any other refusal of a known step of a run neither cancelled, pruned nor held is the step not waiting at its gate, by its name',
+      condition: ({ input: [steps, run, name, message], output }) =>
+        output === null ||
+        !askedOfAKnownStep(steps, name, message) ||
+        Boolean(run.cancelledAt) ||
+        Boolean(run.pruned) ||
+        Boolean(run.hold) ||
+        (output.cause === 'NotWaiting' && output.field === `steps[${name}]`),
     },
   },
 });

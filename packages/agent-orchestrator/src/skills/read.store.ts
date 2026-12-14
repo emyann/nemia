@@ -868,7 +868,11 @@ export function cardSkills(agent: Pick<Agent, 'name' | 'description' | 'skills'>
     const at = found.at.get(skill);
     if (at instanceof WorkflowError)
       throw new WorkflowError([
-        { reason: 'FieldValueInvalid', message: `${named} gives the skill \`${skill}\`, which cannot be used — ${at.message}` },
+        {
+          reason: 'FieldValueInvalid',
+          field: 'skills',
+          message: `${named} gives the skill \`${skill}\`, which cannot be used — ${at.message}`,
+        },
       ]);
     if (at === undefined) {
       throw new WorkflowError([

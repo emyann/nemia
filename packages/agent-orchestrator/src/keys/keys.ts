@@ -706,11 +706,16 @@ export function writableNamesOf(file: string, written: string | undefined) {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  if (!names.length) refuse({ reason: 'FieldValueRequired', message: `${named} names no folder. ${shape}` });
+  if (!names.length) refuse({ reason: 'FieldValueRequired', field: 'writable', message: `${named} names no folder. ${shape}` });
   const odd = names.find((n) => n.startsWith('.') || /[\\/]/.test(n));
-  if (odd) refuse({ reason: 'FieldValueInvalid', message: `${named} has \`${odd}\`, which is not a directory's name. ${shape}` });
+  if (odd)
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'writable',
+      message: `${named} has \`${odd}\`, which is not a directory's name. ${shape}`,
+    });
   const twice = names.find((n, i) => names.indexOf(n) !== i);
-  if (twice) refuse({ reason: 'FieldValueDuplicate', message: `${named} names \`${twice}\` twice. Name it once.` });
+  if (twice) refuse({ reason: 'FieldValueDuplicate', field: 'writable', message: `${named} names \`${twice}\` twice. Name it once.` });
   return names;
 }
 
@@ -737,14 +742,15 @@ export function readsNamesOf(file: string, written: string | undefined) {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  if (!names.length) refuse({ reason: 'FieldValueRequired', message: `${named} names nothing. ${shape}` });
+  if (!names.length) refuse({ reason: 'FieldValueRequired', field: 'reads', message: `${named} names nothing. ${shape}` });
   const odd = names.find((n) => !STORE_READS.includes(n));
   if (odd)
     refuse({
-      reason: 'FieldValueRequired',
+      reason: 'FieldValueNotSupported',
+      field: 'reads',
       message: `${named} has \`${odd}\`, which names nothing of the store a step may read. ${shape}`,
     });
   const twice = names.find((n, i) => names.indexOf(n) !== i);
-  if (twice) refuse({ reason: 'FieldValueDuplicate', message: `${named} names \`${twice}\` twice. Name it once.` });
+  if (twice) refuse({ reason: 'FieldValueDuplicate', field: 'reads', message: `${named} names \`${twice}\` twice. Name it once.` });
   return names;
 }

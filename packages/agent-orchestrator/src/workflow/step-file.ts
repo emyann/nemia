@@ -388,7 +388,8 @@ export function skillAt(step: string, agent: string, skill: string, skills: Skil
  */
 function foundSkill(named: string, whose: string, skill: string, skills: SkillsFound) {
   const found = skills.at.get(skill);
-  if (found instanceof WorkflowError) refuse({ reason: 'FieldValueInvalid', message: `${named}, which cannot be used — ${found.message}` });
+  if (found instanceof WorkflowError)
+    refuse({ reason: 'FieldValueInvalid', field: 'skills', message: `${named}, which cannot be used — ${found.message}` });
   if (found !== undefined) return found;
   return refuse({
     reason: 'FieldValueNotFound',
@@ -432,7 +433,7 @@ function agentOf(step: string, name: string, agents: Agents | undefined, hired?:
   const found = agents?.get(name);
   const named = hired ? `the factory ${hired.factory} hires \`${name}\` into it, and its` : `\`agent: ${name}\` names an agent whose`;
   if (found instanceof WorkflowError)
-    refuse({ reason: 'FieldValueInvalid', message: `${step}: ${named} file is refused — ${found.message}` });
+    refuse({ reason: 'FieldValueInvalid', field: 'agent', message: `${step}: ${named} file is refused — ${found.message}` });
   return (
     found ??
     refuse({ reason: 'FieldValueNotFound', field: 'agent', message: notAnAgent(step, name, [...(agents?.keys() ?? [])].sort(), hired) })
@@ -496,7 +497,8 @@ function kindRefusal(name: string, kind: NodeKind | undefined, keys: readonly st
     });
   if (judged.kind === 'refused') {
     refuse({
-      reason: 'FieldValueInvalid',
+      reason: judged.takenBy.length ? 'FieldValueInvalid' : 'FieldValueNotSupported',
+      field: judged.key,
       message: judged.takenBy.length
         ? `${name}: \`${judged.key}:\` is a key of ${judged.takenBy.join(', ')} nodes, and this node is \`kind: ${kind}\`. Delete the line, or change the node's \`kind:\`.`
         : `${name}: \`${judged.key}:\` is a key no node takes. Delete the line.`,
@@ -876,7 +878,7 @@ function roundsOf(step: string, loop: string | undefined, rounds: string | undef
   if (rounds !== undefined && loop === undefined) {
     refuse({
       reason: 'FieldValueRequired',
-      field: 'rounds',
+      field: 'loop',
       message: `${step}: \`rounds: ${rounds}\` counts the rounds of a loop, and this step has no \`loop:\`. Add \`loop: <step>\`, naming the earlier step to run again, or delete the line. To try one step again after its check refuses it, that is \`retries:\`.`,
     });
   }

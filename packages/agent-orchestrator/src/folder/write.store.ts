@@ -9,7 +9,7 @@ import { listedModels } from '../harness/models.store.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { stepField } from 'objects';
+import { stepField } from '../step/step.ts';
 import { isReadme, isWorkflowPage, WORKFLOW_PAGE, WorkflowError, type FileCause, type StepSpec } from '../step/step.ts';
 import { codexModeWritten } from '../former/former.ts';
 import { fenceKeyOf } from '../harness/harness.ts';

@@ -3,10 +3,10 @@
  * first step, a schema beside the steps, and what a step's form is drawn from.
  *
  * A folder is written by the package's `writeWorkflow` (agent-orchestrator's folder/write.store.ts), which judges the whole folder before a
- * byte is written: each refusal is the parser's sentence, naming the step, and the api answers it with a 422 carrying the steps it names
- * (the causes' `field`, `steps[<name>]`), so the board shows it by them. The body's shape is the api's own to refuse (400), and what
- * was written is answered read
- * back from disk (`listed`), never echoed from the request.
+ * byte is written: each refusal is a `WorkflowError` whose causes carry the parser's sentence and the step's `field`
+ * (`steps[<name>]`, `steps[<name>].<key>`), and the api answers it with a 422 holding them, so the board marks the steps by them. The
+ * body's shape is the api's own to refuse (400), and what was written is answered read back from disk (`listed`), never echoed from the
+ * request.
  *
  * A schema pasted for an `output:` is the one file `writeWorkflow` never writes, so it travels in the same PUT (`schemas`) and is judged
  * with the steps, the folder parsed in memory as it would read with it, before a byte of either is written (`judgedWith`): a refused folder
@@ -270,10 +270,10 @@ const schemaRefused = (steps: readonly StepDraft[], file: string, message: strin
 };
 
 /**
- * Why the folder at `dir` would not read with `steps` and `schemas` written, or null: each schema a JSON object, then each step rendered
- * and the folder parsed in memory as `writeWorkflow` parses it, with the schemas read as given and every other file as it is on disk. The
- * package's words, naming the steps. A step's name `writeWorkflow` refuses first is left to it (`unnamed`), which writes nothing on it
- * either.
+ * Throws a `WorkflowError`, one cause for each step at fault, where the folder at `dir` would not read with `steps` and `schemas`
+ * written: each schema a JSON object, then each step rendered and the folder parsed in memory as `writeWorkflow` parses it, with the
+ * schemas read as given and every other file as it is on disk. The package's words, naming the steps. A step's name `writeWorkflow`
+ * refuses first is left to it (`unnamed`), which writes nothing on it either.
  */
 function judgedWith(
   dir: string,

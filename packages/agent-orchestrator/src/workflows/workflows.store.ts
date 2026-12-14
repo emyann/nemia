@@ -28,7 +28,7 @@ import { Context, Effect, Layer, Schema } from 'effect';
 import { brokenBy, doorOf, fromThrow, rootedDoor, type DoorOf } from '../door/door.store.ts';
 import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
 import { WorkflowError, type StepSpec as Step } from '../step/step.ts';
-import { stepField } from 'objects';
+import { stepField } from '../step/step.ts';
 import { cycleRefusal, cycleSteps, waitCauses, type StepDraft } from '../workflow/index.ts';
 import type { Places } from '../skills/read.store.ts';
 import {

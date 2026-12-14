@@ -68,3 +68,29 @@ test('the field the orchestrator writes is the one objects spells, which the boa
     assert.equal(stepField(step, key), written(step, key));
   }
 });
+
+test('a frontmatter that is no map is Invalid with no key, and a key no node takes is NotSupported at that key', () => {
+  assert.deepEqual(
+    causesOf(() => parseFolder([['a', '---\n- one\n- two\n---\nDo it.\n']])),
+    [{ reason: 'FieldValueInvalid', field: 'steps[a]' }],
+  );
+  assert.deepEqual(
+    causesOf(() => parseFolder([['a', step('flavour: sweet\n')]])),
+    [{ reason: 'FieldValueNotSupported', field: 'steps[a].flavour' }],
+  );
+});
+
+test('rounds without a loop is a loop missing, a reads outside the closed set is not supported, and a check waiting on none is under checks', () => {
+  assert.deepEqual(
+    causesOf(() => parseFolder([['a', step('rounds: 3\n')]])),
+    [{ reason: 'FieldValueRequired', field: 'steps[a].loop' }],
+  );
+  assert.deepEqual(
+    causesOf(() => parseFolder([['a', step('reads: everything\n')]])),
+    [{ reason: 'FieldValueNotSupported', field: 'steps[a].reads' }],
+  );
+  assert.deepEqual(
+    causesOf(() => parseFolder([['a', step('checks:\n  - name: types\n    run: true\n    after: ghost\n')]])),
+    [{ reason: 'FieldValueNotFound', field: 'steps[a].checks.types.after' }],
+  );
+});

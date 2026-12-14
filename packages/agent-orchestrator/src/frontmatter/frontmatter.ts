@@ -155,7 +155,6 @@ export function readFrontmatter(name: string, block: string) {
   if (!isMap(root)) {
     refuse({
       reason: 'FieldValueInvalid',
-      field: 'after',
       message: `${name}:${lineAt(root.range?.[0])}: the frontmatter is not a map of keys, and every line of it is a key, a colon and its value: \`after: a, b\`. ${YAML_FIX}.`,
     });
   }
@@ -163,7 +162,6 @@ export function readFrontmatter(name: string, block: string) {
     if (!isScalar(key) || typeof key.value !== 'string' || !key.value) {
       refuse({
         reason: 'FieldValueInvalid',
-        field: 'after',
         message: `${name}:${lineAt((key as Node | null)?.range?.[0])}: a frontmatter key is a word, written plain: \`after: a, b\`. ${YAML_FIX}.`,
       });
     }

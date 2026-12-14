@@ -32,14 +32,14 @@ function whatOf(step: string, name: string, entry: Record<string, unknown>) {
   if (entry.run !== undefined && entry.condition !== undefined)
     refuse({
       reason: 'FieldValueInvalid',
-      field: 'run',
+      field: `checks.${name}.run`,
       message: `${step}: the check \`${name}\` has both \`run:\` and \`condition:\`. Keep \`run: <command>\` to run a command, or \`condition: <name>\` to wait on a condition a program or a person writes.`,
     });
   if (entry.condition === undefined) return { run: runOf(step, name, entry.run) };
   if (typeof entry.condition !== 'string' || !CHECK_NAME.test(entry.condition))
     refuse({
       reason: 'FieldValueInvalid',
-      field: 'condition',
+      field: `checks.${name}.condition`,
       message: `${step}: the check \`${name}\`'s \`condition:\` is a name of lower-case letters, digits and dashes, opening on a letter (${JSON.stringify(entry.condition)} is not): \`condition: ready\`.`,
     });
   return { condition: entry.condition };
@@ -50,7 +50,7 @@ function runOf(step: string, name: string, run: unknown) {
   if (typeof run !== 'string' || ['', 'none', '""', "''"].includes(run.trim()))
     refuse({
       reason: 'FieldValueRequired',
-      field: 'run',
+      field: `checks.${name}.run`,
       message: `${step}: the check \`${name}\` has no \`run:\` line, the shell command it executes, nor a \`condition:\` it waits on. Write one: \`- name: ${name}\` and \`run: <command>\`.`,
     });
   return run;
@@ -67,7 +67,7 @@ function afterOf(step: string, name: string, after: unknown) {
   if (Array.isArray(after) && after.every((n) => typeof n === 'string')) return after.map((n) => n.trim()).filter(Boolean);
   return refuse({
     reason: 'FieldValueInvalid',
-    field: 'after',
+    field: `checks.${name}.after`,
     message: `${step}: the check \`${name}\`'s \`after:\` is a list of the checks it waits on, by name: \`after: [types]\`, or \`after: []\` for none.`,
   });
 }
@@ -78,7 +78,7 @@ function enabledOf(step: string, name: string, enabled: unknown) {
   if (enabled === false || enabled === 'false') return false;
   return refuse({
     reason: 'FieldValueInvalid',
-    field: 'enabled',
+    field: `checks.${name}.enabled`,
     message: `${step}: the check \`${name}\`'s \`enabled:\` is \`true\` or \`false\`: \`enabled: false\` turns it off.`,
   });
 }
@@ -95,7 +95,7 @@ function writtenOf(step: string, entry: unknown) {
   if (typeof name !== 'string' || !CHECK_NAME.test(name))
     refuse({
       reason: 'FieldValueInvalid',
-      field: 'name',
+      field: 'checks',
       message: `${step}: a check's \`name:\` is a word of lower-case letters, digits and dashes, opening on a letter (${JSON.stringify(name ?? null)} is not): \`name: types\`.`,
     });
   const unknown = Object.keys(entry).filter((key) => !(ENTRY_KEYS as readonly string[]).includes(key));
@@ -139,13 +139,13 @@ function waitsRefusal(step: string, checks: readonly { name: string; after: read
       if (name === c.name)
         refuse({
           reason: 'FieldValueInvalid',
-          field: 'after',
+          field: `checks.${c.name}.after`,
           message: `${step}: the check \`${c.name}\` waits on itself. Delete \`${name}\` from its \`after:\`.`,
         });
       if (!checks.some((d) => d.name === name))
         refuse({
           reason: 'FieldValueNotFound',
-          field: 'after',
+          field: `checks.${c.name}.after`,
           message: `${step}: the check \`${c.name}\` waits on \`${name}\`, which is no check of this step. Name one of its checks in \`after:\`, or delete it.`,
         });
     }

@@ -35,13 +35,16 @@ export const isFolderTeam = (steps: readonly Pick<StepSpec, 'place'>[]) =>
 type Waits = { readonly name: string; readonly after: readonly string[] };
 
 /** Why `s` cannot wait as its `after:` says among the steps named `names` — a name no step has, or its own — or undefined where it can. */
-const waitRefusal = (s: Waits, names: ReadonlySet<string>) => {
+const waitProblem = (s: Waits, names: ReadonlySet<string>) => {
   for (const a of s.after) {
-    if (!names.has(a)) return `${s.name}: waits on "${a}", which is not a step here`;
-    if (a === s.name) return `${s.name}: waits on itself`;
+    if (!names.has(a)) return { reason: 'FieldValueNotFound' as const, message: `${s.name}: waits on "${a}", which is not a step here` };
+    if (a === s.name) return { reason: 'FieldValueInvalid' as const, message: `${s.name}: waits on itself` };
   }
   return undefined;
 };
+
+/** The words of `waitProblem`. */
+const waitRefusal = (s: Waits, names: ReadonlySet<string>) => waitProblem(s, names)?.message;
 
 /**
  * Why the steps do not wait as their `after:` lines say: the first step that waits on a name no step has, or on itself, or undefined
@@ -93,8 +96,8 @@ export function cycleSteps(steps: readonly Waits[]) {
 export function waitCauses(steps: readonly Waits[]) {
   const names = new Set(steps.map((s) => s.name));
   return steps.flatMap((s) => {
-    const message = waitRefusal(s, names);
-    return message === undefined ? [] : [{ reason: 'FieldValueInvalid' as const, field: stepField(s.name, 'after'), message }];
+    const problem = waitProblem(s, names);
+    return problem === undefined ? [] : [{ ...problem, field: stepField(s.name, 'after') }];
   });
 }
 
@@ -119,7 +122,14 @@ export function validate(written: readonly StepSpec[], page: PageHanding = { tak
       page.takes.map((t) => t.name),
     ),
   );
-  if (flow.kind !== 'flows') throw new WorkflowError([{ reason: 'FieldValueInvalid', message: flowWords(flow) }]);
+  if (flow.kind !== 'flows')
+    throw new WorkflowError([
+      {
+        reason: 'FieldValueInvalid',
+        field: stepField(flow.kind === 'twoProducers' ? flow.later : flow.node, flowKey(flow)),
+        message: flowWords(flow),
+      },
+    ]);
   refuseCycle(written);
   const steps = flowOrdered(written);
   for (const s of steps) {
@@ -129,7 +139,7 @@ export function validate(written: readonly StepSpec[], page: PageHanding = { tak
         throw new WorkflowError([
           {
             reason: 'FieldValueNotFound',
-            field: stepField(s.name, undefined),
+            field: stepField(s.name, 'resume'),
             message: `${s.name}: resumes "${s.resume}", which is not a step here`,
           },
         ]);
@@ -178,6 +188,23 @@ export function validate(written: readonly StepSpec[], page: PageHanding = { tak
 }
 
 /**
+ * The key of the node's file a fault of the handing on is about (`output`, `produces`, `after`), or none.
+ * @param refused The fault, with the node and the thing it names.
+ */
+function flowKey(refused: Exclude<ReturnType<typeof flowRefusal>, { kind: 'flows' }>) {
+  switch (refused.kind) {
+    case 'unschemed':
+      return 'output';
+    case 'twoProducers':
+      return 'produces';
+    case 'coveredAfter':
+      return 'after';
+    case 'unproduced':
+      return undefined;
+  }
+}
+
+/**
  * The words that refuse a workflow whose handing on does not flow, naming the line to write or delete (`flowRefusal`).
  * @param refused The fault, with the node and the thing it names.
  */
@@ -219,7 +246,10 @@ function refuseCycle(written: readonly StepSpec[]) {
 /** Refuse a workflow whose routes start what cannot run (`startsRefusal`). */
 function refuseStarts(written: readonly StepSpec[]) {
   const started = startsRefusal(written);
-  if (started !== undefined) throw new WorkflowError([{ reason: 'FieldValueInvalid', message: started }]);
+  if (started === undefined) return;
+  const name = started.split(':')[0] ?? '';
+  const field = written.some((s) => s.name === name) ? stepField(name, undefined) : undefined;
+  throw new WorkflowError([{ reason: 'FieldValueInvalid', ...(field === undefined ? {} : { field }), message: started }]);
 }
 
 /**

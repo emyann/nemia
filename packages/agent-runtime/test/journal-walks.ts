@@ -278,7 +278,7 @@ const REMOVE_BODY: readonly Walk[] = [
   {
     name: 'a body that is not there is refused',
     walk: (side) => asked(side.journal.removeBody('0'.repeat(64) as never)),
-    says: { refused: 'BodyRefused' },
+    says: { refused: 'BodyRefused', reason: 'UnknownBody' },
   },
 ];
 

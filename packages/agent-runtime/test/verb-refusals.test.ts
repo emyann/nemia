@@ -394,7 +394,7 @@ describe('each refusal is a tagged error, and refusalWords words it behind the v
         ],
     ),
     ['file', 'FileRefused', () => effect((e) => e.file({ brief: 'one two', briefParts: ['one', 'three'], cwd: '/r' })), 'BadArgument'],
-    ['removeBody', 'BodyRefused', () => effect((e) => e.removeBody('f'.repeat(64))), 'Unsupported'],
+    ['removeBody', 'BodyRefused', () => effect((e) => e.removeBody('f'.repeat(64))), 'UnknownBody'],
     ['sweep', 'BodyRefused', () => effect((e) => untyped(e.sweep)({ yes: 'please' })), 'BadArgument'],
     ['quota', 'QuotaRefused', () => effect((e) => e.quota('fake')), 'Unsupported'],
     ['mcpState', 'McpStateRefused', () => effect((e) => e.mcpState({})), 'BadArgument'],

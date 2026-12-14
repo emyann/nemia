@@ -556,7 +556,7 @@ const appendSplit = (ops: BodiedJournalOps, taskId: TaskId, event: Event, briefP
 /** The answer to a store that keeps no bodies, asked to remove one. */
 const noBodies = (ref: unknown) =>
   Effect.fail(
-    new BodyRefused({ reason: 'Unsupported', message: `This store keeps no bodies, so there is no body ${String(ref)} to remove.` }),
+    new BodyRefused({ reason: 'UnknownBody', message: `This store keeps no bodies, so there is no body ${String(ref)} to remove.` }),
   );
 
 /**

@@ -8,10 +8,12 @@ import {
   isStepKey,
   NODE_KIND_KEYS,
   NODE_KINDS,
+  gathered,
   refuse,
   REFUSED,
   splitFrontmatter,
   NODE_KEYS,
+  type Gathered,
   type HarnessPassed,
   type RouteEval,
   type StepAgent,
@@ -97,11 +99,12 @@ function agentless(
   { meta, spelled, fenced }: { meta: Partial<Record<NodeKey, string>>; spelled: Spelled; fenced: FenceBlock | undefined },
   own: string,
   read: ((file: string) => string | undefined) | undefined,
+  gather: Gathered,
 ) {
   refuseFenceBlock(name, fenced, meta.harness);
   bodiedOrWaits(name, own, meta);
   const step = {
-    ...stepFrom(name, codexSandboxNamed(name, meta, meta.harness), own, read, spelled),
+    ...stepFrom(name, codexSandboxNamed(name, meta, meta.harness), own, read, spelled, undefined, gather),
     ...passedOf(fenced),
   };
   if (meta.skills !== undefined)
@@ -159,6 +162,29 @@ export function parseWorkflow(
   hired?: Hire,
   rules?: string,
 ) {
+  const gather = gathered();
+  try {
+    const step = readStep(gather, name, text, read, agents, skills, hired, rules);
+    gather.refused();
+    return step;
+  } catch (err) {
+    if (err instanceof WorkflowError) gather.refused(err.causes);
+    gather.refused();
+    throw err;
+  }
+}
+
+/** `parseWorkflow`'s reading, each line and each key's reader under `gather`, which collects what they refuse. */
+function readStep(
+  gather: Gathered,
+  name: string,
+  text: string,
+  read: ((file: string) => string | undefined) | undefined,
+  agents: Agents | undefined,
+  skills: SkillsFound | undefined,
+  hired: Hire | undefined,
+  rules: string | undefined,
+) {
   const { block, body: own } = splitFrontmatter(name, text);
   let {
     meta: { agent: written, ...meta },
@@ -166,7 +192,13 @@ export function parseWorkflow(
     block: fenced,
   } = block === null
     ? { meta: {} as Partial<Record<NodeKey, string>>, spelled: {}, block: undefined }
-    : readKeys<NodeKey>(name, block, (key) => (isStepKey(key) || key === 'workspace' ? undefined : unknownKey(name, key)), MAP_KEYS);
+    : readKeys<NodeKey>(
+        name,
+        block,
+        (key) => (isStepKey(key) || key === 'workspace' ? undefined : unknownKey(name, key)),
+        MAP_KEYS,
+        gather,
+      );
   meta = placeSpelled(name, meta);
   if (Object.hasOwn(meta, 'workspace'))
     refuse({ reason: 'FieldValueNotSupported', field: 'workspace', message: unknownKey(name, 'workspace') });
@@ -174,9 +206,9 @@ export function parseWorkflow(
   kindRefusal(name, kind, [...Object.keys(meta), ...(written === undefined ? [] : ['agent'])]);
   placedOrWaits(name, meta);
   const attached = attachedAgent(name, written, hired);
-  if (attached === undefined) return agentless(name, { meta, spelled, fenced }, own, read);
+  if (attached === undefined) return agentless(name, { meta, spelled, fenced }, own, read, gather);
   const agent = agentOf(name, attached, agents, hired);
-  if (kind === 'command') return commandNode(name, { meta, spelled, fenced }, own, read, agent.name);
+  if (kind === 'command') return commandNode(name, { meta, spelled, fenced }, own, read, agent.name, gather);
   refuseFenceBlock(name, fenced, meta.harness, agent.keys.harness);
   meta = codexSandboxNamed(name, meta, meta.harness ?? agent.keys.harness);
   const inherited = fenceOf(meta) === undefined ? agent.keys : withoutFence(agent.keys);
@@ -197,7 +229,7 @@ export function parseWorkflow(
   const output = mergedOutput(name, agent.name, outputOf(name, agent.keys.output, agent.read), outputOf(name, meta.output, read));
   const resolved = { ...inherited, ...meta };
   delete resolved.output;
-  const { step, agentDenies } = withAgentDenies(name, stepFrom(name, resolved, body, read, spelled, output), meta, agent, fenced);
+  const { step, agentDenies } = withAgentDenies(name, stepFrom(name, resolved, body, read, spelled, output, gather), meta, agent, fenced);
   agentStepRefusal(name, agent, meta, step, skills);
   refuseUnwritable(step, agent.name);
   const added = step.skills?.filter((skill) => !agent.skills?.includes(skill));
@@ -253,6 +285,7 @@ function commandNode(
   own: string,
   read: ((file: string) => string | undefined) | undefined,
   agent: string,
+  gather: Gathered,
 ) {
   const { meta, spelled, fenced } = lines;
   refuseFenceBlock(name, fenced, meta.harness);
@@ -262,7 +295,7 @@ function commandNode(
       field: 'run',
       message: `${name}: \`${fenced.harness}: { env, options }\` passes variables and flags to a session, and a command node (\`run:\`) runs none. Delete them, or make the node a step with an agent.`,
     });
-  const step = stepFrom(name, meta, own, read, spelled);
+  const step = stepFrom(name, meta, own, read, spelled, undefined, gather);
   refuseUnwritable(step, undefined);
   const keys = NODE_KEYS.filter((key) => Object.hasOwn(meta, key));
   return { ...step, agent: { name: agent, keys, body: own, given: {} } } satisfies StepSpec as StepSpec;
@@ -550,6 +583,7 @@ function waitsOf(name: string, meta: Partial<Record<NodeKey, string>>) {
  * @param read Answers for a file beside the step, relative to its folder, or undefined where there is none; left out, none is read.
  * @param spelled Each key read under a former name, by that name.
  * @param merged The output resolved from the step and its agent; undefined to read `meta.output`.
+ * @param gather Where the problems of each key's reader are kept, the key left unset and the rest read on; none, and the first is thrown.
  */
 export function stepFrom(
   name: string,
@@ -558,66 +592,70 @@ export function stepFrom(
   read: ((file: string) => string | undefined) | undefined,
   spelled: Spelled = {},
   merged?: StepOutput,
+  gather?: Gathered,
 ) {
   const after = (meta.after ?? '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
   if (meta.resume && !after.includes(meta.resume)) after.push(meta.resume);
-  const waits = waitsOf(name, meta);
-  const harness = harnessOf(name, meta.harness);
-  if (harness !== undefined && isRemoteHarness(harness)) remoteRefusal(name, meta, harness);
-  const output = merged ?? outputOf(name, meta.output, read);
+  const g = <T>(judge: () => T) => (gather === undefined ? judge() : (gather.run(judge) as T));
+  const waits = g(() => waitsOf(name, meta));
+  const harness = g(() => harnessOf(name, meta.harness));
+  if (harness !== undefined && isRemoteHarness(harness)) g(() => remoteRefusal(name, meta, harness));
+  const output = merged ?? g(() => outputOf(name, meta.output, read));
   if (meta.model?.trim() === 'inherit') {
-    refuse({
-      reason: 'FieldValueInvalid',
-      field: 'model',
-      message: `${name}: \`model: inherit\` is Claude Code's word for a subagent that runs on the model of the conversation that called it, and a step's session is called by no conversation: it would be started as \`--model inherit\`. Delete the line for the harness's own default, or name the id of a model its harness lists: \`model: <id>\`.`,
-    });
+    g(() =>
+      refuse({
+        reason: 'FieldValueInvalid',
+        field: 'model',
+        message: `${name}: \`model: inherit\` is Claude Code's word for a subagent that runs on the model of the conversation that called it, and a step's session is called by no conversation: it would be started as \`--model inherit\`. Delete the line for the harness's own default, or name the id of a model its harness lists: \`model: <id>\`.`,
+      }),
+    );
   }
   return {
     name,
-    kind: kindOf(name, meta.kind) ?? 'step',
+    kind: g(() => kindOf(name, meta.kind) ?? 'step'),
     after,
     resume: meta.resume,
-    place: placeNamed(name, meta.place),
-    writable: writableNamesOf(name, meta.writable),
-    reads: readsNamesOf(name, meta.reads),
-    slot: slotOf(name, meta.slot),
+    place: g(() => placeNamed(name, meta.place)),
+    writable: g(() => writableNamesOf(name, meta.writable)),
+    reads: g(() => readsNamesOf(name, meta.reads)),
+    slot: g(() => slotOf(name, meta.slot)),
     body,
-    skills: skillNamesOf(name, meta.skills),
-    mcp: serverNamesOf(name, meta.mcp),
+    skills: g(() => skillNamesOf(name, meta.skills)),
+    mcp: g(() => serverNamesOf(name, meta.mcp)),
     harness,
     model: meta.model,
-    effort: wordOf(name, 'effort', meta.effort, harness),
-    context: contextOf(name, meta.context),
-    codeMode: codeModeOf(name, meta.codeMode),
-    tracing: tracingOffered(name, tracingOf(name, meta.tracing), harness),
-    permissionMode: wordOf(name, 'permissionMode', meta.permissionMode, harness),
-    sandbox: wordOf(name, 'sandbox', meta.sandbox, harness),
-    tools: toolsOf(name, meta.tools, harness),
-    disallowedTools: rulesOf(name, 'disallowedTools', meta.disallowedTools, spelled.disallowedTools),
-    allowedTools: rulesOf(name, 'allowedTools', meta.allowedTools, spelled.allowedTools),
-    denials: denialsOf(name, meta.denials, harness),
-    remote: remoteOf(name, meta.remote),
-    deadlineSeconds: countOf(name, 'deadlineSeconds', meta.deadlineSeconds),
-    memory: memoryOf(name, meta.memory),
-    memoryRequest: memoryRequestOf(name, meta.memoryRequest, meta.memory),
-    budget: budgetOf(name, meta.budget),
-    check: checkOf(name, meta.check),
-    checks: waitChecksOf(name, waits) ?? checksOf(name, meta.check, meta.checks),
-    run: commandRunOf(name, meta.run),
-    checkMemory: checkMemoryOf(name, meta.checkMemory, meta.check ?? meta.checks),
-    retries: countOf(name, 'retries', meta.retries),
-    checkFailurePolicy: checkPolicyOf(name, meta.checkFailurePolicy, meta.check ?? meta.checks ?? meta.run),
-    gate: gateOf(name, meta.gate),
-    consumes: consumesOf(name, meta.consumes),
-    produces: producesOf(name, meta.produces),
+    effort: g(() => wordOf(name, 'effort', meta.effort, harness)),
+    context: g(() => contextOf(name, meta.context)),
+    codeMode: g(() => codeModeOf(name, meta.codeMode)),
+    tracing: g(() => tracingOffered(name, tracingOf(name, meta.tracing), harness)),
+    permissionMode: g(() => wordOf(name, 'permissionMode', meta.permissionMode, harness)),
+    sandbox: g(() => wordOf(name, 'sandbox', meta.sandbox, harness)),
+    tools: g(() => toolsOf(name, meta.tools, harness)),
+    disallowedTools: g(() => rulesOf(name, 'disallowedTools', meta.disallowedTools, spelled.disallowedTools)),
+    allowedTools: g(() => rulesOf(name, 'allowedTools', meta.allowedTools, spelled.allowedTools)),
+    denials: g(() => denialsOf(name, meta.denials, harness)),
+    remote: g(() => remoteOf(name, meta.remote)),
+    deadlineSeconds: g(() => countOf(name, 'deadlineSeconds', meta.deadlineSeconds)),
+    memory: g(() => memoryOf(name, meta.memory)),
+    memoryRequest: g(() => memoryRequestOf(name, meta.memoryRequest, meta.memory)),
+    budget: g(() => budgetOf(name, meta.budget)),
+    check: g(() => checkOf(name, meta.check)),
+    checks: g(() => waitChecksOf(name, waits) ?? checksOf(name, meta.check, meta.checks)),
+    run: g(() => commandRunOf(name, meta.run)),
+    checkMemory: g(() => checkMemoryOf(name, meta.checkMemory, meta.check ?? meta.checks)),
+    retries: g(() => countOf(name, 'retries', meta.retries)),
+    checkFailurePolicy: g(() => checkPolicyOf(name, meta.checkFailurePolicy, meta.check ?? meta.checks ?? meta.run)),
+    gate: g(() => gateOf(name, meta.gate)),
+    consumes: g(() => consumesOf(name, meta.consumes)),
+    produces: g(() => producesOf(name, meta.produces)),
     output,
-    tally: tallyOf(name, meta.tally, output),
-    loop: loopOf(name, meta.loop, output),
-    rounds: roundsOf(name, meta.loop, meta.rounds),
-    ...routingOf(name, meta),
+    tally: g(() => tallyOf(name, meta.tally, output)),
+    loop: g(() => loopOf(name, meta.loop, output)),
+    rounds: g(() => roundsOf(name, meta.loop, meta.rounds)),
+    ...g(() => routingOf(name, meta)),
     ...(waits !== undefined && { waitsFor: waits }),
   } satisfies StepSpec;
 }

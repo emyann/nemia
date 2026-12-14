@@ -16,11 +16,11 @@ const RECENT = { id: 'reviews-in-a-factory-e2e47', title: 'Reviews in a factory'
 
 const PHONE = { width: 390, height: 844 };
 
-/** The layers a step with an agent is told, read in a factory, in the order the page draws them. */
-const LAYERS = ['instructions', 'custom', 'folder', 'factory', 'policy', 'task'];
+/** The layers a step with an agent is told, read in a factory, in the order the Overview draws them. */
+const LAYERS = ['instructions', 'custom', 'folder', 'factory', 'policy'];
 
-/** What the rules' layer says of a step told none, read in a factory. */
-const NONE_TOLD = 'This step is told none: the factory keeps none that can be told, or the step is on a remote agent';
+/** What the factory's row says of a step told no rules. */
+const NONE_TOLD = 'none that can be told';
 
 const goto = async (page: Page, to: string) => {
   await page.goto(new URL(to, page.url()).href, { waitUntil: 'load' });
@@ -46,13 +46,12 @@ async function untold(page: Page, placed: string, factory: string) {
   fs.mkdirSync(path.join(folder, 'RULES.md'), { recursive: true });
   try {
     await goto(page, placed);
-    const rules = page.locator('details[data-will-be-told] [data-layer="factory"]');
+    const rules = page.locator('[data-layer="factory"]');
     await expectVisible(
       rules.getByText(NONE_TOLD, { exact: true }),
       'rules that cannot be told: the step is told none, and its page says so',
     );
-    await expectCount(rules.getByText('None written'), 0, 'and not that the factory wrote none: its Settings keep some');
-    await expectVisible(page.locator(`[data-hired="${factory}"]`), 'the listing refuses nothing: the hire still reads');
+    await expectVisible(page.locator('aside a[href*="/agents/"]'), 'the listing refuses nothing: the hire still reads');
   } finally {
     fs.rmSync(had ? path.join(folder, 'RULES.md') : folder, { recursive: true, force: true });
   }
@@ -121,13 +120,12 @@ async function onPhone(page: Page) {
 
 export default {
   /**
-   * What a step will be told, on its page, read now. In a factory on the checkout that hires nothing into it (the default one reading no
-   * repository), `dev`'s `review` says its file names no agent, nothing marked hired; in FACTORIES' `hiring`, which hires one into it, the
-   * hire is marked hired, and the layers are drawn open, each beside where it is edited — the agent's page, its custom instructions on it,
-   * the factory's rules, none told, on the factory's Settings, the step's file in the checkout — with the run of `dev` in that factory
-   * among its recent runs, not reached yet; and its file reads as written, its agent row said to be the hire's. The run's step links back
-   * to the step's page in its place, and its header to its workflow's. With rules planted that cannot be told, the step's page reads all
-   * the same, and says the step is told none. The page writes the hire, the agent, the run and those rules, and takes them back.
+   * What a step will be told, on its page, read now, on Overview. In a factory on the checkout that hires nothing into it, `dev`'s
+   * `review` says on Agent that its file names no agent, nothing marked hired; in FACTORIES' `hiring`, which hires one into it, Agent marks
+   * the hire, and Overview draws the five layers in order, each with its words, Read opening the policy in a dialog, the factory's row
+   * saying none can be told, the agent linked in the aside and the run of `dev` in that factory among its newest runs. The File tab reads
+   * the step's file as written. The run's step links back to the step's page in its place. With rules planted that cannot be told, the
+   * page reads all the same. The page writes the hire, the agent, the run and those rules, and takes them back.
    */
   name: 'step-told',
   route: '/workflows',
@@ -140,59 +138,45 @@ export default {
     const step = `/workflows/repo/${good.name}/review`;
     const placed = `${step}?factory=${factory}`;
     try {
-      await goto(page, `${step}?factory=${PLAIN}`);
+      await goto(page, `${step}?factory=${PLAIN}&tab=agent`);
       await expectVisible(
-        page.locator('[data-step-agent]', { hasText: 'Its file names no agent.' }),
+        page.locator('[data-step-agent]', { hasText: 'names no agent' }),
         `in ${PLAIN}, hiring nothing: its file names none`,
       );
       await expectCount(page.locator('[data-hired]'), 0, 'and nothing is marked hired');
       await settled(page);
       await photograph(page, path.join(OUT, `step-told-file-${theme}.png`));
 
+      await goto(page, `${placed}&tab=agent`);
+      await expectVisible(page.locator('[data-step-agent]', { hasText: `hired by ${factory}` }), 'the hire, marked hired, on Agent');
       await goto(page, placed);
-      await expectVisible(page.locator(`[data-hired="${factory}"]`, { hasText: `hired by ${factory}` }), 'the hire, marked hired');
-      const told = page.locator('details[data-will-be-told]');
-      await expectVisible(told.locator('summary', { hasText: 'What it will be told' }), 'what it will be told, drawn open');
-      await expectVisible(told.locator('[data-read-now]'), 'read now, and frozen when a run starts');
-      await expectHref(
-        page,
-        '[data-home="instructions"] a',
-        `/factories/${factory}/agents/${REVIEWER}?from=repo`,
-        "the agent's instructions live on its page, in the factory",
-      );
-      await expectHref(
-        page,
-        '[data-home="custom"] a',
-        `/factories/${factory}/agents/${REVIEWER}?from=repo#custom-instructions`,
-        'your custom instructions too',
-      );
-      const rules = told.locator('[data-layer="factory"]');
-      await expectVisible(
-        rules.getByRole('heading', { name: "4. The factory's rules", exact: true }),
-        'read in a factory, its rules are a layer of their own',
-      );
-      await expectVisible(rules.getByText(NONE_TOLD, { exact: true }), 'which says the step is told none');
-      await expectHref(
-        page,
-        '[data-home="factory"] a',
-        `/factories/${factory}/settings`,
-        "the rules are written on the factory's Settings",
-      );
-      const order = await told.locator('[data-layer]').evaluateAll((all) => all.map((el) => el.getAttribute('data-layer')));
+      const order = await page.locator('[data-layer]').evaluateAll((all) => all.map((el) => el.getAttribute('data-layer')));
       if (order.join() !== LAYERS.join()) throw new Refused(`the layers are drawn ${LAYERS.join(', ')} — they are ${order.join(', ')}`);
-      await expectVisible(
-        page.locator('[data-home="policy"] code', { hasText: path.join(checkout, 'workflows', good.name, 'review.md') }),
-        "the step's words live in its file in the checkout",
+      await expectHref(
+        page,
+        'aside a[href*="/agents/"]',
+        `/factories/${factory}/agents/${REVIEWER}?from=repo`,
+        "the aside links the agent's page, in the factory",
       );
-      await expectVisible(told.locator('[data-layer="task"]', { hasText: 'Then the task' }), 'and the task is left to the brief');
-      const file = page.locator('section[data-file-view]');
-      await expectVisible(file.getByText('Review the change.', { exact: true }), "the file's own words, rendered");
-      await expectCount(file.getByText('You review the change.'), 0, "and not the hire's, which the loader fills the step with");
+      await expectVisible(
+        page.locator('[data-layer="factory"]').getByText(NONE_TOLD, { exact: true }),
+        "read in a factory, the factory's row says it tells the step none",
+      );
+      await page.getByRole('button', { name: "Read The step's policy" }).click();
+      await expectVisible(page.getByRole('dialog').getByText('Review the change.'), "Read opens the step's own words in a dialog");
+      await page.keyboard.press('Escape');
+      await expectCount(page.getByRole('dialog'), 0, 'and Escape closes it');
       const recent = page.locator(`[data-recent-run="${RECENT.id}"]`);
-      await expectVisible(recent.getByText('not reached yet'), `${RECENT.id}, among its recent runs, has not reached it yet`);
+      await expectVisible(recent, `${RECENT.id} is among its newest runs`);
       await settled(page);
       await photograph(page, path.join(OUT, `step-told-factory-${theme}.png`));
       await onPhone(page);
+
+      await goto(page, `${placed}&tab=file`);
+      const file = page.locator('section[data-file-view]');
+      await expectVisible(file.getByText('Review the change.', { exact: true }), "the file's own words, rendered");
+      await expectCount(file.getByText('You review the change.'), 0, "and not the hire's, which the loader fills the step with");
+      await goto(page, placed);
 
       await recent.getByRole('link', { name: RECENT.title }).click();
       await page.waitForURL((url) => url.pathname.endsWith(`/runs/${RECENT.id}`) && url.hash === '#step-review');
@@ -213,7 +197,7 @@ export default {
       await page.locator('[data-step-page-link="review"]').click();
       await page.waitForURL((url) => url.pathname === `/factories/${factory}${step}`);
       await idle(page);
-      await expectVisible(page.locator(`[data-hired="${factory}"]`), 'back on the step, in the run’s factory');
+      await expectVisible(page.locator('aside a[href*="/agents/"]'), 'back on the step, in the run’s factory');
       await expectHref(
         page,
         `article nav[aria-label="Where you are"] a:text-is("${good.name}")`,

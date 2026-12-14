@@ -1,12 +1,12 @@
 /**
- * A harness's models through the runtime: the rows the Agent SDK answers read by canonical id (`listedOf`), the ask itself
- * (`claudeModels`) over a stand-in for the SDK's call, and the engine's `models` verb, which answers for a harness that lists models and
- * says none for one that does not.
+ * A harness's models through the runtime: the rows the Agent SDK answers read by canonical id (`listedOf`, proved by
+ * `contracts/listed-models.contract.ts`), the ask itself (`claudeModels`) over a stand-in for the SDK's call, and the engine's
+ * `models` verb, which answers for a harness that lists models and says none for one that does not.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect, Exit } from 'effect';
-import { claudeModels, listedOf, type ModelRow, type OpenModels } from '../src/harness/claude/index.ts';
+import { claudeModels, type ModelRow, type OpenModels } from '../src/harness/claude/index.ts';
 import { Engine } from '../src/index.ts';
 import { scratch } from 'test-kit/scratch';
 import { asyncOps, type AsyncRunner } from './promise-runner.ts';
@@ -40,12 +40,8 @@ const fake: AsyncRunner = {
   logs: async () => '',
 };
 
-describe('listedOf and claudeModels: the models the harness lists, by canonical id', () => {
-  test('an alias row yields its resolved model once, with the alias kept, and a model its own row names too is not listed twice', () => {
-    assert.deepEqual(listedOf(ROWS), [OPUS, HAIKU]);
-  });
-
-  test('the ask answers the rows read by `listedOf` and closes its query', async () => {
+describe('claudeModels: the models the harness lists, by canonical id', () => {
+  test('the ask answers the rows, listed by canonical id, and closes its query', async () => {
     const stand = standIn(async () => ROWS);
     assert.deepEqual(await Effect.runPromise(claudeModels({ ask: stand.ask })), [OPUS, HAIKU]);
     assert.equal(stand.seen.closes, 1);

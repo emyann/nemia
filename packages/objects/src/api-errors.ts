@@ -3,9 +3,11 @@
  * refusals an object's verbs and a definition's answer with; and the query every list of the `Api` takes. Shared by every group
  * (`api.ts`, `run-api.ts`, `card-api.ts`, …).
  *
- * A departure from Kubernetes: `metadata` is left out, and `details` carries Nemia's own `users`, `exposed` and `pruned`.
+ * A departure from Kubernetes: `metadata` is left out, and `details` carries Nemia's own `users`, `exposed` and `pruned`. A second: a
+ * cause about a line of a file carries its `line` and `column`, which Kubernetes' `StatusCause` has no field for.
  */
 import { Effect, Schema } from 'effect';
+import { DRY_RUN_ALL } from './commands-flags.ts';
 import { API_VERSION } from './meta.ts';
 import { CAUSE_CODES, KINDS, type StatusReason, STATUS_REASONS } from './words.ts';
 
@@ -21,7 +23,17 @@ export const StatusCause = Schema.Struct({
     }),
   ),
   message: Schema.optionalKey(Schema.String.annotate({ description: 'What this cause says, where it has words of its own.' })),
-}).annotate({ description: 'One thing that made a refusal: a code, the key it is about and the words.' });
+  line: Schema.optionalKey(
+    Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)).annotate({
+      description: 'The line of the file the cause is about, counted from 1, where it is about a line of one.',
+    }),
+  ),
+  column: Schema.optionalKey(
+    Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)).annotate({
+      description: 'The column on that line where the value or key starts, counted from 1.',
+    }),
+  ),
+}).annotate({ description: 'One thing that made a refusal: a code, the key it is about, the words and where it sits in a file.' });
 export type StatusCause = typeof StatusCause.Type;
 
 /** What a refusal is about, as Kubernetes' `StatusDetails`, and Nemia's three keys. */
@@ -179,6 +191,11 @@ export class Gone extends Schema.Class<Gone>('Gone')(statusOf(410, ['Gone']), { 
  */
 const labelQuery = (description: string) =>
   Schema.optionalKey(Schema.Union([Schema.String, Schema.Array(Schema.String)]).annotate({ description }));
+
+/** `?dryRun=All`: the request previews itself, every stage run but the write (Kubernetes' `dryRun`). */
+export const dryRunQuery = Schema.optionalKey(
+  Schema.Literal(DRY_RUN_ALL).annotate({ description: 'All previews the call: nothing is written, and the answer is the plan.' }),
+);
 
 /**
  * The query of a list: `limit` (a whole number from 1), `continue` (the token the page before answered), `labelSelector`, and `selector`,

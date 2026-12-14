@@ -1,25 +1,19 @@
 /**
- * Where the api listens (`bindOf`, read off `NEMIA_BIND` and whether the store is marked exposed), proved by
- * `apps/api/contracts/bind.contract.ts`, read here at the values an operator types; the refusal it is thrown as (`hostOf`: exit 2, naming
- * the variable to set); and the address the lease records for a bind (`leaseHostOf`), which a client of the store reaches.
+ * Where the api listens: the two helpers `bindOf` assumes (`asked`, `isAddress`), which `apps/api/contracts/bind.contract.ts` declares and
+ * does not read, held here at the values an operator types (`bindOf` itself is proved); the refusal it is thrown as (`hostOf`: exit 2,
+ * naming the variable to set); and the address the lease records for a bind (`leaseHostOf`), which a client of the store reaches.
  */
 import '../test/harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { acknowledgedHost, bindOf, hostOf, isAddress, leaseHostOf, LOOPBACK } from './port.ts';
+import { asked, isAddress } from './address/address.ts';
+import { acknowledgedHost, hostOf, leaseHostOf } from './port.ts';
 
-test('bindOf: unset or blank is the loopback, the loopback is bound, and another address only on a store marked exposed', () => {
-  assert.deepEqual(bindOf(undefined, false), { kind: 'bound', host: LOOPBACK });
-  assert.deepEqual(bindOf('  ', true), { kind: 'bound', host: LOOPBACK });
-  assert.deepEqual(bindOf('127.0.0.1', false), { kind: 'bound', host: '127.0.0.1' });
-  assert.deepEqual(bindOf('::1', false), { kind: 'bound', host: '::1' });
-  assert.deepEqual(bindOf('100.64.0.1', false), { kind: 'refused', reason: 'unexposed' });
-  assert.deepEqual(bindOf(' 100.64.0.1 ', true), { kind: 'bound', host: '100.64.0.1' });
-  assert.deepEqual(bindOf('0.0.0.0', true), { kind: 'bound', host: '0.0.0.0' });
-  assert.deepEqual(bindOf('0.0.0.0', false), { kind: 'refused', reason: 'unexposed' });
-  assert.deepEqual(bindOf('::', true), { kind: 'bound', host: '::' });
-  assert.deepEqual(bindOf('nope', true), { kind: 'refused', reason: 'not-an-address' });
-  assert.deepEqual(bindOf('localhost', false), { kind: 'refused', reason: 'not-an-address' });
+test('asked: unset or blank is empty, and a value is left without the white space around it', () => {
+  assert.equal(asked(undefined), '');
+  assert.equal(asked('  '), '');
+  assert.equal(asked(' 100.64.0.1 '), '100.64.0.1');
+  assert.equal(asked('\t::1\n'), '::1');
 });
 
 test('isAddress: an IP address of either family, and nothing else: a name, a port, a zone, a near miss', () => {
@@ -59,6 +53,8 @@ test('REFUSED exit 2: a bind beyond the loopback on a store not marked exposed n
   assert.equal(notAnAddress.exitCode, 2);
   assert.match(notAnAddress.message, /NEMIA_BIND/);
   assert.equal(hostOf('100.64.0.1', true), '100.64.0.1', 'bound where exposed');
+  assert.equal(hostOf('127.0.0.1', false), '127.0.0.1', 'the loopback is bound where not exposed');
+  assert.equal(hostOf('  ', false), '127.0.0.1', 'a blank bind is the loopback');
 });
 
 test('acknowledgedHost: a loopback, private or shared bind listens; a wildcard or public one only acknowledged, else refused exit 2', () => {

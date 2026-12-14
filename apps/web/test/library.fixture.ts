@@ -57,6 +57,7 @@ const agent = (extra: Partial<AgentListing> = {}) =>
     skills: 'review-a-change',
     harnessPrompt: null,
     mcp: null,
+    overridable: null,
     given: [
       {
         name: 'review-a-change',
@@ -233,6 +234,7 @@ export const stepPage = (extra: Partial<WorkflowStepPage> = {}) =>
     ],
     settings: [],
     recentRuns: [],
+    checks: { chain: [], retries: null, failurePolicy: [] },
     ...extra,
   }) satisfies WorkflowStepPage;
 

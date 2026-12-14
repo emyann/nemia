@@ -1,6 +1,6 @@
 /**
  * The laws of `escalationOf` and the identity `userGrantsOf` keeps, held as properties over generated scopes, rules and holders
- * (`contracts/escalation.contract.ts` says why they are not proved: the proof's size under tsverify 0.9.2). Each law is the contract's
+ * (`contracts/escalation.contract.ts` says why they are not proved: the proof's size under tsverify 0.10.3). Each law is the contract's
  * sentence, read of one run, and each has a planted implementation that breaks it, which the same property must refuse.
  */
 import { test } from 'vitest';

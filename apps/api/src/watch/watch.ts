@@ -75,33 +75,33 @@ const WATCH_TAKES =
   '`?watch=true` follows the list as server-sent events, with `labelSelector` if you like, and on most lists `resourceVersion` to resume from; `limit` and `continue` page a list and are left out of a watch';
 
 /** Why `c`'s query cannot be watched, or null where it asks a watch rightly. */
-const refusalOf = (c: RequestContext<ApiEnv>): Refusal | null => {
+const refusalOf = (c: RequestContext<ApiEnv>) => {
   const watch = c.req.queries('watch') ?? [];
   if (watch.length !== 1 || watch[0] !== 'true')
     return {
       reason: 'BadRequest',
       message: `watch=${watch.join(',')} is not a watch this list takes: ${WATCH_TAKES}.`,
       details: { causes: [{ reason: 'FieldValueNotSupported', field: 'query.watch' }] },
-    };
+    } satisfies Refusal;
   const paged = (['limit', 'continue'] as const).find((key) => c.req.query(key) !== undefined);
   if (paged !== undefined)
     return {
       reason: 'BadRequest',
       message: `a watch is sent the whole list, so it takes no page: ${WATCH_TAKES}. Send it again without them.`,
       details: { causes: [{ reason: 'FieldValueNotSupported', field: `query.${paged}` }] },
-    };
+    } satisfies Refusal;
   if ((c.req.queries('resourceVersion') ?? []).length > 1)
     return {
       reason: 'BadRequest',
       message: `a watch resumes from one resourceVersion: send it once. ${WATCH_TAKES}.`,
       details: { causes: [{ reason: 'FieldValueDuplicate', field: 'query.resourceVersion' }] },
-    };
+    } satisfies Refusal;
   if (acceptsTable(c.req.header('accept')))
     return {
       reason: 'NotAcceptable',
       message: `a watch streams the list's objects, never a Table: send it again without Accept: ${TABLE_ACCEPT}, or ask the Table without watch=true.`,
-    };
-  return null;
+    } satisfies Refusal;
+  return null satisfies Refusal | null;
 };
 
 /**

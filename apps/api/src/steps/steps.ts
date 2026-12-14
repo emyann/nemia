@@ -131,7 +131,8 @@ class Unread extends Error {
   readonly reason: 'BadRequest' | 'NotFound' | 'ReadFailed';
   readonly details: StatusDetails | undefined;
   /**
-   * @param reason Whose it is to fix: the request's (`BadRequest`), a thing it names that is not there (`NotFound`), or the read's (`ReadFailed`).
+   * @param reason Whose it is to fix: the request's (`BadRequest`), a thing it names that is not there (`NotFound`), or the
+   *   read's (`ReadFailed`).
    * @param message What to do next.
    * @param details The Status's details: the causes at the request's fields, the object it is about.
    */
@@ -516,7 +517,7 @@ const fileOf = (runId: string, step: string, name: string, from: (typeof STEP_FI
 const pathRead = async (s: Served, runId: string, step: string, tried: string | undefined) => {
   const { run } = await stepOf(s, runId, step);
   const asked = tryOfStep(run, step, tried);
-  if ('reason' in asked) throw declaredAs([BadRequest, NotFound], asked);
+  if (asked.reason !== undefined) throw declaredAs([BadRequest, NotFound], asked);
   if (!asked.taskId) return { taskId: null, try: asked.try, path: [], lifecycle: lifecycleGraph() };
   try {
     const whole = await s.inRequest(stepPathOf({ runId: run.id, step, task: asked.taskId }));

@@ -94,7 +94,7 @@ test("a start refused with a FieldValueNotFound cause at an input's file forgets
 });
 
 test('a start refused with causes is a WriteRefusal holding them', async (t) => {
-  const cause = { reason: 'FieldValueNotFound', field: 'payload.inputs.0.file' };
+  const cause = { reason: 'FieldValueNotFound', field: 'payload.inputs.0.file' } as const;
   answering(t, [[422, statusOf(422, 'not kept', { causes: [cause] })]]);
   const refused = await runs
     .create('default', { workflow: 'dev', brief: 'x', inputs: [{ file: 'file_00000000000000000000000000000001' }] }, 'may')

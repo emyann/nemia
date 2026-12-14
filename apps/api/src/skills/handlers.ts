@@ -256,6 +256,18 @@ const listPath = (namespace: string) => `GET /api/namespaces/${namespace}/skills
 /** The namespace the library is read in: the default factory with no repository, whose skills are the person's and the builtins. */
 const LIBRARY = 'default';
 
+/**
+ * The paths of the files under the skill `name` that `namespace` serves, from the origin asked.
+ * @param s The request's services.
+ * @param namespace The namespace the request names.
+ * @param name The skill's name.
+ * @param origin The `?origin=` asked, or undefined for the one the name resolves to.
+ */
+const pathsOf = async (s: Served, namespace: string, name: string, origin: string | undefined) =>
+  filesUnder(
+    servedNamed(addsGated(s.home, namespace, 'skills', await heldIn(s)), name, originIn(s, origin), listPath(namespace), 'Skill').item.dir,
+  );
+
 /** The library's list, as a refusal names it. */
 const LIBRARY_PATH = 'GET /api/skills';
 
@@ -439,12 +451,8 @@ export const skillsHandlers = readsBounded(Api, 'skills', (handlers) =>
     )
     .handle('create', ({ params: { namespace }, payload }) =>
       answeredWriteIn(namespace, async (s) => {
-        namespacedWriteRefused(
-          { kind: 'Skill', name: payload.metadata.name ?? '' },
-          namespace,
-          'create',
-          thereOf(await heldIn(s), payload.metadata.name ?? ''),
-        );
+        const name = payload.metadata.name ?? '';
+        namespacedWriteRefused({ kind: 'Skill', name }, namespace, 'create', thereOf(await heldIn(s), name));
       }),
     )
     .handle('replace', ({ params: { namespace, name } }) =>
@@ -466,13 +474,8 @@ export const skillsHandlers = readsBounded(Api, 'skills', (handlers) =>
     .handle('deleteLibrary', ({ params: { name }, query }) =>
       answeredWriteIn(LIBRARY, async (s) => {
         const held = await libraryHeld(s);
-        writeGoes(
-          { kind: 'Skill', name },
-          'library',
-          'remove',
-          thereOf(held, name),
-          await s.inRequest(libraryUsers(s.home, { kind: 'Skill', name })),
-        );
+        const users = await s.inRequest(libraryUsers(s.home, { kind: 'Skill', name }));
+        writeGoes({ kind: 'Skill', name }, 'library', 'remove', thereOf(held, name), users);
         const gone = await libraryAt(s, name, 'user');
         await s.inRequest(skillRemoved(librarySkills(s.home), name, query.resourceVersion));
         forgetInstall(s.home, name);
@@ -503,16 +506,6 @@ export const skillsHandlers = readsBounded(Api, 'skills', (handlers) =>
     )
     .handle('read', ({ payload }) => answered(async () => skillReadOf(payload)))
     .handle('files', ({ params: { namespace, name }, query }) =>
-      answeredWriteIn(namespace, async (s) => ({
-        paths: filesUnder(
-          servedNamed(
-            addsGated(s.home, namespace, 'skills', await heldIn(s)),
-            name,
-            originIn(s, query.origin),
-            listPath(namespace),
-            'Skill',
-          ).item.dir,
-        ),
-      })),
+      answeredWriteIn(namespace, async (s) => ({ paths: await pathsOf(s, namespace, name, query.origin) })),
     ),
 );

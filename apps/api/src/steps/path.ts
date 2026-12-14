@@ -19,17 +19,17 @@ export type LifecycleTransition = Effect.Success<ReturnType<Engine['Service']['p
  * @param step The step's name.
  * @param asked The try's number, as the request gives it; undefined or empty for the current one.
  */
-export function tryOfStep(run: Run, step: string, asked: string | undefined): TryOfStep | Refusal {
+export function tryOfStep(run: Run, step: string, asked: string | undefined) {
   const record = run.steps[step];
   const earlier = record?.tries ?? [];
   const current = earlier.length + 1;
-  if (asked === undefined || asked === '') return { try: current, taskId: record?.taskId ?? null };
+  if (asked === undefined || asked === '') return { try: current, taskId: record?.taskId ?? null } satisfies TryOfStep | Refusal;
   if (!/^[1-9]\d*$/.test(asked)) {
     return {
       reason: 'BadRequest',
       message: `\`${asked}\` is not a try: give a whole number from 1, as GET /api/runs/${run.id} numbers the step's \`tries\`, or none for the current one.`,
       details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.try' }] },
-    };
+    } satisfies TryOfStep | Refusal;
   }
   const n = Number(asked);
   if (n > current) {
@@ -37,11 +37,11 @@ export function tryOfStep(run: Run, step: string, asked: string | undefined): Tr
       reason: 'NotFound',
       message: `Step '${step}' of run '${run.id}' has had ${current} ${current === 1 ? 'try' : 'tries'}, so it has no try ${n}. GET /api/runs/${run.id} lists them under \`tries\`.`,
       details: { kind: 'Run', name: run.id, causes: [{ reason: 'FieldValueNotFound', field: 'query.try' }] },
-    };
+    } satisfies TryOfStep | Refusal;
   }
   const at = earlier[n - 1];
-  if (at === undefined) return { try: current, taskId: record?.taskId ?? null };
-  return { try: n, taskId: at.taskId, turn: turnOfTry(earlier.slice(0, n - 1), at) };
+  if (at === undefined) return { try: current, taskId: record?.taskId ?? null } satisfies TryOfStep | Refusal;
+  return { try: n, taskId: at.taskId, turn: turnOfTry(earlier.slice(0, n - 1), at) } satisfies TryOfStep | Refusal;
 }
 
 /**

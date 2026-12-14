@@ -116,7 +116,7 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   real api mints a token into that api's store and sends it (`test/main.test.ts`).
 - **Every list is watched by `watchable`** (`src/watch/watch.ts`, `?watch=true`): a GET whose success is a `<Kind>List` is watched by
   the mount with nothing to add (`src/objects/serve.ts`), which `src/watch/watch.test.ts` holds for every such endpoint of the `Api`; a
-  watch asked for a `Table` is refused 406. A list of a kind the keyspace watches (`isWatchedKind`, `WATCHED_KINDS` in the
+  watch asked for a `Table` is refused 400 (`BadRequest`). A list of a kind the keyspace watches (`isWatchedKind`, `WATCHED_KINDS` in the
   orchestrator's `src/list-watch/kind-watch.ts`) is served at its revisions (`src/objects/revisioned.ts`: each object's
   `resourceVersion` the highest revision of the records it is made of, the list's the keyspace head read before its items) and its watch
   replays the keyspace from a `resourceVersion` (`kindReplay`) and follows the head on `Beats.feed`, sending no state to a resume; 410

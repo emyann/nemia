@@ -64,7 +64,8 @@ export type CardDoorShape = {
     /** The text of the inbox's entry `file` (as `entries` lists it); null when it is gone or names no card. */
     readonly entryText: (entry: { readonly file: string }) => Effect.Effect<string | null, Refusal>;
     /**
-     * File a person's card, exclusively: how a message names it (`where`). A card already at its name is `AlreadyExists`, and left as it is.
+     * File a person's card, exclusively: how a message names it (`where`). A card already at its name is `AlreadyExists`, and left as
+     * it is.
      */
     readonly add: (name: CardName, text: string) => Effect.Effect<string, Refusal>;
     /** Write the card `name` whole, keeping its filing time. `NotFound` when it is not there. */

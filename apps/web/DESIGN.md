@@ -372,13 +372,15 @@ failure red: a removed line or a denied rule did not fail, and a move against a
 person is no failure until a page makes it a state. Ink on a line band reads at
 7:1, ink on a word band and a mark on its band and on every rung of the ladder
 at 4.5:1, in both schemes. A third hue is refused (`test/palette.test.ts`).
+
+| Variable | Is | Dark | Light |
 | :--- | :--- | :--- | :--- |
 | `--diff-added` | the band of an added line | `#0f2c1c` | `#e3f6e9` |
 | `--diff-added-word` | the words added inside a line | `#1f5c38` | `#9fdcb3` |
-| `--diff-added-mark` | the mark of an added line, and its count | `#74db9c` | `#126135` |
+| `--diff-added-mark` | for: the mark of an added line, and the ink of a diff's or a fence's count and of a measure's move | `#74db9c` | `#126135` |
 | `--diff-removed` | the band of a removed line | `#36141c` | `#fbe6ea` |
 | `--diff-removed-word` | the words removed inside a line | `#6d2537` | `#f2b8c4` |
-| `--diff-removed-mark` | the mark of a removed line, and its count | `#f3a5b6` | `#a3264a` |
+| `--diff-removed-mark` | against: the mark of a removed line, and the ink of a diff's or a fence's count and of a measure's move | `#f3a5b6` | `#a3264a` |
 
 ### A chart's two inks
 

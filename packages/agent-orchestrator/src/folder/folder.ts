@@ -10,7 +10,6 @@ import {
   FRONTMATTER,
   isReadme,
   causePlaced,
-  causesAnswered,
   isWorkflowPage,
   refuse,
   SKILLS_FOLDER,
@@ -269,7 +268,7 @@ export function parseFolder(
   const spots = byFile.flatMap(([name, text]) =>
     keyPlacesOf(name, text).map(({ key, line, column }) => ({ field: stepField(name, key), line, column })),
   );
-  const placed = (found: readonly FileCause[]) => causesAnswered(found.map((cause) => causePlaced(cause, spots))) as FileCause[];
+  const placed = (found: readonly FileCause[]) => found.map((cause) => causePlaced(cause, spots)) as FileCause[];
   for (const [name, text] of byFile) {
     try {
       const step = parseWorkflow(

@@ -6,7 +6,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { stepField as written } from 'objects';
 import { parseFolder, WorkflowError } from '../src/workflow.ts';
-import { causesAnswered, stepField } from '../src/step/step.ts';
+import { causesAnswered, gathered, refuse, stepField } from '../src/step/step.ts';
 
 /** The causes of the refusal `parse` throws, by code and field. */
 function causesOf(parse: () => unknown) {
@@ -34,6 +34,17 @@ test('a key a step does not take is FieldValueNotSupported, at the step and the 
       { reason: 'FieldValueNotSupported', field: 'steps[a].maxAttempts' },
       { reason: 'FieldValueNotSupported', field: 'steps[b].flavour' },
     ],
+  );
+});
+
+test('causes about a whole step, with no key, are each answered by a gatherer, and a key keeps its first', () => {
+  const gather = gathered();
+  const whole = (message: string) => () => refuse({ reason: 'FieldValueInvalid', field: stepField('a', undefined), message });
+  const keyed = (message: string) => () => refuse({ reason: 'FieldValueInvalid', field: stepField('a', 'after'), message });
+  for (const judge of [whole('one'), whole('two'), keyed('three'), keyed('four')]) gather.run(judge);
+  assert.deepEqual(
+    causesOf(() => gather.refused()).map(({ field }) => field),
+    ['steps[a]', 'steps[a]', 'steps[a].after'],
   );
 });
 

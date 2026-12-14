@@ -897,6 +897,9 @@ export const causePlaced: CausePlaced = (cause, spots) => {
   return { reason: cause.reason, field: cause.field, message: cause.message };
 };
 
+/** Whether a cause is about a whole step (`steps[<name>]`, no key): such causes are each kept, as ones about no key are. */
+const wholeStep = (cause: FileCause) => cause.field !== undefined && /^steps\[[^\]]*\]$/.test(cause.field);
+
 /**
  * A reader's collector of problems: `run` carries out a judgement and keeps the causes of a `WorkflowError` it throws, answering
  * undefined, so the reader goes on to the next key; `refused` throws what was gathered, as `causesAnswered` answers it, and nothing where
@@ -916,7 +919,9 @@ export function gathered() {
       }
     },
     refused(more: readonly FileCause[] = []) {
-      const [first, ...rest] = causesAnswered([...causes, ...more]) as FileCause[];
+      const all = [...new Set([...causes, ...more])];
+      const keyed = causesAnswered(all.filter((cause) => !wholeStep(cause)));
+      const [first, ...rest] = all.filter((cause) => wholeStep(cause) || keyed.includes(cause));
       if (first !== undefined) throw new WorkflowError([first, ...rest]);
     },
   };

@@ -1808,4 +1808,15 @@ describe('a step sent as its file is read by the package, and a dry run judges a
       assert.equal(fs.readFileSync(path.join(dir, 'plan.md'), 'utf8'), clean, 'the file as sent, its comment kept');
     },
   );
+  s.test('a dry run lists the files the write would keep, as the write does', async () => {
+    const dir = path.join(STORE, named);
+    write(path.join(dir, 'tool.sh'), 'echo kept\n');
+    const dry = await sent(clean, '&dryRun=All');
+    const listed = async (res: Response) =>
+      ((await res.json()) as { spec: { files?: Array<{ path: string }> } }).spec.files?.map((f) => f.path).sort();
+    const preview = await listed(dry.res);
+    const real = await sent(clean, '');
+    assert.deepEqual(preview, await listed(real.res));
+    assert.ok(preview?.includes('tool.sh'));
+  });
 });

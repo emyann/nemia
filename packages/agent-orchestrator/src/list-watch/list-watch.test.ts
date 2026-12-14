@@ -1,8 +1,8 @@
 /**
- * What a watch says changed (`watchChanges`, list-watch.ts): the halves its contract leaves out until tsverify card
- * `src-a-filter-s-result-is-pro-p25m` restores them (contracts/watch-changes.contract.ts), held here whole — every object the list holds
- * now that the watcher was never sent is ADDED, every one sent at another version MODIFIED, every one sent that the list no longer holds
- * DELETED, and none said twice — over a table of named cases and over every pair of lists of three keys at two versions.
+ * What a watch says changed (`watchChanges`, list-watch.ts): the halves its contract leaves out, which tsverify 0.10.0 leaves bounded
+ * (contracts/watch-changes.contract.ts), held here whole — every object the list holds now that the watcher was never sent is ADDED, every
+ * one sent at another version MODIFIED, every one sent that the list no longer holds DELETED — over a table of named cases and over every
+ * pair of lists of three keys at two versions. That none is said twice is the contract's `eachSaidOnce`, proved.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -18,7 +18,6 @@ const misses = (sent: readonly Versioned[], now: readonly Versioned[], changes: 
     .filter((n) => sent.some((s) => s.key === n.key && s.version !== n.version) && !said(changes, 'MODIFIED', n.key))
     .map((n) => `${n.key} not MODIFIED`),
   ...sent.filter((s) => !now.some((n) => n.key === s.key) && !said(changes, 'DELETED', s.key)).map((s) => `${s.key} not DELETED`),
-  ...changes.filter((c, i) => changes.slice(0, i).some((d) => d.key === c.key)).map((c) => `${c.key} said twice`),
 ];
 
 const v = (key: string, version: string) => ({ key, version });
@@ -68,5 +67,5 @@ test('every pair of lists of three keys at two versions: nothing new, moved or g
   const missed = lists().flatMap((sent) =>
     lists().flatMap((now) => misses(sent, now, watchChanges(sent, now)).map((m) => `${JSON.stringify({ sent, now })}: ${m}`)),
   );
-  assert.deepEqual(missed, [], 'each object new now ADDED, each sent at another version MODIFIED, each gone DELETED, none twice');
+  assert.deepEqual(missed, [], 'each object new now ADDED, each sent at another version MODIFIED, each gone DELETED');
 });

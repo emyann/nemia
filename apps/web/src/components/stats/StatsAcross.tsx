@@ -10,7 +10,8 @@ import { dollars } from '@/lib/money';
 import { statsRangeSearch } from '@/lib/routeLoads';
 import { changeOf, changeWords, RANGE_WORDS, statsSpanOf, type StatsRange } from '@/lib/stats';
 import { useNow } from '@/lib/useNow';
-import { cardsOf, NumberCard, QuotaMeter, StatsRangeControl } from './StatsShared';
+import { RangeButtons } from './StatsRange';
+import { cardsOf, NumberCard, QuotaMeter } from './StatsShared';
 
 /** A factory's row of the view. */
 type Row = StatsFactories['factories'][number];
@@ -167,7 +168,7 @@ export function StatsAcross({ range }: { range: StatsRange }) {
         <Body size="medium" className="m-0 text-on-surface-variant">
           Every factory side by side, and the machine they share.
         </Body>
-        <StatsRangeControl range={range} searchOf={statsRangeSearch} className="w-auto" />
+        <RangeButtons range={range} className="w-auto" />
       </div>
       {read.isError && data === undefined ? (
         <ReadTrouble what="the stats of every factory" error={read.error} />

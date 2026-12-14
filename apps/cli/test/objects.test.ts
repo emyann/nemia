@@ -15,7 +15,7 @@ import { scratch } from 'test-kit/scratch';
 import { Effect, Schema } from 'effect';
 import { LIST_PAGE, Status } from 'objects';
 import { asked, everyPage, type PageAsked } from '../src/objects.ts';
-import { Refused, refusedIn } from '../src/refused.ts';
+import { Refused, refusedAs } from '../src/refused.ts';
 
 /** The bound the test gives the read, in place of the shipped one. */
 const SHORT_MS = 200;
@@ -162,7 +162,7 @@ test("REFUSED: a refusal the daemon answers in the api's own error shape is said
   assert.doesNotMatch(refused.message, /nemia version|nemia upgrade/, 'no release mismatch is named');
   assert.match(refused.message, /InternalError/, 'the reason is said');
   assert.match(refused.message, /FieldValueInvalid spec\.harness/, 'each cause is a line');
-  const printed = Schema.decodeUnknownSync(Schema.fromJsonString(Status))(refusedIn(refused, ['doctor', 'fix', '-o', 'json']));
+  const printed = Schema.decodeUnknownSync(Schema.fromJsonString(Status))(refusedAs(refused, 'json').message);
   assert.equal(printed.reason, 'InternalError', '-o json prints the Status, which decodes as one');
   assert.equal(printed.details?.causes?.[0]?.reason, 'FieldValueInvalid');
 });

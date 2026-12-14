@@ -55,7 +55,7 @@ describe("startRun: posted as JSON, refused in the api's words, and an answer wi
   test("REFUSED: a start the api refuses rejects with the api's message word for word, whatever the status", async (t) => {
     let answer = answered(500, {});
     starting(t, () => answer);
-    const refusals: Array<[number, string]> = [
+    const refusals: Array<[Parameters<typeof statusOf>[0], string]> = [
       [
         400,
         'POST /api/runs names the workflow to start in `workflow`, a folder\'s name: `{ "workflow": "<name>", "brief": "<what to do>" }`.',

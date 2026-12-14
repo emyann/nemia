@@ -31,7 +31,7 @@ export const whoamiQuery = queryOptions({
 /**
  * Creates a standing token, as the package's `token add` does. Answers the token as listed with the token itself, this once; rejects with
  * the api's refusal in full — a name already kept (409), a request the api cannot read (422), a token for a user who holds more
- * than the caller (403, `escalates`), or a credential of `owner` by another (403, `OwnerCredential`).
+ * than the caller (403, `Escalates`), or a credential of `owner` by another (403, `OwnerCredential`).
  * @param payload The token's name, factory, roles and expiry.
  */
 export const mintToken = (payload: TokenMint) =>

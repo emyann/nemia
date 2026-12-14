@@ -579,6 +579,7 @@ export const STATUS_REASONS = [
   'AlreadyExists',
   'Gone',
   'RequestEntityTooLarge',
+  'NotAcceptable',
   'UnsupportedMediaType',
   'Invalid',
   'InternalError',

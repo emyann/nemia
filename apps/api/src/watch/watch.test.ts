@@ -452,12 +452,12 @@ test('the watch refuses watch=yes, and limit or continue beside watch=true, with
   for (const query of ['watch=yes', 'watch=true&limit=2', 'watch=true&continue=YQ']) {
     const res = await app.request(`/api/cards?${query}`);
     assert.equal(res.status, 400, query);
-    assert.equal(typeof ((await res.json()) as { message: unknown }).message, 'string', `${query} says why in \`error\``);
+    assert.equal(typeof ((await res.json()) as { message: unknown }).message, 'string', `${query} says why in its message`);
   }
   for (const url of ['/api/cards?watch=true', '/api/runs?watch=true']) {
     const res = await app.request(url, { headers: { accept: TABLE_ACCEPT } });
-    assert.equal(res.status, 400, `${url} asked as a Table: refused, never a stream of rows`);
-    assert.equal(typeof ((await res.json()) as { message: unknown }).message, 'string', `${url} says why in \`error\``);
+    assert.equal(res.status, 406, `${url} asked as a Table: refused, never a stream of rows`);
+    assert.equal(typeof ((await res.json()) as { message: unknown }).message, 'string', `${url} says why in its message`);
   }
   const plain = await app.request('/api/namespaces/nowhere/hires');
   const watched = await app.request('/api/namespaces/nowhere/hires?watch=true');

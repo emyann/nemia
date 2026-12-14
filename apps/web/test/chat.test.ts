@@ -251,7 +251,7 @@ describe('chatOutbox: a message the api would not take is kept in this browser, 
 
       for (const [why, lost] of [
         ['nothing answered', async () => Promise.reject(new TypeError('Failed to fetch'))],
-        ['a 5xx', async () => new Response(JSON.stringify(statusOf(503, 'The store is busy.')), { status: 503, headers: json })],
+        ['a 5xx', async () => new Response(JSON.stringify(statusOf(500, 'The store is busy.')), { status: 503, headers: json })],
       ] as const) {
         answer = lost;
         const kept = keptAfter('Approve the land', at(0), await failureOf('Approve the land'));

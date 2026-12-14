@@ -28,20 +28,15 @@ export const statusWords = (status: Status) =>
   ].join('\n');
 
 /**
- * What a bin prints on stderr for `failed`: the Status itself, as JSON or YAML, where the refusal is the api's and `-o json` or `-o yaml`
- * was typed; else the words.
- * @param failed What the command failed with.
- * @param argv What was typed after the bin's name.
+ * `refused` said as `-o json` or `-o yaml` asks: the Status the api answered, whole, as its words; as it is where it holds none or
+ * the output is another.
+ * @param refused What the command refused with.
+ * @param output How the command was asked to print: `json`, `yaml`, or another word.
  */
-export const refusedIn = (failed: unknown, argv: readonly string[]) => {
-  if (!(failed instanceof Error)) return String(failed);
-  if (!(failed instanceof Refused) || failed.status === undefined) return failed.message;
-  const at = argv.findIndex((word) => word === '-o' || word === '--output');
-  const typed = at >= 0 ? argv[at + 1] : argv.find((word) => word.startsWith('--output='))?.slice('--output='.length);
-  const json = JSON.stringify(failed.status, null, 2);
-  if (typed === 'json') return json;
-  if (typed === 'yaml') return stringify(failed.status).trimEnd();
-  return failed.message;
+export const refusedAs = (refused: Refused, output: string) => {
+  if (refused.status === undefined || (output !== 'json' && output !== 'yaml')) return refused;
+  const said = output === 'json' ? JSON.stringify(refused.status, null, 2) : stringify(refused.status).trimEnd();
+  return new Refused(said, refused.code, refused.status);
 };
 
 /**

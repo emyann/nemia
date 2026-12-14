@@ -441,7 +441,10 @@ for (const era of ERAS)
     const result = await client.callTool({ name: 'hold', arguments: { namespace: 'default', name: `r-${'x'.repeat(ANSWER_BOUND * 2)}` } });
     assert.equal(result.isError, true);
     assert.match(textOf(result), /\(cut: /, 'the words were longer than the port sends, and say so');
-    assert.ok(textOf(result).length <= ANSWER_BOUND, 'the words stay within the bound');
+    assert.ok(
+      textOf(result).length + JSON.stringify(result.structuredContent).length <= ANSWER_BOUND,
+      'the words and the Status together stay within the bound, as a host counts them',
+    );
     const status = Schema.decodeUnknownSync(Status)(result.structuredContent);
     assert.ok(status.message.length <= ANSWER_BOUND, 'the Status carries the words as they were cut');
     assert.equal(status.kind, 'Status');

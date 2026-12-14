@@ -125,6 +125,6 @@ test('a token is retired by DELETE /api/tokens/{name}, and a refusal rejects as 
   const sent = answering(t, LISTED);
   assert.equal((await retireToken('ops')).name, 'ops');
   assert.deepEqual(sent, [{ method: 'DELETE', path: '/api/tokens/ops' }]);
-  answering(t, refusal(404, 'no token is kept under gone', 'NotFound'), 404);
+  answering(t, refusal(404, 'no token is kept under gone', 'FieldValueNotFound'), 404);
   await assert.rejects(retireToken('gone'), (err: unknown) => err instanceof WriteRefusal && err.status === 404);
 });

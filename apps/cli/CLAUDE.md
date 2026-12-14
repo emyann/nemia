@@ -62,7 +62,7 @@ this machine's daemon, reached through its api. It sits beside the board, above 
   `nemia propose` makes (`proposalMade`), since a factory's own definitions change by a proposal. Each links the endpoint its runner
   calls (`served`), which the api's MCP port makes a tool of; the orchestrator's `commandBreaks` refuses one that links none, a stream
   (`STREAM_COMMANDS`: `watch`) aside.
-- **A refusal of the api is said as its Status** (`src/refused.ts`): stderr holds `message (Reason)` and a line `<CauseCode> <field>` for each cause, and `-o json|yaml` prints the Status itself there (`refusedIn`), never on stdout, which holds objects alone; exit codes are the same (1 for a `Conflict`, else 2).
+- **A refusal of the api is said as its Status** (`src/refused.ts`): stderr holds `message (Reason)` and a line `<CauseCode> <field>` for each cause, and `-o json|yaml` prints the Status itself there (`get` parses `-o`, `refusedAs`), never on stdout, which holds objects alone; exit codes are the same (1 for a `Conflict`, else 2).
 - **A client and a daemon of two releases are refused** (`src/release.ts`, `releaseMet`, proved by `contracts/release.contract.ts`): the
   client's release is its install's `release.json` `tag`, the daemon's `GET /api/health`'s `release`, either null for a checkout;
   `served` refuses one that `differs`, exit 2, naming `nemia version`. One `unsaid` is let through, and the decode guards it: an answer

@@ -133,6 +133,9 @@ export class InternalError extends Schema.Class<InternalError>('InternalError')(
  */
 export class BadRequest extends Schema.Class<BadRequest>('BadRequest')(statusOf(400, ['BadRequest']), { httpApiStatus: 400 }) {}
 
+/** A read asked in a form the api does not answer it in, a watch asked as a `Table`: a 406. */
+export class NotAcceptable extends Schema.Class<NotAcceptable>('NotAcceptable')(statusOf(406, ['NotAcceptable']), { httpApiStatus: 406 }) {}
+
 /** A write whose body is not sent as `application/json`, which any page can send without the browser asking first: a 415. */
 export class UnsupportedMediaType extends Schema.Class<UnsupportedMediaType>('UnsupportedMediaType')(
   statusOf(415, ['UnsupportedMediaType']),

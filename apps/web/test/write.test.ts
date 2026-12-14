@@ -109,7 +109,7 @@ describe("a write through the objects' client: sent as JSON, its answer decoded,
     assert.ok(gateway instanceof WriteRefusal, String(gateway));
     assert.match(gateway.message, /^DELETE \/api\/pause answered 502/);
 
-    answering(t, { ...statusOf(409, 'taken'), details: { users: ['a'] } }, 409);
+    answering(t, statusOf(409, 'taken', { users: ['a'] }), 409);
     const built = await rejection(pause((words, status, body) => new AgentRefusal(words, [JSON.stringify(body)], status)));
     assert.ok(built instanceof AgentRefusal, String(built));
     assert.deepEqual(
@@ -294,11 +294,7 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
       },
     });
 
-    const removing = answering(
-      t,
-      { ...statusOf(409, 'build/implement still names implementer.'), details: { users: ['build/implement'] } },
-      409,
-    );
+    const removing = answering(t, statusOf(409, 'build/implement still names implementer.', { users: ['build/implement'] }), 409);
     const named = await rejection(removeAgent('implementer', 'v1'));
     assert.ok(named instanceof AgentRefusal, String(named));
     assert.deepEqual([named.message, named.users, named.status], ['build/implement still names implementer.', ['build/implement'], 409]);
@@ -364,15 +360,12 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
     assert.equal(Object.hasOwn(spec, 'body'), false, 'a body unchanged is not sent');
     answering(
       t,
-      {
-        ...statusOf(422, 'a and b wait on each other.'),
-        details: {
-          causes: [
-            { reason: 'FieldValueInvalid', field: 'steps.a' },
-            { reason: 'FieldValueInvalid', field: 'steps.b' },
-          ],
-        },
-      },
+      statusOf(422, 'a and b wait on each other.', {
+        causes: [
+          { reason: 'FieldValueInvalid', field: 'steps.a' },
+          { reason: 'FieldValueInvalid', field: 'steps.b' },
+        ],
+      }),
       422,
     );
     const cycle = await rejection(saveWorkflow('w', save));

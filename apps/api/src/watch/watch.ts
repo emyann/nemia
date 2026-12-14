@@ -42,7 +42,17 @@ import {
   type Versioned,
   type WatchedKind,
 } from 'agent-orchestrator';
-import { API_VERSION, AnyObjectList, BadRequest, Gone, LIST_PAGE, TABLE_ACCEPT, type WatchedObject, watchEventOf } from 'objects';
+import {
+  API_VERSION,
+  AnyObjectList,
+  BadRequest,
+  Gone,
+  LIST_PAGE,
+  NotAcceptable,
+  TABLE_ACCEPT,
+  type WatchedObject,
+  watchEventOf,
+} from 'objects';
 import { answeredWith } from '../objects/refused.ts';
 import { acceptsTable } from '../objects/table.ts';
 import { type ApiEnv, Beats } from '../layer.ts';
@@ -69,25 +79,25 @@ const refusalOf = (c: RequestContext<ApiEnv>) => {
   const watch = c.req.queries('watch') ?? [];
   if (watch.length !== 1 || watch[0] !== 'true')
     return { status: 400, message: `watch=${watch.join(',')} is not a watch this list takes: ${WATCH_TAKES}.` } satisfies {
-      readonly status: 400;
+      readonly status: 400 | 406;
       readonly message: string;
     } | null;
   if (c.req.query('limit') !== undefined || c.req.query('continue') !== undefined)
     return {
       status: 400,
       message: `a watch is sent the whole list, so it takes no page: ${WATCH_TAKES}. Send it again without them.`,
-    } satisfies { readonly status: 400; readonly message: string } | null;
+    } satisfies { readonly status: 400 | 406; readonly message: string } | null;
   if ((c.req.queries('resourceVersion') ?? []).length > 1)
     return { status: 400, message: `a watch resumes from one resourceVersion: send it once. ${WATCH_TAKES}.` } satisfies {
-      readonly status: 400;
+      readonly status: 400 | 406;
       readonly message: string;
     } | null;
   if (acceptsTable(c.req.header('accept')))
     return {
-      status: 400,
+      status: 406,
       message: `a watch streams the list's objects, never a Table: send it again without Accept: ${TABLE_ACCEPT}, or ask the Table without watch=true.`,
-    } satisfies { readonly status: 400; readonly message: string } | null;
-  return null satisfies { readonly status: 400; readonly message: string } | null;
+    } satisfies { readonly status: 400 | 406; readonly message: string } | null;
+  return null satisfies { readonly status: 400 | 406; readonly message: string } | null;
 };
 
 /**
@@ -556,7 +566,11 @@ export const watchable =
     const asked = c.req.query('watch');
     if (asked === undefined || asked === 'false') return list(c);
     const refused = refusalOf(c);
-    if (refused !== null) return answeredWith(c, new BadRequest({ message: refused.message }));
+    if (refused !== null)
+      return answeredWith(
+        c,
+        refused.status === 406 ? new NotAcceptable({ message: refused.message }) : new BadRequest({ message: refused.message }),
+      );
     if (kind !== undefined) return revisionWatch(c, list, kind);
     return readAgainWatch(c, list, follow);
   };

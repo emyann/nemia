@@ -347,18 +347,23 @@ const textOfResult = (result: CallToolResult) => {
 
 /**
  * An error answer's sentence as the tool's error, within `ANSWER_BOUND`: a longer one is cut, and says so. Its `Status`, where the answer
- * was one, stays as `structuredContent` with the message cut as the text is, and its `details` left out where the whole would pass the
- * bound.
+ * was one, stays as `structuredContent` with the message cut as the text is, so that text and Status together, as a host counts them
+ * (`sizeOf`), stay within the bound, and its `details` left out where the whole would pass it.
  * @param text The error answer's sentence.
  * @param status The `Status` the api answered, where it did.
  */
 const errorOf = (text: string, status?: Readonly<Record<string, unknown>>) => {
-  const said =
-    text.length <= ANSWER_BOUND ? text : `${text.slice(0, ANSWER_BOUND - 100)} … (cut: the error was longer than this port sends)`;
-  if (status === undefined) return failed(said) satisfies CallToolResult as CallToolResult;
-  const cut: Record<string, unknown> = { ...status, message: said };
-  const { details: _dropped, ...bare } = cut;
-  return failed(said, JSON.stringify(cut).length <= ANSWER_BOUND ? cut : bare) satisfies CallToolResult as CallToolResult;
+  if (status === undefined) {
+    const said =
+      text.length <= ANSWER_BOUND ? text : `${text.slice(0, ANSWER_BOUND - 100)} … (cut: the error was longer than this port sends)`;
+    return failed(said) satisfies CallToolResult as CallToolResult;
+  }
+  const base: Record<string, unknown> = { ...status, message: '' };
+  const { details: _dropped, ...bare } = base;
+  const room = Math.floor((ANSWER_BOUND - JSON.stringify(bare).length) / 2);
+  const said = text.length <= room ? text : `${text.slice(0, room - 100)} … (cut: the error was longer than this port sends)`;
+  const whole = failed(said, { ...status, message: said }) satisfies CallToolResult as CallToolResult;
+  return sizeOf(whole) <= ANSWER_BOUND ? whole : (failed(said, { ...bare, message: said }) satisfies CallToolResult as CallToolResult);
 };
 
 /**

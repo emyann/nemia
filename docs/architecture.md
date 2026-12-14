@@ -307,7 +307,7 @@ and words the board's answer (`test/writers-cli.test.ts`, `apps/api/src/agents/w
 
 **A proposal is how a factory's definitions change by an agent's hand**, and each layer owns one part of it. The kinds are
 `objects`'s (`Proposal`, `packages/objects/src/proposal.ts`, its words closed in `words.ts`:
-`PROPOSAL_PHASES`, `APPLY_AT`, `CHANGE_VERBS`, `PROPOSABLE_KINDS`, `PROPOSAL_REFUSALS`, `TOKEN_REFUSALS`, `ROLE_REF_KINDS`, `ROLE_ORIGINS`), and so is how one reads against its definition, line by line (`src/proposal-diff.ts`: the board draws it, and the list serves each change's `lines` counted by it, `proposalsCounted` in the orchestrator, memoized by revision), and so are the routes that
+`PROPOSAL_PHASES`, `APPLY_AT`, `CHANGE_VERBS`, `PROPOSABLE_KINDS`, `PROPOSAL_REFUSALS`, `TOKEN_REFUSALS`, `STATUS_REASONS`, `CAUSE_CODES`, `ROLE_REF_KINDS`, `ROLE_ORIGINS`), and so is how one reads against its definition, line by line (`src/proposal-diff.ts`: the board draws it, and the list serves each change's `lines` counted by it, `proposalsCounted` in the orchestrator, memoized by revision), and so are the routes that
 serve them (`ProposalsGroup`, `packages/objects/src/proposal-api.ts`) and the two refusals by who calls, `Forbidden`
 (403, with its `reason`) and `Unauthorized` (401). The judgement is the orchestrator's, pure and proved, each typed by its contract under
 `packages/agent-orchestrator/contracts/`: who may propose (`mayPropose`: any agent, in its own factory) and who may approve
@@ -387,7 +387,7 @@ unless a role grants it (`adminAlone`). Kubernetes' rule against escalation hold
 `escalationOf` (`contracts/escalation.contract.ts`): a Role, ClusterRole or binding is written only by a caller that holds every rule
 it would grant, at its scope; a token is minted for a user only by a caller that holds every permission that user holds; a proposal is
 approved only by a caller whose roles grant the approval and every change and who holds every rule of each Role and RoleBinding it
-writes (`escalates`, 403). No caller but `owner` mints or retires a credential that signs in `owner` (`OwnerCredential`). Nemia has no
+writes (`Escalates`, 403). No caller but `owner` mints or retires a credential that signs in `owner` (`OwnerCredential`). Nemia has no
 `bind` or `escalate` verb. A user approves outright, its own proposals among them; an agent only under a rule a user confirmed, in its
 own factory, and never its own agent's proposal. The MCP port lists to each caller only the tools its roles grant somewhere
 (`grantedSomewhere`), since the MCP specification has no field to mark a tool unavailable; a call is still judged by the roles.

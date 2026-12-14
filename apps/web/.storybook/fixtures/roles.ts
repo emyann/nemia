@@ -207,4 +207,4 @@ export const reads = (rows: readonly Row[], over: { factoryRoles?: Role[]; facto
 
 /** The handlers of a read the api refuses, with its words. */
 export const REFUSED_WORDS = 'the store could not be read: run nemia doctor';
-export const refused = [http.get('/api/clusterroles', () => HttpResponse.json(refusal(503, REFUSED_WORDS), { status: 503 }))];
+export const refused = [http.get('/api/clusterroles', () => HttpResponse.json(refusal(500, REFUSED_WORDS), { status: 500 }))];

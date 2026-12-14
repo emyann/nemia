@@ -18,6 +18,7 @@ import {
   Forbidden,
   Gone,
   Invalid,
+  NotAcceptable,
   NotFound,
   ReadFailed,
   RequestEntityTooLarge,
@@ -39,6 +40,7 @@ export class ServedNow extends Context.Service<ServedNow, Served>()('api/objects
 const API_ERRORS = [
   BadRequest,
   NotFound,
+  NotAcceptable,
   Conflict,
   Invalid,
   Forbidden,

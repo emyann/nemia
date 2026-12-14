@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 import { main } from '../src/main.ts';
 import { exited } from '../src/exited.ts';
-import { Refused, refusedIn } from '../src/refused.ts';
+import { Refused } from '../src/refused.ts';
 
 main(process.argv.slice(2), 'nemia')
   .then(exited)
   .catch((e: unknown) => {
-    console.error(refusedIn(e, process.argv.slice(2)));
+    console.error(e instanceof Error ? e.message : String(e));
     exited(e instanceof Refused ? e.code : 1);
   });

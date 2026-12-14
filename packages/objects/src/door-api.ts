@@ -39,7 +39,16 @@ export {
 export { endpointsOfVerbs, kindRouteOf, type KindAsk, type KindRoute, type KindScope } from './kind-route.ts';
 export { METADATA_ACCEPT, PartialObjectMetadata } from './partial.ts';
 export { Table, TABLE_ACCEPT, TableColumnDefinition, TableRow, tableLines, type TableAsked, pagesWithoutTable } from './table.ts';
-export { Gone, ReadFailed, RequestEntityTooLarge, Status, StatusCause, StatusDetails, UnsupportedMediaType } from './api-errors.ts';
+export {
+  Gone,
+  NotAcceptable,
+  ReadFailed,
+  RequestEntityTooLarge,
+  Status,
+  StatusCause,
+  StatusDetails,
+  UnsupportedMediaType,
+} from './api-errors.ts';
 export { CARD_FILES_BYTES_MOST, CARD_FILES_MOST, PICTURE_TYPES, type PictureMediaType } from './file.ts';
 export { FILE_DIGEST, FILE_ID_PREFIX, FILE_KEPT_FOR, FILE_LIMIT, FileObject, FilePointer } from './file.ts';
 export { ANSWER_MOST, BODY_PAGE, CHECK_OUTPUT_PAGE, LIST_PAGE, LOG_TAIL, type PageBounds } from './reads.ts';

@@ -78,7 +78,7 @@ export const Token = Schema.Struct({
     Schema.String.annotate({ description: 'When it expires, as an ISO 8601 time; absent for a token that never does.' }),
   ),
   expired: Schema.Boolean.annotate({
-    description: 'Whether it has expired: a request presenting it is refused (token-expired). False for a token that never expires.',
+    description: 'Whether it has expired: a request presenting it is refused (TokenExpired). False for a token that never expires.',
   }),
 }).annotate({ identifier: 'Token', description: 'A standing token as the store lists it, never the token itself nor its digest.' });
 export type Token = typeof Token.Type;

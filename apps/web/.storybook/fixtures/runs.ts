@@ -159,8 +159,8 @@ export const noRuns = [http.get('/api/runs', () => HttpResponse.json(listOf([], 
 /** The words the api refuses the page's reads with, which the page says as they came. */
 export const REFUSED_WORDS = 'the store could not be read: run nemia doctor';
 
-/** The page's reads refused by the api, a 503 with its words. */
-export const refused = [http.get('/api/runs', () => HttpResponse.json(refusal(503, REFUSED_WORDS), { status: 503 }))];
+/** The page's reads refused by the api, a 500 with its words. */
+export const refused = [http.get('/api/runs', () => HttpResponse.json(refusal(500, REFUSED_WORDS), { status: 500 }))];
 
 /** A step as a run freezes it: its name, the agent it is given and, on a loop, how many rounds it may run. */
 const frozen = (name: string, agent: string, rounds: number | null = null) => ({

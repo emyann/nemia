@@ -1,3 +1,0 @@
-apps/web/src/components/run/approve.fixture.ts#A merge is left unfinished in the worktree. Run git merge --abort there, then recheck.
-apps/web/src/components/run/approve.fixture.ts#A title that runs over the copy control of its card
-apps/web/src/components/run/approve.fixture.ts#e2e shard 4 failed. Read the Actions run for its lines.

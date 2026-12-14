@@ -5,4 +5,4 @@ apps/web/src/components/gate/Decide.tsx#Used, over every step's current try — 
 apps/web/src/components/gate/Decide.tsx#What there is to decide on this run. Copy a command to run it yourself; each step's own answer is in its part, where the board runs its command as the command line would.
 apps/web/src/components/gate/Decide.tsx#What this run learned is written nowhere the next agent reads (CLAUDE.md, "When you miss").
 apps/web/src/components/gate/Decide.tsx#Worked in folders of its own, and changed nothing anywhere else: what it made is there, to keep or to forget.
-apps/web/src/components/gate/Decide.tsx#{} more line {} — the command line&apos;s decide prints them all
+apps/web/src/components/gate/Decide.tsx#{} more line {} — the command line's decide prints them all

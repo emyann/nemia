@@ -59,11 +59,15 @@ test('REFUSED: a long text in JSX, a title, a word table and a template is found
       ');',
       "export const WORDS = { empty: 'There is nothing in this list for you to read yet, come back later' };",
       "console.log('This is a sentence for the log that is much too long to count');",
+      "const WHERE = 'runs/of/the/day for you and all of the rest of it too';",
+      'const Q = <Body>Claude Code&apos;s own prompt is the one the run is told by its agent</Body>;',
     ].join('\n'),
+    'src/a.fixture.ts': "export const F = 'The factory has no run yet, so there is nothing to show you here.';\n",
     'src/a.stories.tsx': 'export const S = () => <Body>The factory has no run yet, so there is nothing to show you here.</Body>;\n',
     'src/components/ui/k.tsx': 'export const K = () => <Body>The factory has no run yet, so there is nothing to show you here.</Body>;\n',
   });
   assert.deepEqual(longTextIn(root), [
+    "apps/web/src/a.tsx#Claude Code's own prompt is the one the run is told by its agent",
     'apps/web/src/a.tsx#The factory has no run yet, so there is nothing to show you here.',
     'apps/web/src/a.tsx#There is nothing in this list for you to read yet, come back later',
     'apps/web/src/a.tsx#This title says far more than it needs to say here',
@@ -83,12 +87,24 @@ test('REFUSED: a label is a button, a tab, a heading or a label prop, and a text
   ]);
 });
 
-test('REFUSED: a label over three words and a line over ten are long; the short ones are not', () => {
-  const long = (source: string) =>
-    textsOf('x.tsx', source).filter(({ place, text }) => measureOf(place, text).words > (place === 'label' ? 3 : 10));
-  assert.equal(long('const a = <Button>Skip, go to the board</Button>;').length, 1);
-  assert.equal(long('const a = <Button>Add a skill</Button>;').length, 0);
-  assert.equal(long('const a = <Body>No folders. Runs need one.</Body>;').length, 0);
+test('REFUSED: a label over three words is long and a line of the same words is not; a short label and two short sentences are not', () => {
+  const root = planted({
+    'src/b.tsx': [
+      'export const B = () => (',
+      '  <>',
+      '    <Button>Skip, go to the board</Button>',
+      '    <Tab label="Raise the budget and go round again" />',
+      '    <Button>Add a skill</Button>',
+      '    <Body>Skip, go to the board</Body>',
+      '    <Body>No folders. Runs need one.</Body>',
+      '  </>',
+      ');',
+    ].join('\n'),
+  });
+  assert.deepEqual(longTextIn(root), [
+    'apps/web/src/b.tsx#Raise the budget and go round again',
+    'apps/web/src/b.tsx#Skip, go to the board',
+  ]);
 });
 
 test('REFUSED: the count of words and sentences', () => {

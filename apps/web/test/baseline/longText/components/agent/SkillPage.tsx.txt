@@ -1,4 +1,4 @@
-apps/web/src/components/agent/SkillPage.tsx#Built into Nemia, and read here. An agent or a step that names it is given it as Nemia has it, unless your library or this repository has a skill of the same name. To change it, copy it into your library with Copy, in an agent&apos;s Add a skill.
+apps/web/src/components/agent/SkillPage.tsx#Built into Nemia, and read here. An agent or a step that names it is given it as Nemia has it, unless your library or this repository has a skill of the same name. To change it, copy it into your library with Copy, in an agent's Add a skill.
 apps/web/src/components/agent/SkillPage.tsx#Does not read as a skill, so no agent can be given it:
 apps/web/src/components/agent/SkillPage.tsx#Edited since it was installed: an update keeps your edit unless told otherwise.
 apps/web/src/components/agent/SkillPage.tsx#For this repository's agents to be given it, copy it into the repository by hand — the board writes no checkout — and commit it: {} .

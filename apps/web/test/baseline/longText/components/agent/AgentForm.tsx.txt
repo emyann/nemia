@@ -13,4 +13,4 @@ apps/web/src/components/agent/AgentForm.tsx#What every node that names it is tol
 apps/web/src/components/agent/AgentForm.tsx#What the closeout of each node that names it declares, for a node that produces a handoff of it. Empty, it declares none.
 apps/web/src/components/agent/AgentForm.tsx#mcp: — the servers its sessions load, by the names the checkout's .mcp.json gives them, comma-separated. Empty, they load none.
 apps/web/src/components/agent/AgentForm.tsx#output: — a JSON Schema beside the agent. Pasting one with no file names it {}.
-apps/web/src/components/agent/AgentForm.tsx#— how much of Claude Code&apos;s own prompt its sessions keep, before the instructions below.
+apps/web/src/components/agent/AgentForm.tsx#— how much of Claude Code's own prompt its sessions keep, before the instructions below.

@@ -47,7 +47,21 @@ const FUNCTION_WORDS = new Set(
 );
 
 /** A text a person reads, with where it stands. */
-export type Text = { readonly place: TextPlace; readonly text: string };
+type Text = { readonly place: TextPlace; readonly text: string };
+
+/** The named entities of JSX text, and the character each is. */
+const ENTITIES: Readonly<Record<string, string>> = { apos: "'", quot: '"', lt: '<', gt: '>', nbsp: ' ', amp: '&' };
+
+/**
+ * `text` as a person reads it: its HTML entities, named or numeric, written as the characters they name.
+ * @param text A JSX text as the source writes it.
+ */
+const decoded = (text: string) =>
+  text.replace(/&(?:#(\d+)|#x([0-9a-f]+)|(\w+));/gi, (whole, dec?: string, hex?: string, name?: string) => {
+    if (dec !== undefined) return String.fromCodePoint(Number(dec));
+    if (hex !== undefined) return String.fromCodePoint(parseInt(hex, 16));
+    return ENTITIES[name ?? ''] ?? whole;
+  });
 
 /** The marks no word of a sentence holds: a literal with one is code, a path, a class or a key. */
 const CODE_MARK = /[:/[\]={}<>_@#$\\|]/;
@@ -143,8 +157,9 @@ export const textsOf = (file: string, source: string) => {
       };
       for (const child of node.children) {
         if (isJsxText(child)) {
-          run += child.text;
-          prose ||= /[\p{L}\p{N}]/u.test(child.text);
+          const said = decoded(child.text);
+          run += said;
+          prose ||= /[\p{L}\p{N}]/u.test(said);
         } else if (isJsxExpression(child)) {
           const inner = child.expression && isParenthesizedExpression(child.expression) ? child.expression.expression : child.expression;
           const literal = inner ? literalOf(inner) : undefined;
@@ -177,7 +192,7 @@ export const textsOf = (file: string, source: string) => {
 
 /** Whether `file`, from a board's root, is a source whose text the test reads. */
 const read = (file: string) =>
-  /\.tsx?$/.test(file) && !/\.(stories|test)\.tsx?$/.test(file) && !/^src\/components\/(ui|ai-elements)\//.test(file) && ours(file);
+  /\.tsx?$/.test(file) && !/\.(stories|test|fixture)\.tsx?$/.test(file) && !/^src\/components\/(ui|ai-elements)\//.test(file) && ours(file);
 
 /**
  * Every text of a board's `src` too long for its place, as `<path from the workspace root>#<the text>`, once a file, sorted.

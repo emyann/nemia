@@ -75,8 +75,9 @@ export type AccessChangeOf = Implementation<typeof accessChangeSpec>;
  * in the order `accessChange` weighs them; none for a removal (`after` null). What a resolution's proposal says it widens.
  *
  * The exact count, one line for each allow gained, each deny lost and one for a mode that reaches further, is held by
- * `src/propose/access.test.ts`, not by a law here: tsverify 0.9.2 cannot count a filtered array (tsverify card
- * verifier-prove-a-first-index-q6tf, in progress), the same pattern as `keptCounted` in objects' tool-sets contract.
+ * `src/propose/access.test.ts`, not by a law here: written as the sum of the two filters' counts and the mode's line, the code's own
+ * filters, tsverify 0.10.0 leaves it `bounded` (out of work at the default `--work`, 13 s, measured 2026-12-13), as it does
+ * `keptCounted` in objects' tool-sets contract.
  */
 const widenedBySpec = spec<(before: Access, after: Access | null) => readonly string[]>({
   ensures: {

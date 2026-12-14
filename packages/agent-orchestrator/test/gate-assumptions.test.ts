@@ -2,12 +2,13 @@
  * What the gate's contract (`contracts/gate.contract.ts`) assumes of code the verifier does not read holds of the real code: the run's
  * words (`runWords`) read a step `awaiting approval` only where it is gated, and only while the try it is on is unapproved — on a gated
  * table condition whose table answered, the same once approved, a filed gated step at its gate,
- * and a workflow with no routing. `npm run contracts` proves `approvalRefusal` given these; this file is what makes them more than a claim.
+ * and a workflow with no routing; and that a step's field names it by its key in the run's steps. `npm run contracts` proves
+ * `approvalRefusal` given these; this file is what makes them more than a claim.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { brokenOn } from '@emyann/tsverify';
-import { theRunsWords } from '../contracts/gate.contract.ts';
+import { stepFieldIsItsKey, theRunsWords } from '../contracts/gate.contract.ts';
 import type { Closeout } from '../src/closeout/closeout.ts';
 import type { RepositoryRun, Run, TaskPhase } from '../src/record/record.ts';
 import type { StepSpec } from '../src/step/step.ts';
@@ -68,6 +69,14 @@ test("the run's words read awaiting approval only at a gate, and only while its 
   ];
   assert.deepEqual(
     brokenOn(theRunsWords, inputs as never).map((b) => b.law),
+    [],
+  );
+});
+
+test("a step's field is its name in the run's steps, as the contract declares", () => {
+  const inputs = [['plan'], [''], ['a b'], ['build-web']];
+  assert.deepEqual(
+    brokenOn(stepFieldIsItsKey, inputs as never).map((b) => b.law),
     [],
   );
 });

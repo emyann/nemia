@@ -13,6 +13,8 @@ import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { ApprovalRefusal } from '../../contracts/gate.contract.ts';
 import type { TakeBackStopOf } from '../../contracts/take-back.contract.ts';
 
+import { stepField } from './step-field.ts';
+
 export { holdsOpen } from './holds-open/holds-open.ts';
 
 /**
@@ -44,6 +46,9 @@ function handedOnWords(steps: readonly StepSpec[], name: string, run: Run, appro
   const after = steps.some((s) => s.after.includes(name));
   return `${approved}, and it has handed on: ${after ? 'what waits on it has been filed' : 'nothing waits on it, and its run goes on without it'}, ${so}. See where the run stands: nemia get runs ${run.id}.`;
 }
+
+/** An approval refused because the step is not waiting at its gate: by its name, with the words that say why. */
+const notWaiting = (name: string, message: string) => ({ cause: 'NotWaiting', field: stepField(name), message }) as const;
 
 /**
  * Why `nemia approve` will not approve this step, in words that name the fix — or null, when it may: the step waits at its gate. Pure.
@@ -86,12 +91,11 @@ export const approvalRefusal: ApprovalRefusal = (
   const command = `nemia approve ${run.id} ${name}`;
   const words = approvalWordsRefusal(message, command);
   if (words) return { cause: 'FieldValueRequired', field: 'payload.message', message: words };
-  const notWaiting = (said: string) => ({ cause: 'NotWaiting', field: `steps[${name}]`, message: said }) as const;
   const step = steps.find((s) => s.name === name);
   if (!step || !run.steps[name])
     return {
       cause: 'FieldValueNotFound',
-      field: `steps[${name}]`,
+      field: stepField(name),
       message: `${run.id} has no step "${name}" — its steps are ${steps.map((s) => s.name).join(', ')}.`,
     };
   if (run.cancelledAt) {
@@ -107,6 +111,7 @@ export const approvalRefusal: ApprovalRefusal = (
   if (!hasGate(step, run)) {
     const gates = gatesOf(steps, run);
     return notWaiting(
+      name,
       `${name} has no gate: what waits on it is filed once it has ${step.check ? 'passed its check' : 'signed off'}, with nobody's approval, so there is nothing to approve. ` +
         `${gates.length ? `${run.id} is gated at ${gates.join(', ')}.` : `${run.id} is gated at no step.`} A gate is set on a step, \`gate: true\`, or at start: nemia start --gate <step>.`,
     );
@@ -114,15 +119,17 @@ export const approvalRefusal: ApprovalRefusal = (
   const n = tryOf(run, name);
   const given = approvalOf(run, name);
   const { sendsBack } = retryable(step, run, phaseOf, closeoutOf, askedCloseout, steps, () => false, spendOf, verdictOf, undefined);
-  if (given) return notWaiting(approvedRefusal(steps, step, run, given, sendsBack));
+  if (given) return notWaiting(name, approvedRefusal(steps, step, run, given, sendsBack));
   const pending = asks.find((a) => a.step === name && a.try === n + 1);
   if (pending && !heard(pending, sendsBack)) {
     return notWaiting(
+      name,
       `try ${n + 1} of ${name} is asked for (${modeWord(pending)}, at ${pending.at}) with no words, and ${name} is at its gate, so no tick honours it: a send-back says what to change. Take that ask back — nemia retry ${run.id} ${name} --off — then approve it, or send it back with words: nemia retry ${run.id} ${name} --message "<objection>".`,
     );
   }
   if (pending) {
     return notWaiting(
+      name,
       `try ${n + 1} of ${name} is already asked for (${modeWord(pending)}, at ${pending.at}): the next tick sends it back, and an approval of try ${n} would be spent by it at once. Approve try ${n + 1} once it has signed off — or, to approve this one, take that ask back first: nemia retry ${run.id} ${name} --off.`,
     );
   }
@@ -133,7 +140,7 @@ export const approvalRefusal: ApprovalRefusal = (
     () => standing(step, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf, verdictOf).status,
   );
   if (stepMeaningOf(status).atGate) return null;
-  return notWaiting(notAtItsGate(step, run, filed, status, steps));
+  return notWaiting(name, notAtItsGate(step, run, filed, status, steps));
 };
 
 /**

@@ -18,6 +18,7 @@ import { retryable } from '../src/retry/retry.ts';
 import { type SpendOf, standing } from '../src/status/status.ts';
 import { runWords } from '../src/route/routed/routed-words.ts';
 import { holdsOpen } from '../src/gate/holds-open/holds-open.ts';
+import { stepField } from '../src/gate/step-field.ts';
 import { approved, gated, tryNow } from './laws.ts';
 
 export const sendBack = assume(retryable, { pure: true });
@@ -87,6 +88,14 @@ export type ApprovalCause = 'FieldValueRequired' | 'FieldValueNotFound' | 'RunCa
 /** An approval refused: its cause, the field it is about where it has one, and the words that name the fix. */
 export type ApprovalRefused = { readonly cause: ApprovalCause; readonly field?: string; readonly message: string };
 
+/**
+ * The field of a refusal that names a step of the run: its key in the run's `steps`, declared here so the laws read it by name, and held
+ * by a test (`test/gate-assumptions.test.ts`).
+ */
+export const stepFieldIsItsKey = assume(stepField, {
+  pure: true,
+  ensures: { keyedByName: ({ input: [name], output }) => output === `steps[${name}]` },
+});
 /** Whether the words given with an approval may ride on it: none given, or not blank. */
 const wordsTaken = (message: string | undefined) => message === undefined || message.trim() !== '';
 
@@ -192,7 +201,7 @@ const approvalRefusalSpec = spec<
       condition: ({ input: [steps, , name, message], output }) =>
         !wordsTaken(message) ||
         steps.some((s) => s.name === name) ||
-        (output?.cause === 'FieldValueNotFound' && output.field === `steps[${name}]`),
+        (output?.cause === 'FieldValueNotFound' && output.field === stepField(name)),
     },
     aCancelledRunIsSaidCancelled: {
       description: 'An approval of a known step of a cancelled run is refused as the run cancelled',
@@ -222,7 +231,7 @@ const approvalRefusalSpec = spec<
         Boolean(run.cancelledAt) ||
         Boolean(run.pruned) ||
         Boolean(run.hold) ||
-        (output.cause === 'NotWaiting' && output.field === `steps[${name}]`),
+        (output.cause === 'NotWaiting' && output.field === stepField(name)),
     },
   },
 });

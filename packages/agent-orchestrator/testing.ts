@@ -32,7 +32,7 @@ import { wire } from './src/factory/wiring/wire.verb.ts';
 import { ownAgentRefusal } from './src/factory/wiring/own-agent.store.ts';
 import { instructionPlaced } from './src/factory/words.verb.ts';
 import { treeDir } from './src/factory/applied/applied.store.ts';
-import { Invalid, Missing } from './src/refusal/refusal.ts';
+import { Invalid, NotFound } from './src/refusal/refusal.ts';
 import { unhiredFireRefusal, unscheduledRefusal, type Factory, type FactoryTemplate, type InstructionAt } from './src/factory/factory.ts';
 import type { FactoryServers } from './src/factory/servers/index.ts';
 import type { Status } from './src/factory/applied/applied.store.ts';
@@ -162,8 +162,8 @@ export const readFactoryAt = (home: string, name: string, notDone = 'Nothing was
         door.factories
           .read(FactoryName.read(name))
           .pipe(
-            Effect.catchTag('Missing', (miss) =>
-              Effect.fail(new Missing({ message: miss.message.replace(/Nothing was read\.$/, notDone) })),
+            Effect.catchTag('NotFound', (miss) =>
+              Effect.fail(new NotFound({ message: miss.message.replace(/Nothing was read\.$/, notDone) })),
             ),
           ),
       );
@@ -457,7 +457,7 @@ export const hireAgentAt = (home: string, opts: { factory: string; agent: string
 export const fireAgentAt = (home: string, opts: { factory: string; step: string }) => {
   const { was, file } = factoriesNow(home, wire(opts.factory, { verb: 'fire', step: opts.step }));
   const fired = was.hires[opts.step];
-  if (fired === undefined) throw new Missing({ message: unhiredFireRefusal(opts.factory, opts.step, was.hires) });
+  if (fired === undefined) throw new NotFound({ message: unhiredFireRefusal(opts.factory, opts.step, was.hires) });
   return { file, fired };
 };
 
@@ -509,7 +509,7 @@ export const setScheduleAt = (
 export const clearScheduleAt = (home: string, opts: { factory: string; workflow: string }) => {
   const { was, file } = factoriesNow(home, wire(opts.factory, { verb: 'unschedule', workflow: opts.workflow }));
   const cleared = was.schedules[opts.workflow];
-  if (cleared === undefined) throw new Missing({ message: unscheduledRefusal(opts.factory, opts.workflow, Object.keys(was.schedules)) });
+  if (cleared === undefined) throw new NotFound({ message: unscheduledRefusal(opts.factory, opts.workflow, Object.keys(was.schedules)) });
   return { file, cleared };
 };
 

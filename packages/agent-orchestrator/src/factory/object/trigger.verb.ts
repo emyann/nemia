@@ -10,7 +10,7 @@ import path from 'node:path';
 import { Effect, Exit } from 'effect';
 import { API_VERSION, type Trigger, type TriggerList } from 'objects';
 import { wiredRepo, type Factory } from '../factory.ts';
-import { Missing, type Invalid } from '../../refusal/refusal.ts';
+import { NotFound, type Invalid } from '../../refusal/refusal.ts';
 import { factoryFiled } from './factory.verb.ts';
 import { schedulesOf } from './schedule.verb.ts';
 import { atRevisions, objectsListed, type AtRevisions, type ObjectQuery } from '../../object/listed.verb.ts';
@@ -103,7 +103,7 @@ const cardTriggerOf = (
 };
 
 /**
- * The triggers of the factory `namespace`, read now: none for the default factory or a file that does not read; `Missing` where no
+ * The triggers of the factory `namespace`, read now: none for the default factory or a file that does not read; `NotFound` where no
  * factory has the name (`factoryFiled`).
  */
 const triggersOf = Effect.fn('triggersOf')(function* (home: string, namespace: string, memo: ScheduleRuns | undefined, at: AtRevisions) {
@@ -149,7 +149,7 @@ export const triggerList = Effect.fn('triggerList')(function* (
 });
 
 /**
- * The trigger `name` of the factory `namespace`, a schedule's runs read through `memo`; `Missing` where it has none by that name.
+ * The trigger `name` of the factory `namespace`, a schedule's runs read through `memo`; `NotFound` where it has none by that name.
  * @param home The store's root.
  * @param namespace The factory's name.
  * @param name The trigger's name: a card trigger's own, or the workflow a schedule starts.
@@ -163,8 +163,8 @@ export const triggerObject = Effect.fn('triggerObject')(function* (
 ) {
   const found = (yield* triggersOf(home, namespace, memo, yield* atRevisions('Trigger', home))).find((t) => t.metadata.name === name);
   if (found === undefined)
-    return yield* Effect.fail<Missing | Invalid>(
-      new Missing({
+    return yield* Effect.fail<NotFound | Invalid>(
+      new NotFound({
         message: `the factory ${namespace} has no trigger ${name}: set one with nemia apply -f trigger.yaml -n ${namespace}`,
       }),
     );

@@ -44,7 +44,7 @@ export type KeyWrite = { readonly verb: WriteVerb; readonly expected: number | n
 
 /**
  * Why a write is refused: its row is over the ceiling (`too-large`, the door's `Invalid`), its place holds a row already (`exists`, a
- * create: `Conflict`), its place holds none (`missing`, an update or a delete: `Missing`), or its row is no longer at the revision it
+ * create: `Conflict`), its place holds none (`missing`, an update or a delete: `NotFound`), or its row is no longer at the revision it
  * names (`stale`: `Conflict`, the api's 409).
  */
 export type WriteRefusal = 'too-large' | 'exists' | 'missing' | 'stale';
@@ -143,7 +143,7 @@ const keyspaceWriteSpec = spec<(held: Held | null, write: KeyWrite, head: number
 export type KeyspaceWrite = Implementation<typeof keyspaceWriteSpec>;
 
 /**
- * Why a write is refused for its pointers: its row names a File that is not there (`dangling`, the door's `Missing`, naming the file
+ * Why a write is refused for its pointers: its row names a File that is not there (`dangling`, the door's `NotFound`, naming the file
  * to upload again), or it deletes a row another live row names (`referenced`, the door's `Conflict`, naming that row).
  */
 export type PointerRefusal = 'dangling' | 'referenced';

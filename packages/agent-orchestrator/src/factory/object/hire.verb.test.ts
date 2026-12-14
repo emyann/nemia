@@ -93,7 +93,7 @@ test('two steps whose names join to one are both listed with an error naming the
   const got = await Effect.runPromiseExit(hireNamedIn(hires, 'acme', 'a.b.c'));
   assert.ok(Exit.isFailure(got) && JSON.stringify(got.cause).includes('"_tag":"Conflict"'));
   const none = await Effect.runPromiseExit(hireNamedIn(hires, 'acme', 'make.none'));
-  assert.ok(Exit.isFailure(none) && JSON.stringify(none.cause).includes('"_tag":"Missing"'));
+  assert.ok(Exit.isFailure(none) && JSON.stringify(none.cause).includes('"_tag":"NotFound"'));
   assert.equal((await Effect.runPromise(hireNamedIn(hires, 'acme', 'make.plan'))).metadata.name, 'make.plan');
 });
 

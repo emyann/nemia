@@ -10,7 +10,7 @@ import path from 'node:path';
 import { Effect, Schema } from 'effect';
 import { SKILL_UPDATE_KINDS, SKILLS_ADD_WORDS, SKILLS_UPDATE_WORDS } from 'objects';
 import { tried } from '../runtime-client.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { definitionsSwept } from '../definition-index/definition-index.store.ts';
@@ -150,7 +150,7 @@ const pathsOf = ({ added, removed, changed }: FilesChanged) => [...new Set([...a
 
 /**
  * An installed skill updated to the commit its ref names now, or, with `dryRun`, judged and nothing written. A skill edited in the library
- * is refused as `Conflict`, naming each edited file and `--discard-edits`; one gone from the library, or from its source, as `Missing`.
+ * is refused as `Conflict`, naming each edited file and `--discard-edits`; one gone from the library, or from its source, as `NotFound`.
  */
 export const SKILLS_UPDATE: Served<SkillUpdated, SkillUpdateInput> = {
   ...SKILLS_UPDATE_WORDS,
@@ -163,7 +163,7 @@ export const SKILLS_UPDATE: Served<SkillUpdated, SkillUpdateInput> = {
       const pin = installedSkills(root)[name];
       if (pin === undefined)
         return yield* Effect.fail(
-          new Missing({
+          new NotFound({
             message: `${name} was not installed from a source: install it with nemia skills add <source>, or update only a skill that was installed that way.`,
           }),
         );
@@ -203,13 +203,13 @@ export const SKILLS_UPDATE: Served<SkillUpdated, SkillUpdateInput> = {
             );
           if (kind === 'missing')
             return yield* Effect.fail(
-              new Missing({
+              new NotFound({
                 message: `${name} is no longer in your library: install it again with nemia skills add ${pin.source} --skill ${name}.`,
               }),
             );
           if (kind === 'gone' || staged === null)
             return yield* Effect.fail(
-              new Missing({
+              new NotFound({
                 message: `${name} is gone from ${pin.source} at ${pin.ref}, and its folder is kept as it is: nothing is updated.`,
               }),
             );

@@ -244,14 +244,14 @@ test("a factory's home answers its files sorted by path, with their modes and by
   assert.equal(answered.digest, workflowFilesDigest(homeFilesOf(tree) ?? assert.fail('the tree holds a home')));
 });
 
-test('a factory with no tree is refused Missing: it has no home to open', async () => {
-  assert.equal(refusedAs(await homeStore(undefined)('shop')), 'Missing');
+test('a factory with no tree is refused NotFound: it has no home to open', async () => {
+  assert.equal(refusedAs(await homeStore(undefined)('shop')), 'NotFound');
 });
 
-test('a tree with no home/ is refused Missing', async () => {
+test('a tree with no home/ is refused NotFound', async () => {
   const tree = path.join(scratch('wf-home-bare-'), 'tree');
   fs.mkdirSync(tree, { recursive: true });
-  assert.equal(refusedAs(await homeStore(tree)('shop')), 'Missing');
+  assert.equal(refusedAs(await homeStore(tree)('shop')), 'NotFound');
 });
 
 test('a link in the home is refused Invalid, as a run refuses it', async () => {
@@ -260,6 +260,6 @@ test('a link in the home is refused Invalid, as a run refuses it', async () => {
   assert.equal(refusedAs(await homeStore(tree)('shop')), 'Invalid');
 });
 
-test('a name no factory has is refused Missing', async () => {
-  assert.equal(refusedAs(await homeStore(treeWithHome())('other')), 'Missing');
+test('a name no factory has is refused NotFound', async () => {
+  assert.equal(refusedAs(await homeStore(treeWithHome())('other')), 'NotFound');
 });

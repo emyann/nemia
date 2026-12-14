@@ -3,7 +3,7 @@
  * and is handed no secret by anyone.
  *
  * The rules: the engine is asked with the server alone — no secret is handed, since Nemia ships none; a server with no callback port
- * is answered a code, one with a port an address; and each refusal by its kind: a server the record does not hold is `Missing`, a
+ * is answered a code, one with a port an address; and each refusal by its kind: a server the record does not hold is `NotFound`, a
  * callback port another sign-in waits on is `Conflict`, as is a callback pasted where none waits, and a pasted address that is not the
  * sign-in's redirect is `Invalid`. A sign-out of a waiting sign-in cancels it.
  */
@@ -55,11 +55,11 @@ test('a sign-in is asked of the engine with the server alone, and answers a code
   assert.deepEqual([state.state, state.started], ['waiting', started], 'a page opened later reads what the sign-in answered');
 });
 
-test('REFUSED: a server the record does not hold is Missing, and a port another sign-in waits on is a Conflict', async () => {
+test('REFUSED: a server the record does not hold is NotFound, and a port another sign-in waits on is a Conflict', async () => {
   const engine = testEngine();
   writeFactoryServers(ROOT, DEFAULT_NAMESPACE, { github: GITHUB, twin: { ...GITHUB, url: 'https://twin.example/mcp' } });
   const missing = await refusal(runWith(engineOf(engine.layer), serverSignIn(DEFAULT_NAMESPACE, 'gitlab', ROOT)));
-  assert.equal(missing._tag, 'Missing');
+  assert.equal(missing._tag, 'NotFound');
   assert.match(missing.message, /nemia apply -f server\.yaml -n default/);
   await runWith(engineOf(engine.layer), serverSignIn(DEFAULT_NAMESPACE, 'github', ROOT));
   const held = await refusal(runWith(engineOf(engine.layer), serverSignIn(DEFAULT_NAMESPACE, 'twin', ROOT)));
@@ -91,7 +91,7 @@ test('a pasted callback completes a waiting sign-in; refused by kind where none 
   const none = await refusal(runWith(engineOf(engine.layer), serverSignInCallback(DEFAULT_NAMESPACE, 'github', PASTED, ROOT)));
   assert.equal(none._tag, 'Conflict', 'no sign-in waits');
   const missing = await refusal(runWith(engineOf(engine.layer), serverSignInCallback(DEFAULT_NAMESPACE, 'gitlab', PASTED, ROOT)));
-  assert.equal(missing._tag, 'Missing');
+  assert.equal(missing._tag, 'NotFound');
   await runWith(engineOf(engine.layer), serverSignIn(DEFAULT_NAMESPACE, 'github', ROOT));
   const elsewhere = 'http://localhost:9999/callback?code=a-code&state=a-state';
   const wrong = await refusal(runWith(engineOf(engine.layer), serverSignInCallback(DEFAULT_NAMESPACE, 'github', elsewhere, ROOT)));
@@ -113,7 +113,7 @@ test('a server the factory added from the library is signed in to by its name', 
   assert.deepEqual(engine.signIns, [{ name: 'github', route: 'device' }], 'the builtin names no callback port');
   writeLibraryAdds(home, DEFAULT_NAMESPACE, []);
   const gone = await refusal(runWith(engineOf(engine.layer), serverSignIn(DEFAULT_NAMESPACE, 'github', home)));
-  assert.equal(gone._tag, 'Missing', 'the add taken off, nothing holds the server');
+  assert.equal(gone._tag, 'NotFound', 'the add taken off, nothing holds the server');
   writeFileSync(libraryAddsFile(home, DEFAULT_NAMESPACE), '{ not json');
   const broken = await refusal(runWith(engineOf(engine.layer), serverSignIn(DEFAULT_NAMESPACE, 'github', home)));
   assert.equal(broken._tag, 'Invalid', 'a broken record of the adds is said, never read as no adds');

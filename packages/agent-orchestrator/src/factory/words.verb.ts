@@ -25,7 +25,7 @@ export type FactoryRules = { name: string; file: string; words: string | null; e
 /**
  * The rules of the factory `name` in the store `home`, read afresh where they are kept, through the Factory door. Refused as the
  * door refuses the read: the default factory, which keeps none (`Conflict`), a name that is no slug or whose file does not read
- * (`Invalid`), a name with no file (`Missing`).
+ * (`Invalid`), a name with no file (`NotFound`).
  * @param home The store's root.
  * @param name The factory's name, read as a slug.
  */
@@ -37,7 +37,7 @@ export const factoryRules = (home: string, name: string) =>
 
 /**
  * The rules of the factory `name`, after they are written from `words`, removed where `words` is null, or only read where it is
- * undefined. Refused, writing nothing: the default factory (`Conflict`); a factory that is not there (`Missing`) or does not read; blank
+ * undefined. Refused, writing nothing: the default factory (`Conflict`); a factory that is not there (`NotFound`) or does not read; blank
  * words and a frontmatter block (`Invalid`); and a templated factory whose tree is not rendered yet (`Conflict`).
  * @param name The factory's name.
  * @param words The words to write, null to remove the rules, undefined to read them.
@@ -172,7 +172,7 @@ const wordsOf = ({ factory, rules, clearRules, instruction, clearInstruction, pa
 /**
  * `nemia factory words`: the rules and the instruction of the factory `factory`, read bare; or the one part named written or cleared,
  * and both read after. Refused, writing nothing: more than one part named, and a put that names none (`Invalid`); the default factory
- * (`Conflict`); a factory that is not there (`Missing`) or does not read; blank words and a rules frontmatter block (`Invalid`); a
+ * (`Conflict`); a factory that is not there (`NotFound`) or does not read; blank words and a rules frontmatter block (`Invalid`); a
  * path that is not one; an instruction its file keeps in a folder when the store's text is asked for (`Conflict`); and a templated
  * factory whose tree is not rendered yet.
  */

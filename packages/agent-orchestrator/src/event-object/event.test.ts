@@ -2,7 +2,7 @@
  * The feed's lines as Events (`eventList`, `eventObject`, event.verb.ts; `eventOf`, event.ts), over the Feed door's memory stand-in: a v0
  * line and its v1 form are served alike, a reason this nemia does not know is served `Unknown`, a page walked by `continue` reads the
  * next lines in feed order, a namespace's list holds no daemon's line, and an Event is read by the cursor of its row — a byte offset of
- * the feed of before, a row the feed has not, or a namespace the event is not in, is `Missing`. And that an Event read by its name reads
+ * the feed of before, a row the feed has not, or a namespace the event is not in, is `NotFound`. And that an Event read by its name reads
  * its own row and not the feed after it, and a page reads no more lines than it holds. Kinds are asserted, never sentences.
  */
 import { test } from 'vitest';
@@ -14,7 +14,7 @@ import { feedDoorMemory } from '../feed/memory.store.ts';
 import { memoryKeyspace } from '../keyspace/keyspace.store.ts';
 import { feedCursorText } from '../feed/index.ts';
 import { upgraded, type FeedLine } from '../feed/feed.ts';
-import { Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { eventOf } from './event.ts';
 import { eventList, eventObject } from './event.verb.ts';
 
@@ -230,22 +230,22 @@ test('an Event is read by its name, under its namespace or none', () => {
   assert.deepEqual(value(over(lines, eventObject(second.metadata.name, 'mill'))), second);
 });
 
-test('a name that is a byte offset of the feed of before, a row past the feed, row 0 or no cursor is Missing', () => {
+test('a name that is a byte offset of the feed of before, a row past the feed, row 0 or no cursor is NotFound', () => {
   const lines = [inMill('r-1'), inMill('r-2')];
-  assert.ok(failure(over(lines, eventObject('3'))) instanceof Missing);
-  assert.ok(failure(over(lines, eventObject('99999'))) instanceof Missing);
-  assert.ok(failure(over(lines, eventObject('r-1'))) instanceof Missing);
-  assert.ok(failure(over(lines, eventObject('-0'))) instanceof Missing);
-  assert.ok(failure(over(lines, eventObject('f0'))) instanceof Missing);
-  assert.ok(failure(over(lines, eventObject('f3'))) instanceof Missing);
+  assert.ok(failure(over(lines, eventObject('3'))) instanceof NotFound);
+  assert.ok(failure(over(lines, eventObject('99999'))) instanceof NotFound);
+  assert.ok(failure(over(lines, eventObject('r-1'))) instanceof NotFound);
+  assert.ok(failure(over(lines, eventObject('-0'))) instanceof NotFound);
+  assert.ok(failure(over(lines, eventObject('f0'))) instanceof NotFound);
+  assert.ok(failure(over(lines, eventObject('f3'))) instanceof NotFound);
 });
 
-test('an Event read under another namespace, or a cluster-scoped one under any, is Missing', () => {
+test('an Event read under another namespace, or a cluster-scoped one under any, is NotFound', () => {
   const lines = [inMill('r-1'), daemon];
-  assert.ok(failure(over(lines, eventObject('f1', 'default'))) instanceof Missing);
+  assert.ok(failure(over(lines, eventObject('f1', 'default'))) instanceof NotFound);
   const started = value(over(lines, eventList({}))).items[1];
   assert.ok(started !== undefined);
-  assert.ok(failure(over(lines, eventObject(started.metadata.name, 'mill'))) instanceof Missing);
+  assert.ok(failure(over(lines, eventObject(started.metadata.name, 'mill'))) instanceof NotFound);
   assert.equal(value(over(lines, eventObject(started.metadata.name))).involved.kind, 'Daemon');
 });
 

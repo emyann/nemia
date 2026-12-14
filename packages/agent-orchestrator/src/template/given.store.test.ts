@@ -55,7 +55,7 @@ test("a --template word is made the request's: a name as it is, a folder packed 
   fs.writeFileSync(archive, Buffer.from(packed.archive, 'base64'));
   assert.deepEqual(await Effect.runPromise(templateGiven(archive)), packed, 'an archive is sent as its bytes');
   const nowhere = await Effect.runPromiseExit(templateGiven(path.join(at, 'nowhere')));
-  assert.equal(refusedAs(nowhere), 'Missing');
+  assert.equal(refusedAs(nowhere), 'NotFound');
 });
 
 test('what was sent is the source a verb reads: kept where a factory is made of it, gone after a preview or a failure; REFUSED: no archive, no name', async () => {

@@ -51,7 +51,7 @@ const noEngine = () => engineOf(stood().layer);
 
 /** Refused by kind, exit 2, and the message — never `String(err)`, which starts with `Error: `. */
 const refusedWith =
-  (tag: 'Missing' | 'Conflict' | 'Invalid', ...patterns: RegExp[]) =>
+  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...patterns: RegExp[]) =>
   (err: Error & { exitCode?: number; _tag?: string }) =>
     err._tag === tag && err.exitCode === 2 && patterns.every((pattern) => pattern.test(err.message));
 
@@ -807,12 +807,12 @@ describe('--template names a builtin template by its name: an upgrade records th
     released(path.join(builtins, 'team'), '0.2.0', 5);
     return t.end;
   });
-  test('REFUSED Missing, nothing written: the dry run and the upgrade to a name no builtin template has', async () => {
+  test('REFUSED NotFound, nothing written: the dry run and the upgrade to a name no builtin template has', async () => {
     const before = bytesUnder(ROOT);
     for (const dryRun of ['All', undefined])
       await assert.rejects(
         handledWith(builtins, FACTORY_UPGRADE as Served<object>, { factory: 'from-folder', to: '0.2.0', template: 'nope', dryRun }),
-        refusedWith('Missing', /\bteam\b/, /\.\/nope/),
+        refusedWith('NotFound', /\bteam\b/, /\.\/nope/),
       );
     assert.deepEqual(bytesUnder(ROOT), before);
   });

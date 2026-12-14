@@ -20,7 +20,7 @@ import { builtinGitPlace, gitPlaceLayer } from '../place/builtin.store.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { storeConfigLayer } from '../config/root.store.ts';
 import { passStanding } from '../standing/standing.verb.ts';
-import { Missing, isRefusal } from '../refusal/refusal.ts';
+import { NotFound, isRefusal } from '../refusal/refusal.ts';
 import { runDecision, diffFiles, DIFF_LINES } from './decision.verb.ts';
 import type { Env } from '../config/config.store.ts';
 
@@ -643,8 +643,8 @@ describe('a decision with nothing to try, nothing to decide, or no run: pruned, 
     assert.deepEqual(body, { nothing: 'cancelled at 2026-09-13T01:00:00.000Z — nothing to decide' }, 'the one key: no commands, no steps');
     assert.equal(gitCount(), before, 'no git call for a cancelled run');
   });
-  test('REFUSED: an unknown run is `Missing`, naming it, and a name that leaves the store a refusal too', async () => {
-    await assert.rejects(decisionOf('no-such-run'), (err: Error) => err instanceof Missing && /no-such-run/.test(err.message));
+  test('REFUSED: an unknown run is `NotFound`, naming it, and a name that leaves the store a refusal too', async () => {
+    await assert.rejects(decisionOf('no-such-run'), (err: Error) => err instanceof NotFound && /no-such-run/.test(err.message));
     await assert.rejects(decisionOf('../escape'), (err: unknown) => isRefusal(err));
   });
 });

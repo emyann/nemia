@@ -16,7 +16,7 @@ import { runNamespace } from '../run-list/index.ts';
 import { WorkflowDir } from '../folder/folder.model.ts';
 import { WorkflowDoor } from '../workflows/workflows.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { Missing } from '../refusal/refusal.ts';
+import { NotFound } from '../refusal/refusal.ts';
 import { fromThrow } from '../door/door.store.ts';
 import type { Fills } from '../folder/folder.ts';
 import { factoryFills } from '../factory/rules/rules.store.ts';
@@ -152,7 +152,7 @@ const factoryRead = Effect.fnUntraced(function* (run: Run, home: string) {
     ),
   );
   const found: { fills?: Fills; unread?: { name: string; gone: boolean } } = yield* read.pipe(
-    Effect.catch((err) => Effect.succeed({ unread: { name, gone: err instanceof Missing } })),
+    Effect.catch((err) => Effect.succeed({ unread: { name, gone: err instanceof NotFound } })),
   );
   return found;
 });

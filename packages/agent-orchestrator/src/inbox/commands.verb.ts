@@ -176,7 +176,7 @@ export type InboxRmInput = typeof InboxRmInput.Type;
 
 /**
  * One card dropped without starting it, or, for a name with no card, which cards there are (`removed` false); the api reads the card
- * before it drops it, and refuses a name with none as `Missing`. No entry of the table: the general `delete` of cards reaches it.
+ * before it drops it, and refuses a name with none as `NotFound`. No entry of the table: the general `delete` of cards reaches it.
  */
 export const INBOX_RM: Handled<InboxDropped, InboxRmInput> = {
   input: InboxRmInput,

@@ -70,7 +70,7 @@ export const subscriptionList = Effect.fn('subscriptionList')(function* (query: 
   return list;
 });
 
-/** The subscription `name`, as its object: `Missing` where no subscription is named so. */
+/** The subscription `name`, as its object: `NotFound` where no subscription is named so. */
 export const subscriptionObject = Effect.fn('subscriptionObject')(function* (name: string) {
   const door = yield* SubscriptionDoor;
   const { listed } = yield* door.subscriptions.list();

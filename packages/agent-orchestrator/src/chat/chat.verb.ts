@@ -26,7 +26,7 @@ import { writesPublished } from '../pace/pace.store.ts';
 import type { StepMoment } from '../following/following.ts';
 import { setting } from '../config/config.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { informerMemo, type InformerMemo } from '../rest/informer.verb.ts';
 import { kindOf } from '../run-state/run-state.ts';
 import { runsSummarized } from '../summary/summary.verb.ts';
@@ -499,14 +499,14 @@ export const chatSay = Effect.fn('chatSay')(function* (place: ChatPlace, text: s
  * (`answersDue`). The keeper carries it, never this verb: an answer whose delivery depended on a live holder would be lost where the
  * holder is busy, and a restart owes exactly what the files say.
  *
- * Refused (`Missing`) for an ask the chat does not hold, (`Conflict`) for one already answered, and (`Invalid`) as `answerFor` refuses
+ * Refused (`NotFound`) for an ask the chat does not hold, (`Conflict`) for one already answered, and (`Invalid`) as `answerFor` refuses
  * the picks — a question left out, a label that is no choice of it, blank words, several labels for a question that takes one.
  */
 export const chatAnswer = Effect.fn('chatAnswer')(function* (place: ChatPlace, given: { id: string; picks: readonly AskPick[] }) {
   const asks = yield* tried(() => readAsks(place.dir));
   const ask = asks.find((one) => one.id === given.id);
   if (ask === undefined)
-    return yield* Effect.fail(new Missing({ message: `${given.id} is no question of this chat: answer one its history gave.` }));
+    return yield* Effect.fail(new NotFound({ message: `${given.id} is no question of this chat: answer one its history gave.` }));
   const answered = yield* tried(() => readAnswers(place.dir));
   const already = answered.find((one) => one.id === given.id);
   if (already !== undefined)
@@ -545,13 +545,13 @@ export const chatStop = Effect.fn('chatStop')(function* (place: ChatPlace) {
 
 /**
  * The person's read mark of the chat at `place` moved to the event `through`, and the mark: never back, so a mark behind the one
- * kept answers the one kept. Refused (`Missing`) for an id the chat does not hold.
+ * kept answers the one kept. Refused (`NotFound`) for an id the chat does not hold.
  */
 export const chatRead = Effect.fn('chatRead')(function* (place: ChatPlace, through: string) {
   const events = projectChat(yield* sourcesOf(place));
   const at = events.findIndex((e) => e.id === through);
   if (at < 0)
-    return yield* Effect.fail(new Missing({ message: `${through} is no event of this chat: mark one the history gave as read.` }));
+    return yield* Effect.fail(new NotFound({ message: `${through} is no event of this chat: mark one the history gave as read.` }));
   const kept = yield* tried(() => readReadMark(place.dir));
   if (kept !== undefined && events.findIndex((e) => e.id === kept.through) >= at) return kept;
   const mark: ReadMark = { through, at: new Date().toISOString() };

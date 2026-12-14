@@ -347,7 +347,7 @@ wf stats --json                            # what GET /api/stats answers
 ## The Run door
 
 A run is read and written through one door, `RunDoor` (`src/runs/runs.store.ts`): an Effect service whose methods take a run's id
-as a `RunId` and answer Effects that fail with a refusal (`Missing`, `Conflict`, `Invalid`). Behind it are the store's keyspace — a
+as a `RunId` and answer Effects that fail with a refusal (`NotFound`, `Conflict`, `Invalid`). Behind it are the store's keyspace — a
 run's record, its card's claim and its asks are records there (`src/runs/records.store.ts`), and a person's markers files beside them —
 and a memory stand-in a test gives its program with `Effect.provide(program, runDoorMemory())`. Every write is checked first: a new
 run, or one written back, that breaks an invariant of the run's model (`src/record/record.model.ts`) is refused `Invalid` and nothing is
@@ -2546,7 +2546,7 @@ into `runs/<id>/inputs/cards/<name>.md`, so a card edited, started or removed af
 frozen on the record as `cards`, in the order given, and the api's start body takes the same list as `cards`. The inputs folder is
 then mounted and named exactly as for `--input`, and every step's brief names the cards beside the files, under `cards/`; a folder
 run's copy carries them in `given/inputs/cards/`. Refused before anything is written, by kind: a name with no card in the inbox
-(`Missing`, naming `nemia inbox add`), and a name given twice, a name that is no card's, or an `--input` named `cards` beside a card
+(`NotFound`, naming `nemia inbox add`), and a name given twice, a name that is no card's, or an `--input` named `cards` beside a card
 (`Invalid`), judged by `cardsRefusal` (`contracts/handed-runs.contract.ts`). `wf start <folder>` refuses `--card`.
 
 ## A step's files: `runs/<id>/artifacts/<step>/`
@@ -3626,9 +3626,9 @@ through a hidden file renamed onto it, keeping every other key.
   that adds it. The reference is the folder's name only: any folder of that name is the workflow.
 - **A hire into a workflow not attached is refused**, naming the attach; **a detach while the factory hires into that
   workflow's steps is refused**, naming each `nemia delete hires/<workflow>.<step>` (`Invalid`), so no hire outlives its workflow in the file. A
-  detach of a workflow not attached is `Missing`, naming those attached.
+  detach of a workflow not attached is `NotFound`, naming those attached.
 - **Refused by name**, and nothing written: `attach` and `detach` on the default factory (`Conflict`) or on a name with no
-  factory (`Missing`); and a workflow's name that is empty, hidden, holds a slash, or is `agents` or `skills`
+  factory (`NotFound`); and a workflow's name that is empty, hidden, holds a slash, or is `agents` or `skills`
   (`workflowNameRefusal`).
 - **The default factory offers every workflow found**, as it always has: it reads no file, and `attach` and `detach` refuse it.
 - A detach reaches no run already started: its steps were frozen at `wf start`.
@@ -3658,7 +3658,7 @@ be (the workflow's `agents/`, the repository's, the store's).
   runs on no remote agent (`harness: a2a:<name>`) — every such step named with the `nemia apply` of a Hire that fills it
   (`unfilledRefusal`); a hire into a step whose file names its own agent, which fills it in every factory, naming both and the
   `nemia delete hires/<workflow>.<step>` that takes the hire back; a hired agent that is not there, in the factory's words; a factory the store
-  does not have (`Missing`), or whose file does not read.
+  does not have (`NotFound`), or whose file does not read.
 - **In the default factory** — a run recorded before every run had a factory, and an agent's try — nothing is read, and a step that
   names no agent runs as a plain session, as it always has. The default factory is never written, so it hires no one: `hire` and `fire` refuse it.
 
@@ -4970,7 +4970,7 @@ holding a concurrency slot forever.
 | `src/check/check.ts` | the check — pure: the command the run files on the command harness, the verdict, the contract |
 | `src/workspace/workspace.ts` | what a worktree is given — pure: the `node_modules` plan, `.worktreeinclude`, and the line a step is told; where a step works and what a folder step is given (`workspacePlan`, `givenPlan`), where a step finds the run's inputs copied into its workspace, a folder or a worktree (`inputsGiven`), and which finished steps hand their work off on a pass (`handOffDue`) |
 | `src/record/record.store.ts` | the run store under `WF_ROOT`: a run's id (`runId`), its record read and written (`runRecord`, `listRuns`), the files a person owns beside it — a cancellation, a pruning, each ask, approval and acceptance — and where a check's stderr, a step's artifacts and a run's inputs are kept |
-| `src/agents/agents.store.ts` | a run's agent files: where a step's rendered agent is kept in the frozen store (`agentFilesAt`), the render at `wf start` (`agentFilesOf`), and what the board's Agents page writes: an agent and its files (`writeAgent`, `removeAgent`, refused as `Missing`, `Conflict` — with the steps that still name the agent as `users` — or `Invalid`), and the agents it lists (`agentPlaces`, `listAgents`, `findAgent`) |
+| `src/agents/agents.store.ts` | a run's agent files: where a step's rendered agent is kept in the frozen store (`agentFilesAt`), the render at `wf start` (`agentFilesOf`), and what the board's Agents page writes: an agent and its files (`writeAgent`, `removeAgent`, refused as `NotFound`, `Conflict` — with the steps that still name the agent as `details.users` — or `Invalid`), and the agents it lists (`agentPlaces`, `listAgents`, `findAgent`) |
 | `src/agents/read.store.ts` | the agents read: every agent a workflow's steps may name, in its own folder and its places (`agentsFor`), the agents of one folder (`loadAgents`) and an agent's version (`agentVersion`), with a person's custom instructions for each (`customInstructionsFile`, `readCustomInstructions`); one level above the bottom of the store's tree, on the skills read alone |
 | `src/daemon/daemon.store.ts` | `tick.json` (the two ceilings, `ceilings` and `lastCeilings`), `tick-stats.json` (what the last pass cost, `recordPassCost` and `lastPassCost`), `tick-recent.json` (the recent passes, `recordRecentPass` and `recentPasses`) and `daemon.json` read, judged by `src/daemon/daemon.ts`, and written: the store taken, held, beaten and let go (`takeStore`, `beat`, `releaseStore`), each stamp with its monotonic reading (`instantNow`) |
 | `src/feed/feed.store.ts` | the feed's table: its rows read and appended to through the Feed door (`FeedDoor`, `feedDoorAt`), a cursor refused where it is no row id, a feed file of before the table imported once (`feedImported`), and this process's one fold of it (`feedPass`) |
@@ -4989,7 +4989,7 @@ holding a concurrency slot forever.
 | `src/branches/changes.store.ts` | what a repository run's branches changed, as its place's `report` says on each read (`changesOf`), and what is at a path on a branch (`presentOn`): nothing kept between reads, and an answer the place does not give said as not known |
 | `src/artifacts/artifacts.store.ts` | the files a step hands over, copied out of its workspace (`collectArtifacts`), each it named that the run does not have (`missingArtifacts`; off the disk alone as the step signs off, `filesLacked`; those there for the step after, `filesHanded`), what its files directory holds (`artifactFiles`) and one file of that directory or of a step's folder, read by its name and never by a path (`artifactFile`, `fileIn`) |
 | `src/folder/write.store.ts` | what the board's builder writes: a workflow folder from its steps (`writeWorkflowAt`, which `writeWorkflow` in `workflows.store.ts` calls), refused where it is no place the board lists (`workflowPlaceRefusal`) |
-| `src/skills/skills.store.ts` | what the board's skill picker and skill page write: a skill copied from another folder of skills (`copySkill`), and a skill made or changed (`writeSkill`), refused as `Missing`, `Conflict` or `Invalid` |
+| `src/skills/skills.store.ts` | what the board's skill picker and skill page write: a skill copied from another folder of skills (`copySkill`), and a skill made or changed (`writeSkill`), refused as `NotFound`, `Conflict` or `Invalid` |
 | `src/skills/read.store.ts` | the skills read: where a workflow's agents and skills are looked for (`lookupRoots`), each skill an agent may give (`skillsFor`, with the package's builtin skills, `BUILTIN_SKILLS`, found last), a skill's rules (`readSkillRules`), its version (`skillVersion`), an agent card's entries (`cardSkills`) and whether a skill is told whole (`preloads`); at the bottom of the store's tree |
 | `src/plan/plan.store.ts` | a plan folder's cards read from disk (`readPlan`) |
 | `src/config/config.store.ts` | the `WF_` environment, each variable an Effect `Config` with its default, read by a plain reader that refuses a value the variable does not take by name, exit 2 (`wfRoot`, `maxConcurrent`, `maxRuns`, `verifiesRest`); at the bottom of the store's tree, and reads no disk |
@@ -5032,7 +5032,7 @@ holding a concurrency slot forever.
 
 The package's contract is its `exports`: `agent-orchestrator` (`src/runner.ts`), `agent-orchestrator/run` (`src/run.ts`)
 and `agent-orchestrator/workflow` (`src/workflow.ts`); the root exports the refusals by kind, which the api answers by kind:
-`Missing` 404, `Conflict` 409, `Invalid` 422. Since 2026-09-23 `./workflow` is the format alone, pure, and what reads a
+`NotFound` 404, `AlreadyExists` and `Conflict` 409, `Invalid` 422, `Forbidden` 403. Since 2026-09-23 `./workflow` is the format alone, pure, and what reads a
 folder from disk — `loadWorkflows`, `loadAgents`, `agentUsers`, `agentVersion`, `workflowDescription`, `workflowFolder`,
 `workflowBody`, `workflowsIn` — is exported from `agent-orchestrator`, where the api's imports of them moved (`docs/architecture.md`).
 

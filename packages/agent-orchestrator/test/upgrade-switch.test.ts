@@ -65,7 +65,7 @@ const rewrite = (folder: string, file: string, from: string, to: string) => {
 
 /** Refused by kind and exit 2, its message matching each of `patterns`. */
 const refusedWith =
-  (tag: 'Missing' | 'Conflict' | 'Invalid', ...patterns: RegExp[]) =>
+  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...patterns: RegExp[]) =>
   (err: Error & { exitCode?: number; _tag?: string }) =>
     err._tag === tag && err.exitCode === 2 && patterns.every((pattern) => pattern.test(err.message));
 

@@ -46,7 +46,7 @@ test('nemia pairings approve <code> approves the pairing the client shows, which
   });
   await assert.rejects(typed(['pairings', 'approve', 'ZZZZ-ZZZZ'], undefined, undefined, undefined, ENV), (err: unknown) => {
     const refused = err as { _tag?: string; exitCode?: number };
-    return refused._tag === 'Missing' && refused.exitCode === 2;
+    return refused._tag === 'NotFound' && refused.exitCode === 2;
   });
 });
 

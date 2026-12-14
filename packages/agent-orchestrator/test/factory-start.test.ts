@@ -63,7 +63,7 @@ const { runPlaced } = stage;
 type Refusal = Error & { exitCode?: number; _tag?: string };
 
 /** What `act` was refused with: its kind, exit 2 and each of `facts` named, never its sentence. */
-async function refusedBy(act: () => unknown, tag: 'Missing' | 'Invalid' | 'Conflict', ...facts: string[]) {
+async function refusedBy(act: () => unknown, tag: 'NotFound' | 'Invalid' | 'Conflict', ...facts: string[]) {
   let caught: Refusal | undefined;
   try {
     await act();
@@ -80,7 +80,7 @@ async function refusedBy(act: () => unknown, tag: 'Missing' | 'Invalid' | 'Confl
 const runsWritten = () => [...runFolderNames(ROOT), ...runIds(ROOT)] satisfies string[];
 
 /** `refusedBy`, and no run written by it. */
-async function startRefused(act: () => unknown, tag: 'Missing' | 'Invalid', ...facts: string[]) {
+async function startRefused(act: () => unknown, tag: 'NotFound' | 'Invalid', ...facts: string[]) {
   const before = runsWritten();
   const said = await refusedBy(act, tag, ...facts);
   assert.deepEqual(runsWritten(), before, 'no run written');
@@ -483,7 +483,7 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
       );
       assert.equal(runText(ROOT, id) ?? '', before);
       const gone = unwired[0]?.path ?? '';
-      await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'rm', f, gone]), 'Missing', gone);
+      await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'rm', f, gone]), 'NotFound', gone);
       await refusedBy(() => typedFrom(ROOT, ['factory', 'volume', 'rm', f, a]), 'Conflict', 'nemia edit factories/');
       assert.equal(runRecord(ROOT, id).repo, a, 'the run works on the repository build is wired to');
       await typedFrom(ROOT, ['factory', 'attach', f, path.basename(build), '--repo', path.basename(b)]);
@@ -647,7 +647,7 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
   s.test('REFUSED: an rm of a name with no factory touches no folder of that name', async () => {
     fs.mkdirSync(path.join(FACTORIES, 'orphan'), { recursive: true });
     fs.writeFileSync(path.join(FACTORIES, 'orphan', 'NEMIA.md'), 'kept\n');
-    await refusedBy(() => typedFrom(ROOT, ['factory', 'rm', 'orphan']), 'Missing', 'orphan');
+    await refusedBy(() => typedFrom(ROOT, ['factory', 'rm', 'orphan']), 'NotFound', 'orphan');
     assert.ok(fs.existsSync(path.join(FACTORIES, 'orphan', 'NEMIA.md')), 'a refused rm leaves the folder');
     fs.rmSync(path.join(FACTORIES, 'orphan'), { recursive: true });
   });
@@ -727,8 +727,8 @@ describe('a start in a factory refused step by step, each naming its fix, until 
     await startRefused(start, 'Invalid', 'named', '`agent: reviewer`', 'implementer', 'nemia delete hires/build.named -n pipao');
     fireAgentAt(ROOT, { factory: 'pipao', step: 'build/named' });
   });
-  s.test('REFUSED: a factory the store does not have is Missing, naming those it has', async () => {
-    await startRefused(() => start('nope'), 'Missing', 'nope', 'pipao');
+  s.test('REFUSED: a factory the store does not have is NotFound, naming those it has', async () => {
+    await startRefused(() => start('nope'), 'NotFound', 'nope', 'pipao');
   });
   s.test("REFUSED: a repository outside the factory, naming the factory's list, the --repo and the volume's add", async () => {
     const other = aRepo();
@@ -956,7 +956,7 @@ describe('an inbox card started in its factory, or refused with the card kept', 
     const nosuch = aCard('nosuch', '---\nfactory: nosuch\n---\nBuild it.\n');
     await startRefused(
       () => runPlaced(startFromInbox({ name: 'nosuch', workflow: 'build', callerRepo: repo, isolate: false })),
-      'Missing',
+      'NotFound',
       'nosuch',
       'pipao',
     );

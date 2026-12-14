@@ -27,7 +27,7 @@
 import { Context, Effect, Layer } from 'effect';
 import { checked, fromThrow, rootedDoor } from '../../door/door.store.ts';
 import { DEFAULT_NAMESPACE } from 'objects';
-import { Conflict, Invalid, Missing, type Refusal } from '../../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound, type Refusal } from '../../refusal/refusal.ts';
 import { labelsMissing, labelValuesRefused } from '../../label-spelling/label-spelling.ts';
 import type { LabelGiven, LabelValueOffence } from '../../../contracts/label-values.contract.ts';
 import { defaultFactoryRefusal, defaultWriteRefusal, instructionAt, type Factory, type FactoryWrite } from '../factory.ts';
@@ -283,8 +283,8 @@ export const filedFactory = (name: string, verb: FactoryWrite) =>
     const record = yield* (yield* FactoryDoor).factories
       .read(FactoryName.read(name))
       .pipe(
-        Effect.catchTag('Missing', (miss) =>
-          Effect.fail(new Missing({ message: miss.message.replace(/Nothing was read\.$/, 'Nothing was changed.') })),
+        Effect.catchTag('NotFound', (miss) =>
+          Effect.fail(new NotFound({ message: miss.message.replace(/Nothing was read\.$/, 'Nothing was changed.') })),
         ),
       );
     return isDefaultFactory(record) ? yield* Effect.fail(new Conflict({ message: defaultFactoryRefusal(verb) })) : record;
@@ -426,8 +426,8 @@ export const startFactory = Effect.fn('startFactory')(function* (
     const read = yield* door.factories
       .read(FactoryName.read(named))
       .pipe(
-        Effect.catchTag('Missing', (miss) =>
-          Effect.fail(new Missing({ message: miss.message.replace(/Nothing was read\.$/, 'Nothing was started.') })),
+        Effect.catchTag('NotFound', (miss) =>
+          Effect.fail(new NotFound({ message: miss.message.replace(/Nothing was read\.$/, 'Nothing was started.') })),
         ),
       );
     const atName: { factory?: Factory; repo?: string } = { factory: read as Factory };

@@ -496,10 +496,10 @@ export const skillUseRefusal: SkillUseRefusal = (write) => {
   if (write.does === 'delete')
     return write.remembered
       ? null
-      : { kind: 'Missing', message: 'The list holds no row of that skill: list the rows with nemia get skilluses -n <factory>.' };
+      : { kind: 'NotFound', message: 'The list holds no row of that skill: list the rows with nemia get skilluses -n <factory>.' };
   if (write.storedIn === null)
     return {
-      kind: 'Missing',
+      kind: 'NotFound',
       message:
         'No skill of that name is found in the factory or the library: list them with nemia get skills -n <factory>, or install one with nemia skills add <source>.',
     };

@@ -8,7 +8,7 @@
 import { Effect } from 'effect';
 import { labelEdits, parseLabelEdits, type Labels } from './labels.ts';
 import type { Labelled } from 'objects';
-import { Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { idRefusal } from '../forget/forget.ts';
@@ -35,7 +35,7 @@ const edited = (command: string, current: Labels, edits: readonly string[], over
 /**
  * `nemia label runs/<id> <edit>... [--overwrite]`: the run's person labels edited and written whole (`runs.labels.put`), any run — in
  * flight, waiting or finished. Refused before anything is written: an id that is not a run's (`Invalid`), a run the store does not have
- * (`Missing`, naming `nemia get runs`), an edit `parseLabelEdits` or `labelEdits` refuses (`Invalid`), and a value it sets that the run's
+ * (`NotFound`, naming `nemia get runs`), an edit `parseLabelEdits` or `labelEdits` refuses (`Invalid`), and a value it sets that the run's
  * factory does not take for its key (`labelValuesJudged`, `Invalid`).
  */
 export const labelRun = Effect.fn('labelRun')(function* (id: string, edits: readonly string[], overwrite = false) {
@@ -46,7 +46,7 @@ export const labelRun = Effect.fn('labelRun')(function* (id: string, edits: read
   const run = yield* door.runs.find(RunId.read(id), () => {});
   if (run === undefined)
     return yield* Effect.fail(
-      new Missing({ message: `${command}: the store has no run ${id}. Label one nemia get runs lists, by its id.` }),
+      new NotFound({ message: `${command}: the store has no run ${id}. Label one nemia get runs lists, by its id.` }),
     );
   const was = run.labels ?? {};
   const labels = yield* edited(command, was, edits, overwrite);
@@ -59,7 +59,7 @@ export const labelRun = Effect.fn('labelRun')(function* (id: string, edits: read
 /**
  * `nemia label cards/<name> <edit>... [--overwrite]`: the card's `labels:` edited and written back into its frontmatter, every other key
  * and its body kept (`labelledText`), a started card's too. Refused before anything is written: a name that is not a card's (`Invalid`),
- * a card the inbox does not have (`Missing`, naming `nemia get cards` and the cards there are), a card that does not read (`tried`, its
+ * a card the inbox does not have (`NotFound`, naming `nemia get cards` and the cards there are), a card that does not read (`tried`, its
  * reader's refusal as the failure), and an edit
  * `parseLabelEdits` or `labelEdits` refuses (`Invalid`), and a value it sets that the card's factory does not take for its key
  * (`labelValuesJudged`, `Invalid`). A required key of the card's factory it leaves without a value is written all the same and answered on
@@ -74,7 +74,7 @@ export const labelCard = Effect.fn('labelCard')(function* (name: string, edits: 
   const text = yield* door.cards.read(card$);
   if (text === null)
     return yield* Effect.fail(
-      new Missing({ message: `${command}: ${noCardLine(name, yield* inboxCards())} Label one nemia get cards lists, by its name.` }),
+      new NotFound({ message: `${command}: ${noCardLine(name, yield* inboxCards())} Label one nemia get cards lists, by its name.` }),
     );
   const card = yield* tried(() => parseInboxCard(`${name}.md`, text));
   const was = card.labels ?? {};

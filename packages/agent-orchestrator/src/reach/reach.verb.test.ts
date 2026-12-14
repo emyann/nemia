@@ -154,7 +154,7 @@ describe('`nemia policy reach`: which steps at their gate her rules can approve 
     assert.ok(POLICY_REACH.check?.({ name: 'nemia' }), 'neither flag');
     assert.ok(POLICY_REACH.check?.({ name: 'nemia', factory: 'f', runId: 'r-1' }), 'both');
     assert.equal(POLICY_REACH.check?.({ name: 'nemia', factory: 'f' }), null);
-    assert.equal(await refusedKind({ factory: 'nope' }), 'Missing');
+    assert.equal(await refusedKind({ factory: 'nope' }), 'NotFound');
   });
   test('a read: an agent runs it unasked, bare and with any words', () => {
     const fence = nemiaFence(TABLE);

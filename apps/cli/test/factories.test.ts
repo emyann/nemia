@@ -239,7 +239,7 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     await refused(['factory', 'words', 'mill', '--rules', 'nowhere.md'], 2, path.join(here, 'nowhere.md'));
   });
   s.test(
-    'REFUSED, exit 2, by the api: an apply of a factory whose hires differ is Invalid, and one that is not filed is Missing',
+    'REFUSED, exit 2, by the api: an apply of a factory whose hires differ is Invalid, and one that is not filed is NotFound',
     async () => {
       const served = await edited('mill', (spec) => {
         spec.hires = { 'make/code': 'implementer' };

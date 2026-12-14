@@ -1,6 +1,6 @@
 /**
  * The builtin templates as objects, on a scratch builtin folder (`withBuiltins`), never the package's own: listed and read by name, one
- * whose manifest does not read listed all the same with its problems, an unknown name `Missing`, and a template's render written once
+ * whose manifest does not read listed all the same with its problems, an unknown name `NotFound`, and a template's render written once
  * into its folder of renders, laid out as a factory's tree, and refused `Invalid` where it does not render. The folder of renders is this
  * user's own: named by uid and made `0700`, a render planted there with other content staged again, and a folder owned by another user
  * (a `RenderOwner` claimed for another uid, since a test cannot chown) refused `Conflict` and never served. On a
@@ -146,9 +146,9 @@ describe('the builtin templates as objects, and their renders', () => {
     assert.ok(odd.status.problems?.some((p) => p.includes('spec.revisions')));
     assert.equal(odd.spec.hires['dev/review'], 'reviewer', 'the keys that read are kept');
   });
-  test('an unknown name is Missing', () => {
-    assert.equal(failedWith(templateObject('nowhere'), folder), 'Missing');
-    assert.equal(failedWith(templateTree('nowhere'), folder), 'Missing');
+  test('an unknown name is NotFound', () => {
+    assert.equal(failedWith(templateObject('nowhere'), folder), 'NotFound');
+    assert.equal(failedWith(templateTree('nowhere'), folder), 'NotFound');
   });
   test("a render is written once, as a factory's tree, and read again untouched", () => {
     const renders = scratch('wf-template-renders-');

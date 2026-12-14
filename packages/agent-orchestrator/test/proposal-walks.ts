@@ -3,7 +3,7 @@
  * every method's rows, run on the rooted keyspace and on the memory stand-in by `src/proposal/proposal.store.test.ts`. A proposal made
  * is read back at the revision of its record, listed by name in its factory alone, and its factory listed; one written back is at a
  * greater revision, and a list's revision is at least each of its items'. And the door's refusals: a name taken (`Conflict`), one
- * moved that is not there (`Missing`), one moved from a revision it is no longer at (`Conflict`), one moved by an event its phase refuses
+ * moved that is not there (`NotFound`), one moved from a revision it is no longer at (`Conflict`), one moved by an event its phase refuses
  * (`Conflict`), one moved with no revision (`Invalid`), a name that is no
  * proposal's or no factory's and a proposal that names no namespace (`Invalid`), one the model's `Proposal` refuses (`Invalid`), and one
  * larger than a record holds (`Invalid`), nothing written.
@@ -302,12 +302,12 @@ export const PROPOSAL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: [{ refused: 'Invalid' }, 'waiting'],
     },
     {
-      name: 'REFUSED: one that is not there is Missing',
+      name: 'REFUSED: one that is not there is NotFound',
       walk: ({ door }) => {
         const absent = aProposal('implementer-aaaaa');
         return acted(door.proposals.move({ ...absent, metadata: { ...absent.metadata, resourceVersion: '1' } }, 'decline', kept(absent)));
       },
-      says: { refused: 'Missing' },
+      says: { refused: 'NotFound' },
     },
     {
       name: 'a claim writes this process as its holder, and a move out of applying drops it',

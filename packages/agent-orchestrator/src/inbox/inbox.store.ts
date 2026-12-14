@@ -31,7 +31,7 @@ import {
   type Triggering,
 } from './inbox.ts';
 import { queueFactoryRefusal } from './queue-factory.ts';
-import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { inheritedLabels, parseLabelEdits, type LeftOut } from '../labels/labels.ts';
@@ -258,7 +258,7 @@ const refuseQueue = Effect.fn('refuseQueue')(function* (card: InboxCard, file: s
  * orders its cards by it, and a card queued or taken back would jump to the top of the list. A queue is no edit of the idea. When that time
  * cannot be set back, the queue is written all the same.
  *
- * Refused by name, exit 2, before anything is written: a name that is not a card's (`inboxNameRefusal`), a name with no card (`Missing`) —
+ * Refused by name, exit 2, before anything is written: a name that is not a card's (`inboxNameRefusal`), a name with no card (`NotFound`) —
  * naming the cards there are — a card that does not read, and what `queueRefusal` refuses: a card a run's record names and one already
  * queued (`Conflict`), and one with no workflow and none given; then a card that names no factory, unless `StoreConfig`'s
  * `defaultFactoryStarts`, or names the default one (`refuseQueue`), which `off` never asks. A `workflow` given, queued or taken back, is
@@ -274,7 +274,7 @@ export const queueInInbox = Effect.fn('queueInInbox')(function* (name: string, h
   const file = yield* door.cards.where(card$);
   const text = yield* door.cards.read(card$);
   if (text === null) {
-    return yield* new Missing({
+    return yield* new NotFound({
       message: `${noCardLine(name, yield* inboxCards())} Queue one of those — nemia inbox queue <name> — or park the idea first: nemia inbox add "<idea>".`,
     });
   }

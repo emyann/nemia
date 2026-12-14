@@ -2,8 +2,6 @@ import { BIND_PUBLIC_VARIABLE, bindExposure, everyOf, kindOfBind, MAX_EVERY_MS }
 import type { BindOf, BindRefusal } from '../contracts/bind.contract.ts';
 import { asked, isAddress, LOOPBACK } from './address/address.ts';
 
-export { isAddress, LOOPBACK } from './address/address.ts';
-
 /** The port the api listens on when `PORT` is not set and it ticks: the daemon's, the one the web app's preview points at. */
 export const DEFAULT_PORT = 8787;
 

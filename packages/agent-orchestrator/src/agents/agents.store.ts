@@ -2,7 +2,7 @@
  * The agent files: the render of each step's agent for Claude Code (`agentFilesOf`), kept once in the frozen store (`agentFilesAt`),
  * the version of each skill it rendered (`renderedSkillVersions`), the rules each declares (`renderedSkillRules`) and the paths of its work
  * (`renderedSkillApplies`); and what the board's Agents page writes — an agent and the files beside it (`writeAgent`, `removeAgent`,
- * refused as `Missing`, `Conflict` or `Invalid`). What a folder holds is `agents.ts`'s; this writes and reads it, and the agents of the
+ * refused as `NotFound`, `Conflict` or `Invalid`). What a folder holds is `agents.ts`'s; this writes and reads it, and the agents of the
  * two places the board lists them from are read in `roster.store.ts`.
  *
  * Beneath the verbs, beside `record.store.ts`: it imports neither the engine nor a
@@ -54,7 +54,7 @@ import { appliesOf, withoutAllowedTools, type SkillRule } from '../skills/index.
 import { isWorkflowsHolderAt } from '../folder/write.store.ts';
 import { NO_KNOWN, type Known } from '../folder/known.store.ts';
 import { isDirectory } from '../record/record.store.ts';
-import { Conflict, Missing } from '../refusal/refusal.ts';
+import { Conflict, NotFound } from '../refusal/refusal.ts';
 
 /**
  * The manifest `manifest` written into the plugin folder `plugin`, where a harness reads a plugin's name from.
@@ -254,15 +254,15 @@ export function renderedSkillApplies(home: string, run: Pick<Run, 'agentFiles'>,
 }
 
 /**
- * A write or a removal of an agent refused, in the package's words: `words` thrown as `Missing` for an agent that is not there, as
+ * A write or a removal of an agent refused, in the package's words: `words` thrown as `NotFound` for an agent that is not there, as
  * `Conflict` for one changed since it was read, a name another agent has, or one steps still name — `users` says which, as
  * `<workflow>/<step>` — and as a `WorkflowError`, an `Invalid`, for the rest: a place, a name, a key or a value the parser refuses.
  * Nothing is thrown for no words.
  */
-function refuse(words: string | undefined, kind?: typeof Missing | typeof Conflict, users?: readonly string[]) {
+function refuse(words: string | undefined, kind?: typeof NotFound | typeof Conflict, users?: readonly string[]) {
   if (!words) return;
-  if (kind === Missing) throw new Missing({ message: words });
-  if (kind === Conflict) throw new Conflict({ message: words, ...(users && { users }) });
+  if (kind === NotFound) throw new NotFound({ message: words });
+  if (kind === Conflict) throw new Conflict({ message: words, ...(users && { details: { users: [...users] } }) });
   throw new WorkflowError([{ reason: 'FieldValueInvalid', message: words }]);
 }
 
@@ -331,17 +331,18 @@ function refuseRepoUsers(home: string, at: string, name: string, repo: string | 
   if (theirs.length) refuse(inUseByRepo(name, theirs, repo, does), Conflict, theirs);
 }
 
-/** The version of the agent `name` as it reads just after it was written, `version`; `Missing` where it no longer reads. */
+/** The version of the agent `name` as it reads just after it was written, `version`; `NotFound` where it no longer reads. */
 function readBack(name: string, version: string | null) {
   if (version !== null) return version;
-  throw new Missing({
+  throw new NotFound({
     message: `${AGENTS_FOLDER}/${name}.md does not read back after it was written: something removed it meanwhile. Read the agents again, and write it once more.`,
   });
 }
 
 /** A version judged refused (`definitionVersionRefusal`), thrown as the refusal of its kind; nothing for none. */
 function refuseVersion(refused: VersionRefused | null) {
-  if (refused !== null) refuse(refused.message, refused.kind === 'Missing' ? Missing : refused.kind === 'Conflict' ? Conflict : undefined);
+  if (refused !== null)
+    refuse(refused.message, refused.kind === 'NotFound' ? NotFound : refused.kind === 'Conflict' ? Conflict : undefined);
 }
 
 /** What is at the agent `name` of `at` now, as the version judgement reads it: its version, or nothing. */
@@ -539,7 +540,7 @@ export function removeAgent(
   if (fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink())
     refuse(linkRefusal(file, "an agent's file is its own, and this one is not a file in the folder. Remove the link by hand."));
   const now = agentVersion(at, name, skillsAt(home, at, repo));
-  if (now === null) refuse(`${AGENTS_FOLDER}/${name}.md is not there: it was removed already.`, Missing);
+  if (now === null) refuse(`${AGENTS_FOLDER}/${name}.md is not there: it was removed already.`, NotFound);
   refuseVersion(definitionVersionRefusal('agent', name, 'remove', thereOf(now), version ?? undefined));
   const users = agentUsers(path.dirname(at), name);
   if (users.length) refuse(inUse(name, users, 'removing it'), Conflict, users);

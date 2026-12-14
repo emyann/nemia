@@ -25,10 +25,10 @@ const definitionVersionRefusalSpec = spec<
       condition: ({ input: [, , does, there, given], output }) =>
         !(does === 'write' && there.kind === 'none' && given === undefined) || output === null,
     },
-    goneIsMissing: {
-      description: 'A write given a version where none is held now is Missing: it was removed since it was read',
+    goneIsNotFound: {
+      description: 'A write given a version where none is held now is NotFound: it was removed since it was read',
       condition: ({ input: [, , does, there, given], output }) =>
-        !(does === 'write' && there.kind !== 'held' && given !== undefined) || output?.kind === 'Missing',
+        !(does === 'write' && there.kind !== 'held' && given !== undefined) || output?.kind === 'NotFound',
     },
     removeOfNoneGoesOn: {
       description: 'A removal where none is held goes on, for the remover to refuse in its own words',

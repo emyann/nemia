@@ -18,7 +18,7 @@ import { cardText, fromLine, parseInboxCard, sendBackStep, type InboxCard } from
 import { cardFilesJudged } from '../inbox/inbox.store.ts';
 import { withKey } from '../frontmatter/frontmatter.ts';
 import { filesKept, replaceCard } from '../card-write/card-write.verb.ts';
-import { Conflict, Missing } from '../refusal/refusal.ts';
+import { Conflict, NotFound } from '../refusal/refusal.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { cardActOf, cardsOf, type CardItem } from './index.ts';
 
@@ -272,7 +272,7 @@ const writeOne = Effect.fnUntraced(function* (run: Run, node: StepSpec, item: Ca
   );
   if (written._tag === 'Success') return said('patch');
   if (written.failure instanceof Conflict) return said('written');
-  return written.failure instanceof Missing ? said('gone') : stopped(node, card.name, 'written', written.failure.message);
+  return written.failure instanceof NotFound ? said('gone') : stopped(node, card.name, 'written', written.failure.message);
 });
 
 /** Remove the card `name` for a `delete` node: a card gone since the pass read it reads as gone. */

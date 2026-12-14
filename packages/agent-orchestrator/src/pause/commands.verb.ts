@@ -57,7 +57,7 @@ type ResumeInput = typeof ResumeInput.Type;
 
 /**
  * `nemia resume`: the store's pause lifted (`resumePause`), then the sessions' drain, each session parked going on as the same try; on
- * `DELETE /api/pause` too; the pause lifted. Refused with none (`Missing`).
+ * `DELETE /api/pause` too; the pause lifted. Refused with none (`NotFound`).
  */
 export const RESUME: Served<{ pause: Pause }, ResumeInput> = {
   ...RESUME_WORDS,

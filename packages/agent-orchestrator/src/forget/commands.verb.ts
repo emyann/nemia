@@ -9,7 +9,7 @@ import { forgetRun } from './forget.verb.ts';
 import type { EngineForgetting } from './forgetting/forgetting.ts';
 import { pruneLines, type Pruning } from './prune/prune.ts';
 import { prune } from './prune/prune.verb.ts';
-import { Conflict, Missing } from '../refusal/refusal.ts';
+import { Conflict, NotFound } from '../refusal/refusal.ts';
 import { Effect, Schema } from 'effect';
 import { PRUNE_WORDS, RunPrune } from 'objects';
 import { tryOf } from '../summary/reads.verb.ts';
@@ -48,14 +48,14 @@ const tryAlone = Effect.fnUntraced(function* (runId: string, home: string) {
 });
 
 /**
- * What removed nothing, as a refusal: refused or held, a `Conflict` in `forget`'s words; a record gone since, `Missing`; else none.
+ * What removed nothing, as a refusal: refused or held, a `Conflict` in `forget`'s words; a record gone since, `NotFound`; else none.
  * @param forgot What `forget` did with the run.
  */
 export const forgetRefusal = (forgot: Forgot) => {
   const { kind } = forgot;
   if (kind === 'forgotten') return null;
   const message = notForgottenLine({ ...forgot, kind });
-  if (kind === 'missing') return new Missing({ message });
+  if (kind === 'missing') return new NotFound({ message });
   return new Conflict({ message: kind === 'refused' ? (forgot.refusal ?? message) : message });
 };
 
@@ -63,7 +63,7 @@ export const forgetRefusal = (forgot: Forgot) => {
  * A run forgotten (`nemia delete runs/<id>`): one run forgotten, judged on its own (`forget`), and what was done with it
  * (`forgot`), a refusal included, and with its
  * tasks on the engine (`engine`, null where nothing was removed). The api removes a try alone (`onlyTry`), and a run only once it is gone
- * (`refuses`): what `forget` refused, or held, is a `Conflict` in its words, and a run gone since a `Missing`.
+ * (`refuses`): what `forget` refused, or held, is a `Conflict` in its words, and a run gone since a `NotFound`.
  */
 export const RM: Handled<{ id: string; removed: boolean; engine: EngineForgetting | null; forgot: Forgot }, RmInput> = {
   input: RmInput,

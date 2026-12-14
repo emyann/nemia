@@ -14,7 +14,7 @@ import { JOB_PHASE_MEANS, type Upgrade, type UpgradePhase, type UpgradeStart, ty
 import { asked, EngineService, tried, type Engine, type TaskView } from '../runtime-client.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { alive } from '../process/alive.store.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { ASKED_PRIORITY } from '../status/status.ts';
 import { queuedForOf } from '../list/list.ts';
 import { jobPhaseOf } from '../needs/index.ts';
@@ -146,23 +146,23 @@ const upgradeRead = (record: UpgradeRecord, phase: UpgradePhase, view: TaskView 
 
 /** The refusal for an upgrade whose task the engine holds no filing of: it is no upgrade, and the person starts it again. */
 const lostUpgrade = (record: UpgradeRecord) =>
-  new Missing({
+  new NotFound({
     message: `the upgrade ${record.id} is not at the runtime, which holds no filing of its task: Settings starts one again, or POST /api/upgrades.`,
   });
 
-/** The record of the upgrade `id`, refused (`Missing`) where the store has none, naming where the upgrades are read. */
+/** The record of the upgrade `id`, refused (`NotFound`) where the store has none, naming where the upgrades are read. */
 const recordOf = (home: string, id: string) => {
   const record = readUpgradeRecord(home, id);
   return record === undefined
     ? Effect.fail(
-        new Missing({ message: `no upgrade ${id} was started here: GET /api/upgrades names the last one, and Settings starts one.` }),
+        new NotFound({ message: `no upgrade ${id} was started here: GET /api/upgrades names the last one, and Settings starts one.` }),
       )
     : Effect.succeed(record);
 };
 
 /**
  * The upgrade `id` as it stands, read through the engine: its phase, the end of what it printed (`UPGRADE_TAIL_BYTES`), and its exit code
- * once ended. Refused (`Missing`) for an id no upgrade was started under, and for one whose task the engine holds no filing of, naming
+ * once ended. Refused (`NotFound`) for an id no upgrade was started under, and for one whose task the engine holds no filing of, naming
  * how to start one again.
  */
 export const upgradeOf = Effect.fn('upgradeOf')(function* (id: string) {
@@ -181,7 +181,7 @@ export type UpgradeFollowed = { readonly kind: 'output'; readonly text: string }
 
 /**
  * The upgrade `id`'s output followed as it grows (`UPGRADE_FOLLOW_MS`): each piece it printed since the last read, once and in order, from
- * its first byte, then its end (`ended`), after which the stream is over. Refused (`Missing`) for an id no upgrade was started under, and
+ * its first byte, then its end (`ended`), after which the stream is over. Refused (`NotFound`) for an id no upgrade was started under, and
  * ended with that refusal for one whose task the engine holds no filing of.
  * Read off the runtime's kept stream every time, never remembered past the follow: a reader that comes back after the daemon restarted
  * reads it whole again.

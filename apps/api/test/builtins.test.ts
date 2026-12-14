@@ -77,4 +77,46 @@ describe('the library lists every builtin Nemia ships, with no factory filed', (
       assert.deepEqual(one?.status.factories, ['stats'], `${plural}: ${name} is used by the factory`);
     }
   });
+
+  test('a factory that records its adds and leaves the builtin agent out still lists it where it fills a step there, and not where it fills none', async () => {
+    const dir = path.join(root, 'workflows', 'agents');
+    fs.mkdirSync(dir, { recursive: true });
+    const mine = path.join(dir, 'recorder.md');
+    fs.writeFileSync(mine, '---\ndescription: Records.\n---\nRecord.\n');
+    const repo = path.join(root, 'gated-repo');
+    fs.mkdirSync(repo, { recursive: true });
+    const factory = (name: string, workflows: string[]) =>
+      fs.writeFileSync(
+        path.join(root, 'factories', `${name}.json`),
+        JSON.stringify({ volumes: [{ path: repo, readOnly: false }], workflows }),
+      );
+    fs.mkdirSync(path.join(root, 'factories'), { recursive: true });
+    try {
+      factory('gated', ['stats-review']);
+      factory('ungated', []);
+      for (const name of ['gated', 'ungated']) {
+        const added = await app.request(`/api/namespaces/${name}/libraryadds/Agent.recorder`, {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: '{}',
+        });
+        assert.equal(added.status, 200, await added.clone().text());
+        const off = await app.request(`/api/namespaces/${name}/libraryadds/Agent.argus`, {
+          method: 'DELETE',
+          headers: { 'content-type': 'application/json' },
+          body: '{}',
+        });
+        assert.ok([200, 404].includes(off.status), `${name}: argus is not among its adds (${off.status})`);
+      }
+      const gated = await listed('/api/namespaces/gated/agents');
+      assert.equal(named(gated, 'argus')?.status.origin, 'builtin', 'it fills a step of the attached workflow, so the adds do not gate it');
+      assert.equal(
+        named(await listed('/api/namespaces/ungated/agents'), 'argus'),
+        undefined,
+        'it fills no step there, so it is not listed',
+      );
+    } finally {
+      fs.rmSync(mine);
+    }
+  });
 });

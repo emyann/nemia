@@ -77,6 +77,11 @@ export default {
     await expectVisible(page.locator('article [data-agent-role]'), 'a builtin agent opens read only, with its definition');
     await page.goBack({ waitUntil: 'load' });
     await idle(page);
+    await page.goto(new URL('/workflows/builtin/no-such-workflow', page.url()).href, { waitUntil: 'load' });
+    await idle(page);
+    await expectVisible(page.locator('[data-not-listed]'), 'a builtin name Nemia does not come with says it is not listed');
+    await page.goBack({ waitUntil: 'load' });
+    await idle(page);
     await photograph(page, path.join(OUT, `library-page-${await themeOf(page)}.png`), { fullPage: true });
     await imports(page);
   },

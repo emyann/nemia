@@ -26,6 +26,7 @@ import { AGENTS_CUSTOM } from '../src/custom/custom.verb.ts';
 import { AGENTS } from '../src/roster/commands.verb.ts';
 import { Invalid } from '../src/refusal/refusal.ts';
 import { agentsRead } from '../src/roster/roster.store.ts';
+import { BUILTIN_WORKFLOWS } from '../src/folder/folder.store.ts';
 import type { AgentsRead, CardRead } from '../src/roster/roster.ts';
 import { AgentDoor } from '../src/agents/agent-door.store.ts';
 import { agentDoorMemory, MEMORY_AGENTS, MEMORY_ROOT } from '../src/agents/agent-memory.store.ts';
@@ -274,7 +275,7 @@ describe('REFUSED at shipped defaults: nemia agents card and its custom words, e
     'a --from that is neither place',
     ['agents', 'card', 'twin', '--repo', repo, '--from', 'elsewhere'],
     undefined,
-    'nemia agents card --from takes repo or user, not elsewhere',
+    'nemia agents card --from takes repo, user or builtin, not elsewhere',
   );
   test('a card for an agent in both places with nothing saying which; said which, each place answers for its own', async () => {
     anAgent(YOURS, 'twin', 'Yours.');
@@ -297,6 +298,20 @@ describe('REFUSED at shipped defaults: nemia agents card and its custom words, e
       path.join('read-a-thing', 'SKILL.md has no `description:`'),
       '`description: <what it does, one line>`',
     );
+  });
+  test("an agent of yours named like a builtin shadows it: its card with no place is yours, never an ambiguity, and the builtin's is read by --from", async () => {
+    const [shipped = ''] = fs
+      .readdirSync(path.join(BUILTIN_WORKFLOWS, 'agents'))
+      .filter((file) => file.endsWith('.md'))
+      .map((file) => path.basename(file, '.md'));
+    assert.notEqual(shipped, '', 'the package ships an agent');
+    anAgent(YOURS, shipped, 'Mine, of the same name.');
+    try {
+      assert.equal((await asked<CardRead>('agents', 'card', shipped)).from, 'user');
+      assert.equal((await asked<CardRead>('agents', 'card', shipped, '--from', 'builtin')).from, 'builtin');
+    } finally {
+      fs.rmSync(path.join(YOURS, `${shipped}.md`));
+    }
   });
   test('a card for an agent whose skill no place has, naming the file to write', async () => {
     const lost = repoAt('lost');

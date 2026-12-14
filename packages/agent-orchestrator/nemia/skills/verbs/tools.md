@@ -799,7 +799,7 @@ Its arguments:
 ## agents_card
 
 ```text
-  nemia agents card <name> [--repo .] [--from repo|user]
+  nemia agents card <name> [--repo .] [--from repo|user|builtin]
     that agent in the shape of an A2A Agent Card, JSON on stdout and
     nothing else — every field the protocol marks REQUIRED but
     supportedInterfaces, which is left out because nothing here serves an

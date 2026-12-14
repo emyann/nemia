@@ -15,6 +15,7 @@ import {
   fromMatches,
   workflowQuery,
   workflowsInQuery,
+  builtinWorkflowsQuery,
   workflowsQuery,
   type PagePlace,
   type Place,
@@ -87,7 +88,9 @@ type Asked = { from: string; name: string; address: PagePlace; building: boolean
  */
 function Everywhere({ from, name, address, building, files, factories }: Asked & { factories: readonly Factory[] | undefined }) {
   const { data: all } = useSuspenseQuery(workflowsQuery);
-  const listed = from === 'builtin' ? { from } : all.find((w) => fromMatches(w.from, from) && w.name === name);
+  const { data: builtin } = useSuspenseQuery(builtinWorkflowsQuery);
+  const listed =
+    from === 'builtin' ? (builtin.includes(name) ? { from } : undefined) : all.find((w) => fromMatches(w.from, from) && w.name === name);
   if (!listed) return <NotListed from={from} name={name} />;
   return <EverywhereWhole from={listed.from} name={name} address={address} building={building} files={files} factories={factories} />;
 }
@@ -495,8 +498,9 @@ function NotListed({ from, name }: { from: string; name: string }) {
     <div className="space-y-3">
       <WorkflowTrail from={from} workflow={name} place={{}} />
       <p data-not-listed className="text-body-medium text-on-surface-variant">
-        No workflow <span className="font-mono">{name}</span> is listed {from === 'user' ? 'among yours' : "in this repository's"}: it may
-        have been removed or renamed.
+        No workflow <span className="font-mono">{name}</span> is listed{' '}
+        {from === 'user' ? 'among yours' : from === 'builtin' ? 'among those Nemia comes with' : "in this repository's"}: it may have been
+        removed or renamed.
       </p>
     </div>
   );

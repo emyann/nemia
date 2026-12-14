@@ -1,10 +1,10 @@
 /**
- * The agents of the two places, read through the Agent and Skill doors (`AgentDoor`, `SkillDoor`), as `nemia get agents` prints them and
- * the
- * api answers them: the places (`agentPlaces`), where an agent's skills are found (`agentSkillsFound`), one agent by name (`findAgent`),
- * one agent read (`agentRead`), every agent of both places (`listAgents`, `agentsRead`), and one agent's card in the shape of an A2A Agent
- * Card (`agentCardRead`). Each but the places is a program, run where the store's root is given (`StoreRoot`, the api's `inRequest`) or
- * over the doors' memory; yours are read in the store `home` it is given. What a reading holds and how it is printed is `roster.ts`'s.
+ * The agents of the three places (the repository's, yours and Nemia's builtin), read through the Agent and Skill doors (`AgentDoor`,
+ * `SkillDoor`), as `nemia get agents` prints them and the api answers them: the places (`agentPlaces`), where an agent's skills are
+ * found (`agentSkillsFound`), one agent by name (`findAgent`), one agent read (`agentRead`), every agent of the places (`listAgents`,
+ * `agentsRead`), and one agent's card in the shape of an A2A Agent Card (`agentCardRead`). Each but the places is a program, run where the
+ * store's root is given (`StoreRoot`, the api's `inRequest`) or over the doors' memory; yours are read in the store `home` it is given.
+ * What a reading holds and how it is printed is `roster.ts`'s.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -84,7 +84,7 @@ const agentPlaces = (repo: string | undefined, home: string) =>
   ] satisfies Array<{ from: AgentPlace; dir: string }>;
 
 /**
- * Every agent of both places, in the order the places come, each read now through the Agent door. An agent that does not read carries
+ * Every agent of the three places, in the order the places come, each read now through the Agent door. An agent that does not read carries
  * the door's refusal.
  */
 export const listAgents = Effect.fn('listAgents')(function* (repo: string | undefined, home: string) {
@@ -220,7 +220,10 @@ export const agentRead = Effect.fn('agentRead')(function* (
   } satisfies AgentReading;
 });
 
-/** Every agent of both places, the repository's then yours, each by name and read now through the Agent door; and the places' folders. */
+/**
+ * Every agent of the three places, the repository's, yours, then the builtin's, each by name and read now through the Agent door; and the
+ * places' folders.
+ */
 export const agentsRead = Effect.fn('agentsRead')(function* ({ repo, home, namespace, revisions }: Readings) {
   const places = agentPlaces(repo, home);
   const agents: AgentReading[] = [];

@@ -140,10 +140,9 @@ const offerUntried = (name: string, line: string) =>
   `${name} offers its steps \`overridable: ${line}\`, without \`fence\`, and a try is a step of its own that narrows the agent's fence to the try's folder — so nothing it reads or writes reaches outside the run — which is a step overriding the fence. Add \`fence\` to the line to try it: a step's fence only ever narrows its agent's, never widens it.`;
 
 /**
- * Why the agent cannot be tried (`Untried`) in the store `home`, or null: an agent of the repository's or a builtin, a reserved
- * name, a harness or a
- * mode a try cannot fence, a bridged session, MCP servers it names (`mcp`), which a try has no checkout to load from, or an `overridable:`
- * line that does not offer the fence the try narrows.
+ * Why the agent cannot be tried (`Untried`) in the store `home`, or null: an agent of the repository's or a builtin, a reserved name, a
+ * harness or a mode a try cannot fence, a bridged session, MCP servers it names (`mcp`), which a try has no checkout to load from, or an
+ * `overridable:` line that does not offer the fence the try narrows.
  * @param agent The agent asked about: where it is from, its file and its keys.
  * @param home The store's root folder.
  */

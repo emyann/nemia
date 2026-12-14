@@ -98,3 +98,11 @@ test('a factory that attaches a builtin workflow fills its steps with the builti
   assert.equal(stepsFilled(repo, home, factory('plain', ['alpha'])).filter((fill) => fill.from === 'builtin').length, 0);
   assert.equal(stepsFilled(repo, home).filter((fill) => fill.from === 'builtin').length, 0);
 });
+
+test("a workflow of yours named like a builtin one shadows it: the factory's fills come from yours alone, never from both", () => {
+  const [name = ''] = BUILTIN_WORKFLOW_NAMES;
+  const mine = scratch('wf-fills-shadow-home-');
+  write(path.join(mine, 'workflows', name, 'step.md'), 'Step it.\n');
+  const filled = stepsFilled(repo, mine, factory('shadowing', [name]));
+  assert.equal(filled.filter((fill) => fill.from === 'builtin').length, 0, 'the builtin of that name is not read');
+});

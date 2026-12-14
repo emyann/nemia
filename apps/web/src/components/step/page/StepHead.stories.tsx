@@ -4,7 +4,7 @@ import type { WorkflowListing } from '@/lib/api/workflows';
 import { StepHead } from './StepHead';
 import { PLACE, REVIEW, StepGround, WORKFLOW } from '../../../../.storybook/fixtures/stepPage';
 
-/** A step's head: its name, agent, the workflow's graph with the step marked, and what it takes, what follows it and what it signs off with. */
+/** A step's head: its name, agent, the workflow's graph with the step marked, and the flow of what it takes, what follows and what it signs off. */
 const meta: Meta<typeof StepHead> = {
   title: 'Pages/StepPage/StepHead',
   component: StepHead,

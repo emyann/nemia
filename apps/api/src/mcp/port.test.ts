@@ -470,10 +470,10 @@ test("REFUSED 401 at the port: no token, a session's token, a token never minted
   });
   for (const body of [initialize, discover])
     for (const [bearer, reason] of [
-      [undefined, 'token-required'],
-      [sessionToken, 'user-token-required'],
-      ['never-minted', 'unknown-token'],
-      [revoked, 'unknown-token'],
+      [undefined, 'TokenRequired'],
+      [sessionToken, 'UserTokenRequired'],
+      ['never-minted', 'UnknownToken'],
+      [revoked, 'UnknownToken'],
     ] as const) {
       const res = await app().request('/mcp', {
         method: 'POST',

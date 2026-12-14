@@ -519,7 +519,7 @@ describe("a workflow's resolution made from a session: its agent's in its own fa
     await assert.rejects(
       resolveIn(token, 'theirs', SCRIPT_LINE, '--theirs'),
       (err: Error & { _tag?: string; reason?: string; exitCode?: number }) =>
-        err._tag === 'Forbidden' && err.reason === 'other-factory' && err.exitCode === 2,
+        err._tag === 'Forbidden' && err.reason === 'OtherFactory' && err.exitCode === 2,
     );
     assert.deepEqual(await proposalsOf('theirs'), []);
     const record = JSON.parse(fs.readFileSync(resolutionsFile(ROOT, 'theirs'), 'utf8'));

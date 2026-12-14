@@ -78,7 +78,7 @@ test('REFUSED 404: with no board built, a page answers a 404 naming npm run buil
   assert.match(((await res.json()) as { error: string }).error, /npm run build/);
 });
 
-test('a store marked exposed or not: a page answers with no token, a stale cookie included, while /api/runs answers 401 token-required', async () => {
+test('a store marked exposed or not: a page answers with no token, a stale cookie included, while /api/runs answers 401 TokenRequired', async () => {
   for (const exposed of [true, false]) {
     const app = appWith({ NEMIA_BOARD_DIR: DIST }, exposed);
     const on = exposed ? 'exposed' : 'not exposed';
@@ -87,7 +87,7 @@ test('a store marked exposed or not: a page answers with no token, a stale cooki
     assert.equal(stale.status, 200, `a stale cookie, ${on}`);
     const api = await app.request('/api/runs', { headers: NO_TOKEN });
     assert.equal(api.status, 401, on);
-    assert.equal(((await api.json()) as { reason?: string }).reason, 'token-required', on);
+    assert.equal(((await api.json()) as { reason?: string }).reason, 'TokenRequired', on);
   }
 });
 

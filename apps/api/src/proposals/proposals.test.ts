@@ -176,19 +176,19 @@ test('REFUSED: a forged bearer, and an Authorization that is no bearer, are 401 
   for (const url of ['/api/health', `${ns}/proposals`, '/api/runs']) {
     const forged = await app().request(url, { headers: { authorization: 'Bearer not-a-minted-token' } });
     assert.equal(forged.status, 401, `${url}: a forged token`);
-    assert.equal(((await forged.json()) as { reason?: string }).reason, 'unknown-token');
+    assert.equal(((await forged.json()) as { reason?: string }).reason, 'UnknownToken');
     const shaped = await app().request(url, { headers: { authorization: 'Basic dXNlcjpwYXNz' } });
     assert.equal(shaped.status, 401, `${url}: no bearer`);
   }
   assert.equal((await app().request('/api/health')).status, 200, "the person's token, the test seat's, passes");
 });
 
-test('REFUSED: a token whose session no longer runs is 401 session-ended', async () => {
+test('REFUSED: a token whose session no longer runs is 401 SessionEnded', async () => {
   sessionRunning();
   standIn().settle(TASK, 'succeeded', { exitCode: 0, closeout: { outcome: 'done', summary: 'Done.', needs: null, artifacts: [] } });
   const res = await ask(`${ns}/proposals`, 'GET', undefined, token);
   assert.equal(res.status, 401);
-  assert.equal(((await res.json()) as { reason?: string }).reason, 'session-ended');
+  assert.equal(((await res.json()) as { reason?: string }).reason, 'SessionEnded');
 });
 
 describe('a proposal filed by a live session names its agent, run and step; the person approves it and it is applied into the tree', () => {

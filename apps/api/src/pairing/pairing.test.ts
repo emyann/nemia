@@ -123,7 +123,7 @@ test('a full pairing: asked, waiting, approved by the person, claimed once, and 
   assert.equal((await send('GET', '/api/runs', undefined, claimed.token)).status, 200, 'the api takes the token the claim minted');
 });
 
-test("the token a pairing's claim mints signs in the user who approved it, an admin user's included, and a session refuses no-user", async () => {
+test("the token a pairing's claim mints signs in the user who approved it, an admin user's included, and a session refuses NoUser", async () => {
   const admin = userToken('pairing-admin-token', 'pairing-admin', 'admin');
   const pairing = await asked('tablet');
   const approved = await send('POST', '/api/pairings/approve', { code: pairing.code }, admin);
@@ -147,7 +147,7 @@ test("the token a pairing's claim mints signs in the user who approved it, an ad
   const other = await asked('phone');
   const bySession = await send('POST', '/api/pairings/approve', { code: other.code }, sessionToken);
   assert.equal(bySession.status, 403);
-  assert.equal(((await bySession.json()) as { reason?: string }).reason, 'no-user');
+  assert.equal(((await bySession.json()) as { reason?: string }).reason, 'NoUser');
 });
 
 test('a first-visit link: made by a user whose roles grant it, claimed with no token into the HttpOnly cookie, once', async () => {

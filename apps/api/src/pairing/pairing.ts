@@ -19,12 +19,12 @@
  * - `GET /api/pairings` — the pairings the store keeps, newest first, never a code or a secret.
  * - `POST /api/pairings/approve` — the pairing the short code in its body names approved, the code read in either case, with or without
  *   its dash. The token the client claims signs in the approving user. 403 (`Forbidden`, `ungranted`) where the caller's roles do not grant
- *   it, and `no-user` for a session's token, which has no user to sign in. 404 for no pairing under the code, 409 for one
+ *   it, and `NoUser` for a session's token, which has no user to sign in. 404 for no pairing under the code, 409 for one
  * lapsed or claimed.
  * - `POST /api/links` — a first-visit link minted under `base`, else the board's own address (`boardBase`: the address the api ticking
  *   the store leased, else the one it listens on), whose claim signs in the minting user. 403 `ungranted` where the caller's
  * roles do not grant it,
- *   and `no-user` for a session's token; 422 (`Invalid`) for a base that is no http(s) url.
+ *   and `NoUser` for a session's token; 422 (`Invalid`) for a base that is no http(s) url.
  */
 import { Clock, Effect } from 'effect';
 import { readsBounded } from '../objects/answer-bound.ts';
@@ -48,14 +48,14 @@ const ticketed = <A>(work: (s: Served, nowMs: number) => A | Promise<A>) =>
   Effect.flatMap(Clock.currentTimeMillis, (nowMs) => answeredWrite(async (s) => work(s, nowMs)));
 
 /**
- * The user who calls, for a ticket's token to sign in: refused `Forbidden`, `no-user`, for a session's token, which has none.
+ * The user who calls, for a ticket's token to sign in: refused `Forbidden`, `NoUser`, for a session's token, which has none.
  * @param s The request's services and its caller.
  * @param instead What the caller types with their own nemia.
  */
 const userOf = (s: Served, instead: string) => {
   if (s.caller.kind === 'user') return s.caller.name;
   throw new Forbidden({
-    reason: 'no-user',
+    reason: 'NoUser',
     error: `a session has no user for the token to sign in: a user types ${instead} with their own nemia, which sends a token they hold.`,
   });
 };

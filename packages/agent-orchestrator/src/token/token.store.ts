@@ -5,7 +5,7 @@
  * It is kept here only as the row its sha-256 digest names, in `session_tokens` (`TokenFiled`), so the store never holds a token a reader
  * could present. Read again by the digest of the token a request presents (`tokens.read`): one row by its primary key. Whether its
  * session is still the live one is judged afresh on each request against the run (`caller.verb.ts`), so a token is refused
- * `session-ended` from its task's end and no list of revoked ones is kept; its row is deleted by the token sweep
+ * `SessionEnded` from its task's end and no list of revoked ones is kept; its row is deleted by the token sweep
  * (`src/token/sweep.verb.ts`: `tokens.page`, `tokens.remove`, by task over the task's index) once `tokenLife` says it has ended.
  *
  * And the standing tokens, the owner's to mint: named, minted through the api (`standing.mint`, `POST /api/tokens`), answered once and

@@ -7,9 +7,9 @@
  *   never a token or its digest.
  * - `POST /api/tokens` — a token minted under `name` that signs in `user`, expiring at `expiresAt` (left out: never), minted by the
  *   caller. Answered 201 with the token, this once. 403 `escalates` where the user holds a permission the caller does not, and
- *   `owner-credential` for a token of `owner` by another caller; 409 for a name already kept, 422 for a name or a user that is none, or an
+ *   `OwnerCredential` for a token of `owner` by another caller; 409 for a name already kept, 422 for a name or a user that is none, or an
  *   `expiresAt` that is no time after now.
- * - `DELETE /api/tokens/:name` — the token named retired: a request presenting it is refused from then on. 403 `owner-credential` for a
+ * - `DELETE /api/tokens/:name` — the token named retired: a request presenting it is refused from then on. 403 `OwnerCredential` for a
  *   token of `owner` by another caller; 404 for none of that name.
  */
 import { TOKEN_ADD, TOKEN_LS, TOKEN_RM, mintJudged, retireJudged, reviewOf } from 'agent-orchestrator';

@@ -91,7 +91,7 @@ const DISCOVERY = {
 
 /** What the stand-in answers `method` `url` with `body`, by `authorization`: a status and a JSON body. */
 function answer(method: string, url: string, body: unknown, authorization: string | undefined) {
-  if (authorization === 'Bearer stale') return [401, { error: 'refused', reason: 'session-ended' }] satisfies [number, unknown];
+  if (authorization === 'Bearer stale') return [401, { error: 'refused', reason: 'SessionEnded' }] satisfies [number, unknown];
   if (method === 'GET' && url === '/api') return [200, DISCOVERY] satisfies [number, unknown];
   const hired = /^\/api\/namespaces\/f1\/hires\/([^/]+)$/.exec(url);
   if (method === 'GET' && hired) {

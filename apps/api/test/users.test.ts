@@ -114,11 +114,11 @@ test('an admin user mints a token for a user who holds less, binds a role it hol
   assert.equal((await send('PUT', '/api/clusterrolebindings/users-viewer-view', ADMIN, spec)).status, 200);
   const owner = await send('POST', '/api/tokens', ADMIN, { name: 'users-for-owner', user: 'owner' });
   assert.equal(owner.status, 403);
-  assert.equal(await reasonOf(owner), 'owner-credential');
+  assert.equal(await reasonOf(owner), 'OwnerCredential');
   assert.equal((await send('POST', '/api/tokens', PERSON_TOKEN, { name: 'users-owner-kept', user: 'owner' })).status, 201);
   const retired = await send('DELETE', '/api/tokens/users-owner-kept', ADMIN);
   assert.equal(retired.status, 403);
-  assert.equal(await reasonOf(retired), 'owner-credential');
+  assert.equal(await reasonOf(retired), 'OwnerCredential');
 });
 
 test('REFUSED 403 escalates: a user who writes bindings but holds no admin binds none, and an edit user is ungranted', async () => {

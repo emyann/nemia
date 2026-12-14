@@ -56,7 +56,7 @@ describe('answerError: what each thrown thing is answered with, a refusal by its
       new Conflict({ message: 'c' }),
       new Invalid({ message: 'i' }),
       new Forbidden({ message: 'f', reason: 'escalates' }),
-      new Unauthorized({ message: 'u', reason: 'unknown-token' }),
+      new Unauthorized({ message: 'u', reason: 'UnknownToken' }),
     ];
     for (const thrown of kinds) assert.equal((await answered(thrown)).status, declared(thrown._tag), thrown._tag);
     assert.deepEqual(
@@ -76,12 +76,12 @@ describe('answerError: what each thrown thing is answered with, a refusal by its
     );
   });
   test('a caller refused is answered by its kind, its reason beside its words: Forbidden 403, Unauthorized 401', async () => {
-    const forbidden = await answered(new Forbidden({ message: 'f', reason: 'owner-credential' }));
+    const forbidden = await answered(new Forbidden({ message: 'f', reason: 'OwnerCredential' }));
     assert.equal(forbidden.status, 403);
-    assert.equal((forbidden.body as { reason?: string }).reason, 'owner-credential');
-    const unauthorized = await answered(new Unauthorized({ message: 'u', reason: 'session-ended' }));
+    assert.equal((forbidden.body as { reason?: string }).reason, 'OwnerCredential');
+    const unauthorized = await answered(new Unauthorized({ message: 'u', reason: 'SessionEnded' }));
     assert.equal(unauthorized.status, 401);
-    assert.equal((unauthorized.body as { reason?: string }).reason, 'session-ended');
+    assert.equal((unauthorized.body as { reason?: string }).reason, 'SessionEnded');
   });
   test('a Conflict that names the steps holding what is asked of is answered 409 with them, as `users`', async () => {
     const thrown = new Conflict({ message: 'agents/reviewer.md is named by a step beside it.', users: ['dev/review'] });

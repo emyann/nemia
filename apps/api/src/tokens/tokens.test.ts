@@ -1,8 +1,8 @@
 /**
  * The tokens group (`objects`' `TokensGroup`, tokens.ts), judged by roles: a token of the owner's mints a token for the owner and one
  * for another user, with an expiry where asked; lists them by name, user and the roles bound to the user, never a token or its digest; and
- * retires one, which the gate then refuses. An admin user's token reaches each route but a credential of the owner's (`owner-credential`),
- * a session's is refused 403 `ungranted` on each, a request with none 401 `token-required`, and a user that is no name 422.
+ * retires one, which the gate then refuses. An admin user's token reaches each route but a credential of the owner's (`OwnerCredential`),
+ * a session's is refused 403 `ungranted` on each, a request with none 401 `TokenRequired`, and a user that is no name 422.
  * Statuses, refusal words and the answers' keys are asserted, never a sentence.
  *
  * On the stand-ins: the runtime's test engine, a session's task filed on it and left working (its token live), and the test place; the
@@ -148,16 +148,16 @@ test('a token retired is refused by the gate from then on, and gone from the lis
   assert.equal(((await retired.json()) as Token).name, 'tokens-doomed');
   const refused = await send('GET', '/api/runs', doomed);
   assert.equal(refused.status, 401);
-  assert.equal(await reasonOf(refused), 'unknown-token');
+  assert.equal(await reasonOf(refused), 'UnknownToken');
   const { tokens } = (await (await send('GET', '/api/tokens', personToken)).json()) as TokenList;
   assert.ok(!tokens.some((t) => t.name === 'tokens-doomed'), 'gone from the list');
   assert.equal((await send('DELETE', '/api/tokens/tokens-never-kept', personToken)).status, 404);
 });
 
-test("REFUSED 403: an admin user's token reaches no credential of the owner's (owner-credential), a session's, no role granting it, is ungranted on each route; nothing minted or retired", async () => {
+test("REFUSED 403: an admin user's token reaches no credential of the owner's (OwnerCredential), a session's, no role granting it, is ungranted on each route; nothing minted or retired", async () => {
   sessionRunning();
   for (const [bearer, whose, listed, writes] of [
-    [agentToken, "an admin user's token", 200, 'owner-credential'],
+    [agentToken, "an admin user's token", 200, 'OwnerCredential'],
     [sessionToken, "a session's token", 403, 'ungranted'],
   ] as const) {
     for (const [method, url, body, reason] of [
@@ -178,7 +178,7 @@ test("REFUSED 403: an admin user's token reaches no credential of the owner's (o
   );
 });
 
-test('REFUSED 401 token-required: each route of the group asked with no token', async () => {
+test('REFUSED 401 TokenRequired: each route of the group asked with no token', async () => {
   for (const [method, url] of [
     ['GET', '/api/tokens'],
     ['POST', '/api/tokens'],
@@ -186,7 +186,7 @@ test('REFUSED 401 token-required: each route of the group asked with no token', 
   ] as const) {
     const res = await send(method, url, null, { name: 'tokens-by-nobody', user: 'owner' });
     assert.equal(res.status, 401, `${method} ${url}`);
-    assert.equal(await reasonOf(res), 'token-required', `${method} ${url}`);
+    assert.equal(await reasonOf(res), 'TokenRequired', `${method} ${url}`);
   }
 });
 

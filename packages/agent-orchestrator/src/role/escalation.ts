@@ -76,7 +76,7 @@ export const userGrantsOf: UserGrantsOf = (user, bound) =>
  * @param escalation Whether the credential stays within what the caller holds (a retirement is handed `within`).
  */
 export const credentialVerdictOf: CredentialVerdictOf = (caller, user, escalation) => {
-  if (user === 'owner' && !(caller.kind === 'user' && caller.name === 'owner')) return { kind: 'refused', reason: 'owner-credential' };
-  if (escalation.decision === 'escalates') return { kind: 'refused', reason: 'escalates' };
+  if (user === 'owner' && !(caller.kind === 'user' && caller.name === 'owner')) return { kind: 'refused', reason: 'OwnerCredential' };
+  if (escalation.decision === 'escalates') return { kind: 'refused', reason: 'Escalates' };
   return { kind: 'allowed' };
 };

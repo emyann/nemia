@@ -386,7 +386,7 @@ const refuseEscalation = (escalation: Escalation, what: string) =>
     ? Effect.void
     : Effect.fail(
         new Forbidden({
-          reason: 'escalates',
+          reason: 'Escalates',
           message: `${what} would grant ${wordsOf(escalation.missing)}, which you do not hold: ask someone who holds it to do this, or have a role that grants it bound to you first. Nothing was written.`,
         }),
       );
@@ -416,7 +416,7 @@ export const mintJudged = (writer: GrantCaller, user: string) =>
     return yield* new Forbidden({
       reason: verdict.reason,
       message:
-        verdict.reason === 'owner-credential'
+        verdict.reason === 'OwnerCredential'
           ? 'only the user owner mints a token that signs in owner: sign in as owner, or mint the token for your own user. Nothing was minted.'
           : `a token for ${user} would grant more than you hold: bind yourself the roles ${user} holds first, or mint it as a user who holds them. Nothing was minted.`,
     });

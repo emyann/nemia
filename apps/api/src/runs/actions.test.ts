@@ -553,11 +553,11 @@ describe('PUT …/conditions/:condition judged by the session that presents it: 
   const url = (run: string) => `/api/namespaces/default/runs/${run}/steps/ship/conditions/ci-green`;
   const body = JSON.stringify({ status: 'True', try: 1, message: '' });
 
-  test('REFUSED: the step’s own session is a 403 own-step, nothing written', async () => {
+  test('REFUSED: the step’s own session is a 403 OwnStep, nothing written', async () => {
     sessionsRun('r-cond-own');
     const res = await app.request(url('r-cond-own'), { method: 'PUT', headers: sessionOf('r-cond-own', 'ship'), body });
     assert.equal(res.status, 403);
-    assert.equal(((await res.json()) as { reason?: string }).reason, 'own-step');
+    assert.equal(((await res.json()) as { reason?: string }).reason, 'OwnStep');
     assert.deepEqual(asked('r-cond-own'), []);
   });
   test('a program of the factory, whose token is no run’s, writes it', async () => {

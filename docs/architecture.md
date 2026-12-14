@@ -337,9 +337,9 @@ at each spawn (the task names the secret, and no journal or feed line holds the 
 `Authorization: Bearer <token>` whenever the variable is set. Who calls is pure (`callerOf`, `src/token/token.ts`,
 `contracts/session-caller.contract.ts`), judged afresh on every request by `sessionCaller` (`src/token/caller.verb.ts`): **no request
 to the api is the person for presenting no token** — every route it answers, loopback included, needs one, and one presenting none is
-refused `token-required`; a token is its agent while its try is live — its run there, not called off, the step's current task the one
+refused `TokenRequired`; a token is its agent while its try is live — its run there, not called off, the step's current task the one
 it was minted for, and that task filed and not settled (Nemia's, while her keeper session is the live one) — and refused otherwise,
-`unknown-token` or `session-ended`, which the api answers 401 (a session token's record is deleted by the token sweep, `src/token/sweep.verb.ts`, once `tokenLife` says it has ended: its task settled, its run forgotten or called off); a standing token may carry an expiry (`expiresAt`, an ISO time, kept beside `createdAt`; none, as in every record minted before, never expires) which `callerOf` judges on each request against the clock `sessionCaller` reads (`tokenExpired`, the one judge of the 401 `token-expired` and of the list's `expired`). A standing token is a user's: `nemia token add <name> --user <user>` mints one that signs in that user (a name the token proves, no stored object: Kubernetes' User), kept as
+`UnknownToken` or `SessionEnded`, which the api answers 401 (a session token's record is deleted by the token sweep, `src/token/sweep.verb.ts`, once `tokenLife` says it has ended: its task settled, its run forgotten or called off); a standing token may carry an expiry (`expiresAt`, an ISO time, kept beside `createdAt`; none, as in every record minted before, never expires) which `callerOf` judges on each request against the clock `sessionCaller` reads (`tokenExpired`, the one judge of the 401 `TokenExpired` and of the list's `expired`). A standing token is a user's: `nemia token add <name> --user <user>` mints one that signs in that user (a name the token proves, no stored object: Kubernetes' User), kept as
 the row of `standing_tokens` its digest names, under the name of the device it is for. The owner is the user `owner`, bound to `admin` by the built-in ClusterRoleBinding `system:owner`, and a request with no token (an in-process program) is the owner too. The owner's tokens are the board's, paired or linked into its HttpOnly cookie; an MCP host's; and the store's own, `local`, which the daemon keeps the board's, paired or linked into its HttpOnly
 cookie; an MCP host's; and the store's own, `local`, which the daemon keeps in `<WF_ROOT>/credential` (0600) at its start
 (`credentialKept`) and the owner's `nemia` on that machine presents. A token of any other user (`--user`, with `--expires`) holds what the
@@ -368,11 +368,11 @@ is marked exposed (`exposed`, from `StoreConfig`), and the board's token page re
 open` and folds the paste field away; exposed, it keeps its words. The cookie renews itself: each `GET` the person's cookie alone
 signed in sets it again for thirty days (`cookieRenewed`, `apps/api/src/server/renewal.ts`, `apps/api/contracts/cookie-renewal.contract.ts`),
 level-triggered, so a board in use never meets the page; it ends with Settings' Forget (`DELETE /api/session`, which clears the
-cookie and leaves its `board-<day>` token to `nemia token rm`) or with the token retired, refused `unknown-token`, which clears it.
+cookie and leaves its `board-<day>` token to `nemia token rm`) or with the token retired, refused `UnknownToken`, which clears it.
 What is not weakened: every route the api answers still needs a credential on every store, loopback included (`needOf` and
 `token-need.contract.ts` unchanged), since a web page open in the person's browser can send requests to a local port, and its
 `SameSite=Strict` cookie and the unchanged write guard are what keep such a page from starting a run or approving a gate. Only a
-user mints a link (the roles judge it, and a session, which has no user, is refused `no-user`; `nemia open` is class `none`), a link's claim
+user mints a link (the roles judge it, and a session, which has no user, is refused `NoUser`; `nemia open` is class `none`), a link's claim
 mints a token that signs in the user who minted it, and renewal sets again only a person's token the browser already sent, by the cookie, on a read: no
 agent's token is minted or renewed by any of it, and a session's or an agent's token kept in a browser lapses with its cookie. One risk
 is left as the installer leaves it: the link is on the opener's command line for a moment, where another user of a shared Linux
@@ -387,7 +387,7 @@ unless a role grants it (`adminAlone`). Kubernetes' rule against escalation hold
 `escalationOf` (`contracts/escalation.contract.ts`): a Role, ClusterRole or binding is written only by a caller that holds every rule
 it would grant, at its scope; a token is minted for a user only by a caller that holds every permission that user holds; a proposal is
 approved only by a caller whose roles grant the approval and every change and who holds every rule of each Role and RoleBinding it
-writes (`escalates`, 403). No caller but `owner` mints or retires a credential that signs in `owner` (`owner-credential`). Nemia has no
+writes (`escalates`, 403). No caller but `owner` mints or retires a credential that signs in `owner` (`OwnerCredential`). Nemia has no
 `bind` or `escalate` verb. A user approves outright, its own proposals among them; an agent only under a rule a user confirmed, in its
 own factory, and never its own agent's proposal. The MCP port lists to each caller only the tools its roles grant somewhere
 (`grantedSomewhere`), since the MCP specification has no field to mark a tool unavailable; a call is still judged by the roles.

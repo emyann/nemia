@@ -331,7 +331,7 @@ describe("a templated factory moved to a store of a later install: its lineage, 
     const imp = await send(target, 'POST', '/api/factories/mill/import', { export: exp, from: 'laptop' }, bearer);
     assert.deepEqual([imp.status, imp.status], [create.status, 401]);
     const reasons = [((await create.json()) as { reason?: string }).reason, ((await imp.json()) as { reason?: string }).reason];
-    assert.deepEqual(reasons, ['session-ended', 'session-ended']);
+    assert.deepEqual(reasons, ['SessionEnded', 'SessionEnded']);
     assert.deepEqual(heldOf(target, 'mill'), NOTHING);
   });
   s.test('the import clones the repository under the target and trusts none of its places', async () => {

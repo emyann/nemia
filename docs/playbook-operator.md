@@ -483,7 +483,7 @@ then says a user for each, the old `operator` one signing in the user `operator`
 3. **Bind the user the roles the operator needs, and no more:** `nemia apply -f` a RoleBinding (or a ClusterRoleBinding) whose subject is
    `{ kind: User, name: operator }`, as `user-operator-edit` binds `edit` for a store-wide one. `nemia auth whoami` and a read the operator
    makes then answer; a write its binding does not grant is refused `ungranted`.
-4. **Retire the stopgap:** `nemia token rm operator`. Its requests are refused `unknown-token` from then on, which the operator reads as
+4. **Retire the stopgap:** `nemia token rm operator`. Its requests are refused `UnknownToken` from then on, which the operator reads as
    its sign that it holds the new token.
 
 The owner's own tokens (the board's, the laptop's, `local`) are not touched: each signs in `owner`, held by the built-in binding

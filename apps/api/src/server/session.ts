@@ -5,7 +5,7 @@
  * `writeGuard`, guard.ts).
  *
  * - `POST /api/session` — the token presented as `Authorization: Bearer <token>`, which the caller gate judged before any route (a token
- *   the store never minted is its 401 `unknown-token`), set as the cookie: `HttpOnly; SameSite=Strict; Path=/; Max-Age` 30 days, and
+ *   the store never minted is its 401 `UnknownToken`), set as the cookie: `HttpOnly; SameSite=Strict; Path=/; Max-Age` 30 days, and
  *   `Secure` only where the request came over https (`overHttps`): a browser drops a `Secure` cookie on plain http, as the board is reached
  *   at a private network's address. A request with no bearer is refused 400 (`BadRequest`), naming how to send one. Answers
  *   `{ cookie: 'set' }`, never the token.
@@ -14,7 +14,7 @@
  *
  * The cookie renews itself while it is used: each read (`GET`) the person's cookie alone signed in sets it again for its whole keeping
  * (`cookieRenewed`, server/renewal.ts, asked by `callerGate`), so its 30 days run from the last visit, but never after Forget cleared
- * it. Forget (`DELETE /api/session`) and a token removed (`nemia token rm`, refused `unknown-token`, which clears it) end it.
+ * it. Forget (`DELETE /api/session`) and a token removed (`nemia token rm`, refused `UnknownToken`, which clears it) end it.
  */
 import { Clock, Effect } from 'effect';
 import { HttpEffect, type HttpServerRequest, HttpServerResponse } from 'effect/http';

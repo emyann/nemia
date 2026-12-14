@@ -3,7 +3,7 @@
  * approval and first-visit link, the readiness fixes and turn, the tokens, the upgrade) are `admin`'s alone now, judged by roles like any
  * call. One table walks each route for a session bound to nothing, a session bound to `edit`, a session bound to `admin`, a user of each
  * built-in role and the owner: before, any session was refused `person-only` and any user passed; now only a caller an `admin` binding
- * holds passes the roles, and a session is refused `no-user` where the route mints a token for the user who approves. Statuses and refusal
+ * holds passes the roles, and a session is refused `NoUser` where the route mints a token for the user who approves. Statuses and refusal
  * words are asserted, never a sentence. An allowed caller's request is shaped to do nothing (a catalog, a folder, a need, a tag that does
  * not exist), so its answer is whatever the route answers after the roles, never 403.
  *
@@ -129,7 +129,7 @@ test('REFUSED 403: no route of the eighteen is passed by a caller without an adm
     for (const route of ROUTES) {
       const res = await send(route.method, route.url, caller.bearer, route.body);
       const reason = res.status === 403 ? await reasonOf(res) : undefined;
-      const expected = !caller.admin ? 'ungranted' : caller.session && 'mints' in route ? 'no-user' : undefined;
+      const expected = !caller.admin ? 'ungranted' : caller.session && 'mints' in route ? 'NoUser' : undefined;
       if (res.status === 403 ? reason !== expected : expected !== undefined)
         wrong.push(
           `${caller.label}: ${route.method} ${route.url} answered ${res.status} ${reason ?? ''}, expected ${expected ?? 'not 403'}`,

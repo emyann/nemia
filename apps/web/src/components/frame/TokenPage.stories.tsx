@@ -12,7 +12,7 @@ import { TokenPage } from './TokenPage';
 const meta: Meta<typeof TokenPage> = {
   title: 'Frame/TokenPage',
   component: TokenPage,
-  args: { asked: { reason: 'token-required', message: '', exposed: true } satisfies TokenAsked },
+  args: { asked: { reason: 'TokenRequired', message: '', exposed: true } satisfies TokenAsked },
 };
 export default meta;
 
@@ -37,7 +37,7 @@ export const TokenRequired: Story = {
 export const UnknownToken: Story = {
   args: {
     asked: {
-      reason: 'unknown-token',
+      reason: 'UnknownToken',
       message: 'unknown token: this Nemia keeps no token by that value',
       exposed: true,
     },
@@ -49,7 +49,7 @@ export const UnknownToken: Story = {
 
 /** A token past its expiry: why it asks again, and the api's own words. */
 export const Expired: Story = {
-  args: { asked: { reason: 'token-expired', message: 'the token has expired', exposed: true } },
+  args: { asked: { reason: 'TokenExpired', message: 'the token has expired', exposed: true } },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText(/has expired: paste a new token/)).toBeVisible();
   },
@@ -62,7 +62,7 @@ export const Expired: Story = {
 export const OpenHere: Story = {
   args: {
     asked: {
-      reason: 'token-required',
+      reason: 'TokenRequired',
       message: 'every route of the api takes a token, on loopback as on a shared address',
       exposed: false,
     },
@@ -80,7 +80,7 @@ export const OpenHere: Story = {
 
 /** On this machine, a sign-in this Nemia no longer keeps: why, and the same command, with no token asked. */
 export const OpenHereUnknownToken: Story = {
-  args: { asked: { reason: 'unknown-token', message: 'unknown token: this Nemia keeps no token by that value', exposed: false } },
+  args: { asked: { reason: 'UnknownToken', message: 'unknown token: this Nemia keeps no token by that value', exposed: false } },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText(/no longer one this Nemia keeps/)).toBeVisible();
     await expect(canvasElement.querySelector('[data-token-way] code')).toHaveTextContent(OPEN);

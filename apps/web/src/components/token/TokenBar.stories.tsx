@@ -86,7 +86,7 @@ export const Refused: Story = {
     msw: [
       http.delete('/api/tokens/:name', () =>
         HttpResponse.json(
-          { error: 'a credential that signs in owner is retired by owner alone', reason: 'owner-credential' },
+          { error: 'a credential that signs in owner is retired by owner alone', reason: 'OwnerCredential' },
           { status: 403 },
         ),
       ),

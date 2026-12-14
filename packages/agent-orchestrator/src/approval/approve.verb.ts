@@ -113,9 +113,9 @@ export const approveProgram = Effect.fn('approveProgram')(function* (
       new Forbidden({
         reason: verdict.reason,
         message:
-          verdict.reason === 'ungranted'
+          verdict.reason === 'Ungranted'
             ? `${name} is not approved by this caller (ungranted): its roles must grant create on proposals/approve and each change the proposal makes. Bind it a role that does, written with nemia apply -f or on the board's Roles page, or ask a user who holds them to approve it: nemia proposals approve ${name} -n ${factory}.`
-            : verdict.reason === 'escalates'
+            : verdict.reason === 'Escalates'
               ? `${name} is not approved by this caller (escalates): it writes a Role or a RoleBinding that grants a rule this caller does not hold. Bind it the roles that grant those rules, or ask a user who holds them to approve it: nemia proposals approve ${name} -n ${factory}.`
               : `${name} is not approved by this caller (${verdict.reason}): a user who holds the roles approves it, nemia proposals approve ${name} -n ${factory}, or the board.`,
       }),

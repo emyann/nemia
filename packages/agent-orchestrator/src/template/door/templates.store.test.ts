@@ -78,7 +78,7 @@ test('the builtin templates in a folder are its folders that hold a nemia.yaml, 
   assert.deepEqual(builtinTemplatesIn(path.join(dir, 'gone')), []);
 });
 
-test("a template's name is read at its folder among the builtin templates, a path where it is, and REFUSED Missing where none is", () => {
+test("a template's name is read at its folder among the builtin templates, a path where it is, and REFUSED NotFound where none is", () => {
   const dir = builtins();
   const at = placed('team', dir);
   assert.ok(at._tag === 'Success' && at.success === path.join(dir, 'team'));
@@ -92,7 +92,7 @@ test("a template's name is read at its folder among the builtin templates, a pat
     const refused = placed('nope', builtins);
     assert.ok(refused._tag === 'Failure', `nope is refused at ${builtins}`);
     const err = refused.failure as { _tag: string; exitCode: number; message: string };
-    assert.deepEqual([err._tag, err.exitCode], ['Missing', 2]);
+    assert.deepEqual([err._tag, err.exitCode], ['NotFound', 2]);
     for (const token of tokens) assert.ok(err.message.includes(token), `${err.message} names ${token}`);
   }
 });

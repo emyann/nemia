@@ -10,7 +10,7 @@ import { Effect } from 'effect';
 import { API_VERSION, type Schedule, type ScheduleList } from 'objects';
 import type { FactoryListing } from '../factory.ts';
 import { keptRuns } from '../../runs/runs.store.ts';
-import { Missing, type Invalid } from '../../refusal/refusal.ts';
+import { NotFound, type Invalid } from '../../refusal/refusal.ts';
 import { scheduleRun, schedulesListed, type ScheduleRuns } from '../schedule/listed.store.ts';
 import type { ScheduleListed } from '../schedule/schedule.ts';
 import { factoryFiled } from './factory.verb.ts';
@@ -47,7 +47,7 @@ export const scheduleOf = (s: ScheduleListed, listing: Exclude<FactoryListing, {
 
 /**
  * The schedules of the factory `namespace`, read now, the runs read through `memo` where one is handed; none for the default factory or a
- * file that does not read; `Missing` where no factory has the name.
+ * file that does not read; `NotFound` where no factory has the name.
  * @param home The store's root.
  * @param namespace The factory's name.
  * @param memo The run memo a caller that polls hands in; undefined to read every record.
@@ -78,7 +78,7 @@ export const scheduleList = Effect.fn('scheduleList')(function* (
   return listed;
 });
 
-/** The schedule of the workflow `name` in the factory `namespace`, the runs read through `memo`; `Missing` where it schedules none. */
+/** The schedule of the workflow `name` in the factory `namespace`, the runs read through `memo`; `NotFound` where it schedules none. */
 export const scheduleObject = Effect.fn('scheduleObject')(function* (
   home: string,
   namespace: string,
@@ -87,8 +87,8 @@ export const scheduleObject = Effect.fn('scheduleObject')(function* (
 ) {
   const found = (yield* schedulesOf(home, namespace, memo, yield* atRevisions('Schedule', home))).find((s) => s.metadata.name === name);
   if (found === undefined)
-    return yield* Effect.fail<Missing | Invalid>(
-      new Missing({
+    return yield* Effect.fail<NotFound | Invalid>(
+      new NotFound({
         message: `the factory ${namespace} schedules no workflow ${name}: schedule it with nemia apply -f schedule.yaml -n ${namespace}`,
       }),
     );

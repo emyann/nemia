@@ -48,7 +48,7 @@ export const listArg = (args: Args, key: string) => {
 
 /**
  * The namespace the run `name` is in, read of the api across namespaces (`runs.show`): a run is in the namespace of its factory, which a
- * command line that names the run does not say. A run that is not there is the api's `Missing`, in its words.
+ * command line that names the run does not say. A run that is not there is the api's `NotFound`, in its words.
  * @param command The command's name, said in the api's refusal.
  * @param name The run's id.
  */

@@ -39,11 +39,11 @@ done(door.factories.create(aFactory('acme')));
 const run = (args: WordsInput) => runWith(engineOf(engine().layer), Effect.provide(FACTORY_WORDS.handler(args), memory));
 
 describe('REFUSED: `nemia factory words` on the rules, nothing written', () => {
-  const rows: Array<[string, WordsInput, 'Conflict' | 'Missing' | 'Invalid', string[]]> = [
+  const rows: Array<[string, WordsInput, 'Conflict' | 'NotFound' | 'Invalid', string[]]> = [
     ['the default factory, read', { factory: 'default' }, 'Conflict', ['`default`', 'nemia factory words']],
     ['the default factory, written', { factory: 'default', rules: 'Be kind.' }, 'Conflict', ['`default`', 'nemia factory words']],
     ['the default factory, cleared', { factory: 'default', clearRules: true }, 'Conflict', ['`default`', 'nemia factory words']],
-    ['a name no factory has', { factory: 'nobody', rules: 'Be kind.' }, 'Missing', ['nobody']],
+    ['a name no factory has', { factory: 'nobody', rules: 'Be kind.' }, 'NotFound', ['nobody']],
     [
       'rules that open with a frontmatter block',
       { factory: 'acme', rules: '---\nmodel: opus\n---\nBe kind.\n' },

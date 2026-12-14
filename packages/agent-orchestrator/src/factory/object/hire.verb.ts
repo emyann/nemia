@@ -21,7 +21,7 @@ import { hireNamed, hireRowError, hiresCollided, hireStatusOf, type HiredStep } 
 
 /** The settings a Hire says the origin of, as `objects` names them. */
 const SETTING_KEYS: readonly string[] = Object.keys(HireSettings.fields);
-import { Conflict, type Invalid, Missing } from '../../refusal/refusal.ts';
+import { Conflict, type Invalid, NotFound } from '../../refusal/refusal.ts';
 import { templatedKeys } from '../../template/templated.store.ts';
 import { WorkflowDoor } from '../../workflows/workflows.store.ts';
 import { factoryFiled } from './factory.verb.ts';
@@ -183,7 +183,7 @@ export const hiresOf = Effect.fn('hiresOf')(function* (f: HiringFactory, home: s
   });
 });
 
-/** The factory `namespace` as a Hire reads it, on its own first repository; `Missing` where no factory has the name. */
+/** The factory `namespace` as a Hire reads it, on its own first repository; `NotFound` where no factory has the name. */
 const hiringOf = Effect.fn('hiringOf')(function* (home: string, namespace: string) {
   const { factory: object, listing } = yield* factoryFiled(home, namespace);
   const tree = listing !== undefined && !('error' in listing) ? listing.tree : undefined;
@@ -209,7 +209,7 @@ export const hireList = Effect.fn('hireList')(function* (home: string, namespace
 });
 
 /**
- * The Hire `name` of `hires`, of the factory `namespace`: `Missing` where no step joins to it, `Conflict` naming both steps and the fix
+ * The Hire `name` of `hires`, of the factory `namespace`: `NotFound` where no step joins to it, `Conflict` naming both steps and the fix
  * where two do.
  * @param hires The factory's Hires.
  * @param namespace The factory's name.
@@ -220,10 +220,10 @@ export const hireNamedIn = (hires: readonly Hire[], namespace: string, name: str
   const [one, ...rest] = found;
   if (one === undefined)
     return Effect.fail(
-      new Missing({
+      new NotFound({
         message: `no step of ${namespace} is named ${name}: list its Hires with GET /api/namespaces/${namespace}/hires, each named <workflow>.<step>, or attach the workflow with nemia edit factories/${namespace}`,
       }),
-    ) satisfies Effect.Effect<Hire, Missing | Conflict | Invalid> as Effect.Effect<Hire, Missing | Conflict | Invalid>;
+    ) satisfies Effect.Effect<Hire, NotFound | Conflict | Invalid> as Effect.Effect<Hire, NotFound | Conflict | Invalid>;
   if (rest.length)
     return Effect.fail(
       new Conflict({
@@ -233,10 +233,10 @@ export const hireNamedIn = (hires: readonly Hire[], namespace: string, name: str
           found.map((h) => ({ workflow: h.spec.workflow, step: h.spec.step })),
         ),
       }),
-    ) satisfies Effect.Effect<Hire, Missing | Conflict | Invalid> as Effect.Effect<Hire, Missing | Conflict | Invalid>;
-  return Effect.succeed(one) satisfies Effect.Effect<Hire, Missing | Conflict | Invalid> as Effect.Effect<
+    ) satisfies Effect.Effect<Hire, NotFound | Conflict | Invalid> as Effect.Effect<Hire, NotFound | Conflict | Invalid>;
+  return Effect.succeed(one) satisfies Effect.Effect<Hire, NotFound | Conflict | Invalid> as Effect.Effect<
     Hire,
-    Missing | Conflict | Invalid
+    NotFound | Conflict | Invalid
   >;
 };
 

@@ -1,7 +1,7 @@
 /**
  * The api's one map from a refusal to what it answers (`refusedAs`, src/objects/refused.ts): a refusal of the orchestrator's by its tag
- * as `objects`' class of its reason, a Status at that class's own status (`httpApiStatus`) — the orchestrator's `Missing` the
- * `NotFound` 404,
+ * as `objects`' class of its reason, a Status at that class's own status (`httpApiStatus`) — the orchestrator's `NotFound` the
+ * `NotFound` 404, `AlreadyExists` and
  * `Conflict` 409, `Invalid` 422, `Forbidden` 403 — and the api's own refusal of a session token, `Unauthorized` 401, each with its
  * cause, in its
  * own words; anything else an `InternalError` 500. Hono's routes answer with it (`answerError`, app.ts), a router mounted as app.ts
@@ -16,7 +16,7 @@ import { HTTPException } from 'hono/http-exception';
 import { Schema } from 'effect';
 import * as objects from 'objects';
 import { answerError, app } from '../src/app.ts';
-import { Conflict, Forbidden, Invalid, Missing } from 'agent-orchestrator';
+import { AlreadyExists, Conflict, Forbidden, Invalid, NotFound } from 'agent-orchestrator';
 import { declaredAs, TokenRefused as Unauthorized } from '../src/objects/refused.ts';
 import { WorkflowError } from 'agent-orchestrator/workflow';
 
@@ -25,7 +25,8 @@ const declared = (tag: 'NotFound' | 'Conflict' | 'Invalid' | 'Forbidden' | 'Unau
   Schema.resolveAnnotations(objects[tag])?.httpApiStatus;
 
 /** The class of `objects` the orchestrator's refusal `tag` is answered as. */
-const classOf = (tag: 'Missing' | 'Conflict' | 'Invalid' | 'Forbidden' | 'Unauthorized') => (tag === 'Missing' ? 'NotFound' : tag);
+const classOf = (tag: 'NotFound' | 'AlreadyExists' | 'Conflict' | 'Invalid' | 'Forbidden' | 'Unauthorized') =>
+  tag === 'AlreadyExists' ? 'Conflict' : tag;
 
 /** A router that throws `thrown`, mounted on an app that answers with `answerError`, as app.ts mounts its routers and answers. */
 const answered = async (thrown: unknown) => {
@@ -53,7 +54,7 @@ test('REFUSED: an orchestrator Invalid thrown in a mounted router answers a Stat
 test('REFUSED: each kind thrown in a mounted router is answered its status and reason, in its words alone', async () => {
   const cases: Array<[unknown, number, string, string, object?]> = [
     [
-      new Missing({ message: "no such run: r-nope  (try 'nemia get runs')" }),
+      new NotFound({ message: "no such run: r-nope  (try 'nemia get runs')" }),
       404,
       'NotFound',
       "no such run: r-nope  (try 'nemia get runs')",
@@ -80,16 +81,17 @@ test('REFUSED: each kind thrown in a mounted router is answered its status and r
 describe('answerError: what each thrown thing is answered with, a refusal by its kind and anything else a 500', () => {
   test("every kind of refusal is answered at the status objects' class of its name declares, and no other", async () => {
     const kinds = [
-      new Missing({ message: 'm' }),
+      new NotFound({ message: 'm' }),
+      new AlreadyExists({ message: 'a' }),
       new Conflict({ message: 'c' }),
       new Invalid({ message: 'i' }),
-      new Forbidden({ message: 'f', reason: 'Escalates' }),
+      new Forbidden({ message: 'f', details: { causes: [{ reason: 'Escalates' }] } }),
       new Unauthorized({ message: 'u', reason: 'UnknownToken' }),
     ];
     for (const thrown of kinds) assert.equal((await answered(thrown)).status, declared(classOf(thrown._tag)), thrown._tag);
     assert.deepEqual(
       kinds.map((k) => declared(classOf(k._tag))),
-      [404, 409, 422, 403, 401],
+      [404, 409, 409, 422, 403, 401],
     );
   });
   test("a reason the api's own readers refuse with is answered by its class, keeping the reason: AlreadyExists is a 409 that says so", () => {
@@ -115,16 +117,26 @@ describe('answerError: what each thrown thing is answered with, a refusal by its
     );
   });
   test('a caller refused is answered by its kind, its cause beside its words: Forbidden 403, Unauthorized 401', async () => {
-    const forbidden = await answered(new Forbidden({ message: 'f', reason: 'OwnerCredential' }));
+    const causes = [{ reason: 'OwnerCredential' }, { reason: 'FieldValueInvalid', field: 'spec.x' }] as const;
+    const forbidden = await answered(new Forbidden({ message: 'f', details: { causes: [...causes] } }));
     assert.equal(forbidden.status, 403);
-    assert.equal((forbidden.body as { details?: { causes?: { reason: string }[] } }).details?.causes?.[0]?.reason, 'OwnerCredential');
+    assert.deepEqual((forbidden.body as { details?: { causes?: unknown } }).details?.causes, causes);
     const unauthorized = await answered(new Unauthorized({ message: 'u', reason: 'SessionEnded', exposed: true }));
     assert.equal(unauthorized.status, 401);
     const details = (unauthorized.body as { details?: { causes?: { reason: string }[]; exposed?: boolean } }).details;
     assert.deepEqual([details?.causes?.[0]?.reason, details?.exposed], ['SessionEnded', true]);
   });
+  test('an AlreadyExists is answered 409 with the reason AlreadyExists and its details as given', async () => {
+    const details = { kind: 'Factory', name: 'dev' } as const;
+    const { status, body } = await answered(new AlreadyExists({ message: 'a', details }));
+    assert.equal(status, 409);
+    assert.deepEqual(
+      [(body as { reason?: unknown }).reason, (body as { code?: unknown }).code, (body as { details?: unknown }).details],
+      ['AlreadyExists', 409, details],
+    );
+  });
   test('a Conflict that names the steps holding what is asked of is answered 409 with them, as `details.users`', async () => {
-    const thrown = new Conflict({ message: 'agents/reviewer.md is named by a step beside it.', users: ['dev/review'] });
+    const thrown = new Conflict({ message: 'agents/reviewer.md is named by a step beside it.', details: { users: ['dev/review'] } });
     const { status, body } = await answered(thrown);
     assert.equal(status, 409);
     assert.deepEqual((body as { details?: unknown }).details, { users: ['dev/review'] });
@@ -158,7 +170,7 @@ describe('answerError: what each thrown thing is answered with, a refusal by its
       .request('/thrown');
     assert.deepEqual([own.status, await own.text()], [418, 'a teapot']);
   });
-  test("the api's own app answers with it: a card written whole that is not there is the package's Missing, a 404 NotFound in its words", async () => {
+  test("the api's own app answers with it: a card written whole that is not there is the package's NotFound, a 404 NotFound in its words", async () => {
     const res = await app.request('/api/namespaces/default/cards/no-such-card', {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },

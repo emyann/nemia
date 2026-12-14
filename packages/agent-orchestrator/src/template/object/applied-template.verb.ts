@@ -1,7 +1,7 @@
 /**
  * The template a factory applied, read at the version it applied: the template's own files the factory controller keeps beside the
  * factory's base (`applied-source/<template>/`, `appliedSourceDir`), read as a builtin template is (`templateAt`), and the base's
- * render as a template's render is (`appliedTemplateTree`). Nothing is written. `Missing` where the factory is none, is made from no
+ * render as a template's render is (`appliedTemplateTree`). Nothing is written. `NotFound` where the factory is none, is made from no
  * template, has no base yet, or has no kept source, naming the line that lets the controller keep it; `Conflict` where the kept source
  * is at another version than the base.
  */
@@ -15,7 +15,7 @@ import { FactoryDoor, factoryOrNone } from '../../factory/door/factories.store.t
 import { appliedDir, appliedSourceDir, entriesIn, treeWiringOf } from '../../factory/applied/applied.store.ts';
 import { FACTORY_RULES_FILE } from '../../factory/rules/rules.ts';
 import { atRevisions, objectsListed, type ObjectQuery } from '../../object/listed.verb.ts';
-import { Conflict, Missing } from '../../refusal/refusal.ts';
+import { Conflict, NotFound } from '../../refusal/refusal.ts';
 import { programObjectsOf, templateAt, type TemplateTreeRendered } from './template.verb.ts';
 
 /** What a read of the factory `name`'s template needs of the disk: its kept source, its base, and what the base was applied as. */
@@ -23,10 +23,10 @@ const appliedOf = Effect.fn('appliedOf')(function* (name: string) {
   const home = yield* StoreRoot;
   const factory = yield* factoryOrNone(name);
   const fix = `GET /api/factories lists the factories`;
-  if (factory === undefined) return yield* Effect.fail(new Missing({ message: `There is no factory named ${name}: ${fix}.` }));
+  if (factory === undefined) return yield* Effect.fail(new NotFound({ message: `There is no factory named ${name}: ${fix}.` }));
   if (factory.template === undefined)
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `The factory ${name} was not made from a template, so it has none applied: nemia factory adopt ${name} --template <template> takes it over.`,
       }),
     );
@@ -34,7 +34,7 @@ const appliedOf = Effect.fn('appliedOf')(function* (name: string) {
   const base = appliedDir(home, name);
   if (typeof status?.version !== 'string' || status.digest === null || status.digest === undefined || !entriesIn(base).length)
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `The factory ${name} has no base yet: its template is applied on the next pass of the controller; ask again then.`,
       }),
     );
@@ -43,7 +43,7 @@ const appliedOf = Effect.fn('appliedOf')(function* (name: string) {
   const source = named === undefined ? undefined : path.join(kept, named);
   if (named === undefined || source === undefined || !fs.existsSync(source))
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `The template of ${name}, applied at ${status.version}, is not kept, since the template Nemia reads is at another version: nemia factory upgrade ${name} --to <the version the template is at now>, and the next pass keeps it.`,
       }),
     );
@@ -69,7 +69,7 @@ const appliedChecked = Effect.fn('appliedChecked')(function* (name: string) {
 
 /**
  * The template the factory `name` applied as a `Template`, read from the source the controller kept at the version it applied.
- * `Missing` as `appliedOf` says, `Conflict` where the kept source is at another version than the base.
+ * `NotFound` as `appliedOf` says, `Conflict` where the kept source is at another version than the base.
  * @param name The factory's name.
  */
 export const appliedTemplateObject = Effect.fn('appliedTemplateObject')(function* (name: string) {
@@ -86,7 +86,7 @@ export const appliedTemplateTree = Effect.fn('appliedTemplateTree')(function* (n
   const wiring = treeWiringOf(entriesIn(applied.base));
   if (!('wiring' in wiring))
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `The base of ${name} holds no wiring that reads: nemia factory upgrade ${name} --to <version> renders it again.`,
       }),
     );
@@ -112,7 +112,7 @@ export const appliedTemplatePrograms = Effect.fn('appliedTemplatePrograms')(func
 });
 
 /**
- * The program `program` of the factory `name`'s applied template; `Missing` where it declares none of that name.
+ * The program `program` of the factory `name`'s applied template; `NotFound` where it declares none of that name.
  * @param name The factory's name.
  * @param program The program's name.
  */
@@ -120,7 +120,7 @@ export const appliedTemplateProgram = Effect.fn('appliedTemplateProgram')(functi
   const found = programObjectsOf(yield* appliedTemplateTree(name)).find((one) => one.metadata.name === program);
   if (found === undefined)
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `The template of ${name} declares no program named ${program}: GET /api/factories/${name}/template/programs lists them.`,
       }),
     );

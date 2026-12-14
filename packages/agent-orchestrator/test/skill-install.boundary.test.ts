@@ -188,7 +188,7 @@ describe('a skill installed from a repository: whole, pinned, given to a step wi
     git(repo, 'rm', '-rq', 'skills/tidy');
     committed(repo, 'gone');
     const before = filesOf(TIDY);
-    await refusedAs(update({}), 'Missing', 'tidy');
+    await refusedAs(update({}), 'NotFound', 'tidy');
     assert.deepEqual(filesOf(TIDY), before);
   });
 });

@@ -45,7 +45,7 @@ const noEngine = () => engineOf(engine().layer);
 
 /** Refused by kind, exit 2, and the facts its words name — never its sentence. */
 const refused =
-  (tag: 'Missing' | 'Conflict' | 'Invalid', ...facts: string[]) =>
+  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...facts: string[]) =>
   (err: Error & { exitCode?: number; _tag?: string }) => {
     assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
     names(err.message, ...facts);
@@ -65,7 +65,7 @@ function filed(extra: Record<string, unknown> = {}) {
 }
 
 describe('REFUSED: `nemia factory words` where the instruction is kept, the record unchanged', () => {
-  const rows: Array<[string, () => unknown, 'Missing' | 'Conflict' | 'Invalid', string[]]> = [
+  const rows: Array<[string, () => unknown, 'NotFound' | 'Conflict' | 'Invalid', string[]]> = [
     ['the default factory', () => setInstructionAt(ROOT, { factory: 'default', at: { store: true } }), 'Conflict', ['nemia factory words']],
     [
       'the default factory, by its handler',
@@ -73,7 +73,7 @@ describe('REFUSED: `nemia factory words` where the instruction is kept, the reco
       'Conflict',
       ['nemia factory words'],
     ],
-    ['a name with no factory', () => setInstructionAt(ROOT, { factory: 'nope', at: { store: true } }), 'Missing', ['nope', 'pipao']],
+    ['a name with no factory', () => setInstructionAt(ROOT, { factory: 'nope', at: { store: true } }), 'NotFound', ['nope', 'pipao']],
     ['a record that does not read', () => setInstructionAt(ROOT, { factory: 'torn', at: { store: true } }), 'Invalid', ['torn', 'JSON']],
     ['an absolute path', () => setInstructionAt(ROOT, { factory: 'pipao', at: { path: '/etc/passwd' } }), 'Invalid', ['`/etc/passwd`']],
     ['a path that climbs out', () => setInstructionAt(ROOT, { factory: 'pipao', at: { path: '../x' } }), 'Invalid', ['`../x`']],

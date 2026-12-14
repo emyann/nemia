@@ -197,10 +197,10 @@ describe("a factory's places trusted: added, left as they are, listed and truste
       assert.deepEqual(trusted(), [plain, repo].sort());
     },
   );
-  s.test('REFUSED: factory trust of a name with no factory, as Missing, and nothing written', async () => {
+  s.test('REFUSED: factory trust of a name with no factory, as NotFound, and nothing written', async () => {
     anew();
     await assert.rejects(typed(['factory', 'trust', 'nowhere']), (err: Error & { _tag?: string; exitCode?: number }) => {
-      assert.equal(err._tag, 'Missing');
+      assert.equal(err._tag, 'NotFound');
       assert.equal(err.exitCode, 2);
       assert.match(err.message, /no factory nowhere in the store\. .* Nothing was trusted\.$/);
       return true;

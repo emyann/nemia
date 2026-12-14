@@ -36,7 +36,7 @@ const forgot = (more: Partial<Forgot> & Pick<Forgot, 'kind'>) => ({
 const thrown = (refusal: { _tag: string; message: string } | null | undefined) =>
   refusal && { tag: refusal._tag, message: refusal.message };
 
-test('REFUSED on the api (`refuses`): a removal that removed nothing is thrown in forget’s words — refused and held a Conflict, missing a Missing', () => {
+test('REFUSED on the api (`refuses`): a removal that removed nothing is thrown in forget’s words — refused and held a Conflict, missing a NotFound', () => {
   const rmRefusal = (f: Forgot) => thrown(forgetRefusal(f));
   const refused = forgot({ kind: 'refused', refusal: 'r-1 has a task in flight: nemia cancel r-1 first.' });
   assert.deepEqual(rmRefusal(refused), { tag: 'Conflict', message: 'r-1 has a task in flight: nemia cancel r-1 first.' });
@@ -44,7 +44,7 @@ test('REFUSED on the api (`refuses`): a removal that removed nothing is thrown i
   assert.deepEqual(rmRefusal(held), { tag: 'Conflict', message: notForgottenLine({ ...held, kind: 'held' }) });
   assert.match(notForgottenLine({ ...held, kind: 'held' }), /^r-1 {2}not forgotten:.*nemia delete runs\/r-1 again then\.$/);
   const missing = forgot({ kind: 'missing', files: ['runs/r-1.asks'] });
-  assert.deepEqual(rmRefusal(missing), { tag: 'Missing', message: notForgottenLine({ ...missing, kind: 'missing' }) });
+  assert.deepEqual(rmRefusal(missing), { tag: 'NotFound', message: notForgottenLine({ ...missing, kind: 'missing' }) });
   assert.equal(rmRefusal(forgot({ kind: 'forgotten' })), null);
 });
 

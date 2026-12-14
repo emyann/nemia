@@ -137,8 +137,8 @@ describe('a card waiting on its person at a gate is sent on to another workflow,
   s.test('the card sent on, never started, is refused Invalid', async () => {
     await assert.rejects(resend(b, `${id}-resent`), refusedAs('Invalid'));
   });
-  s.test('a name with no card is refused Missing, and a workflow that is a path Invalid', async () => {
-    await assert.rejects(resend(b, 'no-such-card-k2q9'), refusedAs('Missing'));
+  s.test('a name with no card is refused NotFound, and a workflow that is a path Invalid', async () => {
+    await assert.rejects(resend(b, 'no-such-card-k2q9'), refusedAs('NotFound'));
     await assert.rejects(resend(b, 'parse-the-flag-k2q9', 'a/b'), refusedAs('Invalid'));
   });
 });

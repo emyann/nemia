@@ -17,7 +17,7 @@ import { CONFIG_FOLDERS } from 'agent-runtime/vocabulary';
 import { parseAgent } from '../agents/agents.ts';
 import { stepFrom } from '../workflow/index.ts';
 import { POLICY_FOLDER } from '../auto/index.ts';
-import { Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { nemiaPrompt, type NemiaSession } from './nemia.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
 
@@ -444,14 +444,14 @@ export function listFacts(home: string) {
 }
 
 /**
- * One fact's words. Refused (`Missing`) where she keeps no fact by that name, naming the ones she keeps.
+ * One fact's words. Refused (`NotFound`) where she keeps no fact by that name, naming the ones she keeps.
  * @param home The store's root folder.
  * @param name The fact's name, a file of her memory.
  */
 export function readFact(home: string, name: string) {
   if (!listFacts(home).includes(name)) {
     const kept = listFacts(home);
-    throw new Missing({
+    throw new NotFound({
       message: `Nemia keeps no fact named ${name}: ${kept.length ? `she keeps ${kept.join(', ')}` : 'she keeps none yet'} (nemia memory lists them).`,
     });
   }

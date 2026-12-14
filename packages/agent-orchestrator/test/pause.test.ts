@@ -388,7 +388,7 @@ describe("the store paused, then paused at once, then resumed: nothing new start
   );
   s.test('REFUSED: `nemia resume` with no pause standing, naming the verb that puts one', async () => {
     await assert.rejects(stage.main(['resume']), (err: Error & { exitCode?: number; _tag?: string }) => {
-      assert.deepEqual([err._tag, err.exitCode], ['Missing', 2], err.message);
+      assert.deepEqual([err._tag, err.exitCode], ['NotFound', 2], err.message);
       names(err.message, 'not paused', 'nemia pause');
       return true;
     });

@@ -18,7 +18,7 @@ import { engineOf, runWith, type EngineService } from '../runtime-client.ts';
 import { PlaceService } from '../place/place.store.ts';
 import type { StoreRoot } from '../config/root.store.ts';
 import type { Env } from '../config/config.store.ts';
-import { Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { checkKey, harnessCheckOf, needsMemo, NeedsMemory, type NeedsMemo } from '../needs/needs.verb.ts';
 import { signInNeedOf } from '../needs/harness.ts';
 import { TURN_BUDGET_USD, TURN_DEADLINE_SECONDS } from './harness-turn.ts';
@@ -109,7 +109,7 @@ describe('a turn ended at its deadline, at its cap, or with nothing said fails s
 test('REFUSED: a turn while the harness is not installed or not signed in, through a harness that runs none, and of an unknown id', async () => {
   assert.ok((await refusedBy(startTurn({ harness: HARNESS }), memoWith('missing', 'missing'))) instanceof Invalid);
   assert.ok((await refusedBy(startTurn({ harness: HARNESS }), memoWith('met', 'missing'))) instanceof Invalid);
-  assert.ok((await refusedBy(startTurn({ harness: 'command' }))) instanceof Missing);
-  assert.ok((await refusedBy(turnOf('turn-none'))) instanceof Missing);
+  assert.ok((await refusedBy(startTurn({ harness: 'command' }))) instanceof NotFound);
+  assert.ok((await refusedBy(turnOf('turn-none'))) instanceof NotFound);
   assert.equal(engine().specs.length, 0);
 });

@@ -1,7 +1,7 @@
 /**
  * What `nemia` does under a remote context now that nothing is forwarded, typed against a served store (`served.ts`, exposed, so every
  * call presents the context's token): a write changes that store and leaves this machine's store unmade; what the api answers 404 exits
- * as `Missing` does, exit 2; a token it refuses exits 2; a card filed with no workflow is refused when started with none, naming its
+ * as `NotFound` does, exit 2; a token it refuses exits 2; a card filed with no workflow is refused when started with none, naming its
  * start by its name and no path of the daemon's store; `nemia daemon` prints the line of the daemon the context names, as it does under
  * this machine's context; and `nemia template export --factory` writes the factory's rules and instruction as that daemon serves them,
  * read through its api and handed to the export here.
@@ -111,7 +111,7 @@ test("a write changes the daemon's store, its file read on this machine and sent
   assert.equal(fs.existsSync(env.WF_ROOT ?? ''), false, "nothing made on this machine's store");
 });
 
-test('REFUSED: what the api answers 404 exits as Missing does, exit 2, and a token it refuses exits 2, naming the run or the server', async () => {
+test('REFUSED: what the api answers 404 exits as NotFound does, exit 2, and a token it refuses exits 2, naming the run or the server', async () => {
   const env = laptop();
   const missing = await typed(env, ['cancel', 'no-such-run'], 2);
   assert.match(missing.err, /no-such-run/);

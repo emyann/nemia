@@ -1,7 +1,7 @@
 /**
  * The inbox's cards as objects (`cardList`, `cardObject`, card.verb.ts), over the Card door's memory stand-in: a page of cards walked by
  * `continue` answers each once in name order, and one dropped between two pages skips none; a namespace is a card's factory, `default` for
- * a card that names none, and a card read under another is `Missing`; a label selector keeps the cards it takes before the page is cut;
+ * a card that names none, and a card read under another is `NotFound`; a label selector keeps the cards it takes before the page is cut;
  * and a bad limit, token or selector is `Invalid`. Kinds are asserted, never sentences.
  */
 import type { StoreRoot } from '../config/root.store.ts';
@@ -196,7 +196,7 @@ test("cardList and cardObject read the inbox as nemia get cards reads it now, th
   );
   assert.equal(page.metadata.remainingItemCount, 1);
   assert.equal(valueOf(over(five, cardObject(e, how, 'delta', 'beta'))).metadata.namespace, 'beta');
-  assert.equal(kindOf(over(five, cardObject(e, how, 'delta', 'default'))), 'Missing');
+  assert.equal(kindOf(over(five, cardObject(e, how, 'delta', 'default'))), 'NotFound');
 });
 
 test("cardTable says the repository a card naming no factory was tried on only where the store's StoreConfig lets it start", () => {
@@ -226,7 +226,7 @@ test("cardTable says the repository a card naming no factory was tried on only w
   assert.doesNotMatch(lastStart(tried({})).join(), /\/the\/daemon\/repo/);
 });
 
-test('REFUSED: a card of another namespace and a card not there are Missing; a bad limit, token or selector is Invalid', () => {
+test('REFUSED: a card of another namespace and a card not there are NotFound; a bad limit, token or selector is Invalid', () => {
   assert.equal(
     kindOf(
       over(
@@ -234,7 +234,7 @@ test('REFUSED: a card of another namespace and a card not there are Missing; a b
         Effect.flatMap(listed, (l) => cardObjectOf(l, 'bravo', 'beta')),
       ),
     ),
-    'Missing',
+    'NotFound',
   );
   assert.equal(
     kindOf(
@@ -243,7 +243,7 @@ test('REFUSED: a card of another namespace and a card not there are Missing; a b
         Effect.flatMap(listed, (l) => cardObjectOf(l, 'gone')),
       ),
     ),
-    'Missing',
+    'NotFound',
   );
   assert.equal(
     kindOf(

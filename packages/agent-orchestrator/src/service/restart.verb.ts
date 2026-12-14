@@ -14,7 +14,7 @@ import type { Args } from '../command/command.ts';
 import type { Command } from '../command/entry.verb.ts';
 import { daemonLine } from '../daemon/daemon.ts';
 import { readPause } from '../pause/pause.store.ts';
-import { Conflict, Missing } from '../refusal/refusal.ts';
+import { Conflict, NotFound } from '../refusal/refusal.ts';
 import { tried } from '../runtime-client.ts';
 import { holderOfLease, takeOverLine } from './service.ts';
 import { timeoutFlag } from '../pause/pause.ts';
@@ -38,14 +38,14 @@ type Restarted = {
 
 /**
  * Where the service and the lease leave a restart: the service's daemon ticking (`restart` its pid), nothing ticking (`start`), or
- * refused (`Missing`: no service installed, naming the take-over where a daemon ticks the store; `Conflict`: a daemon that is not the
+ * refused (`NotFound`: no service installed, naming the take-over where a daemon ticks the store; `Conflict`: a daemon that is not the
  * service's holds the store, or one is stalled). A start carries `old`, the daemon that let the store go and is still the unit's main
  * process, which the start waits for the unit to end (`startedPassed`).
  */
 function planOf(service: ServiceAt, host: ServiceHost) {
   const lease = host.lease();
   if (!service.installed)
-    throw new Missing({
+    throw new NotFound({
       message: `${BY}: no service ${service.name} is installed (no ${service.file}): ${
         lease.kind === 'ticking'
           ? `pid ${lease.file.pid} holds the store: ${takeOverLine(lease.file.pid, service.name)} writes the service and hands the store to it.`
@@ -76,7 +76,7 @@ const PAUSE_STOOD = 'the pause that stood is left as it was: nemia resume lifts 
 /**
  * Restarts the service's daemon (`takeOver`), or starts the service where nothing ticks the store (`startedPassed`), and answers once the
  * new daemon has completed its first pass, saying whether a person's pause stands (`readPause`). Refused before anything is done: no
- * system or a name the store forbids (`Invalid`), no service installed (`Missing`), a daemon not the service's or stalled holding the
+ * system or a name the store forbids (`Invalid`), no service installed (`NotFound`), a daemon not the service's or stalled holding the
  * store (`Conflict`); and after, as the take-over refuses (`Conflict`): a daemon that does not stop, a service that does not tick the
  * store, or a first pass that fails — naming the log.
  */

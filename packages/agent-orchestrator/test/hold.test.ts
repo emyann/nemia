@@ -788,10 +788,10 @@ describe('REFUSED by name at shipped defaults: what `nemia hold` refuses — its
     ],
     [
       'no such run, held',
-      () => [['hold', 'r-nope', '--until', 'a'], 'Missing', ['no such run: r-nope', 'nemia hold takes a run by its id']],
+      () => [['hold', 'r-nope', '--until', 'a'], 'NotFound', ['no such run: r-nope', 'nemia hold takes a run by its id']],
     ],
-    ['no such run, lifted', () => [['hold', 'r-nope', '--off'], 'Missing', ['no such run: r-nope', 'nemia hold takes a run by its id']]],
-    ['no such run, --until=', () => [['hold', 'r-nope', '--until=a'], 'Missing', ['no such run: r-nope']]],
+    ['no such run, lifted', () => [['hold', 'r-nope', '--off'], 'NotFound', ['no such run: r-nope', 'nemia hold takes a run by its id']]],
+    ['no such run, --until=', () => [['hold', 'r-nope', '--until=a'], 'NotFound', ['no such run: r-nope']]],
     [
       '--until a run the store has not',
       () => [['hold', id, '--until', 'r-nope'], 'Conflict', ['--until r-nope:', 'the store has no run r-nope']],
@@ -1239,11 +1239,11 @@ test("REFUSED as a typed failure: each refusal of `hold` and `unhold` is its pro
   const refusals: Array<[string, () => EffectOf<Holding, Refusal, EngineService | PlaceService | StoreRoot>, Refusal['_tag']]> = [
     ['hold of no id', () => hold('Not An Id', [target.id]), 'Invalid'],
     ['hold --until no id', () => hold(free.id, ['Not An Id']), 'Invalid'],
-    ['hold of a run not there', () => hold('r-nope', [target.id]), 'Missing'],
+    ['hold of a run not there', () => hold('r-nope', [target.id]), 'NotFound'],
     ['hold of a cancelled run', () => hold(called.id, [target.id]), 'Conflict'],
     ['hold of a run already held', () => hold(already.id, [target.id]), 'Conflict'],
     ['--off of no id', () => unhold('Not An Id'), 'Invalid'],
-    ['--off of a run not there', () => unhold('r-nope'), 'Missing'],
+    ['--off of a run not there', () => unhold('r-nope'), 'NotFound'],
     ['--off of a run nobody holds', () => unhold(free.id), 'Conflict'],
   ];
   const before = holdText(already.id) ?? '';

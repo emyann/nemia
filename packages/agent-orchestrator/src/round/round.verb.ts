@@ -13,7 +13,7 @@ import { acceptAsk, acceptWordsRefusal, roundAsk } from './round.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { strayAsk } from '../say/say.verb.ts';
 import { closeoutAsked, closeoutReader, exitVerdicts, spendReader, taskPhasesRead } from '../views/views.verb.ts';
-import { Conflict, Missing } from '../refusal/refusal.ts';
+import { Conflict, NotFound } from '../refusal/refusal.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 
@@ -100,7 +100,7 @@ export type Accepted = { run: Run; acceptance: Acceptance; file: string };
 export const acceptRun = Effect.fn('accept')(function* (id: string, stepName?: string, message?: string, actor?: Actor) {
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `no such run: ${id}. nemia approve takes a run by its id, as nemia get runs lists it: nemia approve <runId> [<step>] --message "<why>".`,
       }),
     );

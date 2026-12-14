@@ -1,6 +1,6 @@
 /**
  * Whether a caller may write a step's condition (agent-orchestrator, src/condition/condition.ts, `conditionWriteRefusal`): judged by
- * the condition's verb before anything is written, the run and the step already found (a run or a step not there is `Missing`, the
+ * the condition's verb before anything is written, the run and the step already found (a run or a step not there is `NotFound`, the
  * door's, before this). Its refusals, first that holds:
  *
  * - `OwnStep`: the caller is a session of the very step it writes for, its own try's session or one of its checks (a token minted for

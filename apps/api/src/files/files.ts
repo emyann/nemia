@@ -122,7 +122,7 @@ const uploaded = (namespace: string, parts: Stream.Stream<Multipart.Part, Multip
   });
 
 /**
- * The kept file `id` of `namespace`, and the path of its bytes: `Missing` where it was never kept there, or let go of.
+ * The kept file `id` of `namespace`, and the path of its bytes: `NotFound` where it was never kept there, or let go of.
  * @param namespace The namespace it was kept in.
  * @param id Its id.
  */

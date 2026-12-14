@@ -97,7 +97,7 @@ async function rowsOf(s: Served, namespace: string) {
   });
 }
 
-/** Judges a put or a delete of the row `name`: refused as the package says, answered Missing or Invalid. */
+/** Judges a put or a delete of the row `name`: refused as the package says, answered NotFound or Invalid. */
 async function judged(
   s: Served,
   route: string,
@@ -118,12 +118,12 @@ async function judged(
     repositoryKnown: known,
   });
   if (refused === null) return found;
-  throw refused.kind === 'Missing'
+  throw refused.kind === 'NotFound'
     ? new NotFound({ message: `${route}: ${refused.message}`, details: { kind: 'SkillUse', name } })
     : new Invalid({ message: `${route}: ${refused.message}`, details: { kind: 'SkillUse', name } });
 }
 
-/** The row `name` as it reads now, or Missing for a name no row has. */
+/** The row `name` as it reads now, or NotFound for a name no row has. */
 async function rowNamed(s: Served, namespace: string, name: string, route: string) {
   const row = (await rowsOf(s, namespace)).find((one) => one.metadata.name === name);
   if (row === undefined)

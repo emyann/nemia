@@ -96,7 +96,7 @@ export const definitionWriteRefusal: DefinitionWriteRefusal = (at, does, there, 
     return { kind: 'Invalid', way: 'library', message: LIBRARYS_WAY };
   }
   if (does === 'create') return null;
-  if (there === 'none') return { kind: 'Missing', message: NONE };
+  if (there === 'none') return { kind: 'NotFound', message: NONE };
   if (does !== 'remove') return null;
   if (there === 'builtin') return { kind: 'Invalid', message: BUILTIN_KEPT };
   return users.length === 0 ? null : { kind: 'Conflict', users: [...users], message: inUse(users) };

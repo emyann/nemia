@@ -16,7 +16,7 @@
  * answers as it stands, and only an edge writes.
  *
  * Rooted: every function takes the store's root as `home`, first, with no default (`test/root-given.test.ts`), and its clock as `nowMs`.
- * Refusals are thrown: `Missing` for a ticket the store does not keep or a wrong secret, `Conflict` for one claimed already or past its
+ * Refusals are thrown: `NotFound` for a ticket the store does not keep or a wrong secret, `Conflict` for one claimed already or past its
  * time, `Invalid` for a client's name no token would take.
  */
 import crypto from 'node:crypto';
@@ -24,7 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Schema } from 'effect';
 import type { TicketState } from 'objects';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
 import { codeRead, codeShown, LINK_TTL_MS, PAIRING_TTL_MS, shortCode, TICKET_STANDS, ticketMove, ticketState } from './ticket.ts';
 
@@ -229,7 +229,7 @@ const markTaken = (file: string, name: string, user: string | undefined, nowMs: 
 /**
  * The pairing `id`'s claim with `secret` at `nowMs`, marked: a pairing that waits for its approval answers its phase alone, and the
  * client asks again; an approved one is marked claimed, its token to be minted under its client's name. Refused: a pairing the store
- * does not keep or a secret not its own (`Missing`), and one claimed already or past its time (`Conflict`).
+ * does not keep or a secret not its own (`NotFound`), and one claimed already or past its time (`Conflict`).
  * @param home The store's root.
  * @param id The pairing's id.
  * @param secret The secret the client presents, which must be the pairing's own.
@@ -240,7 +240,7 @@ export function pairingMarked(home: string, id: string, secret: string, nowMs: n
   const text = file === undefined ? undefined : textOf(file);
   const pairing = text === undefined ? undefined : pairingIn(text);
   if (file === undefined || pairing === undefined || !same(pairing.secretDigest, ticketDigest(secret)))
-    throw new Missing({ message: `no pairing ${id} is kept with that secret: ask for a new one, as nemia pair <url> does.` });
+    throw new NotFound({ message: `no pairing ${id} is kept with that secret: ask for a new one, as nemia pair <url> does.` });
   const phase = ticketState(pairingTicket(pairing, claimedAt(file)), nowMs);
   const move = ticketMove(phase, 'claim');
   if (move.kind === 'refused') throw claimRefusal(phase, 'pairing', 'ask for a new one, as nemia pair <url> does');
@@ -267,7 +267,7 @@ export function pairingsListed(home: string, nowMs: number) {
 
 /**
  * The pairing whose short code is `code` (`XXXX-XXXX`, in either case, with or without its dash) approved at `nowMs`: its client may
- * claim its token from then on. One approved already is answered as it stands. Refused: no pairing kept under that code (`Missing`), and
+ * claim its token from then on. One approved already is answered as it stands. Refused: no pairing kept under that code (`NotFound`), and
  * one past its time or claimed already (`Conflict`).
  * @param home The store's root.
  * @param code The short code as the person typed it.
@@ -279,7 +279,7 @@ export function pairingApproved(home: string, code: string, user: string, nowMs:
   const digest = read === undefined ? undefined : ticketDigest(read);
   const found = digest === undefined ? undefined : pairingsKept(home).find(({ pairing }) => same(pairing.codeDigest, digest));
   if (found === undefined)
-    throw new Missing({
+    throw new NotFound({
       message: `no pairing waits under the code ${code}: read the code the client shows, or nemia pairings ls lists the pairings kept.`,
     });
   const { file, pairing, claimed } = found;
@@ -321,7 +321,7 @@ const boardName = (nowMs: number) => `board-${iso(nowMs).slice(0, 10)}`;
 
 /**
  * The claim of the first-visit link whose secret is `secret` at `nowMs`, marked: its token to be minted for the browser that opened it,
- * named `board-<day>`. Refused: a link the store does not keep (`Missing`), and one claimed already or past its time (`Conflict`).
+ * named `board-<day>`. Refused: a link the store does not keep (`NotFound`), and one claimed already or past its time (`Conflict`).
  * @param home The store's root.
  * @param secret The link's secret, as the browser presents it.
  * @param nowMs The time of the claim, in ms since the epoch.
@@ -331,7 +331,7 @@ export function linkMarked(home: string, secret: string, nowMs: number) {
   const text = textOf(file);
   const link = text === undefined ? undefined : linkIn(text);
   if (link === undefined)
-    throw new Missing({
+    throw new NotFound({
       message: 'no first-visit link is kept under that secret: nemia open --no-browser, at the server, prints a new one.',
     });
   const phase = ticketState({ createdAtMs: link.createdAtMs, ttlMs: link.ttlMs, needsApproval: false, ...claimedOf(file) }, nowMs);

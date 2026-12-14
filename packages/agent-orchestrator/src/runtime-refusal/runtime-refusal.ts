@@ -4,16 +4,16 @@
  * Pure: it imports the types of `objects` and the refusal classes alone, never the runtime, which `runtime-client.ts` alone reaches.
  */
 import type { RuntimeRefusal } from 'objects';
-import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 
 /**
- * The kind each runtime reason is answered as: what is not there is `Missing` (404), what the state of a task or a sign-in forbids is
+ * The kind each runtime reason is answered as: what is not there is `NotFound` (404), what the state of a task or a sign-in forbids is
  * `Conflict` (409), and what is handed or lacked is `Invalid` (422). The compiler holds that every reason has one.
  */
 export const RUNTIME_REFUSAL_KINDS = {
-  UnknownTask: 'Missing',
-  UnknownBody: 'Missing',
-  NoAccountSignIn: 'Missing',
+  UnknownTask: 'NotFound',
+  UnknownBody: 'NotFound',
+  NoAccountSignIn: 'NotFound',
   WrongState: 'Conflict',
   Held: 'Conflict',
   NoneWaiting: 'Conflict',
@@ -31,14 +31,21 @@ export const RUNTIME_REFUSAL_KINDS = {
   Denied: 'Invalid',
   NoCode: 'Invalid',
   NoState: 'Invalid',
-} as const satisfies Record<RuntimeRefusal, 'Missing' | 'Conflict' | 'Invalid'>;
+} as const satisfies Record<RuntimeRefusal, 'NotFound' | 'Conflict' | 'Invalid'>;
 
 /**
  * A runtime refusal as the orchestrator's: its kind by `RUNTIME_REFUSAL_KINDS`, its words as they are, its reason as the first cause.
  * @param refused The runtime's refusal: its words and its reason.
  */
 export const runtimeRefused = (refused: { readonly message: string; readonly reason: RuntimeRefusal }) => {
-  const fields = { message: refused.message, details: { causes: [{ reason: refused.reason }] } };
+  const { message } = refused;
+  const details = { causes: [{ reason: refused.reason }] };
   const kind = RUNTIME_REFUSAL_KINDS[refused.reason];
-  return (kind === 'Missing' ? new Missing(fields) : kind === 'Conflict' ? new Conflict(fields) : new Invalid(fields)) satisfies Refusal;
+  return (
+    kind === 'NotFound'
+      ? new NotFound({ message, details })
+      : kind === 'Conflict'
+        ? new Conflict({ message, details })
+        : new Invalid({ message, details })
+  ) satisfies Refusal;
 };

@@ -51,9 +51,9 @@ const SHOP = {
 export const TEMPLATE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
   'templates.read': [
     {
-      name: 'a place that is neither a folder nor an archive is Missing',
+      name: 'a place that is neither a folder nor an archive is NotFound',
       walk: ({ door, root }) => act(door.templates.read(at(root, 'shop'))),
-      says: { refused: 'Missing' },
+      says: { refused: 'NotFound' },
     },
     {
       name: 'a folder written, with its name, paths, modes and bytes',
@@ -111,7 +111,7 @@ export const TEMPLATE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         made: act(door.templates.create(at(root, 'My_Team'), aTree('My_Team'))),
         read: act(door.templates.read(at(root, 'My_Team'))),
       }),
-      says: { made: { refused: 'Invalid' }, read: { refused: 'Missing' } },
+      says: { made: { refused: 'Invalid' }, read: { refused: 'NotFound' } },
     },
     {
       name: 'REFUSED: a folder named other than its tree is Invalid, nothing written',
@@ -119,7 +119,7 @@ export const TEMPLATE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         made: act(door.templates.create(at(root, 'other'), aTree('shop'))),
         read: act(door.templates.read(at(root, 'other'))),
       }),
-      says: { made: { refused: 'Invalid' }, read: { refused: 'Missing' } },
+      says: { made: { refused: 'Invalid' }, read: { refused: 'NotFound' } },
     },
     {
       name: 'REFUSED: a path that climbs out of the folder is Invalid, nothing written',
@@ -128,7 +128,7 @@ export const TEMPLATE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         read: act(door.templates.read(at(root, 'shop'))),
         out: act(door.templates.read(at(root, 'out.md'))),
       }),
-      says: { made: { refused: 'Invalid' }, read: { refused: 'Missing' }, out: { refused: 'Missing' } },
+      says: { made: { refused: 'Invalid' }, read: { refused: 'NotFound' }, out: { refused: 'NotFound' } },
     },
     {
       name: 'REFUSED: a place that is no whole path, branded by name alone as a read is, is Invalid when written',
@@ -162,7 +162,7 @@ export const TEMPLATE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         made: act(door.templates.pack(at(root, 'bad.tgz'), aTree('Bad Name'))),
         read: act(door.templates.read(at(root, 'bad.tgz'))),
       }),
-      says: { made: { refused: 'Invalid' }, read: { refused: 'Missing' } },
+      says: { made: { refused: 'Invalid' }, read: { refused: 'NotFound' } },
     },
   ],
 };

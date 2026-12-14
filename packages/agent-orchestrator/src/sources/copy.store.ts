@@ -6,7 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { frontmatterKey } from '../former/former.ts';
 import { linkRefusal } from '../folder/folder.ts';
 import { givenSkillOf } from '../keys/index.ts';
@@ -38,14 +38,14 @@ const deleteFix = (file: string) =>
   `To copy it all the same, copy ${file} somewhere of yours, delete that line there, and copy from that path: nemia copy agents/<name> --file <that path>.`;
 
 /**
- * The agent file `file`, read: refused as `Missing` where it is not there, and as `Invalid` where it is no agent the store would run.
+ * The agent file `file`, read: refused as `NotFound` where it is not there, and as `Invalid` where it is no agent the store would run.
  * @param file The agent's file.
  * @param as The name the copy takes (`--as`), or undefined to keep the agent's own.
  */
 export function readSource(file: string, as: string | undefined) {
   const at = path.resolve(file);
   if (!fs.lstatSync(at, { throwIfNoEntry: false })?.isFile())
-    throw new Missing({
+    throw new NotFound({
       message: `${at} is not there, or is not a file: name an agent's file. nemia agents sources lists the agents the store knows, by file.`,
     });
   if (!at.endsWith('.md')) throw new Invalid({ message: `${at} is not an agent's file: an agent is a <name>.md. Name one.` });
@@ -93,7 +93,7 @@ export function skillsOf(source: Source, home: string) {
     if (givenSkillOf(name)?.folder !== undefined || givenSkillOf(name)?.volume !== undefined) return [];
     const dir = found.at.get(name);
     if (dir === undefined)
-      throw new Missing({
+      throw new NotFound({
         message: `${source.file} gives the skill ${name}, found in none of ${found.looked.join(', ')}: put it beside the agent, in <folder>/skills/${name}, and copy again.`,
       });
     if (typeof dir !== 'string') throw new Invalid({ message: `${dir.message} ${deleteFix(source.file)}` });

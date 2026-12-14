@@ -10,7 +10,7 @@
  */
 import { Effect } from 'effect';
 import { EngineService, mcpServerOf, tried } from '../../runtime-client.ts';
-import { Missing } from '../../refusal/refusal.ts';
+import { NotFound } from '../../refusal/refusal.ts';
 import { runtimeRefused } from '../../runtime-refusal/runtime-refusal.ts';
 import { factoryThere, mcpFolderOf } from './servers.verb.ts';
 import { doorAt } from '../door/factories.store.ts';
@@ -20,7 +20,7 @@ import type { FactoryServers } from './servers.ts';
 
 /**
  * The server `server` of `factory`'s record, read through the Factory door at the store `home`, else the server of that name the factory
- * has added from the library (`addedServers`), as its sign-in is handed it; refused (`Missing`) for a factory or a server neither holds,
+ * has added from the library (`addedServers`), as its sign-in is handed it; refused (`NotFound`) for a factory or a server neither holds,
  * and (`Invalid`, naming the file and its fix) where the factory's `library.json` does not read. The engine holds a sign-in by the server's
  * name, so one sign-in to a library server serves every factory that adds it; a sign-in still waiting is the factory's.
  */
@@ -34,7 +34,7 @@ const recorded = (factory: string, server: string, home: string, verb: string) =
       const found = own ?? (Object.hasOwn(added, server) ? added[server] : undefined);
       if (found === undefined)
         return yield* Effect.fail(
-          new Missing({
+          new NotFound({
             message: `${factory} records no server \`${server}\`, so none was ${verb}. Add it first: nemia apply -f server.yaml -n ${factory}, or add the library's: nemia library add McpServer ${server} --factory ${factory}.`,
           }),
         );
@@ -59,7 +59,7 @@ export const serverSignInState = Effect.fn('serverSignInState')(function* (facto
 /**
  * `server`'s waiting sign-in handed `url`, the address the person's browser was sent to once they approved, where that browser runs on
  * another machine than the engine: answers the sign-in's state, which reads `connected` once the harness took it. Refused as the server
- * is read (`Missing`), where no sign-in to it waits (`Conflict`), and where the address is not its redirect with a code and a state
+ * is read (`NotFound`), where no sign-in to it waits (`Conflict`), and where the address is not its redirect with a code and a state
  * (`Invalid`).
  */
 export const serverSignInCallback = Effect.fn('serverSignInCallback')(function* (

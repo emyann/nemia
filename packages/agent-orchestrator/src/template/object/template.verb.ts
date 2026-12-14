@@ -21,7 +21,7 @@ import { digestOf, entriesIn, stageFolder, treeWiringOf, type Entry } from '../.
 import { renderedAt } from '../../factory/applied/applied.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { atRevisions, bornAt, objectsListed, type AtRevisions, type ObjectQuery } from '../../object/listed.verb.ts';
-import { Conflict, Invalid, Missing } from '../../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../../refusal/refusal.ts';
 import { checkedTree, packageSkillNames, problemLine } from '../template.store.ts';
 import { declaredSettings } from '../declared.ts';
 import { isMap } from '../index.ts';
@@ -228,14 +228,14 @@ const object = (at: AtRevisions, meta: { name: string; creationTimestamp: string
     status,
   }) satisfies Template;
 
-/** The folder of the builtin template `name`, or `Missing` naming the list and the builtin templates there are. */
+/** The folder of the builtin template `name`, or `NotFound` naming the list and the builtin templates there are. */
 const builtinNamed = Effect.fn('builtinNamed')(function* (name: string) {
   const folder = yield* BuiltinTemplates;
   const builtins = builtinTemplatesIn(folder);
   if (builtins.includes(name)) return path.join(folder, name);
   const has = builtins.length ? `the builtin templates are ${builtins.join(', ')}` : 'Nemia has no builtin template';
   return yield* Effect.fail(
-    new Missing({ message: `Nemia has no builtin template named ${name}: ${has}. Name one of them; GET /api/templates lists them.` }),
+    new NotFound({ message: `Nemia has no builtin template named ${name}: ${has}. Name one of them; GET /api/templates lists them.` }),
   );
 });
 
@@ -247,7 +247,7 @@ export const templateList = Effect.fn('templateList')(function* (query: ObjectQu
   return yield* objectsListed('Template', items, query, 'template', at.head);
 });
 
-/** The builtin template `name`, as a `Template`; `Missing` where no builtin template has that name. */
+/** The builtin template `name`, as a `Template`; `NotFound` where no builtin template has that name. */
 export const templateObject = Effect.fn('templateObject')(function* (name: string) {
   return yield* templateAt(name, yield* builtinNamed(name), yield* atRevisions('Template', yield* StoreRoot));
 });
@@ -255,7 +255,7 @@ export const templateObject = Effect.fn('templateObject')(function* (name: strin
 /**
  * The builtin template `name` rendered with its settings' defaults, written once into `<TemplateRenders>/<digest>/<name>` as a
  * factory's tree is laid out (`workflows/<workflow>/`, `workflows/agents/`, `workflows/skills/`, `factory.json`, `NEMIA.md`, `RULES.md`),
- * reused untouched where it is there as this user's with the render's content (`renderStaged`); its workflows and hires. `Missing` where
+ * reused untouched where it is there as this user's with the render's content (`renderStaged`); its workflows and hires. `NotFound` where
  * no builtin template has that name, `Invalid` where it does not render, its problems named, `Conflict` where the folder of renders, or
  * one in it on the way, is not this user's.
  */
@@ -314,7 +314,7 @@ export const templatePrograms = Effect.fn('templatePrograms')(function* (name: s
 });
 
 /**
- * The program `program` of the builtin template `name`, as a `Program`; `Missing` where the template declares none of that name, naming
+ * The program `program` of the builtin template `name`, as a `Program`; `NotFound` where the template declares none of that name, naming
  * the list.
  * @param name The builtin template's name.
  * @param program The program's name.
@@ -323,7 +323,7 @@ export const templateProgram = Effect.fn('templateProgram')(function* (name: str
   const found = programObjectsOf(yield* templateTree(name)).find((one) => one.metadata.name === program);
   if (found === undefined)
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `The template ${name} declares no program named ${program}: GET /api/templates/${name}/programs lists them.`,
       }),
     );

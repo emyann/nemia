@@ -178,9 +178,9 @@ describe('an archive install upgraded from its download base: the newest by defa
     assert.equal(currentRelease(ROOT)?.tag, 'v1.1.0');
     assert.equal(fs.existsSync(path.join(releasesDir(ROOT), '.logs', 'v0.9.0')), false);
   });
-  s.test('REFUSED: a tag no release is published under is Missing, naming its URL', async () => {
+  s.test('REFUSED: a tag no release is published under is NotFound, naming its URL', async () => {
     const { tag, message } = await refusalOf({ tag: 'v9.9.9' });
-    assert.equal(tag, 'Missing');
+    assert.equal(tag, 'NotFound');
     assert.ok(message.includes(`${SOURCE}/download/v9.9.9/`), message);
     assert.equal(currentRelease(ROOT)?.tag, 'v1.1.0');
   });
@@ -222,7 +222,7 @@ async function stubGitHub(published: Record<string, readonly string[]>) {
   };
 }
 
-test('an archive that answers 404: Conflict where its release is published without it yet, Missing where no release has the tag', async (t) => {
+test('an archive that answers 404: Conflict where its release is published without it yet, NotFound where no release has the tag', async (t) => {
   const github = await stubGitHub({ 'v1.5.0': ['SHA256SUMS', 'install.sh'] });
   t.onTestFinished(github.close);
   const install = { ...FIRST, source: github.source };
@@ -237,7 +237,7 @@ test('an archive that answers 404: Conflict where its release is published witho
   const before = currentRelease(ROOT)?.tag;
 
   assert.equal(await kindOf('v1.5.0'), 'Conflict', 'a published release whose archive is not attached yet: upgrade again later');
-  assert.equal(await kindOf('v9.8.7'), 'Missing', 'no release by that tag');
+  assert.equal(await kindOf('v9.8.7'), 'NotFound', 'no release by that tag');
   assert.equal(currentRelease(ROOT)?.tag, before, 'nothing switched');
   assert.equal(fs.existsSync(releaseDir('v1.5.0', ROOT)), false);
   assert.deepEqual(leftovers(), []);

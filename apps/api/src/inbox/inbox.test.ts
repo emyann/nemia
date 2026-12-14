@@ -342,7 +342,7 @@ describe('POST /api/runs with `card`: what a start of a card refuses, writing no
     assert.deepEqual(runFiles(), []);
     assert.deepEqual(cards(), [`${card.name}.md`]);
   });
-  test("a `card` that is not there is a 404 naming it, the Card's own `Missing` — and nothing is written", async () => {
+  test("a `card` that is not there is a 404 naming it, the Card's own `NotFound` — and nothing is written", async () => {
     clear();
     const { card } = onStore(addToInbox({ text: 'The card that is there' }));
     const expected = await startRefusal('no-such-card');

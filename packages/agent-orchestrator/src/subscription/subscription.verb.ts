@@ -13,7 +13,7 @@ import { SubscriptionWrite } from 'objects';
 import type { Handled } from '../command/entry.verb.ts';
 import { FeedDoor } from '../feed/feed.store.ts';
 import { feedCursorText } from '../feed/index.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { EngineService, asked, type TaskView } from '../runtime-client.ts';
 import { SubscriptionDoor } from './subscription.store.ts';
 import { SubscriptionName } from '../feed/feed.model.ts';
@@ -79,12 +79,12 @@ const askedOf = (input: Partial<SubscribeInput>) => ({
 });
 
 /**
- * The refusal of a task no subscription can tell: one never filed (`Missing`), one not long-lived (`Invalid`), whose session ends with its
+ * The refusal of a task no subscription can tell: one never filed (`NotFound`), one not long-lived (`Invalid`), whose session ends with its
  * turn, or one settled (`Conflict`), which is told nothing more — or undefined.
  */
 function taskRefusal(task: string, state: TaskView['state']) {
   if (!state.filedAt)
-    return new Missing({ message: `no task ${task} is filed on the store's engine: ${FILE_IT}, then ${SUBSCRIBE_FORM}.` });
+    return new NotFound({ message: `no task ${task} is filed on the store's engine: ${FILE_IT}, then ${SUBSCRIBE_FORM}.` });
   if (state.restartPolicy !== 'Always')
     return new Invalid({
       message: `the task ${task} is not long-lived, so its session ends with its turn and is told nothing: ${FILE_IT}.`,

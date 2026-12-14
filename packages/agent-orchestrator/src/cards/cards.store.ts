@@ -9,7 +9,7 @@
  * so each write is checked the one way on both: a new card's name as `CardName.OnCreate` checks it, and its text read as a card
  * (`parseInboxCard`, the reader the model's `Card` says holds its invariants — a queued card names its workflow, `from:` names each run
  * once), or `Invalid` names what is broken and nothing is written; a card already at a new one's name is `Conflict`, and a card written
- * back that is not there `Missing`. A try is written under a name `CardName.OnCreate` checks, and decoded through the model's
+ * back that is not there `NotFound`. A try is written under a name `CardName.OnCreate` checks, and decoded through the model's
  * `MissedStart`. The walks of `test/card-walks.ts` hold both to one table.
  *
  * A store's card files (`<root>/inbox/<name>.md`, filed at the file's change time) and the tick's tries (`<root>/queue/<name>.json`) are
@@ -25,7 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Context, Effect, Layer, Option, Schema } from 'effect';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
-import { Conflict, Missing, type Refusal } from '../refusal/refusal.ts';
+import { Conflict, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { cardLabels, inboxNameOf, parseInboxCard, type MissedStart } from '../inbox/index.ts';
 import { CardName, MissedStart as MissedStartModel } from '../inbox/inbox.model.ts';
 import { asideOf, entriesIn, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from '../keyspace/import.store.ts';
@@ -65,7 +65,7 @@ export type CardDoorShape = {
     readonly entryText: (entry: { readonly file: string }) => Effect.Effect<string | null, Refusal>;
     /** File a person's card, exclusively: how a message names it (`where`). A card already at its name is `Conflict`, and left as it is. */
     readonly add: (name: CardName, text: string) => Effect.Effect<string, Refusal>;
-    /** Write the card `name` whole, keeping its filing time. `Missing` when it is not there. */
+    /** Write the card `name` whole, keeping its filing time. `NotFound` when it is not there. */
     readonly rewrite: (name: CardName, text: string) => Effect.Effect<void, Refusal>;
     /** Remove the card `name`: false when it is not there. */
     readonly drop: (name: CardName) => Effect.Effect<boolean, Refusal>;
@@ -103,7 +103,7 @@ const cardTaken = (name: string, file: string) =>
  * @param name The card's name the write back names.
  */
 const noCardToRewrite = (name: string) =>
-  new Missing({
+  new NotFound({
     message: `there is no card ${name} to write back: file it with nemia inbox add, or name a card nemia get cards lists. Nothing was written.`,
   });
 
@@ -301,7 +301,7 @@ const triesOf = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effect<Key
 
 /**
  * The door's write back of a card over the keyspace `open` opens: its text replaced and its filing time kept, the Files it names written
- * as `card_files` rows, read and written in one transaction; `Missing` where there is no card.
+ * as `card_files` rows, read and written in one transaction; `NotFound` where there is no card.
  * @param open Opens the keyspace the cards are held in.
  * @param now When a card is filed, as an ISO time, for a record that held none.
  */

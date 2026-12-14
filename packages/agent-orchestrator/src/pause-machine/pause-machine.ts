@@ -59,7 +59,7 @@ export const pauseMove: PauseMoved = (from: PauseMode, event: PauseEvent) => {
     return { kind: 'edge', to: event === 'put' ? 'holding' : event === 'put-timeout' ? 'draining' : 'cut' };
   }
   if (event === 'lapse') return from === 'none' ? { kind: 'stays' } : { kind: 'edge', to: 'none' };
-  if (from === 'none') return { kind: 'refused', as: 'Missing' };
+  if (from === 'none') return { kind: 'refused', as: 'NotFound' };
   if (event === 'resume') return { kind: 'edge', to: 'none' };
   return from === 'cut' ? { kind: 'stays' } : { kind: 'edge', to: 'cut' };
 };

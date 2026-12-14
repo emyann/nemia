@@ -12,7 +12,7 @@ import { API_VERSION, type Volume, type VolumeList } from 'objects';
 import type { FactoryListing } from '../factory.ts';
 import { RUN_PHASE_IN_PLAY } from '../../phase/phase.ts';
 import { isDirectory as onDisk } from '../../record/record.store.ts';
-import { Missing, type Invalid } from '../../refusal/refusal.ts';
+import { NotFound, type Invalid } from '../../refusal/refusal.ts';
 import type { Engine } from '../../runtime-client.ts';
 import { mountingRuns, type MountingRun, type SummaryHow } from '../../summary/summary.verb.ts';
 import { factoryVolumesNamed, volumeRefusal } from '../volume/volume.ts';
@@ -66,7 +66,7 @@ export const volumesOf = (listing: Exclude<FactoryListing, { error: string }>, f
     };
   }) satisfies Volume[] as Volume[];
 
-/** The volumes of the factory `namespace`, read now; none for the default factory; `Missing` where no factory has the name. */
+/** The volumes of the factory `namespace`, read now; none for the default factory; `NotFound` where no factory has the name. */
 const volumesNow = Effect.fn('volumesNow')(function* (
   e: Engine,
   how: SummaryHow,
@@ -99,7 +99,7 @@ export const volumeList = Effect.fn('volumeList')(function* (
   return listed;
 });
 
-/** The volume `name` of the factory `namespace` as an object; `Missing` where it mounts none of that name. */
+/** The volume `name` of the factory `namespace` as an object; `NotFound` where it mounts none of that name. */
 export const volumeObject = Effect.fn('volumeObject')(function* (
   e: Engine,
   how: SummaryHow,
@@ -111,8 +111,8 @@ export const volumeObject = Effect.fn('volumeObject')(function* (
     (v) => v.metadata.name === name,
   );
   if (found === undefined)
-    return yield* Effect.fail<Missing | Invalid>(
-      new Missing({
+    return yield* Effect.fail<NotFound | Invalid>(
+      new NotFound({
         message: `the factory ${namespace} mounts no volume ${name}: list them with nemia get volumes -n ${namespace}, or mount one with nemia apply -f volume.yaml -n ${namespace} (spec.path, spec.readOnly)`,
       }),
     );

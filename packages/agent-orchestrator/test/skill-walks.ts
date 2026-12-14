@@ -231,9 +231,9 @@ export const SKILL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: ['../escape', 'Upper', 'two words', ''].map(() => ({ write: { refused: 'Invalid' }, left: [] })),
     },
     {
-      name: 'REFUSED: given a version of one gone, Missing, nothing written',
+      name: 'REFUSED: given a version of one gone, NotFound, nothing written',
       walk: (side) => refusedWrite(side, aSkill(), 'v1'),
-      says: { write: { refused: 'Missing' }, left: [] },
+      says: { write: { refused: 'NotFound' }, left: [] },
     },
     {
       name: 'REFUSED: no description is Invalid, nothing written',
@@ -378,9 +378,9 @@ export const SKILL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { copy: { refused: 'Conflict' }, text: renderSkill(aSkill('tidy-notes', { body: 'Mine.' })) },
     },
     {
-      name: 'REFUSED: a skill the source does not have is Missing, nothing written',
+      name: 'REFUSED: a skill the source does not have is NotFound, nothing written',
       walk: (side) => ({ copy: act(side.door.skills.copy(named('no-such-skill'), sourceOn(side), libraryOn(side))), left: left(side) }),
-      says: { copy: { refused: 'Missing' }, left: [] },
+      says: { copy: { refused: 'NotFound' }, left: [] },
     },
     {
       name: 'REFUSED: a name that is no skill’s is Invalid, nothing written',
@@ -407,9 +407,9 @@ export const SKILL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { remove: { refused: 'Conflict' }, left: ['tidy-notes'] },
     },
     {
-      name: 'REFUSED: a skill the library does not hold is Missing',
+      name: 'REFUSED: a skill the library does not hold is NotFound',
       walk: (side) => ({ remove: act(side.door.skills.remove('no-such-skill', libraryOn(side), 'v-1')), left: left(side) }),
-      says: { remove: { refused: 'Missing' }, left: [] },
+      says: { remove: { refused: 'NotFound' }, left: [] },
     },
   ],
 };

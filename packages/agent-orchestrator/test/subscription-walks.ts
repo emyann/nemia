@@ -134,9 +134,9 @@ export const SUBSCRIPTION_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { listed: [], delivered: ['gone'] },
     },
     {
-      name: 'REFUSED: a name no subscription has is Missing',
+      name: 'REFUSED: a name no subscription has is NotFound',
       walk: ({ door }) => act(door.subscriptions.drop(nameOf('never'))),
-      says: { refused: 'Missing' },
+      says: { refused: 'NotFound' },
     },
   ],
   'deliveries.list': [

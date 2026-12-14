@@ -84,7 +84,7 @@ export const FACTORY_WALKS: Readonly<Record<string, readonly Walk[]>> = {
     },
   ],
   'factories.read': [
-    { name: 'no factory is Missing', walk: ({ door }) => act(door.factories.read(nameOf('acme'))), says: { refused: 'Missing' } },
+    { name: 'no factory is NotFound', walk: ({ door }) => act(door.factories.read(nameOf('acme'))), says: { refused: 'NotFound' } },
     {
       name: 'the default factory is its record, in an empty store, with no file written',
       walk: ({ door }) => ({ read: done(door.factories.read(nameOf('default'))), list: done(door.factories.list()) }),
@@ -170,9 +170,9 @@ export const FACTORY_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { written: { refused: 'Invalid' }, hires: {} },
     },
     {
-      name: 'REFUSED: no factory is Missing',
+      name: 'REFUSED: no factory is NotFound',
       walk: ({ door }) => act(door.factories.rewrite(aFactory('acme'))),
-      says: { refused: 'Missing' },
+      says: { refused: 'NotFound' },
     },
     {
       name: 'REFUSED: the default factory is a Conflict, nothing written',
@@ -211,7 +211,7 @@ export const FACTORY_WALKS: Readonly<Record<string, readonly Walk[]>> = {
   ],
   'factories.remove': [
     {
-      name: 'removed, then Missing on a read and on a second remove',
+      name: 'removed, then NotFound on a read and on a second remove',
       walk: ({ door }) => {
         filed(door, 'acme');
         return {
@@ -220,7 +220,7 @@ export const FACTORY_WALKS: Readonly<Record<string, readonly Walk[]>> = {
           again: act(door.factories.remove(nameOf('acme'))),
         };
       },
-      says: { file: '/registry/factories/acme', read: { refused: 'Missing' }, again: { refused: 'Missing' } },
+      says: { file: '/registry/factories/acme', read: { refused: 'NotFound' }, again: { refused: 'NotFound' } },
     },
     {
       name: 'REFUSED: the default factory is a Conflict, and still read',
@@ -276,14 +276,14 @@ export const FACTORY_WALKS: Readonly<Record<string, readonly Walk[]>> = {
   ],
   'instruction.read': [
     {
-      name: "none in its first folder where its file names no place; no factory is Missing; the default factory's is a Conflict",
+      name: "none in its first folder where its file names no place; no factory is NotFound; the default factory's is a Conflict",
       walk: ({ door }) => {
         const none = act(door.instruction.read(nameOf('acme')));
         filed(door, 'acme');
         return { none, read: done(door.instruction.read(nameOf('acme'))), default: act(door.instruction.read(nameOf('default'))) };
       },
       says: {
-        none: { refused: 'Missing' },
+        none: { refused: 'NotFound' },
         read: { name: 'acme', path: null, store: false, file: '/repo/NEMIA.md', words: null, error: null, stored: false },
         default: { refused: 'Conflict' },
       },
@@ -394,13 +394,13 @@ export const FACTORY_WALKS: Readonly<Record<string, readonly Walk[]>> = {
   ],
   'rules.read': [
     {
-      name: 'none where none was written; no factory is Missing',
+      name: 'none where none was written; no factory is NotFound',
       walk: ({ door }) => {
         const none = act(door.rules.read(nameOf('acme')));
         filed(door, 'acme');
         return { none, read: done(door.rules.read(nameOf('acme'))) };
       },
-      says: { none: { refused: 'Missing' }, read: { file: '<root>/factories/acme/RULES.md', words: null, error: null } },
+      says: { none: { refused: 'NotFound' }, read: { file: '<root>/factories/acme/RULES.md', words: null, error: null } },
     },
     {
       name: 'REFUSED: the default factory, which keeps none, is a Conflict',

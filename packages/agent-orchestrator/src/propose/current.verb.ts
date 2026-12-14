@@ -100,11 +100,11 @@ export const skillsHolder = Effect.fn('skillsHolder')(function* (home: string, f
   return there.kind === 'held' ? homed : tree;
 });
 
-/** A failure of a read that says nothing is there (`Missing`) as nothing at the name; any other refusal as it was. */
+/** A failure of a read that says nothing is there (`NotFound`) as nothing at the name; any other refusal as it was. */
 const orNone = <A, R>(read: Effect.Effect<A, Refusal, R>, current: (a: A) => Current) =>
   read.pipe(
     Effect.map(current),
-    Effect.catch((err) => (err._tag === 'Missing' ? Effect.succeed(NONE) : Effect.fail(err))),
+    Effect.catch((err) => (err._tag === 'NotFound' ? Effect.succeed(NONE) : Effect.fail(err))),
   );
 
 /**

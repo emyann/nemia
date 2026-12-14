@@ -111,7 +111,7 @@ async function lifeOfACard(run: (argv: readonly string[]) => Promise<Said>, root
   assert.equal(dropped.out, `cards/${name} deleted\n`);
   assert.equal(cardOn(root, name), null, 'the card is gone');
   const none = await run(['delete', `cards/${name}`]);
-  assert.equal(none.code, 2, `a card not there is the api's Missing: ${none.err}`);
+  assert.equal(none.code, 2, `a card not there is the api's NotFound: ${none.err}`);
   assert.ok(none.err.includes(name), none.err);
 }
 

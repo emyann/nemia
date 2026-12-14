@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { customInstructionsRefusal } from '../agents/agents.ts';
 import { agentsFor, customInstructionsFile, notAFileRefusal, readCustomInstructions } from '../agents/read.store.ts';
-import { Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid, NotFound } from '../refusal/refusal.ts';
 
 /** The store's own agent, Nemia, whom no place names: she is built into this package, and her custom instruction is the person's. */
 const STORE_AGENT = 'nemia';
@@ -21,7 +21,8 @@ const STORE_AGENT = 'nemia';
 export const isStoreAgent = (name: string) => name === STORE_AGENT;
 
 /**
- * Refuse, as `Missing`, an agent `name` a run on `repo` could not name: none of the repository's places for agents has it, nor yours in the
+ * Refuse, as `NotFound`, an agent `name` a run on `repo` could not name: none of the repository's places for agents has it, nor
+ * yours in the
  * store `home` (`agentsFor`), and it is not the store's own agent (`STORE_AGENT`); with no repository, none of yours and the builtins. The
  * refusal lists the names there are. A name whose file does not read is one all the same.
  */
@@ -32,14 +33,14 @@ function refuseNoAgent(home: string, name: string, repo: string | undefined) {
   const names = [...agentsFor(dir, at === undefined ? { home } : { repo: at, home }).keys()].sort();
   if (names.includes(name)) return;
   const where = at === undefined ? 'in yours' : `where a run on ${at} looks for one, nor in yours`;
-  throw new Missing({
+  throw new NotFound({
     message: `no agent named ${name} ${where} (${path.join(home, 'workflows', 'agents')}). ${names.length ? `The agents there: ${names.join(', ')}.` : 'There are none.'} Name one of them, or the repository it is in.`,
   });
 }
 
 /**
  * The custom instructions for the agent `name` in the store `home`, as `readCustomInstructions` reads them, for a person's command and the
- * board alike. Refused, reading nothing: a name a run on `repo` could not name (`Missing`).
+ * board alike. Refused, reading nothing: a name a run on `repo` could not name (`NotFound`).
  * @param home The store's directory.
  * @param name The agent's name.
  * @param repo The repository whose places for agents name it too, or undefined for yours and the builtins alone.
@@ -51,7 +52,7 @@ export function customInstructionsFor(home: string, name: string, repo: string |
 
 /**
  * Write `text` as the custom instructions for the agent `name` in the store `home`, and the file written. Refused, writing nothing: a name
- * a run on `repo` could not name (`Missing`), blank text, a frontmatter block (`customInstructionsRefusal`), and anything at the file
+ * a run on `repo` could not name (`NotFound`), blank text, a frontmatter block (`customInstructionsRefusal`), and anything at the file
  * that is neither a file nor a link (`notAFileRefusal`), which the read refuses too. A link at the file is replaced, never written through.
  * @param home The store's directory.
  * @param name The agent's name.
@@ -77,7 +78,7 @@ export function writeCustomInstructions(home: string, name: string, text: string
 
 /**
  * Remove the custom instructions for the agent `name` from the store `home`: whether there were any. Refused, removing nothing, for a name
- * a run on `repo` could not name (`Missing`).
+ * a run on `repo` could not name (`NotFound`).
  * @param home The store's directory.
  * @param name The agent's name.
  * @param repo The repository whose places for agents name it too, or undefined for yours and the builtins alone.

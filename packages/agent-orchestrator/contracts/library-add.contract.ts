@@ -12,8 +12,8 @@
  * `missing` where the library no longer holds it — a builtin an upgrade dropped, or the person's removed by hand — which the factory's
  * page and the feed say, with the fix.
  *
- * `libraryAddRefusal`: an add of a name the library does not hold is Missing; an add again of one added goes on (the write is whole and
- * idempotent); a removal of one not added is Missing, and of one added goes on, missing or not, so a dropped builtin can always be taken
+ * `libraryAddRefusal`: an add of a name the library does not hold is NotFound; an add again of one added goes on (the write is whole and
+ * idempotent); a removal of one not added is NotFound, and of one added goes on, missing or not, so a dropped builtin can always be taken
  * out. Its kind is the api's answer; its words are nobody's law.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
@@ -38,7 +38,7 @@ export type LibraryAddState = LibraryAddStateWord;
 export type LibraryAddWrite = 'add' | 'remove';
 
 /** A refusal of an add or a removal: its kind, and its words. */
-export type LibraryAddRefused = { readonly kind: 'Missing'; readonly message: string };
+export type LibraryAddRefused = { readonly kind: 'NotFound'; readonly message: string };
 
 /** Whether `a` and `b` are the same adds, in the same order. */
 const sameRefs = (a: readonly LibraryRef[], b: readonly LibraryRef[]) =>
@@ -82,17 +82,17 @@ const libraryAddStateSpec = spec<(held: readonly Origin[]) => LibraryAddState>({
 
 const libraryAddRefusalSpec = spec<(does: LibraryAddWrite, held: boolean, added: boolean) => LibraryAddRefused | null>({
   ensures: {
-    addOfNothingIsMissing: {
-      description: 'An add of a name the library does not hold is Missing',
-      condition: ({ input: [does, held], output }) => !(does === 'add' && !held) || output?.kind === 'Missing',
+    addOfNothingIsNotFound: {
+      description: 'An add of a name the library does not hold is NotFound',
+      condition: ({ input: [does, held], output }) => !(does === 'add' && !held) || output?.kind === 'NotFound',
     },
     addOfALibraryItemGoes: {
       description: 'An add of a name the library holds goes on, added already or not',
       condition: ({ input: [does, held], output }) => !(does === 'add' && held) || output === null,
     },
-    removalOfWhatIsNotAddedIsMissing: {
-      description: 'A removal of an item the factory has not added is Missing',
-      condition: ({ input: [does, , added], output }) => !(does === 'remove' && !added) || output?.kind === 'Missing',
+    removalOfWhatIsNotAddedIsNotFound: {
+      description: 'A removal of an item the factory has not added is NotFound',
+      condition: ({ input: [does, , added], output }) => !(does === 'remove' && !added) || output?.kind === 'NotFound',
     },
     removalOfAnAddGoes: {
       description: 'A removal of an item the factory added goes on, whether the library still holds it or not',

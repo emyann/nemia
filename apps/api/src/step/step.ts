@@ -16,7 +16,7 @@ import {
   hireRefusalOf,
   keptRuns,
   listedAt,
-  Missing,
+  NotFound,
   SkillDoor,
   settingOrigin,
   templatedKeys,
@@ -250,7 +250,7 @@ export function settingsOf(step: StepSpec, templated: readonly string[], agent: 
  * A step's page (objects' `WorkflowStepPage`, `GET /api/namespaces/<namespace>/workflows/<name>/steps/<step>`): the step `asked` of the
  * folder `dir` of the workflow `name`, read from `from`, as the loader reads it in the request's factory with its hires
  * (`WORKFLOWS_STEP`) — found among the steps the loader read, never joined from what was sent, so no name in the path reaches a file
- * outside the folder; a step the folder does not have is a 404 naming those it has (`Missing`), and the loader's refusal of the folder
+ * outside the folder; a step the folder does not have is a 404 naming those it has (`NotFound`), and the loader's refusal of the folder
  * its 422, word for word (`Invalid`).
  *
  * The step's resolved agent carries its keys and words, not what its card says it can do: `agentSkills` is generated from the agent's
@@ -269,7 +269,7 @@ export async function stepPage(s: Served, { name, from, dir }: { name: string; f
   const repo = repoLayer(s);
   const input = { name, step: asked, dir, ...(repo !== undefined && { repo }), ...(factory && { factory: factory.name }) };
   const { step: found, steps } = await s.inRequest(WORKFLOWS_STEP.handler(input));
-  if (!found) throw new Missing({ message: `No step '${asked}' in workflow ${name} (${dir}). Its steps are: ${steps.join(', ')}.` });
+  if (!found) throw new NotFound({ message: `No step '${asked}' in workflow ${name} (${dir}). Its steps are: ${steps.join(', ')}.` });
   const places = placesOf(repo, home);
   const defs = await s.inRequest(
     Effect.all({

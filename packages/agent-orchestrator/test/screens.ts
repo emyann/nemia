@@ -18,7 +18,7 @@ import type { Stage } from './story.ts';
  */
 export type DecisionOver = { readonly place: Place; readonly env?: Env; readonly sensitive?: readonly string[] };
 
-/** Run `id`'s decision, or why it is not judged, read over the engine `e` as the api reads it; a refusal (`Missing`) thrown as it is. */
+/** Run `id`'s decision, or why it is not judged, read over the engine `e` as the api reads it; a refusal (`NotFound`) thrown as it is. */
 const decisionOrWhy = (e: Engine, id: string, over: DecisionOver) =>
   runWith(
     e,

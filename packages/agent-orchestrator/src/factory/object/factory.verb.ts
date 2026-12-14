@@ -42,7 +42,7 @@ import { workflowFilesDigest } from '../../frozen/files.store.ts';
 import { FactoryName, isDefaultFactory } from '../factory.model.ts';
 import { untrustedPlaces } from '../../trust/untrusted.verb.ts';
 import type { Untrusted } from '../../trust/trust.ts';
-import { Missing } from '../../refusal/refusal.ts';
+import { NotFound } from '../../refusal/refusal.ts';
 import { factoryVolumesNamed } from '../volume/volume.ts';
 import { atRevisions, bornAt, objectsListed, type AtRevisions, type ObjectQuery } from '../../object/listed.verb.ts';
 
@@ -220,7 +220,7 @@ export const factoryObjectsOf = Effect.fn('factoryObjectsOf')(function* (listed:
  * @param name The name asked for.
  */
 const noFactory = (name: string) =>
-  new Missing({
+  new NotFound({
     message: `no factory ${name}: list them with nemia factory (GET /api/factories), or file one with nemia factory add ${name} --volume <path|url>:rw`,
   });
 
@@ -240,7 +240,7 @@ const factoriesListed = Effect.fn('factoriesListed')(function* (
 
 /**
  * The record the Factory door reads under `name` at the store `home` where no listing of the store's has it: the default factory's, or
- * `Missing` (`noFactory`) for a name no factory has.
+ * `NotFound` (`noFactory`) for a name no factory has.
  */
 const unlisted = (home: string, name: string) =>
   doorAt(home, (door) => door.factories.read(FactoryName.read(name))).pipe(
@@ -250,7 +250,7 @@ const unlisted = (home: string, name: string) =>
 
 /**
  * The factory `name` as its parts read it (`filedOf`), read now at the store `home`, with its listing (none for
- * the default factory, which the door answers as its record): `Missing` where none has the name. One read of the store's factories, and
+ * the default factory, which the door answers as its record): `NotFound` where none has the name. One read of the store's factories, and
  * none of git or of a run.
  */
 export const factoryFiled = Effect.fn('factoryFiled')(function* (home: string, name: string) {
@@ -272,7 +272,7 @@ export const factoryList = Effect.fn('factoryList')(function* (home: string, que
   return listed;
 });
 
-/** The factory `name` as an object, read now at the store `home`; `Missing` where none has the name. */
+/** The factory `name` as an object, read now at the store `home`; `NotFound` where none has the name. */
 export const factoryObject = Effect.fn('factoryObject')(function* (home: string, name: string) {
   const at = yield* atRevisions('Factory', home);
   const listed = yield* factoriesListed(home, (l) => l.name === name);
@@ -334,7 +334,7 @@ const homeLine = (name: string) => {
 /**
  * The lines of the factory `name` (`factoryCommands`), read now at `home`, each schedule its file holds taken back by its workflow, by
  * name, and the line that opens its home where its tree holds one (`homeAt`): none for the default factory or a file that does not
- * read. `Missing` where no factory has the name.
+ * read. `NotFound` where no factory has the name.
  */
 export const factoryCommandsOf = Effect.fn('factoryCommandsOf')(function* (home: string, name: string) {
   const { factory, listing } = yield* factoryFiled(home, name);
@@ -417,7 +417,7 @@ export const followOf = (name: string, version: string, declared: Readonly<Recor
 
 /**
  * The home of the factory `name`: its files sorted by path, each its permission bits and its bytes in base64, and their digest. Refused
- * `Missing` where no factory has the name, where it has no tree (made by hand, or the default factory) and where its tree holds no
+ * `NotFound` where no factory has the name, where it has no tree (made by hand, or the default factory) and where its tree holds no
  * `home/`, each naming what to type; `Invalid` where the home holds a link or what is neither a file nor a folder, as a run's start is.
  */
 export const factoryHomeOf = Effect.fn('factoryHomeOf')(function* (name: string) {
@@ -426,14 +426,14 @@ export const factoryHomeOf = Effect.fn('factoryHomeOf')(function* (name: string)
   const tree = isDefaultFactory(record) ? undefined : record.tree;
   if (tree === undefined)
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `${name} has no home: it was not made from a template, and a home is a template's. Take it over by one that gives a home/ (nemia factory adopt ${name} --dry-run --template <folder|archive>, then nemia factory adopt), then open it again.`,
       }),
     );
   const files = yield* tried(() => homeFilesOf(tree));
   if (files === undefined)
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `${name} has no home: its tree (${tree}) holds no home/, which its template does not give. Upgrade it onto a version of its template that does (nemia factory upgrade ${name} --to <x.y.z>), then open it again.`,
       }),
     );

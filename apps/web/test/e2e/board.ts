@@ -33,7 +33,7 @@ import {
   taskJournalDropped,
   taskJournalWritten,
 } from './world.ts';
-export { refusal } from '../../.storybook/fixtures/refusal';
+export { refusal } from '../../.storybook/fixtures/refusal.ts';
 
 /**
  * The harness's own folder in the store (`CLAUDE_CONFIG_DIR`) as it stands, and a call that puts it back. Reading a state starts a

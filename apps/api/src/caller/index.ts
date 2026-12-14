@@ -1,6 +1,6 @@
 /**
- * The face of `caller/`: who a request is from (`callerGate`), what its route needs of a token (`answered`, `onPort`), and the command entry an endpoint serves (`entryOf`), which
- * the roles' marks of a call read.
+ * The face of `caller/`: who a request is from (`callerGate`), what its route needs of a token (`answered`, `onPort`), and the
+ * command entry an endpoint serves (`entryOf`), which the roles' marks of a call read.
  */
 export { answered, callerGate, onPort } from './caller.ts';
 export { entryOf } from './entry.ts';

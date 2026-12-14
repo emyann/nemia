@@ -69,10 +69,31 @@ const sourcesAt = (ask: { at?: string; home: string }) =>
 
 /** Refused by kind, exit 2, naming each of `facts` — what it refused and the flag or the command that fixes it. */
 const refusedWith =
-  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...facts: string[]) =>
+  (tag: 'NotFound' | 'AlreadyExists' | 'Conflict' | 'Invalid', ...facts: string[]) =>
   (err: Error & { exitCode?: number; _tag?: string }) => {
     assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
     names(err.message, ...facts);
+    return true;
+  };
+
+/** Refused by kind, exit 2, with these `details`: what a client reads, in no word of the message. */
+const refusedAs =
+  (tag: 'NotFound' | 'AlreadyExists' | 'Conflict' | 'Invalid', details: unknown) =>
+  (err: Error & { exitCode?: number; _tag?: string; details?: unknown }) => {
+    assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
+    assert.deepEqual(err.details, details);
+    return true;
+  };
+
+/** The refusal's details name the Agent and the field of each cause, whatever its words. */
+const causedBy =
+  (name: string, ...fields: string[]) =>
+  (err: { details?: { kind?: string; name?: string; causes?: { field?: string }[] } }) => {
+    assert.deepEqual([err.details?.kind, err.details?.name], ['Agent', name]);
+    assert.deepEqual(
+      err.details?.causes?.map((c) => c.field),
+      fields,
+    );
     return true;
   };
 
@@ -334,7 +355,9 @@ describe('REFUSED: a copy the library or its source cannot take, by kind and exi
     const before = written(home);
     await assert.rejects(
       copy({ file: reviewer(team) }, home),
-      refusedWith('Conflict', 'the skill review-a-change in', 'differs', '--keep review-a-change', 'nothing was copied'),
+      (err: never) =>
+        refusedWith('Conflict', 'the skill review-a-change in', 'differs', '--keep review-a-change', 'nothing was copied')(err) &&
+        causedBy('reviewer', 'review-a-change')(err),
     );
     assert.deepEqual(written(home), before);
     const kept = await copy({ file: reviewer(team), keep: ['review-a-change'] }, home);
@@ -356,7 +379,9 @@ describe('REFUSED: a copy the library or its source cannot take, by kind and exi
     }).pipe(Effect.provide(skillDoorMemory()));
     await assert.rejects(
       stage.runWith(stage.board().e, program),
-      refusedWith('Conflict', 'the skill review-a-change in', 'differs', '--keep review-a-change', 'nothing was copied'),
+      (err: never) =>
+        refusedWith('Conflict', 'the skill review-a-change in', 'differs', '--keep review-a-change', 'nothing was copied')(err) &&
+        causedBy('reviewer', 'review-a-change')(err),
     );
     assert.deepEqual(written(home), NOTHING);
   });
@@ -368,7 +393,17 @@ describe('REFUSED: a copy the library or its source cannot take, by kind and exi
     const before = written(home);
     await assert.rejects(
       copy({ file: reviewer(team) }, home),
-      refusedWith('Conflict', 'reviewer.md is another agent of that name', '--as <name>'),
+      refusedAs('AlreadyExists', {
+        kind: 'Agent',
+        name: 'reviewer',
+        causes: [
+          {
+            reason: 'FieldValueDuplicate',
+            field: 'agents/reviewer.md',
+            message: `${path.join(libraryOf(home).agents, 'reviewer.md')} is another agent of that name: copy this one under a name of its own, --as <name>.`,
+          },
+        ],
+      }),
     );
     assert.deepEqual(written(home), before);
     assert.ok((await copy({ file: reviewer(team), as: 'second' }, home)).copied.includes('agents/second.md'));
@@ -381,7 +416,9 @@ describe('REFUSED: a copy the library or its source cannot take, by kind and exi
     const before = written(home);
     await assert.rejects(
       copy({ file: reviewer(teamCopy()) }, home),
-      refusedWith('Conflict', 'review.schema.json differs from the schema beside', '--keep review.schema.json'),
+      (err: never) =>
+        refusedWith('Conflict', 'review.schema.json differs from the schema beside', '--keep review.schema.json')(err) &&
+        causedBy('reviewer', 'review.schema.json')(err),
     );
     assert.deepEqual(written(home), before);
   });
@@ -403,7 +440,8 @@ describe('REFUSED: a copy the library or its source cannot take, by kind and exi
     const home = scratch('wf-agents-copy-home-');
     await assert.rejects(
       copy({ file: reviewer(teamCopy()), keep: ['nothing-of-it'] }, home),
-      refusedWith('Invalid', '--keep nothing-of-it names no skill nor schema of this copy'),
+      (err: never) =>
+        refusedWith('Invalid', '--keep nothing-of-it names no skill nor schema of this copy')(err) && causedBy('reviewer', 'keep')(err),
     );
     assert.deepEqual(written(home), NOTHING);
   });

@@ -407,7 +407,11 @@ describe('what export, pack, unpack and lint refuse, by kind and exit 2, each wr
     assert.equal(fs.existsSync(dir), false);
     assert.throws(
       () => exportTemplate({ dir, from: repoWithTeam(), factory: 'gaps' }),
-      refusedWith('Invalid', /the factory gaps works on [^]*--from /),
+      (err: Error & { details?: unknown }) => {
+        assert.ok(refusedWith('Invalid', /the factory gaps works on [^]*--from /)(err));
+        assert.deepEqual(err.details, { kind: 'Factory', name: 'gaps', causes: [{ reason: 'FieldValueInvalid', field: 'from' }] });
+        return true;
+      },
     );
     assert.equal(fs.existsSync(dir), false);
   });

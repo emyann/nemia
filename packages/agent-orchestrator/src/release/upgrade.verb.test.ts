@@ -228,10 +228,10 @@ const run = (args: Args, host: ServiceHost, env: NodeJS.ProcessEnv = ENV) => run
 async function refusalOf(args: Args, host: ServiceHost, env?: NodeJS.ProcessEnv) {
   const err = await run(args, host, env).then(
     () => assert.fail('the upgrade was expected to be refused'),
-    (e: Error & { _tag?: string; exitCode?: number }) => e,
+    (e: Error & { _tag?: string; exitCode?: number; details?: unknown }) => e,
   );
   assert.equal(err.exitCode, 2, err.message);
-  return { tag: err._tag ?? '', message: err.message } satisfies { tag: string; message: string };
+  return { tag: err._tag ?? '', message: err.message, details: err.details } satisfies { tag: string; message: string; details: unknown };
 }
 
 /** What is left under `releases/` beside the releases: no build folder, no hidden link. */
@@ -374,13 +374,15 @@ describe('REFUSED: an upgrade that cannot build, check or restart changes what i
     assert.equal(fs.existsSync(releaseDir('v5', ROOT)), false);
   });
   test('a tag the repository lacks is NotFound, naming it', async () => {
-    const { tag, message } = await refusalOf({ tag: 'v9', repo: REPO }, idle().host);
+    const { tag, message, details } = await refusalOf({ tag: 'v9', repo: REPO }, idle().host);
     assert.equal(tag, 'NotFound');
+    assert.deepEqual(details, { causes: [{ reason: 'FieldValueNotFound', field: 'tag' }] });
     assert.ok(message.includes(`${REPO} has no tag v9`), message);
   });
   test('a tag no release folder can be named by is Invalid, before anything is built', async () => {
-    const { tag, message } = await refusalOf({ tag: '../x', repo: REPO }, idle().host);
+    const { tag, message, details } = await refusalOf({ tag: '../x', repo: REPO }, idle().host);
     assert.equal(tag, 'Invalid');
+    assert.deepEqual(details, { causes: [{ reason: 'FieldValueInvalid', field: 'tag' }] });
     assert.match(message, /is not a tag a release folder/);
     assert.equal(fs.existsSync(path.join(ROOT, 'x')), false);
     assert.deepEqual(leftovers(), []);

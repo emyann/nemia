@@ -9,7 +9,7 @@ import { Effect, Schema } from 'effect';
 import { tried } from '../runtime-client.ts';
 import type { Handled } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { Conflict, Invalid } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, Invalid } from '../refusal/refusal.ts';
 import { AgentCopy } from 'objects';
 import { yourSkillsDir, yoursOf } from '../yours/yours.ts';
 import { AgentDoor } from '../agents/agent-door.store.ts';
@@ -90,9 +90,22 @@ const judgedCopy = Effect.fnUntraced(function* (file: string, as: string | undef
             .map((p) => p.part)
             .join(', ') || 'none'
         }.`,
+        details: {
+          kind: 'Agent',
+          name: source.draft.name,
+          causes: [{ reason: 'FieldValueInvalid', field: 'keep', message: `--keep ${unknown.join(', ')}` }],
+        },
       });
     const differ = parts.filter((p) => !p.same && !p.kept);
-    if (differ.length) throw new Conflict({ message: `nothing was copied: ${differ.map((p) => p.differs).join(' ')}` });
+    if (differ.length) {
+      const message = `nothing was copied: ${differ.map((p) => p.differs).join(' ')}`;
+      const details = {
+        kind: 'Agent' as const,
+        name: source.draft.name,
+        causes: differ.map((p) => ({ reason: 'FieldValueDuplicate' as const, field: p.part, message: p.differs })),
+      };
+      throw differ.some((p) => p.part === parts[0]?.part) ? new AlreadyExists({ message, details }) : new Conflict({ message, details });
+    }
     return { source, skills, parts };
   });
 });

@@ -128,7 +128,7 @@ function answerOf<A, E>(exit: Exit.Exit<A, E>, verb: string, base: string, bound
   const failed = failureOf(exit);
   if (failed === undefined) throw Cause.squash(exit.cause);
   if (timedOut(failed)) throw notInTime(verb, base, boundMs);
-  if (isRefusal(failed)) return thrown(failed, failed instanceof Conflict ? 1 : 2);
+  if (isRefusal(failed)) return thrown(failed, failed instanceof Conflict && failed.reason !== 'AlreadyExists' ? 1 : 2);
   if (failed instanceof Answered) {
     if (failed.status === 404) throw olderThanThis(verb, base, failed.path);
     throw new Refused(
@@ -140,7 +140,10 @@ function answerOf<A, E>(exit: Exit.Exit<A, E>, verb: string, base: string, bound
   throw undecoded(verb, base, failed, releases);
 }
 
-/** A refusal in the api's own words, exited with `code`: 1 for a `Conflict` (a stale version), as the old path exits; else 2. */
+/**
+ * A refusal in the api's own words, exited with `code`: 1 for a `Conflict` that is no `AlreadyExists` (a stale version), as the old
+ * path exits; else 2.
+ */
 const thrown = (status: Status, code: number): never => {
   throw new Refused(statusWords(status), code, status);
 };

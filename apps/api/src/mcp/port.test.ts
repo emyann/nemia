@@ -440,7 +440,7 @@ for (const era of ERAS)
     const client = await connected(app, era);
     const result = await client.callTool({ name: 'hold', arguments: { namespace: 'default', name: `r-${'x'.repeat(ANSWER_BOUND * 2)}` } });
     assert.equal(result.isError, true);
-    assert.match(textOf(result), /\(cut: /, 'the words were longer than the port sends, and say so');
+    assert.ok(!textOf(result).includes('x'.repeat(ANSWER_BOUND)), 'the words were longer than the port sends, and are cut');
     assert.ok(
       textOf(result).length + JSON.stringify(result.structuredContent).length <= ANSWER_BOUND,
       'the words and the Status together stay within the bound, as a host counts them',

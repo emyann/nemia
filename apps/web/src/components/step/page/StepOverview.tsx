@@ -1,3 +1,4 @@
+import { Hourglass } from 'lucide-react';
 import { Body, Button } from '@/components/ui/ds';
 import type { ToldLayer } from 'objects';
 import type { PagePlace, WorkflowStepPage } from '@/lib/api/workflows';
@@ -73,7 +74,7 @@ function Checks({ checks }: { checks: WorkflowStepPage['checks'] }) {
                 <li key={check.name} data-check={check.name} className="flex items-center gap-1.5">
                   {i > 0 && <span aria-hidden>→</span>}
                   <span className="border border-outline-variant px-1.5 py-0.5">
-                    {check.condition !== null && <span aria-label="waits on the condition">⧗ </span>}
+                    {check.condition !== null && <Hourglass aria-label="waits on the condition" data-waits className="size-[1em]" />}
                     {check.name}
                   </span>
                 </li>

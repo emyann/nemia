@@ -1,3 +1,4 @@
+import { Ban, Check } from 'lucide-react';
 import { useState } from 'react';
 import { Body, Label, Segment, SegmentedButton } from '@/components/ui/ds';
 import { CutTextField, FENCE_EDGE } from '@/components/look';
@@ -18,9 +19,9 @@ const SWITCH = [
 
 /** Each verdict's section: its heading, its glyph and the word a screen reader hears; its rules' edge is the look's (`FENCE_EDGE`). */
 const SECTIONS = {
-  allow: { title: 'Allowed', mark: '✓', word: 'allowed' },
-  deny: { title: 'Denied', mark: '⊘', word: 'denied' },
-} as const satisfies Record<RuleVerdict, { title: string; mark: string; word: string }>;
+  allow: { title: 'Allowed', Mark: Check, word: 'allowed' },
+  deny: { title: 'Denied', Mark: Ban, word: 'denied' },
+} as const satisfies Record<RuleVerdict, { title: string; Mark: typeof Check; word: string }>;
 
 /**
  * Fence rules in an Allowed and a Denied section, each grouped by tool: a group's tool, its count and how its rules name the tool, then
@@ -59,7 +60,7 @@ export function RuleSections({
         return (
           <section key={verdict} aria-label={section.title} data-verdict={verdict} className="min-w-0 space-y-3">
             <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
-              <span aria-hidden>{section.mark} </span>
+              <section.Mark aria-hidden className="mr-1 inline size-[1em]" />
               {section.title}
             </Label>
             <div className="grid gap-4 @3xl:grid-cols-2 @5xl:grid-cols-3">

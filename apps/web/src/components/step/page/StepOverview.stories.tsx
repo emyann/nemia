@@ -28,7 +28,7 @@ export const Told: Story = {
       'factory',
       'policy',
     ]);
-    await expect(canvasElement.querySelector('[data-check="ci"]')?.textContent).toContain('⧗');
+    await expect(canvasElement.querySelector('[data-check="ci"] [data-waits]'), 'ci waits on its condition').not.toBeNull();
     await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-open-file]')!);
     await expect(args.onFile).toHaveBeenCalled();
   },

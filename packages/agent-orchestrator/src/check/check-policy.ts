@@ -11,7 +11,6 @@
  * index); no containerName (a check is one command); no onPodConditions (a check has an exit code and nothing else).
  */
 import type { CheckFailureActionOf, CheckFailurePolicy, CheckFailureRule } from '../../contracts/check-failure-policy.contract.ts';
-import { CHECK_FAILURE_ACTIONS, EXIT_CODE_OPERATORS } from 'objects';
 import { refuse } from '../step/step.ts';
 
 export type { CheckFailurePolicy } from '../../contracts/check-failure-policy.contract.ts';
@@ -31,6 +30,8 @@ export const checkFailureAction: CheckFailureActionOf = (policy, verdict) => {
   return first === undefined ? 'Count' : first.action;
 };
 
+const ACTIONS = ['FailStep', 'Count'] as const;
+const OPERATORS = ['In', 'NotIn'] as const;
 const EXAMPLE = '`checkFailurePolicy: { rules: [ { action: FailStep, onExitCodes: { operator: In, values: [78] } } ] }`';
 
 const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -70,14 +71,14 @@ function ruleOf(step: string, n: number, rule: unknown) {
     refuse(
       `${at} says \`action: Ignore\`, a try counted against nothing, which would have no bound but the budget. Write \`action: Count\`, which \`retries:\` bounds, or \`action: FailStep\`.`,
     );
-  if (!CHECK_FAILURE_ACTIONS.some((a) => a === action))
+  if (!ACTIONS.some((a) => a === action))
     refuse(`${at} says \`action: ${String(action)}\`. Write \`action: FailStep\` (a person answers it) or \`action: Count\`.`);
   const codes = rule.onExitCodes;
   if (!isMap(codes)) refuse(`${at} reads no exit codes. Add \`onExitCodes: { operator: In, values: [<code>] }\`.`);
   const other2 = Object.keys(codes).find((key) => key !== 'operator' && key !== 'values');
   if (other2 !== undefined)
     refuse(`${at}: \`onExitCodes\` holds \`${other2}\`, and it holds \`operator\` and \`values\`, a check being one command. Delete it.`);
-  const operator = EXIT_CODE_OPERATORS.find((o) => o === codes.operator);
+  const operator = OPERATORS.find((o) => o === codes.operator);
   if (operator === undefined)
     refuse(`${at}: \`operator: ${String(codes.operator)}\` is none. Write \`operator: In\` or \`operator: NotIn\`.`);
   const written = codes.values;

@@ -44,7 +44,7 @@ export const Overview: Story = {
       [...canvasElement.querySelectorAll('[data-check]')].map((row) => row.getAttribute('data-check')),
       'the checks, in order',
     ).toEqual(['probe', 'parts', 'pictures', 'push', 'local', 'ci']);
-    await expect(canvasElement.querySelector('[data-check="ci"]')?.textContent).toContain('⧗');
+    await expect(canvasElement.querySelector('[data-check="ci"] [data-waits]'), 'ci waits on its condition').not.toBeNull();
     await expect(canvasElement.querySelector('[data-checks-policy]')?.textContent).toContain('retries 2');
     await expect(canvasElement.querySelector('[data-key="model"]')?.textContent).toContain('opus');
     await userEvent.click(page.getByRole('button', { name: "Read The step's policy" }));

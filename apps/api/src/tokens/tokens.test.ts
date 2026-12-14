@@ -70,7 +70,9 @@ const send = (method: 'GET' | 'POST' | 'DELETE', url: string, bearer: string | n
   });
 
 /** The refusal word an answer carries. */
-const reasonOf = async (res: Response) => ((await res.json()) as { reason?: string }).reason;
+const reasonOf = async (res: Response) =>
+  ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+    ?.causes?.[0]?.reason;
 
 test('the owner mints a token for itself and one for another user, each answered once', async () => {
   const mine = await send('POST', '/api/tokens', personToken, { name: 'tokens-phone', user: 'owner' });
@@ -158,10 +160,10 @@ test("REFUSED 403: an admin user's token reaches no credential of the owner's (O
   sessionRunning();
   for (const [bearer, whose, listed, writes] of [
     [agentToken, "an admin user's token", 200, 'OwnerCredential'],
-    [sessionToken, "a session's token", 403, 'ungranted'],
+    [sessionToken, "a session's token", 403, 'Ungranted'],
   ] as const) {
     for (const [method, url, body, reason] of [
-      ['GET', '/api/tokens', undefined, listed === 200 ? undefined : 'ungranted'],
+      ['GET', '/api/tokens', undefined, listed === 200 ? undefined : 'Ungranted'],
       ['POST', '/api/tokens', { name: 'tokens-by-an-agent', user: 'owner' }, writes],
       ['DELETE', '/api/tokens/tokens-laptop', undefined, writes],
     ] as const) {

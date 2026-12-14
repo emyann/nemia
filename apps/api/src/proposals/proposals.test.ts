@@ -176,7 +176,11 @@ test('REFUSED: a forged bearer, and an Authorization that is no bearer, are 401 
   for (const url of ['/api/health', `${ns}/proposals`, '/api/runs']) {
     const forged = await app().request(url, { headers: { authorization: 'Bearer not-a-minted-token' } });
     assert.equal(forged.status, 401, `${url}: a forged token`);
-    assert.equal(((await forged.json()) as { reason?: string }).reason, 'UnknownToken');
+    assert.equal(
+      ((await forged.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } })
+        .details?.causes?.[0]?.reason,
+      'UnknownToken',
+    );
     const shaped = await app().request(url, { headers: { authorization: 'Basic dXNlcjpwYXNz' } });
     assert.equal(shaped.status, 401, `${url}: no bearer`);
   }
@@ -188,7 +192,11 @@ test('REFUSED: a token whose session no longer runs is 401 SessionEnded', async 
   standIn().settle(TASK, 'succeeded', { exitCode: 0, closeout: { outcome: 'done', summary: 'Done.', needs: null, artifacts: [] } });
   const res = await ask(`${ns}/proposals`, 'GET', undefined, token);
   assert.equal(res.status, 401);
-  assert.equal(((await res.json()) as { reason?: string }).reason, 'SessionEnded');
+  assert.equal(
+    ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+      ?.causes?.[0]?.reason,
+    'SessionEnded',
+  );
 });
 
 describe('a proposal filed by a live session names its agent, run and step; the person approves it and it is applied into the tree', () => {
@@ -226,7 +234,11 @@ describe('a proposal filed by a live session names its agent, run and step; the 
   test('REFUSED: the session declining it, which is the person alone, is 403 ungranted', async () => {
     const res = await ask(`${ns}/proposals/${proposal.metadata.name}/decline`, 'POST', {}, token);
     assert.equal(res.status, 403);
-    assert.equal(((await res.json()) as { reason?: string }).reason, 'ungranted');
+    assert.equal(
+      ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+        ?.causes?.[0]?.reason,
+      'Ungranted',
+    );
   });
   test("the person's approval answers 200 applied, and the tree holds the change", async () => {
     const res = await ask(`${ns}/proposals/${proposal.metadata.name}/approve`, 'POST', {});
@@ -435,7 +447,7 @@ test('REFUSED stale: a Workflow proposed at a version read before its files move
     const object = { kind: 'Workflow', metadata: { name: 'dev', resourceVersion: read.metadata.resourceVersion }, spec: read.spec };
     const res = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [object] });
     assert.equal(res.status, 409);
-    assert.ok(((await res.json()) as { error: string }).error.includes('nemia get workflows dev'), 'the fix names the read');
+    assert.ok(((await res.json()) as { message: string }).message.includes('nemia get workflows dev'), 'the fix names the read');
   } finally {
     fs.writeFileSync(plan, was);
   }
@@ -446,7 +458,11 @@ test("roles and their bindings are the person's: written, read, listed and remov
   const role = { rules: [{ resources: ['runs'], resourceNames: [], verbs: ['get', 'list'], ownRun: true }] };
   const refused = await ask(`${ns}/roles/reader`, 'PUT', role, token);
   assert.equal(refused.status, 403);
-  assert.equal(((await refused.json()) as { reason?: string }).reason, 'ungranted');
+  assert.equal(
+    ((await refused.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } })
+      .details?.causes?.[0]?.reason,
+    'Ungranted',
+  );
   assert.equal((await app().request(`${ns}/roles/reader`)).status, 404, 'nothing was written');
   const broken = await ask(`${ns}/roles/reader`, 'PUT', { rules: [{ resources: ['runs/frobnicate'], resourceNames: [], verbs: ['get'] }] });
   assert.ok(broken.status >= 400 && broken.status < 500, 'a rule naming no served resource is refused');
@@ -584,6 +600,10 @@ describe('who may ask an undo is who may propose, no wider', () => {
     assert.deepEqual(await answers(view), [403, 403]);
     assert.deepEqual(await answers(edit), [201, 404]);
     const refused = await ask(`${ns}/proposals/nothing-here/undo`, 'POST', {}, view);
-    assert.equal(((await refused.json()) as { reason?: string }).reason, 'ungranted');
+    assert.equal(
+      ((await refused.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } })
+        .details?.causes?.[0]?.reason,
+      'Ungranted',
+    );
   });
 });

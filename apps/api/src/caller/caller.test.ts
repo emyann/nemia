@@ -111,12 +111,14 @@ const whoIs = async (headers: Record<string, string>) => {
 };
 
 /** The refusal word a 401 answers. */
-const reasonOf = async (res: Response) => ((await res.json()) as { reason?: string }).reason;
+const reasonOf = async (res: Response) =>
+  ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+    ?.causes?.[0]?.reason;
 
 /** The refusal word a 401 answers and whether it says the store is exposed, the board's token page reading both. */
 const refusalOf = async (res: Response) => {
-  const { reason, exposed } = (await res.json()) as { reason?: string; exposed?: boolean };
-  return { reason, exposed };
+  const { details } = (await res.json()) as { details?: { causes?: { reason?: string }[]; exposed?: boolean } };
+  return { reason: details?.causes?.[0]?.reason, exposed: details?.exposed };
 };
 
 test('REFUSED 401 TokenRequired: a store not marked exposed, on loopback, refuses a request with no token: no request is the person for presenting none', async () => {
@@ -463,5 +465,5 @@ test("REFUSED 403 site: a write by the board's cookie alone from a page on anoth
     },
   });
   assert.equal(res.status, 403);
-  assert.equal(await reasonOf(res), 'site');
+  assert.equal(await reasonOf(res), 'OtherSite');
 });

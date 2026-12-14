@@ -160,13 +160,13 @@ describe("a check's or an earlier try's journal that does not read marks its ste
       );
       for (const id of ['r-check', 'r-try', 'r-child']) {
         const res = await app.request(`/api/runs/${id}/decision`);
-        const body = (await res.json()) as { error?: string };
+        const body = (await res.json()) as { message?: string };
         assert.equal(res.status, 502, JSON.stringify(body));
         assert.ok(runs.unreadable.get(id), `${id} is unjudged on the list`);
-        assert.equal(body.error, runs.unreadable.get(id), `${id}'s decision and the list say one thing`);
+        assert.equal(body.message, runs.unreadable.get(id), `${id}'s decision and the list say one thing`);
         const page = await app.request(`/api/runs/${id}`);
         assert.equal(page.status, 502);
-        assert.equal(((await page.json()) as { error?: string }).error, body.error, `${id}'s decision and its page say one thing`);
+        assert.equal(((await page.json()) as { message?: string }).message, body.message, `${id}'s decision and its page say one thing`);
       }
       const good = await app.request('/api/runs/r-good/decision');
       assert.equal(good.status, 200, await good.clone().text());

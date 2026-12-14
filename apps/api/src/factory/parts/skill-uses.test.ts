@@ -83,7 +83,11 @@ describe('a person reads and changes who gets each skill of a factory: folder sk
       headers: json,
     });
     assert.equal(res.status, 409);
-    assert.deepEqual(((await res.json()) as { users?: string[] }).users, ['shop']);
+    assert.deepEqual(
+      ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+        ?.users,
+      ['shop'],
+    );
     assert.ok(fs.existsSync(path.join(root, 'workflows', 'skills', 'tidy', 'SKILL.md')));
   });
   s.test('REFUSED: a row for a skill found nowhere is a 404, and one given to a repository with none named is a 422', async () => {

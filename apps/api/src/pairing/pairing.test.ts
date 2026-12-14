@@ -111,7 +111,11 @@ test('a full pairing: asked, waiting, approved by the person, claimed once, and 
   sessionRunning();
   const bySession = await approve(sessionToken);
   assert.equal(bySession.status, 403, "a session's token approves no pairing");
-  assert.equal(((await bySession.json()) as { reason?: string }).reason, 'ungranted');
+  assert.equal(
+    ((await bySession.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } })
+      .details?.causes?.[0]?.reason,
+    'Ungranted',
+  );
   const approved = await approve(personToken);
   assert.equal(approved.status, 200, await approved.clone().text());
   assert.equal(((await approved.json()) as Pairing).phase, 'claimable');
@@ -147,7 +151,11 @@ test("the token a pairing's claim mints signs in the user who approved it, an ad
   const other = await asked('phone');
   const bySession = await send('POST', '/api/pairings/approve', { code: other.code }, sessionToken);
   assert.equal(bySession.status, 403);
-  assert.equal(((await bySession.json()) as { reason?: string }).reason, 'NoUser');
+  assert.equal(
+    ((await bySession.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } })
+      .details?.causes?.[0]?.reason,
+    'NoUser',
+  );
 });
 
 test('a first-visit link: made by a user whose roles grant it, claimed with no token into the HttpOnly cookie, once', async () => {
@@ -207,7 +215,13 @@ const linkUnder = async (base: string) => {
 };
 
 /** The status of `res` and the reason its answer gives, where it gives one. */
-const statusOf = async (res: Response) => [res.status, res.status === 200 ? undefined : ((await res.json()) as { reason?: string }).reason];
+const statusOf = async (res: Response) => [
+  res.status,
+  res.status === 200
+    ? undefined
+    : ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+        ?.causes?.[0]?.reason,
+];
 
 describe('an exposed store takes a pairing and a link claim at a name it is served at, and refuses them at any other name', () => {
   let app!: import('hono').Hono<import('../layer.ts').ApiEnv, import('hono/types').BlankSchema, '/'>;
@@ -231,7 +245,7 @@ describe('an exposed store takes a pairing and a link claim at a name it is serv
   });
   test('REFUSED 403 host: a pairing asked at any other name — a site whose name points here, a name beside the declared one', async () => {
     for (const host of ['evil.example:8787', `evil.${SERVED}:8787`, `${SERVED}.evil.example`, '100.64.0.70:8787'])
-      assert.deepEqual(await statusOf(await sentTo(app, host, '/api/pairings', { client: 'phone' })), [403, 'host'], host);
+      assert.deepEqual(await statusOf(await sentTo(app, host, '/api/pairings', { client: 'phone' })), [403, 'OtherHost'], host);
   });
   test("a first-visit link printed under the declared name is claimed there, into the board's cookie", async () => {
     const secret = await linkUnder(`http://${SERVED}:8787`);
@@ -241,7 +255,7 @@ describe('an exposed store takes a pairing and a link claim at a name it is serv
   });
   test('REFUSED 403 host: a link printed under a name not declared is not claimed at that name, its base no name the store takes', async () => {
     const secret = await linkUnder('http://elsewhere.example:8787');
-    assert.deepEqual(await statusOf(await sentTo(app, 'elsewhere.example:8787', '/api/links/claim', { secret })), [403, 'host']);
+    assert.deepEqual(await statusOf(await sentTo(app, 'elsewhere.example:8787', '/api/links/claim', { secret })), [403, 'OtherHost']);
     assert.deepEqual(
       await statusOf(await sentTo(app, `${SERVED}:8787`, '/api/links/claim', { secret })),
       [200, undefined],
@@ -253,6 +267,6 @@ describe('an exposed store takes a pairing and a link claim at a name it is serv
 test('REFUSED 403 host: a store not marked exposed takes a pairing at the loopback alone, its declared names and bind none', async () => {
   const app = servedApp(false);
   for (const host of [`${SERVED}:8787`, `${BOUND}:8787`])
-    assert.deepEqual(await statusOf(await sentTo(app, host, '/api/pairings', { client: 'phone' })), [403, 'host'], host);
+    assert.deepEqual(await statusOf(await sentTo(app, host, '/api/pairings', { client: 'phone' })), [403, 'OtherHost'], host);
   assert.deepEqual(await statusOf(await sentTo(app, '127.0.0.1:8787', '/api/pairings', { client: 'desk' })), [200, undefined]);
 });

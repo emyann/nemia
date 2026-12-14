@@ -271,7 +271,7 @@ describe('an action on its endpoint answers what its `nemia` entry answers: the 
     );
     const res = await post('/api/namespaces/default/runs/r-api-noloop/refresh', { base: true });
     assert.equal(res.status, 409);
-    const said = ((await res.json()) as { error: string }).error;
+    const said = ((await res.json()) as { message: string }).message;
     assert.equal(said, typed.replaceAll('r-cli-noloop', 'r-api-noloop'));
     assert.match(said, /implement closes no loop[^]*nemia retry r-api-noloop implement --message/);
     assert.deepEqual([asked('r-api-noloop'), asked('r-cli-noloop')], [[], []]);
@@ -309,7 +309,7 @@ describe('an action on its endpoint answers what its `nemia` entry answers: the 
     const typed = await rmTyped('r-cli-unread');
     const res = await remove('r-api-unread');
     assert.equal(res.status, 409);
-    const said = ((await res.json()) as { error: string }).error;
+    const said = ((await res.json()) as { message: string }).message;
     assert.equal(said, String((typed.forgot as { refusal?: string }).refusal).replaceAll('r-cli-unread', 'r-api-unread'));
     assert.ok(
       said.startsWith(`its place's inventory of what it left in ${plain} was not heard — `) && /not a git repository/.test(said),
@@ -351,7 +351,7 @@ describe('what an action ignores of its body, and the removals the board will no
     gatedRun('r-no-try');
     const res = await remove('r-no-try');
     assert.equal(res.status, 409);
-    const said = ((await res.json()) as { error: string }).error;
+    const said = ((await res.json()) as { message: string }).message;
     for (const fact of ['only a try', `a run of ${path.join(root, 'no-such-workflow')}`, '`nemia delete runs/r-no-try`'])
       assert.ok(said.includes(fact), `${fact} in ${said}`);
     assert.ok(runText(root, 'r-no-try') !== undefined, 'the record is kept');
@@ -364,7 +364,7 @@ describe('what an action ignores of its body, and the removals the board will no
     git('worktree', 'lock', '--reason', 'a person holds it', worktree);
     const res = await remove(id);
     assert.equal(res.status, 409);
-    const said = ((await res.json()) as { error: string }).error;
+    const said = ((await res.json()) as { message: string }).message;
     assert.ok(said.startsWith(`${id}  not forgotten: ${worktree} is held (a person holds it)`), said);
     for (const fact of [`git -C ${repo} worktree unlock ${worktree}`, `nemia delete runs/${id} again`])
       assert.ok(said.includes(fact), `${fact} in ${said}`);
@@ -487,7 +487,11 @@ describe('PUT …/steps/:step/conditions/:condition writes a condition a check o
     for (const reason of ['queued', 'Queued!']) {
       const res = await put(url('r-cond-badreason'), { status: 'Unknown', try: 1, message: '', reason });
       assert.equal(res.status, 400);
-      assert.equal(((await res.json()) as { field?: string }).field, 'payload.reason');
+      assert.equal(
+        ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } })
+          .details?.causes?.[0]?.field,
+        'payload.reason',
+      );
     }
     assert.deepEqual(asked('r-cond-badreason'), []);
   });
@@ -557,7 +561,11 @@ describe('PUT …/conditions/:condition judged by the session that presents it: 
     sessionsRun('r-cond-own');
     const res = await app.request(url('r-cond-own'), { method: 'PUT', headers: sessionOf('r-cond-own', 'ship'), body });
     assert.equal(res.status, 403);
-    assert.equal(((await res.json()) as { reason?: string }).reason, 'OwnStep');
+    assert.equal(
+      ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+        ?.causes?.[0]?.reason,
+      'OwnStep',
+    );
     assert.deepEqual(asked('r-cond-own'), []);
   });
   test('a program of the factory, whose token is no run’s, writes it', async () => {
@@ -620,7 +628,11 @@ describe('PUT …/conditions/:condition judged by the session that presents it: 
       body,
     });
     assert.equal(res.status, 403);
-    assert.equal(((await res.json()) as { reason?: string }).reason, 'unwritten');
+    assert.equal(
+      ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+        ?.causes?.[0]?.reason,
+      'Unwritten',
+    );
     assert.deepEqual(asked('r-cond-unwritten'), []);
   });
   test('another step’s session writes it', async () => {

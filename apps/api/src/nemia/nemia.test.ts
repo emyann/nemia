@@ -29,7 +29,7 @@ async function asked(method: string, url: string, body?: unknown) {
 }
 
 /** The error's text of a refusal's body. */
-const errorOf = (body: unknown) => String((body as { error?: unknown }).error);
+const errorOf = (body: unknown) => String((body as { message?: unknown }).message);
 
 /** What the agent `drafter` proposed, as the store keeps it. */
 const PROPOSED = path.join(root, 'auto', 'drafter.proposed.json');
@@ -80,7 +80,11 @@ test('REFUSED (422), writing nothing: words that are no proposal, and a name tha
   assert.equal(fs.existsSync(path.join(root, 'auto', '.drafter.proposed.json')), false);
   const wordless = await asked('PUT', '/api/policy/drafter/proposal', {});
   assert.equal(wordless.status, 400);
-  assert.equal((wordless.body as { field?: string }).field, 'payload.words');
+  assert.equal(
+    (wordless.body as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+      ?.causes?.[0]?.field,
+    'payload.words',
+  );
 });
 
 test("GET /api/policy/:name/reach reads the steps at their gate in a factory's workflows, and why no rule in force reaches one", async () => {

@@ -92,8 +92,8 @@ test('every read of the Api is refused past the app bound: a 422 saying how to n
     const text = await res.text();
     if (res.status < 300) answered.push(`${read}: GET ${url} answered ${res.status}`);
     if (res.status === 422) {
-      const body = JSON.parse(text) as { error?: unknown };
-      assert.equal(typeof body.error, 'string', `${read} says why in \`error\``);
+      const body = JSON.parse(text) as { message?: unknown };
+      assert.equal(typeof body.message, 'string', `${read} says why in \`error\``);
       refused.push(read);
     }
   }
@@ -105,7 +105,7 @@ test('every read of the Api is refused past the app bound: a 422 saying how to n
 test('a read refused past the bound names the keys that narrow it', async () => {
   const res = await app().request('/api/runs');
   assert.equal(res.status, 422);
-  const { error } = (await res.json()) as { error: string };
+  const { message: error } = (await res.json()) as { message: string };
   for (const key of READS['runs.listAll'].narrow ?? []) assert.ok(error.includes(`\`${key}\``), `names \`${key}\``);
 });
 
@@ -124,7 +124,7 @@ test("a step's counts are whole numbers: a tail, a body's page and its start tha
   ]) {
     const res = await shipped().request(url);
     assert.equal(res.status, 422, url);
-    assert.equal(typeof ((await res.json()) as { error?: unknown }).error, 'string', `${url} says why in \`error\``);
+    assert.equal(typeof ((await res.json()) as { message?: unknown }).message, 'string', `${url} says why in \`error\``);
   }
   for (const url of [`${at}/log?tail=100000`, `${at}?try=1&bodyLimit=100000000&bodyFrom=0`, `${at}?fields=*`])
     assert.equal((await shipped().request(url)).status, 200, url);

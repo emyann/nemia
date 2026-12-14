@@ -29,8 +29,8 @@ const inboxAsIs = () =>
 /** The status, the `error` and the `field` of a response, which must be a JSON object. */
 const refusal = async (res: Response) => {
   assert.match(res.headers.get('content-type') ?? '', /application\/json/, `${res.status}: answered as JSON`);
-  const body = (await res.json()) as { error?: unknown; field?: unknown };
-  return { status: res.status, error: body.error, field: body.field };
+  const body = (await res.json()) as { message?: unknown; details?: { causes?: { field?: unknown }[] } };
+  return { status: res.status, error: body.message, field: body.details?.causes?.[0]?.field };
 };
 
 test('REFUSED: a card verb sent a body HttpApi does not decode — not JSON, or another shape — is a 400 `{ error, field }` naming the key refused and the document, and nothing is written', async () => {

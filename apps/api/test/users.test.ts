@@ -39,7 +39,9 @@ const send = (method: string, url: string, bearer: string, body?: unknown) =>
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 
-const reasonOf = async (res: Response) => ((await res.json()) as { reason?: string }).reason;
+const reasonOf = async (res: Response) =>
+  ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+    ?.causes?.[0]?.reason;
 
 test('who-am-I answers the user the token signs in, in the group of every caller', async () => {
   for (const [bearer, username] of [
@@ -58,16 +60,16 @@ test('a token of operator, bound to view, reads and is refused a write its bindi
   assert.equal((await send('GET', '/api/runs', OPERATOR)).status, 200);
   const write = await send('POST', '/api/namespaces/default/cards', OPERATOR, { body: 'a note on tides' });
   assert.equal(write.status, 403);
-  assert.equal(await reasonOf(write), 'ungranted');
+  assert.equal(await reasonOf(write), 'Ungranted');
 });
 
 test('REFUSED 403 ungranted: a user bound to view mints no token and lists none', async () => {
   const mint = await send('POST', '/api/tokens', OPERATOR, { name: 'users-by-operator', user: 'operator' });
   assert.equal(mint.status, 403);
-  assert.equal(await reasonOf(mint), 'ungranted');
+  assert.equal(await reasonOf(mint), 'Ungranted');
   const list = await send('GET', '/api/tokens', OPERATOR);
   assert.equal(list.status, 403);
-  assert.equal(await reasonOf(list), 'ungranted');
+  assert.equal(await reasonOf(list), 'Ungranted');
 });
 
 test('the owner lists the users: owner under the admin role, and the user a token signs in with that token by name, never its value', async () => {
@@ -100,7 +102,7 @@ test('REFUSED: no user of that name is 404, and a user bound to view is refused 
   for (const url of ['/api/users', '/api/users/owner']) {
     const res = await send('GET', url, OPERATOR);
     assert.equal(res.status, 403, url);
-    assert.equal(await reasonOf(res), 'ungranted', url);
+    assert.equal(await reasonOf(res), 'Ungranted', url);
   }
 });
 
@@ -130,10 +132,10 @@ test('REFUSED 403 escalates: a user who writes bindings but holds no admin binds
   const toAdmin = { roleRef: { kind: 'ClusterRole', name: 'admin' }, subjects: [{ kind: 'User', name: 'users-binder' }] };
   const refused = await send('PUT', '/api/clusterrolebindings/users-grab', binder, toAdmin);
   assert.equal(refused.status, 403);
-  assert.equal(await reasonOf(refused), 'escalates');
+  assert.equal(await reasonOf(refused), 'Escalates');
   const editor = userToken('users-editor-token', 'users-editor', 'edit');
   const ungranted = await send('PUT', '/api/clusterrolebindings/users-grab', editor, toAdmin);
-  assert.equal(await reasonOf(ungranted), 'ungranted');
+  assert.equal(await reasonOf(ungranted), 'Ungranted');
 });
 
 test('REFUSED 422: a binding to a role that is not written is refused, so the subjects are never chosen before the role is', async () => {
@@ -178,7 +180,7 @@ test("a step's session that holds a write role is refused a token minted wider t
     assert.equal((await send('PUT', `/api/clusterrolebindings/${name}`, PERSON_TOKEN, spec)).status, 200, name);
   const wide = await send('POST', '/api/tokens', session, { name: 'users-wide-token', user: 'users-wide' });
   assert.equal(wide.status, 403);
-  assert.equal(await reasonOf(wide), 'escalates');
+  assert.equal(await reasonOf(wide), 'Escalates');
   const narrow = await send('POST', '/api/tokens', session, { name: 'users-narrow-token', user: 'users-narrow' });
   assert.equal(narrow.status, 201);
 });

@@ -485,7 +485,11 @@ test("REFUSED 401 at the port: no token, a session's token, a token never minted
         body,
       });
       assert.equal(res.status, 401, reason);
-      assert.equal(((await res.json()) as { reason?: string }).reason, reason);
+      assert.equal(
+        ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } })
+          .details?.causes?.[0]?.reason,
+        reason,
+      );
     }
 });
 

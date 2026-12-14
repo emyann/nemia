@@ -92,7 +92,7 @@ describe('Nemia on the api: where she is and each binding that names her, the ke
       assert.deepEqual(one.body.fact, { name: 'feed-cursor', text: '42\n' });
       const none = await asked('GET', '/api/nemia/memory?fact=pending');
       assert.equal(none.status, 404);
-      assert.match(String(none.body.error), /no fact named pending: she keeps feed-cursor/);
+      assert.match(String(none.body.message), /no fact named pending: she keeps feed-cursor/);
     },
   );
   s.test(
@@ -103,7 +103,7 @@ describe('Nemia on the api: where she is and each binding that names her, the ke
       assert.equal(none.status, 200);
       assert.deepEqual(none.body, { name: 'nemia', file, words: null, error: null });
       const written = await asked('PUT', '/api/agents/nemia/instructions', { words: 'Answer in French.' });
-      assert.equal(written.status, 200, String(written.body.error));
+      assert.equal(written.status, 200, String(written.body.message));
       assert.equal(written.body.words, 'Answer in French.');
       assert.equal(fs.readFileSync(file, 'utf8'), 'Answer in French.\n');
       assert.equal((await asked('GET', '/api/agents/nemia/instructions')).body.words, 'Answer in French.');

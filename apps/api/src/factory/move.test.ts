@@ -330,7 +330,12 @@ describe("a templated factory moved to a store of a later install: its lineage, 
     const create = await send(target, 'POST', '/api/factories', { name: 'mill', volumes: [`${otherThere}:ro`], noTrust: true }, bearer);
     const imp = await send(target, 'POST', '/api/factories/mill/import', { export: exp, from: 'laptop' }, bearer);
     assert.deepEqual([imp.status, imp.status], [create.status, 401]);
-    const reasons = [((await create.json()) as { reason?: string }).reason, ((await imp.json()) as { reason?: string }).reason];
+    const reasons = [
+      ((await create.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } })
+        .details?.causes?.[0]?.reason,
+      ((await imp.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+        ?.causes?.[0]?.reason,
+    ];
     assert.deepEqual(reasons, ['SessionEnded', 'SessionEnded']);
     assert.deepEqual(heldOf(target, 'mill'), NOTHING);
   });

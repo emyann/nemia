@@ -73,7 +73,7 @@ describe("context without a wait: a run's concluded section read, a card's from:
 
       const missing = await app().request('/api/runs/nobody-z9/record?include=concluded');
       assert.equal(missing.status, 404);
-      assert.match(((await missing.json()) as { error: string }).error, /nobody-z9/);
+      assert.match(((await missing.json()) as { message: string }).message, /nobody-z9/);
     },
   );
   s.test(
@@ -82,7 +82,7 @@ describe("context without a wait: a run's concluded section read, a card's from:
       writeRun({ id: '../escape' });
       const res = await app().request('/api/runs/..%2Fescape/record?include=concluded');
       assert.equal(res.status, 422);
-      const { error } = (await res.json()) as { error: string };
+      const { message: error } = (await res.json()) as { message: string };
       assert.match(error, /"\.\.\/escape" is not a run's id/);
       assert.doesNotMatch(error, /The brief of/);
     },
@@ -109,7 +109,7 @@ describe("context without a wait: a run's concluded section read, a card's from:
       const before = cardText(root, card.name) ?? '';
       const unknown = await put(['nobody-z9']);
       assert.equal(unknown.status, 404);
-      assert.match(((await unknown.json()) as { error: string }).error, /nobody-z9/);
+      assert.match(((await unknown.json()) as { message: string }).message, /nobody-z9/);
       assert.equal(cardText(root, card.name) ?? '', before, 'a refused from: writes nothing');
 
       const off = await put([]);

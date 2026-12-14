@@ -37,7 +37,9 @@ const send = (method: string, url: string, bearer: string, body?: unknown) =>
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 
-const reasonOf = async (res: Response) => ((await res.json()) as { reason?: string }).reason;
+const reasonOf = async (res: Response) =>
+  ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+    ?.causes?.[0]?.reason;
 
 /** A route: its method, its path and a body of its shape that does nothing; `mints` where it mints a token for the caller's user. */
 type Route = { readonly method: string; readonly url: string; readonly body?: unknown; readonly mints?: true };
@@ -129,7 +131,7 @@ test('REFUSED 403: no route of the eighteen is passed by a caller without an adm
     for (const route of ROUTES) {
       const res = await send(route.method, route.url, caller.bearer, route.body);
       const reason = res.status === 403 ? await reasonOf(res) : undefined;
-      const expected = !caller.admin ? 'ungranted' : caller.session && 'mints' in route ? 'NoUser' : undefined;
+      const expected = !caller.admin ? 'Ungranted' : caller.session && 'mints' in route ? 'NoUser' : undefined;
       if (res.status === 403 ? reason !== expected : expected !== undefined)
         wrong.push(
           `${caller.label}: ${route.method} ${route.url} answered ${res.status} ${reason ?? ''}, expected ${expected ?? 'not 403'}`,

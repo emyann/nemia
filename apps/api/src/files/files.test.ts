@@ -175,7 +175,7 @@ test('REFUSED: a file a byte past its cap is a 413 `TooLarge`, and nothing of it
   const before = kept();
   const res = await upload(formOf('huge.png', Buffer.alloc(Number(FILE_LIMIT) + 1)));
   assert.equal(res.status, 413, await res.clone().text());
-  assert.equal(((await res.json()) as { _tag?: string; error: string }).error.includes(String(Number(FILE_LIMIT))), true);
+  assert.equal(((await res.json()) as { _tag?: string; message: string }).message.includes(String(Number(FILE_LIMIT))), true);
   assert.deepEqual(kept(), before);
 });
 
@@ -199,7 +199,7 @@ test('REFUSED: a form whose part is no file, and one of two parts, are a 422, an
     const res = await upload(form);
     assert.equal(res.status, 422, await res.clone().text());
   }
-  const { error } = (await (await upload(field)).json()) as { error: string };
+  const { message: error } = (await (await upload(field)).json()) as { message: string };
   assert.match(error, /\bfield\b/, 'a part sent as a field is said to be one');
   assert.doesNotMatch(error, /sent the part `file`\./, 'the key wanted is not named as the one sent');
   assert.deepEqual(kept(), before);
@@ -249,7 +249,7 @@ test('REFUSED: a start naming an id no file of its namespace is kept under, or a
   for (const file of [`file_${'0'.repeat(32)}`, elsewhere.id, '../acme.json']) {
     const res = await post('runs', { workflow: 'dev', brief: 'Read it.', inputs: [{ file }] });
     assert.equal(res.status, 422, `${file}: ${await res.clone().text()}`);
-    assert.match(((await res.json()) as { error: string }).error, /--input/);
+    assert.match(((await res.json()) as { message: string }).message, /--input/);
   }
   assert.equal(runCount(), before);
 });

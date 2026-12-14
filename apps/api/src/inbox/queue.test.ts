@@ -361,7 +361,7 @@ describe('the queue verbs: what a queue or a take-back refuses, writing nothing'
 
     const refused = await queue('loose');
     assert.equal(refused.status, 422);
-    const { error } = (await refused.json()) as { error: string };
+    const { message: error } = (await refused.json()) as { message: string };
     assert.equal(error, refusalOf('loose'));
     for (const fact of ['nemia get card loose: ', 'names no factory', 'nemia inbox queue loose.'])
       assert.ok(error.includes(fact), `${fact}: ${error}`);
@@ -390,7 +390,7 @@ describe('the queue verbs: what a queue or a take-back refuses, writing nothing'
       for (const send of [queue, unqueue]) {
         const res = await send(sent);
         assert.equal(res.status, 422, sent);
-        assert.equal(typeof ((await res.json()) as { error: unknown }).error, 'string', sent);
+        assert.equal(typeof ((await res.json()) as { message: unknown }).message, 'string', sent);
       }
     }
     assert.deepEqual(inboxAsIs(), before);
@@ -401,7 +401,7 @@ describe('the queue verbs: what a queue or a take-back refuses, writing nothing'
     for (const workflow of ['./workflows/dev', path.join(repo, 'workflows', 'dev'), 'a\\b', '']) {
       const res = await queuedOn(card.name, workflow);
       assert.equal(res.status, 422, `${workflow}: refused`);
-      assert.match(((await res.json()) as { error: string }).error, /--workflow <name>/, 'naming the by-name form');
+      assert.match(((await res.json()) as { message: string }).message, /--workflow <name>/, 'naming the by-name form');
     }
     assert.equal(cardText(card.name), 'Queue me on mine\n', 'nothing written');
     const res = await queuedOn(card.name, 'dev');
@@ -579,7 +579,7 @@ describe("a person reads the ceilings: no cap, then the cap of the daemon's last
       ENV.WF_MAX_RUNS = 'two';
       const res = await app.request('/api/daemon?include=ceilings');
       assert.equal(res.status, 422, 'an Invalid, as every route answers one');
-      const notCount = ((await res.json()) as { error: string }).error;
+      const notCount = ((await res.json()) as { message: string }).message;
       for (const fact of ['WF_MAX_RUNS=two is not a count.', 'WF_MAX_RUNS=2']) assert.ok(notCount.includes(fact), `${fact}: ${notCount}`);
       tickWrote({ sessions: 2, runs: 2 });
       assert.equal((await ceilings()).cap, 2, "once a pass has written its ceilings, the api's environment is not read at all");

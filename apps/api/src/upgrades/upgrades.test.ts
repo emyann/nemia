@@ -113,7 +113,11 @@ test("a session's token starts no upgrade: 403, and nothing is filed", async () 
   const before = engine().filings.length;
   const res = await send('POST', '/api/upgrades', { tag: 'v1.4.0' }, token);
   assert.equal(res.status, 403);
-  assert.equal(((await res.json()) as { reason?: string }).reason, 'ungranted');
+  assert.equal(
+    ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+      ?.causes?.[0]?.reason,
+    'Ungranted',
+  );
   assert.equal(engine().filings.length, before, 'no upgrade filed');
 });
 

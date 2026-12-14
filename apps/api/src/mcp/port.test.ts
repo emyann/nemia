@@ -31,7 +31,7 @@ import { userToken } from '../../test/harness.ts';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
 import { until } from '../../test/waits.ts';
 import { Beats } from '../layer.ts';
-import { Api, type ApiGetName, type AuditEventList, type Decidable, EventList, QUOTA_STATES, READS, RUN_STATES } from 'objects';
+import { Api, type ApiGetName, type AuditEventList, type Decidable, EventList, QUOTA_STATES, READS, RUN_STATES, Status } from 'objects';
 import { ANSWER_BOUND, ANSWER_PART_KEY, PART_NOTE_ROOM, answerDigestOf, partTokenOf } from './bound.ts';
 import { INSTRUCTIONS_BOUND } from './instructions.ts';
 import { mcpPort, PORT_LIST_TTL_MS, SKILLS_CACHE_HINT } from './port.ts';
@@ -429,7 +429,22 @@ for (const era of ERAS)
     const result = await client.callTool({ name: 'hold', arguments: { namespace: 'default', name: 'r-port-nothing' } });
     assert.equal(result.isError, true);
     assert.ok(textOf(result).length > 0, 'the refusal carries words');
+    const status = Schema.decodeUnknownSync(Status)(result.structuredContent);
+    assert.equal(status.reason, 'NotFound', "the refusal is the api's Status, as structured content");
     assert.equal(markerText(root, 'r-port-nothing', 'hold') !== undefined, false, 'nothing written');
+    await client.close();
+  });
+
+for (const era of ERAS)
+  test(`${era}: REFUSED past the bound: a long refusal is cut in its words, and its Status stays as structured content`, async () => {
+    const client = await connected(app, era);
+    const result = await client.callTool({ name: 'hold', arguments: { namespace: 'default', name: `r-${'x'.repeat(ANSWER_BOUND * 2)}` } });
+    assert.equal(result.isError, true);
+    assert.match(textOf(result), /\(cut: /, 'the words were longer than the port sends, and say so');
+    assert.ok(textOf(result).length <= ANSWER_BOUND, 'the words stay within the bound');
+    const status = Schema.decodeUnknownSync(Status)(result.structuredContent);
+    assert.ok(status.message.length <= ANSWER_BOUND, 'the Status carries the words as they were cut');
+    assert.equal(status.kind, 'Status');
     await client.close();
   });
 

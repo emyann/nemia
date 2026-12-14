@@ -29,9 +29,9 @@ const SPACES = [' ', '\n', '\r', '\t'] as const;
 export const claudeLoginCodeOf: ClaudeLoginCodeOf = (pasted) => {
   const cut = pasted.indexOf('#');
   const code = cut < 0 ? pasted : pasted.slice(0, cut);
-  if (code === '') return { kind: 'refused', reason: 'empty' } satisfies ClaudeLoginCode;
-  if (pasted.startsWith('sk-ant-')) return { kind: 'refused', reason: 'credential' } satisfies ClaudeLoginCode;
-  if (SPACES.some((s) => pasted.includes(s))) return { kind: 'refused', reason: 'spaced' } satisfies ClaudeLoginCode;
+  if (code === '') return { kind: 'refused', reason: 'Empty' } satisfies ClaudeLoginCode;
+  if (pasted.startsWith('sk-ant-')) return { kind: 'refused', reason: 'Credential' } satisfies ClaudeLoginCode;
+  if (SPACES.some((s) => pasted.includes(s))) return { kind: 'refused', reason: 'Spaced' } satisfies ClaudeLoginCode;
   return { kind: 'code', code, state: cut < 0 ? '' : pasted.slice(cut).slice(1) } satisfies ClaudeLoginCode;
 };
 

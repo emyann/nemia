@@ -1018,7 +1018,7 @@ describe('claudeTranscriptEvents: a line of a Claude transcript as the events it
         0,
       ),
       [{ id: 'r:0', at: at(0), role: 'assistant', kind: 'thinking' }],
-      'thinking written with no text is a thinking event with no text, not an invented one',
+      'thinking with no text is an event with no text',
     );
     assert.deepEqual(
       claudeTranscriptEvents({ type: 'assistant', uuid: 'n', message: { content: [{ type: 'text', text: 'when?' }] } }, 0),
@@ -1073,7 +1073,7 @@ describe('claudeTranscriptEvents: a line of a Claude transcript as the events it
         0,
       ),
       [{ id: 'idle:0', at: at(1), role: 'system', kind: 'system', text: 'Another Claude session sent a message:\nIdle check' }],
-      'arriving while the session is idle, the words start a turn as an `isMeta` user line, read as any such line is',
+      'idle, the words start a turn as an `isMeta` user line',
     );
   });
   test("words the session's own user said while it worked — typed into it, or a job's next line on its stdin, which Claude Code writes into a `claude -p --input-format stream-json` job's transcript as a queued command with no origin — are the user's; a notice of a background task is nothing", () => {

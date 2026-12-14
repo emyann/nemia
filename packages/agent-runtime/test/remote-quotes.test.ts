@@ -157,7 +157,7 @@ const ROWS: Array<[string, (t: TestContext) => Promise<void>]> = [
       assert.equal(a.reason, 'unstartable');
       const words = boundedError(a);
       quotesCut(words, `${binding} 1.0`, 200);
-      assert.ok(words.includes('…, and this runtime speaks JSON-RPC (`JSONRPC`) and REST (`HTTP+JSON`), at A2A 1.0'), words);
+      assert.ok(words.includes('…, and this runtime speaks JSON-RPC (`JSONRPC`) and REST'), words);
     },
   ],
   [

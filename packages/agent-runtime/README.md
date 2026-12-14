@@ -369,8 +369,8 @@ Bring your own harness — three ways, in order of how much you have to write:
 | a `RunnerOps` | four Effect methods, and six optional ones, `find`, `output`, `release`, `transcript`, `say` and `refuses`, for anything else at all; its own `refuses` is asked by `file` |
 
 **`src/cli/main.ts` builds its engine from `Engine.layer(…)` once and runs each verb as an Effect**, a refusal worded by the runtime's
-`refusalWords` — exit code 2, the message led by the verb — through the entries alone. `test/verb-refusals.test.ts` pins the
-`Engine` service's verbs and holds each verb's refusal to a tagged error that `refusalWords` words so.
+`refusalWords` — a `WordedRefusal`: exit code 2, the message led by the verb, the refusal's `reason` kept (`REFUSAL_REASONS`, `src/core/refusal-reasons.ts`), which `ae` prints in brackets after the sentence — through the entries alone. `test/verb-refusals.test.ts` pins the
+`Engine` service's verbs and holds each verb's refusal to a tagged error with a `reason`, that `refusalWords` words so.
 
 The bare `file` building block (`src/core/engine/filing.ts`) refuses what `Engine`'s `file` refuses of the task itself, in the same
 sentence — `refusalOf` in `src/core/engine/filing.ts` for the task's own fields, and `argsRefusalOf` in `src/harness/args.ts` for the
@@ -2427,7 +2427,8 @@ of pure code sits beside it.
 | `src/service/output.ts` | the engine's `output` verb, `outputVerbOf`, and `OutputRefused`: one stream of a task's latest attempt, kept whole by its harness |
 | `src/service/default-harnesses.ts` | `DEFAULT_HARNESSES`, the harnesses an engine runs when its options name none, where the options and the engine both read them |
 | `src/service/harnesses.ts` | `configRefusal`, what the default harnesses refuse of a task's configuration, exported for the layers above to ask before they file |
-| `src/service/refusal.ts` | `refusalWords`: a verb's refusal in words — an `Error` led by the verb whose `exitCode` is 2 — for a caller that answers with a sentence and an exit code: `ae` and the orchestrator |
+| `src/core/refusal-reasons.ts` | `REFUSAL_REASONS`: the closed PascalCase reason every `*Refused` carries, chosen by fault, the runtime's own |
+| `src/service/refusal.ts` | `refusalWords`: a verb's refusal in words — a `WordedRefusal`, an `Error` led by the verb whose `exitCode` is 2, keeping the refusal's `reason` — for a caller that answers with a sentence and an exit code: `ae` and the orchestrator |
 | `src/service/index.ts` | the face of `service/`, as the face takes it |
 | `src/service/test-verbs.ts` | the stand-in engine's Engine verbs, dispatched by the same declarations as the engine's |
 | `src/service/verb-harness.ts` | which harness an Engine verb that is not a task's goes to, read off the declarations by `verbHarnessOf`, and its refusal |
@@ -2450,7 +2451,7 @@ of pure code sits beside it.
 | `test/mcp.test.ts` | what each harness is given for MCP, at shipped defaults — fake `claude` and `codex` on `PATH` |
 | `test/io.test.ts` | what a pass costs as the runtime reports it: a tick's `ms` and each harness's observes, and `io()`'s bytes read and processes started |
 | `test/engine-verbs.test.ts` | the engine's verbs as a caller of `agent-runtime` drives them, over a store and a harness of its own (`test/promise-runner.ts`), and every refusal at `file()` at shipped defaults; the engine refusing `maxConcurrent`, `poolCeilings` and a harness's `pool`, and `tick()` refusing an argument |
-| `test/verb-refusals.test.ts` | the `Engine` service's verbs, pinned (`VERBS`): each verb's answer, the same from an engine built once and one provided per call, and each refusal a tagged error that `refusalWords` words as `verb: …` with exit code 2 |
+| `test/verb-refusals.test.ts` | the `Engine` service's verbs, pinned (`VERBS`): each verb's answer, the same from an engine built once and one provided per call, and each refusal a tagged error with its `reason` that `refusalWords` words as `verb: …` with exit code 2 and the same `reason` |
 | `test/forget.test.ts` | forgetting settled tasks on the files store: the count and the removal, each guard made to refuse with nothing removed, a forget cut short finished, an append to a forgotten task refused, another engine's pass, `sweep` after it, a detached run's files, and `ae forget` and `ae feed` |
 | `test/kept.boundary.test.ts` | `kept` on the files store and a real harness folder: a task's harness, and its journal, bodies, output, files and records in bytes on disk, a detached session's streams apart, a person's own transcript in the same folder never counted, a body counted once, no body read, the parts no more than a walk of the root, a harness with no `kept`, one that fails, and what a forgotten task leaves |
 | `test/feed-rotation.test.ts` | the feed rotated under its lock: readers parked before it read on, the forgotten counted; a feed with no header; a rotation stopped between its renames, and two racing; a stopped holder failing an append after `FEED_LOCK_WAIT_MS`, a dead one broken; a stopped writer keeping a rotation out; and what an append counts |

@@ -17,6 +17,7 @@
  * there what this one cannot say. Every other verb dies naming itself. Reached from another package through `agent-runtime/testing`
  * alone, and by no file of a `src`.
  */
+import type { RefusalReason } from '../core/refusal-reasons.ts';
 import { Effect, Layer } from 'effect';
 import { type Attempt, type Input, type Said, type SessionAsk, type TaskPhase } from '../core/index.ts';
 import type { HarnessDeclared } from '../harness/declaration.ts';
@@ -222,16 +223,17 @@ const plantedCursor = (count: number) => cursorOf(count, new Uint8Array());
  */
 const transcriptOf = (tasks: Map<string, TestTask>) =>
   ((id, after, options = {}) => {
-    const refuse = (message: string) => Effect.fail(new TranscriptRefused({ message }));
+    const refuse = (reason: RefusalReason, message: string) => Effect.fail(new TranscriptRefused({ reason, message }));
     const t = tasks.get(id);
-    if (!t) return refuse(unknownTask(id));
+    if (!t) return refuse('UnknownTask', unknownTask(id));
     if (after !== undefined && !isTranscriptCursor(after))
       return refuse(
+        'BadArgument',
         `\`${after}\` is not a cursor a transcript read gave. Pass the \`cursor\` the last read returned, or none to read from the start.`,
       );
     const attempts = stateOf(id, t).attempts;
     const named = attemptRefusal(attempts, options.attempt);
-    if (named !== undefined) return refuse(named);
+    if (named !== undefined) return refuse('BadArgument', named);
     const n = options.attempt ?? attempts.at(-1)?.n;
     const events = n === undefined ? [] : (t.transcripts.get(n) ?? []);
     const from = after === undefined ? 0 : Number(after.split('.')[0]);
@@ -275,7 +277,14 @@ const answerVerbOf = (tasks: Map<string, TestTask>) =>
       const priority = options?.priority;
       const refused =
         answerOptionsRefusalOf(options ?? {}) ?? answerRefusalOf(taskId, t ? stateOf(taskId, t) : undefined, text, config, priority);
-      if (refused !== undefined || !t) return yield* Effect.fail(new InputRefused({ message: refused ?? unknownTask(taskId) }));
+      if (refused !== undefined || !t)
+        return yield* Effect.fail(
+          new InputRefused(
+            typeof refused === 'string'
+              ? { reason: 'BadArgument', message: refused }
+              : (refused ?? { reason: 'UnknownTask', message: unknownTask(taskId) }),
+          ),
+        );
       const input: Input = {
         at: new Date().toISOString(),
         text,
@@ -392,11 +401,11 @@ export type TestEngine = {
  */
 const outputOf = (tasks: Map<string, TestTask>) =>
   ((id, stream, lastBytes) => {
-    const refuse = (message: string) => Effect.fail(new OutputRefused({ message }));
-    if (stream !== 'stdout' && stream !== 'stderr') return refuse(notAStream(stream));
-    if (lastBytes !== undefined && !(Number.isSafeInteger(lastBytes) && lastBytes > 0)) return refuse(notACount(lastBytes));
+    const refuse = (reason: RefusalReason, message: string) => Effect.fail(new OutputRefused({ reason, message }));
+    if (stream !== 'stdout' && stream !== 'stderr') return refuse('BadArgument', notAStream(stream));
+    if (lastBytes !== undefined && !(Number.isSafeInteger(lastBytes) && lastBytes > 0)) return refuse('BadArgument', notACount(lastBytes));
     const t = tasks.get(id);
-    if (!t) return refuse(unknownTask(id));
+    if (!t) return refuse('UnknownTask', unknownTask(id));
     const text = t.attempt ? t.printed[stream] : undefined;
     return Effect.succeed(text === undefined || lastBytes === undefined ? text : Buffer.from(text).subarray(-lastBytes).toString());
   }) satisfies EngineShape['output'];
@@ -414,6 +423,7 @@ const forgetVerbOf = (tasks: Map<string, TestTask>, forgets: TestEngine['forgets
         if (!settledIn(id))
           return yield* Effect.fail(
             new ForgetRefused({
+              reason: tasks.has(id) ? 'WrongState' : 'UnknownTask',
               taskId: id,
               message: tasks.has(id) ? `${id} has not settled: stop it first` : `no task ${id} in this store`,
             }),
@@ -432,14 +442,14 @@ const interruptAskedOf =
   (taskId: string) =>
     Effect.gen(function* () {
       interrupts.push(taskId);
-      const refuse = (message: string) => Effect.fail(new InterruptRefused({ message }));
+      const refuse = (reason: RefusalReason, message: string) => Effect.fail(new InterruptRefused({ reason, message }));
       const t = tasks.get(taskId);
-      if (!t) return yield* refuse(unknownTask(taskId));
+      if (!t) return yield* refuse('UnknownTask', unknownTask(taskId));
       const on = harnesses.runsOn(t.spec.harness);
-      if (!harnesses.takes('interrupt', on)) return yield* refuse(notInterruptible(on));
+      if (!harnesses.takes('interrupt', on)) return yield* refuse('Unsupported', notInterruptible(on));
       if (settledIn(taskId))
-        return yield* refuse(`\`${taskId}\` has settled (${t.phase}): no session of it is running, and no turn is in it.`);
-      if (!t.attempt) return yield* refuse(`\`${taskId}\` has not started an attempt yet, so there is no turn to end.`);
+        return yield* refuse('WrongState', `\`${taskId}\` has settled (${t.phase}): no session of it is running, and no turn is in it.`);
+      if (!t.attempt) return yield* refuse('WrongState', `\`${taskId}\` has not started an attempt yet, so there is no turn to end.`);
       return { at: new Date().toISOString(), attempt: t.attempt.n };
     });
 
@@ -454,16 +464,17 @@ const answerAskedOf =
   (taskId: string, given: Answering) =>
     Effect.gen(function* () {
       answered.push({ taskId, id: given.id, answers: given.answers });
-      const refuse = (message: string) => Effect.fail(new AnswerRefused({ message }));
+      const refuse = (reason: RefusalReason, message: string) => Effect.fail(new AnswerRefused({ reason, message }));
       const t = tasks.get(taskId);
-      if (!t) return yield* refuse(unknownTask(taskId));
+      if (!t) return yield* refuse('UnknownTask', unknownTask(taskId));
       const on = harnesses.runsOn(t.spec.harness);
-      if (!harnesses.takes('answerAsk', on)) return yield* refuse(noCallHeld(on));
+      if (!harnesses.takes('answerAsk', on)) return yield* refuse('Unsupported', noCallHeld(on));
       if (settledIn(taskId))
-        return yield* refuse(`\`${taskId}\` has settled (${t.phase}): no session of it is running, and no turn is in it.`);
-      if (!t.attempt) return yield* refuse(`\`${taskId}\` has not started an attempt yet, so there is no turn to end.`);
+        return yield* refuse('WrongState', `\`${taskId}\` has settled (${t.phase}): no session of it is running, and no turn is in it.`);
+      if (!t.attempt) return yield* refuse('WrongState', `\`${taskId}\` has not started an attempt yet, so there is no turn to end.`);
       if (!t.asks.some((ask) => ask.id === given.id)) {
         return yield* refuse(
+          'WrongState',
           `\`${taskId}\` has no ask \`${given.id}\` waiting on a person: read its asks again, and answer one its session still holds open.`,
         );
       }
@@ -485,15 +496,18 @@ const sayAskedOf =
   ) =>
   (taskId: string, text: string) =>
     Effect.gen(function* () {
-      const refuse = (message: string) => Effect.fail(new SayRefused({ message }));
-      if (typeof text !== 'string' || !text.trim()) return yield* refuse('`text` is empty. Give the words the session should hear.');
+      const refuse = (reason: RefusalReason, message: string) => Effect.fail(new SayRefused({ reason, message }));
+      if (typeof text !== 'string' || !text.trim())
+        return yield* refuse('BadArgument', '`text` is empty. Give the words the session should hear.');
       const t = tasks.get(taskId);
-      if (!t) return yield* refuse(unknownTask(taskId));
-      if (settledIn(taskId)) return yield* refuse(`\`${taskId}\` has settled (${t.phase}): no session of it is running to hear anything.`);
-      if (!t.attempt) return yield* refuse(`\`${taskId}\` has not started an attempt yet, so there is no session to hear anything.`);
+      if (!t) return yield* refuse('UnknownTask', unknownTask(taskId));
+      if (settledIn(taskId))
+        return yield* refuse('WrongState', `\`${taskId}\` has settled (${t.phase}): no session of it is running to hear anything.`);
+      if (!t.attempt)
+        return yield* refuse('WrongState', `\`${taskId}\` has not started an attempt yet, so there is no session to hear anything.`);
       if (sayRefusals.left > 0) {
         sayRefusals.left -= 1;
-        return yield* refuse(`${taskId}'s attempt is not running yet: ask again`);
+        return yield* refuse('WrongState', `${taskId}'s attempt is not running yet: ask again`);
       }
       const last = t.transcripts.get(t.attempt.n)?.at(-1);
       const heard: Said = {
@@ -571,7 +585,7 @@ const keptOf = (
     view: (id) => Effect.sync(() => viewOf(id, tasks.get(id))),
     list: (...args) => {
       const refused = listRefusalOf(args);
-      if (refused) return Effect.fail(new ListRefused({ message: refused }));
+      if (refused) return Effect.fail(new ListRefused({ reason: 'BadArgument', message: refused }));
       const [taskIds] = args;
       const ids = taskIds === undefined ? [...tasks.keys()] : [...new Set(taskIds)];
       return Effect.succeed({ views: ids.map((id) => viewOf(id, tasks.get(id))), unreadable: [] });
@@ -579,9 +593,11 @@ const keptOf = (
     stop: (id) =>
       Effect.gen(function* () {
         const t = tasks.get(id);
-        if (!t) return yield* Effect.fail(new StopRefused({ message: unknownTask(id) }));
+        if (!t) return yield* Effect.fail(new StopRefused({ reason: 'UnknownTask', message: unknownTask(id) }));
         if (settledIn(id))
-          return yield* Effect.fail(new StopRefused({ message: `\`${id}\` has settled (${t.phase}): there is nothing left to stop.` }));
+          return yield* Effect.fail(
+            new StopRefused({ reason: 'WrongState', message: `\`${id}\` has settled (${t.phase}): there is nothing left to stop.` }),
+          );
         t.stopRequested = true;
         stopped.push(id);
       }),

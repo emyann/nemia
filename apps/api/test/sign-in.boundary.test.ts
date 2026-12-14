@@ -128,6 +128,8 @@ test('FIXTURE: a body that held a secret would be caught by the same search', ()
   assert.equal(SECRETS.test(JSON.stringify({ builtin: [{ ...GITHUB, client_secret: 'x' }] })), true);
 });
 
+const reasonOf = (text: string) => (JSON.parse(text) as { details?: { causes?: { reason?: string }[] } }).details?.causes?.[0]?.reason;
+
 test('REFUSED: a server the factory does not record (404), a port another sign-in waits on (409), a bad name (422)', async () => {
   const { app } = appWith();
   await recorded(app, 'github', BROWSER);
@@ -137,9 +139,12 @@ test('REFUSED: a server the factory does not record (404), a port another sign-i
   const held = await asked(app, 'POST', `${URL}/twin/sign-in`);
   assert.equal(held.status, 409, held.text);
   assert.match(held.text, /a sign-in to `github` already waits on port 8791/);
+  assert.equal(reasonOf(held.text), 'Held');
   assert.equal((await asked(app, 'POST', `${URL}/bad%20name/sign-in`)).status, 422);
   await recorded(app, 'docs', { type: 'http', url: 'https://docs.example/mcp' });
-  assert.equal((await asked(app, 'POST', `${URL}/docs/sign-in`)).status, 422, 'a server with no OAuth client signs in to nothing');
+  const noClient = await asked(app, 'POST', `${URL}/docs/sign-in`);
+  assert.equal(noClient.status, 422, 'a server with no OAuth client signs in to nothing');
+  assert.equal(reasonOf(noClient.text), 'BadArgument');
 });
 
 describe('a pasted callback completes a waiting sign-in: answered its state, refused by kind, the address in no answer', () => {
@@ -155,6 +160,7 @@ describe('a pasted callback completes a waiting sign-in: answered its state, ref
   test('REFUSED: a callback where no sign-in waits is a 409, a server the factory does not record a 404', async () => {
     const none = await paste(PASTED);
     assert.equal(none.status, 409, none.text);
+    assert.equal(reasonOf(none.text), 'NoneWaiting');
     assert.equal(none.text.includes('a-code-of-the-sign-in'), false, 'the pasted address is in no answer');
     assert.equal((await paste(PASTED, `${URL}/gitlab/sign-in/callback`)).status, 404);
   });
@@ -174,6 +180,7 @@ describe('a pasted callback completes a waiting sign-in: answered its state, ref
     assert.equal((await asked(app, 'POST', `${URL}/github/sign-in`)).status, 200);
     const wrong = await paste('http://localhost:9999/callback?code=a-code-of-the-sign-in&state=a-state');
     assert.equal(wrong.status, 422, wrong.text);
+    assert.equal(reasonOf(wrong.text), 'Elsewhere');
     assert.equal(wrong.text.includes('a-code-of-the-sign-in'), false, 'the pasted address is in no answer');
     assert.deepEqual(stand.callbacks, []);
   });

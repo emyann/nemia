@@ -27,7 +27,7 @@ import { isDirectory } from '../record/record.store.ts';
 import { Invalid, type Refusal } from '../refusal/refusal.ts';
 import type { StepSpec } from '../step/step.ts';
 import type { StepDraft } from '../workflow/index.ts';
-import type { StepText } from '../folder/write.store.ts';
+import type { StepText } from '../step/step.ts';
 import { stillNeeded, type Fills } from '../folder/folder.ts';
 import { workflowDirAt } from '../folder/folder.store.ts';
 import type { Places } from '../skills/read.store.ts';

@@ -10,7 +10,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { stepField } from '../step/step.ts';
-import { isReadme, isWorkflowPage, WORKFLOW_PAGE, WorkflowError, type FileCause, type StepSpec } from '../step/step.ts';
+import {
+  isReadme,
+  isStepText,
+  isWorkflowPage,
+  WORKFLOW_PAGE,
+  WorkflowError,
+  type FileCause,
+  type StepSpec,
+  type StepText,
+} from '../step/step.ts';
 import { codexModeWritten } from '../former/former.ts';
 import { fenceKeyOf } from '../harness/harness.ts';
 import { agentDeniesOf, parseWorkflow, renderStep, type StepDraft } from '../workflow/index.ts';
@@ -40,15 +49,6 @@ import { NO_KNOWN, knownHolds, type Known } from './known.store.ts';
  * read so, and removed.
  */
 export type WorkflowWritten = { dir: string; steps: StepSpec[]; written: string[]; kept: string[]; removed: string[] };
-
-/** A step sent as its whole file, written byte for byte, its comments and layout as they are: its name and the file's text. */
-export type StepText = { name: string; text: string };
-
-/**
- * Whether a step of a write is sent as its file's text.
- * @param step The step, as a draft or as its text.
- */
-export const isStepText = (step: StepDraft | StepText): step is StepText => 'text' in step;
 
 /** What a write of a workflow is given besides its steps: where it may be, what the store knows, the agents and skills found, its files. */
 type WorkflowWriteOptions = {
@@ -122,9 +122,9 @@ function refuseNames(steps: readonly (StepDraft | StepText)[], at: string) {
  * @param dir The workflow folder to write.
  * @param steps The steps the folder is to hold, as the builder drafted them.
  * @param page The text of the folder's WORKFLOW.md to write, or undefined to leave it as it is.
- * @param options Where it may be written, what the store knows, the agents and skills found, the files it carries, whether they are its
- *   whole set, what its factory fills in, and `dryRun`: every judgement is made and nothing is written or removed, the answer listing what
- *   a write would do. A step sent as its text (`StepText`) is written as it is, never rendered.
+ *
+ * With `dryRun` in its last argument every judgement is made and nothing is written or removed, the answer listing what a write would do.
+ * A step sent as its text (`StepText`) is written as it is, never rendered.
  */
 export function writeWorkflowAt(
   home: string,

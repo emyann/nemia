@@ -55,15 +55,8 @@ import {
 } from '../folder/folder.store.ts';
 import { versionDigest, versionGathered, versionNamed, type VersionGathered } from '../folder/version.store.ts';
 import { knownIn, NO_KNOWN, type Known } from '../folder/known.store.ts';
-import {
-  isStepText,
-  placesAroundAt,
-  removeWorkflowAt,
-  writeWorkflowAt,
-  type StepText,
-  type WorkflowRemoved,
-  type WorkflowWritten,
-} from '../folder/write.store.ts';
+import { placesAroundAt, removeWorkflowAt, writeWorkflowAt, type WorkflowRemoved, type WorkflowWritten } from '../folder/write.store.ts';
+import { isStepText, type StepText } from '../step/step.ts';
 import { AgentDoor, agentDoorOver, agentFiles, type AgentDoorShape } from '../agents/agent-door.store.ts';
 import { SkillDoor, skillDoorOver, skillFiles, type SkillDoorShape } from '../skills/skill-door.store.ts';
 

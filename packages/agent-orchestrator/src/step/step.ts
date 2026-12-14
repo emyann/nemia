@@ -922,6 +922,15 @@ export function gathered() {
   };
 }
 
+/** A step sent as its whole file, written byte for byte, its comments and layout as they are: its name and the file's text. */
+export type StepText = { name: string; text: string };
+
+/**
+ * Whether a step of a write is sent as its file's text.
+ * @param step The step, as a draft or as its text.
+ */
+export const isStepText = (step: { name: string }): step is StepText => 'text' in step;
+
 /** What `gathered` answers: the collector of one reading. */
 export type Gathered = ReturnType<typeof gathered>;
 

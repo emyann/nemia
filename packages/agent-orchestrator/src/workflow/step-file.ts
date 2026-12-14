@@ -583,6 +583,7 @@ function waitsOf(name: string, meta: Partial<Record<NodeKey, string>>) {
  * @param read Answers for a file beside the step, relative to its folder, or undefined where there is none; left out, none is read.
  * @param spelled Each key read under a former name, by that name.
  * @param merged The output resolved from the step and its agent; undefined to read `meta.output`.
+ * @param gather Where the problems of each key's reader are kept, the key left unset and the rest read on; none, and the first is thrown.
  */
 export function stepFrom(
   name: string,

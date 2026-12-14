@@ -17,8 +17,8 @@ import path from 'node:path';
 import { Layer } from 'effect';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import { renderStep } from '../workflow/index.ts';
+import { isStepText } from '../step/step.ts';
 import { hiredLineOut, parseFolder, textIn, workflowInUse, workflowPageRefusalMessage } from '../folder/folder.ts';
-import { isStepText } from '../folder/write.store.ts';
 import { WorkflowDoor, workflowDoorOver, type WorkflowDefs, type WorkflowDraft, type WorkflowLayer } from './workflows.store.ts';
 import type { Fills, Found } from '../folder/folder.ts';
 

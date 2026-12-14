@@ -40,7 +40,8 @@ async function asked(method: string, body?: unknown, headers: Record<string, str
 const FILE = path.join(root, 'cordon');
 
 /**
- * That `answer` is a refusal of `status` and nothing else — a Status, a 400 of a decode with the key it refused (`details.causes[0].field`) — naming each of
+ * That `answer` is a refusal of `status` and nothing else — a Status, a 400 of a decode with the key it refused
+ * (`details.causes[0].field`) — naming each of
  * `facts`.
  */
 function refused(answer: { status: number; body: Record<string, unknown> }, status: number, ...facts: string[]) {

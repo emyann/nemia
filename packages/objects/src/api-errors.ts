@@ -126,7 +126,8 @@ export class InternalError extends Schema.Class<InternalError>('InternalError')(
 
 /**
  * A request the api reads and refuses before the package is asked — a body that is no JSON, a name no run can have, a key its endpoint's
- * Schema does not decode: a 400, with the key refused (`FieldValueInvalid`, its `field` as `payload.spec.nodes` or `query.limit`) where a decode refused one.
+ * Schema does not decode: a 400, with the key refused (`FieldValueInvalid`, its `field` as `payload.spec.nodes` or `query.limit`) where
+ * a decode refused one.
  */
 export class BadRequest extends Schema.Class<BadRequest>('BadRequest')(statusOf(400, ['BadRequest']), { httpApiStatus: 400 }) {}
 

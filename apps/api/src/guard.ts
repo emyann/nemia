@@ -153,8 +153,10 @@ const servingOf = Effect.gen(function* () {
 });
 
 /**
- * Every request under `/api/` but a GET or a HEAD, refused before any route reads it where `writeRefused` refuses it: 403 `Forbidden` with the cause `OtherHost` or
- * `OtherSite` for its host or its site, 415 `UnsupportedMediaType` for a body not sent as JSON. The store's served names (`servingOf`) are read only
+ * Every request under `/api/` but a GET or a HEAD, refused before any route reads it where `writeRefused` refuses it: 403 `Forbidden`
+ * with the cause `OtherHost` or
+ * `OtherSite` for its host or its site, 415 `UnsupportedMediaType` for a body not sent as JSON. The store's served names (`servingOf`)
+ * are read only
  * for a write with no token addressed to a name that is not the loopback, the one the host decides.
  * @param c The request's context.
  * @param next The rest of the request's handling, reached where the write is not refused.

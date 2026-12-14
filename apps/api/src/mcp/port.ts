@@ -347,7 +347,8 @@ const textOfResult = (result: CallToolResult) => {
 
 /**
  * An error answer's sentence as the tool's error, within `ANSWER_BOUND`: a longer one is cut, and says so. Its `Status`, where the answer
- * was one, stays as `structuredContent` with the message cut as the text is, and its `details` left out where the whole would pass the bound.
+ * was one, stays as `structuredContent` with the message cut as the text is, and its `details` left out where the whole would pass the
+ * bound.
  * @param text The error answer's sentence.
  * @param status The `Status` the api answered, where it did.
  */

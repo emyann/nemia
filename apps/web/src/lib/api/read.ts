@@ -147,7 +147,8 @@ const stringAt = (answer: unknown, key: string) => {
 
 /**
  * The token the api asks for where it answered `status` with `answer`, a Status: a 401 whose first cause is a `TokenAsk`, with its
- * words, and whether the store is marked exposed — only an answer whose details say `exposed: false` is a store served on this machine alone, so an api that says
+ * words, and whether the store is marked exposed — only an answer whose details say `exposed: false` is a store served on this machine
+ * alone, so an api that says
  * nothing keeps today's words; else none.
  * @param status The status the api answered.
  * @param answer The answer's JSON, undefined for one that is not JSON.

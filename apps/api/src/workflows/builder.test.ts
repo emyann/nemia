@@ -1578,7 +1578,7 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
       assert.notEqual(now, read, `${what}: the folder's revision moves`);
       const res = await put('edited', draft);
       assert.equal(res.status, 409, `${what}: ${await res.clone().text()}`);
-      const { error: error } = await refusalOf(res);
+      const { error } = await refusalOf(res);
       tells(error, 'the Workflow edited changed since it was read', [`(it is at revision ${now}, not ${read})`, 'read it again']);
       assert.deepEqual(snapshot(dir), edited, `${what}: the hand edit is kept, and nothing else written`);
       undo();

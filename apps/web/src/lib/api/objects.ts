@@ -195,7 +195,7 @@ const withHeaders = (sent: HeadersInit | undefined, more: Record<string, string>
   return headers;
 };
 
-/** What a refusal of the api's says: its Status `message`. The board's one reading of a refusal's words: every answer is read through `call`. */
+/** What a refusal of the api's says: its Status `message`; the board's one reading of a refusal's words, through `call`. */
 const Said = Schema.Struct({ message: Schema.String });
 
 /**

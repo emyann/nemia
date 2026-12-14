@@ -61,24 +61,27 @@ export type ApiError = InstanceType<ApiErrorClass>;
 const classOf = (err: unknown) => API_ERRORS.find((kind) => err instanceof kind);
 
 /**
+ * The details a refused token carries: its reason as the one cause, and whether the store is exposed, each where it is known.
+ * @param err The token's refusal.
+ */
+const tokenDetails = (err: TokenRefused) =>
+  err.reason === undefined && err.exposed === undefined
+    ? {}
+    : {
+        details: {
+          ...(err.reason === undefined ? {} : { causes: [{ reason: err.reason }] }),
+          ...(err.exposed === undefined ? {} : { exposed: err.exposed }),
+        },
+      };
+
+/**
  * `err` as the error the api answers it with, or none where it is no refusal: an error of `objects`' as it is; the orchestrator's refusal
  * by its tag, as the class of the same name; the api's own refusal of a session token as `Unauthorized`.
  * @param err What was thrown, of any type.
  */
 export const refusedAs = (err: unknown) => {
   if (classOf(err) !== undefined) return err as ApiError;
-  if (err instanceof TokenRefused)
-    return new Unauthorized({
-      message: err.message,
-      ...(err.reason === undefined && err.exposed === undefined
-        ? {}
-        : {
-            details: {
-              ...(err.reason === undefined ? {} : { causes: [{ reason: err.reason }] }),
-              ...(err.exposed === undefined ? {} : { exposed: err.exposed }),
-            },
-          }),
-    });
+  if (err instanceof TokenRefused) return new Unauthorized({ message: err.message, ...tokenDetails(err) });
   if (!isRefusal(err)) return undefined;
   switch (err._tag) {
     case 'Missing':
@@ -160,7 +163,8 @@ export const readerRefused = (refusal: Refusal) => declaredAs(READER_ERRORS, ref
 
 /**
  * `work` over the request's services, failing with the error the api answers a refusal with (`refusedAs`), dying with anything else, a
- * 500; or, where `failed`, a failure that is an `Error` and no refusal — the disk refusing a file the package let through — `InternalError`, a 500
+ * 500; or, where `failed`, a failure that is an `Error` and no refusal — the disk refusing a file the package let through —
+ * `InternalError`, a 500
  * in its own words.
  */
 const answering =

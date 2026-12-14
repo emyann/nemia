@@ -4,7 +4,6 @@ import { type ErrorHandler, Hono } from 'hono';
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import { compress } from 'hono/compress';
 import { HTTPException } from 'hono/http-exception';
-import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import {
   feedHubLayer,
   gitPlaceLayer,
@@ -38,7 +37,8 @@ import { UpgradeStarts } from './upgrades/index.ts';
  * What the api answers an error a route on Hono threw: a refusal — the orchestrator's by its tag, the api's own refusal of a session token
  * (`Unauthorized`, caller/caller.ts), an error of `objects`' — as the `Api` answers it (`refusedAs`, objects/refused.ts, the one map), at
  * its class's status (`statusOf`), its Status (a `Conflict`'s `details.users`, a `Forbidden`'s `details.causes`); an
- * `HTTPException` its own response; anything else a 500 `InternalError`, its message, said on stderr — an `Error` carrying `exitCode` 2 by hand
+ * `HTTPException` its own response; anything else a 500 `InternalError`, its message, said on stderr — an `Error` carrying `exitCode` 2
+ * by hand
  * among them, since only a kind says what a refusal is.
  * @param err What the route threw, of any type.
  * @param c The request's context, which answers it.

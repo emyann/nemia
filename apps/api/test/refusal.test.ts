@@ -1,8 +1,11 @@
 /**
  * The api's one map from a refusal to what it answers (`refusedAs`, src/objects/refused.ts): a refusal of the orchestrator's by its tag
- * as `objects`' class of its reason, a Status at that class's own status (`httpApiStatus`) — the orchestrator's `Missing` the `NotFound` 404,
- * `Conflict` 409, `Invalid` 422, `Forbidden` 403 — and the api's own refusal of a session token, `Unauthorized` 401, each with its cause, in its
- * own words; anything else an `InternalError` 500. Hono's routes answer with it (`answerError`, app.ts), a router mounted as app.ts mounts its routers throwing to it, and so do the
+ * as `objects`' class of its reason, a Status at that class's own status (`httpApiStatus`) — the orchestrator's `Missing` the
+ * `NotFound` 404,
+ * `Conflict` 409, `Invalid` 422, `Forbidden` 403 — and the api's own refusal of a session token, `Unauthorized` 401, each with its
+ * cause, in its
+ * own words; anything else an `InternalError` 500. Hono's routes answer with it (`answerError`, app.ts), a router mounted as app.ts
+ * mounts its routers throwing to it, and so do the
  * `Api`'s handlers; a status the api's own readers refuse with is the class of that status (`declaredAs`), none folded into another.
  */
 import './harness.ts';

@@ -559,7 +559,10 @@ export const KUBERNETES_CAUSES = [
   'FieldValueNotFound',
 ] as const;
 
-/** Nemia's cause codes for a write of a definition refused where it was sent: the library's change is in the library, the factory's in the factory. */
+/**
+ * Nemia's cause codes for a write of a definition refused where it was sent: the library's change is in the library, the factory's in
+ * the factory.
+ */
 export const WRITE_WAY_CAUSES = ['ChangeInLibrary', 'ChangeInFactory'] as const;
 
 /**

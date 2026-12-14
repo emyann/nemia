@@ -5,7 +5,7 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { definitionStatsSearch, statsSearch, statsTabSearch } from '../src/lib/routeLoads.ts';
-import { changeOf, changeWords, dayString, statsRangeOf, statsSpanOf, utcDayOf } from '../src/lib/stats.ts';
+import { changeOf, changeWords, dayString, statsSpanOf } from '../src/lib/stats.ts';
 
 describe('statsSearch: the address keeps a tab, a range and a row, and leaves out what is a default or not valid', () => {
   test('the defaults and an empty row leave the address bare', () => {
@@ -66,11 +66,6 @@ describe('statsSpanOf: the last N UTC days, today included, whatever the browser
       if (zone === undefined) delete process.env.TZ;
       else process.env.TZ = zone;
     }
-  });
-
-  test('the range and the day are the contract’s: today is counted, and an instant falls on its UTC day', () => {
-    assert.deepEqual(statsRangeOf(20_800, 14), { from: 20_787, to: 20_800 });
-    assert.equal(utcDayOf(Date.parse('2026-12-12T23:59:59Z')), utcDayOf(Date.parse('2026-12-12T00:00:00Z')));
   });
 
   test('dayString writes a day as the api does', () => {

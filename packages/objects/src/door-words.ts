@@ -149,6 +149,8 @@ export {
   type ProposalRefusal,
   TOKEN_REFUSALS,
   type TokenRefusal,
+  SESSION_REFUSALS,
+  type SessionRefusal,
   GUARD_REFUSALS,
   type GuardRefusal,
   RUNTIME_REFUSALS,

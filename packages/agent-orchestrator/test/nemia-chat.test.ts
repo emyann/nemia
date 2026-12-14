@@ -197,12 +197,14 @@ describe("She is written to: the person's words kept while she is down, said onc
   );
   s.test('REFUSED: a send that is empty or too long puts nothing in the outbox; one that is not is put there once', async () => {
     const place = { tasks: [], dir: scratch('wf-nemia-chat-dir-'), wakes: true, whyNot: null };
-    await assert.rejects(run(chatSay(place, '  ', PERSON)), (err: Error) => {
-      names(err.message, 'The message is empty');
+    await assert.rejects(run(chatSay(place, '  ', PERSON)), (err: Error & { _tag?: string; details?: unknown }) => {
+      assert.equal(err._tag, 'Invalid');
+      assert.deepEqual(err.details, { causes: [{ reason: 'FieldValueRequired', field: 'text' }] });
       return true;
     });
-    await assert.rejects(run(chatSay(place, 'x'.repeat(8001), PERSON)), (err: Error) => {
-      names(err.message, 'send at most 8000');
+    await assert.rejects(run(chatSay(place, 'x'.repeat(8001), PERSON)), (err: Error & { _tag?: string; details?: unknown }) => {
+      assert.equal(err._tag, 'Invalid');
+      assert.deepEqual(err.details, { causes: [{ reason: 'FieldValueInvalid', field: 'text' }] });
       return true;
     });
     assert.deepEqual(readOutbox(place.dir), []);
@@ -343,14 +345,15 @@ describe('Her chat read: a history across two attempts, a stream since its curso
     assert.deepEqual([texts(older.events), older.before], [['One.', 'Two.'], null]);
   });
   s.test('REFUSED: a read from a cursor no read gave', async () => {
-    await assert.rejects(run(since(place, '9.0.0.0.0')), (err: Error) => {
-      names(err.message, '9.0.0.0.0 is not a cursor a chat read gave');
+    await assert.rejects(run(since(place, '9.0.0.0.0')), (err: Error & { details?: unknown }) => {
+      assert.deepEqual(err.details, { causes: [{ reason: 'FieldValueInvalid', field: 'cursor' }] });
       return true;
     });
   });
   s.test('REFUSED: a read mark on an event the chat does not hold', async () => {
-    await assert.rejects(run(chatRead(place, 'm:9:z')), (err: Error) => {
-      names(err.message, 'm:9:z is no event of this chat');
+    await assert.rejects(run(chatRead(place, 'm:9:z')), (err: Error & { _tag?: string; details?: unknown }) => {
+      assert.equal(err._tag, 'NotFound');
+      assert.deepEqual(err.details, { causes: [{ reason: 'FieldValueNotFound', field: 'through' }] });
       return true;
     });
     assert.equal(readReadMark(place.dir), undefined);
@@ -461,8 +464,9 @@ describe('Her chat read: a history across two attempts, a stream since its curso
   s.test('REFUSED: a stop with no session of hers filed, and one the runtime will not end, each leaves no line behind', async () => {
     const asked = stage.board().interrupts.length;
     const none = { tasks: [], dir: scratch('wf-nemia-chat-dir-'), wakes: true, whyNot: null };
-    await assert.rejects(run(chatStop(none)), (err: Error) => {
-      names(err.message, 'No session of hers is filed', 'no turn to stop');
+    await assert.rejects(run(chatStop(none)), (err: Error & { _tag?: string; details?: unknown }) => {
+      assert.equal(err._tag, 'Conflict');
+      assert.deepEqual(err.details, { causes: [{ reason: 'NoSession', field: 'task' }] });
       return true;
     });
     assert.equal(stage.board().interrupts.length, asked, 'the runtime was not asked');
@@ -531,10 +535,10 @@ describe('She asks, and the person answers: on the board, back through the call 
     const picks = [{ question: QUESTION, labels: ['Cut it on read'] }];
     const missing = await run(Effect.flip(chatAnswer(place, { id: 'call-9', picks })));
     assert.equal(missing._tag, 'NotFound');
-    names(missing.message, 'call-9 is no question of this chat');
+    assert.deepEqual(missing.details, { causes: [{ reason: 'FieldValueNotFound', field: 'id' }] });
     const twice = await run(Effect.flip(chatAnswer(place, { id: 'call-1', picks })));
     assert.equal(twice._tag, 'Conflict');
-    assert.match(twice.message, /was answered at .*: read her chat again/);
+    assert.deepEqual(twice.details, { causes: [{ reason: 'FieldValueDuplicate', field: 'id' }] });
     assert.equal(readAnswers(open.dir).length, 1, 'and the person is never recorded as answering twice');
     const invalid = await run(Effect.flip(chatAnswer(place, { id: 'call-1', picks: [] })));
     assert.equal(invalid._tag, 'Conflict', 'an ask already answered is refused before its picks are read');

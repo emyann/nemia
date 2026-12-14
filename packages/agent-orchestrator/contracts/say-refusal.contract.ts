@@ -24,7 +24,7 @@ export type SayRefused = { kind: 'NotFound' | 'Conflict'; cause: SayCause; messa
 
 /** Whether the run has the step `name`: its workflow names it, and its record holds it. */
 const hasStep = (steps: readonly StepSpec[], run: Run, name: string) =>
-  steps.some((s) => s.name === name) && run.steps[name] !== undefined;
+  steps.some((s) => s.name === name) && Object.hasOwn(run.steps, name) && run.steps[name] !== undefined;
 
 /** Whether a task's phase is one it has settled in. */
 const settled = (phase: TaskPhase) => phase === 'succeeded' || phase === 'failed' || phase === 'stopped';
@@ -35,9 +35,7 @@ const taskOf = (run: Run, name: string) => run.steps[name]?.taskId ?? null;
 /** Whether tries of the step are behind it. */
 const triesBehind = (run: Run, name: string) => (run.steps[name]?.tries?.length ?? 0) > 0;
 
-const sayRefusalSpec = spec<
-  (steps: readonly StepSpec[], run: Run, name: string, phaseOf: (taskId: string) => TaskPhase) => SayRefused | null
->({
+const sayRefusalSpec = spec<(steps: readonly StepSpec[], run: Run, name: string, phase: TaskPhase) => SayRefused | null>({
   ensures: {
     aStepItLacksIsNotFound: {
       description: 'Words for a step the run does not have are refused NotFound, the step a field not found',
@@ -56,10 +54,10 @@ const sayRefusalSpec = spec<
     },
     aPrunedRunFilesNothingMore: {
       description: 'Words for a step of a pruned run that is not filed, or whose session settled, are refused RunPruned',
-      condition: ({ input: [steps, run, name, phaseOf], output }) => {
+      condition: ({ input: [steps, run, name, phase], output }) => {
         if (!hasStep(steps, run, name) || run.cancelledAt || !run.pruned) return true;
         const task = taskOf(run, name);
-        return (task !== null && task !== '' && !settled(phaseOf(task))) || output?.cause === 'RunPruned';
+        return (task !== null && task !== '' && !settled(phase)) || output?.cause === 'RunPruned';
       },
     },
     noSessionBetweenTries: {
@@ -72,10 +70,10 @@ const sayRefusalSpec = spec<
     },
     aSettledSessionHearsNothing: {
       description: "Words for a step whose current try's task has settled are refused SessionEnded",
-      condition: ({ input: [steps, run, name, phaseOf], output }) => {
+      condition: ({ input: [steps, run, name, phase], output }) => {
         if (!hasStep(steps, run, name) || run.cancelledAt || run.pruned) return true;
         const task = taskOf(run, name);
-        return task === null || task === '' || !settled(phaseOf(task)) || output?.cause === 'SessionEnded';
+        return task === null || task === '' || !settled(phase) || output?.cause === 'SessionEnded';
       },
     },
     aStepNotFiledKeepsTheWords: {
@@ -88,10 +86,10 @@ const sayRefusalSpec = spec<
     },
     aSessionInFlightIsTheEngines: {
       description: 'Words for a step whose current task has not settled, of a run not cancelled, are the engine’s to judge',
-      condition: ({ input: [steps, run, name, phaseOf], output }) => {
+      condition: ({ input: [steps, run, name, phase], output }) => {
         if (!hasStep(steps, run, name) || run.cancelledAt) return true;
         const task = taskOf(run, name);
-        return task === null || task === '' || settled(phaseOf(task)) || output === null;
+        return task === null || task === '' || settled(phase) || output === null;
       },
     },
   },

@@ -10,7 +10,6 @@ import {
   listing,
   saidLines,
   saidWord,
-  sayRefusal,
   type RetryBriefing,
   type RepositoryRun,
   type Run,
@@ -21,10 +20,8 @@ import type {} from '../src/place/place.ts';
 import { type Closeout } from '../src/closeout/closeout.ts';
 import { type EarlierTry } from '../src/retry/retry-ask.ts';
 import { type OutputSchema, type StepSpec } from '../src/workflow.ts';
-import { listingInput, names, phases, run, step, STEPS } from './assessed.ts';
+import { listingInput, run, step, STEPS } from './assessed.ts';
 import { saidAhead } from '../src/say/say.ts';
-
-const CANCELLED = { cancelledAt: '2026-01-02T00:00:00Z' };
 
 const signedDone = () => ({ outcome: 'done' as const, summary: 's', artifacts: [], needs: undefined });
 /**
@@ -125,51 +122,12 @@ const saidIn = (n: number, again: unknown) => (name: string) =>
     | Closeout
     | undefined;
 
-test("REFUSED by `sayRefusal` before the engine is asked: a step the run does not have, a cancelled run, a pruned run's step not filed, a step whose tries are behind it with none filed, and a task settled each way — and null for a task in flight, one only the engine can answer for, or a step nothing of which is filed, whose words are kept", () => {
+test('`saidAhead`: a step nothing of which is filed keeps the words said to it; one with a task, or with a try behind it, does not', () => {
   const live = run({ implement: 't1', review: null });
-  const inFlight = phases({ t1: 'running' });
-  assert.equal(sayRefusal(STEPS, live, 'deploy', inFlight), 'r-1 has no step "deploy" — its steps are implement, review.');
-  assert.equal(
-    sayRefusal(STEPS, run({ implement: 't1', review: null }, CANCELLED), 'implement', inFlight),
-    `r-1 was cancelled at ${CANCELLED.cancelledAt}: its sessions are being stopped, not steered, and a cancelled run files nothing more. Start a new run for the work with nemia start.`,
-  );
-  assert.equal(sayRefusal(STEPS, live, 'review', inFlight), null, 'a step nothing of which is filed: its words are kept');
   assert.equal(saidAhead(live, 'review'), true);
   assert.equal(saidAhead(live, 'implement'), false, 'a step with a task is said to through the engine');
-  const pruned = run({ implement: 't1', review: null }, { pruned: { at: '2026-01-03T00:00:00Z', worktrees: [] } });
-  names(sayRefusal(STEPS, pruned, 'review', inFlight), 'review has not been filed', 'r-1 was pruned');
   const sentBack = run({}, { steps: { implement: { taskId: 't1' }, review: { taskId: null, tries: [{ taskId: 'r1', cause: 'back' }] } } });
   assert.equal(saidAhead(sentBack, 'review'), false, 'a try behind it: no first try is left to carry the words');
-  names(sayRefusal(STEPS, sentBack, 'review', inFlight), 'review has no session', 'try 1 is behind it', 'nemia get runs r-1');
-  for (const phase of ['succeeded', 'failed', 'stopped'] as const) {
-    names(
-      sayRefusal(STEPS, live, 'implement', phases({ t1: phase })),
-      'implement is not running',
-      `try 1's task settled \`${phase}\``,
-      'nemia decide r-1',
-      'nemia retry r-1 implement --message "<words>"',
-    );
-  }
-  const onTry2 = run(
-    {},
-    { steps: { implement: { taskId: 't2', tries: [{ taskId: 't1', cause: 'continue' }] }, review: { taskId: null } } },
-  );
-  assert.match(
-    sayRefusal(STEPS, onTry2, 'implement', phases({ t1: 'running', t2: 'succeeded' }))!,
-    /^implement is not running: try 2's task settled `succeeded`/,
-    "the current try's task",
-  );
-  assert.equal(
-    sayRefusal(STEPS, onTry2, 'implement', phases({ t1: 'succeeded', t2: 'running' })),
-    null,
-    'an earlier try that settled has no say',
-  );
-  for (const phase of ['running', 'pending', 'unknown'] as const)
-    assert.equal(
-      sayRefusal(STEPS, live, 'implement', phases({ t1: phase })),
-      null,
-      `${phase}: a task in flight, not started yet, or one the engine has no record of is the engine's to refuse, in its own words`,
-    );
 });
 
 test('`saidLines`: each thing said to a step, in order, with its time and try — the attempt only past the first — and the words as data, in a fence longer than any run of backticks in them; nothing for nothing said', () => {

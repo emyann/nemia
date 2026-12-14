@@ -484,7 +484,7 @@ export const workflowDirRefusal: WorkflowDirRefusal = (dir) => {
 /**
  * Why a write or a removal (`does`) of the workflow folder `dir`, given the version `given` it was read at, does nothing, judged against
  * what is there now (`there`), or null where it goes on: a new write over nothing goes; a write given a version where nothing is now is
- * `Missing`; a write over a file, or over a folder with no version, a `Conflict` (`workflowTaken`); a removal of a folder with no
+ * `NotFound`; a write over a file, or over a folder with no version, a `Conflict` (`workflowTaken`); a removal of a folder with no
  * version `Invalid`; and an act given a version the folder is no longer at a `Conflict` (`workflowStale`). A removal where no folder is
  * goes on, to the remover's own refusal. Pure, and proved by `contracts/workflow-version.contract.ts`.
  * @param dir The workflow's folder.
@@ -496,7 +496,7 @@ export const workflowVersionRefusal: WorkflowVersionRefusal = (dir, does, there,
   if (there.kind === 'none') {
     if (does === 'write' && given !== undefined)
       return {
-        kind: 'Missing',
+        kind: 'NotFound',
         message: `${dir} is not there: it was removed since it was read. Write it with no version to make it again.`,
       };
     return null;

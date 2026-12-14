@@ -9,7 +9,7 @@ import { cancelRun } from '../cancel/cancel.verb.ts';
 import { CardDoor } from '../cards/cards.store.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { unattachedRefusal } from '../factory/factory.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { EngineService } from '../runtime-client.ts';
 import { WorkflowError } from '../step/step.ts';
 import { cardRuns, runPhaseOf, type SummaryHow } from '../summary/summary.verb.ts';
@@ -49,7 +49,7 @@ const refusalOf = (why: 'unstarted' | 'sent' | 'in-flight', message: string) =>
  * never undoes the card: it is said on `cancelLeft`, and asking again is refused as `sent`, so the person cancels it with `nemia cancel`.
  *
  * Refused by name, exit 2, before anything is written: a name that is no card's (`inboxNameRefusal`), a workflow that is no workflow's
- * name (`cardWorkflowRefusal`), a card not there (`Missing`, naming the cards), a card that does not read, and a workflow its factory does
+ * name (`cardWorkflowRefusal`), a card not there (`NotFound`, naming the cards), a card that does not read, and a workflow its factory does
  * not offer (`unattachedRefusal`). A card already at the new card's name, filed between the read and the write, is the door's `Conflict`.
  * @param asked The card by name, the workflow it is sent to (none for its factory's card triggers), and who asks.
  * @param how The store's root, the informer and whether its answers are verified, which the card's runs are judged through.
@@ -64,7 +64,7 @@ export const resendCard = Effect.fn('resendCard')(function* (asked: ResendAsked,
   const text = yield* door.cards.read(CardName.read(name));
   if (text === null) {
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `${noCardLine(name, yield* inboxCards())} Name one of those: nemia inbox resend <name> [--workflow <name>]. Nothing was filed.`,
       }),
     );
@@ -129,7 +129,7 @@ export type ResendRunAsked = { readonly run: string; readonly workflow?: string;
  * in its factory, handed the run as context, to the workflow a person names or naming none for its factory's card triggers; then the run
  * cancelled when it waits on a person. As `resendCard` does for a card, the same refusals and the same cancel.
  *
- * Refused by name, exit 2, before anything is written: a run not in the store (`Missing`), a run started from a card (`Invalid`, naming
+ * Refused by name, exit 2, before anything is written: a run not in the store (`NotFound`), a run started from a card (`Invalid`, naming
  * `nemia inbox resend <card>`), a workflow that is no workflow's name or its factory does not offer, and a run still at work or sent on
  * already (`Conflict`).
  * @param asked The run by id, the workflow it is sent to, and who asks.
@@ -141,7 +141,7 @@ export const resendRun = Effect.fn('resendRun')(function* (asked: ResendRunAsked
   if (wrongWorkflow !== undefined) return yield* Effect.fail(new Invalid({ message: wrongWorkflow }));
   const run = yield* (yield* RunDoor).runs.find(RunId.read(id), () => {});
   if (run === undefined)
-    return yield* Effect.fail(new Missing({ message: `There is no run ${id}: read the runs with nemia get runs. Nothing was filed.` }));
+    return yield* Effect.fail(new NotFound({ message: `There is no run ${id}: read the runs with nemia get runs. Nothing was filed.` }));
   if (run.from !== undefined)
     return yield* Effect.fail(
       new Invalid({

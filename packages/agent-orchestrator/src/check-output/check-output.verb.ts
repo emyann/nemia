@@ -7,7 +7,7 @@
 import { Effect } from 'effect';
 import { CHECK_OUTPUT_PAGE, type CheckOutput, type OutputStream } from 'objects';
 import { EngineService, asked } from '../runtime-client.ts';
-import { Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { stepTry } from '../object/run.verb.ts';
 import { checkOutputCut, checkOutputLines } from './check-output.ts';
 
@@ -151,7 +151,7 @@ const namedCheck = <C extends { readonly name: string }>(checks: readonly C[], n
  * asked: the lines of the stream asked, stdout by default, numbered from 1, those containing `match` where it is asked, from the line
  * `from`, back from the line `before` or the last `last`, `limit` of them or `CHECK_OUTPUT_PAGE`'s default, and the lines to read on
  * from and back from where any are left. A check not filed yet answers no line, not running; a check filed with no verdict yet, or one
- * running, answers `running`. Refused `Missing` for a run, a step or a try it lacks and for a step with no `check:`, `Invalid` for a page
+ * running, answers `running`. Refused `NotFound` for a run, a step or a try it lacks and for a step with no `check:`, `Invalid` for a page
  * asked wrong.
  * @param runId The run's id.
  * @param step The step's name.
@@ -170,7 +170,7 @@ export const stepCheckOutput = Effect.fn('stepCheckOutput')(function* (
   const check = named ?? one.check;
   if (check === null)
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `Step ${step} of run ${runId} has no check: line, so nothing checked it. Type \`nemia logs ${runId} ${step}\` for what its session printed.`,
       }),
     );

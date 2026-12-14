@@ -11,7 +11,7 @@
  * `memory.store.ts`, over a keyspace in memory) are both `subscriptionRecords` under `subscriptionDoorOver`, so each write is checked the
  * one way on both: a name as `SubscriptionName.OnCreate` checks it, a subscription as the model's `Subscription` with its task named, a
  * cursor from 0 and selectors the feed takes, a delivery as the model's `Delivery` with cursors from 0, or `Invalid` names what is broken
- * and nothing is written; a name taken is `Conflict`, checked and created in one transaction, and a drop of none `Missing`. A delivery's
+ * and nothing is written; a name taken is `Conflict`, checked and created in one transaction, and a drop of none `NotFound`. A delivery's
  * cursor is not held at or above its `from`: a feed cut under it sets it to 0 (`deliver.verb.ts`). The walks of
  * `test/subscription-walks.ts` hold both to one table.
  *
@@ -32,7 +32,7 @@ import { countRead } from '../meter/tally.store.ts';
 import { FeedLineSchema } from '../feed/feed.store.ts';
 import { lineAsRead } from '../feed/index.ts';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
-import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { asideOf, kindKeyspace, kindKeyspaceHeld, type ImportKind } from '../keyspace/import.store.ts';
 import { tableKeyOf, type KeyRefused, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { docRow, docRows, dropDocRow, putDocRow } from '../keyspace/rows.store.ts';
@@ -61,7 +61,7 @@ export type SubscriptionDoorShape = {
     readonly list: () => Effect.Effect<{ listed: Listed[]; left: Left[] }, Refusal>;
     /** Put the subscription `name`, created only where none is: a name taken is `Conflict`, and left as it is. */
     readonly put: (name: SubscriptionName, subscription: Subscription) => Effect.Effect<void, Refusal>;
-    /** Remove the subscription `name`, never its deliverer's record: `Missing` where there is none. */
+    /** Remove the subscription `name`, never its deliverer's record: `NotFound` where there is none. */
     readonly drop: (name: SubscriptionName) => Effect.Effect<void, Refusal>;
   };
   readonly deliveries: {
@@ -90,7 +90,7 @@ const subscriptionTaken = (name: string) =>
  * @param name The name the drop asked for.
  */
 export const noSubscription = (name: string) =>
-  new Missing({ message: `no subscription is named ${name}: nemia apply -f subscription.yaml puts one.` });
+  new NotFound({ message: `no subscription is named ${name}: nemia apply -f subscription.yaml puts one.` });
 
 /** A name a subscription or a delivery is written under, as `SubscriptionName.OnCreate` checks it. */
 const nameChecked = checked(SubscriptionName.OnCreate, (name: string) => `a subscription under ${JSON.stringify(name)}`);

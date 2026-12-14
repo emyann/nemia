@@ -38,7 +38,7 @@ import { SESSION_PAGE_SQL, SESSION_TOKEN_SQL, STANDING_TOKEN_SQL } from '../keys
 import type { KeyRefused, KeyTxn, Keyspace } from '../keyspace/keyspace.store.ts';
 import type { Run } from '../record/record.ts';
 import type { StepSpec } from '../workflow.ts';
-import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 import type { TokenRecord } from './token.ts';
 
 /**
@@ -419,7 +419,7 @@ function tokenRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effec
         }),
       revoke: (name) =>
         Effect.gen(function* () {
-          const missing = new Missing({ message: `no token named ${name} is kept: nemia token ls lists the names of those that are.` });
+          const missing = new NotFound({ message: `no token named ${name} is kept: nemia token ls lists the names of those that are.` });
           const keyspace = yield* held;
           if (keyspace === undefined) return yield* missing;
           const found = yield* keyspace
@@ -552,7 +552,7 @@ export const standingTokenOf = (home: string, digest: string) => atRoot(home, (d
 export const standingTokens = (home: string) => atRoot(home, (door) => door.standing.list());
 
 /**
- * Removes the standing token named `name` at the root `home` (`standing.revoke`), at once; `Missing` where none is kept under it.
+ * Removes the standing token named `name` at the root `home` (`standing.revoke`), at once; `NotFound` where none is kept under it.
  * @param home The store's root folder.
  * @param name The name the token is kept under.
  */

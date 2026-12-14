@@ -74,7 +74,8 @@ const outsideRepo = (factory: Factory, repo: string) => {
  *   refused, `Invalid`.
  * - A factory named: read from the store at `home`, as a start reads it (`factoryOrNone`: `Invalid` for a name that is no slug or a file
  * that
- *   does not read, `Missing` for none of that name). Its repository is `?repo=`, else its only one, else none; a `?repo=` that is not among
+ *   does not read, `NotFound` for none of that name). Its repository is `?repo=`, else its only one, else none; a `?repo=` that
+ * is not among
  *   its repositories (`outsideRefusal`) is refused, `Invalid`.
  *
  * A place with no repository is not refused here: a handler that needs one asks for it (`repoNeeded`), which says why

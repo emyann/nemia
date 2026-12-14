@@ -618,7 +618,7 @@ describe('`nemia start --after` reads no branch: a parent whose branch is droppe
     assert.equal(runsWritten(), before, 'nothing written');
   });
   test('REFUSED: `nemia release` of a run that is not there, of one that has succeeded, and a second release — nothing is written', async () => {
-    await assert.rejects(releasing('nobody-x9'), refusedNaming('Missing', 'no such run: nobody-x9', 'nemia release <runId>'));
+    await assert.rejects(releasing('nobody-x9'), refusedNaming('NotFound', 'no such run: nobody-x9', 'nemia release <runId>'));
     const done = await aParent(repo, { work: 'done.txt' });
     await tick(done.run.id);
     await assert.rejects(releasing(done.run.id), refusedNaming('Conflict', `${done.run.id} has succeeded`));

@@ -2,7 +2,7 @@
  * `nemia condition`, an entry of the command table: a condition a check of a step waits on, written for the try the step is on, by a
  * person or by a program of the template (`conditionStanding` reads it on every pass). A verb, served on both sides: the api's
  * Run `condition` (`PUT /api/namespaces/:namespace/runs/:name/steps/:step/conditions/:condition`) calls it with its typed input.
- * Refused before anything is written, each refusal naming the fix: a run or step not there (`Missing`), a condition the step waits on
+ * Refused before anything is written, each refusal naming the fix: a run or step not there (`NotFound`), a condition the step waits on
  * no check of (`Invalid`), a try the step is not on (`Conflict`), a session of the step itself (`Forbidden`, `OwnStep`) and a program
  * of the factory whose `writes:` does not name the condition (`Forbidden`, `unwritten`).
  */
@@ -12,7 +12,7 @@ import type { Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { listedAt } from '../factory/door/factories.store.ts';
 import type { FactoryListing } from '../factory/factory.ts';
-import { Conflict, Forbidden, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';
 import { stepChecks } from '../step/step.ts';
 import { tryOf } from '../record/record.ts';
 import { RunId } from '../record/record.model.ts';
@@ -114,7 +114,7 @@ export const CONDITION: Served<
     const door = yield* RunDoor;
     if (!(yield* door.runs.exists(RunId.read(runId))))
       return yield* Effect.fail(
-        new Missing({
+        new NotFound({
           message: `no such run: ${runId}. nemia condition takes a run by its id, as nemia get runs lists it: nemia condition <runId> <step> <name>.`,
         }),
       );
@@ -122,7 +122,7 @@ export const CONDITION: Served<
     const spec = (yield* stepsOf(run)).find((s) => s.name === step);
     if (!spec)
       return yield* Effect.fail(
-        new Missing({ message: `${runId} has no step ${step}. Name one of its steps: nemia condition ${runId} <step> ${condition}.` }),
+        new NotFound({ message: `${runId} has no step ${step}. Name one of its steps: nemia condition ${runId} <step> ${condition}.` }),
       );
     const waitsOn = stepChecks(spec).flatMap((c) => (c.condition === undefined ? [] : [c.condition]));
     const currentTry = tryOf(run, step);
@@ -136,14 +136,14 @@ export const CONDITION: Served<
     if (refused === 'OwnStep')
       return yield* Effect.fail(
         new Forbidden({
-          reason: 'OwnStep',
+          details: { causes: [{ reason: 'OwnStep' }] },
           message: `${step}'s own session, and its checks, cannot write ${step}'s conditions: a step never vouches for its own work. The template's program or a person writes ${condition}: nemia condition ${runId} ${step} ${condition} --status True|False|Unknown.`,
         }),
       );
     if (refused === 'Unwritten')
       return yield* Effect.fail(
         new Forbidden({
-          reason: 'Unwritten',
+          details: { causes: [{ reason: 'Unwritten' }] },
           message: `The program ${caller.kind === 'agent' ? caller.agent : ''} writes ${writes?.length ? writes.join(', ') : 'no condition'} (its \`writes:\`), not ${condition}. Add ${condition} to its \`writes:\` in programs/<name>/program.yaml and apply the template (nemia factory upgrade), or a person writes it: nemia condition ${runId} ${step} ${condition} --status True|False|Unknown.`,
         }),
       );

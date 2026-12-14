@@ -49,7 +49,7 @@ import { stepsFilesOf } from '../frozen/steps.store.ts';
 import { workflowFilesOf } from '../frozen/files.store.ts';
 import { PlaceService, openPlace } from '../place/place.store.ts';
 import { parentRecord } from '../steps/steps.verb.ts';
-import { Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { NO_ALLOWS, repoAllows, type Allows } from '../trust/allows.verb.ts';
 import {
   factoryMountRefusal,
@@ -797,7 +797,7 @@ export const wiredRepoFor = Effect.fnUntraced(function* (name: string, workflow:
  * their names frozen on the record. Left out, no directory is made, and the record has no `inputs`.
  *
  * `cards` are inbox cards to hand every step (`nemia start --card`), by name: refused before anything is written when one is no card's
- * name, is named twice, is not in the inbox (`Missing`), or an `--input` would take their folder (`cardsRefusal`), then each copied as it
+ * name, is named twice, is not in the inbox (`NotFound`), or an `--input` would take their folder (`cardsRefusal`), then each copied as it
  * reads now into the run's `inputs/cards/<name>.md` (`cardsDir`), and their names frozen on the record. Left out, the record has no
  * `cards`.
  *
@@ -1004,7 +1004,7 @@ const givenAny = (opts: Pick<StartOptions, 'inputs' | 'cards' | 'cardFiles'>) =>
 
 /**
  * The text of each inbox card `cards` names, by name, read through the Card door: refused before anything is written where they cannot
- * be handed (`cardsRefusal`) — `Missing` where the only fault is a card the inbox does not have, else `Invalid`.
+ * be handed (`cardsRefusal`) — `NotFound` where the only fault is a card the inbox does not have, else `Invalid`.
  */
 const cardsOf = Effect.fn('cardsOf')(function* (cards: readonly string[], inputs: readonly InputFile[]) {
   const door = yield* CardDoor;
@@ -1019,7 +1019,7 @@ const cardsOf = Effect.fn('cardsOf')(function* (cards: readonly string[], inputs
   const refused = cardsRefusal(cards, unnamed, [...texts.keys()], names);
   if (refused === null) return texts;
   const onlyMissing = cardsRefusal(cards, unnamed, cards, names) === null;
-  return yield* Effect.fail(onlyMissing ? new Missing({ message: refused }) : new Invalid({ message: refused }));
+  return yield* Effect.fail(onlyMissing ? new NotFound({ message: refused }) : new Invalid({ message: refused }));
 });
 
 /**

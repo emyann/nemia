@@ -375,7 +375,7 @@ export const decidedOf = Effect.fn('decidedOf')(function* (at: StepsReading) {
  * What is left for a person to do about the run `id` (`decidedOf`), off its one reading (`stepsReading`): the informer's judgement where
  * this process keeps one, else judged on demand, where the branches stand read off the tick's last reading (`standing.json`), never git
  * asked now. A run whose folder or a task journal of which does not read dies in `nemia decide`'s words (`saidBy`); fails with a refusal a
- * read threw (`Missing`, for a run that is not there).
+ * read threw (`NotFound`, for a run that is not there).
  */
 export const decideRun = Effect.fn('decide')(function* (id: string) {
   const run = yield* (yield* RunDoor).runs.read(RunId.read(id));

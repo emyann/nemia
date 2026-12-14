@@ -23,7 +23,7 @@ import {
 import { codexModeWritten } from '../former/former.ts';
 import { fenceKeyOf } from '../harness/harness.ts';
 import { agentDeniesOf, parseWorkflow, renderStep, type StepDraft } from '../workflow/index.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import {
   agentsFolderRefusal,
   hiredLineOut,
@@ -309,7 +309,7 @@ export type WorkflowRemoved = { dir: string; removed: string[] };
  *
  * Refused, and nothing removed: the folder of agents or of skills (`agentsFolderRefusal`), a folder anywhere but directly under yours or a
  * known tree's — a repository's workflow is not removed here (`Invalid`); a folder that is a link, since removing it would leave
- * whatever it points at (`Invalid`); a folder not there, or a file of that name (`Missing`); and a folder something still needs, `users`
+ * whatever it points at (`Invalid`); a folder not there, or a file of that name (`NotFound`); and a folder something still needs, `users`
  * being one sentence each naming the command that frees it, which the caller gathers (`Conflict`).
  * @param home The store's root folder.
  * @param dir The workflow folder to remove.
@@ -333,7 +333,7 @@ export function removeWorkflowAt(home: string, dir: string, users: readonly stri
       message: linkRefusal(at, 'removing it would remove the link and leave the folder it points at. Nothing was removed.'),
     });
   if (!stat?.isDirectory())
-    throw new Missing({
+    throw new NotFound({
       message: stat
         ? `${at} is a file, not a workflow folder: nothing of yours is removed under that name.`
         : `${at} is not there: it was removed already.`,

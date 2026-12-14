@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Missing } from '../refusal/refusal.ts';
+import { NotFound } from '../refusal/refusal.ts';
 import { knownIn } from '../folder/known.store.ts';
 import { Effect, Result } from 'effect';
 import { repositoryRoots, sourceSkills } from '../agents/read.store.ts';
@@ -48,7 +48,7 @@ const homeOf = (at: string) => (at === '~' || at.startsWith('~/') ? path.join(os
  * Every agent file the store knows of, read through the Agent door: each repository's a factory names, sorted, in its two places for
  * agents in the order a start looks (`repositoryRoots`); then the library of the store `home`; then each folder a harness keeps its user's
  * own agents in that is there (`kept`, the runtime's `userAgentFolders`); then the folder `at`, when named, `~` its machine's home. A
- * folder named that is not there is refused as `Missing`.
+ * folder named that is not there is refused as `NotFound`.
  */
 export const agentSources = Effect.fn('agentSources')(function* ({
   at,
@@ -62,7 +62,7 @@ export const agentSources = Effect.fn('agentSources')(function* ({
   const named = at === undefined ? undefined : path.resolve(homeOf(at));
   if (named !== undefined && !fs.statSync(named, { throwIfNoEntry: false })?.isDirectory())
     return yield* Effect.fail(
-      new Missing({ message: `${named} is not a folder: name the folder that holds the agent files, <folder>/<name>.md.` }),
+      new NotFound({ message: `${named} is not a folder: name the folder that holds the agent files, <folder>/<name>.md.` }),
     );
   const sources: AgentSource[] = [];
   for (const repo of [...(yield* knownIn(home)).repos].sort())

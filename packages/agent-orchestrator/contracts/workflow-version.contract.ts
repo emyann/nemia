@@ -9,7 +9,7 @@ import { type Implementation, spec } from '@emyann/tsverify';
 export type WorkflowThere = { kind: 'none' } | { kind: 'file' } | { kind: 'folder'; version: string };
 
 /** A refusal of a workflow's write or removal: the kind the api answers it with, and its words. */
-export type VersionRefused = { kind: 'Invalid' | 'Conflict' | 'Missing'; message: string };
+export type VersionRefused = { kind: 'Invalid' | 'Conflict' | 'NotFound'; message: string };
 
 const workflowVersionRefusalSpec = spec<
   (dir: string, does: 'write' | 'remove', there: WorkflowThere, given: string | undefined) => VersionRefused | null
@@ -20,10 +20,10 @@ const workflowVersionRefusalSpec = spec<
       condition: ({ input: [, does, there, given], output }) =>
         !(does === 'write' && there.kind === 'none' && given === undefined) || output === null,
     },
-    goneIsMissing: {
-      description: 'A write given a version where nothing is now is Missing: it was removed since it was read',
+    goneIsNotFound: {
+      description: 'A write given a version where nothing is now is NotFound: it was removed since it was read',
       condition: ({ input: [, does, there, given], output }) =>
-        !(does === 'write' && there.kind === 'none' && given !== undefined) || output?.kind === 'Missing',
+        !(does === 'write' && there.kind === 'none' && given !== undefined) || output?.kind === 'NotFound',
     },
     removeOfNoFolderGoesOn: {
       description: 'A removal where no folder is goes on, for the remover to refuse in its own words',

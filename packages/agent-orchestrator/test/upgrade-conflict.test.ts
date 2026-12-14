@@ -92,7 +92,7 @@ async function printedBy(t: TestContext, ...argv: string[]) {
 
 /** Refused by kind and exit 2, its message matching each of `patterns`. */
 const refusedWith =
-  (tag: 'Missing' | 'Conflict' | 'Invalid', ...patterns: RegExp[]) =>
+  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...patterns: RegExp[]) =>
   (err: Error & { exitCode?: number; _tag?: string }) =>
     err._tag === tag && err.exitCode === 2 && patterns.every((pattern) => pattern.test(err.message));
 
@@ -287,7 +287,7 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
         proposed?: { kind: string; name: string; proposal: string };
         waits: readonly string[];
       };
-    await assert.rejects(resolve('nowhere.md', '--ours'), refusedWith('Missing', /nowhere\.md is no conflict/));
+    await assert.rejects(resolve('nowhere.md', '--ours'), refusedWith('NotFound', /nowhere\.md is no conflict/));
     await assert.rejects(resolve(ROUNDS), refusedWith('Invalid', /takes one choice/));
     await assert.rejects(resolve(ROUNDS, '--ours', '--theirs'), refusedWith('Invalid', /takes one choice/));
     await assert.rejects(resolve(ROUNDS, '--file', path.join(dir, 'gone.md')), refusedWith('Invalid', /no file at/));
@@ -518,8 +518,8 @@ describe("a workflow's resolution made from a session: its agent's in its own fa
     vi.spyOn(console, 'log');
     await assert.rejects(
       resolveIn(token, 'theirs', SCRIPT_LINE, '--theirs'),
-      (err: Error & { _tag?: string; reason?: string; exitCode?: number }) =>
-        err._tag === 'Forbidden' && err.reason === 'OtherFactory' && err.exitCode === 2,
+      (err: Error & { _tag?: string; details?: { causes?: { reason?: string }[] }; exitCode?: number }) =>
+        err._tag === 'Forbidden' && err.details?.causes?.[0]?.reason === 'OtherFactory' && err.exitCode === 2,
     );
     assert.deepEqual(await proposalsOf('theirs'), []);
     const record = JSON.parse(fs.readFileSync(resolutionsFile(ROOT, 'theirs'), 'utf8'));

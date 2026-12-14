@@ -54,7 +54,7 @@ describe('the pause on disk: put, read back, refused, lifted, read when it does 
     assert.deepEqual(readPause(ROOT), put);
     assert.deepEqual(resumePause(ROOT), put);
     assert.equal(readPause(ROOT), null);
-    refusedAs(() => resumePause(ROOT), 'Missing', 'not paused', 'nemia pause');
+    refusedAs(() => resumePause(ROOT), 'NotFound', 'not paused', 'nemia pause');
   });
   test('a pause put with no name is put by the machine user, and with no words has no why', () => {
     const put = putPause(ROOT, {});
@@ -96,7 +96,7 @@ describe('the pause on disk: put, read back, refused, lifted, read when it does 
     assert.deepEqual(cutPause(ROOT), { at: '2026-10-04T12:00:00.000Z', by: 'ann', why: 'the bill', timeoutMs: 0 });
     assert.deepEqual(readPause(ROOT), { at: '2026-10-04T12:00:00.000Z', by: 'ann', why: 'the bill', timeoutMs: 0 });
     resumePause(ROOT);
-    refusedAs(() => cutPause(ROOT), 'Missing', 'nemia pause');
+    refusedAs(() => cutPause(ROOT), 'NotFound', 'nemia pause');
   });
   test('a pause put by a caller keeps its `by` and, beside it, who put it, through a cut; one that names no actor reads with none', () => {
     const actor = { kind: 'agent', agent: 'operator', token: 'ops' } as const;

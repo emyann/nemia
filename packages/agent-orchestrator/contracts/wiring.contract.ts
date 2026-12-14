@@ -45,8 +45,8 @@ export type WiringChange =
   | { readonly verb: 'trigger'; readonly name: string; readonly trigger: CardTrigger }
   | { readonly verb: 'untrigger'; readonly name: string };
 
-/** What a change of wiring is refused as: a name or a state that cannot take it (`Invalid`), or what it names is not there (`Missing`). */
-export type WiringRefused = { readonly kind: 'Invalid' | 'Missing'; readonly message: string };
+/** What a change of wiring is refused as: a name or a state that cannot take it (`Invalid`), or what it names is not there (`NotFound`). */
+export type WiringRefused = { readonly kind: 'Invalid' | 'NotFound'; readonly message: string };
 
 export const hireNamed = assume(hireRefusal, { pure: false });
 export const workflowNamed = assume(workflowNameRefusal, { pure: true });
@@ -128,17 +128,17 @@ const wiringRefusalSpec = spec<(factory: Factory, change: WiringChange) => Wirin
         change.verb !== 'hire' || factory.workflows.includes(change.step.slice(0, change.step.indexOf('/'))) || output !== null,
     },
     fireOnlyHired: {
-      description: 'A fire of a step it hires no one into is refused, as Missing',
+      description: 'A fire of a step it hires no one into is refused, as NotFound',
       condition: ({ input: [factory, change], output }) =>
-        change.verb !== 'fire' || Object.hasOwn(factory.hires, change.step) || output?.kind === 'Missing',
+        change.verb !== 'fire' || Object.hasOwn(factory.hires, change.step) || output?.kind === 'NotFound',
     },
     detachOnlyOffered: {
-      description: 'A detach of a well-named workflow it does not offer is refused, as Missing',
+      description: 'A detach of a well-named workflow it does not offer is refused, as NotFound',
       condition: ({ input: [factory, change], output }) =>
         change.verb !== 'detach' ||
         workflowNameRefusal(change.workflow) !== undefined ||
         factory.workflows.includes(change.workflow) ||
-        output?.kind === 'Missing',
+        output?.kind === 'NotFound',
     },
     detachLeavesNoHire: {
       description: 'A detach of a workflow it still hires into is refused',
@@ -165,12 +165,12 @@ const wiringRefusalSpec = spec<(factory: Factory, change: WiringChange) => Wirin
         change.verb !== 'schedule' || factory.workflows.includes(change.workflow) || output !== null,
     },
     unscheduleOnlyScheduled: {
-      description: 'An unschedule of a well-named workflow it does not schedule is refused, as Missing',
+      description: 'An unschedule of a well-named workflow it does not schedule is refused, as NotFound',
       condition: ({ input: [factory, change], output }) =>
         change.verb !== 'unschedule' ||
         workflowNameRefusal(change.workflow) !== undefined ||
         Object.hasOwn(factory.schedules, change.workflow) ||
-        output?.kind === 'Missing',
+        output?.kind === 'NotFound',
     },
     attachAccepted: {
       description:
@@ -198,12 +198,12 @@ const wiringRefusalSpec = spec<(factory: Factory, change: WiringChange) => Wirin
         change.verb !== 'trigger' || !Object.hasOwn(factory.schedules, change.name) || output !== null,
     },
     untriggerOnlyTriggered: {
-      description: 'An untrigger of a well-named trigger the factory does not hold is refused, as Missing',
+      description: 'An untrigger of a well-named trigger the factory does not hold is refused, as NotFound',
       condition: ({ input: [factory, change], output }) =>
         change.verb !== 'untrigger' ||
         workflowNameRefusal(change.name) !== undefined ||
         triggerHeld(factory, change.name) ||
-        output?.kind === 'Missing',
+        output?.kind === 'NotFound',
     },
     detachLeavesNoTrigger: {
       description: 'A detach of a workflow a trigger of the factory targets is refused',
@@ -248,9 +248,9 @@ const wiringRefusalSpec = spec<(factory: Factory, change: WiringChange) => Wirin
     },
     missingOnlyOfWhatIsNotThere: {
       description:
-        'Missing only where what the change names is not there: a step it hires no one into, a workflow it does not offer or schedule, a trigger it does not hold',
+        'NotFound only where what the change names is not there: a step it hires no one into, a workflow it does not offer or schedule, a trigger it does not hold',
       condition: ({ input: [factory, change], output }) =>
-        output?.kind !== 'Missing' ||
+        output?.kind !== 'NotFound' ||
         (change.verb === 'fire' && !Object.hasOwn(factory.hires, change.step)) ||
         (change.verb === 'detach' && !factory.workflows.includes(change.workflow)) ||
         (change.verb === 'unschedule' && !Object.hasOwn(factory.schedules, change.workflow)) ||
@@ -279,9 +279,9 @@ const hireChangeRefusalSpec = spec<(factory: Factory, change: HireChange) => Wir
       condition: ({ input: [factory, change], output }) =>
         factory.workflows.includes(change.step.slice(0, change.step.indexOf('/'))) || output !== null,
     },
-    neverMissing: {
-      description: 'A hire is never refused as Missing',
-      condition: ({ output }) => output?.kind !== 'Missing',
+    neverNotFound: {
+      description: 'A hire is never refused as NotFound',
+      condition: ({ output }) => output?.kind !== 'NotFound',
     },
   },
 });
@@ -295,8 +295,8 @@ const fireRefusalSpec = spec<(factory: Factory, change: FireChange) => WiringRef
   open: ['output'],
   ensures: {
     fireOnlyHired: {
-      description: 'A fire of a step it hires no one into is refused, as Missing',
-      condition: ({ input: [factory, change], output }) => Object.hasOwn(factory.hires, change.step) || output?.kind === 'Missing',
+      description: 'A fire of a step it hires no one into is refused, as NotFound',
+      condition: ({ input: [factory, change], output }) => Object.hasOwn(factory.hires, change.step) || output?.kind === 'NotFound',
     },
     takesWhatItCan: {
       description: 'A fire of a step it hires into is never refused',
@@ -318,12 +318,12 @@ const workflowChangeRefusalSpec = spec<(factory: Factory, change: WorkflowChange
   open: ['output'],
   ensures: {
     detachOnlyOffered: {
-      description: 'A detach of a well-named workflow it does not offer is refused, as Missing',
+      description: 'A detach of a well-named workflow it does not offer is refused, as NotFound',
       condition: ({ input: [factory, change], output }) =>
         change.verb !== 'detach' ||
         workflowNameRefusal(change.workflow) !== undefined ||
         factory.workflows.includes(change.workflow) ||
-        output?.kind === 'Missing',
+        output?.kind === 'NotFound',
     },
     detachLeavesNoHire: {
       description: 'A detach of a workflow it still hires into is refused',
@@ -355,12 +355,12 @@ const workflowChangeRefusalSpec = spec<(factory: Factory, change: WorkflowChange
         change.verb !== 'schedule' || factory.workflows.includes(change.workflow) || output !== null,
     },
     unscheduleOnlyScheduled: {
-      description: 'An unschedule of a well-named workflow it does not schedule is refused, as Missing',
+      description: 'An unschedule of a well-named workflow it does not schedule is refused, as NotFound',
       condition: ({ input: [factory, change], output }) =>
         change.verb !== 'unschedule' ||
         workflowNameRefusal(change.workflow) !== undefined ||
         Object.hasOwn(factory.schedules, change.workflow) ||
-        output?.kind === 'Missing',
+        output?.kind === 'NotFound',
     },
     attachAccepted: {
       description:
@@ -382,9 +382,9 @@ const workflowChangeRefusalSpec = spec<(factory: Factory, change: WorkflowChange
       condition: ({ input: [, change], output }) => workflowNameRefusal(change.workflow) === undefined || output?.kind === 'Invalid',
     },
     missingOnlyOfWhatIsNotThere: {
-      description: 'Missing only for a detach of a workflow it does not offer, or an unschedule of one it does not schedule',
+      description: 'NotFound only for a detach of a workflow it does not offer, or an unschedule of one it does not schedule',
       condition: ({ input: [factory, change], output }) =>
-        output?.kind !== 'Missing' ||
+        output?.kind !== 'NotFound' ||
         (change.verb === 'detach' && !factory.workflows.includes(change.workflow)) ||
         (change.verb === 'unschedule' && !Object.hasOwn(factory.schedules, change.workflow)),
     },
@@ -422,17 +422,17 @@ const triggerRefusalSpec = spec<(factory: Factory, change: TriggerChange) => Wir
         change.verb !== 'trigger' || !Object.hasOwn(factory.schedules, change.name) || output !== null,
     },
     untriggerOnlyTriggered: {
-      description: 'An untrigger of a well-named trigger the factory does not hold is refused, as Missing',
+      description: 'An untrigger of a well-named trigger the factory does not hold is refused, as NotFound',
       condition: ({ input: [factory, change], output }) =>
         change.verb !== 'untrigger' ||
         workflowNameRefusal(change.name) !== undefined ||
         triggerHeld(factory, change.name) ||
-        output?.kind === 'Missing',
+        output?.kind === 'NotFound',
     },
     missingOnlyOfWhatIsNotThere: {
-      description: 'Missing only for an untrigger of a trigger the factory does not hold',
+      description: 'NotFound only for an untrigger of a trigger the factory does not hold',
       condition: ({ input: [factory, change], output }) =>
-        output?.kind !== 'Missing' || (change.verb === 'untrigger' && !triggerHeld(factory, change.name)),
+        output?.kind !== 'NotFound' || (change.verb === 'untrigger' && !triggerHeld(factory, change.name)),
     },
     takesWhatItCan: {
       description: 'A well-named trigger or untrigger the factory can take is never refused',

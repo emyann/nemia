@@ -15,7 +15,7 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { Layer } from 'effect';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { renderStep } from '../workflow/index.ts';
 import { isStepText } from '../step/step.ts';
 import { hiredLineOut, parseFolder, textIn, workflowInUse, workflowPageRefusalMessage } from '../folder/folder.ts';
@@ -157,7 +157,7 @@ export function workflowDoorMemory(defs?: WorkflowDefs) {
         if (path.posix.dirname(dir) !== MEMORY_WORKFLOWS)
           throw new Invalid({ message: `${dir} is not a workflow of yours (${MEMORY_WORKFLOWS}/<name>): only yours are removed here.` });
         const held = workflows.get(dir);
-        if (held === undefined) throw new Missing({ message: `${dir} is not there: it was removed already.` });
+        if (held === undefined) throw new NotFound({ message: `${dir} is not there: it was removed already.` });
         if (users.length) throw new Conflict({ message: workflowInUse(dir, users) });
         workflows.delete(dir);
         return {

@@ -9,7 +9,7 @@
 import { Effect } from 'effect';
 import { API_VERSION, type Program as ProgramObject, type ProgramList } from 'objects';
 import { asked, type Engine } from '../../runtime-client.ts';
-import { Missing, type Invalid } from '../../refusal/refusal.ts';
+import { NotFound, type Invalid } from '../../refusal/refusal.ts';
 import { objectsListed, type ObjectQuery } from '../../object/listed.verb.ts';
 import { valueVersion } from '../../digest/digest.ts';
 import { declaredPrograms, filedIdOf, heldOfView } from '../../program/program.verb.ts';
@@ -55,7 +55,7 @@ export const programList = Effect.fn('programList')(function* (e: Engine, home: 
 });
 
 /**
- * The program `name` of the factory `namespace` as an object; `Missing` where its template declares none of that name.
+ * The program `name` of the factory `namespace` as an object; `NotFound` where its template declares none of that name.
  * @param e The engine the program's task is read from.
  * @param home The store's root folder.
  * @param namespace The factory's name.
@@ -64,8 +64,8 @@ export const programList = Effect.fn('programList')(function* (e: Engine, home: 
 export const programObject = Effect.fn('programObject')(function* (e: Engine, home: string, namespace: string, name: string) {
   const found = (yield* programsNow(e, home, namespace)).find((p) => p.metadata.name === name);
   if (found === undefined)
-    return yield* Effect.fail<Missing | Invalid>(
-      new Missing({
+    return yield* Effect.fail<NotFound | Invalid>(
+      new NotFound({
         message: `the factory ${namespace} declares no program ${name}: list them with GET /api/namespaces/${namespace}/programs.`,
       }),
     );

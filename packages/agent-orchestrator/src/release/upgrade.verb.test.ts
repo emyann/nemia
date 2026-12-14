@@ -373,9 +373,9 @@ describe('REFUSED: an upgrade that cannot build, check or restart changes what i
     assert.match(message, /has no release:check script/);
     assert.equal(fs.existsSync(releaseDir('v5', ROOT)), false);
   });
-  test('a tag the repository lacks is Missing, naming it', async () => {
+  test('a tag the repository lacks is NotFound, naming it', async () => {
     const { tag, message } = await refusalOf({ tag: 'v9', repo: REPO }, idle().host);
-    assert.equal(tag, 'Missing');
+    assert.equal(tag, 'NotFound');
     assert.ok(message.includes(`${REPO} has no tag v9`), message);
   });
   test('a tag no release folder can be named by is Invalid, before anything is built', async () => {

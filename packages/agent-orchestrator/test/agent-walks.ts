@@ -140,9 +140,9 @@ export const AGENT_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       },
     },
     {
-      name: 'REFUSED: one not there is Missing',
+      name: 'REFUSED: one not there is NotFound',
       walk: (side) => act(side.door.agents.read(named('scribe'), yoursAt(side))),
-      says: { refused: 'Missing' },
+      says: { refused: 'NotFound' },
     },
   ],
   'agents.there': [
@@ -212,12 +212,12 @@ export const AGENT_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { write: { refused: 'Conflict' }, body: 'Write less.' },
     },
     {
-      name: 'REFUSED: given a version of one gone is Missing, nothing written',
+      name: 'REFUSED: given a version of one gone is NotFound, nothing written',
       walk: (side) => ({
         write: act(side.door.agents.write(named('scribe'), anAgent(), '0123456789abcdef', yoursAt(side))),
         listed: listed(side),
       }),
-      says: { write: { refused: 'Missing' }, listed: [] },
+      says: { write: { refused: 'NotFound' }, listed: [] },
     },
     {
       name: 'REFUSED: a name that is no agent’s is Invalid, nothing written',
@@ -283,9 +283,9 @@ export const AGENT_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: [{ refused: 'Invalid' }, { refused: 'Conflict' }, ['scribe']],
     },
     {
-      name: 'REFUSED: not there is Missing',
+      name: 'REFUSED: not there is NotFound',
       walk: (side) => act(side.door.agents.remove(named('scribe'), '0123456789abcdef', yoursAt(side))),
-      says: { refused: 'Missing' },
+      says: { refused: 'NotFound' },
     },
   ],
   'custom.read': [
@@ -298,12 +298,12 @@ export const AGENT_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: null,
     },
     {
-      name: 'REFUSED: for no agent where a run looks is Missing',
+      name: 'REFUSED: for no agent where a run looks is NotFound',
       walk: (side) => act(side.door.custom.read(named('ghost'), repoOf(side))),
-      says: { refused: 'Missing' },
+      says: { refused: 'NotFound' },
     },
     {
-      name: 'given no repository, the words of a name no place names; given one, still Missing',
+      name: 'given no repository, the words of a name no place names; given one, still NotFound',
       walk: (side) => {
         const version = written(side);
         done(side.door.custom.write(named('scribe'), 'Write in French.', repoOf(side)));
@@ -313,7 +313,7 @@ export const AGENT_WALKS: Readonly<Record<string, readonly Walk[]>> = {
           placed: act(side.door.custom.read(named('scribe'), repoOf(side))),
         };
       },
-      says: { read: 'Write in French.', placed: { refused: 'Missing' } },
+      says: { read: 'Write in French.', placed: { refused: 'NotFound' } },
     },
   ],
   'custom.write': [
@@ -347,12 +347,12 @@ export const AGENT_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: ['<root>/custom-instructions/nemia.md', 'Write to me in French.'],
     },
     {
-      name: 'REFUSED: for no agent where a run looks is Missing, nothing written',
+      name: 'REFUSED: for no agent where a run looks is NotFound, nothing written',
       walk: (side) => [
         act(side.door.custom.write(named('ghost'), 'Boo.', repoOf(side))),
         done(side.door.custom.read(named('nemia'), repoOf(side))) ?? null,
       ],
-      says: [{ refused: 'Missing' }, null],
+      says: [{ refused: 'NotFound' }, null],
     },
     {
       name: 'REFUSED: blank words, or a frontmatter block, are Invalid, the words as they were',
@@ -383,9 +383,9 @@ export const AGENT_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: [true, null, false],
     },
     {
-      name: 'REFUSED: for no agent where a run looks is Missing',
+      name: 'REFUSED: for no agent where a run looks is NotFound',
       walk: (side) => act(side.door.custom.clear(named('ghost'), repoOf(side))),
-      says: { refused: 'Missing' },
+      says: { refused: 'NotFound' },
     },
   ],
 };

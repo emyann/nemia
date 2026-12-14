@@ -181,7 +181,7 @@ export type SkillUseWrite = {
 };
 
 /** A refusal of a write of a row: its kind, and its words. */
-export type SkillUseRefused = { readonly kind: 'Missing' | 'Invalid'; readonly message: string };
+export type SkillUseRefused = { readonly kind: 'NotFound' | 'Invalid'; readonly message: string };
 
 /** Whether a put names a repository the factory works on, where it names one, and names one only to give the skill to it. */
 const repositoryHolds = (w: SkillUseWrite) => w.repository === null || (w.repositoryKnown && w.gets === 'one-repository');
@@ -192,9 +192,9 @@ const repositorySaid = (w: SkillUseWrite) =>
 
 const skillUseRefusalSpec = spec<(write: SkillUseWrite) => SkillUseRefused | null>({
   ensures: {
-    putOfNothingIsMissing: {
-      description: 'A row of a skill found nowhere, in the factory or the library, is refused as Missing',
-      condition: ({ input: [w], output }) => !(w.does === 'put' && w.storedIn === null) || output?.kind === 'Missing',
+    putOfNothingIsNotFound: {
+      description: 'A row of a skill found nowhere, in the factory or the library, is refused as NotFound',
+      condition: ({ input: [w], output }) => !(w.does === 'put' && w.storedIn === null) || output?.kind === 'NotFound',
     },
     oneRepositorySaysWhich: {
       description: 'A row that gives a skill to one repository, of a skill no repository stores, names the repository or is Invalid',
@@ -210,9 +210,9 @@ const skillUseRefusalSpec = spec<(write: SkillUseWrite) => SkillUseRefused | nul
       condition: ({ input: [w], output }) =>
         !(w.does === 'put' && w.storedIn !== null && repositorySaid(w) && repositoryHolds(w)) || output === null,
     },
-    deleteOfNoRowIsMissing: {
-      description: 'A removal of a name the list has no row of is Missing',
-      condition: ({ input: [w], output }) => !(w.does === 'delete' && !w.remembered) || output?.kind === 'Missing',
+    deleteOfNoRowIsNotFound: {
+      description: 'A removal of a name the list has no row of is NotFound',
+      condition: ({ input: [w], output }) => !(w.does === 'delete' && !w.remembered) || output?.kind === 'NotFound',
     },
     deleteOfARowGoes: {
       description: 'A removal of a row goes on, whether its skill is still found or not, so a missing row can always be taken out',

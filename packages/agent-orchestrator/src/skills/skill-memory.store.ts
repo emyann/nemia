@@ -16,7 +16,7 @@
 import { versionDigest } from '../digest/digest.ts';
 import path from 'node:path';
 import { Layer } from 'effect';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { SKILLS_FOLDER, WorkflowError } from '../step/step.ts';
 import { skillTurnCost, type SkillsFound } from '../agents/agents.ts';
 import { lookedUp } from './skills.ts';
@@ -188,7 +188,7 @@ export function skillDoorMemory() {
         if (placed) throw placed;
         const source = held.get(path.posix.join(from, name));
         if (source === undefined)
-          throw new Missing({ message: `${from} has no skill named ${name}: a skill is a folder holding a SKILL.md. Name one it holds.` });
+          throw new NotFound({ message: `${from} has no skill named ${name}: a skill is a folder holding a SKILL.md. Name one it holds.` });
         asRefusal(() => skillEntryOf(path.posix.join(from, name, 'SKILL.md'), name, source));
         const dir = path.posix.join(to, name);
         const over = where?.over;

@@ -157,7 +157,7 @@ const stoppedBy = (stop: Error) => {
 
 /** Refused as `tag`, exit 2, its words naming each of `facts`. */
 const refusedAs =
-  (tag: 'Missing' | 'Conflict' | 'Invalid', ...facts: string[]) =>
+  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...facts: string[]) =>
   (err: Error & { exitCode?: number; _tag?: string }) => {
     assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
     names(err.message, ...facts);
@@ -1162,12 +1162,12 @@ describe('REFUSED by name at shipped defaults: `nemia inbox queue` of a name wit
   });
   const cards = () => Object.fromEntries(cardNames(ROOT).map((name) => [name, cardText(ROOT, name) ?? '']));
   const queue = (...argv: string[]) => queuedBy(...argv);
-  const rows: Array<[string, () => [() => Promise<unknown>, 'Missing' | 'Conflict' | 'Invalid', string[], shipped?: boolean]]> = [
+  const rows: Array<[string, () => [() => Promise<unknown>, 'NotFound' | 'Conflict' | 'Invalid', string[], shipped?: boolean]]> = [
     [
       'a name with no card',
       () => [
         () => queue('no-such-card'),
-        'Missing',
+        'NotFound',
         ['no card no-such-card in the inbox', bare.card.name, 'nemia inbox queue <name>', 'nemia inbox add "<idea>"'],
       ],
     ],
@@ -1225,7 +1225,7 @@ describe('REFUSED by name at shipped defaults: `nemia inbox queue` of a name wit
       'a start of a card not there',
       () => [
         async () => await runPlaced(startFromInbox({ name: 'no-such-card', callerRepo: repo })),
-        'Missing',
+        'NotFound',
         ['no card no-such-card in the inbox', 'nemia start '],
       ],
     ],

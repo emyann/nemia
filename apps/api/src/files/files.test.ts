@@ -292,7 +292,7 @@ test('an uploaded picture is streamed inline as its own type, and an SVG only as
   assert.match(served.headers.get('content-disposition') ?? '', /^attachment/);
 });
 
-test('REFUSED: the content of an id never kept is Missing', async () => {
+test('REFUSED: the content of an id never kept is NotFound', async () => {
   assert.equal((await app().request(`/api/namespaces/acme/files/file_${'0'.repeat(32)}/content`)).status, 404);
 });
 

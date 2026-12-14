@@ -37,6 +37,7 @@ test("an agent's form shows its card read-only, generated from its skills: an en
     skills: 'write-a-note, file-it',
     harnessPrompt: null,
     mcp: null,
+    overridable: null,
     given: [],
     source: '',
     version: 'v1',

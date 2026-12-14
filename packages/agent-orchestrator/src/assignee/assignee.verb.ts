@@ -1,7 +1,7 @@
 /**
  * `nemia assign`: put a run in someone's hand (`assign`) and give it back (`unassign`), each writing the person's own file, refused before
  * anything is written. A verb, reaching the runtime through the client (`runtime-client.ts`): each verb is a program that fails with
- * its refusal (`Invalid`, `Missing`, `Conflict`) and dies of anything else the store or the engine throws.
+ * its refusal (`Invalid`, `NotFound`, `Conflict`) and dies of anything else the store or the engine throws.
  */
 import { Effect } from 'effect';
 import type { Actor } from 'objects';
@@ -12,7 +12,7 @@ import { judgedNow } from '../summary/summary.verb.ts';
 import { RUN_PHASE_IN_PLAY } from '../phase/phase.ts';
 import { EngineService } from '../runtime-client.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 
@@ -21,7 +21,7 @@ type Assigning = { run: Run; assignee: Assignee };
 
 /** The refusal of a run not there, naming the verb's forms. */
 const missing = (id: string) =>
-  new Missing({
+  new NotFound({
     message: `no such run: ${id}. nemia assign takes a run by its id, as nemia get runs lists it: nemia assign <runId> [--to <name>], or nemia assign <runId> --off.`,
   });
 
@@ -30,7 +30,7 @@ const missing = (id: string) =>
  * it waits on nobody else (`waitsOnYou`), until they give it back (`unassign`), the run is over, or an ask waits on them past `forMs`
  * (`assigneeStanding`), when the tick ends it. Nothing is refused because of it.
  *
- * Fails before anything is written, with what to do instead: an id that is not a run's (`Invalid`); a run not there (`Missing`); and what
+ * Fails before anything is written, with what to do instead: an id that is not a run's (`Invalid`); a run not there (`NotFound`); and what
  * `assignStop` refuses (`Conflict`) — a run cancelled, pruned or over, as the list judges it now (`judgedNow`), or one someone already has
  * in hand. An assignee whose time ran out and the tick has not ended yet is ended first, as the tick would. Writes `runs/<id>.assignee`
  * exclusively: two put at once are the first one's, and the second is refused. Dies of anything else the store or the engine throws.
@@ -67,7 +67,7 @@ export const assign = Effect.fn('assign')(function* (id: string, said: Partial<O
 
 /**
  * Give a run back — `nemia assign <run> --off`: what it asks is the person's move again at once. Fails, before anything is written: an id
- * that is not a run's (`Invalid`), a run not there (`Missing`), a run nobody has in hand, and an assignee given back and put again since
+ * that is not a run's (`Invalid`), a run not there (`NotFound`), a run nobody has in hand, and an assignee given back and put again since
  * it was read, which is a newer word and stays (the Run door's `assignees.end` takes only the one read, by its `at`) — each a `Conflict`;
  * dies of anything else the store throws. Reads no engine. Its receipt says it was given back, and by whom (`actor`, which the api hands
  * of its caller), and the feed's end of it carries them.

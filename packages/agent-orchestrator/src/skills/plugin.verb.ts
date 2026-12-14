@@ -13,7 +13,7 @@ import { Effect, Result, Schema } from 'effect';
 import { PLUGINS_ADD_WORDS, PLUGINS_UPDATE_WORDS, type McpServerWrite, type PluginInstalled, type PluginUpdated } from 'objects';
 import { PLUGIN_MARKETPLACE_FILE } from 'agent-runtime/vocabulary';
 import { tried } from '../runtime-client.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { skillNameRefusal } from '../agents/agents.ts';
@@ -89,7 +89,8 @@ const leftWords = (contents: PluginContents) =>
 
 /**
  * The plugin `plugin` of the catalog `record` fetched and read, in a work folder that `use` is given: the catalog's repository again at the
- * commit its record holds, the plugin's entry, where it is fetched from, its folder read, each skill staged. Refused as `Missing` where the
+ * commit its record holds, the plugin's entry, where it is fetched from, its folder read, each skill staged. Refused as
+ * `NotFound` where the
  * marketplace no longer lists it, as `Invalid` for a source Nemia does not fetch, a folder the repository lacks or a skill name the library
  * refuses.
  */
@@ -100,7 +101,7 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
     const found = entryIn(catalogTree, plugin);
     if (found === undefined)
       return yield* Effect.fail(
-        new Missing({
+        new NotFound({
           message: `${plugin} is gone from the catalog ${record.name}'s marketplace at ${record.read.commit.slice(0, 7)}: list its plugins with nemia get catalog ${record.name}.`,
         }),
       );
@@ -210,7 +211,8 @@ const serverDigests = (f: Fetched) =>
 /**
  * A plugin of a marketplace catalog installed: each skill copied whole into the library and pinned with the plugin that brought it, each
  * remote server the library takes recorded, the plugin pinned in the plugins lock, and every part left out named in the answer. Refused as
- * `Missing` for a catalog or a plugin not held, as `Invalid` for a skill repository, a source Nemia does not fetch or a plugin with nothing
+ * `NotFound` for a catalog or a plugin not held, as `Invalid` for a skill repository, a source Nemia does not fetch or a plugin
+ * with nothing
  * to install, and as `Conflict`, writing nothing, for a plugin installed already or a name the library holds.
  */
 export const PLUGINS_INSTALL: Served<PluginInstalled, PluginAddInput> = {
@@ -231,7 +233,7 @@ export const PLUGINS_INSTALL: Served<PluginInstalled, PluginAddInput> = {
         return yield* Effect.fail(new Conflict({ message: `${id} is installed already: update it with nemia plugins update ${id}.` }));
       if (!record.read.items.some((item) => item.name === plugin))
         return yield* Effect.fail(
-          new Missing({ message: `the catalog ${catalog} lists no plugin ${plugin}: list them with nemia get catalog ${catalog}.` }),
+          new NotFound({ message: `the catalog ${catalog} lists no plugin ${plugin}: list them with nemia get catalog ${catalog}.` }),
         );
       return yield* inWork(root, (work) =>
         Effect.gen(function* () {
@@ -356,7 +358,7 @@ const keptDigests = (f: Fetched, pin: PluginInstall, parts: readonly PartJudged[
 /**
  * An installed plugin updated, part by part, to what its catalog holds now, or, with `dryRun`, judged and nothing written. A part edited in
  * the library, or a name the plugin now brings that the library holds, is refused as `Conflict`, naming the part and the fix; a plugin not
- * installed is `Missing`.
+ * installed is `NotFound`.
  */
 export const PLUGINS_UPDATE: Served<PluginUpdated, PluginUpdateInput> = {
   ...PLUGINS_UPDATE_WORDS,
@@ -368,7 +370,7 @@ export const PLUGINS_UPDATE: Served<PluginUpdated, PluginUpdateInput> = {
       const pin = installedPlugins(root)[id];
       if (pin === undefined)
         return yield* Effect.fail(
-          new Missing({
+          new NotFound({
             message: `${id} is not installed: install it with nemia plugins add ${id}, and update only a plugin installed that way.`,
           }),
         );

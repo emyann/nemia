@@ -63,7 +63,7 @@ const DONE = {
 } as const;
 
 const invalid = (message: string) => ({ kind: 'Invalid', message }) satisfies WiringRefused;
-const missing = (message: string) => ({ kind: 'Missing', message }) satisfies WiringRefused;
+const missing = (message: string) => ({ kind: 'NotFound', message }) satisfies WiringRefused;
 
 /**
  * Why `factory` cannot take `change`, or null where it can, each in the words its verb has always said.
@@ -99,7 +99,7 @@ export const workflowChangeRefusal: WorkflowChangeRefusal = (factory, change) =>
 
 /**
  * Why `factory` cannot take a trigger or an untrigger: a name that is not one (`Invalid`); a trigger to a workflow it does not offer, or
- * named as a workflow it schedules (`Invalid`); an untrigger of a trigger it does not hold (`Missing`). Its own contract, which
+ * named as a workflow it schedules (`Invalid`); an untrigger of a trigger it does not hold (`NotFound`). Its own contract, which
  * `wiringRefusal` leans on for these two verbs.
  * @param factory The factory as it is: its name, workflows, schedules and own card triggers.
  * @param change The trigger written, or the untrigger, and the name it carries.
@@ -133,7 +133,7 @@ export const hireChangeRefusal: HireChangeRefusal = (factory, change) => {
 };
 
 /**
- * Why `factory` cannot fire the agent of a step: it hires no one into it (`Missing`). Its own contract, which `wiringRefusal` leans on
+ * Why `factory` cannot fire the agent of a step: it hires no one into it (`NotFound`). Its own contract, which `wiringRefusal` leans on
  * for a fire.
  * @param factory The factory as it is: its name and hires.
  * @param change The fire, and the step it names.
@@ -150,7 +150,7 @@ function attachRefused(factory: Parameters<WiringRefusal>[0], workflow: string, 
 }
 
 /**
- * Why `factory` cannot be relieved of `workflow`: it does not offer it (`Missing`), or still hires into, schedules or sets a cost line for
+ * Why `factory` cannot be relieved of `workflow`: it does not offer it (`NotFound`), or still hires into, schedules or sets a cost line for
  * it (`Invalid`).
  */
 function detachRefusal(factory: Parameters<WiringRefusal>[0], workflow: string) {

@@ -7,7 +7,7 @@ import { Effect } from 'effect';
 import { API_VERSION, type RoleBindingSpec, type RoleSubject, type User } from 'objects';
 import type { UserBound, UserTokenHeld } from '../../contracts/users.contract.ts';
 import { valueVersion } from '../digest/digest.ts';
-import { Missing } from '../refusal/refusal.ts';
+import { NotFound } from '../refusal/refusal.ts';
 import { builtinClusterRoleBindings } from '../role/index.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import { tokenExpired } from './token.ts';
@@ -94,7 +94,7 @@ export const usersList = Effect.gen(function* () {
 });
 
 /**
- * The user `name` as an object; `Missing`, naming `nemia get users`, where no token signs it in and no binding names it.
+ * The user `name` as an object; `NotFound`, naming `nemia get users`, where no token signs it in and no binding names it.
  * @param name The user's name.
  */
 export const userGet = (name: string) =>
@@ -102,7 +102,7 @@ export const userGet = (name: string) =>
     const kept = yield* (yield* TokenDoor).standing.list(name);
     const found = usersFrom(kept, yield* userBindings(name)).find((user) => user.metadata.name === name);
     if (found === undefined)
-      return yield* new Missing({
+      return yield* new NotFound({
         message: `no token signs in a user ${name} and no binding names it: list the users with nemia get users.`,
       });
     return found;

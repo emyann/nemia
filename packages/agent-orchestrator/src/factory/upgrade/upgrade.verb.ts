@@ -17,7 +17,7 @@ import { tried } from '../../runtime-client.ts';
 import { DRY_RUN_ALL, FACTORY_RESOLVE_WORDS, FACTORY_UPGRADE_WORDS } from 'objects';
 import type { Args } from '../../command/command.ts';
 import type { Served } from '../../command/entry.verb.ts';
-import { Conflict, Invalid, Missing } from '../../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../../refusal/refusal.ts';
 import { ownerObjects } from './owner-spec.ts';
 import { ResolutionProposer } from './proposer.verb.ts';
 import { textIn } from '../../folder/folder.ts';
@@ -196,7 +196,7 @@ const judgedTo = Effect.fn('judgedTo')(function* (
 /**
  * The upgrade of the factory `args` name to `--to`, as `verb` asks it, refused in order before anything is written: the factory, one made
  * from no template (`Invalid`) and one not rendered (`Conflict`); a `--to` that is no `x.y.z` (`Invalid`); a `--template` naming no
- * builtin template (`Missing`, `templatePlace`); a template at another version
+ * builtin template (`NotFound`, `templatePlace`); a template at another version
  * than `--to` (`Conflict`, naming `--template`); a template that does not render with the factory's settings overlaid by each
  * `--set` (`Invalid`, a `--set` of a key it declares none of among them); a `--template` while the status names a version but not yet
  * the template the base holds, no upgrade waiting (`Conflict`, naming `nemia up`, whose next pass names it); the version its base holds
@@ -418,7 +418,7 @@ function choiceOf(args: Args) {
  * than the base's (a switch) — for that version and that template. Refused, nothing written: the factory as an upgrade is (`rendered`);
  * a base whose version no status names, the template at a version no upgrade is filed to yet (naming that upgrade, to file first), a
  * template that no longer renders at the version wanted, or no upgrade under way (`Conflict`);
- * an address that is no conflict of the merge (`Missing`, naming those there are); and a `--file` that is not there (`Invalid`).
+ * an address that is no conflict of the merge (`NotFound`, naming those there are); and a `--file` that is not there (`Invalid`).
  */
 const resolved = Effect.fn('resolved')(function* (args: Args) {
   const home = yield* StoreRoot;
@@ -501,7 +501,7 @@ const proposedResolution = Effect.fn('proposedResolution')(function* (
  * the digest of its base — written (`resolved`), beside the choices already made for that merge (`choicesFor`); where an owner's
  * proposal resolves the conflict (`read.owners`) and each conflict of that owner then has a choice, the owner proposed as the choices
  * compose it (`proposedResolution`) against the tree's files `ours`, and recorded by its key beside them. Refused before anything is
- * written: an address that is no conflict of the merge (`Missing`); a `--file` not there (`Invalid`); and a conflict of an owner whose
+ * written: an address that is no conflict of the merge (`NotFound`); a `--file` not there (`Invalid`); and a conflict of an owner whose
  * proposal still waits
  * (`Conflict`, naming the lines that approve and decline it). Refused after the choice is written, which stays a draft: as
  * `proposedResolution` refuses.
@@ -521,7 +521,7 @@ const resolvedWith = Effect.fn('resolvedWith')(function* (
   const at = textOf(args, 'conflict') ?? '';
   if (!merge.conflicts.some((c) => c.at === at))
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `${verb}: ${at} is no conflict of ${factory.name}'s upgrade to ${to}; ${merge.conflicts.length ? `its conflicts: ${merge.conflicts.map((c) => c.at).join(', ')}` : 'it has none'} (nemia factory upgrade ${factory.name} --to ${to} --dry-run). ${notDone}`,
       }),
     );

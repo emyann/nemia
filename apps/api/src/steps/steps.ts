@@ -86,7 +86,7 @@ const closeoutsNarrowed = ({ fields, bodyFrom, bodyLimit }: CloseoutQuery) => {
     (closeout === null ? null : closeoutNarrowed(closeout, named, { from, limit })) as C;
 };
 
-/** The step `step` of the run `id` and its current task (null for one not filed yet), or `Missing` for a run or a step it lacks. */
+/** The step `step` of the run `id` and its current task (null for one not filed yet), or `NotFound` for a run or a step it lacks. */
 const stepOf = async (s: Served, id: string, step: string) => {
   const found = await taskOfStep(id, step, s.home);
   if ('error' in found) throw new NotFound({ message: found.error, details: { kind: 'Run', name: id } });
@@ -464,8 +464,8 @@ const checkOutputOf = (
   });
 
 /**
- * The file at the path `name` of the step: `from` artifacts (the default), under its files directory — `Gone` once pruned, `Missing`
- * where none, or where a link stands on the way — or `from` folder, under a folder step's own folder: `Missing` for a branch step, or none
+ * The file at the path `name` of the step: `from` artifacts (the default), under its files directory — `Gone` once pruned, `NotFound`
+ * where none, or where a link stands on the way — or `from` folder, under a folder step's own folder: `NotFound` for a branch step, or none
  * there, or a link on the way. `BadRequest` for a path `refusedPath` refuses, which climbs out, is absolute or is no path.
  * @param runId The run's id.
  * @param step The step's name.
@@ -584,7 +584,7 @@ const followedFrom = (runId: string, step: string, after: string | undefined) =>
   });
 
 /**
- * A run's step's reads. Each answers `Missing` (404) for a run or a step the run does not have.
+ * A run's step's reads. Each answers `NotFound` (404) for a run or a step the run does not have.
  *
  * - `tries`, `try`, `closeout`, `told` — the run object's sub-resources: the entries of the same names, off the app's informer; each
  *   closeout of a try answered narrowly (`objects`' `closeoutNarrowed`): the fields `?fields=` names, the short ones where it names none,
@@ -596,9 +596,9 @@ const followedFrom = (runId: string, step: string, after: string | undefined) =>
  *   one segment (`e2e%2Fbar.png`; `STEP_FILE`), as its closeout's `artifacts` link it; read on each request and never kept, since a
  *   step that runs again writes its files again. `BadRequest` (400) for a path `refusedPath` refuses (absolute, climbing out with `..`,
  *   an empty part); `Gone` (410) for a file gone because `nemia prune --artifacts` removed the run's files, leaving its record,
- *   closeouts and branches; `Missing` for a file the directory does not have, or one reached through a link.
+ *   closeouts and branches; `NotFound` for a file the directory does not have, or one reached through a link.
  * - `file` — one file under a folder step's own folder, by its path there encoded whole (`STEP_FILE`), as `files` on the step links it:
- *   what the step made, named in its closeout or not. `BadRequest` for a path `refusedPath` refuses; `Missing` for a step that works on
+ *   what the step made, named in its closeout or not. `BadRequest` for a path `refusedPath` refuses; `NotFound` for a step that works on
  *   a branch, or a file the folder does not have, or one reached through a link.
  * - `transcript` — a page of the step's conversation read once from the cursor `after` (an empty one is none, read from the start): the
  *   engine's events for the step's current task — the first `limit`, or the `last`, of the `kinds` asked, `TRANSCRIPT_PAGE`'s default
@@ -607,7 +607,7 @@ const followedFrom = (runId: string, step: string, after: string | undefined) =>
  *   live nor open, and nothing of it moves until a tick files it. Refusals are `transcriptAt`'s and `readTranscript`'s.
  * - `transcriptStream` — the same conversation followed, as server-sent events. It starts after the Last-Event-ID an EventSource sends
  *   when it reconnects, else after `after`. The first read is made before the stream opens, so a refused cursor or a lost task is an
- *   answer with a status (`readTranscript`'s), not an event; a step not filed yet is `Missing`.
+ *   answer with a status (`readTranscript`'s), not an event; a step not filed yet is `NotFound`.
  *   A step whose task has not settled is followed live on the app's registry (`Followings`), one upstream a step whoever follows it: first
  *   `following` with `streamed`, whether its harness pushes the session; then, pushed, the read's events and each new one as `transcript`,
  *   the message being written as `partial` (`key`, `delta`, `last`: a follower who joins mid-message is handed the text so far as one

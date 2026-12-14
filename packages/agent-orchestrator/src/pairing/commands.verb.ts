@@ -38,7 +38,7 @@ const mintedFor = (marked: Marked, nowMs: number, next: string) =>
 /**
  * The pairing `id` claimed with `secret` at `nowMs`: a pairing that waits for its approval answers its phase alone, and the client asks
  * again; an approved one is marked claimed and a person's token minted for it, named after its client (`-2`, `-3`… where the name is
- * taken), answered this once with its name. Refused: a pairing the store does not keep or a secret not its own (`Missing`), and one
+ * taken), answered this once with its name. Refused: a pairing the store does not keep or a secret not its own (`NotFound`), and one
  * claimed already or past its time (`Conflict`), as is a claim whose mint is refused,
  * which spends its pairing. The api's `POST /api/pairings/:id/claim`.
  * @param home The store's root.
@@ -55,7 +55,7 @@ export const pairingClaimed = Effect.fnUntraced(function* (home: string, id: str
 /**
  * The first-visit link whose secret is `secret` claimed at `nowMs`: marked claimed and a person's token minted for the browser that
  * opened it, named `board-<day>` (`-2`, `-3`… where taken), answered this once with its name, for the board's cookie. Refused: a link the
- * store does not keep (`Missing`), and one claimed already or past its time (`Conflict`), as is a claim whose mint is refused, which
+ * store does not keep (`NotFound`), and one claimed already or past its time (`Conflict`), as is a claim whose mint is refused, which
  * spends its link. The api's `POST /api/links/claim`.
  * @param home The store's root.
  * @param secret The link's secret, as the browser presents it.

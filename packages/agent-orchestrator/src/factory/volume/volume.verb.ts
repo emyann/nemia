@@ -13,7 +13,7 @@ import { type Handled } from '../../command/entry.verb.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { clonesOf, FactoryDoor, filedFactory, refuseName } from '../door/factories.store.ts';
 import { tried } from '../../runtime-client.ts';
-import { Conflict, Invalid, Missing } from '../../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../../refusal/refusal.ts';
 import { isDirectory } from '../../record/record.store.ts';
 import { factoryVolumes, folderName, volumeEntry, workedOn, type Factory, type Volume } from '../factory.ts';
 import { originSetsAt } from '../applied/declared.verb.ts';
@@ -205,7 +205,7 @@ const wiredOn = (factory: Pick<Factory, 'volumes' | 'workflowRepos'>, at: string
 /**
  * `nemia delete volumes/<name> -n <factory>`: a volume taken off a factory, by its path, or the URL it was cloned from; runs
  * started after mount it no
- * more, and a run in flight keeps what it began with. Refused: a path it does not reach (`Missing`), and a writable one the wiring names
+ * more, and a run in flight keeps what it began with. Refused: a path it does not reach (`NotFound`), and a writable one the wiring names
  * for a workflow or a run in play works on (`workedOnStill`, `Conflict`).
  */
 export const FACTORY_VOLUME_RM: Handled<{ file: string; removed: string }> = {
@@ -223,7 +223,7 @@ export const FACTORY_VOLUME_RM: Handled<{ file: string; removed: string }> = {
       if (!volumes.some((v) => v.path === at)) {
         const named = volumes.map((v) => v.path);
         return yield* Effect.fail(
-          new Missing({
+          new NotFound({
             message: `${name} reaches no volume ${at}: ${named.length ? `its volumes are ${named.join(', ')}` : 'it has none'}. Nothing was removed.`,
           }),
         );
@@ -256,7 +256,7 @@ export type VolumeSetInput = typeof VolumeSetInput.Type;
  * (`volumeSwitched`), each one not given kept, its folder, mark, origin and name unmoved; a volume whose file stores no name has the one
  * it reads by stored, so no link to it moves (`withVolume`). Runs started after take it; a run in flight keeps what it began with.
  * Refused, and nothing written: a switch neither `on` nor `off` and neither switch given (`Invalid`), the default factory and a name with
- * no factory, and a name no volume of the factory holds (`Missing`, naming each it holds).
+ * no factory, and a name no volume of the factory holds (`NotFound`, naming each it holds).
  */
 export const FACTORY_VOLUME_SET: Handled<{ file: string; name: string }, VolumeSetInput> = {
   input: VolumeSetInput,
@@ -286,7 +286,7 @@ export const FACTORY_VOLUME_SET: Handled<{ file: string; name: string }, VolumeS
         );
       if (switched.kind === 'missing')
         return yield* Effect.fail(
-          new Missing({
+          new NotFound({
             message: `${name} holds no volume named ${volume}: ${named.length ? `its volumes are ${named.map((v) => `${v.name} (${v.path})`).join(', ')}` : 'it has none, and nemia apply of a Volume gives it one'}; nemia get volumes -n ${name} lists them. Nothing was changed.`,
           }),
         );

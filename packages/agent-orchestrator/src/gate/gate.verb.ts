@@ -10,7 +10,7 @@ import { tryOf, type Approval, type AsksRead, type Run, type TakenBack } from '.
 import { approvalRefusal, takeBackJudged } from './gate.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { closeoutAsked, closeoutReader, exitVerdicts, spendReader, taskPhasesRead } from '../views/views.verb.ts';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { aboveTheWorkflow, approvedCaps, ceilingsOf, laterSteps, proposedBudgets, type StepBudget } from '../budget/budget.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
@@ -53,7 +53,7 @@ export const approveRun = Effect.fn('approve')(function* (
 ) {
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `no such run: ${id}. nemia approve takes a run by its id, as nemia get runs lists it: nemia approve <runId> <step>.`,
       }),
     );
@@ -125,7 +125,7 @@ type TakenBackApproval = { run: Run; approval: Approval; file: string; takenBack
  * setting its record aside under the run's asks' `done/` as the pass sets a spent approval aside, with when and by whom (`actor`) written
  * on it (`asks.takeBack`): never deleted. The step then waits at its gate again.
  *
- * Refused before anything is moved, exit 2, with what to do instead: a run not there (`Missing`); and what `takeBackJudged` refuses
+ * Refused before anything is moved, exit 2, with what to do instead: a run not there (`NotFound`); and what `takeBackJudged` refuses
  * (`Conflict`) — a step the run does not have, one not approved, and one anything of which is filed, its session or its check. An approval
  * set aside between the look and the move (a pass found it spent) is refused as the look then refuses it.
  */
@@ -133,7 +133,7 @@ export const takeBackRun = Effect.fn('approve-off')(function* (id: string, stepN
   const door = yield* RunDoor;
   if (!(yield* door.runs.exists(RunId.read(id))))
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `no such run: ${id}. nemia approve --off takes a run by its id, as nemia get runs lists it: nemia approve <runId> <step> --off.`,
       }),
     );

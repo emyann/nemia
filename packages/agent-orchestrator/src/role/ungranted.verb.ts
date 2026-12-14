@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { Effect } from 'effect';
 import { API_VERSION, type UngrantedCall } from 'objects';
 import { valueVersion } from '../digest/digest.ts';
-import { Missing } from '../refusal/refusal.ts';
+import { NotFound } from '../refusal/refusal.ts';
 import type { GrantRequest } from '../../contracts/role-grant.contract.ts';
 import type { TokenSubject } from '../../contracts/session-caller.contract.ts';
 import { UngrantedDoor } from './ungranted.store.ts';
@@ -127,7 +127,7 @@ export const ungrantedCallsList = (namespace: string | null) =>
   );
 
 /**
- * The call no role granted named `name`, in the namespace whose factory its request reached (any where null); `Missing`, naming the list,
+ * The call no role granted named `name`, in the namespace whose factory its request reached (any where null); `NotFound`, naming the list,
  * where the records hold none.
  * @param namespace The factory the request reached, or null for any.
  * @param name The name the list gave it.
@@ -136,6 +136,6 @@ export const ungrantedCallGet = (namespace: string | null, name: string) =>
   Effect.gen(function* () {
     const found = (yield* ungrantedCallsList(namespace)).find((call) => call.metadata.name === name);
     if (found === undefined)
-      return yield* new Missing({ message: `no call no role granted is named ${name}: list them with nemia get ungrantedcalls.` });
+      return yield* new NotFound({ message: `no call no role granted is named ${name}: list them with nemia get ungrantedcalls.` });
     return found;
   });

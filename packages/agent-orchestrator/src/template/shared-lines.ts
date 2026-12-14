@@ -3,22 +3,30 @@
  * lines of each template file a `{ path }` item names, in their places, each line once. Pure: the store reads each named file
  * (`sharedLinesOf`, template.store.ts), and the lint refuses one that is no list of strings before the render hands its lines in.
  */
-import type { ListItem, OnceEach, WithSharedLines } from '../../contracts/shared-lines.contract.ts';
+import type { EveryLine, ListItem, OnceEach, WithSharedLines } from '../../contracts/shared-lines.contract.ts';
 import { isPathItem } from './layout.ts';
 
 /**
  * `lines` with each line kept at its first place and left out after it.
  * @param lines The lines, in order.
  */
-export const onceEach: OnceEach = (lines) => lines.filter((line, i) => !lines.slice(0, i).includes(line));
+export const onceEach: OnceEach = (lines) => lines.filter((line, i) => lines.findIndex((first) => first === line) === i);
 
 /**
  * The list `items` with each `{ path }` item replaced by the lines `linesOf` holds for its file, a line already written left out.
  * @param items The list's items: each a `{ line }` or a `{ path }`.
  * @param linesOf The lines a file of shared lines holds, given its path.
  */
-export const withSharedLines: WithSharedLines = (items, linesOf) =>
-  onceEach(items.flatMap((item) => ('path' in item ? linesFor(linesOf, item.path) : [item.line])));
+export const withSharedLines: WithSharedLines = (items, linesOf) => onceEach(everyLine(items, linesOf));
+
+/**
+ * The list `items` with each `{ path }` item replaced by the lines `linesOf` holds for its file, every line kept, a line written twice too.
+ * @param items The list's items: each a `{ line }` or a `{ path }`.
+ * @param linesOf The lines a file of shared lines holds, given its path.
+ * @public tsverify proves it through this export.
+ */
+export const everyLine: EveryLine = (items, linesOf) =>
+  items.flatMap((item) => ('path' in item ? linesFor(linesOf, item.path) : [item.line]));
 
 /** The lines `linesOf` holds for `file` among its own entries, none for a name it holds only through Object (`constructor`, say). */
 const linesFor = (linesOf: Readonly<Record<string, readonly string[]>>, file: string) =>

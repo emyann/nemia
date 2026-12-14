@@ -9,7 +9,7 @@ import { mergeWord, mergeWordOf, type StandingMerge } from './merges.ts';
 
 /**
  * Whether each of `branches` merges onto the base branch of the run `runId` (`StandingMerge`), keyed by branch, by `place`'s trial
- * merges (`trialMerges`); none for a run that is not a repository run, which has no base to merge onto. Fails `Missing` for a run the
+ * merges (`trialMerges`); none for a run that is not a repository run, which has no base to merge onto. Fails `NotFound` for a run the
  * store does not have.
  * @param place The run's place, which tries the merges.
  * @param runId The run's id.
@@ -37,7 +37,7 @@ export const mergesOf = Effect.fnUntraced(function* (place: Place, runId: string
 
 /**
  * `mergesOf` on the place the program is given: whether each of `branches` still merges onto the base branch of the run `runId`, none asked
- * for no branch. Fails with `Missing` for a run the store does not have.
+ * for no branch. Fails with `NotFound` for a run the store does not have.
  */
 export const mergesRead = Effect.fn('mergesRead')(function* (runId: string, branches: readonly string[]) {
   if (!branches.length) return {};

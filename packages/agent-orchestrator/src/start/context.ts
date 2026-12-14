@@ -3,7 +3,7 @@
  * Context is no wait: nothing here is read by what decides whether a run's steps are filed.
  */
 import { idRefusal } from '../forget/forget.ts';
-import { Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid, NotFound } from '../refusal/refusal.ts';
 
 /**
  * Why the runs `context` cannot be handed to a run: one that is not a run's id (`idRefusal`, before `exists` is asked of it), one named
@@ -37,7 +37,7 @@ export function contextRefusal(
     }
     if (id === self) return new Invalid({ message: `${flag} ${id}: that is the run itself, which has concluded nothing yet. Drop it.` });
     if (!exists(id))
-      return new Missing({
+      return new NotFound({
         message: `${flag} ${id}: the store has no run ${id}. ${flag} takes a run by its id — nemia get runs lists them.`,
       });
   }

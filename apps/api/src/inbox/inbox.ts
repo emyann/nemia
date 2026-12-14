@@ -9,7 +9,7 @@
  * own is left: `GET /api/inbox/:name` and `PUT` and `DELETE /api/inbox/:name/from` answer 404, as the others before them.
  */
 import { Effect } from 'effect';
-import { factoryOrNone, Missing } from 'agent-orchestrator';
+import { factoryOrNone, NotFound } from 'agent-orchestrator';
 import type { Served } from '../layer.ts';
 import type { CardFile } from 'objects';
 
@@ -30,8 +30,8 @@ export async function filingOf(body: CardFile, s: Pick<Served, 'inRequest'>) {
   if (body.factory !== undefined)
     await s.inRequest(
       factoryOrNone(body.factory).pipe(
-        Effect.catchTag('Missing', (miss) =>
-          Effect.fail(new Missing({ message: miss.message.replace(/Nothing was read\.$/, 'Nothing was filed.') })),
+        Effect.catchTag('NotFound', (miss) =>
+          Effect.fail(new NotFound({ message: miss.message.replace(/Nothing was read\.$/, 'Nothing was filed.') })),
         ),
       ),
     );

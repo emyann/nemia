@@ -694,7 +694,7 @@ export type RunStore = {
   readonly runs: {
     /**
      * A run: its record, with the person's files composed onto it — the cancellation, the pruning, the hold, the labels, what was said to
-     * a step before it was filed, the approvals and the acceptances. Refused: an id with no record (`Missing`), and a record that does
+     * a step before it was filed, the approvals and the acceptances. Refused: an id with no record (`NotFound`), and a record that does
      * not read as a run (`UnreadableRecord`).
      */
     readonly read: (id: string) => Run;

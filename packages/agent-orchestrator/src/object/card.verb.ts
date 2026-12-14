@@ -41,7 +41,7 @@ export { cardWriteRefusal } from '../card-write/index.ts';
 export { replaceCard, type CardReplaced } from '../card-write/card-write.verb.ts';
 import type { SummaryHow } from '../summary/summary.verb.ts';
 import type { Engine } from '../runtime-client.ts';
-import { Invalid, Missing } from '../refusal/refusal.ts';
+import { Invalid, NotFound } from '../refusal/refusal.ts';
 import { listOf, pageListed, selectorsRefused } from './listed.verb.ts';
 import { parseSelectors } from '../watch/selector.ts';
 import { setting } from '../config/config.store.ts';
@@ -326,7 +326,7 @@ export const cardTableOf = Effect.fn('cardTableOf')(function* (
 /**
  * The card `name` of `listing` as an object, in `namespace` where one is given, its file as written in its `status.source` (a read of one
  * card): a card before a stray entry of the same name (`notes.md` and `notes` both list as `notes`), a stray entry, its `status.error`
- * saying why it is no card, carrying its own file's text where it is a file. `Missing` where no entry has that name, or the one that does
+ * saying why it is no card, carrying its own file's text where it is a file. `NotFound` where no entry has that name, or the one that does
  * is in another namespace.
  * @param listing The inbox as listed.
  * @param name The card's name.
@@ -344,7 +344,7 @@ export const cardObjectOf = Effect.fn('cardObjectOf')(function* (
   const card = l === undefined ? null : yield* objectOf(l, readOf, true);
   if (card === null)
     return yield* Effect.fail(
-      new Missing({
+      new NotFound({
         message: `no card ${name}${namespace === undefined ? '' : ` in the namespace ${namespace}`}: list the cards with nemia get cards, a card's namespace being its factory, default for one that names none`,
       }),
     );

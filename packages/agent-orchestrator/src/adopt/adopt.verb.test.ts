@@ -62,7 +62,7 @@ const startedId = async (...argv: string[]) => ((await stage.main(['start', ...a
 
 /** Refused by kind and exit 2, its message matching each of `patterns`. */
 const refusedWith =
-  (tag: 'Missing' | 'Conflict' | 'Invalid', ...patterns: RegExp[]) =>
+  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...patterns: RegExp[]) =>
   (err: Error & { exitCode?: number; _tag?: string }) =>
     err._tag === tag && err.exitCode === 2 && patterns.every((pattern) => pattern.test(err.message));
 
@@ -232,8 +232,8 @@ describe('what nemia factory adopt refuses, each with nothing written', () => {
   test('the default factory: Conflict', async () => {
     await nothingWritten(['factory', 'adopt', 'default', '--template', dir, '--plan', 'sha256:0'], refusedWith('Conflict', /default/));
   });
-  test('no such factory: Missing, naming those there are', async () => {
-    await nothingWritten(['factory', 'adopt', 'nowhere', '--template', dir, '--plan', 'sha256:0'], refusedWith('Missing', /noplan/));
+  test('no such factory: NotFound, naming those there are', async () => {
+    await nothingWritten(['factory', 'adopt', 'nowhere', '--template', dir, '--plan', 'sha256:0'], refusedWith('NotFound', /noplan/));
   });
   test('a card filed and not started for a workflow the template does not offer: Conflict, naming it', async (t) => {
     await madeByHand('carded', repo);
@@ -292,15 +292,15 @@ describe('--template names a builtin template by its name: the takeover records 
   });
   const handled = <D extends object>(command: { handler: (...a: never[]) => unknown }, args: Record<string, unknown>) =>
     stage.runWith(stage.board().e, withBuiltins((command.handler as Function)(args, undefined, ROOT), builtins)) as Promise<D>;
-  test('REFUSED Missing, nothing written: a preview and a takeover by a name no builtin template has', async () => {
+  test('REFUSED NotFound, nothing written: a preview and a takeover by a name no builtin template has', async () => {
     const before = bytesUnder(ROOT);
     await assert.rejects(
       handled(FACTORY_ADOPT, { factory: 'named', template: 'nope', dryRun: 'All' }),
-      refusedWith('Missing', /\bteam\b/, /\.\/nope/),
+      refusedWith('NotFound', /\bteam\b/, /\.\/nope/),
     );
     await assert.rejects(
       handled(FACTORY_ADOPT, { factory: 'named', template: 'nope', plan: 'sha256:0' }),
-      refusedWith('Missing', /\bteam\b/, /\.\/nope/),
+      refusedWith('NotFound', /\bteam\b/, /\.\/nope/),
     );
     assert.deepEqual(bytesUnder(ROOT), before);
   });

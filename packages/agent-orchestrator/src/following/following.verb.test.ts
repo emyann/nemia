@@ -336,13 +336,13 @@ test('a step whose harness does not stream is said not streamed, and the followi
   assert.deepEqual(ids(got), ['streamed false']);
 });
 
-test('REFUSED: a step with no task filed, as Missing, in words saying when to follow it', async (t) => {
+test('REFUSED: a step with no task filed, as NotFound, in words saying when to follow it', async (t) => {
   await plantRun('r-5', null);
   const { e } = engineOver(new Map());
   const exit = await follow(runtimeOf(t, e), 'r-5', []).ended;
   assert.ok(Exit.isFailure(exit));
   const err = Cause.squash(exit.cause) as Error & { _tag?: string };
-  assert.equal(err._tag, 'Missing');
+  assert.equal(err._tag, 'NotFound');
   assert.ok(err.message.startsWith('run r-5 '), err.message);
   assert.ok(err.message.includes('`implement`'), err.message);
   assert.ok(err.message.includes('`nemia get runs`'), err.message);

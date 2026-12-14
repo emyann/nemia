@@ -9,7 +9,7 @@ import type { Args } from '../command/command.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
 import { FactoryName } from '../factory/factory.model.ts';
-import { Missing } from '../refusal/refusal.ts';
+import { NotFound } from '../refusal/refusal.ts';
 import type { BoundGrant, GrantCaller } from './grant.ts';
 import { grantOf } from './grant.ts';
 import { boundGrantsFor } from './grant.verb.ts';
@@ -79,7 +79,7 @@ const refusedBy = (factory: string) =>
 
 /**
  * A factory's access mode switched, or, under `dryRun`, only previewed: what would be refused at refuse is listed (empty at record), and
- * nothing is written. The switch warns and never blocks. `Missing`, naming `nemia get factories`, where the store lists no such factory.
+ * nothing is written. The switch warns and never blocks. `NotFound`, naming `nemia get factories`, where the store lists no such factory.
  * @param factory The factory to switch.
  * @param mode The mode it is to be at.
  * @param dryRun Whether to preview alone.
@@ -88,7 +88,7 @@ export const accessSet = (factory: string, mode: AccessMode, dryRun: boolean) =>
   Effect.gen(function* () {
     const door = yield* FactoryDoor;
     if (!(yield* door.factories.list()).includes(factory))
-      return yield* new Missing({
+      return yield* new NotFound({
         message: `no factory ${factory}: list them with nemia get factories, then nemia access <factory> ${mode}.`,
       });
     const refused = mode === 'refuse' ? yield* refusedBy(factory) : [];

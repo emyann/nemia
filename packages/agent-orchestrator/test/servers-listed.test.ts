@@ -100,7 +100,7 @@ test('the object read serves an add with its origin, and the recorded read does 
   assert.equal(list.items.find((s) => s.metadata.name === 'github')?.status?.origin, 'builtin');
   const one = await runWith(e, mcpServerObject(ROOT, factory(), 'github'));
   assert.equal(one.status?.origin, 'builtin');
-  await assert.rejects(runWith(e, mcpServerObject(ROOT, factory(), 'github', 'recorded')), { _tag: 'Missing' });
+  await assert.rejects(runWith(e, mcpServerObject(ROOT, factory(), 'github', 'recorded')), { _tag: 'NotFound' });
 });
 
 test('the metadata read finds an add and asks the engine nothing', async () => {
@@ -118,6 +118,6 @@ test('an add is not taken off the record: the refusal says to take it off the li
   await assert.rejects(
     runWith(e, FACTORY_SERVER_RM.handler({ factory: factory(), server: 'github' })),
     (err: { _tag: string; message: string }) =>
-      err._tag === 'Missing' && err.message.includes(`nemia library rm McpServer github --factory ${factory()}`),
+      err._tag === 'NotFound' && err.message.includes(`nemia library rm McpServer github --factory ${factory()}`),
   );
 });

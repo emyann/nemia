@@ -32,13 +32,24 @@ const versionIn = (objects: readonly Versioned[], key: string) => objects.find((
 const watchChangesSpec = spec<(sent: readonly Versioned[], now: readonly Versioned[]) => WatchChange[]>({
   requires: ({ input: [sent, now] }) => distinct(sent) && distinct(now),
   /**
-   * Narrowed to what tsverify proves today: each change said is the right one (the three `…OnlyThe…` laws). The other halves — every
-   * object new now is ADDED, every one sent at another version MODIFIED, every one gone DELETED — and that no object is said twice run out
-   * of the solver's work through the `filter` of the result (the last on some runs and not others), and are held whole by
-   * `src/list-watch/list-watch.test.ts` until tsverify card `src-a-filter-s-result-is-pro-p25m` (a filter's result proved to keep every
-   * element that passes) restores them here; tsverify 0.9.0 still leaves each `bounded`.
+   * Narrowed to what tsverify proves today: each change said is the right one (the three `…OnlyThe…` laws), every object sent at another
+   * version is MODIFIED, and no object is said twice. The other halves — every object new now is ADDED, every one gone DELETED — are held
+   * whole by `src/list-watch/list-watch.test.ts`: tsverify 0.10.3 leaves each `bounded` (out of work at the default `--work`, 20 and
+   * 31 s).
    */
   ensures: {
+    everyChangedModified: {
+      description: 'Every object the list holds now at another version than the one the watcher was sent is MODIFIED',
+      condition: ({ input: [sent, now], output }) =>
+        now.every(
+          (n) =>
+            !holds(sent, n.key) || versionIn(sent, n.key) === n.version || output.some((c) => c.type === 'MODIFIED' && c.key === n.key),
+        ),
+    },
+    eachSaidOnce: {
+      description: 'No object is said twice',
+      condition: ({ output }) => output.every((c, i) => output.every((d, j) => j >= i || d.key !== c.key)),
+    },
     addedOnlyTheNew: {
       description: 'An object ADDED is one the list holds now and the watcher was never sent',
       condition: ({ input: [sent, now], output }) => output.every((c) => c.type !== 'ADDED' || (holds(now, c.key) && !holds(sent, c.key))),

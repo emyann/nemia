@@ -18,7 +18,7 @@ import {
   type RoleSpec,
   type RoleStatus,
 } from 'objects';
-import { Forbidden, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
+import { Forbidden, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { TokenDoor } from '../token/token.store.ts';
 import type { GrantCaller, GrantRequest } from '../../contracts/role-grant.contract.ts';
 import { grantCallerOf, type ProposalCaller } from '../caller/index.ts';
@@ -92,7 +92,7 @@ function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string 
         const record = yield* serving.collection(yield* RoleDoor).read(namespace, name);
         if (record === undefined)
           return yield* Effect.fail(
-            new Missing({
+            new NotFound({
               message: `there is no ${serving.what} ${name}${serving.namespaced ? ` in ${namespace}` : ''}: write one with a PUT of ${where(namespace, name)}.`,
             }),
           );
@@ -129,7 +129,7 @@ function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string 
         const record = yield* door.read(namespace, name);
         if (record === undefined)
           return yield* Effect.fail(
-            new Missing({ message: `there is no ${serving.what} ${name}${serving.namespaced ? ` in ${namespace}` : ''} to remove.` }),
+            new NotFound({ message: `there is no ${serving.what} ${name}${serving.namespaced ? ` in ${namespace}` : ''} to remove.` }),
           );
         const revisions = yield* at;
         yield* door.remove(namespace, name, 'user');
@@ -240,7 +240,7 @@ const clusterBindings = verbsOf<ClusterRoleBindingSpec, ClusterRoleBinding>({
 export const rolesList = (factory: string) => roles.list(factory);
 
 /**
- * `name`'s role in `factory`; `Missing` where none is written.
+ * `name`'s role in `factory`; `NotFound` where none is written.
  * @param factory The factory whose namespace holds the object.
  * @param name The object's name.
  */
@@ -292,7 +292,7 @@ export const clusterRoleRemove = (name: string) => clusterRoles.remove(null, nam
 export const roleBindingsList = (factory: string) => bindings.list(factory);
 
 /**
- * `name`'s role binding in `factory`; `Missing` where none is written.
+ * `name`'s role binding in `factory`; `NotFound` where none is written.
  * @param factory The factory whose namespace holds the object.
  * @param name The object's name.
  */
@@ -386,7 +386,7 @@ const refuseEscalation = (escalation: Escalation, what: string) =>
     ? Effect.void
     : Effect.fail(
         new Forbidden({
-          reason: 'Escalates',
+          details: { causes: [{ reason: 'Escalates' }] },
           message: `${what} would grant ${wordsOf(escalation.missing)}, which you do not hold: ask someone who holds it to do this, or have a role that grants it bound to you first. Nothing was written.`,
         }),
       );
@@ -414,7 +414,7 @@ export const mintJudged = (writer: GrantCaller, user: string) =>
     const verdict = credentialVerdictOf(writer, user, escalationOf(writer, bound, userGrantsOf(user, bound)));
     if (verdict.kind === 'allowed') return;
     return yield* new Forbidden({
-      reason: verdict.reason,
+      details: { causes: [{ reason: verdict.reason }] },
       message:
         verdict.reason === 'OwnerCredential'
           ? 'only the user owner mints a token that signs in owner: sign in as owner, or mint the token for your own user. Nothing was minted.'
@@ -434,7 +434,7 @@ export const retireJudged = (writer: GrantCaller, name: string) =>
     const verdict = credentialVerdictOf(writer, kept.user, { decision: 'within' });
     if (verdict.kind === 'allowed') return;
     return yield* new Forbidden({
-      reason: verdict.reason,
+      details: { causes: [{ reason: verdict.reason }] },
       message: `the token ${name} signs in owner, and only owner retires it: sign in as owner to run nemia token rm ${name}. Nothing was retired.`,
     });
   });

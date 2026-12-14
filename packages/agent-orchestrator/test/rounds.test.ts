@@ -559,7 +559,7 @@ describe('REFUSED: `nemia retry --round` and `nemia approve`, and their former s
   refused(['retry', 'no-such-run', 'review', 'again', '--round'], 'Invalid', 'does not take again', '--round');
   refused(['retry', 'no-such-run', '--round', '--budget', 'lots'], 'Invalid', 'lots is not one', '--budget <amount>');
   refused(['approve', 'no-such-run', 'review', '--message', ' '], 'Invalid', '--message is empty', 'nemia approve no-such-run review');
-  refused(['approve', 'no-such-run', 'review'], 'Missing', 'no such run: no-such-run');
+  refused(['approve', 'no-such-run', 'review'], 'NotFound', 'no such run: no-such-run');
   refused(['round', 'no-such-run', 'review', 'again'], 'Invalid', 'does not take again', '--round');
   refused(['accept', 'no-such-run', 'review', '--message', ' '], 'Invalid', '--message is empty', 'nemia approve no-such-run review');
   test('a cancelled run: a round would never be honoured, and no ask is written', async () => {

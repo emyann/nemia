@@ -278,9 +278,9 @@ export const WORKFLOW_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { refused: 'Conflict' },
     },
     {
-      name: 'REFUSED: given a version where nothing is, Missing',
+      name: 'REFUSED: given a version where nothing is, NotFound',
       walk: (side) => act(side.door.workflows.write(yoursOn(side, 'dev'), aWorkflow(), 'v1')),
-      says: { refused: 'Missing' },
+      says: { refused: 'NotFound' },
     },
     {
       name: 'REFUSED: a step name that is no file’s is Invalid, nothing written',
@@ -336,9 +336,9 @@ export const WORKFLOW_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { remove: { refused: 'Conflict' }, there: 'folder' },
     },
     {
-      name: 'REFUSED: not there is Missing',
+      name: 'REFUSED: not there is NotFound',
       walk: (side) => act(side.door.workflows.remove(yoursOn(side, 'dev'), undefined, [])),
-      says: { refused: 'Missing' },
+      says: { refused: 'NotFound' },
     },
   ],
   'workflows.hints': [

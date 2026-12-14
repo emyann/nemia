@@ -24,8 +24,8 @@ export type PauseMode = 'none' | 'holding' | 'draining' | 'cut';
  */
 export type PauseEvent = 'put' | 'put-timeout' | 'put-now' | 'cut' | 'resume' | 'lapse';
 
-/** How a move is refused: a pause that stands in the way (`Conflict`), or none to act on (`Missing`). */
-export type PauseRefusal = 'Conflict' | 'Missing';
+/** How a move is refused: a pause that stands in the way (`Conflict`), or none to act on (`NotFound`). */
+export type PauseRefusal = 'Conflict' | 'NotFound';
 
 /** What an event does to a store in a mode: moves it to another, leaves it as it stands, or is refused. */
 export type PauseMove =
@@ -40,7 +40,7 @@ const puts = (event: PauseEvent) => event === 'put' || event === 'put-timeout' |
 const goesTo = (move: PauseMove, mode: PauseMode) => move.kind === 'edge' && move.to === mode;
 
 /** Whether `move` is the refusal `as`. */
-const refusedAs = (move: PauseMove, as: 'Conflict' | 'Missing') => move.kind === 'refused' && move.as === as;
+const refusedAs = (move: PauseMove, as: 'Conflict' | 'NotFound') => move.kind === 'refused' && move.as === as;
 
 const pauseMoveSpec = spec<(from: PauseMode, event: PauseEvent) => PauseMove>({
   ensures: {
@@ -55,9 +55,9 @@ const pauseMoveSpec = spec<(from: PauseMode, event: PauseEvent) => PauseMove>({
         from !== 'none' || !puts(event) || goesTo(output, event === 'put' ? 'holding' : event === 'put-timeout' ? 'draining' : 'cut'),
     },
     nothingToCutOrResume: {
-      description: 'A cut and a resume are refused, as missing, exactly on a store no pause stands on',
+      description: 'A cut and a resume are refused, as not found, exactly on a store no pause stands on',
       condition: ({ input: [from, event], output }) =>
-        (event !== 'cut' && event !== 'resume') || refusedAs(output, 'Missing') === (from === 'none'),
+        (event !== 'cut' && event !== 'resume') || refusedAs(output, 'NotFound') === (from === 'none'),
     },
     aResumeLiftsWhateverStands: {
       description: 'A resume lifts the pause that stands, whatever it gives the calls in flight',

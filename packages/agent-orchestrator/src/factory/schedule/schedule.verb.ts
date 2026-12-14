@@ -14,7 +14,7 @@ import { workflowFolder } from '../../folder/folder.store.ts';
 import { FactoryDoor, scheduleOf, scheduleRefused } from '../door/factories.store.ts';
 import { wire } from '../wiring/wire.verb.ts';
 import { unscheduledRefusal } from '../factory.ts';
-import { Missing } from '../../refusal/refusal.ts';
+import { NotFound } from '../../refusal/refusal.ts';
 import type { Schedule } from '../factory.ts';
 import { startRun, wiredRepoFor } from '../../start/start.verb.ts';
 import { putScheduleTry } from './schedule.store.ts';
@@ -32,14 +32,14 @@ const oneLine = (err: unknown) =>
  * The start of the schedule read `r` for its fire `due`, as a person's `nemia start --factory` is: on the repository the factory's wiring
  * names for its workflow, else its only one (`wiredRepoFor`), whatever retired `repo` an old schedule names; its folder the factory's
  * tree's before the repository's `workflows/` when it is made from a template. Refused, `Invalid`, naming the attach, where the wiring
- * places the workflow on none of its repositories, and `Missing` where the factory is no longer filed.
+ * places the workflow on none of its repositories, and `NotFound` where the factory is no longer filed.
  */
 const started = (r: Read, due: string) =>
   Effect.gen(function* () {
     const repo = yield* wiredRepoFor(r.factory.name, r.workflow);
     if (repo === undefined)
       return yield* Effect.fail(
-        new Missing({
+        new NotFound({
           message: `The factory ${r.factory.name} is no longer filed, so its schedule of ${r.workflow} starts nothing: see the factories with nemia get factories. Nothing was started.`,
         }),
       );
@@ -136,7 +136,7 @@ export const FACTORY_UNSCHEDULE: Handled<{ file: string; cleared: Schedule }, Un
       const { was, file } = yield* wire(factory, { verb: 'unschedule', workflow });
       const cleared = was.schedules[workflow];
       if (cleared === undefined)
-        return yield* Effect.fail(new Missing({ message: unscheduledRefusal(factory, workflow, Object.keys(was.schedules)) }));
+        return yield* Effect.fail(new NotFound({ message: unscheduledRefusal(factory, workflow, Object.keys(was.schedules)) }));
       return { file, cleared };
     });
   },

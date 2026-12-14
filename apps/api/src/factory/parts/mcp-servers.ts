@@ -56,7 +56,7 @@ const named = (route: string, namespace: string, name: string) => {
     });
 };
 
-/** The library's server `name`, read now; `Missing` naming the list where the library holds none. */
+/** The library's server `name`, read now; `NotFound` naming the list where the library holds none. */
 const libraryServerIn = async (s: Served, name: string) => {
   const found = (await s.inRequest(libraryServerObjects(s.home))).find((one) => one.metadata.name === name);
   if (found === undefined)

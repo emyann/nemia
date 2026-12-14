@@ -9,7 +9,7 @@
  * `CANCEL`, `RM`, `PRUNE`, `LABEL_RUN`).
  *
  * A run's namespace is its factory, `default` for one that names none (`runNamespace`): a run read or acted on under another is
- * `Missing`, a 404, as one the store does not list is, and so is a step the run does not have; one a task of which does not read is
+ * `NotFound`, a 404, as one the store does not list is, and so is a step the run does not have; one a task of which does not read is
  * `Unjudged`, a 502, in the list's words. An action's refusal is the entry's, answered by its kind (`refusedAs`); a failure that is no
  * refusal is a `WriteFailed`, a 502 in its own words, and asking again may work. Every action takes its run out of the app's informer
  * once it has run (`dropInformed`), whatever it did, so the next read judges it again at once. The removal removes a try alone (`RM`'s
@@ -146,7 +146,7 @@ const page = (namespace: string | undefined, query: ListQuery) =>
     return query.watch !== 'true' && (yield* wantsTable) ? runTable(listed) : listed;
   });
 
-/** The run `name`, judged into its object, where it is in `namespace` (none for every namespace): `Missing`, else, or `Unjudged`. */
+/** The run `name`, judged into its object, where it is in `namespace` (none for every namespace): `NotFound`, else, or `Unjudged`. */
 const one = (name: string, namespace?: string) =>
   Effect.gen(function* () {
     const object = yield* answered(async (s) => {
@@ -173,11 +173,11 @@ const treeOf = (s: Served, name: string | null | undefined) =>
   s.inRequest(
     factoryOrNone(name ?? undefined).pipe(
       Effect.map((factory) => factory?.tree),
-      Effect.catchTag(['Missing', 'Invalid'], () => Effect.succeed(undefined)),
+      Effect.catchTag(['NotFound', 'Invalid'], () => Effect.succeed(undefined)),
     ),
   );
 
-/** The run `name` the store at `home` has, or `Missing` in the store's words. */
+/** The run `name` the store at `home` has, or `NotFound` in the store's words. */
 const found = async (home: string, name: string) => {
   const run = await findRun(home, name);
   if (!run) throw new NotFound({ message: noSuchRun(name), details: { kind: 'Run', name } });
@@ -188,7 +188,7 @@ const found = async (home: string, name: string) => {
 type At = { readonly namespace: string; readonly name: string; readonly step?: string };
 
 /**
- * The named action `work` on the run `at` names, in its namespace: the run found (`Missing` where none is, or it is in another namespace,
+ * The named action `work` on the run `at` names, in its namespace: the run found (`NotFound` where none is, or it is in another namespace,
  * and where it has no step `at.step`), then `work`, the run taken out of the app's informer once it has run (`dropInformed`). A refusal
  * it throws is answered by its kind (`refusedAs`); a failure that is none is a `WriteFailed` in its words. With `unrecorded`, a run the
  * store has no record of is no refusal here: `work` runs all the same, and says what it found (a whole removal, which forgets what was
@@ -239,7 +239,7 @@ type RemoveQuery = { readonly whole?: string; readonly deleteBranches?: string; 
  * `deleteBranches` and `forceUnmerged` ask: what the engine forgot of it, and what was done with its worktrees, branches and files
  * (`forgottenOf`), what `nemia delete runs` prints. A whole removal of a run with no record still forgets what was left under
  * its id, and answers
- * `Missing` in words that say what it removed (`RM`'s `forgetRefusal`).
+ * `NotFound` in words that say what it removed (`RM`'s `forgetRefusal`).
  */
 const removed = (at: At, query: RemoveQuery) =>
   acted(

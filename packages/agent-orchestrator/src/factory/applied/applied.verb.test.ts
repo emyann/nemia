@@ -73,12 +73,12 @@ const noEngine = () => engineOf(engine().layer);
 const runWith = runOver(runEngine, () => stand().layer, ENV);
 
 /** Refused by kind, exit 2, and the message — never `String(err)`, which starts with `Error: `. */
-const refusedWith = (tag: 'Missing' | 'Conflict' | 'Invalid', pattern: RegExp) => (err: Error & { exitCode?: number; _tag?: string }) =>
+const refusedWith = (tag: 'NotFound' | 'Conflict' | 'Invalid', pattern: RegExp) => (err: Error & { exitCode?: number; _tag?: string }) =>
   err._tag === tag && err.exitCode === 2 && pattern.test(err.message);
 
 /** A refusal of kind `tag`, exit 2, whose message names each of `tokens`: the facts it carries and the fix it names. */
 const refusedNaming =
-  (tag: 'Missing' | 'Conflict' | 'Invalid', ...tokens: string[]) =>
+  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...tokens: string[]) =>
   (err: Error & { exitCode?: number; _tag?: string }) =>
     err._tag === tag && err.exitCode === 2 && tokens.every((token) => err.message.includes(token));
 
@@ -584,11 +584,11 @@ describe('a builtin template, named: applied, recorded by its name, read whereve
     assert.equal(gone.digest, digest);
     assert.ok(fs.existsSync(path.join(treeDir(ROOT, 'named'), 'workflows/dev/review.md')));
   });
-  test('REFUSED Missing, nothing filed: a name no builtin template has, and any name where there is none', async () => {
+  test('REFUSED NotFound, nothing filed: a name no builtin template has, and any name where there is none', async () => {
     const before = filed();
-    await assert.rejects(applyNamed(s.builtins, 'nope', 'nope', s.repo, 'budget=3'), refusedNaming('Missing', 'team', './nope'));
+    await assert.rejects(applyNamed(s.builtins, 'nope', 'nope', s.repo, 'budget=3'), refusedNaming('NotFound', 'team', './nope'));
     const none = path.join(scratch('wf-applied-none-'), 'templates');
-    await assert.rejects(applyNamed(none, 'nope', 'team', s.repo, 'budget=3'), refusedNaming('Missing', 'no builtin template', './team'));
+    await assert.rejects(applyNamed(none, 'nope', 'team', s.repo, 'budget=3'), refusedNaming('NotFound', 'no builtin template', './team'));
     assert.deepEqual(filed(), before);
   });
 });

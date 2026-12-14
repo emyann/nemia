@@ -283,7 +283,7 @@ const agentNamed = (route: string, name: string) => {
 /**
  * The custom instructions for the agent `name`, read through `nemia agents custom`'s entry on the request's repository: a file there the
  * package refuses — a link, a frontmatter block, not a file — answered with its words in `error`, beside no words, since it stops every
- * run naming the agent until it is cleared or written again; a name no place has is the package's `Missing`.
+ * run naming the agent until it is cleared or written again; a name no place has is the package's `NotFound`.
  */
 async function instructionsRead(s: Served, name: string, repo: string | undefined) {
   try {

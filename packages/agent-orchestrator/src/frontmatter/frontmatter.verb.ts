@@ -19,7 +19,7 @@ import { Effect } from 'effect';
 import { tried } from '../runtime-client.ts';
 import type { Args, Spec } from '../command/command.ts';
 import type { Command } from '../command/entry.verb.ts';
-import { isRefusal, Missing } from '../refusal/refusal.ts';
+import { isRefusal, NotFound } from '../refusal/refusal.ts';
 import { AGENTS_FOLDER, SKILLS_FOLDER, splitFrontmatter, WorkflowError } from '../step/step.ts';
 import { fenceMoved, frontmatterKey } from '../former/former.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
@@ -94,14 +94,14 @@ function tailsOf(file: string, text: string) {
   }
 }
 
-/** The folders `args` names, resolved, each refused (`Missing`) where it is no folder; the store's own where it names none. */
+/** The folders `args` names, resolved, each refused (`NotFound`) where it is no folder; the store's own where it names none. */
 function foldersOf(args: Args, home: string) {
   const given = Array.isArray(args.folders) ? (args.folders as readonly string[]) : [];
   if (!given.length) return storeFolders(home);
   return given.map((folder) => {
     const dir = path.resolve(folder);
     if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory())
-      throw new Missing({
+      throw new NotFound({
         message: `nemia frontmatter rewrite: ${dir} is no folder. Name a folder of markdown files, or none for the store's own: nemia frontmatter rewrite [<folder>...]. Nothing was rewritten.`,
       });
     return dir;

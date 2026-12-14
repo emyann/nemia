@@ -3,7 +3,9 @@
  * change of five items says what entered and what left.
  *
  * The laws are exported as specs and held by running them on real lists (`test/proposal-diff.test.ts`): the verifier runs out of work on
- * a fold over strings and arrays, so no function takes an `Implementation` of them, and the proof of each is left to that test.
+ * a fold over strings and arrays, so no function takes an `Implementation` of them, and the proof of each is left to that test. Measured
+ * on tsverify 0.10.3, `setChange` typed by its spec: at the default `--work` Z3 runs out of memory; at `--work 3000000`,
+ * `keptCounted`, `everyNewEnters` and `everyGoneLeaves` are `bounded` and the other three `unknown` (about 4 s each).
  */
 import { spec } from '@emyann/tsverify';
 

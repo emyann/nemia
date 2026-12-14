@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { mintStandingToken, standingTokenOf, standingTokens, tokenDigest } from '../token/token.store.ts';
 import {
   linkMarked,
@@ -46,7 +46,7 @@ const aStore = () => fs.mkdtempSync(path.join(ROOT, 'store-'));
 const T0 = Date.parse('2026-11-12T09:00:00.000Z');
 
 /** Whether `act` throws the refusal `kind`, exit 2. */
-const refusedAs = (act: () => unknown, kind: typeof Conflict | typeof Missing | typeof Invalid) =>
+const refusedAs = (act: () => unknown, kind: typeof Conflict | typeof NotFound | typeof Invalid) =>
   assert.throws(act, (err: unknown) => err instanceof kind && err.exitCode === 2);
 
 /** Every file's text under `dir`, hidden ones included. */
@@ -105,11 +105,11 @@ test("a client's name already a token's is made unique with -2, -3", () => {
 test('REFUSED: an unknown pairing, a wrong secret, a claim past its time, an approval past it or of no code, a name no token takes', () => {
   const home = aStore();
   const asked = pairingAsked(home, 'laptop', T0);
-  refusedAs(() => claimedNow(home, 'nosuch', asked.secret, T0), Missing);
-  refusedAs(() => claimedNow(home, '../x', asked.secret, T0), Missing);
-  refusedAs(() => claimedNow(home, asked.id, `${asked.secret}x`, T0), Missing);
-  refusedAs(() => pairingApproved(home, 'AAAA-AAAA', 'owner', T0), Missing);
-  refusedAs(() => pairingApproved(home, 'not a code', 'owner', T0), Missing);
+  refusedAs(() => claimedNow(home, 'nosuch', asked.secret, T0), NotFound);
+  refusedAs(() => claimedNow(home, '../x', asked.secret, T0), NotFound);
+  refusedAs(() => claimedNow(home, asked.id, `${asked.secret}x`, T0), NotFound);
+  refusedAs(() => pairingApproved(home, 'AAAA-AAAA', 'owner', T0), NotFound);
+  refusedAs(() => pairingApproved(home, 'not a code', 'owner', T0), NotFound);
   refusedAs(() => pairingApproved(home, asked.code, 'owner', T0 + PAIRING_TTL_MS), Conflict);
   assert.equal(pairingsListed(home, T0 + PAIRING_TTL_MS).pairings[0]?.phase, 'expired');
 
@@ -129,7 +129,7 @@ test('a first-visit link is claimed once within its time, its token named board-
   assert.match(secret, /^[A-Za-z0-9_-]{43}$/);
   assert.equal(minted.expiresAt, new Date(T0 + LINK_TTL_MS).toISOString());
   assert.ok(!textsUnder(linksDir(home)).some((t) => t.includes(secret)), 'no secret at rest');
-  refusedAs(() => linkNow(home, 'nosuch', T0), Missing);
+  refusedAs(() => linkNow(home, 'nosuch', T0), NotFound);
   for (const base of ['box:8787', 'ftp://box', 'not a url']) refusedAs(() => linkMinted(home, base, 'owner', T0), Invalid);
   const claimed = linkNow(home, secret, T0 + 1);
   assert.equal(claimed.name, 'board-2026-11-12');

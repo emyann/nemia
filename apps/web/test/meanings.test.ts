@@ -397,7 +397,7 @@ for (const scheme of ['light', 'dark'] as const)
 const TINTS = ['added', 'added-word', 'added-mark', 'removed', 'removed-word', 'removed-mark'] as const;
 
 /**
- * The table of a diff's two tints a rulebook writes (*A diff's two tints*), by scheme then variable name after `--diff-`: each row
+ * The table of the for-and-against tints a rulebook writes (*For and against*), by scheme then variable name after `--diff-`: each row
  * names its variable, then what it is, its dark value and its light one, each a hex.
  * @param design The text of a `DESIGN.md`.
  */

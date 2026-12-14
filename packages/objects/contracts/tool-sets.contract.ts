@@ -4,7 +4,7 @@
  *
  * The laws are exported as specs and held by running them on real lists (`test/proposal-diff.test.ts`): the verifier runs out of work on
  * a fold over strings and arrays, so no function takes an `Implementation` of them, and the proof of each is left to that test. Measured
- * on tsverify 0.10.0 (2026-12-13), `setChange` typed by its spec: `enteredAreNew` proved, the other five `bounded` (out of work, 11 to
+ * on tsverify 0.10.0, `setChange` typed by its spec: `enteredAreNew` proved, the other five `bounded` (out of work, 11 to
  * 14 s each, `keptCounted` among them, written with `.findIndex` as the code too); with the code as it is, Z3 ran out of memory.
  */
 import { spec } from '@emyann/tsverify';

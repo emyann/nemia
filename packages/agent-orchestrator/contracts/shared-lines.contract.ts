@@ -24,8 +24,8 @@ const withSharedLinesSpec = spec<(items: readonly ListItem[], linesOf: Readonly<
   requires: ({ input: [items, linesOf] }) => items.every((item) => !isPath(item) || linesOf[item.path] !== undefined),
   /**
    * That every line of a file the agent names is in the answer, that no other line is, and that each is written once are held by
-   * `src/template/shared-lines.test.ts`: tsverify 0.10.0 leaves each `bounded` here (out of work at the default `--work`, measured
-   * 2026-12-13, 15 to 22 s a law), though `everyLine` and `onceEach` below prove the steps they are made of.
+   * `src/template/shared-lines.test.ts`: tsverify 0.10.0 leaves each `bounded` here (out of work at the default `--work`,
+   * 15 to 22 s a law), though `everyLine` and `onceEach` below prove the steps they are made of.
    */
   ensures: {
     everyOwnLineKept: {
@@ -36,10 +36,10 @@ const withSharedLinesSpec = spec<(items: readonly ListItem[], linesOf: Readonly<
 });
 
 /**
- * Every line of a list field, each `{ path }` item replaced by its file's lines, a line written twice kept twice (src/template/shared-lines.ts,
- * `everyLine`): what `withSharedLines` hands `onceEach`, a spec of its own so that its laws lean on these rather than on the `flatMap`.
- * That every line of a file the agent names is kept, tsverify 0.10.0 leaves `bounded` (out of work, 28 s, measured 2026-12-13): held by
- * the test.
+ * Every line of a list field, each `{ path }` item replaced by its file's lines, a line written twice kept twice
+ * (src/template/shared-lines.ts, `everyLine`): what `withSharedLines` hands `onceEach`, a spec of its own so that its laws lean on these
+ * rather than on the `flatMap`. That every line of a file the agent names is kept, tsverify 0.10.0 leaves `bounded` (out of work, 28 s):
+ * held by the test.
  */
 const everyLineSpec = spec<(items: readonly ListItem[], linesOf: Readonly<Record<string, readonly string[]>>) => readonly string[]>({
   ensures: {

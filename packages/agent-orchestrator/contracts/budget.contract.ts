@@ -105,7 +105,7 @@ const approvedCapsSpec = spec<
      * here to what tsverify proves today: it waits on tsverify proving that a loop's result keeps every element it passes on, into the
      * list its caller joins it to (src-a-filter-s-result-is-pro-p25m, in the tsverify factory: a filter or a loop proved to keep every
      * element), and is restored here once a release does. `src/budget/budget.test.ts` holds the full law until then. tsverify 0.10.0
-     * still leaves it `bounded`: out of work at the default `--work` (18.5 s, measured 2026-12-13), though `unchanged`'s
+     * still leaves it `bounded`: out of work at the default `--work` (18.5 s), though `unchanged`'s
      * `everyUnchanged` gives each such budget in the list `approvedCaps` joins to the person's.
      */
     aProposalStands: {

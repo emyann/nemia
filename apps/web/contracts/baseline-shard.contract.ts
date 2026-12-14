@@ -85,7 +85,7 @@ const misfiledSpec = spec<(list: BaselineList, files: readonly Filed[]) => Filed
   requires: ({ input: [, files] }) => onceEach(files),
   /**
    * That every entry `isAstray` refuses is named astray, in its file, is a `.some` over the `flatMap` of every file's entries, which
-   * tsverify 0.10.0 leaves `unknown` (out of work on the proof and the search side, 62 s, measured 2026-12-13): held by
+   * tsverify 0.10.0 leaves `unknown` (out of work on the proof and the search side, 62 s): held by
    * `test/stories.test.ts`.
    */
   ensures: {

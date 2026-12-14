@@ -37,14 +37,15 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Read: the outline with its groups, the first rule in the reader, Next and Previous. */
+/** Read: the outline with its groups, the file's own opening line first in the reader, Next and Previous. */
 export const Reading: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const page = within(canvasElement);
-    await expect(canvasElement.querySelectorAll('[data-outline-item]').length).toBe(5);
-    await expect(canvasElement.querySelector('[data-reader-place]')?.textContent).toBe('1 of 5');
+    await expect(canvasElement.querySelectorAll('[data-outline-item]').length).toBe(6);
+    await expect(canvasElement.querySelector('[data-reader-place]')?.textContent).toBe('1 of 6');
+    await expect(canvasElement.querySelector('[data-reader-text]')?.textContent).toContain('Told to every agent hired here.');
     await userEvent.click(page.getByRole('button', { name: 'Next' }));
-    await expect(canvasElement.querySelector('[data-reader-place]')?.textContent).toBe('2 of 5');
+    await expect(canvasElement.querySelector('[data-reader-place]')?.textContent).toBe('2 of 6');
   },
 };
 
@@ -65,12 +66,13 @@ export const Saved: Story = {
   render: (args) => <Kept {...args} />,
   play: async ({ canvasElement, userEvent, args }) => {
     const page = within(canvasElement);
+    await userEvent.click(page.getByRole('button', { name: /Ask first/ }));
     await userEvent.click(page.getByRole('button', { name: 'Edit' }));
     await userEvent.type(page.getByRole('textbox', { name: 'Words' }), ' Always.');
     await userEvent.click(page.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(args.save).toHaveBeenCalledWith(expect.stringContaining('reading it. Always.')));
     await waitFor(() => expect(canvasElement.querySelector('[data-reader-text]')?.textContent).toContain('Always.'));
-    await expect(canvasElement.querySelector('[data-reader-place]')?.textContent).toBe('1 of 5');
+    await expect(canvasElement.querySelector('[data-reader-place]')?.textContent).toBe('2 of 6');
   },
 };
 
@@ -93,7 +95,7 @@ export const Added: Story = {
     await userEvent.type(page.getByRole('textbox', { name: 'New rule' }), '- **New.** A rule.');
     await userEvent.click(page.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(args.save).toHaveBeenCalledWith(expect.stringContaining('- **New.** A rule.')));
-    await waitFor(() => expect(canvasElement.querySelector('[data-reader-place]')?.textContent).toBe('4 of 6'));
+    await waitFor(() => expect(canvasElement.querySelector('[data-reader-place]')?.textContent).toBe('5 of 7'));
     await expect(canvasElement.querySelector('[data-reader-text]')?.textContent).toContain('New.');
   },
 };

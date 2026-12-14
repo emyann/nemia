@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { factoriesAnswered, photograph, settingsOf, themeOf } from '../board.ts';
-import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
+import { expectCount, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { FACTORIES, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT, store, storeFactory, storedFactory } from '../world.ts';
@@ -15,6 +15,29 @@ const WORDS = 'Run the checks before every commit, and say in the message why th
 const RULE = '- **Never push on a Friday.** A change comes with the test that proves it.';
 /** The same rule, edited. */
 const EDITED = '- **Never push on a Friday.** Say why in the message.';
+/** A rules file of sections, as the store holds one: rules at the top, a section with a lead, a paragraph alone, and plain bullets. */
+const SECTIONED = [
+  '- **Ask first.** Nothing lands without a word.',
+  '- **When a call your work needs is refused, do not route around it in silence**: sign off with it at the top.',
+  '',
+  '## Routing',
+  '',
+  'Cards go by what they ask.',
+  '',
+  '- **intake**: an idea still loose.',
+  '',
+  '## Effect',
+  '',
+  'Before you read a file that imports effect, read its docs.',
+  '',
+  '## Git',
+  '',
+  '- Commit on your branch.',
+  '- **A step never pushes.** The run does it.',
+  '',
+].join('\n');
+/** The entries the page lists for `SECTIONED`: four rules and three sections' own text. */
+const SECTIONED_ENTRIES = 7;
 /** A file of the checkout the page points what Nemia reads at: the WORKFLOW.md of the workflow `dev`. */
 const README = path.join('workflows', WORKFLOWS.good.name, 'WORKFLOW.md');
 
@@ -110,6 +133,28 @@ async function keepRules(page: Page, kept: string) {
   if (fs.existsSync(kept)) throw new Refused(`cleared, ${kept} is gone`);
 }
 
+/** A rules file of sections: every section's heading in the file's order, every entry counted, and Next walking to the last. */
+async function readSections(page: Page, kept: string) {
+  fs.mkdirSync(path.dirname(kept), { recursive: true });
+  fs.writeFileSync(kept, SECTIONED);
+  try {
+    await page.reload({ waitUntil: 'load' });
+    await idle(page);
+    const section = page.locator('section[data-factory-rules]');
+    await expectTexts(section.locator('[data-outline-group]'), ['Routing', 'Effect', 'Git'], "each section's heading, in the file's order");
+    await expectCount(section.locator('[data-outline-item]'), SECTIONED_ENTRIES, "every rule and each section's own text listed");
+    await expectTexts(section.locator('[data-reader-place]'), [`1 of ${SECTIONED_ENTRIES}`], 'the count counts them all');
+    for (let n = 1; n < SECTIONED_ENTRIES; n++) await section.getByRole('button', { name: 'Next', exact: true }).click();
+    await expectTexts(
+      section.locator('[data-reader-place]'),
+      [`${SECTIONED_ENTRIES} of ${SECTIONED_ENTRIES}`],
+      'Next walks across the sections',
+    );
+  } finally {
+    fs.rmSync(kept, { force: true });
+  }
+}
+
 /** Where the reader says what Nemia reads is kept, and the file it names. */
 async function expectKept(section: Locator, kept: 'store' | 'folder', file: string, assertion: string) {
   await expectVisible(section.locator(`[data-instruction-kept="${kept}"]`), assertion);
@@ -172,7 +217,8 @@ export default {
   /**
    * A factory's settings, reached by the Settings place of its pane: General, Automation and Rules for a factory made from no template,
    * each tab pressed with its place in the address and kept on a reload; the status line's items opening their tab; the ⋯ holding the
-   * session command. Its rules: none yet, one added, edited in place, then cleared, asked twice. What Nemia reads, opened from the
+   * session command. Its rules: none yet, one added, edited in place, then cleared, asked twice; a file of sections, every entry
+   * listed. What Nemia reads, opened from the
    * Nemia card: read from NEMIA.md, pointed at a file of the folder, then kept in the store and edited there, cleared, and put back.
    * The factory's file and the store's folder for it are taken back whatever happens.
    */
@@ -194,6 +240,7 @@ export default {
       await settled(page);
       await photograph(page, path.join(OUT, `factory-settings-general-${await themeOf(page)}.png`));
       await keepRules(page, path.join(folder, 'RULES.md'));
+      await readSections(page, path.join(folder, 'RULES.md'));
       await keepWhatNemiaReads(page, checkout, path.join(folder, 'NEMIA.md'), FACTORY);
       if (JSON.stringify(asRead(storedFactory(FACTORY))) !== JSON.stringify(asRead(factoryText)))
         throw new Refused(`back to NEMIA.md, the factory's file is as it was — it holds ${storedFactory(FACTORY)}`);

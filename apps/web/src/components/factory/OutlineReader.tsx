@@ -1,5 +1,6 @@
 /**
- * A markdown file read one part at a time: an outline of its headings and bold leads beside a reader (above it where the page is narrow).
+ * A markdown file read one part at a time: an outline of its headings, bold leads and each section's own text (`outlineOf`) beside a
+ * reader (above it where the page is narrow), each entry's label left-aligned and wrapped whole.
  * The reader shows the picked item, its place in the file and Previous and Next; Edit works in place on that item alone, with Save the
  * one filled action, and the file is written whole through `save` with only that item's range changed (`withSegment`). Where `noun` is
  * given, an Add button opens an empty box that adds a new item (`withAdded`). A file with no item is read whole. One reader serves the
@@ -10,7 +11,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { CutPress } from '@/components/look';
 import { Body, Button, Label, TextField } from '@/components/ui/ds';
 import { ink } from '@/lib/meaning';
-import { itemsOf, outlineOf, withAdded, withSegment, type Outline, type OutlineItem, type Segment } from '@/lib/outline';
+import { itemsOf, outlineOf, withAdded, withSegment, type Outline, type Segment } from '@/lib/outline';
 import { Markdown } from '../markdown/Markdown';
 
 /** The whole file as it reads once the box is saved: the item replaced, or a new one added and shown. */
@@ -37,16 +38,6 @@ type Doing = 'reading' | 'editing' | 'adding';
 /** A segment's text as the reader shows it: a list entry's marker taken off, its lead kept. */
 const shown = (text: string) => text.replace(/^(?:[-*+]|\d+[.)])\s+/, '').trimEnd();
 
-/** The intro of the group an item opens, without its heading line: what stands between the heading and the item. */
-const introOf = (words: string, outline: Outline, item: OutlineItem | undefined) => {
-  const group = item === undefined ? undefined : outline.groups.find((g) => g.items[0] === item);
-  if (group === undefined) return '';
-  return words
-    .slice(group.intro.start, group.intro.end)
-    .replace(/^#{1,6}\s.*\n?/, '')
-    .trim();
-};
-
 /** The outline: each group's title over its items, the picked one marked, a press picking one. */
 function OutlineNav({
   outline,
@@ -64,7 +55,7 @@ function OutlineNav({
       {outline.groups.map((g, gi) => (
         <Fragment key={gi}>
           {g.title !== null && g.items.length > 0 && (
-            <Label component="span" size="medium" className="px-3 pt-2 text-on-surface-variant">
+            <Label component="span" size="medium" data-outline-group className="px-3 pt-2 text-on-surface-variant">
               {g.title}
             </Label>
           )}
@@ -73,9 +64,11 @@ function OutlineNav({
               key={it.number}
               variant="outlined"
               size="small"
+              shape="square"
               data-outline-item={it.number}
               aria-current={at === it.number ? 'true' : undefined}
-              className={at === it.number ? 'justify-start bg-secondary-container' : 'justify-start'}
+              className={`h-auto min-h-10 justify-start py-2 text-left ${at === it.number ? 'bg-secondary-container' : ''}`}
+              classNames={{ label: 'min-w-0 break-words' }}
               onPress={() => onPick(it.number)}
             >
               {it.number}. {it.title}
@@ -158,15 +151,10 @@ function Steps({ at, count, onStep }: { at: number; count: number; onStep: (to: 
   );
 }
 
-/** The picked item as it reads: its group's intro where it opens the group, then its own text. */
-function ItemText({ words, intro, text }: { words: string; intro: string; text: string | undefined }) {
+/** The picked item as it reads: its own text, or the whole file where it has no item. */
+function ItemText({ words, text }: { words: string; text: string | undefined }) {
   return (
     <Body component="div" size="medium" data-reader-text className="min-w-0">
-      {intro !== '' && (
-        <div data-reader-intro className="mb-3 text-on-surface-variant">
-          <Markdown>{intro}</Markdown>
-        </div>
-      )}
       {words.trim() === '' ? <span className="text-on-surface-variant">Nothing written yet.</span> : <Markdown>{text ?? words}</Markdown>}
     </Body>
   );
@@ -282,11 +270,7 @@ export function OutlineReader({
           onBegin={begin}
         />
         {reading ? (
-          <ItemText
-            words={words}
-            intro={introOf(words, outline, item)}
-            text={item === undefined ? undefined : shown(words.slice(range.start, range.end))}
-          />
+          <ItemText words={words} text={item === undefined ? undefined : shown(words.slice(range.start, range.end))} />
         ) : (
           <ItemForm
             doing={doing}

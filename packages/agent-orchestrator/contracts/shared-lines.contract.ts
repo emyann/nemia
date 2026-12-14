@@ -16,25 +16,59 @@ export type ListItem = { readonly line: string } | { readonly path: string };
 
 const isPath = (item: ListItem): item is { readonly path: string } => 'path' in item;
 
+/** The lines `linesOf` holds for the file `path` among its own entries: none for a name it holds only through Object (`constructor`). */
+const linesIn = (linesOf: Readonly<Record<string, readonly string[]>>, path: string) =>
+  Object.entries(linesOf).find(([name]) => name === path)?.[1] ?? [];
+
 const withSharedLinesSpec = spec<(items: readonly ListItem[], linesOf: Readonly<Record<string, readonly string[]>>) => readonly string[]>({
   requires: ({ input: [items, linesOf] }) => items.every((item) => !isPath(item) || linesOf[item.path] !== undefined),
   /**
-   * Narrowed to what tsverify proves today, as `watch-changes.contract.ts` is: every line the agent writes and every line of a file it
-   * names is in the answer, no other line is, and each is written once. Each of the four runs out of the solver's work through the
-   * `flatMap` and `filter` the function is (tsverify 0.9.0 leaves each `bounded`, as it does a filter's result keeping every element, its
-   * card `src-a-filter-s-result-is-pro-p25m`), so they are held whole by `src/template/shared-lines.test.ts` until that card restores them
-   * here. What is proved is `onceEach`'s, below, the step it ends on.
+   * That every line of a file the agent names is in the answer, that no other line is, and that each is written once are held by
+   * `src/template/shared-lines.test.ts`: tsverify 0.10.3 leaves the last two `bounded` here (out of work at the default `--work`,
+   * 16 and 12 s), and the first it cannot take from `everyLine`, which does not prove it, though `everyLine` and `onceEach` below prove
+   * the steps they are made of.
    */
-  ensures: {},
+  ensures: {
+    everyOwnLineKept: {
+      description: 'Every line the agent writes itself is in the answer',
+      condition: ({ input: [items], output }) => items.every((item) => isPath(item) || output.includes(item.line)),
+    },
+  },
 });
+
+/**
+ * Every line of a list field, each `{ path }` item replaced by its file's lines, a line written twice kept twice
+ * (src/template/shared-lines.ts, `everyLine`): what `withSharedLines` hands `onceEach`, a spec of its own so that its laws lean on these
+ * rather than on the `flatMap`. That every line of a file the agent names is kept, tsverify 0.10.3 leaves `bounded` (out of work, 24 s):
+ * held by the test.
+ */
+const everyLineSpec = spec<(items: readonly ListItem[], linesOf: Readonly<Record<string, readonly string[]>>) => readonly string[]>({
+  ensures: {
+    everyOwnLineKept: {
+      description: 'Every line the agent writes itself is in the answer',
+      condition: ({ input: [items], output }) => items.every((item) => isPath(item) || output.includes(item.line)),
+    },
+    noOtherLine: {
+      description: 'No line is in the answer that neither the agent nor a file it names writes',
+      condition: ({ input: [items, linesOf], output }) =>
+        output.every((line) => items.some((item) => (isPath(item) ? linesIn(linesOf, item.path).includes(line) : item.line === line))),
+    },
+  },
+});
+
+/** `everyLine`'s type, which `src/template/shared-lines.ts` takes. */
+export type EveryLine = Implementation<typeof everyLineSpec>;
 
 /**
  * A list with each line written once, at its first place (src/template/shared-lines.ts, `onceEach`): the step `withSharedLines` ends on, a
  * spec of its own so that its laws lean on these rather than on a loop read inside them.
  */
 const onceEachSpec = spec<(lines: readonly string[]) => readonly string[]>({
-  /** That every line of the list is kept is a filter keeping every element, which tsverify 0.9.0 leaves `bounded`: held by the test. */
   ensures: {
+    everyLineKept: {
+      description: 'It keeps every line of the list',
+      condition: ({ input: [lines], output }) => lines.every((line) => output.includes(line)),
+    },
     noLineAdded: {
       description: 'It answers no line the list does not hold',
       condition: ({ input: [lines], output }) => output.every((line) => lines.includes(line)),

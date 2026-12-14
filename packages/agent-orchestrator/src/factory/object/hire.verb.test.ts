@@ -114,3 +114,28 @@ test("a setting the page declares with no default and the factory holds is fille
   assert.equal(read?.status.error, undefined);
   assert.deepEqual(read?.status.settings.model, { value: 'opus', from: 'step' });
 });
+
+test("a setting the factory's template writes by one of its settings reads from the template, and a plain one from the step", async () => {
+  const tree = scratch('nemia-hire-object-tree-');
+  const template = scratch('nemia-hire-object-template-');
+  write(path.join(tree, 'workflows', 'mill', 'build.md'), '---\nkind: step\nplace: git\nmodel: opus\neffort: high\n---\nBuild it.\n');
+  write(
+    path.join(template, 'workflows', 'mill', 'build.md'),
+    '---\nkind: step\nplace: git\nmodel: ${{ settings.pick }}\neffort: high\n---\nBuild it.\n',
+  );
+  const made: HiringFactory = {
+    name: 'made',
+    hires: {},
+    workflows: ['mill'],
+    tree,
+    template: { source: template, version: '0.1.0' },
+    repo: undefined,
+  };
+  const [read] = await Effect.runPromise(
+    Effect.flatMap(atRevisions('Hire', home), (at) => hiresOf(made, home, '2026-11-01T00:00:00.000Z', at)).pipe(
+      Effect.provide(StoreRoot.layer(home)),
+    ),
+  );
+  assert.deepEqual(read?.status.settings.model, { value: 'opus', from: 'template' });
+  assert.equal(read?.status.settings.effort.from, 'step');
+});

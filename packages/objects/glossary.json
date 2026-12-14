@@ -202,8 +202,32 @@
     },
     {
       "term": "Setting origin",
-      "meaning": "where a setting a session on a Hire's step gets came from: the step's own file (`step`), its agent's file (`agent`), or neither, the harness's own default (`default`) (`SETTING_ORIGINS`, `packages/objects/src/words.ts`).",
+      "meaning": "where a setting a session on a Hire's step gets came from: the step's own file (`step`), the factory's template, whose line for it names one of its settings (`template`), its agent's file (`agent`), or neither, the harness's own default (`default`) (`SETTING_ORIGINS`, `packages/objects/src/words.ts`).",
       "type": "SettingOrigin"
+    },
+    {
+      "term": "Share",
+      "meaning": "the skills, servers and fence rules one side of a step gives: the agent's share is what its own file gives, the step's share what the step's own file adds; a step's allow rules replace its agent's, so the two shares do not add up (`StepShare`, `packages/objects/src/workflow-step-page.ts`)."
+    },
+    {
+      "term": "Rule verdict",
+      "meaning": "whether a fence rule on a step's page allows the call it names or denies it (`RULE_VERDICTS`, `packages/objects/src/words.ts`).",
+      "type": "RuleVerdict"
+    },
+    {
+      "term": "Rule tool kind",
+      "meaning": "how a fence rule names its tool: with a scope (`scoped`), whole (`whole`), or as a tool of an MCP server (`server`) (`RULE_TOOL_KINDS`, `packages/objects/src/words.ts`).",
+      "type": "RuleToolKind"
+    },
+    {
+      "term": "Told layer",
+      "meaning": "one of the five layers of instructions a step's session is told, whose size in words a step's page says (`TOLD_LAYERS`, `packages/objects/src/words.ts`).",
+      "type": "ToldLayer"
+    },
+    {
+      "term": "Common key",
+      "meaning": "a key of a step that every harness takes, whose source a step's page says; the fence word is `permissionMode` (`COMMON_KEYS`, `packages/objects/src/words.ts`).",
+      "type": "CommonKey"
     },
     {
       "term": "Commands",

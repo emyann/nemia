@@ -22,6 +22,7 @@ import { hireNamed, hireRowError, hiresCollided, hireStatusOf, type HiredStep } 
 /** The settings a Hire says the origin of, as `objects` names them. */
 const SETTING_KEYS: readonly string[] = Object.keys(HireSettings.fields);
 import { Conflict, type Invalid, Missing } from '../../refusal/refusal.ts';
+import { templatedKeys } from '../../template/templated.store.ts';
 import { WorkflowDoor } from '../../workflows/workflows.store.ts';
 import { factoryFiled } from './factory.verb.ts';
 import { atRevisions, objectsListed, type AtRevisions, type ObjectQuery } from '../../object/listed.verb.ts';
@@ -30,7 +31,7 @@ import { atRevisions, objectsListed, type AtRevisions, type ObjectQuery } from '
  * A factory as a Hire reads it: its name, its hires, its workflows (none for every one found), its tree and its first repository, none
  * for the default factory, which works on none.
  */
-export type HiringFactory = Pick<Factory, 'name' | 'hires' | 'tree' | 'settings'> & {
+export type HiringFactory = Pick<Factory, 'name' | 'hires' | 'tree' | 'settings' | 'template'> & {
   readonly workflows?: readonly string[] | undefined;
   readonly repo: string | undefined;
   readonly harnessSettings?: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
@@ -47,7 +48,14 @@ const valueOf = (step: StepRead, key: string) =>
   (step as unknown as Readonly<Record<string, string | number | boolean | readonly string[] | undefined>>)[key];
 
 /** What a Hire reads of one step: its own `agent:` (`written`, off the read with no hire), and the step as the factory fills it. */
-const readOf = (written: StepRead, filled: StepRead, hired: string | undefined, f: HiringFactory, error?: string) => {
+const readOf = (
+  written: StepRead,
+  filled: StepRead,
+  hired: string | undefined,
+  f: HiringFactory,
+  templated: readonly string[],
+  error?: string,
+) => {
   const agent = filled.agent;
   return {
     written: written.agent?.name,
@@ -55,6 +63,7 @@ const readOf = (written: StepRead, filled: StepRead, hired: string | undefined, 
     values: Object.fromEntries(SETTING_KEYS.map((k) => [k, valueOf(filled, k)])),
     stepSets: agent === undefined ? SETTING_KEYS.filter((k) => valueOf(filled, k) !== undefined) : agent.keys,
     agentGives: agent === undefined ? [] : SETTING_KEYS.filter((k) => agent.given[k] !== undefined),
+    templated,
     harnessSettings: f.harnessSettings,
     error,
   };
@@ -108,6 +117,10 @@ const workflowHires = Effect.fn('workflowHires')(function* (f: HiringFactory, ho
   const filled = yield* readOrWhy(
     door.workflows.read(at, places, fills) as Effect.Effect<readonly StepRead[], { readonly message: string }>,
   );
+  const within = f.tree !== undefined && f.template !== undefined && path.resolve(dir).startsWith(path.resolve(f.tree) + path.sep);
+  const templated = new Map<string, readonly string[]>();
+  for (const step of steps)
+    if (within && f.template !== undefined) templated.set(step.name, yield* templatedKeys(f.template.source, workflow, step.name));
   return steps.map((step) => {
     const hired = hires[step.name];
     const both = step.agent !== undefined && hired !== undefined ? bothFill(f, workflow, step.name, step.agent.name, hired) : undefined;
@@ -116,7 +129,14 @@ const workflowHires = Effect.fn('workflowHires')(function* (f: HiringFactory, ho
       workflow,
       step: step.name,
       hired,
-      read: readOf(step, read, hired, f, hireRowError({ bothFill: both, hired: hired !== undefined, filled: filled.why })),
+      read: readOf(
+        step,
+        read,
+        hired,
+        f,
+        templated.get(step.name) ?? [],
+        hireRowError({ bothFill: both, hired: hired !== undefined, filled: filled.why }),
+      ),
     };
   });
 });
@@ -171,6 +191,7 @@ const hiringOf = Effect.fn('hiringOf')(function* (home: string, namespace: strin
     name: namespace,
     hires: { ...object.spec.hires },
     ...(tree === undefined ? {} : { tree }),
+    ...(object.spec.template === undefined ? {} : { template: object.spec.template }),
     workflows: object.spec.workflows,
     repo: object.spec.volumes.find((v) => !v.readOnly)?.path,
     harnessSettings: object.spec.harnessSettings,

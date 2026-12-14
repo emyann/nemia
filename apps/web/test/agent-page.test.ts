@@ -185,10 +185,10 @@ describe("an agent page's skills and servers", () => {
     {
       step: 'review',
       added: ['git', 'look'],
-      skillsFrom: [{ name: 'look', from: 'user', foundIn: '/skills/look', description: null }],
+      found: [{ name: 'look', from: 'user', foundIn: '/skills/look', description: null }],
       mcp: ['playwright'],
     },
-    { step: 'review', added: ['look'], skillsFrom: [], mcp: ['playwright'] },
+    { step: 'review', added: ['look'], found: [], mcp: ['playwright'] },
   ];
   const places: SkillPlace[] = [
     {
@@ -265,7 +265,7 @@ describe('where a skill on an agent page comes from', () => {
     const step: StepGives = {
       step: 'review',
       added: ['apps/web:ds-spec', 'gone'],
-      skillsFrom: [
+      found: [
         { name: 'apps/web:ds-spec', from: null, foundIn: 'apps/web/.claude/skills/ds-spec', description: 'Reads the spec.' },
         { name: 'gone', from: null, foundIn: null, description: null },
       ],

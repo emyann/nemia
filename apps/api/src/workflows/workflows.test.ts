@@ -390,7 +390,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
       assert.equal(res.status, 200, await res.clone().text());
       const review = (await res.json()) as WorkflowStepPage;
       assert.deepEqual(
-        { ...review, keys: undefined },
+        { ...review, keys: undefined, settings: undefined },
         {
           workflow: 'good',
           from: 'repo',
@@ -399,6 +399,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
           body: 'Review it.',
           source: fs.readFileSync(path.join(good, 'review.md'), 'utf8'),
           keys: undefined,
+          settings: undefined,
           /** This step names no agent, so it says it can do nothing; a step whose agent has skills is further down, in this test. */
           agentSkills: null,
           factory: null,
@@ -419,10 +420,23 @@ describe("a person reads the workflows on the board, opens a step's page, and is
           hiredIn: [],
           /** Read in the default factory, which hires no one, so it offers no agent. */
           hiring: { refused: hireRefusalOf(undefined, 'good', null), agents: [] },
-          skillsFrom: [],
+          shares: { agent: null, step: { skills: [], mcp: [], rules: [] } },
+          layerWords: [
+            { layer: 'instructions', words: 0 },
+            { layer: 'custom', words: 0 },
+            { layer: 'folder', words: null },
+            { layer: 'factory', words: 0 },
+            { layer: 'policy', words: 2 },
+          ],
           recentRuns: [],
         },
       );
+      assert.deepEqual(
+        review.settings.find((s) => s.key === 'permissionMode'),
+        { key: 'permissionMode', value: 'dontAsk', from: 'step', agentValue: null },
+        'a step with no agent writes its own fence word',
+      );
+      assert.equal(review.settings.find((s) => s.key === 'model')?.from, 'default', 'a key nothing sets reads the default');
       assert.deepEqual(
         review.keys,
         rows({
@@ -499,10 +513,11 @@ describe("a person reads the workflows on the board, opens a step's page, and is
       );
       assert.equal(attached.layers.instructions, 'Write it down.', "what a run would be told first: the agent's instructions, read now");
       assert.deepEqual(
-        attached.skillsFrom,
+        attached.shares.agent?.skills,
         [{ name: 'take-notes', from: 'user', foundIn: null, description: 'Writes down what was decided.' }],
-        "each skill of its layers, with where it is found: in your library, so its page is yours'",
+        "each skill its agent gives, with where it is found: in your library, so its page is yours'",
       );
+      assert.deepEqual(attached.shares.step.skills, [], 'the step writes no skills of its own, so its share has none');
       write(path.join(mine, 'notes.md'), '---\nkind: step\nplace: git\n---\nTake notes.\n');
       assert.equal(
         ((await (await stepPage('user', 'mine', 'notes')).json()) as WorkflowStepPage).agentSkills,

@@ -38,7 +38,15 @@ const page = (extra: Partial<WorkflowStepPage> = {}) =>
     hired: null,
     hiredIn: [],
     hiring: { refused: null, agents: [] },
-    skillsFrom: [],
+    shares: { agent: null, step: { skills: [], mcp: [], rules: [] } },
+    layerWords: [
+      { layer: 'instructions', words: 0 },
+      { layer: 'custom', words: 0 },
+      { layer: 'folder', words: null },
+      { layer: 'factory', words: 0 },
+      { layer: 'policy', words: 0 },
+    ],
+    settings: [],
     recentRuns: [],
     ...extra,
   }) satisfies WorkflowStepPage;

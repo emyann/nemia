@@ -10,9 +10,9 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { hireRefusalOf, SkillDoor, type FactoryListing } from 'agent-orchestrator';
 import { StoreRoot } from '../store.ts';
-import type { Run, ToldLayers } from 'agent-orchestrator/run';
+import type { Run } from 'agent-orchestrator/run';
 import { scratch } from 'test-kit/scratch';
-import { hiredInOf, hiringOf, RECENT_RUNS, recentRunsOf, skillsFromOf, stepRun, unreadAgentsRefusal, workflowPageOf } from './step.ts';
+import { hiredInOf, hiringOf, foundSkillsOf, RECENT_RUNS, recentRunsOf, stepRun, unreadAgentsRefusal, workflowPageOf } from './step.ts';
 
 const home = '/store';
 const served = '/own';
@@ -266,7 +266,7 @@ test("REFUSED: agents that cannot be read offer none to hire, and say why in the
   });
 });
 
-test("each skill of a step's layers, the agent's then its own: one named with its folder as written, with where the repository has it", () => {
+test('each skill a share gives: one named with its folder as written, with where the repository has it', () => {
   const [repo, store] = [scratch('nemia-api-step-repo-'), scratch('nemia-api-step-store-')];
   const skill = (dir: string, name: string) => {
     fs.mkdirSync(path.join(dir, name), { recursive: true });
@@ -275,7 +275,7 @@ test("each skill of a step's layers, the agent's then its own: one named with it
   skill(path.join(repo, '.claude', 'skills'), 'review');
   skill(path.join(repo, 'apps', 'site', '.claude', 'skills'), 'lay-out');
   skill(path.join(repo, 'apps', 'site', '.claude', 'skills'), 'set-type');
-  const layers = { agentSkills: ['apps/site:lay-out', 'review'], addedSkills: ['apps/site:set-type', 'gone', 'review'] } as ToldLayers;
+  const names = ['apps/site:lay-out', 'review', 'apps/site:set-type', 'gone'];
   const found = Effect.runSync(
     Effect.provideService(
       Effect.flatMap(SkillDoor, (door) =>
@@ -285,7 +285,7 @@ test("each skill of a step's layers, the agent's then its own: one named with it
       store,
     ),
   );
-  assert.deepEqual(skillsFromOf(layers, found, repo, store), [
+  assert.deepEqual(foundSkillsOf(names, found, repo, store, undefined), [
     { name: 'apps/site:lay-out', from: null, foundIn: 'apps/site/.claude/skills/lay-out', description: 'Does lay-out.' },
     { name: 'review', from: 'repo', foundIn: '.claude/skills/review', description: 'Does review.' },
     { name: 'apps/site:set-type', from: null, foundIn: 'apps/site/.claude/skills/set-type', description: 'Does set-type.' },

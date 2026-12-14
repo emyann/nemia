@@ -127,6 +127,21 @@ export function narrowerRules(allow: string, over: readonly { readonly rule: str
 }
 
 /**
+ * What a rule groups under, as a caller showing a session's rules lists them: the tool — or, for an MCP server's rule, the server — and its
+ * `kind`: `scoped` for a built-in tool's rule that scopes it (`Bash(git push:*)`), `whole` for one naming the tool whole (`Bash`,
+ * `Bash(*)`) and for a rule that reads as neither (the rule itself is its tool), `server` for an MCP server's; and its scope — the
+ * parentheses' text, or an MCP server's one tool — null where it has none.
+ * @param rule The rule, as the settings write it.
+ */
+export function toolOf(rule: string) {
+  const server = mcpRuleOf(rule);
+  if (server !== null) return { tool: server.server, kind: 'server' as const, scope: server.tool };
+  const built = ruleOf(rule);
+  if (built === null) return { tool: rule, kind: 'whole' as const, scope: null };
+  return { tool: built.tool, kind: built.scope === null ? ('whole' as const) : ('scoped' as const), scope: built.scope };
+}
+
+/**
  * The modes a job was measured in on Claude Code 2.1.280, each denying what would ask and carrying on (docs/open-issues.md, "Claude
  * Code as a job") — none given being the engine's `auto`. `bypassPermissions` was not measured, so nothing is claimed of a job in it.
  */
@@ -281,10 +296,13 @@ export const READ_ONLY_COMMANDS = readOnlyCommands('READ_ONLY_COMMANDS', {
 
 /**
  * Claude Code's permission matching and measured tool sets, as its declaration carries them (`HarnessDeclaration.rules`): a caller reads
- * them off the declaration of the harness it shows, and a harness with none has no rules of Claude Code's.
+ * them off the declaration of the harness it shows, and a harness with none has no rules of Claude Code's. `ruleLists` are the keys a
+ * session's allow rules and its deny rules are written under.
  */
 export const CLAUDE_RULES = {
+  ruleLists: { allow: 'allowedTools', deny: 'disallowedTools' } as const,
   ruleOf,
+  toolOf,
   bashCovers,
   denyingRule,
   takenBackBy,

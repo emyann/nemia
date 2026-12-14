@@ -718,7 +718,7 @@ export function renderStep(step: StepDraft) {
       message: Object.hasOwn(FORMER_KEYS, unknown) ? formerKeyWritten(step.name, unknown) : unknownKey(step.name, unknown),
     });
   if (fenceKeyOf(step.harness) === 'sandbox' && step.permissionMode != null)
-    refuse({ reason: 'FieldValueNotSupported', field: 'permissionMode', message: codexModeWritten(step.name, step.permissionMode) });
+    refuse({ reason: 'FieldValueNotSupported', message: codexModeWritten(step.name, step.permissionMode) });
   const provenance = step.agent != null && typeof step.agent === 'object' ? step.agent : undefined;
   const pairs = NODE_KEYS.flatMap((key) => {
     const mapped = mapPairOf(step, key);

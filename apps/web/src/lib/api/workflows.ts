@@ -375,7 +375,7 @@ export class BuildRefusal extends Error {
   }
 
   /**
-   * What the api said of one step: the words of the causes that name it, one to a line, or the whole refusal where none has words of its own.
+   * What the api said of one step: the words of the causes that name it, one to a line, or the whole refusal where none has any.
    * @param step The step's name.
    */
   saidOf(step: string) {
@@ -383,14 +383,14 @@ export class BuildRefusal extends Error {
   }
 }
 
-/** The causes of a refusal of the builder's: each one's `field`, which names a step as `steps[<name>]` (objects' `stepOfField`), and its words. */
+/** The causes of a refusal of the builder's: each one's `field`, naming a step as `steps[<name>]` (`stepOfField`), and its words. */
 const CausesOf = Schema.Struct({
   details: Schema.Struct({
     causes: Schema.Array(Schema.Struct({ field: Schema.optionalKey(Schema.String), message: Schema.optionalKey(Schema.String) })),
   }),
 });
 
-/** How a builder's write is refused: a `BuildRefusal` in the api's words, with the steps its causes name, what each says, and its status. */
+/** How a builder's write is refused: a `BuildRefusal` in the api's words, with the steps its causes name, what each says, its status. */
 const refused: Refuse = (words, status, answer) => {
   const said = new Map<string, string[]>();
   for (const cause of Option.match(Schema.decodeUnknownOption(CausesOf)(answer), { onNone: () => [], onSome: (s) => s.details.causes })) {

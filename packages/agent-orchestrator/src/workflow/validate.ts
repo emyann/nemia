@@ -103,11 +103,7 @@ export function waitCauses(steps: readonly Waits[]) {
  */
 export function validate(written: readonly StepSpec[], page: PageHanding = { takes: [], handsBack: [] }, started?: StartedTakes) {
   refuseStarts(written);
-  const writtenNames = new Set(written.map((s) => s.name));
-  for (const s of written) {
-    const waits = waitRefusal(s, writtenNames);
-    if (waits !== undefined) throw new WorkflowError([{ reason: 'FieldValueInvalid', field: stepField(s.name, 'after'), message: waits }]);
-  }
+  refuseWaits(written);
   const flow = flowRefusal(
     flowNodes(
       written,
@@ -115,15 +111,7 @@ export function validate(written: readonly StepSpec[], page: PageHanding = { tak
     ),
   );
   if (flow.kind !== 'flows') throw new WorkflowError([{ reason: 'FieldValueInvalid', message: flowWords(flow) }]);
-  const cycle = cycleRefusal(flowGraph(written));
-  if (cycle !== undefined) {
-    const [first, ...rest] = cycleSteps(flowGraph(written)).map((name) => ({
-      reason: 'FieldValueInvalid' as const,
-      field: stepField(name, 'after'),
-      message: cycle,
-    }));
-    throw new WorkflowError([first ?? { reason: 'FieldValueInvalid', message: cycle }, ...rest]);
-  }
+  refuseCycle(written);
   const steps = flowOrdered(written);
   for (const s of steps) {
     if (s.resume) {
@@ -198,6 +186,25 @@ function flowWords(refused: Exclude<ReturnType<typeof flowRefusal>, { kind: 'flo
     case 'coveredAfter':
       return `${refused.node}: \`after: ${refused.after}\` says what the order already works out (${refused.after} is its condition, or produces something it consumes). Delete ${refused.after} from \`after:\`; write \`after:\` only where nothing is handed on.`;
   }
+}
+
+/** Refuse the steps that wait on a name no step has, or on themselves: one cause for each (`waitCauses`). */
+function refuseWaits(written: readonly StepSpec[]) {
+  const [first, ...rest] = waitCauses(written);
+  if (first !== undefined) throw new WorkflowError([first, ...rest]);
+}
+
+/** Refuse steps that wait on each other: one cause for each step the cycle holds, all in the same words. */
+function refuseCycle(written: readonly StepSpec[]) {
+  const graph = flowGraph(written);
+  const message = cycleRefusal(graph);
+  if (message === undefined) return;
+  const [first, ...rest] = cycleSteps(graph).map((name) => ({
+    reason: 'FieldValueInvalid' as const,
+    field: stepField(name, 'after'),
+    message,
+  }));
+  throw new WorkflowError([first ?? { reason: 'FieldValueInvalid', message }, ...rest]);
 }
 
 /** Refuse a workflow whose routes start what cannot run (`startsRefusal`). */
@@ -427,6 +434,13 @@ export function loopSpan(steps: readonly StepSpec[], looping: StepSpec) {
     .map((s) => s.name);
 }
 
+const loopRefused = (
+  step: string,
+  key: string,
+  message: string,
+  reason: 'FieldValueInvalid' | 'FieldValueNotFound' = 'FieldValueInvalid',
+) => new WorkflowError([{ reason, field: stepField(step, key), message }]);
+
 /**
  * The ways a loop cannot run as a round: it names no earlier step, or a round could not file its steps again as
  * they were filed the first time.
@@ -445,75 +459,62 @@ function validateLoops(steps: readonly StepSpec[]) {
     if (!target) continue;
     const named = `${s.name}: \`loop: ${target}\``;
     if (target === s.name) {
-      throw new WorkflowError([
-        {
-          reason: 'FieldValueInvalid',
-          field: stepField(s.name, 'loop'),
-          message: `${named} names this step. A loop runs an earlier step again, then every step between it and this one, then this one: name the step this one reviews, which it waits on through \`after\`.`,
-        },
-      ]);
+      throw loopRefused(
+        s.name,
+        'loop',
+        `${named} names this step. A loop runs an earlier step again, then every step between it and this one, then this one: name the step this one reviews, which it waits on through \`after\`.`,
+      );
     }
     const producer = steps.find((x) => x.name === target);
     if (!producer)
-      throw new WorkflowError([
-        {
-          reason: 'FieldValueNotFound',
-          field: stepField(s.name, 'loop'),
-          message: `${named} names a step that is not here. Correct the name, or delete the line.`,
-        },
-      ]);
+      throw loopRefused(
+        s.name,
+        'loop',
+        `${named} names a step that is not here. Correct the name, or delete the line.`,
+        'FieldValueNotFound',
+      );
     if (isRemoteHarness(producer.harness)) {
-      throw new WorkflowError([
-        {
-          reason: 'FieldValueInvalid',
-          field: stepField(s.name, 'loop'),
-          message: `${named}, and ${target} runs on \`harness: ${producer.harness}\`, a remote A2A agent: a loop's target is continued each round in the session it kept, and the run keeps none of a remote agent's. Loop back to a step on a harness of ours, or delete the line.`,
-        },
-      ]);
+      throw loopRefused(
+        s.name,
+        'loop',
+        `${named}, and ${target} runs on \`harness: ${producer.harness}\`, a remote A2A agent: a loop's target is continued each round in the session it kept, and the run keeps none of a remote agent's. Loop back to a step on a harness of ours, or delete the line.`,
+      );
     }
     if (!upstreamOf(steps, s.name).has(target)) {
-      throw new WorkflowError([
-        {
-          reason: 'FieldValueInvalid',
-          field: stepField(s.name, 'after'),
-          message: `${named}, but ${s.name} does not wait on ${target}, directly or through the steps between — a loop runs again work that finished before this step. Add ${target} to \`after:\`, or name a step ${s.name} waits on.`,
-        },
-      ]);
+      throw loopRefused(
+        s.name,
+        'after',
+        `${named}, but ${s.name} does not wait on ${target}, directly or through the steps between — a loop runs again work that finished before this step. Add ${target} to \`after:\`, or name a step ${s.name} waits on.`,
+      );
     }
     if (producer.output && Object.hasOwn(producer.output.schema.properties, LOOP_REPLIES)) {
-      throw new WorkflowError([
-        {
-          reason: 'FieldValueInvalid',
-          field: stepField(target, 'output'),
-          message: `${target}: \`output: ${producer.output.file}\` declares \`${LOOP_REPLIES}\`, and ${s.name} loops back to ${target} (\`loop: ${target}\`), so the run adds \`${LOOP_REPLIES}\` to its closeout: its answer to each finding. Rename the field.`,
-        },
-      ]);
+      throw loopRefused(
+        target,
+        'output',
+        `${target}: \`output: ${producer.output.file}\` declares \`${LOOP_REPLIES}\`, and ${s.name} loops back to ${target} (\`loop: ${target}\`), so the run adds \`${LOOP_REPLIES}\` to its closeout: its answer to each finding. Rename the field.`,
+      );
     }
 
     const span = loopSpan(steps, s);
     for (const name of span) {
       const other = spans.get(name);
       if (other) {
-        throw new WorkflowError([
-          {
-            reason: 'FieldValueInvalid',
-            field: stepField(s.name, 'loop'),
-            message: `${name} is in two loops: ${other.name}'s (\`loop: ${other.loop}\`) and ${s.name}'s (\`loop: ${target}\`). A round of either would file it again under the other. Give it one loop: make one loop's steps end before the other's begin.`,
-          },
-        ]);
+        throw loopRefused(
+          s.name,
+          'loop',
+          `${name} is in two loops: ${other.name}'s (\`loop: ${other.loop}\`) and ${s.name}'s (\`loop: ${target}\`). A round of either would file it again under the other. Give it one loop: make one loop's steps end before the other's begin.`,
+        );
       }
       spans.set(name, s);
       if (name === target) continue;
       const step = steps.find((x) => x.name === name);
       if (step === undefined) continue;
       if (step.resume) {
-        throw new WorkflowError([
-          {
-            reason: 'FieldValueInvalid',
-            field: stepField(name, 'resume'),
-            message: `${name}: \`resume: ${step.resume}\`, and ${name} is in ${s.name}'s loop (\`loop: ${target}\`), which files it as a new session each round — so it cannot continue another. Delete the line: only the loop's first step, ${target}, is continued, and the run does that itself.`,
-          },
-        ]);
+        throw loopRefused(
+          name,
+          'resume',
+          `${name}: \`resume: ${step.resume}\`, and ${name} is in ${s.name}'s loop (\`loop: ${target}\`), which files it as a new session each round — so it cannot continue another. Delete the line: only the loop's first step, ${target}, is continued, and the run does that itself.`,
+        );
       }
       const [from] = step.after;
       const siblings = steps.filter((x) => from !== undefined && x.after.includes(from)).map((x) => x.name);
@@ -522,13 +523,11 @@ function validateLoops(steps: readonly StepSpec[]) {
           step.after.length > 1
             ? `it waits on ${step.after.join(' and ')}, so it merges their branches into a worktree of its own`
             : `${siblings.filter((x) => x !== name).join(' and ')} ${siblings.length > 2 ? 'wait' : 'waits'} on ${from} too, so ${name} forks a worktree of its own`;
-        throw new WorkflowError([
-          {
-            reason: 'FieldValueInvalid',
-            field: stepField(name, 'after'),
-            message: `${named} files ${span.filter((x) => x !== target).join(', then ')} again after ${target} each round, in the workspace ${target} works in, and ${name} does not work there: ${why}, cut once, which would not have the next round's work. A loop's steps are a chain — each waits on the one before it, and nothing else does. Move what runs beside them after ${s.name}.`,
-          },
-        ]);
+        throw loopRefused(
+          name,
+          'after',
+          `${named} files ${span.filter((x) => x !== target).join(', then ')} again after ${target} each round, in the workspace ${target} works in, and ${name} does not work there: ${why}, cut once, which would not have the next round's work. A loop's steps are a chain — each waits on the one before it, and nothing else does. Move what runs beside them after ${s.name}.`,
+        );
       }
     }
   }

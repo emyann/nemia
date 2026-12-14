@@ -4,7 +4,8 @@
  *
  * A folder is written by the package's `writeWorkflow` (agent-orchestrator's folder/write.store.ts), which judges the whole folder before a
  * byte is written: each refusal is the parser's sentence, naming the step, and the api answers it with a 422 carrying the steps it names
- * (the causes' `field`, `steps[<name>]`), so the board shows it by them. The body's shape is the api's own to refuse (400), and what was written is answered read
+ * (the causes' `field`, `steps[<name>]`), so the board shows it by them. The body's shape is the api's own to refuse (400), and what
+ * was written is answered read
  * back from disk (`listed`), never echoed from the request.
  *
  * A schema pasted for an `output:` is the one file `writeWorkflow` never writes, so it travels in the same PUT (`schemas`) and is judged
@@ -260,7 +261,7 @@ export function schemasOf(schemas: readonly SchemaFile[] | undefined, route: str
   return out satisfies SchemaFile[] | Refusal;
 }
 
-/** The refusal of a schema `file`: one cause for each step whose `output:` names it (`steps[<name>].output`), or one with no field where none does. */
+/** The refusal of a schema `file`: a cause for each step whose `output:` names it (`steps[<name>].output`), else one without a field. */
 const schemaRefused = (steps: readonly StepDraft[], file: string, message: string) => {
   const [first, ...rest] = steps
     .filter((s) => s.output?.file === file)

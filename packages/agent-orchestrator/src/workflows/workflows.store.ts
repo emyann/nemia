@@ -148,7 +148,7 @@ const inWritersWords =
   <A>(value: A) => {
     const broken = brokenBy(schema, value);
     if (broken === null) return Effect.succeed(value);
-    const field = fieldOf?.(value as S['Type']);
+    const field = fieldOf?.(value);
     return Effect.fail(new WorkflowError([{ reason: 'FieldValueInvalid', ...(field === undefined ? {} : { field }), message: broken }]));
   };
 

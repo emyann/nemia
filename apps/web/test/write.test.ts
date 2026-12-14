@@ -362,8 +362,8 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
       t,
       statusOf(422, 'a and b wait on each other.', {
         causes: [
-          { reason: 'FieldValueInvalid', field: 'steps.a' },
-          { reason: 'FieldValueInvalid', field: 'steps.b' },
+          { reason: 'FieldValueInvalid', field: 'steps[a].after', message: 'a waits on b.' },
+          { reason: 'FieldValueInvalid', field: 'steps[b].after', message: 'b waits on a.' },
         ],
       }),
       422,
@@ -371,5 +371,22 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
     const cycle = await rejection(saveWorkflow('w', save));
     assert.ok(cycle instanceof BuildRefusal, String(cycle));
     assert.deepEqual([cycle.message, cycle.steps, cycle.status], ['a and b wait on each other.', ['a', 'b'], 422]);
+
+    answering(
+      t,
+      statusOf(422, 'a: colour\nb.v2: no model', {
+        causes: [
+          { reason: 'FieldValueNotSupported', field: 'steps[a].colour', message: 'a: colour is no key.' },
+          { reason: 'FieldValueInvalid', field: 'steps[b.v2].model', message: 'b.v2: no such model.' },
+          { reason: 'FieldValueInvalid', field: 'payload.spec.nodes', message: 'the nodes are wrong.' },
+        ],
+      }),
+      422,
+    );
+    const two = await rejection(saveWorkflow('w', save));
+    assert.ok(two instanceof BuildRefusal, String(two));
+    assert.deepEqual(two.steps, ['a', 'b.v2'], 'each step a cause names, a dotted name whole, and none a field of another form');
+    assert.deepEqual([two.saidOf('a'), two.saidOf('b.v2')], ['a: colour is no key.', 'b.v2: no such model.']);
+    assert.equal(two.saidOf('other'), two.message, 'a step no cause names is told the whole refusal');
   });
 });

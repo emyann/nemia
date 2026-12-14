@@ -1,7 +1,7 @@
 /**
  * The workflow builder's api (builder.ts), told as two stories — a folder of yours built on the board, from the form a step's keys are
  * drawn in to the schemas pasted beside its steps, and a step with an agent — and tables of what moves a folder's version, of the former
- * keys, and of what a save and the builder's routes refuse; the disk's own failures and `stepsNamed` stay focused. In a scratch store and
+ * keys, and of what a save and the builder's routes refuse; the disk's own failures stay focused. In a scratch store and
  * a scratch repository: every write is read back from disk, and every refusal is made to refuse, with the folder asserted as it was.
  */
 import { root } from '../../test/harness.ts';

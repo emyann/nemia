@@ -94,7 +94,6 @@ export function codexSandboxNamed<K extends string>(
   if (meta.sandbox !== undefined) {
     refuse({
       reason: 'FieldValueDuplicate',
-      field: 'permissionMode',
       message: `${file}: \`permissionMode: ${word}\` and \`sandbox: ${meta.sandbox}\` are both set, and on codex they are one key: \`permissionMode:\` is the former name of a codex step's sandbox, and \`sandbox:\` is Codex's own name for it. Keep the \`sandbox:\` line and delete the other.`,
     });
   }

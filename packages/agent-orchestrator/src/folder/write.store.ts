@@ -53,6 +53,22 @@ type WorkflowWriteOptions = {
 };
 
 /**
+ * Refuses a draft with no step, a step whose name is no file's, or a name given twice, each at the step it is about.
+ * @param steps The steps the folder is to hold.
+ * @param at The folder, which a refusal of no steps names.
+ */
+function refuseNames(steps: readonly StepDraft[], at: string) {
+  const refuse = (why: string | undefined, cause: Omit<FileCause, 'message'>) => {
+    if (why) throw new WorkflowError([{ ...cause, message: why }]);
+  };
+  if (!steps.length) refuse(noStepsRefusal(at), { reason: 'FieldValueRequired' });
+  for (const step of steps)
+    refuse(stepNameRefusal(step?.name), { reason: 'FieldValueInvalid', field: stepField(String(step?.name ?? ''), 'name') });
+  const twice = steps.find((step, i) => steps.findIndex((other) => other.name === step.name) !== i);
+  if (twice) refuse(twiceRefusal(twice.name), { reason: 'FieldValueDuplicate', field: stepField(twice.name, 'name') });
+}
+
+/**
  * A workflow folder written from its steps: what the board's builder saves, and the inverse of `loadWorkflows`.
  *
  * Judged whole before a byte is written, so a folder refused is the folder it was: where it is (`workflowPlaceRefusal`), each step's name
@@ -117,14 +133,10 @@ export function writeWorkflowAt(
     entries = fs.readdirSync(at, { withFileTypes: true });
   } catch {}
   refuse(linkedRefusal(at, entries, page !== undefined, files));
-  if (!steps.length) refuse(noStepsRefusal(at), { reason: 'FieldValueRequired' });
-  for (const step of steps)
-    refuse(stepNameRefusal(step?.name), { reason: 'FieldValueInvalid', field: stepField(String(step?.name ?? ''), 'name') });
-  const twice = steps.find((step, i) => steps.findIndex((other) => other.name === step.name) !== i);
-  if (twice) refuse(twiceRefusal(twice.name), { reason: 'FieldValueDuplicate', field: stepField(twice.name, 'name') });
+  refuseNames(steps, at);
   const { agents, skills } = found;
-  const codex = codexModeRefusal(steps, agents);
-  if (codex) refuse(codex.message, { reason: 'FieldValueNotSupported', field: stepField(codex.step, 'permissionMode') });
+  const drafted = codexModeRefusal(steps, agents);
+  if (drafted) refuse(drafted.message, { reason: 'FieldValueNotSupported', field: stepField(drafted.step, undefined) });
   const texts = stepFilesOf(steps, agents, fills);
   const there = (file: string) => {
     try {

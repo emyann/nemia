@@ -520,7 +520,7 @@ export function renderAgent(draft: AgentDraft) {
     if (refused !== undefined) refuse({ reason: 'FieldValueInvalid', message: refused });
   }
   if (fenceKeyOf(keys.harness ?? undefined) === 'sandbox' && keys.permissionMode != null)
-    refuse({ reason: 'FieldValueNotSupported', field: 'permissionMode', message: codexModeWritten(file, keys.permissionMode) });
+    refuse({ reason: 'FieldValueNotSupported', message: codexModeWritten(file, keys.permissionMode) });
   refuseStale(file, draft);
   const own: Record<AgentOwnKey, string | null | undefined> = {
     role: draft.role,

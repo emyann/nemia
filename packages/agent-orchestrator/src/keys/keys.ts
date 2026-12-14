@@ -471,6 +471,15 @@ export function commandRunOf(step: string, run: string | undefined) {
 }
 
 /**
+ * Refuses an `output:` line: a `WorkflowError` of one cause at the key.
+ * @param message What is wrong with it, and the fix.
+ * @param reason The cause's code: the schema is not there, or it is not one the run can use.
+ */
+function refuseOutput(message: string, reason: 'FieldValueInvalid' | 'FieldValueNotFound' = 'FieldValueInvalid'): never {
+  refuse({ reason, field: 'output', message });
+}
+
+/**
  * The schema an `output:` names, read and refused unless the run can use it.
  *
  * Strict, because the schema is merged into the closeout the step is filed with and Codex refuses a
@@ -491,84 +500,65 @@ export function outputOf(step: string, file: string | undefined, read: ((file: s
   const named = `${step}: \`output: ${file}\``;
   const beside = step.endsWith('.md') ? step : `${step}.md`;
   if (path.isAbsolute(file) || path.normalize(file).split(/[\\/]/)[0] === '..') {
-    refuse({
-      reason: 'FieldValueInvalid',
-      field: 'output',
-      message: `${named} names a file outside the workflow folder. A schema is part of what the step is judged by, and lives in the folder with it: write it beside ${beside} and name it from there — \`output: ${path.basename(beside, '.md')}.schema.json\` — or delete the line, and the step declares no output.`,
-    });
+    refuseOutput(
+      `${named} names a file outside the workflow folder. A schema is part of what the step is judged by, and lives in the folder with it: write it beside ${beside} and name it from there — \`output: ${path.basename(beside, '.md')}.schema.json\` — or delete the line, and the step declares no output.`,
+    );
   }
   if (!read)
-    refuse({
-      reason: 'FieldValueInvalid',
-      field: 'output',
-      message: `${named} names a file beside the step, and this step was read without its folder. Read it with its folder, as a start reads one (the Workflow door's \`read\`), which reads the file.`,
-    });
+    refuseOutput(
+      `${named} names a file beside the step, and this step was read without its folder. Read it with its folder, as a start reads one (the Workflow door's \`read\`), which reads the file.`,
+    );
   const text = read(file);
   if (text === undefined) {
-    refuse({
-      reason: 'FieldValueNotFound',
-      field: 'output',
-      message: `${named} is not there. It is a JSON Schema file, relative to the workflow folder — write it beside ${beside}, correct the path, or delete the line and the step declares no output.`,
-    });
+    refuseOutput(
+      `${named} is not there. It is a JSON Schema file, relative to the workflow folder — write it beside ${beside}, correct the path, or delete the line and the step declares no output.`,
+      'FieldValueNotFound',
+    );
   }
   let schema: unknown;
   try {
     schema = JSON.parse(text);
   } catch (e) {
-    refuse({
-      reason: 'FieldValueInvalid',
-      field: 'output',
-      message: `${named} is not JSON (${(e as Error).message}). It is a JSON Schema: an object with \`"type": "object"\` and the fields the step declares under \`properties\`.`,
-    });
+    refuseOutput(
+      `${named} is not JSON (${(e as Error).message}). It is a JSON Schema: an object with \`"type": "object"\` and the fields the step declares under \`properties\`.`,
+    );
   }
   if (!isObject(schema) || schema.type !== 'object' || !isObject(schema.properties) || !Object.keys(schema.properties).length) {
-    refuse({
-      reason: 'FieldValueInvalid',
-      field: 'output',
-      message: `${named} is not a schema of fields. Give it \`"type": "object"\` and at least one field under \`properties\` — or delete the line, and the step declares no output.`,
-    });
+    refuseOutput(
+      `${named} is not a schema of fields. Give it \`"type": "object"\` and at least one field under \`properties\` — or delete the line, and the step declares no output.`,
+    );
   }
   const extra = Object.keys(schema).filter(
     (k) => !['type', 'properties', 'required', 'additionalProperties', 'title', 'description', '$schema'].includes(k),
   );
   if (extra.length) {
-    refuse({
-      reason: 'FieldValueInvalid',
-      field: 'output',
-      message: `${named} sets ${extra.map((k) => `\`${k}\``).join(', ')} beside its fields, and only its \`properties\` are merged into the closeout — the rest would be dropped on the way to the harness. Inline what the fields refer to, and delete the key.`,
-    });
+    refuseOutput(
+      `${named} sets ${extra.map((k) => `\`${k}\``).join(', ')} beside its fields, and only its \`properties\` are merged into the closeout — the rest would be dropped on the way to the harness. Inline what the fields refer to, and delete the key.`,
+    );
   }
   const taken = Object.keys(schema.properties).filter((k) => (CLOSEOUT_FIELDS as readonly string[]).includes(k));
   if (taken.length) {
-    refuse({
-      reason: 'FieldValueInvalid',
-      field: 'output',
-      message: `${named} declares ${taken.map((k) => `\`${k}\``).join(', ')}, which every closeout already has. ${CLOSEOUT_FIELDS.map((k) => `\`${k}\``).join(', ')} are the run's envelope, and \`summary\` and \`body\` are the step's own account, for the person who decides. Rename the field.`,
-    });
+    refuseOutput(
+      `${named} declares ${taken.map((k) => `\`${k}\``).join(', ')}, which every closeout already has. ${CLOSEOUT_FIELDS.map((k) => `\`${k}\``).join(', ')} are the run's envelope, and \`summary\` and \`body\` are the step's own account, for the person who decides. Rename the field.`,
+    );
   }
   const shaped = expandShapes(schema.properties);
   if ('error' in shaped) {
-    refuse({
-      reason: 'FieldValueInvalid',
-      field: 'output',
-      message: `${named} ${shaped.error}. A field of a shape is written \`"<field>": { "${SHAPE_KEY}": "questions", "description": "<what it is>" }\`, with \`budgets\`, \`link\` or \`commit\` in place of \`questions\` for another shape, and the run expands it to that shape's schema.`,
-    });
+    refuseOutput(
+      `${named} ${shaped.error}. A field of a shape is written \`"<field>": { "${SHAPE_KEY}": "questions", "description": "<what it is>" }\`, with \`budgets\`, \`link\` or \`commit\` in place of \`questions\` for another shape, and the run expands it to that shape's schema.`,
+    );
   }
   schema.properties = shaped.properties;
   const loose = looseAt(schema, '');
   if (loose && 'ref' in loose) {
-    refuse({
-      reason: 'FieldValueInvalid',
-      field: 'output',
-      message: `${named} uses \`${loose.ref}\` at ${loose.at || 'the top'}. The run checks a schema is strict by reading it, and does not follow references — an object it did not read would reach the harness unchecked. Inline what it points at, and delete \`${loose.ref}\`.`,
-    });
+    refuseOutput(
+      `${named} uses \`${loose.ref}\` at ${loose.at || 'the top'}. The run checks a schema is strict by reading it, and does not follow references — an object it did not read would reach the harness unchecked. Inline what it points at, and delete \`${loose.ref}\`.`,
+    );
   }
   if (loose) {
-    refuse({
-      reason: 'FieldValueInvalid',
-      field: 'output',
-      message: `${named} is not strict at ${loose.at || 'the top'}: ${loose.why}. Codex refuses a structured output whose objects do not list every property in \`required\` and set \`"additionalProperties": false\`. A field that may be absent is required and nullable instead — \`"type": ["string", "null"]\`.`,
-    });
+    refuseOutput(
+      `${named} is not strict at ${loose.at || 'the top'}: ${loose.why}. Codex refuses a structured output whose objects do not list every property in \`required\` and set \`"additionalProperties": false\`. A field that may be absent is required and nullable instead — \`"type": ["string", "null"]\`.`,
+    );
   }
   return { file, schema: schema as OutputSchema, ...shapesKept(shaped.shapes) };
 }

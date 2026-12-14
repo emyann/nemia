@@ -17,6 +17,17 @@ import { ambient } from './ambient.ts';
 import type { Said } from './served.ts';
 import { configWritten } from '../src/context.ts';
 
+/** The Status the api answers a refusal with. */
+const status = (code: number, reason: string, message: string, cause?: string) => ({
+  kind: 'Status',
+  apiVersion: 'nemia/v1',
+  status: 'Failure',
+  code,
+  reason,
+  message,
+  ...(cause === undefined ? {} : { details: { causes: [{ reason: cause }] } }),
+});
+
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
 const TOKEN = 'nm_paired_token_never_printed';
 const OTHER = 'nm_other_servers_token';
@@ -38,7 +49,7 @@ function answer(method: string, url: string, body: unknown) {
   }
   const claim = /^\/api\/pairings\/([^/]+)\/claim$/.exec(url);
   if (method === 'POST' && claim) {
-    const queue = claims.get(claim[1] ?? '') ?? [[404, { error: 'no such pairing' }]];
+    const queue = claims.get(claim[1] ?? '') ?? [[404, status(404, 'NotFound', 'no such pairing')]];
     return (queue.length > 1 ? (queue.shift() ?? [500, {}]) : (queue[0] ?? [500, {}])) satisfies [number, unknown];
   }
   return [404, {}] satisfies [number, unknown];
@@ -139,7 +150,7 @@ test("`nemia pair <url>` names the context after the url's host and the client a
 test('REFUSED: a pairing that lapsed or that the server does not hold ends non-zero, naming `nemia pair` again', async () => {
   claims.set('p-lapsed', [
     [200, { phase: 'waiting' }],
-    [409, { error: 'expired' }],
+    [409, status(409, 'Conflict', 'expired')],
   ]);
   for (const name of ['lapsed', 'gone']) {
     const { env, file } = aLaptop(`nemia-pair-${name}-`);

@@ -30,7 +30,7 @@ import {
   RoleBindingSpec,
   RoleSpec,
   DEFAULT_NAMESPACE,
-  Missing,
+  NotFound,
   type ObjectMeta,
   type Table,
   ProposalSpec,
@@ -223,8 +223,8 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
             })
             .pipe(
               Effect.catchIf(
-                (err): err is Missing => err instanceof Missing,
-                (missing) => Effect.succeed({ missing: missing.error }),
+                (err): err is NotFound => err instanceof NotFound,
+                (missing) => Effect.succeed({ missing: missing.message }),
               ),
             ),
     },
@@ -577,14 +577,14 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
 const versioned = (a: Applied) => (a.resourceVersion !== undefined ? { resourceVersion: a.resourceVersion } : {});
 
 /**
- * `call` answering null where the api has no such object (`Missing`), for apply's read before its write.
+ * `call` answering null where the api has no such object (`NotFound`), for apply's read before its write.
  * @param call What is asked of the typed client for the object.
  */
 export const orNone = <A>(call: Call<A>) =>
   ((client) =>
     call(client).pipe(
       Effect.catchIf(
-        (err): err is Missing => err instanceof Missing,
+        (err): err is NotFound => err instanceof NotFound,
         () => Effect.succeed(null),
       ),
     )) satisfies Call<A | null>;

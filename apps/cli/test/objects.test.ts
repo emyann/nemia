@@ -12,10 +12,10 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { Effect } from 'effect';
-import { LIST_PAGE } from 'objects';
+import { Effect, Schema } from 'effect';
+import { LIST_PAGE, Status } from 'objects';
 import { asked, everyPage, type PageAsked } from '../src/objects.ts';
-import { Refused } from '../src/refused.ts';
+import { Refused, refusedIn } from '../src/refused.ts';
 
 /** The bound the test gives the read, in place of the shipped one. */
 const SHORT_MS = 200;
@@ -128,7 +128,17 @@ test("REFUSED: a refusal the daemon answers in the api's own error shape is said
       response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true }));
       return;
     }
-    response.writeHead(500, { 'content-type': 'application/json' }).end(JSON.stringify({ error: said }));
+    response.writeHead(500, { 'content-type': 'application/json' }).end(
+      JSON.stringify({
+        kind: 'Status',
+        apiVersion: 'nemia/v1',
+        status: 'Failure',
+        code: 500,
+        reason: 'InternalError',
+        message: said,
+        details: { causes: [{ reason: 'FieldValueInvalid', field: 'spec.harness' }] },
+      }),
+    );
   });
   await new Promise<void>((resolve) => failing.listen(0, '127.0.0.1', resolve));
   afterAll(() => {
@@ -150,4 +160,9 @@ test("REFUSED: a refusal the daemon answers in the api's own error shape is said
   assert.equal(refused.code, 2);
   assert.ok(refused.message.includes('harness: command'), `the api's own words: ${refused.message}`);
   assert.doesNotMatch(refused.message, /nemia version|nemia upgrade/, 'no release mismatch is named');
+  assert.match(refused.message, /InternalError/, 'the reason is said');
+  assert.match(refused.message, /FieldValueInvalid spec\.harness/, 'each cause is a line');
+  const printed = Schema.decodeUnknownSync(Schema.fromJsonString(Status))(refusedIn(refused, ['doctor', 'fix', '-o', 'json']));
+  assert.equal(printed.reason, 'InternalError', '-o json prints the Status, which decodes as one');
+  assert.equal(printed.details?.causes?.[0]?.reason, 'FieldValueInvalid');
 });

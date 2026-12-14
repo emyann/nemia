@@ -25,6 +25,7 @@ import {
   LIST_PAGE,
   READ_BOUND_MS,
   RETURN_MINIMAL,
+  type Status,
   type Table,
   timedOut,
 } from 'objects';
@@ -34,7 +35,8 @@ import {
  * return=minimal`, so the api answers the object as a list serves it, without its files' content.
  */
 export const MINIMAL = { prefer: RETURN_MINIMAL };
-import { callerToken, olderThanThis, Refused, unanswered } from './client.ts';
+import { callerToken, olderThanThis, unanswered } from './client.ts';
+import { Refused, statusWords } from './refused.ts';
 import { servedWith } from './daemon.ts';
 import { clientRelease } from './release.ts';
 import { resourceNamed } from './objects/resource.ts';
@@ -57,8 +59,11 @@ export type ObjectsClient = ApiClient;
  * its own words, `Failed`, among them), said and exited with as every other. Read by its shape rather than a list of its classes, so a
  * refusal the api declares later is said in its words too, never taken for an answer of another release.
  */
-const isRefusal = (err: unknown): err is { readonly error: string } =>
-  typeof err === 'object' && err !== null && typeof (err as { readonly error?: unknown }).error === 'string';
+const isRefusal = (err: unknown): err is Status =>
+  typeof err === 'object' &&
+  err !== null &&
+  (err as { readonly kind?: unknown }).kind === 'Status' &&
+  typeof (err as { readonly message?: unknown }).message === 'string';
 
 /** The first failure of `exit`, if it failed with one. */
 const failureOf = <A, E>(exit: Exit.Exit<A, E>) =>
@@ -123,7 +128,7 @@ function answerOf<A, E>(exit: Exit.Exit<A, E>, verb: string, base: string, bound
   const failed = failureOf(exit);
   if (failed === undefined) throw Cause.squash(exit.cause);
   if (timedOut(failed)) throw notInTime(verb, base, boundMs);
-  if (isRefusal(failed)) return thrown(failed.error, failed instanceof Conflict ? 1 : 2);
+  if (isRefusal(failed)) return thrown(failed, failed instanceof Conflict ? 1 : 2);
   if (failed instanceof Answered) {
     if (failed.status === 404) throw olderThanThis(verb, base, failed.path);
     throw new Refused(
@@ -136,8 +141,8 @@ function answerOf<A, E>(exit: Exit.Exit<A, E>, verb: string, base: string, bound
 }
 
 /** A refusal in the api's own words, exited with `code`: 1 for a `Conflict` (a stale version), as the old path exits; else 2. */
-const thrown = (said: string, code: number): never => {
-  throw new Refused(said, code);
+const thrown = (status: Status, code: number): never => {
+  throw new Refused(statusWords(status), code, status);
 };
 
 /**

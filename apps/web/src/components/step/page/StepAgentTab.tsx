@@ -36,7 +36,12 @@ export function StepAgentTab({ page, place }: { page: WorkflowStepPage; place: P
             ) : (
               <>
                 <AgentLink from={page.from} name={agent} place={place} className="font-mono text-on-surface" />
-                {page.hired && page.factory && <span className="text-on-surface-variant"> hired by {page.factory}</span>}
+                {page.hired && page.factory && (
+                  <span data-hired={page.factory} className="text-on-surface-variant">
+                    {' '}
+                    hired by {page.factory}
+                  </span>
+                )}
               </>
             )}
           </Body>

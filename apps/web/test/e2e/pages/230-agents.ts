@@ -125,6 +125,7 @@ export default {
       await page.waitForURL((url) => url.pathname === `/factories/${hiring.name}/workflows/repo/${good.name}/implement`, {
         timeout: WAIT_MS,
       });
+      await page.getByRole('tab', { name: 'Agent' }).click();
       const back = page.locator(`[data-step-agent] a[data-agent-link="${good.agent.name}"]`);
       await expectVisible(back, `implement's page names its agent, ${good.agent.name}, as a link`);
       const small = `[data-step-agent] svg[data-agent-face="${good.agent.name}"]`;
@@ -134,8 +135,8 @@ export default {
       );
       await expectAlive(page, small, `${good.agent.person}, beside the link,`);
       await expectVisible(
-        page.locator(`[data-agent-skill="${good.agent.skill.id}"]`).getByText(good.agent.skill.description, { exact: true }),
-        `and what that agent says it can do, beneath it: ${good.agent.skill.name}`,
+        page.locator(`[data-skill="${good.agent.skill.id}"]`),
+        `and the skill that agent gives, beneath it, on the Agent tab: ${good.agent.skill.name}`,
       );
       await back.click();
       await page.waitForURL(

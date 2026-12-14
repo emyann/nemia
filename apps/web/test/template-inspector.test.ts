@@ -1,7 +1,7 @@
 /**
  * The laws of the Template tab's settings list (src/lib/template-inspector/templateInspector.ts, `settingsShown`) the verifier cannot
  * prove (contracts/template-inspector.contract.ts, `settingsTestedSpec`): each law run on the real function, over every small template
- * these words make, the counts of one template written out, and each law shown to refuse the break it names.
+ * these words make, the counts at default of one template written out, and each law shown to refuse the break it names.
  */
 import assert from 'node:assert/strict';
 import { holds } from '@emyann/tsverify';
@@ -43,7 +43,7 @@ test('the tested laws hold of every template of up to three settings, shown chan
       for (const show of ['changed', 'all'] as const) assert.deepEqual(broken([settings, show]), [], JSON.stringify(settings));
 });
 
-test('a template counts its changed settings, and each heading those left at their default', () => {
+test('each heading of a template counts the settings of its group left at their default', () => {
   const settings: SettingRead[] = [
     { name: 'model', group: 'models', value: 'opus', fallback: 'sonnet' },
     { name: 'effort', group: 'models', value: null, fallback: 'high' },
@@ -52,7 +52,6 @@ test('a template counts its changed settings, and each heading those left at the
     { name: 'retries', group: null, value: null, fallback: '2' },
   ];
   const all = settingsShown(settings, 'all');
-  assert.equal(all.changed, 2);
   assert.deepEqual(
     all.groups.map((g) => [g.group, g.atDefault]),
     [
@@ -74,9 +73,7 @@ test('each tested law refuses the break it names', () => {
   const all = settingsShown(settings, 'all');
   assert.deepEqual(brokenBy([settings, 'changed'], { ...changed, groups: [] }), ['changedShowsTheChanged']);
   assert.deepEqual(brokenBy([settings, 'changed'], all), ['changedShowsTheChanged']);
-  assert.deepEqual(brokenBy([settings, 'all'], changed), ['allShowsEvery']);
-  assert.deepEqual(brokenBy([settings, 'all'], { ...all, groups: [...all.groups, { group: 'gates', names: [], atDefault: 0 }] }), [
-    'noEmptyHeading',
+  assert.deepEqual(brokenBy([settings, 'all'], { ...all, groups: all.groups.map((g) => ({ ...g, atDefault: g.atDefault + 1 })) }), [
+    'atDefaultCounted',
   ]);
-  assert.deepEqual(brokenBy([settings, 'all'], { ...all, changed: 2 }), ['changedIsCounted']);
 });

@@ -12,7 +12,17 @@ import { hireRefusalOf, SkillDoor, type FactoryListing } from 'agent-orchestrato
 import { StoreRoot } from '../store.ts';
 import type { Run } from 'agent-orchestrator/run';
 import { scratch } from 'test-kit/scratch';
-import { hiredInOf, hiringOf, foundSkillsOf, RECENT_RUNS, recentRunsOf, stepRun, unreadAgentsRefusal, workflowPageOf } from './step.ts';
+import {
+  checksOf,
+  hiredInOf,
+  hiringOf,
+  foundSkillsOf,
+  RECENT_RUNS,
+  recentRunsOf,
+  stepRun,
+  unreadAgentsRefusal,
+  workflowPageOf,
+} from './step.ts';
 
 const home = '/store';
 const served = '/own';
@@ -27,6 +37,28 @@ const runOf = (id: string, dir: string, createdAt: string, factory?: string, tas
     steps: { implement: { taskId } },
     ...(factory && { factory }),
   } as unknown as Run);
+
+test("a step's checks read back typed, in the order written, with its retries and failure policy; a step with none reads empty", () => {
+  assert.deepEqual(
+    checksOf({
+      checks: [
+        { name: 'probe', run: 'node probe.ts', after: [] },
+        { name: 'ci', condition: 'ci', after: ['probe'] },
+      ],
+      retries: 2,
+      checkFailurePolicy: { rules: [{ action: 'FailStep', onExitCodes: { operator: 'In', values: [78] } }] },
+    } as unknown as Parameters<typeof checksOf>[0]),
+    {
+      chain: [
+        { name: 'probe', condition: null, after: [] },
+        { name: 'ci', condition: 'ci', after: ['probe'] },
+      ],
+      retries: 2,
+      failurePolicy: [{ action: 'FailStep', operator: 'In', codes: [78] }],
+    },
+  );
+  assert.deepEqual(checksOf({}), { chain: [], retries: null, failurePolicy: [] });
+});
 
 test("a run as a step's page keeps it: its brief and its step names, and none of a frozen step's body or tries", () => {
   const body = 'x'.repeat(64 * 1024);

@@ -16,7 +16,7 @@ import { scratch } from 'test-kit/scratch';
 import { ambient } from './ambient.ts';
 import { servedStore, type Said } from './served.ts';
 import { factoryText } from 'agent-orchestrator/testing';
-import { chosenOf, configFileOf, configWritten, contextOf } from '../src/context.ts';
+import { chosenOf, configFileOf, configWritten } from '../src/context.ts';
 
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
 
@@ -62,16 +62,6 @@ const tokenFile = (folder: string, token: string) => {
   fs.writeFileSync(file, `${token}\n`, { mode: 0o600 });
   return file;
 };
-
-test('`contextOf`: none named is this machine, `local` too, the variable wins over the file, and an unheld name is refused', () => {
-  const vps = { name: 'vps', server: 'http://vps:7777', token: 't1' };
-  const config = { contexts: [vps], current: 'vps' };
-  assert.deepEqual(contextOf({ contexts: [vps], current: undefined }, undefined), { kind: 'local' });
-  assert.deepEqual(contextOf(config, undefined), { kind: 'remote', ...vps });
-  assert.deepEqual(contextOf(config, 'local'), { kind: 'local' });
-  assert.deepEqual(contextOf(config, ''), { kind: 'remote', ...vps });
-  assert.deepEqual(contextOf(config, 'gone'), { kind: 'refused', name: 'gone' });
-});
 
 test('`chosenOf`: the file read, and NEMIA_CONTEXT trimmed over it, blank being none', () => {
   const { env } = aLaptop('nemia-context-chosen-');

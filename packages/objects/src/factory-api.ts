@@ -47,15 +47,9 @@ import {
   libraryAddParams,
   skillUseParams,
 } from './api-params.ts';
-import { Forbidden, listQuery, objectErrors } from './api-errors.ts';
-import { DRY_RUN_ALL } from './commands-flags.ts';
+import { dryRunQuery, Forbidden, listQuery, objectErrors } from './api-errors.ts';
 import { UngrantedRow } from './ungranted.ts';
 import { ACCESS_MODES } from './words.ts';
-
-/** `?dryRun=All`: the request previews itself, every stage run but the write (Kubernetes' `dryRun`). */
-const dryRunQuery = Schema.optionalKey(
-  Schema.Literal(DRY_RUN_ALL).annotate({ description: 'All previews the call: nothing is written, and the answer is the plan.' }),
-);
 
 /** The body of `PUT /api/factories/:name/access`: the mode the factory is to be at. */
 export const FactoryAccessSet = Schema.Struct({

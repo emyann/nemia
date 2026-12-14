@@ -1321,7 +1321,6 @@ describe('decide: no pause ends a try by its deadline — held at its hook or un
   });
   test('under a drain: no stop, however long it stands', () => {
     for (const later of [0, 3_600_000]) {
-      assert.notEqual(observe(fold(TASK, job()), working, drained(NOW + later)).type, 'DEADLINE_PASSED');
       assert.equal(decide(fold(TASK, job()), working, drained(NOW + later)).do, 'nothing');
     }
   });

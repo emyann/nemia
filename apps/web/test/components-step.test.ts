@@ -2621,7 +2621,7 @@ test("a layer the run froze none of says so; a step with no agent draws no agent
   assert.doesNotMatch(agentless, /data-layer="instructions"|data-layer="custom"/);
   assert.match(
     agentless,
-    /No agent: of the words Nemia composes, its own are all it was told\. Where two of them say different things, the higher number wins, and the task is above them all\.[^]*data-layer="folder"[^]*data-layer="policy"/,
+    /No agent: its words are all it was told\. Where two of them say different things, the higher number wins, and the task is above them all\.[^]*data-layer="folder"[^]*data-layer="policy"/,
     "a step with no agent is still told the folder's files, and which number wins",
   );
 
@@ -2662,14 +2662,6 @@ test('what a step was told keeps its headings in order under the heading it sits
   const levels = headingLevels(run);
   assert.equal(levels[0], 4, "on a run's part, under its h3s, each layer is an h4");
   assert.deepEqual(skipped([3, ...levels]), [], 'no level skipped under the part');
-
-  const { StepTold } = await import('../src/components/step/StepParts.tsx');
-  const page = await routedWith(
-    createElement(StepTold, { page: await hiredPage({ layers: { ...HEADED, task: null } }), place: { factory: 'hiring' } }),
-  );
-  const pageLevels = headingLevels(page);
-  assert.equal(pageLevels[0], 2, "on a step's page, straight under its h1, each layer is an h2");
-  assert.deepEqual(skipped([1, ...pageLevels]), [], 'no level skipped under the page');
 });
 
 /** A step of yours, `w/review`, read in the factory `hiring`, which hires `writer` into it: what its page draws. */
@@ -2697,128 +2689,6 @@ const hiredPage = async (extra: Record<string, unknown> = {}) => {
     ...extra,
   });
 };
-
-test("on a step's page, a skill named with its folder is drawn as written, the repository's, with where it was found and no link", async () => {
-  const { StepTold } = await import('../src/components/step/StepParts.tsx');
-  const page = await hiredPage({
-    layers: { ...LAYERS, task: null, addedSkills: ['apps/site:set-type', 'gamma'] },
-    shares: {
-      agent: null,
-      step: {
-        skills: [
-          { name: 'alpha', from: 'user', foundIn: null, description: null },
-          { name: 'apps/site:set-type', from: null, foundIn: 'apps/site/.claude/skills/set-type', description: null },
-          { name: 'gamma', from: null, foundIn: null, description: null },
-        ],
-        mcp: [],
-        rules: [],
-      },
-    },
-  });
-  const html = await routedWith(createElement(StepTold, { page, place: { factory: 'hiring' } }));
-  const chip = (name: string) =>
-    new RegExp(`data-skill="${name}"[^>]*>[^]*?</span>(?=\\s*(<span[^>]*data-skill=|</))`).exec(html)?.[0] ?? '';
-  assert.match(chip('alpha'), /<a[^>]*href="\/agents\/skills\/user\/alpha"/, 'one with a page stays linked');
-  const folder = chip('apps/site:set-type');
-  assert.match(
-    folder,
-    /data-skill-found-in="apps\/site\/\.claude\/skills\/set-type"\s*title="apps\/site\/\.claude\/skills\/set-type"[^>]*>apps\/site:set-type\s*<span[^>]*>· this repository</,
-  );
-  assert.doesNotMatch(folder, /<a\b/, 'no link: it has no page');
-  assert.doesNotMatch(html, /href="\/agents\/skills\/[^"]*(:|%3A)/i, 'and no address of a page that would be refused');
-  assert.match(html, /data-skill="gamma"[^>]*><span[^>]*>gamma</, 'one found nowhere: its name alone');
-  assert.doesNotMatch(chip('gamma'), /data-skill-found-in/);
-});
-
-test("on a step's page, what it will be told is drawn open, each layer beside where it is edited, the agent's words folded and the task left to the brief", async () => {
-  const { StepTold } = await import('../src/components/step/StepParts.tsx');
-  const html = await routedWith(createElement(StepTold, { page: await hiredPage(), place: { factory: 'hiring' } }));
-  assert.match(html, /<details open=""[^>]*data-will-be-told[^>]*><summary[^>]*>What it will be told<\/summary>/);
-  assert.match(html, /data-read-now[^>]*>Read now from the files, and frozen when a run starts/);
-  assert.match(html, /<details data-instructions-fold="true">[^]*You are the writer\./, "the agent's words folded, closed");
-  const home = (name: string) => new RegExp(`<span [^>]*data-home="${name}"[^]*?</span>`).exec(html)?.[0] ?? '';
-  assert.match(home('instructions'), /href="\/agents\/user\/writer"/);
-  assert.match(home('custom'), /href="\/agents\/user\/writer#custom-instructions"/);
-  const theirs = await routedWith(
-    createElement(StepTold, { page: { ...(await hiredPage()), from: 'repo' }, place: { factory: 'hiring' } }),
-  );
-  const theirHome = (name: string) => new RegExp(`<span [^>]*data-home="${name}"[^]*?</span>`).exec(theirs)?.[0] ?? '';
-  assert.match(
-    theirHome('custom'),
-    /href="\/factories\/hiring\/agents\/writer\?from=repo#custom-instructions"/,
-    "a repository's agent's page, in the factory the step is read in: the default reads no repository",
-  );
-  assert.match(home('policy'), /href="\/factories\/hiring\/workflows\/user\/w\?build=true"/, 'one of yours: its builder, in the place');
-  assert.match(html, /data-skill="alpha"[^>]*><span[^>]*><a[^>]*href="\/agents\/skills\/user\/alpha"/, 'a skill found: linked to its page');
-  assert.match(html, /data-skill="gamma"[^>]*><span[^>]*>gamma</, 'a skill found nowhere: its name alone');
-  assert.match(html, /data-layer="task"[^>]*>Then the task: the brief a run is started with\./);
-  assert.doesNotMatch(html, /Not composed|What it was told|What it would be told now/);
-  assert.match(home('factory'), /written on[^]*href="\/factories\/hiring\/settings"[^>]*>hiring&#x27;s Settings</, "the rules' home");
-  assert.match(
-    html,
-    /data-layer="factory"[^]*This step is told none: the factory keeps none that can be told, or the step is on a remote agent[^]*data-layer="policy"/,
-    'told none, the page says so of the step: its factory may keep rules that cannot be told, or that a remote agent is not told',
-  );
-  assert.doesNotMatch(
-    html,
-    /None written: this factory|tells its agents no rules/,
-    'never that the factory wrote none, which it cannot know',
-  );
-  const ruled = await routedWith(
-    createElement(StepTold, {
-      page: await hiredPage({ layers: { ...LAYERS, task: null, factory: 'Never push on a Friday.' } }),
-      place: { factory: 'hiring' },
-    }),
-  );
-  assert.match(ruled, /data-layer="custom"[^]*data-layer="factory"[^]*Never push on a Friday\.[^]*data-layer="policy"/);
-  assert.doesNotMatch(ruled, /This step is told none/);
-  assert.match(
-    ruled,
-    /data-read-now[^>]*>[^<]*, the agent&#x27;s words, yours and the factory&#x27;s rules (in its system prompt|at the head)/,
-  );
-  assert.match(html, /data-read-now[^>]*>[^<]*, the agent&#x27;s words and yours (in its system prompt|at the head of its brief)\./);
-
-  const repo = await routedWith(
-    createElement(StepTold, { page: await hiredPage({ from: 'repo', dir: '/code/app/workflows/w' }), place: {} }),
-  );
-  assert.match(
-    repo,
-    /data-home="policy"[^>]*>lives in <code[^>]*>\/code\/app\/workflows\/w\/review\.md<\/code>/,
-    "the repository's: its file",
-  );
-  assert.doesNotMatch(repo, /build=true/);
-  const nowhere = await routedWith(createElement(StepTold, { page: await hiredPage({ factory: null, hired: null }), place: {} }));
-  assert.doesNotMatch(nowhere, /data-layer="factory"|data-home="factory"/, 'read in no factory: no rules to tell, and no layer for them');
-});
-
-test("a step's agent: the one the factory picked hires, marked hired; else its file's, and each factory that hires into it, linked to this page there", async () => {
-  const { StepAgent } = await import('../src/components/step/StepParts.tsx');
-  const hired = await routedWith(createElement(StepAgent, { page: await hiredPage() }));
-  assert.match(hired, /href="\/agents\/user\/writer"/);
-  assert.match(hired, /data-hired="hiring"[^>]*><span[^>]*>hired by hiring</);
-  assert.doesNotMatch(hired, /data-hired-in/);
-
-  const plain = await routedWith(
-    createElement(StepAgent, {
-      page: await hiredPage({
-        factory: null,
-        hired: null,
-        keys: [{ key: 'agent', value: 'scribe', meaning: 'The agent.' }],
-        hiredIn: [{ factory: 'hiring', agent: 'writer' }],
-      }),
-    }),
-  );
-  assert.match(plain, /href="\/agents\/user\/scribe"[^]*named by its file/);
-  assert.doesNotMatch(plain, /data-hired=/);
-  assert.match(
-    plain,
-    /Hired into this step by:[^]*data-hired-in="hiring"[^>]*href="\/factories\/hiring\/workflows\/user\/w\/review"[^>]*>hiring</,
-  );
-  assert.match(
-    await routedWith(createElement(StepAgent, { page: await hiredPage({ factory: null, hired: null, keys: [] }) })),
-    /Its file names no agent\./,
-  );
-});
 
 /**
  * StepHire for the step `review` of `w`, read in `place` (the factory `hiring` unless said) from `page`'s answer.
@@ -2966,21 +2836,6 @@ test("a step's file draws its own words, never the agent's the loader fills its 
     ['kind', 'model'],
     'a row for each key the file sets, none for the rest',
   );
-});
-
-test("a step's recent runs link to the step on each run's page, filed or not reached yet; none says so", async () => {
-  const { RecentRuns } = await import('../src/components/step/StepParts.tsx');
-  const recentRuns = [
-    { id: 'r-1', brief: '# Add a cache\n\nKeep it small.', createdAt: '2026-10-01T12:00:00Z', factory: 'hiring', filed: true },
-    { id: 'r-2', brief: 'Fix the bug', createdAt: '2026-10-02T12:00:00Z', factory: null, filed: false },
-  ];
-  const html = await routedWith(createElement(RecentRuns, { page: await hiredPage({ recentRuns }) }));
-  assert.match(
-    html,
-    /data-recent-run="r-1"[^]*href="\/runs\/r-1#step-review"[^>]*>Add a cache<[^]*data-factory-tag="hiring"[^]*What it was told/,
-  );
-  assert.match(html, /data-recent-run="r-2"[^]*href="\/runs\/r-2#step-review"[^>]*>Fix the bug<[^]*not reached yet/);
-  assert.match(await routedWith(createElement(RecentRuns, { page: await hiredPage() })), /No run holds this step yet in hiring\./);
 });
 
 test("a run's step links to the step's page in the run's place, and a run whose workflow the board pages on no address links none", async () => {

@@ -30,25 +30,27 @@ async function expectNoPage(page: Page, where: string) {
   );
 }
 
-/** Refuses unless the chip of `skill` under `layer` reads as its line writes it, the repository's, with the folder it was found in. */
-async function expectChip(told: Locator, layer: string, skill: { id: string }) {
+/** Refuses unless the entry of `skill` on the tab open reads as its line writes it, the repository's, with the folder it was found in. */
+async function expectChip(page: Page, skill: { id: string }) {
   const { written, foundIn } = folderSkill(skill);
-  const chip = told.locator(`[data-layer="${layer}"] [data-skill="${written}"]`);
-  await expectVisible(chip, `${written}, under the ${layer} layer`);
-  const text = (await chip.textContent())?.trim();
-  if (text !== `${written} · this repository`) throw new Refused(`the chip reads ${written} · this repository — it reads ${text}`);
-  await expectCount(chip.locator(`[data-skill-found-in="${foundIn}"][title="${foundIn}"]`), 1, `and holds where it was found, ${foundIn}`);
-  await expectCount(chip.locator('a'), 0, 'with no link');
+  const entry = page.locator(`[data-skill="${written}"]`);
+  await expectVisible(entry, `${written}, on the tab`);
+  const named = entry.locator(`[data-skill-found-in="${foundIn}"][title="${foundIn}"]`);
+  await expectCount(named, 1, `holding where it was found, ${foundIn}`);
+  const text = (await named.textContent())?.trim();
+  if (text !== `${written} · this repository`) throw new Refused(`the entry reads ${written} · this repository — it reads ${text}`);
+  await expectCount(entry.locator('a'), 0, 'with no link');
 }
 
-/** The step's page of yours: each skill named with its folder is a chip as written, found, under the layer that gives it. */
+/** The step's page of yours: each skill named with its folder is an entry as written, found, on the tab that owns it. */
 async function expectStep(page: Page) {
   const { workflow, step, agentSkill, stepSkill } = FOLDER_SKILLS;
-  await goto(page, `/workflows/user/${workflow}/${step}${IN}`);
-  const told = page.locator('details[data-will-be-told]');
-  await expectChip(told, 'instructions', agentSkill);
-  await expectChip(told, 'policy', stepSkill);
-  await expectCount(told.locator('[data-skill]'), 2, 'each skill once');
+  await goto(page, `/workflows/user/${workflow}/${step}${IN}&tab=agent`);
+  await expectChip(page, agentSkill);
+  await expectCount(page.locator('[data-skill]'), 1, "the agent's skill once, on Agent");
+  await goto(page, `/workflows/user/${workflow}/${step}${IN}&tab=skills`);
+  await expectChip(page, stepSkill);
+  await expectCount(page.locator('[data-skill]'), 1, "the step's own skill once, on Skills");
   await expectNoPage(page, "the step's page");
 }
 
@@ -130,7 +132,7 @@ export default {
     try {
       writeFolderSkills(store!);
       await expectStep(page);
-      await picture(page, page.locator('details[data-will-be-told]'), 'step');
+      await picture(page, page.locator('[role="tabpanel"]'), 'step');
       await expectAgent(page);
       await picture(page, page.locator(`form[data-agent-form="${FOLDER_SKILLS.agent}"] [data-given-skills]`), 'agent');
       await expectNoBuilder(page);

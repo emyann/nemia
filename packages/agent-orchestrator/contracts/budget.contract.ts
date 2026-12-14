@@ -104,8 +104,9 @@ const approvedCapsSpec = spec<
      * The full law, "each budget the step proposed that the person did not change is the cap the approval sets for its step", is narrowed
      * here to what tsverify proves today: it waits on tsverify proving that a loop's result keeps every element it passes on, into the
      * list its caller joins it to (src-a-filter-s-result-is-pro-p25m, in the tsverify factory: a filter or a loop proved to keep every
-     * element), and is restored here once a release does. `src/budget/budget.test.ts` holds the full law until then. tsverify 0.9.0
-     * still leaves it `bounded`.
+     * element), and is restored here once a release does. `src/budget/budget.test.ts` holds the full law until then. tsverify 0.10.0
+     * still leaves it `bounded`: out of work at the default `--work` (18.5 s, measured 2026-12-13), though `unchanged`'s
+     * `everyUnchanged` gives each such budget in the list `approvedCaps` joins to the person's.
      */
     aProposalStands: {
       description: 'Where the step proposed a budget the person did not change, the approval sets more caps than the person gave',

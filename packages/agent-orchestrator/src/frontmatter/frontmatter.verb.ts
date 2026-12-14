@@ -189,7 +189,8 @@ export function rewrittenLines({ check, rewritten, refused, tails, kept = [] }: 
 
 /** The walk's end as the CLI's exit: a refused file as its refusal (2), a rewrite due under `--check` as 1, else what it found. */
 const ended = (found: Rewritten) => {
-  if (found.refused.length) return Effect.fail(new WorkflowError(rewrittenLines(found).join('\n')));
+  if (found.refused.length)
+    return Effect.fail(new WorkflowError([{ reason: 'FieldValueInvalid', message: rewrittenLines(found).join('\n') }]));
   if (found.check && found.rewritten.length) return Effect.die(Object.assign(new Error(rewrittenLines(found).join('\n')), { exitCode: 1 }));
   return Effect.succeed(found);
 };

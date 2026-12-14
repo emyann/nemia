@@ -157,20 +157,21 @@ describe('POST …/say: what it refuses — JSON that is not the words, words th
     }
     assert.deepEqual(written(), before, 'nothing written');
   });
-  test("REFUSED at shipped defaults: empty words (the engine's sentence), a settled step, a cancelled run — 409s in the package's words and the engine's, verbatim, as `nemia say` prints them", async () => {
-    const cases: Array<[string, string, string, RegExp[]]> = [
-      [R, 'implement', '', [/^say: `text` is empty\./]],
-      [R, 'implement', ' \n\t', [/^say: `text` is empty\./]],
+  test("REFUSED at shipped defaults: empty words (the engine's sentence, a 422), a settled step, a cancelled run (409s) — in the package's words and the engine's, verbatim, as `nemia say` prints them", async () => {
+    const cases: Array<[string, string, string, number, RegExp[]]> = [
+      [R, 'implement', '', 422, [/^say: `text` is empty\./]],
+      [R, 'implement', ' \n\t', 422, [/^say: `text` is empty\./]],
       [
         R,
         'settled',
         'Widen the scope.',
+        409,
         [/^settled is not running: try 1's task settled `succeeded`/, /: nemia retry r-say settled --message "<words>"\.$/],
       ],
-      [C, 'implement', 'Widen the scope.', [/^r-say-cancelled was cancelled at 2026-09-14T06:00:05\.000Z/, /not steered/]],
+      [C, 'implement', 'Widen the scope.', 409, [/^r-say-cancelled was cancelled at 2026-09-14T06:00:05\.000Z/, /not steered/]],
     ];
-    for (const [run, step, text, facts] of cases) {
-      const error = await refusedWith(await sayTo(step, { text }, BOARD, run), 409, `${run} ${step} ${JSON.stringify(text)}`);
+    for (const [run, step, text, status, facts] of cases) {
+      const error = await refusedWith(await sayTo(step, { text }, BOARD, run), status, `${run} ${step} ${JSON.stringify(text)}`);
       for (const fact of facts) assert.match(error, fact, `${run} ${step}`);
       assert.equal(error, await sayRefuses(step, text, run), "the package's words, as `nemia say` prints them");
     }

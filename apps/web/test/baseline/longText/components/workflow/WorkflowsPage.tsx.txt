@@ -1,0 +1,2 @@
+apps/web/src/components/workflow/WorkflowsPage.tsx#A workflow is a series of steps. Agents do the steps; some
+apps/web/src/components/workflow/WorkflowsPage.tsx#Does not read as a workflow, so it cannot start: its page says why.

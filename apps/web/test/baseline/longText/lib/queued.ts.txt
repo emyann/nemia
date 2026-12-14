@@ -1,0 +1,2 @@
+apps/web/src/lib/queued.ts#{} waits because the server is paused: it starts once the server resumes.
+apps/web/src/lib/queued.ts#{} waits for a slot: {} has {} at work, its ceiling, and it starts once one ends.

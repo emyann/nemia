@@ -25,7 +25,8 @@
  * The list, in groups:
  *
  * - the engine as a service (`Engine`, `service/engine.ts`): a layer made from the engine's options (`service/options.ts`), whose
- *   verbs are Effects with typed errors, and `refusalWords`, which words a refusal as `ae` says it;
+ *   verbs are Effects with typed errors, and `refusalWords`, which words a refusal as `ae` says it, keeping its `reason`
+ *   (`REFUSAL_REASONS`) on a `WordedRefusal`;
  * - filing work, asking about it and stopping it, verb by verb (`filing.ts`, `engine.ts`);
  * - the feed: how an upper layer reacts without polling a task (`journal.ts`), and the ended stream, which names a task whose detached
  *   session just ended (`Engine.ended`), with the look at the live sessions that finds an end it missed (`Engine.look`);
@@ -60,7 +61,9 @@ export {
   CompactRefused,
   EndedRefused,
   refusalWords,
+  WordedRefusal,
 } from './service/index.ts';
+export { REFUSAL_REASONS, type RefusalReason } from './core/refusal-reasons.ts';
 export type { LookReport } from './core/engine/look.ts';
 export type {
   Answering,

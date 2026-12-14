@@ -35,9 +35,11 @@ export function mergedOutput(step: string, agent: string, fromAgent: StepOutput 
     for (const field of Object.keys(output.schema.properties)) {
       const first = owners[field];
       if (first)
-        refuse(
-          `${step}: \`${field}\` is declared by ${declarer(first)} and by ${declarer(owner)}: a field has one owner. Delete it from one of the two.`,
-        );
+        refuse({
+          reason: 'FieldValueInvalid',
+          field: field,
+          message: `${step}: \`${field}\` is declared by ${declarer(first)} and by ${declarer(owner)}: a field has one owner. Delete it from one of the two.`,
+        });
       owners[field] = owner;
     }
   }

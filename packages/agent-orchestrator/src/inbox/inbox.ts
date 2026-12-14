@@ -143,7 +143,7 @@ const isInstant = (value: string) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\
 export const INBOX_KEY_MEANINGS: Readonly<Record<InboxKey, string>> = CARD_KEY_MEANINGS;
 
 function refuse(why: string): never {
-  throw new WorkflowError(why);
+  throw new WorkflowError([{ reason: 'FieldValueInvalid', message: why }]);
 }
 
 /**

@@ -42,10 +42,10 @@ test('a task filed and two events read back in the order they were appended', ()
 
 test('an append to a task with no row, and a second filing, are refused with nothing written', () => {
   const s = rows();
-  assert.equal(refusal(s.rows.append('a', event(1))), 'not-filed');
+  assert.equal(refusal(s.rows.append('a', event(1))), 'NotFiled');
   assert.deepEqual(counts(s), { tasks: 0, events: 0 });
   assert.equal(refusal(s.rows.append('a', filed)), undefined);
-  assert.equal(refusal(s.rows.append('a', filed)), 'filed-twice');
+  assert.equal(refusal(s.rows.append('a', filed)), 'FiledTwice');
   assert.deepEqual(counts(s), { tasks: 1, events: 1 });
 });
 

@@ -1,0 +1,1 @@
+apps/web/src/components/gate/Raise.tsx#The run spends nothing more on it until its cap is raised above

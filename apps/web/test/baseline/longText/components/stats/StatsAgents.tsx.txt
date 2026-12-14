@@ -1,0 +1,3 @@
+apps/web/src/components/stats/StatsAgents.tsx#A blocked action is a tool call the agent's permissions refused.
+apps/web/src/components/stats/StatsAgents.tsx#Reading this factory's agents…
+apps/web/src/components/stats/StatsAgents.tsx#{} {} of steps that name no agent are not counted here.

@@ -1,0 +1,4 @@
+apps/web/src/components/gate/Gate.tsx#What to change: its next try is told it, under “Your answer”, and waits at its gate again.
+apps/web/src/components/gate/Gate.tsx#approved try {} — the next tick files what waits on it
+apps/web/src/components/gate/Gate.tsx#try {} , {} — every step after the gate is handed {}
+apps/web/src/components/gate/Gate.tsx#waits at its gate: nothing after it is filed until you approve what it handed on, or send it back.

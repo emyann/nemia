@@ -1,0 +1,4 @@
+apps/web/src/components/step/CheckOutput.tsx#No check filed for this try yet: it has printed nothing.
+apps/web/src/components/step/CheckOutput.tsx#Reading what the check printed
+apps/web/src/components/step/CheckOutput.tsx#The runtime kept no whole stdout of this check: these are the end of its log.
+apps/web/src/components/step/CheckOutput.tsx#{} The check still runs, and is read again as it prints.

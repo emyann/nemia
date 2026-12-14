@@ -14,7 +14,7 @@ import { answerRefusalOf, closeRefusalOf, stopRefusalOf } from './engine/filing.
 import { at, ended, filed, JOURNALS, S, signed, spawned, starting, TASK } from '../../test/lifecycle-corpus.ts';
 
 /** How a verb is written: its refusal, off the record, and the entry it journals when it is not refused. */
-type Writer = { refusal: (taskId: string, state: State | undefined) => string | undefined; entry: Event };
+type Writer = { refusal: (taskId: string, state: State | undefined) => { readonly message: string } | undefined; entry: Event };
 
 const WRITES: Record<string, Writer> = {
   requestStop: { refusal: stopRefusalOf, entry: { kind: 'stop-requested', at: at(9 * S) } },

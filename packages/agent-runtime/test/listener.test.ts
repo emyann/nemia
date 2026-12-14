@@ -190,7 +190,7 @@ describe(
         (async () => {
           for (let step = await reader.read(); !step.done; step = await reader.read());
         })(),
-        'and the socket an open stream held is destroyed, so it cannot hold the hold open',
+        'the socket an open stream held is destroyed',
       );
     });
   },

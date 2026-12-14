@@ -256,6 +256,18 @@ const listPath = (namespace: string) => `GET /api/namespaces/${namespace}/skills
 /** The namespace the library is read in: the default factory with no repository, whose skills are the person's and the builtins. */
 const LIBRARY = 'default';
 
+/**
+ * The paths of the files under the skill `name` that `namespace` serves, from the origin asked.
+ * @param s The request's services.
+ * @param namespace The namespace the request names.
+ * @param name The skill's name.
+ * @param origin The `?origin=` asked, or undefined for the one the name resolves to.
+ */
+const pathsOf = async (s: Served, namespace: string, name: string, origin: string | undefined) =>
+  filesUnder(
+    servedNamed(addsGated(s.home, namespace, 'skills', await heldIn(s)), name, originIn(s, origin), listPath(namespace), 'Skill').item.dir,
+  );
+
 /** The library's list, as a refusal names it. */
 const LIBRARY_PATH = 'GET /api/skills';
 
@@ -299,7 +311,7 @@ const builtinVersion = async (s: Served, name: string) => {
 
 /** The library's skill `name` (from `asked`, where one is), read now. */
 async function libraryAt(s: Served, name: string, asked?: Origin) {
-  const [one] = await libraryObjectsOf(s, [servedNamed(await libraryHeld(s), name, asked, LIBRARY_PATH)]);
+  const [one] = await libraryObjectsOf(s, [servedNamed(await libraryHeld(s), name, asked, LIBRARY_PATH, 'Skill')]);
   if (one === undefined) throw new Error(`${name} was served and then not read.`);
   return one satisfies Skill as Skill;
 }
@@ -315,7 +327,7 @@ async function copied(s: Served, name: string) {
 async function skillAt(s: Served, namespace: string, name: string, asked?: Origin) {
   const [one] = await skillObjectsOf(
     s,
-    [servedNamed(addsGated(s.home, namespace, 'skills', await heldIn(s)), name, asked, listPath(namespace))],
+    [servedNamed(addsGated(s.home, namespace, 'skills', await heldIn(s)), name, asked, listPath(namespace), 'Skill')],
     namespace,
   );
   if (one === undefined) throw new Error(`${name} was served and then not read.`);
@@ -329,7 +341,7 @@ async function skillAt(s: Served, namespace: string, name: string, asked?: Origi
 const draftOf = (spec: SkillSpec, name: string, route: string) => {
   const { files, ...lines } = spec;
   const draft = skillDraftFrom({ ...lines, name }, route, SHAPE);
-  if ('status' in draft) throw readerRefused(draft);
+  if ('reason' in draft) throw readerRefused(draft);
   return { ...draft, ...(files !== undefined && { files }) };
 };
 
@@ -343,10 +355,17 @@ const READ_ROUTE = 'POST /api/skills/read';
  */
 function skillReadOf({ name, files }: DefinitionFiles) {
   const [file, ...others] = files;
-  if (file === undefined) throw new Invalid({ message: `${READ_ROUTE} reads a skill's SKILL.md: send it first in \`files\`.` });
+  if (file === undefined)
+    throw new Invalid({
+      message: `${READ_ROUTE} reads a skill's SKILL.md: send it first in \`files\`.`,
+      details: { causes: [{ reason: 'FieldValueRequired', field: 'payload.files' }] },
+    });
   const unread = (err: unknown): never => {
     if (!(err instanceof WorkflowError)) throw err;
-    throw new Invalid({ message: `${READ_ROUTE}: ${file.path} does not read: ${err.message}` });
+    throw new Invalid({
+      message: `${READ_ROUTE}: ${file.path} does not read: ${err.message}`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'payload.files' }] },
+    });
   };
   let skill: string | undefined;
   try {
@@ -355,9 +374,16 @@ function skillReadOf({ name, files }: DefinitionFiles) {
     return unread(err);
   }
   if (skill === undefined)
-    throw new Invalid({ message: `${READ_ROUTE}: ${file.path} says no name:, and none was sent: write its name: line, or send \`name\`.` });
+    throw new Invalid({
+      message: `${READ_ROUTE}: ${file.path} says no name:, and none was sent: write its name: line, or send \`name\`.`,
+      details: { causes: [{ reason: 'FieldValueRequired', field: 'payload.name' }] },
+    });
   const wrong = skillNameRefusal(skill);
-  if (wrong !== undefined) throw new Invalid({ message: `${READ_ROUTE}: ${file.path}: ${wrong}` });
+  if (wrong !== undefined)
+    throw new Invalid({
+      message: `${READ_ROUTE}: ${file.path}: ${wrong}`,
+      details: { kind: 'Skill', name: skill, causes: [{ reason: 'FieldValueInvalid', field: 'payload.name' }] },
+    });
   let read: ReturnType<typeof skillDraftOf>;
   try {
     read = skillDraftOf(file.path, skill, file.text);
@@ -374,20 +400,26 @@ async function libraryReplaced(s: Served, name: string, payload: SkillWrite) {
   const route = `PUT /api/skills/${name}`;
   const there = thereOf(await libraryHeld(s), name);
   if (there === 'none') {
-    if (!('spec' in payload)) throw new Invalid({ message: `${route} makes a skill from its spec: ${SHAPE}.` });
-    writeGoes('library', 'create', there);
+    if (!('spec' in payload))
+      throw new Invalid({
+        message: `${route} makes a skill from its spec: ${SHAPE}.`,
+        details: { kind: 'Skill', name, causes: [{ reason: 'FieldValueRequired', field: 'payload.spec' }] },
+      });
+    writeGoes({ kind: 'Skill', name }, 'library', 'create', there);
     await written(s, draftOf(payload.spec, name, route), { version: null });
     return libraryAt(s, name, 'user');
   }
-  writeGoes('library', 'replace', there);
+  writeGoes({ kind: 'Skill', name }, 'library', 'replace', there);
   const read = payload.metadata.resourceVersion;
   if (read === undefined)
     throw new Invalid({
       message: `${route} takes the resourceVersion the Skill was read at, so a skill changed since is not written over.`,
+      details: { kind: 'Skill', name, causes: [{ reason: 'FieldValueRequired', field: 'payload.metadata.resourceVersion' }] },
     });
   if (payload.metadata.name !== undefined && payload.metadata.name !== name)
     throw new Invalid({
       message: `${route}: a skill's name is its folder, and every agent that gives it names it: write a new skill under the new name, and give it in their place.`,
+      details: { kind: 'Skill', name, causes: [{ reason: 'FieldValueInvalid', field: 'payload.metadata.name' }] },
     });
   if (there === 'builtin') {
     await s.inRequest(definitionJudged('Skill', undefined, name, read, 'write'));
@@ -419,12 +451,13 @@ export const skillsHandlers = readsBounded(Api, 'skills', (handlers) =>
     )
     .handle('create', ({ params: { namespace }, payload }) =>
       answeredWriteIn(namespace, async (s) => {
-        namespacedWriteRefused(namespace, 'create', thereOf(await heldIn(s), payload.metadata.name ?? ''));
+        const name = payload.metadata.name ?? '';
+        namespacedWriteRefused({ kind: 'Skill', name }, namespace, 'create', thereOf(await heldIn(s), name));
       }),
     )
     .handle('replace', ({ params: { namespace, name } }) =>
       answeredWriteIn(namespace, async (s) => {
-        namespacedWriteRefused(namespace, 'replace', thereOf(await heldIn(s), name));
+        namespacedWriteRefused({ kind: 'Skill', name }, namespace, 'replace', thereOf(await heldIn(s), name));
       }),
     )
     .handle('listLibrary', ({ query }) =>
@@ -441,7 +474,8 @@ export const skillsHandlers = readsBounded(Api, 'skills', (handlers) =>
     .handle('deleteLibrary', ({ params: { name }, query }) =>
       answeredWriteIn(LIBRARY, async (s) => {
         const held = await libraryHeld(s);
-        writeGoes('library', 'remove', thereOf(held, name), await s.inRequest(libraryUsers(s.home, { kind: 'Skill', name })));
+        const users = await s.inRequest(libraryUsers(s.home, { kind: 'Skill', name }));
+        writeGoes({ kind: 'Skill', name }, 'library', 'remove', thereOf(held, name), users);
         const gone = await libraryAt(s, name, 'user');
         await s.inRequest(skillRemoved(librarySkills(s.home), name, query.resourceVersion));
         forgetInstall(s.home, name);
@@ -450,7 +484,7 @@ export const skillsHandlers = readsBounded(Api, 'skills', (handlers) =>
     )
     .handle('copyLibrary', ({ params: { name } }) =>
       answeredWriteIn(LIBRARY, async (s) => {
-        writeGoes('library', 'act', thereOf(await libraryHeld(s), name));
+        writeGoes({ kind: 'Skill', name }, 'library', 'act', thereOf(await libraryHeld(s), name));
         await copied(s, name);
         return libraryAt(s, name, 'user');
       }),
@@ -467,16 +501,11 @@ export const skillsHandlers = readsBounded(Api, 'skills', (handlers) =>
     )
     .handle('filesLibrary', ({ params: { name }, query }) =>
       answeredWriteIn(LIBRARY, async (s) => ({
-        paths: filesUnder(servedNamed(await libraryHeld(s), name, originIn(s, query.origin), LIBRARY_PATH).item.dir),
+        paths: filesUnder(servedNamed(await libraryHeld(s), name, originIn(s, query.origin), LIBRARY_PATH, 'Skill').item.dir),
       })),
     )
     .handle('read', ({ payload }) => answered(async () => skillReadOf(payload)))
     .handle('files', ({ params: { namespace, name }, query }) =>
-      answeredWriteIn(namespace, async (s) => ({
-        paths: filesUnder(
-          servedNamed(addsGated(s.home, namespace, 'skills', await heldIn(s)), name, originIn(s, query.origin), listPath(namespace)).item
-            .dir,
-        ),
-      })),
+      answeredWriteIn(namespace, async (s) => ({ paths: await pathsOf(s, namespace, name, query.origin) })),
     ),
 );

@@ -1,0 +1,4 @@
+apps/web/src/lib/api/pairing.ts#A pairing may have been asked for: it lapses by itself, so ask again.
+apps/web/src/lib/api/pairing.ts#The link may be used: reload the page to see whether this browser is signed in.
+apps/web/src/lib/api/pairing.ts#The pairing may be approved: read the pairings again before approving it again.
+apps/web/src/lib/api/pairing.ts#The pairing may be used already: ask for another one if this browser still asks for a token.

@@ -1037,6 +1037,10 @@
       "type": "CauseCode"
     },
     {
+      "term": "Step field",
+      "meaning": "a cause's `field` naming a workflow's step, as Kubernetes' field paths write a key: `steps[<name>]`, then `.<key>` where one key of the step's file is at fault (`stepField` and `stepOfField`, `packages/objects/src/step-field.ts`)."
+    },
+    {
       "term": "OtherHost",
       "meaning": "a request whose Host header is not one this api serves.",
       "type": "CauseCode"
@@ -1163,6 +1167,106 @@
     {
       "term": "Escalates",
       "meaning": "a role or binding past what the caller holds.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "UnknownTask",
+      "meaning": "the runtime refused: the runtime holds no task by that id.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "UnknownBody",
+      "meaning": "the runtime refused: the runtime holds no body by that reference.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NoAccountSignIn",
+      "meaning": "the runtime refused: the harness has no account sign-in on this engine.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "WrongState",
+      "meaning": "the runtime refused: the task or its session is not in a state that takes the verb now.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Held",
+      "meaning": "the runtime refused: something else holds what was asked: a sign-in already waits, or a body is still named.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NoneWaiting",
+      "meaning": "the runtime refused: no sign-in waits for the code or the callback.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "FiledTwice",
+      "meaning": "the runtime refused: a task by that id is filed already.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Unsupported",
+      "meaning": "the runtime refused: the harness or the store lacks the capability the verb needs.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "BadArgument",
+      "meaning": "the runtime refused: what was handed is not what the verb takes.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "MalformedId",
+      "meaning": "the runtime refused: an id no file can be named by.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NoSocket",
+      "meaning": "the runtime refused: the host refuses the socket a session end is heard on.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NotStarted",
+      "meaning": "the runtime refused: the harness gave no address or code to sign in with.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Empty",
+      "meaning": "the runtime refused: a pasted sign-in code holds nothing.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Credential",
+      "meaning": "the runtime refused: a pasted sign-in code is a long-lived credential, not a one-time code.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Spaced",
+      "meaning": "the runtime refused: a pasted sign-in code holds a space or a line break.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Unreadable",
+      "meaning": "the runtime refused: a pasted callback is no address.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Elsewhere",
+      "meaning": "the runtime refused: a pasted callback is not the redirect the sign-in asked for.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Denied",
+      "meaning": "the runtime refused: the provider refused the sign-in.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NoCode",
+      "meaning": "the runtime refused: a pasted callback carries no code.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NoState",
+      "meaning": "the runtime refused: a pasted callback carries no state.",
       "type": "CauseCode"
     },
     {

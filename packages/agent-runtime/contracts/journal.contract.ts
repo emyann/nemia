@@ -4,11 +4,17 @@
  * number from 1 with no gap (the model's `Task`, `model.ts`). The laws speak of the task as the door holds it, never of the code.
  *
  * Whether the id can name a file is given as `taskIdRefusal`'s answer (`model.ts`), which the door passes: the verifier cannot read
- * that function's byte count, so the decider is handed its words rather than trusting it. The walk `append.malformed-id`
+ * that function's byte count, so the decider is handed its words rather than trusting it. The walk `append.MalformedId`
  * (`test/journal-walks.ts`) holds that the door passes them.
  */
 import { spec, type Implementation } from '@emyann/tsverify';
-import type { AppendRefusalReason } from '../src/core/engine/append-refusals.ts';
+
+/**
+ * Why the door refused an append, on `JournalError.reason`: an id no file can be named by (`MalformedId`), a second filing
+ * (`FiledTwice`), an entry to a task never filed (`NotFiled`), a start out of its number (`AttemptOutOfOrder`). The contract's, which
+ * `APPEND_REFUSALS` (`src/core/engine/append-refusals.ts`) lists and the code takes.
+ */
+export type AppendRefusalReason = 'MalformedId' | 'FiledTwice' | 'NotFiled' | 'AttemptOutOfOrder';
 
 /** The most attempts a task may count, past which a count plus one would round: `Number.MAX_SAFE_INTEGER`. */
 const MOST_STARTS = 9_007_199_254_740_991;
@@ -29,14 +35,14 @@ const appendSpec = spec<
     held.started >= 0 && held.started < MOST_STARTS && Number.isInteger(held.started) && (held.journal || held.started === 0),
   ensures: {
     idCheckedOnFiling: {
-      description: 'A filing is refused malformed-id exactly when its id is not one a file can be named by',
+      description: 'A filing is refused MalformedId exactly when its id is not one a file can be named by',
       condition: ({ input: [idRefusal, event], output }) =>
-        event.kind === 'filed' ? (idRefusal !== undefined) === (output?.reason === 'malformed-id') : true,
+        event.kind === 'filed' ? (idRefusal !== undefined) === (output?.reason === 'MalformedId') : true,
     },
     filedOnce: {
-      description: 'A filing under a good id, to a task that already has a journal, is refused filed-twice',
+      description: 'A filing under a good id, to a task that already has a journal, is refused FiledTwice',
       condition: ({ input: [idRefusal, event, held], output }) =>
-        event.kind === 'filed' && held.journal && idRefusal === undefined ? output?.reason === 'filed-twice' : true,
+        event.kind === 'filed' && held.journal && idRefusal === undefined ? output?.reason === 'FiledTwice' : true,
     },
     filingOpens: {
       description: 'A filing under a good id, to a task with no journal, is taken',
@@ -44,18 +50,18 @@ const appendSpec = spec<
         event.kind === 'filed' && !held.journal && idRefusal === undefined ? output === undefined : true,
     },
     onlyFilingOpens: {
-      description: 'Any entry but a filing, to a task with no journal, is refused not-filed',
+      description: 'Any entry but a filing, to a task with no journal, is refused NotFiled',
       condition: ({ input: [_idRefusal, event, held], output }) =>
-        event.kind !== 'filed' && !held.journal ? output?.reason === 'not-filed' : true,
+        event.kind !== 'filed' && !held.journal ? output?.reason === 'NotFiled' : true,
     },
     attemptsInOrder: {
       description:
-        'A start to a filed task numbered the count of starts plus one is taken, and any other start to it is refused attempt-out-of-order',
+        'A start to a filed task numbered the count of starts plus one is taken, and any other start to it is refused AttemptOutOfOrder',
       condition: ({ input: [_idRefusal, event, held], output }) =>
         event.kind === 'starting' && held.journal
           ? event.attempt === held.started + 1
             ? output === undefined
-            : output?.reason === 'attempt-out-of-order'
+            : output?.reason === 'AttemptOutOfOrder'
           : true,
     },
     otherwiseTaken: {

@@ -1,0 +1,2 @@
+apps/web/src/components/frame/PauseButton.tsx#Stop all factories now
+apps/web/src/components/frame/PauseButton.tsx#Stopping now cuts {} at work, each going on at Resume:

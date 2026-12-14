@@ -909,6 +909,36 @@ export const TOKEN_REFUSALS = ['UnknownToken', 'SessionEnded', 'TokenRequired', 
 export type TokenRefusal = (typeof TOKEN_REFUSALS)[number];
 
 /**
+ * The runtime's own refusal reasons, served as a cause's code where a call the runtime refuses answers a `Status`: the words of
+ * `REFUSAL_REASONS` in `agent-runtime`, which this package never imports, so the orchestrator holds the two sets equal.
+ */
+export const RUNTIME_REFUSALS = [
+  'UnknownTask',
+  'UnknownBody',
+  'NoAccountSignIn',
+  'WrongState',
+  'Held',
+  'NoneWaiting',
+  'FiledTwice',
+  'Unsupported',
+  'BadArgument',
+  'MalformedId',
+  'NoSocket',
+  'NotStarted',
+  'Empty',
+  'Credential',
+  'Spaced',
+  'Unreadable',
+  'Elsewhere',
+  'Denied',
+  'NoCode',
+  'NoState',
+] as const;
+
+/** One of `RUNTIME_REFUSALS`. */
+export type RuntimeRefusal = (typeof RUNTIME_REFUSALS)[number];
+
+/**
  * What a cause of a `Status` says (its `reason`): Kubernetes' cause types, then Nemia's codes where those cannot tell two refusals
  * apart that a caller must handle differently (`packages/objects/CLAUDE.md`). `Ungranted` and `Escalates` are in both
  * `PROPOSAL_REFUSALS` and `ACCESS_REFUSALS`; no word is listed twice.
@@ -919,6 +949,7 @@ export const CAUSE_CODES = [
   ...TOKEN_REFUSALS,
   ...PROPOSAL_REFUSALS,
   ...GUARD_REFUSALS,
+  ...RUNTIME_REFUSALS,
   ...CONDITION_WRITE_REFUSALS,
   'OwnerCredential',
   'NoUser',

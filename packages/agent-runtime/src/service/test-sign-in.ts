@@ -1,5 +1,6 @@
 /** The stand-in's sign-in verbs (`testEngine`), in a file of their own: `test-engine.ts` is at its length. */
 import { Effect } from 'effect';
+import type { RefusalReason } from '../core/refusal-reasons.ts';
 import type { RemoteMcpServer } from '../harness/seam.ts';
 import type { EngineShape } from './engine.ts';
 import { callbackRefused, McpSignInRefused, signInKeyOf, type McpSignInStarted, type McpSignInState } from './mcp-sign-in.ts';
@@ -23,7 +24,7 @@ export const signInHeld = () => {
   const signIns: Array<{ readonly name: string; readonly route: McpSignInStarted['route']; readonly folder?: string }> = [];
   const signOuts: string[] = [];
   const callbacks: Array<{ readonly name: string; readonly url: string }> = [];
-  const refuse = (message: string, held = false) => Effect.fail(new McpSignInRefused({ message, held }));
+  const refuse = (message: string, reason: RefusalReason = 'BadArgument') => Effect.fail(new McpSignInRefused({ message, reason }));
   const noClient = (name: string, server: RemoteMcpServer) => {
     const refused = mcpStateRefusal({ [name]: server });
     if (refused) return refused;
@@ -37,11 +38,11 @@ export const signInHeld = () => {
       const refused = noClient(name, server);
       const oauth = server.oauth;
       if (refused || oauth === undefined) return refuse(refused ?? `\`${name}\` names no OAuth client.`);
-      if (refusedStart(key)) return refuse(`a sign-in to \`${name}\` already waits.`, true);
+      if (refusedStart(key)) return refuse(`a sign-in to \`${name}\` already waits.`, 'Held');
       const port = oauth.callbackPort;
       const other = port === undefined ? undefined : byPort.get(port);
       if (port !== undefined && other !== undefined)
-        return refuse(`a sign-in to \`${other.slice(other.indexOf('|') + 1)}\` already waits on port ${port}.`, true);
+        return refuse(`a sign-in to \`${other.slice(other.indexOf('|') + 1)}\` already waits on port ${port}.`, 'Held');
       const until = new Date(Date.UTC(2026, 9, 22, 12, 5)).toISOString();
       const started: McpSignInStarted =
         port === undefined

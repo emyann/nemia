@@ -4,7 +4,17 @@
  * read the graph the `after` edges draw.
  */
 import type { WaitRefused } from '../../contracts/upgrade-apply.contract.ts';
-import { conditionOf, hasChecks, LOOP_REPLIES, stepChecks, stepPlace, NODE_KEYS, type StepSpec, WorkflowError } from '../step/step.ts';
+import {
+  conditionOf,
+  hasChecks,
+  LOOP_REPLIES,
+  stepChecks,
+  stepField,
+  stepPlace,
+  NODE_KEYS,
+  type StepSpec,
+  WorkflowError,
+} from '../step/step.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import { contextText, sessionContext } from '../keys/index.ts';
 import { LINE_NAME } from '../workspace/workspace.ts';
@@ -25,13 +35,16 @@ export const isFolderTeam = (steps: readonly Pick<StepSpec, 'place'>[]) =>
 type Waits = { readonly name: string; readonly after: readonly string[] };
 
 /** Why `s` cannot wait as its `after:` says among the steps named `names` — a name no step has, or its own — or undefined where it can. */
-const waitRefusal = (s: Waits, names: ReadonlySet<string>) => {
+const waitProblem = (s: Waits, names: ReadonlySet<string>) => {
   for (const a of s.after) {
-    if (!names.has(a)) return `${s.name}: waits on "${a}", which is not a step here`;
-    if (a === s.name) return `${s.name}: waits on itself`;
+    if (!names.has(a)) return { reason: 'FieldValueNotFound' as const, message: `${s.name}: waits on "${a}", which is not a step here` };
+    if (a === s.name) return { reason: 'FieldValueInvalid' as const, message: `${s.name}: waits on itself` };
   }
   return undefined;
 };
+
+/** The words of `waitProblem`. */
+const waitRefusal = (s: Waits, names: ReadonlySet<string>) => waitProblem(s, names)?.message;
 
 /**
  * Why the steps do not wait as their `after:` lines say: the first step that waits on a name no step has, or on itself, or undefined
@@ -53,6 +66,15 @@ export function afterRefusal(steps: readonly Waits[]) {
  * @param steps Each step's name and the names it waits on.
  */
 export function cycleRefusal(steps: readonly Waits[]) {
+  const looped = cycleSteps(steps);
+  return looped.length ? `these steps wait on each other: ${looped.join(', ')}` : undefined;
+}
+
+/**
+ * The names of the steps that wait on each other, sorted, or none where no step does (`cycleRefusal`).
+ * @param steps Each step's name and the names it waits on.
+ */
+export function cycleSteps(steps: readonly Waits[]) {
   const pending = new Map(steps.map((s) => [s.name, new Set(s.after)]));
   for (let moved = true; moved;) {
     moved = false;
@@ -64,7 +86,19 @@ export function cycleRefusal(steps: readonly Waits[]) {
       }
     }
   }
-  return pending.size ? `these steps wait on each other: ${[...pending.keys()].sort().join(', ')}` : undefined;
+  return [...pending.keys()].sort();
+}
+
+/**
+ * The cause of each step that waits on a name no step has, or on itself: one for each step, naming it (`steps[<name>].after`).
+ * @param steps Each step's name and the names it waits on.
+ */
+export function waitCauses(steps: readonly Waits[]) {
+  const names = new Set(steps.map((s) => s.name));
+  return steps.flatMap((s) => {
+    const problem = waitProblem(s, names);
+    return problem === undefined ? [] : [{ ...problem, field: stepField(s.name, 'after') }];
+  });
 }
 
 /**
@@ -81,33 +115,52 @@ export function cycleRefusal(steps: readonly Waits[]) {
  */
 export function validate(written: readonly StepSpec[], page: PageHanding = { takes: [], handsBack: [] }, started?: StartedTakes) {
   refuseStarts(written);
-  const writtenNames = new Set(written.map((s) => s.name));
-  for (const s of written) {
-    const waits = waitRefusal(s, writtenNames);
-    if (waits !== undefined) throw new WorkflowError(waits);
-  }
+  refuseWaits(written);
   const flow = flowRefusal(
     flowNodes(
       written,
       page.takes.map((t) => t.name),
     ),
   );
-  if (flow.kind !== 'flows') throw new WorkflowError(flowWords(flow));
-  const cycle = cycleRefusal(flowGraph(written));
-  if (cycle !== undefined) throw new WorkflowError(cycle);
+  if (flow.kind !== 'flows')
+    throw new WorkflowError([
+      {
+        reason: 'FieldValueInvalid',
+        field: stepField(flow.kind === 'twoProducers' ? flow.later : flow.node, flowKey(flow)),
+        message: flowWords(flow),
+      },
+    ]);
+  refuseCycle(written);
   const steps = flowOrdered(written);
   for (const s of steps) {
     if (s.resume) {
       const target = steps.find((x) => x.name === s.resume);
-      if (!target) throw new WorkflowError(`${s.name}: resumes "${s.resume}", which is not a step here`);
+      if (!target)
+        throw new WorkflowError([
+          {
+            reason: 'FieldValueNotFound',
+            field: stepField(s.name, 'resume'),
+            message: `${s.name}: resumes "${s.resume}", which is not a step here`,
+          },
+        ]);
       if ((target.harness ?? 'claude') !== (s.harness ?? 'claude')) {
-        throw new WorkflowError(`${s.name}: resumes ${target.name}, which runs on a different harness (${target.harness ?? 'claude'})`);
+        throw new WorkflowError([
+          {
+            reason: 'FieldValueInvalid',
+            field: stepField(s.name, undefined),
+            message: `${s.name}: resumes ${target.name}, which runs on a different harness (${target.harness ?? 'claude'})`,
+          },
+        ]);
       }
       const window = sessionContext(target, steps);
       if (s.context !== undefined && s.context !== window) {
-        throw new WorkflowError(
-          `${s.name}: \`context: ${contextText(s.context)}\`, and it continues ${target.name}'s session, which runs on ${window === undefined ? "the model's whole window" : `\`context: ${contextText(window)}\``}. A session keeps one window: delete the line, and ${s.name} continues on ${target.name}'s${window === undefined ? '' : `, or give ${target.name} the window you meant for both`}.`,
-        );
+        throw new WorkflowError([
+          {
+            reason: 'FieldValueInvalid',
+            field: stepField(s.name, 'context'),
+            message: `${s.name}: \`context: ${contextText(s.context)}\`, and it continues ${target.name}'s session, which runs on ${window === undefined ? "the model's whole window" : `\`context: ${contextText(window)}\``}. A session keeps one window: delete the line, and ${s.name} continues on ${target.name}'s${window === undefined ? '' : `, or give ${target.name} the window you meant for both`}.`,
+          },
+        ]);
       }
     }
   }
@@ -122,9 +175,33 @@ export function validate(written: readonly StepSpec[], page: PageHanding = { tak
 
   const ordered = orderSteps(steps);
   const gap = gapRefusal(gapWorkflow(ordered, page));
-  if (gap.kind !== 'closed') throw new WorkflowError(gapWords(gap));
+  if (gap.kind !== 'closed') throw new WorkflowError([{ reason: 'FieldValueInvalid', message: gapWords(gap) }]);
   const handed = started === undefined ? undefined : handings(ordered, page, started);
-  if (handed !== undefined) throw new WorkflowError(handingWords(handed.node.name, handed.workflow, handed.refused));
+  if (handed !== undefined)
+    throw new WorkflowError([
+      {
+        reason: 'FieldValueInvalid',
+        field: stepField(handed.node.name, undefined),
+        message: handingWords(handed.node.name, handed.workflow, handed.refused),
+      },
+    ]);
+}
+
+/**
+ * The key of the node's file a fault of the handing on is about (`output`, `produces`, `after`), or none.
+ * @param refused The fault, with the node and the thing it names.
+ */
+function flowKey(refused: Exclude<ReturnType<typeof flowRefusal>, { kind: 'flows' }>) {
+  switch (refused.kind) {
+    case 'unschemed':
+      return 'output';
+    case 'twoProducers':
+      return 'produces';
+    case 'coveredAfter':
+      return 'after';
+    case 'unproduced':
+      return undefined;
+  }
 }
 
 /**
@@ -147,10 +224,32 @@ function flowWords(refused: Exclude<ReturnType<typeof flowRefusal>, { kind: 'flo
   }
 }
 
+/** Refuse the steps that wait on a name no step has, or on themselves: one cause for each (`waitCauses`). */
+function refuseWaits(written: readonly StepSpec[]) {
+  const [first, ...rest] = waitCauses(written);
+  if (first !== undefined) throw new WorkflowError([first, ...rest]);
+}
+
+/** Refuse steps that wait on each other: one cause for each step the cycle holds, all in the same words. */
+function refuseCycle(written: readonly StepSpec[]) {
+  const graph = flowGraph(written);
+  const message = cycleRefusal(graph);
+  if (message === undefined) return;
+  const [first, ...rest] = cycleSteps(graph).map((name) => ({
+    reason: 'FieldValueInvalid' as const,
+    field: stepField(name, 'after'),
+    message,
+  }));
+  throw new WorkflowError([first ?? { reason: 'FieldValueInvalid', message }, ...rest]);
+}
+
 /** Refuse a workflow whose routes start what cannot run (`startsRefusal`). */
 function refuseStarts(written: readonly StepSpec[]) {
   const started = startsRefusal(written);
-  if (started !== undefined) throw new WorkflowError(started);
+  if (started === undefined) return;
+  const name = started.split(':')[0] ?? '';
+  const field = written.some((s) => s.name === name) ? stepField(name, undefined) : undefined;
+  throw new WorkflowError([{ reason: 'FieldValueInvalid', ...(field === undefined ? {} : { field }), message: started }]);
 }
 
 /**
@@ -202,18 +301,30 @@ function validateCommands(steps: readonly StepSpec[]) {
     if (s.run === undefined) continue;
     const refused = COMMAND_REFUSED.find(([key]) => s[key] !== undefined);
     if (refused)
-      throw new WorkflowError(
-        `${s.name}: \`run:\` makes it a command node, which takes no \`${refused[0]}:\` — ${refused[1]}. Delete the \`${refused[0]}:\` line, or the \`run:\` line to make it a step.`,
-      );
+      throw new WorkflowError([
+        {
+          reason: 'FieldValueNotSupported',
+          field: stepField(s.name, 'run'),
+          message: `${s.name}: \`run:\` makes it a command node, which takes no \`${refused[0]}:\` — ${refused[1]}. Delete the \`${refused[0]}:\` line, or the \`run:\` line to make it a step.`,
+        },
+      ]);
     const own = typeof s.agent === 'object' ? s.agent.body : s.body;
     if (own.trim())
-      throw new WorkflowError(
-        `${s.name}: a command node (\`run:\`) runs no session, so nothing reads an instruction: empty ${s.name}.md below its frontmatter, or delete \`run:\` to make it a step.`,
-      );
+      throw new WorkflowError([
+        {
+          reason: 'FieldValueInvalid',
+          field: stepField(s.name, 'run'),
+          message: `${s.name}: a command node (\`run:\`) runs no session, so nothing reads an instruction: empty ${s.name}.md below its frontmatter, or delete \`run:\` to make it a step.`,
+        },
+      ]);
     if (s.agent === undefined)
-      throw new WorkflowError(
-        `${s.name}: a command node acts as the agent it names, and this one names none. Add \`agent: <name>\`, the agent whose \`nemia\` calls it makes.`,
-      );
+      throw new WorkflowError([
+        {
+          reason: 'FieldValueInvalid',
+          field: stepField(s.name, 'agent'),
+          message: `${s.name}: a command node acts as the agent it names, and this one names none. Add \`agent: <name>\`, the agent whose \`nemia\` calls it makes.`,
+        },
+      ]);
   }
 }
 
@@ -228,15 +339,26 @@ function validateWaits(steps: readonly StepSpec[]) {
   for (const s of steps) {
     if (s.waitsFor === undefined) continue;
     const [refused] = waitRefused(NODE_KEYS.filter((key) => s[key] !== undefined));
-    if (refused !== undefined) throw new WorkflowError(waitKeyRefusal(s.name, refused));
+    if (refused !== undefined)
+      throw new WorkflowError([
+        { reason: 'FieldValueNotSupported', field: stepField(s.name, refused[0]), message: waitKeyRefusal(s.name, refused) },
+      ]);
     if (s.body.trim())
-      throw new WorkflowError(
-        `${s.name}: a wait node (\`waitsFor:\`) runs no session, so nothing reads an instruction: empty ${s.name}.md below its frontmatter, or delete \`waitsFor:\` to make it a step.`,
-      );
+      throw new WorkflowError([
+        {
+          reason: 'FieldValueInvalid',
+          field: stepField(s.name, 'waitsFor'),
+          message: `${s.name}: a wait node (\`waitsFor:\`) runs no session, so nothing reads an instruction: empty ${s.name}.md below its frontmatter, or delete \`waitsFor:\` to make it a step.`,
+        },
+      ]);
     if (inLoop.has(s.name))
-      throw new WorkflowError(
-        `${s.name}: a wait node (\`waitsFor:\`) cannot sit in a loop's span, since a round files its steps again and its conditions belong to one try. Move it after the loop.`,
-      );
+      throw new WorkflowError([
+        {
+          reason: 'FieldValueInvalid',
+          field: stepField(s.name, 'waitsFor'),
+          message: `${s.name}: a wait node (\`waitsFor:\`) cannot sit in a loop's span, since a round files its steps again and its conditions belong to one try. Move it after the loop.`,
+        },
+      ]);
   }
 }
 
@@ -253,10 +375,15 @@ function validateFolder(steps: readonly StepSpec[]) {
   const folder = placed.filter((s) => stepPlace(s) === 'folder').map((s) => s.name);
   const not = placed.filter((s) => stepPlace(s) !== 'folder').map((s) => s.name);
   if (!folder.length || !not.length) return;
-  throw new WorkflowError(
+  const message =
     `${folder.join(', ')} ${folder.length > 1 ? 'say' : 'says'} \`place: folder\`, and ${not.join(', ')} ${not.length > 1 ? 'work' : 'works'} on a repository, as \`place: git\` — every step of a team says \`place: folder\`, or none does.` +
-      ` A run works in folders it makes, with no git repository, or on branches of one: it cannot do both. Write \`place: folder\` on ${not.join(', ')}, or \`place: git\` on ${folder.join(', ')}.`,
-  );
+    ` A run works in folders it makes, with no git repository, or on branches of one: it cannot do both. Write \`place: folder\` on ${not.join(', ')}, or \`place: git\` on ${folder.join(', ')}.`;
+  const [first, ...rest] = [...folder, ...not].map((name) => ({
+    reason: 'FieldValueInvalid' as const,
+    field: stepField(name, 'place'),
+    message,
+  }));
+  throw new WorkflowError([first ?? { reason: 'FieldValueInvalid', message }, ...rest]);
 }
 
 /**
@@ -271,11 +398,16 @@ function validateSlot(steps: readonly StepSpec[]) {
   const watcher = steps.find((s) => s.slot === 'none');
   const beside = steps.filter((s) => s !== watcher).map((s) => s.name);
   if (!watcher || !beside.length) return;
-  throw new WorkflowError(
-    `${watcher.name}: \`slot: none\` takes this step's whole RUN out of the cap on runs in flight (WF_MAX_RUNS), and this workflow has ${beside.join(', ')} beside it` +
-      ` — a slot is a run's, not a step's, so ${beside.join(', ')} would run outside the cap too. A run that takes no slot is one step: a session that watches the other runs.` +
-      ` Delete the line, or give ${watcher.name} a folder of its own.`,
-  );
+  throw new WorkflowError([
+    {
+      reason: 'FieldValueNotSupported',
+      field: stepField(watcher.name, 'slot'),
+      message:
+        `${watcher.name}: \`slot: none\` takes this step's whole RUN out of the cap on runs in flight (WF_MAX_RUNS), and this workflow has ${beside.join(', ')} beside it` +
+        ` — a slot is a run's, not a step's, so ${beside.join(', ')} would run outside the cap too. A run that takes no slot is one step: a session that watches the other runs.` +
+        ` Delete the line, or give ${watcher.name} a folder of its own.`,
+    },
+  ]);
 }
 
 /**
@@ -341,6 +473,13 @@ export function loopSpan(steps: readonly StepSpec[], looping: StepSpec) {
     .map((s) => s.name);
 }
 
+const loopRefused = (
+  step: string,
+  key: string,
+  message: string,
+  reason: 'FieldValueInvalid' | 'FieldValueNotFound' = 'FieldValueInvalid',
+) => new WorkflowError([{ reason, field: stepField(step, key), message }]);
+
 /**
  * The ways a loop cannot run as a round: it names no earlier step, or a round could not file its steps again as
  * they were filed the first time.
@@ -359,24 +498,38 @@ function validateLoops(steps: readonly StepSpec[]) {
     if (!target) continue;
     const named = `${s.name}: \`loop: ${target}\``;
     if (target === s.name) {
-      throw new WorkflowError(
+      throw loopRefused(
+        s.name,
+        'loop',
         `${named} names this step. A loop runs an earlier step again, then every step between it and this one, then this one: name the step this one reviews, which it waits on through \`after\`.`,
       );
     }
     const producer = steps.find((x) => x.name === target);
-    if (!producer) throw new WorkflowError(`${named} names a step that is not here. Correct the name, or delete the line.`);
+    if (!producer)
+      throw loopRefused(
+        s.name,
+        'loop',
+        `${named} names a step that is not here. Correct the name, or delete the line.`,
+        'FieldValueNotFound',
+      );
     if (isRemoteHarness(producer.harness)) {
-      throw new WorkflowError(
+      throw loopRefused(
+        s.name,
+        'loop',
         `${named}, and ${target} runs on \`harness: ${producer.harness}\`, a remote A2A agent: a loop's target is continued each round in the session it kept, and the run keeps none of a remote agent's. Loop back to a step on a harness of ours, or delete the line.`,
       );
     }
     if (!upstreamOf(steps, s.name).has(target)) {
-      throw new WorkflowError(
+      throw loopRefused(
+        s.name,
+        'after',
         `${named}, but ${s.name} does not wait on ${target}, directly or through the steps between — a loop runs again work that finished before this step. Add ${target} to \`after:\`, or name a step ${s.name} waits on.`,
       );
     }
     if (producer.output && Object.hasOwn(producer.output.schema.properties, LOOP_REPLIES)) {
-      throw new WorkflowError(
+      throw loopRefused(
+        target,
+        'output',
         `${target}: \`output: ${producer.output.file}\` declares \`${LOOP_REPLIES}\`, and ${s.name} loops back to ${target} (\`loop: ${target}\`), so the run adds \`${LOOP_REPLIES}\` to its closeout: its answer to each finding. Rename the field.`,
       );
     }
@@ -385,7 +538,9 @@ function validateLoops(steps: readonly StepSpec[]) {
     for (const name of span) {
       const other = spans.get(name);
       if (other) {
-        throw new WorkflowError(
+        throw loopRefused(
+          s.name,
+          'loop',
           `${name} is in two loops: ${other.name}'s (\`loop: ${other.loop}\`) and ${s.name}'s (\`loop: ${target}\`). A round of either would file it again under the other. Give it one loop: make one loop's steps end before the other's begin.`,
         );
       }
@@ -394,7 +549,9 @@ function validateLoops(steps: readonly StepSpec[]) {
       const step = steps.find((x) => x.name === name);
       if (step === undefined) continue;
       if (step.resume) {
-        throw new WorkflowError(
+        throw loopRefused(
+          name,
+          'resume',
           `${name}: \`resume: ${step.resume}\`, and ${name} is in ${s.name}'s loop (\`loop: ${target}\`), which files it as a new session each round — so it cannot continue another. Delete the line: only the loop's first step, ${target}, is continued, and the run does that itself.`,
         );
       }
@@ -405,7 +562,9 @@ function validateLoops(steps: readonly StepSpec[]) {
           step.after.length > 1
             ? `it waits on ${step.after.join(' and ')}, so it merges their branches into a worktree of its own`
             : `${siblings.filter((x) => x !== name).join(' and ')} ${siblings.length > 2 ? 'wait' : 'waits'} on ${from} too, so ${name} forks a worktree of its own`;
-        throw new WorkflowError(
+        throw loopRefused(
+          name,
+          'after',
           `${named} files ${span.filter((x) => x !== target).join(', then ')} again after ${target} each round, in the workspace ${target} works in, and ${name} does not work there: ${why}, cut once, which would not have the next round's work. A loop's steps are a chain — each waits on the one before it, and nothing else does. Move what runs beside them after ${s.name}.`,
         );
       }
@@ -438,7 +597,7 @@ const JUDGE_FENCE: JudgeFence = { writesNothing, fencedItself };
 /** Refused: a workflow whose routes do not close (`routeRefusal`), or a loop that crosses a condition (`loopRouteRefusal`). */
 function validateRoutes(steps: readonly StepSpec[]) {
   const refused = routeRefusal(steps, JUDGE_FENCE) ?? loopRouteRefusal(steps);
-  if (refused !== undefined) throw new WorkflowError(refused);
+  if (refused !== undefined) throw new WorkflowError([{ reason: 'FieldValueInvalid', message: refused }]);
 }
 
 /**

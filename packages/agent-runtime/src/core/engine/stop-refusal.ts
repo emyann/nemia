@@ -1,4 +1,5 @@
 /** Why a stop is refused, read by the stop (`filing.ts`, `requestStop`) and its contract (`contracts/stop.contract.ts`). */
+import { REFUSAL_REASONS } from '../../core/refusal-reasons.ts';
 import { Schema } from 'effect';
 import { lifecycleOf, type State } from '../domain.ts';
 import { verbMove } from '../verbs.ts';
@@ -7,6 +8,7 @@ import { REFUSED_IN } from './verb-refusal.ts';
 
 /** A stop the runtime would not journal, and why, in words that say what to do instead. Nothing was written. */
 export class StopRefused extends Schema.TaggedError<StopRefused>()('StopRefused', {
+  reason: Schema.Literals(REFUSAL_REASONS),
   message: Schema.String,
 }) {}
 
@@ -18,7 +20,9 @@ export class StopRefused extends Schema.TaggedError<StopRefused>()('StopRefused'
  * @param state The task's fold, or undefined where the runtime has no record of it.
  */
 export const stopRefusalOf = (taskId: string, state: State | undefined) => {
-  if (!state) return unknownTask(taskId);
+  if (!state) return { reason: 'UnknownTask', message: unknownTask(taskId) } as const;
   const moved = verbMove('requestStop', lifecycleOf(state));
-  return 'refused' in moved ? REFUSED_IN[moved.refused.state](taskId, state, 'requestStop') : undefined;
+  return 'refused' in moved
+    ? ({ reason: 'WrongState', message: REFUSED_IN[moved.refused.state](taskId, state, 'requestStop') } as const)
+    : undefined;
 };

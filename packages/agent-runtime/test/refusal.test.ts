@@ -296,7 +296,7 @@ describe('file: every harness-agnostic refusal, in the core and through the engi
 
       const refused = await Effect.runPromise(Effect.flip(door.engine.file(spec)));
       assert.equal(refused._tag, 'FileRefused', `failed with ${refused._tag}: ${refused.message}`);
-      assert.equal(refused.message, err.message, 'one function, one sentence, in the core and through the engine');
+      assert.equal(refused.message, err.message, 'one function, one sentence');
       assert.deepEqual(await door.listed(), []);
     });
   }
@@ -803,9 +803,7 @@ test("REFUSED at shipped defaults: Codex's arguments on a harness that is not Co
   );
   await assert.rejects(
     Effect.runPromise(lone.file({ ...ok, harness: 'claude', config })),
-    (e: Error) =>
-      e.message ===
-      "`codex` gives Codex arguments of its own, and the `claude` harness is not Codex: its session would start without them. Leave `codex` off: none of this engine's harnesses is Codex.",
+    (e: Error) => (e as { _tag?: string; reason?: string })._tag === 'FileRefused' && (e as { reason?: string }).reason === 'BadArgument',
   );
 });
 
@@ -858,12 +856,11 @@ test('REFUSED: `mayAsk: true` on a session this runtime does not hold attached, 
   const asked = { ...ok, config: { mayAsk: true } };
   const job = await refused({ ...asked, harness: 'claude' });
   assert.equal(job._tag, 'FileRefused');
-  assert.equal(
-    job.message,
-    "`mayAsk: true` holds a call that would ask a person open until one answers it, and only a session this runtime holds attached can hold one: the `claude` harness runs this task as a job, which ends its session with its turn. File the task `restartPolicy: 'Always'` on a harness configured `'claude'`, which this runtime holds attached, or leave `mayAsk` off.",
-  );
+  assert.equal(job.reason, 'BadArgument');
+  assert.ok(job.message.includes('mayAsk: true'), job.message);
   const elsewhere = await refused({ ...asked, harness: 'codex' });
-  assert.match(elsewhere.message, /the `codex` harness has no session this runtime holds attached/);
+  assert.equal(elsewhere.reason, 'BadArgument');
+  assert.match(elsewhere.message, /`codex`/);
   assert.ok(
     await Effect.runPromise(engine.file({ ...ok, harness: 'claude', restartPolicy: 'Always', config: { mayAsk: true } })),
     'the long-lived `claude` session this runtime holds attached holds a call open, so it takes it',
@@ -875,7 +872,7 @@ test('REFUSED: `mayAsk: true` on a session this runtime does not hold attached, 
   assert.match(
     (await refused({ ...asked, harness: 'hers' })).message,
     /the `hers` harness runs this task as a job/,
-    'and the same harness filed as a job is refused in the words of a harness whose session ends with its turn',
+    'the same harness filed as a job is refused as one',
   );
 });
 

@@ -39,6 +39,7 @@ import {
   LOG_TAIL,
   NotFound,
   ReadFailed,
+  type StatusDetails,
   STEP_FILE_FROM,
   STEP_PARTS,
   type StepCloseout,
@@ -52,7 +53,7 @@ import { pathToTurn, tryOfStep } from './path.ts';
 import type { Followings, Relayed, TranscriptEvent } from './following.ts';
 import type { Served, Services } from '../layer.ts';
 import { engineRead, taskOfStep } from '../store.ts';
-import { answered } from '../objects/refused.ts';
+import { answered, declaredAs } from '../objects/refused.ts';
 import { readsBounded } from '../objects/answer-bound.ts';
 
 /**
@@ -63,6 +64,7 @@ const countOf = (key: string, given: string | undefined, least: 0 | 1, bounds: P
   if (given === undefined) return bounds.byDefault;
   if (!/^\d+$/.test(given) || Number(given) < least)
     throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueInvalid', field: `query.${key}` }] },
       message: `\`${key}\` is ${JSON.stringify(given)}, which is no whole number from ${least}: send one (at most ${bounds.most} is answered), or leave it out for ${bounds.byDefault}.`,
     });
   return Math.min(Number(given), bounds.most);
@@ -87,7 +89,7 @@ const closeoutsNarrowed = ({ fields, bodyFrom, bodyLimit }: CloseoutQuery) => {
 /** The step `step` of the run `id` and its current task (null for one not filed yet), or `Missing` for a run or a step it lacks. */
 const stepOf = async (s: Served, id: string, step: string) => {
   const found = await taskOfStep(id, step, s.home);
-  if ('error' in found) throw new NotFound({ message: found.error });
+  if ('error' in found) throw new NotFound({ message: found.error, details: { kind: 'Run', name: id } });
   return found;
 };
 
@@ -126,22 +128,30 @@ type Read = Omit<StepTranscript, 'events' | 'cursor'> & { events: TranscriptEven
 
 /** Why a step's conversation was not read, with the status that says whose it is to fix. */
 class Unread extends Error {
-  readonly status: 400 | 404 | 502;
-  constructor(status: 400 | 404 | 502, message: string) {
+  readonly reason: 'BadRequest' | 'NotFound' | 'ReadFailed';
+  readonly details: StatusDetails | undefined;
+  /**
+   * @param reason Whose it is to fix: the request's (`BadRequest`), a thing it names that is not there (`NotFound`), or the
+   *   read's (`ReadFailed`).
+   * @param message What to do next.
+   * @param details The Status's details: the causes at the request's fields, the object it is about.
+   */
+  constructor(reason: 'BadRequest' | 'NotFound' | 'ReadFailed', message: string, details?: StatusDetails) {
     super(message);
-    this.status = status;
+    this.reason = reason;
+    this.details = details;
   }
 }
 
-/** `err` as the `Api`'s error of its status where it is an `Unread`, as it is otherwise. */
+/** `err` as the `Api`'s error of its reason where it is an `Unread`, as it is otherwise. */
 const unreadAs = (err: unknown) =>
   !(err instanceof Unread)
     ? err
-    : err.status === 400
-      ? new BadRequest({ message: err.message })
-      : err.status === 404
-        ? new NotFound({ message: err.message })
-        : new ReadFailed({ message: err.message });
+    : declaredAs([BadRequest, NotFound, ReadFailed], {
+        reason: err.reason,
+        message: err.message,
+        ...(err.details ? { details: err.details } : {}),
+      });
 
 /**
  * One read of a step's conversation from `after`: the events and cursor as the engine's `transcript` gives them, whether the task has not
@@ -167,14 +177,14 @@ async function readTranscript(r: Reader, id: string, step: string, taskId: strin
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err);
     throw new Unread(
-      502,
+      'ReadFailed',
       `Could not read task ${taskId} of step '${step}': ${why}. \`nemia get runs\` reads the same record from the command line.`,
     );
   }
   const phase = phaseOfView(view);
   if (phase === 'unknown') {
     throw new Unread(
-      404,
+      'NotFound',
       `Step '${step}' of run '${id}' was filed as task ${taskId}, and the engine has no record of it: there is no conversation to read. \`nemia get runs\` shows the step unknown.`,
     );
   }
@@ -191,7 +201,7 @@ async function readTranscript(r: Reader, id: string, step: string, taskId: strin
     const why = err instanceof Error ? err.message : String(err);
     if ((err as { exitCode?: unknown }).exitCode !== 2) {
       throw new Unread(
-        502,
+        'ReadFailed',
         `Could not read the conversation of step '${step}' (task ${taskId}): ${why}. \`nemia logs ${id} ${step}\` reads its output from the command line.`,
       );
     }
@@ -203,13 +213,15 @@ async function readTranscript(r: Reader, id: string, step: string, taskId: strin
       ))
     ) {
       throw new Unread(
-        400,
+        'BadRequest',
         `\`${after}\` is not a cursor a read of this conversation gave. Pass the \`cursor\` the last read returned as \`after\` — on the stream, the id of the last event, which an EventSource sends back as Last-Event-ID — or none to read from the start.`,
+        { causes: [{ reason: 'FieldValueInvalid', field: 'query.after' }] },
       );
     }
     throw new Unread(
-      404,
+      'NotFound',
       `Step '${step}' of run '${id}' has no conversation to read: ${why} GET /api/runs/${id}/steps/${step}/log gives what its session printed.`,
+      { kind: 'Run', name: id },
     );
   }
 }
@@ -464,16 +476,22 @@ const fileOf = (runId: string, step: string, name: string, from: (typeof STEP_FI
   answered(async (s) => {
     const { run } = await stepOf(s, runId, step);
     const refused = refusedPath(name);
-    if (refused) throw new BadRequest({ message: refused });
+    if (refused)
+      throw new BadRequest({
+        message: refused,
+        details: { causes: [{ reason: 'FieldValueInvalid', field: 'params.name' }] },
+      });
     const { folder, file } = await s.inRequest(STEP_FILE.handler({ runId, step, name, ...(from === undefined ? {} : { from }) }));
     if (from === 'folder') {
       if (!folder) {
         throw new NotFound({
+          details: { kind: 'Run', name: runId },
           message: `Step '${step}' of run '${runId}' works on a branch, not in a folder: it has no files to read here. GET /api/runs/${runId} gives the \`url\` of each file its closeout named, under \`artifacts\`.`,
         });
       }
       if (!file) {
         throw new NotFound({
+          details: { kind: 'Run', name: runId, causes: [{ reason: 'FieldValueNotFound', field: 'params.name' }] },
           message: `Step '${step}' of run '${runId}' has no file '${name}' in its folder. GET /api/runs/${runId} gives the \`url\` of every file the step's folder holds, under \`files\`.`,
         });
       }
@@ -488,6 +506,7 @@ const fileOf = (runId: string, step: string, name: string, from: (typeof STEP_FI
     }
     if (!file) {
       throw new NotFound({
+        details: { kind: 'Run', name: runId, causes: [{ reason: 'FieldValueNotFound', field: 'params.name' }] },
         message: `Step '${step}' of run '${runId}' has no file '${name}' in its files directory. GET /api/runs/${runId} gives the \`url\` of each file a step's closeout named that the api serves.`,
       });
     }
@@ -498,7 +517,7 @@ const fileOf = (runId: string, step: string, name: string, from: (typeof STEP_FI
 const pathRead = async (s: Served, runId: string, step: string, tried: string | undefined) => {
   const { run } = await stepOf(s, runId, step);
   const asked = tryOfStep(run, step, tried);
-  if ('error' in asked) throw asked.status === 400 ? new BadRequest({ message: asked.error }) : new NotFound({ message: asked.error });
+  if (asked.reason !== undefined) throw declaredAs([BadRequest, NotFound], asked);
   if (!asked.taskId) return { taskId: null, try: asked.try, path: [], lifecycle: lifecycleGraph() };
   try {
     const whole = await s.inRequest(stepPathOf({ runId: run.id, step, task: asked.taskId }));
@@ -543,6 +562,7 @@ const followedFrom = (runId: string, step: string, after: string | undefined) =>
     const { taskId } = await stepOf(s, runId, step);
     if (!taskId) {
       throw new NotFound({
+        details: { kind: 'Run', name: runId },
         message: `Step '${step}' of run '${runId}' is not filed yet, so it has no session to follow. GET /api/runs/${runId} gives its task once a tick files it.`,
       });
     }

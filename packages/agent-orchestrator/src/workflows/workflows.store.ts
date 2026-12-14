@@ -28,11 +28,13 @@ import { Context, Effect, Layer, Schema } from 'effect';
 import { brokenBy, doorOf, fromThrow, rootedDoor, type DoorOf } from '../door/door.store.ts';
 import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
 import { WorkflowError, type StepSpec as Step } from '../step/step.ts';
-import type { StepDraft } from '../workflow/index.ts';
+import { stepField } from '../step/step.ts';
+import { cycleRefusal, cycleSteps, waitCauses, type StepDraft } from '../workflow/index.ts';
 import type { Places } from '../skills/read.store.ts';
 import {
   isMarkdown,
   textIn,
+  twiceRefusal,
   workflowPageParts,
   workflowPageRefusal,
   workflowPageRefusalMessage,
@@ -142,10 +144,12 @@ export type WorkflowDoorShape = {
  * `WorkflowError` naming the steps of its words.
  */
 const inWritersWords =
-  <S extends Schema.Top>(schema: S) =>
+  <S extends Schema.Top>(schema: S, fieldOf?: (value: S['Type']) => string) =>
   <A>(value: A) => {
     const broken = brokenBy(schema, value);
-    return broken === null ? Effect.succeed(value) : Effect.fail(new WorkflowError(broken));
+    if (broken === null) return Effect.succeed(value);
+    const field = fieldOf?.(value);
+    return Effect.fail(new WorkflowError([{ reason: 'FieldValueInvalid', ...(field === undefined ? {} : { field }), message: broken }]));
   };
 
 /** A folder a method is given, as `WorkflowDir.OnCreate` checks it. */
@@ -155,7 +159,7 @@ const dirChecked = inWritersWords(WorkflowDir.OnCreate);
 const nameChecked = inWritersWords(WorkflowName.OnCreate);
 
 /** A step's name, as `StepName.OnCreate` checks it. */
-const stepChecked = inWritersWords(StepName.OnCreate);
+const stepChecked = inWritersWords(StepName.OnCreate, (name) => stepField(String(name), undefined));
 
 /**
  * Why a draft may not carry the file named `name`, or undefined where it may: a name in the folder, never a path, and no markdown, which
@@ -204,7 +208,25 @@ const leftPageChecked = (dir: string) => {
 };
 
 /** The model's `Workflow`, refused `Invalid` in the words of the invariant it breaks. */
-const workflowChecked = inWritersWords(Workflow);
+const workflowChecked = <A extends { readonly steps: readonly { readonly name: string; readonly after: readonly string[] }[] }>(
+  workflow: A,
+) => {
+  const twice = workflow.steps.find((step, i) => workflow.steps.findIndex((other) => other.name === step.name) !== i);
+  const waits = waitCauses(workflow.steps);
+  const looped = waits.length ? [] : cycleSteps(workflow.steps);
+  const [first, ...rest] = [
+    ...(twice === undefined
+      ? []
+      : [{ reason: 'FieldValueDuplicate' as const, field: stepField(twice.name, 'name'), message: twiceRefusal(twice.name) }]),
+    ...waits,
+    ...looped.map((name) => ({
+      reason: 'FieldValueInvalid' as const,
+      field: stepField(name, 'after'),
+      message: cycleRefusal(workflow.steps) ?? '',
+    })),
+  ];
+  return first === undefined ? inWritersWords(Workflow)(workflow) : Effect.fail(new WorkflowError([first, ...rest]));
+};
 
 /**
  * The workflow at `dir` as the model holds it, from a draft: its name, its folder's, and each step's name and the keys that shape its

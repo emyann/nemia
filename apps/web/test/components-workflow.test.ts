@@ -55,6 +55,23 @@ test('a save the api refused — a 4xx — says nothing was written, and only a 
   assert.equal(stale.reread, true, 'and the way on is to read it again');
 });
 
+test('a save refused for two steps names both in its head, and each is told its own cause alone', async () => {
+  const { SaveRefused } = await import('../src/components/workflow/WorkflowBuilder.tsx');
+  const { BuildRefusal } = await import('../src/lib/api/workflows.ts');
+  const refusal = new BuildRefusal(
+    'a: colour is no key.\nb: flavour is no key.',
+    ['a', 'b'],
+    422,
+    new Map([
+      ['a', 'a: colour is no key.'],
+      ['b', 'b: flavour is no key.'],
+    ]),
+  );
+  const html = renderToStaticMarkup(createElement(SaveRefused, { refusal, rereading: false, onReread: () => {} }));
+  assert.equal(textsOf(html)[0], 'Not saved, and nothing written. The api refused it, for a and b:');
+  assert.deepEqual([refusal.saidOf('a'), refusal.saidOf('b')], ['a: colour is no key.', 'b: flavour is no key.']);
+});
+
 test('REFUSED at shipped defaults: a save the api broke off — a 500 — does not say nothing was written; it says the folder may have been, and offers to read it again', async () => {
   const broke = await refusedMarkup("EACCES: permission denied, open '/w/plan.md'", [], 500);
   assert.equal(

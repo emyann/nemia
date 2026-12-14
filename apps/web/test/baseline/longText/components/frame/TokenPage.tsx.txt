@@ -1,0 +1,9 @@
+apps/web/src/components/frame/TokenPage.tsx#It opens the board at localhost in your browser, signed in, with nothing to copy or paste. It stays signed in while you use it.
+apps/web/src/components/frame/TokenPage.tsx#Or pair this browser: it shows a code, and you approve it at the server, with no token to copy.
+apps/web/src/components/frame/TokenPage.tsx#The token this browser sent has expired: paste a new token, created on the Tokens page.
+apps/web/src/components/frame/TokenPage.tsx#The token this browser sent is no token this Nemia keeps: it was retired since, or is of another Nemia, and this browser no longer sends it.
+apps/web/src/components/frame/TokenPage.tsx#This Nemia asks every browser for a token of yours before it shows anything, on its own machine as from beyond it.
+apps/web/src/components/frame/TokenPage.tsx#This Nemia runs on this machine, and lets in a browser it signed in itself.
+apps/web/src/components/frame/TokenPage.tsx#This browser keeps the token you paste while you use it, until thirty days after your last visit, or until you forget it in Settings.
+apps/web/src/components/frame/TokenPage.tsx#This browser’s sign-in is no longer one this Nemia keeps: it was retired, or is of another Nemia.
+apps/web/src/components/frame/TokenPage.tsx#on the machine the store is on and open the link it prints; or paste a token of yours here.

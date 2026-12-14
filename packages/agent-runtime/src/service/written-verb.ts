@@ -4,6 +4,7 @@
  * on its harness — each refused in the verb's own words — and a failure that may pass worded as the verb's unsent.
  */
 import { Cause, Effect } from 'effect';
+import type { RefusalReason } from '../core/refusal-reasons.ts';
 import { fold, nameFor, unknownTask, type Attempt, type Event, type State } from '../core/index.ts';
 import type { Journal, JournalError } from '../core/engine/index.ts';
 import type { Runner } from '../harness/index.ts';
@@ -64,7 +65,7 @@ export type WrittenVerb<Refused, Unsent, Reach> = {
   /** The Engine verb a harness declares to be asked this one (`verbHarnessOf`); none where every harness is asked it (`say`). */
   readonly capability?: Capability;
   /** The verb's refusal: nothing was done, and asking again as it was asked will not change that. */
-  readonly refused: (message: string) => Refused;
+  readonly refused: (reason: RefusalReason, message: string) => Refused;
   /** The verb's failure that may pass, with what failed. */
   readonly unsent: (message: string, cause: unknown) => Unsent;
   /** The verb's reach on a harness's runner, or `undefined` where the harness has none. */
@@ -106,7 +107,7 @@ export const handedOver =
     effect.pipe(
       Effect.catchCause((cause: Cause.Cause<E>) => {
         const e = Cause.squash(cause) as { refused?: boolean };
-        return Effect.fail(e.refused === true ? verb.refused(wordsOf(e)) : verb.unsent(message(wordsOf(e)), e));
+        return Effect.fail(e.refused === true ? verb.refused('WrongState', wordsOf(e)) : verb.unsent(message(wordsOf(e)), e));
       }),
     );
 
@@ -142,14 +143,14 @@ const lookFor = (harnessed: Harnessed, name: string, harness: string | undefined
 export const sessionReached = <Refused, Unsent, Reach>(ports: WrittenPorts, verb: WrittenVerb<Refused, Unsent, Reach>, taskId: string) =>
   Effect.gen(function* () {
     const events = yield* ports.read(taskId);
-    if (!events.length) return yield* Effect.fail(verb.refused(unknownTask(taskId)));
+    if (!events.length) return yield* Effect.fail(verb.refused('UnknownTask', unknownTask(taskId)));
     const state = fold(taskId, events);
     const harnessed = ports.harnessOf(state);
     const taken = verb.capability === undefined || verbHarnessOf(verb.capability, harnessed.name, [harnessed]).kind === 'taken';
     const reach = taken ? verb.reachOf(harnessed) : undefined;
-    if (reach === undefined) return yield* Effect.fail(verb.refused(verb.unreached(harnessed)));
+    if (reach === undefined) return yield* Effect.fail(verb.refused('Unsupported', verb.unreached(harnessed)));
     const open = openAttemptOf(taskId, state, verb.open);
-    if ('refused' in open) return yield* Effect.fail(verb.refused(open.refused));
+    if ('refused' in open) return yield* Effect.fail(verb.refused('WrongState', open.refused));
     const { last } = open;
     const name = nameFor(taskId, last.n);
     const observed = yield* ports
@@ -165,6 +166,7 @@ export const sessionReached = <Refused, Unsent, Reach>(ports: WrittenPorts, verb
     if (!sighting) {
       return yield* Effect.fail(
         verb.refused(
+          'WrongState',
           `\`${taskId}\`'s attempt ${last.n} is not running yet: its harness lists no \`${name}\`. Ask again once \`ae ls\` shows it running.`,
         ),
       );

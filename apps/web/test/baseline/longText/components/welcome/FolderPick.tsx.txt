@@ -1,0 +1,5 @@
+apps/web/src/components/welcome/FolderPick.tsx#Make it a repository
+apps/web/src/components/welcome/FolderPick.tsx#Runs work in a git repository, each on a branch of its own, so this folder is not added as it is. Make it one, or choose another folder.
+apps/web/src/components/welcome/FolderPick.tsx#Runs work in a git repository. Make it one? Nemia runs
+apps/web/src/components/welcome/FolderPick.tsx#Yes, make it one
+apps/web/src/components/welcome/FolderPick.tsx#there and makes one empty first commit: none of your files is committed, and runs see them once you commit them.

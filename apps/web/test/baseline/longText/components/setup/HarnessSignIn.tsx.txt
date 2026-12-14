@@ -1,0 +1,5 @@
+apps/web/src/components/setup/HarnessSignIn.tsx#. After you approve, the page shows a code. Paste it here. {}
+apps/web/src/components/setup/HarnessSignIn.tsx#Code from the sign-in page
+apps/web/src/components/setup/HarnessSignIn.tsx#Replacing a token? Revoke the old one on your account once this works.
+apps/web/src/components/setup/HarnessSignIn.tsx#Signed in {} . Revoke the old token on your account if you had one.
+apps/web/src/components/setup/HarnessSignIn.tsx#Signs this server in to your {} account. You approve in your browser and paste back a short code.

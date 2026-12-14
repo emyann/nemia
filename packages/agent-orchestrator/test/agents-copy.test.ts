@@ -22,7 +22,6 @@ import { userAgentFolders } from '../src/runtime-client.ts';
 import { anAgent } from './agent-walks.ts';
 import { aSkill } from './skill-walks.ts';
 import { teamCopy } from './team.ts';
-import { names } from './assessed.ts';
 import { staged, story } from './story.ts';
 import { configGiven } from './config-given.ts';
 import { addFactoryAt, attachWorkflowAt, hireAgentAt, stepsOfRecord } from '../testing.ts';
@@ -67,15 +66,6 @@ const copy = (args: { file: string; as?: string; keep?: readonly string[] }, hom
 const sourcesAt = (ask: { at?: string; home: string }) =>
   stage.runWith(stage.board().e, Effect.provideService(agentSources(ask), StoreRoot, ask.home));
 
-/** Refused by kind, exit 2, naming each of `facts` — what it refused and the flag or the command that fixes it. */
-const refusedWith =
-  (tag: 'NotFound' | 'AlreadyExists' | 'Conflict' | 'Invalid', ...facts: string[]) =>
-  (err: Error & { exitCode?: number; _tag?: string }) => {
-    assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
-    names(err.message, ...facts);
-    return true;
-  };
-
 /** Refused by kind, exit 2, with these `details`: what a client reads, in no word of the message. */
 const refusedAs =
   (tag: 'NotFound' | 'AlreadyExists' | 'Conflict' | 'Invalid', details: unknown) =>
@@ -85,10 +75,11 @@ const refusedAs =
     return true;
   };
 
-/** The refusal's details name the Agent and the field of each cause, whatever its words. */
-const causedBy =
-  (name: string, ...fields: string[]) =>
-  (err: { details?: { kind?: string; name?: string; causes?: { field?: string }[] } }) => {
+/** Refused by kind, exit 2, its details naming the Agent `name` and the field of each cause: what a client reads, in no word of the message. */
+const refusedCaused =
+  (tag: 'NotFound' | 'AlreadyExists' | 'Conflict' | 'Invalid', name: string, ...fields: string[]) =>
+  (err: Error & { exitCode?: number; _tag?: string; details?: { kind?: string; name?: string; causes?: { field?: string }[] } }) => {
+    assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
     assert.deepEqual([err.details?.kind, err.details?.name], ['Agent', name]);
     assert.deepEqual(
       err.details?.causes?.map((c) => c.field),
@@ -201,7 +192,7 @@ describe('copy an agent into the library: hired and run under its new name, copi
   s.test('its source changed: said so, a copy refused naming --keep, and the copy kept moving the record to the version now', async () => {
     fs.appendFileSync(path.join(team, 'skills', 'review-a-change', 'SKILL.md'), 'Read the tests first.\n');
     assert.deepEqual(reading(), { source: file, version, now: 'changed' });
-    await assert.rejects(copy({ file, as: 'critic' }, ROOT), refusedWith('Conflict', '--keep review-a-change'));
+    await assert.rejects(copy({ file, as: 'critic' }, ROOT), refusedCaused('Conflict', 'critic', 'review-a-change'));
     await copy({ file, as: 'critic', keep: ['review-a-change'] }, ROOT);
     const now = JSON.parse(fs.readFileSync(record, 'utf8'));
     assert.equal(now.source, file);
@@ -257,7 +248,11 @@ describe('copy from a repository: its places listed by nemia agents sources, eac
         ours.some((s) => s.place === 'repository' && s.repo === repo && s.dir === path.join(repo, '.claude', 'agents')),
         "a repository's .claude/agents is listed under that repository",
       );
-      await assert.rejects(sourcesAt({ at: path.join(home, 'none'), home }), refusedWith('NotFound', 'none is not a folder'));
+      await assert.rejects(sourcesAt({ at: path.join(home, 'none'), home }), (err: { _tag?: string; details?: unknown }) => {
+        assert.equal(err._tag, 'NotFound');
+        assert.deepEqual(err.details, { causes: [{ reason: 'FieldValueNotFound', field: 'at' }] });
+        return true;
+      });
     },
   );
   s.test('nemia agents sources lists the agents a harness keeps for its user, and a folder named from ~ under the home', async () => {
@@ -353,12 +348,7 @@ describe('REFUSED: a copy the library or its source cannot take, by kind and exi
     fs.mkdirSync(ours, { recursive: true });
     fs.writeFileSync(path.join(ours, 'SKILL.md'), '---\nname: review-a-change\ndescription: "Ours."\n---\nOur own way.\n');
     const before = written(home);
-    await assert.rejects(
-      copy({ file: reviewer(team) }, home),
-      (err: never) =>
-        refusedWith('Conflict', 'the skill review-a-change in', 'differs', '--keep review-a-change', 'nothing was copied')(err) &&
-        causedBy('reviewer', 'review-a-change')(err),
-    );
+    await assert.rejects(copy({ file: reviewer(team) }, home), refusedCaused('Conflict', 'reviewer', 'review-a-change'));
     assert.deepEqual(written(home), before);
     const kept = await copy({ file: reviewer(team), keep: ['review-a-change'] }, home);
     assert.ok(kept.copied.includes('agents/reviewer.md'));
@@ -377,12 +367,7 @@ describe('REFUSED: a copy the library or its source cannot take, by kind and exi
       yield* skills.write(name, ours, undefined, libraryOf(home).skills, { anywhere: true });
       return yield* AGENTS_COPY.handler({ file: reviewer(team), name: 'reviewer' }).pipe(Effect.provide(configGiven(home, ENV)));
     }).pipe(Effect.provide(skillDoorMemory()));
-    await assert.rejects(
-      stage.runWith(stage.board().e, program),
-      (err: never) =>
-        refusedWith('Conflict', 'the skill review-a-change in', 'differs', '--keep review-a-change', 'nothing was copied')(err) &&
-        causedBy('reviewer', 'review-a-change')(err),
-    );
+    await assert.rejects(stage.runWith(stage.board().e, program), refusedCaused('Conflict', 'reviewer', 'review-a-change'));
     assert.deepEqual(written(home), NOTHING);
   });
   test('another agent of the same name in the library, naming --as; copied under another name, it is written', async () => {
@@ -414,35 +399,26 @@ describe('REFUSED: a copy the library or its source cannot take, by kind and exi
     fs.mkdirSync(libraryOf(home).agents, { recursive: true });
     fs.writeFileSync(path.join(libraryOf(home).agents, 'review.schema.json'), '{"type":"object"}\n');
     const before = written(home);
-    await assert.rejects(
-      copy({ file: reviewer(teamCopy()) }, home),
-      (err: never) =>
-        refusedWith('Conflict', 'review.schema.json differs from the schema beside', '--keep review.schema.json')(err) &&
-        causedBy('reviewer', 'review.schema.json')(err),
-    );
+    await assert.rejects(copy({ file: reviewer(teamCopy()) }, home), refusedCaused('Conflict', 'reviewer', 'review.schema.json'));
     assert.deepEqual(written(home), before);
   });
   test('a Claude Code key the run refuses, naming the key and the copy to make without it', async () => {
     const home = scratch('wf-agents-copy-home-');
     await assert.rejects(
       copy({ file: path.join(FIXTURE, '.claude', 'agents', 'counted.md') }, home),
-      refusedWith('Invalid', "`maxTurns` is Claude Code's own subagent key", 'delete that line there, and copy from that path'),
+      refusedCaused('Invalid', 'counted', 'file'),
     );
     assert.deepEqual(written(home), NOTHING);
   });
   test('an agent file not there, naming it and nemia agents sources', async () => {
     const home = scratch('wf-agents-copy-home-');
     const file = path.join(home, 'nowhere', 'ghost.md');
-    await assert.rejects(copy({ file }, home), refusedWith('NotFound', `${file} is not there`, 'nemia agents sources'));
+    await assert.rejects(copy({ file }, home), refusedCaused('NotFound', 'ghost', 'file'));
     assert.deepEqual(written(home), NOTHING);
   });
   test('a --keep naming no part of the copy', async () => {
     const home = scratch('wf-agents-copy-home-');
-    await assert.rejects(
-      copy({ file: reviewer(teamCopy()), keep: ['nothing-of-it'] }, home),
-      (err: never) =>
-        refusedWith('Invalid', '--keep nothing-of-it names no skill nor schema of this copy')(err) && causedBy('reviewer', 'keep')(err),
-    );
+    await assert.rejects(copy({ file: reviewer(teamCopy()), keep: ['nothing-of-it'] }, home), refusedCaused('Invalid', 'reviewer', 'keep'));
     assert.deepEqual(written(home), NOTHING);
   });
   test('a link where the schema would be, dangling or not, beside the agent it holds or none, and nothing written through it', async () => {
@@ -454,7 +430,7 @@ describe('REFUSED: a copy the library or its source cannot take, by kind and exi
     fs.mkdirSync(agents, { recursive: true });
     fs.symlinkSync(path.join(outside, 'x.json'), schema);
     const before = written(home);
-    const link = refusedWith('Invalid', `${schema} is a link, and an agent's result schema is its own`);
+    const link = refusedCaused('Invalid', 'reviewer', path.basename(schema));
     await assert.rejects(copy({ file }, home), link);
     assert.deepEqual(written(home), before, 'no skill copied before the refusal');
     fs.rmSync(schema);

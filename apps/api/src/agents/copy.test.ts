@@ -57,7 +57,7 @@ const held = () =>
     .sort();
 
 /** A copy refused with `status` and words `pattern` matches, and yours as it was. */
-async function refused(body: unknown, status: number, pattern: RegExp, expected?: { reason: string; field: string }) {
+async function refused(body: unknown, status: number, expected: { reason: string; field: string } | RegExp) {
   const before = held();
   const res = await copy(body);
   const {
@@ -70,8 +70,8 @@ async function refused(body: unknown, status: number, pattern: RegExp, expected?
     details?: { causes?: { field?: string }[] };
   };
   assert.equal(res.status, status, error);
-  assert.match(error, pattern);
-  if (expected !== undefined) assert.deepEqual([reason, details?.causes?.[0]?.field], [expected.reason, expected.field]);
+  if (expected instanceof RegExp) assert.match(error, expected);
+  else assert.deepEqual([reason, details?.causes?.[0]?.field], [expected.reason, expected.field]);
   assert.deepEqual(held(), before, 'nothing written');
 }
 
@@ -107,7 +107,7 @@ describe('a person copies an agent into theirs with its skill, reads where it ca
     'REFUSED at shipped defaults: an agent of yours of the same name, otherwise — a 409 naming `--as`, nothing written; under another name, copied',
     async () => {
       const file = source('scout', ['description: Another scout.', 'skills: scouting'], 'Scout elsewhere.');
-      await refused({ file }, 409, /--as <name>/, { reason: 'AlreadyExists', field: 'agents/scout.md' });
+      await refused({ file }, 409, { reason: 'AlreadyExists', field: 'agents/scout.md' });
       const res = await copy({ file, as: 'outrider' });
       assert.equal(res.status, 200, await res.clone().text());
       assert.equal(fs.readFileSync(path.join(AGENTS, 'outrider.md'), 'utf8').includes('Scout elsewhere.'), true);

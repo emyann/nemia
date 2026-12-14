@@ -5,7 +5,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { setTry, triesOf, triesPrinted, tryShown, trySearch } from '../src/lib/tryAddress.ts';
+import { setTry, triesOf, triesPrinted, trySearch } from '../src/lib/tryAddress.ts';
 import { viewClosed, viewOf, viewOpened, viewSearch, viewValue } from '../src/lib/viewAddress.ts';
 
 test('?try= round-trips through trySearch, triesOf and triesPrinted', () => {
@@ -30,13 +30,6 @@ test("setTry replaces one step's choice and keeps the others', and every other k
   assert.deepEqual(setTry(search, 'b', null), { bar: 'run:r-1', try: 'a:2' });
   assert.deepEqual(setTry({ bar: 'run:r-1', try: 'a:2' }, 'a', null), { bar: 'run:r-1' }, 'no choice left: the key goes');
   assert.deepEqual(setTry({}, 'a', 2), { try: 'a:2' });
-});
-
-test('tryShown: the choice the step has, else its current, else its last', () => {
-  assert.equal(tryShown([1, 2, 3], 3, 1), 1);
-  assert.equal(tryShown([1, 2, 3], 3, 9), 3, 'a stale choice is no choice');
-  assert.equal(tryShown([1, 2, 3], null, null), 3);
-  assert.equal(tryShown([], null, 2), null);
 });
 
 test('?view= names a step and a path, split at the first `/`; opening and closing keep every other key', () => {

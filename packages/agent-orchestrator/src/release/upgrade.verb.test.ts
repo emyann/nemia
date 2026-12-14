@@ -326,7 +326,7 @@ describe('two tags: v1 built on its trial store, v2 switched in with the service
     assert.deepEqual(leftovers(), []);
   });
   s.test('REFUSED: v2 again once its tag names another commit is a Conflict, and the pointer stays on v1', async () => {
-    const moved = tagged('v2', 'two again');
+    tagged('v2', 'two again');
     const { tag, details } = await refusalOf({ tag: 'v2', repo: REPO }, idle().host);
     assert.equal(tag, 'Conflict');
     assert.deepEqual(details, { causes: [{ reason: 'FieldValueInvalid', field: 'tag' }] });

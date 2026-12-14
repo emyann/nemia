@@ -75,7 +75,7 @@ const refusedAs =
     return true;
   };
 
-/** Refused by kind, exit 2, its details naming the Agent `name` and the field of each cause: what a client reads, in no word of the message. */
+/** Refused by kind, exit 2, its details naming the Agent `name` and the field of each cause, in no word of the message. */
 const refusedCaused =
   (tag: 'NotFound' | 'AlreadyExists' | 'Conflict' | 'Invalid', name: string, ...fields: string[]) =>
   (err: Error & { exitCode?: number; _tag?: string; details?: { kind?: string; name?: string; causes?: { field?: string }[] } }) => {

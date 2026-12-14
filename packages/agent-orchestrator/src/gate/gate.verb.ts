@@ -8,7 +8,6 @@ import type { Actor, CauseCode } from 'objects';
 import { tried } from '../runtime-client.ts';
 import { tryOf, type Approval, type AsksRead, type Run, type TakenBack } from '../record/record.ts';
 import { approvalRefusal, takeBackJudged } from './gate.ts';
-import type { ApprovalRefused } from '../../contracts/gate.contract.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { closeoutAsked, closeoutReader, exitVerdicts, spendReader, taskPhasesRead } from '../views/views.verb.ts';
 import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
@@ -38,6 +37,30 @@ const approvalRefused = (id: string, refused: { readonly cause: CauseCode; reado
  * file holds them (`approvedCaps`), and the steps among them whose cap is above their own `budget:` (`aboveTheWorkflow`).
  */
 export type Approved = { run: Run; approval: Approval; file: string; caps: StepBudget[]; above: string[] };
+
+/**
+ * Why an approval could not be written at `file`, read again once the look finds nothing to refuse: the file there that is not an approval,
+ * named with why (`stray`) and how to clear it, else the approval someone else wrote first.
+ * @param id The run.
+ * @param stepName The step approved.
+ * @param tryNo The try the approval was for.
+ * @param file Where the approval was to go.
+ * @param stray Why the file there is not an approval, or null where it is one.
+ */
+function approvedAlready(id: string, stepName: string, tryNo: number, file: string, stray: string | null) {
+  const field = `steps[${stepName}]`;
+  return stray !== null
+    ? ({
+        cause: 'NotWaiting',
+        field,
+        message: `try ${tryNo} of ${stepName} cannot be approved: ${file} is already there, and it is not an approval — ${stray}. It opens no gate, and no tick moves it, so waiting would be for ever. Take it back — nemia approve ${id} ${stepName} --off, which sets it aside as it is — then approve again: nemia approve ${id} ${stepName}.`,
+      } as const)
+    : ({
+        cause: 'Raced',
+        field,
+        message: `try ${tryNo} of ${stepName} is already approved. What waits on it is filed on the next tick: nemia get runs ${id}.`,
+      } as const);
+}
 
 /**
  * Approve a step waiting at its gate — `nemia approve` — by writing the approval, and nothing else: the run's ask
@@ -125,19 +148,7 @@ export const approveRun = Effect.fn('approve')(function* (
     const asksAfter = yield* asksNow();
     const again = yield* tried(() => refusal(now, asksAfter));
     if (again) return yield* Effect.fail(approvalRefused(id, again));
-    const lost: { cause: CauseCode; field: string; message: string } =
-      stray !== null
-        ? {
-            cause: 'NotWaiting',
-            field: `steps[${stepName}]`,
-            message: `try ${approval.try} of ${stepName} cannot be approved: ${file} is already there, and it is not an approval — ${stray}. It opens no gate, and no tick moves it, so waiting would be for ever. Take it back — nemia approve ${id} ${stepName} --off, which sets it aside as it is — then approve again: nemia approve ${id} ${stepName}.`,
-          }
-        : {
-            cause: 'Raced',
-            field: `steps[${stepName}]`,
-            message: `try ${approval.try} of ${stepName} is already approved. What waits on it is filed on the next tick: nemia get runs ${id}.`,
-          };
-    return yield* Effect.fail(approvalRefused(id, lost));
+    return yield* Effect.fail(approvalRefused(id, approvedAlready(id, stepName, approval.try, file, stray)));
   }
   return { run, approval, file, caps, above: aboveTheWorkflow(caps, ceilingsOf(steps)) } satisfies Approved;
 });

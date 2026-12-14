@@ -32,11 +32,12 @@ const refused = (id: string, said: Said) =>
   });
 
 /** What `roundAsk` and `acceptAsk` refuse with, read as a `Said`. */
-const saidOf = (now: { refusal: string; cause: CauseCode; field?: string }): Said => ({
-  cause: now.cause,
-  message: now.refusal,
-  ...(now.field === undefined ? {} : { field: now.field }),
-});
+const saidOf = (now: { refusal: string; cause: CauseCode; field?: string }) =>
+  ({
+    cause: now.cause,
+    message: now.refusal,
+    ...(now.field === undefined ? {} : { field: now.field }),
+  }) satisfies Said;
 
 export type RoundAsked = { run: Run; ask: RoundAsk; file: string };
 
@@ -179,18 +180,18 @@ export const acceptRun = Effect.fn('accept')(function* (id: string, stepName?: s
  * Why `acceptance` could not be written at `file` of the run `id`, read again: the refusal the look would now give (`now`), else the
  * file there that is not an acceptance, named with why (`stray`) and how to clear it, else the acceptance someone else wrote first.
  */
-function acceptedAlready(file: string, stray: string | null, acceptance: Acceptance, now: ReturnType<typeof acceptAsk>, id: string): Said {
+function acceptedAlready(file: string, stray: string | null, acceptance: Acceptance, now: ReturnType<typeof acceptAsk>, id: string) {
   if ('refusal' in now) return saidOf(now);
   const field = `steps[${acceptance.step}]`;
   return stray !== null
-    ? {
+    ? ({
         cause: 'NotWaiting',
         field,
         message: `try ${acceptance.try} of ${acceptance.step} cannot be accepted: ${file} is already there, and it is not an acceptance — ${stray}. It ends no loop, and no tick moves it, so waiting would be for ever. Take it back — nemia approve ${id} ${acceptance.step} --off, which sets it aside as it is — then accept again: nemia approve ${id} ${acceptance.step} --message "<why>".`,
-      }
-    : {
+      } satisfies Said)
+    : ({
         cause: 'Raced',
         field,
         message: `try ${acceptance.try} of ${acceptance.step} is already accepted. What waits on it is filed on the next tick: nemia get runs ${id}.`,
-      };
+      } satisfies Said);
 }

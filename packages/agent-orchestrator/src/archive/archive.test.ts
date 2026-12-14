@@ -16,6 +16,27 @@ const file = (path: string, text: string | Uint8Array, mode = 0o644) => ({
   bytes: typeof text === 'string' ? Buffer.from(text) : text,
 });
 
+/**
+ * Whether a refusal's `details` are the served object `about` and exactly the causes `reasons` (a reason and the key it is about), the
+ * words of each left out.
+ * @param err The refusal.
+ * @param about The kind, and name where it has one, of the object the refusal is about.
+ * @param reasons Each cause: its reason, and its field where it has one.
+ */
+function deepEqualCauses(
+  err: { details?: unknown },
+  about: { kind: string; name?: string },
+  reasons: { reason: string; field?: string }[],
+) {
+  const { causes = [], ...rest } = (err.details ?? {}) as { causes?: { reason: string; field?: string; message?: string }[] };
+  assert.deepEqual(rest, about);
+  assert.deepEqual(
+    causes.map(({ reason, field }) => ({ reason, ...(field === undefined ? {} : { field }) })),
+    reasons,
+  );
+  return true;
+}
+
 /** The message `unpackArchive` refuses `entries` with, as a gzipped tar; it fails the test where they are not refused. */
 function refusal(entries: Entry[]) {
   try {
@@ -76,14 +97,16 @@ describe('what an archive refuses, at pack and at unpack, each entry by name', (
     const long = `skills/${'x'.repeat(101)}`;
     assert.throws(
       () => packArchive('team', [file('nemia.yaml', 'a'), file(long, 'b')]),
-      (err: Error & { _tag?: string }) =>
-        err._tag === 'Invalid' && err.message.includes(`${long}: team/${long} is longer than an archive holds`),
+      (err: Error & { _tag?: string; details?: unknown }) =>
+        err._tag === 'Invalid' &&
+        deepEqualCauses(err, { kind: 'Template', name: 'team' }, [{ reason: 'FieldValueInvalid', field: `files[${long}]` }]),
     );
   });
   test('a tar over the limit is refused at pack, naming it', () => {
     assert.throws(
       () => packArchive('team', [file('nemia.yaml', 'x'.repeat(4096))], 1024),
-      (err: Error) => /over the 1024 an archive holds/.test(err.message),
+      (err: Error & { _tag?: string; details?: unknown }) =>
+        err._tag === 'Invalid' && deepEqualCauses(err, { kind: 'Template', name: 'team' }, [{ reason: 'TooLarge' }]),
     );
   });
   test('a path that climbs out of the folder is refused by name', () => {
@@ -131,7 +154,8 @@ describe('what an archive refuses, at pack and at unpack, each entry by name', (
     );
     assert.throws(
       () => unpackArchive(Buffer.from('not an archive'), ARCHIVE_LIMIT, 'x.tgz'),
-      (err: Error & { _tag?: string }) => err._tag === 'Invalid' && err.message.startsWith('x.tgz is no archive: its bytes are not gzip'),
+      (err: Error & { _tag?: string; details?: unknown }) =>
+        err._tag === 'Invalid' && deepEqualCauses(err, { kind: 'Template' }, [{ reason: 'NotAnArchive' }]),
     );
   });
   test('a tar larger than the limit is refused, naming the limit', () => {
@@ -139,7 +163,8 @@ describe('what an archive refuses, at pack and at unpack, each entry by name', (
     assert.ok(tar.length >= 4096);
     assert.throws(
       () => unpackArchive(gzipSync(tar), 1024),
-      (err: Error & { _tag?: string }) => err._tag === 'Invalid' && /unpacks to more than 1024 bytes/.test(err.message),
+      (err: Error & { _tag?: string; details?: unknown }) =>
+        err._tag === 'Invalid' && deepEqualCauses(err, { kind: 'Template' }, [{ reason: 'TooLarge' }]),
     );
     assert.equal(unpackArchive(gzipSync(tar), tar.length).files.length, 2);
   });

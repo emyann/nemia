@@ -227,7 +227,7 @@ function fixFound(
   const { factory, workflow } = start;
   if (factory === undefined && workflow !== undefined)
     throw new Invalid({
-      details: { causes: [{ reason: 'FieldValueRequired', field: factory === undefined ? 'payload.factory' : 'payload.workflow' }] },
+      details: { causes: [{ reason: 'FieldValueRequired', field: 'payload.factory' }] },
       message: `nemia doctor fix ${start.need}: a workflow's need is named by its factory and its workflow together: give both, --factory <factory> --workflow <workflow>, or neither for a place's or a harness's need.`,
     });
   const { need, declared, listing, folders, repository } = declaringOf(home, all, placeNeeds, harnessNeeds, start);

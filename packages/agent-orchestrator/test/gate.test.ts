@@ -154,6 +154,14 @@ const refusedAs =
     for (const fact of facts) assert.ok(err.message.includes(fact), `${err.message} does not name ${fact}`);
     return true;
   };
+/**
+ * Refused about the run `run`, by its `details` and not its words: the served object it names and each cause, a reason and the key it
+ * is about (`steps[<name>]` for a step).
+ */
+const aboutRun = (err: Error & { details?: unknown }, run: string, ...causes: { reason: string; field?: string }[]) => {
+  assert.deepEqual(err.details, { kind: 'Run', name: run, causes }, err.message);
+  return true;
+};
 const runsWritten = () => runIds(ROOT).length;
 
 /** `nemia start --gate plan` on `plan → implement → review`, run until plan has signed off and waits at its gate (or as `phase` says). */
@@ -439,8 +447,7 @@ describe('a send-back from a gate spends the approval given before it', () => {
     await runWith(gate.e, approveRun(id, 'plan', 'go ahead'));
     await assert.rejects(runWith(gate.e, approveRun(id, 'plan', 'yes, again')), (err: Error & { exitCode?: number; _tag?: string }) => {
       assert.deepEqual([err._tag, err.exitCode], ['Conflict', 2]);
-      assert.ok(err.message.startsWith('try 1 of plan is already approved') && err.message.includes('on the next tick'), err.message);
-      return true;
+      return aboutRun(err, id, { reason: 'NotWaiting', field: 'steps[plan]' });
     });
     assert.equal(JSON.parse(askText(ROOT, id, 'approve-plan-1') ?? '').message, 'go ahead');
   });
@@ -614,8 +621,7 @@ describe('a parent whose last step waits at its gate has not landed, though a pe
       runWith(b.e, retryRun(parent, 'implement', { mode: 'continue', message: 'one more thing' })),
       (err: Error & { exitCode?: number; _tag?: string }) => {
         assert.deepEqual([err._tag, err.exitCode], ['Conflict', 2]);
-        assert.ok(err.message.startsWith('implement signed off done') && err.message.includes('nothing to try again'), err.message);
-        return true;
+        return aboutRun(err, parent, { reason: 'NotWaiting', field: 'steps[implement]' });
       },
     );
     assert.ok(askText(ROOT, parent, 'retry-implement-2') === undefined, 'no ask written');
@@ -662,9 +668,8 @@ describe("a wordless `nemia retry` asked while a gated step's harness blocked it
       (...facts: string[]) =>
       (err: Error & { exitCode?: number; _tag?: string }) => {
         assert.deepEqual([err._tag, err.exitCode], ['Conflict', 2]);
-        for (const fact of ['try 2 of plan is asked for', '(--continue, at ', 'with no words', ...facts])
-          assert.ok(err.message.includes(fact), err.message);
-        return true;
+        for (const fact of facts) assert.ok(err.message.includes(fact), err.message);
+        return aboutRun(err, id, { reason: 'NotWaiting', field: 'steps[plan]' });
       };
     await assert.rejects(runWith(b.e, approveRun(id, 'plan')), naming('at its gate', `nemia retry ${id} plan --off`, 'then approve it'));
     await assert.rejects(runWith(b.e, retryRun(id, 'plan', { mode: 'continue', message: 'store it first' })), naming('awaiting approval'));
@@ -685,7 +690,7 @@ describe("a wordless `nemia retry` asked while a gated step's harness blocked it
       (err: Error & { exitCode?: number; _tag?: string }) => {
         assert.deepEqual([err._tag, err.exitCode], ['Conflict', 2]);
         assert.ok(err.message.includes(`nemia retry ${id} plan`), err.message);
-        return true;
+        return aboutRun(err, id, { reason: 'NotAsked', field: 'steps[plan]' });
       },
       'a second take-back finds nothing asked',
     );
@@ -695,10 +700,8 @@ describe("a wordless `nemia retry` asked while a gated step's harness blocked it
   s.test('REFUSED: handed on, a second approval says so, and offers no send-back that would be refused', async () => {
     await assert.rejects(runWith(b.e, approveRun(id, 'plan')), (err: Error & { exitCode?: number; _tag?: string }) => {
       assert.deepEqual([err._tag, err.exitCode], ['Conflict', 2]);
-      for (const fact of ['try 1 of plan is already approved', 'has handed on', `nemia get runs ${id}`])
-        assert.ok(err.message.includes(fact), err.message);
       assert.ok(!err.message.includes('nemia retry'), err.message);
-      return true;
+      return aboutRun(err, id, { reason: 'NotWaiting', field: 'steps[plan]' });
     });
   });
 });

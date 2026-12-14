@@ -69,16 +69,16 @@ type Next = 'step' | 'waiting' | 'nothing';
  * line that ends it, with the words it needs. Refused as what was typed, as `nemia accept` refused it, once the run is there to say which
  * yes is given; a run that is not there is refused as missing first.
  */
-function loopRefusal({ runId, step, answer, answers, message }: ApproveInput): Said | null {
+function loopRefusal({ runId, step, answer, answers, message }: ApproveInput) {
   const line = `nemia approve ${runId} ${step ?? '[<step>]'} --message "<why>"`;
   if (answer?.length || answers?.length)
     return {
       cause: 'FieldValueInvalid',
       field: 'payload.answers',
       message: `${step ?? `${runId}'s loop`} is out of rounds, not at a gate, and ending a loop takes your words, not answers to questions: ${line}. To go round once more instead: nemia retry ${runId} ${step ?? '[<step>]'} --round.`,
-    };
+    } satisfies Said;
   const words = acceptWordsRefusal(message, `nemia approve ${runId} ${step ?? '[<step>]'}`);
-  return words === null ? null : { cause: 'FieldValueRequired', field: 'payload.message', message: words };
+  return words === null ? null : ({ cause: 'FieldValueRequired', field: 'payload.message', message: words } satisfies Said);
 }
 
 /** What a flag of `nemia approve` is refused for: its cause, the key of the request it is about, and the words. */
@@ -96,14 +96,14 @@ const commandRefused = (runId: string, said: Said) =>
   });
 
 /** The refusal of `--budget` on ending a loop out of rounds, which sets no cap, or null. */
-function budgetsLoopRefusal(input: ApproveInput): Said | null {
+function budgetsLoopRefusal(input: ApproveInput) {
   const { runId, step } = input;
   return budgetsTyped(input).length
-    ? {
+    ? ({
         cause: 'FieldValueInvalid',
         field: 'payload.budgets',
         message: `${step ?? `${runId}'s loop`} is out of rounds, not at a gate, and ending a loop sets no step's cap: nemia approve ${runId} ${step ?? '[<step>]'} --message "<why>". To raise a step's cap, retry it with one: nemia retry ${runId} <step> --budget <amount>.`,
-      }
+      } satisfies Said)
     : null;
 }
 

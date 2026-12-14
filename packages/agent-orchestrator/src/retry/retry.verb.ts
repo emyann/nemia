@@ -71,6 +71,33 @@ const askOf = (run: Run, stepName: string, how: RetryHow, actor: Actor | undefin
 });
 
 /**
+ * The refusal of a retry whose ask could not be written at `file`, read again once the look finds nothing to refuse: the file there that is
+ * not an ask, named with why and how to clear it, else the ask someone else wrote first.
+ * @param id The run.
+ * @param stepName The step retried.
+ * @param tryNo The try asked for.
+ * @param file Where the ask was to go.
+ * @param stray Why the file there is not an ask, or null where it is one.
+ */
+function askedAlready(id: string, stepName: string, tryNo: number, file: string, stray: string | null) {
+  const strayWords = strayAsk(
+    file,
+    stray,
+    `try ${tryNo} of ${stepName}`,
+    `nemia retry ${id} ${stepName}`,
+    `nemia retry ${id} ${stepName} --off`,
+  );
+  return new Conflict({
+    message: strayWords ?? `try ${tryNo} of ${stepName} is already asked for. Wait for it: nemia get runs ${id}.`,
+    details: {
+      kind: 'Run',
+      name: id,
+      causes: [{ reason: strayWords === undefined ? 'Raced' : 'NotWaiting', field: `steps[${stepName}]` }],
+    },
+  });
+}
+
+/**
  * Ask for another try of a step — `nemia retry` — by writing the ask, and nothing else. The next tick honours it once.
  *
  * Refused before anything is written, with what to do instead (`retryRefusal`): a message that is empty or rides on `--recheck`, a step
@@ -151,23 +178,7 @@ export const retryRun = Effect.fn('retry')(function* (
     const asksNow = (yield* (yield* RunDoor).asks.read(RunId.read(id))).asks;
     const again = yield* tried(() => refusal(asksNow));
     if (again) return yield* Effect.fail(retryRefused(id, again));
-    const strayWords = strayAsk(
-      file,
-      stray,
-      `try ${ask.try} of ${stepName}`,
-      `nemia retry ${id} ${stepName}`,
-      `nemia retry ${id} ${stepName} --off`,
-    );
-    return yield* Effect.fail(
-      new Conflict({
-        message: strayWords ?? `try ${ask.try} of ${stepName} is already asked for. Wait for it: nemia get runs ${id}.`,
-        details: {
-          kind: 'Run',
-          name: id,
-          causes: [{ reason: strayWords === undefined ? 'Raced' : 'NotWaiting', field: `steps[${stepName}]` }],
-        },
-      }),
-    );
+    return yield* Effect.fail(askedAlready(id, stepName, ask.try, file, stray));
   }
   return {
     run,

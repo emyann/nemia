@@ -285,12 +285,11 @@ export function roundAsk(
       : { refusal, cause, ...(field === undefined ? {} : { field }) };
   const notAmount = roundBudgetRefusal(run.id, budget);
   if (notAmount) return no(notAmount, 'FieldValueInvalid', 'payload.budget');
-  if (run.cancelledAt) {
+  if (run.cancelledAt)
     return no(
       `${run.id} was cancelled at ${run.cancelledAt}, and a cancelled run files nothing, so a round would never be honoured. Start a new run for the work with nemia start.`,
       'RunCancelled',
     );
-  }
   const pruned = prunedRefusal(run, 'a round');
   if (pruned) return no(pruned, 'RunPruned');
   const holding = heldRefusal(run, 'a round');
@@ -303,29 +302,26 @@ export function roundAsk(
       'FieldValueNotFound',
       `steps[${name}]`,
     );
-  if (named && !named.loop) {
+  if (named && !named.loop)
     return no(
       `${name} has no \`loop:\`, so there is no round of it to run${loops.length ? ` — this run's loops close at ${loops.map((s) => s.name).join(', ')}` : ''}. To try ${name} again: nemia retry ${run.id} ${name}.`,
     );
-  }
   const looping = loopingOf(named, loops);
-  if (!looping) {
+  if (!looping)
     return no(
       loops.length
         ? `${run.id} has ${loops.length} loops, closing at ${loops.map((s) => s.name).join(', ')}: name the one to go round again — nemia retry ${run.id} <step> --round.`
         : `no step of ${run.id} has \`loop:\`, so there is no round to run. To try a step again: nemia retry ${run.id} <step>.`,
     );
-  }
   target = looping.name;
   const now = roundOf(run, looping.name);
   const accepted = acceptanceOf(run, looping.name);
   const filed = steps.filter((s) => s.after.includes(looping.name)).find((s) => run.steps[s.name]?.taskId);
-  if (accepted && !filed) {
+  if (accepted && !filed)
     return no(
       `${looping.name} asked for round ${now + 1}, and a person accepted its work as it stands at ${accepted.at}, with its findings open (nemia approve): its loop is over on their word. ` +
         `Nothing waiting on it has been filed yet, so to go round once more after all, take that acceptance back first — nemia approve ${run.id} ${looping.name} --off — then ask again: nemia retry ${run.id} ${looping.name} --round.`,
     );
-  }
   const over = loopOver(steps, looping, run, spendOf);
   const above = Math.max(0, ...over.map((o) => o.spent.usd));
   const waits = roundWaits(run, looping, asks, over);
@@ -336,39 +332,33 @@ export function roundAsk(
   if (held) return no(held);
   const { status, own } = at(looping);
   if (stepMeaningOf(status).outOfRounds || (stepMeaningOf(status).budget === 'over' && satisfiesAfter(own))) {
-    if (filed) {
+    if (filed)
       return no(
         `${filed.name} waits on ${looping.name} and has already been filed (${ownStatus(filed, run, phaseOf, closeoutOf, askedCloseout, steps, spendOf)}), so a round would file ${looping.loop} again under a step that ran on its work, and take none of that back. ` +
           `What ended this loop was a person accepting the work as it stands (nemia approve); deleting that acceptance does not delete ${filed.name}. See where the run stands, and what there is to do: nemia decide ${run.id}.`,
       );
-    }
-    if (over.length && budget === undefined) {
+    if (over.length && budget === undefined)
       return no(
         `${looping.name} asked for round ${now + 1}, and ${overWords(over)}: the run files nothing more for ${over.length > 1 ? 'them' : 'it'} until a person raises the cap. Raise it with the round, above ${dollars(above)}: nemia retry ${run.id} ${looping.name} --round --budget <amount>.`,
       );
-    }
-    if (over.length && budget !== undefined && budget <= above) {
+    if (over.length && budget !== undefined && budget <= above)
       return no(
         `--budget ${budget} is not above ${dollars(above)}, what ${over.map((o) => o.name).join(' and ')} ${over.length > 1 ? 'have' : 'has'} cost: the round would be held again as soon as it was asked for. Give more than ${dollars(above)}: nemia retry ${run.id} ${looping.name} --round --budget <amount>.`,
       );
-    }
-    if (!over.length && budget !== undefined) {
+    if (!over.length && budget !== undefined)
       return no(
         `--budget raises the cap of a step of the loop over its budget, and no step of ${looping.name}'s loop is. Once more without it: nemia retry ${run.id} ${looping.name} --round.`,
       );
-    }
     return { step: looping.name, round: now + 1, ...(over.length ? { budget } : {}) };
   }
-  if (budget !== undefined) {
+  if (budget !== undefined)
     return no(
       `--budget raises the cap of a loop whose round waits on its budget, and ${looping.name}'s does not: ${roundsDue(steps, run, phaseOf, closeoutOf, askedCloseout, [], spendOf, verdictOf).some((r) => r.step === looping.name) ? 'the run goes round again itself' : satisfiesAfter(status) ? 'it signed off without asking for another round' : `round ${now} is still running`}. See it: nemia get runs ${run.id}.`,
     );
-  }
-  if (roundsDue(steps, run, phaseOf, closeoutOf, askedCloseout, [], spendOf, verdictOf).some((r) => r.step === looping.name)) {
+  if (roundsDue(steps, run, phaseOf, closeoutOf, askedCloseout, [], spendOf, verdictOf).some((r) => r.step === looping.name))
     return no(
       `the run goes round again itself: ${looping.name} asked for another round, and \`rounds: ${capOf(looping)}\` has ${capOf(looping) - now} left, so the next tick files round ${now + 1}. Wait for it: nemia get runs ${run.id}.`,
     );
-  }
   if (satisfiesAfter(status)) {
     const ended = accepted
       ? `${looping.name} asked for round ${now + 1}, and a person accepted its work as it stands at ${accepted.at}, with its findings open (nemia approve)`

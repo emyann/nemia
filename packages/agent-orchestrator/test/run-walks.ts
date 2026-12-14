@@ -145,7 +145,7 @@ const CREATE: Walk[] = [
       const again = act(door.runs.create({ ...aRun('w-twice'), brief: 'another' }));
       return [again, briefOf(door, 'w-twice')];
     },
-    says: [{ refused: 'Conflict' }, 'add a flag'],
+    says: [{ refused: 'AlreadyExists' }, 'add a flag'],
   },
   {
     name: 'REFUSED: a second run from one card is a Conflict, the first kept, nothing left under the second id',
@@ -154,7 +154,7 @@ const CREATE: Walk[] = [
       const again = act(door.runs.create(fromCard('w-card-second', 'w-card-twice')));
       return [again, briefOf(door, 'w-card-first'), act(door.runs.taken(idOf('w-card-second')))];
     },
-    says: [{ refused: 'Conflict' }, 'add a flag', false],
+    says: [{ refused: 'AlreadyExists' }, 'add a flag', false],
   },
   {
     name: 'a card whose run was forgotten starts again',
@@ -172,7 +172,7 @@ const CREATE: Walk[] = [
       const again = act(door.runs.create(startedAt('w-child-second', 'w-parent', 'next')));
       return [again, briefOf(door, 'w-child-first'), act(door.runs.taken(idOf('w-child-second')))];
     },
-    says: [{ refused: 'Conflict' }, 'add a flag', false],
+    says: [{ refused: 'AlreadyExists' }, 'add a flag', false],
   },
   {
     name: 'a node whose run was forgotten starts again, and another node of the same run is its own',
@@ -196,7 +196,7 @@ const CREATE: Walk[] = [
         act(door.runs.create(startedAt('w-part-bare', 'w-parent-c', 'cut'))),
       ];
     },
-    says: [{ refused: 'Conflict' }, undefined, undefined],
+    says: [{ refused: 'AlreadyExists' }, undefined, undefined],
   },
   {
     name: 'forgetting the run of one part frees its claim only: that part starts again, the other stays held',
@@ -209,7 +209,7 @@ const CREATE: Walk[] = [
         act(door.runs.create(startedAt('w-part-b2', 'w-parent-d', 'cut', 'two'))),
       ];
     },
-    says: [undefined, { refused: 'Conflict' }],
+    says: [undefined, { refused: 'AlreadyExists' }],
   },
 ];
 
@@ -388,7 +388,7 @@ const RUNS: Record<string, Walk[]> = {
         const taken = (act(door.runs.claims()) as ReadonlyMap<string, unknown>).get('w-card-sent');
         return [refusedWhileHeld, first, again, released, taken];
       },
-      says: [{ refused: 'Conflict' }, true, false, { run: 'w-sent-1', released: true }, { run: 'w-sent-2', released: false }],
+      says: [{ refused: 'AlreadyExists' }, true, false, { run: 'w-sent-1', released: true }, { run: 'w-sent-2', released: false }],
     },
     {
       name: 'forgetting the run a claim names removes the claim, and forgetting an earlier run that sent the card back leaves it',

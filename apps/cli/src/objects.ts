@@ -128,7 +128,7 @@ function answerOf<A, E>(exit: Exit.Exit<A, E>, verb: string, base: string, bound
   const failed = failureOf(exit);
   if (failed === undefined) throw Cause.squash(exit.cause);
   if (timedOut(failed)) throw notInTime(verb, base, boundMs);
-  if (isRefusal(failed)) return thrown(failed, failed instanceof Conflict ? 1 : 2);
+  if (isRefusal(failed)) return thrown(failed, failed instanceof Conflict && failed.reason === 'Conflict' ? 1 : 2);
   if (failed instanceof Answered) {
     if (failed.status === 404) throw olderThanThis(verb, base, failed.path);
     throw new Refused(

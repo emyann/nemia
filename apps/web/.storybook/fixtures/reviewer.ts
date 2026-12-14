@@ -120,6 +120,7 @@ export const reviewer: AgentListing & { factories: string[] } = {
   skills: 'review-a-change, git',
   harnessPrompt: null,
   mcp: null,
+  overridable: null,
   given: [
     {
       name: 'review-a-change',
@@ -264,6 +265,7 @@ export const reviewStep = (workflow: 'build' | 'quick') => ({
   ],
   settings: [],
   recentRuns: [],
+  checks: { chain: [], retries: null, failurePolicy: [] },
 }) satisfies WorkflowStepPage;
 
 /** The change marks of the stats: its file, its step and its skills edited over a fortnight, 25 sentences, one mark twice on a day. */

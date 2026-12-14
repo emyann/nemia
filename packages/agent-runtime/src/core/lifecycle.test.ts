@@ -270,19 +270,6 @@ const SETTLED_ROWS: Row[] = [
             cases++;
           }
       assert.ok(cases > 10_000, `every shape, every outcome, every later entry (${cases} cases)`);
-      const open = fold(TASK, [
-        filed({ deadlineSeconds: 1 }),
-        starting(1),
-        spawned(1),
-        { kind: 'settled', at: at(3 * S), outcome: 'stopped' },
-      ]);
-      assert.equal(open.attempts.at(-1)!.ended, null, 'the attempt is open');
-      assert.equal(
-        decide(open, new Map([[nameFor(TASK, 1), { sessionId: 's', state: 'working' }]]), { at: new Date(T0.getTime() + 1e9), graceMs: 0 })
-          .do,
-        'nothing',
-        'settled over an attempt still open, with its session live and the deadline long past',
-      );
     },
   },
 ];

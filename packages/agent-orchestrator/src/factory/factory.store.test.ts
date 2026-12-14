@@ -19,7 +19,7 @@ import { testEngine } from 'agent-runtime/testing';
 import { eachTest } from '../../test/placed.ts';
 import { heldUnasked } from '../../test/unasked.ts';
 import { names } from '../../test/assessed.ts';
-import { wiringChecked } from './factory.store.ts';
+import { wiringChecked, wiringPart } from './factory.store.ts';
 import {
   addFactoryAt,
   attachWorkflowAt,
@@ -536,5 +536,23 @@ describe('the values each label key takes: a hand-made factory reads its record,
     const written = fileOf('old');
     assert.deepEqual(written.settings, { budget: 7 });
     assert.deepEqual(written.template, { source: 't', version: '1.0.0' });
+  });
+});
+
+describe('a refusal of a change of wiring names the part the change writes', () => {
+  const acme: Factory = { name: 'acme', volumes: [{ path: '/repo', readOnly: false }], workflows: ['make'], hires: {}, schedules: {} };
+  test('wiringPart: a step joins to its Hire at its first slash, and each verb names its own kind', () => {
+    assert.deepEqual(wiringPart('acme', { verb: 'hire', step: 'a.b/c/d', agent: 'x' }), { kind: 'Hire', name: 'a.b.c/d' });
+    assert.deepEqual(wiringPart('acme', { verb: 'fire', step: 'make/plan' }), { kind: 'Hire', name: 'make.plan' });
+    assert.deepEqual(wiringPart('acme', { verb: 'unschedule', workflow: 'make' }), { kind: 'Schedule', name: 'make' });
+    assert.deepEqual(wiringPart('acme', { verb: 'untrigger', name: 'nightly' }), { kind: 'Trigger', name: 'nightly' });
+    assert.deepEqual(wiringPart('acme', { verb: 'detach', workflow: 'make' }), { kind: 'Factory', name: 'acme' });
+  });
+  test('wiringChecked uses it: a fire of a step nothing hired is NotFound naming the Hire', () => {
+    assert.throws(
+      () => wiringChecked(acme, { verb: 'fire', step: 'make/plan' }),
+      (err: Error & { _tag?: string; details?: unknown }) =>
+        err._tag === 'NotFound' && JSON.stringify(err.details) === JSON.stringify({ kind: 'Hire', name: 'make.plan' }),
+    );
   });
 });

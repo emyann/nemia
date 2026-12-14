@@ -15,15 +15,6 @@ export type WiringPartKind = Extract<Kind, 'Factory' | 'Hire' | 'Schedule' | 'Tr
 /** The served object a change of wiring writes, by its kind and its name. */
 export type WiringPart = { readonly kind: WiringPartKind; readonly name: string };
 
-/**
- * The name of the Hire of a step written `<workflow>/<step>`, as the api serves it: `<workflow>.<step>`, the first slash a dot
- * (`hireNamed`, `src/factory/hire/hire.ts`). A key with no slash is its own name.
- */
-const hireNameOf = (step: string) => {
-  const at = step.indexOf('/');
-  return at < 0 ? step : `${step.slice(0, at)}.${step.slice(at + 1)}`;
-};
-
 const wiringPartSpec = spec<(factory: string, change: WiringChange) => WiringPart>({
   ensures: {
     workflowsAreTheFactorys: {
@@ -32,9 +23,11 @@ const wiringPartSpec = spec<(factory: string, change: WiringChange) => WiringPar
         (change.verb !== 'attach' && change.verb !== 'detach') || (output.kind === 'Factory' && output.name === factory),
     },
     hireNamesItsStep: {
-      description: 'A hire or a fire names the Hire of its step, <workflow>.<step>',
+      description:
+        'A hire or a fire names a Hire, and a step with no slash is its own name; the joined name of a step with one is held by a test',
       condition: ({ input: [, change], output }) =>
-        (change.verb !== 'hire' && change.verb !== 'fire') || (output.kind === 'Hire' && output.name === hireNameOf(change.step)),
+        (change.verb !== 'hire' && change.verb !== 'fire') ||
+        (output.kind === 'Hire' && (change.step.indexOf('/') >= 0 || output.name === change.step)),
     },
     scheduleNamesItsWorkflow: {
       description: 'A schedule or an unschedule names the Schedule of its workflow',

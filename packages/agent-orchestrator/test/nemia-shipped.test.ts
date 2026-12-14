@@ -207,7 +207,7 @@ const SECTIONS: Record<string, string[]> = {
   'agents/nemia.md': ['What you learn of the person'],
   'skills/bring-what-waits/SKILL.md': ["A factory's upgrade", "A factory's takeover"],
   'skills/create-a-factory/SKILL.md': ['1. Ask what it is for', '2. Propose a template, where one fits', '9. Stop, and say what stands'],
-  'skills/write-a-card/SKILL.md': ['Its labels'],
+  'skills/write-a-card/SKILL.md': ["Read the factory's rules first", 'Its labels'],
   'skills/recap-a-factory/SKILL.md': ['When', 'Read it', 'What it says', 'What to propose', 'Offer the review', 'Start it', 'Bring it'],
 };
 

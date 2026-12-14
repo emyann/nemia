@@ -24,35 +24,51 @@ export function toolsOf(step: string, tools: string | undefined, harness: string
   const written = `A step's tools are the harness's names for them, bare and comma-separated: ${TOOLS_EXAMPLE}.`;
   const lists = fenceListsOf(harness);
   if (lists !== undefined && !lists.includes('tools')) {
-    refuse(
-      `${named} is a tool list, and codex has none: one shell, fenced by its sandbox. The sandbox is \`sandbox:\` — \`read-only\` reads and runs commands and writes nothing, \`workspace-write\` writes in the workspace. Delete the line, and name the sandbox: \`sandbox: read-only\` for a step that must not write.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'tools',
+      message: `${named} is a tool list, and codex has none: one shell, fenced by its sandbox. The sandbox is \`sandbox:\` — \`read-only\` reads and runs commands and writes nothing, \`workspace-write\` writes in the workspace. Delete the line, and name the sandbox: \`sandbox: read-only\` for a step that must not write.`,
+    });
   }
   if (/\([^)]*,|\[[^\]]*,|"[^"]*,|'[^']*,/.test(tools)) {
     const pieces = tools
       .split(',')
       .map((s) => `\`${s.trim()}\``)
       .join(', ');
-    refuse(
-      `${named} has a comma inside an entry, and the list is split on every comma, so the harness would be given ${pieces} as names. ${written}`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'tools',
+      message: `${named} has a comma inside an entry, and the list is split on every comma, so the harness would be given ${pieces} as names. ${written}`,
+    });
   }
   const names = tools
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  if (!names.length) refuse(`${named} names no tool. ${written} Without the line, the step has the harness's own set.`);
+  if (!names.length)
+    refuse({
+      reason: 'FieldValueRequired',
+      field: 'tools',
+      message: `${named} names no tool. ${written} Without the line, the step has the harness's own set.`,
+    });
   const spaced = names.find((n) => /\s/.test(n));
-  if (spaced && !spaced.includes('(')) refuse(`${named} has a space inside \`${spaced}\`, which is not one name. ${written}`);
+  if (spaced && !spaced.includes('('))
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'tools',
+      message: `${named} has a space inside \`${spaced}\`, which is not one name. ${written}`,
+    });
   const dressed = names.find((n) => /[\s()[\]"'`]/.test(n));
   if (dressed) {
-    refuse(
-      `${named} has \`${dressed}\`, which is not a tool name: ${
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'tools',
+      message: `${named} has \`${dressed}\`, which is not a tool name: ${
         dressed.includes('(')
           ? `it is a rule for what a tool may run, and \`tools:\` says which tools the session has — \`${dressed.slice(0, dressed.indexOf('('))}\`, whole`
           : 'a name is written bare, without quotes or brackets'
       }. ${written}`,
-    );
+    });
   }
   return names;
 }
@@ -111,29 +127,34 @@ export function rulesOf(step: string, key: 'disallowedTools' | 'allowedTools', w
       .split(',')
       .map((x) => `\`${x.trim()}\``)
       .join(', ');
-    refuse(
-      `${named} has a comma inside an entry, and the list is split on every comma, so the harness would be given ${pieces} as rules. ${shape} ${w.two}`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'tools',
+      message: `${named} has a comma inside an entry, and the list is split on every comma, so the harness would be given ${pieces} as rules. ${shape} ${w.two}`,
+    });
   }
   const rules = written
     .split(',')
     .map((x) => x.trim())
     .filter(Boolean);
-  if (!rules.length) refuse(`${named} names no rule. ${shape} Without the line, ${w.absent}.`);
+  if (!rules.length)
+    refuse({ reason: 'FieldValueRequired', field: 'tools', message: `${named} names no rule. ${shape} Without the line, ${w.absent}.` });
   const odd = rules.find((r) => !RULE.test(r));
   if (odd) {
-    refuse(
-      `${named} has \`${odd}\`, which is not one rule: ${
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'tools',
+      message: `${named} has \`${odd}\`, which is not one rule: ${
         /[()]/.test(odd)
           ? 'a rule has one pair of parentheses, right after the name, closed'
           : /\s/.test(odd)
             ? 'a space outside the parentheses separates two rules, to the harness'
             : 'a rule is a bare name, without quotes or brackets'
       }. ${shape}`,
-    );
+    });
   }
   const inert = rules.find((r) => FILE_TOOLS.some((tool) => r.startsWith(`${tool}(`)));
-  if (inert) refuse(fileRuleRefusal(named, inert, key));
+  if (inert) refuse({ reason: 'FieldValueInvalid', message: fileRuleRefusal(named, inert, key) });
   return rules;
 }
 

@@ -320,15 +320,6 @@ const writing = (s: Served, name: string, read: string | undefined) => ({
   inRequest: s.inRequest,
 });
 
-/** The builder's answer: the steps a refusal names kept beside its words. */
-const builderRefused = (saved: Awaited<ReturnType<typeof write>>) => {
-  if ('error' in saved)
-    throw new Invalid({
-      message: saved.error,
-      details: { causes: saved.steps.map((step) => ({ reason: 'FieldValueInvalid' as const, field: `steps.${step}` })) },
-    });
-};
-
 /**
  * The library's workflow `name` written over from `payload`, at the version it was read at, or made where nothing holds the
  * name, read back.
@@ -361,7 +352,7 @@ async function libraryReplaced(s: Served, name: string, payload: WorkflowWrite) 
       details: { kind: 'Workflow', name, causes: [{ reason: 'FieldValueRequired', field: 'payload.metadata.resourceVersion' }] },
     });
   const at = writing(s, name, given);
-  builderRefused(await write(at, steps, workflowPageOf(at.dir, payload.spec), schemas, files));
+  await write(at, steps, workflowPageOf(at.dir, payload.spec), schemas, files);
   return libraryAt(s, name, 'user');
 }
 

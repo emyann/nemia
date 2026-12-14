@@ -17,7 +17,12 @@ export function readPlan(dir: string) {
   try {
     entries = fs.readdirSync(dir);
   } catch {
-    throw new WorkflowError(`no plan folder at ${dir}. A plan is a folder of cards, one <card>.md each: nemia start <folder> --repo <r>.`);
+    throw new WorkflowError([
+      {
+        reason: 'FieldValueNotFound',
+        message: `no plan folder at ${dir}. A plan is a folder of cards, one <card>.md each: nemia start <folder> --repo <r>.`,
+      },
+    ]);
   }
   const files = entries.map((name) => {
     const at = path.join(dir, name);

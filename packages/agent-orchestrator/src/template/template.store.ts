@@ -402,7 +402,7 @@ function copiedFiles(from: string, at: string): TreeFile[] {
 /** The files of the skill folder `dir` under `at` (`skillFiles`), each a regular file with its mode; refused with its link refusal. */
 function skillTree(dir: string, at: string) {
   return skillFiles(dir).map((file) => {
-    if ('refused' in file) throw new WorkflowError(file.refused);
+    if ('refused' in file) throw new WorkflowError([{ reason: 'FieldValueInvalid', message: file.refused }]);
     return { path: `${at}/${file.path}`, mode: fs.statSync(file.real).mode & 0o777, bytes: fs.readFileSync(file.real) };
   }) satisfies TreeFile[];
 }

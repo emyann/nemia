@@ -154,7 +154,7 @@ export default {
       ]);
       const refusedWith = (await answered.json()) as { message?: string; details?: { causes?: { field?: string }[] } };
       const error = refusedWith.message;
-      const steps = (refusedWith.details?.causes ?? []).map((cause) => (cause.field ?? '').replace(/^steps\./, ''));
+      const steps = (refusedWith.details?.causes ?? []).map((cause) => /^steps\[(.+?)\](?:\..*)?$/.exec(cause.field ?? '')?.[1] ?? '');
       if (
         answered.status() !== 422 ||
         error !== 'these steps wait on each other: build, plan' ||

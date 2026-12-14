@@ -24,25 +24,33 @@ import { isObject } from 'effect/Predicate';
 export function harnessOf(step: string, harness: string | undefined) {
   if (harness === undefined || HARNESSES.includes(harness)) return harness;
   if (harness === 'claude-detached') {
-    refuse(
-      `${step}: \`harness: claude-detached\` is retired: every session of ours runs on the Agent SDK now, as the default harness. Delete the line: the step runs as a job on the Agent SDK.`,
-    );
+    refuse({
+      reason: 'FieldValueNotSupported',
+      field: 'harness',
+      message: `${step}: \`harness: claude-detached\` is retired: every session of ours runs on the Agent SDK now, as the default harness. Delete the line: the step runs as a job on the Agent SDK.`,
+    });
   }
   const name = remoteNameOf(harness);
   if (name !== undefined) {
     if (REMOTE_NAME.test(name)) return harness;
-    refuse(
-      `${step}: \`harness: ${harness}\` names a remote A2A agent, and \`${name}\` is not a name one is declared under: lowercase words joined by dashes, as \`a2a-agents.json\` in the store declares them — \`harness: a2a:reviewer\`.`,
-    );
+    refuse({
+      reason: 'FieldValueNotFound',
+      field: 'harness',
+      message: `${step}: \`harness: ${harness}\` names a remote A2A agent, and \`${name}\` is not a name one is declared under: lowercase words joined by dashes, as \`a2a-agents.json\` in the store declares them — \`harness: a2a:reviewer\`.`,
+    });
   }
   if (harness === 'check') {
-    refuse(
-      `${step}: \`harness: check\` is the run's own harness — it executes a step's \`check:\` command, and no step runs on it. Put the command in \`check:\` and run the step on one of: ${HARNESSES.join(', ')}.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'harness',
+      message: `${step}: \`harness: check\` is the run's own harness — it executes a step's \`check:\` command, and no step runs on it. Put the command in \`check:\` and run the step on one of: ${HARNESSES.join(', ')}.`,
+    });
   }
-  return refuse(
-    `${step}: \`harness: ${harness}\` is not a harness a step can run on. The harnesses are: ${HARNESSES.join(', ')}, and \`a2a:<name>\` for a remote A2A agent the store's \`a2a-agents.json\` declares. Without the line, the step runs on ${DEFAULT_HARNESS}.`,
-  );
+  return refuse({
+    reason: 'FieldValueNotSupported',
+    field: 'harness',
+    message: `${step}: \`harness: ${harness}\` is not a harness a step can run on. The harnesses are: ${HARNESSES.join(', ')}, and \`a2a:<name>\` for a remote A2A agent the store's \`a2a-agents.json\` declares. Without the line, the step runs on ${DEFAULT_HARNESS}.`,
+  });
 }
 
 /**
@@ -58,9 +66,11 @@ export function wordOf(step: string, key: 'permissionMode' | 'sandbox' | 'effort
   const on = harness ?? DEFAULT_HARNESS;
   if (key === 'sandbox' && word !== undefined && fenceKeyOf(on) !== 'sandbox') {
     const where = harness ? '' : ` (there is no \`harness:\` line, so the step runs on ${on})`;
-    refuse(
-      `${step}: \`sandbox: ${word}\` is a codex step's sandbox, and this step runs on ${on}${where}, which is fenced by its permission mode, \`permissionMode:\`, with \`tools:\`, \`disallowedTools:\` and \`allowedTools:\`: the line would be filed as a mode. Write \`permissionMode:\` instead, or run the step on codex.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'sandbox',
+      message: `${step}: \`sandbox: ${word}\` is a codex step's sandbox, and this step runs on ${on}${where}, which is fenced by its permission mode, \`permissionMode:\`, with \`tools:\`, \`disallowedTools:\` and \`allowedTools:\`: the line would be filed as a mode. Write \`permissionMode:\` instead, or run the step on codex.`,
+    });
   }
   return word;
 }
@@ -74,9 +84,11 @@ export function codeModeOf(step: string, codeMode: string | undefined) {
   if (codeMode === undefined) return undefined;
   if (codeMode === 'true') return true;
   if (codeMode === 'false') return false;
-  return refuse(
-    `${step}: \`codeMode: ${codeMode}\` is not \`true\` or \`false\`. \`codeMode: true\` gives the step's sessions the harness's experimental Code Mode. Write one of the two, or delete the line.`,
-  );
+  return refuse({
+    reason: 'FieldValueInvalid',
+    field: 'codeMode',
+    message: `${step}: \`codeMode: ${codeMode}\` is not \`true\` or \`false\`. \`codeMode: true\` gives the step's sessions the harness's experimental Code Mode. Write one of the two, or delete the line.`,
+  });
 }
 
 /**
@@ -88,9 +100,11 @@ export function tracingOf(step: string, tracing: string | undefined) {
   if (tracing === undefined) return undefined;
   if (tracing === 'true') return true;
   if (tracing === 'false') return false;
-  return refuse(
-    `${step}: \`tracing: ${tracing}\` is not \`true\` or \`false\`. \`tracing: false\` keeps a session's cost and token figures and drops its spans. Write one of the two, or delete the line.`,
-  );
+  return refuse({
+    reason: 'FieldValueInvalid',
+    field: 'tracing',
+    message: `${step}: \`tracing: ${tracing}\` is not \`true\` or \`false\`. \`tracing: false\` keeps a session's cost and token figures and drops its spans. Write one of the two, or delete the line.`,
+  });
 }
 
 /**
@@ -105,9 +119,11 @@ export function remoteOf(step: string, remote: string | undefined) {
   if (remote === undefined) return undefined;
   if (remote === 'true') return true;
   if (remote === 'false') return false;
-  return refuse(
-    `${step}: \`remote: ${remote}\` is not \`true\` or \`false\`. \`remote: true\` bridges every session of the step to claude.ai, where anyone signed in to the account can drive it from a browser or a phone; \`remote: false\`, or no line, does not. Write one of the two, or delete the line.`,
-  );
+  return refuse({
+    reason: 'FieldValueInvalid',
+    field: 'remote',
+    message: `${step}: \`remote: ${remote}\` is not \`true\` or \`false\`. \`remote: true\` bridges every session of the step to claude.ai, where anyone signed in to the account can drive it from a browser or a phone; \`remote: false\`, or no line, does not. Write one of the two, or delete the line.`,
+  });
 }
 
 /**
@@ -126,9 +142,11 @@ export function countOf(step: string, key: keyof typeof COUNTS, value: string | 
   const instead = unit
     ? `\`${key}: ${Math.max(least, Number(unit[1]) * { s: 1, m: 60, h: 3600 }[unit[2] as 's' | 'm' | 'h'])}\``
     : `for example \`${key}: ${example}\``;
-  return refuse(
-    `${step}: \`${key}: ${value}\` is not a count. \`${key}\` is ${counts}: a whole number ${least ? 'above zero' : 'of zero or more'}, in digits${unit ? ' with no unit' : ''} — ${instead}.`,
-  );
+  return refuse({
+    reason: 'FieldValueInvalid',
+    field: key,
+    message: `${step}: \`${key}: ${value}\` is not a count. \`${key}\` is ${counts}: a whole number ${least ? 'above zero' : 'of zero or more'}, in digits${unit ? ' with no unit' : ''} — ${instead}.`,
+  });
 }
 
 const CONTEXT_EXAMPLE = '`context: 200k`, or `context: 150000`';
@@ -167,12 +185,16 @@ export function memoryOf(step: string, memory: string | undefined) {
   const why = memoryQuantityRefusal(memory);
   if (why === undefined) return memory;
   if (SUBAGENT_MEMORY.includes(memory.trim()))
-    return refuse(
-      `${step}: \`memory: ${memory}\` is a subagent's own memory, which a run does not carry: what a step knows is its brief, its workspace and the session it continues. A step's \`memory\` is the most memory each of its sessions may use, a Kubernetes quantity — for example \`memory: 4Gi\` — or delete the line.`,
-    );
-  return refuse(
-    `${step}: \`memory: ${memory}\` is not a memory limit: ${why} \`memory\` is the most memory each session of the step may use, a container's limit, as a Kubernetes quantity — for example \`memory: 4Gi\`.`,
-  );
+    return refuse({
+      reason: 'FieldValueInvalid',
+      field: 'memory',
+      message: `${step}: \`memory: ${memory}\` is a subagent's own memory, which a run does not carry: what a step knows is its brief, its workspace and the session it continues. A step's \`memory\` is the most memory each of its sessions may use, a Kubernetes quantity — for example \`memory: 4Gi\` — or delete the line.`,
+    });
+  return refuse({
+    reason: 'FieldValueInvalid',
+    field: 'memory',
+    message: `${step}: \`memory: ${memory}\` is not a memory limit: ${why} \`memory\` is the most memory each session of the step may use, a container's limit, as a Kubernetes quantity — for example \`memory: 4Gi\`.`,
+  });
 }
 
 /**
@@ -187,15 +209,19 @@ export function memoryRequestOf(step: string, memoryRequest: string | undefined,
   if (memoryRequest === undefined) return undefined;
   const why = memoryQuantityRefusal(memoryRequest);
   if (why !== undefined)
-    return refuse(
-      `${step}: \`memoryRequest: ${memoryRequest}\` is not a memory request: ${why} \`memoryRequest\` is the memory each session of the step asks of the machine, a container's request, as a Kubernetes quantity — for example \`memoryRequest: 1Gi\`.`,
-    );
+    return refuse({
+      reason: 'FieldValueInvalid',
+      field: 'memoryRequest',
+      message: `${step}: \`memoryRequest: ${memoryRequest}\` is not a memory request: ${why} \`memoryRequest\` is the memory each session of the step asks of the machine, a container's request, as a Kubernetes quantity — for example \`memoryRequest: 1Gi\`.`,
+    });
   const asked = memoryBytesOf(memoryRequest);
   const held = memory === undefined ? undefined : memoryBytesOf(memory);
   if (asked !== undefined && held !== undefined && asked > held)
-    return refuse(
-      `${step}: \`memoryRequest: ${memoryRequest}\` asks more than the step's own \`memory: ${memory}\`, the most each session may use. Lower \`memoryRequest:\` to \`${memory}\` or under, or raise \`memory:\`.`,
-    );
+    return refuse({
+      reason: 'FieldValueInvalid',
+      field: 'memoryRequest',
+      message: `${step}: \`memoryRequest: ${memoryRequest}\` asks more than the step's own \`memory: ${memory}\`, the most each session may use. Lower \`memoryRequest:\` to \`${memory}\` or under, or raise \`memory:\`.`,
+    });
   return memoryRequest;
 }
 
@@ -210,14 +236,18 @@ export function memoryRequestOf(step: string, memoryRequest: string | undefined,
 export function checkMemoryOf(step: string, checkMemory: string | undefined, check: string | undefined) {
   if (checkMemory === undefined) return undefined;
   if (check === undefined)
-    return refuse(
-      `${step}: \`checkMemory:\` is the memory the step's \`check:\` asks of the machine, and this step has none. Add \`check: <command>\`, or delete the line.`,
-    );
+    return refuse({
+      reason: 'FieldValueInvalid',
+      field: 'checkMemory',
+      message: `${step}: \`checkMemory:\` is the memory the step's \`check:\` asks of the machine, and this step has none. Add \`check: <command>\`, or delete the line.`,
+    });
   const why = memoryQuantityRefusal(checkMemory);
   if (why === undefined) return checkMemory;
-  return refuse(
-    `${step}: \`checkMemory: ${checkMemory}\` is not a memory request: ${why} \`checkMemory\` is the memory the step's check asks of the machine, a container's request, as a Kubernetes quantity — for example \`checkMemory: 256Mi\`.`,
-  );
+  return refuse({
+    reason: 'FieldValueInvalid',
+    field: 'checkMemory',
+    message: `${step}: \`checkMemory: ${checkMemory}\` is not a memory request: ${why} \`checkMemory\` is the memory the step's check asks of the machine, a container's request, as a Kubernetes quantity — for example \`checkMemory: 256Mi\`.`,
+  });
 }
 
 /**
@@ -230,9 +260,11 @@ export function contextOf(step: string, context: string | undefined) {
   if (context === undefined) return undefined;
   const tokens = tokensOf(context);
   if (tokens !== undefined) return tokens;
-  return refuse(
-    `${step}: \`context: ${context}\` is not a number of tokens. \`context\` is the session's context window, in tokens: digits, or thousands with \`k\` — for example ${CONTEXT_EXAMPLE}.`,
-  );
+  return refuse({
+    reason: 'FieldValueInvalid',
+    field: 'context',
+    message: `${step}: \`context: ${context}\` is not a number of tokens. \`context\` is the session's context window, in tokens: digits, or thousands with \`k\` — for example ${CONTEXT_EXAMPLE}.`,
+  });
 }
 
 /**
@@ -287,9 +319,11 @@ export function budgetOf(step: string, budget: string | undefined) {
   if (amount !== undefined) return amount;
   const bare = budget.replace(/^\$\s*/, '').replace(/\s*(?:usd|dollars?)$/i, '');
   const unit = dollarsOf(bare) !== undefined;
-  return refuse(
-    `${step}: \`budget: ${budget}\` is not an amount. \`budget\` is the most the step's tries may cost together, in dollars: a number above zero, in digits${unit ? ` with no unit — \`budget: ${bare}\`` : ` — for example ${BUDGET_EXAMPLE}`}.`,
-  );
+  return refuse({
+    reason: 'FieldValueInvalid',
+    field: 'budget',
+    message: `${step}: \`budget: ${budget}\` is not an amount. \`budget\` is the most the step's tries may cost together, in dollars: a number above zero, in digits${unit ? ` with no unit — \`budget: ${bare}\`` : ` — for example ${BUDGET_EXAMPLE}`}.`,
+  });
 }
 
 /**
@@ -302,13 +336,17 @@ export function gateOf(step: string, gate: string | undefined) {
   if (gate === undefined) return undefined;
   if (gate === 'true') return true;
   if (gate === 'false') {
-    refuse(
-      `${step}: \`gate: false\` is what a step without the line already is. Delete the line: a step has no gate unless it says \`gate: true\`, or a run is started with --gate ${step}.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'gate',
+      message: `${step}: \`gate: false\` is what a step without the line already is. Delete the line: a step has no gate unless it says \`gate: true\`, or a run is started with --gate ${step}.`,
+    });
   }
-  return refuse(
-    `${step}: \`gate: ${gate}\` is not \`true\`. \`gate: true\` holds the step's closeout for a person — nemia approve — before anything after it is filed; without the line the step has no gate. To gate one run of the workflow and not every run, delete the line and start it with --gate ${step}.`,
-  );
+  return refuse({
+    reason: 'FieldValueInvalid',
+    field: 'gate',
+    message: `${step}: \`gate: ${gate}\` is not \`true\`. \`gate: true\` holds the step's closeout for a person — nemia approve — before anything after it is filed; without the line the step has no gate. To gate one run of the workflow and not every run, delete the line and start it with --gate ${step}.`,
+  });
 }
 
 /**
@@ -327,9 +365,11 @@ export const PLACES = ['git', 'folder'] as const satisfies readonly PlaceKind[];
 export function placeNamed(step: string, place: string | undefined) {
   if (place === undefined) return undefined;
   if ((PLACES as readonly string[]).includes(place)) return place as (typeof PLACES)[number];
-  return refuse(
-    `${step}: \`place: ${place}\` is not a place a step works in. \`place: git\` works on branches of a repository; \`place: folder\` works in folders the run makes, with no git repository.`,
-  );
+  return refuse({
+    reason: 'FieldValueNotSupported',
+    field: 'place',
+    message: `${step}: \`place: ${place}\` is not a place a step works in. \`place: git\` works on branches of a repository; \`place: folder\` works in folders the run makes, with no git repository.`,
+  });
 }
 
 /**
@@ -340,9 +380,11 @@ export function placeNamed(step: string, place: string | undefined) {
  */
 export function placeRequired(step: string, place: string | undefined) {
   if (place !== undefined) return place;
-  return refuse(
-    `${step}: says no \`place:\`, where the step works, and a step does not work on a repository unless it says so. Write \`place: git\` to work on branches of a repository, or \`place: folder\` to work in folders the run makes, with no git repository — every step of a workflow says the same.`,
-  );
+  return refuse({
+    reason: 'FieldValueRequired',
+    field: 'place',
+    message: `${step}: says no \`place:\`, where the step works, and a step does not work on a repository unless it says so. Write \`place: git\` to work on branches of a repository, or \`place: folder\` to work in folders the run makes, with no git repository — every step of a workflow says the same.`,
+  });
 }
 
 /** The words `denials:` takes. One: a denied try fails its step's hand-off; without the line, denials are said and decide nothing. */
@@ -358,15 +400,19 @@ export const DENIALS: readonly string[] = ['fail'];
 export function denialsOf(step: string, denials: string | undefined, harness: string | undefined) {
   if (denials === undefined) return undefined;
   if (denials !== 'fail') {
-    refuse(
-      `${step}: \`denials: ${denials}\` is not \`fail\`. \`denials: fail\` stops the step when the harness denied its try a call — it reads \`denied\` and waits on a person — rather than passing it on; without the line, what was denied is said beside the step and decides nothing. Write \`denials: fail\`, or delete the line.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'denials',
+      message: `${step}: \`denials: ${denials}\` is not \`fail\`. \`denials: fail\` stops the step when the harness denied its try a call — it reads \`denied\` and waits on a person — rather than passing it on; without the line, what was denied is said beside the step and decides nothing. Write \`denials: fail\`, or delete the line.`,
+    });
   }
   const declared = declarationOf(harness);
   if (declared !== undefined && declared.recordsDenials !== true) {
-    refuse(
-      `${step}: \`denials: fail\` stops the step on a call the harness denied, and \`codex exec\` records none: its fence is the sandbox, and a call it refuses is said nowhere the run reads — so the line would never stop anything. Run the step on claude — delete \`harness: codex\` — or delete \`denials: fail\`.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'denials',
+      message: `${step}: \`denials: fail\` stops the step on a call the harness denied, and \`codex exec\` records none: its fence is the sandbox, and a call it refuses is said nowhere the run reads — so the line would never stop anything. Run the step on claude — delete \`harness: codex\` — or delete \`denials: fail\`.`,
+    });
   }
   return 'fail';
 }
@@ -384,9 +430,11 @@ export const SLOTS: readonly string[] = ['none'];
 export function slotOf(step: string, slot: string | undefined) {
   if (slot === undefined) return undefined;
   if (slot === 'none') return 'none';
-  return refuse(
-    `${step}: \`slot: ${slot}\` is not \`none\`. \`slot: none\` keeps this step's run out of the cap on runs in flight (WF_MAX_RUNS), for a workflow of one step that watches the other runs rather than doing a run's work. Without the line, the run waits for a slot and holds one, like every other run.`,
-  );
+  return refuse({
+    reason: 'FieldValueInvalid',
+    field: 'slot',
+    message: `${step}: \`slot: ${slot}\` is not \`none\`. \`slot: none\` keeps this step's run out of the cap on runs in flight (WF_MAX_RUNS), for a workflow of one step that watches the other runs rather than doing a run's work. Without the line, the run waits for a slot and holds one, like every other run.`,
+  });
 }
 
 /**
@@ -397,9 +445,11 @@ export function slotOf(step: string, slot: string | undefined) {
  */
 export function checkOf(step: string, check: string | undefined) {
   if (check !== undefined && ['none', '""', "''"].includes(check)) {
-    refuse(
-      `${step}: \`check: ${check}\` would run \`${check}\` as a shell command, which exits 127 and fails the step every time. Delete the line — a step without \`check:\` runs no check.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'check',
+      message: `${step}: \`check: ${check}\` would run \`${check}\` as a shell command, which exits 127 and fails the step every time. Delete the line — a step without \`check:\` runs no check.`,
+    });
   }
   return check;
 }
@@ -412,10 +462,21 @@ export function checkOf(step: string, check: string | undefined) {
  */
 export function commandRunOf(step: string, run: string | undefined) {
   if (run !== undefined && ['none', '""', "''"].includes(run.trim()))
-    refuse(
-      `${step}: \`run: ${run}\` would run \`${run}\` as a shell command, which exits 127 every time. Write the command the node runs, or delete the line.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'run',
+      message: `${step}: \`run: ${run}\` would run \`${run}\` as a shell command, which exits 127 every time. Write the command the node runs, or delete the line.`,
+    });
   return run;
+}
+
+/**
+ * Refuses an `output:` line: a `WorkflowError` of one cause at the key.
+ * @param message What is wrong with it, and the fix.
+ * @param reason The cause's code: the schema is not there, or it is not one the run can use.
+ */
+function refuseOutput(message: string, reason: 'FieldValueInvalid' | 'FieldValueNotFound' = 'FieldValueInvalid'): never {
+  refuse({ reason, field: 'output', message });
 }
 
 /**
@@ -439,30 +500,31 @@ export function outputOf(step: string, file: string | undefined, read: ((file: s
   const named = `${step}: \`output: ${file}\``;
   const beside = step.endsWith('.md') ? step : `${step}.md`;
   if (path.isAbsolute(file) || path.normalize(file).split(/[\\/]/)[0] === '..') {
-    refuse(
+    refuseOutput(
       `${named} names a file outside the workflow folder. A schema is part of what the step is judged by, and lives in the folder with it: write it beside ${beside} and name it from there — \`output: ${path.basename(beside, '.md')}.schema.json\` — or delete the line, and the step declares no output.`,
     );
   }
   if (!read)
-    refuse(
+    refuseOutput(
       `${named} names a file beside the step, and this step was read without its folder. Read it with its folder, as a start reads one (the Workflow door's \`read\`), which reads the file.`,
     );
   const text = read(file);
   if (text === undefined) {
-    refuse(
+    refuseOutput(
       `${named} is not there. It is a JSON Schema file, relative to the workflow folder — write it beside ${beside}, correct the path, or delete the line and the step declares no output.`,
+      'FieldValueNotFound',
     );
   }
   let schema: unknown;
   try {
     schema = JSON.parse(text);
   } catch (e) {
-    refuse(
+    refuseOutput(
       `${named} is not JSON (${(e as Error).message}). It is a JSON Schema: an object with \`"type": "object"\` and the fields the step declares under \`properties\`.`,
     );
   }
   if (!isObject(schema) || schema.type !== 'object' || !isObject(schema.properties) || !Object.keys(schema.properties).length) {
-    refuse(
+    refuseOutput(
       `${named} is not a schema of fields. Give it \`"type": "object"\` and at least one field under \`properties\` — or delete the line, and the step declares no output.`,
     );
   }
@@ -470,31 +532,31 @@ export function outputOf(step: string, file: string | undefined, read: ((file: s
     (k) => !['type', 'properties', 'required', 'additionalProperties', 'title', 'description', '$schema'].includes(k),
   );
   if (extra.length) {
-    refuse(
+    refuseOutput(
       `${named} sets ${extra.map((k) => `\`${k}\``).join(', ')} beside its fields, and only its \`properties\` are merged into the closeout — the rest would be dropped on the way to the harness. Inline what the fields refer to, and delete the key.`,
     );
   }
   const taken = Object.keys(schema.properties).filter((k) => (CLOSEOUT_FIELDS as readonly string[]).includes(k));
   if (taken.length) {
-    refuse(
+    refuseOutput(
       `${named} declares ${taken.map((k) => `\`${k}\``).join(', ')}, which every closeout already has. ${CLOSEOUT_FIELDS.map((k) => `\`${k}\``).join(', ')} are the run's envelope, and \`summary\` and \`body\` are the step's own account, for the person who decides. Rename the field.`,
     );
   }
   const shaped = expandShapes(schema.properties);
   if ('error' in shaped) {
-    refuse(
+    refuseOutput(
       `${named} ${shaped.error}. A field of a shape is written \`"<field>": { "${SHAPE_KEY}": "questions", "description": "<what it is>" }\`, with \`budgets\`, \`link\` or \`commit\` in place of \`questions\` for another shape, and the run expands it to that shape's schema.`,
     );
   }
   schema.properties = shaped.properties;
   const loose = looseAt(schema, '');
   if (loose && 'ref' in loose) {
-    refuse(
+    refuseOutput(
       `${named} uses \`${loose.ref}\` at ${loose.at || 'the top'}. The run checks a schema is strict by reading it, and does not follow references — an object it did not read would reach the harness unchecked. Inline what it points at, and delete \`${loose.ref}\`.`,
     );
   }
   if (loose) {
-    refuse(
+    refuseOutput(
       `${named} is not strict at ${loose.at || 'the top'}: ${loose.why}. Codex refuses a structured output whose objects do not list every property in \`required\` and set \`"additionalProperties": false\`. A field that may be absent is required and nullable instead — \`"type": ["string", "null"]\`.`,
     );
   }
@@ -582,11 +644,17 @@ export function serverNamesOf(file: string, written: string | undefined) {
   const shape =
     "Each is a server's name in the checkout's `.mcp.json` — letters, digits, - and _ — comma-separated: `mcp: playwright, docs`. Delete the line where it adds no server.";
   const names = written.split(',').map((s) => s.trim());
-  if (!names.length || names.includes('')) refuse(`${named} ${written.trim() ? 'has an empty name' : 'names no server'}. ${shape}`);
+  if (!names.length || names.includes(''))
+    refuse({
+      reason: 'FieldValueRequired',
+      field: 'mcp',
+      message: `${named} ${written.trim() ? 'has an empty name' : 'names no server'}. ${shape}`,
+    });
   const odd = names.find((n) => !SERVER_NAME.test(n));
-  if (odd) refuse(`${named} has \`${odd}\`, which is not a server's name. ${shape}`);
+  if (odd)
+    refuse({ reason: 'FieldValueInvalid', field: 'mcp', message: `${named} has \`${odd}\`, which is not a server's name. ${shape}` });
   const twice = names.find((n, i) => names.indexOf(n) !== i);
-  if (twice) refuse(`${named} names \`${twice}\` twice. Name it once.`);
+  if (twice) refuse({ reason: 'FieldValueDuplicate', field: 'mcp', message: `${named} names \`${twice}\` twice. Name it once.` });
   return names;
 }
 
@@ -603,14 +671,23 @@ export function skillNamesOf(file: string, written: string | undefined) {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  if (!names.length) refuse(`${named} names no skill. ${GIVEN_SKILL_FORMS}`);
+  if (!names.length) refuse({ reason: 'FieldValueRequired', field: 'skills', message: `${named} names no skill. ${GIVEN_SKILL_FORMS}` });
   const odd = names.find((n) => givenSkillOf(n) === undefined);
-  if (odd) refuse(`${named} has \`${odd}\`, which is not a skill's name. ${GIVEN_SKILL_FORMS}`);
+  if (odd)
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'skills',
+      message: `${named} has \`${odd}\`, which is not a skill's name. ${GIVEN_SKILL_FORMS}`,
+    });
   const twice = names.find((n, i) => names.indexOf(n) !== i);
-  if (twice) refuse(`${named} names \`${twice}\` twice. Name it once.`);
+  if (twice) refuse({ reason: 'FieldValueDuplicate', field: 'skills', message: `${named} names \`${twice}\` twice. Name it once.` });
   const same = sameBareIn(names);
   if (same)
-    refuse(`${named} gives \`${same[0]}\` and \`${same[1]}\`, two skills named \`${bareSkillOf(same[1])}\`. ${ONE_BARE_NAME} Keep one.`);
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'skills',
+      message: `${named} gives \`${same[0]}\` and \`${same[1]}\`, two skills named \`${bareSkillOf(same[1])}\`. ${ONE_BARE_NAME} Keep one.`,
+    });
   return names;
 }
 
@@ -629,11 +706,16 @@ export function writableNamesOf(file: string, written: string | undefined) {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  if (!names.length) refuse(`${named} names no folder. ${shape}`);
+  if (!names.length) refuse({ reason: 'FieldValueRequired', field: 'writable', message: `${named} names no folder. ${shape}` });
   const odd = names.find((n) => n.startsWith('.') || /[\\/]/.test(n));
-  if (odd) refuse(`${named} has \`${odd}\`, which is not a directory's name. ${shape}`);
+  if (odd)
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'writable',
+      message: `${named} has \`${odd}\`, which is not a directory's name. ${shape}`,
+    });
   const twice = names.find((n, i) => names.indexOf(n) !== i);
-  if (twice) refuse(`${named} names \`${twice}\` twice. Name it once.`);
+  if (twice) refuse({ reason: 'FieldValueDuplicate', field: 'writable', message: `${named} names \`${twice}\` twice. Name it once.` });
   return names;
 }
 
@@ -660,10 +742,15 @@ export function readsNamesOf(file: string, written: string | undefined) {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  if (!names.length) refuse(`${named} names nothing. ${shape}`);
+  if (!names.length) refuse({ reason: 'FieldValueRequired', field: 'reads', message: `${named} names nothing. ${shape}` });
   const odd = names.find((n) => !STORE_READS.includes(n));
-  if (odd) refuse(`${named} has \`${odd}\`, which names nothing of the store a step may read. ${shape}`);
+  if (odd)
+    refuse({
+      reason: 'FieldValueNotSupported',
+      field: 'reads',
+      message: `${named} has \`${odd}\`, which names nothing of the store a step may read. ${shape}`,
+    });
   const twice = names.find((n, i) => names.indexOf(n) !== i);
-  if (twice) refuse(`${named} names \`${twice}\` twice. Name it once.`);
+  if (twice) refuse({ reason: 'FieldValueDuplicate', field: 'reads', message: `${named} names \`${twice}\` twice. Name it once.` });
   return names;
 }

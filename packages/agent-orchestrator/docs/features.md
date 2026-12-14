@@ -3636,9 +3636,8 @@ What was built:
   or left out, and any schema pasted for an `output:` as `{ file, text }`. It passes the guard first. The folder is found among yours by `folderOf`, never joined from the path, so a name not there is a 404 that says
   how to make one. A body not in that shape is a 400 naming the step and the key: `after` not a list, `deadlineSeconds: "5m"` not a number,
   `remote: "yes"` not a boolean. Whether a value is one a step may have is the package's to say. A key no step has is passed through, so
-  `renderStep` refuses it in the parser's words. Every `WorkflowError` is a 422 `{ error, steps }`: the sentence as thrown, and the steps it
-  names (`stepsNamed`), both for a cycle, the name itself for a name refused or given twice, and the step a refusal opens on otherwise, the
-  longest name first. The answer is `{ workflow, written, kept, removed }`, with `workflow` read back from disk by the listing's own
+  `renderStep` refuses it in the parser's words. Every `WorkflowError` is a 422 Status whose `details.causes` each carry a `reason`, a `message` and, where a step is the
+  fault, its `field`: `steps[<name>]`, or `steps[<name>].<key>` for one key of its file, one cause for each broken step. The answer is `{ workflow, written, kept, removed }`, with `workflow` read back from disk by the listing's own
   `listed`, not echoed from the request.
 - **`POST /api/workflows/yours`** takes `{ name, step, readme? }` and makes the folder with its first step through `writeWorkflow`. A
   name that is not one folder's name is a 400 (`workflowNameRefusal`: a slash, a leading dot, which the listing hides, spaces around it, a
@@ -3716,7 +3715,7 @@ What was measured:
   - sixteen shapes refused (400), and the 404 for a folder yours does not have, `..%2F` included;
   - `POST`'s 201, and its 400s, 409s and 422s, with nothing made;
   - a schema written and then named, and its refusals: a name, not JSON, not an object, a loop's `again` taken away, no folder;
-  - `stepsNamed`.
+  - the causes' fields, one for each broken step.
   Eight guards broken on purpose, one at a time: the repository's 403, the guard on the put, the body's type check, the schema's
   judgement, the steps a refusal names, a new folder's name, the 409, and a schema's file name. Each failed at least one test.
 - **Round 2, from review.** Three findings, each fixed. The pasted schema and the stale save above. And `builder.ts`'s two

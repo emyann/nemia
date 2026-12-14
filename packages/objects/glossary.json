@@ -1027,6 +1027,10 @@
       "type": "CauseCode"
     },
     {
+      "term": "Step field",
+      "meaning": "a cause's `field` naming a workflow's step, as Kubernetes' field paths write a key: `steps[<name>]`, then `.<key>` where one key of the step's file is at fault (`stepField` and `stepOfField`, `packages/objects/src/step-field.ts`)."
+    },
+    {
       "term": "OtherHost",
       "meaning": "a request whose Host header is not one this api serves.",
       "type": "CauseCode"

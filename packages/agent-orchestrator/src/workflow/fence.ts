@@ -475,7 +475,9 @@ export function refuseUnwritable(step: StepSpec, agent: string | undefined) {
   const why = unwrittenBy(step);
   if (!why) return;
   const whose = agent === undefined ? 'its fence' : `its fence, with ${AGENTS_FOLDER}/${agent}.md's`;
-  refuse(
-    `${step.name}: \`writable: ${step.writable.join(', ')}\` lets the step write those folders, and ${whose}, ${why}: \`writable:\` widens where a step's writes reach, never what it may do. Delete the line, or run the step on a fence that writes — an agent whose file allows \`Edit(**)\`, say.`,
-  );
+  refuse({
+    reason: 'FieldValueInvalid',
+    field: 'writable',
+    message: `${step.name}: \`writable: ${step.writable.join(', ')}\` lets the step write those folders, and ${whose}, ${why}: \`writable:\` widens where a step's writes reach, never what it may do. Delete the line, or run the step on a fence that writes — an agent whose file allows \`Edit(**)\`, say.`,
+  });
 }

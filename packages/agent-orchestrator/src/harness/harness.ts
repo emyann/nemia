@@ -139,9 +139,11 @@ export const REMOTE_REFUSED_KEYS: readonly NodeKey[] = NODE_KEYS.filter((key) =>
  */
 export function remoteRefusal(step: string, meta: Partial<Record<NodeKey, string>>, harness: string) {
   const said = (key: string, why: string) =>
-    refuse(
-      `${step}: \`${key}: ${meta[key as NodeKey]}\` ${why}, and \`harness: ${harness}\` is a remote A2A agent. Delete the line — from the step, or from the agent it names if the agent gives it.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: key,
+      message: `${step}: \`${key}: ${meta[key as NodeKey]}\` ${why}, and \`harness: ${harness}\` is a remote A2A agent. Delete the line — from the step, or from the agent it names if the agent gives it.`,
+    });
   for (const key of NODE_KEYS) {
     const why = REMOTE_REFUSED[key];
     if (why !== undefined && meta[key] !== undefined) said(key, why);

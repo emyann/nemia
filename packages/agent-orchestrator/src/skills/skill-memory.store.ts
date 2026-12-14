@@ -56,7 +56,7 @@ function asRefusal<A>(act: () => A) {
   try {
     return act();
   } catch (err) {
-    throw new WorkflowError(err instanceof Error ? err.message : String(err));
+    throw new WorkflowError([{ reason: 'FieldValueInvalid', message: err instanceof Error ? err.message : String(err) }]);
   }
 }
 
@@ -93,10 +93,20 @@ function foundIn(namesIn: (holder: string) => string[], dir: string, places: Pla
     all.set(
       name,
       looked.kind === 'volumes'
-        ? new WorkflowError(`${name} is a skill of two volumes, and nothing says which: write ${name}@<volume> on the skills line.`)
+        ? new WorkflowError([
+            {
+              reason: 'FieldValueDuplicate',
+              message: `${name} is a skill of two volumes, and nothing says which: write ${name}@<volume> on the skills line.`,
+            },
+          ])
         : again === undefined
           ? at
-          : new WorkflowError(`${name} is a skill in both ${at} and ${again}, one repository's two places for skills: keep one of them.`),
+          : new WorkflowError([
+              {
+                reason: 'FieldValueDuplicate',
+                message: `${name} is a skill in both ${at} and ${again}, one repository's two places for skills: keep one of them.`,
+              },
+            ]),
     );
   }
   for (const [name, at] of packageSkillFolders())

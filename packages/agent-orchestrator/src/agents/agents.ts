@@ -321,24 +321,28 @@ export function parseAgent(name: string, text: string, read?: (file: string) => 
     ? { meta: {} as Partial<Record<AgentKey | 'name' | 'color' | 'systemPrompt', string>>, spelled: {}, block: undefined }
     : readKeys<AgentKey | 'name' | 'color' | 'systemPrompt'>(file, block, (key) => agentKeyRefusal(file, key));
   if (said !== undefined && said !== name) {
-    refuse(
-      `${file}: \`name: ${said}\` is not the file's name, and an agent is named by its file: a step names this one \`agent: ${name}\`. Write \`name: ${name}\`, or delete the line.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'name',
+      message: `${file}: \`name: ${said}\` is not the file's name, and an agent is named by its file: a step names this one \`agent: ${name}\`. Write \`name: ${name}\`, or delete the line.`,
+    });
   }
   refuseFenceBlock(file, fenced, written.harness);
-  if (listed !== undefined && isCardFile(listed)) refuse(cardRetired(file, 'skills', listed));
+  if (listed !== undefined && isCardFile(listed))
+    refuse({ reason: 'FieldValueNotSupported', field: 'skills', message: cardRetired(file, 'skills', listed) });
   const keys = codexSandboxNamed(file, written as Partial<Record<RoleKey, string>>, written.harness);
   const step = stepFrom(file, keys, body, read, spelled);
   const skills = skillNamesOf(file, listed);
   const harnessPrompt = harnessPromptOf(file, prompt, former);
   if (harnessPrompt === 'replace' && !body.trim()) {
-    refuse(
-      `${file}: \`${prompt === undefined ? `systemPrompt: ${former}` : 'harnessPrompt: replace'}\` puts the agent's instructions in place of Claude Code's own prompt, and this agent has none: its sessions would start with no prompt at all. Write its instructions below the frontmatter, or delete the line.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      message: `${file}: \`${prompt === undefined ? `systemPrompt: ${former}` : 'harnessPrompt: replace'}\` puts the agent's instructions in place of Claude Code's own prompt, and this agent has none: its sessions would start with no prompt at all. Write its instructions below the frontmatter, or delete the line.`,
+    });
   }
   const mcp = serverNamesOf(file, servers);
   const composed = composedRefusal(file, skills, harnessPrompt, step) ?? serversRefusal(file, mcp, step);
-  if (composed !== undefined) refuse(composed);
+  if (composed !== undefined) refuse({ reason: 'FieldValueInvalid', message: composed });
   return {
     name,
     ...(role !== undefined && { role }),
@@ -366,15 +370,19 @@ function overridableOf(file: string, written: string | undefined) {
     .filter(Boolean);
   const harness = words.find((word) => (HARNESS_PROPERTIES as readonly string[]).includes(word));
   if (harness !== undefined) {
-    refuse(
-      `${file}: \`overridable: ${written}\` names \`${harness}\`, a property of the harness, which is always a step's to override: take it off the line (for an agent a template rendered, \`nemia factory upgrade <factory>\` brings the template's own).`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'overridable',
+      message: `${file}: \`overridable: ${written}\` names \`${harness}\`, a property of the harness, which is always a step's to override: take it off the line (for an agent a template rendered, \`nemia factory upgrade <factory>\` brings the template's own).`,
+    });
   }
   const unknown = words.find((word) => !(OVERRIDABLE as readonly string[]).includes(word));
   if (unknown !== undefined) {
-    refuse(
-      `${file}: \`overridable: ${written}\` names \`${unknown}\`, which is not something a step may override. The line's words are ${OVERRIDABLE.join(', ')}, and the harness's properties (${HARNESS_PROPERTIES.join(', ')}) need no word: name those this agent offers, or delete the line, and a step may override all of them.`,
-    );
+    refuse({
+      reason: 'FieldValueNotSupported',
+      field: 'overridable',
+      message: `${file}: \`overridable: ${written}\` names \`${unknown}\`, which is not something a step may override. The line's words are ${OVERRIDABLE.join(', ')}, and the harness's properties (${HARNESS_PROPERTIES.join(', ')}) need no word: name those this agent offers, or delete the line, and a step may override all of them.`,
+    });
   }
   return { overridable: [...new Set(words)] as Overridable[] };
 }
@@ -406,9 +414,11 @@ export function cardRetired(file: string, key: 'card' | 'skills', named?: string
  */
 function harnessPromptOf(file: string, written: string | undefined, former: string | undefined) {
   if (written !== undefined && former !== undefined) {
-    refuse(
-      `${file}: \`harnessPrompt: ${written}\` and \`systemPrompt: ${former}\` are both set, and they are one key: \`systemPrompt:\` is the former name of \`harnessPrompt:\`. Keep the \`harnessPrompt:\` line and delete the other.`,
-    );
+    refuse({
+      reason: 'FieldValueDuplicate',
+      field: 'harnessPrompt',
+      message: `${file}: \`harnessPrompt: ${written}\` and \`systemPrompt: ${former}\` are both set, and they are one key: \`systemPrompt:\` is the former name of \`harnessPrompt:\`. Keep the \`harnessPrompt:\` line and delete the other.`,
+    });
   }
   const word = written ?? (former === undefined ? undefined : harnessPromptNamed(former));
   if (word === undefined) return undefined;
@@ -417,9 +427,11 @@ function harnessPromptOf(file: string, written: string | undefined, former: stri
   const slip = Object.hasOwn(FORMER_HARNESS_PROMPTS, word)
     ? ` \`${word}\` is the former word, under \`systemPrompt:\`, for \`${FORMER_HARNESS_PROMPTS[word]}\`: write \`harnessPrompt: ${FORMER_HARNESS_PROMPTS[word]}\`.`
     : '';
-  return refuse(
-    `${file}: \`${line}\` is not one of ${HARNESS_PROMPTS.join(', ')}.${slip} \`keep\` keeps Claude Code's own prompt and appends the agent's instructions after it; \`no-coding\` keeps it less its coding instructions; \`replace\` puts the agent's instructions in its place. Without the line, it is \`keep\`.`,
-  );
+  return refuse({
+    reason: 'FieldValueNotSupported',
+    field: 'keep',
+    message: `${file}: \`${line}\` is not one of ${HARNESS_PROMPTS.join(', ')}.${slip} \`keep\` keeps Claude Code's own prompt and appends the agent's instructions after it; \`no-coding\` keeps it less its coding instructions; \`replace\` puts the agent's instructions in its place. Without the line, it is \`keep\`.`,
+  });
 }
 
 /**
@@ -455,14 +467,19 @@ export type AgentDraft = {
  * `card`, or a `skills:` naming a card file (`cardRetired`).
  */
 function refuseStale(file: string, draft: AgentDraft) {
-  if ((draft as { systemPrompt?: unknown }).systemPrompt != null) refuse(formerKeyWritten(file, 'systemPrompt'));
+  if ((draft as { systemPrompt?: unknown }).systemPrompt != null)
+    refuse({ reason: 'FieldValueNotSupported', field: 'systemPrompt', message: formerKeyWritten(file, 'systemPrompt') });
   const sent = (draft as { card?: unknown }).card;
   if (sent != null)
-    refuse(
-      `${cardRetired(file, 'card', typeof sent === 'string' ? sent : JSON.stringify(sent))} A page that sends it is stale: reload it, and save again.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      message: `${cardRetired(file, 'card', typeof sent === 'string' ? sent : JSON.stringify(sent))} A page that sends it is stale: reload it, and save again.`,
+    });
   if (draft.skills != null && isCardFile(String(draft.skills))) {
-    refuse(`${cardRetired(file, 'skills', String(draft.skills))} A page that sends it is stale: reload it, and save again.`);
+    refuse({
+      reason: 'FieldValueInvalid',
+      message: `${cardRetired(file, 'skills', String(draft.skills))} A page that sends it is stale: reload it, and save again.`,
+    });
   }
 }
 
@@ -486,15 +503,24 @@ export function renderAgent(draft: AgentDraft) {
   for (const key of Object.keys(keys)) {
     if (keys[key] == null) continue;
     if (key === 'name')
-      refuse(`${file}: \`name\` is the agent's file, and it is written as the draft's name — not a key. Give it as the name.`);
+      refuse({
+        reason: 'FieldValueNotSupported',
+        field: 'name',
+        message: `${file}: \`name\` is the agent's file, and it is written as the draft's name — not a key. Give it as the name.`,
+      });
     if (isOwnKey(key))
-      refuse(`${file}: \`${key}\` is the agent's own line, not one of its role keys — give it as the ${OWN_LINE[key]}, once.`);
-    if (Object.hasOwn(FORMER_KEYS, key) || Object.hasOwn(FORMER_OWN_KEYS, key)) refuse(formerKeyWritten(file, key));
+      refuse({
+        reason: 'FieldValueNotSupported',
+        field: key,
+        message: `${file}: \`${key}\` is the agent's own line, not one of its role keys — give it as the ${OWN_LINE[key]}, once.`,
+      });
+    if (Object.hasOwn(FORMER_KEYS, key) || Object.hasOwn(FORMER_OWN_KEYS, key))
+      refuse({ reason: 'FieldValueNotSupported', field: key, message: formerKeyWritten(file, key) });
     const refused = agentKeyRefusal(file, key);
-    if (refused !== undefined) refuse(refused);
+    if (refused !== undefined) refuse({ reason: 'FieldValueInvalid', message: refused });
   }
   if (fenceKeyOf(keys.harness ?? undefined) === 'sandbox' && keys.permissionMode != null)
-    refuse(codexModeWritten(file, keys.permissionMode));
+    refuse({ reason: 'FieldValueNotSupported', message: codexModeWritten(file, keys.permissionMode) });
   refuseStale(file, draft);
   const own: Record<AgentOwnKey, string | null | undefined> = {
     role: draft.role,
@@ -578,11 +604,13 @@ export type AgentCardShape = {
  */
 export function agentCard(agent: Agent, version: string, skills: readonly AgentSkill[]) {
   const named = `${AGENTS_FOLDER}/${agent.name}.md`;
-  if (!agent.description?.trim()) refuse(noDescription(agent.name));
+  if (!agent.description?.trim()) refuse({ reason: 'FieldValueRequired', field: 'description', message: noDescription(agent.name) });
   if (!skills.length) {
-    refuse(
-      `${named}: its card has no skills, and the A2A protocol marks a card's skills REQUIRED. They are generated: an entry for each skill its \`skills:\` gives, or one made from its own description when it gives none (\`cardSkills\`).`,
-    );
+    refuse({
+      reason: 'FieldValueRequired',
+      field: 'skills',
+      message: `${named}: its card has no skills, and the A2A protocol marks a card's skills REQUIRED. They are generated: an entry for each skill its \`skills:\` gives, or one made from its own description when it gives none (\`cardSkills\`).`,
+    });
   }
   return {
     name: agent.name,
@@ -606,7 +634,7 @@ const noDescription = (name: string) =>
  */
 export function ownSkill(agent: Pick<Agent, 'name' | 'description'>) {
   const description = agent.description?.trim();
-  if (!description) refuse(noDescription(agent.name));
+  if (!description) refuse({ reason: 'FieldValueRequired', field: 'description', message: noDescription(agent.name) });
   return { id: agent.name, name: agent.name, description, tags: [agent.name] };
 }
 
@@ -736,9 +764,10 @@ export type RenderedSkill = { name: string; whole?: string };
 export function renderedPrompt(step: StepSpec, skills: readonly RenderedSkill[]) {
   const agent = step.agent;
   if (agent === undefined)
-    refuse(
-      `${step.name} is given no agent, so there is no prompt of one to render: render only a step whose agent is rendered (rendersAgent).`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      message: `${step.name} is given no agent, so there is no prompt of one to render: render only a step whose agent is rendered (rendersAgent).`,
+    });
   const plugin = pluginOf(agent.name);
   const named = skills.filter((s) => s.whole === undefined);
   const whole = skills.flatMap((s) => (s.whole === undefined ? [] : [{ name: s.name, whole: s.whole }]));

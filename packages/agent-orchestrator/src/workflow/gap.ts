@@ -83,9 +83,12 @@ function runnings(steps: readonly Ordered[]) {
   const conditions = steps.filter((s) => s.routes !== undefined && Object.keys(s.routes).length > 0);
   const total = conditions.reduce((n, c) => n * Object.keys(c.routes ?? {}).length, 1);
   if (total > SCENARIOS) {
-    throw new WorkflowError(
-      `this workflow's conditions answer in ${total} combinations, more than the ${SCENARIOS} a load can judge whether a route skips a node over. Split it into workflows, one for each part of its routing, handed what the next consumes.`,
-    );
+    throw new WorkflowError([
+      {
+        reason: 'FieldValueInvalid',
+        message: `this workflow's conditions answer in ${total} combinations, more than the ${SCENARIOS} a load can judge whether a route skips a node over. Split it into workflows, one for each part of its routing, handed what the next consumes.`,
+      },
+    ]);
   }
   const answers: Record<string, string>[] = [{}];
   for (const c of conditions) {

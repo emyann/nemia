@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import type { Factory, FactoryListing } from '../factory/factory.ts';
+import { BUILTIN_WORKFLOW_NAMES } from '../folder/folder.store.ts';
 import { agentFileOf, factoriesFilling, stepsFilled } from './fills.store.ts';
 
 const write = (file: string, text: string) => {
@@ -87,4 +88,21 @@ test("a factory made from a template fills the steps of its tree's workflows wit
   ]);
   assert.deepEqual(factoriesFilling([{ ...treed, file: 'treed.json' }], home).get(own), ['treed']);
   assert.deepEqual(factoriesFilling([{ ...treed, volumes: [], file: 'treed.json' }], home).get(own), ['treed'], 'on its tree alone');
+});
+
+test('a factory that attaches a builtin workflow fills its steps with the builtin agent, read last and only where it is attached; none for the default factory', () => {
+  const [name = ''] = BUILTIN_WORKFLOW_NAMES;
+  const filled = stepsFilled(repo, home, factory('shipped', [name])).filter((fill) => fill.from === 'builtin');
+  assert.ok(filled.length > 0, 'a builtin workflow with an agent fills its step');
+  for (const fill of filled) assert.equal(fill.workflow, name);
+  assert.equal(stepsFilled(repo, home, factory('plain', ['alpha'])).filter((fill) => fill.from === 'builtin').length, 0);
+  assert.equal(stepsFilled(repo, home).filter((fill) => fill.from === 'builtin').length, 0);
+});
+
+test("a workflow of yours named like a builtin one shadows it: the factory's fills come from yours alone, never from both", () => {
+  const [name = ''] = BUILTIN_WORKFLOW_NAMES;
+  const mine = scratch('wf-fills-shadow-home-');
+  write(path.join(mine, 'workflows', name, 'step.md'), 'Step it.\n');
+  const filled = stepsFilled(repo, mine, factory('shadowing', [name]));
+  assert.equal(filled.filter((fill) => fill.from === 'builtin').length, 0, 'the builtin of that name is not read');
 });

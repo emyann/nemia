@@ -63,6 +63,18 @@ import {
 } from '../definitions/served.ts';
 import { readsBounded } from '../objects/answer-bound.ts';
 
+/**
+ * What a namespace serves of `held` once its factory's adds gate the library, but for a builtin agent that fills a step there, which comes
+ * with its workflow rather than by an add.
+ * @param s The request's services.
+ * @param namespace The namespace read.
+ * @param held What the namespace holds at each origin.
+ */
+const gated = (s: Served, namespace: string, held: readonly Held<LibraryAgent>[]) => {
+  const kept = new Set(addsGated(s.home, namespace, 'agents', held));
+  return held.filter((h) => kept.has(h) || (h.origin === 'builtin' && h.item.fills.length > 0));
+};
+
 /** The agents of the factory's tree, read as the repository's are, then told apart by their origin. */
 const treeAgents = (s: Served) =>
   Effect.gen(function* () {
@@ -103,7 +115,7 @@ export async function treeAgentsHeld(s: Served, origin: Origin, given?: Awaited<
  * Every agent the namespace holds, at each origin, read now with its users and fills: the factory's tree's (`treeAgentsHeld`); every
  * other only where it fills a step there (`inFactory`).
  */
-async function heldIn(s: Served) {
+async function heldAll(s: Served) {
   const repo = repoLayer(s);
   const { agents } = await s.inRequest(AGENTS.handler({ repo }));
   const fills = await fillsIn(s);
@@ -118,6 +130,13 @@ async function heldIn(s: Served) {
   const elsewhere = inFactory(listings, fills.filled, fills.byFile, s.factory);
   return [...own, ...elsewhere.map((item) => ({ name: item.name, origin: item.from, item }))] satisfies Held<LibraryAgent>[];
 }
+
+/**
+ * What the namespace lists: `heldAll`, but in the default factory, which attaches nothing, none of Nemia's builtin agents, which the
+ * library lists and a single read finds by name.
+ * @param s The request's services, its caller and the place it is answered in.
+ */
+const listedIn = async (s: Served) => (await heldAll(s)).filter((h) => s.factory !== undefined || h.origin !== 'builtin');
 
 /**
  * The object of one agent served, and the file of its custom instructions in the store `home`; with no namespace for a template's.
@@ -175,11 +194,7 @@ const listPath = (namespace: string) => `GET /api/namespaces/${namespace}/agents
 
 /** The agent `name` the namespace serves (from `asked`, where one is), read now. */
 async function agentAt(s: Served, namespace: string, name: string, asked?: Origin) {
-  const [one] = agentObjectsOf(
-    s.home,
-    [servedNamed(addsGated(s.home, namespace, 'agents', await heldIn(s)), name, asked, listPath(namespace))],
-    namespace,
-  );
+  const [one] = agentObjectsOf(s.home, [servedNamed(gated(s, namespace, await heldAll(s)), name, asked, listPath(namespace))], namespace);
   if (one === undefined) throw new Error(`${name} was served and then not read.`);
   return one satisfies Agent;
 }
@@ -191,14 +206,22 @@ const LIBRARY = 'default';
 const LIBRARY_PATH = 'GET /api/agents';
 
 /** The agents the library holds: the person's and the builtins, at each origin. */
-const libraryHeld = async (s: Served) => (await heldIn(s)).filter((h) => h.origin === 'user' || h.origin === 'builtin');
+const libraryHeld = async (s: Served) => (await heldAll(s)).filter((h) => h.origin === 'user' || h.origin === 'builtin');
 
 /** The library's objects of the agents `served`, in no namespace, each with the factories that add it. */
 const libraryObjectsOf = async (s: Served, served: ReturnType<typeof servedOf<LibraryAgent>>) =>
   Promise.all(
     agentObjectsOf(s.home, served).map(async (one) => ({
       ...one,
-      status: { ...one.status, factories: await s.inRequest(libraryUsers(s.home, { kind: 'Agent', name: one.metadata.name })) },
+      status: {
+        ...one.status,
+        factories: [
+          ...new Set([
+            ...(one.status.origin === 'builtin' ? one.status.factories : []),
+            ...(await s.inRequest(libraryUsers(s.home, { kind: 'Agent', name: one.metadata.name }))),
+          ]),
+        ].sort(),
+      },
     })),
   ) satisfies Promise<Agent[]>;
 
@@ -276,13 +299,13 @@ async function triedIn(s: Served, name: string, brief: string | undefined) {
 
 /** The A2A card of the agent `name` from `origin` (`nemia agents card`'s entry), beside why nothing serves it over A2A. */
 async function cardIn(s: Served, namespace: string, name: string, origin: string | undefined) {
-  const served = servedNamed(addsGated(s.home, namespace, 'agents', await heldIn(s)), name, originIn(s, origin), listPath(namespace));
+  const served = servedNamed(gated(s, namespace, await heldAll(s)), name, originIn(s, origin), listPath(namespace));
   if (served.item.error !== null) throw new Invalid({ error: served.item.error });
   if (served.origin === 'factory')
     throw new Invalid({
       error: `${name} is the factory's own agent, whose card is not drawn here: its skills are \`status.card\` of GET /api/namespaces/${namespace}/agents/${name}?origin=factory.`,
     });
-  const from: 'user' | 'repo' = served.origin === 'user' ? 'user' : 'repo';
+  const from: 'user' | 'repo' | 'builtin' = served.origin === 'user' ? 'user' : served.origin === 'builtin' ? 'builtin' : 'repo';
   const { card } = await s.inRequest(AGENT_CARD.handler({ name, repo: s.repo, from }));
   return { card, servedOverA2A: false as const, why: A2A_WHY(name), from };
 }
@@ -362,7 +385,7 @@ async function libraryRemoved(
  */
 export async function agentCountOf(s: Served, namespace: string) {
   const placed: Served = { ...s, ...(await s.placedIn(namespace)) };
-  const held = addsGated(placed.home, namespace, 'agents', await heldIn(placed));
+  const held = gated(placed, namespace, await listedIn(placed));
   return agentObjectsOf(placed.home, servedOf(held, originIn(placed, undefined)), namespace).length;
 }
 
@@ -374,7 +397,7 @@ export const agentsHandlers = readsBounded(Api, 'agents', (handlers) =>
           const { origin, ...page } = query;
           const list = listed(
             'Agent',
-            agentObjectsOf(s.home, servedOf(addsGated(s.home, namespace, 'agents', await heldIn(s)), originIn(s, origin)), namespace),
+            agentObjectsOf(s.home, servedOf(gated(s, namespace, await listedIn(s)), originIn(s, origin)), namespace),
             queryOf(page),
           );
           return table ? agentTable(list) : list;
@@ -386,17 +409,17 @@ export const agentsHandlers = readsBounded(Api, 'agents', (handlers) =>
     )
     .handle('create', ({ params: { namespace }, payload }) =>
       answeredWriteIn(namespace, async (s) => {
-        namespacedWriteRefused(namespace, 'create', thereOf(await heldIn(s), payload.metadata.name ?? ''));
+        namespacedWriteRefused(namespace, 'create', thereOf(await heldAll(s), payload.metadata.name ?? ''));
       }),
     )
     .handle('replace', ({ params: { namespace, name } }) =>
       answeredWriteIn(namespace, async (s) => {
-        namespacedWriteRefused(namespace, 'replace', thereOf(await heldIn(s), name));
+        namespacedWriteRefused(namespace, 'replace', thereOf(await heldAll(s), name));
       }),
     )
     .handle('delete', ({ params: { namespace, name } }) =>
       answeredWriteIn(namespace, async (s) => {
-        namespacedWriteRefused(namespace, 'remove', thereOf(await heldIn(s), name));
+        namespacedWriteRefused(namespace, 'remove', thereOf(await heldAll(s), name));
       }),
     )
     .handle('listLibrary', ({ query }) =>

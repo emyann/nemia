@@ -68,6 +68,18 @@ test("every hire of sdlc names an agent of the team, the front door's among them
   );
 });
 
+test("the door's Routing names each of its routes, and the factory's rules route nothing, since only the door routes", () => {
+  const door = fs.readFileSync(path.join(COPY, 'workflows', 'front-door', 'door.md'), 'utf8');
+  const [from, to] = [door.indexOf('## Routing'), door.indexOf('Change nothing')];
+  assert.ok(from >= 0 && to > from, 'door.md has its Routing, then what it changes');
+  const routing = door.slice(from, to);
+  assert.deepEqual(
+    ['intake', 'build', 'quick', 'answer', 'backlog'].filter((route) => !routing.includes(`- \`${route}\`: `)),
+    [],
+  );
+  assert.doesNotMatch(fs.readFileSync(path.join(COPY, 'RULES.md'), 'utf8'), /Routing/);
+});
+
 test('front-door loads with Iris as its judge, routing by card nodes, an answer, and a card node that sends the card back to the backlog', () => {
   const steps = frontDoorOf('door');
   const of = (step: string) => steps.find((s) => s.name === step);

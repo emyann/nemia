@@ -37,7 +37,7 @@ const AGENT_FROM: Readonly<Record<AgentListing['from'], string>> = {
   factory: "the factory's",
   repo: 'this repository',
   user: 'the user library',
-  builtin: "Nemia's",
+  builtin: 'Built in',
 };
 
 /** Where an agent is read from, as the Workflows page badges a workflow: yours, this repository's, the factory's or Nemia's. */

@@ -196,8 +196,8 @@ export const Rules: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await page.findByRole('navigation', { name: 'Rules' });
-    await expect(canvasElement.querySelectorAll('[data-outline-item]').length).toBe(5);
-    await expect(canvasElement.querySelector('[data-reader-place]')?.textContent).toBe('1 of 5');
+    await expect(canvasElement.querySelectorAll('[data-outline-item]').length).toBe(6);
+    await expect(canvasElement.querySelector('[data-reader-place]')?.textContent).toBe('1 of 6');
   },
 };
 
@@ -241,7 +241,7 @@ export const RuleEditing: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const page = within(canvasElement);
     const next = await page.findByRole('button', { name: 'Next' });
-    for (let n = 0; n < 3; n++) await userEvent.click(next);
+    for (let n = 0; n < 4; n++) await userEvent.click(next);
     await userEvent.click(await page.findByRole('button', { name: 'Edit' }));
     const box = await page.findByRole('textbox', { name: 'Words' });
     await userEvent.clear(box);
@@ -252,7 +252,7 @@ export const RuleEditing: Story = {
       rules: RULES_WORDS.replace('- **intake**: an idea still loose.', '- **intake**: an idea, said plainly.'),
     });
     await waitFor(() => expect(canvasElement.querySelector('[data-reader-text]')?.textContent).toContain('said plainly'));
-    await expect(canvasElement.querySelector('[data-reader-place]')?.textContent).toBe('4 of 5');
+    await expect(canvasElement.querySelector('[data-reader-place]')?.textContent).toBe('5 of 6');
   },
 };
 

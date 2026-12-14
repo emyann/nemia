@@ -17,7 +17,7 @@ import {
 } from 'objects';
 import type { GraphEdge, RunGraph } from './graph.ts';
 import type { StepLayers } from './layers.ts';
-import { files, runs, workflows as served, type Refuse, type StartFiles } from './objects.ts';
+import { files, library, runs, workflows as served, type Refuse, type StartFiles } from './objects.ts';
 import { namespaceOf } from './namespace.ts';
 import { sourceOf, type SchemaFile, NodeKeySchema, WorkflowStepSpecSchema, type NodeKey, type WorkflowStepSpec } from './library.ts';
 
@@ -204,6 +204,12 @@ export const writtenStepOf = (step: StepWritten) => {
 export const workflowsQuery = queryOptions({
   queryKey: ['workflows'],
   queryFn: async () => (await served.list(DEFAULT_NAMESPACE)).map(workflowRowOf),
+});
+
+/** The names of the workflows Nemia comes with: the library lists them, the default namespace's list leaves them out. */
+export const builtinWorkflowsQuery = queryOptions({
+  queryKey: ['workflows', 'builtin'],
+  queryFn: async () => (await library.workflows('builtin')).map((one) => one.metadata.name),
 });
 
 /**

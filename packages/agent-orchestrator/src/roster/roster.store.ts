@@ -1,16 +1,16 @@
 /**
- * The agents of the two places, read through the Agent and Skill doors (`AgentDoor`, `SkillDoor`), as `nemia get agents` prints them and
- * the
- * api answers them: the places (`agentPlaces`), where an agent's skills are found (`agentSkillsFound`), one agent by name (`findAgent`),
- * one agent read (`agentRead`), every agent of both places (`listAgents`, `agentsRead`), and one agent's card in the shape of an A2A Agent
- * Card (`agentCardRead`). Each but the places is a program, run where the store's root is given (`StoreRoot`, the api's `inRequest`) or
- * over the doors' memory; yours are read in the store `home` it is given. What a reading holds and how it is printed is `roster.ts`'s.
+ * The agents of the three places (the repository's, yours and Nemia's builtin), read through the Agent and Skill doors (`AgentDoor`,
+ * `SkillDoor`), as `nemia get agents` prints them and the api answers them: the places (`agentPlaces`), where an agent's skills are
+ * found (`agentSkillsFound`), one agent by name (`findAgent`), one agent read (`agentRead`), every agent of the places (`listAgents`,
+ * `agentsRead`), and one agent's card in the shape of an A2A Agent Card (`agentCardRead`). Each but the places is a program, run where the
+ * store's root is given (`StoreRoot`, the api's `inRequest`) or over the doors' memory; yours are read in the store `home` it is given.
+ * What a reading holds and how it is printed is `roster.ts`'s.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Result } from 'effect';
 import { AGENTS_FOLDER, WorkflowError } from '../step/step.ts';
-import { agentUsers } from '../folder/folder.store.ts';
+import { agentUsers, BUILTIN_WORKFLOWS } from '../folder/folder.store.ts';
 import { customInstructionsFile, readCopyRecord, sourceVersion } from '../agents/read.store.ts';
 import { cardSkills } from '../skills/read.store.ts';
 import type { AgentSkill } from '../skills/index.ts';
@@ -71,8 +71,8 @@ export const agentSkillsFound = Effect.fn('agentSkillsFound')(function* (dir: st
 });
 
 /**
- * Where an agent may be, in order: the repository's `workflows/agents`, then the store `home`'s, yours. The board's two places
- * (`sourcesOf`, apps/api); yours alone where there is no repository.
+ * Where an agent may be, in order: the repository's `workflows/agents`, then the store `home`'s, yours, then Nemia's builtin workflows'.
+ * The board's places (`sourcesOf`, apps/api); yours alone where there is no repository.
  * @param repo The repository's folder, or undefined where there is none.
  * @param home The store's folder.
  */
@@ -80,10 +80,11 @@ const agentPlaces = (repo: string | undefined, home: string) =>
   [
     ...(repo === undefined ? [] : [{ from: 'repo' as const, dir: path.join(path.resolve(repo), 'workflows', AGENTS_FOLDER) }]),
     { from: 'user', dir: path.join(home, 'workflows', AGENTS_FOLDER) },
+    { from: 'builtin', dir: path.join(BUILTIN_WORKFLOWS, AGENTS_FOLDER) },
   ] satisfies Array<{ from: AgentPlace; dir: string }>;
 
 /**
- * Every agent of both places, in the order the places come, each read now through the Agent door. An agent that does not read carries
+ * Every agent of the three places, in the order the places come, each read now through the Agent door. An agent that does not read carries
  * the door's refusal.
  */
 export const listAgents = Effect.fn('listAgents')(function* (repo: string | undefined, home: string) {
@@ -118,6 +119,7 @@ const findAgent = Effect.fn('findAgent')(function* (name: string, repo: string |
         }. nemia get agents lists them.`,
       ),
     );
+  if (found.length > 1 && from === undefined) found.splice(0, found.length, ...found.filter((p) => p.from !== 'builtin'));
   if (found.length > 1)
     return yield* Effect.fail(
       new WorkflowError(
@@ -218,7 +220,10 @@ export const agentRead = Effect.fn('agentRead')(function* (
   } satisfies AgentReading;
 });
 
-/** Every agent of both places, the repository's then yours, each by name and read now through the Agent door; and the places' folders. */
+/**
+ * Every agent of the three places, the repository's, yours, then the builtin's, each by name and read now through the Agent door; and the
+ * places' folders.
+ */
 export const agentsRead = Effect.fn('agentsRead')(function* ({ repo, home, namespace, revisions }: Readings) {
   const places = agentPlaces(repo, home);
   const agents: AgentReading[] = [];

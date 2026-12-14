@@ -17,10 +17,10 @@ const textIn = (args: Args, key: string) => {
 /** The refusal of a value left out of each of `nemia agents card`'s two flags, saying what it takes. */
 const AGENTS_TAKES = {
   '--repo': '--repo takes the repository whose workflows/agents to read: nemia agents card <name> --repo <r>',
-  '--from': '--from takes which place the agent is in: nemia agents card <name> --from repo|user',
+  '--from': '--from takes which place the agent is in: nemia agents card <name> --from repo|user|builtin',
 } as const;
 
-/** `--repo <r>` once, and `--from repo|user` once. */
+/** `--repo <r>` once, and `--from repo|user|builtin` once. */
 const AGENTS_FLAGS = (['--repo', '--from'] as const).map(
   (flag) =>
     ({
@@ -39,7 +39,7 @@ const agentsSpec = (positionals: readonly Positional[]) =>
     flags: AGENTS_FLAGS,
     unknown: (arg) =>
       arg.startsWith('-')
-        ? `${CLI} agents does not take ${arg}. It takes the name of a card, --repo <r> and --from repo|user: nemia agents card <name>; the agents are listed by nemia get agents.`
+        ? `${CLI} agents does not take ${arg}. It takes the name of a card, --repo <r> and --from repo|user|builtin: nemia agents card <name>; the agents are listed by nemia get agents.`
         : `${CLI} agents takes no argument but card <name>, custom <name>, sources, copy <file>, or write, remove and try on the library's (user): nemia agents card ${arg}, or nemia agents custom ${arg}; the agents are listed by nemia get agents.`,
     apart: (_value, flag) => AGENTS_TAKES[flag as keyof typeof AGENTS_TAKES],
   }) satisfies Spec;
@@ -52,15 +52,15 @@ function agentsRefusal(args: Args) {
     if (value !== undefined && (!value || value.startsWith('--'))) return AGENTS_TAKES[flag];
   }
   const from = textIn(args, 'from');
-  if (from === undefined || from === 'repo' || from === 'user') return null;
-  return `${CLI} agents card --from takes repo or user, not ${from}: repo is <repo>/workflows/agents, user is the store's library.`;
+  if (from === undefined || from === 'repo' || from === 'user' || from === 'builtin') return null;
+  return `${CLI} agents card --from takes repo, user or builtin, not ${from}: repo is <repo>/workflows/agents, user is the store's library, builtin is what Nemia comes with.`;
 }
 
 /** `nemia agents card`: one agent in the shape of an A2A Agent Card, from the place it is in. */
 export const AGENTS_CARD_WORDS = {
   name: 'agents card',
   served: [{ endpoint: 'agents.card' }],
-  usage: '<name> [--repo .] [--from repo|user]',
+  usage: '<name> [--repo .] [--from repo|user|builtin]',
   help: [
     'that agent in the shape of an A2A Agent Card, JSON on stdout and',
     'nothing else — every field the protocol marks REQUIRED but',

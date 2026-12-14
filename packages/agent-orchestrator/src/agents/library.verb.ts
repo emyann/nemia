@@ -41,7 +41,7 @@ export type AgentsInput = typeof AgentsInput.Type;
 export const AgentCardInput = Schema.Struct({
   name: Schema.String,
   repo: Schema.optionalKey(Schema.String),
-  from: Schema.optionalKey(Schema.Literals(['repo', 'user'])),
+  from: Schema.optionalKey(Schema.Literals(['repo', 'user', 'builtin'])),
 });
 export type AgentCardInput = typeof AgentCardInput.Type;
 

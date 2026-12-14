@@ -1,9 +1,10 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { Tag } from '@/components/ui/ds';
+import { Tag, Title } from '@/components/ui/ds';
 import { TextLink } from '@/components/look';
 import { ListFilter, NothingMatches } from '../filter/ListFilter';
 import { HarnessImport } from './HarnessImport';
 import { LIBRARY_KINDS, libraryQuery, type LibraryItem, type LibraryKind } from '@/lib/api/storeLibrary';
+import { definitionLink, workflowLink } from '@/lib/factoryAddress';
 import { matches, useFilterText } from '@/lib/listFilter';
 
 /** Each kind's heading on the Library page. */
@@ -17,70 +18,138 @@ const FACTORY_PAGES = {
   Workflow: '/factories/$factory/workflows',
 } as const satisfies Record<LibraryKind, string>;
 
+/** The two groups of the page: the person's own library, and what Nemia comes with. */
+const GROUPS = [
+  { group: 'user', heading: 'Your library', none: 'Nothing in your library yet.' },
+  { group: 'builtin', heading: 'Built in', none: 'Nothing built in.' },
+] as const;
+
 /**
- * The store's library, in no factory: each kind's items, the user library's and Nemia's builtins, each with what it says it is for, the
- * factories that use it, a link to each, and a copy of a builtin that has changed since it was made said so; and the agents a harness
- * keeps for its user, to import. A factory adds an item on its own page for that kind. The items are filtered by the address's
- * `query` (`?q=`) as a person types, each keystroke handed to `onQuery`: while it holds a text, a kind it keeps nothing of is not drawn,
- * and where it keeps nothing at all the page says nothing matches.
+ * The store's library, in no factory, in two groups: your library, then what Nemia comes with (Built in). Each group draws each
+ * kind's items, each with what it says it is for, the factories that use it and a link to its page (an MCP server has none, and is
+ * found by its name on this page); a copy of a builtin that has changed since it was made, and a builtin your own copy replaces, are
+ * said so. A group that holds nothing is one line. The agents a harness keeps for its user are offered to import. A factory adds an
+ * item on its own page for that kind. The items are filtered by the address's `query` (`?q=`) as a person types, each keystroke
+ * handed to `onQuery`: while it holds a text, a kind a group keeps nothing of is not drawn, and where the page keeps nothing at all
+ * it says nothing matches.
  */
 export function LibraryPage({ query, onQuery }: { query: string; onQuery: (query: string) => void }) {
   const { data } = useSuspenseQuery(libraryQuery());
   const [text, setText] = useFilterText(query, onQuery);
   const filtering = text.trim() !== '';
-  const kept = data.filter((one) => matches(text, one.name, one.description));
-  const kinds = LIBRARY_KINDS.filter((kind) => !filtering || kept.some((one) => one.kind === kind));
+  const kept = (group: 'user' | 'builtin') => data[group].filter((one) => matches(text, one.name, one.description));
+  const nothing = filtering && kept('user').length === 0 && kept('builtin').length === 0;
   return (
     <article className="flex flex-col gap-8" data-library-page>
       <p className="text-body-medium text-on-surface-variant">
-        What the store keeps for every factory: the user library and Nemia's builtins. A factory uses an item once it has added it, on its
-        Skills, Agents or MCP page; a workflow is attached.
+        What the store keeps for every factory: your own library, and what Nemia comes with. A factory uses an item once it has added it, on
+        its Skills, Agents or MCP page; a workflow is attached.
       </p>
       <ListFilter label="Filter the library" text={text} onText={setText} />
-      {kinds.length === 0 && <NothingMatches text={text} onClear={() => setText('')} />}
-      {kinds.map((kind) => (
-        <LibrarySection key={kind} kind={kind} items={kept.filter((one) => one.kind === kind)} />
-      ))}
-      <HarnessImport items={data} />
+      {nothing && <NothingMatches text={text} onClear={() => setText('')} />}
+      {!nothing &&
+        GROUPS.map(({ group, heading, none }) => (
+          <LibraryGroup key={group} group={group} heading={heading} none={none} items={kept(group)} filtering={filtering} />
+        ))}
+      <HarnessImport items={data.user} />
     </article>
   );
 }
 
-/** One kind of the library: its items, or a line saying it holds none. */
-function LibrarySection({ kind, items }: { kind: LibraryKind; items: readonly LibraryItem[] }) {
+/** One group of the library: its kinds, each with its items, or one line where it holds nothing (and nothing is drawn while filtering). */
+function LibraryGroup({
+  group,
+  heading,
+  none,
+  items,
+  filtering,
+}: {
+  group: 'user' | 'builtin';
+  heading: string;
+  none: string;
+  items: readonly LibraryItem[];
+  filtering: boolean;
+}) {
+  if (filtering && items.length === 0) return null;
   return (
-    <section aria-label={HEADINGS[kind]} data-library-kind={kind} className="flex flex-col gap-2">
-      <h2 className="text-title-medium">{HEADINGS[kind]}</h2>
+    <section aria-label={heading} data-library-group={group} className="flex flex-col gap-6">
+      <Title size="large" component="h2" className="border-b border-outline-variant pb-1">
+        {heading}
+      </Title>
       {items.length === 0 ? (
-        <p className="text-body-medium text-on-surface-variant">None in the library.</p>
+        <p className="text-body-medium text-on-surface-variant">{none}</p>
       ) : (
-        <ul className="flex flex-col gap-2">
-          {items.map((item) => (
-            <li key={item.name} data-library-item={`${kind}.${item.name}`} className="flex flex-col gap-0.5">
-              <div className="flex flex-wrap items-center gap-2 text-body-medium">
-                <span className="font-mono">{item.name}</span>
-                <Tag variant="outlined" data-library-origin={item.origin}>
-                  {item.origin === 'builtin' ? "Nemia's" : 'the user library'}
-                </Tag>
-                {item.builtinChanged && <Tag data-builtin-changed>the builtin changed since this copy</Tag>}
-                <span className="text-body-small text-on-surface-variant">
-                  {item.factories.length === 0 ? 'used by no factory' : 'used by'}
-                </span>
-                {item.factories.map((factory) => (
-                  <TextLink key={factory} to={FACTORY_PAGES[kind]} params={{ factory }} className="font-mono text-body-small">
-                    {factory}
-                  </TextLink>
-                ))}
-              </div>
-              {item.description && (
-                <p data-library-description className="text-body-small text-on-surface-variant">
-                  {item.description}
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
+        LIBRARY_KINDS.filter((kind) => items.some((one) => one.kind === kind)).map((kind) => (
+          <LibrarySection key={kind} kind={kind} group={group} items={items.filter((one) => one.kind === kind)} />
+        ))
       )}
     </section>
+  );
+}
+
+/** The address of an item's page, none for an MCP server, which has none. */
+function pageOf(item: LibraryItem) {
+  switch (item.kind) {
+    case 'Workflow':
+      return workflowLink({}, item.origin, item.name);
+    case 'Agent':
+      return definitionLink('agent', item.origin, item.name, {});
+    case 'Skill':
+      return definitionLink('skill', item.origin, item.name, {});
+    case 'McpServer':
+      return null;
+  }
+}
+
+/** One kind of a group: its items under the kind's heading. */
+function LibrarySection({ kind, group, items }: { kind: LibraryKind; group: string; items: readonly LibraryItem[] }) {
+  return (
+    <section
+      aria-label={`${HEADINGS[kind]}, ${group === 'user' ? 'your library' : 'built in'}`}
+      data-library-kind={kind}
+      className="flex flex-col gap-2"
+    >
+      <h3 className="text-title-medium">{HEADINGS[kind]}</h3>
+      <ul className="flex flex-col gap-3">
+        {items.map((item) => (
+          <LibraryRow key={item.name} item={item} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** One item: its name (linked to its page), what is said of it, the factories that use it, and what it says it is for. */
+function LibraryRow({ item }: { item: LibraryItem }) {
+  const page = pageOf(item);
+  return (
+    <li
+      id={item.kind === 'McpServer' ? `McpServer.${item.name}` : undefined}
+      data-library-item={`${item.kind}.${item.name}`}
+      className="flex min-w-0 flex-col gap-1"
+    >
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-body-medium">
+        {page === null ? (
+          <span className="font-mono break-all">{item.name}</span>
+        ) : (
+          <TextLink {...page} className="font-mono break-all">
+            {item.name}
+          </TextLink>
+        )}
+        {item.builtinChanged && <Tag data-builtin-changed>the builtin changed since this copy</Tag>}
+        {item.shadowed && <Tag data-library-shadowed>Your copy is used</Tag>}
+        <span className="text-body-small text-on-surface-variant">{item.factories.length === 0 ? 'used by no factory' : 'used by'}</span>
+        {item.factories.map((factory) => (
+          <TextLink key={factory} to={FACTORY_PAGES[item.kind]} params={{ factory }} className="font-mono text-body-small">
+            {factory}
+          </TextLink>
+        ))}
+      </div>
+      {item.description && (
+        <p data-library-description className="text-body-small text-on-surface-variant">
+          {item.description}
+        </p>
+      )}
+    </li>
   );
 }

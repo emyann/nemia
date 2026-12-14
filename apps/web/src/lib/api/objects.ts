@@ -796,18 +796,21 @@ const AGENT_COPY_WRITTEN = "The copy may be written: read the library's agents a
 export const library = {
   mcpServers: () =>
     everyPage((asked) => call((c) => c.mcpservers.listLibrary({ query: asked }).pipe(Effect.flatMap(listed)), read(McpServerList))),
-  skills: () =>
-    everyPage((asked) => call((c) => c.skills.listLibrary({ query: asked }).pipe(Effect.flatMap(listed)), read(SkillList))).then((l) => [
-      ...l.items,
-    ]),
-  agents: () =>
-    everyPage((asked) => call((c) => c.agents.listLibrary({ query: asked }).pipe(Effect.flatMap(listed)), read(AgentList))).then((l) => [
-      ...l.items,
-    ]),
-  workflows: () =>
-    everyPage((asked) => call((c) => c.workflows.listLibrary({ query: asked }).pipe(Effect.flatMap(listed)), read(WorkflowList))).then(
-      (l) => [...l.items],
-    ),
+  skills: (origin?: 'builtin') =>
+    everyPage((asked) =>
+      call((c) => c.skills.listLibrary({ query: { ...(origin && { origin }), ...asked } }).pipe(Effect.flatMap(listed)), read(SkillList)),
+    ).then((l) => [...l.items]),
+  agents: (origin?: 'builtin') =>
+    everyPage((asked) =>
+      call((c) => c.agents.listLibrary({ query: { ...(origin && { origin }), ...asked } }).pipe(Effect.flatMap(listed)), read(AgentList)),
+    ).then((l) => [...l.items]),
+  workflows: (origin?: 'builtin') =>
+    everyPage((asked) =>
+      call(
+        (c) => c.workflows.listLibrary({ query: { ...(origin && { origin }), ...asked } }).pipe(Effect.flatMap(listed)),
+        read(WorkflowList),
+      ),
+    ).then((l) => [...l.items]),
   agentSources: () => call((c) => c.agents.sources({ query: {} }), read(AgentSources)),
   /** The agent file `file` of the daemon's machine copied into your library as `name`. */
   copyAgent: (name: string, file: string) =>

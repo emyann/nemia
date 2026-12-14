@@ -47,10 +47,14 @@ export const SkillSpec = Schema.Struct({
 });
 export type SkillSpec = typeof SkillSpec.Type;
 
-/** An agent that gives a skill: its place — the factory's own, in its tree, the repository's or the person's — and its name. */
+/**
+ * An agent that gives a skill: its place — the factory's own, in its tree, the repository's, the person's or Nemia's builtin — and its
+ * name.
+ */
 export const SkillUser = Schema.Struct({
-  from: Schema.Literals(['factory', 'repo', 'user']).annotate({
-    description: "The agent's place: the factory's own tree, the repository or the person's library (`user`).",
+  from: Schema.Literals(['factory', 'repo', 'user', 'builtin']).annotate({
+    description:
+      "The agent's place: the factory's own tree, the repository, the person's library (`user`) or Nemia's builtin workflows (`builtin`).",
   }),
   name: Schema.String.annotate({ description: "The agent's name." }),
 });

@@ -6,6 +6,7 @@ import { RouteLink } from '../agent/AgentParts';
 import { ListFilter, NothingMatches } from '../filter/ListFilter';
 import { FactoryTags } from '../factory/FactoryTag';
 import { FromBadge, Unplaced, YoursFolder } from './WorkflowParts';
+import { BuiltinTag } from '../library/BuiltinTag';
 import { CutFrame, Glyph, GraphMark, MarkLegend, markWidthOf } from '@/components/look';
 import { factoriesQuery, factoryTriggersQuery } from '@/lib/api/factories';
 import { gatesOf } from '@/lib/stepTags';
@@ -264,6 +265,7 @@ function WorkflowCard({
               </RouteLink>
             </h2>
             {(library || from === 'user') && <FromBadge from={from} factory={factory} />}
+            {!library && from === 'builtin' && <BuiltinTag kind="workflow" name={name} />}
             {library && <FactoryTags names={tags} linked />}
           </header>
           <p

@@ -372,7 +372,11 @@ describe('a person reads the agents: both places listed, one read by name, the c
           } = one as Record<string, unknown>;
           return rest;
         };
-        assert.deepEqual(all.map(board), read.map(board), 'each with the file of its custom instructions, or null, as the package read it');
+        assert.deepEqual(
+          all.map(board),
+          read.filter((a) => a.from !== 'builtin').map(board),
+          'each with the file of its custom instructions, or null, as the package read it',
+        );
         const res = await readAt('/api/agents/user/reviewer/card');
         assert.equal(res.status, 200, await res.clone().text());
         const { card } = (await runWith(engine(process.env), CARD_ENTRY.handler({ name: 'reviewer', repo, from: 'user' }))) as CardRead;

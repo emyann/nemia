@@ -191,7 +191,7 @@ test("a builder's save round-trips its spec, the step files keep only their own 
   assert.equal(refused.status, 422);
   assert.deepEqual(
     detailsOf(refused.body)?.causes?.map((c) => c.field),
-    ['steps.make', 'steps.plan'],
+    ['steps[make].after', 'steps[plan].after'],
   );
 });
 

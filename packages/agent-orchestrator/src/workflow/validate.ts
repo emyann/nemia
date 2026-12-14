@@ -4,8 +4,17 @@
  * read the graph the `after` edges draw.
  */
 import type { WaitRefused } from '../../contracts/upgrade-apply.contract.ts';
-import { stepField } from 'objects';
-import { conditionOf, hasChecks, LOOP_REPLIES, stepChecks, stepPlace, NODE_KEYS, type StepSpec, WorkflowError } from '../step/step.ts';
+import {
+  conditionOf,
+  hasChecks,
+  LOOP_REPLIES,
+  stepChecks,
+  stepField,
+  stepPlace,
+  NODE_KEYS,
+  type StepSpec,
+  WorkflowError,
+} from '../step/step.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import { contextText, sessionContext } from '../keys/index.ts';
 import { LINE_NAME } from '../workspace/workspace.ts';

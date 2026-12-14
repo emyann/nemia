@@ -4,7 +4,9 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import { stepField as written } from 'objects';
 import { parseFolder, WorkflowError } from '../src/workflow.ts';
+import { stepField } from '../src/step/step.ts';
 
 /** The causes of the refusal `parse` throws, by code and field. */
 function causesOf(parse: () => unknown) {
@@ -55,4 +57,14 @@ test('steps that wait on each other are one cause for each step, at its after', 
       { reason: 'FieldValueInvalid', field: 'steps[b].after' },
     ],
   );
+});
+
+test('the field the orchestrator writes is the one objects spells, which the board reads back', () => {
+  for (const [step, key] of [
+    ['plan', undefined],
+    ['review.v2', 'model'],
+    ['a b', 'after'],
+  ] as const) {
+    assert.equal(stepField(step, key), written(step, key));
+  }
 });

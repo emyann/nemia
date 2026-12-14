@@ -1,4 +1,4 @@
-import type { StepField, StepOfField } from '../contracts/step-field.contract.ts';
+import type { StepField } from '../contracts/step-field.contract.ts';
 
 /**
  * The field of a cause about a workflow's step, as Kubernetes' field paths write a key: `steps[<name>]`, and `.<key>` after it where the
@@ -12,7 +12,7 @@ export const stepField: StepField = (step, key) => (key === undefined ? 'steps['
  * The step a cause's field names: what `stepField` wrote, read back. A field of any other form (`payload.spec.nodes`) names none.
  * @param field A cause's `field`.
  */
-export const stepOfField: StepOfField = (field) => {
+export const stepOfField = (field: string) => {
   const open = 'steps[';
   if (!field.startsWith(open)) return undefined;
   const rest = field.slice(open.length);

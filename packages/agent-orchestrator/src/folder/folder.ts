@@ -3,7 +3,6 @@
  * step and the folders beside it may take, and `parseFolder`, which reads every step and checks them together.
  */
 import path from 'node:path';
-import { stepField } from 'objects';
 import { isDeepStrictEqual } from 'node:util';
 import {
   AGENTS_FOLDER,
@@ -14,6 +13,7 @@ import {
   refuse,
   SKILLS_FOLDER,
   type FileCause,
+  stepField,
   type StepSpec,
   WorkflowError,
 } from '../step/step.ts';

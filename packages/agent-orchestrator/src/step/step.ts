@@ -843,6 +843,14 @@ export const REFUSED: Record<string, string> = {
     ' as a job on the Agent SDK',
 };
 
+/**
+ * The field of a cause about a workflow's step, spelled as objects' `stepField` spells it (`steps[<name>]`, then `.<key>`): written here
+ * because the pure entries load no module of objects, whose door loads all of effect. `test/file-causes.test.ts` holds the two equal.
+ * @param step The step's name.
+ * @param key The key of the step's file the cause is about, or undefined where it is about the step as a whole.
+ */
+export const stepField = (step: string, key: string | undefined) => `steps[${step}]${key === undefined ? '' : `.${key}`}`;
+
 /** One problem of a file the orchestrator reads, as the Status's cause: its code, the key it is about and the words that say the fix. */
 export type FileCause = StatusCause & { readonly message: string };
 

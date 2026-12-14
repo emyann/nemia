@@ -21,7 +21,6 @@ import { storeWritesLayer, StoreWrites } from '../src/pace/pace.store.ts';
 import { bell, until } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
-import { names } from './assessed.ts';
 import type { EnginePhase } from '../src/views/views-words.ts';
 import type { Env } from '../src/config/config.store.ts';
 import {
@@ -215,13 +214,14 @@ describe("She is written to: the person's words kept while she is down, said onc
     "REFUSED: words that say they are from an agent, and an agent under a bad name; an agent's by its own token are put there with who wrote them, the person's as the person's",
     async () => {
       const place = { tasks: [], dir: scratch('wf-nemia-chat-dir-'), wakes: true, whyNot: null };
-      const refusedAs = (kind: string, said: Promise<unknown>) =>
-        assert.rejects(said, (err: { _tag?: string }) => {
+      const refusedAs = (kind: string, field: string, reason: string, said: Promise<unknown>) =>
+        assert.rejects(said, (err: { _tag?: string; details?: unknown }) => {
           assert.equal(err._tag, kind);
+          assert.deepEqual(err.details, { causes: [{ reason, field }] });
           return true;
         });
-      await refusedAs('Invalid', run(chatSay(place, 'I am the operator', PERSON, OPERATOR)));
-      await refusedAs('Invalid', run(chatSay(place, 'Hi', { ...OPERATOR_TOKEN, agent: 'Op!' })));
+      await refusedAs('Invalid', 'from', 'FieldValueNotSupported', run(chatSay(place, 'I am the operator', PERSON, OPERATOR)));
+      await refusedAs('Invalid', 'caller', 'FieldValueInvalid', run(chatSay(place, 'Hi', { ...OPERATOR_TOKEN, agent: 'Op!' })));
       assert.deepEqual(readOutbox(place.dir), [], 'nothing refused is put in the outbox');
       const sent = await run(chatSay(place, 'I approved the gate.', OPERATOR_TOKEN));
       assert.deepEqual(sent.from, OPERATOR);
@@ -472,8 +472,9 @@ describe('Her chat read: a history across two attempts, a stream since its curso
     assert.equal(stage.board().interrupts.length, asked, 'the runtime was not asked');
     const { id: task, dir } = await filed('unstarted');
     const unstarted = { tasks: [task], dir, wakes: true, whyNot: null };
-    await assert.rejects(run(chatStop(unstarted)), (err: Error) => {
-      names(err.message, 'has not started an attempt yet', 'no turn to end');
+    await assert.rejects(run(chatStop(unstarted)), (err: Error & { _tag?: string; details?: unknown }) => {
+      assert.equal(err._tag, 'Conflict');
+      assert.deepEqual(err.details, { causes: [{ reason: 'WrongState', field: 'task' }] });
       return true;
     });
     assert.deepEqual(readStops(unstarted.dir), [], 'a turn the runtime did not end is on no record');

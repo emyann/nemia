@@ -616,7 +616,7 @@ function answerOne(q: AskQuestion, pick: AskPick) {
   if (labels.length > 1 && !q.multiSelect)
     throw new Invalid({
       message: `\`${q.question}\` takes one choice, and ${labels.length} were picked: pick one.`,
-      details: { causes: [{ reason: 'FieldValueDuplicate', field: `picks[${q.question}]` }] },
+      details: { causes: [{ reason: 'FieldValueInvalid', field: `picks[${q.question}]` }] },
     });
   const stray = labels.find((label) => !q.options.some((o) => o.label === label));
   if (stray !== undefined)

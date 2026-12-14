@@ -1313,12 +1313,12 @@
     },
     {
       "term": "NoSession",
-      "meaning": "a step with tries behind it and none filed now, so no session is there to hear anything.",
+      "meaning": "no session of a step or of the chat is filed to hear anything: a step between tries, or the chat before its first task.",
       "type": "CauseCode"
     },
     {
       "term": "Unsent",
-      "meaning": "words or an interrupt the harness did not deliver: nothing was journalled, ask again.",
+      "meaning": "an interrupt the harness did not deliver: nothing was recorded, ask again.",
       "type": "CauseCode"
     },
     {

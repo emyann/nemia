@@ -492,10 +492,15 @@ export const chatSay = Effect.fn('chatSay')(function* (place: ChatPlace, text: s
       }),
     );
   const speaker = stepSpeaker(caller);
-  const refused = fromRefusal(from) ?? speakerRefusal(speaker);
-  if (refused !== null)
+  const fromRefused = fromRefusal(from);
+  if (fromRefused !== null)
     return yield* Effect.fail(
-      new Invalid({ message: refused.message, details: { causes: [{ reason: 'FieldValueNotSupported', field: 'from' }] } }),
+      new Invalid({ message: fromRefused.message, details: { causes: [{ reason: 'FieldValueNotSupported', field: 'from' }] } }),
+    );
+  const speakerRefused = speakerRefusal(speaker);
+  if (speakerRefused !== null)
+    return yield* Effect.fail(
+      new Invalid({ message: speakerRefused.message, details: { causes: [{ reason: 'FieldValueInvalid', field: 'caller' }] } }),
     );
   const at = new Date().toISOString();
   const entry: OutboxEntry = speaker.kind === 'agent' ? { id: entryId(), at, text, from: speaker } : { id: entryId(), at, text };

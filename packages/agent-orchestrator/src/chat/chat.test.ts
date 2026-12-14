@@ -475,7 +475,7 @@ describe('her asks: what an ask is and which board draws it, the answer its held
     ['no choice', [{ question, labels: [] }], 'FieldValueRequired'],
     ['a stray label', [{ question, labels: ['Something else'] }], 'FieldValueNotSupported'],
     ['blank words', [{ question, words: '   ' }], 'FieldValueRequired'],
-    ['two for one', [{ question, labels: ['Cut it on read', 'First line as it is'] }], 'FieldValueDuplicate'],
+    ['two for one', [{ question, labels: ['Cut it on read', 'First line as it is'] }], 'FieldValueInvalid'],
   ] as const)
     test(`REFUSED: picks that do not answer the ask: ${why}`, () => {
       refusedBy(() => answerFor(askOf(RAW), picks), { reason, field: `picks[${question}]` });

@@ -52,7 +52,7 @@ import {
   type StepDraft,
   type NodeKey,
 } from 'agent-orchestrator/workflow';
-import { type Refusal } from '../guard.ts';
+import { type Refusal } from '../objects/refused.ts';
 import type { Served } from '../layer.ts';
 import { NODE_KEY_FORM, type WorkflowFile } from 'objects';
 import { schemaNameRefusal, WORDS, type KeyKind } from './words.ts';
@@ -241,7 +241,8 @@ export function draftOf(step: StepBody, at: string, route: string, shape: string
     const kind = (NODE_KEY_FORM as Record<string, KeyKind | undefined>)[key];
     if (kind && !TYPES[kind].is(value)) {
       return {
-        status: 400,
+        reason: 'BadRequest',
+        details: { causes: [{ reason: 'FieldValueInvalid', field: `payload.spec.nodes.${name}.${key}` }] },
         message: `${route}: ${called}'s \`${key}\` is ${TYPES[kind].said}, or null for unset, and this request's was ${JSON.stringify(value)}. Send ${shape}.`,
       } satisfies StepDraft | Refusal;
     }
@@ -272,10 +273,16 @@ export function schemasOf(schemas: readonly SchemaFile[] | undefined, route: str
   const out: SchemaFile[] = [];
   for (const schema of schemas ?? []) {
     const wrong = schemaNameRefusal(schema.file);
-    if (wrong !== undefined) return { status: 400, message: `${route}: ${wrong}` } satisfies SchemaFile[] | Refusal;
+    if (wrong !== undefined)
+      return {
+        reason: 'BadRequest',
+        details: { causes: [{ reason: 'FieldValueInvalid', field: 'payload.schemas.file' }] },
+        message: `${route}: ${wrong}`,
+      } satisfies SchemaFile[] | Refusal;
     if (out.some((s) => s.file === schema.file))
       return {
-        status: 400,
+        reason: 'BadRequest',
+        details: { causes: [{ reason: 'FieldValueDuplicate', field: 'payload.schemas.file' }] },
         message: `${route}: ${schema.file} is given twice, and a file holds one schema. Give it once. Send ${shape}.`,
       } satisfies SchemaFile[] | Refusal;
     out.push({ file: schema.file, text: schema.text.endsWith('\n') ? schema.text : `${schema.text}\n` });

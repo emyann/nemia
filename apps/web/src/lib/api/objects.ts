@@ -135,6 +135,7 @@ import {
   type RunInput,
   SCRIPTED_HEADER,
   uploadBoundMs,
+  StatusCause,
 } from 'objects';
 import { askToken, BUILT_APART, decoded, ReadRefusal, tokenAskOf, UnreadAnswer, WriteRefusal } from './read.ts';
 
@@ -262,6 +263,19 @@ export const partOf = <A>(part: A | undefined, name: string) => {
   return part;
 };
 
+/** The causes a Status answer carries, `details.causes`; none where it carries none or they do not read. */
+const CausesOf = Schema.Struct({ details: Schema.Struct({ causes: Schema.Array(StatusCause) }) });
+
+/**
+ * The causes `answer`'s Status carries, decoded.
+ * @param answer What the api answered, whole.
+ */
+const causesOf = (answer: unknown) =>
+  Option.getOrElse(
+    Option.map(Schema.decodeUnknownOption(CausesOf)(answer), (a) => a.details.causes),
+    () => [],
+  );
+
 /** What a refusal of a write is built as: the api's words, its status, and its answer whole, which a refusal may read more of. */
 export type Refuse = (words: string, status: number, answer: unknown) => Error;
 
@@ -274,7 +288,7 @@ export type Refuse = (words: string, status: number, answer: unknown) => Error;
  */
 export const write = <A>(schema: Schema.Decoder<A>, may: string, query?: Record<string, string>, refuse?: Refuse) => ({
   schema,
-  refuse: refuse ?? ((words, status) => new WriteRefusal(words, status)),
+  refuse: refuse ?? ((words, status, answer) => new WriteRefusal(words, status, causesOf(answer))),
   may,
   ...(query ? { query } : {}),
 });
@@ -515,7 +529,7 @@ export const files = {
         (await files.upload(namespace, file, `${file.name} may be kept: starting again uploads it again.`).then(
           (kept) => kept.id,
           (error: unknown) => {
-            throw error instanceof WriteRefusal ? new WriteRefusal(`${file.name}: ${error.message}`, error.status) : error;
+            throw error instanceof WriteRefusal ? new WriteRefusal(`${file.name}: ${error.message}`, error.status, error.causes) : error;
           },
         ));
       sent.set(file, id);
@@ -525,16 +539,20 @@ export const files = {
     return inputs;
   },
   /**
-   * Each file of `sent` whose id the start's `refusal` says its namespace keeps no more, forgotten there, so the next press uploads it
-   * again: a 422 that names the id, the api's answer to a start naming a file it no longer keeps (gone past `FILE_KEPT_FOR`, or never
-   * kept). Told apart by its status and the id it names, which is random, never by its words. The files forgotten, none for any other
-   * refusal.
+   * Each file of `sent` that the start's `refusal` says its namespace keeps no more, forgotten there, so the next press uploads it again:
+   * the api answers a start naming a file it no longer keeps (gone past `FILE_KEPT_FOR`, or never kept) with one `FieldValueNotFound`
+   * cause for each, at `payload.inputs.<i>.file`. Told by the cause's code and field alone, never by the answer's words or status. The
+   * start's `inputs` are `files.uploaded(listed)` in order, so `<i>` is the index in `listed`: a start that puts other inputs before the
+   * files would shift it. The files forgotten, none for any other refusal.
+   * @param listed The files the form lists, in the order `files.uploaded` named them among the start's inputs.
    * @param sent The ids an earlier press of the form uploaded, by their file.
    * @param refusal What the start was refused with.
    */
-  unkept: (sent: Map<File, string>, refusal: unknown) => {
-    if (!(refusal instanceof WriteRefusal) || refusal.status !== 422) return [];
-    const gone = [...sent].filter(([, id]) => refusal.message.includes(id)).map(([file]) => file);
+  unkept: (listed: readonly File[], sent: Map<File, string>, refusal: unknown) => {
+    if (!(refusal instanceof WriteRefusal)) return [];
+    const gone = listed.filter((_, i) =>
+      refusal.causes.some((cause) => cause.reason === 'FieldValueNotFound' && cause.field === `payload.inputs.${i}.file`),
+    );
     for (const file of gone) sent.delete(file);
     return gone;
   },

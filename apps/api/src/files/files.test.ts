@@ -243,14 +243,27 @@ test('REFUSED: a file uploaded to a namespace that names no factory is kept nowh
   assert.equal(fs.existsSync(path.join(root, 'files', 'nowhere')), false);
 });
 
-test('REFUSED: a start naming an id no file of its namespace is kept under, or a file uploaded to another, is a 422, nothing started', async () => {
+test('REFUSED: a start naming files its namespace keeps no more answers one FieldValueNotFound cause per input, at its field', async () => {
+  const mine = (await (await upload(formOf('mine.png', Buffer.from('m')))).json()) as FileObject;
   const elsewhere = (await (await upload(formOf('a.png', Buffer.from('a')), 'default')).json()) as FileObject;
+  write(path.join(root, 'inbox', 'lost-card.md'), '---\nworkflow: dev\nfactory: acme\n---\nRead them.\n');
   const before = runCount();
-  for (const file of [`file_${'0'.repeat(32)}`, elsewhere.id, '../acme.json']) {
-    const res = await post('runs', { workflow: 'dev', brief: 'Read it.', inputs: [{ file }] });
-    assert.equal(res.status, 422, `${file}: ${await res.clone().text()}`);
-    assert.match(((await res.json()) as { message: string }).message, /--input/);
+  const inputs = [{ file: mine.id }, { file: `file_${'0'.repeat(32)}` }, { file: elsewhere.id }];
+  for (const [url, body] of [
+    ['runs', { workflow: 'dev', brief: 'Read it.', inputs }],
+    ['cards/lost-card/start', { inputs }],
+  ] as const) {
+    const res = await post(url, body);
+    assert.equal(res.status, 422, `${url}: ${await res.clone().text()}`);
+    const refused = (await res.json()) as { reason: string; details?: { causes?: unknown } };
+    assert.equal(refused.reason, 'Invalid');
+    assert.deepEqual(refused.details?.causes, [
+      { reason: 'FieldValueNotFound', field: 'payload.inputs.1.file' },
+      { reason: 'FieldValueNotFound', field: 'payload.inputs.2.file' },
+    ]);
   }
+  const traversal = await post('runs', { workflow: 'dev', brief: 'Read it.', inputs: [{ file: '../acme.json' }] });
+  assert.equal(traversal.status, 422, await traversal.clone().text());
   assert.equal(runCount(), before);
 });
 

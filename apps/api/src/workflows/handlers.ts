@@ -97,7 +97,8 @@ const filesOf = (files: readonly WorkflowFile[] | undefined, schemas: readonly {
   const twice = files?.find((f) => schemas.some((s) => s.file === f.path));
   if (twice !== undefined)
     throw readerRefused({
-      status: 400,
+      reason: 'BadRequest',
+      details: { causes: [{ reason: 'FieldValueDuplicate', field: 'payload.spec.files' }] },
       message: `${route}: ${twice.path} is in both \`schemas\` and \`spec.files\`, and a file holds one text. Give it in \`spec.files\` alone. Send ${SHAPE}.`,
     });
   return files;
@@ -300,7 +301,7 @@ async function libraryAt(s: Served, name: string, asked?: Origin) {
 const draftsOf = (steps: readonly WorkflowNode[], route: string) =>
   steps.map((step, i) => {
     const draft = draftOf(stepBodyOf(step), `step ${i + 1}`, route, SHAPE);
-    if ('status' in draft) throw readerRefused(draft);
+    if ('reason' in draft) throw readerRefused(draft);
     return draft;
   });
 
@@ -343,7 +344,7 @@ async function libraryReplaced(s: Served, name: string, payload: WorkflowWrite) 
   }
   const steps = draftsOf(payload.spec.nodes, route);
   const schemas = schemasOf(payload.schemas, route, SHAPE);
-  if ('status' in schemas) throw readerRefused(schemas);
+  if ('reason' in schemas) throw readerRefused(schemas);
   const files = filesOf(payload.spec.files, schemas, route);
   const given = payload.metadata?.resourceVersion;
   if (given === undefined && there !== 'none')

@@ -329,7 +329,7 @@ async function skillAt(s: Served, namespace: string, name: string, asked?: Origi
 const draftOf = (spec: SkillSpec, name: string, route: string) => {
   const { files, ...lines } = spec;
   const draft = skillDraftFrom({ ...lines, name }, route, SHAPE);
-  if ('status' in draft) throw readerRefused(draft);
+  if ('reason' in draft) throw readerRefused(draft);
   return { ...draft, ...(files !== undefined && { files }) };
 };
 

@@ -7,7 +7,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { WriteRefusal } from '../src/lib/api/read.ts';
-import { files } from '../src/lib/api/objects.ts';
+import { files, runs } from '../src/lib/api/objects.ts';
 import { apiAnswers } from './network.ts';
 import { refusal as statusOf } from '../.storybook/fixtures/refusal';
 
@@ -61,7 +61,7 @@ test('a file already sent is named by its id and not uploaded again, and the fir
   assert.deepEqual([...sent.keys()], [first], 'nothing set for the refused file');
 });
 
-test('a start refused 422 naming a file the api keeps no more forgets its id, and the next press uploads it again', async (t) => {
+test("a start refused with a FieldValueNotFound cause at an input's file forgets that file by the cause alone, and the next press uploads it again", async (t) => {
   const stale = 'file_00000000000000000000000000000001';
   const still = 'file_00000000000000000000000000000002';
   const gone = new File(['a'], 'gone.png');
@@ -70,13 +70,16 @@ test('a start refused 422 naming a file the api keeps no more forgets its id, an
     [gone, stale],
     [other, still],
   ]);
-  const unnamed = new WriteRefusal(`a refusal naming ${stale}`, 409);
-  assert.deepEqual(files.unkept(sent, unnamed), [], 'a refusal of another status forgets nothing');
-  assert.deepEqual(files.unkept(sent, new WriteRefusal('no file named', 422)), [], 'a 422 naming no id forgets nothing');
-  assert.deepEqual(files.unkept(sent, new Error(stale)), [], 'what is no refusal of the api forgets nothing');
+  const listed = [other, gone];
+  const notKept = (field: string, reason: 'FieldValueNotFound' | 'FieldValueInvalid' = 'FieldValueNotFound') => [{ reason, field }];
+  assert.deepEqual(files.unkept(listed, sent, new WriteRefusal(`a refusal naming ${stale}`, 422)), [], 'the id in the words is not read');
+  assert.deepEqual(files.unkept(listed, sent, new WriteRefusal('x', 422, notKept('payload.inputs.1.file', 'FieldValueInvalid'))), []);
+  assert.deepEqual(files.unkept(listed, sent, new WriteRefusal('x', 422, notKept('payload.brief'))), []);
+  assert.deepEqual(files.unkept(listed, sent, new Error(stale)), [], 'what is no refusal of the api forgets nothing');
   assert.equal(sent.size, 2);
 
-  assert.deepEqual(files.unkept(sent, new WriteRefusal(`the input gone.png names the file ${stale}`, 422)), [gone]);
+  const refusal = new WriteRefusal('A file of the start is not kept.', 422, notKept('payload.inputs.1.file'));
+  assert.deepEqual(files.unkept(listed, sent, refusal), [gone]);
   assert.deepEqual([...sent.values()], [still], 'the file still kept keeps its id');
 
   const fresh = 'file_00000000000000000000000000000003';
@@ -88,4 +91,17 @@ test('a start refused 422 naming a file the api keeps no more forgets its id, an
     { name: 'other.png', file: still },
   ]);
   assert.equal(sent.get(gone), fresh);
+});
+
+test('a start refused with causes is a WriteRefusal holding them', async (t) => {
+  const cause = { reason: 'FieldValueNotFound', field: 'payload.inputs.0.file' };
+  answering(t, [[422, statusOf(422, 'not kept', { causes: [cause] })]]);
+  const refused = await runs
+    .create('default', { workflow: 'dev', brief: 'x', inputs: [{ file: 'file_00000000000000000000000000000001' }] }, 'may')
+    .then(
+      () => assert.fail('the start was refused'),
+      (error: unknown) => error,
+    );
+  assert.ok(refused instanceof WriteRefusal);
+  assert.deepEqual(refused.causes, [cause]);
 });

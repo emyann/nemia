@@ -1,6 +1,7 @@
 /**
- * A wait node's condition line (src/lib/waitLine.ts): what `waitLineOf` hands the head where a condition is served with a reason, has no reason, has an empty
- * message or is not filed (the other lines are proved by wait-line.contract.ts, and these hold the arms it is not read through); and `reasonWords`, the readable form of a code, which the verifier cannot read.
+ * A wait node's condition line (src/lib/waitLine.ts): `waitLineOf` where a condition is served with a reason, has no reason, has an
+ * empty message or is not filed (wait-line.contract.ts proves the rest, and these hold the arms no other test takes); and
+ * `reasonWords`, the readable form of a code, which the verifier cannot read.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

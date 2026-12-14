@@ -81,6 +81,28 @@ test('a draft whose step reads a setting its page does not declare is refused, n
   assert.match(fs.readFileSync(path.join(dir, 'say.md'), 'utf8'), /Say \$\{\{ settings\.word \}\}\./);
 });
 
+test('a draft with two broken steps is refused once, with one cause for each, naming its step and its key, and nothing is written', () => {
+  const dir = path.join(STORE, 'two-broken');
+  const colour = { ...step('a'), colour: 'red' };
+  const flavour = { ...step('b'), flavour: 'sweet' };
+  const before = snapshot(dir);
+  let refused: unknown;
+  try {
+    writeWorkflow(ROOT, dir, [colour, flavour]);
+  } catch (e) {
+    refused = e;
+  }
+  assert.ok(refused instanceof WorkflowError, String(refused));
+  assert.deepEqual(
+    refused.causes.map(({ reason, field }) => ({ reason, field })),
+    [
+      { reason: 'FieldValueNotSupported', field: 'steps[a].colour' },
+      { reason: 'FieldValueNotSupported', field: 'steps[b].flavour' },
+    ],
+  );
+  assert.deepEqual(snapshot(dir), before, 'nothing written');
+});
+
 test("a workflow's steps written back as they were leave every file as it was — comments included — and read back as the steps", () => {
   const dir = devIn('as-it-was');
   const before = snapshot(dir);

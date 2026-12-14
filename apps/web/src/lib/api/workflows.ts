@@ -5,6 +5,7 @@
  */
 import { queryOptions } from '@tanstack/react-query';
 import { Option, Schema } from 'effect';
+import { stepOfField } from 'objects';
 import {
   DEFAULT_NAMESPACE,
   DEFINITION_ORIGINS,
@@ -365,28 +366,45 @@ export const startRun = (
 export class BuildRefusal extends Error {
   readonly steps: string[];
   readonly status: number | null;
-  constructor(message: string, steps: readonly string[], status: number | null = null) {
+  readonly said: ReadonlyMap<string, string>;
+  constructor(message: string, steps: readonly string[], status: number | null = null, said: ReadonlyMap<string, string> = new Map()) {
     super(message);
     this.steps = [...steps];
     this.status = status;
+    this.said = said;
+  }
+
+  /**
+   * What the api said of one step: the words of the causes that name it, one to a line, or the whole refusal where none has any.
+   * @param step The step's name.
+   */
+  saidOf(step: string) {
+    return this.said.get(step) ?? this.message;
   }
 }
 
-/** The steps a refusal of the builder's names: the field of each cause of its details, `steps.<name>`, none where it names none. */
-const StepsNamed = Schema.Struct({
-  details: Schema.Struct({ causes: Schema.Array(Schema.Struct({ field: Schema.optionalKey(Schema.String) })) }),
+/** The causes of a refusal of the builder's: each one's `field`, naming a step as `steps[<name>]` (`stepOfField`), and its words. */
+const CausesOf = Schema.Struct({
+  details: Schema.Struct({
+    causes: Schema.Array(Schema.Struct({ field: Schema.optionalKey(Schema.String), message: Schema.optionalKey(Schema.String) })),
+  }),
 });
 
-/** How a builder's write is refused: a `BuildRefusal` in the api's words, with the steps it names and its status. */
-const refused: Refuse = (words, status, answer) =>
-  new BuildRefusal(
+/** How a builder's write is refused: a `BuildRefusal` in the api's words, with the steps its causes name, what each says, its status. */
+const refused: Refuse = (words, status, answer) => {
+  const said = new Map<string, string[]>();
+  for (const cause of Option.match(Schema.decodeUnknownOption(CausesOf)(answer), { onNone: () => [], onSome: (s) => s.details.causes })) {
+    const step = cause.field === undefined ? undefined : stepOfField(cause.field);
+    if (step === undefined) continue;
+    said.set(step, [...(said.get(step) ?? []), ...(cause.message === undefined ? [] : [cause.message])]);
+  }
+  return new BuildRefusal(
     words,
-    Option.match(Schema.decodeUnknownOption(StepsNamed)(answer), {
-      onNone: () => [],
-      onSome: (s) => s.details.causes.flatMap((cause) => (cause.field?.startsWith('steps.') ? [cause.field.slice('steps.'.length)] : [])),
-    }),
+    [...said.keys()],
     status,
+    new Map([...said].filter(([, lines]) => lines.length > 0).map(([step, lines]) => [step, [...new Set(lines)].join('\n')])),
   );
+};
 
 /**
  * Put a folder of yours back from its steps, as their files write them (`writtenStepOf`), the schemas pasted for them and its

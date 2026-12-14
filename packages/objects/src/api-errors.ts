@@ -17,7 +17,7 @@ export const StatusCause = Schema.Struct({
   }),
   field: Schema.optionalKey(
     Schema.String.annotate({
-      description: 'The key it is about, as payload.spec.nodes, query.limit or steps.<name>; absent where none is.',
+      description: 'The key it is about, as payload.spec.nodes, query.limit or steps[<name>].<key>; absent where none is.',
     }),
   ),
   message: Schema.optionalKey(Schema.String.annotate({ description: 'What this cause says, where it has words of its own.' })),
@@ -106,7 +106,8 @@ export class Conflict extends Schema.Class<Conflict>('Conflict')(statusOf(409, [
 /**
  * A request the package refuses as it is said — a label query, a limit, a token, a name: a 422. A write of a definition refused where it
  * is sent carries the cause `ChangeInLibrary` or `ChangeInFactory` (`WRITE_WAY_CAUSES`), how the definition changes instead; a
- * workflow's write refused for some of its steps names them, one cause each (`FieldValueInvalid`, `steps.<name>`), for the builder to mark.
+ * workflow's write refused for some of its steps names them, one cause each (`steps[<name>]`, then `.<key>` where one key is at fault),
+ * for the builder to mark.
  */
 export class Invalid extends Schema.Class<Invalid>('Invalid')(statusOf(422, ['Invalid']), { httpApiStatus: 422 }) {}
 

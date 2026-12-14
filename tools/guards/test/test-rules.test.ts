@@ -149,9 +149,6 @@ const ERROR_NAME = /^(?:e|err|error|refusal|refused|body)$|(?:Error|Refusal|Refu
 /** A type that is an error's: `Error`, a type ending in `Error`, `Refusal` or `Refused`, and the api's `Status`. */
 const ERROR_TYPE = /^(?:Status|(?:[\w$]+\.)*[\w$]*(?:Error|Refusal|Refused))$/;
 
-/** A read of a `message` field: not `messages`, not a call of `message(`. */
-const MESSAGE = /\??\.\s*message(?![\w$])(?!\s*\()/;
-
 /**
  * Where an assertion's own words begin, by the index of its argument: what `assert.<verb>` takes after the value it expects, so a
  * `message` there says why the assertion failed and is matched against nothing.
@@ -171,16 +168,15 @@ const OWN_WORDS_FROM: Readonly<Record<string, number>> = {
 };
 
 /**
- * Whether the second argument of an `assert.throws` or `assert.rejects` matches words of the error: a pattern, an object holding a
- * `message`, or a function reading `.message`. A string is left out, which Node takes as the assertion's own message and not as
- * something to match, and so is a class, an object of codes and a helper call, whose body is what counts.
+ * Whether the second argument of an `assert.throws` or `assert.rejects` matches words of the error by its own shape: a pattern, or
+ * an object holding a `message`. A string is left out, which Node takes as the assertion's own message and not as something to
+ * match, and so is a class, an object of codes and a helper call, whose body is what counts. A function is decided by the reads of
+ * `.message` it holds (`refusalSpots`).
  * @param raw the argument as written
- * @param blank the same argument with its literals blanked
  */
-const expectsWords = (raw: string, blank: string) => {
+const expectsWords = (raw: string) => {
   if (/^\/|^new\s+RegExp\s*\(/.test(raw)) return true;
-  if (raw.startsWith('{')) return /[{,]\s*['"]?message['"]?\s*[:,}]/.test(raw);
-  return /=>|\bfunction\b/.test(blank) && MESSAGE.test(blank);
+  return raw.startsWith('{') && /[{,]\s*['"]?message['"]?\s*[:,}]/.test(raw);
 };
 
 /**
@@ -229,17 +225,74 @@ const inTemplate = (clean: string, at: number) => {
 };
 
 /**
+ * `clean` with the text of each string, template and pattern it holds blanked, as a scanner reads them: a quote opens a string
+ * that ends at its mate, a template's `${…}` is code again, and a `/` after an operator or an opening bracket opens a pattern.
+ * A `.message` quoted in a string is no read of one, and the blank keeps every index and line break.
+ * @param clean a test file's source, its comments blanked
+ */
+const withoutLiterals = (clean: string) => {
+  const out = clean.split('');
+  const blank = (from: number, to: number) => {
+    for (let i = from; i < to; i++) if (out[i] !== '\n') out[i] = ' ';
+  };
+  const stack: Array<{ depth: number }> = [];
+  let depth = 0;
+  let last = '';
+  for (let i = 0; i < clean.length; i++) {
+    const c = clean[i];
+    if (c === "'" || c === '"') {
+      let j = i + 1;
+      while (j < clean.length && clean[j] !== c && clean[j] !== '\n') j += clean[j] === '\\' ? 2 : 1;
+      blank(i + 1, j);
+      i = j;
+      last = c;
+    } else if (c === '`' || (c === '}' && stack.length && depth === stack[stack.length - 1].depth)) {
+      if (c === '}') stack.pop();
+      let j = i + 1;
+      while (j < clean.length && clean[j] !== '`' && !(clean[j] === '$' && clean[j + 1] === '{')) j += clean[j] === '\\' ? 2 : 1;
+      blank(i + 1, j);
+      if (clean[j] === '$') {
+        stack.push({ depth });
+        i = j + 1;
+      } else i = j;
+      last = c;
+    } else if (c === '/' && (last === '' || '(,=:[!&|?{};'.includes(last))) {
+      let j = i + 1;
+      let cls = false;
+      while (j < clean.length && clean[j] !== '\n' && (cls || clean[j] !== '/')) {
+        if (clean[j] === '[') cls = true;
+        else if (clean[j] === ']') cls = false;
+        j += clean[j] === '\\' ? 2 : 1;
+      }
+      blank(i + 1, j);
+      i = j;
+      last = '/';
+    } else {
+      if (c === '{') depth++;
+      else if (c === '}') depth--;
+      if (!/\s/.test(c)) last = c;
+    }
+  }
+  return out.join('');
+};
+
+/**
  * Where `clean` matches an error's message against words, as ranges of it: the expectation of each `assert.throws` or
- * `assert.rejects` that is a pattern, a `message` or a function reading one (A), and each other read of a `message` whose receiver is
- * an error (B) — wherever it goes, since a helper that returns it, or takes it as a parameter, is where the words are matched.
+ * `assert.rejects` that is a pattern or a `message`, or a function holding a counted read (A), and each other read of a `message`
+ * whose receiver is an error (B) — wherever it goes, since a helper that returns it, or takes it as a parameter, is where the words
+ * are matched.
  *
- * An error is read from the syntax: a receiver spelled as one (`ERROR_NAME`), a name declared as one, or a parenthesised cast to one.
- * A step's, a say's or a transcript's `message` is none. B leaves out the assertion's own words, a `typeof`, a `.length`, the presence
- * check `assert.ok(x.message)` and a read inside a template's `${…}`, and a read inside an A range, so one assertion is one spot.
+ * An error is read from the syntax: a receiver spelled as one (`ERROR_NAME`), a name declared as one, or a parenthesised cast to one;
+ * inside a function a throws expects, any receiver is the error. A step's, a say's or a transcript's `message` is none. A read is
+ * counted unless it is the assertion's own words, a `typeof`, a `.length`, the presence check `assert.ok(x.message)`, or inside a
+ * template's `${…}`; the text is read with its literals blanked, so a `.message` quoted in a string is none. A read inside an A range
+ * is its spot's, so one assertion is one spot.
  */
 const refusalSpots = (clean: string) => {
+  const text = withoutLiterals(clean);
   const spots: Range[] = [];
   const left: Range[] = [];
+  const functions: Range[] = [];
   for (const { at, call, verb } of assertions(clean)) {
     const args = argsOf(call);
     const blank = subjectOf(call);
@@ -252,27 +305,33 @@ const refusalSpots = (clean: string) => {
     const expected = args[1];
     if (!(verb === 'throws' || verb === 'rejects') || !expected) continue;
     const raw = call.slice(expected.from, expected.to);
-    if (!expectsWords(raw.trim(), blank.slice(expected.from, expected.to))) continue;
     const range = place(expected);
     range.from += raw.length - raw.trimStart().length;
-    spots.push(range);
+    if (expectsWords(raw.trim())) spots.push(range);
+    else if (/=>|\bfunction\b/.test(blank.slice(expected.from, expected.to))) functions.push(range);
   }
   const names = declaredErrors(clean);
   const reads = /([A-Za-z_$][\w$]*|\))\s*\??\.\s*message(?![\w$])(?!\s*\()/g;
-  for (const m of clean.matchAll(reads)) {
+  const within = (ranges: Range[], at: number) => ranges.find((r) => at >= r.from && at < r.to);
+  const found: Array<{ from: number; to: number; error: boolean }> = [];
+  for (const m of text.matchAll(reads)) {
     const end = m.index + m[0].length;
     const from = end - 'message'.length;
+    if (within(spots, from) || within(left, from)) continue;
+    if (/\btypeof\s+[\w$.?]*$/.test(text.slice(Math.max(0, from - 80), from))) continue;
+    if (/^\s*\??\.\s*length\b/.test(text.slice(end))) continue;
+    if (inTemplate(text, from)) continue;
     const receiver = m[1];
-    const isError = receiver === ')' ? castToError(clean, m.index) : ERROR_NAME.test(receiver) || names.has(receiver);
-    if (!isError) continue;
-    const covered = (r: Range) => from >= r.from && from < r.to;
-    if (spots.some(covered) || left.some(covered)) continue;
-    if (/\btypeof\s+[\w$.?]*$/.test(clean.slice(Math.max(0, from - 80), from))) continue;
-    if (/^\s*\??\.\s*length\b/.test(clean.slice(end))) continue;
-    if (inTemplate(clean, from)) continue;
-    spots.push({ from, to: end });
+    const error = receiver === ')' ? castToError(text, m.index) : ERROR_NAME.test(receiver) || names.has(receiver);
+    found.push({ from, to: end, error });
   }
-  return spots;
+  const counted = new Set<Range>();
+  for (const read of found) {
+    const fn = within(functions, read.from);
+    if (fn) counted.add(fn);
+    else if (read.error) spots.push(read);
+  }
+  return [...spots, ...counted];
 };
 
 /**
@@ -512,6 +571,11 @@ test("REFUSED: what is no error's message, a code and a field are not found", ()
   none('words(typeof body.message);');
   none('assert.ok(err.message.length <= BOUND);');
   none('assert.ok(err.message);', 'a presence check');
+  none(
+    "assert.rejects(p, (e: Error) => { assert.equal(e._tag, 'X', e.message); return true; });",
+    'a validator whose message is its own words',
+  );
+  none("const t = 'x {err.message}';", 'a message quoted in a string');
   none('throw new Error(`x: ${err.message}`);', 'a template');
   none('/** assert.match(err.message, /x/); */', 'a comment');
   none("assert.rejects(p, { _tag: 'NotFound' });");

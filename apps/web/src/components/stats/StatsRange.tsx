@@ -15,7 +15,8 @@ const pressed = (keys: Iterable<unknown> | 'all') => {
 };
 
 /**
- * The Week / 2 weeks / Month buttons of a page that shows stats. A press writes `range` in the current address (left out for a week) and
+ * The Week / 2 weeks / Month buttons of every page that shows stats: a factory's Stats page, the Stats page across factories, and an
+ * agent's and a skill's page. A press writes `range` in the current address (left out for a week) and
  * keeps every other key of it.
  * @param props.range The range now.
  * @param props.className Where the buttons sit on the page.

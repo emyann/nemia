@@ -108,8 +108,7 @@ const subDoes = (route: ApiRoute, verb: ResourceVerb) =>
 
 /**
  * Each law the contract leaves out until tsverify card `src-a-filter-s-result-is-pro-p25m` restores it, broken by `output`: every kind
- * listed once under its plural, every sub-resource listed once, and each resource's verbs exactly what its routes do; and nothing
- * listed that no kind's route serves, which the contract proves since tsverify 0.9.0 (`onlyWhatIsServed`).
+ * listed once under its plural, every sub-resource listed once, and each resource's verbs exactly what its routes do.
  */
 const broken = (routes: readonly ApiRoute[], kinds: readonly KindPlural[], output: readonly Resource[]) => {
   const named = (name: string) => output.filter((r) => r.name === name);
@@ -126,9 +125,6 @@ const broken = (routes: readonly ApiRoute[], kinds: readonly KindPlural[], outpu
     ...kinds
       .filter((k) => named(k.plural).length !== 1 || named(k.plural)[0]?.kind !== k.kind)
       .map((k) => `${k.kind} not once under ${k.plural}`),
-    ...output
-      .filter((r) => !kinds.some((k) => k.kind === r.kind && (r.name === k.plural || subsOf(k).includes(r.name))))
-      .map((r) => `${r.name} is served by no kind`),
     ...kinds.flatMap((k) =>
       subsOf(k)
         .filter((name) => named(name).length !== 1 || named(name)[0]?.kind !== k.kind)
@@ -151,7 +147,7 @@ const served = Object.values(Api.groups).flatMap((group) =>
 );
 const kinds: KindPlural[] = KINDS.map((kind) => ({ kind, plural: RESOURCE_PLURALS[kind] }));
 
-test('over the real Api: every kind once under its plural, every sub-resource once, nothing unserved, verbs exactly what routes do', () => {
+test('over the real Api: every kind once under its plural, every sub-resource once, verbs exactly what routes do', () => {
   assert.deepEqual(broken(served, kinds, resourcesOf(served, kinds)), []);
 });
 
@@ -165,7 +161,6 @@ test('REFUSED: an answer that breaks each of those laws is found', () => {
       kinds,
       right.filter((r) => r.name !== 'cards'),
     ),
-    broken(served, kinds, [...right, { name: 'builtin', kind: 'McpServer', namespaced: false, verbs: ['list'] }]),
     broken(
       served,
       kinds,
@@ -179,7 +174,7 @@ test('REFUSED: an answer that breaks each of those laws is found', () => {
   ];
   assert.deepEqual(
     misses.map((m) => m.length > 0),
-    [true, true, true, true],
-    'a kind left out, a plural no kind has, a sub-resource left out, and a verb a route does left unsaid are each found',
+    [true, true, true],
+    'a kind left out, a sub-resource left out, and a verb a route does left unsaid are each found',
   );
 });

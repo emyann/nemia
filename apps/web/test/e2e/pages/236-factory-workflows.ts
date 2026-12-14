@@ -289,9 +289,12 @@ export default {
       );
 
       await goto(page, `/workflows/repo/${good.name}?factory=${GONE}&bar=${encodeURIComponent(`spec:repo/${good.name}/${good.steps[0]}`)}`);
-      const unplaced = page.locator(`[data-unplaced="${GONE}"]`, { hasText: `No factory named ${GONE}.` });
+      const unplaced = page.locator(`[data-unplaced="${GONE}"]`, { hasText: `No factory is named ${GONE}.` });
       await expectVisible(unplaced, 'a factory of no such name lists nothing, and the page says why');
-      await expectVisible(page.locator('aside[data-bar] [data-unplaced]', { hasText: `No factory named ${GONE}.` }), 'and so does the bar');
+      await expectVisible(
+        page.locator('aside[data-bar] [data-unplaced]', { hasText: `No factory is named ${GONE}.` }),
+        'and so does the bar',
+      );
       await expectCount(page.locator('aside[data-bar] [data-runs-on]'), 0, "which draws no step of the checkout's workflow of that name");
       await shoot('refused');
       await unplaced.getByRole('link', { name: "Show every factory's" }).click();

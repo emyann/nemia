@@ -79,9 +79,10 @@ const summaryOf = async (b: Board, id: string) => {
 const quiet = (b: Board) => Object.assign(b.e, { tick: () => Effect.succeed(QUIET), tallied: undefined });
 const QUIET = { tasks: 0, actions: [], running: {}, views: [] };
 /** Refused by kind and exit 2. */
-const refusedAs = (tag: string) => (err: Error & { exitCode?: number; _tag?: string }) => {
+const refusedAs = (tag: string, details?: object) => (err: Error & { exitCode?: number; _tag?: string; details?: object }) => {
   assert.equal(err._tag, tag, err.message);
   assert.equal(err.exitCode, 2, err.message);
+  if (details !== undefined) assert.deepEqual(err.details, details);
   return true;
 };
 
@@ -112,7 +113,10 @@ describe('a run at its gate assigned: in flight while it stands, given back to w
   });
   s.test('a second assignee is refused while one stands, and the first stands as it was', async () => {
     const before = textOf(id, 'assignee');
-    await assert.rejects(assignTyped(id, '--to', 'ann'), refusedAs('Conflict'));
+    await assert.rejects(
+      assignTyped(id, '--to', 'ann'),
+      refusedAs('Conflict', { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: 'status.assignee' }] }),
+    );
     assert.equal(textOf(id, 'assignee'), before);
   });
   s.test('`--off` gives it back: the file gone, its receipt says given back, and the run waits on you again', async () => {
@@ -123,7 +127,10 @@ describe('a run at its gate assigned: in flight while it stands, given back to w
     assert.equal(kindOf(await summaryOf(b, id)), 'waiting');
   });
   s.test('`--off` of a run nobody has in hand is refused', async () => {
-    await assert.rejects(assignTyped(id, '--off'), refusedAs('Conflict'));
+    await assert.rejects(
+      assignTyped(id, '--off'),
+      refusedAs('Conflict', { kind: 'Run', name: id, causes: [{ reason: 'FieldValueNotFound', field: 'status.assignee' }] }),
+    );
   });
   s.test('assigned again with words and a time, an approval at its gate is taken all the same', async () => {
     const put = await assignTyped(id, '--to', 'operator', '--why', 'reading the plan', '--for', '2h');
@@ -140,7 +147,7 @@ test('a cancelled run is refused an assignee, and nothing is written', async () 
   const b = stage.board();
   const run = await atItsGate(b, aRepo(), 'cancelled at its gate');
   await stage.runWith(b.e, cancelRun(run.id));
-  await assert.rejects(assignTyped(run.id), refusedAs('Conflict'));
+  await assert.rejects(assignTyped(run.id), refusedAs('Conflict', { kind: 'Run', name: run.id }));
   assert.equal(textOf(run.id, 'assignee') !== undefined, false);
 });
 

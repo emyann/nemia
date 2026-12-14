@@ -135,12 +135,12 @@ export const CARD_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: 'nemia get card an-idea',
     },
     {
-      name: 'REFUSED: a name taken is a Conflict, the first card kept',
+      name: 'REFUSED: a name taken is AlreadyExists, the first card kept',
       walk: ({ door }) => {
         filed(door, 'an-idea', aCard('First'));
         return { again: act(door.cards.add(nameOf('an-idea'), aCard('Second'))), text: done(door.cards.read(nameOf('an-idea'))) };
       },
-      says: { again: { refused: 'Conflict' }, text: aCard('First') },
+      says: { again: { refused: 'AlreadyExists' }, text: aCard('First') },
     },
     {
       name: "REFUSED: a name that is no card's is Invalid, nothing filed",

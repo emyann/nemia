@@ -64,8 +64,9 @@ const loose = async (b: Board, repo: string) => {
 };
 
 /** Refused as `tag`, exit 2. */
-const refusedAs = (tag: string) => (err: Error & { _tag?: string; exitCode?: number }) => {
+const refusedAs = (tag: string, details?: object) => (err: Error & { _tag?: string; exitCode?: number; details?: object }) => {
   assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
+  if (details !== undefined) assert.deepEqual(err.details, details);
   return true;
 };
 
@@ -105,11 +106,11 @@ describe('a run no card started, waiting on its person at a gate, is sent on as 
     assert.ok(run.cancelledAt !== undefined, 'cancelled');
     assert.deepEqual(run.cancelledBy, ACTOR);
   });
-  s.test('sent on again, it is refused Conflict: a run is sent on once', async () => {
-    await assert.rejects(resend(b, id, 'deliver'), refusedAs('Conflict'));
+  s.test('sent on again, it is refused AlreadyExists: a run is sent on once', async () => {
+    await assert.rejects(resend(b, id, 'deliver'), refusedAs('AlreadyExists', { kind: 'Card', name: `${id}-resent` }));
   });
   s.test('a run that is not there is refused NotFound, and a workflow that is a path Invalid', async () => {
-    await assert.rejects(resend(b, 'no-such-run-k2q9'), refusedAs('NotFound'));
+    await assert.rejects(resend(b, 'no-such-run-k2q9'), refusedAs('NotFound', { kind: 'Run', name: 'no-such-run-k2q9' }));
     await assert.rejects(resend(b, id, 'a/b'), refusedAs('Invalid'));
   });
 });

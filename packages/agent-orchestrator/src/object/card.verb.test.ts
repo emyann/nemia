@@ -71,6 +71,13 @@ const kindOf = <A, E>(exit: Exit.Exit<A, E>) => {
   return failed && 'error' in failed ? String((failed.error as { _tag?: unknown })._tag) : 'defect';
 };
 
+/** The `details` of the refusal an exit failed with. */
+const detailsOf = <A, E>(exit: Exit.Exit<A, E>) => {
+  if (Exit.isSuccess(exit)) return undefined;
+  const failed = exit.cause.reasons.find((r) => r._tag === 'Fail');
+  return failed && 'error' in failed ? (failed.error as { details?: unknown }).details : undefined;
+};
+
 const five = {
   echo: aCard('Echo'),
   alpha: aCard('Alpha', { workflow: 'build' }),
@@ -226,6 +233,18 @@ test("cardTable says the repository a card naming no factory was tried on only w
   assert.doesNotMatch(lastStart(tried({})).join(), /\/the\/daemon\/repo/);
 });
 
+test('REFUSED: a card of another namespace is NotFound, naming the card', () => {
+  assert.deepEqual(
+    detailsOf(
+      over(
+        five,
+        Effect.flatMap(listed, (l) => cardObjectOf(l, 'bravo', 'beta')),
+      ),
+    ),
+    { kind: 'Card', name: 'bravo' },
+  );
+});
+
 test('REFUSED: a card of another namespace and a card not there are NotFound; a bad limit, token or selector is Invalid', () => {
   assert.equal(
     kindOf(
@@ -257,6 +276,12 @@ test('REFUSED: a card of another namespace and a card not there are NotFound; a 
   for (const limit of [0, 1.5, Number.NaN]) assert.equal(kindOf(over(five, list({ limit }))), 'Invalid', `limit ${limit}`);
   assert.equal(kindOf(over(five, list({ limit: 2, continue: 'not a token' }))), 'Invalid');
   assert.equal(kindOf(over(five, list({ labelSelector: ['team in (core'] }))), 'Invalid');
+  assert.deepEqual(detailsOf(over(five, list({ labelSelector: ['team in (core'] }))), {
+    causes: [{ reason: 'FieldValueInvalid', field: 'query.labelSelector' }],
+  });
+  assert.deepEqual(detailsOf(over(five, list({ fieldSelector: 'nope' }))), {
+    causes: [{ reason: 'FieldValueNotSupported', field: 'query.fieldSelector' }],
+  });
   assert.equal(kindOf(over(five, list({ labelSelector: ['team==core'] }))), 'Invalid');
 });
 

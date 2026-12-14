@@ -25,7 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Context, Effect, Layer, Option, Schema } from 'effect';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
-import { Conflict, NotFound, type Refusal } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, NotFound, type Refusal } from '../refusal/refusal.ts';
 import { cardLabels, inboxNameOf, parseInboxCard, type MissedStart } from '../inbox/index.ts';
 import { CardName, MissedStart as MissedStartModel } from '../inbox/inbox.model.ts';
 import { asideOf, entriesIn, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from '../keyspace/import.store.ts';
@@ -94,7 +94,8 @@ export type CardDoorShape = {
  * @param file How a message names the card filed already (`where`), the command that shows it.
  */
 const cardTaken = (name: string, file: string) =>
-  new Conflict({
+  new AlreadyExists({
+    details: { kind: 'Card', name },
     message: `a card ${name} is filed already (${file}): file the new one under another name, or drop that one with nemia delete cards/${name}`,
   });
 
@@ -104,6 +105,7 @@ const cardTaken = (name: string, file: string) =>
  */
 const noCardToRewrite = (name: string) =>
   new NotFound({
+    details: { kind: 'Card', name },
     message: `there is no card ${name} to write back: file it with nemia inbox add, or name a card nemia get cards lists. Nothing was written.`,
   });
 
@@ -205,9 +207,15 @@ export function cardNameAt(home: string, given: string) {
   return inboxNameOf(path.join(real(path.dirname(at)), path.basename(at)), real(inboxAt(home)));
 }
 
-/** A write raced by another, as a refusal. */
-const raced = (err: KeyRefused) =>
-  new Conflict({ message: `${err.key} was written by another while it was written here: run again.` }) satisfies Refusal as Refusal;
+/**
+ * A write raced by another, as a refusal.
+ * @param name The card the write was of, where it was of one.
+ */
+const raced = (name?: string) => (err: KeyRefused) =>
+  new Conflict({
+    details: { kind: 'Card', ...(name !== undefined ? { name } : {}) },
+    message: `${err.key} was written by another while it was written here: run again.`,
+  }) satisfies Refusal as Refusal;
 
 /** Every File id written in a card's text, as the File door's prune finds a card's. */
 const FILE_IDS = new RegExp(`${FILE_ID_PREFIX}[0-9a-f]{32}`, 'g');
@@ -289,13 +297,15 @@ const triesOf = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effect<Key
     put: (name, tried) =>
       Effect.gen(function* () {
         const keyspace = yield* open;
-        yield* keyspace.within((tx) => putDocRow(tx, 'card_tries', name, { doc: JSON.stringify(tried) })).pipe(Effect.mapError(raced));
+        yield* keyspace
+          .within((tx) => putDocRow(tx, 'card_tries', name, { doc: JSON.stringify(tried) }))
+          .pipe(Effect.mapError(raced(name)));
       }),
     drop: (name) =>
       Effect.gen(function* () {
         const keyspace = yield* held;
         if (keyspace === undefined) return;
-        yield* keyspace.within((tx) => dropDocRow(tx, 'card_tries', name)).pipe(Effect.mapError(raced));
+        yield* keyspace.within((tx) => dropDocRow(tx, 'card_tries', name)).pipe(Effect.mapError(raced(name)));
       }),
   }) satisfies CardDoorShape['tries'];
 
@@ -328,7 +338,7 @@ const rewriteOf = (open: Effect.Effect<Keyspace, Refusal>, now: () => string) =>
             return true;
           }),
         )
-        .pipe(Effect.mapError(raced));
+        .pipe(Effect.mapError(raced(name)));
       if (!done) return yield* noCardToRewrite(name);
     })) satisfies CardDoorShape['cards']['rewrite'];
 
@@ -370,7 +380,7 @@ const indexed = (keyspace: Keyspace) =>
           { discard: true },
         ),
       )
-      .pipe(Effect.mapError(raced));
+      .pipe(Effect.mapError(raced()));
   });
 
 /**
@@ -456,7 +466,7 @@ export function cardRecords(
                 yield* cardIndexed(tx, name, text);
               }),
             )
-            .pipe(Effect.mapError((err) => (err.refusal === 'exists' ? cardTaken(name, shownBy(name)) : raced(err))));
+            .pipe(Effect.mapError((err) => (err.refusal === 'exists' ? cardTaken(name, shownBy(name)) : raced(name)(err))));
           return shownBy(name);
         }),
       rewrite: rewriteOf(open, now),
@@ -466,7 +476,7 @@ export function cardRecords(
           if (keyspace === undefined) return false;
           return yield* keyspace
             .within((tx) => Effect.tap(dropDocRow(tx, 'cards', name), () => cardUnindexed(tx, name)))
-            .pipe(Effect.mapError(raced));
+            .pipe(Effect.mapError(raced(name)));
         }),
       selected: selectedOf(held),
       where: (name) => Effect.succeed(shownBy(name)),

@@ -76,8 +76,16 @@ function refusal(exit: Exit.Exit<unknown, unknown>) {
   if (!Exit.isFailure(exit)) assert.fail('refused');
   const failure = exit.cause.reasons.find((r) => r._tag === 'Fail');
   if (failure === undefined || failure._tag !== 'Fail') assert.fail(`a failure, not a defect: ${String(exit.cause)}`);
-  const error = failure.error as { _tag: string; exitCode: number };
+  const error = failure.error as { _tag: string; exitCode: number; details?: object };
   return [error._tag, error.exitCode];
+}
+
+/** The `details` an exit's refusal carries. */
+function detailsOf(exit: Exit.Exit<unknown, unknown>) {
+  if (!Exit.isFailure(exit)) assert.fail('refused');
+  const failure = exit.cause.reasons.find((r) => r._tag === 'Fail');
+  if (failure === undefined || failure._tag !== 'Fail') assert.fail(`a failure, not a defect: ${String(exit.cause)}`);
+  return (failure.error as { details?: object }).details;
 }
 
 test('a card written whole: workflow, gate, from, body and labels written, queued and factory kept', () => {
@@ -124,14 +132,29 @@ test('a write keeping every key leaves the file byte-equal', () => {
 });
 
 describe('each refusal by its kind, and the file left as it was', () => {
-  const rows: { name: string; write: CardWrite; name$?: string; namespace?: string; started?: boolean; says: [string, number] }[] = [
-    { name: 'no such card is NotFound', write: asIs(), name$: 'gone-a1', says: ['NotFound', 2] },
+  const rows: {
+    name: string;
+    write: CardWrite;
+    name$?: string;
+    namespace?: string;
+    started?: boolean;
+    says: [string, number];
+    details?: object;
+  }[] = [
+    {
+      name: 'no such card is NotFound',
+      write: asIs(),
+      name$: 'gone-a1',
+      says: ['NotFound', 2],
+      details: { kind: 'Card', name: 'gone-a1' },
+    },
     { name: 'a card in another namespace is NotFound', write: asIs(), namespace: 'default', says: ['NotFound', 2] },
     { name: 'a started card is a Conflict', write: asIs(), started: true, says: ['Conflict', 2] },
     {
       name: 'a stale resourceVersion is a Conflict',
       write: { ...asIs(), metadata: { resourceVersion: 'not-the-one' } },
       says: ['Conflict', 2],
+      details: { kind: 'Card', name: 'cache-a1' },
     },
     {
       name: 'a changed queued is Invalid',
@@ -143,7 +166,12 @@ describe('each refusal by its kind, and the file left as it was', () => {
       write: { ...asIs(), spec: { workflow: 'build', body: 'B' } },
       says: ['Invalid', 2],
     },
-    { name: 'no body is Invalid', write: { ...asIs(), spec: { ...asIs().spec, body: '' } }, says: ['Invalid', 2] },
+    {
+      name: 'no body is Invalid',
+      write: { ...asIs(), spec: { ...asIs().spec, body: '' } },
+      says: ['Invalid', 2],
+      details: { kind: 'Card', name: 'cache-a1', causes: [{ reason: 'FieldValueRequired', field: 'spec.body' }] },
+    },
     {
       name: 'a from: naming a run the store lacks is NotFound',
       write: { ...asIs(), spec: { ...asIs().spec, from: ['nope-9z9z'] } },
@@ -153,6 +181,7 @@ describe('each refusal by its kind, and the file left as it was', () => {
       name: 'a repo set on a card that has none is Invalid: it is retired',
       write: { ...asIs(), spec: { ...asIs().spec, repo: '/code/app' } },
       says: ['Invalid', 2],
+      details: { kind: 'Card', name: 'cache-a1', causes: [{ reason: 'FieldValueNotSupported', field: 'spec.repo' }] },
     },
     {
       name: 'a workflow changed to a path is Invalid',
@@ -171,6 +200,7 @@ describe('each refusal by its kind, and the file left as it was', () => {
         started: row.started ?? false,
       });
       assert.deepEqual(refusal(exit), row.says);
+      if (row.details !== undefined) assert.deepEqual(detailsOf(exit), row.details);
       assert.equal(text, PLANTED, 'nothing written');
     });
   }

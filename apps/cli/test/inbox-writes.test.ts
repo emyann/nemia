@@ -237,7 +237,7 @@ test('`nemia inbox resend` files a started card again as <run>-resent, queued on
   assert.match(cardOn(store.root, 'r-sent-resent') ?? '', /\nworkflow: dev\n/);
   assert.match(cardOn(store.root, 'r-sent-resent') ?? '', /\nfrom: r-sent\n/);
   const again = await store.nemia(['inbox', 'resend', 'sent-card']);
-  assert.equal(again.code, 1, `sent on once, a Conflict, which the client exits 1 as every Conflict: ${again.err}`);
+  assert.equal(again.code, 2, `sent on once, a name taken (AlreadyExists), which the client exits 2: ${again.err}`);
   assert.ok(again.err.includes('r-sent-resent'), again.err);
 });
 
@@ -250,7 +250,7 @@ test('`nemia resend` files a run no card started as <run>-resent, queued on the 
   assert.match(sent.out, /^r-loose-resent {2}queued at \S+ on dev/m);
   assert.match(cardOn(store.root, 'r-loose-resent') ?? '', /\nworkflow: dev\n/);
   const again = await store.nemia(['resend', 'r-loose']);
-  assert.equal(again.code, 1, `sent on once, a Conflict, which the client exits 1 as every Conflict: ${again.err}`);
+  assert.equal(again.code, 2, `sent on once, a name taken (AlreadyExists), which the client exits 2: ${again.err}`);
   assert.ok(again.err.includes('r-loose-resent'), again.err);
 });
 

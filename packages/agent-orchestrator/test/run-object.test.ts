@@ -191,10 +191,15 @@ test('the sub-resources of a step: its tries, one, its closeout and what it was 
   ] as const) {
     assert.deepEqual(Schema.decodeUnknownSync(schema)(answer), answer, `the answer decodes whole through ${name}`);
   }
-  for (const asked of [viaRoot(stepTries(id, 'ghost')), viaRoot(stepTry(id, 'work', '9')), viaRoot(stepTold(id, 'ghost'))]) {
+  for (const [asked, field] of [
+    [viaRoot(stepTries(id, 'ghost')), 'steps[ghost]'],
+    [viaRoot(stepTry(id, 'work', '9')), 'steps[work].tries[9]'],
+    [viaRoot(stepTold(id, 'ghost')), 'steps[ghost]'],
+  ] as const) {
     const err = await refusal(asked);
     assert.ok(err instanceof NotFound, 'refused as missing');
     assert.equal(err.exitCode, 2);
+    assert.deepEqual(err.details, { kind: 'Run', name: id, causes: [{ reason: 'FieldValueNotFound', field }] });
   }
 });
 

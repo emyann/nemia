@@ -74,11 +74,9 @@ const calledOff = (run: Run) => [...(run.status.cancelledAt ? ['cancelled'] : []
 /** The engine's bare word for a session that waits on its harness, which a step's `waitingFor` words. */
 const NEEDS_HUMAN = 'needs-human';
 
-/** A step's word as `nemia get runs` shows it: a session at `needs-human` says what it waits for. */
+/** A step's word as `nemia get runs` shows it: a session that awaits an answer says what it waits for. */
 const stepWordOf = (step: RunStepStatus) =>
-  step.waitingFor && step.message.startsWith(NEEDS_HUMAN)
-    ? `${NEEDS_HUMAN}: ${step.waitingFor.words}${step.message.slice(NEEDS_HUMAN.length)}`
-    : step.message;
+  step.reason === 'AwaitingAnswer' && step.via === 'session' && step.waitingFor ? `${NEEDS_HUMAN}: ${step.waitingFor.words}` : step.message;
 
 /** Who has a run in hand, as `nemia get runs` names them: the name given, else the caller who put it (`actorWords`), else someone. */
 const assigneeName = ({ name, actor }: NonNullable<Run['status']['assignee']>) => name ?? (actor ? actorWords(actor) : 'someone');

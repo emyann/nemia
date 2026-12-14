@@ -53,6 +53,7 @@ const fieldSelectorOf = (query: RunQuery) => {
     runStateSelector(query.fieldSelector) ??
     runOutcomeSelector(query.fieldSelector) ??
     new Invalid({
+      details: { causes: [{ reason: 'FieldValueNotSupported', field: 'query.fieldSelector' }] },
       message: `fieldSelector ${JSON.stringify(query.fieldSelector)} is no selector of the runs: pass one term, on the run's state, status.state=<state>, status.state==<state> or status.state!=<state>, the state one of ${oneOf(RUN_STATES)}, or on a finished run's outcome, status.outcome=<outcome>, status.outcome==<outcome> or status.outcome!=<outcome>, the outcome one of ${oneOf(RUN_OUTCOMES)}; or leave fieldSelector out to list every run`,
     })
   );
@@ -265,6 +266,7 @@ export const runIn = (run: { readonly id: string; readonly factory?: string | un
     ? Effect.void
     : Effect.fail(
         new NotFound({
+          details: { kind: 'Run', name: run.id },
           message: `no run ${run.id} in the namespace ${namespace}: it is in ${runNamespace(run.factory)}, its factory's — address it under /api/namespaces/${runNamespace(run.factory)}/runs/${run.id}, or list the runs at /api/runs`,
         }),
       );

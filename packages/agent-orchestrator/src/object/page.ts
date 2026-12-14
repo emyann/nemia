@@ -49,6 +49,7 @@ export const continueToken = (name: string) => Buffer.from(name, 'utf8').toStrin
 /** The token's refusal: it names the fix. */
 const badToken = (token: string) =>
   new Invalid({
+    details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.continue' }] },
     message: `continue ${JSON.stringify(token)} is no token of this list: pass the continue a page's metadata answered, as it is, or leave continue out to read from the first object`,
   });
 
@@ -77,6 +78,7 @@ export type Paged<T> = { readonly items: readonly T[]; readonly remainingItemCou
  */
 export const badLimit = (limit: number | null) =>
   new Invalid({
+    details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.limit' }] },
     message: `limit ${String(limit)} is no whole number from 1: pass ?limit=<n>, n from 1, or leave limit out for the default page`,
   });
 

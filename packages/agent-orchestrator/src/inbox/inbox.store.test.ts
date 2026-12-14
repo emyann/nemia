@@ -173,6 +173,11 @@ const refusedWith =
     for (const n of named) assert.ok(err.message.includes(n), `${n} is not named in: ${err.message}`);
     return true;
   };
+/** Refused with exactly these `details`: the served object it is about and what made it. */
+const detailed = (details: object) => (err: Error & { details?: object }) => {
+  assert.deepEqual(err.details, details);
+  return true;
+};
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
 /** What `nemia start <argv>` typed in `cwd` answered, with the facts the client words. */
@@ -393,6 +398,7 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
         refusedWith('Conflict', card.file, id),
       );
       await assert.rejects(verb('inbox', 'queue', card.name), refusedWith('Conflict', card.file, id));
+      await assert.rejects(verb('inbox', 'queue', card.name), detailed({ kind: 'Card', name: card.name, users: [id] }));
       assert.equal(runsWritten(), before, 'a card is started once');
       const { run: decided } = await decisionOf(noEngine(), id, { place: stand().place, env: ENV });
       assert.deepEqual(
@@ -934,7 +940,15 @@ describe('REFUSED: `nemia get cards -l` with a malformed selector, and `nemia in
       () => addToInbox({ text: 'Cache the views', workflow: 'dev', labels: ['reason=x'] }),
       refusedWith('Invalid', '--label', 'reason'),
     );
+    assert.throws(
+      () => addToInbox({ text: 'Cache the views', workflow: 'dev', labels: ['reason=x'] }),
+      detailed({ kind: 'Card', causes: [{ reason: 'FieldValueInvalid', field: 'metadata.labels' }] }),
+    );
     assert.equal(inInbox().length, 0, 'nothing filed');
+  });
+  test('a queue of a card that is not there is NotFound, naming the card', async () => {
+    await assert.rejects(verb('inbox', 'queue', 'no-such-card-k2q9'), refusedWith('NotFound', 'no-such-card-k2q9'));
+    await assert.rejects(verb('inbox', 'queue', 'no-such-card-k2q9'), detailed({ kind: 'Card', name: 'no-such-card-k2q9' }));
   });
 });
 

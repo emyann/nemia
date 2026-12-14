@@ -388,7 +388,7 @@ test('every Runner refuses the shared checks before its own, and asks its own wh
   assert.match(
     refusedBy(bare, { ...task, config: { tools: ['Read,Grep'] } }) ?? '',
     /^`tools: \["Read,Grep"\]` is not a list of tool names\./,
-    'a runner that says nothing of its own still refuses the shared checks: `Runner.layer` asks them for it',
+    'a runner that says nothing still refuses the shared checks',
   );
 });
 
@@ -400,7 +400,7 @@ test("a composite asks the task's own harness, as a spawn is sent", () => {
   assert.match(
     refusedBy(both, { ...task, harness: 'b', config: { effort: '' } }) ?? '',
     /^`effort` is empty\./,
-    'through the layer, the shared checks come first whichever harness is named',
+    'the shared checks come first, whichever harness is named',
   );
 });
 

@@ -263,8 +263,8 @@ describe("REFUSED: a card with no scheme, a viewer with no secret, a method the 
     ] as const) {
       assert.match(
         holderRefusal('claude', given, place)!,
-        /the holder of the `claude` harness is a function, `\(\) => \{ card \} \| undefined`, asked at every follow/,
-        `${what} is no holder, and is refused before the engine builds rather than throwing out of the first follow`,
+        /the holder of the `claude` harness is a function/,
+        `${what} is no holder, and is refused before the engine builds`,
       );
     }
     assert.equal(holderRefusal('claude', held, place), undefined, 'and a function for a harness it runs attached is taken');

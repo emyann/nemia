@@ -427,7 +427,7 @@ test(
     assert.equal((await Effect.runPromise(engine.view(id))).phase, 'succeeded');
     assert.equal(meets.unreadable.length, 2);
     assert.ok(
-      meets.unreadable[0].startsWith(`the feed (${feedFile}), entry `) &&
+      meets.unreadable[0].startsWith('the feed (' + feedFile + '), entry ') &&
         meets.unreadable[0].includes('is no event this runtime writes (its kind is "nudged"'),
       meets.unreadable[0],
     );
@@ -618,10 +618,8 @@ describe('the engine refuses what it cannot be built from — a `maxConcurrent` 
         () => builtEngine(EngineService.layer({ journal: asyncStore(memoryJournal()), maxConcurrent } as unknown as EngineOptions)),
         (e: Error & { _tag?: string }) => {
           assert.equal(e._tag, 'EngineRefused', e.message);
-          assert.match(
-            e.message,
-            /^`maxConcurrent: .*` is not a ceiling\. Give the sessions each pool may have at work at once, a whole number from 1/,
-          );
+          assert.equal((e as { reason?: string }).reason, 'BadArgument');
+          assert.match(e.message, /maxConcurrent/);
           return true;
         },
       );

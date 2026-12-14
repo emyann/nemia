@@ -27,7 +27,7 @@ const KINDS = [
   ['Missing', () => new Missing({ message: 'the Missing words' }), 'Missing'],
   ['Conflict', () => new Conflict({ message: 'the Conflict words' }), 'Conflict'],
   ['Invalid', () => new Invalid({ message: 'the Invalid words' }), 'Invalid'],
-  ["a workflow's refusal is Invalid", () => new WorkflowError('a step is wrong'), 'Invalid'],
+  ["a workflow's refusal is Invalid", () => new WorkflowError([{ reason: 'FieldValueInvalid', message: 'a step is wrong' }]), 'Invalid'],
   ['a Conflict with the steps that hold what is asked of', () => new Conflict({ message: 'held', users: ['dev/review'] }), 'Conflict'],
 ] as const;
 

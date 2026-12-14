@@ -2,6 +2,7 @@
  * The engine's `mcpState`: the state of each server a caller hands, read inside one short-lived Claude Code session, and what the
  * engine refuses to read before it opens one.
  */
+import { REFUSAL_REASONS, type RefusalReason } from '../core/refusal-reasons.ts';
 import { Effect, Schema } from 'effect';
 import { claudeExecutableOf } from '../harness/mcp-sign-in.ts';
 import { tokenFilesOf } from '../harness/mcp-token.ts';
@@ -16,6 +17,7 @@ import { declaredOf } from './verb-harness.ts';
  * or an engine with no Claude Code harness to read it through. Nothing was opened.
  */
 export class McpStateRefused extends Schema.TaggedError<McpStateRefused>()('McpStateRefused', {
+  reason: Schema.Literals(REFUSAL_REASONS),
   message: Schema.String,
 }) {}
 
@@ -57,11 +59,11 @@ export const mcpStateVerbOf = (
   harnessBin?: string,
 ) =>
   Effect.fnUntraced(function* (servers: Record<string, RemoteMcpServer>, harnessFolder?: string) {
-    const refuse = (message: string) => Effect.fail(new McpStateRefused({ message }));
+    const refuse = (message: string, reason: RefusalReason = 'BadArgument') => Effect.fail(new McpStateRefused({ reason, message }));
     const refused = mcpStateRefusal(servers);
     if (refused) return yield* refuse(refused);
     const declared = declaredOf(harnesses);
-    if (verbHarnessOf('mcp', undefined, declared).kind === 'refused') return yield* refuse(noMcpHarness(declared));
+    if (verbHarnessOf('mcp', undefined, declared).kind === 'refused') return yield* refuse(noMcpHarness(declared), 'Unsupported');
     const found = claudeExecutableOf(executable, harnessBin);
     return yield* Effect.promise(async () => {
       return mcpServersRead(servers, cwd, {

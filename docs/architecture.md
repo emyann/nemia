@@ -769,8 +769,8 @@ files and the memory layers. Its methods take and give a branded `TaskId`, nomin
 reads, while a store implements plain strings. Before any store is written, an append is asked of `appendRefusal`
 (`src/core/engine/append-refusal.ts`, proved by `contracts/journal.contract.ts`): a filing under an id no file can be named by, a second
 filing of a task, an entry to a task never filed or forgotten, and a start that is not `attempts.length + 1` are refused `JournalError`
-with a closed `reason`, which `file` turns into `FileRefused` for the two a caller made. The files layer holds `filed-twice` and
-`not-filed` again under the feed's lock, as an exclusive create, so two processes cannot both pass. One table of walks holds the files
+with a closed `reason`, which `file` turns into `FileRefused` for the two a caller made. The files layer holds `FiledTwice` and
+`NotFiled` again under the feed's lock, as an exclusive create, so two processes cannot both pass. One table of walks holds the files
 and both memory layers to each other (`packages/agent-runtime/test/journal-walks.ts`). The runtime takes the doors' pattern and none
 of their code: the shape — a door per aggregate, its invariants refused at it, one table of walks over every layer — belongs below both
 layers, and each keeps a runner of its own today (`test/door-walks.ts` above, `test/journal-walks.ts` and `test/engine-walks.ts` in the

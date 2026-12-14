@@ -601,7 +601,7 @@ describe("each verb's program, given its services, answers what its plain face a
       ] as unknown as Array<[string, string, EffectOf<unknown, Refusal, EngineService>, Engine]>;
     };
 
-    const refused = new StopRefused({ message: 'no such task' });
+    const refused = new StopRefused({ reason: 'UnknownTask', message: 'no such task' });
     for (const [what, verb, program, broken] of reads(refused)) {
       const died = (await rejection(v.over(broken, program), what)) as Error & { exitCode?: number };
       assert.ok(died.message.startsWith(`${verb}: `) && died.message.includes('no such task'), `${what}: led by its verb: ${died.message}`);

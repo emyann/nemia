@@ -18,22 +18,22 @@ export { APPEND_REFUSALS } from './append-refusals.ts';
  */
 export const appendRefusal: AppendRefusal = (idRefusal, event, held) => {
   if (event.kind === 'filed') {
-    if (idRefusal !== undefined) return { reason: 'malformed-id', message: idRefusal };
+    if (idRefusal !== undefined) return { reason: 'MalformedId', message: idRefusal };
     if (held.journal)
       return {
-        reason: 'filed-twice',
+        reason: 'FiledTwice',
         message: 'This task id is already filed, and a task is filed once. File the new task under another id, or leave `id` out.',
       };
     return undefined;
   }
   if (!held.journal)
     return {
-      reason: 'not-filed',
+      reason: 'NotFiled',
       message: 'This task has no journal: it was forgotten, or never filed, and is not written to again. File a new task.',
     };
   if (event.kind === 'starting' && event.attempt !== held.started + 1)
     return {
-      reason: 'attempt-out-of-order',
+      reason: 'AttemptOutOfOrder',
       message: `This task has started ${held.started} attempts, so its next start is attempt ${held.started + 1}: start it at \`attempts.length + 1\`.`,
     };
   return undefined;

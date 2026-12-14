@@ -2,6 +2,7 @@
  * The engine's `say` verb, and what refuses it: words handed to the running session of a task's attempt in flight through its harness,
  * then journalled as a `said` entry with where the session's transcript stood as they went (`transcriptEndOf`).
  */
+import { REFUSAL_REASONS, type RefusalReason } from '../core/refusal-reasons.ts';
 import type { Harnessed } from './harnessed.ts';
 import { Effect, Schema } from 'effect';
 import { idleOf, isLive, waitsOnPerson, type Event, type Said, type State } from '../core/index.ts';
@@ -14,6 +15,7 @@ import { TaskId } from '../core/model.ts';
 
 /** Words `say` will not hand to a session, and why, in words that say what to do instead. Nothing was sent or journalled. */
 export class SayRefused extends Schema.TaggedError<SayRefused>()('SayRefused', {
+  reason: Schema.Literals(REFUSAL_REASONS),
   message: Schema.String,
 }) {}
 
@@ -30,7 +32,7 @@ export class SayUnsent extends Schema.TaggedError<SayUnsent>()('SayUnsent', {
 const RESUME = 'Continue its session with a new task that carries the words (`resumeFrom`).';
 
 /** `say`'s refusal, in its words. */
-const refused = (message: string) => new SayRefused({ message });
+const refused = (reason: RefusalReason, message: string) => new SayRefused({ reason, message });
 
 /** `say` as a verb written to a session: its reach is the runner's `say`, and a spec without one says why in its `noChannel`. */
 const SAY: WrittenVerb<SayRefused, SayUnsent, NonNullable<Harnessed['runner']['say']>> = {
@@ -62,17 +64,21 @@ export const sayVerbOf = (
 ) =>
   Effect.fn('Engine.say')(function* (taskId: string, text: string) {
     if (typeof text !== 'string' || !text.trim())
-      return yield* Effect.fail(refused('`text` is empty. Give the words the session should hear.'));
+      return yield* Effect.fail(refused('BadArgument', '`text` is empty. Give the words the session should hear.'));
     const { state, harnessed, reach: deliver, last, name, sighting } = yield* sessionReached({ go, read, harnessOf }, SAY, taskId);
     const { name: harness, runner, config: h } = harnessed;
     if (!isLive(sighting.state) && !idleOf(state, sighting)) {
       return yield* Effect.fail(
-        refused(`\`${taskId}\`'s session is \`${sighting.state}\` on its harness, not running: the next pass writes its end. ${RESUME}`),
+        refused(
+          'WrongState',
+          `\`${taskId}\`'s session is \`${sighting.state}\` on its harness, not running: the next pass writes its end. ${RESUME}`,
+        ),
       );
     }
     if (isRemote(h) && !waitsOnPerson(sighting.state)) {
       return yield* Effect.fail(
         refused(
+          'WrongState',
           `\`${taskId}\` runs on the \`${harness}\` remote A2A agent, whose Task takes words only once it asks for input, and it is at work. Say them when \`ae ls\` shows it waiting, or ${RESUME.charAt(0).toLowerCase()}${RESUME.slice(1)}`,
         ),
       );

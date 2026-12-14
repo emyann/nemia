@@ -113,18 +113,24 @@ const findAgent = Effect.fn('findAgent')(function* (name: string, repo: string |
   const [one] = found;
   if (one === undefined)
     return yield* Effect.fail(
-      new WorkflowError(
-        `no agent named ${name}${from ? ` in ${from}` : ''}. Looked in ${
-          held.length ? held.join(' and ') : all.map((p) => p.dir).join(' and ')
-        }. nemia get agents lists them.`,
-      ),
+      new WorkflowError([
+        {
+          reason: 'FieldValueNotFound',
+          message: `no agent named ${name}${from ? ` in ${from}` : ''}. Looked in ${
+            held.length ? held.join(' and ') : all.map((p) => p.dir).join(' and ')
+          }. nemia get agents lists them.`,
+        },
+      ]),
     );
   if (found.length > 1 && from === undefined) found.splice(0, found.length, ...found.filter((p) => p.from !== 'builtin'));
   if (found.length > 1)
     return yield* Effect.fail(
-      new WorkflowError(
-        `${name} is an agent in both places — ${found.map((p) => p.dir).join(' and ')}. Say which: ${found.map((p) => `--from ${p.from}`).join(' or ')}.`,
-      ),
+      new WorkflowError([
+        {
+          reason: 'FieldValueDuplicate',
+          message: `${name} is an agent in both places — ${found.map((p) => p.dir).join(' and ')}. Say which: ${found.map((p) => `--from ${p.from}`).join(' or ')}.`,
+        },
+      ]),
     );
   if (one.agent instanceof Error) return yield* Effect.fail(one.agent);
   return { from: one.from, dir: one.dir, agent: one.agent };

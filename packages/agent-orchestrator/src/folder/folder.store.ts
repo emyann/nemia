@@ -67,12 +67,13 @@ import { entriesOf } from '../skills/read.store.ts';
  * @param lists The models each harness lists as the store recorded them, which each step's model is judged against; undefined for none.
  */
 export function loadWorkflowsWith(dir: string, found: Found, fills?: Fills, lists?: ModelLists) {
-  if (!fs.existsSync(dir)) throw new WorkflowError(`no workflow folder at ${dir}`);
+  if (!fs.existsSync(dir)) throw new WorkflowError([{ reason: 'FieldValueNotFound', message: `no workflow folder at ${dir}` }]);
   const agents = agentsFolderRefusal(dir);
-  if (agents) throw new WorkflowError(agents);
+  if (agents) throw new WorkflowError([{ reason: 'FieldValueInvalid', message: agents }]);
   const entries = fs.readdirSync(dir);
   const files = stepFiles(entries);
-  if (!files.length) throw new WorkflowError(`${dir} has no .md steps in it${noStepsBecause(dir, entries)}`);
+  if (!files.length)
+    throw new WorkflowError([{ reason: 'FieldValueRequired', message: `${dir} has no .md steps in it${noStepsBecause(dir, entries)}` }]);
 
   const read = (file: string) => {
     try {
@@ -243,7 +244,7 @@ const isFolder = (at: string) => Boolean(fs.statSync(at, { throwIfNoEntry: false
  */
 export function workflowDirAt(dir: string) {
   const refused = workflowDirRefusal(dir);
-  if (refused !== null) throw new WorkflowError(refused);
+  if (refused !== null) throw new WorkflowError([{ reason: 'FieldValueInvalid', message: refused }]);
   return WorkflowDir.read(dir);
 }
 
@@ -270,7 +271,7 @@ export function workflowFolder(given: string, from: string, repo: string | undef
     bare && given === AGENTS_FOLDER
       ? agentsFolderRefusal(path.join(repo === undefined ? BUILTIN_WORKFLOWS : path.join(repo, WORKFLOWS_FOLDER), given))
       : undefined;
-  if (agentsRefused !== undefined) throw new WorkflowError(agentsRefused);
+  if (agentsRefused !== undefined) throw new WorkflowError([{ reason: 'FieldValueInvalid', message: agentsRefused }]);
   if (bare && tree !== undefined && isFolder(path.join(tree, 'workflows', given)))
     return workflowDirAt(path.resolve(tree, 'workflows', given)) satisfies WorkflowDir as WorkflowDir;
   const workflows = repo === undefined ? undefined : path.join(repo, 'workflows');
@@ -279,7 +280,7 @@ export function workflowFolder(given: string, from: string, repo: string | undef
   );
   const where = bare ? roots.find((root) => isFolder(path.join(root, given))) : undefined;
   if (where !== undefined) return workflowDirAt(path.resolve(where, given)) satisfies WorkflowDir as WorkflowDir;
-  throw new WorkflowError(noFolderRefusal(at, bare ? given : undefined, workflows));
+  throw new WorkflowError([{ reason: 'FieldValueNotFound', message: noFolderRefusal(at, bare ? given : undefined, workflows) }]);
 }
 
 /**

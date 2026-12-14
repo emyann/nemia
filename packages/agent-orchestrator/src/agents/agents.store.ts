@@ -263,7 +263,7 @@ function refuse(words: string | undefined, kind?: typeof Missing | typeof Confli
   if (!words) return;
   if (kind === Missing) throw new Missing({ message: words });
   if (kind === Conflict) throw new Conflict({ message: words, ...(users && { users }) });
-  throw new WorkflowError(words);
+  throw new WorkflowError([{ reason: 'FieldValueInvalid', message: words }]);
 }
 
 /** What `writeAgent` did: the agent as it now reads, its version, and its files by name — written, and removed. */

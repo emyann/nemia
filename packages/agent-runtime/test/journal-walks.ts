@@ -78,48 +78,48 @@ const APPEND: readonly Walk[] = [
     says: [null, ['filed'], ['a'], ['a filed']],
   },
   {
-    name: 'filed-twice: a second filing of a task is refused, and its first stands alone',
+    name: 'FiledTwice: a second filing of a task is refused, and its first stands alone',
     walk: async (side) => [await file(side, 'a'), await file(side, 'a'), await kinds(side, 'a'), (await fed(side, 0)).lines],
-    says: [null, { refused: 'JournalError', reason: 'filed-twice' }, ['filed'], ['a filed']],
+    says: [null, { refused: 'JournalError', reason: 'FiledTwice' }, ['filed'], ['a filed']],
   },
   {
-    name: 'not-filed: an entry to a task never filed is refused, and nothing is written',
+    name: 'NotFiled: an entry to a task never filed is refused, and nothing is written',
     walk: async (side) => [await asked(side.journal.append(id('b'), start(1))), await listed(side), (await fed(side, 0)).lines],
-    says: [{ refused: 'JournalError', reason: 'not-filed' }, [], []],
+    says: [{ refused: 'JournalError', reason: 'NotFiled' }, [], []],
   },
   {
-    name: 'malformed-id: a filing under an id no file can be named by is refused, and nothing is written',
+    name: 'MalformedId: a filing under an id no file can be named by is refused, and nothing is written',
     walk: async (side) => [await file(side, 'a/b'), await file(side, '..'), await file(side, ''), await listed(side)],
     says: [
-      { refused: 'JournalError', reason: 'malformed-id' },
-      { refused: 'JournalError', reason: 'malformed-id' },
-      { refused: 'JournalError', reason: 'malformed-id' },
+      { refused: 'JournalError', reason: 'MalformedId' },
+      { refused: 'JournalError', reason: 'MalformedId' },
+      { refused: 'JournalError', reason: 'MalformedId' },
       [],
     ],
   },
   {
-    name: 'attempt-out-of-order: a start is taken only as the count of starts plus one',
+    name: 'AttemptOutOfOrder: a start is taken only as the count of starts plus one',
     walk: async (side) => {
       const at = (n: number) => asked(side.journal.append(id('a'), start(n)));
       return [await file(side, 'a'), await at(2), await at(1), await at(1), await at(2), await kinds(side, 'a')];
     },
     says: [
       null,
-      { refused: 'JournalError', reason: 'attempt-out-of-order' },
+      { refused: 'JournalError', reason: 'AttemptOutOfOrder' },
       null,
-      { refused: 'JournalError', reason: 'attempt-out-of-order' },
+      { refused: 'JournalError', reason: 'AttemptOutOfOrder' },
       null,
       ['filed', 'starting 1', 'starting 2'],
     ],
   },
   {
-    name: 'not-filed: a forgotten task is not written to again',
+    name: 'NotFiled: a forgotten task is not written to again',
     walk: async (side) => {
       await file(side, 'a');
       await Effect.runPromise(forgetOf(side)([id('a')]));
       return [await asked(side.journal.append(id('a'), spawned(1))), await listed(side)];
     },
-    says: [{ refused: 'JournalError', reason: 'not-filed' }, []],
+    says: [{ refused: 'JournalError', reason: 'NotFiled' }, []],
   },
 ];
 
@@ -278,7 +278,7 @@ const REMOVE_BODY: readonly Walk[] = [
   {
     name: 'a body that is not there is refused',
     walk: (side) => asked(side.journal.removeBody('0'.repeat(64) as never)),
-    says: { refused: 'BodyRefused' },
+    says: { refused: 'BodyRefused', reason: 'UnknownBody' },
   },
 ];
 

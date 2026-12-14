@@ -1,4 +1,5 @@
 /** The engine's `output` verb, and what refuses it: one stream of a task's latest attempt, kept whole by its harness. */
+import { REFUSAL_REASONS, type RefusalReason } from '../core/refusal-reasons.ts';
 import type { Harnessed } from './harnessed.ts';
 import { Effect, Schema } from 'effect';
 import { fold, nameFor, unknownTask, type Event, type State } from '../core/index.ts';
@@ -6,6 +7,7 @@ import type { JournalError } from '../core/engine/index.ts';
 
 /** A stream `output` will not read, and why: a stream that is neither, a count of bytes that is none, a task or harness without one. */
 export class OutputRefused extends Schema.TaggedError<OutputRefused>()('OutputRefused', {
+  reason: Schema.Literals(REFUSAL_REASONS),
   message: Schema.String,
 }) {}
 
@@ -34,16 +36,18 @@ export const outputVerbOf = (
   harnessOf: (state: State) => Harnessed,
 ) =>
   Effect.fn('Engine.output')(function* (taskId: string, stream: 'stdout' | 'stderr', lastBytes?: number) {
-    const refuse = (message: string) => Effect.fail(new OutputRefused({ message }));
-    if (stream !== 'stdout' && stream !== 'stderr') return yield* refuse(notAStream(stream));
-    if (lastBytes !== undefined && !(Number.isSafeInteger(lastBytes) && lastBytes > 0)) return yield* refuse(notACount(lastBytes));
+    const refuse = (reason: RefusalReason, message: string) => Effect.fail(new OutputRefused({ reason, message }));
+    if (stream !== 'stdout' && stream !== 'stderr') return yield* refuse('BadArgument', notAStream(stream));
+    if (lastBytes !== undefined && !(Number.isSafeInteger(lastBytes) && lastBytes > 0))
+      return yield* refuse('BadArgument', notACount(lastBytes));
     const events = yield* read(taskId);
-    if (!events.length) return yield* refuse(unknownTask(taskId));
+    if (!events.length) return yield* refuse('UnknownTask', unknownTask(taskId));
     const state = fold(taskId, events);
     const { name: harness, runner } = harnessOf(state);
     const output = runner.output;
     if (!output)
       return yield* refuse(
+        'Unsupported',
         `the \`${harness}\` harness keeps no whole streams: it mixes them in one log. \`logs\` gives what its session printed.`,
       );
     const last = state.attempts.at(-1);

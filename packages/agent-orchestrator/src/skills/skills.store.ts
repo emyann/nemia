@@ -308,7 +308,7 @@ export function copySkill(
 const refuseSkill = (words: string | undefined, kind?: typeof Missing | typeof Conflict) => {
   if (!words) return;
   if (kind) throw new kind({ message: words });
-  throw new WorkflowError(words);
+  throw new WorkflowError([{ reason: 'FieldValueInvalid', message: words }]);
 };
 
 /**
@@ -414,7 +414,7 @@ export function writeSkill(
     try {
       return whole ? renderSkill(change, was) : withPreload(file, was ?? '', change.preload);
     } catch (err) {
-      throw new WorkflowError(err instanceof Error ? err.message : String(err));
+      throw new WorkflowError([{ reason: 'FieldValueInvalid', message: err instanceof Error ? err.message : String(err) }]);
     }
   };
 

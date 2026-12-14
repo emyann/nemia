@@ -1,7 +1,7 @@
 /**
  * The workflow builder's api (builder.ts), told as two stories — a folder of yours built on the board, from the form a step's keys are
  * drawn in to the schemas pasted beside its steps, and a step with an agent — and tables of what moves a folder's version, of the former
- * keys, and of what a save and the builder's routes refuse; the disk's own failures and `stepsNamed` stay focused. In a scratch store and
+ * keys, and of what a save and the builder's routes refuse; the disk's own failures stay focused. In a scratch store and
  * a scratch repository: every write is read back from disk, and every refusal is made to refuse, with the folder asserted as it was.
  */
 import { root } from '../../test/harness.ts';
@@ -17,7 +17,8 @@ import { Effect, Layer } from 'effect';
 import { AgentDoor, type AgentDoorShape } from 'agent-orchestrator';
 import { addFactory, agentDoorMemory, definitionsIndexed } from 'agent-orchestrator/testing';
 import { app, appOf, liveOf } from '../app.ts';
-import { isRoleKey, putSchemasBack, stepsNamed } from './builder.ts';
+import { stepOfField } from 'objects';
+import { isRoleKey, putSchemasBack } from './builder.ts';
 import { asWorkflowListing, listedIn } from '../../test/definitions.ts';
 import { definitionRevisionNow, StoreRoot, workflowVersion as versionIn } from 'agent-orchestrator';
 import { listWorkflows } from './workflows.ts';
@@ -55,7 +56,6 @@ const revisionOf = async (name: string) =>
 
 type KeyForm = import('objects').KeyForm;
 type WorkflowSaved = import('./builder.ts').WorkflowSaved;
-type BuildRefused = import('./builder.ts').BuildRefused;
 type ListedStep = import('./workflows.ts').ListedStep;
 type WorkflowStepSpec = import('./workflows.ts').WorkflowStepSpec;
 
@@ -91,13 +91,15 @@ const snapshot = (dir: string) =>
       )
     : {}) satisfies Record<string, string>;
 
-/** A refusal as the api answers it, a Status, read as the builder's own: its words and the steps its causes name. */
+/** A refusal as the api answers it, a Status, read as the builder's own: its words, its causes and the steps their fields name. */
 const refusalOf = async (res: Response) => {
-  const status = (await res.json()) as { message: string; details?: { causes?: { field?: string }[] } };
+  const status = (await res.json()) as { message: string; details?: { causes?: { reason: string; field?: string; message?: string }[] } };
+  const causes = status.details?.causes ?? [];
   return {
     error: status.message,
-    steps: (status.details?.causes ?? []).map((c) => (c.field ?? '').replace(/^steps\./, '')),
-  } satisfies BuildRefused;
+    causes,
+    steps: [...new Set(causes.flatMap((c) => stepOfField(c.field ?? '') ?? []))],
+  };
 };
 
 /** That a refusal's words open with `head` and name each of `facts`: the facts it is about, never its sentence. */
@@ -1377,6 +1379,37 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
     ]);
     assert.deepEqual(snapshot(dir), before);
   });
+  test('REFUSED: a folder with two broken steps is answered with one cause for each, naming its step and its key, and nothing is written', async () => {
+    const dir = planned('two-wrong');
+    try {
+      const [plan, build] = await listedSteps('two-wrong');
+      const before = snapshot(dir);
+      const res = await put('two-wrong', {
+        steps: [
+          { ...plan, spec: { ...plan.spec, colour: 'red' } },
+          { ...build, spec: { ...build.spec, flavour: 'sweet' } },
+        ],
+      });
+      const refused = await refusalOf(res);
+      assert.equal(res.status, 422, refused.error);
+      assert.deepEqual(
+        refused.causes.map(({ reason, field }) => ({ reason, field })),
+        [
+          { reason: 'FieldValueNotSupported', field: 'steps[plan].colour' },
+          { reason: 'FieldValueNotSupported', field: 'steps[build].flavour' },
+        ],
+      );
+      assert.ok(
+        refused.causes.every((c) => (c.message ?? '') !== ''),
+        'each cause says its fix',
+      );
+      assert.deepEqual(refused.steps, ['plan', 'build']);
+      assert.deepEqual(snapshot(dir), before, 'nothing written');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("what the package refuses is a 422 in its words, naming the steps it names — a cycle, an after naming no step, a key no step has, `maxAttempts`, a loop with no output, a schema not there, a name that is not a file's, a name twice, a list of no tools, a step with no place, no steps — and the folder is as it was", async () => {
     const dir = planned('refused');
     const before = snapshot(dir);
@@ -1684,24 +1717,6 @@ test.skipIf(process.getuid?.() === 0 ? 'root writes a read-only file all the sam
     }
   },
 );
-
-test("stepsNamed: the steps a refusal names — a cycle's several, a name refused or given twice, and the step a refusal opens on, the longest name first", () => {
-  const names = ['review', 'review-2', 'plan', 'a/b'];
-  assert.deepEqual(stepsNamed('these steps wait on each other: plan, review', names), ['plan', 'review']);
-  assert.deepEqual(stepsNamed('review-2: waits on "x", which is not a step here', names), ['review-2']);
-  assert.deepEqual(stepsNamed('review: waits on "x", which is not a step here', names), ['review']);
-  assert.deepEqual(stepsNamed("review is in two loops: a's and b's.", names), ['review']);
-  assert.deepEqual(
-    stepsNamed(
-      "`a/b` is not a step's name: a step is a file in its workflow's folder, and a slash names a file in another. Name it as its file is named, without .md — implement, say.",
-      names,
-    ),
-    ['a/b'],
-  );
-  assert.deepEqual(stepsNamed('two steps are named plan, and a step is its file, plan.md. Rename one of them.', names), ['plan']);
-  assert.deepEqual(stepsNamed('no steps to write to /x, and a workflow has at least one.', names), []);
-  assert.deepEqual(stepsNamed('planning: something', names), []);
-});
 
 test("the form a step is drawn in reads yours' agents through the app's Agent door: one held only by the door it was given is offered, with the values it gives", async () => {
   const { app: own, runtime: ownRuntime } = appOf(Layer.merge(liveOf(), agentDoorMemory()));

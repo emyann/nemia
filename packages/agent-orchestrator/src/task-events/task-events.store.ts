@@ -20,8 +20,8 @@ import { keyspaceAt, keyspaceFile, type Cell, type Keyspace } from '../keyspace/
 import type { Invalid } from '../refusal/refusal.ts';
 import { fileLinesOf, journalImportOf } from './task-events.ts';
 
-/** Why an append was refused: the task has no row (`not-filed`), or its `filed` came to a task that has one (`filed-twice`). */
-export type TaskRefusal = 'not-filed' | 'filed-twice';
+/** Why an append was refused: the task has no row (`NotFiled`), or its `filed` came to a task that has one (`FiledTwice`). */
+export type TaskRefusal = 'NotFiled' | 'FiledTwice';
 
 /** An append refused, with nothing written. */
 export class TaskRefused extends Data.TaggedError('TaskRefused')<{ readonly taskId: string; readonly reason: TaskRefusal }> {}
@@ -130,8 +130,8 @@ const writesOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
           Effect.gen(function* () {
             const [row] = yield* tx.rows.all<{ events: number }>('SELECT events FROM tasks WHERE id = ?', [taskId]);
             const filed = kindOf(entry) === 'filed';
-            if (!filed && row === undefined) return yield* Effect.fail(new TaskRefused({ taskId, reason: 'not-filed' }));
-            if (filed && row !== undefined) return yield* Effect.fail(new TaskRefused({ taskId, reason: 'filed-twice' }));
+            if (!filed && row === undefined) return yield* Effect.fail(new TaskRefused({ taskId, reason: 'NotFiled' }));
+            if (filed && row !== undefined) return yield* Effect.fail(new TaskRefused({ taskId, reason: 'FiledTwice' }));
             const seq = (row?.events ?? 0) + 1;
             if (row === undefined) yield* tx.rows.run('INSERT INTO tasks (id, events) VALUES (?, 0)', [taskId]);
             yield* tx.rows.run('INSERT INTO task_events (task, seq, doc) VALUES (?, ?, ?)', [taskId, seq, JSON.stringify(entry)]);

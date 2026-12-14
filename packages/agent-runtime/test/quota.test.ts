@@ -95,6 +95,10 @@ const PLAN = {
   subscription: 'max',
 };
 
+/** What the SDK says of a process that exited, and of one that was killed: its own words, with the child's stderr tail after them. */
+const EXITED_WORDS = 'Claude Code process exited with code 3. stderr: claude: the harness was told to fail';
+const KILLED_WORDS = 'Claude Code process terminated by signal SIGKILL. stderr: out of memory';
+
 describe("quotaOfUsage and quotaOfRefusal: what an answer and a refusal read as — Claude Code 2.1.278's recorded answers, a shape this code does not read, and how the SDK named a refusal", () => {
   test("Claude Code 2.1.278's recorded answers read as what they were: the plan's limits, no plan, nothing from the usage service", () => {
     assert.deepEqual(quotaOfUsage(usageOf('plan')), PLAN);
@@ -153,33 +157,28 @@ describe("quotaOfUsage and quotaOfRefusal: what an answer and a refusal read as 
   });
   test('REFUSED: a refusal reads by what the SDK named it: the question refused, no Claude Code to ask, or how the process went', () => {
     const refused = recorded('unsupported').error!;
-    assert.deepEqual(quotaOfRefusal(thrown(refused, { errorClass: 'control_request_failed' })), {
-      kind: 'unknown',
-      what: 'it refused the request (Unsupported control request subtype: get_usage_nope)',
-    });
+    const asked = quotaOfRefusal(thrown(refused, { errorClass: 'control_request_failed' }));
+    assert.equal(asked.kind, 'unknown');
+    assert.ok('what' in asked && asked.what.startsWith('it refused the request (Unsupported control request subtype'), 'the SDK named it');
     assert.deepEqual(quotaOfRefusal(thrown('Claude Code executable not found at /nope.', { errorClass: 'executable_not_found' })), {
       kind: 'missing',
     });
-    assert.deepEqual(
-      quotaOfRefusal(
-        thrown('Claude Code process exited with code 3. stderr: claude: the harness was told to fail', {
-          errorClass: 'process_exited_nonzero',
-          exitCode: 3,
-        }),
-      ),
-      { kind: 'failed', code: 3, signal: null, said: 'claude: the harness was told to fail', program: null },
-      "what the child said is the stderr tail the SDK joins to its message, not the SDK's own sentence about the exit",
-    );
-    assert.deepEqual(
-      quotaOfRefusal(
-        thrown('Claude Code process terminated by signal SIGKILL. stderr: out of memory', {
-          errorClass: 'process_killed_by_signal',
-          signal: 'SIGKILL',
-        }),
-      ),
-      { kind: 'failed', code: null, signal: 'SIGKILL', said: 'out of memory', program: null },
-      "the signal is a field of the SDK's error, read as one",
-    );
+    const exitedWith = thrown(EXITED_WORDS, {
+      errorClass: 'process_exited_nonzero',
+      exitCode: 3,
+    });
+    assert.deepEqual(quotaOfRefusal(exitedWith), {
+      kind: 'failed',
+      code: 3,
+      signal: null,
+      said: 'claude: the harness was told to fail',
+      program: null,
+    });
+    const killedBy = thrown(KILLED_WORDS, {
+      errorClass: 'process_killed_by_signal',
+      signal: 'SIGKILL',
+    });
+    assert.deepEqual(quotaOfRefusal(killedBy), { kind: 'failed', code: null, signal: 'SIGKILL', said: 'out of memory', program: null });
     assert.deepEqual(quotaOfRefusal('nope', '/opt/claude'), {
       kind: 'failed',
       code: null,

@@ -151,6 +151,8 @@ export {
   type TokenRefusal,
   GUARD_REFUSALS,
   type GuardRefusal,
+  RUNTIME_REFUSALS,
+  type RuntimeRefusal,
   CAUSE_CODES,
   type CauseCode,
   CONDITION_WRITE_REFUSALS,

@@ -232,7 +232,9 @@ const queued = (done: InboxQueued) => done;
 
 /** A queue `queueRefusal` refused, by its kind: a card a run's record names, or one already queued, is a `Conflict`; the rest `Invalid`. */
 const queueRefused = (why: string, card: InboxCard, startedAs: readonly string[]) =>
-  startedAs.length || card.queued !== undefined ? new Conflict({ message: why }) : new WorkflowError(why);
+  startedAs.length || card.queued !== undefined
+    ? new Conflict({ message: why })
+    : new WorkflowError([{ reason: 'FieldValueInvalid', message: why }]);
 
 /**
  * Throws what refuses the queue of `card`, in `file`, on `workflow` when one is given: `queueRefusal`'s reasons by their kind
@@ -245,7 +247,7 @@ const refuseQueue = Effect.fn('refuseQueue')(function* (card: InboxCard, file: s
   const why = queueRefusal(card, file, startedAs, listed?.queued?.place ?? null, workflow);
   if (why) throw queueRefused(why, card, startedAs);
   const whyFactory = queueFactoryRefusal(card, file, yield* filedNames(), yield* setting('defaultFactoryStarts'));
-  if (whyFactory) throw new WorkflowError(whyFactory);
+  if (whyFactory) throw new WorkflowError([{ reason: 'FieldValueInvalid', message: whyFactory }]);
 });
 
 /**
@@ -266,7 +268,7 @@ const refuseQueue = Effect.fn('refuseQueue')(function* (card: InboxCard, file: s
  */
 export const queueInInbox = Effect.fn('queueInInbox')(function* (name: string, how: { off?: boolean; workflow?: string } = {}) {
   const refused = inboxNameRefusal(name);
-  if (refused) return yield* Effect.fail(new WorkflowError(refused));
+  if (refused) return yield* Effect.fail(new WorkflowError([{ reason: 'FieldValueInvalid', message: refused }]));
   const door = yield* CardDoor;
   const card$ = CardName.read(name);
   const file = yield* door.cards.where(card$);
@@ -306,7 +308,7 @@ export type InboxDropped = { removed: true; file: string } | { removed: false; c
  */
 export const dropFromInbox = Effect.fn('dropFromInbox')(function* (name: string) {
   const refused = inboxNameRefusal(name);
-  if (refused) return yield* Effect.fail(new WorkflowError(refused));
+  if (refused) return yield* Effect.fail(new WorkflowError([{ reason: 'FieldValueInvalid', message: refused }]));
   const door = yield* CardDoor;
   const file = yield* door.cards.where(CardName.read(name));
   const removed = yield* door.cards

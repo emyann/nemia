@@ -197,7 +197,7 @@ const board = () => {
       forgets.push({ taskIds: [...ids], yes: options?.yes === true });
       for (const id of ids)
         if (!['succeeded', 'failed', 'stopped'].includes(tasks.get(id)?.phase ?? 'pending'))
-          throw new ForgetRefused({ taskId: id, message: `forget: \`${id}\` has not settled: stop it first.` });
+          throw new ForgetRefused({ reason: 'WrongState', taskId: id, message: `forget: \`${id}\` has not settled: stop it first.` });
       if (options?.yes) for (const id of ids) tasks.delete(id);
       return { forgotten: options?.yes === true, tasks: ids.map((taskId) => ({ taskId, journalBytes: 1024, feedLines: 2, sessions: [] })) };
     },

@@ -71,9 +71,12 @@ function foundIn(held: Holding, dir: string, places: Places) {
     const file = (at: number) => path.posix.join(roots[at] ?? '', AGENTS_FOLDER, `${name}.md`);
     const agent: Agent | WorkflowError =
       looked.kind === 'both'
-        ? new WorkflowError(
-            `${name} is an agent in both ${file(looked.at)} and ${file(looked.again)}, one repository's two places for agents. Keep one.`,
-          )
+        ? new WorkflowError([
+            {
+              reason: 'FieldValueDuplicate',
+              message: `${name} is an agent in both ${file(looked.at)} and ${file(looked.again)}, one repository's two places for agents. Keep one.`,
+            },
+          ])
         : parsed(name, one);
     const words = places.home === undefined ? undefined : held.custom.get(name);
     out.set(name, words === undefined || agent instanceof Error ? agent : { ...agent, customInstructions: words });

@@ -128,6 +128,7 @@ export async function permissionsRead(s: Served, name: string) {
   const factory = await s.inRequest(factoryOrNone(name));
   if (factory === undefined)
     throw new Invalid({
+      details: { kind: 'Factory', name },
       message: `${name} is the default factory, which has no home or volumes of its own. Name a factory: nemia get factories lists them.`,
     });
   const home = homeAt(factory.tree);

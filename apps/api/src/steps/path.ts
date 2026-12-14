@@ -3,6 +3,10 @@ import type { Effect } from 'effect';
 import type { Run } from 'agent-orchestrator/run';
 import { turnOfTry } from 'agent-orchestrator';
 import type { Engine } from '../store.ts';
+import type { Refusal } from '../objects/refused.ts';
+
+/** The try of a step that a request names, with its task, and the turn of that task it ended on (undefined for the current try). */
+export type TryOfStep = { try: number; taskId: string | null; turn?: number };
 
 /** One transition of a task's path: the lifecycle state its journal says once an entry is on it, the entry's kind and its `at`. */
 export type LifecycleTransition = Effect.Success<ReturnType<Engine['Service']['path']>>[number];
@@ -19,39 +23,25 @@ export function tryOfStep(run: Run, step: string, asked: string | undefined) {
   const record = run.steps[step];
   const earlier = record?.tries ?? [];
   const current = earlier.length + 1;
-  if (asked === undefined || asked === '')
-    return { try: current, taskId: record?.taskId ?? null } satisfies
-      | { try: number; taskId: string | null; turn?: number }
-      | { status: 400 | 404; error: string } as
-      | { try: number; taskId: string | null; turn?: number }
-      | { status: 400 | 404; error: string };
+  if (asked === undefined || asked === '') return { try: current, taskId: record?.taskId ?? null } satisfies TryOfStep | Refusal;
   if (!/^[1-9]\d*$/.test(asked)) {
     return {
-      status: 400,
-      error: `\`${asked}\` is not a try: give a whole number from 1, as GET /api/runs/${run.id} numbers the step's \`tries\`, or none for the current one.`,
-    } satisfies { try: number; taskId: string | null; turn?: number } | { status: 400 | 404; error: string } as
-      | { try: number; taskId: string | null; turn?: number }
-      | { status: 400 | 404; error: string };
+      reason: 'BadRequest',
+      message: `\`${asked}\` is not a try: give a whole number from 1, as GET /api/runs/${run.id} numbers the step's \`tries\`, or none for the current one.`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.try' }] },
+    } satisfies TryOfStep | Refusal;
   }
   const n = Number(asked);
   if (n > current) {
     return {
-      status: 404,
-      error: `Step '${step}' of run '${run.id}' has had ${current} ${current === 1 ? 'try' : 'tries'}, so it has no try ${n}. GET /api/runs/${run.id} lists them under \`tries\`.`,
-    } satisfies { try: number; taskId: string | null; turn?: number } | { status: 400 | 404; error: string } as
-      | { try: number; taskId: string | null; turn?: number }
-      | { status: 400 | 404; error: string };
+      reason: 'NotFound',
+      message: `Step '${step}' of run '${run.id}' has had ${current} ${current === 1 ? 'try' : 'tries'}, so it has no try ${n}. GET /api/runs/${run.id} lists them under \`tries\`.`,
+      details: { kind: 'Run', name: run.id, causes: [{ reason: 'FieldValueNotFound', field: 'query.try' }] },
+    } satisfies TryOfStep | Refusal;
   }
   const at = earlier[n - 1];
-  if (at === undefined)
-    return { try: current, taskId: record?.taskId ?? null } satisfies
-      | { try: number; taskId: string | null; turn?: number }
-      | { status: 400 | 404; error: string } as
-      | { try: number; taskId: string | null; turn?: number }
-      | { status: 400 | 404; error: string };
-  return { try: n, taskId: at.taskId, turn: turnOfTry(earlier.slice(0, n - 1), at) } satisfies
-    | { try: number; taskId: string | null; turn?: number }
-    | { status: 400 | 404; error: string } as { try: number; taskId: string | null; turn?: number } | { status: 400 | 404; error: string };
+  if (at === undefined) return { try: current, taskId: record?.taskId ?? null } satisfies TryOfStep | Refusal;
+  return { try: n, taskId: at.taskId, turn: turnOfTry(earlier.slice(0, n - 1), at) } satisfies TryOfStep | Refusal;
 }
 
 /**

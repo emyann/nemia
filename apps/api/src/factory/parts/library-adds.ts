@@ -19,7 +19,7 @@ export const libraryAddsHandlers = readsBounded(Api, 'libraryadds', (handlers) =
     .handle('list', ({ params: { namespace }, query }) =>
       listOrTable(
         answered((s) => {
-          factoryNamed(`GET /api/namespaces/${namespace}/libraryadds`, namespace);
+          factoryNamed(`GET /api/namespaces/${namespace}/libraryadds`, namespace, 'params.namespace');
           return s.inRequest(libraryAddList(s.home, namespace, queryOf(query)));
         }),
         libraryAddTable,
@@ -27,19 +27,19 @@ export const libraryAddsHandlers = readsBounded(Api, 'libraryadds', (handlers) =
     )
     .handle('get', ({ params: { namespace, name } }) =>
       answered(async (s) => {
-        factoryNamed(routeOf('GET', namespace, name), namespace);
+        factoryNamed(routeOf('GET', namespace, name), namespace, 'params.namespace');
         return s.inRequest(libraryAddNamed(s.home, namespace, name));
       }),
     )
     .handle('put', ({ params: { namespace, name } }) =>
       answered((s) => {
-        factoryNamed(routeOf('PUT', namespace, name), namespace);
+        factoryNamed(routeOf('PUT', namespace, name), namespace, 'params.namespace');
         return s.inRequest(libraryAddWritten(namespace, 'add', name));
       }),
     )
     .handle('delete', ({ params: { namespace, name } }) =>
       answered((s) => {
-        factoryNamed(routeOf('DELETE', namespace, name), namespace);
+        factoryNamed(routeOf('DELETE', namespace, name), namespace, 'params.namespace');
         return s.inRequest(libraryAddWritten(namespace, 'remove', name));
       }),
     ),

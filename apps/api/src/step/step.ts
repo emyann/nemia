@@ -247,6 +247,22 @@ export function settingsOf(step: StepSpec, templated: readonly string[], agent: 
 }
 
 /**
+ * A step's checks as its page draws them (`checks`): the chain in the order the file writes it, its retries, and the failure policy's
+ * rules, from the loader's typed spec, never from the key rows' text.
+ * @param step The step the loader read: its checks, its retries and its failure policy.
+ */
+export const checksOf = (step: Pick<StepSpec, 'checks' | 'retries' | 'checkFailurePolicy'>) =>
+  ({
+    chain: (step.checks ?? []).map((c) => ({ name: c.name, condition: c.condition ?? null, after: [...c.after] })),
+    retries: step.retries ?? null,
+    failurePolicy: (step.checkFailurePolicy?.rules ?? []).map((r) => ({
+      action: r.action,
+      operator: r.onExitCodes.operator,
+      codes: [...r.onExitCodes.values],
+    })),
+  }) satisfies WorkflowStepPage['checks'];
+
+/**
  * A step's page (objects' `WorkflowStepPage`, `GET /api/namespaces/<namespace>/workflows/<name>/steps/<step>`): the step `asked` of the
  * folder `dir` of the workflow `name`, read from `from`, as the loader reads it in the request's factory with its hires
  * (`WORKFLOWS_STEP`) — found among the steps the loader read, never joined from what was sent, so no name in the path reaches a file
@@ -260,7 +276,7 @@ export function settingsOf(step: StepSpec, templated: readonly string[], agent: 
  * factory the factories that hire into it (`hiredIn`), its skills, servers and rules, the agent's share and the step's apart (`shares`),
  * the words in each layer (`layerWords`), where each key every harness takes comes from (`settings`), the newest runs of the folder that
  * hold the step, in the factory where one is named (`recentRuns`), and whether an agent can be hired into it, with those it can
- * (`hiring`, the agents listed through the `AGENTS` handler).
+ * (`hiring`, the agents listed through the `AGENTS` handler), and its checks, typed (`checks`, `checksOf`).
  * @param s The request's services, its caller and the place it is answered in.
  * @param asked The step's name, as the path gives it.
  */
@@ -309,6 +325,7 @@ export async function stepPage(s: Served, { name, from, dir }: { name: string; f
     },
     layerWords: layerWordsOf(layers),
     settings: settingsOf(found, templated, gives),
+    checks: checksOf(found),
     recentRuns: recentRunsOf(
       await s.inRequest(keptRuns(memo.records.step, stepRun, s.config.verifyRest)),
       dir,

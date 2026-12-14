@@ -53,6 +53,7 @@ test('REFUSED exit 2: a bind beyond the loopback on a store not marked exposed n
   assert.equal(notAnAddress.exitCode, 2);
   assert.match(notAnAddress.message, /NEMIA_BIND/);
   assert.equal(hostOf('100.64.0.1', true), '100.64.0.1', 'bound where exposed');
+  assert.equal(hostOf('127.0.0.1', false), '127.0.0.1', 'the loopback is bound where not exposed');
 });
 
 test('acknowledgedHost: a loopback, private or shared bind listens; a wildcard or public one only acknowledged, else refused exit 2', () => {

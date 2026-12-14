@@ -59,6 +59,13 @@ type Judged = Asked &
     floor?: Raise;
   };
 
+/** A retry refused: its cause code, the field it is about where it has one, and the words that name the fix. */
+export type RetryRefused = {
+  readonly cause: 'FieldValueInvalid' | 'FieldValueNotFound' | 'RunCancelled' | 'RunPruned' | 'RunHeld' | 'NotWaiting';
+  readonly field?: string;
+  readonly message: string;
+};
+
 /**
  * Why `nemia retry` will not ask for this, in words that say what to do instead — or null, when it may. Pure.
  *
@@ -99,13 +106,6 @@ type Judged = Asked &
  * @param tipOf Where each branch of the run is now (`blockedRecheck`): left out, no blocked step may be rechecked, each told why.
  * @param lists The models each harness lists, as the store recorded them: left out, no `--model` is judged.
  */
-/** A retry refused: its cause code, the field it is about where it has one, and the words that name the fix. */
-export type RetryRefused = {
-  readonly cause: 'FieldValueInvalid' | 'FieldValueNotFound' | 'RunCancelled' | 'RunPruned' | 'RunHeld' | 'NotWaiting';
-  readonly field?: string;
-  readonly message: string;
-};
-
 export function retryRefusal(
   steps: readonly StepSpec[],
   run: Run,

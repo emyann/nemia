@@ -131,6 +131,9 @@ export const mergeDueNote = (r: Round) =>
 export const mergeAskedLine = (a: MergeAsk, looping: StepSpec) =>
   `asked: merge ${a.merge.onto} at ${a.merge.sha.slice(0, 7)} into ${a.merge.target}'s work — the next tick files it, once; ${roundWord(a.round, capOf(looping))} unchanged`;
 
+/** Why a merge is refused, as the cause code its refusal carries: a word of `objects`' `CAUSE_CODES`. */
+type MergeCause = 'NotWaiting' | 'FieldValueNotFound' | 'RunCancelled' | 'RunPruned' | 'RunHeld';
+
 /**
  * What `nemia refresh --base` asks — the loop's target merges the base branch at `sha`, on the round the loop is on — or why it will not,
  * in words that say what to do instead. Pure.
@@ -150,9 +153,6 @@ export const mergeAskedLine = (a: MergeAsk, looping: StepSpec) =>
  * @param tried Makes the trial merge of a branch onto the base.
  * @param at When the ask is made, an ISO time.
  */
-/** Why a merge is refused, as the cause code its refusal carries: a word of `objects`' `CAUSE_CODES`. */
-type MergeCause = 'NotWaiting' | 'FieldValueNotFound' | 'RunCancelled' | 'RunPruned' | 'RunHeld';
-
 export function mergeAsk(
   steps: readonly StepSpec[],
   run: Run,

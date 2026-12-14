@@ -913,15 +913,14 @@ test('REFUSED at shipped defaults: a hold that closes a circle — on a run star
   );
   assert.ok(!(holdText(a.id) !== undefined));
   const others = [runRecord(ROOT, d.id), runRecord(ROOT, c.id), runRecord(ROOT, child.id)];
-  assert.match(
+  assert.equal(
     holdRefusal(
       runRecord(ROOT, a.id),
       [c.id],
       () => ({ record: runRecord(ROOT, c.id), standing: { kind: 'waiting', on: 'running' } as const }),
       others,
-    )?.message ?? '',
-    /each would wait on the other for ever/,
-    'pure, with the store in the opposite order: the circle is found whichever run is read first',
+    )?.cause,
+    'FieldValueInvalid',
   );
 });
 

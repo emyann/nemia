@@ -123,7 +123,7 @@ export function packArchive(name: string, files: readonly TreeFile[], limit = AR
   if (tar.length > limit)
     throw new Invalid({
       message: `${name} was not packed: its tar is ${tar.length} bytes, over the ${limit} an archive holds.`,
-      details: { kind: 'Template', name, causes: [{ reason: 'TooLarge' }] },
+      details: { kind: 'Template', name, causes: [{ reason: 'ArchiveTooLarge' }] },
     });
   return { archive: gzipSync(tar), digest: digestOfTar(tar) };
 }
@@ -238,7 +238,7 @@ function gunzipped(bytes: Uint8Array, limit: number, source: string) {
     const why = err instanceof RangeError ? `it unpacks to more than ${limit} bytes, the most an archive holds` : (err as Error).message;
     throw new Invalid({
       message: `${source} does not unpack: ${why}. Name an archive nemia template pack wrote.`,
-      details: { kind: 'Template', causes: [{ reason: err instanceof RangeError ? 'TooLarge' : 'NotAnArchive' }] },
+      details: { kind: 'Template', causes: [{ reason: err instanceof RangeError ? 'ArchiveTooLarge' : 'NotAnArchive' }] },
     });
   }
 }

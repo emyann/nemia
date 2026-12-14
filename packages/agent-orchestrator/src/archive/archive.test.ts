@@ -106,7 +106,7 @@ describe('what an archive refuses, at pack and at unpack, each entry by name', (
     assert.throws(
       () => packArchive('team', [file('nemia.yaml', 'x'.repeat(4096))], 1024),
       (err: Error & { _tag?: string; details?: unknown }) =>
-        err._tag === 'Invalid' && deepEqualCauses(err, { kind: 'Template', name: 'team' }, [{ reason: 'TooLarge' }]),
+        err._tag === 'Invalid' && deepEqualCauses(err, { kind: 'Template', name: 'team' }, [{ reason: 'ArchiveTooLarge' }]),
     );
   });
   test('a path that climbs out of the folder is refused by name', () => {
@@ -164,7 +164,7 @@ describe('what an archive refuses, at pack and at unpack, each entry by name', (
     assert.throws(
       () => unpackArchive(gzipSync(tar), 1024),
       (err: Error & { _tag?: string; details?: unknown }) =>
-        err._tag === 'Invalid' && deepEqualCauses(err, { kind: 'Template' }, [{ reason: 'TooLarge' }]),
+        err._tag === 'Invalid' && deepEqualCauses(err, { kind: 'Template' }, [{ reason: 'ArchiveTooLarge' }]),
     );
     assert.equal(unpackArchive(gzipSync(tar), tar.length).files.length, 2);
   });

@@ -1,17 +1,21 @@
-# The Template inspector's laws under tsverify 0.9.2: what was measured
+# The Template inspector's laws under tsverify 0.10.1: what was measured
 
 Why three laws of `settingsShown` are held by a test (`apps/web/test/template-inspector.test.ts`) and not by the verifier
-(`apps/web/contracts/template-inspector.contract.ts`, `settingsTestedSpec`). Measured on 2026-12-12.
+(`apps/web/contracts/template-inspector.contract.ts`, `settingsTestedSpec`).
 
 At the default `--work` (15,000,000), which is the budget `tools/contracts/prove.ts` runs CI with.
 
-## After this change (`npx tsverify apps/web/src/lib/template-inspector/templateInspector.ts`)
+## Now (`npx tsverify apps/web/src/lib/template-inspector/templateInspector.ts`)
 
-- hiresOf: 6 of 6 laws proved (it was 1 proved, 5 bounded).
-- settingsShown: 7 proved, 3 bounded (it was 6 proved, 4 bounded). `ungroupedLast` is newly proved.
-  - Still bounded: `changedShowsTheChanged`, `allShowsEvery` and `noEmptyHeading`. Each one ran out of work on the proof query, with no counterexample on arrays of up to 4 elements.
+- hiresOf: 6 of 6 laws proved.
+- settingsShown: 9 of 9 laws proved, 9.4 s for the file. `noEmptyHeading` (28 ms) and `changedIsCounted` (7 ms), held by the
+  test under 0.9.2, are proved: tsverify 0.10 counts a filtered array, and reads the nested `flatMap`s of the headings.
+- Still bounded, each out of work with no counterexample on arrays of up to 4 elements: `changedShowsTheChanged` (13 s),
+  `allShowsEvery` (14 s) and `atDefaultCounted` (15 s).
 
-## The one-line spec
+tsverify 0.10.0 left 8 of this file's 13 laws `bounded`, which 0.9.2 had proved; 0.10.1 proves them again.
+
+## The one-line spec (measured on 0.9.2)
 
 ```ts
 const firstsSpec = spec<(xs: readonly string[]) => readonly string[]>({
@@ -35,17 +39,3 @@ export const firsts: Firsts = (xs) => xs.flatMap((x, i) => (xs.every((y, j) => j
 - Helper functions with their own specs, called per heading: everything else came back bounded.
 
 `noEmptyHeading` runs out of work on the proof query in every shape tried (`names.length > 0 ? [h] : []`, `.filter(g => g.names.length > 0)`, with or without the counts). Its bound is in how the nested `flatMap`s are encoded, not in its law.
-
-## Under tsverify 0.10.0 (measured 2026-12-13)
-
-`npx tsverify apps/web/src/lib/template-inspector/templateInspector.ts`, the contract as it is on main, at the default `--work`:
-
-- 0.9.2: 13 of 13 laws proved, 30 s.
-- 0.10.0: 5 proved, 8 bounded, 140 s. `settingsShown`'s `eachUnderItsGroup`, `eachHeadingOnce`, `groupsInFirstNamedOrder` and
-  `namesInTemplateOrder`, and `hiresOf`'s `everyStepOnce`, `noOtherStep`, `theFactoryDoesIt` and `templateOrderFirst`, each out of
-  work after 13 to 20 s, with no counterexample with arrays of up to 4 elements. Under 0.9.2 each took under half a second, but
-  `everyStepOnce` (18 s).
-- Unchanged by writing either `requires` with `.findIndex` in place of the guarded `.every`, or `firsts` in the code with `.findIndex`.
-
-The laws `settingsTestedSpec` holds, moved into `settingsShownSpec` under 0.10.0: `noEmptyHeading` proved (2.9 s) and
-`changedIsCounted` proved (16 ms); `changedShowsTheChanged`, `allShowsEvery` and `atDefaultCounted` bounded (out of work, 16 to 19 s).

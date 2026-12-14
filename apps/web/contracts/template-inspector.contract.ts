@@ -103,6 +103,14 @@ const settingsShownSpec = spec<(settings: readonly SettingRead[], show: Settings
       condition: ({ input: [settings], output }) =>
         settings.every((s) => s.group === null) ? output.groups.every((g) => g.group === null) && output.groups.length <= 1 : true,
     },
+    noEmptyHeading: {
+      description: 'A heading shows at least one setting',
+      condition: ({ output }) => output.groups.every((g) => g.names.length > 0),
+    },
+    changedIsCounted: {
+      description: 'N is every setting the factory holds a value for that is not its default',
+      condition: ({ input: [settings], output }) => output.changed === settings.filter(isChanged).length,
+    },
   },
 });
 
@@ -118,8 +126,8 @@ export const settingsTestedSpec = spec<(settings: readonly SettingRead[], show: 
   requires: ({ input: [settings] }) => settings.every((s, i) => firstNamed(settings, i, s.name)),
   ensures: {
     /**
-     * Held by the test: proving it needs every group a setting names to get a heading, which needs each group's first setting, an
-     * induction Z3 does not do (template-inspector.measure.md, *The one-line spec* and the shapes tried).
+     * Held by the test: proving it needs every group a setting names to get a heading, which needs each group's first setting; tsverify
+     * 0.10.1 leaves it `bounded` (out of work, 13 s; template-inspector.measure.md).
      */
     changedShowsTheChanged: {
       description: 'Asked for the changed, where some setting changed, exactly the changed settings are shown',
@@ -127,8 +135,8 @@ export const settingsTestedSpec = spec<(settings: readonly SettingRead[], show: 
         show === 'changed' && settings.some(isChanged) ? settings.every((s) => shownIn(output, s) === isChanged(s)) : true,
     },
     /**
-     * Held by the test, for the same reason as `changedShowsTheChanged`: every group a setting names gets a heading, an induction Z3
-     * does not do (template-inspector.measure.md).
+     * Held by the test, for the same reason as `changedShowsTheChanged`: every group a setting names gets a heading; tsverify 0.10.1
+     * leaves it `bounded` (out of work, 14 s; template-inspector.measure.md).
      */
     allShowsEvery: {
       description: 'Asked for all, or where nothing changed (the switch is gone), every setting is shown',
@@ -136,22 +144,9 @@ export const settingsTestedSpec = spec<(settings: readonly SettingRead[], show: 
         show === 'all' || !settings.some(isChanged) ? settings.every((s) => shownIn(output, s)) : true,
     },
     /**
-     * Held by the test: the proof query runs out of work in every shape tried, from how the nested `flatMap`s are encoded rather
-     * than from the law (template-inspector.measure.md).
+     * Held by the test: tsverify 0.10.1 leaves it `bounded` (out of work, 15 s), a count of the settings by a condition that reads the
+     * heading's group, though it proves `changedIsCounted` in `settingsShownSpec`.
      */
-    noEmptyHeading: {
-      description: 'A heading shows at least one setting',
-      condition: ({ output }) => output.groups.every((g) => g.names.length > 0),
-    },
-    /**
-     * Held by the test: tsverify knows the length of a filtered array only as none or some (its `docs/reads.md`, *Folds*), so no
-     * count of matching settings is proved, whether written with `.filter`, `.flatMap` or a counting loop.
-     */
-    changedIsCounted: {
-      description: 'N is every setting the factory holds a value for that is not its default',
-      condition: ({ input: [settings], output }) => output.changed === settings.filter(isChanged).length,
-    },
-    /** Held by the test, for the same reason as `changedIsCounted`. */
     atDefaultCounted: {
       description: "A heading's count at default is every setting of its group the factory left at its default",
       condition: ({ input: [settings], output }) =>

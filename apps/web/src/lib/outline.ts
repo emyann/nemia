@@ -30,11 +30,16 @@ const titled = (lead: string) => lead.replace(/[.:;,\s]+$/, '');
 /** The longest title a group's own text is named by, in characters, cut at a word with an ellipsis past it. */
 const TITLE_LENGTH = 80;
 
-/** A group's own text named by its first sentence, its list marker and inline marks taken off, cut at `TITLE_LENGTH`. */
+/**
+ * A group's own text named by its first sentence, its list marker and its paired inline marks (code, bold, emphasis) taken off, a lone
+ * mark and an underscore inside a word kept, cut at `TITLE_LENGTH`.
+ */
 const sentenceOf = (text: string) => {
   const flat = text
     .replace(/^(?:[-*+]|\d+[.)])\s+/, '')
-    .replace(/[*_`]/g, '')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/(\*\*|__)(\S(?:.*?\S)?)\1/g, '$2')
+    .replace(/(^|[^\w*])([*_])(\S(?:.*?\S)?)\2(?![\w*])/g, '$1$3')
     .replace(/\s+/g, ' ')
     .trim();
   const sentence = titled(/^(.+?[.:;])(?:\s|$)/.exec(flat)?.[1] ?? flat);

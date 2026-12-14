@@ -106,6 +106,18 @@ describe('outlineOf', () => {
     );
   });
 
+  it("titles a section's own text with its paired marks taken off, an identifier's underscores and a lone mark kept", () => {
+    const words = [
+      '- **Ask first.** A rule.',
+      '',
+      '## Setup',
+      '',
+      'Set `WF_ROOT` and node_modules, **twice**, _now_ or 2 * 3 times.',
+      '',
+    ].join('\n');
+    assert.strictEqual(outlineOf(words).groups[1]?.items[0]?.title, 'Set WF_ROOT and node_modules, twice, now or 2 * 3 times');
+  });
+
   it('attaches a paragraph with no lead to the item before it', () => {
     const last = itemsOf(outlineOf(NEMIA)).at(-1);
     assert.ok(last);

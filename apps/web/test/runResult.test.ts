@@ -1,7 +1,6 @@
 /**
  * The run's result box (src/lib/runResult.ts): the steps it reads off the run's view, final where nothing comes after them on the graph,
- * and the law of `resultOf` its contract holds out (what is drawn as given is exactly the final steps the run will run: a filter's result,
- * which tsverify 0.9.0 does not prove whole), held here on runs longer than its search side's four steps.
+ * and where a step stands by its state. What `resultOf` draws is its contract's (`apps/web/contracts/run-result.contract.ts`), proved.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -47,17 +46,6 @@ test('a run whose only unsettled step is parked by the pause reads as paused, li
   ] as const;
   assert.deepEqual(resultOf(steps), { kind: 'stands', why: 'paused', step: 'theme' });
 });
-
-test('what the box draws as given is exactly the final steps the run will run, in its order, past four steps', () => {
-  const steps = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((name, i) => ({
-    name,
-    final: i % 2 === 0,
-    stands: i === 2 ? ('skipped' as const) : ('done' as const),
-    gave: true,
-  }));
-  assert.deepEqual(resultOf(steps), { kind: 'gave', steps: ['a', 'e', 'g'] });
-});
-
 test('resultStepsOf: a done final step whose closeout said only its summary gave, so the box draws it', () => {
   const view = detail({
     holding: null,

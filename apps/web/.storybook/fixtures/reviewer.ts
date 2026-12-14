@@ -241,22 +241,28 @@ export const reviewStep = (workflow: 'build' | 'quick') => ({
     agent: null,
     step: {
       skills: [
-    { name: 'review-a-change', from: null, foundIn: null, description: null },
-    { name: 'git', from: 'builtin', foundIn: null, description: null },
-    ...ROOT_SKILLS.map(([name, description]) => ({ name, from: 'repo' as const, foundIn: `${ROOT_FOLDER}/${name}`, description })),
-    ...NESTED_SKILLS.map(([name, description]) => ({
-      name: `apps/web:${name}`,
-      from: null,
-      foundIn: `${APP_FOLDER}/${name}`,
-      description,
-    })),
-  ],
+        { name: 'review-a-change', from: null, foundIn: null, description: null },
+        { name: 'git', from: 'builtin', foundIn: null, description: null },
+        ...ROOT_SKILLS.map(([name, description]) => ({ name, from: 'repo' as const, foundIn: `${ROOT_FOLDER}/${name}`, description })),
+        ...NESTED_SKILLS.map(([name, description]) => ({
+          name: `apps/web:${name}`,
+          from: null,
+          foundIn: `${APP_FOLDER}/${name}`,
+          description,
+        })),
+      ],
       mcp: [],
       rules: [],
     },
   },
-  layerWords: [{ layer: 'instructions', words: 0 }, { layer: 'custom', words: 0 }, { layer: 'folder', words: null }, { layer: 'factory', words: 0 }, { layer: 'policy', words: 0 }],
-    settings: [],
+  layerWords: [
+    { layer: 'instructions', words: 0 },
+    { layer: 'custom', words: 0 },
+    { layer: 'folder', words: null },
+    { layer: 'factory', words: 0 },
+    { layer: 'policy', words: 0 },
+  ],
+  settings: [],
   recentRuns: [],
 }) satisfies WorkflowStepPage;
 

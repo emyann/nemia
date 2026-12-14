@@ -46,6 +46,16 @@ test("a step's own lines are its share, its agent's the agent's, and each rule c
   assert.deepEqual([shares.agent?.skills, shares.agent?.mcp], [['a-skill'], ['github']]);
 });
 
+test("an agent that did not read leaves the skills and servers split by what the resolved step tells of the step's own", () => {
+  const shares = stepSharesOf({
+    ...step,
+    mcp: ['playwright'],
+    agent: { ...step.agent, addedSkills: ['b-skill'] },
+  } as unknown as StepSpec);
+  assert.deepEqual([shares.agent?.skills, shares.step.skills], [['a-skill'], ['b-skill']]);
+  assert.deepEqual([shares.agent?.mcp, shares.step.mcp], [['github'], ['playwright']]);
+});
+
 test('a step with no agent has no agent share, every line its own', () => {
   const bare = {
     name: 'build',

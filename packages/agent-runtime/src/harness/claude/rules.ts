@@ -297,7 +297,7 @@ export const READ_ONLY_COMMANDS = readOnlyCommands('READ_ONLY_COMMANDS', {
 /**
  * Claude Code's permission matching and measured tool sets, as its declaration carries them (`HarnessDeclaration.rules`): a caller reads
  * them off the declaration of the harness it shows, and a harness with none has no rules of Claude Code's. `ruleLists` are the keys a
- * a session's allow rules and its deny rules are written under.
+ * session's allow rules and its deny rules are written under.
  */
 export const CLAUDE_RULES = {
   ruleLists: { allow: 'allowedTools', deny: 'disallowedTools' } as const,

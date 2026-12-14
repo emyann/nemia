@@ -206,6 +206,10 @@
       "type": "SettingOrigin"
     },
     {
+      "term": "Share",
+      "meaning": "the skills, servers and fence rules one side of a step gives: the agent's share is what its own file gives, the step's share what the step's own file adds; a step's allow rules replace its agent's, so the two shares do not add up (`StepShare`, `packages/objects/src/workflow-step-page.ts`)."
+    },
+    {
       "term": "Rule verdict",
       "meaning": "whether a fence rule on a step's page allows the call it names or denies it (`RULE_VERDICTS`, `packages/objects/src/words.ts`).",
       "type": "RuleVerdict"

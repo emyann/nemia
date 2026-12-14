@@ -36,16 +36,21 @@ const filedFieldsSpec = spec<(filed: FiledWith, now: readonly string[], gave: re
       condition: ({ input: [filed, now], output }) => filed.declared !== undefined || filed.moved || sameList(output, now),
     },
     /**
-     * The full law, "owes exactly the fields its step declares now that its closeout gave, in the step's order", waits on tsverify
-     * proving that a filter's result keeps every element that passes (src-a-filter-s-result-is-pro-p25m);
-     * `src/status/status.test.ts` (`owedFields`, a moved schema) holds it until then. tsverify 0.9.0 still
-     * leaves it `bounded`.
+     * With `aMovedDefinitionOwesEveryFieldItGave`, the full law but its order: "owes exactly the fields its step declares now that its
+     * closeout gave, in the step's order". Written whole (`sameList` of the output and the filter), tsverify 0.10.0 leaves it `bounded`
+     * (out of work, 16 s, measured 2026-12-13): the order is held by `src/status/status.test.ts` (`owedFields`, a moved schema).
      */
     aMovedDefinitionOwesNoFieldItLacks: {
       description:
         'A try whose record kept no fields, and whose schema has moved since it was filed, owes only fields its step declares now and its closeout gave: a field it lacks is one the schema it was handed did not ask',
       condition: ({ input: [filed, now, gave], output }) =>
         filed.declared !== undefined || !filed.moved || output.every((f) => now.includes(f) && gave.includes(f)),
+    },
+    aMovedDefinitionOwesEveryFieldItGave: {
+      description:
+        'A try whose record kept no fields, and whose schema has moved since it was filed, owes every field its step declares now that its closeout gave',
+      condition: ({ input: [filed, now, gave], output }) =>
+        filed.declared !== undefined || !filed.moved || now.every((f) => !gave.includes(f) || output.includes(f)),
     },
   },
 });

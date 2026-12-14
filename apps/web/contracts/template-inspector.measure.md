@@ -1,6 +1,6 @@
-# The Template inspector's laws under tsverify 0.10.2: what was measured
+# The Template inspector's laws under tsverify 0.10.3: what was measured
 
-Why three laws of `settingsShown` are held by a test (`apps/web/test/template-inspector.test.ts`) and not by the verifier
+Why two laws of `settingsShown` are held by a test (`apps/web/test/template-inspector.test.ts`) and not by the verifier
 (`apps/web/contracts/template-inspector.contract.ts`, `settingsTestedSpec`).
 
 At the default `--work` (15,000,000), which is the budget `tools/contracts/prove.ts` runs CI with.
@@ -8,10 +8,11 @@ At the default `--work` (15,000,000), which is the budget `tools/contracts/prove
 ## Now (`npx tsverify apps/web/src/lib/template-inspector/templateInspector.ts`)
 
 - hiresOf: 6 of 6 laws proved.
-- settingsShown: 9 of 9 laws proved, 10.1 s for the file. `noEmptyHeading` (28 ms) and `changedIsCounted` (7 ms), held by the
-  test under 0.9.2, are proved: tsverify 0.10 counts a filtered array, and reads the nested `flatMap`s of the headings.
-- Still bounded, each out of work with no counterexample on arrays of up to 4 elements: `changedShowsTheChanged` (15 s),
-  `allShowsEvery` (14 s) and `atDefaultCounted` (17 s).
+- settingsShown: 10 of 10 laws proved, 9.4 s for the file. `noEmptyHeading` (37 ms), `changedIsCounted` (8 ms) and `allShowsEvery`
+  (324 ms), held by the test under 0.9.2, are proved: tsverify 0.10 counts a filtered array, and reads the nested `flatMap`s of the
+  headings.
+- Still bounded, each out of work with no counterexample on arrays of up to 4 elements: `changedShowsTheChanged` (14 s)
+  and `atDefaultCounted` (11 s).
 
 ## The one-line spec (measured on 0.9.2)
 

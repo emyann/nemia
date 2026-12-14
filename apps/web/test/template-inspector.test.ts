@@ -73,7 +73,6 @@ test('each tested law refuses the break it names', () => {
   const all = settingsShown(settings, 'all');
   assert.deepEqual(brokenBy([settings, 'changed'], { ...changed, groups: [] }), ['changedShowsTheChanged']);
   assert.deepEqual(brokenBy([settings, 'changed'], all), ['changedShowsTheChanged']);
-  assert.deepEqual(brokenBy([settings, 'all'], changed), ['allShowsEvery']);
   assert.deepEqual(brokenBy([settings, 'all'], { ...all, groups: all.groups.map((g) => ({ ...g, atDefault: g.atDefault + 1 })) }), [
     'atDefaultCounted',
   ]);

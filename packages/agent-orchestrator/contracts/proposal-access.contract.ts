@@ -76,7 +76,7 @@ export type AccessChangeOf = Implementation<typeof accessChangeSpec>;
  *
  * The exact count, one line for each allow gained, each deny lost and one for a mode that reaches further, is held by
  * `src/propose/access.test.ts`, not by a law here: written as the sum of the two filters' counts and the mode's line, the code's own
- * filters, tsverify 0.10.2 leaves it `bounded` (out of work at the default `--work`, 12 s), as it does
+ * filters, tsverify 0.10.3 leaves it `bounded` (out of work at the default `--work`, 12 s), as it does
  * `keptCounted` in objects' tool-sets contract.
  */
 const widenedBySpec = spec<(before: Access, after: Access | null) => readonly string[]>({

@@ -1,5 +1,5 @@
 /**
- * What a watch says changed (`watchChanges`, list-watch.ts): the halves its contract leaves out, which tsverify 0.10.2 leaves bounded
+ * What a watch says changed (`watchChanges`, list-watch.ts): the halves its contract leaves out, which tsverify 0.10.3 leaves bounded
  * (contracts/watch-changes.contract.ts), held here whole — every object the list holds now that the watcher was never sent is ADDED,
  * every one sent that the list no longer holds DELETED — over a table of named cases and over every pair of lists of three keys at two
  * versions. That every one sent at another version is MODIFIED, and that none is said twice, are the contract's, proved.

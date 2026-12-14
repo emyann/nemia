@@ -34,8 +34,8 @@ const watchChangesSpec = spec<(sent: readonly Versioned[], now: readonly Version
   /**
    * Narrowed to what tsverify proves today: each change said is the right one (the three `…OnlyThe…` laws), every object sent at another
    * version is MODIFIED, and no object is said twice. The other halves — every object new now is ADDED, every one gone DELETED — are held
-   * whole by `src/list-watch/list-watch.test.ts`: tsverify 0.10.2 leaves each `bounded` (out of work at the default `--work`, 22 and
-   * 27 s).
+   * whole by `src/list-watch/list-watch.test.ts`: tsverify 0.10.3 leaves each `bounded` (out of work at the default `--work`, 20 and
+   * 31 s).
    */
   ensures: {
     everyChangedModified: {

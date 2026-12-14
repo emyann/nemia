@@ -39,7 +39,7 @@ const withSharedLinesSpec = spec<(items: readonly ListItem[], linesOf: Readonly<
 /**
  * Every line of a list field, each `{ path }` item replaced by its file's lines, a line written twice kept twice
  * (src/template/shared-lines.ts, `everyLine`): what `withSharedLines` hands `onceEach`, a spec of its own so that its laws lean on these
- * rather than on the `flatMap`. That every line of a file the agent names is kept, tsverify 0.10.2 leaves `bounded` (out of work, 23 s):
+ * rather than on the `flatMap`. That every line of a file the agent names is kept, tsverify 0.10.3 leaves `bounded` (out of work, 24 s):
  * held by the test.
  */
 const everyLineSpec = spec<(items: readonly ListItem[], linesOf: Readonly<Record<string, readonly string[]>>) => readonly string[]>({

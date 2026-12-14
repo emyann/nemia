@@ -59,7 +59,7 @@ const signIn = (request: HttpServerRequest.HttpServerRequest) =>
     if (typeof token !== 'string')
       return yield* Effect.fail(
         new BadRequest({
-          error:
+          message:
             "POST /api/session takes the token to keep as `Authorization: Bearer <token>`, and this request sent none: paste a token of yours — `nemia token add <name> --user owner`, at the store's machine, mints one — and send it as that header.",
         }),
       );

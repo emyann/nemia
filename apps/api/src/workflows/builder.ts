@@ -242,7 +242,7 @@ export function draftOf(step: StepBody, at: string, route: string, shape: string
     if (kind && !TYPES[kind].is(value)) {
       return {
         status: 400,
-        error: `${route}: ${called}'s \`${key}\` is ${TYPES[kind].said}, or null for unset, and this request's was ${JSON.stringify(value)}. Send ${shape}.`,
+        message: `${route}: ${called}'s \`${key}\` is ${TYPES[kind].said}, or null for unset, and this request's was ${JSON.stringify(value)}. Send ${shape}.`,
       } satisfies StepDraft | Refusal;
     }
     if (mine && isRoleKey(key) && !mine.keys.includes(key)) continue;
@@ -272,11 +272,11 @@ export function schemasOf(schemas: readonly SchemaFile[] | undefined, route: str
   const out: SchemaFile[] = [];
   for (const schema of schemas ?? []) {
     const wrong = schemaNameRefusal(schema.file);
-    if (wrong !== undefined) return { status: 400, error: `${route}: ${wrong}` } satisfies SchemaFile[] | Refusal;
+    if (wrong !== undefined) return { status: 400, message: `${route}: ${wrong}` } satisfies SchemaFile[] | Refusal;
     if (out.some((s) => s.file === schema.file))
       return {
         status: 400,
-        error: `${route}: ${schema.file} is given twice, and a file holds one schema. Give it once. Send ${shape}.`,
+        message: `${route}: ${schema.file} is given twice, and a file holds one schema. Give it once. Send ${shape}.`,
       } satisfies SchemaFile[] | Refusal;
     out.push({ file: schema.file, text: schema.text.endsWith('\n') ? schema.text : `${schema.text}\n` });
   }

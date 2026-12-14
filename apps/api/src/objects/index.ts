@@ -6,4 +6,4 @@
  */
 export { MOUNT } from './endpoints.ts';
 export { mount, noRoute } from './serve.ts';
-export { bodyOf, refusedAs, statusOf } from './refused.ts';
+export { answeredWith, bodyOf, refusedAs, statusOf } from './refused.ts';

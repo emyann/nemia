@@ -55,8 +55,8 @@ const ticketed = <A>(work: (s: Served, nowMs: number) => A | Promise<A>) =>
 const userOf = (s: Served, instead: string) => {
   if (s.caller.kind === 'user') return s.caller.name;
   throw new Forbidden({
-    reason: 'NoUser',
-    error: `a session has no user for the token to sign in: a user types ${instead} with their own nemia, which sends a token they hold.`,
+    details: { causes: [{ reason: 'NoUser' }] },
+    message: `a session has no user for the token to sign in: a user types ${instead} with their own nemia, which sends a token they hold.`,
   });
 };
 

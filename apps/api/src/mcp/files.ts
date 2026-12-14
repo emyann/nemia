@@ -99,7 +99,7 @@ async function uploaded(namespace: string, name: string, data: string, mediaType
   const res = await via.fetch(new Request(url, { method: 'POST', headers, body: form, signal: via.signal }));
   const body: unknown = await res.json().catch(() => undefined);
   if (res.ok && Predicate.isObject(body) && typeof body.id === 'string') return { id: body.id };
-  const said = Predicate.isObject(body) && typeof body.error === 'string' ? body.error : `answered ${res.status}`;
+  const said = Predicate.isObject(body) && typeof body.message === 'string' ? body.message : `answered ${res.status}`;
   return { refused: `the file ${name} was not uploaded: ${said}` };
 }
 

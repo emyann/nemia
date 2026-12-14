@@ -13,6 +13,6 @@ import { BadRequest, fieldsNamed, includedOf } from 'objects';
 export const partsOf = <P extends string>(include: string | undefined, parts: readonly P[], defaults: readonly P[]) => {
   const judged = includedOf(include === undefined ? null : fieldsNamed(include), parts, defaults);
   if (judged.kind === 'refused')
-    throw new BadRequest({ error: `${judged.unknown} is no part of this read: include takes ${parts.join(', ')}.` });
+    throw new BadRequest({ message: `${judged.unknown} is no part of this read: include takes ${parts.join(', ')}.` });
   return judged.parts as readonly P[];
 };

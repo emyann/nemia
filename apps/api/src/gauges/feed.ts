@@ -258,17 +258,17 @@ export const feedOpened = (
   Effect.gen(function* () {
     const end = yield* Effect.flatMap(FeedDoor, (door) => door.lines.end()).pipe(Effect.provide(feedDoorAt(home)), Effect.orDie);
     const start = feedStartOf(end, query.from);
-    if (typeof start !== 'number') return yield* Effect.fail(new BadRequest({ error: start.error }));
+    if (typeof start !== 'number') return yield* Effect.fail(new BadRequest({ message: start.error }));
     const cursor = lastEventId || query.after || undefined;
     const asked = cursor === undefined ? ({ kind: 'at', id: start } as const) : feedCursorOf(cursor, end);
-    if (asked.kind === 'refused') return yield* Effect.fail(new BadRequest({ error: asked.error }));
+    if (asked.kind === 'refused') return yield* Effect.fail(new BadRequest({ message: asked.error }));
     const expired = asked.kind === 'expired' ? asked : undefined;
     const from = asked.kind === 'at' ? asked.id : end;
     const until = feedEndOf(end, query.until);
-    if (typeof until === 'object') return yield* Effect.fail(new BadRequest({ error: until.error }));
+    if (typeof until === 'object') return yield* Effect.fail(new BadRequest({ message: until.error }));
     const given = typeof query.selector === 'string' ? [query.selector] : [...(query.selector ?? [])];
     const refused = selectorsRefusal(given);
-    if (refused) return yield* Effect.fail(new Invalid({ error: `${refused}. ${SELECTOR_ASKED}` }));
+    if (refused) return yield* Effect.fail(new Invalid({ message: `${refused}. ${SELECTOR_ASKED}` }));
     const selectors = parseSelectors(given);
     const hints = given.flatMap(formerHints).map(hinted);
     const said =

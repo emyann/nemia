@@ -95,12 +95,12 @@ const SEND =
 
 /** Why a token is refused for `reason`, and what the person who sent it does next. */
 const REFUSED_WORDS: Readonly<Record<TokenRefusal, string>> = {
-  'UnknownToken': `no token the store keeps is this one, a session's or yours (a token of yours removed with nemia token rm is refused, and a session's is removed once its try has ended: run the command from the session its run filed): ${SEND}`,
-  'SessionEnded':
+  UnknownToken: `no token the store keeps is this one, a session's or yours (a token of yours removed with nemia token rm is refused, and a session's is removed once its try has ended: run the command from the session its run filed): ${SEND}`,
+  SessionEnded:
     "the try this session's token was minted for is no longer its step's live one, and a session's token ends with its try: run the command from the session its run filed, which carries WF_SESSION_TOKEN",
-  'TokenRequired': `every route of the api and the MCP port takes a token, on loopback as on a shared address, so a request with none is refused: ${SEND}`,
-  'UserTokenRequired': `the MCP port takes a standing token that signs in a user (\`nemia token add <name> --user <user>\`), never a session's: ${SEND}`,
-  'TokenExpired': `the token has expired: create another on the board's Tokens page, or with \`nemia token add <name> --user <user> --expires 30d\`: ${SEND}`,
+  TokenRequired: `every route of the api and the MCP port takes a token, on loopback as on a shared address, so a request with none is refused: ${SEND}`,
+  UserTokenRequired: `the MCP port takes a standing token that signs in a user (\`nemia token add <name> --user <user>\`), never a session's: ${SEND}`,
+  TokenExpired: `the token has expired: create another on the board's Tokens page, or with \`nemia token add <name> --user <user> --expires 30d\`: ${SEND}`,
 };
 
 /**

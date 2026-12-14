@@ -394,7 +394,7 @@ export function skillDraftFrom(skill: typeof SKILL_DRAFT.Type, route: string, sh
   const unknown = Object.keys(skill).filter((key) => !Object.hasOwn(SKILL_KEYS, key));
   if (unknown.length) {
     const keys = unknown.map((key) => `\`${key}\``).join(' and ');
-    return { status: 400, error: `${route}: ${keys} ${unknown.length > 1 ? 'are' : 'is'} no key of a skill's. Send ${shape}.` } satisfies
+    return { status: 400, message: `${route}: ${keys} ${unknown.length > 1 ? 'are' : 'is'} no key of a skill's. Send ${shape}.` } satisfies
       | SkillDraft
       | Refusal as SkillDraft | Refusal;
   }

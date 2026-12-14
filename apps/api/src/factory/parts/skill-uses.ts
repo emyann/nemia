@@ -21,7 +21,7 @@ import {
   libraryVolumesOf,
   type SkillList,
 } from 'agent-orchestrator';
-import { API_VERSION, Api, Invalid, Missing, type SkillGets, type SkillHeldIn, type SkillUse, type SkillUseSpec } from 'objects';
+import { API_VERSION, Api, Invalid, NotFound, type SkillGets, type SkillHeldIn, type SkillUse, type SkillUseSpec } from 'objects';
 import { Effect } from 'effect';
 import type { Served } from '../../layer.ts';
 import { answeredWriteIn } from '../../objects/refused.ts';
@@ -119,16 +119,16 @@ async function judged(
   });
   if (refused === null) return found;
   throw refused.kind === 'Missing'
-    ? new Missing({ error: `${route}: ${refused.message}` })
-    : new Invalid({ error: `${route}: ${refused.message}` });
+    ? new NotFound({ message: `${route}: ${refused.message}` })
+    : new Invalid({ message: `${route}: ${refused.message}` });
 }
 
 /** The row `name` as it reads now, or Missing for a name no row has. */
 async function rowNamed(s: Served, namespace: string, name: string, route: string) {
   const row = (await rowsOf(s, namespace)).find((one) => one.metadata.name === name);
   if (row === undefined)
-    throw new Missing({
-      error: `${route}: ${namespace} has no row of ${name}: list its skills with nemia get skilluses -n ${namespace}, or use one with nemia skills use ${name} --gets named --factory ${namespace}.`,
+    throw new NotFound({
+      message: `${route}: ${namespace} has no row of ${name}: list its skills with nemia get skilluses -n ${namespace}, or use one with nemia skills use ${name} --gets named --factory ${namespace}.`,
     });
   return row;
 }

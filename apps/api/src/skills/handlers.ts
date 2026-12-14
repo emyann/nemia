@@ -343,10 +343,10 @@ const READ_ROUTE = 'POST /api/skills/read';
  */
 function skillReadOf({ name, files }: DefinitionFiles) {
   const [file, ...others] = files;
-  if (file === undefined) throw new Invalid({ error: `${READ_ROUTE} reads a skill's SKILL.md: send it first in \`files\`.` });
+  if (file === undefined) throw new Invalid({ message: `${READ_ROUTE} reads a skill's SKILL.md: send it first in \`files\`.` });
   const unread = (err: unknown): never => {
     if (!(err instanceof WorkflowError)) throw err;
-    throw new Invalid({ error: `${READ_ROUTE}: ${file.path} does not read: ${err.message}` });
+    throw new Invalid({ message: `${READ_ROUTE}: ${file.path} does not read: ${err.message}` });
   };
   let skill: string | undefined;
   try {
@@ -355,9 +355,9 @@ function skillReadOf({ name, files }: DefinitionFiles) {
     return unread(err);
   }
   if (skill === undefined)
-    throw new Invalid({ error: `${READ_ROUTE}: ${file.path} says no name:, and none was sent: write its name: line, or send \`name\`.` });
+    throw new Invalid({ message: `${READ_ROUTE}: ${file.path} says no name:, and none was sent: write its name: line, or send \`name\`.` });
   const wrong = skillNameRefusal(skill);
-  if (wrong !== undefined) throw new Invalid({ error: `${READ_ROUTE}: ${file.path}: ${wrong}` });
+  if (wrong !== undefined) throw new Invalid({ message: `${READ_ROUTE}: ${file.path}: ${wrong}` });
   let read: ReturnType<typeof skillDraftOf>;
   try {
     read = skillDraftOf(file.path, skill, file.text);
@@ -374,7 +374,7 @@ async function libraryReplaced(s: Served, name: string, payload: SkillWrite) {
   const route = `PUT /api/skills/${name}`;
   const there = thereOf(await libraryHeld(s), name);
   if (there === 'none') {
-    if (!('spec' in payload)) throw new Invalid({ error: `${route} makes a skill from its spec: ${SHAPE}.` });
+    if (!('spec' in payload)) throw new Invalid({ message: `${route} makes a skill from its spec: ${SHAPE}.` });
     writeGoes('library', 'create', there);
     await written(s, draftOf(payload.spec, name, route), { version: null });
     return libraryAt(s, name, 'user');
@@ -383,11 +383,11 @@ async function libraryReplaced(s: Served, name: string, payload: SkillWrite) {
   const read = payload.metadata.resourceVersion;
   if (read === undefined)
     throw new Invalid({
-      error: `${route} takes the resourceVersion the Skill was read at, so a skill changed since is not written over.`,
+      message: `${route} takes the resourceVersion the Skill was read at, so a skill changed since is not written over.`,
     });
   if (payload.metadata.name !== undefined && payload.metadata.name !== name)
     throw new Invalid({
-      error: `${route}: a skill's name is its folder, and every agent that gives it names it: write a new skill under the new name, and give it in their place.`,
+      message: `${route}: a skill's name is its folder, and every agent that gives it names it: write a new skill under the new name, and give it in their place.`,
     });
   if (there === 'builtin') {
     await s.inRequest(definitionJudged('Skill', undefined, name, read, 'write'));

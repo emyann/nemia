@@ -24,7 +24,9 @@ import { Effect } from 'effect';
 import type { Handler } from 'hono';
 import { accepts } from 'hono/accepts';
 import { runningRelease } from 'agent-orchestrator';
+import { BadRequest, NotFound } from 'objects';
 import { answered, onPort } from '../caller/index.ts';
+import { answeredWith } from '../objects/refused.ts';
 import { ApiConfig, type ApiEnv } from '../layer.ts';
 import type { Coding, CopyOf, Copies, Weights } from '../../contracts/board-copy.contract.ts';
 
@@ -139,20 +141,20 @@ export const boardOf = (files: BoardFiles) =>
     if (onPort(urlPath) || answered(urlPath)) return c.notFound();
     const segments = segmentsOf(urlPath);
     if (segments === null)
-      return c.json(
-        {
-          error: `${c.req.method} ${urlPath} climbs out of the board's folder: ask for a page or a file of the board, by a path with no '..'.`,
-        },
-        400,
+      return answeredWith(
+        c,
+        new BadRequest({
+          message: `${c.req.method} ${urlPath} climbs out of the board's folder: ask for a page or a file of the board, by a path with no '..'.`,
+        }),
       );
     const dir = await boardDirOf(c);
     const index = path.join(dir, 'index.html');
     if (!(await files.isFile(index)))
-      return c.json(
-        {
-          error: `${c.req.method} ${urlPath} is a page of the board, and no board is built at ${dir}: run \`npm run build\` in the checkout, or set NEMIA_BOARD_DIR to a folder holding the board's built files.`,
-        },
-        404,
+      return answeredWith(
+        c,
+        new NotFound({
+          message: `${c.req.method} ${urlPath} is a page of the board, and no board is built at ${dir}: run \`npm run build\` in the checkout, or set NEMIA_BOARD_DIR to a folder holding the board's built files.`,
+        }),
       );
     const file = path.join(dir, ...segments);
     if (segments.length > 0 && !isCopyName(segments) && (await files.isFile(file)))

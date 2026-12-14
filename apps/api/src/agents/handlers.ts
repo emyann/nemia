@@ -241,9 +241,9 @@ const draftBodyOf = ({ output, instructions, ...lines }: AgentSpec) => ({
 
 /** `name` as an agent's, or `Invalid` in the package's words. */
 const named = (route: string, name: string | undefined) => {
-  if (name === undefined) throw new Invalid({ error: `${route} takes the agent's name, as \`metadata.name\`.` });
+  if (name === undefined) throw new Invalid({ message: `${route} takes the agent's name, as \`metadata.name\`.` });
   const wrong = agentNameRefusal(name);
-  if (wrong !== undefined) throw new Invalid({ error: `${route}: ${wrong}` });
+  if (wrong !== undefined) throw new Invalid({ message: `${route}: ${wrong}` });
   return name;
 };
 
@@ -251,7 +251,7 @@ const named = (route: string, name: string | undefined) => {
 const versioned = (route: string, version: string | undefined) => {
   if (version === undefined)
     throw new Invalid({
-      error: `${route} takes the resourceVersion the Agent was read at, so an agent changed since is not written over.`,
+      message: `${route} takes the resourceVersion the Agent was read at, so an agent changed since is not written over.`,
     });
   return version;
 };
@@ -259,7 +259,7 @@ const versioned = (route: string, version: string | undefined) => {
 /** `name` as an agent's, or a 400 (`BadRequest`) in the package's words, before any file is read. */
 const agentNamed = (route: string, name: string) => {
   const wrong = agentNameRefusal(name);
-  if (wrong !== undefined) throw new BadRequest({ error: `${route}: ${wrong}` });
+  if (wrong !== undefined) throw new BadRequest({ message: `${route}: ${wrong}` });
   return name;
 };
 
@@ -290,7 +290,7 @@ async function triedIn(s: Served, name: string, brief: string | undefined) {
     const agent = servedNamed(held, name, undefined, LIBRARY_PATH).item;
     const untried = agent.untried ?? untriedOf({ from: 'repo', name, file: agent.file, keys: {}, schemaFile: null }, s.home);
     throw new Invalid({
-      error: `${route}: ${untried?.why ?? 'only an agent of the user library is tried.'}${untried?.copy ? ` \`${untried.copy}\`` : ''}`,
+      message: `${route}: ${untried?.why ?? 'only an agent of the user library is tried.'}${untried?.copy ? ` \`${untried.copy}\`` : ''}`,
     });
   }
   const { id } = await s.inRequest(AGENTS_TRY.handler({ from: 'user', name, brief, repo: s.repo }));
@@ -300,10 +300,10 @@ async function triedIn(s: Served, name: string, brief: string | undefined) {
 /** The A2A card of the agent `name` from `origin` (`nemia agents card`'s entry), beside why nothing serves it over A2A. */
 async function cardIn(s: Served, namespace: string, name: string, origin: string | undefined) {
   const served = servedNamed(gated(s, namespace, await heldAll(s)), name, originIn(s, origin), listPath(namespace));
-  if (served.item.error !== null) throw new Invalid({ error: served.item.error });
+  if (served.item.error !== null) throw new Invalid({ message: served.item.error });
   if (served.origin === 'factory')
     throw new Invalid({
-      error: `${name} is the factory's own agent, whose card is not drawn here: its skills are \`status.card\` of GET /api/namespaces/${namespace}/agents/${name}?origin=factory.`,
+      message: `${name} is the factory's own agent, whose card is not drawn here: its skills are \`status.card\` of GET /api/namespaces/${namespace}/agents/${name}?origin=factory.`,
     });
   const from: 'user' | 'repo' | 'builtin' = served.origin === 'user' ? 'user' : served.origin === 'builtin' ? 'builtin' : 'repo';
   const { card } = await s.inRequest(AGENT_CARD.handler({ name, repo: s.repo, from }));
@@ -321,23 +321,23 @@ const READ_ROUTE = 'POST /api/agents/read';
 function agentReadOf({ name, files }: DefinitionFiles) {
   const [file, ...beside] = files;
   if (file === undefined)
-    throw new Invalid({ error: `${READ_ROUTE} reads an agent's file: send it first in \`files\`, then the schema its output: names.` });
+    throw new Invalid({ message: `${READ_ROUTE} reads an agent's file: send it first in \`files\`, then the schema its output: names.` });
   const agent = name ?? path.basename(file.path, '.md');
   const wrong = agentNameRefusal(agent);
-  if (wrong !== undefined) throw new Invalid({ error: `${READ_ROUTE}: ${wrong}` });
+  if (wrong !== undefined) throw new Invalid({ message: `${READ_ROUTE}: ${wrong}` });
   const sent = (named: string) => beside.find((f) => f.path === named)?.text;
   let draft: ReturnType<typeof agentFileDraft>;
   try {
     draft = agentFileDraft(agent, file.text, sent);
   } catch (err) {
     if (!(err instanceof WorkflowError)) throw err;
-    throw new Invalid({ error: `${READ_ROUTE}: ${file.path} does not read: ${err.message}` });
+    throw new Invalid({ message: `${READ_ROUTE}: ${file.path} does not read: ${err.message}` });
   }
   const named = draft.keys.output ?? null;
   const text = named === null ? undefined : sent(named);
   if (named !== null && text === undefined)
     throw new Invalid({
-      error: `${READ_ROUTE}: ${file.path} names ${named} as its output:, which was not sent: send ${named} beside it in \`files\`.`,
+      message: `${READ_ROUTE}: ${file.path} names ${named} as its output:, which was not sent: send ${named} beside it in \`files\`.`,
     });
   const { role, description, keys, skills, harnessPrompt, mcp, overridable, body } = draft;
   const output = named === null || text === undefined ? null : { file: named, text };

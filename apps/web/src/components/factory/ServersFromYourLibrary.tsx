@@ -112,10 +112,10 @@ export function ServersFromYourLibrary({ factory }: { factory: string }) {
   });
   const mine = (adds.data ?? []).filter((one) => one.kind === 'McpServer');
   return (
-    <section aria-label="From your library" data-factory-library-servers className="flex flex-col gap-3">
+    <section aria-label="Library" data-factory-library-servers className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
-        <Title size="small" component="h2" className="m-0">
-          From your library
+        <Title size="small" component="h2" className="m-0" title="Linked from your library; the factory's own come first.">
+          Library
         </Title>
         {adds.data !== undefined && (
           <Label size="medium" component="span" colorRole="on-surface-variant">
@@ -123,25 +123,21 @@ export function ServersFromYourLibrary({ factory }: { factory: string }) {
           </Label>
         )}
         <CutPress data-add-server-open onPress={() => setAdding(true)} className="ml-auto">
-          Add an MCP server
+          Add a server
         </CutPress>
       </div>
       <AddServer factory={factory} isOpen={adding} onClose={() => setAdding(false)} />
-      <Body size="medium" colorRole="on-surface-variant">
-        Servers of your library this factory uses by reference: an edit in your library reaches every factory that adds it. A server the
-        factory records itself, above, is used first.
-      </Body>
       {adds.data === undefined ? (
         adds.error instanceof Error ? (
           <ReadTrouble what="the servers you added" error={adds.error} className="text-on-surface-variant" />
         ) : (
-          <Reading label="Reading the servers you added…">
+          <Reading label="Reading servers…">
             <ReadingLines widths={['w-48', 'w-40', 'w-56']} className="gap-2" />
           </Reading>
         )
       ) : mine.length === 0 ? (
         <Body size="medium" colorRole="on-surface-variant" data-server-add-none>
-          Nothing added from your library yet. Add an MCP server picks one.
+          No servers
         </Body>
       ) : (
         <CutFrame size={12}>

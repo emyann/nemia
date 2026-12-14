@@ -128,7 +128,7 @@ async function expectRefused(page: Page, why: string) {
   const alert = row.locator('[data-schedule-refused]');
   await expectVisible(alert, 'a refused fire says so');
   const said = await alert.textContent();
-  if (said !== `Its latest start was refused: ${why}`)
+  if (said !== `Last start refused: ${why}`)
     throw new Refused(`the refusal reads whole, in the words the tick kept — it reads ${JSON.stringify(said)}`);
   await expectCount(row.locator('[data-schedule-last]'), 0, 'a refused fire is no last run');
   await settled(page);
@@ -192,8 +192,8 @@ async function addAndRemove(page: Page) {
   await expectVisible(triggers.locator('[data-no-triggers]'), 'and its empty line is back');
   await schedules.getByRole('button', { name: 'Add a schedule' }).click();
   await pick(page, /Workflow/, WORKFLOW);
-  await dialog(page).getByRole('textbox', { name: 'When, as a cron' }).fill(CRON);
-  await dialog(page).getByRole('textbox', { name: 'What each run is asked' }).fill(BRIEF);
+  await dialog(page).getByRole('textbox', { name: 'When (cron)' }).fill(CRON);
+  await dialog(page).getByRole('textbox', { name: 'Brief' }).fill(BRIEF);
   await dialog(page).getByRole('button', { name: 'Add', exact: true }).click();
   const row = schedules.locator(`[data-factory-schedule="${WORKFLOW}"]`);
   await expectVisible(row.getByText(cronWords(CRON), { exact: true }), 'the schedule added says its cron in words');

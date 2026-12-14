@@ -61,7 +61,7 @@ export function CatalogSource({
   if (catalogs.length === 0)
     return (
       <Body size="medium" colorRole="on-surface-variant" data-add-skill-no-catalogs>
-        You have no catalog yet. Add one on the <TextLink to="/catalogs">catalogs page</TextLink>, or install from a URL.
+        No catalogs. Add one in <TextLink to="/catalogs">Catalogs</TextLink>.
       </Body>
     );
   const chosen = catalogs.find((one) => one.name === catalog);
@@ -96,24 +96,11 @@ export function CatalogSource({
             </>
           ) : (
             <Body size="medium" colorRole="on-surface-variant" data-add-skill-catalog-none>
-              {plugins ? 'This catalog holds plugins, which bring several parts: install one ' : 'This catalog has no skill left to add: '}
-              {plugins ? (
-                <>
-                  on{' '}
-                  <TextLink to="/catalogs/$catalog" params={{ catalog: chosen.name }}>
-                    its page
-                  </TextLink>
-                  .
-                </>
-              ) : (
-                <>
-                  every skill is in the list or in your library (see{' '}
-                  <TextLink to="/catalogs/$catalog" params={{ catalog: chosen.name }}>
-                    its page
-                  </TextLink>
-                  ).
-                </>
-              )}
+              {plugins ? 'Plugins only. Install one on ' : 'Nothing to add. See '}
+              <TextLink to="/catalogs/$catalog" params={{ catalog: chosen.name }}>
+                its page
+              </TextLink>
+              .
             </Body>
           )}
         </div>
@@ -150,15 +137,15 @@ export function UrlSource({
     <div className="flex min-w-0 flex-col gap-3" data-add-skill-url>
       <CutTextField
         label="Source"
-        description="owner/repo on GitHub, a GitHub folder URL, a git URL, or the absolute path of a git repository."
+        description="owner/repo, a GitHub or git URL, or a local path."
         value={source}
         onChange={onSource}
         data-add-skill-source
       />
-      <CutTextField label="Skill, where the source holds several" value={skill} onChange={onSkill} data-add-skill-name />
+      <CutTextField label="Skill (optional)" value={skill} onChange={onSkill} data-add-skill-name />
       <div>
         <Button variant="outlined" data-add-skill-look isDisabled={source.trim() === '' || pending} onPress={onLook}>
-          {pending ? 'Looking it up…' : 'Look it up'}
+          {pending ? 'Looking up…' : 'Look it up'}
         </Button>
       </div>
     </div>
@@ -189,7 +176,7 @@ export function PlanFacts({ state, severalHint = false }: { state: PlanState; se
   if (state.kind === 'idle') return null;
   if (state.kind === 'reading')
     return (
-      <Reading label="Looking the source up…">
+      <Reading label="Looking up…">
         <ReadingLines widths={['w-40', 'w-2/3', 'w-48']} className="gap-2" />
       </Reading>
     );
@@ -199,7 +186,7 @@ export function PlanFacts({ state, severalHint = false }: { state: PlanState; se
         <Refusal error={state.error} not="Not found" />
         {severalHint && (
           <Body size="small" colorRole="on-surface-variant" className="mt-2" data-add-skill-several>
-            If the source holds several skills, pick one in the Skill field, then look it up again.
+            Several skills? Name one in Skill.
           </Body>
         )}
       </div>
@@ -223,7 +210,7 @@ export function PlanFacts({ state, severalHint = false }: { state: PlanState; se
           </span>
         </Fact>
         <Fact name="License">{license ?? 'No license found: check you may use it'}</Fact>
-        <Fact name="Catalog">{found.catalog === undefined ? 'In no catalog of yours' : <TrustTag trust={found.catalog.trust} />}</Fact>
+        <Fact name="Catalog">{found.catalog === undefined ? 'None' : <TrustTag trust={found.catalog.trust} />}</Fact>
       </dl>
     </div>
   );
@@ -233,9 +220,9 @@ export function PlanFacts({ state, severalHint = false }: { state: PlanState; se
 export type Asked = Extract<SkillGets, 'every-run' | 'named'>;
 
 /** What each choice says. */
-const CHOICES: readonly { gets: Asked; title: string; description: string }[] = [
-  { gets: 'every-run', title: 'Every run', description: 'Every session of every run in this factory is offered it.' },
-  { gets: 'named', title: 'Only where named', description: 'Only the agents and steps that name it get it.' },
+const CHOICES: readonly { gets: Asked; title: string }[] = [
+  { gets: 'every-run', title: 'Every run' },
+  { gets: 'named', title: 'Only where named' },
 ];
 
 /**
@@ -255,7 +242,7 @@ export function GetsAsked({ gets, onChange }: { gets: Asked | null; onChange: (g
         onChange={(next) => onChange(CHOICES.find((one) => one.gets === next)?.gets ?? null)}
       >
         {CHOICES.map((one) => (
-          <RadioTile key={one.gets} value={one.gets} title={one.title} description={one.description} data-add-skill-gets={one.gets} />
+          <RadioTile key={one.gets} value={one.gets} title={one.title} data-add-skill-gets={one.gets} />
         ))}
       </RadioTileGroup>
     </div>
@@ -267,9 +254,9 @@ export type From = 'library' | 'catalog' | 'url';
 
 /** The sources, as the switch names them. */
 const SOURCES: readonly { from: From; label: string }[] = [
-  { from: 'library', label: 'Your library' },
-  { from: 'catalog', label: 'A catalog' },
-  { from: 'url', label: 'A URL' },
+  { from: 'library', label: 'Library' },
+  { from: 'catalog', label: 'Catalog' },
+  { from: 'url', label: 'URL' },
 ];
 
 /**
@@ -299,7 +286,7 @@ export function SourceSwitch({ from, onChange }: { from: From; onChange: (from: 
 
 /** The skill's own line under its name: what it is for, then whose it is. */
 const sayOf = (skill: LibrarySkillChoice) =>
-  [skill.description, skill.origin === 'builtin' ? "Nemia's own" : 'Your library'].filter((part) => part !== null).join(' · ');
+  [skill.description, skill.origin === 'builtin' ? 'Built in' : 'Library'].filter((part) => part !== null).join(' · ');
 
 /**
  * The skills of your library and Nemia's own the box offers, one to choose; a line saying so where there are none.
@@ -319,7 +306,7 @@ export function LibrarySource({
   if (skills.length === 0)
     return (
       <Body size="medium" colorRole="on-surface-variant" data-add-skill-none>
-        Every skill of your library is in this factory's list already.
+        Nothing to add
       </Body>
     );
   return (

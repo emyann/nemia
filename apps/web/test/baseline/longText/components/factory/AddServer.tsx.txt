@@ -1,2 +1,0 @@
-apps/web/src/components/factory/AddServer.tsx#Add an MCP server
-apps/web/src/components/factory/AddServer.tsx#Every MCP server of your library is in this factory already.

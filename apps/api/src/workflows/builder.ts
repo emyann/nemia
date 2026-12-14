@@ -52,7 +52,7 @@ import {
   type StepDraft,
   type NodeKey,
 } from 'agent-orchestrator/workflow';
-import { type Refusal } from '../guard.ts';
+import { type Refusal } from '../objects/refused.ts';
 import type { Served } from '../layer.ts';
 import { NODE_KEY_FORM, type WorkflowFile } from 'objects';
 import { schemaNameRefusal, WORDS, type KeyKind } from './words.ts';
@@ -227,13 +227,13 @@ const TYPES: Readonly<Record<KeyKind, { is: (value: unknown) => boolean; said: s
  * agent's value in the step; its wiring is always its own.
  * Sent without `own`, every key it sets is its own and `body` is its note (the package's `StepDraft`, whose `agent` is a name).
  * @param step The step as the request sent it.
- * @param at Where the step is in the request (step 2), as a refusal names it.
+ * @param index Where the step is in the request's `spec.nodes`, counted from 0: a refusal names it as step 2 and as its field.
  * @param route The route, as a refusal names it.
  * @param shape The shape a request is sent in, as a refusal says it.
  */
-export function draftOf(step: StepBody, at: string, route: string, shape: string) {
+export function draftOf(step: StepBody, index: number, route: string, shape: string) {
   const { name, spec = {}, body, own } = step;
-  const called = `${at} (${name})`;
+  const called = `step ${index + 1} (${name})`;
   const draft: Record<string, unknown> = { after: [] };
   const mine = spec.agent != null ? (own ?? null) : null;
   for (const [key, value] of Object.entries(spec)) {
@@ -241,7 +241,8 @@ export function draftOf(step: StepBody, at: string, route: string, shape: string
     const kind = (NODE_KEY_FORM as Record<string, KeyKind | undefined>)[key];
     if (kind && !TYPES[kind].is(value)) {
       return {
-        status: 400,
+        reason: 'BadRequest',
+        details: { causes: [{ reason: 'FieldValueInvalid', field: `payload.spec.nodes.${index}.keys.${key}` }] },
         message: `${route}: ${called}'s \`${key}\` is ${TYPES[kind].said}, or null for unset, and this request's was ${JSON.stringify(value)}. Send ${shape}.`,
       } satisfies StepDraft | Refusal;
     }
@@ -270,12 +271,18 @@ export type SchemaFile = { file: string; text: string };
  */
 export function schemasOf(schemas: readonly SchemaFile[] | undefined, route: string, shape: string) {
   const out: SchemaFile[] = [];
-  for (const schema of schemas ?? []) {
+  for (const [i, schema] of (schemas ?? []).entries()) {
     const wrong = schemaNameRefusal(schema.file);
-    if (wrong !== undefined) return { status: 400, message: `${route}: ${wrong}` } satisfies SchemaFile[] | Refusal;
+    if (wrong !== undefined)
+      return {
+        reason: 'BadRequest',
+        details: { causes: [{ reason: 'FieldValueInvalid', field: `payload.schemas.${i}.file` }] },
+        message: `${route}: ${wrong}`,
+      } satisfies SchemaFile[] | Refusal;
     if (out.some((s) => s.file === schema.file))
       return {
-        status: 400,
+        reason: 'BadRequest',
+        details: { causes: [{ reason: 'FieldValueDuplicate', field: `payload.schemas.${i}.file` }] },
         message: `${route}: ${schema.file} is given twice, and a file holds one schema. Give it once. Send ${shape}.`,
       } satisfies SchemaFile[] | Refusal;
     out.push({ file: schema.file, text: schema.text.endsWith('\n') ? schema.text : `${schema.text}\n` });

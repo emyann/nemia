@@ -22,7 +22,7 @@ export const schedulesHandlers = readsBounded(Api, 'schedules', (handlers) =>
     .handle('list', ({ params: { namespace }, query }) =>
       listOrTable(
         answered((s) => {
-          factoryNamed(`GET /api/namespaces/${namespace}/schedules`, namespace);
+          factoryNamed(`GET /api/namespaces/${namespace}/schedules`, namespace, 'params.namespace');
           return s.inRequest(scheduleList(s.home, namespace, queryOf(query), s.memo.records.factories));
         }),
         scheduleTable,
@@ -30,20 +30,20 @@ export const schedulesHandlers = readsBounded(Api, 'schedules', (handlers) =>
     )
     .handle('get', ({ params: { namespace, name } }) =>
       answered(async (s) => {
-        factoryNamed(`GET /api/namespaces/${namespace}/schedules/${name}`, namespace);
+        factoryNamed(`GET /api/namespaces/${namespace}/schedules/${name}`, namespace, 'params.namespace');
         return scheduleIn(s, namespace, name);
       }),
     )
     .handle('put', ({ params: { namespace, name }, payload }) =>
       answered(async (s) => {
-        factoryNamed(`PUT /api/namespaces/${namespace}/schedules/${name}`, namespace);
+        factoryNamed(`PUT /api/namespaces/${namespace}/schedules/${name}`, namespace, 'params.namespace');
         const { file, replaced } = await s.inRequest(FACTORY_SCHEDULE.handler({ factory: namespace, workflow: name, ...payload }));
         return { ...(await scheduleIn(s, namespace, name)), written: { file, was: replaced?.cron ?? null } };
       }),
     )
     .handle('delete', ({ params: { namespace, name } }) =>
       answered(async (s) => {
-        factoryNamed(`DELETE /api/namespaces/${namespace}/schedules/${name}`, namespace);
+        factoryNamed(`DELETE /api/namespaces/${namespace}/schedules/${name}`, namespace, 'params.namespace');
         const schedule = await scheduleIn(s, namespace, name);
         const { file } = await s.inRequest(FACTORY_UNSCHEDULE.handler({ factory: namespace, workflow: name }));
         return { ...schedule, written: { file } };

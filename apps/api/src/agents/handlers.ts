@@ -194,7 +194,11 @@ const listPath = (namespace: string) => `GET /api/namespaces/${namespace}/agents
 
 /** The agent `name` the namespace serves (from `asked`, where one is), read now. */
 async function agentAt(s: Served, namespace: string, name: string, asked?: Origin) {
-  const [one] = agentObjectsOf(s.home, [servedNamed(gated(s, namespace, await heldAll(s)), name, asked, listPath(namespace))], namespace);
+  const [one] = agentObjectsOf(
+    s.home,
+    [servedNamed(gated(s, namespace, await heldAll(s)), name, asked, listPath(namespace), 'Agent')],
+    namespace,
+  );
   if (one === undefined) throw new Error(`${name} was served and then not read.`);
   return one satisfies Agent;
 }
@@ -227,7 +231,7 @@ const libraryObjectsOf = async (s: Served, served: ReturnType<typeof servedOf<Li
 
 /** The library's agent `name` (from `asked`, where one is), read now. */
 async function libraryAt(s: Served, name: string, asked?: Origin) {
-  const [one] = await libraryObjectsOf(s, [servedNamed(await libraryHeld(s), name, asked, LIBRARY_PATH)]);
+  const [one] = await libraryObjectsOf(s, [servedNamed(await libraryHeld(s), name, asked, LIBRARY_PATH, 'Agent')]);
   if (one === undefined) throw new Error(`${name} was served and then not read.`);
   return one satisfies Agent as Agent;
 }
@@ -241,9 +245,17 @@ const draftBodyOf = ({ output, instructions, ...lines }: AgentSpec) => ({
 
 /** `name` as an agent's, or `Invalid` in the package's words. */
 const named = (route: string, name: string | undefined) => {
-  if (name === undefined) throw new Invalid({ message: `${route} takes the agent's name, as \`metadata.name\`.` });
+  if (name === undefined)
+    throw new Invalid({
+      message: `${route} takes the agent's name, as \`metadata.name\`.`,
+      details: { causes: [{ reason: 'FieldValueRequired', field: 'payload.metadata.name' }] },
+    });
   const wrong = agentNameRefusal(name);
-  if (wrong !== undefined) throw new Invalid({ message: `${route}: ${wrong}` });
+  if (wrong !== undefined)
+    throw new Invalid({
+      message: `${route}: ${wrong}`,
+      details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid', field: 'payload.metadata.name' }] },
+    });
   return name;
 };
 
@@ -252,6 +264,7 @@ const versioned = (route: string, version: string | undefined) => {
   if (version === undefined)
     throw new Invalid({
       message: `${route} takes the resourceVersion the Agent was read at, so an agent changed since is not written over.`,
+      details: { causes: [{ reason: 'FieldValueRequired', field: 'payload.metadata.resourceVersion' }] },
     });
   return version;
 };
@@ -259,7 +272,11 @@ const versioned = (route: string, version: string | undefined) => {
 /** `name` as an agent's, or a 400 (`BadRequest`) in the package's words, before any file is read. */
 const agentNamed = (route: string, name: string) => {
   const wrong = agentNameRefusal(name);
-  if (wrong !== undefined) throw new BadRequest({ message: `${route}: ${wrong}` });
+  if (wrong !== undefined)
+    throw new BadRequest({
+      message: `${route}: ${wrong}`,
+      details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid', field: 'params.name' }] },
+    });
   return name;
 };
 
@@ -285,12 +302,13 @@ async function triedIn(s: Served, name: string, brief: string | undefined) {
   const route = `POST /api/agents/${name}/try`;
   const held = await libraryHeld(s);
   const there = thereOf(held, name);
-  writeGoes('library', 'act', there);
+  writeGoes({ kind: 'Agent', name }, 'library', 'act', there);
   if (there !== 'user') {
-    const agent = servedNamed(held, name, undefined, LIBRARY_PATH).item;
+    const agent = servedNamed(held, name, undefined, LIBRARY_PATH, 'Agent').item;
     const untried = agent.untried ?? untriedOf({ from: 'repo', name, file: agent.file, keys: {}, schemaFile: null }, s.home);
     throw new Invalid({
       message: `${route}: ${untried?.why ?? 'only an agent of the user library is tried.'}${untried?.copy ? ` \`${untried.copy}\`` : ''}`,
+      details: { kind: 'Agent', name },
     });
   }
   const { id } = await s.inRequest(AGENTS_TRY.handler({ from: 'user', name, brief, repo: s.repo }));
@@ -299,11 +317,12 @@ async function triedIn(s: Served, name: string, brief: string | undefined) {
 
 /** The A2A card of the agent `name` from `origin` (`nemia agents card`'s entry), beside why nothing serves it over A2A. */
 async function cardIn(s: Served, namespace: string, name: string, origin: string | undefined) {
-  const served = servedNamed(gated(s, namespace, await heldAll(s)), name, originIn(s, origin), listPath(namespace));
-  if (served.item.error !== null) throw new Invalid({ message: served.item.error });
+  const served = servedNamed(gated(s, namespace, await heldAll(s)), name, originIn(s, origin), listPath(namespace), 'Agent');
+  if (served.item.error !== null) throw new Invalid({ message: served.item.error, details: { kind: 'Agent', name } });
   if (served.origin === 'factory')
     throw new Invalid({
       message: `${name} is the factory's own agent, whose card is not drawn here: its skills are \`status.card\` of GET /api/namespaces/${namespace}/agents/${name}?origin=factory.`,
+      details: { kind: 'Agent', name },
     });
   const from: 'user' | 'repo' | 'builtin' = served.origin === 'user' ? 'user' : served.origin === 'builtin' ? 'builtin' : 'repo';
   const { card } = await s.inRequest(AGENT_CARD.handler({ name, repo: s.repo, from }));
@@ -321,23 +340,34 @@ const READ_ROUTE = 'POST /api/agents/read';
 function agentReadOf({ name, files }: DefinitionFiles) {
   const [file, ...beside] = files;
   if (file === undefined)
-    throw new Invalid({ message: `${READ_ROUTE} reads an agent's file: send it first in \`files\`, then the schema its output: names.` });
+    throw new Invalid({
+      message: `${READ_ROUTE} reads an agent's file: send it first in \`files\`, then the schema its output: names.`,
+      details: { causes: [{ reason: 'FieldValueRequired', field: 'payload.files' }] },
+    });
   const agent = name ?? path.basename(file.path, '.md');
   const wrong = agentNameRefusal(agent);
-  if (wrong !== undefined) throw new Invalid({ message: `${READ_ROUTE}: ${wrong}` });
+  if (wrong !== undefined)
+    throw new Invalid({
+      message: `${READ_ROUTE}: ${wrong}`,
+      details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueInvalid', field: 'payload.name' }] },
+    });
   const sent = (named: string) => beside.find((f) => f.path === named)?.text;
   let draft: ReturnType<typeof agentFileDraft>;
   try {
     draft = agentFileDraft(agent, file.text, sent);
   } catch (err) {
     if (!(err instanceof WorkflowError)) throw err;
-    throw new Invalid({ message: `${READ_ROUTE}: ${file.path} does not read: ${err.message}` });
+    throw new Invalid({
+      message: `${READ_ROUTE}: ${file.path} does not read: ${err.message}`,
+      details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueInvalid', field: 'payload.files' }] },
+    });
   }
   const named = draft.keys.output ?? null;
   const text = named === null ? undefined : sent(named);
   if (named !== null && text === undefined)
     throw new Invalid({
       message: `${READ_ROUTE}: ${file.path} names ${named} as its output:, which was not sent: send ${named} beside it in \`files\`.`,
+      details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueNotFound', field: 'payload.files' }] },
     });
   const { role, description, keys, skills, harnessPrompt, mcp, overridable, body } = draft;
   const output = named === null || text === undefined ? null : { file: named, text };
@@ -352,11 +382,11 @@ async function libraryReplaced(s: Served, name: string, payload: AgentWrite) {
   const route = `PUT /api/agents/${name}`;
   const there = thereOf(await libraryHeld(s), name);
   if (there === 'none') {
-    writeGoes('library', 'create', there);
+    writeGoes({ kind: 'Agent', name }, 'library', 'create', there);
     await saved(s, agentDraftOf(draftBodyOf(payload.spec), named(route, name)));
     return libraryAt(s, name, 'user');
   }
-  writeGoes('library', 'replace', there);
+  writeGoes({ kind: 'Agent', name }, 'library', 'replace', there);
   const version = versioned(route, payload.metadata.resourceVersion);
   const to = payload.metadata.name === undefined ? name : named(route, payload.metadata.name);
   const given = agentDraftOf(draftBodyOf(payload.spec), to);
@@ -372,7 +402,13 @@ async function libraryRemoved(
 ) {
   const route = `DELETE /api/agents/${name}`;
   const read = versioned(route, query.resourceVersion);
-  writeGoes('library', 'remove', thereOf(await libraryHeld(s), name), await s.inRequest(libraryUsers(s.home, { kind: 'Agent', name })));
+  writeGoes(
+    { kind: 'Agent', name },
+    'library',
+    'remove',
+    thereOf(await libraryHeld(s), name),
+    await s.inRequest(libraryUsers(s.home, { kind: 'Agent', name })),
+  );
   const before = await libraryAt(s, name, 'user');
   const { removed } = await s.inRequest(AGENTS_REMOVE.handler({ from: 'user', name, version: read, repo: query.repo }));
   return { ...before, status: { ...before.status, removed } };
@@ -409,17 +445,22 @@ export const agentsHandlers = readsBounded(Api, 'agents', (handlers) =>
     )
     .handle('create', ({ params: { namespace }, payload }) =>
       answeredWriteIn(namespace, async (s) => {
-        namespacedWriteRefused(namespace, 'create', thereOf(await heldAll(s), payload.metadata.name ?? ''));
+        namespacedWriteRefused(
+          { kind: 'Agent', name: payload.metadata.name ?? '' },
+          namespace,
+          'create',
+          thereOf(await heldAll(s), payload.metadata.name ?? ''),
+        );
       }),
     )
     .handle('replace', ({ params: { namespace, name } }) =>
       answeredWriteIn(namespace, async (s) => {
-        namespacedWriteRefused(namespace, 'replace', thereOf(await heldAll(s), name));
+        namespacedWriteRefused({ kind: 'Agent', name }, namespace, 'replace', thereOf(await heldAll(s), name));
       }),
     )
     .handle('delete', ({ params: { namespace, name } }) =>
       answeredWriteIn(namespace, async (s) => {
-        namespacedWriteRefused(namespace, 'remove', thereOf(await heldAll(s), name));
+        namespacedWriteRefused({ kind: 'Agent', name }, namespace, 'remove', thereOf(await heldAll(s), name));
       }),
     )
     .handle('listLibrary', ({ query }) =>

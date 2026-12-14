@@ -47,6 +47,7 @@ const holdingOf = (named: string, known: readonly string[]) =>
 /** Why the default factory does not serve `repo`, which none of `known` is: an `Invalid`, naming them and the file that adds one. */
 const unknownRepo = (repo: string, known: readonly string[]) =>
   new Invalid({
+    details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.repo' }] },
     message: `${repo}: the default factory reads only a repository a factory in the store works on — ${known.length ? known.join(', ') : 'there is none'} — and this is none of them. Name one of them with ?repo=, or file a factory for it: nemia factory add <name> --volume ${repo}:rw.`,
   });
 
@@ -60,6 +61,7 @@ const outsideRepo = (factory: Factory, repo: string) => {
     ? `works on ${repos.join(', ')}, and this repository is not one of them. Name one of them — ?factory=${factory.name}&repo=${repos[0]} — or`
     : 'works on no repository yet:';
   return new Invalid({
+    details: { kind: 'Factory', name: factory.name, causes: [{ reason: 'FieldValueInvalid', field: 'query.repo' }] },
     message: `${repo}: the factory ${factory.name} ${named} give it this one to work on: nemia apply -f volume.yaml -n ${factory.name} (spec.path the repository, spec.readOnly false).`,
   });
 };
@@ -118,13 +120,16 @@ export function repoNeeded(place: Pick<Place, 'repo' | 'factory'>) {
     const repos = [...workedOn(place.factory)].sort();
     if (!repos.length)
       throw new Invalid({
+        details: { kind: 'Factory', name: place.factory.name, causes: [{ reason: 'FieldValueRequired', field: 'query.repo' }] },
         message: `the factory ${place.factory.name} works on no repository yet: give it one, ${volumeAddLine(place.factory.name)}.`,
       });
     throw new Invalid({
+      details: { kind: 'Factory', name: place.factory.name, causes: [{ reason: 'FieldValueRequired', field: 'query.repo' }] },
       message: `the factory ${place.factory.name} works on ${repos.join(', ')}: name the one to read, ?factory=${place.factory.name}&repo=${repos[0] ?? '<path>'}.`,
     });
   }
   throw new Invalid({
+    details: { causes: [{ reason: 'FieldValueRequired', field: 'query.factory' }] },
     message:
       'the default factory reads no repository: name a factory to read in, ?factory=<name>, or file one on this repository: nemia factory add <name> --volume <path>:rw.',
   });

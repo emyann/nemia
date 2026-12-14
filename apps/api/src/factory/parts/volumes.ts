@@ -44,10 +44,12 @@ type Mount = { route: string; namespace: string; name: string; spec: VolumeSpec;
 async function mounted(s: Served, { route, namespace, name, spec, noTrust }: Mount) {
   if (!path.isAbsolute(spec.path) && !/^[a-z][a-z0-9+.-]*:\/\/|^git@/i.test(spec.path))
     throw new Invalid({
+      details: { kind: 'Volume', name, causes: [{ reason: 'FieldValueInvalid', field: 'payload.spec.path' }] },
       message: `${route}: spec.path names a folder of the machine the api runs on by its whole path, or a git URL, and ${spec.path} is neither: give it from /, or as a URL.`,
     });
   if (path.isAbsolute(spec.path) && name !== volumeBase(spec.path) && !new RegExp(`^${volumeBase(spec.path)}-\\d+$`).test(name))
     throw new Invalid({
+      details: { kind: 'Volume', name, causes: [{ reason: 'FieldValueInvalid', field: 'payload.metadata.name' }] },
       message: `${route}: a volume is named by its folder, and ${spec.path} is ${volumeBase(spec.path)}: set metadata.name to ${volumeBase(spec.path)} in the file, and nemia apply it again.`,
     });
   const added = await s.inRequest(
@@ -64,6 +66,7 @@ async function mounted(s: Served, { route, namespace, name, spec, noTrust }: Mou
   if (stored !== name) {
     await s.inRequest(FACTORY_VOLUME_RM.handler({ factory: namespace, path: added.volume.path }));
     throw new Invalid({
+      details: { kind: 'Volume', name, causes: [{ reason: 'FieldValueInvalid', field: 'payload.metadata.name' }] },
       message: `${route}: a volume is named by its folder, and ${spec.path} is stored as ${stored}, not ${name}: set metadata.name to ${stored} in the file, and nemia apply it again.`,
     });
   }
@@ -75,7 +78,7 @@ export const volumesHandlers = readsBounded(Api, 'volumes', (handlers) =>
     .handle('list', ({ params: { namespace }, query }) =>
       listOrTable(
         answered((s) => {
-          factoryNamed(`GET /api/namespaces/${namespace}/volumes`, namespace);
+          factoryNamed(`GET /api/namespaces/${namespace}/volumes`, namespace, 'params.namespace');
           return s.inRequest(volumeList(s.e, howOf(s), namespace, queryOf(query)));
         }),
         volumeTable,
@@ -83,14 +86,14 @@ export const volumesHandlers = readsBounded(Api, 'volumes', (handlers) =>
     )
     .handle('get', ({ params: { namespace, name } }) =>
       answered((s) => {
-        factoryNamed(`GET /api/namespaces/${namespace}/volumes/${name}`, namespace);
+        factoryNamed(`GET /api/namespaces/${namespace}/volumes/${name}`, namespace, 'params.namespace');
         return s.inRequest(volumeObject(s.e, howOf(s), namespace, name));
       }),
     )
     .handle('put', ({ params: { namespace, name }, query, payload: { spec } }) =>
       answered(async (s) => {
         const route = `PUT /api/namespaces/${namespace}/volumes/${name}`;
-        factoryNamed(route, namespace);
+        factoryNamed(route, namespace, 'params.namespace');
         const held = await s.inRequest(volumeObject(s.e, howOf(s), namespace, name)).then(
           (one) => one,
           () => undefined,
@@ -98,6 +101,7 @@ export const volumesHandlers = readsBounded(Api, 'volumes', (handlers) =>
         if (held === undefined) return mounted(s, { route, namespace, name, spec, noTrust: query.noTrust === 'true' });
         if (spec.path !== held.spec.path && spec.path !== held.spec.origin)
           throw new Invalid({
+            details: { kind: 'Volume', name, causes: [{ reason: 'FieldValueInvalid', field: 'payload.spec.path' }] },
             message: `${route}: a volume's path is never changed, and ${name} mounts ${held.spec.path}: take it off with nemia delete volumes/${name} -n ${namespace}, then nemia apply the volume with its new path.`,
           });
         let file = '';
@@ -132,7 +136,7 @@ export const volumesHandlers = readsBounded(Api, 'volumes', (handlers) =>
     )
     .handle('delete', ({ params: { namespace, name } }) =>
       answered(async (s) => {
-        factoryNamed(`DELETE /api/namespaces/${namespace}/volumes/${name}`, namespace);
+        factoryNamed(`DELETE /api/namespaces/${namespace}/volumes/${name}`, namespace, 'params.namespace');
         const before = await s.inRequest(volumeObject(s.e, howOf(s), namespace, name));
         const { file } = await s.inRequest(FACTORY_VOLUME_RM.handler({ factory: namespace, path: before.spec.path }));
         return { ...before, written: { file } };

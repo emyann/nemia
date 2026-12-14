@@ -115,9 +115,12 @@ const keepsNoMore = [
     const ids = ((await request.json()) as RunStart).inputs?.flatMap((input) => (input.file === undefined ? [] : [input.file])) ?? [];
     SENT.starts.push(ids);
     return SENT.starts.length === 1
-      ? HttpResponse.json(refusal(422, `the input tides.png names the file ${ids[0]}, and default keeps no file by that id`), {
-          status: 422,
-        })
+      ? HttpResponse.json(
+          refusal(422, 'the input tides.png names a file default keeps no more', {
+            causes: [{ reason: 'FieldValueNotFound', field: 'payload.inputs.0.file' }],
+          }),
+          { status: 422 },
+        )
       : HttpResponse.json(refusal(409, 'refused again, naming no file'), { status: 409 });
   }),
 ];

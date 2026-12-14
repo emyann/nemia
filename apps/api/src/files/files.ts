@@ -41,13 +41,21 @@ class PastCap extends Error {}
 
 /** What a form's failure is answered as: a file past the cap a 413, a form of other parts a 422, one that does not parse a 400. */
 const refusalOf = (failure: unknown) => {
-  if (failure instanceof NotOneFile) return new Invalid({ message: `${ROUTE} ${failure.message} ${SEND}` });
+  if (failure instanceof NotOneFile)
+    return new Invalid({
+      message: `${ROUTE} ${failure.message} ${SEND}`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'payload.file' }] },
+    });
   const reason = Multipart.isMultipartError(failure) ? failure.reason._tag : undefined;
   if (failure instanceof PastCap || reason === 'FileTooLarge' || reason === 'BodyTooLarge')
     return new RequestEntityTooLarge({
       message: `${ROUTE} keeps a file of ${ByteSize.format(FILE_LIMIT)} (${Number(FILE_LIMIT)} bytes) at most, and this one is larger. Hand the run a smaller file; nothing was kept.`,
     });
-  if (reason === 'TooManyParts') return new Invalid({ message: `${ROUTE} takes a form of one part, the file, and was sent more. ${SEND}` });
+  if (reason === 'TooManyParts')
+    return new Invalid({
+      message: `${ROUTE} takes a form of one part, the file, and was sent more. ${SEND}`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'payload.file' }] },
+    });
   return new BadRequest({ message: `${ROUTE} was sent a body that does not read as a multipart/form-data form. ${SEND}` });
 };
 
@@ -98,6 +106,7 @@ const uploaded = (namespace: string, parts: Stream.Stream<Multipart.Part, Multip
       return yield* Effect.fail(
         new Invalid({
           message: `${ROUTE} keeps files for a factory, and \`${namespace}\` names none: upload it to a namespace nemia get factories lists, or to default.`,
+          details: { causes: [{ reason: 'FieldValueNotFound', field: 'params.namespace' }] },
         }),
       );
     const { id } = begun;
@@ -125,6 +134,7 @@ const keptAt = (namespace: string, id: string) =>
       return yield* Effect.fail(
         new NotFound({
           message: `No file ${id} is kept in the namespace ${namespace}: it was never uploaded there, or was let go of a day after its last write with no inbox card naming it. Upload it again: POST /api/namespaces/${namespace}/files.`,
+          details: { causes: [{ reason: 'FieldValueNotFound', field: 'params.id' }] },
         }),
       );
     return at;

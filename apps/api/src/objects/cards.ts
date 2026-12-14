@@ -98,7 +98,11 @@ const page = (namespace: string | undefined, query: ListQuery) =>
  */
 export const cardIn = async (s: Served, namespace: string | undefined, name: string) => {
   const wrong = inboxNameRefusal(name);
-  if (wrong) throw new Refused({ message: wrong });
+  if (wrong)
+    throw new Refused({
+      message: wrong,
+      details: { kind: 'Card', name, causes: [{ reason: 'FieldValueInvalid', field: 'params.name' }] },
+    });
   return s.inRequest(cardObject(s.e, howOf(s), name, namespace));
 };
 
@@ -116,6 +120,7 @@ const queued = (namespace: string, name: string, off: boolean, workflow?: string
     if (workflow !== undefined && (workflow === '' || /[\\/]/.test(workflow)))
       throw new Refused({
         message: `\`workflow\` is a workflow's name, with no \`/\`: queue the card on one by name — nemia inbox queue ${name} --workflow <name> — or leave it out for the card's own. Nothing was queued.`,
+        details: { kind: 'Card', name, causes: [{ reason: 'FieldValueInvalid', field: 'payload.workflow' }] },
       });
     await cardIn(s, namespace, name);
     const done = await s.inRequest(INBOX_QUEUE.handler({ name, off, ...(workflow === undefined ? {} : { workflow }) }));
@@ -139,6 +144,7 @@ const resent = (namespace: string, name: string, workflow?: string) =>
     if (workflow !== undefined && (workflow === '' || /[\\/]/.test(workflow)))
       throw new Refused({
         message: `\`workflow\` is a workflow's name, with no \`/\`: send the card on to one by name — nemia inbox resend ${name} --workflow <name> — or leave it out for its factory's card triggers. Nothing was filed.`,
+        details: { kind: 'Card', name, causes: [{ reason: 'FieldValueInvalid', field: 'payload.workflow' }] },
       });
     await cardIn(s, namespace, name);
     const done = await s.inRequest(
@@ -175,10 +181,12 @@ export const cardsHandlers = readsBounded(Api, 'cards', (handlers) =>
         if (payload.factory !== undefined && payload.factory !== factory)
           throw new Refused({
             message: `The card's \`factory\` is its namespace: send this one to /api/namespaces/${payload.factory}/cards, or leave \`factory\` out. Nothing was filed.`,
+            details: { causes: [{ reason: 'FieldValueInvalid', field: 'payload.factory' }] },
           });
         if (payload.workflow !== undefined && (payload.workflow === '' || /[\\/]/.test(payload.workflow)))
           throw new Refused({
             message: "`workflow` is a workflow folder's name, with no `/`: send one, or leave it out. Nothing was filed.",
+            details: { causes: [{ reason: 'FieldValueInvalid', field: 'payload.workflow' }] },
           });
         const { text, ...keys } = await filingOf({ ...payload, ...(factory === undefined ? {} : { factory }) }, s);
         const { card, labelsLeftOut } = await s.inRequest(INBOX_ADD.handler({ idea: text, ...keys }));

@@ -55,7 +55,7 @@
 import { Effect } from 'effect';
 import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie } from 'hono/cookie';
-import { Forbidden, SCRIPTED_HEADER, type StatusDetails, TOKEN_COOKIE, UnsupportedMediaType } from 'objects';
+import { Forbidden, SCRIPTED_HEADER, TOKEN_COOKIE, UnsupportedMediaType } from 'objects';
 import type { WriteRefusal, WriteRefused, WriteRequest } from '../contracts/write-guard.contract.ts';
 import { servedNamesOf } from 'agent-orchestrator';
 import { loopback, nameOf, servedAt } from './address/address.ts';
@@ -185,9 +185,3 @@ export const writeGuard: MiddlewareHandler<ApiEnv> = async (c, next) => {
   const answer = answerOf(refusal, `${request.method} ${path}`, request, serving.exposed);
   return answeredWith(c, answer);
 };
-
-/**
- * One status and what to do next: what the inbox's own check of a card's folder answers before it hands a request to the
- * package (`inbox/inbox.ts`).
- */
-export type Refusal = { status: 400 | 403 | 404 | 409 | 415 | 422; message: string; details?: StatusDetails };

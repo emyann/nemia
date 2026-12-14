@@ -44,7 +44,7 @@ import {
   type SkillDraft,
   type SkillsFound,
 } from 'agent-orchestrator/workflow';
-import type { Refusal } from '../guard.ts';
+import type { Refusal } from '../objects/refused.ts';
 import type { Served } from '../layer.ts';
 import { placesOf } from '../workflows/workflows.ts';
 import type { DefinitionOrigin } from 'objects';
@@ -394,9 +394,11 @@ export function skillDraftFrom(skill: typeof SKILL_DRAFT.Type, route: string, sh
   const unknown = Object.keys(skill).filter((key) => !Object.hasOwn(SKILL_KEYS, key));
   if (unknown.length) {
     const keys = unknown.map((key) => `\`${key}\``).join(' and ');
-    return { status: 400, message: `${route}: ${keys} ${unknown.length > 1 ? 'are' : 'is'} no key of a skill's. Send ${shape}.` } satisfies
-      | SkillDraft
-      | Refusal as SkillDraft | Refusal;
+    return {
+      reason: 'BadRequest',
+      details: { causes: unknown.map((key) => ({ reason: 'FieldValueNotSupported', field: `payload.spec.${key}` }) as const) },
+      message: `${route}: ${keys} ${unknown.length > 1 ? 'are' : 'is'} no key of a skill's. Send ${shape}.`,
+    } satisfies SkillDraft | Refusal as SkillDraft | Refusal;
   }
   const { name, title, description, tags, examples, preload, body } = skill;
   return {

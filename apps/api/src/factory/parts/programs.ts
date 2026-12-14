@@ -14,7 +14,7 @@ export const programsHandlers = readsBounded(Api, 'programs', (handlers) =>
     .handle('list', ({ params: { namespace }, query }) =>
       listOrTable(
         answered((s) => {
-          factoryNamed(`GET /api/namespaces/${namespace}/programs`, namespace);
+          factoryNamed(`GET /api/namespaces/${namespace}/programs`, namespace, 'params.namespace');
           return s.inRequest(programList(s.e, s.home, namespace, queryOf(query)));
         }),
         programTable,
@@ -22,7 +22,7 @@ export const programsHandlers = readsBounded(Api, 'programs', (handlers) =>
     )
     .handle('get', ({ params: { namespace, name } }) =>
       answered((s) => {
-        factoryNamed(`GET /api/namespaces/${namespace}/programs/${name}`, namespace);
+        factoryNamed(`GET /api/namespaces/${namespace}/programs/${name}`, namespace, 'params.namespace');
         return s.inRequest(programObject(s.e, s.home, namespace, name));
       }),
     ),

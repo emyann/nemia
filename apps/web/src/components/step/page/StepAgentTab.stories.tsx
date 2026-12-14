@@ -31,6 +31,7 @@ export const Hired: Story = {
 /** With no factory picked, each factory that hires into the step is linked, and nothing is marked hired. */
 export const HiredElsewhere: Story = {
   args: { page: { ...REVIEW, factory: null, hired: null, hiredIn: [{ factory: 'acme', agent: 'reviewer' }] }, place: {} },
+  tags: ['network'],
   parameters: { msw: [http.get('/api/namespaces/default/agents/reviewer', () => new HttpResponse(null, { status: 404 }))] },
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByText(/Hired into this step by/);

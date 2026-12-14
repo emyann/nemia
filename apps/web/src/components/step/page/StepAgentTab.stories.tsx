@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { http, HttpResponse } from 'msw';
 import { expect, within } from 'storybook/test';
 import { StepAgentTab } from './StepAgentTab';
 import { NO_AGENT, PLACE, REVIEW, StepGround } from '../../../../.storybook/fixtures/stepPage';
@@ -30,6 +31,7 @@ export const Hired: Story = {
 /** With no factory picked, each factory that hires into the step is linked, and nothing is marked hired. */
 export const HiredElsewhere: Story = {
   args: { page: { ...REVIEW, factory: null, hired: null, hiredIn: [{ factory: 'acme', agent: 'reviewer' }] }, place: {} },
+  parameters: { msw: [http.get('/api/namespaces/default/agents/reviewer', () => new HttpResponse(null, { status: 404 }))] },
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByText(/Hired into this step by/);
     await expect(canvasElement.querySelector('[data-hired-in="acme"]')).not.toBeNull();

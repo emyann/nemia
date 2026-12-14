@@ -6,7 +6,7 @@
  * cause, in its
  * own words; anything else an `InternalError` 500. Hono's routes answer with it (`answerError`, app.ts), a router mounted as app.ts
  * mounts its routers throwing to it, and so do the
- * `Api`'s handlers; a status the api's own readers refuse with is the class of that status (`declaredAs`), none folded into another.
+ * `Api`'s handlers; a reason the api's own readers refuse with is answered by its class (`declaredAs`), AlreadyExists apart from Conflict.
  */
 import './harness.ts';
 import { describe, test, vi, type TestContext } from 'vitest';
@@ -92,22 +92,26 @@ describe('answerError: what each thrown thing is answered with, a refusal by its
       [404, 409, 422, 403, 401],
     );
   });
-  test("a status the api's own readers refuse with is the class of that status: a 400 stays 400 and a 403 stays 403", () => {
-    const kinds = [
-      objects.BadRequest,
-      objects.Forbidden,
-      objects.NotFound,
-      objects.Conflict,
-      objects.Invalid,
-      objects.UnsupportedMediaType,
-    ];
-    for (const status of [400, 403, 404, 409, 415, 422]) {
-      const refused = declaredAs(kinds, { status, message: 'e' });
-      assert.equal(Schema.resolveAnnotations(refused.constructor as typeof objects.NotFound)?.httpApiStatus, status, String(status));
+  test("a reason the api's own readers refuse with is answered by its class, keeping the reason: AlreadyExists is a 409 that says so", () => {
+    const kinds = [objects.BadRequest, objects.NotFound, objects.Conflict, objects.Invalid, objects.NotAcceptable, objects.ReadFailed];
+    const expected = [
+      ['BadRequest', 400],
+      ['NotFound', 404],
+      ['Conflict', 409],
+      ['AlreadyExists', 409],
+      ['Invalid', 422],
+      ['NotAcceptable', 406],
+      ['ReadFailed', 502],
+    ] as const;
+    for (const [reason, status] of expected) {
+      const refused = declaredAs(kinds, { reason, message: 'e', details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.x' }] } });
+      assert.equal(Schema.resolveAnnotations(refused.constructor as typeof objects.NotFound)?.httpApiStatus, status, reason);
+      assert.equal(refused.reason, reason);
+      assert.deepEqual(refused.details?.causes, [{ reason: 'FieldValueInvalid', field: 'query.x' }]);
     }
     assert.throws(
-      () => declaredAs([objects.NotFound], { status: 403, message: 'e' }),
-      'a status its endpoint declares no class of is a fault',
+      () => declaredAs([objects.NotFound], { reason: 'Invalid', message: 'e' }),
+      'a reason its endpoint declares no class of is a fault',
     );
   });
   test('a caller refused is answered by its kind, its cause beside its words: Forbidden 403, Unauthorized 401', async () => {

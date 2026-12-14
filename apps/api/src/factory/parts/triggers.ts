@@ -33,7 +33,7 @@ export const triggersHandlers = readsBounded(Api, 'triggers', (handlers) =>
     .handle('list', ({ params: { namespace }, query }) =>
       listOrTable(
         answered((s) => {
-          factoryNamed(`GET /api/namespaces/${namespace}/triggers`, namespace);
+          factoryNamed(`GET /api/namespaces/${namespace}/triggers`, namespace, 'params.namespace');
           return s.inRequest(triggerList(s.home, namespace, queryOf(query), s.memo.records.factories));
         }),
         triggerTable,
@@ -41,18 +41,19 @@ export const triggersHandlers = readsBounded(Api, 'triggers', (handlers) =>
     )
     .handle('get', ({ params: { namespace, name } }) =>
       answered(async (s) => {
-        factoryNamed(`GET /api/namespaces/${namespace}/triggers/${name}`, namespace);
+        factoryNamed(`GET /api/namespaces/${namespace}/triggers/${name}`, namespace, 'params.namespace');
         return triggerIn(s, namespace, name);
       }),
     )
     .handle('put', ({ params: { namespace, name }, payload }) =>
       answered(async (s) => {
         const route = `PUT /api/namespaces/${namespace}/triggers/${name}`;
-        factoryNamed(route, namespace);
+        factoryNamed(route, namespace, 'params.namespace');
         const { when, target } = payload;
         if (when.kind === 'time') {
           if (target.name !== name)
             throw new Refused({
+              details: { kind: 'Trigger', name, causes: [{ reason: 'FieldValueInvalid', field: 'payload.target.name' }] },
               message: `${route}: a trigger of the time kind is the factory's schedule of its workflow, named by it: PUT it as /api/namespaces/${namespace}/triggers/${target.name}. Nothing was scheduled.`,
             });
           const { file, replaced } = await s.inRequest(
@@ -74,7 +75,7 @@ export const triggersHandlers = readsBounded(Api, 'triggers', (handlers) =>
     )
     .handle('delete', ({ params: { namespace, name } }) =>
       answered(async (s) => {
-        factoryNamed(`DELETE /api/namespaces/${namespace}/triggers/${name}`, namespace);
+        factoryNamed(`DELETE /api/namespaces/${namespace}/triggers/${name}`, namespace, 'params.namespace');
         const trigger = await triggerIn(s, namespace, name);
         const { file } =
           trigger.spec.when.kind === 'time'

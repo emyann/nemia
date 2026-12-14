@@ -22,7 +22,7 @@ export const hiresHandlers = readsBounded(Api, 'hires', (handlers) =>
     .handle('list', ({ params: { namespace }, query }) =>
       listOrTable(
         answered((s) => {
-          factoryNamed(`GET /api/namespaces/${namespace}/hires`, namespace);
+          factoryNamed(`GET /api/namespaces/${namespace}/hires`, namespace, 'params.namespace');
           return s.inRequest(hireList(s.home, namespace, queryOf(query)));
         }),
         hireTable,
@@ -30,13 +30,13 @@ export const hiresHandlers = readsBounded(Api, 'hires', (handlers) =>
     )
     .handle('get', ({ params: { namespace, name } }) =>
       answered(async (s) => {
-        factoryNamed(`GET /api/namespaces/${namespace}/hires/${name}`, namespace);
+        factoryNamed(`GET /api/namespaces/${namespace}/hires/${name}`, namespace, 'params.namespace');
         return hireIn(s, namespace, name);
       }),
     )
     .handle('put', ({ params: { namespace, name }, payload }) =>
       answered(async (s) => {
-        factoryNamed(`PUT /api/namespaces/${namespace}/hires/${name}`, namespace);
+        factoryNamed(`PUT /api/namespaces/${namespace}/hires/${name}`, namespace, 'params.namespace');
         const { spec } = await hireIn(s, namespace, name);
         const step = `${spec.workflow}/${spec.step}`;
         const { file, replaced } = await s.inRequest(FACTORY_HIRE.handler({ factory: namespace, agent: payload.agent, step }));
@@ -45,7 +45,7 @@ export const hiresHandlers = readsBounded(Api, 'hires', (handlers) =>
     )
     .handle('delete', ({ params: { namespace, name } }) =>
       answered(async (s) => {
-        factoryNamed(`DELETE /api/namespaces/${namespace}/hires/${name}`, namespace);
+        factoryNamed(`DELETE /api/namespaces/${namespace}/hires/${name}`, namespace, 'params.namespace');
         const { spec } = await hireIn(s, namespace, name);
         const { file, fired } = await s.inRequest(FACTORY_FIRE.handler({ factory: namespace, step: `${spec.workflow}/${spec.step}` }));
         return { ...(await hireIn(s, namespace, name)), written: { file, was: fired } };

@@ -86,7 +86,7 @@ const flagsOf = ({ rules, instruction, place }: FactoryWordsWrite) => ({
 /** The words of the factory `name`, read, or one part written (`write`, the body of a put) or cleared, as `nemia factory words` does it. */
 const words = (method: string, name: string, write?: FactoryWordsWrite) =>
   answered(async (s: Served) => {
-    factoryNamed(`${method} /api/factories/${name}/words`, name);
+    factoryNamed(`${method} /api/factories/${name}/words`, name, 'params.name');
     return s.inRequest(FACTORY_WORDS.handler({ factory: name, ...(write === undefined ? {} : { ...flagsOf(write), put: true }) }));
   });
 
@@ -96,7 +96,7 @@ const words = (method: string, name: string, write?: FactoryWordsWrite) =>
  */
 const writtenThen = (route: string, name: string, write: (s: Served) => Promise<FactoryWritten>) =>
   answeredWrite(async (s: Served) => {
-    factoryNamed(route, name);
+    factoryNamed(route, name, 'params.name');
     const written = await write(s);
     return { ...(await s.inRequest(factoryObject(s.home, name))), written };
   });
@@ -116,6 +116,7 @@ const wholePaths = (
   const relative = (values ?? []).filter((given) => isPath(given) && !path.isAbsolute(given));
   if (relative.length)
     throw new Refused({
+      details: { causes: [{ reason: 'FieldValueInvalid', field: `payload.${key}` }] },
       message: `${route}: ${key} names a folder of the machine the api runs on by its whole path, and ${relative.join(', ')} is not one: give it from /${orElse}.`,
     });
 };
@@ -167,7 +168,7 @@ const planOf = (planned: Extract<Effect.Success<ReturnType<typeof FACTORY_UPGRAD
  */
 const created = ({ name, volumes, template, sets, noTrust }: FactoryCreate) =>
   answeredWrite(async (s: Served) => {
-    factoryNamed('POST /api/factories', name);
+    factoryNamed('POST /api/factories', name, 'payload.name');
     wholeVolumes('POST /api/factories', volumes);
     return s.inRequest(withTemplate(template, 'made', (source) => FACTORY_ADD.handler({ name, volumes, template: source, sets, noTrust })));
   });
@@ -175,14 +176,14 @@ const created = ({ name, volumes, template, sets, noTrust }: FactoryCreate) =>
 /** A factory's export (`nemia factory move`'s read of the source): the factory `name` whole, its cards following unless `stay`. */
 const exported = (name: string, cards: MoveCards | undefined) =>
   answered((s: Served) => {
-    factoryNamed(`GET /api/factories/${name}/export`, name);
+    factoryNamed(`GET /api/factories/${name}/export`, name, 'params.name');
     return s.inRequest(factoryExported(name, cards === undefined ? {} : { cards }));
   });
 
 /** A factory's home (`nemia factory home`'s read): every file of the home of `name`'s tree, and their digest, for a client to render. */
 const homeRead = (name: string) =>
   answered((s: Served) => {
-    factoryNamed(`GET /api/factories/${name}/home`, name);
+    factoryNamed(`GET /api/factories/${name}/home`, name, 'params.name');
     return s.inRequest(factoryHomeOf(name));
   });
 
@@ -193,7 +194,7 @@ const homeRead = (name: string) =>
 const imported = (name: string, write: FactoryImportWrite) =>
   answeredWrite(async (s: Served) => {
     const route = `POST /api/factories/${name}/import`;
-    factoryNamed(route, name);
+    factoryNamed(route, name, 'params.name');
     wholePaths(route, 'volumes', Object.values(write.volumes ?? {}), repoPath, OR_URL);
     return s.inRequest(withTemplate(write.export.template, 'made', (source) => factoryImported(name, write, source)));
   });
@@ -204,7 +205,7 @@ const imported = (name: string, write: FactoryImportWrite) =>
  */
 const adopted = (factory: string, { template, sets, plan }: FactoryAdoptWrite, dryRun: DryRun | undefined) =>
   answeredWrite(async (s: Served) => {
-    factoryNamed(`POST /api/factories/${factory}/adopt`, factory);
+    factoryNamed(`POST /api/factories/${factory}/adopt`, factory, 'params.factory');
     return s.inRequest(
       withTemplate(template, dryRun === undefined ? 'made' : 'never', (source) =>
         FACTORY_ADOPT.handler({ factory, template: source, sets, plan, dryRun }),
@@ -218,7 +219,7 @@ const adopted = (factory: string, { template, sets, plan }: FactoryAdoptWrite, d
  */
 const upgraded = (factory: string, { to, template, sets, plan, downgrade }: FactoryUpgradeWrite, dryRun: DryRun | undefined) =>
   answeredWrite(async (s: Served) => {
-    factoryNamed(`POST /api/factories/${factory}/upgrade`, factory);
+    factoryNamed(`POST /api/factories/${factory}/upgrade`, factory, 'params.factory');
     const answer = await s.inRequest(
       withTemplate(template, dryRun === undefined ? 'made' : 'never', (source) =>
         FACTORY_UPGRADE.handler({ factory, to, template: source, sets, plan, downgrade, dryRun }),
@@ -232,7 +233,7 @@ const upgraded = (factory: string, { to, template, sets, plan, downgrade }: Fact
 /** `nemia factory resolve`: the choice for one conflict of `factory`'s upgrade, an owner's resolution proposed by the request's caller. */
 const resolved = (factory: string, { conflict, ours, theirs, text }: FactoryResolveWrite) =>
   answeredWrite(async (s: Served) => {
-    factoryNamed(`POST /api/factories/${factory}/resolve`, factory);
+    factoryNamed(`POST /api/factories/${factory}/resolve`, factory, 'params.factory');
     const proposing = withResolutionProposerAs(s.caller, { home: s.home });
     return s.inRequest(proposing(FACTORY_RESOLVE.handler({ factory, conflict, ours, theirs, text })));
   });
@@ -249,7 +250,7 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
     )
     .handle('get', ({ params: { name } }) =>
       answered((s) => {
-        factoryNamed(`GET /api/factories/${name}`, name);
+        factoryNamed(`GET /api/factories/${name}`, name, 'params.name');
         return s.inRequest(factoryObject(s.home, name));
       }),
     )
@@ -268,27 +269,27 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
     .handle('putWords', ({ params: { name }, payload }) => words('PUT', name, payload))
     .handle('delete', ({ params: { name } }) =>
       answeredWrite(async (s: Served) => {
-        factoryNamed(`DELETE /api/factories/${name}`, name);
+        factoryNamed(`DELETE /api/factories/${name}`, name, 'params.name');
         const { file, instruction } = await s.inRequest(FACTORY_RM.handler({ factory: name }));
         return { name, file, instruction };
       }),
     )
     .handle('trust', ({ params: { name } }) =>
       answeredWrite(async (s: Served) => {
-        factoryNamed(`POST /api/factories/${name}/trust`, name);
+        factoryNamed(`POST /api/factories/${name}/trust`, name, 'params.name');
         return s.inRequest(FACTORY_TRUST.handler({ factory: name }));
       }),
     )
     .handle('commandsAll', () => answered((s) => s.inRequest(factoryCommandsAll(s.home))))
     .handle('commands', ({ params: { name } }) =>
       answered((s) => {
-        factoryNamed(`GET /api/factories/${name}/commands`, name);
+        factoryNamed(`GET /api/factories/${name}/commands`, name, 'params.name');
         return s.inRequest(factoryCommandsOf(s.home, name));
       }),
     )
     .handle('permissions', ({ params: { name } }) =>
       answered((s) => {
-        factoryNamed(`GET /api/factories/${name}/permissions`, name);
+        factoryNamed(`GET /api/factories/${name}/permissions`, name, 'params.name');
         return permissionsRead(s, name);
       }),
     )

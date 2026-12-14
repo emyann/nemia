@@ -5,7 +5,7 @@
  * page (`troubleOf`, `troubleLine`, proved by `contracts/read-trouble.contract.ts`).
  */
 import { Result, Schema, SchemaIssue } from 'effect';
-import { refusedIn, type RefusedPlace, type TokenRefusal } from 'objects';
+import { refusedIn, type RefusedPlace, type StatusCause, type TokenRefusal } from 'objects';
 import type { ReadFailure, Trouble, TroubleKind, TroubleWords } from '../../../contracts/read-trouble.contract.ts';
 
 /** A read the api answered with an error: its words, and its status, which is how a run gone from the store is told apart (`readGone`). */
@@ -30,14 +30,22 @@ export class UnreadAnswer extends Error {
 }
 
 /**
- * A write the api answered with an error: its words, and its status. Apart from `ReadRefusal`, so a write's 404 is never taken for a run
- * gone from the store (`readGone`).
+ * A write the api answered with an error: its words, its status and the causes its Status carries (`details.causes`), which a caller
+ * reads by their code and field, never by the words. Apart from `ReadRefusal`, so a write's 404 is never taken for a run gone from the
+ * store (`readGone`).
  */
 export class WriteRefusal extends Error {
   readonly status: number;
-  constructor(message: string, status: number) {
+  readonly causes: readonly StatusCause[];
+  /**
+   * @param message What the api said.
+   * @param status The answer's HTTP status.
+   * @param causes The causes of the answer's Status; none where it carries none.
+   */
+  constructor(message: string, status: number, causes: readonly StatusCause[] = []) {
     super(message);
     this.status = status;
+    this.causes = causes;
   }
 }
 

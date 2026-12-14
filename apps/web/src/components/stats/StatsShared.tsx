@@ -1,10 +1,9 @@
-import { useNavigate } from '@tanstack/react-router';
 import type { StatsOverview as OverviewRead } from 'objects';
 import { CutFrame, RuleBar, Sparkline } from '@/components/look';
-import { Body, Headline, Label, Segment, SegmentedButton } from '@/components/ui/ds';
+import { Body, Headline, Label } from '@/components/ui/ds';
 import { durationWords } from '@/lib/duration';
 import { dollars } from '@/lib/money';
-import { changeOf, changeWords, RANGE_WORDS, STATS_RANGES, type StatsRange } from '@/lib/stats';
+import { changeOf, changeWords, RANGE_WORDS, type StatsRange } from '@/lib/stats';
 
 /** What a number card reads of an answer: the range's headline, the window before's and a headline for each day. */
 type CardsRead = Pick<OverviewRead, 'range' | 'previous' | 'days'>;
@@ -108,47 +107,6 @@ export function NumberCard({
         </Body>
       </div>
     </CutFrame>
-  );
-}
-
-/** A range button: its words on one line. */
-const SEGMENT = { icon: 'hidden', label: 'flex items-center gap-2 whitespace-nowrap' } as const;
-
-/**
- * The week, 2 weeks and month buttons of a page of stats: a press navigates to the page's own search with the range set.
- * It takes the range the page shows, `searchOf`, the page's search from the search now (it keeps what the page keeps and leaves the
- * default range out), and the `className` that places the control on the page.
- */
-export function StatsRangeControl({
-  range,
-  searchOf,
-  className,
-}: {
-  range: StatsRange;
-  searchOf: (search: Record<string, unknown>) => Record<string, unknown>;
-  className: string;
-}) {
-  const navigate = useNavigate();
-  return (
-    <SegmentedButton
-      aria-label="Range"
-      className={className}
-      disallowEmptySelection
-      selectedKeys={[String(range)]}
-      onSelectionChange={(keys) =>
-        void navigate({
-          to: '.',
-          search: (search: Record<string, unknown>) => searchOf({ ...search, range: [...keys][0] }),
-          resetScroll: false,
-        })
-      }
-    >
-      {STATS_RANGES.map((days) => (
-        <Segment key={days} id={String(days)} classNames={SEGMENT} className="flex-none basis-auto">
-          {RANGE_WORDS[days].label}
-        </Segment>
-      ))}
-    </SegmentedButton>
   );
 }
 

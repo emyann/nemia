@@ -10,6 +10,12 @@ when it is done and how to show it. Write every part below; a part you cannot fi
 A line here written `nemia <verb> …` names the verb `<verb>`: at a shell, type it as written; on the MCP port, call its tool, whose
 schema says its arguments. The `verbs` skill names each verb's tools, and which run at a shell alone.
 
+## Read the factory's rules first
+
+Before you title or label a card, read the rules and the instruction of the factory it goes to: `nemia factory words <factory>`
+prints both. They say how its cards are titled, which labels each carries and what each value means, and they win over your habits
+and over what another factory asks.
+
 ## What it holds
 
 1. **The person's words**, quoted, as they said them, with the date.
@@ -38,8 +44,8 @@ A factory's workflows may read a card's labels, `key=value`, to route it or to f
 factory's to say, never yours. The values each label key takes are the factory's own, its `labelValues`, served on its
 `spec.labelValues`: at a shell, `nemia get factories/<factory> -o yaml`. Filing, labelling and starting refuse a value of such a key
 that it does not take, naming the values it takes, so on the MCP port, where no tool reads a factory whole, that refusal tells you
-them. What each key and value means, and which a card of each kind carries, the factory says in its instruction (`nemia factory
-words <factory>`) and its rules (the same command). Label the card with those keys and values and with no other:
+them. What each key and value means, and which a card of each kind carries, the factory says in its rules and its instruction, which you
+read first (*Read the factory's rules first*). Label the card with those keys and values and with no other:
 never invent a key or a value, nor carry one over from another factory — a key the factory names not is refused nothing, and read by
 nothing either. Where the factory names none, file the card with none, and say so to the person; where it names a key but not the
 value this card takes, ask them. The keys every card of the factory carries are its `spec.requiredLabels`: a filing that lacks one still

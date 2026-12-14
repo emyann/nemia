@@ -13,8 +13,9 @@ schema says its arguments. The `verbs` skill names each verb's tools, and which 
 
 ## Start it
 
-1. Read the factory's instruction (`nemia factory words <name>`): it names the workflow to commission and the brief it takes, when
-   the factory has one. Without one, ask the person which workflow, and which factory.
+1. Read the factory's rules and its instruction (`nemia factory words <name>`, which prints both): the instruction names the workflow
+   to commission and the brief it takes, when the factory has one, and the rules say how its cards are titled and labelled, which
+   you hold its proposals to. Without one, ask the person which workflow, and which factory.
 2. Start it: `nemia start "<brief>" --workflows <workflow> --factory <factory>`, and say you did.
 3. Write a pending fact naming the run you started and what it is for.
 

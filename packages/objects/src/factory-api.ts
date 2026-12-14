@@ -128,7 +128,7 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes a factory's spec whole, at the resourceVersion it was read at: the workflows it offers and the repository each works on, its harness settings, revisions policy, cost lines, label values, radius and first workflow. It makes no factory (Missing, naming nemia factory add) and changes none of its hires, volumes, template (Invalid, naming each: a Hire or a Volume is written by its own PUT, the template by nemia factory upgrade). Answers the Factory as it reads after, with the file written.",
+    "Writes a factory's spec whole, at the resourceVersion it was read at: the workflows it offers and the repository each works on, its harness settings, revisions policy, cost lines, label values, radius and first workflow. It makes no factory (NotFound, naming nemia factory add) and changes none of its hires, volumes, template (Invalid, naming each: a Hire or a Volume is written by its own PUT, the template by nemia factory upgrade). Answers the Factory as it reads after, with the file written.",
   ),
   HttpApiEndpoint.put('setAccess', '/api/factories/:name/access', {
     params: factoryParams,
@@ -138,7 +138,7 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
     error: [...objectErrors, Forbidden],
   }).annotate(
     OpenApi.Description,
-    "Switches a factory's access mode, record or refuse, which only the person writes. At refuse a call from a session, a command node or a program that no role grants is answered 403 (Forbidden, reason ungranted) and kept in the Ungranted records; at record it is answered as it always was and kept. Answers FactoryAccess: the mode and, from the Ungranted records, each kind of call that would now be refused, by agent, step or program. With ?dryRun=All nothing is written. The switch warns and never blocks. A factory the store does not list is Missing, naming nemia get factories.",
+    "Switches a factory's access mode, record or refuse, which only the person writes. At refuse a call from a session, a command node or a program that no role grants is answered 403 (Forbidden, reason ungranted) and kept in the Ungranted records; at record it is answered as it always was and kept. Answers FactoryAccess: the mode and, from the Ungranted records, each kind of call that would now be refused, by agent, step or program. With ?dryRun=All nothing is written. The switch warns and never blocks. A factory the store does not list is NotFound, naming nemia get factories.",
   ),
   HttpApiEndpoint.get('words', '/api/factories/:name/words', {
     params: factoryParams,
@@ -503,7 +503,7 @@ export class LibraryAddsGroup extends HttpApiGroup.make('libraryadds').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Adds a library item to a factory, so its runs resolve it; refused as Missing where the library holds no such item. Idempotent.',
+    'Adds a library item to a factory, so its runs resolve it; refused as NotFound where the library holds no such item. Idempotent.',
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/libraryadds/:name', {
     params: libraryAddParams,
@@ -511,7 +511,7 @@ export class LibraryAddsGroup extends HttpApiGroup.make('libraryadds').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Takes an add off a factory, missing from the library or not; refused as Missing where it was not added.',
+    'Takes an add off a factory, missing from the library or not; refused as NotFound where it was not added.',
   ),
 ) {}
 
@@ -541,7 +541,7 @@ export class SkillUsesGroup extends HttpApiGroup.make('skilluses').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Says who gets a skill in a factory, adding a library or Nemia's own skill to its list; refused as Missing where no skill of that name is found, and as Invalid where it is given to one repository and no repository is named or the one named is not the factory's. Idempotent.",
+    "Says who gets a skill in a factory, adding a library or Nemia's own skill to its list; refused as NotFound where no skill of that name is found, and as Invalid where it is given to one repository and no repository is named or the one named is not the factory's. Idempotent.",
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/skilluses/:name', {
     params: skillUseParams,
@@ -549,7 +549,7 @@ export class SkillUsesGroup extends HttpApiGroup.make('skilluses').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Removes a factory's row for a skill from its list: a library or Nemia skill is no longer added, and a skill found in a folder is served again as that folder gives it. Refused as Missing where the list holds no row for it.",
+    "Removes a factory's row for a skill from its list: a library or Nemia skill is no longer added, and a skill found in a folder is served again as that folder gives it. Refused as NotFound where the list holds no row for it.",
   ),
 ) {}
 

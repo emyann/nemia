@@ -346,11 +346,15 @@ export type ConditionStatus = (typeof FACTORY_CONDITION_STATUSES)[number];
 export const WRITTEN_CONDITION_STATUSES = [...FACTORY_CONDITION_STATUSES, 'Unknown'] as const;
 
 /**
- * Why a condition's write is refused: the writer is a session of the step it writes for (`own-step`, a 403: a step never vouches for its
- * own work), the step waits on no condition of that name (`undeclared`, a 422), or the write speaks of a try the step is not on
- * (`other-try`, a 409), or the writer is a program whose `writes:` does not name the condition (`unwritten`, a 403).
+ * Why a condition's write is refused: the writer is a session of the step it writes for (`OwnStep`, a 403: a step never vouches for its
+ * own work), the step waits on no condition of that name (`Undeclared`, a 422), or the write speaks of a try the step is not on
+ * (`OtherTry`, a 409), or the writer is a program whose `writes:` does not name the condition (`Unwritten`, a 403). Each is a cause
+ * code of a `Status` (`CAUSE_CODES`).
  */
-export const CONDITION_WRITE_REFUSALS = ['own-step', 'unwritten', 'undeclared', 'other-try'] as const;
+export const CONDITION_WRITE_REFUSALS = ['OwnStep', 'Unwritten', 'Undeclared', 'OtherTry'] as const;
+
+/** One of `CONDITION_WRITE_REFUSALS`. */
+export type ConditionWriteRefusal = (typeof CONDITION_WRITE_REFUSALS)[number];
 
 /** What an MCP server's header value is served as: never a value a header is sent with. Sent back, it keeps the stored value. */
 export const HEADER_MASK = '********';
@@ -377,11 +381,11 @@ export const ACCESS_MODES = ['record', 'refuse'] as const;
 export type AccessMode = (typeof ACCESS_MODES)[number];
 
 /**
- * Why the api refuses a call (a 403, `Forbidden`'s `reason`): no role grants it (`ungranted`), it would grant more than its caller
- * holds (`escalates`), it mints or retires a credential that signs in `owner` for a caller that is not `owner` (`owner-credential`), or
- * it asks of a caller with no user what only a user can do (`no-user`).
+ * Why the api refuses a call (a 403, a cause code of the `Status`): no role grants it (`Ungranted`), it would grant more than its caller
+ * holds (`Escalates`), it mints or retires a credential that signs in `owner` for a caller that is not `owner` (`OwnerCredential`), or
+ * it asks of a caller with no user what only a user can do (`NoUser`).
  */
-export const ACCESS_REFUSALS = ['ungranted', 'escalates', 'owner-credential', 'no-user'] as const;
+export const ACCESS_REFUSALS = ['Ungranted', 'Escalates', 'OwnerCredential', 'NoUser'] as const;
 
 /** One of `ACCESS_REFUSALS`. */
 export type AccessRefusal = (typeof ACCESS_REFUSALS)[number];
@@ -521,6 +525,42 @@ export const WRITE_WAYS = ['library', 'factory'] as const;
 
 /** One of `WRITE_WAYS`. */
 export type WriteWay = (typeof WRITE_WAYS)[number];
+
+/**
+ * The reason of a `Status`, as Kubernetes' `meta/v1` `StatusReason` words it: one class of refusal for each HTTP status, and Nemia's
+ * three 502s (`WriteFailed`, `ReadFailed`, `Unjudged`), which Kubernetes has none for. `AlreadyExists` is a 409 beside `Conflict`.
+ */
+export const STATUS_REASONS = [
+  'BadRequest',
+  'Unauthorized',
+  'Forbidden',
+  'NotFound',
+  'Conflict',
+  'AlreadyExists',
+  'Gone',
+  'RequestEntityTooLarge',
+  'UnsupportedMediaType',
+  'Invalid',
+  'InternalError',
+  'WriteFailed',
+  'ReadFailed',
+  'Unjudged',
+] as const;
+
+/** One of `STATUS_REASONS`. */
+export type StatusReason = (typeof STATUS_REASONS)[number];
+
+/** The cause types of Kubernetes' `meta/v1` `StatusCause`: a field that is required, invalid, unsupported, duplicate or not found. */
+export const KUBERNETES_CAUSES = [
+  'FieldValueRequired',
+  'FieldValueInvalid',
+  'FieldValueNotSupported',
+  'FieldValueDuplicate',
+  'FieldValueNotFound',
+] as const;
+
+/** Nemia's cause codes for a write of a definition refused where it was sent: the library's change is in the library, the factory's in the factory. */
+export const WRITE_WAY_CAUSES = ['ChangeInLibrary', 'ChangeInFactory'] as const;
 
 /**
  * The kinds a factory adds from the store's library by name, each add a live reference (its kind and its name): the agents and the
@@ -776,19 +816,19 @@ export type ProposableKind = (typeof PROPOSABLE_KINDS)[number];
 
 /**
  * Why a call on a proposal is refused where the caller may not make it (a 403): an approval refused (`proposalApproval`), a proposal in
- * another factory than the caller's (`mayPropose`), an approval the caller's roles do not grant (`ungranted`), or one that would grant a
- * Role or a binding past what the caller holds (`escalates`).
+ * another factory than the caller's (`mayPropose`), an approval the caller's roles do not grant (`Ungranted`), or one that would grant a
+ * Role or a binding past what the caller holds (`Escalates`).
  */
-export const PROPOSAL_REFUSALS = ['not-waiting', 'other-factory', 'own-agent', 'ungranted', 'no-rule', 'escalates'] as const;
+export const PROPOSAL_REFUSALS = ['NotWaiting', 'OtherFactory', 'OwnAgent', 'Ungranted', 'NoRule', 'Escalates'] as const;
 
 /** One of `PROPOSAL_REFUSALS`. */
 export type ProposalRefusal = (typeof PROPOSAL_REFUSALS)[number];
 
 /**
- * Why the api's write guard refuses a write before its body is read (a 403, `Forbidden`'s `reason`): addressed to a name that is not this
- * machine (`host`), or made by a page on another site (`site`). A body not sent as JSON is the 415's, which needs no word.
+ * Why the api's write guard refuses a write before its body is read (a 403, a cause code of the `Status`): addressed to a name that is not
+ * this machine (`OtherHost`), or made by a page on another site (`OtherSite`). A body not sent as JSON is the 415's, which needs no word.
  */
-export const GUARD_REFUSALS = ['host', 'site'] as const;
+export const GUARD_REFUSALS = ['OtherHost', 'OtherSite'] as const;
 
 /** One of `GUARD_REFUSALS`. */
 export type GuardRefusal = (typeof GUARD_REFUSALS)[number];
@@ -804,13 +844,32 @@ export type TableColumnType = (typeof TABLE_COLUMN_TYPES)[number];
 
 /**
  * Why a presented token is refused (a 401): the store never minted it, its session's try is no longer live, the route needs a token and
- * the request presented none, or the route (the MCP port) needs a standing token that signs in a user (`user-token-required`) and was
- * presented a session's, or the token is a standing one whose expiry has passed (`token-expired`).
+ * the request presented none, or the route (the MCP port) needs a standing token that signs in a user (`UserTokenRequired`) and was
+ * presented a session's, or the token is a standing one whose expiry has passed (`TokenExpired`). A cause code of the `Status`.
  */
-export const TOKEN_REFUSALS = ['unknown-token', 'session-ended', 'token-required', 'user-token-required', 'token-expired'] as const;
+export const TOKEN_REFUSALS = ['UnknownToken', 'SessionEnded', 'TokenRequired', 'UserTokenRequired', 'TokenExpired'] as const;
 
 /** One of `TOKEN_REFUSALS`. */
 export type TokenRefusal = (typeof TOKEN_REFUSALS)[number];
+
+/**
+ * What a cause of a `Status` says (its `reason`): Kubernetes' cause types, then Nemia's codes where those cannot tell two refusals
+ * apart that a caller must handle differently (`packages/objects/CLAUDE.md`). `Ungranted` and `Escalates` are in both
+ * `PROPOSAL_REFUSALS` and `ACCESS_REFUSALS`; no word is listed twice.
+ */
+export const CAUSE_CODES = [
+  ...KUBERNETES_CAUSES,
+  ...WRITE_WAY_CAUSES,
+  ...TOKEN_REFUSALS,
+  ...PROPOSAL_REFUSALS,
+  ...GUARD_REFUSALS,
+  ...CONDITION_WRITE_REFUSALS,
+  'OwnerCredential',
+  'NoUser',
+] as const;
+
+/** One of `CAUSE_CODES`. */
+export type CauseCode = (typeof CAUSE_CODES)[number];
 
 /** The kinds the api serves as objects, each with its object Schema, its `<Kind>List` and its get endpoint here. */
 export const KINDS = [

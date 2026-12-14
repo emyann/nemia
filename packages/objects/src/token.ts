@@ -5,7 +5,7 @@
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
-import { BadRequest, Conflict, Failed, Forbidden, Invalid, Missing } from './api-errors.ts';
+import { BadRequest, Conflict, InternalError, Forbidden, Invalid, NotFound } from './api-errors.ts';
 import { CALLER_KINDS } from './words.ts';
 
 /**
@@ -131,14 +131,14 @@ export type TokenMinted = typeof TokenMinted.Type;
 
 /** The standing tokens, minted, listed and retired by the owner alone: any other caller is refused (403). */
 export class TokensGroup extends HttpApiGroup.make('tokens').add(
-  HttpApiEndpoint.get('list', '/api/tokens', { success: TokenList, error: [Forbidden, Failed] }).annotate(
+  HttpApiEndpoint.get('list', '/api/tokens', { success: TokenList, error: [Forbidden, InternalError] }).annotate(
     OpenApi.Description,
     'Lists the standing tokens the store keeps by name, each with the user it signs in, who minted it, the roles bound to that user, when it expires and whether it has; never the token. Answers TokenList.',
   ),
   HttpApiEndpoint.post('mint', '/api/tokens', {
     payload: TokenMint,
     success: TokenMinted.pipe(Schema.annotate({ httpApiStatus: 201 })),
-    error: [BadRequest, Invalid, Conflict, Forbidden, Failed],
+    error: [BadRequest, Invalid, Conflict, Forbidden, InternalError],
   }).annotate(
     OpenApi.Description,
     'Mints a standing token that signs in a named user, expiring when asked. Answers TokenMinted with a 201, the token itself once, which the store keeps only the digest of.',
@@ -146,6 +146,6 @@ export class TokensGroup extends HttpApiGroup.make('tokens').add(
   HttpApiEndpoint.delete('retire', '/api/tokens/:name', {
     params: { name: Schema.String.annotate({ description: 'The name of the token to retire.' }) },
     success: Token,
-    error: [Missing, Forbidden, Failed],
+    error: [NotFound, Forbidden, InternalError],
   }).annotate(OpenApi.Description, 'Retires a standing token by its name, so it is refused from then on. Answers the Token retired.'),
 ) {}

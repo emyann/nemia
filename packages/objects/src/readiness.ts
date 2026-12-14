@@ -7,7 +7,7 @@
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
-import { BadRequest, Conflict, Failed, Forbidden, Invalid, Missing } from './api-errors.ts';
+import { BadRequest, Conflict, InternalError, Forbidden, Invalid, NotFound } from './api-errors.ts';
 import { describedNumber } from './meta.ts';
 import { HarnessCheck, HarnessTurn, TurnStart } from './harness-check.ts';
 import { HarnessSignIn, HarnessSignInCode } from './harness-sign-in.ts';
@@ -216,26 +216,26 @@ const signInParams = {
 
 /** The readiness read and its fixes. */
 export class ReadinessGroup extends HttpApiGroup.make('readiness').add(
-  HttpApiEndpoint.get('read', '/api/readiness', { success: Readiness, error: [Invalid, Failed] }).annotate(
+  HttpApiEndpoint.get('read', '/api/readiness', { success: Readiness, error: [Invalid, InternalError] }).annotate(
     OpenApi.Description,
     'Reads every piece the server needs to run its factories, each in place, missing or not activated, what it costs while missing, and the fix that puts it there. Answers Readiness.',
   ),
   HttpApiEndpoint.post('fix', '/api/readiness/fixes', {
     payload: FixStart,
     success: Fix,
-    error: [BadRequest, Invalid, Missing, Conflict, Forbidden, Failed],
+    error: [BadRequest, Invalid, NotFound, Conflict, Forbidden, InternalError],
   }).annotate(
     OpenApi.Description,
     "Starts one of a missing piece's fixes on the server, with the answers its asks were given. Answers the Fix started: its id, what it fixes and its phase.",
   ),
-  HttpApiEndpoint.get('fixOf', '/api/readiness/fixes/:id', { params: fixParams, success: Fix, error: [Missing, Failed] }).annotate(
+  HttpApiEndpoint.get('fixOf', '/api/readiness/fixes/:id', { params: fixParams, success: Fix, error: [NotFound, InternalError] }).annotate(
     OpenApi.Description,
     'Reads a fix the server runs, by its id: its phase, the tail of what it printed, and its exit code once it ended. Answers the Fix.',
   ),
   HttpApiEndpoint.get('fixOutput', '/api/readiness/fixes/:id/output', {
     params: fixParams,
     success: HttpApiSchema.StreamSse({ events: FixStreamEvent }),
-    error: [Missing],
+    error: [NotFound],
   }).annotate(
     OpenApi.Description,
     "Follows a fix's output as server-sent events while it runs, until it ends. Answers a stream of FixStreamEvent.",
@@ -243,7 +243,7 @@ export class ReadinessGroup extends HttpApiGroup.make('readiness').add(
   HttpApiEndpoint.post('turn', '/api/readiness/turns', {
     payload: TurnStart,
     success: HarnessTurn,
-    error: [BadRequest, Invalid, Missing, Forbidden, Failed],
+    error: [BadRequest, Invalid, NotFound, Forbidden, InternalError],
   }).annotate(
     OpenApi.Description,
     'Starts one tiny real turn through an installed, signed-in harness, bounded in time and spend, or answers the one of it still running. Answers the HarnessTurn, its check running.',
@@ -251,7 +251,7 @@ export class ReadinessGroup extends HttpApiGroup.make('readiness').add(
   HttpApiEndpoint.get('turnOf', '/api/readiness/turns/:id', {
     params: turnParams,
     success: HarnessTurn,
-    error: [Missing, Failed],
+    error: [NotFound, InternalError],
   }).annotate(
     OpenApi.Description,
     "Reads a check turn by its id: running until it settles, then passed on the harness's answer with what it cost, or failed saying why. Answers the HarnessTurn.",
@@ -259,7 +259,7 @@ export class ReadinessGroup extends HttpApiGroup.make('readiness').add(
   HttpApiEndpoint.post('signIn', '/api/readiness/sign-ins/:harness', {
     params: signInParams,
     success: HarnessSignIn,
-    error: [BadRequest, Invalid, Missing, Conflict, Forbidden, Failed],
+    error: [BadRequest, Invalid, NotFound, Conflict, Forbidden, InternalError],
   }).annotate(
     OpenApi.Description,
     "Starts signing a harness's own account in (Claude Code's, with a Claude subscription): answers the address to open and approve at, and when the sign-in stops waiting. admin's alone, since it signs the server in. Answers the HarnessSignIn.",
@@ -267,7 +267,7 @@ export class ReadinessGroup extends HttpApiGroup.make('readiness').add(
   HttpApiEndpoint.get('signInState', '/api/readiness/sign-ins/:harness', {
     params: signInParams,
     success: HarnessSignIn,
-    error: [Missing, Failed],
+    error: [NotFound, InternalError],
   }).annotate(
     OpenApi.Description,
     "Reads the state of a harness's account sign-in: none, waiting, connected, expired or failed. Carries no token. Answers the HarnessSignIn.",
@@ -276,7 +276,7 @@ export class ReadinessGroup extends HttpApiGroup.make('readiness').add(
     params: signInParams,
     payload: HarnessSignInCode,
     success: HarnessSignIn,
-    error: [BadRequest, Invalid, Missing, Conflict, Forbidden, Failed],
+    error: [BadRequest, Invalid, NotFound, Conflict, Forbidden, InternalError],
   }).annotate(
     OpenApi.Description,
     "Hands the one-time code a person pasted back to a harness's waiting sign-in, which then reads connected or failed. The code is kept nowhere and quoted by no answer. admin's alone. Answers the HarnessSignIn.",
@@ -284,7 +284,7 @@ export class ReadinessGroup extends HttpApiGroup.make('readiness').add(
   HttpApiEndpoint.delete('signInCancel', '/api/readiness/sign-ins/:harness', {
     params: signInParams,
     success: HarnessSignIn,
-    error: [BadRequest, Invalid, Missing, Forbidden, Failed],
+    error: [BadRequest, Invalid, NotFound, Forbidden, InternalError],
   }).annotate(
     OpenApi.Description,
     "Cancels a harness's waiting account sign-in; its state then reads none. admin's alone. Answers the HarnessSignIn.",

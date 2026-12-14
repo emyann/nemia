@@ -30,8 +30,11 @@ export type GrantedRules = { readonly scope: string | null; readonly rules: read
 /** Whether a write stays within what its writer holds, or the first permission it would grant that the writer does not hold. */
 export type Escalation = { readonly decision: 'within' } | { readonly decision: 'escalates'; readonly missing: GrantRequest };
 
-/** Why a credential's mint or retirement is refused: it signs in `owner` and the caller is not `owner`, or it grants past the caller. */
-export type CredentialRefusal = 'owner-credential' | 'escalates';
+/**
+ * Why a credential's mint or retirement is refused: it signs in `owner` and the caller is not `owner`, or it grants past the caller. Each
+ * is a cause code of the Status the api answers (`objects`' `ACCESS_REFUSALS`).
+ */
+export type CredentialRefusal = 'OwnerCredential' | 'Escalates';
 
 /** A credential's mint or retirement: allowed, or refused with its reason. */
 export type CredentialVerdict = { readonly kind: 'allowed' } | { readonly kind: 'refused'; readonly reason: CredentialRefusal };
@@ -116,7 +119,7 @@ const credentialVerdictOfSpec = spec<(caller: GrantCaller, user: string, escalat
     onlyTheOwnerReachesTheOwner: {
       description: 'No caller but the user owner mints or retires a credential that signs in owner, whatever its roles hold',
       condition: ({ input: [caller, user], output }) =>
-        user !== OWNER_USER || isOwner(caller) || (output.kind === 'refused' && output.reason === 'owner-credential'),
+        user !== OWNER_USER || isOwner(caller) || (output.kind === 'refused' && output.reason === 'OwnerCredential'),
     },
     neverPastTheCaller: {
       description: 'A credential that would grant a permission its caller does not hold is refused',
@@ -127,7 +130,7 @@ const credentialVerdictOfSpec = spec<(caller: GrantCaller, user: string, escalat
       condition: ({ input: [caller, user, escalation], output }) =>
         (user === OWNER_USER && !isOwner(caller)) ||
         escalation.decision === 'within' ||
-        (output.kind === 'refused' && output.reason === 'escalates'),
+        (output.kind === 'refused' && output.reason === 'Escalates'),
     },
     allowedWithinTheCaller: {
       description: 'A credential of a user other than owner, or one the owner reaches, is allowed where it grants nothing past its caller',

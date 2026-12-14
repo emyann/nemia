@@ -53,6 +53,7 @@ export const scribe: WholeAgent = {
   skills: 'write-a-note',
   harnessPrompt: null,
   mcp: null,
+  overridable: null,
   given: [
     {
       name: 'write-a-note',

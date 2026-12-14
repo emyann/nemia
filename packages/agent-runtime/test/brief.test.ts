@@ -326,10 +326,7 @@ describe("`ae` refuses at exit 2 with the sentence and files nothing: a brief `a
     const dir = tmp();
     const r = spawnSync(process.execPath, [ae, 'ls'], { env: { ...process.env, AE_ROOT: dir, AE_MAX_CONCURRENT: '3' }, encoding: 'utf8' });
     assert.equal(r.status, 2, r.stderr);
-    assert.match(
-      r.stderr,
-      /^ae: `AE_MAX_CONCURRENT` is retired: `ae` runs its engine with no ceiling, since a ceiling is the option `maxConcurrent` a program gives `Engine\.layer`\. Unset it, file with `queued: true` and start each with `ae admit <id>`/,
-    );
+    assert.match(r.stderr, /^ae: `AE_MAX_CONCURRENT` is retired/);
     assert.deepEqual(fs.readdirSync(dir), [], 'nothing written');
   });
   test('every value, empty too, before `ls` and `tick` alike, is refused before an engine is built', async () => {

@@ -12,13 +12,13 @@
  * service, each an Effect, which every verb takes as it is and every test hands one of (`engineOf` over a layer of its own). A
  * wrapper would be a second surface to keep in step with the first, and a place for behaviour to grow; this file holds none but that one.
  * A verb is an Effect program that requires the engine as a service (`EngineService`), run by its caller with `runWith`; it reads
- * the engine with `asked`, and lifts every other read with `tried` or `awaited`: a refusal is the program's failure, anything else a
- * defect it dies of.
+ * the engine with `asked`, which dies of every failure, a runtime refusal among them, as the orchestrator's `Refusal` its reason maps to;
+ * every other read it lifts with `tried` or `awaited`: a refusal is the program's failure, anything else a defect it dies of.
  */
 import os from 'node:os';
 import path from 'node:path';
 import { Cause, Context, Effect, Exit, Layer, References, Scope } from 'effect';
-import type { SignInStateWord } from 'objects';
+import type { RuntimeRefusal, SignInStateWord } from 'objects';
 import {
   type AdmissionWait,
   BEARER,
@@ -42,6 +42,8 @@ import {
   JournalError,
   type BodiedJournalOps,
   refusalWords,
+  WordedRefusal,
+  type RefusalReason,
   memoryBytesOf,
   type EngineShape,
 } from 'agent-runtime';
@@ -55,6 +57,7 @@ import { reservedFor } from './service/index.ts';
 import { PROGRAM_HARNESS } from './program/program.ts';
 import { declarationOf, HARNESSES as STEP_HARNESSES, REMOTE_PREFIX, remoteNameOf } from './harness/harness.ts';
 import { Invalid, isRefusal, type Refusal } from './refusal/refusal.ts';
+import { runtimeRefused } from './runtime-refusal/runtime-refusal.ts';
 import { keyspaceAt, keyspaceFile } from './keyspace/keyspace.store.ts';
 import { taskEventRows } from './task-events/task-events.store.ts';
 import { exportIntervalRefusalOf, sessionTelemetryOf, toolDetailsRefusalOf } from './telemetry/telemetry.ts';
@@ -85,6 +88,13 @@ export const enginePhaseHeld: Same<EnginePhase, TaskPhase> = true;
  * @public
  */
 export const signInWordsHeld: Same<SignInStateWord, McpSignInState['state']> = true;
+
+/**
+ * The words objects serves as a cause's code for a runtime refusal (`RuntimeRefusal`) held equal to the runtime's own (`RefusalReason`,
+ * which may not import objects): a word added to or dropped from either fails the typecheck here.
+ * @public
+ */
+export const runtimeRefusalHeld: Same<RuntimeRefusal, RefusalReason> = true;
 
 /**
  * The orchestrator's copy of the kinds a said message may follow (`SaidAfterKind`), held equal to the runtime's `TranscriptEvent['kind']`.
@@ -337,7 +347,7 @@ export const taskStoreOps = (root: string) => {
               taskId,
               reason: refused.reason,
               message:
-                refused.reason === 'not-filed'
+                refused.reason === 'NotFiled'
                   ? `${taskId} has no journal in the store's tasks: it was forgotten, or never filed, and is not written to again. File a new task.`
                   : `${taskId} is filed already, and a task is filed once. File the new task under another id, or leave \`id\` out.`,
             }),
@@ -377,8 +387,8 @@ const cardOnStore = (root: string, harness: string) => {
 /**
  * The engine the verbs use over `layer`'s `Engine` service, built once at the call and kept for the process, with every filing
  * `queued`: `engine()` over the store's runtime, a test over the runtime's stand-in (`testEngine`, from `agent-runtime/testing`).
- * Refused — throws an `Error` whose `exitCode` is 2, led by `engine` (`refusalWords`) — when the layer fails with the runtime's
- * `EngineRefused`; any other failure to build it is thrown as it is.
+ * Refused — throws the refusal `EngineRefused` is as the orchestrator's (`runtimeRefused`), led by `engine` (`refusalWords`) — when
+ * the layer fails with it; any other failure to build it is thrown as it is.
  * @param layer The layer that gives the runtime's `Engine` service: the store's runtime, or a test's stand-in.
  */
 export const engineOf = <E>(layer: Layer.Layer<RuntimeEngine, E>) => {
@@ -388,7 +398,7 @@ export const engineOf = <E>(layer: Layer.Layer<RuntimeEngine, E>) => {
       Effect.provideService(Scope.Scope, Scope.makeUnsafe()),
     ),
   );
-  if (Exit.isFailure(built)) throw refusalWords('engine')(Cause.squash(built.cause));
+  if (Exit.isFailure(built)) throw inOrchestrator(refusalWords('engine')(Cause.squash(built.cause)));
   const e = built.value;
   return { ...e, file: (spec) => e.file({ ...spec, queued: true }) } satisfies Engine;
 };
@@ -410,14 +420,22 @@ const orRefusal = (err: unknown) => (isRefusal(err) ? Effect.fail(err) : Effect.
  */
 export const tried: <A>(read: () => A) => Effect.Effect<A, Refusal> = fromThrow;
 
+/** What `refusalWords` made of a failure: a runtime refusal as the orchestrator's (`runtimeRefused`), anything else as it is. */
+const inOrchestrator = (words: unknown) =>
+  words instanceof WordedRefusal ? runtimeRefused({ message: words.message, reason: words.reason }) : words;
+
 /**
- * The engine's verb `verb`, `effect`, in a verb's program: what it succeeds with; a refusal of the runtime it dies of in the
- * runtime's words (`refusalWords`: an `Error` led by the verb whose `exitCode` is 2), as anything else it failed with.
+ * The engine's verb `verb`, `effect`, in a verb's program: what it succeeds with; a refusal of the runtime it dies of as the
+ * orchestrator's refusal of its kind, coded with the runtime's reason (`runtimeRefused`), in the runtime's words (`refusalWords`: led by
+ * the verb), as anything else it failed with. It dies, never fails, so no `catch` of a program sees a refusal it did not before.
  * @param verb The engine's verb, which leads a refusal's words.
  * @param effect What the verb returns, run in the program.
  */
 export const asked = <A, E>(verb: string, effect: Effect.Effect<A, E>) =>
-  effect.pipe(Effect.mapError(refusalWords(verb)), Effect.orDie) satisfies Effect.Effect<A>;
+  effect.pipe(
+    Effect.mapError((e) => inOrchestrator(refusalWords(verb)(e))),
+    Effect.orDie,
+  ) satisfies Effect.Effect<A>;
 
 /**
  * `program` over the engine `e`, run to a Promise: what the CLI, the api and the tests run a verb with. Rejects with the refusal

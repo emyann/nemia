@@ -2,11 +2,13 @@
  * What `reconcile` and `settleTask` refuse past the task and the observation (`ReconcileRefused`): a caller built against the doors
  * that took the ceiling's slots third, which are the engine's own now. Nothing is read or written for a refused call.
  */
+import { REFUSAL_REASONS } from '../../core/refusal-reasons.ts';
 import { Schema } from 'effect';
 import { CEILING_INSTEAD } from './filing.ts';
 
 /** A `reconcile` or `settleTask` handed what it no longer takes, and why. Nothing was read or written. */
 export class ReconcileRefused extends Schema.TaggedError<ReconcileRefused>()('ReconcileRefused', {
+  reason: Schema.Literals(REFUSAL_REASONS),
   message: Schema.String,
 }) {}
 

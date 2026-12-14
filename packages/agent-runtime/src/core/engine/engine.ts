@@ -4,6 +4,7 @@
  * Every judgement lives in `decide` (pure), and this file is the I/O that carries it out: an `if` that judges belongs in
  * `decide`, which is the line that keeps this engine small.
  */
+import { REFUSAL_REASONS } from '../../core/refusal-reasons.ts';
 import { Context, Effect, Schema } from 'effect';
 import {
   admissionOf,
@@ -260,7 +261,7 @@ const allRead = Effect.map(SessionsDrained, (drained) => ({ unread: ALL_READ, dr
  */
 export const reconcile = Effect.fn('reconcile')(function* (taskId: string, observed: ReadonlyMap<string, Sighting>) {
   const refused = reconcileRefusalOf([...arguments].slice(2));
-  if (refused) return yield* Effect.fail(new ReconcileRefused({ message: refused }));
+  if (refused) return yield* Effect.fail(new ReconcileRefused({ reason: 'BadArgument', message: refused }));
   return yield* reconcileOn(taskId, observed, yield* allRead);
 });
 
@@ -469,7 +470,7 @@ const wroteAny = (noted: readonly Event[], actions: readonly Action[]) => noted.
  */
 export const settleTask = Effect.fn('settleTask')(function* (taskId: string, observed: ReadonlyMap<string, Sighting>, maxSteps = 8) {
   const refused = settleRefusalOf(maxSteps, [...arguments].slice(3));
-  if (refused) return yield* Effect.fail(new ReconcileRefused({ message: refused }));
+  if (refused) return yield* Effect.fail(new ReconcileRefused({ reason: 'BadArgument', message: refused }));
   return yield* settleOn(taskId, observed, yield* allRead, maxSteps);
 });
 
@@ -604,6 +605,7 @@ const letGo = Effect.fn('releaseFinished')(function* (
 
 /** A tick that was handed an argument, and why. Nothing was read or written. */
 export class TickRefused extends Schema.TaggedError<TickRefused>()('TickRefused', {
+  reason: Schema.Literals(REFUSAL_REASONS),
   message: Schema.String,
 }) {}
 
@@ -848,7 +850,7 @@ const admitWaiting = Effect.fn('admitWaiting')(function* (views: readonly TaskVi
  */
 export const tick = Effect.fn('tick')(function* () {
   const refused = tickRefusalOf([...arguments]);
-  if (refused) return yield* Effect.fail(new TickRefused({ message: refused }));
+  if (refused) return yield* Effect.fail(new TickRefused({ reason: 'BadArgument', message: refused }));
   const journal = yield* Journal;
   const runner = yield* Runner;
   const memo = yield* TickMemo;

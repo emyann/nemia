@@ -119,11 +119,11 @@ const board = () => {
       forget: (taskIds: readonly string[], options?: { yes?: boolean }) => {
         if (refusing.whole !== undefined) {
           b.forgets.push({ taskIds: [...taskIds], yes: options?.yes === true });
-          return Effect.fail(new ForgetRefused({ message: refusing.whole }));
+          return Effect.fail(new ForgetRefused({ reason: 'BadArgument', message: refusing.whole }));
         }
         if (refusing.task && taskIds.includes(refusing.task.taskId)) {
           b.forgets.push({ taskIds: [...taskIds], yes: options?.yes === true });
-          return Effect.fail(new ForgetRefused(refusing.task));
+          return Effect.fail(new ForgetRefused({ reason: 'WrongState', ...refusing.task }));
         }
         return forget(taskIds, options);
       },

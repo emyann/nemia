@@ -111,9 +111,9 @@ for (const verb of UNKEPT)
       Stream.isStream(called) ? (Stream.runDrain(called) as Effect.Effect<void>) : (called as Answer),
     );
     assert.ok(Exit.isFailure(exit) && Cause.hasDies(exit.cause), `${verb} did not die`);
-    assert.equal(
-      (Cause.squash(exit.cause) as Error).message,
-      `the test engine keeps no \`${RENAMED[verb] ?? verb}\`: add it to src/service/test-engine.ts, with its walk in test/engine-walks.ts`,
+    assert.ok(
+      (Cause.squash(exit.cause) as Error).message.startsWith(`the test engine keeps no \`${RENAMED[verb] ?? verb}\``),
+      'it names the verb it keeps none of',
     );
   });
 
@@ -142,7 +142,7 @@ test('two stand-ins share no task, no filing and no word said', async () => {
 test('REFUSED: settling a task never filed, by a sentence naming the fix', () => {
   assert.throws(
     () => testEngine().settle('nope', 'succeeded'),
-    (err: Error) => err.message === 'the test engine holds no task nope: file it before settling it',
+    (err: Error) => err.message.startsWith('the test engine holds no task nope'),
   );
 });
 

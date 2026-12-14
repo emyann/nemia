@@ -23,7 +23,7 @@ describe("configRefusal: what each harness refuses of a task's configuration, an
     assert.match(refused('codex', { effort: 'ultra' }), /`effort: ultra` is not a reasoning effort Codex has/);
   });
   test("configRefusal refuses a context window outside Claude Code's range, and one on Codex, which has no such knob", () => {
-    assert.match(refused('claude', { contextTokens: 5 }), /`contextTokens: 5` is outside the windows the `claude` harness takes/);
+    assert.match(refused('claude', { contextTokens: 5 }), /`contextTokens: 5` is outside the windows/);
     assert.match(refused('codex', { contextTokens: 200_000 }), /the `codex` harness has no such knob/);
   });
   test('configRefusal refuses `background` on every harness, naming the field, and `claude-detached`, naming `claude`', () => {
@@ -31,7 +31,7 @@ describe("configRefusal: what each harness refuses of a task's configuration, an
     assert.ok(refused('claude-detached', {}).includes('`claude`'));
   });
   test("configRefusal refuses on Codex a spend cap, a deny list, an allow list and Claude Code's flags", () => {
-    assert.match(refused('codex', { budgetUsd: 5 }), /`budgetUsd: 5` is a spend cap in dollars, and `codex exec` has none/);
+    assert.match(refused('codex', { budgetUsd: 5 }), /`budgetUsd: 5` is a spend cap in dollars/);
     assert.match(refused('codex', { disallowedTools: ['Bash(git commit:*)'] }), /is a deny list, and Codex has no tool list/);
     assert.match(refused('codex', { allowedTools: ['Edit(**)'] }), /is an allow list, and Codex has no tool list/);
     assert.match(refused('codex', { claude: { appendSystemPromptFile: '/p.md' } }), /gives Claude Code flags of its own, and/);

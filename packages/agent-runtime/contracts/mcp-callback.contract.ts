@@ -22,10 +22,10 @@ export type PastedCallback = {
 export type Redirect = { readonly origin: string; readonly pathname: string };
 
 /**
- * Why a pasted address is refused: it is no address (`unreadable`); it is not the redirect the sign-in asked for (`elsewhere`); the
- * provider said no (`denied`, its `error`); it carries no code (`no-code`), or no state (`no-state`).
+ * Why a pasted address is refused: it is no address (`Unreadable`); it is not the redirect the sign-in asked for (`Elsewhere`); the
+ * provider said no (`Denied`, its `error`); it carries no code (`NoCode`), or no state (`NoState`).
  */
-export type CallbackRefusal = 'unreadable' | 'elsewhere' | 'denied' | 'no-code' | 'no-state';
+export type CallbackRefusal = 'Unreadable' | 'Elsewhere' | 'Denied' | 'NoCode' | 'NoState';
 
 /** Whether an OAuth parameter was given, and given something. */
 const given = (value: string | null) => value !== null && value !== '';
@@ -37,33 +37,33 @@ const atTheRedirect = (pasted: PastedCallback, redirect: Redirect) =>
 const callbackSpec = spec<(pasted: PastedCallback | undefined, redirect: Redirect) => CallbackRefusal | undefined>({
   ensures: {
     noAddressIsUnreadable: {
-      description: 'Text that is no address is refused as unreadable',
-      condition: ({ input: [pasted], output }) => pasted !== undefined || output === 'unreadable',
+      description: 'Text that is no address is refused Unreadable',
+      condition: ({ input: [pasted], output }) => pasted !== undefined || output === 'Unreadable',
     },
     anotherAddressIsElsewhere: {
-      description: 'An address that is not the redirect the sign-in asked for is refused, whatever its query carries',
+      description: 'An address that is not the redirect the sign-in asked for is refused Elsewhere, whatever its query carries',
       condition: ({ input: [pasted, redirect], output }) =>
-        pasted === undefined || atTheRedirect(pasted, redirect) || output === 'elsewhere',
+        pasted === undefined || atTheRedirect(pasted, redirect) || output === 'Elsewhere',
     },
     aRefusalOfTheProviderIsDenied: {
-      description: 'The redirect carrying the provider’s error says the person or the provider said no',
+      description: 'The redirect carrying the provider’s error is refused Denied: the person or the provider said no',
       condition: ({ input: [pasted, redirect], output }) =>
-        pasted === undefined || !atTheRedirect(pasted, redirect) || !given(pasted.error) || output === 'denied',
+        pasted === undefined || !atTheRedirect(pasted, redirect) || !given(pasted.error) || output === 'Denied',
     },
     noCodeIsRefused: {
-      description: 'The redirect with no error and no code completes nothing',
+      description: 'The redirect with no error and no code completes nothing: refused NoCode',
       condition: ({ input: [pasted, redirect], output }) =>
-        pasted === undefined || !atTheRedirect(pasted, redirect) || given(pasted.error) || given(pasted.code) || output === 'no-code',
+        pasted === undefined || !atTheRedirect(pasted, redirect) || given(pasted.error) || given(pasted.code) || output === 'NoCode',
     },
     noStateIsRefused: {
-      description: 'The redirect with a code and no state is refused: the harness matches the state to its own sign-in',
+      description: 'The redirect with a code and no state is refused NoState: the harness matches the state to its own sign-in',
       condition: ({ input: [pasted, redirect], output }) =>
         pasted === undefined ||
         !atTheRedirect(pasted, redirect) ||
         given(pasted.error) ||
         !given(pasted.code) ||
         given(pasted.state) ||
-        output === 'no-state',
+        output === 'NoState',
     },
     aWholeCallbackIsHandedOn: {
       description: 'The redirect with a code and a state, and no error, is refused nothing: the harness is handed it',

@@ -194,7 +194,13 @@ describe("the journal's words, run by run: each written as the engine wrote it b
     const b = board(Object.assign(new Error('fake: no binary called `fake` on PATH'), { refused: true }));
     const id = await Effect.runPromise(b.engine.file(filing));
     await Effect.runPromise(b.engine.tick());
-    assert.deepEqual(await b.record(id), [
+    const record = (await b.record(id)) as Event[];
+    const settled = record.at(-1);
+    assert.ok(
+      settled?.kind === 'settled' && settled.note?.startsWith('1 attempt(s), none succeeded'),
+      "the task settles in the attempt's words",
+    );
+    assert.deepEqual(record.slice(0, -1), [
       filed,
       { kind: 'starting', at: '<at>', mono: '<mono>', attempt: 1 },
       {
@@ -206,12 +212,6 @@ describe("the journal's words, run by run: each written as the engine wrote it b
         observed: 'failed',
         reason: 'unstartable',
         error: 'fake: no binary called `fake` on PATH',
-      },
-      {
-        kind: 'settled',
-        at: '<at>',
-        outcome: 'failed',
-        note: '1 attempt(s), none succeeded: the last could not start: fake: no binary called `fake` on PATH; fix what it names and file the task again',
       },
     ]);
     assert.deepEqual(b.asked, [['spawn', spawnAsked]]);

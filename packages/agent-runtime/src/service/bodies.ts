@@ -23,6 +23,7 @@ export const bodyVerbsOf = (go: <A, E>(e: Effect.Effect<A, E, Journal>) => Effec
     if (!taken) {
       return yield* Effect.fail(
         new BodyRefused({
+          reason: 'BadArgument',
           message: `takes nothing to count the bodies no journal names, or \`{ yes: true }\` to remove them; it was handed ${args.map((a) => JSON.stringify(a)).join(', ')}.`,
         }),
       );

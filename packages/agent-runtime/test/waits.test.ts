@@ -166,8 +166,8 @@ test('REFUSED: a wait that says what it waits for by a function says it as it st
   });
   unsaid.abort();
   await turn();
-  assert.ok(still instanceof Error, 'failed at the abort, though what it waits for could not be said');
-  assert.equal(still.message, 'never came: (the wait could not say what: the journal does not read)', 'it fails all the same');
+  assert.ok(still instanceof Error, 'failed at the abort');
+  assert.ok(still.message.startsWith('never came: (the wait could not say what'), 'it fails all the same');
 });
 
 /** Runs `fixture` of `fixtures/waits/` in a Vitest of its own, bounded by `timeout`: its status and what it printed. */

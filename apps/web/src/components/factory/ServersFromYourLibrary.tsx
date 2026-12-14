@@ -1,6 +1,6 @@
 /**
  * The *From your library* section of a factory's MCP page: a row for each MCP server of your library the factory has added, with its
- * state where it is not resolved and a Remove. Add an MCP server opens the box that adds one. An add is a reference, never a copy.
+ * state where it is not resolved and a Remove. Add a server opens the box that adds one. An add is a reference, never a copy.
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -93,7 +93,7 @@ function AddedServer({
 }
 
 /**
- * The section: its head with the count and Add an MCP server, a line saying what an add is, then a row for each add.
+ * The section: its head with the count and Add a server, then a row for each add.
  * @param props.factory The factory's name.
  */
 export function ServersFromYourLibrary({ factory }: { factory: string }) {

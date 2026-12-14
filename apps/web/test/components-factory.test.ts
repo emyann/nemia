@@ -51,7 +51,7 @@ test('REFUSED: the start in a factory of several repositories offers no reposito
   assert.doesNotMatch(html, /<option value="\/code\/a"/, 'refused: a repository a person picks, which the api would not run on');
   assert.match(
     html,
-    /data-pick-workflow[\s\S]*data-placeholder="true">Pick what runs<\/span>[\s\S]*>Workflow<\/span>/,
+    /data-pick-workflow[\s\S]*data-placeholder="true">Pick a workflow<\/span>[\s\S]*>Workflow<\/span>/,
     "the kit's select, nothing picked",
   );
   assert.match(html, /<option value="dev">dev<\/option><\/select>/, 'the workflows the factory offers, by name');

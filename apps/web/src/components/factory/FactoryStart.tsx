@@ -203,7 +203,7 @@ function Unfixed({ factory, initial }: { factory: Factory; initial?: string }) {
         ) : (
           <Select
             label="Workflow"
-            placeholder="Pick what runs"
+            placeholder="Pick a workflow"
             value={picked}
             onChange={(key) => setPicked(key === null ? null : String(key))}
             data-pick-workflow

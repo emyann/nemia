@@ -135,7 +135,7 @@ export function FactoryProposals({
       <Body size="medium" component="p" data-proposals-summary className="text-on-surface-variant">
         Changes to this factory that its agents propose.
         <br />
-        {counted(data.length, 'proposal')} · {waitingAll} waiting · {widensAll} widen access
+        {counted(data.length, 'proposal')} · {waitingAll} waiting · {widensAll} {widensAll === 1 ? 'widens' : 'widen'} access
       </Body>
       <div className="grid grid-cols-[220px_minmax(0,1fr)] items-start gap-8">
         <ProposalFilters factory={factory} counts={counts} choice={held} />

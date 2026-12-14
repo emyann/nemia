@@ -2,7 +2,7 @@
  * A gate, from a person's side: the words refused with an approval (`approvalWordsRefusal`), why `nemia approve` will not approve a step
  * (`approvalRefusal`), and whether a step's task, held open, waits for a person's word on this pass (`holdsOpen`). Pure.
  */
-import { producerOf, thingOf, type StepSpec } from '../step/step.ts';
+import { producerOf, stepField, thingOf, type StepSpec } from '../step/step.ts';
 import { tryOf, type Approval, type Run, type StepStatus } from '../record/record.ts';
 import { heard, modeWord, retryable } from '../retry/index.ts';
 import { approvedBefore, gatesOf, hasGate, standing } from '../status/status.ts';
@@ -12,8 +12,6 @@ import { routeLine, runWords } from '../route/routed/index.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { ApprovalRefusal } from '../../contracts/gate.contract.ts';
 import type { TakeBackStopOf } from '../../contracts/take-back.contract.ts';
-
-import { stepField } from './step-field.ts';
 
 export { holdsOpen } from './holds-open/holds-open.ts';
 
@@ -48,7 +46,7 @@ function handedOnWords(steps: readonly StepSpec[], name: string, run: Run, appro
 }
 
 /** An approval refused because the step is not waiting at its gate: by its name, with the words that say why. */
-const notWaiting = (name: string, message: string) => ({ cause: 'NotWaiting', field: stepField(name), message }) as const;
+const notWaiting = (name: string, message: string) => ({ cause: 'NotWaiting', field: stepField(name, undefined), message }) as const;
 
 /**
  * Why `nemia approve` will not approve this step, in words that name the fix — or null, when it may: the step waits at its gate. Pure.
@@ -95,7 +93,7 @@ export const approvalRefusal: ApprovalRefusal = (
   if (!step || !run.steps[name])
     return {
       cause: 'FieldValueNotFound',
-      field: stepField(name),
+      field: stepField(name, undefined),
       message: `${run.id} has no step "${name}" — its steps are ${steps.map((s) => s.name).join(', ')}.`,
     };
   if (run.cancelledAt) {

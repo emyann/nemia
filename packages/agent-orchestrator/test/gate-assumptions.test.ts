@@ -74,7 +74,12 @@ test("the run's words read awaiting approval only at a gate, and only while its 
 });
 
 test("a step's field is its name in the run's steps, as the contract declares", () => {
-  const inputs = [['plan'], [''], ['a b'], ['build-web']];
+  const inputs = [
+    ['plan', undefined],
+    ['', undefined],
+    ['a b', 'after'],
+    ['build-web', undefined],
+  ];
   assert.deepEqual(
     brokenOn(stepFieldIsItsKey, inputs as never).map((b) => b.law),
     [],

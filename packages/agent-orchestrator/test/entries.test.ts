@@ -106,6 +106,7 @@ const PINNED: Record<string, string[]> = {
     'TOKEN_RM',
     'credentialKept',
     'COMMANDS',
+    'AlreadyExists',
     'Conflict',
     'DEFAULT_EVERY_MS',
     'DEFAULT_SELECTORS',

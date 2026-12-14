@@ -78,7 +78,7 @@ export const volumesHandlers = readsBounded(Api, 'volumes', (handlers) =>
     .handle('list', ({ params: { namespace }, query }) =>
       listOrTable(
         answered((s) => {
-          factoryNamed(`GET /api/namespaces/${namespace}/volumes`, namespace);
+          factoryNamed(`GET /api/namespaces/${namespace}/volumes`, namespace, 'params.namespace');
           return s.inRequest(volumeList(s.e, howOf(s), namespace, queryOf(query)));
         }),
         volumeTable,
@@ -86,14 +86,14 @@ export const volumesHandlers = readsBounded(Api, 'volumes', (handlers) =>
     )
     .handle('get', ({ params: { namespace, name } }) =>
       answered((s) => {
-        factoryNamed(`GET /api/namespaces/${namespace}/volumes/${name}`, namespace);
+        factoryNamed(`GET /api/namespaces/${namespace}/volumes/${name}`, namespace, 'params.namespace');
         return s.inRequest(volumeObject(s.e, howOf(s), namespace, name));
       }),
     )
     .handle('put', ({ params: { namespace, name }, query, payload: { spec } }) =>
       answered(async (s) => {
         const route = `PUT /api/namespaces/${namespace}/volumes/${name}`;
-        factoryNamed(route, namespace);
+        factoryNamed(route, namespace, 'params.namespace');
         const held = await s.inRequest(volumeObject(s.e, howOf(s), namespace, name)).then(
           (one) => one,
           () => undefined,
@@ -136,7 +136,7 @@ export const volumesHandlers = readsBounded(Api, 'volumes', (handlers) =>
     )
     .handle('delete', ({ params: { namespace, name } }) =>
       answered(async (s) => {
-        factoryNamed(`DELETE /api/namespaces/${namespace}/volumes/${name}`, namespace);
+        factoryNamed(`DELETE /api/namespaces/${namespace}/volumes/${name}`, namespace, 'params.namespace');
         const before = await s.inRequest(volumeObject(s.e, howOf(s), namespace, name));
         const { file } = await s.inRequest(FACTORY_VOLUME_RM.handler({ factory: namespace, path: before.spec.path }));
         return { ...before, written: { file } };

@@ -246,7 +246,14 @@ async function openedAt(c: RequestContext<ApiEnv>, list: Listed, follows: boolea
         details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.resourceVersion' }] },
       }),
     );
-  if (start.kind === 'since') return answeredWith(c, new BadRequest({ message: notResumable(resourceVersion ?? '') }));
+  if (start.kind === 'since')
+    return answeredWith(
+      c,
+      new BadRequest({
+        message: notResumable(resourceVersion ?? ''),
+        details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.resourceVersion' }] },
+      }),
+    );
   const url = new URL(c.req.url);
   url.searchParams.delete('watch');
   const end = await feedEnd(c);
@@ -258,6 +265,7 @@ async function openedAt(c: RequestContext<ApiEnv>, list: Listed, follows: boolea
         c,
         new BadRequest({
           message: `resourceVersion ${JSON.stringify(start.cursor)} is no cursor of the feed: send the resourceVersion of the last event or BOOKMARK a watch sent, or of a list, as it is`,
+          details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.resourceVersion' }] },
         }),
       );
     if (read.kind === 'expired')
@@ -407,6 +415,7 @@ const startRefused = (c: RequestContext<ApiEnv>, refused: 'gone' | 'ahead', revi
         c,
         new BadRequest({
           message: `resourceVersion ${revision} is past the store's latest revision: send the resourceVersion of the last event, BOOKMARK or list a watch or a GET sent, as it is`,
+          details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.resourceVersion' }] },
         }),
       );
 

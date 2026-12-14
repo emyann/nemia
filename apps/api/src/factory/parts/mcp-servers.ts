@@ -47,7 +47,7 @@ const routeOf = (method: string, namespace: string, name: string, sub = '') =>
 
 /** `namespace` and `name` as a factory's and a server's, or `Invalid` naming the route, before anything is read. */
 const named = (route: string, namespace: string, name: string) => {
-  factoryNamed(route, namespace);
+  factoryNamed(route, namespace, 'params.namespace');
   const wrong = serverNameRefusal(name);
   if (wrong !== undefined)
     throw new Refused({
@@ -109,7 +109,7 @@ export const mcpServersHandlers = readsBounded(Api, 'mcpservers', (handlers) =>
     .handle('list', ({ params: { namespace }, query }) =>
       Effect.flatMap(wantsTable, (table) =>
         answered(async (s) => {
-          factoryNamed(`GET /api/namespaces/${namespace}/mcpservers`, namespace);
+          factoryNamed(`GET /api/namespaces/${namespace}/mcpservers`, namespace, 'params.namespace');
           const list = await s.inRequest(mcpServerList(s.home, namespace, queryOf(query)));
           return table ? mcpServerTable(list) : list;
         }),

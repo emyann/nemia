@@ -301,7 +301,7 @@ async function libraryAt(s: Served, name: string, asked?: Origin) {
 /** The steps a write sends, as the builder drafts them, or the first refusal of one, thrown as the `Api`'s error. */
 const draftsOf = (steps: readonly WorkflowNode[], route: string) =>
   steps.map((step, i) => {
-    const draft = draftOf(stepBodyOf(step), `step ${i + 1}`, route, SHAPE);
+    const draft = draftOf(stepBodyOf(step), i, route, SHAPE);
     if ('reason' in draft) throw readerRefused(draft);
     return draft;
   });

@@ -32,12 +32,14 @@ export const queryOf = (query: ListQuery) =>
  * `name` as a factory's, or `Invalid` in the package's words, the route named, before anything is read.
  * @param route The route, as the refusal names it.
  * @param name The factory's name, as the request gives it.
+ * @param field Where the request carries the name, as a cause's field: `params.namespace`, `params.factory`, `params.name` or
+ *   `payload.name`.
  */
-export const factoryNamed = (route: string, name: string) => {
+export const factoryNamed = (route: string, name: string, field: string) => {
   const wrong = factoryNameRefusal(name);
   if (wrong !== undefined)
     throw new Refused({
       message: `${route}: ${wrong}`,
-      details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'params.name' }] },
+      details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field }] },
     });
 };

@@ -396,7 +396,7 @@ export function skillDraftFrom(skill: typeof SKILL_DRAFT.Type, route: string, sh
     const keys = unknown.map((key) => `\`${key}\``).join(' and ');
     return {
       reason: 'BadRequest',
-      details: { causes: unknown.map((key) => ({ reason: 'FieldValueNotSupported', field: `payload.${key}` }) as const) },
+      details: { causes: unknown.map((key) => ({ reason: 'FieldValueNotSupported', field: `payload.spec.${key}` }) as const) },
       message: `${route}: ${keys} ${unknown.length > 1 ? 'are' : 'is'} no key of a skill's. Send ${shape}.`,
     } satisfies SkillDraft | Refusal as SkillDraft | Refusal;
   }

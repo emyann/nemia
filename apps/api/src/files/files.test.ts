@@ -198,10 +198,10 @@ test('REFUSED: a form whose part is no file, and one of two parts, are a 422, an
   for (const form of [field, two, other]) {
     const res = await upload(form);
     assert.equal(res.status, 422, await res.clone().text());
+    const refused = (await res.json()) as { reason: string; details?: { causes?: unknown } };
+    assert.equal(refused.reason, 'Invalid');
+    assert.deepEqual(refused.details?.causes, [{ reason: 'FieldValueInvalid', field: 'payload.file' }]);
   }
-  const { message: error } = (await (await upload(field)).json()) as { message: string };
-  assert.match(error, /\bfield\b/, 'a part sent as a field is said to be one');
-  assert.doesNotMatch(error, /sent the part `file`\./, 'the key wanted is not named as the one sent');
   assert.deepEqual(kept(), before);
 });
 
@@ -239,7 +239,8 @@ test('REFUSED: a form sent by the board’s cookie with the header a script sets
 
 test('REFUSED: a file uploaded to a namespace that names no factory is kept nowhere', async () => {
   const res = await upload(formOf('a.png', Buffer.from('a')), 'nowhere');
-  assert.ok(res.status === 404 || res.status === 422, `${res.status}: ${await res.clone().text()}`);
+  assert.equal(res.status, 404, await res.clone().text());
+  assert.equal(((await res.json()) as { reason: string }).reason, 'NotFound');
   assert.equal(fs.existsSync(path.join(root, 'files', 'nowhere')), false);
 });
 

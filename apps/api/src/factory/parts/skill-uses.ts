@@ -139,7 +139,7 @@ export const skillUsesHandlers = readsBounded(Api, 'skilluses', (handlers) =>
     .handle('list', ({ params: { namespace }, query }) =>
       Effect.flatMap(wantsTable, (table) =>
         answeredWriteIn(namespace, async (s) => {
-          factoryNamed(`GET /api/namespaces/${namespace}/skilluses`, namespace);
+          factoryNamed(`GET /api/namespaces/${namespace}/skilluses`, namespace, 'params.namespace');
           const page = listed('SkillUse', await rowsOf(s, namespace), queryOf(query));
           return table ? skillUseTable(page) : page;
         }),
@@ -147,14 +147,14 @@ export const skillUsesHandlers = readsBounded(Api, 'skilluses', (handlers) =>
     )
     .handle('get', ({ params: { namespace, name } }) =>
       answeredWriteIn(namespace, async (s) => {
-        factoryNamed(routeOf('GET', namespace, name), namespace);
+        factoryNamed(routeOf('GET', namespace, name), namespace, 'params.namespace');
         return rowNamed(s, namespace, name, routeOf('GET', namespace, name));
       }),
     )
     .handle('put', ({ params: { namespace, name }, payload }) =>
       answeredWriteIn(namespace, async (s) => {
         const route = routeOf('PUT', namespace, name);
-        factoryNamed(route, namespace);
+        factoryNamed(route, namespace, 'params.namespace');
         await judged(s, route, namespace, name, { does: 'put', spec: payload });
         putSkillUse(s.home, namespace, name, {
           gets: payload.gets,
@@ -166,7 +166,7 @@ export const skillUsesHandlers = readsBounded(Api, 'skilluses', (handlers) =>
     .handle('delete', ({ params: { namespace, name } }) =>
       answeredWriteIn(namespace, async (s) => {
         const route = routeOf('DELETE', namespace, name);
-        factoryNamed(route, namespace);
+        factoryNamed(route, namespace, 'params.namespace');
         await judged(s, route, namespace, name, { does: 'delete' });
         const was = await rowNamed(s, namespace, name, route);
         dropSkillUse(s.home, namespace, name);

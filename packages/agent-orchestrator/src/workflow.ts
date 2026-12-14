@@ -78,6 +78,7 @@ export {
   REMOTE_REFUSED_KEYS,
   remoteNameOf,
   remoteRetryRefusal,
+  fenceKeyOf,
   rulesOf,
 } from './harness/harness.ts';
 export type { ClaudeRules, Dated } from './harness/harness.ts';
@@ -125,6 +126,8 @@ export {
   writtenAfter,
 } from './workflow/index.ts';
 export type { StepDraft } from './workflow/index.ts';
+export { layerWordsOf, stepSharesOf } from './workflow/shares.ts';
+export type { AgentGives, StepShareRead } from './workflow/shares.ts';
 export {
   agentsDir,
   agentsFolderRefusal,

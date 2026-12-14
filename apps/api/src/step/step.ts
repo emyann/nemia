@@ -1,7 +1,7 @@
 /**
  * A workflow step's page, for the board (`stepPage`, served as the Workflow's `step` verb, workflows/handlers.ts): the step as
  * written and as the loader read it, and what a run of it would be told now, by layer, with where each layer lives — the agent the
- * request's factory hires into it, the factories that hire into it, where each of its skills is found, and its recent runs. And the
+ * request's factory hires into it, the factories that hire into it, its skills, servers and rules, and its recent runs. And the
  * address of a run's workflow page (`workflowPageOf`), which a run's page links back to: the board builds no address from a store path.
  *
  * Everything here is read now, from the files: a run freezes its workflow and its hires as it starts, and what a run was told is its
@@ -18,18 +18,20 @@ import {
   listedAt,
   Missing,
   SkillDoor,
-  givenSkills as givenRead,
+  settingOrigin,
+  templatedKeys,
   WORKFLOWS_STEP,
   workedOn,
 } from 'agent-orchestrator';
 import type { AgentReading, Factory, FactoryListing } from 'agent-orchestrator';
-import { toldLayers, type Run, type ToldLayers } from 'agent-orchestrator/run';
-import type { SkillsFound, StepSpec } from 'agent-orchestrator/workflow';
-import { DEFAULT_NAMESPACE, type WorkflowStepPage } from 'objects';
-import { foundInOf, sourceOf, type SkillSource } from '../skills/skills.ts';
+import { toldLayers, type Run } from 'agent-orchestrator/run';
+import { fenceKeyOf, layerWordsOf, NODE_KEYS, stepSharesOf } from 'agent-orchestrator/workflow';
+import type { AgentGives, SkillsFound, StepSpec } from 'agent-orchestrator/workflow';
+import { COMMON_KEYS, DEFAULT_NAMESPACE, type WorkflowStepPage } from 'objects';
+import { givenSkills } from '../skills/skills.ts';
 import type { Served } from '../layer.ts';
 import { repoLayer } from '../factory/place.ts';
-import { agentSkillsOf, keyRows, placesOf, stepSourceOf, type WorkflowSource } from '../workflows/workflows.ts';
+import { agentSkillsOf, keyRows, keyValue, placesOf, stepSourceOf, type WorkflowSource } from '../workflows/workflows.ts';
 
 /** How many of a step's runs its page lists, newest first. */
 export const RECENT_RUNS = 5;
@@ -40,13 +42,6 @@ export const RECENT_RUNS = 5;
  * default factory.
  */
 type WorkflowPageAddress = { from: WorkflowSource | 'factory'; workflow: string; factory: string | null; repo: string | null };
-
-/**
- * A skill a step's layers give, named as its line writes it, and where it is found: `from`, yours, the repository's or builtin, null
- * where no place the board pages has it; and then `foundIn`, the folder the repository has it in (`foundInOf`), null for one found nowhere
- * or outside the repository; and `description`, what its SKILL.md says it is for, null where none reads.
- */
-type SkillFrom = { name: string; from: SkillSource | null; foundIn: string | null; description: string | null };
 
 /** The factory a record or a summary names, null for the default factory, whether it names `default` or none. */
 const factoryNamed = (factory: string | null | undefined) => (factory && factory !== DEFAULT_NAMESPACE ? factory : null);
@@ -205,22 +200,50 @@ export async function hiringOf(
 }
 
 /**
- * Each skill `layers` gives, the agent's then the step's, once each, with where `found` has it (`sourceOf`, `foundInOf`), and
- * what its SKILL.md there says it is for.
- * @param layers The skills the agent and the step give.
+ * The skills `names` as a step's page lists them: each with where `found` has it — the factory's tree `tree` first, as a start in that
+ * factory finds it — and what its SKILL.md there says it is for.
+ * @param names The skills' names, as a line writes them.
  * @param found Where a start finds each skill.
  * @param repo The repository's folder, or undefined where there is none.
  * @param home The store's root folder.
+ * @param tree The factory's tree folder, or undefined where it has none.
  */
-export function skillsFromOf(layers: ToldLayers, found: SkillsFound, repo: string | undefined, home: string) {
-  const names = [...new Set([...layers.agentSkills, ...layers.addedSkills])];
-  const read = givenRead(names, found);
-  return names.map((name, i) => {
-    const at = found.at.get(name);
-    if (typeof at !== 'string') return { name, from: null, foundIn: null, description: null };
-    const description = read[i]?.entry?.description ?? null;
-    return { name, from: sourceOf(at, repo, home), foundIn: foundInOf(at, repo, home), description };
-  }) satisfies SkillFrom[];
+export const foundSkillsOf = (
+  names: readonly string[],
+  found: SkillsFound,
+  repo: string | undefined,
+  home: string,
+  tree: string | undefined,
+) =>
+  givenSkills(names, found, repo, home, tree).map(({ name, from, foundIn, entry }) => ({
+    name,
+    from,
+    foundIn,
+    description: entry?.description ?? null,
+  })) satisfies WorkflowStepPage['shares']['step']['skills'];
+
+/**
+ * The keys every harness takes, each with its value as the session gets it and where it came from (`settingOrigin`): the step's own file,
+ * its template (`templated`, the keys the template's copy writes by a setting), its agent or the default. The fence word is
+ * `permissionMode` on a harness whose fence is a mode, and the harness's own key where it names another.
+ * @param step The resolved step.
+ * @param templated The keys its factory's template writes by one of its settings.
+ * @param agent What the step's agent's own file gives, undefined where it has none or did not read.
+ */
+export function settingsOf(step: StepSpec, templated: readonly string[], agent: AgentGives | undefined) {
+  return COMMON_KEYS.map((common) => {
+    const named = common === 'permissionMode' ? (fenceKeyOf(step.harness) ?? common) : common;
+    const key = NODE_KEYS.find((k) => k === named) ?? common;
+    const value = keyValue(step, key);
+    const given = step.agent?.given[key as keyof NonNullable<StepSpec['agent']>['given']];
+    const sets = step.agent === undefined ? value !== null : step.agent.keys.includes(key);
+    return {
+      key: common,
+      value,
+      from: settingOrigin(sets, given !== undefined, templated.includes(key)),
+      agentValue: sets && step.agent !== undefined ? (agent?.keys[key] ?? given ?? null) : null,
+    };
+  }) satisfies WorkflowStepPage['settings'];
 }
 
 /**
@@ -234,9 +257,10 @@ export function skillsFromOf(layers: ToldLayers, found: SkillsFound, repo: strin
  * skills, found where the load found them (`cardSkills`) — the card's A2A skills, one for each skill its `skills:` gives a session, or one
  * made from its description — and null for a card the package refuses, whose words the agent's page shows. What a run would be told is
  * read now, never frozen: `layers` as a start would tell them with no task, the agent the factory hires into the step (`hired`), with no
- * factory the factories that hire into it (`hiredIn`), where each skill is found (`skillsFrom`), the newest runs of the folder that hold
- * the step, in the factory where one is named (`recentRuns`), and whether an agent can be hired into it, with those it can (`hiring`, the
- * agents listed through the `AGENTS` handler).
+ * factory the factories that hire into it (`hiredIn`), its skills, servers and rules, the agent's share and the step's apart (`shares`),
+ * the words in each layer (`layerWords`), where each key every harness takes comes from (`settings`), the newest runs of the folder that
+ * hold the step, in the factory where one is named (`recentRuns`), and whether an agent can be hired into it, with those it can
+ * (`hiring`, the agents listed through the `AGENTS` handler).
  * @param s The request's services, its caller and the place it is answered in.
  * @param asked The step's name, as the path gives it.
  */
@@ -254,6 +278,15 @@ export async function stepPage(s: Served, { name, from, dir }: { name: string; f
     }),
   );
   const layers = toldLayers(found, null);
+  const tree = factory?.tree;
+  const templated =
+    factory?.template !== undefined && tree !== undefined && path.resolve(dir).startsWith(path.resolve(tree) + path.sep)
+      ? await s.inRequest(templatedKeys(factory.template.source, name, found.name))
+      : [];
+  const attached = found.agent ? defs.agents.get(found.agent.name) : undefined;
+  const gives = attached === undefined || attached instanceof Error ? undefined : attached;
+  const shares = stepSharesOf(found, gives);
+  const skillsOf = (names: readonly string[]) => foundSkillsOf(names, defs.skills, repo, home, tree);
   const hired = factory ? (fillsOf(factory.hires, name)[found.name] ?? null) : null;
   const agents = async () => (await s.inRequest(AGENTS.handler(repo === undefined ? {} : { repo }))).agents;
   return {
@@ -270,7 +303,12 @@ export async function stepPage(s: Served, { name, from, dir }: { name: string; f
     hired,
     hiredIn: factory ? [] : hiredInOf(await s.inRequest(listedAt(home)), name, found.name, from, repo),
     hiring: await hiringOf(factory, name, found, hired, from, agents),
-    skillsFrom: skillsFromOf(layers, defs.skills, repo, home),
+    shares: {
+      agent: shares.agent === null ? null : { ...shares.agent, skills: skillsOf(shares.agent.skills) },
+      step: { ...shares.step, skills: skillsOf(shares.step.skills) },
+    },
+    layerWords: layerWordsOf(layers),
+    settings: settingsOf(found, templated, gives),
     recentRuns: recentRunsOf(
       await s.inRequest(keptRuns(memo.records.step, stepRun, s.config.verifyRest)),
       dir,

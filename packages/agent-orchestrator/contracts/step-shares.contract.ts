@@ -6,7 +6,7 @@
  *
  * A step's line either adds to its agent's (deny rules, skills, MCP servers: the session runs with the agent's and then the step's) or
  * replaces it (allow rules: a step's `allowedTools:` is the whole list its session runs with, narrowing its agent's). A step with no agent
- * has no agent's share: every line it runs with is its own.
+ * has no agent's share: every line it runs with is its own. A caller gives each list with each line once.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -28,6 +28,7 @@ export type Shares = { readonly agent: readonly string[] | null; readonly step: 
 const sameItems = (a: readonly string[], b: readonly string[]) => a.every((x) => b.includes(x)) && b.every((x) => a.includes(x));
 
 const shareSpec = spec<(read: ShareRead) => Shares>({
+  requires: ({ input: [read] }) => read.resolved.every((x, i) => !read.resolved.slice(0, i).includes(x)),
   ensures: {
     noAgentNoAgentsShare: {
       description: 'A step with no agent has no agent share, and a step with an agent has one',
@@ -46,7 +47,8 @@ const shareSpec = spec<(read: ShareRead) => Shares>({
       condition: ({ input: [read], output }) => read.agent === null || read.ownWrites || output.step.length === 0,
     },
     anAddedLineIsWhatTheAgentLacks: {
-      description: "Where the step's line adds to its agent's, the step's share is the lines the session runs with that the agent does not give",
+      description:
+        "Where the step's line adds to its agent's, the step's share is the lines the session runs with that the agent does not give",
       condition: ({ input: [read], output }) =>
         read.agent === null ||
         !read.ownWrites ||
@@ -58,7 +60,8 @@ const shareSpec = spec<(read: ShareRead) => Shares>({
     },
     aReplacingLineIsTheStepsWhole: {
       description: "Where the step's line replaces its agent's, the step's share is the whole list the session runs with",
-      condition: ({ input: [read], output }) => read.agent === null || !read.ownWrites || read.adds || sameItems(output.step, read.resolved),
+      condition: ({ input: [read], output }) =>
+        read.agent === null || !read.ownWrites || read.adds || sameItems(output.step, read.resolved),
     },
     eachLineOnce: {
       description: "No line is in the step's share twice",

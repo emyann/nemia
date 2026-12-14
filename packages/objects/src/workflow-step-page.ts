@@ -4,6 +4,7 @@
  */
 import { Schema } from 'effect';
 import { CardSkill } from './definition.ts';
+import { COMMON_KEYS, DEFINITION_ORIGINS, RULE_TOOL_KINDS, RULE_VERDICTS, SETTING_ORIGINS, TOLD_LAYERS } from './words.ts';
 import { StepLayers } from './workflow.ts';
 
 const Text = Schema.NullOr(Schema.String);
@@ -16,12 +17,42 @@ export const KeyRow = Schema.Struct({
 });
 export type KeyRow = typeof KeyRow.Type;
 
+/** A skill a step is given, with where it is found. */
+export const FoundSkill = Schema.Struct({
+  name: Schema.String.annotate({ description: "The skill's name." }),
+  from: Schema.NullOr(Schema.Literals(DEFINITION_ORIGINS)).annotate({
+    description: 'Where the skill is found: the factory, the repository, your library or a builtin; null where none is found.',
+  }),
+  foundIn: Text.annotate({ description: 'The folder it is found in; null where none is found, or in the factory.' }),
+  description: Text.annotate({ description: 'What the skill is for, as its SKILL.md says; null where none reads.' }),
+});
+export type FoundSkill = typeof FoundSkill.Type;
+
+/** One fence rule: its verdict, and the tool it groups under. */
+export const FenceRule = Schema.Struct({
+  rule: Schema.String.annotate({ description: 'The rule as written.' }),
+  verdict: Schema.Literals(RULE_VERDICTS).annotate({ description: 'Whether it allows or denies.' }),
+  tool: Schema.String.annotate({ description: 'The tool, or the MCP server, it groups under.' }),
+  kind: Schema.Literals(RULE_TOOL_KINDS).annotate({ description: 'How it names the tool: with a scope, whole, or a server.' }),
+  scope: Text.annotate({ description: 'What the rule scopes the tool to; null where none.' }),
+});
+export type FenceRule = typeof FenceRule.Type;
+
+/** What one side of a step gives: skills, servers and rules. */
+export const StepShare = Schema.Struct({
+  skills: Schema.Array(FoundSkill).annotate({ description: 'The skills it gives, each with where it is found.' }),
+  mcp: Schema.Array(Schema.String).annotate({ description: 'The MCP servers it loads.' }),
+  rules: Schema.Array(FenceRule).annotate({ description: 'Its fence rules.' }),
+});
+export type StepShare = typeof StepShare.Type;
+
 /**
  * A workflow step's page (`GET /api/namespaces/<namespace>/workflows/<name>/steps/<step>`): which workflow (`from`, the place it is read
  * from, `dir` its folder) and step, its body, its file as written, every key a step may set with its value as the loader read it, what its
  * agent says it can do (`agentSkills`, null for none), and, read now in the namespace's factory (`factory`, null for `default`): what a run
  * of it would be told by layer, the agent the factory hires into it, the factories that hire into it (with none named), whether an agent
- * can be hired into it and which, where each skill of its layers is found, and its newest runs.
+ * can be hired into it and which, its skills, servers and rules as the agent's share and the step's, the size of each layer in words,
+ * where each key every harness takes comes from, and its newest runs.
  */
 export const WorkflowStepPage = Schema.Struct({
   workflow: Schema.String.annotate({ description: 'The workflow the step is of.' }),
@@ -64,19 +95,31 @@ export const WorkflowStepPage = Schema.Struct({
     description:
       'Whether an agent can be hired into the step: why not (null where it can), and the agents that can, each with its description.',
   }),
-  skillsFrom: Schema.Array(
-    Schema.Struct({
-      name: Schema.String.annotate({ description: "The skill's name." }),
-      from: Schema.NullOr(Schema.Literals(['user', 'repo', 'builtin'])).annotate({
-        description: 'Where the skill is found: the user library, the repository or a builtin; null where none is found.',
-      }),
-      foundIn: Text.annotate({ description: 'The folder it is found in; null where none is found.' }),
-      description: Text.annotate({ description: 'What the skill is for, as its SKILL.md says; null where none reads.' }),
+  shares: Schema.Struct({
+    agent: Schema.NullOr(StepShare).annotate({
+      description: "What the step's agent gives: its own skills, servers and rules; null where the step has no agent.",
     }),
-  ).annotate({
+    step: StepShare.annotate({
+      description: "What the step's own file adds: its skills and servers and its rules, apart from its agent's.",
+    }),
+  }).annotate({
     description:
-      "Where each skill of the step's layers is found: the person's library, the repository's or a builtin, and the folder; null where none is found.",
+      "The step's skills, servers and rules, the agent's share and the step's apart. A step's allowed rules replace its agent's: the two do not add up.",
   }),
+  layerWords: Schema.Array(
+    Schema.Struct({
+      layer: Schema.Literals(TOLD_LAYERS).annotate({ description: 'Which layer of instructions.' }),
+      words: Schema.NullOr(Schema.Int).annotate({ description: "The layer's size in words; null where the harness reads it itself." }),
+    }),
+  ).annotate({ description: 'The size in words of each of the five instruction layers, in order.' }),
+  settings: Schema.Array(
+    Schema.Struct({
+      key: Schema.Literals(COMMON_KEYS).annotate({ description: 'A key every harness takes.' }),
+      value: Text.annotate({ description: 'Its value as the session gets it; null where unset.' }),
+      from: Schema.Literals(SETTING_ORIGINS).annotate({ description: 'Where the value came from.' }),
+      agentValue: Text.annotate({ description: "The agent's value where the step's file overrides it; null otherwise." }),
+    }),
+  ).annotate({ description: 'Where each key every harness takes comes from: the step, its template, its agent or the default.' }),
   recentRuns: Schema.Array(
     Schema.Struct({
       id: Schema.String.annotate({ description: "The run's id." }),

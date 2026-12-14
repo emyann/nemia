@@ -175,7 +175,7 @@ export const editedDayOf = (marks: readonly Mark[]) => {
 export type StepGives = {
   step: string;
   added: readonly string[];
-  skillsFrom: readonly { name: string; from: SkillSource | null; foundIn: string | null; description: string | null }[];
+  found: readonly { name: string; from: SkillSource | null; foundIn: string | null; description: string | null }[];
   mcp: readonly string[];
 };
 
@@ -246,7 +246,7 @@ export function skillGroupsOf(
     const added = [...new Set(steps.filter((step) => step.step === name).flatMap((step) => step.added))].filter(
       (skill) => !inFile.has(skill),
     );
-    const found = steps.filter((step) => step.step === name).flatMap((step) => step.skillsFrom);
+    const found = steps.filter((step) => step.step === name).flatMap((step) => step.found);
     groups.push({
       title: `From its ${name} step`,
       tiles: added.map((skill) => {

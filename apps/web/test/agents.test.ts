@@ -52,6 +52,7 @@ const listing = (fields: Partial<AgentListing> = {}) =>
     skills: null,
     harnessPrompt: null,
     mcp: null,
+    overridable: null,
     given: [],
     source: '',
     version: 'v1',

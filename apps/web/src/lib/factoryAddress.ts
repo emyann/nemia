@@ -110,11 +110,15 @@ export function workflowLink(
     const factory = place.factory;
     return step === undefined
       ? linkOptions({ to: '/factories/$factory/workflows/$from/$workflow', params: { factory, from, workflow }, search })
-      : linkOptions({ to: '/factories/$factory/workflows/$from/$workflow/$step', params: { factory, from, workflow, step }, search });
+      : linkOptions({
+          to: '/factories/$factory/workflows/$from/$workflow/$step',
+          params: { factory, from, workflow, step },
+          search: repoSearch(place),
+        });
   }
   return step === undefined
     ? linkOptions({ to: '/workflows/$from/$workflow', params: { from, workflow }, search })
-    : linkOptions({ to: '/workflows/$from/$workflow/$step', params: { from, workflow, step }, search });
+    : linkOptions({ to: '/workflows/$from/$workflow/$step', params: { from, workflow, step }, search: repoSearch(place) });
 }
 
 /**

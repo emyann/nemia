@@ -1,6 +1,9 @@
 import { ArrowDown, ArrowUp, Ban, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
+/** The edge a fence rule carries on its page, by its verdict: allowed in the green mark, denied in the rose (*For and against*). */
+export const FENCE_EDGE = { allow: 'border-diff-added-mark', deny: 'border-diff-removed-mark' } as const;
+
 /** The ink of a count of a fence's rules: its tint's mark, and a zero in grey. */
 const inkOf = (count: number, mark: string) => (count > 0 ? mark : 'text-on-surface-variant');
 

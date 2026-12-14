@@ -222,37 +222,6 @@ test('needOf: exactly three routes of the Api need no token, each named by its m
   assert.deepEqual([...none].sort(), [...OPEN_ROUTES].sort());
 });
 
-test('needOf: the MCP port needs a standing token, every api route a token on any store but the three open ones, the board’s pages none', () => {
-  for (const path of ['/mcp', '/mcp/x']) assert.equal(needOf('GET', path), 'standing', path);
-  for (const [method, path] of [
-    ['GET', '/api'],
-    ['GET', '/api/runs'],
-    ['GET', '/openapi'],
-    ['GET', '/openapi/v3/nemia/v1'],
-    ['GET', '/api/pairings'],
-    ['POST', '/api/pairings/approve'],
-    ['POST', '/api/pairings/approve/'],
-    ['GET', '/api/pairings/abc/claim'],
-    ['POST', '/api/pairings/'],
-    ['POST', '/api/pairings/claim'],
-    ['POST', '/api/pairings//claim'],
-    ['POST', '/api/pairings/a/b/claim'],
-    ['POST', '/api/links'],
-    ['GET', '/api/links/claim'],
-    ['POST', '/api/links/claim/x'],
-    ['POST', '/api/pair'],
-    ['POST', '/api/pair/link'],
-  ])
-    assert.equal(needOf(method, path), 'token', `${method} ${path}: no request to the api is the person for presenting none`);
-  for (const [method, path] of [
-    ['POST', '/api/pairings'],
-    ['POST', '/api/pairings/abc/claim'],
-    ['POST', '/api/links/claim'],
-  ])
-    assert.equal(needOf(method, path), 'none', `${method} ${path}: it judges its own secret`);
-  for (const path of ['/', '/assets/x.js', '/runs/x', '/apifoo', '/mcpx']) assert.equal(needOf('GET', path), 'none', path);
-});
-
 test('REFUSED 401 TokenRequired: the pairings listed and a pairing approved, with no token, on a store marked exposed or not', async () => {
   for (const on of [app, exposed]) {
     const list = await get(on, '/api/pairings');

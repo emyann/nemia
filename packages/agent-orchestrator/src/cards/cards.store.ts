@@ -8,7 +8,7 @@
  * and the memory stand-in (`cardDoorMemory`, `memory.store.ts`, over a keyspace in memory) are both `cardRecords` under `cardDoorOver`,
  * so each write is checked the one way on both: a new card's name as `CardName.OnCreate` checks it, and its text read as a card
  * (`parseInboxCard`, the reader the model's `Card` says holds its invariants — a queued card names its workflow, `from:` names each run
- * once), or `Invalid` names what is broken and nothing is written; a card already at a new one's name is `Conflict`, and a card written
+ * once), or `Invalid` names what is broken and nothing is written; a card already at a new one's name is `AlreadyExists`, and a card written
  * back that is not there `NotFound`. A try is written under a name `CardName.OnCreate` checks, and decoded through the model's
  * `MissedStart`. The walks of `test/card-walks.ts` hold both to one table.
  *
@@ -63,7 +63,7 @@ export type CardDoorShape = {
     readonly entryAt: (entry: { readonly file: string }) => Effect.Effect<string | null, Refusal>;
     /** The text of the inbox's entry `file` (as `entries` lists it); null when it is gone or names no card. */
     readonly entryText: (entry: { readonly file: string }) => Effect.Effect<string | null, Refusal>;
-    /** File a person's card, exclusively: how a message names it (`where`). A card already at its name is `Conflict`, and left as it is. */
+    /** File a person's card, exclusively: how a message names it (`where`). A card already at its name is `AlreadyExists`, and left as it is. */
     readonly add: (name: CardName, text: string) => Effect.Effect<string, Refusal>;
     /** Write the card `name` whole, keeping its filing time. `NotFound` when it is not there. */
     readonly rewrite: (name: CardName, text: string) => Effect.Effect<void, Refusal>;

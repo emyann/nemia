@@ -22,9 +22,9 @@ const LAYERS = {
   policy: ["The step's policy", 'the step'],
 } as const satisfies Record<ToldLayer, readonly [string, string]>;
 
-/** What a failure policy rule says in words: the exit codes that fail the step. */
+/** What a failure policy rule says in words, whole: `exit 78 fails` for the codes that fail the step, or `any exit but 78 fails`. */
 const failsOn = (rule: WorkflowStepPage['checks']['failurePolicy'][number]) =>
-  rule.action === 'FailStep' ? `${rule.operator === 'In' ? '' : 'any exit but '}${rule.codes.join(', ')} fails` : null;
+  rule.action === 'FailStep' ? `${rule.operator === 'In' ? 'exit ' : 'any exit but '}${rule.codes.join(', ')} fails` : null;
 
 /** The five layers a run is told, each numbered, with its owner, its size in words and a Read where it has words. */
 function Told({ page }: { page: WorkflowStepPage }) {
@@ -61,9 +61,7 @@ function Told({ page }: { page: WorkflowStepPage }) {
 /** The step's checks as a chain, a condition marked, with its retries and the exit codes that fail it. */
 function Checks({ checks }: { checks: WorkflowStepPage['checks'] }) {
   const { chain, retries, failurePolicy } = checks;
-  const said = [retries === null ? null : `retries ${retries}`, ...failurePolicy.map(failsOn).map((one) => one && `exit ${one}`)].filter(
-    Boolean,
-  );
+  const said = [retries === null ? null : `retries ${retries}`, ...failurePolicy.map(failsOn)].filter(Boolean);
   return (
     <Pane title="Checks" note={chain.length === 0 ? 'This step has no check.' : undefined}>
       {chain.length > 0 && (
@@ -73,7 +71,7 @@ function Checks({ checks }: { checks: WorkflowStepPage['checks'] }) {
               {chain.map((check, i) => (
                 <li key={check.name} data-check={check.name} className="flex items-center gap-1.5">
                   {i > 0 && <span aria-hidden>→</span>}
-                  <span className="border border-outline-variant px-1.5 py-0.5">
+                  <span className="inline-flex items-center gap-1 border border-outline-variant px-1.5 py-0.5">
                     {check.condition !== null && <Hourglass aria-label="waits on the condition" data-waits className="size-[1em]" />}
                     {check.name}
                   </span>

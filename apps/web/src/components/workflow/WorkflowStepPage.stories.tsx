@@ -11,9 +11,11 @@ const shaped = (args: Parameters<NonNullable<Story['render']>>[0], width: number
   </StepGround>
 );
 
-/** No sideways scroll: nothing runs past the window. */
-const fits = () =>
-  expect(document.documentElement.scrollWidth, 'the page never scrolls sideways').toBeLessThanOrEqual(document.documentElement.clientWidth);
+/** No sideways scroll: nothing runs past the column the page is drawn in, whatever the window around it. */
+const fits = (canvasElement: HTMLElement) => {
+  const column = canvasElement.querySelector<HTMLElement>('[data-ground]')!;
+  return expect(column.scrollWidth, 'nothing runs past the column').toBeLessThanOrEqual(column.clientWidth);
+};
 
 /**
  * A workflow's step, read in a factory: its head (the glyph and name, the agent, the graph with the step marked and the flow line), then
@@ -103,7 +105,7 @@ export const OverviewNarrow: Story = {
   render: (args) => shaped(args, 360),
   play: async ({ canvasElement }) => {
     await within(canvasElement).findAllByRole('tab');
-    await fits();
+    await fits(canvasElement);
   },
 };
 
@@ -113,7 +115,14 @@ export const ToolsNarrow: Story = {
   render: (args) => shaped(args, 360),
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByRole('textbox', { name: 'Filter' });
-    await fits();
+    await fits(canvasElement);
+    const column = canvasElement.querySelector<HTMLElement>('[data-ground]')!.getBoundingClientRect();
+    await waitFor(() =>
+      expect(
+        within(canvasElement).getByRole('tab', { selected: true }).getBoundingClientRect().right,
+        'the open tab is scrolled into the row',
+      ).toBeLessThanOrEqual(column.right + 1),
+    );
   },
 };
 
@@ -123,7 +132,7 @@ export const AgentNarrow: Story = {
   render: (args) => shaped(args, 360, { ...REVIEW, hired: 'reviewer' }),
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByText('Fire');
-    await fits();
+    await fits(canvasElement);
   },
 };
 

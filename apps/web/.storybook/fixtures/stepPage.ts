@@ -71,7 +71,7 @@ export const REVIEW: StepRead = {
   shares: {
     agent: {
       skills: [{ name: 'review-a-change', from: 'factory', foundIn: null, description: 'How to review a change.' }],
-      mcp: [],
+      mcp: ['linear'],
       rules: AGENT_RULES,
     },
     step: {
@@ -126,12 +126,23 @@ const REVIEW_SIGNED_OFF = {
   owners: { ...SIGNED_OFF.owners, again: { by: 'step' as const, name: 'review', file: 'review.schema.json' } },
 };
 
-/** The workflow `build` as the page reads it: its `review` step signing off with `REVIEW_SIGNED_OFF`. */
-export const WORKFLOW = {
+/**
+ * The workflow `build` as the page reads it for `read`: its `review` step signing off with `REVIEW_SIGNED_OFF`, and naming the agent,
+ * model and effort the step's own page says, so the head and the keys agree.
+ * @param read The step's page the workflow is read beside.
+ */
+export const workflowOf = (read: StepRead) => ({
   ...BUILD,
-  steps: BUILD.steps.map((one) => (one.name === 'review' ? { ...one, output: REVIEW_SIGNED_OFF } : one)),
-  nodes: [{ name: 'review', keys: { kind: 'step', agent: 'reviewer' } }],
-};
+  steps: BUILD.steps.map((one) =>
+    one.name === 'review'
+      ? { ...one, spec: { ...one.spec, agent: read.layers.agent, model: 'sonnet', effort: 'high' }, output: REVIEW_SIGNED_OFF }
+      : one,
+  ),
+  nodes: [{ name: 'review', keys: read.layers.agent === null ? { kind: 'step' } : { kind: 'step', agent: read.layers.agent } }],
+});
+
+/** The workflow of the default read. */
+export const WORKFLOW = workflowOf(REVIEW);
 
 /** Where the page is read: the stories' factory, on the repository it names. */
 export const PLACE = { factory: FACTORY };
@@ -147,9 +158,9 @@ export const PLACE = { factory: FACTORY };
 export function StepGround({ read = REVIEW, width, children }: { read?: StepRead; width: number; children: ReactNode }) {
   const client = seeded([
     [stepQuery('repo', 'build', 'review', PLACE).queryKey, read],
-    [workflowQuery('repo', 'build', PLACE).queryKey, { ...WORKFLOW }],
+    [workflowQuery('repo', 'build', PLACE).queryKey, workflowOf(read)],
     [agentQuery('repo', 'reviewer', PLACE).queryKey, reviewer],
     [storeQuery.queryKey, yourStore],
   ]);
-  return createElement(QueryClientProvider, { client }, createElement('div', { className: '@container/page', style: { width } }, children));
+  return createElement(QueryClientProvider, { client }, createElement('div', { className: '@container/page', style: { width }, 'data-ground': '' }, children));
 }

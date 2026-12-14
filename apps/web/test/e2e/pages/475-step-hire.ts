@@ -83,6 +83,7 @@ export default {
     const step = `/workflows/user/${yours.name}/plan`;
     const takeBack = written();
     try {
+      await goto(page, `${step}?tab=agent`);
       await expectCount(page.locator('[data-step-hire]'), 0, 'with no factory picked, the step says nothing of a hire');
       await goto(page, `${step}?factory=default&tab=agent`);
       await expectVisible(page.locator('[data-hire-refused]'), 'in the default factory, picked, why no agent is hired, said in place');

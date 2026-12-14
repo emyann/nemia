@@ -53,6 +53,22 @@ export function StepSkills({ skills, place }: { skills: readonly FoundSkill[]; p
 }
 
 /**
+ * MCP servers, each by name in a box of its own.
+ * @param props.servers The server names.
+ */
+export function ServerList({ servers }: { servers: readonly string[] }) {
+  return (
+    <ul className="flex flex-wrap gap-2">
+      {servers.map((server) => (
+        <Body size="medium" component="li" key={server} data-mcp={server} className="border border-outline-variant px-2 py-0.5 font-mono">
+          {server}
+        </Body>
+      ))}
+    </ul>
+  );
+}
+
+/**
  * The MCP servers the step's own file loads, and nothing of its agent's.
  * @param props.servers The server names.
  */
@@ -64,19 +80,7 @@ export function StepMcp({ servers }: { servers: readonly string[] }) {
           Its file loads none.
         </Body>
       ) : (
-        <ul className="flex flex-wrap gap-2">
-          {servers.map((server) => (
-            <Body
-              size="medium"
-              component="li"
-              key={server}
-              data-mcp={server}
-              className="border border-outline-variant px-2 py-0.5 font-mono"
-            >
-              {server}
-            </Body>
-          ))}
-        </ul>
+        <ServerList servers={servers} />
       )}
     </Pane>
   );

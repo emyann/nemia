@@ -23,6 +23,17 @@ export const Hired: Story = {
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByText('Fire');
     await expect(canvasElement.querySelectorAll('[data-verdict="deny"] li').length).toBe(45);
+    await expect(canvasElement.querySelector('[data-mcp="linear"]'), "the agent's own server").not.toBeNull();
+  },
+};
+
+/** With no factory picked, each factory that hires into the step is linked, and nothing is marked hired. */
+export const HiredElsewhere: Story = {
+  args: { page: { ...REVIEW, factory: null, hired: null, hiredIn: [{ factory: 'acme', agent: 'reviewer' }] }, place: {} },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText(/Hired into this step by/);
+    await expect(canvasElement.querySelector('[data-hired-in="acme"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-hired]')).toBeNull();
   },
 };
 

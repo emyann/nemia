@@ -25,8 +25,8 @@ const SECTIONS = {
 
 /**
  * Fence rules in an Allowed and a Denied section, each grouped by tool: a group's tool, its count and how its rules name the tool, then
- * each rule in mono with an edge in the diff's green or rose. A section with no rule left is not drawn. Rules sit in one column where
- * the room is narrow, two or three where it widens (container queries).
+ * each rule in mono with an edge in the diff's green or rose. A section with no rule left is not drawn. Each tool's rules sit in one
+ * column where the room is narrow, two or three where it widens (container queries).
  * @param props.rules The rules to draw.
  * @param props.shown The switch: every rule, or one verdict.
  * @param props.text The text typed, in any case; a rule is kept where its words or its tool hold it.
@@ -63,7 +63,7 @@ export function RuleSections({
               <section.Mark aria-hidden className="mr-1 inline size-[1em]" />
               {section.title}
             </Label>
-            <div className="grid gap-4 @3xl:grid-cols-2 @5xl:grid-cols-3">
+            <div className="space-y-4">
               {groups.map((group) => (
                 <section key={group.tool + group.kind} data-tool={group.tool} className="min-w-0 space-y-1">
                   <Body size="medium" component="h4" className="flex flex-wrap items-baseline gap-x-2 font-medium">
@@ -73,7 +73,7 @@ export function RuleSections({
                     </Note>
                     <Note className="font-normal">{group.named}</Note>
                   </Body>
-                  <ul className="space-y-1">
+                  <ul className="grid gap-x-4 gap-y-1 @3xl:grid-cols-2 @5xl:grid-cols-3">
                     {group.rules.map((rule) => (
                       <Body
                         size="small"

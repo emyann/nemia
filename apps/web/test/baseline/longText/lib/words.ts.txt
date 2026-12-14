@@ -1,0 +1,52 @@
+apps/web/src/lib/words.ts#A note beside the answers (optional): the next try is told it.
+apps/web/src/lib/words.ts#A person holds the run, so nothing of it starts and nothing is asked of you until the hold lifts.
+apps/web/src/lib/words.ts#A recheck runs the check again and files no session: there is nobody to tell.
+apps/web/src/lib/words.ts#An answer none of these gives. Say it in your words.
+apps/web/src/lib/words.ts#An object it changes moved since it was proposed: nothing was written; propose it again.
+apps/web/src/lib/words.ts#Anything to tell it (optional): the next try is told it.
+apps/web/src/lib/words.ts#Approved, and applied when the run that proposed it ends well: Decline it before then to take it back.
+apps/web/src/lib/words.ts#Being applied now: it can no longer be declined, and reads applied or failed in a moment.
+apps/web/src/lib/words.ts#Filed, and not started: Start it, or queue it to start on its own.
+apps/web/src/lib/words.ts#It filed its card for another workflow, and that run carries the work on.
+apps/web/src/lib/words.ts#It has not started yet: a person holds the run, and nothing of it starts until the hold lifts.
+apps/web/src/lib/words.ts#It has not started yet: the cap on runs in flight holds the run, and it starts once a run in flight settles, oldest held first.
+apps/web/src/lib/words.ts#It is held until a run that never succeeds on its own: lift the hold, or release it.
+apps/web/src/lib/words.ts#It signed off and has no check, so only its own word says it worked.
+apps/web/src/lib/words.ts#It signed off at its gate. Nothing after it starts until you approve it, or send it back with words for its next try.
+apps/web/src/lib/words.ts#It signed off without finishing, and needs your word to go on.
+apps/web/src/lib/words.ts#It signed off, and its check runs once the factories are resumed.
+apps/web/src/lib/words.ts#It waits on a run that will not finish without you.
+apps/web/src/lib/words.ts#It was pruned before it ended, so nothing more of it can run. Open it to see what it kept.
+apps/web/src/lib/words.ts#Its check failed: the command the run judges it by did not exit 0. Nothing after it starts until you try it again or run its check again.
+apps/web/src/lib/words.ts#Its check passed: the command the run judges it by exited 0.
+apps/web/src/lib/words.ts#Its harness refused its try a call, and the step says denials fail. Nothing after it starts until you try it again; a new run's allowedTools: is where the call is let through.
+apps/web/src/lib/words.ts#Its route was not taken, so it never runs: the run goes on without it.
+apps/web/src/lib/words.ts#Its run is started and waits its turn: nothing of it is at work yet.
+apps/web/src/lib/words.ts#Its run waits on you: open it to see what it asks.
+apps/web/src/lib/words.ts#Its session was ended at its budget. Nothing more starts for it until you raise the cap on a try.
+apps/web/src/lib/words.ts#Its task's record holds an entry Nemia did not write, so the run is not judged and does not move on until the record reads again. The run says which entry.
+apps/web/src/lib/words.ts#Its tries have cost its budget or more. The run spends nothing more on it until you raise the cap on a try or a round.
+apps/web/src/lib/words.ts#Not sent with a recheck: it files no session to read it. Choose a session to send it.
+apps/web/src/lib/words.ts#Only a person can mend it: do what its check says, then run the check again.
+apps/web/src/lib/words.ts#Parked between two tool calls by the store's pause; resumes as the same try.
+apps/web/src/lib/words.ts#Queued, and its start was refused: edit the card, or take it off the queue.
+apps/web/src/lib/words.ts#Queued: it starts on its own when a run slot is free.
+apps/web/src/lib/words.ts#The change failed it: try the step again, told what the check said.
+apps/web/src/lib/words.ts#The machine failed it, not the work: run the check again.
+apps/web/src/lib/words.ts#The reviewer asked for another round after the last one its rounds allow. You decide: another round, or go on with what is there.
+apps/web/src/lib/words.ts#The run did not take its closeout: it gave none, left out a field its output declares, or named a file the run does not have. Try it again.
+apps/web/src/lib/words.ts#The run that proposed it ended without succeeding: nothing was written.
+apps/web/src/lib/words.ts#Why the work is good enough with its findings open (required): every step after the loop is handed it.
+apps/web/src/lib/words.ts#Your answer: the next try is told it, under “Your answer”.
+apps/web/src/lib/words.ts#asks it: the next tick stops its session, and files the try once it has stopped
+apps/web/src/lib/words.ts#failed its check by the machine, not the work: run the check again
+apps/web/src/lib/words.ts#failed its check where only a person can mend it: do what its check says, then run the check again
+apps/web/src/lib/words.ts#gave no closeout the run accepts — none, one short of a field it declares, or one naming a file the run does not have; the CLI's decide says which
+apps/web/src/lib/words.ts#has a check that did not finish: no verdict on the work
+apps/web/src/lib/words.ts#is out of rounds, and waits on you: approve its work as it stands, its findings open, or copy the command that goes round once more
+apps/web/src/lib/words.ts#of {} approved as it stands — what waits on it is filed on the next tick
+apps/web/src/lib/words.ts#signed off having been denied a call{}, and says denials: fail. This run's allowedTools: is frozen, so a try is denied the same again: a new session is told to do without it
+apps/web/src/lib/words.ts#{} failed its check. Try it again or call the run off.
+apps/web/src/lib/words.ts#{} is out of rounds. Give it another or decide its result.
+apps/web/src/lib/words.ts#{} is past its budget. Say whether it may spend more.
+apps/web/src/lib/words.ts#{}'s check did not finish, so nothing judged its work. Run the check again.

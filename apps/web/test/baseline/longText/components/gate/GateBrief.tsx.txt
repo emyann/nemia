@@ -1,0 +1,1 @@
+apps/web/src/components/gate/GateBrief.tsx#What to decide on

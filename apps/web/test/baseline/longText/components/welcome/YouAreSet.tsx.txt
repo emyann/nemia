@@ -1,0 +1,8 @@
+apps/web/src/components/welcome/YouAreSet.tsx#A card said what you wanted, a workflow did it in steps, and a gate waited on you before it finished. Next:
+apps/web/src/components/welcome/YouAreSet.tsx#Back to your first card
+apps/web/src/components/welcome/YouAreSet.tsx#Bind her in a factory, and she reads what your runs need and answers what she may, saying what she did.
+apps/web/src/components/welcome/YouAreSet.tsx#Everything here has its command in a terminal on this machine, and a coding agent reaches Nemia through her MCP port: Setup says how to pair one.
+apps/web/src/components/welcome/YouAreSet.tsx#No run has succeeded in this store yet: start a first card, and come back once its run has succeeded.
+apps/web/src/components/welcome/YouAreSet.tsx#On to the board
+apps/web/src/components/welcome/YouAreSet.tsx#Turn her on, on her page
+apps/web/src/components/welcome/YouAreSet.tsx#{} lands in this folder today. To land through {} instead, preview the change, which prints the line that files it:

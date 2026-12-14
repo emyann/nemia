@@ -185,7 +185,8 @@ here.
   import of `lib/classes.ts`'s control strings, `handDrawn`; an input whose literal `type` is `checkbox` or `radio` is keyed by it, the kit
   drawing each with its own part), and the `todo` stories. `test/rulebook.test.ts` holds the rules of `DESIGN.md` the pages do not
   yet obey to four more lists of the same baseline: a kit accent role the board's parts write (`accentRole`), a `money` class or variable,
-  which no cost writes any more (`money`, kept empty so the word cannot come back), a raw type class where the kit's primitive belongs (`rawType`) and a surface role of the kit's (`kitSurface`, kept empty as `money` is). A
+  which no cost writes any more (`money`, kept empty so the word cannot come back), a raw type class where the kit's primitive belongs (`rawType`) and a surface role of the kit's (`kitSurface`, kept empty as `money` is). `test/few-words.test.ts` holds each text of `src` to its place's length (`lengthVerdict` in `test/text.ts`, proved by
+  `contracts/text-length.contract.ts`) against the `longText` list, with `KEPT` for a long text that stays, each with why. A
   primitive's size stepped at a breakpoint, its type class beside its family under one variant as the kit's `Typography.tsx` writes it
   (`@lg/page:text-display-small @lg/page:font-display-small`), is no `rawType` entry. The four most-read pages' own view, every file of
   `src/components` and `src/routes` their routes' imports reach (`READ_PAGES`, walked by `test/reach.ts`, the walk the stories'

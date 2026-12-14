@@ -1,0 +1,1 @@
+apps/web/src/components/step/SpecBar.tsx#The factory {} works on {} repositories, and its workflows are read on one: pick it on the page.

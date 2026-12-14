@@ -89,6 +89,7 @@ const BASE: Lists = {
   money: [],
   rawType: [],
   kitSurface: [],
+  longText: [],
 };
 
 const OURS: Lists = {

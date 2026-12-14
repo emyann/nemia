@@ -1,0 +1,115 @@
+/**
+ * The board's words are few (`DESIGN.md`, *How text is written*): each text of `src` is held to its place's length by
+ * `lengthVerdict` (`text.ts`, proved by `contracts/text-length.contract.ts`) and to the `longText` list of the baseline
+ * (`test/baseline/longText/`), which only shrinks. A text that is meant to stay long is in `KEPT`, with why. An entry is
+ * `<path from the workspace root>#<the text, its whitespace collapsed, each substitution {}>`, once a file.
+ */
+import { test } from 'vitest';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { REPO } from 'test-kit/repo';
+import { scratch } from 'test-kit/scratch';
+import { heldTo } from './held.ts';
+import { longTextIn, measureOf, textsOf } from './text.ts';
+
+/** The board's folder, from the workspace root. */
+const BOARD = 'apps/web/';
+
+/**
+ * The long texts that stay, each by its entry (`<path>#<text>`) and why it is no debt: a concept of Nemia's own told once in a
+ * short sentence, a line that warns or says a format, an error's next step. Empty until an area keeps one.
+ */
+const KEPT: Readonly<Record<string, string>> = {};
+
+/**
+ * What is wrong with `kept` against what the tree holds.
+ * @param kept The kept texts, each with why.
+ * @param found Every long text of the tree.
+ */
+const keptCheck = (kept: Readonly<Record<string, string>>, found: readonly string[]) => [
+  ...Object.keys(kept)
+    .filter((entry) => !found.includes(entry))
+    .map((entry) => `stale: ${entry}`),
+  ...Object.entries(kept)
+    .filter(([, why]) => why.trim() === '')
+    .map(([entry]) => `no why: ${entry}`),
+];
+
+/** A scratch board holding `files` under its `src`. */
+const planted = (files: Record<string, string>) => {
+  const root = scratch('few-words-');
+  for (const [file, text] of Object.entries(files)) {
+    fs.mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), text);
+  }
+  return root;
+};
+
+test('REFUSED: a long text in JSX, a title, a word table and a template is found; a class, a path, a key, aria, a log, a story and the kit are not', () => {
+  const root = planted({
+    'src/a.tsx': [
+      "import { Thing } from './some/long/path/for/the/thing';",
+      "type Mode = 'a long literal type that is not text at all';",
+      'export const A = ({ n }: { n: number }) => (',
+      '  <section title="This title says far more than it needs to say here" aria-label="A long label for a screen reader to read out" className="flex items-center gap-2 px-4 to-the-end">',
+      '    <Body>The factory has no run yet, so there is nothing to show you here.</Body>',
+      '    <p>{`${n} runs are waiting on you and every one of them needs a decision before the end`}</p>',
+      '  </section>',
+      ');',
+      "export const WORDS = { empty: 'There is nothing in this list for you to read yet, come back later' };",
+      "console.log('This is a sentence for the log that is much too long to count');",
+    ].join('\n'),
+    'src/a.stories.tsx': 'export const S = () => <Body>The factory has no run yet, so there is nothing to show you here.</Body>;\n',
+    'src/components/ui/k.tsx': 'export const K = () => <Body>The factory has no run yet, so there is nothing to show you here.</Body>;\n',
+  });
+  assert.deepEqual(longTextIn(root), [
+    'apps/web/src/a.tsx#The factory has no run yet, so there is nothing to show you here.',
+    'apps/web/src/a.tsx#There is nothing in this list for you to read yet, come back later',
+    'apps/web/src/a.tsx#This title says far more than it needs to say here',
+    'apps/web/src/a.tsx#{} runs are waiting on you and every one of them needs a decision before the end',
+  ]);
+});
+
+test('REFUSED: a label is a button, a tab, a heading or a label prop, and a text under another part is a line', () => {
+  const places = (source: string) => textsOf('x.tsx', source).map(({ place, text }) => `${place}:${text}`);
+  assert.deepEqual(places('const a = <Button>Skip, go to the board</Button>;'), ['label:Skip, go to the board']);
+  assert.deepEqual(places('const a = <Tab label="Raise the budget and go round again" />;'), ['label:Raise the budget and go round again']);
+  assert.deepEqual(places('const a = <Body>Raise the budget and go round again</Body>;'), ['line:Raise the budget and go round again']);
+  assert.deepEqual(places('const a = <p>Waiting for <code>the run</code> to end first</p>;'), [
+    'line:Waiting for',
+    'line:the run',
+    'line:to end first',
+  ]);
+});
+
+test('REFUSED: a label over three words and a line over ten are long; the short ones are not', () => {
+  const long = (source: string) =>
+    textsOf('x.tsx', source).filter(({ place, text }) => measureOf(place, text).words > (place === 'label' ? 3 : 10));
+  assert.equal(long('const a = <Button>Skip, go to the board</Button>;').length, 1);
+  assert.equal(long('const a = <Button>Add a skill</Button>;').length, 0);
+  assert.equal(long('const a = <Body>No folders. Runs need one.</Body>;').length, 0);
+});
+
+test('REFUSED: the count of words and sentences', () => {
+  assert.deepEqual(measureOf('line', 'No folders. Runs need one.'), { place: 'line', words: 5, sentences: 2 });
+  assert.equal(measureOf('line', '{} runs wait on you').words, 5);
+  assert.equal(measureOf('line', 'v1.2 is out').sentences, 1);
+  assert.equal(measureOf('line', 'Two words - no dash').words, 4);
+});
+
+test('REFUSED: a kept text the tree no longer holds, or one kept with no why', () => {
+  assert.deepEqual(keptCheck({ 'apps/web/src/a.tsx#One': 'a concept' }, ['apps/web/src/a.tsx#One']), []);
+  assert.deepEqual(keptCheck({ 'apps/web/src/a.tsx#One': 'a concept' }, []), ['stale: apps/web/src/a.tsx#One']);
+  assert.deepEqual(keptCheck({ 'apps/web/src/a.tsx#One': ' ' }, ['apps/web/src/a.tsx#One']), ['no why: apps/web/src/a.tsx#One']);
+});
+
+test("the board's src holds its long text to the longText list, which only shrinks", () => {
+  const found = longTextIn(path.join(REPO, BOARD));
+  assert.deepEqual(keptCheck(KEPT, found), []);
+  heldTo(
+    found.filter((entry) => !(entry in KEPT)),
+    'longText',
+    "say it in a word or two, or delete it where it only restates its word; a concept of Nemia's own, a warning or a format stays in KEPT with why",
+  );
+});

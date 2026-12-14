@@ -1,0 +1,3 @@
+apps/web/src/components/nemia/NemiaPage.tsx#Allowed at a prompt, beyond what is built in (her folder's local settings):
+apps/web/src/components/nemia/NemiaPage.tsx#No binding names her: she operates no factory. A message in her chat still starts her, and she rests after 15 quiet minutes.
+apps/web/src/components/nemia/NemiaPage.tsx#Reading where she is…

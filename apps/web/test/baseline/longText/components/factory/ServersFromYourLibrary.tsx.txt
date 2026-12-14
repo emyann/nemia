@@ -1,0 +1,4 @@
+apps/web/src/components/factory/ServersFromYourLibrary.tsx#Add an MCP server
+apps/web/src/components/factory/ServersFromYourLibrary.tsx#Nothing added from your library yet. Add an MCP server picks one.
+apps/web/src/components/factory/ServersFromYourLibrary.tsx#Reading the servers you added…
+apps/web/src/components/factory/ServersFromYourLibrary.tsx#Servers of your library this factory uses by reference: an edit in your library reaches every factory that adds it. A server the factory records itself, above, is used first.

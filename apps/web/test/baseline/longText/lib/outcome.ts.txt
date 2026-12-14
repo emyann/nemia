@@ -1,0 +1,6 @@
+apps/web/src/lib/outcome.ts#It gave a closing statement that could not be read ({}). Here it is as it came.
+apps/web/src/lib/outcome.ts#It ran past its deadline, and was stopped before it said how it went.
+apps/web/src/lib/outcome.ts#Its harness cut the session off at the spend cap its task gave it, before it said how it went.
+apps/web/src/lib/outcome.ts#Its harness ended the session {}, and it said nothing of how it went.
+apps/web/src/lib/outcome.ts#The session ended without the closing statement it was asked for. It may have finished; it did not say so.
+apps/web/src/lib/outcome.ts#The session was lost: it vanished, or its worker stopped beating, before it said how it went.

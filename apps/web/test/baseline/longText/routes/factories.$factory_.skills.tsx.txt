@@ -1,0 +1,2 @@
+apps/web/src/routes/factories.$factory_.skills.tsx#No factory is named {} : every factory is listed on Home.
+apps/web/src/routes/factories.$factory_.skills.tsx#The default factory has no skill list of its own to change here: that is for the factories a person makes.

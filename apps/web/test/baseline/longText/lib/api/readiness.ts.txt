@@ -1,0 +1,3 @@
+apps/web/src/lib/api/readiness.ts#The check turn may have started: read the page again before starting it again.
+apps/web/src/lib/api/readiness.ts#The fix may have started: read the Setup page again before starting it again.
+apps/web/src/lib/api/readiness.ts#The sign-in may have changed: read its state again before asking again.

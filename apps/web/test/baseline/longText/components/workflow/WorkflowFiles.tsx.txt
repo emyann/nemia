@@ -1,0 +1,2 @@
+apps/web/src/components/workflow/WorkflowFiles.tsx#Every node is a file of the folder. Press a node to open its file.
+apps/web/src/components/workflow/WorkflowFiles.tsx#No note of its own: the session is told what its agent&apos;s file says. {}

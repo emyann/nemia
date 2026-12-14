@@ -27,9 +27,9 @@ const lengthVerdictSpec = spec<(measure: TextMeasure) => TextFit>({
   requires: ({ input: [measure] }) => measure.words >= 0 && measure.sentences >= 0,
   ensures: {
     labelLongPastThreeWords: {
-      description: "A label is too long exactly when it holds more than three words: a word or two, and room for an article ('Add a skill')",
-      condition: ({ input: [measure], output }) =>
-        measure.place !== 'label' || (output !== 'fits') === measure.words > 3,
+      description:
+        "A label is too long exactly when it holds more than three words: a word or two, and room for an article ('Add a skill')",
+      condition: ({ input: [measure], output }) => measure.place !== 'label' || (output !== 'fits') === measure.words > 3,
     },
     labelCountsNoSentence: {
       description: 'A label is judged by its words alone: it is never refused for its sentences',
@@ -43,8 +43,7 @@ const lengthVerdictSpec = spec<(measure: TextMeasure) => TextFit>({
     },
     wordsSaidFirst: {
       description: 'A text over its place’s words is said to have too many words, whatever its sentences',
-      condition: ({ input: [measure], output }) =>
-        measure.words <= (measure.place === 'label' ? 3 : 10) || output === 'tooManyWords',
+      condition: ({ input: [measure], output }) => measure.words <= (measure.place === 'label' ? 3 : 10) || output === 'tooManyWords',
     },
   },
 });

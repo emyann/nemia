@@ -1,0 +1,31 @@
+apps/web/src/lib/api/objects.ts#Roles and bindings may be changed: read them again before writing one again.
+apps/web/src/lib/api/objects.ts#The add may be written: read the factory's adds again before sending it again.
+apps/web/src/lib/api/objects.ts#The agent may be written: read it again on its page before writing it again.
+apps/web/src/lib/api/objects.ts#The api answered a Table the board did not ask for. {}
+apps/web/src/lib/api/objects.ts#The api answered a page the same `continue` it was asked with. {}
+apps/web/src/lib/api/objects.ts#The card may be changed, or not: read the card again before sending it again.
+apps/web/src/lib/api/objects.ts#The card may be dropped: look in the inbox before dropping it again.
+apps/web/src/lib/api/objects.ts#The card may be filed: look in the inbox before filing it again.
+apps/web/src/lib/api/objects.ts#The card may be queued, or not: look in the inbox before asking again.
+apps/web/src/lib/api/objects.ts#The card may be sent on, or not: look in the inbox before asking again.
+apps/web/src/lib/api/objects.ts#The catalog may be changed: read the catalogs again before writing one again.
+apps/web/src/lib/api/objects.ts#The change may be written: read the factory's skills again before sending it again.
+apps/web/src/lib/api/objects.ts#The copy may be written: read the library's agents again before copying it again.
+apps/web/src/lib/api/objects.ts#The factory may be filed: read the factories again before making it again.
+apps/web/src/lib/api/objects.ts#The factory's hires may be changed: read the step's page again before hiring or firing again.
+apps/web/src/lib/api/objects.ts#The factory's settings may be changed: read its settings again before changing them again.
+apps/web/src/lib/api/objects.ts#The factory's triggers may be changed: read them again before writing again.
+apps/web/src/lib/api/objects.ts#The file may be taken off: read the card again before taking it off again.
+apps/web/src/lib/api/objects.ts#The files may be attached: read the card again before attaching them again.
+apps/web/src/lib/api/objects.ts#The folder may be removed: reload the Workflows page before removing it again.
+apps/web/src/lib/api/objects.ts#The folder may be written: reload the Workflows page before writing it again.
+apps/web/src/lib/api/objects.ts#The labels may be set: read the card again before sending it again.
+apps/web/src/lib/api/objects.ts#The proposal may be judged: read it again on its page before approving or declining it again.
+apps/web/src/lib/api/objects.ts#The run may have started: look on the Runs page before starting it again.
+apps/web/src/lib/api/objects.ts#The schedule may be changed: read the factory's schedules again before writing it again.
+apps/web/src/lib/api/objects.ts#The schedule may be removed: read the factory's schedules again before removing it again.
+apps/web/src/lib/api/objects.ts#The server may be recorded: read the factory's servers again before writing them again.
+apps/web/src/lib/api/objects.ts#The sign-in may have changed: read the server's state again before asking again.
+apps/web/src/lib/api/objects.ts#The skill may be written: read the skills again before writing it again.
+apps/web/src/lib/api/objects.ts#The try may have started: look on the Runs page before trying the agent again.
+apps/web/src/lib/api/objects.ts#The undo may be proposed: read the proposals again before proposing it again.

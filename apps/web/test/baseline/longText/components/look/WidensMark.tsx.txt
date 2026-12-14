@@ -1,0 +1,1 @@
+apps/web/src/components/look/WidensMark.tsx#An object it changes reaches further than it did: read each change before approving it.

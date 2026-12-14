@@ -1,0 +1,5 @@
+apps/web/src/components/setup/HarnessChoice.tsx#A session runs on a harness this server installs for you. Activate one now, or skip and activate one from the list below when you need it.
+apps/web/src/components/setup/HarnessChoice.tsx#It is installed and signed in: a session can start on it.
+apps/web/src/components/setup/HarnessChoice.tsx#It is installed. Sign it in, and a session can start on it.
+apps/web/src/components/setup/HarnessChoice.tsx#No harness is activated, and the question is skipped in this browser: activate one from the list below, or
+apps/web/src/components/setup/HarnessChoice.tsx#The server installs it: its output shows here as it runs.

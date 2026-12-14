@@ -1,0 +1,9 @@
+apps/web/src/components/settings/ServerRelease.tsx#Go back to {}
+apps/web/src/components/settings/ServerRelease.tsx#Reading the server’s release…
+apps/web/src/components/settings/ServerRelease.tsx#The release is fetched and checked beside the one the server runs; then the daemon restarts onto {}.
+apps/web/src/components/settings/ServerRelease.tsx#The server is restarting onto {}: this page reads it again once it answers.
+apps/web/src/components/settings/ServerRelease.tsx#The upgrade is filed: it goes before the work, and starts on the server’s next pass.
+apps/web/src/components/settings/ServerRelease.tsx#The upgrade to {} was refused, and nothing was switched: the server still runs {} . Its log says why; fix what it names at the server, then press Upgrade again.
+apps/web/src/components/settings/ServerRelease.tsx#This page is still the board of the release before: reload it to read the new one.
+apps/web/src/components/settings/ServerRelease.tsx#Whether an upgrade is at work could not be read, so none is offered here: {} {} Upgrade at the machine that serves this board, or reload the page once the api answers.
+apps/web/src/components/settings/ServerRelease.tsx#{} The release is checked beside the one it runs, then the daemon restarts onto it: runs pick up where they were, and the board is away for a moment.

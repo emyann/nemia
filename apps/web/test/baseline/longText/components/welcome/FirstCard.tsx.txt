@@ -1,0 +1,8 @@
+apps/web/src/components/welcome/FirstCard.tsx#A card says what you want; a workflow does it in steps; a gate waits on you before it lands. Start with something small.
+apps/web/src/components/welcome/FirstCard.tsx#A small run takes {}: an estimate, since this store has measured none yet.
+apps/web/src/components/welcome/FirstCard.tsx#A {} run that merged here took about {} and cost about {}.
+apps/web/src/components/welcome/FirstCard.tsx#Pick one, or write your own
+apps/web/src/components/welcome/FirstCard.tsx#Skip, go to the board
+apps/web/src/components/welcome/FirstCard.tsx#Start, gated before it lands
+apps/web/src/components/welcome/FirstCard.tsx#The store holds no factory yet: make one and give it its work first.
+apps/web/src/components/welcome/FirstCard.tsx#What you want, in your words: the workflow reads it as its brief

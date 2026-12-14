@@ -1,0 +1,3 @@
+apps/web/src/components/frame/PairBrowser.tsx#Approve this browser with its code, at the server's shell or from a board already signed in:
+apps/web/src/components/frame/PairBrowser.tsx#That pairing lapsed or was used before it was approved: ask for another one, and approve its code within ten minutes.
+apps/web/src/components/frame/PairBrowser.tsx#This browser could not be signed in. Pair it again, and approve its new code. The api said: {}

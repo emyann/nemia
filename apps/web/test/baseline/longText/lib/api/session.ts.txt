@@ -1,0 +1,2 @@
+apps/web/src/lib/api/session.ts#The token may be forgotten: reload the page to see whether it is asked for.
+apps/web/src/lib/api/session.ts#The token may be kept: reload the page before pasting it again.

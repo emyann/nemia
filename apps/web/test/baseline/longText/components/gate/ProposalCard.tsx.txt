@@ -1,0 +1,2 @@
+apps/web/src/components/gate/ProposalCard.tsx#Read the whole diff
+apps/web/src/components/gate/ProposalCard.tsx#{} has no proposal named {} : it was never made, or its factory is gone.

@@ -1,0 +1,4 @@
+apps/web/src/components/step/StepNode.tsx#: the cap or more — its harness ends a job at its cap, a little past it where a call was under way, and this step finished; nothing waits on a raise
+apps/web/src/components/step/StepNode.tsx#: the cap or more, so the run spends nothing more on it until a person raises it
+apps/web/src/components/step/StepNode.tsx#Drag to a step {} waits on, to run it again when {} says so: loop
+apps/web/src/components/step/StepNode.tsx#Drop an edge here: {} waits on the step it comes from

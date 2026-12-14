@@ -1,0 +1,9 @@
+apps/web/src/lib/inbox.ts#A card it is chained after ended without succeeding: only you can release it.
+apps/web/src/lib/inbox.ts#Failed at {}{}{} Not a refusal: the tick tries it again on every pass, where it keeps its place.
+apps/web/src/lib/inbox.ts#Its run waits on you: open it to see what it asks.
+apps/web/src/lib/inbox.ts#Its start was refused: edit the card, or cancel its start.
+apps/web/src/lib/inbox.ts#Needs you: {} Send the work on, change {}'s after:, or start it by hand.
+apps/web/src/lib/inbox.ts#Not started at {}{}{} It stays queued, and the tick does not try it again while it reads the same: edit the card, or take it off the queue and queue it again.
+apps/web/src/lib/inbox.ts#The card names the factory {}, which the store does not have: file it by that name with {}, or change the card's factory: line.
+apps/web/src/lib/inbox.ts#The card names the factory {}, whose file does not read: {}
+apps/web/src/lib/inbox.ts#Waiting: triggers {} clash. Change a selector, or the card's labels.

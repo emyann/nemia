@@ -467,6 +467,20 @@ without anyone writing it. The one ink a part states is the quiet one:
 `colorRole="on-surface-variant"`, on a label, a unit, a time, a hint,
 and never on a sentence.
 
+Words are few. A label, a heading, a state and a button are a word or
+two. A short line stays only where it warns or says a format. Eight
+concepts are Nemia's own (factory, card, gate, hire, harness, proposal,
+program, Nemia) and keep one short sentence each, shown once, on their
+own page or empty state. A sentence that says more than its word goes on
+hover, as one short sentence; one that only restates its word is
+deleted. An error still says what went wrong and what to do next. A
+screen reader's name follows the label it mirrors.
+
+`test/few-words.test.ts` holds each text of `src` to its place: a label
+is three words at most, a line ten words or two sentences. A text over
+that is listed in the `longText` baseline, one file per source file, which
+only shrinks; one that stays is in `KEPT` with why.
+
 ### File names, counts and marks
 
 Three small rules hold for every page.

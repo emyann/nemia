@@ -1,0 +1,9 @@
+apps/web/src/components/step/CustomInstructions.tsx#A run already started keeps the words it froze; only runs started after you save or clear get the change.
+apps/web/src/components/step/CustomInstructions.tsx#Her open session is told a save or a clear at her keeper’s next beat, within seconds: no restart, no new session.
+apps/web/src/components/step/CustomInstructions.tsx#Reading the custom instructions…
+apps/web/src/components/step/CustomInstructions.tsx#These do not read, so her open session is told nothing and she cannot be filed again until you clear them or save words over them:
+apps/web/src/components/step/CustomInstructions.tsx#These do not read, so no run can start a step naming {} until you clear them or save words over them:
+apps/web/src/components/step/CustomInstructions.tsx#What every {} is told after its own instructions: a house rule, a language, a habit of your team's.
+apps/web/src/components/step/CustomInstructions.tsx#What she is told after her own instruction: how your factories are run, what she may answer for you at Auto.
+apps/web/src/components/step/CustomInstructions.tsx#Your words for every agent named {} , wherever it is hired: told after its instructions, and before a step's policy.
+apps/web/src/components/step/CustomInstructions.tsx#Your words for {} , the store's own agent: told after her own instruction, in the session she is filed with, and to her open session when they change.

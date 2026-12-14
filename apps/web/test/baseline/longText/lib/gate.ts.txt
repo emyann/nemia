@@ -1,0 +1,4 @@
+apps/web/src/lib/gate.ts#Sending back asks {} for a new try, told your words; it waits at its gate again once it signs off.
+apps/web/src/lib/gate.ts#There is nothing to send back: {} waits on no step.
+apps/web/src/lib/gate.ts#decide its result: {} ahead of the base that nothing merges
+apps/web/src/lib/gate.ts#{} has signed off and waits at its gate: nothing after it is filed until you approve what it handed on.

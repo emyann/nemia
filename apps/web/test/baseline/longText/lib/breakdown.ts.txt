@@ -1,0 +1,3 @@
+apps/web/src/lib/breakdown.ts#A session measured no tokens: these are the least they were.
+apps/web/src/lib/breakdown.ts#A session that ended with no cost on it is counted in none of these.
+apps/web/src/lib/breakdown.ts#Each kind is billed at its own rate, reads from the cache at the lowest.

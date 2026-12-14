@@ -1,0 +1,3 @@
+apps/web/src/components/workflow/WorkflowPage.tsx#, so nothing of it is read here and it hires no agent into its steps: attach the workflow to {} first {} .
+apps/web/src/components/workflow/WorkflowPage.tsx#A run of {} starts in a factory that attaches it, and none does yet: attach it to one, then open it there.
+apps/web/src/components/workflow/WorkflowPage.tsx#A run of {} starts in a factory that attaches it: open it in {}.

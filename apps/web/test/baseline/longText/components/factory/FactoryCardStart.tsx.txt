@@ -1,0 +1,4 @@
+apps/web/src/components/factory/FactoryCardStart.tsx#A card starts in a factory, and the store has none yet: file one with {} .
+apps/web/src/components/factory/FactoryCardStart.tsx#The card names no factory, and a run starts in one.
+apps/web/src/components/factory/FactoryCardStart.tsx#The factory {} offers no workflow yet: attach one with {} .
+apps/web/src/components/factory/FactoryCardStart.tsx#Where the factory {} runs {} : its wiring decides, never the card.

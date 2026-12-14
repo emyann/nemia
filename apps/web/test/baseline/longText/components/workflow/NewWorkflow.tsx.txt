@@ -1,0 +1,5 @@
+apps/web/src/components/workflow/NewWorkflow.tsx#, with its first step and a line saying what it is for. Its page opens in its builder.
+apps/web/src/components/workflow/NewWorkflow.tsx#What it is told
+apps/web/src/components/workflow/NewWorkflow.tsx#Where its steps work
+apps/web/src/components/workflow/NewWorkflow.tsx#each step in a folder of its own, with no git repository
+apps/web/src/components/workflow/NewWorkflow.tsx#each step on a branch of the repository the run is started in

@@ -7,7 +7,7 @@
  */
 import { Effect, Schema } from 'effect';
 import { API_VERSION } from './meta.ts';
-import { CAUSE_CODES, type StatusReason, STATUS_REASONS } from './words.ts';
+import { CAUSE_CODES, KINDS, type StatusReason, STATUS_REASONS } from './words.ts';
 
 /** One thing that made a refusal, as Kubernetes' `StatusCause`: a code, the field it is about and the words. */
 export const StatusCause = Schema.Struct({
@@ -26,7 +26,9 @@ export type StatusCause = typeof StatusCause.Type;
 
 /** What a refusal is about, as Kubernetes' `StatusDetails`, and Nemia's three keys. */
 export const StatusDetails = Schema.Struct({
-  kind: Schema.optionalKey(Schema.String.annotate({ description: 'The kind of the object the refusal is about, where it has one.' })),
+  kind: Schema.optionalKey(
+    Schema.Literals(KINDS).annotate({ description: 'The kind of the object the refusal is about, where it has one.' }),
+  ),
   name: Schema.optionalKey(Schema.String.annotate({ description: 'The name of the object the refusal is about, where it has one.' })),
   causes: Schema.optionalKey(
     Schema.Array(StatusCause).annotate({

@@ -17,8 +17,7 @@ import { Schema } from 'effect';
 import * as objects from 'objects';
 import { answerError, app } from '../src/app.ts';
 import { Conflict, Forbidden, Invalid, Missing } from 'agent-orchestrator';
-import { Unauthorized } from '../src/caller/caller.ts';
-import { declaredAs } from '../src/objects/refused.ts';
+import { declaredAs, TokenRefused as Unauthorized } from '../src/objects/refused.ts';
 import { WorkflowError } from 'agent-orchestrator/workflow';
 
 /** The status `objects`' class `tag` declares (`httpApiStatus`). */

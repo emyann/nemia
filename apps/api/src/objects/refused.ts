@@ -23,11 +23,12 @@ import {
   RequestEntityTooLarge,
   Unauthorized,
   type StatusDetails,
+  type TokenRefusal,
   Unjudged,
   UnsupportedMediaType,
   WriteFailed,
 } from 'objects';
-import { Unauthorized as TokenRefused } from '../caller/index.ts';
+import { TaggedError } from 'effect/Data';
 import type { Refusal } from '../guard.ts';
 import type { Served } from '../layer.ts';
 
@@ -59,6 +60,20 @@ export type ApiError = InstanceType<ApiErrorClass>;
 
 /** The class `err` is of, among those the api answers with. */
 const classOf = (err: unknown) => API_ERRORS.find((kind) => err instanceof kind);
+
+/**
+ * A request whose token the api refuses, with the reason where it presented one, and whether the store is marked exposed (`exposed`),
+ * so the board's token page says what to do on a store served on this machine alone: the api's 401 (`objects`' `Unauthorized`). The
+ * caller's face names it `Unauthorized`; it lives here so that the answer of an error and the gate that throws it need not import
+ * each other.
+ */
+export class TokenRefused extends TaggedError('Unauthorized')<{
+  readonly message: string;
+  readonly reason?: TokenRefusal;
+  readonly exposed?: boolean;
+}> {
+  readonly exitCode = 2;
+}
 
 /**
  * The details a refused token carries: its reason as the one cause, and whether the store is exposed, each where it is known.

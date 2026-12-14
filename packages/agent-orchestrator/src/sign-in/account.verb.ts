@@ -14,7 +14,7 @@ import { Effect } from 'effect';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { EngineService, type HarnessSignInState } from '../runtime-client.ts';
 import { Invalid } from '../refusal/refusal.ts';
-import { runtimeRefused } from '../refusal/runtime-refusal.ts';
+import { runtimeRefused } from '../runtime-refusal/runtime-refusal.ts';
 import { needsOnce, NeedsMemory } from '../needs/needs.verb.ts';
 import { dropKeptToken, tokenOriginOf, TOKEN_NAME, TOKEN_VARIABLE } from './sign-in.store.ts';
 

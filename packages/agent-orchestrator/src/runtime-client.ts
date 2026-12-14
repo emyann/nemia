@@ -57,7 +57,7 @@ import { reservedFor } from './service/index.ts';
 import { PROGRAM_HARNESS } from './program/program.ts';
 import { declarationOf, HARNESSES as STEP_HARNESSES, REMOTE_PREFIX, remoteNameOf } from './harness/harness.ts';
 import { Invalid, isRefusal, type Refusal } from './refusal/refusal.ts';
-import { runtimeRefused } from './refusal/runtime-refusal.ts';
+import { runtimeRefused } from './runtime-refusal/runtime-refusal.ts';
 import { keyspaceAt, keyspaceFile } from './keyspace/keyspace.store.ts';
 import { taskEventRows } from './task-events/task-events.store.ts';
 import { exportIntervalRefusalOf, sessionTelemetryOf, toolDetailsRefusalOf } from './telemetry/telemetry.ts';

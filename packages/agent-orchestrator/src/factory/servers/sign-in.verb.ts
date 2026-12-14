@@ -11,7 +11,7 @@
 import { Effect } from 'effect';
 import { EngineService, mcpServerOf, tried } from '../../runtime-client.ts';
 import { Missing } from '../../refusal/refusal.ts';
-import { runtimeRefused } from '../../refusal/runtime-refusal.ts';
+import { runtimeRefused } from '../../runtime-refusal/runtime-refusal.ts';
 import { factoryThere, mcpFolderOf } from './servers.verb.ts';
 import { doorAt } from '../door/factories.store.ts';
 import { FactoryName } from '../factory.model.ts';

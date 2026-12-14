@@ -39,8 +39,7 @@ const wiringPartSpec = spec<(factory: string, change: WiringChange) => WiringPar
     scheduleNamesItsWorkflow: {
       description: 'A schedule or an unschedule names the Schedule of its workflow',
       condition: ({ input: [, change], output }) =>
-        (change.verb !== 'schedule' && change.verb !== 'unschedule') ||
-        (output.kind === 'Schedule' && output.name === change.workflow),
+        (change.verb !== 'schedule' && change.verb !== 'unschedule') || (output.kind === 'Schedule' && output.name === change.workflow),
     },
     triggerNamesItself: {
       description: 'A trigger or an untrigger names the Trigger of its name',

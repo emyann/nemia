@@ -52,9 +52,16 @@ type Open = Effect.Effect<Keyspace, Refusal>;
 /** The keyspace a read reads, or none where the store holds none yet. */
 type Held = Effect.Effect<Keyspace | undefined, Refusal>;
 
-/** A write raced by another, as a refusal. */
-const raced = (err: KeyRefused) =>
-  new Conflict({ message: `${err.key} was written by another while it was written here: run again.` }) satisfies Refusal as Refusal;
+/**
+ * A write raced by another, as a refusal.
+ * @param err The keyspace's refusal of the write.
+ * @param name The factory the write is of, where it is of one; a write of none names the kind alone.
+ */
+const raced = (err: KeyRefused, name?: string) =>
+  new Conflict({
+    message: `${err.key} was written by another while it was written here: run again.`,
+    details: { kind: 'Factory', ...(name === undefined ? {} : { name }) },
+  }) satisfies Refusal as Refusal;
 
 /** What a transaction's body fails with, the keyspace's refusal of a write turned into a `Conflict` that says to run again. */
 const racedOn = <A>(body: Effect.Effect<A, Refusal | KeyRefused>) =>
@@ -111,7 +118,7 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
         const keyspace = yield* open;
         yield* keyspace
           .docWrite(factoryKey(factory.name), { verb: 'create', expected: null, value: text })
-          .pipe(Effect.mapError((err) => (err.refusal === 'exists' ? factoryTaken(factory.name) : raced(err))));
+          .pipe(Effect.mapError((err) => (err.refusal === 'exists' ? factoryTaken(factory.name) : raced(err, factory.name))));
         return factoryKey(factory.name);
       }),
     rewrite: (factory) =>

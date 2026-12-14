@@ -8,11 +8,12 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { scratch } from 'test-kit/scratch';
 import { handled } from '../../../test/typed.ts';
 import { addFactoryAt, factoryText, readFactoryAt } from '../../../testing.ts';
 import type { Env } from '../../config/config.store.ts';
-import { FACTORY_VOLUME_SET } from './volume.verb.ts';
+import { FACTORY_VOLUME_RM, FACTORY_VOLUME_SET } from './volume.verb.ts';
 
 const ROOT = scratch('wf-volume-set-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT };
@@ -29,10 +30,20 @@ const set = (input: Record<string, unknown>) => handled(FACTORY_VOLUME_SET, inpu
 /** The factory's volumes as its file holds them. */
 const stored = () => readFactoryAt(ROOT, 'mill').volumes;
 
-/** That `run` is refused with `tag`, naming `named`, and leaves the factory's file as it was. */
-async function refused(run: Promise<unknown>, tag: 'Invalid' | 'NotFound' | 'Conflict', named: string) {
+/** That `run` is refused with `tag`, its details naming the Volume `named` and holding `cause`, and leaves the factory's file as it was. */
+async function refused(
+  run: Promise<unknown>,
+  tag: 'Invalid' | 'NotFound' | 'Conflict',
+  named: string,
+  cause?: { reason: string; field: string },
+) {
   const before = factoryText(ROOT, 'mill');
-  await assert.rejects(run, (err: Error & { _tag?: string }) => err._tag === tag && err.message.includes(named));
+  await assert.rejects(
+    run,
+    (err: Error & { _tag?: string; details?: unknown }) =>
+      err._tag === tag &&
+      isDeepStrictEqual(err.details, { kind: 'Volume', name: named, ...(cause === undefined ? {} : { causes: [cause] }) }),
+  );
   assert.equal(factoryText(ROOT, 'mill'), before);
 }
 
@@ -57,16 +68,23 @@ test('a second set of the other switch keeps the first', async () => {
 });
 
 test('REFUSED, nothing written: a name the factory does not hold (NotFound, naming those it holds)', async () => {
-  await refused(set({ factory: 'mill', volume: 'ghost', skills: false }), 'NotFound', 'docs');
+  await refused(set({ factory: 'mill', volume: 'ghost', skills: false }), 'NotFound', 'ghost');
 });
 
 test('REFUSED, nothing written: neither switch, and a switch neither on nor off (Invalid, naming the flag)', async () => {
-  await refused(set({ factory: 'mill', volume: 'notes' }), 'Invalid', 'claudeMd');
-  await refused(set({ factory: 'mill', volume: 'notes', claudeMd: 'maybe' }), 'Invalid', 'claudeMd');
+  await refused(set({ factory: 'mill', volume: 'notes' }), 'Invalid', 'notes', { reason: 'FieldValueRequired', field: 'spec.claudeMd' });
+  await refused(set({ factory: 'mill', volume: 'notes', claudeMd: 'maybe' }), 'Invalid', 'notes', {
+    reason: 'FieldValueInvalid',
+    field: 'spec.claudeMd',
+  });
 });
 
 test('REFUSED: the default factory, which keeps no volumes', async () => {
   await assert.rejects(set({ factory: 'default', volume: 'notes', claudeMd: true }), (err: Error & { _tag?: string }) =>
     ['Conflict', 'Invalid'].includes(err._tag ?? ''),
   );
+});
+
+test('REFUSED, nothing written: the removal of a volume the factory does not reach is NotFound, naming the Volume as it was asked', async () => {
+  await refused(handled(FACTORY_VOLUME_RM, { factory: 'mill', path: '/nowhere' }, { env: ENV }), 'NotFound', '/nowhere');
 });

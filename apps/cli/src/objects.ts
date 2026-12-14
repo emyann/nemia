@@ -4,7 +4,8 @@
  * read asks it once through `asked`, which answers the decoded object, or throws a `Refused` the bin prints and exits with.
  *
  * A refusal of the `Api`'s, any object of its Status shape (`kind: 'Status'`: `NotFound`, `Invalid`, `InternalError`, …), is the api's
- * own words and reason, exit 2, but a `Conflict`, a stale version, exit 1. Every request carries the token this client calls with
+ * own words and reason, exit 2, but a `Conflict` reason, a stale version, exit 1 (a taken name, `AlreadyExists`, is exit 2).
+ * Every request carries the token this client calls with
  * (`callerToken`). A 404 whose body is no refusal is a daemon older than this client, refused naming the restart; another status the
  * `Api` declares no error for is said in the api's words where it gave some (`Answered`); an answer that does not decode as the `Api`
  * says is one too, the daemon and this client being of two builds, exit 2, naming both releases as known and `nemia version`
@@ -128,7 +129,7 @@ function answerOf<A, E>(exit: Exit.Exit<A, E>, verb: string, base: string, bound
   const failed = failureOf(exit);
   if (failed === undefined) throw Cause.squash(exit.cause);
   if (timedOut(failed)) throw notInTime(verb, base, boundMs);
-  if (isRefusal(failed)) return thrown(failed, failed instanceof Conflict ? 1 : 2);
+  if (isRefusal(failed)) return thrown(failed, failed instanceof Conflict && failed.reason === 'Conflict' ? 1 : 2);
   if (failed instanceof Answered) {
     if (failed.status === 404) throw olderThanThis(verb, base, failed.path);
     throw new Refused(
@@ -140,7 +141,10 @@ function answerOf<A, E>(exit: Exit.Exit<A, E>, verb: string, base: string, bound
   throw undecoded(verb, base, failed, releases);
 }
 
-/** A refusal in the api's own words, exited with `code`: 1 for a `Conflict` (a stale version), as the old path exits; else 2. */
+/**
+ * A refusal in the api's own words, exited with `code`: 1 for the `Conflict` reason (a stale version), as the old path exits; else 2,
+ * a taken name's `AlreadyExists` too.
+ */
 const thrown = (status: Status, code: number): never => {
   throw new Refused(statusWords(status), code, status);
 };

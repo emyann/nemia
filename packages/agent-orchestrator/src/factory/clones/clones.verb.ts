@@ -25,7 +25,13 @@ const cloneRefusal = Effect.fn('cloneRefusal')(function* (url: string, into: str
 export const cloned = Effect.fn('cloned')(function* (urls: Readonly<Record<string, string>>) {
   for (const [into, url] of Object.entries(urls)) {
     const refused = yield* cloneRefusal(url, into);
-    if (refused !== undefined) return yield* Effect.fail(new Invalid({ message: `${refused} Nothing was filed.` }));
+    if (refused !== undefined)
+      return yield* Effect.fail(
+        new Invalid({
+          message: `${refused} Nothing was filed.`,
+          details: { kind: 'Factory', causes: [{ reason: 'FieldValueInvalid', field: 'spec.volumes' }] },
+        }),
+      );
   }
 });
 

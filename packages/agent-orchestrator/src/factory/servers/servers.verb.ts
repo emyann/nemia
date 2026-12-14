@@ -193,6 +193,7 @@ export const factoryThere = (name: string, verb: string) =>
             name,
             all.map((f) => f.name),
           )} Nothing was ${verb}.`,
+          details: { kind: 'Factory', name },
         }),
       );
     }
@@ -200,6 +201,7 @@ export const factoryThere = (name: string, verb: string) =>
       return yield* Effect.fail(
         new NotFound({
           message: `${found.file} ${found.error}, so no server is ${verb} for ${name}: fix or remove the file (nemia delete factories/${name}). Nothing was ${verb}.`,
+          details: { kind: 'Factory', name },
         }),
       );
   });
@@ -210,8 +212,9 @@ export const factoryThere = (name: string, verb: string) =>
  * record holds no value of, naming it and asking for its value: nothing is written.
  * @param server The server as the write sends it.
  * @param stored The server of its name the record holds, or undefined for none.
+ * @param name The server's name, said in a refusal; none where the caller does not name it.
  */
-export function headersKept(server: FactoryServers[string], stored: FactoryServers[string] | undefined) {
+export function headersKept(server: FactoryServers[string], stored: FactoryServers[string] | undefined, name?: string) {
   if (server.headers === undefined) return server;
   const headers: Record<string, string> = {};
   for (const [header, sent] of Object.entries(server.headers)) {
@@ -219,6 +222,11 @@ export function headersKept(server: FactoryServers[string], stored: FactoryServe
     if ('refused' in written)
       throw new Invalid({
         message: `the header ${header} is sent as ${HEADER_MASK}, the mask a read serves, and the server records no value of it to keep: give its value, --header ${header}=<value>. Nothing was recorded.`,
+        details: {
+          kind: 'McpServer',
+          ...(name === undefined ? {} : { name }),
+          causes: [{ reason: 'FieldValueInvalid', field: `spec.headers.${header}` }],
+        },
       });
     headers[header] = written.value;
   }
@@ -245,16 +253,31 @@ export const FACTORY_SERVER_ADD: Handled<Added, ServerAddInput> = {
   handler: ({ factory, server: name, type, ...write }) =>
     Effect.gen(function* () {
       const bad = serverNameRefusal(name);
-      if (bad) return yield* Effect.fail(new Invalid({ message: `${bad} Nothing was recorded.` }));
+      if (bad)
+        return yield* Effect.fail(
+          new Invalid({
+            message: `${bad} Nothing was recorded.`,
+            details: { kind: 'McpServer', name, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] },
+          }),
+        );
       yield* factoryThere(factory, 'recorded');
       const wrong = writeRefusal(write);
-      if (wrong) return yield* Effect.fail(new Invalid({ message: wrong }));
+      if (wrong)
+        return yield* Effect.fail(
+          new Invalid({ message: wrong, details: { kind: 'McpServer', name, causes: [{ reason: 'FieldValueInvalid', field: 'spec' }] } }),
+        );
       const server = { ...write, type: type ?? 'http' };
       const refused = factoryServerRefusal(server);
-      if (refused) return yield* Effect.fail(new Invalid({ message: `${refused} Nothing was recorded.` }));
+      if (refused)
+        return yield* Effect.fail(
+          new Invalid({
+            message: `${refused} Nothing was recorded.`,
+            details: { kind: 'McpServer', name, causes: [{ reason: 'FieldValueInvalid', field: 'spec' }] },
+          }),
+        );
       const door = yield* FactoryDoor;
       const record = yield* door.servers.read(FactoryName.read(factory));
-      const kept = yield* tried(() => headersKept(server, record[name]));
+      const kept = yield* tried(() => headersKept(server, record[name], name));
       yield* door.servers.write(FactoryName.read(factory), { ...record, [name]: kept });
       return { file: serversKey(factory), name, server: masked(kept), replaced: maskedOrNull(record[name]) };
     }),
@@ -278,12 +301,14 @@ export const FACTORY_SERVER_RM: Handled<{ file: string; removed: string }, Serve
           return yield* Effect.fail(
             new NotFound({
               message: `${factory} added \`${name}\` from the library and records none of its own: take it off with nemia library rm McpServer ${name} --factory ${factory}. Nothing was removed.`,
+              details: { kind: 'McpServer', name },
             }),
           );
         const names = Object.keys(record);
         return yield* Effect.fail(
           new NotFound({
             message: `${factory} records no server \`${name}\`: ${names.length ? `its servers are ${names.join(', ')}` : 'it records none'}. Nothing was removed.`,
+            details: { kind: 'McpServer', name },
           }),
         );
       }

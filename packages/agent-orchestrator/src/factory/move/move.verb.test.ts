@@ -73,8 +73,8 @@ const answer = <A, E>(exit: Exit.Exit<A, E>) => {
 const refusal = <A, E>(exit: Exit.Exit<A, E>) => {
   if (Exit.isSuccess(exit)) return assert.fail('it was not refused');
   const failed = exit.cause.reasons.find(Cause.isFailReason);
-  const error = failed?.error as { _tag?: string; message?: string } | undefined;
-  return { kind: error?._tag ?? 'none', message: error?.message ?? '' };
+  const error = failed?.error as { _tag?: string; message?: string; details?: { kind?: string; name?: string } } | undefined;
+  return { kind: error?._tag ?? 'none', message: error?.message ?? '', details: error?.details };
 };
 
 /** A file of a folder holding `text`. */
@@ -328,11 +328,13 @@ describe('REFUSED: the import refuses before anything is written, and writes not
       }),
     };
   });
-  test('a name the target holds is a Conflict', async () => {
+  test('a name the target holds is AlreadyExists, naming the Factory', async () => {
     const dst = side('wf-move-dst-');
     planted(dst);
     const before = held(dst);
-    assert.equal(refusal(await imported(dst, exp)).kind, 'Conflict');
+    const refused = refusal(await imported(dst, exp));
+    assert.equal(refused.kind, 'AlreadyExists');
+    assert.deepEqual(refused.details, { kind: 'Factory', name: NAME });
     assert.deepEqual(held(dst), before);
   });
   test('a writable volume with no origin and nothing typed is Invalid, naming the flag that gives it one by its path', async () => {

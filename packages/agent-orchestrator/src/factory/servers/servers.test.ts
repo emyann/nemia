@@ -102,18 +102,21 @@ test('REFUSED: a server record that does not read, naming the record, its wrong 
   plantKey(ROOT, serversKey('broken'), 'not json');
   assert.throws(
     () => readFactoryServers(ROOT, 'broken'),
-    (e: Error) => {
+    (e: Error & { _tag?: string; details?: unknown }) => {
+      assert.deepEqual([e._tag, e.details], ['Invalid', { kind: 'Factory', name: 'broken' }]);
       assert.ok(e.message.includes(serversKey('broken')));
-      assert.match(e.message, /nemia apply -f server.yaml -n broken/);
       return true;
     },
   );
   plantKey(ROOT, serversKey('broken'), JSON.stringify({ servers: { github: { type: 'ftp', url: 'x' } } }));
   assert.throws(
     () => readFactoryServers(ROOT, 'broken'),
-    (e: Error) => {
-      assert.match(e.message, /its servers\.github\.type /, 'the first wrong field, named');
-      assert.match(e.message, /server\.yaml -n broken/, 'and the command to type');
+    (e: Error & { _tag?: string; details?: unknown }) => {
+      assert.deepEqual(
+        [e._tag, e.details],
+        ['Invalid', { kind: 'Factory', name: 'broken', causes: [{ reason: 'FieldValueInvalid', field: 'servers.github.type' }] }],
+        'the first wrong field, as a cause',
+      );
       return true;
     },
   );

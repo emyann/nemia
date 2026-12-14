@@ -16,7 +16,7 @@ import type { Args } from '../command/command.ts';
 import { tableEntry, type Handled, type Served } from '../command/entry.verb.ts';
 import { unhiredFireRefusal, workedOn, type Factory, type FactoryTemplate, type Volume } from './factory.ts';
 import { filedFromTemplate } from './applied/applied.verb.ts';
-import { clonesOf, FactoryDoor, refuseName, volumesGiven } from './door/factories.store.ts';
+import { clonesOf, FactoryDoor, refuseName, volumesGiven, wiringPart } from './door/factories.store.ts';
 import { cloned } from './clones/clones.verb.ts';
 import { volumesTrusted, writableRooted } from './volume/volume.verb.ts';
 import { ownAgentRefusal } from './wiring/own-agent.store.ts';
@@ -74,6 +74,7 @@ export const FACTORY_ADD: Served<Filed> = {
         return yield* Effect.fail(
           new Invalid({
             message: `nemia factory add takes --set for the settings of a template: nemia factory add ${name} --template <name|folder|archive> --set <key>=<value>. Nothing was filed.`,
+            details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'spec.settings' }] },
           }),
         );
       const given = Array.isArray(args.volumes) ? args.volumes : [];
@@ -126,7 +127,10 @@ export const FACTORY_FIRE: Handled<{ file: string; fired: string }, FireInput> =
     Effect.gen(function* () {
       const { was, file } = yield* wire(factory, { verb: 'fire', step });
       const fired = was.hires[step];
-      if (fired === undefined) return yield* Effect.fail(new NotFound({ message: unhiredFireRefusal(factory, step, was.hires) }));
+      if (fired === undefined)
+        return yield* Effect.fail(
+          new NotFound({ message: unhiredFireRefusal(factory, step, was.hires), details: wiringPart(factory, { verb: 'fire', step }) }),
+        );
       return { file, fired };
     }),
 };

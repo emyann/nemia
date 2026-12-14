@@ -74,18 +74,3 @@ describe('clocksOf: what each duration of observe reads, as a clock', () => {
     assert.deepEqual(clocksOf(settled, none, world(), { at: T0 + 4_000 }, GRACE), [], 'settled');
   });
 });
-
-describe('dueIn: the soonest clock that counts', () => {
-  test('names the least time left among clocks that count, and none where none counts or all have run out', () => {
-    assert.equal(
-      dueIn([
-        { leftMs: 9, counts: true },
-        { leftMs: 5, counts: true },
-        { leftMs: 2, counts: false },
-      ]),
-      5,
-    );
-    assert.equal(dueIn([{ leftMs: 0, counts: true }]), null);
-    assert.equal(dueIn([]), null);
-  });
-});

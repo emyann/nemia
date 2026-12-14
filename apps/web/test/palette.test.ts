@@ -147,7 +147,7 @@ const SAGE =
 
 /** Why a diff's tint is written by hand in the stylesheet. */
 const DIFF =
-  "A diff's tint, green for what a diff adds and rose for what it removes, written beside the theme as the meanings are: DESIGN.md's table of the diff's two tints, held to it and to contrast by meanings.test.ts, drawn only by the look's Diff part.";
+  "A tint of for and against, green for (what a diff adds, a rule allowed, a move good for a person) and rose against, written beside the theme as the meanings are: DESIGN.md's table under For and against, held to it and to contrast by meanings.test.ts, drawn only by the look's Diff and ForAgainst parts.";
 
 /** The raw colours no role gives yet, each valid in its file alone. */
 export const KEPT: Kept[] = [
@@ -184,7 +184,7 @@ export const KEPT: Kept[] = [
   { file: 'src/styles.css', colour: '#a3264a', why: DIFF },
 ];
 
-/** The two hues a diff's tints take, in degrees: green for what is added, rose for what is removed. */
+/** The two hues the for-and-against tints take, in degrees: green for what is added or for, rose for what is removed or against. */
 const DIFF_HUES = [
   [120, 160],
   [330, 360],
@@ -207,8 +207,8 @@ export function thirdHue(kept: Kept[] = KEPT) {
     .map(({ file, colour }) => `${file} (${colour}, ${Math.round(hueOf(colour))}°)`);
 }
 
-/** The files that may name a diff's tint: the stylesheet that writes it, and the look's Diff part that draws it. */
-const TINTED = ['src/styles.css', 'src/components/look/Diff.tsx'];
+/** The files that may name a for-and-against tint: the stylesheet that writes it, and the look's two parts that draw it. */
+const TINTED = ['src/styles.css', 'src/components/look/Diff.tsx', 'src/components/look/ForAgainst.tsx'];
 
 /**
  * Every file of `root`'s `src` outside the kit that names a diff's tint (`--diff-*`, or a class `*-diff-added*`, `*-diff-removed*`)
@@ -408,10 +408,11 @@ test("REFUSED: a diff's tint of a third hue is named, the twelve of the board ar
   assert.deepEqual(thirdHue(), []);
 });
 
-test("REFUSED: a diff's tint named outside the look's Diff part is named, the stylesheet and the part spared", () => {
+test("REFUSED: a for-and-against tint named outside the look's Diff and ForAgainst parts is named, the stylesheet and the parts spared", () => {
   const root = boardOf({
     'src/styles.css': ':root { --diff-added: #0f2c1c; }\n',
     'src/components/look/Diff.tsx': '<a className="bg-diff-added text-diff-removed-mark">\n',
+    'src/components/look/ForAgainst.tsx': '<a className="text-diff-added-mark">\n',
     'src/components/run/X.tsx': '<a className="bg-diff-added">\n',
     'src/lib/y.ts': "export const a = 'var(--diff-removed)';\n",
     'src/lib/clean.ts': "export const a = 'bg-card';\n",
@@ -419,6 +420,10 @@ test("REFUSED: a diff's tint named outside the look's Diff part is named, the st
   assert.deepEqual(tintsOutside(root), ['src/components/run/X.tsx', 'src/lib/y.ts']);
 });
 
-test("a diff's tint is named in the stylesheet and the look's Diff part alone", () => {
-  assert.deepEqual(tintsOutside(WEB), [], "draw it through the look's DiffLines, DiffCount or DiffBar (src/components/look/Diff.tsx)");
+test("a for-and-against tint is named in the stylesheet and the look's Diff and ForAgainst parts alone", () => {
+  assert.deepEqual(
+    tintsOutside(WEB),
+    [],
+    "draw it through the look's DiffLines, DiffCount or DiffBar (src/components/look/Diff.tsx), or its FenceCount or FigureMove (src/components/look/ForAgainst.tsx)",
+  );
 });

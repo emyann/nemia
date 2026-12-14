@@ -21,13 +21,15 @@ export const fillOrigin: FillOriginOf = (written, hired) => {
 };
 
 /**
- * Where a setting came from: the step's own file where it writes it, else its agent's where it gives it, else the harness's default.
+ * Where a setting came from: the step's own file where it writes it — the factory's template where that line is written by one of the
+ * template's settings — else its agent's where it gives it, else the harness's default.
  * @param stepSets Whether the step's own file writes the setting.
  * @param agentGives Whether the step's agent gives the setting.
+ * @param templated Whether the template's own copy of the step writes the setting by one of its settings.
  * @public
  */
-export const settingOrigin: SettingOriginOf = (stepSets, agentGives) => {
-  if (stepSets) return 'step';
+export const settingOrigin: SettingOriginOf = (stepSets, agentGives, templated) => {
+  if (stepSets) return templated ? 'template' : 'step';
   return agentGives ? 'agent' : 'default';
 };
 
@@ -66,6 +68,7 @@ export type HireRead = {
   readonly values: Readonly<Record<string, HireSettingValue | undefined>>;
   readonly stepSets: readonly string[];
   readonly agentGives: readonly string[];
+  readonly templated: readonly string[];
   readonly harnessSettings?: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined;
   readonly error?: string | undefined;
 };
@@ -83,7 +86,7 @@ export function hireStatusOf(read: HireRead, keys: readonly string[]) {
     const value = read.values[key];
     return {
       ...(value === undefined ? {} : { value: typeof value === 'object' ? [...value] : value }),
-      from: settingOrigin(read.stepSets.includes(key), read.agentGives.includes(key)),
+      from: settingOrigin(read.stepSets.includes(key), read.agentGives.includes(key), read.templated.includes(key)),
     };
   };
   return {

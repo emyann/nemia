@@ -1512,7 +1512,7 @@ Its arguments:
     the port's alone: no `nemia` verb runs it at a shell
 ```
 
-Reads one step of a workflow for its page, in the namespace's factory: what it would be told by layer, the agent hired into it and the factories that hire into it, where each of its skills is found, and its newest runs. Answers WorkflowStepPage.
+Reads one step of a workflow for its page, in the namespace's factory: what it would be told by layer, the agent hired into it and the factories that hire into it, its skills, servers and rules as the agent's share and the step's, the words in each layer, where each common key comes from, and its newest runs. Answers WorkflowStepPage.
 
 Calls `GET /api/namespaces/:namespace/workflows/:name/steps/:step`.
 

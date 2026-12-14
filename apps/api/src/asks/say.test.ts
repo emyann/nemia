@@ -130,7 +130,7 @@ const detailSteps = async (id = R) => (await objectOf(app(), id)).status.steps;
 /** The error a refused request answered with, its status `status`. */
 const refusedWith = async (res: Response, status: number, said: string) => {
   assert.equal(res.status, status, said);
-  return ((await res.json()) as { error: string }).error;
+  return ((await res.json()) as { message: string }).message;
 };
 
 describe('POST …/say: what it refuses — JSON that is not the words, words the package will not hand on, a run or step not there — nothing said, nothing written', () => {
@@ -150,8 +150,10 @@ describe('POST …/say: what it refuses — JSON that is not the words, words th
     for (const [body, field] of bodies) {
       const res = await sayTo('implement', body);
       assert.equal(res.status, 400, JSON.stringify(body));
-      const said = (await res.json()) as { field?: string };
-      assert.ok(said.field?.startsWith(field), `${JSON.stringify(body)} names ${field}: ${JSON.stringify(said)}`);
+      const said = (await res.json()) as {
+        details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean };
+      };
+      assert.ok(said.details?.causes?.[0]?.field?.startsWith(field), `${JSON.stringify(body)} names ${field}: ${JSON.stringify(said)}`);
     }
     assert.deepEqual(written(), before, 'nothing written');
   });

@@ -57,7 +57,7 @@ import {
 } from '@modelcontextprotocol/server';
 import type { SkillCatalog } from '@modelcontextprotocol/server/ext/skills';
 import { boundGrantsEverywhere, CLI_VERBS, grantedSomewhere, TABLE } from 'agent-orchestrator';
-import { Api, type ReadBound, READS, RETURN_MINIMAL, TABLE_ACCEPT, type Table, tableLines } from 'objects';
+import { Api, type ReadBound, READS, RETURN_MINIMAL, Status, TABLE_ACCEPT, type Table, tableLines } from 'objects';
 import {
   ANSWER_BOUND,
   ANSWER_PART_KEY,
@@ -138,6 +138,10 @@ const failed = (text: string, body?: Readonly<Record<string, unknown>>) =>
     content: [{ type: 'text', text }],
     ...(body === undefined ? {} : { structuredContent: body }),
   }) satisfies CallToolResult;
+
+/** `body` where it is a refusal's `Status`, as the api answered it, or none where it is not. */
+const statusIn = (body: unknown) =>
+  Option.isSome(Schema.decodeUnknownOption(Status)(body)) && Predicate.isObject(body) ? body : undefined;
 
 /** `text` read as JSON, or none where it is not. */
 const jsonOf = (text: string) => Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text));
@@ -260,10 +264,12 @@ async function answerOf(tool: CalledTool, args: Readonly<Record<string, unknown>
   const text = await res.text();
   const json = jsonOf(text);
   if (res.ok) return answered(tool, args, text, json);
-  const said = Predicate.isObject(json) && typeof json.error === 'string' ? json.error : undefined;
+  const status = statusIn(json);
   return failed(
-    said ?? `${tool.method} ${tool.path} answered ${res.status}${text === '' ? '' : `: ${text}`}`,
-    Predicate.isObject(json) ? json : undefined,
+    typeof status?.message === 'string'
+      ? status.message
+      : `${tool.method} ${tool.path} answered ${res.status}${text === '' ? '' : `: ${text}`}`,
+    status ?? (Predicate.isObject(json) ? json : undefined),
   ) satisfies CallToolResult;
 }
 
@@ -339,15 +345,42 @@ const textOfResult = (result: CallToolResult) => {
   return item?.type === 'text' ? item.text : '';
 };
 
-/** An error answer's sentence as the tool's error, alone and within `ANSWER_BOUND`: a longer one is cut, and says so. */
-const errorOf = (text: string) =>
-  failed(
-    text.length <= ANSWER_BOUND ? text : `${text.slice(0, ANSWER_BOUND - 100)} … (cut: the error was longer than this port sends)`,
-  ) satisfies CallToolResult as CallToolResult;
+/**
+ * An error answer's sentence as the tool's error, within `ANSWER_BOUND`: a longer one is cut, and says so. Its `Status`, where the answer
+ * was one, stays as `structuredContent` with the message cut as the text is, so that text and Status together, as a host counts them
+ * (`sizeOf`), stay within the bound, and its `details` left out where the whole would pass it.
+ * @param text The error answer's sentence.
+ * @param status The `Status` the api answered, where it did.
+ */
+const errorOf = (text: string, status?: Readonly<Record<string, unknown>>) => {
+  if (status === undefined) {
+    const said =
+      text.length <= ANSWER_BOUND ? text : `${text.slice(0, ANSWER_BOUND - 100)} … (cut: the error was longer than this port sends)`;
+    return failed(said) satisfies CallToolResult as CallToolResult;
+  }
+  const base: Record<string, unknown> = { ...status, message: '' };
+  const { details: _dropped, ...bare } = base;
+  const cost = (words: string) => words.length + JSON.stringify({ ...bare, message: words }).length;
+  const note = ' … (cut: the error was longer than this port sends)';
+  let kept = text.length;
+  if (cost(text) > ANSWER_BOUND) {
+    let low = 0;
+    let high = text.length;
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      if (cost(text.slice(0, mid) + note) <= ANSWER_BOUND) low = mid;
+      else high = mid - 1;
+    }
+    kept = low;
+  }
+  const said = kept === text.length ? text : text.slice(0, kept) + note;
+  const whole = failed(said, { ...status, message: said }) satisfies CallToolResult as CallToolResult;
+  return sizeOf(whole) <= ANSWER_BOUND ? whole : (failed(said, { ...bare, message: said }) satisfies CallToolResult as CallToolResult);
+};
 
 /**
  * The part of `result`, `tool`'s answer, that starts at `from`: a note, then the slice of the answer's text, with no
- * `structuredContent`; an error answer past the bound as its sentence alone. Null where `from` starts no part.
+ * `structuredContent`; an error answer past the bound as its sentence, with its `Status`. Null where `from` starts no part.
  * @param tool The tool called.
  * @param sent The arguments it was sent with.
  * @param result The answer, past the bound.
@@ -362,7 +395,7 @@ function partOf(
   counted: { readonly key: string; readonly value: unknown } | undefined,
 ) {
   const text = textOfResult(result);
-  if (result.isError === true) return errorOf(text);
+  if (result.isError === true) return errorOf(text, statusIn(result.structuredContent));
   const cut = answerPartOf(text, ANSWER_BOUND - PART_NOTE_ROOM, from);
   if (cut.kind === 'refused') return failed(unknownPart(tool.name)) satisfies CallToolResult as CallToolResult;
   const next = cut.next === null ? undefined : partTokenOf(cut.next, answerDigestOf(text));
@@ -396,7 +429,7 @@ async function partCalled(
   const token = partTokenRead(part);
   if (token === undefined) return failed(unknownPart(tool.name)) satisfies CallToolResult as CallToolResult;
   const result: CallToolResult = await answerOf(tool, sent, from, app, signal);
-  if (result.isError === true) return errorOf(textOfResult(result));
+  if (result.isError === true) return errorOf(textOfResult(result), statusIn(result.structuredContent));
   if (sizeOf(result) <= ANSWER_BOUND || answerDigestOf(textOfResult(result)) !== token.digest)
     return failed(answerChanged(tool.name)) satisfies CallToolResult as CallToolResult;
   return partOf(tool, sent, result, token.from, undefined);
@@ -405,7 +438,7 @@ async function partCalled(
 /**
  * A call of `tool`, a write (its method no GET), with `args` as sent, made once (`answerOf`), and never asked again: an answer within
  * `ANSWER_BOUND` as it is; past it, a success that says what was written and the read that answers it whole (`writtenPastTheBound`), a
- * refusal its `error` sentence alone.
+ * refusal its `Status`, its `message` cut to the bound.
  * @param tool The write's tool.
  * @param sent The arguments it is sent with.
  * @param from The request to the port that carried the call.
@@ -416,9 +449,8 @@ async function writeCalled(tool: CalledTool, sent: Readonly<Record<string, unkno
   const result: CallToolResult = await answerOf(tool, sent, from, app, signal);
   const size = sizeOf(result);
   if (size <= ANSWER_BOUND) return result;
-  const body: unknown = result.structuredContent;
-  const said = Predicate.hasProperty(body, 'error') && typeof body.error === 'string' ? body.error : `${tool.name} was refused`;
-  if (result.isError) return failed(said) satisfies CallToolResult as CallToolResult;
+  const status = statusIn(result.structuredContent);
+  if (result.isError) return errorOf(typeof status?.message === 'string' ? status.message : `${tool.name} was refused`, status);
   const { text, written } = writtenPastTheBound(tool.name, size, ANSWER_BOUND, result.structuredContent);
   return { content: [{ type: 'text', text }], structuredContent: written } satisfies CallToolResult as CallToolResult;
 }

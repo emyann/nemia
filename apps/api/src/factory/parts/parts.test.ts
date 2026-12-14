@@ -71,7 +71,7 @@ test('the routes these retire answer 404 in the api’s words', async () => {
       ...(method === 'GET' ? {} : { body: '{}' }),
     });
     assert.equal(res.status, 404, `${method} ${url}`);
-    const said = ((await res.json()) as { error?: string }).error ?? '';
+    const said = ((await res.json()) as { message?: string }).message ?? '';
     assert.match(said, /openapi/, `${method} ${url} says where the paths are listed: ${said}`);
   }
 });

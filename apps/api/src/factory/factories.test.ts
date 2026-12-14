@@ -101,7 +101,7 @@ const get = async <T>(url: string) => {
   const res = await app.request(url);
   return { status: res.status, body: (await res.json()) as T };
 };
-const said = (body: unknown) => (body as { error: string }).error;
+const said = (body: unknown) => (body as { message: string }).message;
 const names = (listings: WorkflowListing[]) => listings.map((w) => w.name);
 const runFiles = () => [...runFolderNames(root), ...runIds(root)].sort();
 
@@ -175,13 +175,13 @@ describe('placeFor: the repository and the factory a request is answered on, and
     assert.ok(!said(fallen.body).includes(own), 'the api own, which is not one of them, is not offered');
     for (const kind of ['workflows', 'agents', 'skills']) {
       const plain = await app.request(`/api/namespaces/pair/${kind}`);
-      const body = (await plain.json()) as { error?: string };
+      const body = (await plain.json()) as { message?: string };
       assert.equal(
         plain.status,
         422,
         `a plain list of ${kind}, no ?origin=, is refused as the repository's read is: ${JSON.stringify(body)}`,
       );
-      assert.ok(body.error?.includes(`?factory=pair&repo=${sorted[0]}`), `${kind}: names the ?repo= that picks one`);
+      assert.ok(body.message?.includes(`?factory=pair&repo=${sorted[0]}`), `${kind}: names the ?repo= that picks one`);
     }
     const inside = await workflowsListed<WorkflowListing>(app, `factory=pair&repo=${encodeURIComponent(repoS)}`);
     assert.equal(inside.status, 200, 'one of its repositories is served');

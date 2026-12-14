@@ -23,15 +23,14 @@ import {
   type StartInput,
 } from 'agent-orchestrator';
 import { Effect } from 'effect';
-import { type CardStart, Conflict, Invalid, Missing, type RunStart } from 'objects';
-import { declaredAs } from '../objects/refused.ts';
-import type { Refusal } from '../guard.ts';
+import { type CardStart, Conflict, Invalid, NotFound, type RunStart, type StatusCause } from 'objects';
+import { declaredAs, type Refusal } from '../objects/refused.ts';
 import type { Served } from '../layer.ts';
 import { repoNeeded } from '../factory/place.ts';
 import { folderOf } from '../workflows/workflows.ts';
 
-/** What a start's own refusals are answered as, by their status: no such workflow, one in each source, no brief. */
-const START_REFUSALS = [Missing, Conflict, Invalid] as const;
+/** What a start's own refusals are answered as, by their reason: no such workflow, one in each source, no brief. */
+const START_REFUSALS = [NotFound, Conflict, Invalid] as const;
 
 /** Why a start with no card and no brief is not one (422). */
 const NO_BRIEF = `A run needs a brief: what to do, as \`nemia start <brief>\` takes it. Write it in \`brief\` — the run's steps are told it, under "What was asked for".`;
@@ -63,8 +62,9 @@ const extrasOf = (body: Pick<RunStart, 'models' | 'gates' | 'noWorktree'>) => ({
 /**
  * The inputs a start's body sends, as the package hands them: each named by its file's own name, a file uploaded first (`file`, its id)
  * found in the factory's files of `namespace` (the File door's `read`) and handed by its path, its name the one it was uploaded with
- * where the body gives none. Refused (422), before anything is written, for an id no file of `namespace` is kept under, naming the
- * upload that makes one.
+ * where the body gives none. Refused (422), before anything is written, for each id no file of `namespace` is kept under, naming the
+ * upload that makes one: one `FieldValueNotFound` cause for each, at `payload.inputs.<i>.file`, which the board reads to upload each
+ * again.
  */
 async function sentOf(s: Served, namespace: string, inputs: NonNullable<RunStart['inputs']>) {
   const held = await s.inRequest(
@@ -72,13 +72,19 @@ async function sentOf(s: Served, namespace: string, inputs: NonNullable<RunStart
       Effect.forEach(inputs, ({ file }) => (file === undefined ? Effect.succeed(undefined) : door.files.read(namespace, file))),
     ),
   );
-  return inputs.map(({ name, file, text, base64 }, i) => {
+  const lost = inputs.flatMap(({ name, file }, i) =>
+    file !== undefined && held[i] === undefined ? [{ i, name: name ?? file, file }] : [],
+  );
+  if (lost.length > 0)
+    throw declaredAs(START_REFUSALS, {
+      reason: 'Invalid',
+      message: `${lost.map(({ name, file }) => `the input ${name} names the file ${file}`).join(', and ')}, and ${namespace} keeps no file by that id: a file is kept a day from its upload, in the namespace it was uploaded to. Upload it again, POST /api/namespaces/${namespace}/files, or start with nemia start --input <file>, which uploads each. Nothing was started.`,
+      details: {
+        causes: lost.map(({ i }) => ({ reason: 'FieldValueNotFound', field: `payload.inputs.${i}.file` }) satisfies StatusCause),
+      },
+    });
+  return inputs.map(({ name, text, base64 }, i) => {
     const kept = held[i];
-    if (file !== undefined && kept === undefined)
-      throw declaredAs(START_REFUSALS, {
-        status: 422,
-        error: `the input ${name ?? file} names the file ${file}, and ${namespace} keeps no file by that id: a file is kept a day from its upload, in the namespace it was uploaded to. Upload it again, POST /api/namespaces/${namespace}/files, or start with nemia start --input <file>, which uploads each. Nothing was started.`,
-      });
     return {
       name: name ?? kept?.file.name ?? '',
       ...(kept !== undefined ? { from: kept.path } : {}),
@@ -96,7 +102,7 @@ async function withInputs<A>(s: Served, namespace: string, inputs: RunStart['inp
   if (inputs === undefined || !inputs.length) return start(undefined);
   const sent = await sentOf(s, namespace, inputs);
   const refused = sentInputRefusal(sent);
-  if (refused !== null) throw declaredAs(START_REFUSALS, { status: 422, error: refused });
+  if (refused !== null) throw declaredAs(START_REFUSALS, { reason: 'Invalid', message: refused });
   const here = sentInputsWritten(sent);
   try {
     return await start(here.files);
@@ -146,8 +152,13 @@ const handedOf = (body: {
  */
 function startOf(body: RunStart, repo: string | undefined, home: string, tree?: string) {
   const folder = folderOf(body.workflow, body.from, repo, home, tree);
-  if ('status' in folder) return folder satisfies Asked | Refusal as Asked | Refusal;
-  if (body.brief === undefined || !body.brief.trim()) return { status: 422, error: NO_BRIEF } satisfies Asked | Refusal as Asked | Refusal;
+  if ('reason' in folder) return folder satisfies Asked | Refusal as Asked | Refusal;
+  if (body.brief === undefined || !body.brief.trim())
+    return {
+      reason: 'Invalid',
+      message: NO_BRIEF,
+      details: { causes: [{ reason: 'FieldValueRequired', field: 'payload.brief' }] },
+    } satisfies Asked | Refusal as Asked | Refusal;
   return { dir: folder.dir, brief: body.brief.trim(), ...handedOf(body) } satisfies Asked | Refusal as Asked | Refusal;
 }
 
@@ -169,8 +180,16 @@ function startOf(body: RunStart, repo: string | undefined, home: string, tree?: 
  * @param namespace The namespace the request names, whose files an input names by id.
  */
 export async function cardStart(s: Served, card: string, body: CardStart, factory: string | undefined, namespace: string) {
-  if (s.repoNamed) throw new Refused({ message: cardRepoRefusal(card) });
-  if (factory === undefined) throw new Refused({ message: noFactoryRefusal(card) });
+  if (s.repoNamed)
+    throw new Refused({
+      message: cardRepoRefusal(card),
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.repo' }] },
+    });
+  if (factory === undefined)
+    throw new Refused({
+      message: noFactoryRefusal(card),
+      details: { causes: [{ reason: 'FieldValueRequired', field: 'query.factory' }] },
+    });
   const handed = handedOf(body);
   const given: StartInput = {
     card,
@@ -196,7 +215,7 @@ async function foundFactory(s: Served, repo: string, first: Asked | Refusal) {
   try {
     return await s.inRequest(startFactory(undefined, repo, 'POST /api/namespaces/<name>/runs', s.config.defaultFactoryStarts));
   } catch (err) {
-    if ('status' in first) throw declaredAs(START_REFUSALS, first);
+    if ('reason' in first) throw declaredAs(START_REFUSALS, first);
     throw err;
   }
 }
@@ -245,12 +264,12 @@ export async function runStart(s: Served, body: RunStart, namespace: string) {
   const wiredIn = (name: string) => s.inRequest(wiredRepoFor(name, path.basename(body.workflow)));
   const { named, repo } = await repoOfStart(s, factory === undefined ? undefined : wiredIn(factory.name));
   const first = startOf(body, repo, home, factory?.tree);
-  if ('status' in first && factory !== undefined) throw declaredAs(START_REFUSALS, first);
+  if ('reason' in first && factory !== undefined) throw declaredAs(START_REFUSALS, first);
   const found = factory ? { factory, repo } : await foundFactory(s, repo ?? repoNeeded(s), first);
   const wired = named ?? (found.factory === undefined ? undefined : await wiredIn(found.factory.name)) ?? undefined;
   const at = wired ?? found.repo ?? repo;
   const asked = at === repo && found.factory?.tree === factory?.tree ? first : startOf(body, at, home, found.factory?.tree);
-  if ('status' in asked) throw declaredAs(START_REFUSALS, asked);
+  if ('reason' in asked) throw declaredAs(START_REFUSALS, asked);
   const given: StartInput = {
     brief: asked.brief,
     ...(at === undefined ? {} : { repo: at }),

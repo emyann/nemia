@@ -118,14 +118,16 @@ export function tallyOf(step: string, written: string | undefined, output: StepO
   const named = `${step}: \`tally: ${written}\` in ${step.endsWith('.md') ? step : `${step}.md`}`;
   if (!entries.length) return entries;
   if (!output)
-    refuse(
-      `${named} counts fields of the step's closeout, and the step declares no \`output:\`, nor does its agent. Give it an \`output:\` schema that declares them, or delete the line.`,
-    );
+    refuse({
+      reason: 'FieldValueRequired',
+      field: 'output',
+      message: `${named} counts fields of the step's closeout, and the step declares no \`output:\`, nor does its agent. Give it an \`output:\` schema that declares them, or delete the line.`,
+    });
   const twice = entries.find((entry, i) => entries.indexOf(entry) !== i);
-  if (twice !== undefined) refuse(`${named} names \`${twice}\` twice. Name each tally once.`);
+  if (twice !== undefined) refuse({ reason: 'FieldValueDuplicate', message: `${named} names \`${twice}\` twice. Name each tally once.` });
   for (const entry of entries) {
     const why = entryRefusal(entry, output);
-    if (why !== undefined) refuse(`${named}: ${why}.`);
+    if (why !== undefined) refuse({ reason: 'FieldValueInvalid', message: `${named}: ${why}.` });
   }
   return entries;
 }

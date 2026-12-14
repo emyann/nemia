@@ -6,7 +6,7 @@
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
-import { Failed, Forbidden, Invalid } from './api-errors.ts';
+import { InternalError, Forbidden, Invalid } from './api-errors.ts';
 import { UserInfo } from './auth.ts';
 import { describedNumber, listOf } from './meta.ts';
 import { Actor } from './token.ts';
@@ -82,7 +82,7 @@ export class AuditGroup extends HttpApiGroup.make('audit').add(
       ),
     },
     success: AuditEventList,
-    error: [Invalid, Forbidden, Failed],
+    error: [Invalid, Forbidden, InternalError],
   }).annotate(
     OpenApi.Description,
     'Lists the writes the api recorded, newest first, a page at a time, by who made them and since when. Answers an AuditEventList. Reads are never recorded; the record is kept 30 days.',

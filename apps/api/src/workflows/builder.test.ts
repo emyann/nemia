@@ -1,7 +1,7 @@
 /**
  * The workflow builder's api (builder.ts), told as two stories — a folder of yours built on the board, from the form a step's keys are
  * drawn in to the schemas pasted beside its steps, and a step with an agent — and tables of what moves a folder's version, of the former
- * keys, and of what a save and the builder's routes refuse; the disk's own failures and `stepsNamed` stay focused. In a scratch store and
+ * keys, and of what a save and the builder's routes refuse; the disk's own failures stay focused. In a scratch store and
  * a scratch repository: every write is read back from disk, and every refusal is made to refuse, with the folder asserted as it was.
  */
 import { root } from '../../test/harness.ts';
@@ -17,7 +17,8 @@ import { Effect, Layer } from 'effect';
 import { AgentDoor, type AgentDoorShape } from 'agent-orchestrator';
 import { addFactory, agentDoorMemory, definitionsIndexed } from 'agent-orchestrator/testing';
 import { app, appOf, liveOf } from '../app.ts';
-import { isRoleKey, putSchemasBack, stepsNamed } from './builder.ts';
+import { stepOfField } from 'objects';
+import { isRoleKey, putSchemasBack } from './builder.ts';
 import { asWorkflowListing, listedIn } from '../../test/definitions.ts';
 import { definitionRevisionNow, StoreRoot, workflowVersion as versionIn } from 'agent-orchestrator';
 import { listWorkflows } from './workflows.ts';
@@ -55,7 +56,6 @@ const revisionOf = async (name: string) =>
 
 type KeyForm = import('objects').KeyForm;
 type WorkflowSaved = import('./builder.ts').WorkflowSaved;
-type BuildRefused = import('./builder.ts').BuildRefused;
 type ListedStep = import('./workflows.ts').ListedStep;
 type WorkflowStepSpec = import('./workflows.ts').WorkflowStepSpec;
 
@@ -90,6 +90,17 @@ const snapshot = (dir: string) =>
           .map((f) => [f, fs.statSync(path.join(dir, f)).isDirectory() ? '(a folder)' : fs.readFileSync(path.join(dir, f), 'utf8')]),
       )
     : {}) satisfies Record<string, string>;
+
+/** A refusal as the api answers it, a Status, read as the builder's own: its words, its causes and the steps their fields name. */
+const refusalOf = async (res: Response) => {
+  const status = (await res.json()) as { message: string; details?: { causes?: { reason: string; field?: string; message?: string }[] } };
+  const causes = status.details?.causes ?? [];
+  return {
+    error: status.message,
+    causes,
+    steps: [...new Set(causes.flatMap((c) => stepOfField(c.field ?? '') ?? []))],
+  };
+};
 
 /** That a refusal's words open with `head` and name each of `facts`: the facts it is about, never its sentence. */
 const tells = (said: string, head: string, facts: string[] = []) => {
@@ -483,7 +494,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
       const before = fs.readFileSync(path.join(dir, 'ask.md'), 'utf8');
       const [remote] = (await listedSteps('asked')) as [ListedStep];
       const refused = await put('asked', { steps: [{ ...remote, spec: { ...remote.spec, model: 'opus' } }] });
-      const said = (await refused.json()) as BuildRefused;
+      const said = await refusalOf(refused);
       assert.equal(refused.status, 422, `a key a remote step may not set is refused: ${JSON.stringify(said)}`);
       tells(said.error, 'ask: `model: opus` ', ['`harness: a2a:reviewer` is a remote A2A agent', 'Delete the line']);
       assert.equal(fs.readFileSync(path.join(dir, 'ask.md'), 'utf8'), before, 'nothing is written');
@@ -651,7 +662,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
         422,
         `\`background\` is no key of a step: the package refuses it — ${await background.clone().text()}`,
       );
-      assert.match(((await background.json()) as BuildRefused).error, /`background`/, 'naming the key');
+      assert.match((await refusalOf(background)).error, /`background`/, 'naming the key');
       assert.deepEqual(snapshot(dir), kept, 'nothing written');
 
       const remote = await put('drawn', { steps: [plan, { ...build, spec: { ...build.spec, retries: 1, remote: true } }, review] });
@@ -824,7 +835,7 @@ describe('a step with an agent on the board: listed resolved, with its layers an
       assert.deepEqual([read.spec.mcp, read.mcp, read.own?.keys.includes('mcp')], [['docs'], ['docs'], true]);
       const bad = await put('with-servers', { steps: [{ ...read, spec: { ...read.spec, mcp: ['docs server'] } }] });
       assert.equal(bad.status, 422, await bad.clone().text());
-      const badSaid = ((await bad.json()) as { error: string }).error;
+      const badSaid = ((await bad.json()) as { message: string }).message;
       assert.match(badSaid, /`mcp: docs server` has `docs server`/);
       assert.ok(badSaid.includes("not a server's name"), badSaid);
     },
@@ -911,7 +922,7 @@ describe('a step with an agent on the board: listed resolved, with its layers an
         const before = snapshot(dir);
         res = await put('skilled', { steps: [build] });
         assert.equal(res.status, 422, "the skill gone from every place is the package's refusal");
-        const refused = (await res.json()) as BuildRefused;
+        const refused = await refusalOf(res);
         tells(refused.error, 'build: `agent: cacher` gives the skill `mind-the-cache`', ['no skills folder has it', 'looked in ']);
         assert.ok(refused.error.includes(path.join(repo, '.claude', 'skills')), `naming where it looked: ${refused.error}`);
         assert.deepEqual(snapshot(dir), before, 'nothing written');
@@ -950,7 +961,7 @@ describe('a step with an agent on the board: listed resolved, with its layers an
 
         const before = snapshot(dir);
         res = await put('typeset', { steps: [{ ...again, spec: { ...again.spec, skills: ['apps/site:no-such'] } }] });
-        const refused = (await res.json()) as BuildRefused;
+        const refused = await refusalOf(res);
         assert.equal(res.status, 422, refused.error);
         assert.ok(
           refused.error.includes('`apps/site:no-such` is the skill `no-such`') && refused.error.includes('folder `apps/site`'),
@@ -1073,7 +1084,7 @@ describe('a former key on the board: listed and saved under the name it has now,
     const before = snapshot(dir);
     const { disallowedTools, allowedTools, ...rest } = step.spec;
     const stale = await put('former', { steps: [{ ...step, spec: { ...rest, disallow: disallowedTools, allow: allowedTools } }] });
-    const refusal = (await stale.json()) as BuildRefused;
+    const refusal = await refusalOf(stale);
     assert.equal(stale.status, 422, `a page that sends the lists under their former names is refused: ${JSON.stringify(refusal)}`);
     tells(refusal.error, "write: `disallow` is `disallowedTools`'s former name", ['Send `disallowedTools`', 'reload it']);
     assert.deepEqual(snapshot(dir), before, 'nothing written');
@@ -1128,7 +1139,7 @@ describe('a former key on the board: listed and saved under the name it has now,
     const before = snapshot(dir);
     const { sandbox, ...rest } = step.spec;
     const stale = await put('fenced', { steps: [{ ...step, spec: { ...rest, permissionMode: sandbox } }] });
-    const refusal = (await stale.json()) as BuildRefused;
+    const refusal = await refusalOf(stale);
     assert.equal(stale.status, 422, JSON.stringify(refusal));
     tells(refusal.error, 'review: ', [
       '`permissionMode: read-only`',
@@ -1141,7 +1152,7 @@ describe('a former key on the board: listed and saved under the name it has now,
     assert.deepEqual(snapshot(dir), before, 'nothing written');
 
     const claude = await put('fenced', { steps: [{ ...step, spec: { ...step.spec, harness: 'claude' } }] });
-    const refused = (await claude.json()) as BuildRefused;
+    const refused = await refusalOf(claude);
     assert.equal(claude.status, 422, `a Claude Code step has no sandbox: ${JSON.stringify(refused)}`);
     tells(refused.error, "review: `sandbox: read-only` is a codex step's sandbox", ['runs on claude', '`permissionMode:`']);
     assert.deepEqual(snapshot(dir), before, 'nothing written');
@@ -1218,7 +1229,7 @@ describe("the builder's routes: a body not in its shape, a source not yours, a f
       400,
       'a schema given twice is refused as the request it is (400), the schemas judged before the folder is read',
     );
-    const twiceSaid = String(((await twice.json()) as { error?: string }).error);
+    const twiceSaid = String(((await twice.json()) as { message?: string }).message);
     assert.match(
       twiceSaid,
       /metadata.*resourceVersion/,
@@ -1284,7 +1295,7 @@ describe("the builder's routes: a body not in its shape, a source not yours, a f
     assert.equal(taken.status, 422, 'a write of a folder yours has, at no version, is not written over it');
     const file = await post({ name: 'NOTES.txt', step });
     assert.equal(file.status, 409);
-    assert.equal(((await file.json()) as { error: string }).error, workflowTaken(path.join(STORE, 'NOTES.txt'), null));
+    assert.equal(((await file.json()) as { message: string }).message, workflowTaken(path.join(STORE, 'NOTES.txt'), null));
 
     for (const [first, named] of [
       [{ name: 'plan', spec: spec(), body: '' }, ['plan']],
@@ -1293,7 +1304,7 @@ describe("the builder's routes: a body not in its shape, a source not yours, a f
     ] as const) {
       const res = await post({ name: 'unmade', description: 'Unmade.', step: first });
       assert.equal(res.status, 422, JSON.stringify(first));
-      const { error, steps } = (await res.json()) as BuildRefused;
+      const { error, steps } = await refusalOf(res);
       assert.deepEqual(steps, named, error);
     }
     assert.equal(
@@ -1330,7 +1341,7 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
       steps: [{ name: 'build', spec: spec({ agent: 'coderr' }), body: '', own: { keys: [], body: '' } }],
     });
     assert.equal(res.status, 422);
-    const refused = (await res.json()) as BuildRefused;
+    const refused = await refusalOf(res);
     assert.ok(refused.error.startsWith('build: `agent: coderr` is not an agent here.'), refused.error);
     assert.deepEqual(refused.steps, ['build']);
     assert.deepEqual(snapshot(dir), before);
@@ -1361,13 +1372,44 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
       schemas: [{ file: 'judge.schema.json', text: fields('findings', 'severity') }],
     });
     assert.equal(res.status, 422, await res.clone().text());
-    const refused = (await res.json()) as BuildRefused;
+    const refused = await refusalOf(res);
     tells(refused.error, 'judge: `findings` is declared by agent judger', [
       '(agents/judger.md, `output: judger.schema.json`)',
       'by step judge (judge.md, `output: judge.schema.json`)',
     ]);
     assert.deepEqual(snapshot(dir), before);
   });
+  test('REFUSED: a folder with two broken steps is answered with one cause for each, naming its step and its key, and nothing is written', async () => {
+    const dir = planned('two-wrong');
+    try {
+      const [plan, build] = await listedSteps('two-wrong');
+      const before = snapshot(dir);
+      const res = await put('two-wrong', {
+        steps: [
+          { ...plan, spec: { ...plan.spec, colour: 'red' } },
+          { ...build, spec: { ...build.spec, flavour: 'sweet' } },
+        ],
+      });
+      const refused = await refusalOf(res);
+      assert.equal(res.status, 422, refused.error);
+      assert.deepEqual(
+        refused.causes.map(({ reason, field }) => ({ reason, field })),
+        [
+          { reason: 'FieldValueNotSupported', field: 'steps[plan].colour' },
+          { reason: 'FieldValueNotSupported', field: 'steps[build].flavour' },
+        ],
+      );
+      assert.ok(
+        refused.causes.every((c) => (c.message ?? '') !== ''),
+        'each cause says its fix',
+      );
+      assert.deepEqual(refused.steps, ['plan', 'build']);
+      assert.deepEqual(snapshot(dir), before, 'nothing written');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("what the package refuses is a 422 in its words, naming the steps it names — a cycle, an after naming no step, a key no step has, `maxAttempts`, a loop with no output, a schema not there, a name that is not a file's, a name twice, a list of no tools, a step with no place, no steps — and the folder is as it was", async () => {
     const dir = planned('refused');
     const before = snapshot(dir);
@@ -1390,7 +1432,7 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
     for (const [what, steps, named] of cases) {
       const res = await put('refused', { steps });
       assert.equal(res.status, 422, `${what}: ${await res.clone().text()}`);
-      const { error, steps: said } = (await res.json()) as BuildRefused;
+      const { error, steps: said } = await refusalOf(res);
       const drafts = (steps as ListedStep[]).map((s) => ({
         ...Object.fromEntries(Object.entries(s.spec).filter(([, v]) => v !== null)),
         name: s.name,
@@ -1494,7 +1536,7 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
     for (const [what, body, said, named, status] of cases) {
       const res = await put('pasted', body);
       assert.equal(res.status, status, `${what}: ${await res.clone().text()}`);
-      const { error, steps } = (await res.json()) as BuildRefused;
+      const { error, steps } = await refusalOf(res);
       if (typeof said === 'string') assert.equal(error, said, what);
       else assert.match(error, said, `${what}: ${error}`);
       assert.deepEqual(steps, named, `${what}: ${error}`);
@@ -1569,7 +1611,7 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
       assert.notEqual(now, read, `${what}: the folder's revision moves`);
       const res = await put('edited', draft);
       assert.equal(res.status, 409, `${what}: ${await res.clone().text()}`);
-      const { error } = (await res.json()) as BuildRefused;
+      const { error } = await refusalOf(res);
       tells(error, 'the Workflow edited changed since it was read', [`(it is at revision ${now}, not ${read})`, 'read it again']);
       assert.deepEqual(snapshot(dir), edited, `${what}: the hand edit is kept, and nothing else written`);
       undo();
@@ -1611,7 +1653,7 @@ test('a write the package does not refuse but the disk does puts each pasted sch
     ],
   });
   assert.equal(res.status, 500, await res.clone().text());
-  assert.match(((await res.json()) as { error: string }).error, /EISDIR/);
+  assert.match(((await res.json()) as { message: string }).message, /EISDIR/);
   assert.deepEqual(snapshot(dir), before, 'the new schema removed, the replaced one written back');
 });
 
@@ -1638,7 +1680,7 @@ test.skipIf(process.getuid?.() === 0 ? 'root writes a read-only file all the sam
         ],
       });
       assert.equal(res.status, 500, await res.clone().text());
-      assert.match(((await res.json()) as { error: string }).error, /EACCES/);
+      assert.match(((await res.json()) as { message: string }).message, /EACCES/);
       assert.deepEqual(
         snapshot(dir),
         before,
@@ -1675,24 +1717,6 @@ test.skipIf(process.getuid?.() === 0 ? 'root writes a read-only file all the sam
     }
   },
 );
-
-test("stepsNamed: the steps a refusal names — a cycle's several, a name refused or given twice, and the step a refusal opens on, the longest name first", () => {
-  const names = ['review', 'review-2', 'plan', 'a/b'];
-  assert.deepEqual(stepsNamed('these steps wait on each other: plan, review', names), ['plan', 'review']);
-  assert.deepEqual(stepsNamed('review-2: waits on "x", which is not a step here', names), ['review-2']);
-  assert.deepEqual(stepsNamed('review: waits on "x", which is not a step here', names), ['review']);
-  assert.deepEqual(stepsNamed("review is in two loops: a's and b's.", names), ['review']);
-  assert.deepEqual(
-    stepsNamed(
-      "`a/b` is not a step's name: a step is a file in its workflow's folder, and a slash names a file in another. Name it as its file is named, without .md — implement, say.",
-      names,
-    ),
-    ['a/b'],
-  );
-  assert.deepEqual(stepsNamed('two steps are named plan, and a step is its file, plan.md. Rename one of them.', names), ['plan']);
-  assert.deepEqual(stepsNamed('no steps to write to /x, and a workflow has at least one.', names), []);
-  assert.deepEqual(stepsNamed('planning: something', names), []);
-});
 
 test("the form a step is drawn in reads yours' agents through the app's Agent door: one held only by the door it was given is offered, with the values it gives", async () => {
   const { app: own, runtime: ownRuntime } = appOf(Layer.merge(liveOf(), agentDoorMemory()));

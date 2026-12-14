@@ -80,7 +80,9 @@ const AS_SESSION = { ...BOARD, authorization: `Bearer ${session}` };
 const CARDS = '/api/namespaces/default/cards';
 const file = (headers: Record<string, string>) =>
   app().request(CARDS, { method: 'POST', headers, body: JSON.stringify({ body: 'a note on tides' }) });
-const reasonOf = async (res: Response) => ((await res.json()) as { reason?: string }).reason;
+const reasonOf = async (res: Response) =>
+  ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+    ?.causes?.[0]?.reason;
 const recorded = () => ungrantedCount(root);
 
 test('in a factory at record, a token holding view is answered a read and refused a write its roles do not grant, and nothing is recorded', async () => {
@@ -88,7 +90,7 @@ test('in a factory at record, a token holding view is answered a read and refuse
   assert.equal(read.status, 200);
   const write = await file(VIEWER);
   assert.equal(write.status, 403);
-  assert.equal(await reasonOf(write), 'ungranted');
+  assert.equal(await reasonOf(write), 'Ungranted');
   assert.equal(recorded(), 0, 'a token’s refused call is kept nowhere');
 });
 
@@ -182,13 +184,13 @@ test('a user bound to admin retries a step waiting at its gate in a factory wher
   const written = JSON.parse(askText(root, 'r-admin-retry', retryAsk('plan', 2)) ?? '{}') as { actor?: unknown };
   assert.ok(JSON.stringify(written.actor).includes('roles-chief'), 'the ask names the user who answered');
   const editor = await post('/api/namespaces/a/runs/r-admin-retry/steps/plan/retry', EDITOR, { mode: 'continue', message: 'Go again.' });
-  assert.deepEqual([editor.status, await reasonOf(editor)], [403, 'ungranted'], 'edit does not answer');
+  assert.deepEqual([editor.status, await reasonOf(editor)], [403, 'Ungranted'], 'edit does not answer');
 });
 
 test('a step session of a factory with no binding writes into another factory, both at record, and is refused; its write in its own and its read of the other are answered', async () => {
   const headers = { ...BOARD, authorization: `Bearer ${sessionOf('implementer', 'a', 't-outside')}` };
   const outside = await noteIn('b', headers);
-  assert.deepEqual([outside.status, await reasonOf(outside)], [403, 'ungranted']);
+  assert.deepEqual([outside.status, await reasonOf(outside)], [403, 'Ungranted']);
   const own = await noteIn('a', headers);
   assert.notEqual(own.status, 403, await own.clone().text());
   const read = await app().request('/api/namespaces/b/runs', { headers });
@@ -203,9 +205,9 @@ test('Nemia, store-wide, with edit in a: writes in a, is refused an answer in a 
   assert.notEqual(wrote.status, 403, await wrote.clone().text());
   const retry = () => post('/api/namespaces/a/runs/r-nemia-retry/steps/plan/retry', her, { mode: 'continue', message: 'Go again.' });
   const refused = await retry();
-  assert.deepEqual([refused.status, await reasonOf(refused)], [403, 'ungranted']);
+  assert.deepEqual([refused.status, await reasonOf(refused)], [403, 'Ungranted']);
   const elsewhere = await noteIn('b', her);
-  assert.deepEqual([elsewhere.status, await reasonOf(elsewhere)], [403, 'ungranted']);
+  assert.deepEqual([elsewhere.status, await reasonOf(elsewhere)], [403, 'Ungranted']);
   bindAgent('a', 'nemia', 'nemia', 'admin');
   const answered = await retry();
   assert.equal(answered.status, 202, await answered.clone().text());

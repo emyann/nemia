@@ -4,7 +4,7 @@
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
-import { Conflict, Failed, Forbidden, Invalid, listQuery, Missing, Unauthorized } from './api-errors.ts';
+import { Conflict, InternalError, Forbidden, Invalid, listQuery, NotFound, Unauthorized } from './api-errors.ts';
 import { Catalog, CatalogAdd, CatalogList, CatalogWrite } from './catalog.ts';
 import { PluginInstall, PluginInstalled, PluginUpdate, PluginUpdated } from './plugin.ts';
 import { Table } from './table.ts';
@@ -16,7 +16,7 @@ const catalogParams = { name: Schema.String.annotate({ description: "The catalog
 const pluginParams = { ...catalogParams, plugin: Schema.String.annotate({ description: "The plugin's name in the catalog." }) };
 
 /** What the group refuses with. */
-const catalogErrors = [Missing, Conflict, Invalid, Forbidden, Unauthorized, Failed];
+const catalogErrors = [NotFound, Conflict, Invalid, Forbidden, Unauthorized, InternalError];
 
 const CatalogObject = Catalog.annotate({ identifier: 'Catalog' });
 const CatalogListObject = CatalogList.annotate({ identifier: 'CatalogList' });

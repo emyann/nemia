@@ -56,7 +56,7 @@ test('REFUSED: a schema output: names and not sent, naming it; a file that does 
   ] as const) {
     const before = storeNow();
     const res = await read(body);
-    const { error } = (await res.json()) as { error: string };
+    const { message: error } = (await res.json()) as { message: string };
     assert.ok([400, 422].includes(res.status), `${what}: ${res.status} ${error}`);
     assert.ok(error.includes(names), `${what}: ${JSON.stringify(error)} names ${names}`);
     assert.deepEqual(storeNow(), before, `${what}: a refused read writes nothing`);

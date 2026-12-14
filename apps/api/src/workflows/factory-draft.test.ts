@@ -122,7 +122,7 @@ test('REFUSED: a step the factory hires no one into, with `skills:`; and the hir
     ['no factory named', '/api/workflows/read', filesOf(), 'noted'],
   ] as const) {
     const res = await post(url, { name: 'hired', files });
-    const { error } = (await res.json()) as { error: string };
+    const { message: error } = (await res.json()) as { message: string };
     assert.ok([400, 422].includes(res.status), `${what}: ${res.status} ${error}`);
     assert.ok(error.includes(names), `${what}: ${JSON.stringify(error)} names the step ${names}`);
   }

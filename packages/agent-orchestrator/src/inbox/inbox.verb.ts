@@ -151,7 +151,11 @@ const cardPlace = Effect.fn('cardPlace')(function* (
     const dir = path.join(opts.callerRepo, 'workflows');
     const offered =
       filed === undefined ? { by: dir, workflows: workflowsIn(dir) } : { by: `the factory ${filed.name}`, workflows: filed.workflows };
-    return yield* Effect.fail(new WorkflowError(noWorkflowRefusal(card, card.name, offered, card.workflow)));
+    return yield* Effect.fail(
+      new WorkflowError([
+        { reason: 'FieldValueNotFound', field: 'workflow', message: noWorkflowRefusal(card, card.name, offered, card.workflow) },
+      ]),
+    );
   }
   return yield* workflowPlace({ filed, name, callerRepo: opts.callerRepo, card: opts.workflow === undefined ? card : undefined });
 });
@@ -203,7 +207,7 @@ const cardFactory = Effect.fn('cardFactory')(function* (
  */
 export const startFromInbox = Effect.fn('startFromInbox')(function* (opts: InboxStart) {
   const refused = inboxNameRefusal(opts.name);
-  if (refused) return yield* Effect.fail(new WorkflowError(refused));
+  if (refused) return yield* Effect.fail(new WorkflowError([{ reason: 'FieldValueInvalid', message: refused }]));
   const door = yield* CardDoor;
   const runs = yield* RunDoor;
   const name = CardName.read(opts.name);
@@ -225,9 +229,12 @@ export const startFromInbox = Effect.fn('startFromInbox')(function* (opts: Inbox
   const filed = yield* factoryOrNone(factory);
   const { repo, workflowDir } = yield* cardPlace(opts, card, filed);
   if (opts.brief !== undefined && !opts.brief.trim()) {
-    throw new WorkflowError(
-      `${card.file}: the brief given in place of the card's body is empty. Give what the run is asked to do, or leave it out, and the run is asked what the card says.`,
-    );
+    throw new WorkflowError([
+      {
+        reason: 'FieldValueRequired',
+        message: `${card.file}: the brief given in place of the card's body is empty. Give what the run is asked to do, or leave it out, and the run is asked what the card says.`,
+      },
+    ]);
   }
   const gates = yield* cardGates(card, opts.gates ?? [], workflowDir, repo, filed);
   const ids = new Set(yield* runs.runs.ids());
@@ -298,7 +305,10 @@ const cardGates = Effect.fn('cardGates')(function* (
   if (card.gate !== undefined) {
     const steps = yield* startedSteps(workflowDir, repo, filed);
     const refusedGate = gateRefusal([card.gate], steps, (step) => `${card.file}: \`gate: ${step}\``);
-    if (refusedGate) return yield* Effect.fail(new WorkflowError(`${refusedGate} Correct the line, or delete it.`));
+    if (refusedGate)
+      return yield* Effect.fail(
+        new WorkflowError([{ reason: 'FieldValueInvalid', message: `${refusedGate} Correct the line, or delete it.` }]),
+      );
   }
   return [...(card.gate !== undefined && !flags.includes(card.gate) ? [card.gate] : []), ...flags];
 });

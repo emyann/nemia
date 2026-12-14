@@ -140,27 +140,30 @@ export function readFrontmatter(name: string, block: string) {
   const lineAt = (offset: number | undefined) => (offset === undefined ? FIRST_LINE : counter.linePos(offset).line + FIRST_LINE - 1);
   const marker = block.split('\n').findIndex((line) => /^(---|\.\.\.)[ \t]*$/.test(line));
   if (marker >= 0) {
-    refuse(
-      `${name}:${marker + FIRST_LINE}: a line of \`${block.split('\n')[marker]}\` inside the frontmatter would end it, and every line after it be lost. The frontmatter ends at the first line that is just \`---\`: delete this one, or put the rule in the body.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      message: `${name}:${marker + FIRST_LINE}: a line of \`${block.split('\n')[marker]}\` inside the frontmatter would end it, and every line after it be lost. The frontmatter ends at the first line that is just \`---\`: delete this one, or put the rule in the body.`,
+    });
   }
-  if (formerForm(doc, block)) refuse(formerRefusal(name, block));
+  if (formerForm(doc, block)) refuse({ reason: 'FieldValueInvalid', message: formerRefusal(name, block) });
   const [error] = doc.errors;
   if (error !== undefined) {
-    refuse(`${name}:${lineAt(error.pos[0])}: ${firstPiece(error.message, '\n')}. ${YAML_FIX}.`);
+    refuse({ reason: 'FieldValueInvalid', message: `${name}:${lineAt(error.pos[0])}: ${firstPiece(error.message, '\n')}. ${YAML_FIX}.` });
   }
   const root = doc.contents;
   if (root === null || (isScalar(root) && (root.value === null || root.value === ''))) return { entries: [] };
   if (!isMap(root)) {
-    refuse(
-      `${name}:${lineAt(root.range?.[0])}: the frontmatter is not a map of keys, and every line of it is a key, a colon and its value: \`after: a, b\`. ${YAML_FIX}.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      message: `${name}:${lineAt(root.range?.[0])}: the frontmatter is not a map of keys, and every line of it is a key, a colon and its value: \`after: a, b\`. ${YAML_FIX}.`,
+    });
   }
   const entries = (root.items as Pair[]).map(({ key, value }) => {
     if (!isScalar(key) || typeof key.value !== 'string' || !key.value) {
-      refuse(
-        `${name}:${lineAt((key as Node | null)?.range?.[0])}: a frontmatter key is a word, written plain: \`after: a, b\`. ${YAML_FIX}.`,
-      );
+      refuse({
+        reason: 'FieldValueInvalid',
+        message: `${name}:${lineAt((key as Node | null)?.range?.[0])}: a frontmatter key is a word, written plain: \`after: a, b\`. ${YAML_FIX}.`,
+      });
     }
     return { key: key.value, value: valueOf(value), line: lineAt(key.range?.[0]) };
   });
@@ -215,17 +218,32 @@ export function flatValue(name: string, entry: FrontmatterEntry, list: boolean) 
   const { key, value, line } = entry;
   if (typeof value === 'string') return value;
   if (!Array.isArray(value)) {
-    refuse(`${name}:${line}: \`${key}\` holds a map, and it is one line of text${list ? ' or a list' : ''}: \`${key}: <value>\`.`);
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: key,
+      message: `${name}:${line}: \`${key}\` holds a map, and it is one line of text${list ? ' or a list' : ''}: \`${key}: <value>\`.`,
+    });
   }
-  if (!list) refuse(`${name}:${line}: \`${key}\` is one value, not a list. Write it on one line: \`${key}: <value>\`.`);
+  if (!list)
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: key,
+      message: `${name}:${line}: \`${key}\` is one value, not a list. Write it on one line: \`${key}: <value>\`.`,
+    });
   const items = value as readonly FrontmatterValue[];
   for (const item of items) {
     if (typeof item !== 'string')
-      refuse(`${name}:${line}: \`${key}\` is a list of words, and an item of it is not one: \`${key}: [a, b]\`.`);
+      refuse({
+        reason: 'FieldValueInvalid',
+        field: key,
+        message: `${name}:${line}: \`${key}\` is a list of words, and an item of it is not one: \`${key}: [a, b]\`.`,
+      });
     if (item.includes(',')) {
-      refuse(
-        `${name}:${line}: \`${key}\` has the item ${JSON.stringify(item)}, which holds a comma, and a list item never does: a comma parts the items of \`${key}: a, b\`. Split it into two items.`,
-      );
+      refuse({
+        reason: 'FieldValueInvalid',
+        field: key,
+        message: `${name}:${line}: \`${key}\` has the item ${JSON.stringify(item)}, which holds a comma, and a list item never does: a comma parts the items of \`${key}: a, b\`. Split it into two items.`,
+      });
     }
   }
   return (items as readonly string[]).join(', ');
@@ -286,7 +304,12 @@ function writtenPair(key: string, value: FrontmatterValue) {
     if (readsBack(first, key, value)) return first;
   } else if (readsBack(first, key, value)) return first;
   const quoted = pairText(key, value, 'QUOTE_DOUBLE');
-  if (!readsBack(quoted, key, value)) refuse(`\`${key}\` could not be written so it reads back as it was given: send it as text.`);
+  if (!readsBack(quoted, key, value))
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: key,
+      message: `\`${key}\` could not be written so it reads back as it was given: send it as text.`,
+    });
   return quoted;
 }
 
@@ -313,7 +336,12 @@ export function withKey(name: string, block: string, key: string, value: Frontma
   readFrontmatter(name, block);
   const doc = parsed(block);
   if (doc.contents === null || isScalar(doc.contents)) doc.contents = doc.createNode({}) as never;
-  if (!isMap(doc.contents)) refuse(`${name}: the frontmatter is not a map of keys, and \`${key}\` is a key of it. ${YAML_FIX}.`);
+  if (!isMap(doc.contents))
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: key,
+      message: `${name}: the frontmatter is not a map of keys, and \`${key}\` is a key of it. ${YAML_FIX}.`,
+    });
   const map = doc.contents;
   const at = map.items.filter((pair) => isScalar(pair.key) && pair.key.value === key);
   if (value === undefined) {
@@ -372,9 +400,10 @@ function rewriteBlock(name: string, block: string, eol = '\n') {
       ? before[0]
       : before.find((entry, i) => !same(after.entries[i]?.value ?? '\0', entry.value) || after.entries[i]?.key !== entry.key);
   if (wrong !== undefined || (after && after.entries.length !== before.length)) {
-    refuse(
-      `${name}:${wrong?.line ?? FIRST_LINE}: the former line form could not be written as YAML that reads the same: rewrite this line by hand, quoting its value or writing it as a literal block (\`|-\`).`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      message: `${name}:${wrong?.line ?? FIRST_LINE}: the former line form could not be written as YAML that reads the same: rewrite this line by hand, quoting its value or writing it as a literal block (\`|-\`).`,
+    });
   }
   return text;
 }

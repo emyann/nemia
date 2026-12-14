@@ -1,7 +1,7 @@
 /**
  * The session token, as a run meets it: a step's session is filed a token of its try's own in its environment (`SESSION_TOKEN`), the
  * store keeps only its digest's record, and the api's question — who a request is from (`sessionCaller`) — answers the step's agent while
- * the try is the live one, `session-ended` once it settled or a later try replaced it, `unknown-token` for one the store never minted,
+ * the try is the live one, `SessionEnded` once it settled or a later try replaced it, `UnknownToken` for one the store never minted,
  * and the person for none. Nemia's session is filed one too, in no factory. A standing token is its user — the owner, or another —
  * whatever the route needs, until it is retired by name; none, where the route needs one, is refused. `nemia token add`, `ls` and `rm` as
  * the api calls them. A step's check and a command node are filed a token of their own, their agent's, refused once their task settled.
@@ -126,9 +126,9 @@ describe('a step is filed a session token, which names its agent while its try i
   s.test('a program presenting none, to what needs none, is the person under no token', async () => {
     assert.deepEqual(await callerBy(undefined), { kind: 'user', name: 'owner', token: null });
   });
-  s.test('once its try settled, the token is refused session-ended', async () => {
+  s.test('once its try settled, the token is refused SessionEnded', async () => {
     stage.board().settle(`${id}-implement`, 'failed', { outcome: 'blocked', summary: 'stuck', artifacts: [], needs: null });
-    assert.deepEqual(await callerBy(token), { kind: 'refused', reason: 'session-ended' });
+    assert.deepEqual(await callerBy(token), { kind: 'refused', reason: 'SessionEnded' });
   });
   s.test('a later try is filed a new token, live, while the first stays refused', async () => {
     await stage.runWith(stage.board().e, retryRun(id, 'implement', { mode: 'fresh' }));
@@ -137,11 +137,11 @@ describe('a step is filed a session token, which names its agent while its try i
     assert.match(second, /^[A-Za-z0-9_-]{43}$/);
     assert.notEqual(second, token);
     assert.equal((await callerBy(second)).kind, 'agent');
-    assert.deepEqual(await callerBy(token), { kind: 'refused', reason: 'session-ended' });
+    assert.deepEqual(await callerBy(token), { kind: 'refused', reason: 'SessionEnded' });
   });
-  s.test('a token whose record the store does not hold is refused unknown-token', async () => {
+  s.test('a token whose record the store does not hold is refused UnknownToken', async () => {
     dropSessionToken(ROOT, token);
-    assert.deepEqual(await callerBy(token), { kind: 'refused', reason: 'unknown-token' });
+    assert.deepEqual(await callerBy(token), { kind: 'refused', reason: 'UnknownToken' });
   });
 });
 
@@ -165,9 +165,9 @@ describe("a step's check is filed a token of its own, which names the step's age
     const caller = await callerBy(token);
     assert.deepEqual(caller.kind === 'agent' ? [caller.agent, caller.run, caller.step] : caller, ['implement', id, 'implement']);
   });
-  s.test('once the check settled, its token is refused session-ended', async () => {
+  s.test('once the check settled, its token is refused SessionEnded', async () => {
     stage.board().settle(`${id}-implement-check`, 'succeeded', undefined, 0);
-    assert.deepEqual(await callerBy(token), { kind: 'refused', reason: 'session-ended' });
+    assert.deepEqual(await callerBy(token), { kind: 'refused', reason: 'SessionEnded' });
   });
 });
 
@@ -202,10 +202,10 @@ describe('a command node is filed once its parent signed off, its line run on th
     const caller = await callerBy(tokenOf(node()));
     assert.deepEqual(caller.kind === 'agent' ? [caller.agent, caller.run, caller.step] : caller, ['implementer', id, 'file-notes']);
   });
-  s.test('once it settled, its token is refused session-ended', async () => {
+  s.test('once it settled, its token is refused SessionEnded', async () => {
     const token = tokenOf(node());
     stage.board().settle(node(), 'succeeded', undefined, 0);
-    assert.deepEqual(await callerBy(token), { kind: 'refused', reason: 'session-ended' });
+    assert.deepEqual(await callerBy(token), { kind: 'refused', reason: 'SessionEnded' });
   });
 });
 
@@ -222,7 +222,7 @@ describe("a session that is no run's is live while its task has not settled, in 
       attempt: 1,
       task,
     });
-    assert.deepEqual(await callerBy(token), { kind: 'refused', reason: 'session-ended' });
+    assert.deepEqual(await callerBy(token), { kind: 'refused', reason: 'SessionEnded' });
     await Effect.runPromise(stage.board().e.file({ id: task, brief: 'be on', cwd: ROOT, restartPolicy: 'Always' }));
     assert.deepEqual(await callerBy(token), {
       kind: 'agent',
@@ -235,15 +235,15 @@ describe("a session that is no run's is live while its task has not settled, in 
       asks: false,
     });
     stage.board().settle(task, 'succeeded', undefined);
-    assert.deepEqual(await callerBy(token), { kind: 'refused', reason: 'session-ended' });
+    assert.deepEqual(await callerBy(token), { kind: 'refused', reason: 'SessionEnded' });
   });
 });
 
 describe('a standing token is its holder whatever the route needs, until retired by name; none is refused where a route needs one', () => {
-  test('no token: the person where the route needs none, refused token-required where it needs any', async () => {
+  test('no token: the person where the route needs none, refused TokenRequired where it needs any', async () => {
     assert.deepEqual(await callerBy(undefined, 'none'), { kind: 'user', name: 'owner', token: null });
     for (const need of ['token', 'standing'] as const)
-      assert.deepEqual(await callerBy(undefined, need), { kind: 'refused', reason: 'token-required' }, need);
+      assert.deepEqual(await callerBy(undefined, need), { kind: 'refused', reason: 'TokenRequired' }, need);
   });
   test("a person's token is the person under its name, on a route that needs none, any token, or a standing one", async () => {
     const token = mintStandingToken(ROOT, 'laptop');
@@ -251,14 +251,14 @@ describe('a standing token is its holder whatever the route needs, until retired
       assert.deepEqual(await callerBy(token, need), { kind: 'user', name: 'owner', token: 'laptop' }, need);
     revokeStandingToken(ROOT, 'laptop');
     for (const need of ['none', 'token', 'standing'] as const)
-      assert.deepEqual(await callerBy(token, need), { kind: 'refused', reason: 'unknown-token' }, `${need}, once removed`);
+      assert.deepEqual(await callerBy(token, need), { kind: 'refused', reason: 'UnknownToken' }, `${need}, once removed`);
   });
   test("a token of another user is that user under the token's name, whatever the route needs, holding what its bindings give", async () => {
     const token = mintStandingToken(ROOT, 'ops', new Date(), 'operator');
     for (const need of ['token', 'standing'] as const)
       assert.deepEqual(await callerBy(token, need), { kind: 'user', name: 'operator', token: 'ops' }, need);
   });
-  test("a live session's token is refused user-token-required where the route needs a standing one", async () => {
+  test("a live session's token is refused UserTokenRequired where the route needs a standing one", async () => {
     const task = 'nemia-person-need';
     const token = mintToken(ROOT, {
       agent: 'nemia',
@@ -272,7 +272,7 @@ describe('a standing token is its holder whatever the route needs, until retired
     });
     await Effect.runPromise(stage.board().e.file({ id: task, brief: 'be on', cwd: ROOT, restartPolicy: 'Always' }));
     assert.equal((await callerBy(token, 'token')).kind, 'agent');
-    assert.deepEqual(await callerBy(token, 'standing'), { kind: 'refused', reason: 'user-token-required' });
+    assert.deepEqual(await callerBy(token, 'standing'), { kind: 'refused', reason: 'UserTokenRequired' });
   });
 });
 
@@ -318,7 +318,7 @@ test('nemia token add mints a token for a user, answered once; ls lists it by na
       JSON.stringify(asked),
     );
   await handled(TOKEN_RM, { name: 'cli-ops' }, over);
-  assert.deepEqual(await callerBy(added.token), { kind: 'refused', reason: 'unknown-token' });
+  assert.deepEqual(await callerBy(added.token), { kind: 'refused', reason: 'UnknownToken' });
   await assert.rejects(handled(TOKEN_RM, { name: 'cli-ops' }, over), (err: unknown) => (err as { _tag?: string })._tag === 'Missing');
 });
 

@@ -33,9 +33,11 @@ export function routingOf(step: string, meta: Partial<Record<NodeKey, string>>) 
   const forEach = forEachOf(step, meta.forEach, brief);
   const relabel = relabelOf(step, meta.relabel, card, forEach);
   if (forEach === undefined && (card === 'create' || card === 'delete'))
-    refuse(
-      `${step}: \`card: ${card}\` acts on the cards of a list, and this node has none. Add \`forEach: <step>.<field>\`, a field declared with the cards shape.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'card',
+      message: `${step}: \`card: ${card}\` acts on the cards of a list, and this node has none. Add \`forEach: <step>.<field>\`, a field declared with the cards shape.`,
+    });
   return {
     ...(routes !== undefined && { routes }),
     ...(route !== undefined && { route }),
@@ -63,16 +65,29 @@ function cardOf(step: string, written: string | undefined) {
   const card = written?.trim();
   if (card === undefined) return undefined;
   if (card === 'given')
-    refuse(
-      `${step}: \`card: given\` is retired: a \`workflow:\` node starts its run and files no card. Write \`brief: card\` to brief the run with the run's own card.`,
-    );
+    refuse({
+      reason: 'FieldValueNotSupported',
+      field: 'card',
+      message: `${step}: \`card: given\` is retired: a \`workflow:\` node starts its run and files no card. Write \`brief: card\` to brief the run with the run's own card.`,
+    });
   if (card === 'routed')
-    refuse(`${step}: \`card: routed\` is retired: a \`workflow:\` node starts its run and files no card. Delete the line.`);
+    refuse({
+      reason: 'FieldValueNotSupported',
+      field: 'card',
+      message: `${step}: \`card: routed\` is retired: a \`workflow:\` node starts its run and files no card. Delete the line.`,
+    });
   if (card === 'backlog')
-    refuse(
-      `${step}: \`card: backlog\` is retired: write \`card: patch\` with the same \`relabel:\` to send the run's own card back, or \`card: patch\` with \`forEach: <step>.<field>\` to edit a list of cards.`,
-    );
-  if (!isNodeCard(card)) refuse(`${step}: \`card: ${card}\` is no card node. Write one of ${NODE_CARDS.join(', ')}: \`card: patch\`.`);
+    refuse({
+      reason: 'FieldValueNotSupported',
+      field: 'card',
+      message: `${step}: \`card: backlog\` is retired: write \`card: patch\` with the same \`relabel:\` to send the run's own card back, or \`card: patch\` with \`forEach: <step>.<field>\` to edit a list of cards.`,
+    });
+  if (!isNodeCard(card))
+    refuse({
+      reason: 'FieldValueNotSupported',
+      field: 'card',
+      message: `${step}: \`card: ${card}\` is no card node. Write one of ${NODE_CARDS.join(', ')}: \`card: patch\`.`,
+    });
   return card;
 }
 
@@ -85,7 +100,11 @@ function briefOf(step: string, written: string | undefined) {
   const brief = written?.trim();
   if (brief === undefined) return undefined;
   if (!isNodeBrief(brief))
-    refuse(`${step}: \`brief: ${brief}\` is no brief a node gives. Write one of ${NODE_BRIEFS.join(', ')}: \`brief: card\`.`);
+    refuse({
+      reason: 'FieldValueNotSupported',
+      field: 'brief',
+      message: `${step}: \`brief: ${brief}\` is no brief a node gives. Write one of ${NODE_BRIEFS.join(', ')}: \`brief: card\`.`,
+    });
   return brief;
 }
 
@@ -101,20 +120,28 @@ function briefOf(step: string, written: string | undefined) {
 function relabelOf(step: string, written: string | undefined, card: NodeCard | undefined, forEach: string | undefined) {
   if (written === undefined) return undefined;
   if (card !== 'patch')
-    refuse(
-      `${step}: \`relabel:\` lists the label edits a patch node makes, and this step is no \`card: patch\` node. Add \`card: patch\`, or delete the line.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'relabel',
+      message: `${step}: \`relabel:\` lists the label edits a patch node makes, and this step is no \`card: patch\` node. Add \`card: patch\`, or delete the line.`,
+    });
   if (forEach !== undefined)
-    refuse(
-      `${step}: \`relabel:\` edits the labels of the run's own card, and this node patches a list. Delete the line and give each card of the list its \`labels\`.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'relabel',
+      message: `${step}: \`relabel:\` edits the labels of the run's own card, and this node patches a list. Delete the line and give each card of the list its \`labels\`.`,
+    });
   const edits = written
     .split(',')
     .map((k) => k.trim())
     .filter(Boolean);
   const parsed = parseLabelEdits(edits);
   if ('refused' in parsed)
-    refuse(`${step}: \`relabel:\` ${parsed.refused}. Write key=value to set a key or key- to remove it: \`relabel: [ready-]\`.`);
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'relabel',
+      message: `${step}: \`relabel:\` ${parsed.refused}. Write key=value to set a key or key- to remove it: \`relabel: [ready-]\`.`,
+    });
   return edits.length ? edits : undefined;
 }
 
@@ -136,11 +163,17 @@ function forEachOf(step: string, written: string | undefined, brief: string | un
   const list = written?.trim();
   if (list === undefined) return undefined;
   if (brief !== undefined)
-    refuse(
-      `${step}: \`forEach:\` and \`brief: ${brief}\` are both set, and each part briefs the run it starts. Delete the \`brief:\` line.`,
-    );
+    refuse({
+      reason: 'FieldValueDuplicate',
+      field: 'forEach',
+      message: `${step}: \`forEach:\` and \`brief: ${brief}\` are both set, and each part briefs the run it starts. Delete the \`brief:\` line.`,
+    });
   if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(list))
-    refuse(`${step}: \`forEach: ${list}\` names no list: write the handoff and its field, \`forEach: spec.parts\`.`);
+    refuse({
+      reason: 'FieldValueRequired',
+      field: 'forEach',
+      message: `${step}: \`forEach: ${list}\` names no list: write the handoff and its field, \`forEach: spec.parts\`.`,
+    });
   return list;
 }
 
@@ -149,9 +182,11 @@ function workflowOf(step: string, written: string | undefined) {
   const workflow = written?.trim();
   if (workflow === undefined) return undefined;
   if (!/^[a-z0-9][a-z0-9-]*$/.test(workflow)) {
-    refuse(
-      `${step}: \`workflow: ${workflow}\` names no workflow: a workflow's name is a lowercase word, its folder's — \`workflow: build\`.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'workflow',
+      message: `${step}: \`workflow: ${workflow}\` names no workflow: a workflow's name is a lowercase word, its folder's — \`workflow: build\`.`,
+    });
   }
   return workflow;
 }
@@ -178,9 +213,11 @@ export function routesOf(step: string, written: string | undefined) {
     map = undefined;
   }
   if (!isMap(map)) {
-    refuse(
-      `${step}: \`routes: ${written}\` is no map: a condition says where each answer goes. Write \`routes: { build: to-build, quick: to-quick, end: end }\`, each route to the node it starts, a list of nodes, or \`end\`.`,
-    );
+    refuse({
+      reason: 'FieldValueNotSupported',
+      field: 'routes',
+      message: `${step}: \`routes: ${written}\` is no map: a condition says where each answer goes. Write \`routes: { build: to-build, quick: to-quick, end: end }\`, each route to the node it starts, a list of nodes, or \`end\`.`,
+    });
   }
   return routesFrom(step, map);
 }
@@ -195,27 +232,44 @@ export function routesFrom(step: string, map: Record<string, unknown>) {
   const routes: Record<string, string[]> = {};
   for (const [route, target] of Object.entries(map)) {
     if (!ROUTE_WORD.test(route)) {
-      refuse(`${step}: \`routes:\` names \`${route}\`, and a route is a lowercase word — \`web\`, \`build-backend\`. Rename it.`);
+      refuse({
+        reason: 'FieldValueInvalid',
+        field: 'routes',
+        message: `${step}: \`routes:\` names \`${route}\`, and a route is a lowercase word — \`web\`, \`build-backend\`. Rename it.`,
+      });
     }
     const names = (Array.isArray(target) ? target : [target]).map((t) => (typeof t === 'string' ? t.trim() : t));
     const bad = names.find((n) => typeof n !== 'string' || !(n === END || NODE_NAME.test(n)));
     if (bad !== undefined) {
-      refuse(
-        `${step}: \`routes: { ${route}: … }\` starts ${JSON.stringify(bad)}, and a route starts a node by its name, or \`end\`. Name the node, or write \`end\`.`,
-      );
+      refuse({
+        reason: 'FieldValueInvalid',
+        field: 'routes',
+        message: `${step}: \`routes: { ${route}: … }\` starts ${JSON.stringify(bad)}, and a route starts a node by its name, or \`end\`. Name the node, or write \`end\`.`,
+      });
     }
     const started = names.filter((n): n is string => typeof n === 'string' && n !== END);
     if (started.length < names.length && started.length > 0) {
-      refuse(`${step}: \`routes: { ${route}: … }\` starts nodes and ends the run too. Keep \`end\` alone, or take it out of the list.`);
+      refuse({
+        reason: 'FieldValueInvalid',
+        field: 'routes',
+        message: `${step}: \`routes: { ${route}: … }\` starts nodes and ends the run too. Keep \`end\` alone, or take it out of the list.`,
+      });
     }
     const twice = started.find((n, i) => started.indexOf(n) !== i);
-    if (twice !== undefined) refuse(`${step}: \`routes: { ${route}: … }\` starts \`${twice}\` twice. Delete one.`);
+    if (twice !== undefined)
+      refuse({
+        reason: 'FieldValueDuplicate',
+        field: 'routes',
+        message: `${step}: \`routes: { ${route}: … }\` starts \`${twice}\` twice. Delete one.`,
+      });
     routes[route] = started;
   }
   if (Object.keys(routes).length < 2) {
-    refuse(
-      `${step}: \`routes:\` names ${Object.keys(routes).length} route, and a condition chooses between two or more. Add the other route, \`routes: { ${Object.keys(routes)[0] ?? 'a'}: …, <another>: … }\`.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'routes',
+      message: `${step}: \`routes:\` names ${Object.keys(routes).length} route, and a condition chooses between two or more. Add the other route, \`routes: { ${Object.keys(routes)[0] ?? 'a'}: …, <another>: … }\`.`,
+    });
   }
   return routes;
 }
@@ -246,34 +300,55 @@ export function routeOf(step: string, text: string) {
   } catch {
     map = undefined;
   }
-  if (!isMap(map)) refuse(`${step}: \`route: ${text}\` is no eval a condition takes. Write ${ROUTE_SHAPES}.`);
+  if (!isMap(map))
+    refuse({
+      reason: 'FieldValueNotSupported',
+      field: 'route',
+      message: `${step}: \`route: ${text}\` is no eval a condition takes. Write ${ROUTE_SHAPES}.`,
+    });
   const keys = Object.keys(map).sort().join(',');
   if (keys === 'script') {
     const script = map.script;
     if (typeof script !== 'string' || !script.trim())
-      refuse(
-        `${step}: \`route: { script: … }\` names no file. Name the script, from the workflow's folder: \`route: { script: routes/pick.ts }\`.`,
-      );
+      refuse({
+        reason: 'FieldValueRequired',
+        field: 'route',
+        message: `${step}: \`route: { script: … }\` names no file. Name the script, from the workflow's folder: \`route: { script: routes/pick.ts }\`.`,
+      });
     return { kind: 'script', script: script.trim() } satisfies RouteEval;
   }
   if (keys === 'from,table') return tableOf(step, map.from, map.table) satisfies RouteEval;
-  return refuse(`${step}: \`route:\` holds \`${keys || 'nothing'}\`, and a condition's eval is ${ROUTE_SHAPES}.`) satisfies RouteEval;
+  return refuse({
+    reason: 'FieldValueInvalid',
+    field: 'route',
+    message: `${step}: \`route:\` holds \`${keys || 'nothing'}\`, and a condition's eval is ${ROUTE_SHAPES}.`,
+  }) satisfies RouteEval;
 }
 
 /** A table eval, `{ from: <step>.<field>, table: { <value>: <route> } }`, its rows each a word. */
 function tableOf(step: string, from: unknown, table: unknown) {
   if (typeof from !== 'string' || !/^[^.\s]+\.[^.\s]+$/.test(from.trim())) {
-    refuse(
-      `${step}: \`route: { from: ${JSON.stringify(from)} }\` names no field: write the producer's step and its output field, \`from: plan.surface\`.`,
-    );
+    refuse({
+      reason: 'FieldValueRequired',
+      field: 'route',
+      message: `${step}: \`route: { from: ${JSON.stringify(from)} }\` names no field: write the producer's step and its output field, \`from: plan.surface\`.`,
+    });
   }
   if (!isMap(table) || !Object.keys(table).length) {
-    refuse(`${step}: \`route: { table: … }\` is a map from the field's values to routes: \`table: { web: web, docs: docs }\`.`);
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'route',
+      message: `${step}: \`route: { table: … }\` is a map from the field's values to routes: \`table: { web: web, docs: docs }\`.`,
+    });
   }
   const rows: Record<string, string> = {};
   for (const [value, routed] of Object.entries(table)) {
     if (typeof routed !== 'string')
-      refuse(`${step}: \`route: { table: { ${value}: … } }\` routes to no word. Name one of the condition's \`routes:\`.`);
+      refuse({
+        reason: 'FieldValueNotFound',
+        field: 'route',
+        message: `${step}: \`route: { table: { ${value}: … } }\` routes to no word. Name one of the condition's \`routes:\`.`,
+      });
     rows[value] = routed.trim();
   }
   return { kind: 'table', from: from.trim(), table: rows } satisfies RouteEval;

@@ -69,10 +69,10 @@ const held = () =>
 async function refused(res: () => Response | Promise<Response>, status: number) {
   const before = held();
   const answer = await res();
-  const body = (await answer.json()) as { error: string };
-  assert.equal(answer.status, status, body.error);
+  const body = (await answer.json()) as { message: string };
+  assert.equal(answer.status, status, body.message);
   assert.deepEqual(held(), before, 'a refused write leaves the folder as it was');
-  return body.error;
+  return body.message;
 }
 
 describe('a person’s custom instructions for an agent: none at first, put in your store and read back, saved over a file that does not read, cleared by words null, the command line’s keys none of the body', () => {
@@ -176,9 +176,9 @@ describe('what the instructions refuse — a name no place has, blank words, a f
     for (const body of [{ words: 7 }, {}]) {
       const before = held();
       const res = await send('PUT', at('scribe'), body);
-      const refusal = (await res.json()) as { error: string; field?: string };
-      assert.equal(res.status, 400, refusal.error);
-      assert.equal(refusal.field, 'payload.words', JSON.stringify(body));
+      const refusal = (await res.json()) as { message: string; details?: { causes?: { field?: string }[] } };
+      assert.equal(res.status, 400, refusal.message);
+      assert.equal(refusal.details?.causes?.[0]?.field, 'payload.words', JSON.stringify(body));
       assert.deepEqual(held(), before, 'nothing written');
     }
     const climbs = await refused(() => send('PUT', at('..%2Fx'), { words: 'Out.' }), 400);

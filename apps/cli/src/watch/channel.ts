@@ -27,7 +27,7 @@ import type { ChannelMeta, ChannelNotice, ChannelNoticeOf } from '../../contract
 import { sessionHeaders, urlOf } from '../client.ts';
 import { CONTEXT_VARIABLE, chosenOf, LOCAL_CONTEXT } from '../context.ts';
 import { served } from '../daemon.ts';
-import { Refused } from '../refused.ts';
+import { Refused, statusIn } from '../refused.ts';
 import { servedAt } from '../where.ts';
 import { downNotice, gapAtLoss, gapOf, upNotice, zoneOf, type Gap, type HeldLine } from './channel-liveness.ts';
 import { framesOf } from './list.ts';
@@ -229,10 +229,10 @@ type Answer = { kind: 'ok'; response: Response } | { kind: 'refused'; status: nu
 /** The JSON of `text`, or none where it is no JSON. */
 const jsonOf = (text: string) => Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text));
 
-/** The api's words in a refusal's body, `{ error }`, else its status and text. */
+/** The api's words in a refusal's body, its Status, else its status and text. */
 function refusalOf(status: number, text: string) {
-  const body = jsonOf(text);
-  if (typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string') return body.error;
+  const said = statusIn(text);
+  if (said !== undefined) return said;
   return `the api answered ${status}: ${text.slice(0, 200)}`;
 }
 

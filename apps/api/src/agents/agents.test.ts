@@ -137,9 +137,9 @@ const snapshot = (dir: string) =>
 async function refused(res: Response | Promise<Response>, status: number, pattern: RegExp) {
   const before = snapshot(AGENTS);
   const answer = await res;
-  const body = (await answer.json()) as { error: string; users?: string[] };
-  assert.equal(answer.status, status, body.error);
-  assert.match(body.error, pattern);
+  const body = (await answer.json()) as { message: string; details?: { users?: string[] } };
+  assert.equal(answer.status, status, body.message);
+  assert.match(body.message, pattern);
   assert.deepEqual(snapshot(AGENTS), before, 'a refused write leaves yours as it was');
   return body;
 }
@@ -461,7 +461,7 @@ describe('the listing of an agent that does not read: its refusal, and its lines
     try {
       const res = await readAt('/api/agents/user/unread/card');
       assert.equal(res.status, 422, 'an agent the load refuses is there, and answered in the load’s words, not as one missing');
-      assert.match(((await res.json()) as { error: string }).error, /\bunread\b/);
+      assert.match(((await res.json()) as { message: string }).message, /\bunread\b/);
     } finally {
       fs.rmSync(path.join(AGENTS, 'unread.md'));
     }
@@ -761,7 +761,7 @@ describe('a write of an agent the api or the package refuses — the repository�
           `^agents/lender\\.md is named by a step of the repository ${repo} — lent/borrow — which has no lender of its own, so its workflows are given this one, and removing it would`,
         ),
       );
-      assert.deepEqual(inUse.users, ['lent/borrow']);
+      assert.deepEqual(inUse.details?.users, ['lent/borrow']);
       await refused(
         send('PUT', '/api/agents/user/lender', { ...scribe, name: 'giver', version: lender.version }),
         409,

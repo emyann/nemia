@@ -53,9 +53,12 @@ function cardWorkflow(home: string, name: string, card: InboxCard | undefined, r
   try {
     return workflowFolder(name, inboxDir(home), repo, tree, home);
   } catch (err) {
-    throw new WorkflowError(
-      card === undefined ? (err as Error).message : `${card.file}: \`workflow: ${name}\` — ${(err as Error).message}`,
-    );
+    throw new WorkflowError([
+      {
+        reason: 'FieldValueInvalid',
+        message: card === undefined ? (err as Error).message : `${card.file}: \`workflow: ${name}\` — ${(err as Error).message}`,
+      },
+    ]);
   }
 }
 

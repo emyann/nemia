@@ -296,7 +296,7 @@ describe('a finished run pruned on the board as `nemia prune` prunes it: what it
         assert.equal(said.kind, 'nothing');
         const res = await pruneOn('p-merged', how);
         assert.equal(res.status, 409, JSON.stringify(how));
-        assert.equal(((await res.json()) as { error: string }).error, `Nothing to prune: ${said.nothing}.`);
+        assert.equal(((await res.json()) as { message: string }).message, `Nothing to prune: ${said.nothing}.`);
         assert.deepEqual(stateOf('p-merged'), before, JSON.stringify(how));
       }
     },
@@ -310,7 +310,7 @@ describe('a finished run pruned on the board as `nemia prune` prunes it: what it
         assert.equal(said.kind, 'refused');
         const res = await pruneOn('p-unmerged', how);
         assert.equal(res.status, 409, JSON.stringify(how));
-        const { error } = (await res.json()) as { error: string };
+        const { message: error } = (await res.json()) as { message: string };
         assert.equal(error, said.refusal);
         assert.match(
           error,
@@ -350,7 +350,7 @@ describe('POST /api/namespaces/:namespace/runs/:runId/prune refuses, touching no
       assert.equal(said.kind, 'refused');
       const res = await pruneOn('p-running', how);
       assert.equal(res.status, 409, JSON.stringify(how));
-      const { error } = (await res.json()) as { error: string };
+      const { message: error } = (await res.json()) as { message: string };
       assert.equal(error, said.refusal);
       assert.match(error, /^it is not over — nemia decide p-running says it is still running/);
       assert.deepEqual(stateOf('p-running'), before, JSON.stringify(how));
@@ -361,7 +361,7 @@ describe('POST /api/namespaces/:namespace/runs/:runId/prune refuses, touching no
     assert.equal(said.kind, 'refused');
     const res = await pruneOn('p-folder', { artifacts: true, unmerged: true });
     assert.equal(res.status, 409);
-    const { error } = (await res.json()) as { error: string };
+    const { message: error } = (await res.json()) as { message: string };
     assert.equal(error, said.refusal);
     assert.match(error, /^a folder run: its steps' folders are its work/);
     assert.ok(fs.existsSync(path.join(work, 'write')));
@@ -372,7 +372,7 @@ describe('POST /api/namespaces/:namespace/runs/:runId/prune refuses, touching no
       const before = { folders: runFolderNames(root).sort(), rows: storeRows(root) };
       const res = await pruneOn(id, { artifacts: true });
       assert.equal(res.status, 404, id);
-      assert.match(((await res.json()) as { error: string }).error, new RegExp(`^No run '${id}' in this store`), id);
+      assert.match(((await res.json()) as { message: string }).message, new RegExp(`^No run '${id}' in this store`), id);
       assert.deepEqual({ folders: runFolderNames(root).sort(), rows: storeRows(root) }, before, id);
     }
   });
@@ -389,8 +389,10 @@ describe('POST /api/namespaces/:namespace/runs/:runId/prune refuses, touching no
       const before = stateOf('p-body');
       const res = await pruneOn('p-body', body);
       assert.equal(res.status, 400, JSON.stringify(body));
-      const said = (await res.json()) as { field?: string };
-      assert.ok(said.field?.startsWith(field), `${JSON.stringify(body)} names ${field}: ${JSON.stringify(said)}`);
+      const said = (await res.json()) as {
+        details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean };
+      };
+      assert.ok(said.details?.causes?.[0]?.field?.startsWith(field), `${JSON.stringify(body)} names ${field}: ${JSON.stringify(said)}`);
       assert.deepEqual(stateOf('p-body'), before, JSON.stringify(body));
     }
     assert.equal(

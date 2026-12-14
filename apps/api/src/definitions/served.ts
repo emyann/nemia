@@ -6,7 +6,7 @@
 import { Effect, Result } from 'effect';
 import { addedOf, objectsListed, type ObjectQuery } from 'agent-orchestrator';
 import { definitionsServed, definitionWriteRefusal, type DefinitionWrite, type WriteAt } from 'agent-orchestrator/workflow';
-import { Conflict, DEFAULT_NAMESPACE, DEFINITION_ORIGINS, Invalid, Missing, type DefinitionOrigin } from 'objects';
+import { Conflict, DEFAULT_NAMESPACE, DEFINITION_ORIGINS, Invalid, type Kind, NotFound, type DefinitionOrigin } from 'objects';
 import { repoNeeded, type Place } from '../factory/place.ts';
 export { writtenAt } from '../workflows/builder.ts';
 
@@ -28,7 +28,8 @@ function originAsked(asked: string | undefined) {
   const origin = DEFINITION_ORIGINS.find((o) => o === asked);
   if (origin === undefined)
     throw new Invalid({
-      error: `?origin=${asked} is no origin a definition is read from: send one of ${DEFINITION_ORIGINS.join(', ')}, or leave it out for the one each name resolves to.`,
+      message: `?origin=${asked} is no origin a definition is read from: send one of ${DEFINITION_ORIGINS.join(', ')}, or leave it out for the one each name resolves to.`,
+      details: { causes: [{ reason: 'FieldValueNotSupported', field: 'query.origin' }] },
     });
   return origin;
 }
@@ -68,15 +69,23 @@ export function servedOf<T>(held: readonly Held<T>[], asked: Origin | undefined)
  * @param name The definition's name.
  * @param asked The origin asked for, or undefined for the one the name resolves to.
  * @param list The command that lists the names, as the refusal names it.
+ * @param kind The kind of the definition, which the refusal's details name.
  */
-export function servedNamed<T>(held: readonly Held<T>[], name: string, asked: Origin | undefined, list: string) {
+export function servedNamed<T>(
+  held: readonly Held<T>[],
+  name: string,
+  asked: Origin | undefined,
+  list: string,
+  kind: 'Workflow' | 'Agent' | 'Skill',
+) {
   const one = servedOf(
     held.filter((h) => h.name === name),
     asked,
   ).at(0);
   if (one === undefined)
-    throw new Missing({
-      error: `No definition named ${name}${asked ? ` from ${asked}` : ''} here: ${list} lists the names this namespace serves${asked ? ` (add ?origin=${asked} for that origin's)` : ''}.`,
+    throw new NotFound({
+      message: `No definition named ${name}${asked ? ` from ${asked}` : ''} here: ${list} lists the names this namespace serves${asked ? ` (add ?origin=${asked} for that origin's)` : ''}.`,
+      details: { kind, name },
     });
   return one;
 }
@@ -97,28 +106,50 @@ export function thereOf<T>(held: readonly Held<T>[], name: string) {
 /**
  * Thrown as the `Api`'s error where `definitionWriteRefusal` refuses `does` sent `at` the library or a namespace on what is `there`;
  * nothing if it goes on. A Conflict carries the factories that use the definition.
+ * @param of The definition the write is about: its kind and name, which the refusal's details name.
  * @param at Where the write is sent: the store's library, or a factory's namespace.
  * @param does What the write does.
  * @param there What the write would change (thereOf), none where nothing is.
  * @param users The factories that use the definition (`libraryUsers`); none for a write in a namespace, which is refused before them.
  */
-export function writeGoes(at: WriteAt, does: DefinitionWrite, there: Origin | 'none', users: readonly string[] = []) {
+export function writeGoes(
+  of: { kind: Kind; name: string },
+  at: WriteAt,
+  does: DefinitionWrite,
+  there: Origin | 'none',
+  users: readonly string[] = [],
+) {
+  const { kind, name } = of;
   const refused = definitionWriteRefusal(at, does, there, users);
   if (refused === null) return;
-  if (refused.kind === 'Missing') throw new Missing({ error: refused.message });
-  if (refused.kind === 'Conflict') throw new Conflict({ error: refused.message, users: [...(refused.users ?? [])] });
-  throw new Invalid({ error: refused.message, ...(refused.way !== undefined && { way: refused.way }) });
+  const about = { kind, name } as const;
+  if (refused.kind === 'Missing') throw new NotFound({ message: refused.message, details: about });
+  if (refused.kind === 'Conflict')
+    throw new Conflict({ message: refused.message, details: { ...about, users: [...(refused.users ?? [])] } });
+  throw new Invalid({
+    message: refused.message,
+    details: {
+      ...about,
+      ...(refused.way !== undefined && { causes: [{ reason: refused.way === 'library' ? 'ChangeInLibrary' : 'ChangeInFactory' }] }),
+    },
+  });
 }
 
 /**
  * A write sent to the namespace `namespace`, refused naming the way it takes: in `default`, which holds no tree of its own, the library's;
  * in a factory's, the factory's for its own definitions and a create, else the library's (`writeGoes` at `factory`).
+ * @param of The definition the write is about: its kind and name.
  * @param namespace The namespace the write was sent to.
  * @param does What the write would do.
  * @param there What the write would change (thereOf), none where nothing is.
  */
-export function namespacedWriteRefused(namespace: string, does: DefinitionWrite, there: Origin | 'none'): never {
-  writeGoes('factory', namespace === DEFAULT_NAMESPACE ? 'replace' : does, namespace === DEFAULT_NAMESPACE ? 'user' : there);
+export function namespacedWriteRefused(
+  of: { kind: Kind; name: string },
+  namespace: string,
+  does: DefinitionWrite,
+  there: Origin | 'none',
+): never {
+  writeGoes(of, 'factory', namespace === DEFAULT_NAMESPACE ? 'replace' : does, namespace === DEFAULT_NAMESPACE ? 'user' : there);
   throw new Error(`a write sent to ${namespace} was not refused: definitionWriteRefusal refuses every write at a namespace.`);
 }
 
@@ -133,7 +164,7 @@ type Named = { metadata: { name: string; labels?: Readonly<Record<string, string
  */
 export const listed = <const K extends string, T extends Named>(kind: K, items: readonly T[], query: ObjectQuery) => {
   const page = Effect.runSync(Effect.result(objectsListed(kind, items, query, kind)));
-  if (Result.isFailure(page)) throw new Invalid({ error: page.failure.message });
+  if (Result.isFailure(page)) throw new Invalid({ message: page.failure.message });
   return page.success;
 };
 

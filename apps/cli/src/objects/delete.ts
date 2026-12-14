@@ -5,7 +5,7 @@
  * each, and once every one has had its say the verb exits 2 naming those left, or 1 where one failed otherwise.
  */
 import { Effect } from 'effect';
-import { DEFAULT_NAMESPACE, Missing } from 'objects';
+import { DEFAULT_NAMESPACE, NotFound } from 'objects';
 import { asked } from '../objects.ts';
 import { Refused } from '../refused.ts';
 import { forgottenLine } from '../commands/runs/forgotten.ts';
@@ -100,7 +100,7 @@ async function spaceOf(one: Awaited<ReturnType<typeof oneNamed>>, name: string) 
     read(c).pipe(
       Effect.map((found) => found.metadata.namespace ?? DEFAULT_NAMESPACE),
       Effect.catchIf(
-        (err): err is Missing => err instanceof Missing,
+        (err): err is NotFound => err instanceof NotFound,
         () => Effect.succeed(DEFAULT_NAMESPACE),
       ),
     ),

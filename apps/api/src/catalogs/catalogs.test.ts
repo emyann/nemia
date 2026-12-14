@@ -55,10 +55,16 @@ test("REFUSED: a session's token is refused 403 on each write of a catalog, and 
     refused.map((r) => r.status),
     [403, 403, 403, 403, 403, 403],
   );
-  const reasons = await Promise.all(refused.map(async (r) => ((await r.json()) as { reason?: string }).reason));
+  const reasons = await Promise.all(
+    refused.map(
+      async (r) =>
+        ((await r.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+          ?.causes?.[0]?.reason,
+    ),
+  );
   assert.deepEqual(
     reasons,
-    Array.from({ length: 6 }, () => 'ungranted'),
+    Array.from({ length: 6 }, () => 'Ungranted'),
   );
   const listed = await app().request('/api/catalogs', { headers: { 'content-type': 'application/json' } });
   assert.equal(((await listed.json()) as { items: unknown[] }).items.length, 0);

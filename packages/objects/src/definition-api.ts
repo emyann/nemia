@@ -169,7 +169,7 @@ export class WorkflowsGroup extends HttpApiGroup.make('workflows').add(
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    "Reads one step of a workflow for its page, in the namespace's factory: what it would be told by layer, the agent hired into it and the factories that hire into it, where each of its skills is found, and its newest runs. Answers WorkflowStepPage.",
+    "Reads one step of a workflow for its page, in the namespace's factory: what it would be told by layer, the agent hired into it and the factories that hire into it, its skills, servers and rules as the agent's share and the step's, the words in each layer, where each common key comes from, and its newest runs. Answers WorkflowStepPage.",
   ),
   HttpApiEndpoint.get('keys', '/api/workflow-keys', { success: KeyForm, error: definitionErrors }).annotate(
     OpenApi.Description,

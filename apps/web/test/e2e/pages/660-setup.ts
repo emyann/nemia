@@ -510,7 +510,7 @@ async function deactivateRefused(page: Page) {
     ]);
     if (refusal.status() !== 409)
       throw new Refused(`Deactivate is refused while a seeded unfinished run needs ${install.name} — the api answered ${refusal.status()}`);
-    const { users } = (await refusal.json()) as { users?: string[] };
+    const users = ((await refusal.json()) as { details?: { users?: string[] } }).details?.users;
     if (!users?.length) throw new Refused(`the refusal names the runs that hold ${install.name} — it names none`);
     const said = piece.locator('[data-fix-refused]');
     await expectVisible(said, "the refusal is said under Deactivate, as a fix's refusal is");

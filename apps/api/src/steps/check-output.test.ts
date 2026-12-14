@@ -100,7 +100,7 @@ describe("a try's check's output answers on its route, its query bound to the re
     const res = await app().request(`/api/runs/${GONE}/steps/implement/tries/1/check/output`);
     assert.equal(res.status, 502);
     const body = Schema.decodeUnknownSync(ReadFailed)(await res.json());
-    assert.ok(body.error.length > 0, 'it says what to do next');
+    assert.ok(body.message.length > 0, 'it says what to do next');
   });
   test('REFUSED: last with limit is a 422, a stream that is none a 400, a try the step lacks a 404', async () => {
     assert.equal((await get(`${at}/1/check/output?last=2&limit=2`)).status, 422);

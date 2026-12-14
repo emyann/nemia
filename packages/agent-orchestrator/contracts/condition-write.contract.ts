@@ -3,18 +3,20 @@
  * the condition's verb before anything is written, the run and the step already found (a run or a step not there is `Missing`, the
  * door's, before this). Its refusals, first that holds:
  *
- * - `own-step`: the caller is a session of the very step it writes for, its own try's session or one of its checks (a token minted for
+ * - `OwnStep`: the caller is a session of the very step it writes for, its own try's session or one of its checks (a token minted for
  *   that run and that step), whatever the condition: a step never vouches for its own work. A person, a token the person minted, and a
  *   session of any other step or of no run (a template's program) are not refused by it.
- * - `unwritten`: the caller is a factory's program whose `writes:` does not name the condition, at every access mode: a program writes
+ * - `Unwritten`: the caller is a factory's program whose `writes:` does not name the condition, at every access mode: a program writes
  *   the conditions it says it writes, and no other.
- * - `undeclared`: the step waits on no condition of that name (no check of its `checks:` names it in `condition:`).
- * - `other-try`: the write speaks of a try that is not the one the step is on: a writer reads the step's try again and writes for it.
+ * - `Undeclared`: the step waits on no condition of that name (no check of its `checks:` names it in `condition:`).
+ * - `OtherTry`: the write speaks of a try that is not the one the step is on: a writer reads the step's try again and writes for it.
+ *
+ * Each is a cause code of the Status the api answers (`objects`' `CONDITION_WRITE_REFUSALS`, in `details.causes[0].reason`).
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
 /** Why a condition's write is refused. */
-export type ConditionWriteRefusal = 'own-step' | 'unwritten' | 'undeclared' | 'other-try';
+export type ConditionWriteRefusal = 'OwnStep' | 'Unwritten' | 'Undeclared' | 'OtherTry';
 
 /**
  * Who writes: the run and step its session's token was minted for, each null for a caller that is no step's session, and, for a factory's
@@ -48,16 +50,16 @@ const conditionWriteRefusalSpec = spec<
   ensures: {
     ownStepIsRefused: {
       description: "A session of the step itself is refused writing any of that step's conditions",
-      condition: ({ input: [writer, target], output }) => !ownStep(writer, target) || output === 'own-step',
+      condition: ({ input: [writer, target], output }) => !ownStep(writer, target) || output === 'OwnStep',
     },
     aProgramWritesOnlyWhatItNames: {
       description: 'A program is refused a condition its `writes:` does not name, whatever the step waits on',
-      condition: ({ input: [writer, target], output }) => ownStep(writer, target) || !unnamed(writer, target) || output === 'unwritten',
+      condition: ({ input: [writer, target], output }) => ownStep(writer, target) || !unnamed(writer, target) || output === 'Unwritten',
     },
     undeclaredIsRefused: {
       description: 'Another writer is refused a condition the step does not wait on',
       condition: ({ input: [writer, target, step], output }) =>
-        ownStep(writer, target) || unnamed(writer, target) || declared(step, target) || output === 'undeclared',
+        ownStep(writer, target) || unnamed(writer, target) || declared(step, target) || output === 'Undeclared',
     },
     otherTryIsRefused: {
       description: 'Another writer is refused a declared condition written for a try the step is not on',
@@ -66,7 +68,7 @@ const conditionWriteRefusalSpec = spec<
         unnamed(writer, target) ||
         !declared(step, target) ||
         target.try === step.currentTry ||
-        output === 'other-try',
+        output === 'OtherTry',
     },
     writtenExactlyWhenNothingRefuses: {
       description:

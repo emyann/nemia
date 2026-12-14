@@ -20,6 +20,7 @@ import {
   narrowerRules,
   readOnlyCommands,
   takenBackBy,
+  toolOf,
 } from '../src/harness/claude/rules.ts';
 import { HARNESS_DECLARATIONS } from '../src/harness/declaration.ts';
 
@@ -186,4 +187,14 @@ test('REFUSED: a measurement without a date, or a version, is refused by name, e
   refuses(() => readOnlyCommands('READ_ONLY_COMMANDS', edited(R, 'measured', [])), /`measured`/);
   refuses(() => readOnlyCommands('READ_ONLY_COMMANDS', edited(R, 'measured', ['cat -n'])), /`measured`/);
   refuses(() => readOnlyCommands('READ_ONLY_COMMANDS', edited(R, 'docs', 'code.claude.com/docs/en/permissions')), /`docs`/);
+});
+
+test('a rule groups under its tool: a scoped one, a whole one, or an MCP server', () => {
+  assert.deepEqual(toolOf('Bash(git push:*)'), { tool: 'Bash', kind: 'scoped', scope: 'git push:*' });
+  assert.deepEqual(toolOf('Edit(~/.claude.json)'), { tool: 'Edit', kind: 'scoped', scope: '~/.claude.json' });
+  for (const whole of ['Bash', 'Bash(*)']) assert.deepEqual(toolOf(whole), { tool: 'Bash', kind: 'whole', scope: null });
+  assert.deepEqual(toolOf('SendMessage'), { tool: 'SendMessage', kind: 'whole', scope: null });
+  assert.deepEqual(toolOf('mcp__github__push_files'), { tool: 'github', kind: 'server', scope: 'push_files' });
+  for (const every of ['mcp__github', 'mcp__github__*']) assert.deepEqual(toolOf(every), { tool: 'github', kind: 'server', scope: null });
+  assert.deepEqual(toolOf('*weird*'), { tool: '*weird*', kind: 'whole', scope: null });
 });

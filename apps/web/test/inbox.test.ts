@@ -53,6 +53,7 @@ import {
   workflowKey,
 } from '../src/lib/inbox.ts';
 import { apiAnswers } from './network.ts';
+import { refusal as statusOf } from '../.storybook/fixtures/refusal';
 
 const entry = (name: string, filedAt: string | null, extra: Partial<InboxEntry> = {}) =>
   ({
@@ -190,7 +191,7 @@ describe('fileCard, dropCard, startCard, queueCard: what the board sends the api
     await fileCard({ body: '---\nfactory: acme\n---\nAn idea' });
     assert.equal(sent[2]?.url, '/api/namespaces/acme/cards', 'an idea whose own factory: line names one, none picked, is filed in it');
 
-    answer = () => answered(422, { error: 'the idea names no directory' });
+    answer = () => answered(422, statusOf(422, 'the idea names no directory'));
     await assert.rejects(
       fileCard(card),
       (err: Error) => err instanceof WriteRefusal && err.status === 422 && err.message === 'the idea names no directory',
@@ -220,7 +221,7 @@ describe('fileCard, dropCard, startCard, queueCard: what the board sends the api
       ['/api/namespaces/pair/cards/c', 'DELETE', 'application/json', '{}'],
     ]);
 
-    answer = () => answered(404, { error: 'no card gone-k2q9' });
+    answer = () => answered(404, statusOf(404, 'no card gone-k2q9'));
     await assert.rejects(dropCard({ name: 'gone-k2q9', factory: null }), (err: Error) => err instanceof WriteRefusal && err.status === 404);
     answer = () => answered(500, 'oops', 'Internal Server Error');
     await assert.rejects(
@@ -242,7 +243,7 @@ describe('fileCard, dropCard, startCard, queueCard: what the board sends the api
     assert.equal(sent[0]?.url, '/api/namespaces/default/cards/show-what-a-step-cost-c3cw/start');
     assert.deepEqual(JSON.parse(String(sent[0]?.init?.body)), asked);
 
-    answer = () => answered(404, { error: 'no card show-what-a-step-cost-c3cw' });
+    answer = () => answered(404, statusOf(404, 'no card show-what-a-step-cost-c3cw'));
     await assert.rejects(startCard(card, asked), (err: Error) => err instanceof WriteRefusal && err.status === 404);
   });
   test("a card is queued and taken off the queue by its own verbs, POST, each sent as `{}` in JSON; a refusal rejects with the api's words", async (t) => {
@@ -255,7 +256,7 @@ describe('fileCard, dropCard, startCard, queueCard: what the board sends the api
       ['/api/namespaces/pair/cards/a%20b/unqueue', 'POST', 'application/json', '{}'],
     ]);
 
-    answer = () => answered(422, { error: 'bare.md: no workflow' });
+    answer = () => answered(422, statusOf(422, 'bare.md: no workflow'));
     await assert.rejects(queueCard({ name: 'bare', factory: null }), (err: Error) => err instanceof WriteRefusal && err.status === 422);
     answer = () => answered(502, 'Bad Gateway', 'Bad Gateway');
     await assert.rejects(

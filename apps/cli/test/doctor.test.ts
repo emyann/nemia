@@ -18,6 +18,17 @@ import type { Said } from './served.ts';
 import { configWritten } from '../src/context.ts';
 import { doctorLines } from '../src/doctor.ts';
 
+/** The Status the api answers a refusal with. */
+const status = (code: number, reason: string, message: string, cause?: string) => ({
+  kind: 'Status',
+  apiVersion: 'nemia/v1',
+  status: 'Failure',
+  code,
+  reason,
+  message,
+  ...(cause === undefined ? {} : { details: { causes: [{ reason: cause }] } }),
+});
+
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
 const GOOD = 'nm_good';
 /** A token the stub answers with ADVISED, the read of a server missing only a piece no run waits on. */
@@ -92,7 +103,7 @@ const stub = http.createServer((req, res) => {
     };
     if (url === '/api/health') return json(200, {});
     if (url === '/api/readiness' && req.headers.authorization === `Bearer ${ADVISED_TOKEN}`) return json(200, ADVISED);
-    if (req.headers.authorization !== `Bearer ${GOOD}`) return json(401, { error: 'no such token' });
+    if (req.headers.authorization !== `Bearer ${GOOD}`) return json(401, status(401, 'Unauthorized', 'no such token'));
     if (url === '/api/readiness') return json(200, READ);
     if (url === '/api/readiness/fixes' && req.method === 'POST') {
       const body = JSON.parse(text) as { need: string };

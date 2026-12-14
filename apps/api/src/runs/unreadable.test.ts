@@ -205,9 +205,9 @@ describe('a run whose task journal holds an entry no runtime wrote is answered o
     const list = new Map(((await runListOf(app)).unjudged ?? []).map((entry) => [entry.name, entry.error]));
     for (const id of ['r-bad', 'r-child', 'r-lost']) {
       const res = await app.request(`/api/runs/${id}`);
-      const body = (await res.json()) as { error?: string };
+      const body = (await res.json()) as { message?: string };
       assert.equal(res.status, 502, JSON.stringify(body));
-      assert.equal(body.error, list.get(id), `${id}'s page and the list say one thing`);
+      assert.equal(body.message, list.get(id), `${id}'s page and the list say one thing`);
     }
     for (const id of ['r-good', 'r-sibling']) {
       const res = await app.request(`/api/runs/${id}`);

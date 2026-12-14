@@ -50,7 +50,7 @@ export const factoryTemplateHandlers = readsBounded(Api, 'factoryTemplate', (han
     .handle('workflow', ({ params: { name, doc } }) =>
       answeredWrite(async (s) => {
         const at = placedIn(s, await s.inRequest(appliedTemplateTree(name)));
-        const one = servedNamed(treeWorkflowsHeld(at, 'builtin'), doc, undefined, listPath(name, 'workflows'));
+        const one = servedNamed(treeWorkflowsHeld(at, 'builtin'), doc, undefined, listPath(name, 'workflows'), 'Workflow');
         return theOne(await workflowObjectsOf(at, [one]), doc);
       }),
     )
@@ -66,7 +66,7 @@ export const factoryTemplateHandlers = readsBounded(Api, 'factoryTemplate', (han
     .handle('agent', ({ params: { name, doc } }) =>
       answeredWrite(async (s) => {
         const at = placedIn(s, await s.inRequest(appliedTemplateTree(name)));
-        const one = servedNamed(await treeAgentsHeld(at, 'builtin'), doc, undefined, listPath(name, 'agents'));
+        const one = servedNamed(await treeAgentsHeld(at, 'builtin'), doc, undefined, listPath(name, 'agents'), 'Agent');
         return theOne(agentObjectsOf(at.home, [one]), doc);
       }),
     )
@@ -82,7 +82,7 @@ export const factoryTemplateHandlers = readsBounded(Api, 'factoryTemplate', (han
     .handle('skill', ({ params: { name, doc } }) =>
       answeredWrite(async (s) => {
         const at = placedIn(s, await s.inRequest(appliedTemplateTree(name)));
-        const one = servedNamed(await treeSkillsHeld(at, 'builtin'), doc, undefined, listPath(name, 'skills'));
+        const one = servedNamed(await treeSkillsHeld(at, 'builtin'), doc, undefined, listPath(name, 'skills'), 'Skill');
         return theOne(await skillObjectsOf(at, [one]), doc);
       }),
     )

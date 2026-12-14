@@ -15,6 +15,7 @@ export type { CutSearchItem, CutSearchSection } from './CutSearchPanel';
 export { CutSelect, type CutChoice } from './CutSelect';
 export { CompareBars, RangeBar, RuleBar, Sparkline, SplitBar, type CompareRow, type SplitPart } from './Chart';
 export { DiffBar, DiffCount, DiffLines, DiffSquares } from './Diff';
+export { FenceCount, FigureMove, type GoodWay, type Moved } from './ForAgainst';
 export { CutTextArea } from './CutTextArea';
 export { CutTextField } from './CutTextField';
 export { CutIconPress } from './CutIconPress';

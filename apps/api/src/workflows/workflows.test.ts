@@ -390,7 +390,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
       assert.equal(res.status, 200, await res.clone().text());
       const review = (await res.json()) as WorkflowStepPage;
       assert.deepEqual(
-        { ...review, keys: undefined },
+        { ...review, keys: undefined, settings: undefined },
         {
           workflow: 'good',
           from: 'repo',
@@ -399,6 +399,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
           body: 'Review it.',
           source: fs.readFileSync(path.join(good, 'review.md'), 'utf8'),
           keys: undefined,
+          settings: undefined,
           /** This step names no agent, so it says it can do nothing; a step whose agent has skills is further down, in this test. */
           agentSkills: null,
           factory: null,
@@ -419,10 +420,23 @@ describe("a person reads the workflows on the board, opens a step's page, and is
           hiredIn: [],
           /** Read in the default factory, which hires no one, so it offers no agent. */
           hiring: { refused: hireRefusalOf(undefined, 'good', null), agents: [] },
-          skillsFrom: [],
+          shares: { agent: null, step: { skills: [], mcp: [], rules: [] } },
+          layerWords: [
+            { layer: 'instructions', words: 0 },
+            { layer: 'custom', words: 0 },
+            { layer: 'folder', words: null },
+            { layer: 'factory', words: 0 },
+            { layer: 'policy', words: 2 },
+          ],
           recentRuns: [],
         },
       );
+      assert.deepEqual(
+        review.settings.find((s) => s.key === 'permissionMode'),
+        { key: 'permissionMode', value: 'dontAsk', from: 'step', agentValue: null },
+        'a step with no agent writes its own fence word',
+      );
+      assert.equal(review.settings.find((s) => s.key === 'model')?.from, 'default', 'a key nothing sets reads the default');
       assert.deepEqual(
         review.keys,
         rows({
@@ -499,10 +513,11 @@ describe("a person reads the workflows on the board, opens a step's page, and is
       );
       assert.equal(attached.layers.instructions, 'Write it down.', "what a run would be told first: the agent's instructions, read now");
       assert.deepEqual(
-        attached.skillsFrom,
+        attached.shares.agent?.skills,
         [{ name: 'take-notes', from: 'user', foundIn: null, description: 'Writes down what was decided.' }],
-        "each skill of its layers, with where it is found: in your library, so its page is yours'",
+        "each skill its agent gives, with where it is found: in your library, so its page is yours'",
       );
+      assert.deepEqual(attached.shares.step.skills, [], 'the step writes no skills of its own, so its share has none');
       write(path.join(mine, 'notes.md'), '---\nkind: step\nplace: git\n---\nTake notes.\n');
       assert.equal(
         ((await (await stepPage('user', 'mine', 'notes')).json()) as WorkflowStepPage).agentSkills,
@@ -529,11 +544,11 @@ describe("a person reads the workflows on the board, opens a step's page, and is
     async () => {
       const from = await stepPage('elsewhere', 'good', 'review');
       assert.equal(from.status, 422);
-      assert.match(((await from.json()) as { error: string }).error, /\belsewhere\b/);
+      assert.match(((await from.json()) as { message: string }).message, /\belsewhere\b/);
 
       const unknown = await stepPage('repo', 'nope', 'review');
       assert.equal(unknown.status, 404);
-      const { error } = (await unknown.json()) as { error: string };
+      const { message: error } = (await unknown.json()) as { message: string };
       assert.match(error, /\bnope\b/);
       assert.match(error, /GET \/api\/namespaces\/default\/workflows\b/);
       for (const [where, name] of [
@@ -556,7 +571,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
       for (const step of ['nope', 'README', 'review.md', '..%2F..%2Fbroken%2Freview', '..%2Freview.json']) {
         const res = await stepPage('repo', 'good', step);
         assert.equal(res.status, 404, step);
-        const said = ((await res.json()) as { error: string }).error;
+        const said = ((await res.json()) as { message: string }).message;
         assert.ok(
           said.startsWith(`No step '${decodeURIComponent(step)}' in workflow good (${good}). Its steps are: implement, review.`),
           said,
@@ -788,7 +803,9 @@ const sentWith = (headers: Record<string, string>) =>
   });
 
 /** The key a 400 of `RunStart`'s decode names, `payload.<key>…`. */
-const fieldOf = async (res: Response) => ((await res.json()) as { field?: string }).field ?? '';
+const fieldOf = async (res: Response) =>
+  ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+    ?.causes?.[0]?.field ?? '';
 
 describe('POST /api/namespaces/default/runs: what a start refuses, writing nothing, and the name two places have', () => {
   beforeAll(() => {
@@ -799,7 +816,7 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
 
     const unknown = await post({ workflow: 'nope', brief: 'Do it.' });
     assert.equal(unknown.status, 404);
-    const { error } = (await unknown.json()) as { error: string };
+    const { message: error } = (await unknown.json()) as { message: string };
     assert.ok(error.startsWith("No workflow 'nope' in "), error);
     for (const name of ['broken', 'good', 'mine', 'stats-review']) assert.ok(error.includes(name), error);
     for (const workflow of ['..', 'good/../mine', 'NOTES.txt', '.draft', '.git', '.vscode', 'agents'])
@@ -812,7 +829,7 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
     for (const brief of [undefined, '', '  \n']) {
       const res = await post({ workflow: 'good', brief });
       assert.equal(res.status, 422, String(brief));
-      assert.ok(((await res.json()) as { error: string }).error.startsWith('A run needs a brief'), String(brief));
+      assert.ok(((await res.json()) as { message: string }).message.startsWith('A run needs a brief'), String(brief));
     }
 
     for (const [body, field] of [
@@ -878,7 +895,7 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
     );
     const res = await post({ workflow: 'clash', brief: 'Do it.' });
     assert.equal(res.status, 422);
-    const { error } = (await res.json()) as { error: string };
+    const { message: error } = (await res.json()) as { message: string };
     assert.ok(error.startsWith('build-check: a step may not be named for another'), error);
     assert.ok(error.includes('build has a `check:`'), error);
 
@@ -907,7 +924,7 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
     const refusedBy = async (after: string[]) => {
       const res = await post({ workflow: 'good', from: 'repo', brief: 'Wait for it.', after });
       assert.equal(res.status, 422, JSON.stringify(after));
-      const { error } = (await res.json()) as { error: string };
+      const { message: error } = (await res.json()) as { message: string };
       return error;
     };
     tells(await refusedBy(['no-such-run']), '--after no-such-run: ', ['no run no-such-run', 'nemia get runs']);
@@ -930,7 +947,7 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
     }
     const missing = await post({ workflow: 'good', from: 'repo', brief: 'Read it.', context: ['no-such-run'] });
     assert.equal(missing.status, 404);
-    const missingSaid = ((await missing.json()) as { error: string }).error;
+    const missingSaid = ((await missing.json()) as { message: string }).message;
     assert.ok(missingSaid.startsWith('--from no-such-run: '), missingSaid);
     for (const fact of ['no run no-such-run', 'nemia get runs']) assert.ok(missingSaid.includes(fact), `${fact}: ${missingSaid}`);
     assert.deepEqual(runFiles(), before);
@@ -957,7 +974,7 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
 
     const both = await post({ workflow: 'good', brief: 'Do it.' });
     assert.equal(both.status, 409);
-    const { error } = (await both.json()) as { error: string };
+    const { message: error } = (await both.json()) as { message: string };
     assert.ok(error.includes(`(${good} and ${yours})`), error);
     assert.ok(error.includes('"from": "repo"'), error);
     assert.deepEqual(runFiles(), before);
@@ -1051,7 +1068,10 @@ describe("a Workflow's spec carries its folder's other text files: served sorted
       spec: { nodes: read.spec.nodes, files: [{ path: 7, text: 'x\n' }] },
     });
     assert.equal(res.status, 400);
-    assert.match(String(((await res.json()) as { field?: unknown }).field), /spec\.files.*0.*path/);
+    assert.match(
+      String(((await res.json()) as { details?: { causes?: { field?: unknown }[] } }).details?.causes?.[0]?.field),
+      /spec\.files.*0.*path/,
+    );
     assert.deepEqual(files(), ['README.MD', 'WORKFLOW.md', 'check.ts', 'logo.png', 'old.sh', 'plan.md', 'route.schema.json']);
   });
   test('PUT with spec.files writes them, removes a text file it leaves out, and leaves the picture', async () => {

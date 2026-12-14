@@ -52,14 +52,20 @@ function routeRefused(run: Run, steps: readonly StepSpec[], step: string, route:
   const routes = condition.routes === undefined ? undefined : routeWords(condition);
   if (routes === undefined) {
     const conditions = steps.filter((s) => s.routes !== undefined).map((s) => s.name);
-    return new WorkflowError(
-      `${step} is no condition (it has no routes:), so it takes no route. ${conditions.length ? `Route one of ${conditions.join(', ')}: ${line}.` : `${run.id}'s workflow has no condition; approve or retry the step instead.`}`,
-    );
+    return new WorkflowError([
+      {
+        reason: 'FieldValueInvalid',
+        message: `${step} is no condition (it has no routes:), so it takes no route. ${conditions.length ? `Route one of ${conditions.join(', ')}: ${line}.` : `${run.id}'s workflow has no condition; approve or retry the step instead.`}`,
+      },
+    ]);
   }
   if (!routes.includes(route))
-    return new WorkflowError(
-      `${step} has no route ${route}: its routes are ${routes.join(', ')}. Give one: nemia route ${run.id} ${step} <${routes.join('|')}>.`,
-    );
+    return new WorkflowError([
+      {
+        reason: 'FieldValueNotFound',
+        message: `${step} has no route ${route}: its routes are ${routes.join(', ')}. Give one: nemia route ${run.id} ${step} <${routes.join('|')}>.`,
+      },
+    ]);
   const settled = settledBy(step, run, steps);
   if (settled)
     return new Conflict({

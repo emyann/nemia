@@ -11,7 +11,7 @@
  *
  * At shipped defaults, over the harness's scratch store (`root`), and an engine of the test's whose `view` answers its tasks.
  */
-import { root } from './harness.ts';
+import { causeOf, root } from './harness.ts';
 import { describe, test } from 'vitest';
 import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -77,12 +77,15 @@ describe('A person subscribes a long-lived task: given by its words or the defau
       });
       const taken = await asked('PUT', 'watch', { task: 'nemia' });
       assert.equal(taken.status, 409);
-      assert.match(String(taken.body.error), /^a subscription is already named watch: nemia delete subscriptions\/watch removes it first/);
+      assert.match(
+        String(taken.body.message),
+        /^a subscription is already named watch: nemia delete subscriptions\/watch removes it first/,
+      );
       assert.deepEqual(await asked('DELETE', 'watch'), { status: 200, body: { name: 'watch' } });
       assert.equal(held('watch') !== undefined, false, 'the record removed');
       const again = await asked('DELETE', 'watch');
       assert.equal(again.status, 404);
-      assert.match(String(again.body.error), /^no subscription is named watch: nemia apply -f subscription.yaml puts one/);
+      assert.match(String(again.body.message), /^no subscription is named watch: nemia apply -f subscription.yaml puts one/);
       assert.deepEqual((await asked('DELETE', 'own')).status, 200);
     },
   );
@@ -98,16 +101,16 @@ describe('A person subscribes a long-lived task: given by its words or the defau
     async () => {
       const nowhere = await asked('PUT', 'a', { task: 'nowhere' });
       assert.equal(nowhere.status, 404);
-      assert.match(String(nowhere.body.error), /^no task nowhere is filed on the store's engine: file it long-lived/);
+      assert.match(String(nowhere.body.message), /^no task nowhere is filed on the store's engine: file it long-lived/);
       const job = await asked('PUT', 'a', { task: 'job' });
       assert.equal(job.status, 422);
-      assert.match(String(job.body.error), /^the task job is not long-lived.*restartPolicy: Always/);
+      assert.match(String(job.body.message), /^the task job is not long-lived.*restartPolicy: Always/);
       const zero = await asked('PUT', 'a', { task: 'nemia', digestEvery: 0 });
       assert.equal(zero.status, 422);
-      assert.match(String(zero.body.error), /^--digest-every takes the minutes a digest waits for a wake/);
+      assert.match(String(zero.body.message), /^--digest-every takes the minutes a digest waits for a wake/);
       const nokey = await asked('PUT', 'a', { task: 'nemia', selectors: ['message=boom'] });
       assert.equal(nokey.status, 422);
-      assert.match(String(nokey.body.error), /\bmessage\b/, 'the refusal names the key no selector reads');
+      assert.match(String(nokey.body.message), /\bmessage\b/, 'the refusal names the key no selector reads');
       assert.equal(held('a') !== undefined, false, 'nothing written');
     },
   );
@@ -115,8 +118,8 @@ describe('A person subscribes a long-lived task: given by its words or the defau
     const refusedAt = async (body: unknown, field: string) => {
       const answer = await asked('PUT', 'b', body);
       assert.equal(answer.status, 400);
-      assert.equal(answer.body.field, field, 'the key it refused');
-      assert.match(String(answer.body.error), /GET \/openapi\/v3\/nemia\/v1/, 'and where the shape is said');
+      assert.equal(causeOf(answer.body)?.field, field, 'the key it refused');
+      assert.match(String(answer.body.message), /GET \/openapi\/v3\/nemia\/v1/, 'and where the shape is said');
     };
     await refusedAt('not json', 'payload');
     await refusedAt({}, 'payload.task');
@@ -124,7 +127,7 @@ describe('A person subscribes a long-lived task: given by its words or the defau
     await refusedAt({ task: 'nemia', digestEvery: 'soon' }, 'payload.digestEvery');
     const dotted = await asked('PUT', '..up', { task: 'nemia' });
     assert.equal(dotted.status, 400);
-    assert.match(String(dotted.body.error), /is no subscription's name/);
+    assert.match(String(dotted.body.message), /is no subscription's name/);
     assert.equal((await asked('DELETE', '..up')).status, 400);
     assert.equal(held('b') !== undefined, false, 'nothing written');
   });
@@ -153,10 +156,10 @@ describe('A person subscribes a long-lived task: given by its words or the defau
     async () => {
       const nonsense = await asked('PUT', 'd', { task: 'nemia', agent: 'not/a-name' });
       assert.equal(nonsense.status, 422);
-      assert.match(String(nonsense.body.error), /the scope's agent/);
+      assert.match(String(nonsense.body.message), /the scope's agent/);
       const numbered = await asked('PUT', 'd', { task: 'nemia', agent: 7 });
       assert.equal(numbered.status, 400);
-      assert.equal(numbered.body.field, 'payload.agent');
+      assert.equal(causeOf(numbered.body)?.field, 'payload.agent');
       assert.equal(held('d') !== undefined, false, 'nothing written');
     },
   );

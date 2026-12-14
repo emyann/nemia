@@ -4,7 +4,7 @@
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
-import { Conflict, Failed, Forbidden, Invalid, listQuery, Missing, Unauthorized } from './api-errors.ts';
+import { Conflict, InternalError, Forbidden, Invalid, listQuery, NotFound, Unauthorized } from './api-errors.ts';
 import { Proposal, ProposalCreate, ProposalList, ProposalListed, ProposalUndo } from './proposal.ts';
 import { Table } from './table.ts';
 
@@ -47,7 +47,7 @@ const ProposalWritten = [ProposalObject, ProposalListedObject] as const;
 const ProposalListOrTable = [ProposalListObject, Table] as const;
 
 /** What a proposal's verbs refuse with: an object's refusals, a caller refused or unknown, and a write that failed. */
-const proposalErrors = [Missing, Conflict, Invalid, Forbidden, Unauthorized, Failed];
+const proposalErrors = [NotFound, Conflict, Invalid, Forbidden, Unauthorized, InternalError];
 
 /**
  * A factory's proposals, in its namespace: listed (and watched), read, made by any caller of the factory, approved by the person or by an

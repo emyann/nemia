@@ -31,7 +31,7 @@ import { userToken } from '../../test/harness.ts';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
 import { until } from '../../test/waits.ts';
 import { Beats } from '../layer.ts';
-import { Api, type ApiGetName, type AuditEventList, type Decidable, EventList, QUOTA_STATES, READS, RUN_STATES } from 'objects';
+import { Api, type ApiGetName, type AuditEventList, type Decidable, EventList, QUOTA_STATES, READS, RUN_STATES, Status } from 'objects';
 import { ANSWER_BOUND, ANSWER_PART_KEY, PART_NOTE_ROOM, answerDigestOf, partTokenOf } from './bound.ts';
 import { INSTRUCTIONS_BOUND } from './instructions.ts';
 import { mcpPort, PORT_LIST_TTL_MS, SKILLS_CACHE_HINT } from './port.ts';
@@ -429,7 +429,34 @@ for (const era of ERAS)
     const result = await client.callTool({ name: 'hold', arguments: { namespace: 'default', name: 'r-port-nothing' } });
     assert.equal(result.isError, true);
     assert.ok(textOf(result).length > 0, 'the refusal carries words');
+    const status = Schema.decodeUnknownSync(Status)(result.structuredContent);
+    assert.equal(status.reason, 'NotFound', "the refusal is the api's Status, as structured content");
     assert.equal(markerText(root, 'r-port-nothing', 'hold') !== undefined, false, 'nothing written');
+    await client.close();
+  });
+
+for (const [era, filler] of ERAS.flatMap(
+  (era) =>
+    [
+      [era, 'x'],
+      [era, '"'],
+    ] as const,
+))
+  test(`${era}: REFUSED past the bound: a long refusal of ${filler === 'x' ? 'plain' : 'quoted'} words is cut, and its Status stays as structured content`, async () => {
+    const client = await connected(app, era);
+    const result = await client.callTool({
+      name: 'hold',
+      arguments: { namespace: 'default', name: `r-${filler.repeat(ANSWER_BOUND * 2)}` },
+    });
+    assert.equal(result.isError, true);
+    assert.ok(!textOf(result).includes(filler.repeat(ANSWER_BOUND)), 'the words were longer than the port sends, and are cut');
+    assert.ok(
+      textOf(result).length + JSON.stringify(result.structuredContent).length <= ANSWER_BOUND,
+      'the words and the Status together stay within the bound, as a host counts them',
+    );
+    const status = Schema.decodeUnknownSync(Status)(result.structuredContent);
+    assert.ok(status.message.length <= ANSWER_BOUND, 'the Status carries the words as they were cut');
+    assert.equal(status.kind, 'Status');
     await client.close();
   });
 
@@ -470,10 +497,10 @@ test("REFUSED 401 at the port: no token, a session's token, a token never minted
   });
   for (const body of [initialize, discover])
     for (const [bearer, reason] of [
-      [undefined, 'token-required'],
-      [sessionToken, 'user-token-required'],
-      ['never-minted', 'unknown-token'],
-      [revoked, 'unknown-token'],
+      [undefined, 'TokenRequired'],
+      [sessionToken, 'UserTokenRequired'],
+      ['never-minted', 'UnknownToken'],
+      [revoked, 'UnknownToken'],
     ] as const) {
       const res = await app().request('/mcp', {
         method: 'POST',
@@ -485,7 +512,11 @@ test("REFUSED 401 at the port: no token, a session's token, a token never minted
         body,
       });
       assert.equal(res.status, 401, reason);
-      assert.equal(((await res.json()) as { reason?: string }).reason, reason);
+      assert.equal(
+        ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } })
+          .details?.causes?.[0]?.reason,
+        reason,
+      );
     }
 });
 

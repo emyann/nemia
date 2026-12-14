@@ -2410,7 +2410,7 @@ checks:
 - **A condition can carry a reason**: `--reason <Code>`, a short CamelCase code of the writer's own (`Queued`), allowed with any
   status. Nemia checks its form (`ConditionReason`) and never its words. It is served on the check's `condition.reason` (null where none was
   written), and each write replaces the whole condition, so a write without it clears the one before.
-- **The step's own session never writes it**: the api refuses it `Forbidden` (`own-step`), as it refuses a program a condition its
+- **The step's own session never writes it**: the api refuses it `Forbidden` (`OwnStep`), as it refuses a program a condition its
   `writes:` does not name (`unwritten`), and a condition no check of the step waits on,
   or a try the step is not on (`Conflict`), likewise (`conditionWriteRefusal`, proved by `contracts/condition-write.contract.ts`).
   A wait is never cut short: a step that waits is not hung, and says what it waits on in its note in `nemia get runs`. Past `CONDITION_PATIENCE` (an hour) of a condition written Unknown, the step reads `awaiting condition` (reason `AwaitingCondition`, phase `waiting`), a wait on a person, so the feed writes a line that wakes one; the check keeps waiting, and a verdict written later still decides it.

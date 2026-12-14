@@ -192,7 +192,7 @@ test("REFUSED, whatever the daemon's: a test that leaves WF_MAX_RUNS to the harn
   const res = await app.request('/api/daemon?include=ceilings');
   assert.equal(res.status, 422, await res.clone().text());
   assert.equal(
-    ((await res.json()) as { error: string }).error,
+    ((await res.json()) as { message: string }).message,
     'WF_MAX_RUNS=set-it-in-the-test is not a count. It is the most runs in flight at once, a whole number: WF_MAX_RUNS=2 — or 0, or unset, for no cap.',
   );
 });

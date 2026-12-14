@@ -42,7 +42,18 @@ import {
   type Versioned,
   type WatchedKind,
 } from 'agent-orchestrator';
-import { API_VERSION, AnyObjectList, LIST_PAGE, TABLE_ACCEPT, type WatchedObject, watchEventOf } from 'objects';
+import {
+  API_VERSION,
+  AnyObjectList,
+  BadRequest,
+  Gone,
+  LIST_PAGE,
+  NotAcceptable,
+  TABLE_ACCEPT,
+  type WatchedObject,
+  watchEventOf,
+} from 'objects';
+import { answeredWith, declaredAs, type Refusal } from '../objects/refused.ts';
 import { acceptsTable } from '../objects/table.ts';
 import { type ApiEnv, Beats } from '../layer.ts';
 import type { WatchStartOf } from '../../contracts/watch-start.contract.ts';
@@ -67,26 +78,30 @@ const WATCH_TAKES =
 const refusalOf = (c: RequestContext<ApiEnv>) => {
   const watch = c.req.queries('watch') ?? [];
   if (watch.length !== 1 || watch[0] !== 'true')
-    return { status: 400, error: `watch=${watch.join(',')} is not a watch this list takes: ${WATCH_TAKES}.` } satisfies {
-      readonly status: 400 | 406;
-      readonly error: string;
-    } | null;
-  if (c.req.query('limit') !== undefined || c.req.query('continue') !== undefined)
     return {
-      status: 400,
-      error: `a watch is sent the whole list, so it takes no page: ${WATCH_TAKES}. Send it again without them.`,
-    } satisfies { readonly status: 400 | 406; readonly error: string } | null;
+      reason: 'BadRequest',
+      message: `watch=${watch.join(',')} is not a watch this list takes: ${WATCH_TAKES}.`,
+      details: { causes: [{ reason: 'FieldValueNotSupported', field: 'query.watch' }] },
+    } satisfies Refusal;
+  const paged = (['limit', 'continue'] as const).find((key) => c.req.query(key) !== undefined);
+  if (paged !== undefined)
+    return {
+      reason: 'BadRequest',
+      message: `a watch is sent the whole list, so it takes no page: ${WATCH_TAKES}. Send it again without them.`,
+      details: { causes: [{ reason: 'FieldValueNotSupported', field: `query.${paged}` }] },
+    } satisfies Refusal;
   if ((c.req.queries('resourceVersion') ?? []).length > 1)
-    return { status: 400, error: `a watch resumes from one resourceVersion: send it once. ${WATCH_TAKES}.` } satisfies {
-      readonly status: 400 | 406;
-      readonly error: string;
-    } | null;
+    return {
+      reason: 'BadRequest',
+      message: `a watch resumes from one resourceVersion: send it once. ${WATCH_TAKES}.`,
+      details: { causes: [{ reason: 'FieldValueDuplicate', field: 'query.resourceVersion' }] },
+    } satisfies Refusal;
   if (acceptsTable(c.req.header('accept')))
     return {
-      status: 406,
-      error: `a watch streams the list's objects, never a Table: send it again without Accept: ${TABLE_ACCEPT}, or ask the Table without watch=true.`,
-    } satisfies { readonly status: 400 | 406; readonly error: string } | null;
-  return null satisfies { readonly status: 400 | 406; readonly error: string } | null;
+      reason: 'NotAcceptable',
+      message: `a watch streams the list's objects, never a Table: send it again without Accept: ${TABLE_ACCEPT}, or ask the Table without watch=true.`,
+    } satisfies Refusal;
+  return null satisfies Refusal | null;
 };
 
 /**
@@ -197,7 +212,7 @@ export type Follow = (
   beat: Duration.Input | undefined,
 ) => Stream.Stream<{ readonly object: WatchedObject | undefined; readonly at: number }, unknown>;
 
-/** What a watch refused before anything is read answers in `error`: what to send instead. */
+/** What a watch refused before anything is read answers in its `message`: what to send instead. */
 const startRefusal = (asked: string) =>
   `resourceVersion ${JSON.stringify(asked)} is no version: send the resourceVersion of the last event or BOOKMARK a watch sent, or the metadata.resourceVersion of a list, as it is`;
 
@@ -223,8 +238,22 @@ async function firstPage(list: Listed, c: RequestContext<ApiEnv>, url: URL, at: 
 async function openedAt(c: RequestContext<ApiEnv>, list: Listed, follows: boolean) {
   const resourceVersion = c.req.query('resourceVersion');
   const start = watchStartOf(resourceVersion, follows, versionAsked(resourceVersion));
-  if (start.kind === 'refused') return c.json({ error: startRefusal(resourceVersion ?? '') }, 400);
-  if (start.kind === 'since') return c.json({ error: notResumable(resourceVersion ?? '') }, 400);
+  if (start.kind === 'refused')
+    return answeredWith(
+      c,
+      new BadRequest({
+        message: startRefusal(resourceVersion ?? ''),
+        details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.resourceVersion' }] },
+      }),
+    );
+  if (start.kind === 'since')
+    return answeredWith(
+      c,
+      new BadRequest({
+        message: notResumable(resourceVersion ?? ''),
+        details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.resourceVersion' }] },
+      }),
+    );
   const url = new URL(c.req.url);
   url.searchParams.delete('watch');
   const end = await feedEnd(c);
@@ -232,18 +261,19 @@ async function openedAt(c: RequestContext<ApiEnv>, list: Listed, follows: boolea
   if (start.kind === 'from') {
     const read = feedCursorRead(start.cursor, end);
     if (read.kind === 'refused')
-      return c.json(
-        {
-          error: `resourceVersion ${JSON.stringify(start.cursor)} is no cursor of the feed: send the resourceVersion of the last event or BOOKMARK a watch sent, or of a list, as it is`,
-        },
-        400,
+      return answeredWith(
+        c,
+        new BadRequest({
+          message: `resourceVersion ${JSON.stringify(start.cursor)} is no cursor of the feed: send the resourceVersion of the last event or BOOKMARK a watch sent, or of a list, as it is`,
+          details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.resourceVersion' }] },
+        }),
       );
     if (read.kind === 'expired')
-      return c.json(
-        {
-          error: `resourceVersion ${JSON.stringify(start.cursor)} is of a feed that is gone (the feed moved, or the store was rebuilt): watch again without resourceVersion for the state whole`,
-        },
-        410,
+      return answeredWith(
+        c,
+        new Gone({
+          message: `resourceVersion ${JSON.stringify(start.cursor)} is of a feed that is gone (the feed moved, or the store was rebuilt): watch again without resourceVersion for the state whole`,
+        }),
       );
     from = read.id;
   }
@@ -375,17 +405,18 @@ const watchFilterOf = (kind: WatchedKind, url: URL) => {
 /** The answer that refuses a watch from a revision the keyspace cannot replay: 410 where compaction removed it, 400 past the head. */
 const startRefused = (c: RequestContext<ApiEnv>, refused: 'gone' | 'ahead', revision: number) =>
   refused === 'gone'
-    ? c.json(
-        {
-          error: `resourceVersion ${revision} is older than the history the store keeps: watch again without resourceVersion for the state whole, and resume from the metadata.resourceVersion of what it sends`,
-        },
-        410,
+    ? answeredWith(
+        c,
+        new Gone({
+          message: `resourceVersion ${revision} is older than the history the store keeps: watch again without resourceVersion for the state whole, and resume from the metadata.resourceVersion of what it sends`,
+        }),
       )
-    : c.json(
-        {
-          error: `resourceVersion ${revision} is past the store's latest revision: send the resourceVersion of the last event, BOOKMARK or list a watch or a GET sent, as it is`,
-        },
-        400,
+    : answeredWith(
+        c,
+        new BadRequest({
+          message: `resourceVersion ${revision} is past the store's latest revision: send the resourceVersion of the last event, BOOKMARK or list a watch or a GET sent, as it is`,
+          details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.resourceVersion' }] },
+        }),
       );
 
 /**
@@ -398,7 +429,14 @@ const startRefused = (c: RequestContext<ApiEnv>, refused: 'gone' | 'ahead', revi
 async function revisionWatch(c: RequestContext<ApiEnv>, list: Listed, kind: WatchedKind) {
   const resourceVersion = c.req.query('resourceVersion');
   const start = watchStartOf(resourceVersion, false, versionAsked(resourceVersion));
-  if (start.kind === 'refused') return c.json({ error: startRefusal(resourceVersion ?? '') }, 400);
+  if (start.kind === 'refused')
+    return answeredWith(
+      c,
+      new BadRequest({
+        message: startRefusal(resourceVersion ?? ''),
+        details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.resourceVersion' }] },
+      }),
+    );
   const url = new URL(c.req.url);
   url.searchParams.delete('watch');
   url.searchParams.delete('resourceVersion');
@@ -555,7 +593,7 @@ export const watchable =
     const asked = c.req.query('watch');
     if (asked === undefined || asked === 'false') return list(c);
     const refused = refusalOf(c);
-    if (refused !== null) return c.json({ error: refused.error }, refused.status);
+    if (refused !== null) return answeredWith(c, declaredAs([BadRequest, NotAcceptable], refused));
     if (kind !== undefined) return revisionWatch(c, list, kind);
     return readAgainWatch(c, list, follow);
   };

@@ -29,6 +29,7 @@ export type { StepDraft } from './step-file.ts';
 export {
   afterRefusal,
   cycleRefusal,
+  cycleSteps,
   fansOut,
   isFolderTeam,
   loopSpan,
@@ -37,6 +38,9 @@ export {
   terminalSteps,
   upstreamOf,
   validate,
+  waitCauses,
   waitKeyRefusal,
   waitRefused,
 } from './validate.ts';
+export { layerWordsOf, stepSharesOf } from './shares.ts';
+export type { AgentGives, StepShareRead } from './shares.ts';

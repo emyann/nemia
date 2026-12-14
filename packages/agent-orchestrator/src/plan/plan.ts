@@ -42,7 +42,7 @@ export type Card = {
 export const CARD_KEYS = ['workflow', 'after'] as const;
 
 function refuse(why: string): never {
-  throw new WorkflowError(why);
+  throw new WorkflowError([{ reason: 'FieldValueInvalid', message: why }]);
 }
 
 /**

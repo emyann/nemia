@@ -209,9 +209,9 @@
  * The look's four meanings, a colour of the board's own beside the theme (DESIGN.md, *The four meanings*, the table that
  * `test/meanings.test.ts` holds them to): a colour says one thing on every page. Yours is what waits on a person, alive a session at
  * work, failure what failed and nothing else, Material's error; rest is the label's grey, and sage, filled, a step that is done. Each is
- * written in light here and in dark below. A cost is no meaning: it is drawn in ink. A diff's two tints, green for what a diff adds and rose
- * for what it removes, are no meaning either: grounds under ink for a line, its changed words and its mark, drawn on a diff alone (DESIGN.md,
- * *A diff's two tints*, held by `test/meanings.test.ts` and `test/palette.test.ts`). The four faces the theme names by a hook are
+ * written in light here and in dark below. A cost is no meaning: it is drawn in ink. The two tints of for and against, green for and rose
+ * against, are no meaning either: grounds under ink for a diff's line, its changed words and its mark, and the ink of a fence's count and a
+ * measure's move (DESIGN.md, *For and against*, held by `test/meanings.test.ts` and `test/palette.test.ts`). The four faces the theme names by a hook are
  * given their loaded families here. The page says it is drawn in both schemes, so that what the browser draws itself (a list of choices, a scroll bar it
  * styles alone) follows the system as the theme does.
  * The theme's own scroll bar colour gives way to the look's bar, drawn in the base layer: in Chromium a `scrollbar-color` set on the

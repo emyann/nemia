@@ -10,6 +10,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { partsAt } from './parts';
 import type { AllFactoryCommands, Card, CardStarted, Factory, FactoryList, FactoryVolume, Milestones, Quota, StatsHeadlineView, Workflow, WorkflowList } from 'objects';
 import { UNSET } from '../../src/lib/builder';
+import { refusal } from './refusal';
 
 /** The factory the card is filed in. */
 const ACME = 'acme';
@@ -202,7 +203,7 @@ export const firstCardStore = ({ workflows = ['build', 'quick'], origin, mergedR
     http.post('/api/namespaces/:namespace/cards/:name/start', async ({ request }) => {
       filed.push({ route: 'POST start', body: await bodyOf(request) });
       await delay(50);
-      if (refuses !== undefined) return HttpResponse.json({ error: refuses }, { status: 409 });
+      if (refuses !== undefined) return HttpResponse.json(refusal(409, refuses), { status: 409 });
       return HttpResponse.json({ id: STARTED_RUN, card: 'first-card' } satisfies CardStarted, { status: 201 });
     }),
   ];

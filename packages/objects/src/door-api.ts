@@ -2,6 +2,7 @@
 export { API_VERSION, DEFAULT_NAMESPACE, ListMeta, ObjectMeta, listOf } from './meta.ts';
 export { type ApiShape, type EndpointKeys, type EndpointShape, UNTAKEN_QUERY, endpointKeysOf, endpointOf } from './endpoint-keys.ts';
 export { jsonBodied } from './write-body.ts';
+export { stepField, stepOfField } from './step-field.ts';
 export { Answered, apiClient, type ApiClient, type ApiClientOptions, READ_BOUND_MS, timedOut, uploadBoundMs } from './api-client.ts';
 export {
   Api,
@@ -9,11 +10,11 @@ export {
   type ApiGetName,
   BadRequest,
   Conflict,
-  Failed,
+  InternalError,
   Invalid,
   KINDS,
   type Kind,
-  Missing,
+  NotFound,
   Forbidden,
   Unauthorized,
   Unjudged,
@@ -39,7 +40,16 @@ export {
 export { endpointsOfVerbs, kindRouteOf, type KindAsk, type KindRoute, type KindScope } from './kind-route.ts';
 export { METADATA_ACCEPT, PartialObjectMetadata } from './partial.ts';
 export { Table, TABLE_ACCEPT, TableColumnDefinition, TableRow, tableLines, type TableAsked, pagesWithoutTable } from './table.ts';
-export { Gone, ReadFailed, TooLarge, UnsupportedMediaType } from './api-errors.ts';
+export {
+  Gone,
+  NotAcceptable,
+  ReadFailed,
+  RequestEntityTooLarge,
+  Status,
+  StatusCause,
+  StatusDetails,
+  UnsupportedMediaType,
+} from './api-errors.ts';
 export { CARD_FILES_BYTES_MOST, CARD_FILES_MOST, PICTURE_TYPES, type PictureMediaType } from './file.ts';
 export { FILE_DIGEST, FILE_ID_PREFIX, FILE_KEPT_FOR, FILE_LIMIT, FileObject, FilePointer } from './file.ts';
 export { ANSWER_MOST, BODY_PAGE, CHECK_OUTPUT_PAGE, LIST_PAGE, LOG_TAIL, type PageBounds } from './reads.ts';

@@ -6,6 +6,7 @@
 import { http, HttpResponse } from 'msw';
 import type { ClusterRole, ClusterRoleBinding, Role, RoleBinding, UngrantedCall, UngrantedRow } from 'objects';
 import { heldBindingOf, heldRoleOf, type HeldBinding, type HeldRole } from '../../src/lib/roles';
+import { refusal } from './refusal';
 
 /** The factory every fixture here is in. */
 export const FACTORY = 'nemia';
@@ -206,4 +207,4 @@ export const reads = (rows: readonly Row[], over: { factoryRoles?: Role[]; facto
 
 /** The handlers of a read the api refuses, with its words. */
 export const REFUSED_WORDS = 'the store could not be read: run nemia doctor';
-export const refused = [http.get('/api/clusterroles', () => HttpResponse.json({ error: REFUSED_WORDS }, { status: 503 }))];
+export const refused = [http.get('/api/clusterroles', () => HttpResponse.json(refusal(500, REFUSED_WORDS), { status: 500 }))];

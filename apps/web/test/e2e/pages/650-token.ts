@@ -55,7 +55,7 @@ export default {
       const bare = await here.newPage();
       const { problems } = watch(bare);
       await bare.goto(new URL('/runs', page.url()).href, { waitUntil: 'load' });
-      const local = bare.locator('form[data-token-page="token-required"][data-token-here]');
+      const local = bare.locator('form[data-token-page="TokenRequired"][data-token-here]');
       await expectVisible(local, 'a store served on this machine alone shows a browser with no token the page that names nemia open');
       await expectVisible(
         bare.locator('[data-token-way] code').getByText('nemia open', { exact: true }),
@@ -88,7 +88,7 @@ export default {
       const other = await context.newPage();
       const { problems } = watch(other);
       await other.goto(new URL('/runs', seat.base).href, { waitUntil: 'load' });
-      const asked = other.locator('form[data-token-page="token-required"]');
+      const asked = other.locator('form[data-token-page="TokenRequired"]');
       await expectVisible(asked, 'a store marked exposed asks this browser for a token');
       await expectCount(topBarOf(other), 0, 'in place of every page: no frame is drawn');
       await expectVisible(other.locator('[data-token-said]'), "the api's own words, which say where a token is minted");

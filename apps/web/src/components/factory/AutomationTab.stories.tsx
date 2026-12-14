@@ -8,6 +8,7 @@ import { factoryTriggersQuery } from '@/lib/api/factories';
 import { AutomationTab } from './AutomationTab';
 import { FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
 import { saysReading, Unread } from '../../../.storybook/unread';
+import { refusal } from '../../../.storybook/fixtures/refusal';
 
 const TRIGGER = '/api/namespaces/:namespace/triggers/:name';
 const SCHEDULE = '/api/namespaces/:namespace/schedules/:name';
@@ -193,7 +194,7 @@ export const RemoveRefused: Story = {
   tags: ['network'],
   render: served(FILLED),
   parameters: {
-    msw: [http.delete(TRIGGER, () => HttpResponse.json({ error: 'bugs is held by a run' }, { status: 409 }))],
+    msw: [http.delete(TRIGGER, () => HttpResponse.json(refusal(409, 'bugs is held by a run'), { status: 409 }))],
   },
   play: async ({ canvasElement }) => {
     const screen = within(canvasElement.ownerDocument.body);

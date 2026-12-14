@@ -27,7 +27,7 @@ const KINDS = [
   ['Missing', () => new Missing({ message: 'the Missing words' }), 'Missing'],
   ['Conflict', () => new Conflict({ message: 'the Conflict words' }), 'Conflict'],
   ['Invalid', () => new Invalid({ message: 'the Invalid words' }), 'Invalid'],
-  ["a workflow's refusal is Invalid", () => new WorkflowError('a step is wrong'), 'Invalid'],
+  ["a workflow's refusal is Invalid", () => new WorkflowError([{ reason: 'FieldValueInvalid', message: 'a step is wrong' }]), 'Invalid'],
   ['a Conflict with the steps that hold what is asked of', () => new Conflict({ message: 'held', users: ['dev/review'] }), 'Conflict'],
 ] as const;
 
@@ -213,8 +213,8 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * make and what it refuses: importing nothing but types and `step/step.ts`, and touching no disk.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 240, effect: 15 },
-  'agent-orchestrator/workflow': { all: 176, effect: 15 },
+  'agent-orchestrator/run': { all: 241, effect: 15 },
+  'agent-orchestrator/workflow': { all: 177, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

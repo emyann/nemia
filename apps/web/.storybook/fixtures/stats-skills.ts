@@ -6,6 +6,7 @@
 import { http, HttpResponse } from 'msw';
 import type { StatsSkills } from 'objects';
 import type { SkillPlace, SkillRow } from '@/lib/api/skills';
+import { refusal } from './refusal';
 
 /** A skill of the week that was loaded: where it was offered, its counts now and before, and its rules. */
 const loadedRow = (
@@ -154,7 +155,7 @@ export const statsSkillsHandlers = (answer: StatsSkillsAnswer) => [
     return answer === 'out'
       ? new Promise<never>(() => {})
       : answer === 'refused'
-        ? HttpResponse.json({ error: 'the store could not be read: run nemia doctor' }, { status: 500 })
+        ? HttpResponse.json(refusal(500, 'the store could not be read: run nemia doctor'), { status: 500 })
         : HttpResponse.json(askedFor(answer, asked.get('from'), asked.get('to')));
   }),
 ];

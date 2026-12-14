@@ -30,6 +30,7 @@ import {
   workflowObject,
 } from './library.fixture.ts';
 import { apiAnswers } from './network.ts';
+import { refusal as statusOf } from '../.storybook/fixtures/refusal';
 
 /**
  * Every read answered by `answer` of the path and query it asks, as JSON, for the length of the test; a status of its own where `answer`
@@ -90,11 +91,18 @@ describe("a step's page and a list of workflows are read in the place named, und
           { name: 'scribe', description: null },
         ],
       },
-      skillsFrom: [
-        { name: 'alpha', from: 'user', foundIn: null, description: null },
-        { name: 'apps/site:set-type', from: null, foundIn: 'apps/site/.claude/skills/set-type', description: null },
-        { name: 'gamma', from: null, foundIn: null, description: null },
-      ],
+      shares: {
+        agent: null,
+        step: {
+          skills: [
+            { name: 'alpha', from: 'user', foundIn: null, description: null },
+            { name: 'apps/site:set-type', from: null, foundIn: 'apps/site/.claude/skills/set-type', description: null },
+            { name: 'gamma', from: null, foundIn: null, description: null },
+          ],
+          mcp: [],
+          rules: [],
+        },
+      },
       recentRuns: [{ id: 'r-1', brief: 'Do it', createdAt: '2026-10-01T00:00:00Z', factory: 'f', filed: false }],
     });
     apiAnswers(async (input) => {
@@ -104,7 +112,11 @@ describe("a step's page and a list of workflows are read in the place named, und
     const placed = stepQuery('user', 'w', 'review', { factory: 'f' });
     const read = await (placed.queryFn as unknown as () => Promise<WorkflowStepPage>)();
     assert.deepEqual(read, page);
-    assert.equal(read.skillsFrom[1].foundIn, 'apps/site/.claude/skills/set-type', 'where a skill named with its folder was found is kept');
+    assert.equal(
+      read.shares.step.skills[1].foundIn,
+      'apps/site/.claude/skills/set-type',
+      'where a skill named with its folder was found is kept',
+    );
     assert.equal(asked.at(-1), '/api/namespaces/f/workflows/w/steps/review?origin=user');
     assert.notDeepEqual(placed.queryKey, stepQuery('user', 'w', 'review').queryKey, 'two places, two answers kept apart');
     assert.notDeepEqual(placed.queryKey, stepQuery('user', 'w', 'review', { factory: 'g' }).queryKey);
@@ -185,7 +197,7 @@ describe("get, the library's reads: each decodes what the api gives, keeps out w
     assert.deepEqual(listed, rowOf(viewed()));
   });
   test("an agent the api refused still rejects in the api's words and status, not as an answer unread", async (t) => {
-    answering(t, { error: 'no agent agora of yours' }, 404);
+    answering(t, statusOf(404, 'no agent agora of yours'), 404);
     const err: unknown = await readAgent('user', 'agora').then(
       () => assert.fail('a 404 was read'),
       (e: unknown) => e,

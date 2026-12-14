@@ -47,10 +47,10 @@ const held = () => recordText(root, FILE) ?? null;
 async function refused(res: () => Response | Promise<Response>, status: number) {
   const before = held();
   const answer = await res();
-  const body = (await answer.json()) as { error: string };
+  const body = (await answer.json()) as { message: string };
   assert.equal(answer.status, status, JSON.stringify(body));
   assert.equal(held(), before, 'the record is as it was');
-  return body.error;
+  return body.message;
 }
 
 describe("A person keeps a factory's MCP servers: none recorded, one recorded and read back with its state unread, each refusal leaving the record, the server removed, and Nemia's builtin servers offered", () => {
@@ -165,7 +165,12 @@ test("the library's servers: one recorded at the store's level, added by a facto
   assert.deepEqual(listed.items.find((s) => s.metadata.name === 'docs')?.status?.factories, ['mcpmill']);
   const inUse = await send('DELETE', `${BUILTIN}/docs`, {});
   assert.equal(inUse.status, 409);
-  assert.deepEqual(((await inUse.json()) as { users?: string[] }).users, ['mcpmill'], 'the refusal names each factory that adds it');
+  assert.deepEqual(
+    ((await inUse.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+      ?.users,
+    ['mcpmill'],
+    'the refusal names each factory that adds it',
+  );
   const off = await app.request('/api/namespaces/mcpmill/libraryadds/McpServer.docs', { method: 'DELETE', headers: json, body: '{}' });
   assert.equal(off.status, 200, await off.clone().text());
   assert.equal((await answered<McpServer>(send('DELETE', `${BUILTIN}/docs`, {}))).metadata.name, 'docs');

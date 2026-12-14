@@ -179,7 +179,7 @@ export default {
       await brief.fill(TRY.brief);
 
       const [started] = await Promise.all([answered(page, 'POST', `/api/agents/${seeded.name}/try`), button.click()]);
-      const body = (await started.json()) as { id?: string; error?: string };
+      const body = (await started.json()) as { id?: string; message?: string };
       if (started.status() !== 201 || !body.id)
         throw new Refused(`the api starts the try — it answered ${started.status()}: ${JSON.stringify(body)}`);
       id = body.id;

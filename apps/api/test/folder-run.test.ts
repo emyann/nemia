@@ -323,12 +323,12 @@ describe("a folder run read on the board: listed by its kind and place, its page
         400,
         `${name} names a file on disk: only the refusal stands between it and the response (an encoded .. alone is resolved before the route, so the separator is encoded instead)`,
       );
-      names(((await res.json()) as { error: string }).error, decodeURIComponent(name), '`/`', '`..`');
+      names(((await res.json()) as { message: string }).message, decodeURIComponent(name), '`/`', '`..`');
     }
     for (const name of ['gone.md', 'scratch', 'scratch%2Fnothing.md', 'link.md']) {
       const res = await served(name);
       assert.equal(res.status, 404, `${name} is not a regular file in the folder: absent, a directory, or a link that leads out of it`);
-      assert.match(((await res.json()) as { error: string }).error, /has no file '.*' in its folder/, name);
+      assert.match(((await res.json()) as { message: string }).message, /has no file '.*' in its folder/, name);
     }
   });
   s.test(
@@ -430,7 +430,7 @@ describe('a folder team as the board finds and files for it, the repository a pl
         body: JSON.stringify({ body: 'a note on tides', workflow: 'notes', from: 'user', repo: notARepo }),
       });
       assert.equal(refused.status, 422, 'a repo is retired for every team');
-      const { error } = (await refused.json()) as { error: string };
+      const { message: error } = (await refused.json()) as { message: string };
       names(error, notARepo, 'nemia edit factories/<factory>');
       assert.deepEqual(cardNames(root).length, 1, 'nothing more written');
     },
@@ -458,8 +458,8 @@ describe('a folder team as the board finds and files for it, the repository a pl
 
       const named = oldCard('a-note-on-the-tides-k2q9', 'a note on the tides, from a card that names a repository', notARepo);
       const res = await startOn(named);
-      const started = (await res.json()) as { id: string; card: string; ignoredRepo?: string; error?: string };
-      assert.equal(res.status, 201, started.error);
+      const started = (await res.json()) as { id: string; card: string; ignoredRepo?: string; message?: string };
+      assert.equal(res.status, 201, started.message);
       assert.equal(started.card, named);
       assert.equal(
         started.ignoredRepo,

@@ -41,5 +41,6 @@ For a grant, name the narrowest rule that would have let the call through, and w
 `allowedTools:`, under its `claude: { fence: … }` block (a command by its exact prefix, never a whole tool), or a folder to add to what it may write. Never propose a grant of a
 call its agent's `disallowedTools:` refuses: say it is kept on purpose.
 
-The person decides. With their word, file the change as a card for the factory's own work (`nemia inbox add`), naming the agent, the rule
-and the run that met the denial: you never edit an agent's definition yourself. Keep a pending fact for the card until it is started.
+The person decides. With their word, read the factory's rules and its instruction (`nemia factory words <factory>`), which say how its
+cards are titled and labelled, then file the change as a card for the factory's own work with the `write-a-card` skill (`nemia inbox
+add`), naming the agent, the rule and the run that met the denial: you never edit an agent's definition yourself. Keep a pending fact for the card until it is started.

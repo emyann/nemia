@@ -13,7 +13,7 @@ export type Segment = { start: number; end: number };
  * One item: its bold lead as its title (no closing dot or colon), or a group's own text's first sentence; its number in the file and its
  * range.
  */
-export type OutlineItem = { title: string; number: number; segment: Segment };
+type OutlineItem = { title: string; number: number; segment: Segment };
 
 /** A group: its heading's text (none before the first heading), the range of its intro (its heading line), and its items. */
 type OutlineGroup = { title: string | null; intro: Segment; items: OutlineItem[] };

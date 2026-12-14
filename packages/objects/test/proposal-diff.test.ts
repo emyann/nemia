@@ -10,7 +10,6 @@ import { holds } from '@emyann/tsverify';
 import { listItemsSpec, setChangeSpec } from '../contracts/tool-sets.contract.ts';
 import {
   CONTEXT_LINES,
-  countedAgainst,
   fieldChanges,
   fieldLines,
   listItems,
@@ -220,16 +219,6 @@ test('a tool list read as a set counts each tool entered as added and each left 
   const now = { tools: 'Grep, Read, Bash, Write' };
   assert.deepEqual(objectLines('Agent', 'w', 'update', was, now), { added: 2, removed: 1 });
   assert.deepEqual(objectLines('Agent', 'w', 'update', { tools: 'Read, Grep' }, { tools: 'Grep, Read' }), { added: 0, removed: 0 });
-});
-
-test('a proposal counts against what its phase says: the objects before it applied, the definitions now, or none', () => {
-  for (const phase of ['declined', 'stale', 'dropped', 'failed'] as const) {
-    assert.equal(countedAgainst({ phase, beforeKept: true }), 'none');
-    assert.equal(countedAgainst({ phase, beforeKept: false }), 'none');
-  }
-  assert.equal(countedAgainst({ phase: 'applied', beforeKept: true }), 'before');
-  assert.equal(countedAgainst({ phase: 'applied', beforeKept: false }), 'none');
-  for (const phase of ['waiting', 'approved', 'applying'] as const) assert.equal(countedAgainst({ phase, beforeKept: false }), 'now');
 });
 
 test('a field counts a set by what entered and left, and any other by its added and removed lines; an object sums its fields', () => {

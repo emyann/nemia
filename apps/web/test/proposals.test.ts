@@ -10,6 +10,7 @@ import { proposalLinkOf } from '../src/lib/proposalLink.ts';
 import {
   choiceHeld,
   filterCounts,
+  proposalBefore,
   proposalDays,
   proposalFactsOf,
   proposalsInOrder,
@@ -55,6 +56,12 @@ test('the factory lists what waits first, the newer of each kind first', () => {
     proposalsInOrder(list).map((p) => p.name),
     ['new-waiting', 'old-waiting', 'new-applied', 'old-applied'],
   );
+});
+
+test('the comparator puts what waits on the person before what does not, and keeps two alike even', () => {
+  assert.ok(proposalBefore({ waiting: true, at: 1 }, { waiting: false, at: 2 }) < 0);
+  assert.ok(proposalBefore({ waiting: false, at: 2 }, { waiting: true, at: 1 }) > 0);
+  assert.equal(proposalBefore({ waiting: false, at: 3 }, { waiting: false, at: 3 }), 0);
 });
 
 test('every phase of a proposal has its word', () => {

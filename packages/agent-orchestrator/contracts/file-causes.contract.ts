@@ -11,8 +11,8 @@
  * twice), that place is kept; otherwise a cause about a key the file writes is placed where that key's value starts. A cause about a
  * key the file does not write (a key its agent gave it), or about no key, has no place: a client shows it above the file.
  *
- * The solver proves every law of both. That the rest of `causesAnswered`'s answer keeps the order the reader found is not a law: tsverify does
- * not model `indexOf`, so `test/file-causes.test.ts` holds it by an example.
+ * The solver proves every law of both. That the rest of `causesAnswered`'s answer keeps the order the reader found is not a law:
+ * tsverify does not model `indexOf`, so `test/file-causes.test.ts` holds it by an example.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { CauseCode } from 'objects';
@@ -62,7 +62,11 @@ const causesAnsweredSpec = spec<(causes: readonly PlacedCause[]) => PlacedCause[
     },
     firstFoundFirst: {
       description: 'The first cause the reader found is answered first',
-      condition: ({ input: [causes], output }) => causes.length === 0 || (output.length > 0 && same(output.at(0) ?? causes[0], causes[0])),
+      condition: ({ input: [causes], output }) => {
+        const first = causes.at(0);
+        const answered = output.at(0);
+        return first === undefined || (answered !== undefined && same(answered, first));
+      },
     },
   },
 });

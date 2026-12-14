@@ -28,8 +28,22 @@ export function Pane({ title, note, className, children }: { title: string; note
 /** A count in a hairline box, mono, for a tab's label. */
 export function Count({ n }: { n: number }) {
   return (
-    <span data-count className="ms-1.5 border border-outline-variant px-1 font-mono text-label-small tabular-nums">
+    <Body size="small" component="span" data-count className="ms-1.5 border border-outline-variant px-1 font-mono tabular-nums">
       {n}
-    </span>
+    </Body>
+  );
+}
+
+/**
+ * A quiet small line of words, in the muted ink.
+ * @param props.mono Whether the words are set in mono.
+ * @param props.className Classes for it.
+ * @param props.children The words.
+ */
+export function Note({ mono = false, className, children }: { mono?: boolean; className?: string; children: ReactNode }) {
+  return (
+    <Body size="small" component="span" colorRole="on-surface-variant" className={cn(mono && 'font-mono', className)}>
+      {children}
+    </Body>
   );
 }

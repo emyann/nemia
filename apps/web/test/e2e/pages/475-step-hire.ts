@@ -68,8 +68,8 @@ async function onPhone(page: Page) {
 
 export default {
   /**
-   * Hiring into a step on the board, on its Agent tab. In a factory the page writes, offering `mine`, the workflow page's table offers no hire; on the
-   * step's page, `scribe` is picked and hired, then fired; New agent opens the creator saying it
+   * Hiring into a step on the board, on its Agent tab. In a factory the page writes, offering `mine`, the workflow page's table
+   * offers no hire; on the step's page, `scribe` is picked and hired, then fired; New agent opens the creator saying it
    * hires what it makes into `mine/plan`, and once made, the page is back on the step, the new agent hired. With no factory picked the
    * step says nothing of a hire; in the default factory, picked, it says why none is hired, with no picker; `pipao`, which does not
    * offer `dev`, says so on `dev`'s page; and the repository's `dev` says, in the factory written, how a new agent is added to it. The

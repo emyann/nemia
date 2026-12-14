@@ -3,7 +3,7 @@ import type { WorkflowStepPage } from 'objects';
 import type { PagePlace } from '@/lib/api/workflows';
 import { SOURCE_BADGES } from '@/lib/skills';
 import { SkillLink } from '../../agent/AgentParts';
-import { Pane } from './Pane';
+import { Note, Pane } from './Pane';
 
 /** One skill as a step's page serves it, with where it is found. */
 type FoundSkill = WorkflowStepPage['shares']['step']['skills'][number];
@@ -26,7 +26,7 @@ export function SkillList({ skills, place }: { skills: readonly FoundSkill[]; pl
               {skill.foundIn && <span className="text-on-surface-variant"> · {SOURCE_BADGES.repo}</span>}
             </span>
           )}
-          {skill.description && <span className="min-w-0 text-body-small text-on-surface-variant">{skill.description}</span>}
+          {skill.description && <Note className="min-w-0">{skill.description}</Note>}
         </Body>
       ))}
     </ul>

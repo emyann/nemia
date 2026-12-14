@@ -9,7 +9,10 @@ import { Pane } from './Pane';
 import { SkillList } from './StepOwn';
 import { RuleSections } from './StepTools';
 
-/** The agent a page names: the one the factory hires, else the one its file's `agent:` key names; null for none. */
+/**
+ * The agent a page names: the one the factory hires, else the one its file's `agent:` key names; null for none.
+ * @param page The step's page.
+ */
 export const agentOf = (page: WorkflowStepPage) =>
   (page.factory && page.hired) || (page.keys.find((row) => row.key === 'agent')?.value ?? null);
 
@@ -22,10 +25,9 @@ export const agentOf = (page: WorkflowStepPage) =>
  */
 export function StepAgentTab({ page, place }: { page: WorkflowStepPage; place: PagePlace }) {
   const agent = agentOf(page);
-  const { data: read } = useQuery({ ...agentQuery(page.from, agent ?? '', place), enabled: agent !== null });
+  const { data: read } = useQuery({ ...agentQuery(page.from, agent ?? '', page.from === 'repo' ? place : {}), enabled: agent !== null });
   const share = page.shares.agent;
   const words = page.layerWords.find((one) => one.layer === 'instructions')?.words ?? null;
-  const overrides = page.settings.filter((row) => row.from === 'step' && row.agentValue !== null);
   return (
     <div className="space-y-6">
       <Pane title="Agent">
@@ -48,15 +50,20 @@ export function StepAgentTab({ page, place }: { page: WorkflowStepPage; place: P
           <StepHire from={page.from} workflow={page.workflow} step={page.step} place={place} />
         </div>
         {read && (
-          <dl className="grid gap-x-6 gap-y-1 text-body-medium @3xl:grid-cols-[max-content_minmax(0,1fr)]">
-            {read.role && <Fact term="Role" value={read.role} />}
-            {Object.entries(read.keys)
-              .filter(([key]) => key !== 'allowedTools' && key !== 'disallowedTools')
-              .map(([key, value]) => (
-                <Fact key={key} term={key} value={value} beside={overrides.find((row) => row.key === key)} />
+          <Body size="medium" component="div" className="contents">
+            <dl className="grid gap-x-6 gap-y-1 @3xl:grid-cols-[max-content_minmax(0,1fr)]">
+              {read.role && <Fact term="Role" value={read.role} />}
+              {page.settings.map((row) => (
+                <Fact
+                  key={row.key}
+                  term={row.key}
+                  value={row.agentValue ?? row.value ?? '—'}
+                  beside={row.from === 'step' && row.agentValue !== null ? row : undefined}
+                />
               ))}
-            <Fact term="A step may override" value={read.overridable ?? 'nothing'} />
-          </dl>
+              <Fact term="A step may override" value={read.overridable ?? 'nothing'} />
+            </dl>
+          </Body>
         )}
       </Pane>
       {share && (

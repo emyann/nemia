@@ -5,7 +5,7 @@ import { stepAnchor } from '@/lib/asks';
 import { titleOf } from '@/lib/factory';
 import { AgentLink, RouteLink } from '../../agent/AgentParts';
 import { LayerRead } from './LayerRead';
-import { Pane } from './Pane';
+import { Note, Pane } from './Pane';
 import { agentOf } from './StepAgentTab';
 import { cn } from '@/lib/utils';
 import { focusRing } from '../../ui/ds/utils';
@@ -39,15 +39,15 @@ function Told({ page }: { page: WorkflowStepPage }) {
               <span className="w-5 font-mono text-on-surface-variant">{i + 1}</span>
               <span className="min-w-0 flex-1 basis-40">
                 <span className="font-medium">{name}</span>
-                <span className="text-body-small text-on-surface-variant"> · {owner}</span>
+                <Note> · {owner}</Note>
               </span>
-              <span className="font-mono text-body-small text-on-surface-variant tabular-nums">
+              <Note mono className="tabular-nums">
                 {words === null ? 'read by the session' : `${words} words`}
-              </span>
+              </Note>
               {text ? (
                 <LayerRead title={name} about={`${owner} · ${words ?? 0} words`} text={text} />
               ) : layer === 'factory' && page.factory ? (
-                <span className="text-body-small text-on-surface-variant">none that can be told</span>
+                <Note>none that can be told</Note>
               ) : null}
             </Body>
           );
@@ -67,17 +67,19 @@ function Checks({ checks }: { checks: WorkflowStepPage['checks'] }) {
     <Pane title="Checks" note={chain.length === 0 ? 'This step has no check.' : undefined}>
       {chain.length > 0 && (
         <>
-          <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-body-medium" data-checks>
-            {chain.map((check, i) => (
-              <li key={check.name} data-check={check.name} className="flex items-center gap-1.5">
-                {i > 0 && <span aria-hidden>→</span>}
-                <span className="border border-outline-variant px-1.5 py-0.5">
-                  {check.condition !== null && <span aria-label="waits on the condition">⧗ </span>}
-                  {check.name}
-                </span>
-              </li>
-            ))}
-          </ol>
+          <Body size="medium" component="div" className="contents">
+            <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-mono" data-checks>
+              {chain.map((check, i) => (
+                <li key={check.name} data-check={check.name} className="flex items-center gap-1.5">
+                  {i > 0 && <span aria-hidden>→</span>}
+                  <span className="border border-outline-variant px-1.5 py-0.5">
+                    {check.condition !== null && <span aria-label="waits on the condition">⧗ </span>}
+                    {check.name}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </Body>
           <Body size="small" colorRole="on-surface-variant" data-checks-policy>
             {said.join(' · ') || 'no retries'}
           </Body>
@@ -91,18 +93,22 @@ function Checks({ checks }: { checks: WorkflowStepPage['checks'] }) {
 function Keys({ settings }: { settings: WorkflowStepPage['settings'] }) {
   return (
     <Pane title="Keys" note="What every harness takes, and where each value comes from.">
-      <dl className="grid gap-x-6 gap-y-1 text-body-medium @3xl:grid-cols-[max-content_minmax(0,1fr)_max-content]">
-        {settings.map((row) => (
-          <div key={row.key} data-key={row.key} className="grid min-w-0 grid-cols-[minmax(0,1fr)] @3xl:col-span-3 @3xl:grid-cols-subgrid">
-            <dt className="font-mono text-on-surface-variant">{row.key}</dt>
-            <dd className="min-w-0 font-mono break-words">
-              {row.value ?? '—'}
-              {row.agentValue !== null && <span className="text-on-surface-variant"> · the agent says {row.agentValue}</span>}
-            </dd>
-            <dd className="text-body-small text-on-surface-variant">{row.from}</dd>
-          </div>
-        ))}
-      </dl>
+      <Body size="medium" component="div" className="contents">
+        <dl className="grid gap-x-6 gap-y-1 @3xl:grid-cols-[max-content_minmax(0,1fr)_max-content]">
+          {settings.map((row) => (
+            <div key={row.key} data-key={row.key} className="grid min-w-0 grid-cols-[minmax(0,1fr)] @3xl:col-span-3 @3xl:grid-cols-subgrid">
+              <dt className="font-mono text-on-surface-variant">{row.key}</dt>
+              <dd className="min-w-0 font-mono break-words">
+                {row.value ?? '—'}
+                {row.agentValue !== null && <span className="text-on-surface-variant"> · the agent says {row.agentValue}</span>}
+              </dd>
+              <Body size="small" component="dd" colorRole="on-surface-variant">
+                {row.from}
+              </Body>
+            </div>
+          ))}
+        </dl>
+      </Body>
     </Pane>
   );
 }
@@ -119,10 +125,10 @@ function Aside({ page, place, lines, onFile }: { page: WorkflowStepPage; place: 
       </Pane>
       <Pane title="File">
         <Body size="medium" className="flex flex-wrap items-baseline gap-x-2">
-          <Button variant="text" size="small" data-open-file onPress={onFile} className="font-mono">
+          <Button variant="outlined" size="small" data-open-file onPress={onFile} className="font-mono">
             {page.step}.md
           </Button>
-          <span className="text-body-small text-on-surface-variant tabular-nums">{lines} lines</span>
+          <Note className="tabular-nums">{lines} lines</Note>
         </Body>
       </Pane>
       <Pane title="Runs">

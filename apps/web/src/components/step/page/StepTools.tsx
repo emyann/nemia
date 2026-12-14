@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Body, Label, Segment, SegmentedButton } from '@/components/ui/ds';
-import { CutTextField } from '@/components/look';
+import { CutTextField, FENCE_EDGE } from '@/components/look';
 import type { RuleVerdict, WorkflowStepPage } from 'objects';
 import { ruleGroupsOf, ruleShown } from '@/lib/ruleGroups';
 import { cn } from '@/lib/utils';
-import { Pane } from './Pane';
+import { Note, Pane } from './Pane';
 
 /** One fence rule as a step's page serves it. */
 type FenceRule = WorkflowStepPage['shares']['step']['rules'][number];
@@ -16,11 +16,11 @@ const SWITCH = [
   ['deny', 'Denied'],
 ] as const;
 
-/** Each verdict's section: its heading, its glyph for a screen reader's words and the edge its rules carry, the diff's green or rose. */
+/** Each verdict's section: its heading, its glyph and the word a screen reader hears; its rules' edge is the look's (`FENCE_EDGE`). */
 const SECTIONS = {
-  allow: { title: 'Allowed', edge: 'border-diff-added-mark', mark: '✓', word: 'allowed' },
-  deny: { title: 'Denied', edge: 'border-diff-removed-mark', mark: '⊘', word: 'denied' },
-} as const satisfies Record<RuleVerdict, { title: string; edge: string; mark: string; word: string }>;
+  allow: { title: 'Allowed', mark: '✓', word: 'allowed' },
+  deny: { title: 'Denied', mark: '⊘', word: 'denied' },
+} as const satisfies Record<RuleVerdict, { title: string; mark: string; word: string }>;
 
 /**
  * Fence rules in an Allowed and a Denied section, each grouped by tool: a group's tool, its count and how its rules name the tool, then
@@ -67,19 +67,23 @@ export function RuleSections({
                 <section key={group.tool + group.kind} data-tool={group.tool} className="min-w-0 space-y-1">
                   <Body size="medium" component="h4" className="flex flex-wrap items-baseline gap-x-2 font-medium">
                     <span className="font-mono">{group.tool}</span>
-                    <span className="font-mono text-body-small text-on-surface-variant tabular-nums">{group.rules.length}</span>
-                    <span className="text-body-small font-normal text-on-surface-variant">{group.named}</span>
+                    <Note mono className="tabular-nums">
+                      {group.rules.length}
+                    </Note>
+                    <Note className="font-normal">{group.named}</Note>
                   </Body>
                   <ul className="space-y-1">
                     {group.rules.map((rule) => (
-                      <li
+                      <Body
+                        size="small"
+                        component="li"
                         key={rule.rule}
-                        className={cn('border-s-2 ps-2 font-mono text-body-small break-all', section.edge)}
+                        className={cn('border-s-2 ps-2 font-mono break-all', FENCE_EDGE[verdict])}
                         data-rule={rule.rule}
                       >
                         <span className="sr-only">{section.word}: </span>
                         {rule.rule}
-                      </li>
+                      </Body>
                     ))}
                   </ul>
                 </section>

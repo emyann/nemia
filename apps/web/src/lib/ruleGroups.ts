@@ -19,10 +19,10 @@ export const ruleShown: RuleShown = (facts, choice) =>
 type FenceRule = WorkflowStepPage['shares']['step']['rules'][number];
 
 /** The tool a group of whole tools goes under. */
-export const WHOLE_TOOLS = 'Whole tools';
+const WHOLE_TOOLS = 'Whole tools';
 
 /** One tool's rules: its name, how its rules name it, and the rules in the order written. */
-export type RuleGroup = { tool: string; named: string; kind: RuleToolKind; rules: FenceRule[] };
+type RuleGroup = { tool: string; named: string; kind: RuleToolKind; rules: FenceRule[] };
 
 /** How a group's rules name its tool, in words a person reads. */
 const namedBy = (tool: string, kind: RuleToolKind) =>

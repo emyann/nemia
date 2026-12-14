@@ -216,37 +216,14 @@ function TaskParts({ parts, level }: { parts: Frozen<TaskPart[]>; level: LayerLe
   );
 }
 
-/** One layer, under its title, a heading at `level` (an h4 unless given), and where it lives beside the title where `home` is given. */
-export function Layer({
-  name,
-  title,
-  home,
-  level = 4,
-  children,
-}: {
-  name: string;
-  title: string;
-  home?: ReactNode;
-  level?: LayerLevel;
-  children: ReactNode;
-}) {
+/** One layer, under its title, a heading at `level` (an h4 unless given). */
+export function Layer({ name, title, level = 4, children }: { name: string; title: string; level?: LayerLevel; children: ReactNode }) {
   const Heading = `h${level}` as const;
   return (
     <section data-layer={name} className="flex flex-col gap-1">
-      {home === undefined ? (
-        <Label size="medium" component={Heading} colorRole="on-surface-variant">
-          {title}
-        </Label>
-      ) : (
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <Label size="medium" component={Heading} colorRole="on-surface-variant">
-            {title}
-          </Label>
-          <Body size="small" component="span" colorRole="on-surface-variant" data-home={name} className="min-w-0 break-all">
-            {home}
-          </Body>
-        </div>
-      )}
+      <Label size="medium" component={Heading} colorRole="on-surface-variant">
+        {title}
+      </Label>
       {children}
     </section>
   );
@@ -279,15 +256,15 @@ export function Words({
   );
 }
 
-/** The skills a layer gives, after `word`, each drawn by `link` where it is given; nothing where it gives none. */
-export function Skills({ word, skills, link }: { word: string; skills: readonly string[]; link?: (name: string) => ReactNode }) {
+/** The skills a layer gives, after `word`; nothing where it gives none. */
+export function Skills({ word, skills }: { word: string; skills: readonly string[] }) {
   if (!skills.length) return null;
   return (
     <Body size="small" colorRole="on-surface-variant" className="flex flex-wrap items-center gap-1">
       {word}{' '}
       {skills.map((skill) => (
         <Tag key={skill} variant="outlined" data-skill={skill}>
-          {link ? link(skill) : skill}
+          {skill}
         </Tag>
       ))}
     </Body>

@@ -8,8 +8,9 @@ import { store } from '../world.ts';
 
 export default {
   /**
-   * A step's page, from its block on the Workflows page, its tabs in a row with the counts, and on its File tab: what it is told, rendered, then every key a step may set — set or not — with its
-   * value as the loader reads it and what it means, and Source: the file as written. It writes nothing: the checkout's folder is as it was.
+   * A step's page, from its block on the Workflows page, its tabs in a row with the counts, and on its File tab: what it is told,
+   * rendered, then every key a step may set — set or not — with its value as the loader reads it and what it means, and Source: the
+   * file as written. It writes nothing: the checkout's folder is as it was.
    * The checkout's step is read in FACTORIES' `hiring`, the factory on the checkout, made to offer `dev` and taken back after.
    */
   name: 'workflow-step',

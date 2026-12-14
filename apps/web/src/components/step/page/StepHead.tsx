@@ -54,15 +54,19 @@ export function StepHead({ page, workflow, place }: { page: WorkflowStepPage; wo
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <MarkOutline kind={kind} size={20} />
-          <h1 className="font-mono text-body-large font-semibold">{page.step}</h1>
-          <span
+          <Body size="large" component="h1" className="font-mono font-semibold">
+            {page.step}
+          </Body>
+          <Body
+            size="small"
+            component="span"
             data-from={page.from}
-            className={`px-2 py-0.5 text-body-small leading-none font-medium ${
+            className={`px-2 py-0.5 leading-none font-medium ${
               page.from === 'user' ? container.grey : 'bg-surface-container-highest text-on-surface-variant'
             }`}
           >
             {fromWord(page.from, place.factory)}
-          </span>
+          </Body>
         </div>
         <Body size="small" colorRole="on-surface-variant" data-step-line>
           {[agent ?? 'no agent', step?.spec.model, step?.spec.effort].filter(Boolean).join(' · ')}
@@ -80,13 +84,15 @@ export function StepHead({ page, workflow, place }: { page: WorkflowStepPage; wo
           }, page.step)}
         />
       </div>
-      <dl className="space-y-0.5 text-body-small">
-        <Flow word="Takes">
-          {taking.length ? taking.map((one) => (one.from ? `${one.thing} from ${one.from}` : one.thing)).join(', ') : 'nothing'}
-        </Flow>
-        <Flow word="Then">{then.length ? then.join(', ') : 'the end'}</Flow>
-        <Flow word="Signs off">{signs.length ? signs.join(', ') : 'nothing'}</Flow>
-      </dl>
+      <Body size="small" component="div" className="contents">
+        <dl className="space-y-0.5">
+          <Flow word="Takes">
+            {taking.length ? taking.map((one) => (one.from ? `${one.thing} from ${one.from}` : one.thing)).join(', ') : 'nothing'}
+          </Flow>
+          <Flow word="Then">{then.length ? then.join(', ') : 'the end'}</Flow>
+          <Flow word="Signs off">{signs.length ? signs.join(', ') : 'nothing'}</Flow>
+        </dl>
+      </Body>
     </header>
   );
 }

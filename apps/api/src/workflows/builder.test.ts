@@ -1742,3 +1742,81 @@ test("the form a step is drawn in reads yours' agents through the app's Agent do
   );
   assert.deepEqual(form.agents, { remembered: { model: 'opus', tools: ['Read', 'Grep'] } }, 'and it comes with the role values it sets');
 });
+
+describe('a step sent as its file is read by the package, and a dry run judges and writes nothing', () => {
+  const s = story(test);
+  const named = 'filed';
+  const problems = '---\nkind: step\nplace: git\nretry: 2\nretries: many\nbudget: lots\n---\nDo it.\n';
+  const clean = '---\nkind: step\nplace: git\n# Kept as written.\ncheck: npm test\n---\nDo it.\n';
+  const sent = async (file: string, query: string) => {
+    const dir = path.join(STORE, named);
+    write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
+    if (!fs.existsSync(path.join(dir, 'plan.md'))) write(path.join(dir, 'plan.md'), '---\nkind: step\nplace: git\n---\nPlan it.\n');
+    const version = await revisionOf(named);
+    const res = await app.request(`/api/workflows/${named}?${ON_REPO}${query}`, {
+      method: 'PUT',
+      headers: json,
+      body: JSON.stringify({ metadata: { resourceVersion: version }, spec: { nodes: [{ name: 'plan', file }] } }),
+    });
+    return { res, dir, version };
+  };
+  const placed = async (res: Response) => {
+    const status = (await res.json()) as {
+      reason: string;
+      details: { causes: Array<{ reason: string; field?: string; line?: number; column?: number }> };
+    };
+    return { reason: status.reason, causes: status.details.causes };
+  };
+  s.test(
+    'a file with three problems is refused with three causes, each at its key, line and column, and a dry run answers the same and writes nothing',
+    async () => {
+      const { res, dir, version } = await sent(problems, '');
+      assert.equal(res.status, 422);
+      const refused = await placed(res.clone());
+      assert.equal(refused.reason, 'Invalid');
+      assert.deepEqual(
+        refused.causes.map(({ field, line }) => [field, line]).sort(([x], [y]) => String(x).localeCompare(String(y))),
+        [
+          ['steps[plan].budget', 6],
+          ['steps[plan].retries', 5],
+          ['steps[plan].retry', 4],
+        ],
+      );
+      assert.ok(refused.causes.every((c) => c.column !== undefined));
+      const before = snapshot(dir);
+      const dry = await sent(problems, '&dryRun=All');
+      assert.equal(dry.res.status, 422);
+      assert.deepEqual(await placed(dry.res), refused);
+      assert.deepEqual(snapshot(dir), before, 'nothing written');
+      assert.equal(await revisionOf(named), version, 'the folder is at the version it was');
+    },
+  );
+  s.test(
+    'a clean file under a dry run answers the workflow as it would read and writes nothing; written, it is kept byte for byte',
+    async () => {
+      const dir = path.join(STORE, named);
+      const dry = await sent(clean, '&dryRun=All');
+      assert.equal(dry.res.status, 200, await dry.res.clone().text());
+      const object = (await dry.res.json()) as { spec: { nodes: Array<{ name: string; keys: Record<string, unknown> }> } };
+      assert.deepEqual(
+        object.spec.nodes.map((n) => [n.name, n.keys.check]),
+        [['plan', 'npm test']],
+      );
+      assert.equal(fs.readFileSync(path.join(dir, 'plan.md'), 'utf8'), '---\nkind: step\nplace: git\n---\nPlan it.\n', 'nothing written');
+      const written = await sent(clean, '');
+      assert.equal(written.res.status, 200, await written.res.clone().text());
+      assert.equal(fs.readFileSync(path.join(dir, 'plan.md'), 'utf8'), clean, 'the file as sent, its comment kept');
+    },
+  );
+  s.test('a dry run lists the files the write would keep, as the write does', async () => {
+    const dir = path.join(STORE, named);
+    write(path.join(dir, 'tool.sh'), 'echo kept\n');
+    const dry = await sent(clean, '&dryRun=All');
+    const listed = async (res: Response) =>
+      ((await res.json()) as { spec: { files?: Array<{ path: string }> } }).spec.files?.map((f) => f.path).sort();
+    const preview = await listed(dry.res);
+    const real = await sent(clean, '');
+    assert.deepEqual(preview, await listed(real.res));
+    assert.ok(preview?.includes('tool.sh'));
+  });
+});

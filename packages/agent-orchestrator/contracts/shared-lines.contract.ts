@@ -25,7 +25,8 @@ const withSharedLinesSpec = spec<(items: readonly ListItem[], linesOf: Readonly<
   /**
    * That every line of a file the agent names is in the answer, that no other line is, and that each is written once are held by
    * `src/template/shared-lines.test.ts`: tsverify 0.10.2 leaves the last two `bounded` here (out of work at the default `--work`,
-   * 16 and 18 s), and the first it cannot take from `everyLine`, which does not prove it, though `everyLine` and `onceEach` below prove the steps they are made of.
+   * 16 and 18 s), and the first it cannot take from `everyLine`, which does not prove it, though `everyLine` and `onceEach` below prove
+   * the steps they are made of.
    */
   ensures: {
     everyOwnLineKept: {

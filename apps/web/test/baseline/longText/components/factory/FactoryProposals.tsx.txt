@@ -1,0 +1,2 @@
+apps/web/src/components/factory/FactoryProposals.tsx#{} has no proposals: an agent's proposal to change its definitions is listed here.
+apps/web/src/components/factory/FactoryProposals.tsx#{} to change {} 's definitions · {} {} on you · {} widened access

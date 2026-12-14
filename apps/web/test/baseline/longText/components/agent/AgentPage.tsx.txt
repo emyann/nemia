@@ -1,0 +1,3 @@
+apps/web/src/components/agent/AgentPage.tsx#Does not read as an agent, so no run can start a node that names it:
+apps/web/src/components/agent/AgentPage.tsx#The repository's agents are read here, not written: they change with the repository, in a commit. {}
+apps/web/src/components/agent/AgentPage.tsx#What it can do

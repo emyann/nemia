@@ -1,0 +1,3 @@
+apps/web/src/lib/agents.ts#A rehearsal fenced to its own folder, not the agent's own permissions
+apps/web/src/lib/agents.ts#Claude Code's instructions less its coding section: about 750 tokens fewer.
+apps/web/src/lib/agents.ts#Drops Claude Code's own, its safety rules with them — only when a person asks for it.

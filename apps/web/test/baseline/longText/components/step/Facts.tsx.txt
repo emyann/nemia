@@ -1,0 +1,6 @@
+apps/web/src/components/step/Facts.tsx#A resumed session should read its context from the cache. It wrote it again instead, at twenty times the price of a read: the cache was rebuilt.
+apps/web/src/components/step/Facts.tsx#It reached the step's context: cap: Claude Code compacted the conversation, a summary in place of what it read, or was about to.
+apps/web/src/components/step/Facts.tsx#Its context passed 200k tokens on a step with no context: cap. Every response reads all of it.
+apps/web/src/components/step/Facts.tsx#Its harness ran it in {}, though it was filed with {}.
+apps/web/src/components/step/Facts.tsx#Trial merges, as git says them now: onto {} , and onto each run in flight on it
+apps/web/src/components/step/Facts.tsx#What the trial merges say

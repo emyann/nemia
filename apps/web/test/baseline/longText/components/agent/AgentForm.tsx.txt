@@ -1,0 +1,16 @@
+apps/web/src/components/agent/AgentForm.tsx#, the tool a session loads a skill with: its sessions could not use these skills, and a save is refused.
+apps/web/src/components/agent/AgentForm.tsx#A save changes what a run started later freezes. A run already started keeps the agent it froze.
+apps/web/src/components/agent/AgentForm.tsx#Add Skill to its tools
+apps/web/src/components/agent/AgentForm.tsx#Generated from its skills: an entry for each, read off its SKILL.md — title, description, tags and examples — or one from its description when it gives none.
+apps/web/src/components/agent/AgentForm.tsx#Not checked: no list of this harness's models is recorded yet.
+apps/web/src/components/agent/AgentForm.tsx#Take Skill off its denied tools
+apps/web/src/components/agent/AgentForm.tsx#The context window its sessions are capped at, in tokens: 200k, say.
+apps/web/src/components/agent/AgentForm.tsx#The id its harness lists; a step that runs an alias such as opus is refused.
+apps/web/src/components/agent/AgentForm.tsx#The job it holds: “Product engineer”. Its name is its own, and a node names it by that.
+apps/web/src/components/agent/AgentForm.tsx#The tools its sessions may never use, comma-separated, whatever `tools` allows.
+apps/web/src/components/agent/AgentForm.tsx#The tools its sessions may use, comma-separated: Read, Grep, Bash(npm test). Unset, the harness decides.
+apps/web/src/components/agent/AgentForm.tsx#What every node that names it is told, in markdown: on Claude Code, after Claude Code's own prompt, and a node's own note is its brief; on codex, first in its brief, before the node's own note.
+apps/web/src/components/agent/AgentForm.tsx#What the closeout of each node that names it declares, for a node that produces a handoff of it. Empty, it declares none.
+apps/web/src/components/agent/AgentForm.tsx#mcp: — the servers its sessions load, by the names the checkout's .mcp.json gives them, comma-separated. Empty, they load none.
+apps/web/src/components/agent/AgentForm.tsx#output: — a JSON Schema beside the agent. Pasting one with no file names it {}.
+apps/web/src/components/agent/AgentForm.tsx#— how much of Claude Code's own prompt its sessions keep, before the instructions below.

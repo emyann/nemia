@@ -8,7 +8,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Astray, BaselineList, Filed, IsAstray, Misfiled, ShardOf } from '../contracts/baseline-shard.contract.ts';
 
-/** The baseline's lists: the stories test's, in the order it holds them, then the rulebook's (`rulebook.test.ts`). */
+/**
+ * The baseline's lists: the stories test's, in the order it holds them, the rulebook's (`rulebook.test.ts`), then the few-words
+ * test's (`few-words.test.ts`).
+ */
 export const LISTS: readonly BaselineList[] = [
   'storyless',
   'argless',
@@ -19,6 +22,7 @@ export const LISTS: readonly BaselineList[] = [
   'money',
   'rawType',
   'kitSurface',
+  'longText',
 ];
 
 /** The baseline's folder, from the workspace root. */

@@ -1,0 +1,3 @@
+apps/web/src/components/stats/StatsSteps.tsx#Reading this factory's step stats…
+apps/web/src/components/stats/StatsSteps.tsx#Select a step to see its checks, blocked actions and memory. A step run by several workflows is counted once, across them.
+apps/web/src/components/stats/StatsSteps.tsx#a row per step and its agent · {} to {} {}

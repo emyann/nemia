@@ -1,0 +1,2 @@
+apps/web/src/lib/firstCard.ts#Add one line at the top of the README saying what this repository is for. Change nothing else.
+apps/web/src/lib/firstCard.ts#Find one typo or unclear sentence in the README and fix it. Change nothing else.

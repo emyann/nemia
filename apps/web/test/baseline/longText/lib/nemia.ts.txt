@@ -1,0 +1,8 @@
+apps/web/src/lib/nemia.ts#Her session runs an older definition than the one built into Nemia. The keeper restarts it with the new one, keeping your conversation, once nothing waits on her.
+apps/web/src/lib/nemia.ts#No session of hers is open and nobody wants her: a message in her chat starts one.
+apps/web/src/lib/nemia.ts#She keeps these facts herself, and the board only reads them. To have her forget one, or correct it, ask her to in her session.
+apps/web/src/lib/nemia.ts#Spent {} over {} session{} ended{}; her open one counts once it ends.
+apps/web/src/lib/nemia.ts#The keeper put her session to rest, and it is not settled yet.
+apps/web/src/lib/nemia.ts#Wanted, and not filed yet: the keeper files her session at its next beat.
+apps/web/src/lib/nemia.ts#Wanted, but not filed: the keeper could not trust her folder.
+apps/web/src/lib/nemia.ts#Wanted, but the keeper could not start her session. It tries again every few seconds.

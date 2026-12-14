@@ -1,0 +1,2 @@
+apps/web/src/components/frame/LinkRefusal.tsx#Ask the server's shell for a new link, or sign in below. The api said: {}
+apps/web/src/components/frame/LinkRefusal.tsx#This sign-in link was used already or has lapsed: a link signs in one browser, once, within ten minutes.

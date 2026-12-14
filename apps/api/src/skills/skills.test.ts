@@ -157,9 +157,9 @@ const snapshot = () =>
 async function refused(res: Response | Promise<Response>, status: number, pattern: RegExp) {
   const before = snapshot();
   const answer = await res;
-  const body = (await answer.json()) as { error: string };
-  assert.equal(answer.status, status, body.error);
-  assert.match(body.error, pattern);
+  const body = (await answer.json()) as { message: string };
+  assert.equal(answer.status, status, body.message);
+  assert.match(body.message, pattern);
   assert.deepEqual(snapshot(), before, 'a refused copy leaves the library as it was');
   assert.deepEqual(
     fs.readdirSync(LIBRARY).filter((n) => n.startsWith('.')),
@@ -414,8 +414,8 @@ test('a skill named with its folder is listed on its agent as written, found, wi
     );
     for (const name of ['apps%2Fsite:lay-out', 'site:lay-out']) {
       const res = await pageOf('repo', name);
-      const body = (await res.json()) as { error: string };
-      assert.equal(res.status, 404, body.error);
+      const body = (await res.json()) as { message: string };
+      assert.equal(res.status, 404, body.message);
     }
   } finally {
     fs.rmSync(path.join(root, 'workflows', 'agents', 'typer.md'));

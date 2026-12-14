@@ -6,7 +6,7 @@
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
-import { BadRequest, Conflict, Forbidden, Invalid, listQuery, Missing, Unjudged, WriteFailed } from './api-errors.ts';
+import { BadRequest, Conflict, Forbidden, Invalid, listQuery, NotFound, Unjudged, WriteFailed } from './api-errors.ts';
 import { Table } from './table.ts';
 import { RunRecordRead } from './run-reads.ts';
 import { LabelEdit, Labelled } from './labels.ts';
@@ -70,13 +70,13 @@ const namespaceParams = {
 };
 
 /** What a run's reads refuse with: none by that name, a query the package refuses, a run not judged. */
-const runReadErrors = [Missing, Invalid, Unjudged];
+const runReadErrors = [NotFound, Invalid, Unjudged];
 
 /**
  * What a run's named actions refuse with: a body or a name read wrong, none there, a state that forbids it, its check, and a failure
  * under it.
  */
-const runActionErrors = [BadRequest, Missing, Conflict, Invalid, WriteFailed];
+const runActionErrors = [BadRequest, NotFound, Conflict, Invalid, WriteFailed];
 
 /**
  * The query of a run's removal, each asked where it is `true`, as a decision's `diffs` is: `whole`, a run of a workflow removed as `nemia
@@ -118,7 +118,7 @@ const takenLater = <S extends Schema.Top>(answer: S) => answer.pipe(Schema.annot
  * from an agent's page, any other being `nemia delete runs`'s — refreshed, pruned, its labels edited, held and its hold
  * lifted, and a step of it
  * tried again, approved, routed — a condition's route given by hand — and said words to. A run's namespace is its factory, `default`
- * for one that names none: a run addressed under another is `Missing`. A start in `default` is placed in the factory whose repository
+ * for one that names none: a run addressed under another is `NotFound`. A start in `default` is placed in the factory whose repository
  * holds the folder `?repo=` names; with none it is refused, naming `?factory=`.
  */
 export class RunsGroup extends HttpApiGroup.make('runs').add(
@@ -137,7 +137,7 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
   ),
   HttpApiEndpoint.get('get', '/api/namespaces/:namespace/runs/:name', { params: runParams, success: Run, error: runReadErrors }).annotate(
     OpenApi.Description,
-    'Reads one run by its name in its namespace, judged into the run object. Answers the Run; a run in another namespace is Missing, and one whose tasks do not all read is Unjudged.',
+    'Reads one run by its name in its namespace, judged into the run object. Answers the Run; a run in another namespace is NotFound, and one whose tasks do not all read is Unjudged.',
   ),
   HttpApiEndpoint.post('create', '/api/namespaces/:namespace/runs', {
     params: namespaceParams,
@@ -303,7 +303,7 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
       ),
     },
     success: RunRecordRead,
-    error: [BadRequest, Missing, Invalid, Unjudged],
+    error: [BadRequest, NotFound, Invalid, Unjudged],
   }).annotate(
     OpenApi.Description,
     "Reads a run's record as the store keeps it, its brief cut short and its frozen steps named by their digest (record); the lines kept beside the run object, its decide and refresh lines, each step's, the card it came from and its workflow's page address (lines); and what a run started now with this run as context would be handed, whether it has succeeded and its ## From run section (concluded); and where its time went, each round of its loops, the run in total, its wait for a run slot and each step's tries on the clock, worked out when asked (timeline; one whose tasks do not all read is Unjudged). The parts named by include, record where none is. Answers RunRecordRead.",
@@ -325,7 +325,7 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
       ),
     },
     success: RunDecision,
-    error: [Missing, Unjudged],
+    error: [NotFound, Unjudged],
   }).annotate(
     OpenApi.Description,
     'Reads what there is to decide of the run: what it changed, its checks, its reviews, its cost and the questions waiting on you, or why there is nothing yet (waiting, holding, running). Answers RunDecision, the files ?sensitive= names shown in full and the diffs ?diffs= names whole.',

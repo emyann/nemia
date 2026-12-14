@@ -101,20 +101,20 @@ const ruleTakes = (rule: ProposalRule, p: ProposalFacts) =>
 
 /**
  * Whether `caller`'s approval of the proposal `p` goes on, and by whom, or why it is refused: only where it acts in the proposal's
- * factory, its roles grant the approval and every change (`ungranted`), it holds every rule of each Role and binding the proposal writes
- * (`escalates`); a user then approves outright, an agent never its own agent's proposal (`own-agent`) and only under a confirmed rule
- * that takes it (`no-rule`).
+ * factory, its roles grant the approval and every change (`Ungranted`), it holds every rule of each Role and binding the proposal writes
+ * (`Escalates`); a user then approves outright, an agent never its own agent's proposal (`OwnAgent`) and only under a confirmed rule
+ * that takes it (`NoRule`).
  * @param caller Who approves: a user, or an agent with the factory it works in.
  * @param p The proposal as approval reads it: whether it waits, its factory, its proposer, its changes and whether it widens.
  * @param standing What the caller stands on in the proposal's factory: its confirmed rules and what its roles grant of the proposal.
  */
 export const proposalApproval: ProposalApproval = (caller, p, standing) => {
-  if (!p.waiting) return { kind: 'refused', reason: 'not-waiting' };
-  if (!actsIn(caller, p.factory)) return { kind: 'refused', reason: 'other-factory' };
-  if (isAgentNamed(caller, p.proposedBy)) return { kind: 'refused', reason: 'own-agent' };
-  if (!standing.roles.approval || !standing.roles.changes) return { kind: 'refused', reason: 'ungranted' };
-  if (!standing.roles.access) return { kind: 'refused', reason: 'escalates' };
+  if (!p.waiting) return { kind: 'refused', reason: 'NotWaiting' };
+  if (!actsIn(caller, p.factory)) return { kind: 'refused', reason: 'OtherFactory' };
+  if (isAgentNamed(caller, p.proposedBy)) return { kind: 'refused', reason: 'OwnAgent' };
+  if (!standing.roles.approval || !standing.roles.changes) return { kind: 'refused', reason: 'Ungranted' };
+  if (!standing.roles.access) return { kind: 'refused', reason: 'Escalates' };
   if (caller.kind === 'user') return { kind: 'approved', by: 'person' };
   const rule = standing.rules.find((r) => ruleTakes(r, p));
-  return rule === undefined ? { kind: 'refused', reason: 'no-rule' } : { kind: 'approved', by: 'rule', rule: rule.id };
+  return rule === undefined ? { kind: 'refused', reason: 'NoRule' } : { kind: 'approved', by: 'rule', rule: rule.id };
 };

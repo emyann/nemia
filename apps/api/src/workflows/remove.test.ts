@@ -76,7 +76,7 @@ async function listed(name: string, from = 'user') {
   return all.some((w) => w.name === name && w.from === from);
 }
 
-const errorOf = async (res: Response) => ((await res.json()) as { error: string }).error;
+const errorOf = async (res: Response) => ((await res.json()) as { message: string }).message;
 
 describe("a person removes a folder of theirs: refused while it is stale, unsaid, still needed or the repository's, then removed whole at the version read", () => {
   let dir!: string;

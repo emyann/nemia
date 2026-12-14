@@ -8,7 +8,7 @@
  *
  * At shipped defaults, over the harness's scratch store (`root`).
  */
-import { PERSON_TOKEN, root } from './harness.ts';
+import { causeOf, PERSON_TOKEN, root } from './harness.ts';
 import { describe, test } from 'vitest';
 import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -76,13 +76,13 @@ describe('A person keeps her rules: the default in force, a proposed rule refuse
     async () => {
       const ghost = await asked('PUT', '/api/policy/nemia/rules/ghost', { words: WORDS });
       assert.equal(ghost.status, 404);
-      assert.match(String(ghost.body.error), /^nemia proposed no rule ghost/);
+      assert.match(String(ghost.body.message), /^nemia proposed no rule ghost/);
       const wordless = await asked('PUT', '/api/policy/nemia/rules/tries', {});
       assert.equal(wordless.status, 400);
-      assert.equal(wordless.body.field, 'payload.words');
+      assert.equal(causeOf(wordless.body)?.field, 'payload.words');
       const blank = await asked('PUT', '/api/policy/nemia/rules/tries', { words: '  ' });
       assert.equal(blank.status, 422);
-      assert.match(String(blank.body.error), /takes the rule's words as you read them/);
+      assert.match(String(blank.body.message), /takes the rule's words as you read them/);
       const foreign = await asked(
         'PUT',
         '/api/policy/nemia/rules/tries',
@@ -90,11 +90,11 @@ describe('A person keeps her rules: the default in force, a proposed rule refuse
         { ...BOARD, 'sec-fetch-site': 'cross-site', cookie: `${TOKEN_COOKIE}=${PERSON_TOKEN}` },
       );
       assert.equal(foreign.status, 403, "a page on another site, the browser sending it the board's cookie");
-      assert.equal(foreign.body.reason, 'site');
+      assert.equal(causeOf(foreign.body)?.reason, 'OtherSite');
       assert.equal(fs.existsSync(CONFIRMED), false);
       const hidden = await asked('GET', '/api/policy/.nemia');
       assert.equal(hidden.status, 422);
-      assert.match(String(hidden.body.error), /is not an agent's name/);
+      assert.match(String(hidden.body.message), /is not an agent's name/);
     },
   );
   s.test('REFUSED (409), writing nothing: a confirm of the words the person read, once the agent proposed the rule otherwise', async () => {
@@ -102,7 +102,7 @@ describe('A person keeps her rules: the default in force, a proposed rule refuse
     try {
       const stale = await asked('PUT', '/api/policy/nemia/rules/tries', { words: WORDS });
       assert.equal(stale.status, 409);
-      assert.match(String(stale.body.error), /^nemia's rule tries now reads "Approve any step on its own, whatever its state\."/);
+      assert.match(String(stale.body.message), /^nemia's rule tries now reads "Approve any step on its own, whatever its state\."/);
       assert.equal(fs.existsSync(CONFIRMED), false);
     } finally {
       propose(TRIES);
@@ -131,6 +131,6 @@ describe('A person keeps her rules: the default in force, a proposed rule refuse
   s.test("the routes' former spelling, /api/auto/…, is no route: the api's 404, naming where the paths it serves are listed", async () => {
     const res = await asked('PUT', '/api/auto/nemia/rules/tries?x=1', { words: WORDS });
     assert.equal(res.status, 404);
-    assert.match(String(res.body.error), /is no route of this api/);
+    assert.match(String(res.body.message), /is no route of this api/);
   });
 });

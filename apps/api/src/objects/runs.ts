@@ -49,7 +49,7 @@ import {
 import {
   Api,
   Invalid as Refused,
-  Missing,
+  NotFound,
   RECORD_PARTS,
   Run,
   type RunList,
@@ -69,7 +69,7 @@ import { workflowPageOf } from '../step/step.ts';
 import { findRun, noSuchRun, taskOfStep } from '../store.ts';
 import { forgottenOf } from './forgotten.ts';
 import { runStart } from '../runs/start.ts';
-import { answered, answeredIn, locatedAt, refusedAs, ServedNow } from './refused.ts';
+import { answered, answeredIn, type ApiError, locatedAt, refusedAs, ServedNow } from './refused.ts';
 import { wantsTable } from './table.ts';
 import { decisionHandler } from '../decide/decide.ts';
 import { readsBounded } from './answer-bound.ts';
@@ -148,8 +148,8 @@ const page = (namespace: string | undefined, query: ListQuery) =>
 
 /** The run `name`, judged into its object, where it is in `namespace` (none for every namespace): `Missing`, else, or `Unjudged`. */
 const one = (name: string, namespace?: string) =>
-  Effect.flatMap(
-    answered(async (s) => {
+  Effect.gen(function* () {
+    const object = yield* answered(async (s) => {
       const run = await findRun(s.home, name);
       if (!run) return null;
       if (namespace !== undefined) await Effect.runPromise(runIn(run, namespace));
@@ -157,14 +157,11 @@ const one = (name: string, namespace?: string) =>
       if ('unjudged' in object) return object;
       const at = await s.inRequest(runRevisionOf(run.id));
       return at === undefined ? object : { ...object, metadata: { ...object.metadata, resourceVersion: String(at) } };
-    }),
-    (object) =>
-      object === null
-        ? Effect.fail(new Missing({ error: noSuchRun(name) }))
-        : 'unjudged' in object
-          ? Effect.fail(new Unjudged({ error: object.unjudged }))
-          : Effect.succeed(object),
-  );
+    });
+    if (object === null) return yield* Effect.fail(new NotFound({ message: noSuchRun(name) }));
+    if ('unjudged' in object) return yield* Effect.fail(new Unjudged({ message: object.unjudged }));
+    return object;
+  });
 
 /**
  * The tree folder of the factory `name`, whose workflows/ are its own (`workflowPageOf`): none for no factory, the default, one made
@@ -183,7 +180,7 @@ const treeOf = (s: Served, name: string | null | undefined) =>
 /** The run `name` the store at `home` has, or `Missing` in the store's words. */
 const found = async (home: string, name: string) => {
   const run = await findRun(home, name);
-  if (!run) throw new Missing({ error: noSuchRun(name) });
+  if (!run) throw new NotFound({ message: noSuchRun(name) });
   return run;
 };
 
@@ -197,7 +194,7 @@ type At = { readonly namespace: string; readonly name: string; readonly step?: s
  * store has no record of is no refusal here: `work` runs all the same, and says what it found (a whole removal, which forgets what was
  * left under the run's id).
  */
-const acted = <A>(at: At, work: (s: Served) => Promise<A>, unrecorded = false) =>
+const acted = <A, E extends ApiError = never>(at: At, work: (s: Served) => Promise<A>, unrecorded = false) =>
   Effect.gen(function* () {
     const s = yield* ServedNow;
     return yield* Effect.tryPromise({
@@ -206,7 +203,7 @@ const acted = <A>(at: At, work: (s: Served) => Promise<A>, unrecorded = false) =
         if (run) await Effect.runPromise(runIn(run, at.namespace));
         if (at.step !== undefined) {
           const step = await taskOfStep(at.name, at.step, s.home);
-          if ('error' in step) throw new Missing({ error: step.error });
+          if ('error' in step) throw new NotFound({ message: step.error });
         }
         try {
           return await work(s);
@@ -218,8 +215,8 @@ const acted = <A>(at: At, work: (s: Served) => Promise<A>, unrecorded = false) =
     }).pipe(
       Effect.catch((err) => {
         const refused = refusedAs(err);
-        if (refused) return Effect.fail(refused);
-        return err instanceof Error ? Effect.fail(new WriteFailed({ error: err.message })) : Effect.die(err);
+        if (refused) return Effect.fail(refused as E);
+        return err instanceof Error ? Effect.fail(new WriteFailed({ message: err.message }) as E) : Effect.die(err);
       }),
     );
   });
@@ -409,7 +406,7 @@ export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
       acted({ namespace, name }, async (s) => {
         if (payload.workflow !== undefined && (payload.workflow === '' || /[\\/]/.test(payload.workflow)))
           throw new Refused({
-            error: `\`workflow\` is a workflow's name, with no \`/\`: send the run on to one by name — nemia resend ${name} --workflow <name> — or leave it out for its factory's card triggers. Nothing was filed.`,
+            message: `\`workflow\` is a workflow's name, with no \`/\`: send the run on to one by name — nemia resend ${name} --workflow <name> — or leave it out for its factory's card triggers. Nothing was filed.`,
           });
         const done = await s.inRequest(
           RESEND.handler(
@@ -439,7 +436,7 @@ export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
         const concluded = parts.includes('concluded') ? await s.inRequest(concludedOf(name)) : undefined;
         const run = await found(s.home, name);
         const clock = parts.includes('timeline') ? await s.inRequest(informed(s, runTimelineOf(run))) : undefined;
-        if (clock !== undefined && 'unjudged' in clock) throw new Unjudged({ error: clock.unjudged });
+        if (clock !== undefined && 'unjudged' in clock) throw new Unjudged({ message: clock.unjudged });
         return {
           ...(parts.includes('record') ? { record: asJson(await s.inRequest(recordOf(name))) } : {}),
           ...(parts.includes('lines')

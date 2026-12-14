@@ -72,7 +72,7 @@ describe('The board reads the passes the tick kept and the api process metrics: 
       for (const last of ['0', 'x']) {
         const { status, body } = await passes(`&last=${last}`);
         assert.equal(status, 422);
-        const { error } = body as { error: string };
+        const { message: error } = body as { message: string };
         assert.ok(error.startsWith('--last takes'), error);
         assert.ok(error.includes('a whole number from 1'), error);
       }

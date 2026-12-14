@@ -372,14 +372,19 @@ export class BuildRefusal extends Error {
   }
 }
 
-/** The steps a refusal of the builder's names: its `steps`, none where it names none. */
-const StepsNamed = Schema.Struct({ steps: Schema.Array(Schema.String) });
+/** The steps a refusal of the builder's names: the field of each cause of its details, `steps.<name>`, none where it names none. */
+const StepsNamed = Schema.Struct({
+  details: Schema.Struct({ causes: Schema.Array(Schema.Struct({ field: Schema.optionalKey(Schema.String) })) }),
+});
 
 /** How a builder's write is refused: a `BuildRefusal` in the api's words, with the steps it names and its status. */
 const refused: Refuse = (words, status, answer) =>
   new BuildRefusal(
     words,
-    Option.match(Schema.decodeUnknownOption(StepsNamed)(answer), { onNone: () => [], onSome: (s) => s.steps }),
+    Option.match(Schema.decodeUnknownOption(StepsNamed)(answer), {
+      onNone: () => [],
+      onSome: (s) => s.details.causes.flatMap((cause) => (cause.field?.startsWith('steps.') ? [cause.field.slice('steps.'.length)] : [])),
+    }),
     status,
   );
 

@@ -13,6 +13,7 @@ import { agentOf, judged, runViewOf, sinceOf, type RunRow } from '../src/lib/api
 import type { StepView } from '../src/lib/runView.ts';
 import { detail, runList, runObject, step } from './run.fixture.ts';
 import { apiAnswers } from './network.ts';
+import { refusal as statusOf } from '../.storybook/fixtures/refusal';
 
 /** Every read answering `body` as JSON, with `status`, for the length of the test. */
 function answering(t: { onTestFinished: (fn: () => void) => void }, body: unknown, status = 200) {
@@ -219,7 +220,7 @@ test('REFUSED: a run whose status is no word the board knows is an answer unread
 });
 
 test("a read the api refused still rejects in the api's words and status, not as an answer unread", async (t) => {
-  answering(t, { error: 'no run x' }, 404);
+  answering(t, statusOf(404, 'no run x'), 404);
   const err: unknown = await readRuns().then(
     () => assert.fail('a 404 was read'),
     (e: unknown) => e,

@@ -107,7 +107,7 @@ test('REFUSED: an input whose name holds a folder, and one sent both as text and
   ]) {
     const res = await post('runs', { workflow: 'dev', brief: 'Add a cache.', inputs: [input] });
     assert.equal(res.status, 422, `${JSON.stringify(input)}: ${await res.clone().text()}`);
-    assert.match(((await res.json()) as { error: string }).error, /--input/);
+    assert.match(((await res.json()) as { message: string }).message, /--input/);
   }
   assert.equal(runIds(root).length, before);
 });
@@ -172,7 +172,7 @@ test('DELETE ?whole=true of a run with no record forgets what was left under its
     body: '{}',
   });
   assert.equal(gone.status, 404, await gone.clone().text());
-  assert.match(((await gone.json()) as { error: string }).error, /removed runs\/ghost-abcd/);
+  assert.match(((await gone.json()) as { message: string }).message, /removed runs\/ghost-abcd/);
   assert.equal(fs.existsSync(left), false, 'what was left under its id is gone');
   const alone = await app().request('/api/namespaces/default/runs/ghost-abcd', { method: 'DELETE', headers: JSON_TYPE, body: '{}' });
   assert.equal(alone.status, 404, 'a try alone of no record is still no such run');

@@ -64,7 +64,7 @@ export default {
         wrote(refused, 'PUT', `/api/skills/${made.skill.id}`),
         form.getByRole('button', { name: 'Create skill' }).click(),
       ]);
-      const { error } = (await answered.json()) as { error?: string };
+      const { message: error } = (await answered.json()) as { message?: string };
       if (answered.status() !== 422 || !error) {
         throw new Refused(
           `a new skill named as one your library has is refused — the api answered ${answered.status()}: ${JSON.stringify(error)}`,
@@ -208,7 +208,7 @@ export default {
           wrote(stale, 'PUT', `/api/skills/${SKILL.name}`),
           form.getByRole('button', { name: 'Save' }).click(),
         ]);
-        const { error } = (await answered.json()) as { error?: string };
+        const { message: error } = (await answered.json()) as { message?: string };
         if (answered.status() !== 409 || !error) {
           throw new Refused(
             `a save of a skill whose file changed since it was read is refused — the api answered ${answered.status()}: ${JSON.stringify(error)}`,

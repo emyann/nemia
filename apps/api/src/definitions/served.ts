@@ -6,7 +6,7 @@
 import { Effect, Result } from 'effect';
 import { addedOf, objectsListed, type ObjectQuery } from 'agent-orchestrator';
 import { definitionsServed, definitionWriteRefusal, type DefinitionWrite, type WriteAt } from 'agent-orchestrator/workflow';
-import { Conflict, DEFAULT_NAMESPACE, DEFINITION_ORIGINS, Invalid, Missing, type DefinitionOrigin } from 'objects';
+import { Conflict, DEFAULT_NAMESPACE, DEFINITION_ORIGINS, Invalid, NotFound, type DefinitionOrigin } from 'objects';
 import { repoNeeded, type Place } from '../factory/place.ts';
 export { writtenAt } from '../workflows/builder.ts';
 
@@ -28,7 +28,7 @@ function originAsked(asked: string | undefined) {
   const origin = DEFINITION_ORIGINS.find((o) => o === asked);
   if (origin === undefined)
     throw new Invalid({
-      error: `?origin=${asked} is no origin a definition is read from: send one of ${DEFINITION_ORIGINS.join(', ')}, or leave it out for the one each name resolves to.`,
+      message: `?origin=${asked} is no origin a definition is read from: send one of ${DEFINITION_ORIGINS.join(', ')}, or leave it out for the one each name resolves to.`,
     });
   return origin;
 }
@@ -75,8 +75,8 @@ export function servedNamed<T>(held: readonly Held<T>[], name: string, asked: Or
     asked,
   ).at(0);
   if (one === undefined)
-    throw new Missing({
-      error: `No definition named ${name}${asked ? ` from ${asked}` : ''} here: ${list} lists the names this namespace serves${asked ? ` (add ?origin=${asked} for that origin's)` : ''}.`,
+    throw new NotFound({
+      message: `No definition named ${name}${asked ? ` from ${asked}` : ''} here: ${list} lists the names this namespace serves${asked ? ` (add ?origin=${asked} for that origin's)` : ''}.`,
     });
   return one;
 }
@@ -105,9 +105,14 @@ export function thereOf<T>(held: readonly Held<T>[], name: string) {
 export function writeGoes(at: WriteAt, does: DefinitionWrite, there: Origin | 'none', users: readonly string[] = []) {
   const refused = definitionWriteRefusal(at, does, there, users);
   if (refused === null) return;
-  if (refused.kind === 'Missing') throw new Missing({ error: refused.message });
-  if (refused.kind === 'Conflict') throw new Conflict({ error: refused.message, users: [...(refused.users ?? [])] });
-  throw new Invalid({ error: refused.message, ...(refused.way !== undefined && { way: refused.way }) });
+  if (refused.kind === 'Missing') throw new NotFound({ message: refused.message });
+  if (refused.kind === 'Conflict') throw new Conflict({ message: refused.message, details: { users: [...(refused.users ?? [])] } });
+  throw new Invalid({
+    message: refused.message,
+    ...(refused.way !== undefined && {
+      details: { causes: [{ reason: refused.way === 'library' ? 'ChangeInLibrary' : 'ChangeInFactory' }] },
+    }),
+  });
 }
 
 /**
@@ -133,7 +138,7 @@ type Named = { metadata: { name: string; labels?: Readonly<Record<string, string
  */
 export const listed = <const K extends string, T extends Named>(kind: K, items: readonly T[], query: ObjectQuery) => {
   const page = Effect.runSync(Effect.result(objectsListed(kind, items, query, kind)));
-  if (Result.isFailure(page)) throw new Invalid({ error: page.failure.message });
+  if (Result.isFailure(page)) throw new Invalid({ message: page.failure.message });
   return page.success;
 };
 

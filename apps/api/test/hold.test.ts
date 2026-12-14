@@ -11,7 +11,7 @@
  * not, it has succeeded); `p-cancelled`, called off before anything of it was filed; `p-failed`, whose one step failed. A pass has read
  * where their branches stand (`passStanding`), which the list reads off `standing.json`.
  */
-import { root, SEATED } from './harness.ts';
+import { causeOf, root, SEATED } from './harness.ts';
 import { passing } from './passed.ts';
 import { describe, test } from 'vitest';
 import { story } from 'test-kit/checkpoints';
@@ -610,7 +610,7 @@ describe('a hold lifted on the board is lifted as `nemia hold --off` lifts it, a
       assert.ok(decided.commands.some((c) => c.command === `nemia approve ${LIFT} plan`));
       const again = await lift(LIFT);
       assert.equal(again.status, 409, "lifted, it is held no more: a second lift is the package's refusal");
-      assert.equal(((await again.json()) as { error: string }).error, await refusal(() => runWith(engine(ENV), unhold(LIFT))));
+      assert.equal(((await again.json()) as { message: string }).message, await refusal(() => runWith(engine(ENV), unhold(LIFT))));
     },
   );
   s.test(
@@ -632,7 +632,7 @@ describe('DELETE /api/namespaces/:namespace/runs/:runId/hold refuses, writing no
       const before = filesOf(id);
       const res = await lift(id);
       assert.equal(res.status, 409, id);
-      const { error } = (await res.json()) as { error: string };
+      const { message: error } = (await res.json()) as { message: string };
       assert.equal(error, await refusal(() => runWith(engine(ENV), unhold(id))), id);
       assert.match(error, new RegExp(`^${id} is not held, so there is no hold to lift`), id);
       assert.deepEqual(filesOf(id), before, id);
@@ -644,7 +644,7 @@ describe('DELETE /api/namespaces/:namespace/runs/:runId/hold refuses, writing no
       const before = { folders: runFolderNames(root).sort(), rows: storeRows(root) };
       const res = await lift(id);
       assert.equal(res.status, 404, id);
-      assert.match(((await res.json()) as { error: string }).error, new RegExp(`^No run '${id}' in this store`), id);
+      assert.match(((await res.json()) as { message: string }).message, new RegExp(`^No run '${id}' in this store`), id);
       assert.deepEqual({ folders: runFolderNames(root).sort(), rows: storeRows(root) }, before, id);
     }
     assert.ok(
@@ -784,7 +784,7 @@ describe('POST /api/namespaces/:namespace/runs/:runId/hold refuses, writing noth
       const before = filesOf(PUT);
       const res = await put(PUT, body);
       assert.equal(res.status, 422, JSON.stringify(body));
-      const { error } = (await res.json()) as { error: string };
+      const { message: error } = (await res.json()) as { message: string };
       assert.ok(error.includes(words), error);
       assert.ok(error.startsWith('nemia hold') || error.startsWith('--'), `the package's words, not the api's: ${error}`);
       assert.deepEqual(filesOf(PUT), before, JSON.stringify(body));
@@ -799,9 +799,9 @@ describe('POST /api/namespaces/:namespace/runs/:runId/hold refuses, writing noth
       const before = filesOf(PUT);
       const res = await put(PUT, body);
       assert.equal(res.status, 400, JSON.stringify(body));
-      const said = (await res.json()) as { error: string; field: string };
-      assert.ok(said.field.startsWith(field), `${field}: ${JSON.stringify(said)}`);
-      assert.match(said.error, /^POST \/api\/namespaces\/default\/runs\/h-put\/hold /);
+      const said = (await res.json()) as { message: string };
+      assert.ok(causeOf(said)?.field?.startsWith(field), `${field}: ${JSON.stringify(said)}`);
+      assert.match(said.message, /^POST \/api\/namespaces\/default\/runs\/h-put\/hold /);
       assert.deepEqual(filesOf(PUT), before, JSON.stringify(body));
     }
   });
@@ -809,7 +809,7 @@ describe('POST /api/namespaces/:namespace/runs/:runId/hold refuses, writing noth
     const before = { folders: runFolderNames(root).sort(), rows: storeRows(root) };
     const res = await put('h-nope', { until: ['p-live'] });
     assert.equal(res.status, 404);
-    assert.match(((await res.json()) as { error: string }).error, /^No run 'h-nope' in this store/);
+    assert.match(((await res.json()) as { message: string }).message, /^No run 'h-nope' in this store/);
     assert.deepEqual({ folders: runFolderNames(root).sort(), rows: storeRows(root) }, before);
   });
   test("REFUSED at shipped defaults: a hold `hold` refuses — a run already held, a cancelled run, a run to wait on the store does not have, the run itself, a run that waits on this one — is a 409 in `nemia hold`'s words, and nothing is written", async () => {
@@ -824,7 +824,7 @@ describe('POST /api/namespaces/:namespace/runs/:runId/hold refuses, writing noth
       const before = filesOf(id);
       const res = await put(id, { until });
       assert.equal(res.status, 409, `${id} until ${until}`);
-      const { error } = (await res.json()) as { error: string };
+      const { message: error } = (await res.json()) as { message: string };
       assert.equal(error, await holdRefused(id, until), `${id}: nemia hold's words, unchanged`);
       assert.ok(error.includes(words), error);
       assert.deepEqual(filesOf(id), before, id);

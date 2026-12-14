@@ -14,7 +14,7 @@
  * token or by its session — and the run serves it where the write is read; a card sent on (the Card's `resend`) calls off the run that
  * waited on it as who sent it.
  */
-import { root, userToken } from '../../test/harness.ts';
+import { causeOf, root, userToken } from '../../test/harness.ts';
 import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -155,7 +155,7 @@ describe("each action answers its status on the run's namespaced path, and refus
   test("REFUSED: a refresh of a run already on its workflow's newest revision is its Conflict, 409 — routes.test.ts's merge of the base its 202", async () => {
     const refreshed = await answered(await send('POST', `${run()}/refresh`, {}));
     assert.equal(refreshed.status, 409, JSON.stringify(refreshed.body));
-    assert.match(String(refreshed.body.error), /nemia refresh ra-run/, 'the command that takes them, named');
+    assert.match(String(refreshed.body.message), /nemia refresh ra-run/, 'the command that takes them, named');
   });
   test("labels, hold and its lift answer 200, a run of a factory's in its own namespace", async () => {
     const labelled = await answered(await send('POST', `${run(MILL, 'mill')}/labels`, { labels: ['team=core'] }));
@@ -193,7 +193,7 @@ describe("each action answers its status on the run's namespaced path, and refus
     ] as const) {
       const res = await answered(await send(method, address, body));
       assert.equal(res.status, 404, `${method} ${address}: ${JSON.stringify(res.body)}`);
-      assert.equal(typeof res.body.error, 'string');
+      assert.equal(typeof res.body.message, 'string');
     }
   });
   test("REFUSED: the command's Conflict is a 409 — an approval of a step at no gate, the removal of a run that is no try", async () => {
@@ -222,7 +222,12 @@ describe("each action answers its status on the run's namespaced path, and refus
       await send('POST', '/api/namespaces/default/runs', { workflow: 'no-such-workflow', card: 'c', brief: 'b' }),
     );
     assert.equal(carded.status, 400, JSON.stringify(carded.body));
-    assert.equal((carded.body as { field?: string }).field, 'payload.card', "the key refused: a card is started at the Card's own path");
+    assert.equal(
+      (carded.body as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+        ?.causes?.[0]?.field,
+      'payload.card',
+      "the key refused: a card is started at the Card's own path",
+    );
   });
 });
 
@@ -240,7 +245,10 @@ test("REFUSED: a body its action's Schema refuses is a 400 naming the key, befor
   ] as const) {
     const res = await answered(await send(method, address, body));
     assert.equal(res.status, 400, `${method} ${address}: ${JSON.stringify(res.body)}`);
-    assert.ok(String(res.body.field).startsWith(`payload.${key}`), `${address} names payload.${key}: ${JSON.stringify(res.body)}`);
+    assert.ok(
+      String(causeOf(res.body)?.field).startsWith(`payload.${key}`),
+      `${address} names payload.${key}: ${JSON.stringify(res.body)}`,
+    );
   }
   assert.equal(markerText(root, R, 'hold') ?? null, holdBefore, 'the hold as it was');
 });
@@ -284,7 +292,7 @@ test("REFUSED: a run's action whose body is over the limit is a 413, as every ob
   for (const route of ['/api/namespaces/default/runs', `/api/namespaces/default/runs/${R}/hold`]) {
     const res = await app().request(route, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
     assert.equal(res.status, 413, route);
-    assert.equal(typeof ((await res.json()) as { error?: unknown }).error, 'string', `${route}: the 413 says why`);
+    assert.equal(typeof ((await res.json()) as { message?: unknown }).message, 'string', `${route}: the 413 says why`);
   }
 });
 

@@ -137,7 +137,7 @@ export default {
         const heardBefore = heard.length;
         await fieldOf(refused).fill(SAYING.words);
         const [answered] = await Promise.all([refused.waitForResponse(said, { timeout: WAIT_MS }), sendOf(refused).click()]);
-        const { error } = (await answered.json()) as { error?: string };
+        const { message: error } = (await answered.json()) as { message?: string };
         const sentence = `${SAYING.step} is not running: try 1's task settled \`succeeded\`, so no session of it is there to hear anything.`;
         if (answered.status() !== 409 || !error?.startsWith(sentence)) {
           throw new Refused(

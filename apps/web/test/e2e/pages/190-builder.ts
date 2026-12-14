@@ -152,7 +152,9 @@ export default {
         refused.waitForResponse(puts(yours.name), { timeout: WAIT_MS }),
         builder.getByRole('button', { name: 'Save', exact: true }).click(),
       ]);
-      const { error, steps } = (await answered.json()) as { error?: string; steps?: string[] };
+      const refusedWith = (await answered.json()) as { message?: string; details?: { causes?: { field?: string }[] } };
+      const error = refusedWith.message;
+      const steps = (refusedWith.details?.causes ?? []).map((cause) => (cause.field ?? '').replace(/^steps\./, ''));
       if (
         answered.status() !== 422 ||
         error !== 'these steps wait on each other: build, plan' ||
@@ -248,7 +250,7 @@ export default {
         stale.waitForResponse(puts(yours.name), { timeout: WAIT_MS }),
         builder.getByRole('button', { name: 'Save', exact: true }).click(),
       ]);
-      const { error } = (await answered.json()) as { error?: string };
+      const { message: error } = (await answered.json()) as { message?: string };
       if (
         answered.status() !== 409 ||
         !error?.startsWith(`the Workflow ${yours.name} changed since it was read (it is at revision `) ||

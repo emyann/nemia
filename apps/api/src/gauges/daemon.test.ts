@@ -168,7 +168,7 @@ describe('GET /api/daemon: the standing of each daemon.json, as `nemia get runs`
     fs.mkdirSync(FILE);
     const res = await app.request('/api/daemon');
     assert.equal(res.status, 500);
-    const { error } = (await res.json()) as { error: string };
+    const { message: error } = (await res.json()) as { message: string };
     assert.match(error, /EISDIR/);
     assert.equal(fs.statSync(FILE).isDirectory(), true);
   });

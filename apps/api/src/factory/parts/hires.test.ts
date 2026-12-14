@@ -54,10 +54,10 @@ async function answered<T>(res: Response | Promise<Response>, status = 200) {
 async function refused(res: () => Response | Promise<Response>, status: number) {
   const before = recordText(root, RECORD) ?? '';
   const answer = await res();
-  const body = (await answer.json()) as { error: string };
-  assert.equal(answer.status, status, body.error);
+  const body = (await answer.json()) as { message: string };
+  assert.equal(answer.status, status, body.message);
   assert.equal(recordText(root, RECORD) ?? '', before, 'a refused request leaves the factory as it was');
-  return body.error;
+  return body.message;
 }
 
 describe('a person hires an agent into a step, replaces it, and fires it', () => {

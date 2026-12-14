@@ -52,7 +52,7 @@ execFileSync('git', ['-c', 'user.email=t@local', '-c', 'user.name=t', 'commit', 
 
 /** What POST /api/runs answers a card it started (201): the run and the card, which stays in the inbox. */
 type CardStarted = { id: string; card: string; ignoredRepo?: string; run?: { from?: string; steps: { name: string }[] } };
-type Refused = { error: string };
+type Refused = { message: string };
 
 /** Rows ordered by their first cell, a card's name. */
 const byName = (a: unknown[], b: unknown[]) => String(a[0]).localeCompare(String(b[0]));
@@ -311,7 +311,7 @@ test('POST /api/runs with `card` of a card already started is refused, 409, nami
 
   const again = await startCard({ workflow: 'dev', card: card.name });
   assert.equal(again.status, 409);
-  assert.ok(((await again.json()) as Refused).error.includes(answered.id));
+  assert.ok(((await again.json()) as Refused).message.includes(answered.id));
   assert.equal((await drop(card.name)).status, 200);
   assert.deepEqual(cards(), []);
 });
@@ -337,7 +337,7 @@ describe('POST /api/runs with `card`: what a start of a card refuses, writing no
       body: JSON.stringify({ workflow: 'dev' }),
     });
     assert.equal(res.status, 422);
-    const said = ((await res.json()) as Refused).error;
+    const said = ((await res.json()) as Refused).message;
     for (const fact of [card.name, '?factory=<name>', 'factory:']) assert.ok(said.includes(fact), `${fact}: ${said}`);
     assert.deepEqual(runFiles(), []);
     assert.deepEqual(cards(), [`${card.name}.md`]);
@@ -350,7 +350,7 @@ describe('POST /api/runs with `card`: what a start of a card refuses, writing no
 
     const res = await startCard({ workflow: 'dev', card: 'no-such-card', brief: 'Do it.' });
     assert.equal(res.status, 404);
-    assert.match(((await res.json()) as Refused).error, /no-such-card/, 'the refusal names the card it has none of');
+    assert.match(((await res.json()) as Refused).message, /no-such-card/, 'the refusal names the card it has none of');
     const withMd = await startCard({ workflow: 'dev', card: `${card.name}.md`, brief: 'Do it.' });
     assert.equal(withMd.status, 404);
     assert.deepEqual(runFiles(), []);
@@ -366,7 +366,7 @@ describe('POST /api/runs with `card`: what a start of a card refuses, writing no
 
     const again = await startCard({ workflow: 'dev', card: started.name, brief: 'Do it again.' });
     assert.equal(again.status, 409);
-    const { error: startedError } = (await again.json()) as Refused;
+    const { message: startedError } = (await again.json()) as Refused;
     assert.ok(startedError.includes('this card was started as started-once-k2q9'), startedError);
 
     for (const brief of ['', '  \n']) {
@@ -379,7 +379,7 @@ describe('POST /api/runs with `card`: what a start of a card refuses, writing no
 
     const waits = await startCard({ workflow: 'dev', card: card.name, brief: 'Wait for it.', after: ['no-such-run'] });
     assert.equal(waits.status, 422);
-    const waitsSaid = ((await waits.json()) as Refused).error;
+    const waitsSaid = ((await waits.json()) as Refused).message;
     assert.ok(waitsSaid.startsWith('--after no-such-run: '), waitsSaid);
     for (const fact of ['no run no-such-run', 'nemia get runs']) assert.ok(waitsSaid.includes(fact), `${fact}: ${waitsSaid}`);
 
@@ -404,7 +404,7 @@ describe('POST /api/runs with `card`: what a start of a card refuses, writing no
       const { card } = onStore(addToInbox({ text: 'Not a repository', factory }));
       const res = await startCard({ workflow: 'dev', card: card.name, brief: 'Do it.' }, JSON_TYPE, factory);
       assert.equal(res.status, 422, about);
-      const words = ((await res.json()) as Refused).error;
+      const words = ((await res.json()) as Refused).message;
       assert.ok(words.startsWith(facts[0]), words);
       for (const fact of facts) assert.ok(words.includes(fact), `${fact}: ${words}`);
       assert.deepEqual(runFiles(), [], 'no run written');
@@ -423,7 +423,7 @@ describe('POST /api/runs with `card`: what a start of a card refuses, writing no
         body: JSON.stringify({ workflow: 'nope', card: name, brief: 'Do it.' }),
       });
       assert.equal(res.status, 400, `${JSON.stringify(name)}: refused before the workflow nobody has`);
-      assert.match(((await res.json()) as Refused).error, /\/cards\/.*\/start/, `${JSON.stringify(name)}: the Card's start named`);
+      assert.match(((await res.json()) as Refused).message, /\/cards\/.*\/start/, `${JSON.stringify(name)}: the Card's start named`);
     }
     const hidden = await startCard({ workflow: 'nope', card: '.hidden', brief: 'Do it.' });
     assert.equal(hidden.status, 422, "no card's name, refused before the workflow nobody has");
@@ -433,7 +433,7 @@ describe('POST /api/runs with `card`: what a start of a card refuses, writing no
     }
     const unknown = await startCard({ workflow: 'nope', card: card.name });
     assert.equal(unknown.status, 422, "the workflow is the package's to find, by its name, as `nemia start <card>` finds it");
-    names(((await unknown.json()) as Refused).error, 'nope');
+    names(((await unknown.json()) as Refused).message, 'nope');
     assert.deepEqual(runFiles(), []);
     assert.deepEqual(cards(), [`${card.name}.md`]);
   });
@@ -463,7 +463,7 @@ test("a card whose start fails without a refusal — its repository's `.worktree
   );
   const res = await startCard({ workflow: 'dev', card: card.name, brief: 'Do it.' }, JSON_TYPE, factory);
   assert.equal(res.status, 500);
-  assert.equal(((await res.json()) as Refused).error, failure.message);
+  assert.equal(((await res.json()) as Refused).message, failure.message);
   assert.deepEqual(runFiles(), [], 'no run written');
   assert.deepEqual(cards(), [`${card.name}.md`], 'the card stays');
   const errors = said.mock.calls.filter((call) => call[0] instanceof Error);
@@ -719,7 +719,7 @@ describe("a person files cards, in a factory and out of one, lists them, opens a
       const before = runFiles();
       const unwired = await startCard({ card: alone.name }, JSON_TYPE, 'pair');
       assert.equal(unwired.status, 422, 'pair names no repository for solo: never a guess');
-      names(((await unwired.json()) as Refused).error, 'nemia edit factories/pair', path.basename(second));
+      names(((await unwired.json()) as Refused).message, 'nemia edit factories/pair', path.basename(second));
       assert.deepEqual(runFiles(), before, 'nothing written');
       assert.ok(cards().includes(`${alone.name}.md`), 'the card stays');
 
@@ -739,7 +739,7 @@ describe("what a filing, a card's page or a drop refuses, writing nothing", () =
     for (const sent of ['.hidden', '..%2Fruns%2Fr-1', 'a%2Fb', 'a%5Cb']) {
       const res = await cardPage(sent);
       assert.equal(res.status, 422, sent);
-      const { error } = (await res.json()) as Refused;
+      const { message: error } = (await res.json()) as Refused;
       assert.ok(!JSON.stringify(error).includes('"id":"r-1"'), `${sent}: nothing of the file it names`);
     }
     const missing = await cardPage('no-such-card');
@@ -759,10 +759,10 @@ describe("what a filing, a card's page or a drop refuses, writing nothing", () =
 
     const missing = await cardPage('no-such-card');
     assert.equal(missing.status, 404);
-    names(((await missing.json()) as Refused).error, 'no-such-card', 'nemia get cards');
+    names(((await missing.json()) as Refused).message, 'no-such-card', 'nemia get cards');
     const dropped = await drop('no-such-card');
     assert.equal(dropped.status, 404);
-    names(((await dropped.json()) as Refused).error, 'no-such-card', 'nemia get cards');
+    names(((await dropped.json()) as Refused).message, 'no-such-card', 'nemia get cards');
 
     const notesBody = 'The card called notes';
     const notesText = `---\nworkflow: dev\n---\n${notesBody}\n`;
@@ -778,7 +778,7 @@ describe("what a filing, a card's page or a drop refuses, writing nothing", () =
     clear();
     const refused = async (res: Response, status: number, sent: unknown, ...facts: string[]) => {
       assert.equal(res.status, status, JSON.stringify(sent));
-      names(((await res.json()) as { error?: unknown }).error, ...facts);
+      names(((await res.json()) as { message?: unknown }).message, ...facts);
     };
     for (const body of ['not json', '[]', '"an idea"']) await refused(await file(body), 400, body, '`payload`');
     for (const idea of [undefined, 42, null, ['an idea']]) await refused(await file({ body: idea }), 400, idea, '`payload.body`');
@@ -817,7 +817,7 @@ describe("what a filing, a card's page or a drop refuses, writing nothing", () =
       const expected = packageRefusal({ text: asked.body, ...(asked.repo !== undefined ? { repo: asked.repo } : {}) });
       const res = await file(asked);
       assert.equal(res.status, 422, JSON.stringify(asked));
-      assert.equal(((await res.json()) as Refused).error, expected, JSON.stringify(asked));
+      assert.equal(((await res.json()) as Refused).message, expected, JSON.stringify(asked));
     }
     assert.deepEqual(cards(), []);
   });
@@ -845,25 +845,25 @@ describe("what a filing, a card's page or a drop refuses, writing nothing", () =
     for (const factory of [7, null, ['mill']]) {
       const res = await file({ body: 'An idea', factory });
       assert.equal(res.status, 400, JSON.stringify(factory));
-      names(((await res.json()) as Refused).error, '`payload.factory`');
+      names(((await res.json()) as Refused).message, '`payload.factory`');
     }
     const res = await file({ body: 'An idea', factory: 'default' });
     assert.equal(res.status, 422, "`default` names no factory: the default namespace's cards name none");
-    names(((await res.json()) as Refused).error, '`factory`');
+    names(((await res.json()) as Refused).message, '`factory`');
     const elsewhere = await app.request('/api/namespaces/mill/cards', {
       method: 'POST',
       headers: JSON_TYPE,
       body: JSON.stringify({ body: 'An idea', factory: 'pair' }),
     });
     assert.equal(elsewhere.status, 422, 'a card is filed in the namespace its factory is');
-    names(((await elsewhere.json()) as Refused).error, '/api/namespaces/pair/cards');
+    names(((await elsewhere.json()) as Refused).message, '/api/namespaces/pair/cards');
     assert.deepEqual(cards(), []);
   });
   test('a `factory` the store does not have is a 404, and a name that is no slug a 422, the 404 naming the factories there are — and no card is written', async () => {
     clear();
     const unknown = await file({ body: 'An idea', factory: 'nobody' });
     assert.equal(unknown.status, 404);
-    const said = ((await unknown.json()) as Refused).error;
+    const said = ((await unknown.json()) as Refused).message;
     assert.ok(said.endsWith('Its factories are: desk, mill, pair. Nothing was filed.'), said);
     const slug = await file({ body: 'An idea', factory: 'Not A Slug' });
     assert.equal(slug.status, 422);
@@ -879,7 +879,7 @@ describe("what a filing, a card's page or a drop refuses, writing nothing", () =
     ] as const) {
       const res = await file({ body: 'An idea', factory, workflow: 'dev', repo: about });
       assert.equal(res.status, 422, `${factory} ${about}: a card's \`repo\` is retired`);
-      names(((await res.json()) as Refused).error, about, 'nemia edit factories/<factory>');
+      names(((await res.json()) as Refused).message, about, 'nemia edit factories/<factory>');
     }
     for (const [factory, workflow] of [
       ['pair', 'nope'],
@@ -888,7 +888,7 @@ describe("what a filing, a card's page or a drop refuses, writing nothing", () =
     ] as const) {
       const res = await file({ body: 'An idea', factory, workflow });
       assert.equal(res.status, 422, `${factory} does not attach ${workflow}`);
-      names(((await res.json()) as Refused).error, workflow, `nemia edit factories/${factory}`);
+      names(((await res.json()) as Refused).message, workflow, `nemia edit factories/${factory}`);
     }
     assert.deepEqual(cards(), []);
   });
@@ -912,7 +912,7 @@ describe("a card's labels: filed with them, listed with them, selected by them w
     assert.deepEqual(entries.find((e) => e.name === bare)?.labels, {}, 'none, `{}`, on a card that carries none');
     const refused = await file({ body: 'Labelled wrong', label: 'team=core' });
     assert.equal(refused.status, 400, 'REFUSED: a `label` that is no list');
-    names(((await refused.json()) as { error: string }).error, '`payload.label`');
+    names(((await refused.json()) as { message: string }).message, '`payload.label`');
   });
   s.test('?labelSelector= keeps the cards one of its selectors takes, OR across repeats; a malformed one is a 422', async () => {
     assert.deepEqual(await asked('/api/cards?labelSelector=team%3Dcore'), [core]);
@@ -920,7 +920,7 @@ describe("a card's labels: filed with them, listed with them, selected by them w
     assert.deepEqual(await asked('/api/cards?labelSelector=team%3Dnone'), [], 'none taken');
     const res = await app.request('/api/cards?labelSelector=No%2Fpe%3Dx');
     assert.equal(res.status, 422);
-    names(((await res.json()) as { error: string }).error, 'No/pe');
+    names(((await res.json()) as { message: string }).message, 'No/pe');
   });
   s.test("a card read alone carries its labels, and the Card's labels verb edits them", async () => {
     const row = async () => ((await (await cardPage(docs)).json()) as Card).metadata.labels;
@@ -952,7 +952,7 @@ describe("a card's labels: filed with them, listed with them, selected by them w
     assert.deepEqual(JSON.parse(markerText(root, id, 'labels') ?? ''), { team: 'core', tier: '2' }, "the card's labels, and the one sent");
     const refused = await startCard({ workflow: 'dev', from: 'repo', card: docs, label: 'tier=2' });
     assert.equal(refused.status, 400, 'REFUSED: a `label` that is no list');
-    names(((await refused.json()) as { error: string }).error, '`payload.label`');
+    names(((await refused.json()) as { message: string }).message, '`payload.label`');
   });
 });
 

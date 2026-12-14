@@ -5,7 +5,7 @@
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
-import { BadRequest, Failed, Forbidden, Invalid, Missing } from './api-errors.ts';
+import { BadRequest, InternalError, Forbidden, Invalid, NotFound } from './api-errors.ts';
 
 /** `GET /api/folders`' query: the path the person typed. */
 const folderQuery = {
@@ -56,7 +56,7 @@ export const RepositoryMade = Schema.Struct({
 export type RepositoryMade = typeof RepositoryMade.Type;
 
 /** What the listing and its writes refuse with. */
-const folderErrors = [BadRequest, Invalid, Missing, Forbidden, Failed];
+const folderErrors = [BadRequest, Invalid, NotFound, Forbidden, InternalError];
 
 /** The person's folder listing, and the repositories it makes. */
 export class FoldersGroup extends HttpApiGroup.make('folders').add(

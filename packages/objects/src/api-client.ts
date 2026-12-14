@@ -9,14 +9,15 @@
  * - every call has a bound (`READ_BOUND_MS` unless the caller gives one), from the request to its body read whole, after which it fails
  *   with the `HttpClientError` of a timeout (`timedOut`); a stream's bound ends at its head;
  * - an answer the `Api` declares no error for, a status outside 2xx, is decoded once into `Answered`: its status, its path and the
- *   api's own words (its JSON body's `error`) where it gave some.
+ *   api's own words (its JSON body's `Status` `message`) where it gave some.
  *
  * Each caller maps a failure into its own error type, since each prints and exits by its own rules.
  */
-import { ByteSize, Cause, Data, Effect } from 'effect';
+import { ByteSize, Cause, Data, Effect, Option, Schema } from 'effect';
 import { HttpClient, HttpClientError, HttpClientRequest, type HttpClientResponse } from 'effect/http';
 import { HttpApiClient } from 'effect/http-api';
 import { Api } from './api.ts';
+import { Status } from './api-errors.ts';
 import { jsonBodied } from './write-body.ts';
 
 /**
@@ -67,12 +68,12 @@ const streams = (response: HttpClientResponse.HttpClientResponse) =>
 /** The path of `url`, as an answer names it: past its origin, before its query. */
 const pathOf = (url: string) => url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, '').replace(/[?#].*$/, '') || '/';
 
-/** The api's words in `response`'s JSON body (its `error`), where it gave some. */
+/** The api's words in `response`'s JSON body (a `Status`'s `message`), where it gave some. */
 const saidIn = (response: HttpClientResponse.HttpClientResponse) =>
   response.json.pipe(
     Effect.map((body) => {
-      const error = (body as { error?: unknown } | null)?.error;
-      return typeof error === 'string' && error !== '' ? error : undefined;
+      const decoded = Schema.decodeUnknownOption(Status)(body);
+      return Option.isSome(decoded) && decoded.value.message !== '' ? decoded.value.message : undefined;
     }),
     Effect.orElseSucceed(() => undefined),
   );

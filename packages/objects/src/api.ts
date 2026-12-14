@@ -25,11 +25,11 @@ import {
   BadRequest,
   Conflict,
   definitionErrors,
-  Failed,
+  InternalError,
   Forbidden,
   Invalid,
   listQuery,
-  Missing,
+  NotFound,
   objectErrors,
   Unauthorized,
   Unjudged,
@@ -83,7 +83,7 @@ import {
 } from './definition-api.ts';
 import { Program, ProgramList } from './program.ts';
 import { FactoryTemplateGroup, TemplateObject } from './factory-template-api.ts';
-export { BadRequest, Conflict, Failed, Forbidden, Invalid, Missing, Unauthorized, Unjudged, WriteFailed };
+export { BadRequest, Conflict, InternalError, Forbidden, Invalid, NotFound, Unauthorized, Unjudged, WriteFailed };
 
 export { KINDS, type Kind };
 
@@ -198,7 +198,7 @@ class SubscriptionsGroup extends HttpApiGroup.make('subscriptions').add(
     params: subscriptionParams,
     payload: SubscriptionWrite,
     success: Subscribed,
-    error: [...objectErrors, Failed],
+    error: [...objectErrors, InternalError],
   }).annotate(
     OpenApi.Description,
     "Makes or rewrites a long-lived task's subscription to the feed under the name in the path: the lines its selectors and scope keep, said to it from the feed's end, in digests where asked. It gives the feed to a long-lived task of this store's engine alone, and is no way for a client outside it to be told of the feed. Answers Subscribed, the subscription as written.",
@@ -206,7 +206,7 @@ class SubscriptionsGroup extends HttpApiGroup.make('subscriptions').add(
   HttpApiEndpoint.delete('unsubscribe', '/api/subscriptions/:name', {
     params: subscriptionParams,
     success: Unsubscribed,
-    error: [...objectErrors, Failed],
+    error: [...objectErrors, InternalError],
   }).annotate(OpenApi.Description, 'Takes a subscription away, removing its file. Answers Unsubscribed, its name.'),
 ) {}
 

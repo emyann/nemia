@@ -9,7 +9,7 @@
  *
  * Over the harness's store and the app's engine: the run planted as its files, the tokens minted through the package's `TokenDoor`.
  */
-import { root, userToken } from '../../test/harness.ts';
+import { causeOf, root, userToken } from '../../test/harness.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -128,13 +128,16 @@ const post = (url: string, body: unknown, token: string) =>
 /** The status and the refusal word of `res`. */
 const refusalOf = async (res: Response) => [
   res.status,
-  res.status === 403 ? ((await res.json()) as { reason?: string }).reason : undefined,
+  res.status === 403
+    ? ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+        ?.causes?.[0]?.reason
+    : undefined,
 ];
 
 test('REFUSED 403 ungranted: an approval at a gate by a token holding edit, which does not answer; the step still waits', async () => {
   gatedRun('r-roles-edit');
   const res = await post('/api/namespaces/default/runs/r-roles-edit/steps/plan/approve', { message: 'Go.' }, EDITOR);
-  assert.deepEqual(await refusalOf(res), [403, 'ungranted']);
+  assert.deepEqual(await refusalOf(res), [403, 'Ungranted']);
   assert.equal(askText(root, 'r-roles-edit', approvalAsk('plan', 1)) !== undefined, false, 'no approval was written: the step still waits');
 });
 
@@ -147,21 +150,21 @@ test('a token holding admin answers the same approval, and it is written', async
 
 test('REFUSED 403 ungranted: a command out of an agent’s reach (a token’s mint) is held, and no role grants it', async () => {
   const res = await post('/api/tokens', { name: 'minted-by-an-agent', user: 'operator' }, EDITOR);
-  assert.deepEqual(await refusalOf(res), [403, 'ungranted']);
+  assert.deepEqual(await refusalOf(res), [403, 'Ungranted']);
 });
 
 test('the roles read a dry run: an upgrade or an adopt with ?dryRun=All is not held by a session, and without it the person keeps it', async () => {
   const session = sessionToken('t-roles-dry');
   for (const verb of ['upgrade', 'adopt']) {
     const url = `/api/factories/a/${verb}`;
-    assert.deepEqual(await refusalOf(await post(url, {}, session)), [403, 'ungranted'], verb);
+    assert.deepEqual(await refusalOf(await post(url, {}, session)), [403, 'Ungranted'], verb);
     assert.notEqual((await post(`${url}?dryRun=All`, {}, session)).status, 403, `${verb} as a dry run`);
   }
 });
 
 test('a token holding edit is granted an upgrade by its roles, held or not: only a role it lacks refuses it', async () => {
   assert.notEqual((await post('/api/factories/a/upgrade', {}, EDITOR)).status, 403);
-  assert.deepEqual(await refusalOf(await post('/api/factories/a/upgrade', {}, VIEWER)), [403, 'ungranted']);
+  assert.deepEqual(await refusalOf(await post('/api/factories/a/upgrade', {}, VIEWER)), [403, 'Ungranted']);
 });
 
 test('a read is answered to an agent’s token', async () => {
@@ -179,7 +182,7 @@ test('REFUSED 403 ungranted on the MCP port: a tool call reaches its endpoint th
   );
   const result = await client.callTool({ name: 'hold', arguments: { namespace: 'default', name: 'r-roles-port', why: 'by the port' } });
   assert.equal(result.isError, true);
-  assert.equal((result.structuredContent as { reason?: string } | undefined)?.reason, 'ungranted');
+  assert.equal(causeOf(result.structuredContent)?.reason, 'Ungranted');
   assert.equal(markerText(root, 'r-roles-port', 'hold') !== undefined, false, 'nothing is held');
   await client.close();
 });
@@ -190,9 +193,9 @@ describe('a session is judged by its roles as every caller is', () => {
     const session = sessionToken('t-roles-held');
     const url = '/api/namespaces/default/runs/r-roles-held';
     const asked = () => app.request(url, { method: 'DELETE', headers: headersOf(session) });
-    assert.deepEqual(await refusalOf(await asked()), [403, 'ungranted']);
+    assert.deepEqual(await refusalOf(await asked()), [403, 'Ungranted']);
     assert.equal(runText(root, 'r-roles-held') !== undefined, true, 'the run is still there');
     bindImplementerToEdit();
-    assert.notDeepEqual(await refusalOf(await asked()), [403, 'ungranted']);
+    assert.notDeepEqual(await refusalOf(await asked()), [403, 'Ungranted']);
   });
 });

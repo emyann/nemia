@@ -147,7 +147,11 @@ test("a session's token starts no fix: 403, and nothing is filed", async () => {
   assert.ok(before > 0, 'the session task is listed, so the count is read');
   const res = await send('POST', '/api/readiness/fixes', { need: 'identity', answers: { name: 'x', email: 'y@example.com' } }, token);
   assert.equal(res.status, 403);
-  assert.equal(((await res.json()) as { reason?: string }).reason, 'ungranted');
+  assert.equal(
+    ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+      ?.causes?.[0]?.reason,
+    'Ungranted',
+  );
   assert.equal(Effect.runSync(engineFor(engine()).list()).views.length, before, 'no fix filed');
 });
 
@@ -165,7 +169,11 @@ test("REFUSED: a fix a person types is objects' Invalid, and a removal a run sti
   const run = await runOver(placed)(engineFor(engine()), startRun({ brief: 'Build it.', repo, workflowDir }));
   const held = await send('POST', '/api/readiness/fixes', { need: 'identity', index: 1 });
   assert.equal(held.status, statusOf(Conflict), await held.clone().text());
-  assert.deepEqual(((await held.json()) as { users?: string[] }).users, [run.id]);
+  assert.deepEqual(
+    ((await held.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+      ?.users,
+    [run.id],
+  );
   assert.deepEqual(engine().filings, [], 'no fix filed');
 });
 
@@ -190,7 +198,11 @@ test("a check turn: a session's token starts none (403), a harness that runs non
   const before = engine().specs.length;
   const refused = await send('POST', '/api/readiness/turns', { harness: 'claude' }, token);
   assert.equal(refused.status, 403);
-  assert.equal(((await refused.json()) as { reason?: string }).reason, 'ungranted');
+  assert.equal(
+    ((await refused.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } })
+      .details?.causes?.[0]?.reason,
+    'Ungranted',
+  );
   assert.equal(engine().specs.length, before, 'no turn filed');
   assert.equal((await send('POST', '/api/readiness/turns', { harness: 'command' })).status, 404);
   assert.equal((await send('GET', '/api/readiness/turns/no-such-turn')).status, 404);

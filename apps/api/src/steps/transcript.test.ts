@@ -173,7 +173,7 @@ describe("REFUSED: a step's conversation, read or streamed — a cursor no read 
       const res = await app.request(route, { headers });
       assert.equal(res.status, 400, route);
       assert.match(res.headers.get('content-type') ?? '', /^application\/json/, `${route}: an answer, not a stream`);
-      const { error } = (await res.json()) as { error: string };
+      const { message: error } = (await res.json()) as { message: string };
       assert.match(error, /^`page-2` is not a cursor a read of this conversation gave\. Pass the `cursor` the last read returned/, route);
       assert.match(error, /or none to read from the start\.$/, route);
     }
@@ -191,13 +191,13 @@ describe("REFUSED: a step's conversation, read or streamed — a cursor no read 
     for (const route of [`/api/runs/r-nope/steps/implement/transcript`, `/api/runs/r-nope/steps/implement/transcript/stream`]) {
       const res = await app.request(route);
       assert.equal(res.status, 404, route);
-      assert.match(((await res.json()) as { error: string }).error, /^No run 'r-nope' in this store\./, route);
+      assert.match(((await res.json()) as { message: string }).message, /^No run 'r-nope' in this store\./, route);
     }
     for (const route of [url('lost'), streamUrl('lost')]) {
       const res = await app.request(route);
       assert.equal(res.status, 404, route);
       assert.match(
-        ((await res.json()) as { error: string }).error,
+        ((await res.json()) as { message: string }).message,
         /^Step 'lost' of run 'r-talk' was filed as task t-lost, and the engine has no record of it/,
         route,
       );
@@ -209,7 +209,7 @@ describe("REFUSED: a step's conversation, read or streamed — a cursor no read 
     fs.mkdirSync(transcriptFile(sessionId));
     const res = await app.request(url('broken'));
     assert.equal(res.status, 502, 'a directory where the transcript should be: found, opened, and not read');
-    const { error } = (await res.json()) as { error: string };
+    const { message: error } = (await res.json()) as { message: string };
     assert.match(error, /^Could not read the conversation of step 'broken' \(task t-broken\): /);
     assert.match(error, /`nemia logs r-talk broken` reads its output from the command line\.$/);
   });
@@ -220,7 +220,7 @@ describe("REFUSED: a step's conversation, read or streamed — a cursor no read 
       const res = await app.request(route);
       assert.equal(res.status, 502, `${route}: a journal no runtime wrote, read before any stream opens`);
       assert.match(
-        ((await res.json()) as { error: string }).error,
+        ((await res.json()) as { message: string }).message,
         /^Could not read task t-unread of step 'unread': .*`nemia get runs` reads the same record/,
       );
     }
@@ -236,7 +236,7 @@ describe("A person reads a step's conversation through its task's life: nothing 
     const stream = await app.request(streamUrl('review'));
     assert.equal(stream.status, 404);
     assert.match(
-      ((await stream.json()) as { error: string }).error,
+      ((await stream.json()) as { message: string }).message,
       /^Step 'review' of run 'r-talk' is not filed yet, so it has no session to follow\./,
     );
   });

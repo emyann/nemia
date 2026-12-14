@@ -74,7 +74,9 @@ const recorded = () => ungrantedCount(root);
 const ACCESS = '/api/factories/default/access';
 const put = (headers: Record<string, string>, mode: string, query = '') =>
   request(`${ACCESS}${query}`, headers, { method: 'PUT', body: JSON.stringify({ mode }) });
-const reasonOf = async (res: Response) => ((await res.json()) as { reason?: string }).reason;
+const reasonOf = async (res: Response) =>
+  ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+    ?.causes?.[0]?.reason;
 
 describe('a factory at refuse answers 403 to what no role grants', () => {
   const s = story(test);
@@ -86,7 +88,7 @@ describe('a factory at refuse answers 403 to what no role grants', () => {
   s.test('a session never writes the mode', async () => {
     const res = await put(AS_SESSION, 'refuse');
     assert.equal(res.status, 403);
-    assert.equal(await reasonOf(res), 'ungranted');
+    assert.equal(await reasonOf(res), 'Ungranted');
   });
   s.test('the person’s dry run lists what would be refused and writes nothing', async () => {
     const res = await put(BOARD, 'refuse', '?dryRun=All');
@@ -117,7 +119,7 @@ describe('a factory at refuse answers 403 to what no role grants', () => {
     const before = recorded();
     const res = await request('/api/namespaces/default/cards', AS_SESSION);
     assert.equal(res.status, 403);
-    assert.equal(await reasonOf(res), 'ungranted');
+    assert.equal(await reasonOf(res), 'Ungranted');
     assert.equal(recorded(), before + 1);
   });
   s.test('health and discovery are granted to every caller, and nothing is recorded', async () => {

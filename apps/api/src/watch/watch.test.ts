@@ -235,7 +235,7 @@ test('a resourceVersion of a watch past the head is refused 400, one that is no 
   for (const rv of [String(head + 1000), 'abc', '007', '-1']) {
     const res = await app.request(url(rv));
     assert.equal(res.status, 400, rv);
-    assert.match(((await res.json()) as { error: string }).error, /resourceVersion/, `${rv} names the key`);
+    assert.match(((await res.json()) as { message: string }).message, /resourceVersion/, `${rv} names the key`);
   }
   card('gone-1');
   const T0 = 1_000_000;
@@ -243,7 +243,7 @@ test('a resourceVersion of a watch past the head is refused 400, one that is no 
   compactedAt(root, 300_000, T0 + 300_001);
   const expired = await app.request(url('0'));
   assert.equal(expired.status, 410, 'a revision older than what compaction kept');
-  assert.equal(typeof ((await expired.json()) as { error: unknown }).error, 'string');
+  assert.equal(typeof ((await expired.json()) as { message: unknown }).message, 'string');
   dropCard(root, 'gone-1');
 });
 
@@ -452,18 +452,18 @@ test('the watch refuses watch=yes, and limit or continue beside watch=true, with
   for (const query of ['watch=yes', 'watch=true&limit=2', 'watch=true&continue=YQ']) {
     const res = await app.request(`/api/cards?${query}`);
     assert.equal(res.status, 400, query);
-    assert.equal(typeof ((await res.json()) as { error: unknown }).error, 'string', `${query} says why in \`error\``);
+    assert.equal(typeof ((await res.json()) as { message: unknown }).message, 'string', `${query} says why in its message`);
   }
   for (const url of ['/api/cards?watch=true', '/api/runs?watch=true']) {
     const res = await app.request(url, { headers: { accept: TABLE_ACCEPT } });
     assert.equal(res.status, 406, `${url} asked as a Table: refused, never a stream of rows`);
-    assert.equal(typeof ((await res.json()) as { error: unknown }).error, 'string', `${url} says why in \`error\``);
+    assert.equal(typeof ((await res.json()) as { message: unknown }).message, 'string', `${url} says why in its message`);
   }
   const plain = await app.request('/api/namespaces/nowhere/hires');
   const watched = await app.request('/api/namespaces/nowhere/hires?watch=true');
   assert.notEqual(plain.status, 200);
   assert.equal(watched.status, plain.status, 'the list refuses as it would unwatched');
-  assert.equal(typeof ((await watched.json()) as { error: unknown }).error, 'string');
+  assert.equal(typeof ((await watched.json()) as { message: unknown }).message, 'string');
 });
 
 /** The feed's live readers in this process, as the package counts them. */
@@ -630,14 +630,14 @@ test('a resourceVersion that is no cursor is refused 400 naming it; one of the f
   for (const url of ['/api/events?watch=true&resourceVersion=abc', '/api/events?watch=true&resourceVersion=f007']) {
     const res = await app.request(url);
     assert.equal(res.status, 400, url);
-    assert.match(((await res.json()) as { error: string }).error, /resourceVersion/, `${url} names the key`);
+    assert.match(((await res.json()) as { message: string }).message, /resourceVersion/, `${url} names the key`);
   }
   const rows = feedEnd(root);
   const end = feedCursorText(rows);
   for (const at of ['4096', feedCursorText(rows + 100)]) {
     const res = await app.request(`/api/events?watch=true&resourceVersion=${at}`);
     assert.equal(res.status, 410, `resourceVersion ${at} of a feed of ${rows} rows`);
-    assert.equal(typeof ((await res.json()) as { error: unknown }).error, 'string');
+    assert.equal(typeof ((await res.json()) as { message: unknown }).message, 'string');
   }
   const bad = await app.request(`/api/events?watch=true&resourceVersion=${end}&labelSelector=((`);
   assert.equal(bad.status, 422, 'a selector the grammar refuses, before any stream');

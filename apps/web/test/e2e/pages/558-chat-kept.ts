@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { chatFieldOf, chatPanelOf, expectCues, expectPanelHeld, herChat, openChat, photograph, themeOf } from '../board.ts';
+import { chatFieldOf, chatPanelOf, expectCues, expectPanelHeld, herChat, openChat, photograph, refusal, themeOf } from '../board.ts';
 import { expectCount, expectNone, expectTexts, expectVisible, idle, Refused, settled, watch } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT } from '../world.ts';
@@ -142,7 +142,7 @@ export default {
       let refusals = 0;
       await down.route(isSend, (route) => {
         refusals += 1;
-        return route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ error: REFUSED_WHY }) });
+        return route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify(refusal(422, REFUSED_WHY)) });
       });
       const refused = await wrote(down, REFUSED_WROTE, true);
       const kept = refused.locator('[data-chat-kept]');

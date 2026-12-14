@@ -230,17 +230,17 @@ describe('an install with no repository and no factory named: yours is created, 
     });
     assert.equal(made.status, 201, await made.clone().text());
     const resolve = await send('POST', '/api/factories/pmill/resolve', { conflict: 'nowhere.md', text: 'x' });
-    const said = (await resolve.json()) as { error?: string };
+    const said = (await resolve.json()) as { message?: string };
     assert.notEqual(resolve.status, 422, `the resolve is judged, never refused for want of a repository: ${JSON.stringify(said)}`);
-    assert.ok(!said.error?.includes('?factory='), `no repository is asked for: ${said.error}`);
+    assert.ok(!said.message?.includes('?factory='), `no repository is asked for: ${said.message}`);
   });
   test("REFUSED: a read of the repository's own layer, which this api has none of", async () => {
     for (const kind of ['workflows', 'agents', 'skills']) {
       for (const url of [`${D}/${kind}?origin=repo`, `${D}/${kind}/anything?origin=repo`]) {
         const res = await app.request(url);
-        const body = (await res.json()) as { error?: string };
+        const body = (await res.json()) as { message?: string };
         assert.equal(res.status, 422, `${url}: ${JSON.stringify(body)}`);
-        assert.ok(body.error?.includes('?factory='), `${url} names the factory to pick: ${body.error}`);
+        assert.ok(body.message?.includes('?factory='), `${url} names the factory to pick: ${body.message}`);
       }
     }
   });

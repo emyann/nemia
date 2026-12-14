@@ -74,13 +74,13 @@ async function expected(page: Page, run: string, step: string) {
   const sub = (name: string, what: 'tries' | 'told') => `${at}/steps/${encodeURIComponent(name)}?include=${what}`;
   const [tries, told] = await Promise.all([
     Promise.all(names.map((name) => answer<Partial<RunObject.StepTries>>(page, sub(name, 'tries')))),
-    Promise.all(names.map((name) => answer<{ told: RunObject.StepTold } | { error: string }>(page, sub(name, 'told')))),
+    Promise.all(names.map((name) => answer<{ told: RunObject.StepTold } | { message: string }>(page, sub(name, 'told')))),
   ]);
   const detail = runDetailOf(
     object,
     lines,
     Object.fromEntries(names.map((name, i) => [name, tries[i].tries ?? []])),
-    Object.fromEntries(names.map((name, i) => [name, 'error' in told[i] ? null : told[i].told])),
+    Object.fromEntries(names.map((name, i) => [name, 'message' in told[i] ? null : told[i].told])),
     timeline,
   );
   return stepCardOf({ run: row, step, detail, agents, unchecked: () => true, now: new Date() });

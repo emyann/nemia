@@ -4,7 +4,7 @@
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
-import { Failed } from './api-errors.ts';
+import { InternalError } from './api-errors.ts';
 
 /** The user a request is known as: its name, and its groups. */
 export const UserInfo = Schema.Struct({
@@ -23,7 +23,7 @@ export type SelfSubjectReview = typeof SelfSubjectReview.Type;
 
 /** The who-am-I read, open to every caller. */
 export class AuthGroup extends HttpApiGroup.make('auth').add(
-  HttpApiEndpoint.get('whoami', '/api/selfsubjectreview', { success: SelfSubjectReview, error: [Failed] }).annotate(
+  HttpApiEndpoint.get('whoami', '/api/selfsubjectreview', { success: SelfSubjectReview, error: [InternalError] }).annotate(
     OpenApi.Description,
     "Answers who the api takes the caller to be: its name and groups, as Kubernetes' SelfSubjectReview does. A GET where Kubernetes creates one, since it writes nothing. Answers SelfSubjectReview.",
   ),

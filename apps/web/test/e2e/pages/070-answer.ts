@@ -47,7 +47,7 @@ export default {
         refused.waitForResponse(retried, { timeout: WAIT_MS }),
         refusedRow.getByRole('button', { name: 'Answer and continue' }).click(),
       ]);
-      const { error } = (await answered.json()) as { error?: string };
+      const { message: error } = (await answered.json()) as { message?: string };
       if (
         answered.status() !== 409 ||
         !error?.startsWith(`try 2 of ${FAKE.blocked} cannot be asked for: `) ||

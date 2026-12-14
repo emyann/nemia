@@ -5,6 +5,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { NewTokenBar } from './NewToken';
+import { refusal } from '../../../.storybook/fixtures/refusal';
 
 /** The token the api answers once, as the story's mint is made. */
 const MADE: TokenMinted = {
@@ -73,7 +74,7 @@ export const Created: Story = {
         const sent = (await request.json()) as TokenMint;
         const days = (Date.parse(sent.expiresAt ?? '') - Date.now()) / 86_400_000;
         if (sent.name !== 'ops-laptop' || sent.user !== 'operator' || days < 29 || days > 31)
-          return HttpResponse.json({ error: 'the request is not what the form should send' }, { status: 422 });
+          return HttpResponse.json(refusal(422, 'the request is not what the form should send'), { status: 422 });
         return HttpResponse.json(MADE, { status: 201 });
       }),
     ],
@@ -105,7 +106,7 @@ export const Dismissed: Story = {
 export const Refused: Story = {
   tags: ['network'],
   parameters: {
-    msw: [http.post('/api/tokens', () => HttpResponse.json({ error: 'a token named ops-laptop is already kept' }, { status: 409 }))],
+    msw: [http.post('/api/tokens', () => HttpResponse.json(refusal(409, 'a token named ops-laptop is already kept'), { status: 409 }))],
   },
   play: async ({ canvasElement }) => {
     const form = within(canvasElement);

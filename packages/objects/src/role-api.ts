@@ -5,7 +5,7 @@
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
-import { Conflict, Failed, Forbidden, Invalid, listQuery, Missing, Unauthorized } from './api-errors.ts';
+import { Conflict, InternalError, Forbidden, Invalid, listQuery, NotFound, Unauthorized } from './api-errors.ts';
 import { cardParams, namespaceParams } from './api-params.ts';
 import {
   ClusterRole,
@@ -26,7 +26,7 @@ import { Table } from './table.ts';
 const libraryParams = { name: Schema.String.annotate({ description: "The object's name, unique store-wide for its kind." }) };
 
 /** What the four groups refuse with. */
-const roleErrors = [Missing, Conflict, Invalid, Forbidden, Unauthorized, Failed];
+const roleErrors = [NotFound, Conflict, Invalid, Forbidden, Unauthorized, InternalError];
 
 const RoleObject = Role.annotate({ identifier: 'Role' });
 const RoleListObject = RoleList.annotate({ identifier: 'RoleList' });

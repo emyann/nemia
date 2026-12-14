@@ -6,10 +6,10 @@
  * and `test/refusal.test.ts` pins how many modules they load. A reader of `exitCode === 2` needs no change, since each class carries it.
  */
 import { TaggedError } from 'effect/Data';
-import type { AccessRefusal, ProposalRefusal } from 'objects';
+import type { AccessRefusal, ConditionWriteRefusal, ProposalRefusal, StatusDetails } from 'objects';
 
 /** What is asked of is not there: no run by that id. */
-export class Missing extends TaggedError('Missing')<{ readonly message: string }> {
+export class Missing extends TaggedError('Missing')<{ readonly message: string; readonly details?: StatusDetails }> {
   readonly exitCode = 2;
 }
 
@@ -17,25 +17,30 @@ export class Missing extends TaggedError('Missing')<{ readonly message: string }
  * What is asked is well formed, and the state of a run or of the store forbids it: a step already approved, a store another process holds.
  * `users` names the steps, as `<workflow>/<step>`, that still hold what is asked of, where that is why: an agent a step still names.
  */
-export class Conflict extends TaggedError('Conflict')<{ readonly message: string; readonly users?: readonly string[] }> {
+export class Conflict extends TaggedError('Conflict')<{
+  readonly message: string;
+  readonly users?: readonly string[];
+  readonly details?: StatusDetails;
+}> {
   readonly exitCode = 2;
 }
 
 /** What is given is wrong: an id, a flag, a cap, a workflow's shape, a file of settings. */
-export class Invalid extends TaggedError('Invalid')<{ readonly message: string }> {
+export class Invalid extends TaggedError('Invalid')<{ readonly message: string; readonly details?: StatusDetails }> {
   readonly exitCode = 2;
 }
 
 /**
  * Who asks may not do what it asks of a proposal: a session proposing in another factory, a caller approving what the
- * machinery does not let it (`proposalApproval`'s reason, `escalates` where it would grant past what the caller holds), a credential of
- * `owner` minted or retired by another (`owner-credential`), a call that needs a user made by a session (`no-user`), or a
- * step's own session writing a condition its step waits on (`own-step`). Its `reason` is the one `objects`'
+ * machinery does not let it (`proposalApproval`'s reason, `Escalates` where it would grant past what the caller holds), a credential of
+ * `owner` minted or retired by another (`OwnerCredential`), a call that needs a user made by a session (`NoUser`), or a
+ * step's own session writing a condition its step waits on (`OwnStep`). Its `reason` is the one `objects`'
  * `Forbidden` answers with.
  */
 export class Forbidden extends TaggedError('Forbidden')<{
   readonly message: string;
-  readonly reason: ProposalRefusal | AccessRefusal | 'own-step' | 'unwritten';
+  readonly reason: ProposalRefusal | AccessRefusal | Extract<ConditionWriteRefusal, 'OwnStep' | 'Unwritten'>;
+  readonly details?: StatusDetails;
 }> {
   readonly exitCode = 2;
 }

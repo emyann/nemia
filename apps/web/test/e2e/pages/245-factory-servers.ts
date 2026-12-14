@@ -296,7 +296,7 @@ async function pastesBack(page: Page) {
       other.waitForResponse((r) => new URL(r.url()).pathname === githubAt('/sign-in/callback'), { timeout: WAIT_MS }),
       complete.click(),
     ]);
-    const { error } = (await refused.json()) as { error?: string };
+    const { message: error } = (await refused.json()) as { message?: string };
     if (refused.status() !== 409 || !error)
       throw new Refused(`a paste where no sign-in waits is refused — the api answered ${refused.status()}: ${JSON.stringify(error)}`);
     const said = panel.locator('[data-sign-in-refused]');

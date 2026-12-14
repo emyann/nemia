@@ -33,7 +33,7 @@ import {
   serverSignOut,
   Invalid as Refused,
 } from 'agent-orchestrator';
-import { Api, Missing } from 'objects';
+import { Api, NotFound } from 'objects';
 import type { Served } from '../../layer.ts';
 import { factoryNamed, queryOf } from './parts.ts';
 import { answered } from '../../objects/refused.ts';
@@ -56,8 +56,8 @@ const named = (route: string, namespace: string, name: string) => {
 const libraryServerIn = async (s: Served, name: string) => {
   const found = (await s.inRequest(libraryServerObjects(s.home))).find((one) => one.metadata.name === name);
   if (found === undefined)
-    throw new Missing({
-      error: `the library holds no server ${name}: list them with GET /api/mcpservers, or record it with PUT /api/mcpservers/${name}.`,
+    throw new NotFound({
+      message: `the library holds no server ${name}: list them with GET /api/mcpservers, or record it with PUT /api/mcpservers/${name}.`,
     });
   return found;
 };

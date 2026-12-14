@@ -7,6 +7,7 @@
 import { Option, Schema } from 'effect';
 import { watchEventOf, WatchedObject } from 'objects';
 import { sessionHeaders } from '../client.ts';
+import { statusIn } from '../refused.ts';
 
 /** One event of a list's watch, its object any kind's. */
 export type Watching = typeof WatchedEvent.Type;
@@ -32,10 +33,6 @@ export function framesOf(text: string) {
 /** How a followed list ended: its stream closed or broke, the api refused it (a status, its words), or no api answered. */
 export type Followed = { kind: 'ended' } | { kind: 'refused'; status: number; said: string; bare: boolean } | { kind: 'none'; why: string };
 
-/** The api's words in a refusal's body, `{ error }`, else none. */
-const saidIn = (text: string) =>
-  Option.getOrUndefined(Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ error: Schema.String })))(text))?.error;
-
 /**
  * Follows the watch at `url` until its stream ends or `signal` aborts.
  * @param url The list's watch URL.
@@ -53,7 +50,7 @@ export async function followList(url: string, onBurst: (events: readonly Watchin
   }
   if (!response.ok || response.body === null) {
     const text = await response.text();
-    const said = saidIn(text);
+    const said = statusIn(text);
     return {
       kind: 'refused',
       status: response.status,

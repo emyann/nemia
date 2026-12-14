@@ -28,7 +28,7 @@ import {
   ACCESS_RESOURCES,
   Api,
   type ApiGetName,
-  Failed,
+  InternalError,
   Forbidden,
   MACHINE_RESOURCES,
   OWNER_USER,
@@ -217,8 +217,8 @@ const partsOf = (value: unknown) => (typeof value === 'object' && value !== null
 
 /** The answer of a call let through no judgement a factory at refuse could have refused: `Failed`, naming what did not read. */
 const unjudged = (what: string) =>
-  new Failed({
-    error: `${what}, and a factory at refuse lets no call through unjudged: ask again, and if it fails again read the daemon's log (nemia logs).`,
+  new InternalError({
+    message: `${what}, and a factory at refuse lets no call through unjudged: ask again, and if it fails again read the daemon's log (nemia logs).`,
   });
 
 /** The verbs of a read: any other is a write, which a session's is refused where it reaches another factory than its own. */
@@ -302,8 +302,8 @@ const ungrantedDecided = (asked: Asked, answer: GrantAnswer, route: Effect.Effec
     if (decided.kind !== 'refused') return undefined;
     const at = decided.by === 'person' || decided.by === 'outside' ? null : decided.by === 'request' ? judged.request.factory : who.factory;
     return new Forbidden({
-      reason: 'ungranted',
-      error: ungrantedWords(yield* route, judged.request, judged.command, who, at, decided.by === 'outside'),
+      details: { causes: [{ reason: 'Ungranted' }] },
+      message: ungrantedWords(yield* route, judged.request, judged.command, who, at, decided.by === 'outside'),
     });
   });
 
@@ -333,7 +333,9 @@ const grantJudged = (group: string, name: string, args: ReadonlyArray<unknown>, 
     const who = grantCallerOf(caller);
     if (judged === undefined) {
       if (caller.kind === 'user' && caller.name === OWNER_USER) return undefined;
-      return held ? new Forbidden({ reason: 'ungranted', error: heldUnnamedWords(yield* route, who) }) : undefined;
+      return held
+        ? new Forbidden({ details: { causes: [{ reason: 'Ungranted' }] }, message: heldUnnamedWords(yield* route, who) })
+        : undefined;
     }
     const answer = yield* Effect.tryPromise(() => s.inRequest(grantAnswered(judged.request, who))).pipe(Effect.exit);
     if (Exit.isFailure(answer)) return yield* rolesUnread({ s, judged, who }, `${group}.${name}`, answer.cause, held);
@@ -341,7 +343,10 @@ const grantJudged = (group: string, name: string, args: ReadonlyArray<unknown>, 
     if (who.kind === 'user') {
       const verdict = callVerdictOf(answer.value, who, { request: 'record', caller: 'record' }, { held, outside: false });
       return verdict.kind === 'refused'
-        ? new Forbidden({ reason: 'ungranted', error: userUngrantedWords(yield* route, judged.request, judged.command, who.name) })
+        ? new Forbidden({
+            details: { causes: [{ reason: 'Ungranted' }] },
+            message: userUngrantedWords(yield* route, judged.request, judged.command, who.name),
+          })
         : undefined;
     }
     return yield* ungrantedDecided({ s, judged, who }, answer.value, route, held);

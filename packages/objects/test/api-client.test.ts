@@ -19,13 +19,23 @@ type Sent = { readonly method: string; readonly path: string; readonly headers: 
 
 const sent: Sent[] = [];
 
+/** A refusal as the api answers it: a `Status` at 404 or 502. */
+const statusBody = (message: string) => ({
+  kind: 'Status',
+  apiVersion: 'nemia/v1',
+  status: 'Failure',
+  code: 404,
+  reason: 'NotFound',
+  message,
+});
+
 /**
  * What the stand-in answers every request: a status and a JSON body, gzipped where `gzip` is set and the request accepts it, as the api's
  * `compress` answers; none, to take the request and never answer.
  */
 let answer: { readonly status: number; readonly body: unknown; readonly gzip?: true } | 'none' = {
   status: 404,
-  body: { error: 'none here' },
+  body: statusBody('none here'),
 };
 
 const standIn = http.createServer((req, res) => {
@@ -90,7 +100,7 @@ test("the bodiless writes hold nemia proposals approve and decline, which the cl
 });
 
 test('REFUSED by the write guard until mapped: every bodiless write carries `{}` as `content-type: application/json`', async () => {
-  answer = { status: 404, body: { error: 'none here' } };
+  answer = { status: 404, body: statusBody('none here') };
   for (const name of BODILESS_WRITES) {
     sent.length = 0;
     await called(name);
@@ -141,7 +151,7 @@ test('the token is presented as a bearer, the caller’s headers beside it; none
 });
 
 test('a status the Api declares no error for is decoded into Answered: its status, its path and the api’s words', async () => {
-  answer = { status: 502, body: { error: 'the api’s words' } };
+  answer = { status: 502, body: statusBody('the api’s words') };
   const failed = failureOf(await called('discovery.resources'));
   assert.ok(failed instanceof Answered, `failed with ${String(failed)}`);
   assert.equal(failed.status, 502);
@@ -167,7 +177,7 @@ test('a list the api answers gzipped is asked for so and decoded whole, as the c
   assert.match(String(sent[0]?.headers['accept-encoding']), /\bgzip\b/, 'the client accepts gzip');
   assert.ok(Exit.isSuccess(exit), `decoded, not ${String(failureOf(exit))}`);
   assert.deepEqual(exit.value, list);
-  answer = { status: 404, body: { error: 'none here' } };
+  answer = { status: 404, body: statusBody('none here') };
 });
 
 /** The bound the test gives a call, in place of the shipped one. */

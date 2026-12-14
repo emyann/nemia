@@ -162,7 +162,7 @@ const summary = async (id = R) => (await listedOf(app(), id)).status;
 /** The error a refused ask answered with, its status `status`. */
 const refusedWith = async (res: Response, status: number, said: string) => {
   assert.equal(res.status, status, said);
-  return ((await res.json()) as { error: string }).error;
+  return ((await res.json()) as { message: string }).message;
 };
 
 describe('POST …/retry: what it refuses — a message it will not carry, a step not waiting on a person, a body that is not an ask, a run or step not there — and nothing written, no session stopped', () => {
@@ -202,8 +202,10 @@ describe('POST …/retry: what it refuses — a message it will not carry, a ste
     for (const [body, field] of unread) {
       const res = await ask('implement', body);
       assert.equal(res.status, 400, JSON.stringify(body));
-      const said = (await res.json()) as { field?: string };
-      assert.ok(said.field?.startsWith(field), `${JSON.stringify(body)} names ${field}: ${JSON.stringify(said)}`);
+      const said = (await res.json()) as {
+        details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean };
+      };
+      assert.ok(said.details?.causes?.[0]?.field?.startsWith(field), `${JSON.stringify(body)} names ${field}: ${JSON.stringify(said)}`);
     }
     const refused: Array<[unknown, RegExp]> = [
       [{ mode: 'continue', model: 'opus' }, /^`model`[^]*goes with "mode": "fresh"/],
@@ -326,7 +328,7 @@ describe('a person answers a blocked step, rechecks a refused check and continue
 
       const again = await ask('implement', { mode: 'fresh', message: 'MySQL.' });
       assert.equal(again.status, 409);
-      const { error } = (await again.json()) as { error: string };
+      const { message: error } = (await again.json()) as { message: string };
       assert.ok(error.startsWith('try 2 of implement is already asked for (--continue, at '), error);
       assert.deepEqual(asked(), ['retry-implement-2']);
 
@@ -415,7 +417,7 @@ describe('a person answers a blocked step, rechecks a refused check and continue
 
       const again = await ask('held', { mode: 'continue' });
       assert.equal(again.status, 409, "asked once: a second Continue is refused in the package's words");
-      const { error } = (await again.json()) as { error: string };
+      const { message: error } = (await again.json()) as { message: string };
       assert.ok(error.startsWith('try 2 of held is already asked for (--continue, at '), error);
       assert.equal(standIn().stopped.length, 0, 'and still nothing is stopped');
     },

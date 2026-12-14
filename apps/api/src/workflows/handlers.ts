@@ -44,7 +44,7 @@ import {
   Api,
   API_VERSION,
   Invalid,
-  Missing,
+  NotFound,
   type DefinitionFiles,
   type Workflow,
   type WorkflowFile,
@@ -98,7 +98,7 @@ const filesOf = (files: readonly WorkflowFile[] | undefined, schemas: readonly {
   if (twice !== undefined)
     throw readerRefused({
       status: 400,
-      error: `${route}: ${twice.path} is in both \`schemas\` and \`spec.files\`, and a file holds one text. Give it in \`spec.files\` alone. Send ${SHAPE}.`,
+      message: `${route}: ${twice.path} is in both \`schemas\` and \`spec.files\`, and a file holds one text. Give it in \`spec.files\` alone. Send ${SHAPE}.`,
     });
   return files;
 };
@@ -174,7 +174,7 @@ const specAt = (dir: string) => {
 async function folderRead(s: Served, { name, files }: DefinitionFiles) {
   if (name === undefined)
     throw new Invalid({
-      error:
+      message:
         'POST /api/workflows/read reads a folder under its name: send `{ "name": "<the folder\'s name>", "files": [{ "path", "text" }] }`.',
     });
   const { places, fills } =
@@ -320,7 +320,11 @@ const writing = (s: Served, name: string, read: string | undefined) => ({
 
 /** The builder's answer: the steps a refusal names kept beside its words. */
 const builderRefused = (saved: Awaited<ReturnType<typeof write>>) => {
-  if ('error' in saved) throw new Invalid({ error: saved.error, steps: saved.steps });
+  if ('error' in saved)
+    throw new Invalid({
+      message: saved.error,
+      details: { causes: saved.steps.map((step) => ({ reason: 'FieldValueInvalid' as const, field: `steps.${step}` })) },
+    });
 };
 
 /**
@@ -333,9 +337,9 @@ async function libraryReplaced(s: Served, name: string, payload: WorkflowWrite) 
   writeGoes('library', there === 'none' ? 'create' : 'replace', there);
   if (there === 'none') {
     const wrong = workflowNameRefusal(name);
-    if (wrong !== undefined) throw new Invalid({ error: `${route}: ${wrong}` });
+    if (wrong !== undefined) throw new Invalid({ message: `${route}: ${wrong}` });
     if (payload.spec.nodes.length === 0)
-      throw new Invalid({ error: `${route}: a workflow is made with its first step. Send ${SHAPE}, with one step at least.` });
+      throw new Invalid({ message: `${route}: a workflow is made with its first step. Send ${SHAPE}, with one step at least.` });
   }
   const steps = draftsOf(payload.spec.nodes, route);
   const schemas = schemasOf(payload.schemas, route, SHAPE);
@@ -344,7 +348,7 @@ async function libraryReplaced(s: Served, name: string, payload: WorkflowWrite) 
   const given = payload.metadata?.resourceVersion;
   if (given === undefined && there !== 'none')
     throw new Invalid({
-      error: `${route} takes the \`metadata.resourceVersion\` the Workflow was read at, so a folder changed since is not written over: ${SHAPE}.`,
+      message: `${route} takes the \`metadata.resourceVersion\` the Workflow was read at, so a folder changed since is not written over: ${SHAPE}.`,
     });
   const at = writing(s, name, given);
   builderRefused(await write(at, steps, workflowPageOf(at.dir, payload.spec), schemas, files));
@@ -408,7 +412,7 @@ export const workflowsHandlers = readsBounded(Api, 'workflows', (handlers) =>
         const version = query.resourceVersion;
         if (!version)
           throw new Invalid({
-            error: `${route} takes the \`?resourceVersion=\` the Workflow was read at, so a folder changed since is not removed unseen.`,
+            message: `${route} takes the \`?resourceVersion=\` the Workflow was read at, so a folder changed since is not removed unseen.`,
           });
         writeGoes('library', 'remove', thereOf(libraryHeld(s), name), await s.inRequest(libraryUsers(s.home, { kind: 'Workflow', name })));
         const before = await libraryAt(s, name, 'user');
@@ -419,7 +423,7 @@ export const workflowsHandlers = readsBounded(Api, 'workflows', (handlers) =>
     .handle('step', ({ params: { namespace, name, step }, query }) =>
       answeredIn(namespace, async (s) => {
         const unattached = s.factory && unattachedRefusal(s.factory, name);
-        if (unattached) throw new Missing({ error: unattached });
+        if (unattached) throw new NotFound({ message: unattached });
         const { item } = servedNamed(readableIn(s), name, originIn(s, query.origin), listPath(namespace));
         return stepPage(s, { name, ...item }, step);
       }),

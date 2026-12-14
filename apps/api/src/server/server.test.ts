@@ -150,7 +150,7 @@ describe('the fuller reads of the server answer each part asked, and refuse a pa
       }
       const refused = await app.request(`${path}?include=${parts[0]},nonesuch`);
       assert.equal(refused.status, 400);
-      assert.ok(((await refused.json()) as { error: string }).error.includes('nonesuch'), 'it names the part');
+      assert.ok(((await refused.json()) as { message: string }).message.includes('nonesuch'), 'it names the part');
     });
   }
 });

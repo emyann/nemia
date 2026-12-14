@@ -4,7 +4,7 @@
  * refused the factory's way and the files left as they were; a stale version a 409; the builder's save round-tripping its spec; and the
  * routes these retire answering 404 — in a scratch store and a scratch repository.
  */
-import { root } from '../../test/harness.ts';
+import { causeOf, detailsOf, root } from '../../test/harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -128,7 +128,7 @@ test("a factory's own agent is served as `factory` in its factory, whether or no
     metadata: { resourceVersion: one.body.metadata.resourceVersion },
     spec: { instructions: 'Changed.' },
   });
-  assert.deepEqual([put.status, put.body.way], [422, 'factory'], "a write of it is refused the factory's way");
+  assert.deepEqual([put.status, causeOf(put.body)?.reason], [422, 'ChangeInFactory'], "a write of it is refused the factory's way");
   assert.equal(fs.readFileSync(file, 'utf8'), before, 'and its file is left as it was');
   assert.equal(
     (await get<List>('/api/namespaces/default/agents')).body.items.some((o) => o.metadata.name === 'drafter'),
@@ -153,14 +153,14 @@ test("a factory's own workflow, a make in a factory and yours outside default ar
   const file = path.join(tree, 'workflows', 'make', 'implement.md');
   const before = fs.readFileSync(file, 'utf8');
   const own = await send('PUT', '/api/namespaces/treed/workflows/make', { metadata: { resourceVersion: 'x' }, spec: { nodes: [] } });
-  assert.deepEqual([own.status, own.body.way], [422, 'factory']);
-  assert.match(String(own.body.error), /nemia propose/);
+  assert.deepEqual([own.status, causeOf(own.body)?.reason], [422, 'ChangeInFactory']);
+  assert.match(String(own.body.message), /nemia propose/);
   assert.equal(fs.readFileSync(file, 'utf8'), before);
   const made = await send('POST', '/api/namespaces/works/workflows', { metadata: { name: 'fresh' }, spec: { nodes: [] } });
-  assert.deepEqual([made.status, made.body.way], [422, 'factory']);
+  assert.deepEqual([made.status, causeOf(made.body)?.reason], [422, 'ChangeInFactory']);
   assert.equal(fs.existsSync(path.join(STORE, 'fresh')), false);
   const away = await send('PUT', '/api/namespaces/works/workflows/mine', { metadata: { resourceVersion: 'x' }, spec: { nodes: [] } });
-  assert.deepEqual([away.status, away.body.way], [422, 'library']);
+  assert.deepEqual([away.status, causeOf(away.body)?.reason], [422, 'ChangeInLibrary']);
   const rex = await send('PUT', '/api/namespaces/default/agents/rex', { metadata: { resourceVersion: 'x' }, spec: {} });
   assert.equal(rex.status, 422, "the repository's agent is no write of the api's");
 });
@@ -189,7 +189,10 @@ test("a builder's save round-trips its spec, the step files keep only their own 
   const cycle = steps.map((s) => (s.name === 'plan' ? { ...s, keys: { ...s.keys, after: ['make'] } } : s));
   const refused = await send('PUT', `${L}/mine`, { metadata: { resourceVersion: now }, spec: { nodes: cycle } });
   assert.equal(refused.status, 422);
-  assert.deepEqual(refused.body.steps, ['make', 'plan']);
+  assert.deepEqual(
+    detailsOf(refused.body)?.causes?.map((c) => c.field),
+    ['steps.make', 'steps.plan'],
+  );
 });
 
 test('a workflow of yours made with its first step (200), then removed at the version read', async () => {
@@ -219,7 +222,7 @@ test('an agent of yours made (200), tried (201), and its removal refused while a
   const implementer = (await get<Obj>('/api/namespaces/default/agents/implementer?origin=user')).body;
   const kept = await send('DELETE', `/api/agents/implementer?resourceVersion=${implementer.metadata.resourceVersion}`);
   assert.equal(kept.status, 409, JSON.stringify(kept.body));
-  assert.ok(Array.isArray(kept.body.users));
+  assert.ok(Array.isArray(detailsOf(kept.body)?.users));
   const repos = (await get<List>('/api/namespaces/default/agents?origin=repo')).body;
   assert.deepEqual(
     repos.items.map((o) => o.metadata.name),

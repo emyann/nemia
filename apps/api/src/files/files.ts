@@ -4,14 +4,25 @@
  * its bytes come (the package's File door, `begin`), hashed as they come and never held whole in memory, then kept (`keep`) and answered
  * as the file object, its digest sha256 of its bytes. A
  * start names it by its id (runs/start.ts, `withInputs`). The form's limits are its endpoint's (`FILE_LIMIT`, one part): a file past the
- * cap is `TooLarge`, a 413 naming it; a form with no file part, a second part or a file with no name, `Invalid`; one that does not parse,
+ * cap is `RequestEntityTooLarge`, a 413 naming it; a form with no file part, a second part or a file with no name, `Invalid`;
+ * one that does not parse,
  * `BadRequest`. What was written of a file refused is let go of (`drop`).
  */
 import path from 'node:path';
 import { ByteSize, Cause, Effect, Exit, Stream } from 'effect';
 import { HttpServerResponse, Multipart } from 'effect/http';
 import { type FileBegun, FileDoor, fileBytes } from 'agent-orchestrator';
-import { Api, BadRequest, FILE_LIMIT, type FileObject, Invalid, Missing, PICTURE_TYPES, type PictureMediaType, TooLarge } from 'objects';
+import {
+  Api,
+  BadRequest,
+  FILE_LIMIT,
+  type FileObject,
+  Invalid,
+  NotFound,
+  PICTURE_TYPES,
+  type PictureMediaType,
+  RequestEntityTooLarge,
+} from 'objects';
 import { ServedNow } from '../objects/refused.ts';
 import { readsBounded } from '../objects/answer-bound.ts';
 import { answeredWriteIn } from '../objects/refused.ts';
@@ -30,14 +41,14 @@ class PastCap extends Error {}
 
 /** What a form's failure is answered as: a file past the cap a 413, a form of other parts a 422, one that does not parse a 400. */
 const refusalOf = (failure: unknown) => {
-  if (failure instanceof NotOneFile) return new Invalid({ error: `${ROUTE} ${failure.message} ${SEND}` });
+  if (failure instanceof NotOneFile) return new Invalid({ message: `${ROUTE} ${failure.message} ${SEND}` });
   const reason = Multipart.isMultipartError(failure) ? failure.reason._tag : undefined;
   if (failure instanceof PastCap || reason === 'FileTooLarge' || reason === 'BodyTooLarge')
-    return new TooLarge({
-      error: `${ROUTE} keeps a file of ${ByteSize.format(FILE_LIMIT)} (${Number(FILE_LIMIT)} bytes) at most, and this one is larger. Hand the run a smaller file; nothing was kept.`,
+    return new RequestEntityTooLarge({
+      message: `${ROUTE} keeps a file of ${ByteSize.format(FILE_LIMIT)} (${Number(FILE_LIMIT)} bytes) at most, and this one is larger. Hand the run a smaller file; nothing was kept.`,
     });
-  if (reason === 'TooManyParts') return new Invalid({ error: `${ROUTE} takes a form of one part, the file, and was sent more. ${SEND}` });
-  return new BadRequest({ error: `${ROUTE} was sent a body that does not read as a multipart/form-data form. ${SEND}` });
+  if (reason === 'TooManyParts') return new Invalid({ message: `${ROUTE} takes a form of one part, the file, and was sent more. ${SEND}` });
+  return new BadRequest({ message: `${ROUTE} was sent a body that does not read as a multipart/form-data form. ${SEND}` });
 };
 
 /** What a form's file part was sent as: its name and media type. */
@@ -86,7 +97,7 @@ const uploaded = (namespace: string, parts: Stream.Stream<Multipart.Part, Multip
     if (begun === undefined)
       return yield* Effect.fail(
         new Invalid({
-          error: `${ROUTE} keeps files for a factory, and \`${namespace}\` names none: upload it to a namespace nemia get factories lists, or to default.`,
+          message: `${ROUTE} keeps files for a factory, and \`${namespace}\` names none: upload it to a namespace nemia get factories lists, or to default.`,
         }),
       );
     const { id } = begun;
@@ -112,8 +123,8 @@ const keptAt = (namespace: string, id: string) =>
     const at = yield* Effect.promise(() => served.inRequest(Effect.flatMap(FileDoor, (door) => door.files.read(namespace, id))));
     if (at === undefined)
       return yield* Effect.fail(
-        new Missing({
-          error: `No file ${id} is kept in the namespace ${namespace}: it was never uploaded there, or was let go of a day after its last write with no inbox card naming it. Upload it again: POST /api/namespaces/${namespace}/files.`,
+        new NotFound({
+          message: `No file ${id} is kept in the namespace ${namespace}: it was never uploaded there, or was let go of a day after its last write with no inbox card naming it. Upload it again: POST /api/namespaces/${namespace}/files.`,
         }),
       );
     return at;

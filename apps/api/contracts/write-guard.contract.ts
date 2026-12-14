@@ -2,8 +2,9 @@
  * The guard on every write the api serves (apps/api, src/guard.ts, `writeRefused`): a request refused before its body is read, decided
  * by what its endpoint of `objects`' `Api` declares — its method — three headers, and whether it presents a bearer token, never by words
  * a route keeps of its own. The sentence a refusal says is built by the caller from the endpoint's method and path and where the
- * document lists what it takes, and its status is the class of `objects` it is answered as (`Forbidden` 403 for `host` and `site`, the
- * 415 class for `media`), so this function decides which refusal and nothing else.
+ * document lists what it takes, and its status is the class of `objects` it is answered as (`Forbidden` 403 for `host` and `site`, with
+ * the cause code `OtherHost` or `OtherSite` of `objects`' `GUARD_REFUSALS`, the 415 class for `media`), so this function decides which
+ * refusal and nothing else.
  *
  * Why each: a write is what an agent acts on in the repository, or a person's idea or step gone, so a page on another site must not
  * make one. A name that is not this machine (`Host`) is a site whose name was pointed at 127.0.0.1; a page on another site

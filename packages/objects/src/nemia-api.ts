@@ -5,7 +5,7 @@
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
-import { Conflict, Failed, Invalid, Missing } from './api-errors.ts';
+import { Conflict, InternalError, Invalid, NotFound } from './api-errors.ts';
 import {
   ChatAnswer,
   ChatAnswerWrite,
@@ -72,7 +72,7 @@ export class NemiaGroup extends HttpApiGroup.make('nemia').add(
   HttpApiEndpoint.get('memory', '/api/nemia/memory', {
     query: { fact: Schema.optionalKey(Schema.String.annotate({ description: 'The name of one fact, to read it with its words.' })) },
     success: NemiaMemoryObject,
-    error: [Missing],
+    error: [NotFound],
   }).annotate(
     OpenApi.Description,
     'Reads the facts Nemia keeps: the folder they are in and their names, and with `fact` that one fact with its words. Answers NemiaMemory.',
@@ -80,7 +80,7 @@ export class NemiaGroup extends HttpApiGroup.make('nemia').add(
   HttpApiEndpoint.get('policy', '/api/policy/:name', {
     params: policyParams,
     success: PolicyListObject,
-    error: [Missing, Invalid],
+    error: [NotFound, Invalid],
   }).annotate(
     OpenApi.Description,
     "Reads an agent's rules for auto: the person's list, the rules in force, what the agent proposed, its custom instruction, and the builtin rule. Answers PolicyList.",
@@ -89,7 +89,7 @@ export class NemiaGroup extends HttpApiGroup.make('nemia').add(
     params: ruleParams,
     payload: PolicyRuleConfirm,
     success: PolicyListObject,
-    error: [Missing, Conflict, Invalid, Failed],
+    error: [NotFound, Conflict, Invalid, InternalError],
   }).annotate(
     OpenApi.Description,
     "Puts in force a rule the agent proposed, as the person read it, by the words the body sends, which must be the rule's. Answers PolicyList as it is after.",
@@ -97,7 +97,7 @@ export class NemiaGroup extends HttpApiGroup.make('nemia').add(
   HttpApiEndpoint.delete('dropRule', '/api/policy/:name/rules/:id', {
     params: ruleParams,
     success: PolicyListObject,
-    error: [Missing, Conflict, Invalid, Failed],
+    error: [NotFound, Conflict, Invalid, InternalError],
   }).annotate(
     OpenApi.Description,
     "Takes a rule of an agent's out of force, the builtin one among them. Answers PolicyList as it is after.",
@@ -106,7 +106,7 @@ export class NemiaGroup extends HttpApiGroup.make('nemia').add(
     params: policyParams,
     payload: PolicyProposal,
     success: PolicyListObject,
-    error: [Missing, Invalid, Failed],
+    error: [NotFound, Invalid, InternalError],
   }).annotate(
     OpenApi.Description,
     "Records what an agent proposes from its custom instruction, the rules and the guidance the body's words hold, over what it proposed before. Answers PolicyList as it is after.",
@@ -115,7 +115,7 @@ export class NemiaGroup extends HttpApiGroup.make('nemia').add(
     params: policyParams,
     query: PolicyReachQuery,
     success: PolicyReachObject,
-    error: [Missing, Conflict, Invalid],
+    error: [NotFound, Conflict, Invalid],
   }).annotate(
     OpenApi.Description,
     "Reads how far an agent's rules in force reach in a factory: how many of the steps at their gate they reach, a row for each, the rules suggested for the rest, and the whole proposal to propose them by. Answers PolicyReach.",
@@ -136,19 +136,19 @@ export class NemiaGroup extends HttpApiGroup.make('nemia').add(
   HttpApiEndpoint.post('chatSend', '/api/nemia/chat/send', {
     payload: ChatSend,
     success: ChatSent.pipe(Schema.annotate({ httpApiStatus: 201 })),
-    error: [Conflict, Invalid, Failed],
+    error: [Conflict, Invalid, InternalError],
   }).annotate(
     OpenApi.Description,
     "Sends words to Nemia's chat, from the person or from the agent the caller's token names, kept in her outbox for her session. Answers ChatSent with a 201.",
   ),
-  HttpApiEndpoint.post('chatStop', '/api/nemia/chat/stop', { success: ChatStop, error: [Conflict, Failed] }).annotate(
+  HttpApiEndpoint.post('chatStop', '/api/nemia/chat/stop', { success: ChatStop, error: [Conflict, InternalError] }).annotate(
     OpenApi.Description,
     "Stops Nemia's turn in progress. Answers ChatStop: when, and the attempt she was in.",
   ),
   HttpApiEndpoint.post('chatAnswer', '/api/nemia/chat/answer', {
     payload: ChatAnswerWrite,
     success: ChatAnswer,
-    error: [Missing, Conflict, Invalid, Failed],
+    error: [NotFound, Conflict, Invalid, InternalError],
   }).annotate(
     OpenApi.Description,
     "Answers an ask of Nemia's with the person's pick for each of its questions. Answers ChatAnswer, as her chat keeps it.",
@@ -156,6 +156,6 @@ export class NemiaGroup extends HttpApiGroup.make('nemia').add(
   HttpApiEndpoint.post('chatRead', '/api/nemia/chat/read', {
     payload: ChatReadWrite,
     success: ChatReadMark,
-    error: [Missing, Failed],
+    error: [NotFound, InternalError],
   }).annotate(OpenApi.Description, "Moves the person's read mark in Nemia's chat to the event the body names. Answers ChatReadMark."),
 ) {}

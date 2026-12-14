@@ -88,8 +88,8 @@ writeRun('r-spoiled', { implement: { taskId: 'r-spoiled-1' } });
 
 const get = async (url: string) => {
   const res = await app.request(url);
-  const answered = (await res.json()) as { path?: StepPath; error?: string };
-  return { status: res.status, body: (res.status === 200 ? answered.path : answered) as StepPath & { error?: string } };
+  const answered = (await res.json()) as { path?: StepPath; message?: string };
+  return { status: res.status, body: (res.status === 200 ? answered.path : answered) as StepPath & { message?: string } };
 };
 const words = (p: StepPath) => p.path.map((s) => `${s.state} <- ${s.event}`);
 
@@ -98,11 +98,11 @@ describe('REFUSED: a path asked of a try that is not a whole number or not yet, 
     for (const asked of ['x', '0', '1.5', '-1', '01']) {
       const { status, body } = await get(`/api/runs/r-retried/steps/implement?include=path&try=${asked}`);
       assert.equal(status, 400, asked);
-      assert.match(body.error ?? '', /is not a try: give a whole number from 1/, asked);
+      assert.match(body.message ?? '', /is not a try: give a whole number from 1/, asked);
     }
     const { status, body } = await get('/api/runs/r-retried/steps/implement?include=path&try=3');
     assert.equal(status, 404);
-    assert.match(body.error ?? '', /has had 2 tries, so it has no try 3/);
+    assert.match(body.message ?? '', /has had 2 tries, so it has no try 3/);
   });
   test('REFUSED: a run or a step there is not is 404', async () => {
     assert.equal((await get('/api/runs/r-none/steps/implement?include=path')).status, 404);
@@ -111,7 +111,7 @@ describe('REFUSED: a path asked of a try that is not a whole number or not yet, 
   test('REFUSED: a journal that does not read is 502, naming the task', async () => {
     const { status, body } = await get('/api/runs/r-spoiled/steps/implement?include=path');
     assert.equal(status, 502);
-    assert.match(body.error ?? '', /Could not read the journal of task r-spoiled-1 \(step 'implement', try 1\)/);
+    assert.match(body.message ?? '', /Could not read the journal of task r-spoiled-1 \(step 'implement', try 1\)/);
   });
 });
 

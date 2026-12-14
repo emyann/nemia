@@ -35,14 +35,14 @@ const given = (steps: readonly ResultStep[]) => owed(steps).length > 0 && owed(s
 /** Whether some step stands as `why`. */
 const some = (steps: readonly ResultStep[], why: Stands) => steps.some((s) => s.stands === why);
 
-/**
- * One law is held outside this spec: what the box draws as given is exactly the final steps the run will run, in the run order. It
- * runs out of the solver's work through the filter `owed` is (tsverify 0.9.0 leaves it `bounded`, as it does a filter's result keeping
- * every element, its card `src-a-filter-s-result-is-pro-p25m`), so `apps/web/test/runResult.test.ts` holds it whole until that card
- * restores it here.
- */
 const resultOfSpec = spec<(steps: readonly ResultStep[]) => RunResult>({
   ensures: {
+    exactlyTheFinalSteps: {
+      description: 'What the box draws as given is exactly the final steps the run will run, in the run order',
+      condition: ({ input: [steps], output }) =>
+        output.kind !== 'gave' ||
+        (output.steps.length === owed(steps).length && output.steps.every((name, i) => name === owed(steps).at(i)?.name)),
+    },
     theFinalStepsGave: {
       description: 'Once every final step the run will run is done and gave, the box draws what they gave',
       condition: ({ input: [steps], output }) => !given(steps) || output.kind === 'gave',

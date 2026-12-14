@@ -1,6 +1,7 @@
 /**
- * The laws of `withSharedLines` and `onceEach` the verifier leaves bounded (`contracts/shared-lines.contract.ts`), held here on a table:
- * every line the agent writes and every line of a file it names is kept, nothing else is added, and each line is written once.
+ * What `contracts/shared-lines.contract.ts` does not prove, held here on a table: each line in its place, the first place it is written
+ * at, and, of `withSharedLines`, the laws tsverify 0.10.3 leaves bounded (every line of a file it names kept, nothing else added, each
+ * line once). That `onceEach` keeps every line, adds none and writes each once is proved there.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

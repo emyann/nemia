@@ -86,12 +86,18 @@ export type IsAstray = Implementation<typeof astraySpec>;
 const misfiledSpec = spec<(list: BaselineList, files: readonly Filed[]) => FiledApart>({
   requires: ({ input: [, files] }) => onceEach(files),
   /**
-   * That `misfiled` names as astray exactly the entries `isAstray` refuses, each in its file, is a fold over every file's entries,
-   * a `flatMap` whose law of `.some` over the result runs out of the solver's work on tsverify 0.9.0 (as `shared-lines.contract.ts`'s
-   * do): what is astray is `astrayExactlyWhereFiledElsewhere`'s, above, proved of each entry, and the fold is held by
+   * That every entry `isAstray` refuses is named astray, in its file, is a `.some` over the `flatMap` of every file's entries, which
+   * tsverify 0.10.3 leaves `unknown` (out of work on the proof and the search side, 78 s): held by
    * `test/stories.test.ts`.
    */
   ensures: {
+    onlyTheAstray: {
+      description: 'An entry named astray sits in that file of the list, and that file is not the one its source file has',
+      condition: ({ input: [list, files], output }) =>
+        output.astray.every(
+          ({ file, entry }) => homeOf(list, entry) !== file && files.some((it) => it.file === file && it.entries.includes(entry)),
+        ),
+    },
     emptyExactlyWhereNoEntry: {
       description: 'A file is refused as empty exactly when it holds no entry, so a mended file is deleted rather than emptied',
       condition: ({ input: [, files], output }) =>

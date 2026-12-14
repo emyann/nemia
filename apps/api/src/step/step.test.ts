@@ -57,7 +57,7 @@ test("a step's checks read back typed, in the order written, with its retries an
       failurePolicy: [{ action: 'FailStep', operator: 'In', codes: [78] }],
     },
   );
-  assert.deepEqual(checksOf({} as Parameters<typeof checksOf>[0]), { chain: [], retries: null, failurePolicy: [] });
+  assert.deepEqual(checksOf({}), { chain: [], retries: null, failurePolicy: [] });
 });
 
 test("a run as a step's page keeps it: its brief and its step names, and none of a frozen step's body or tries", () => {

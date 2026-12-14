@@ -1191,6 +1191,7 @@ const PINNED: Record<string, string[]> = {
     'isCardFile',
     'isFolderTeam',
     'isReadme',
+    'isStepText',
     'isWorkflowPage',
     'isRemoteHarness',
     'linkRefusal',

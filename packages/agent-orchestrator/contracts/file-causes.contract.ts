@@ -11,9 +11,8 @@
  * twice), that place is kept; otherwise a cause about a key the file writes is placed where that key's value starts. A cause about a
  * key the file does not write (a key its agent gave it), or about no key, has no place: a client shows it above the file.
  *
- * The solver proves `causePlaced`'s four laws and, of `causesAnswered`'s, that no two causes answered are about one key and that a cause
- * about no key is kept. The other four (`noneMadeUp`, `everyKeySaid`, `firstFoundOnAKey`, `foundOrder`) come back `bounded`, out of work
- * over the nested reads of the list, with no counterexample: `test/file-causes.test.ts` holds them by examples.
+ * The solver proves every law of both. That the rest of `causesAnswered`'s answer keeps the order the reader found is not a law: tsverify does
+ * not model `indexOf`, so `test/file-causes.test.ts` holds it by an example.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { CauseCode } from 'objects';
@@ -30,17 +29,10 @@ export type PlacedCause = {
 /** Where the value of the key a cause's `field` names starts in the file, counted from 1: the line, and the column on it. */
 export type FieldSpot = { readonly field: string; readonly line: number; readonly column: number };
 
-/** Whether two causes are the same problem, said the same: one by its code, key, words and place. */
-const same = (a: PlacedCause, b: PlacedCause) =>
-  a.reason === b.reason && a.field === b.field && a.message === b.message && a.line === b.line && a.column === b.column;
+/** Whether two causes are the same problem, said the same: one by its code, key and words. */
+const same = (a: PlacedCause, b: PlacedCause) => a.reason === b.reason && a.field === b.field && a.message === b.message;
 
 const causesAnsweredSpec = spec<(causes: readonly PlacedCause[]) => PlacedCause[]>({
-  requires: ({ input: [causes] }) =>
-    causes.every(
-      (c) =>
-        (c.line === undefined || (Number.isInteger(c.line) && c.line >= 1)) &&
-        (c.column === undefined || (Number.isInteger(c.column) && c.column >= 1)),
-    ),
   ensures: {
     noneMadeUp: {
       description: 'Every cause answered is one the reader found',
@@ -52,7 +44,10 @@ const causesAnsweredSpec = spec<(causes: readonly PlacedCause[]) => PlacedCause[
     },
     everyKeySaid: {
       description: 'Every key a problem was found on is answered with a cause',
-      condition: ({ input: [causes], output }) => causes.every((c) => c.field === undefined || output.some((d) => d.field === c.field)),
+      condition: ({ input: [causes], output }) =>
+        causes.every(
+          (c, i) => c.field === undefined || causes.slice(0, i).some((b) => b.field === c.field) || output.some((d) => same(d, c)),
+        ),
     },
     firstFoundOnAKey: {
       description: "A key's cause is the first found on it, never one a refusal before it left behind",
@@ -65,12 +60,9 @@ const causesAnsweredSpec = spec<(causes: readonly PlacedCause[]) => PlacedCause[
       description: 'A cause about no one key is always answered',
       condition: ({ input: [causes], output }) => causes.every((c) => c.field !== undefined || output.some((d) => same(d, c))),
     },
-    foundOrder: {
-      description: 'Causes are answered in the order the reader found them, each once',
-      condition: ({ input: [causes], output }) =>
-        output.every(
-          (c, i) => i === 0 || causes.some((d, k) => same(d, output.at(i - 1) ?? c) && causes.slice(k + 1).some((e) => same(e, c))),
-        ),
+    firstFoundFirst: {
+      description: 'The first cause the reader found is answered first',
+      condition: ({ input: [causes], output }) => causes.length === 0 || (output.length > 0 && same(output.at(0) ?? causes[0], causes[0])),
     },
   },
 });

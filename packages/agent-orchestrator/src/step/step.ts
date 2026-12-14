@@ -882,7 +882,7 @@ export function refuse(cause: FileCause): never {
  * @param causes Every cause the reader gathered, in the order found.
  */
 export const causesAnswered: CausesAnswered = (causes) =>
-  causes.filter((cause, at) => cause.field === undefined || causes.slice(0, at).every((before) => before.field !== cause.field));
+  causes.filter((cause, at) => cause.field === undefined || !causes.slice(0, at).some((before) => before.field === cause.field));
 
 /**
  * A cause put on the file: where the reader said its line, that place; otherwise where the value of its key starts, where the file writes

@@ -249,7 +249,9 @@ function deadExports(texts: ReadonlyMap<string, string>) {
     .filter(([file]) => file.startsWith('src/'))
     .flatMap(([file, f]) =>
       [...f.declared, ...f.forwarded.map((fwd) => fwd.as)]
-        .filter((name) => !exempt(file, name) && !f.documentedPublic.includes(name) && !used.has(key(file, '*')) && !used.has(key(file, name)))
+        .filter(
+          (name) => !exempt(file, name) && !f.documentedPublic.includes(name) && !used.has(key(file, '*')) && !used.has(key(file, name)),
+        )
         .map((name) => `${file}: ${name}`),
     )
     .sort() satisfies string[];
@@ -276,7 +278,10 @@ test('REFUSED: an export no file imports, one only its own file reads, a door re
     ['src/routes/x.tsx', 'export const Route = 1;\nexport const helper = 2;'],
     ['test/a.test.ts', "import { used, type Kept } from '../src/lib/door.ts';\nconst m = await import('../src/lib/b.ts');\nm.c;"],
     ['test/b.test.ts', "import * as types from '../src/lib/types.ts';\nObject.keys(types);"],
-    ['src/lib/p.ts', '/** Kept for tsverify.\n * @public tsverify proves it through this export.\n */\nexport const proved = 1;\n/** Not tagged. */\nexport const untagged = 2;'],
+    [
+      'src/lib/p.ts',
+      '/** Kept for tsverify.\n * @public tsverify proves it through this export.\n */\nexport const proved = 1;\n/** Not tagged. */\nexport const untagged = 2;',
+    ],
   ]);
   assert.deepEqual(deadExports(plant), [
     'src/lib/a.ts: Lost',

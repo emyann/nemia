@@ -4,7 +4,8 @@
  * its bytes come (the package's File door, `begin`), hashed as they come and never held whole in memory, then kept (`keep`) and answered
  * as the file object, its digest sha256 of its bytes. A
  * start names it by its id (runs/start.ts, `withInputs`). The form's limits are its endpoint's (`FILE_LIMIT`, one part): a file past the
- * cap is `TooLarge`, a 413 naming it; a form with no file part, a second part or a file with no name, `Invalid`; one that does not parse,
+ * cap is `RequestEntityTooLarge`, a 413 naming it; a form with no file part, a second part or a file with no name, `Invalid`;
+ * one that does not parse,
  * `BadRequest`. What was written of a file refused is let go of (`drop`).
  */
 import path from 'node:path';

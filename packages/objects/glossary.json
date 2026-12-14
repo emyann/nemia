@@ -983,7 +983,13 @@
     {
       "term": "RequestEntityTooLarge",
       "meaning": "413: a body past the size the api reads.",
-      "type": "StatusReason"
+      "type": "StatusReason",
+      "retired": [
+        {
+          "spelling": "TooLarge",
+          "card": "errors: Every refusal answers Kubernetes' Status"
+        }
+      ]
     },
     {
       "term": "UnsupportedMediaType",

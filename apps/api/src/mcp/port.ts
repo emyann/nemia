@@ -360,8 +360,20 @@ const errorOf = (text: string, status?: Readonly<Record<string, unknown>>) => {
   }
   const base: Record<string, unknown> = { ...status, message: '' };
   const { details: _dropped, ...bare } = base;
-  const room = Math.floor((ANSWER_BOUND - JSON.stringify(bare).length) / 2);
-  const said = text.length <= room ? text : `${text.slice(0, room - 100)} … (cut: the error was longer than this port sends)`;
+  const cost = (words: string) => words.length + JSON.stringify({ ...bare, message: words }).length;
+  const note = ' … (cut: the error was longer than this port sends)';
+  let kept = text.length;
+  if (cost(text) > ANSWER_BOUND) {
+    let low = 0;
+    let high = text.length;
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      if (cost(text.slice(0, mid) + note) <= ANSWER_BOUND) low = mid;
+      else high = mid - 1;
+    }
+    kept = low;
+  }
+  const said = kept === text.length ? text : text.slice(0, kept) + note;
   const whole = failed(said, { ...status, message: said }) satisfies CallToolResult as CallToolResult;
   return sizeOf(whole) <= ANSWER_BOUND ? whole : (failed(said, { ...bare, message: said }) satisfies CallToolResult as CallToolResult);
 };

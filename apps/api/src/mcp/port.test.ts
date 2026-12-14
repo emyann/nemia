@@ -435,12 +435,21 @@ for (const era of ERAS)
     await client.close();
   });
 
-for (const era of ERAS)
-  test(`${era}: REFUSED past the bound: a long refusal is cut in its words, and its Status stays as structured content`, async () => {
+for (const [era, filler] of ERAS.flatMap(
+  (era) =>
+    [
+      [era, 'x'],
+      [era, '"'],
+    ] as const,
+))
+  test(`${era}: REFUSED past the bound: a long refusal of ${filler === 'x' ? 'plain' : 'quoted'} words is cut, and its Status stays as structured content`, async () => {
     const client = await connected(app, era);
-    const result = await client.callTool({ name: 'hold', arguments: { namespace: 'default', name: `r-${'x'.repeat(ANSWER_BOUND * 2)}` } });
+    const result = await client.callTool({
+      name: 'hold',
+      arguments: { namespace: 'default', name: `r-${filler.repeat(ANSWER_BOUND * 2)}` },
+    });
     assert.equal(result.isError, true);
-    assert.ok(!textOf(result).includes('x'.repeat(ANSWER_BOUND)), 'the words were longer than the port sends, and are cut');
+    assert.ok(!textOf(result).includes(filler.repeat(ANSWER_BOUND)), 'the words were longer than the port sends, and are cut');
     assert.ok(
       textOf(result).length + JSON.stringify(result.structuredContent).length <= ANSWER_BOUND,
       'the words and the Status together stay within the bound, as a host counts them',

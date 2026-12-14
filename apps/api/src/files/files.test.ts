@@ -171,7 +171,7 @@ test('a .json file uploads as the cli sends it and as curl -F sends it, kept und
   }
 });
 
-test('REFUSED: a file a byte past its cap is a 413 `TooLarge`, and nothing of it is kept', async () => {
+test('REFUSED: a file a byte past its cap is a 413 `RequestEntityTooLarge`, and nothing of it is kept', async () => {
   const before = kept();
   const res = await upload(formOf('huge.png', Buffer.alloc(Number(FILE_LIMIT) + 1)));
   assert.equal(res.status, 413, await res.clone().text());

@@ -6,6 +6,7 @@
  * The bottom of the format: every other part of it imports this, and this imports none of them but a type.
  */
 import { Invalid } from '../refusal/refusal.ts';
+import type { StatusCause } from 'objects';
 import type { HarnessPrompt } from '../agents/agents.ts';
 import type { CheckFailurePolicy } from '../../contracts/check-failure-policy.contract.ts';
 import type {
@@ -842,19 +843,28 @@ export const REFUSED: Record<string, string> = {
     ' as a job on the Agent SDK',
 };
 
-/** A step that is wrong: its author's to fix, and the message says how. An `Invalid`, so its `exitCode` is 2. */
+/** One problem of a file the orchestrator reads, as the Status's cause: its code, the key it is about and the words that say the fix. */
+export type FileCause = StatusCause & { readonly message: string };
+
+/**
+ * A file that is wrong: its author's to fix, and each cause says how. An `Invalid`, so its `exitCode` is 2, whose `details.causes` are the
+ * problems and whose message is theirs, one to a line.
+ */
 export class WorkflowError extends Invalid {
-  constructor(message: string) {
-    super({ message });
+  readonly causes: readonly [FileCause, ...FileCause[]];
+
+  constructor(causes: readonly [FileCause, ...FileCause[]]) {
+    super({ message: [...new Set(causes.map((c) => c.message))].join('\n'), details: { causes } });
+    this.causes = causes;
   }
 }
 
 /**
- * Throws a `WorkflowError` saying `why`: how a workflow, a step or an agent file that does not read is refused.
- * @param why What is wrong, and the fix.
+ * Throws a `WorkflowError` of one cause: how a workflow, a step or an agent file that does not read is refused.
+ * @param cause What is wrong: its code, the key it is about where it is one, and the words that say the fix.
  */
-export function refuse(why: string): never {
-  throw new WorkflowError(why);
+export function refuse(cause: FileCause): never {
+  throw new WorkflowError([cause]);
 }
 
 /**
@@ -884,9 +894,10 @@ export function splitFrontmatter(name: string, text: string) {
   text = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
   const m = FRONTMATTER.exec(text);
   if (!m && /^---[ \t]*\n/.test(text)) {
-    refuse(
-      `${name}: the frontmatter opened on the first line never closes, so every key in it would be read as prose. End it with a line that is just \`---\`.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      message: `${name}: the frontmatter opened on the first line never closes, so every key in it would be read as prose. End it with a line that is just \`---\`.`,
+    });
   }
   return { block: m ? (m[1] ?? '') : null, body: (m ? text.slice(m[0].length) : text).trim() };
 }

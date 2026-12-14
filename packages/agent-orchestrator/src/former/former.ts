@@ -92,9 +92,11 @@ export function codexSandboxNamed<K extends string>(
   const word = meta.permissionMode;
   if (fenceKeyOf(harness) !== 'sandbox' || word === undefined) return meta;
   if (meta.sandbox !== undefined) {
-    refuse(
-      `${file}: \`permissionMode: ${word}\` and \`sandbox: ${meta.sandbox}\` are both set, and on codex they are one key: \`permissionMode:\` is the former name of a codex step's sandbox, and \`sandbox:\` is Codex's own name for it. Keep the \`sandbox:\` line and delete the other.`,
-    );
+    refuse({
+      reason: 'FieldValueDuplicate',
+      field: 'permissionMode',
+      message: `${file}: \`permissionMode: ${word}\` and \`sandbox: ${meta.sandbox}\` are both set, and on codex they are one key: \`permissionMode:\` is the former name of a codex step's sandbox, and \`sandbox:\` is Codex's own name for it. Keep the \`sandbox:\` line and delete the other.`,
+    });
   }
   const { permissionMode: _, ...rest } = meta;
   return { ...rest, sandbox: sandboxNamed(word) } as Partial<Record<K | 'permissionMode' | 'sandbox', string>>;
@@ -110,9 +112,11 @@ export function codexSandboxNamed<K extends string>(
 export function placeSpelled<K extends string>(file: string, meta: Partial<Record<K | 'workspace' | 'place', string>>) {
   if (meta.workspace !== 'folder') return meta;
   if (meta.place !== undefined) {
-    refuse(
-      `${file}: \`workspace: folder\` and \`place: ${meta.place}\` are both set, and they say one thing: \`workspace: folder\` is the former spelling of \`place: folder\`. Delete the \`workspace: folder\` line, and keep \`place:\`.`,
-    );
+    refuse({
+      reason: 'FieldValueDuplicate',
+      field: 'workspace',
+      message: `${file}: \`workspace: folder\` and \`place: ${meta.place}\` are both set, and they say one thing: \`workspace: folder\` is the former spelling of \`place: folder\`. Delete the \`workspace: folder\` line, and keep \`place:\`.`,
+    });
   }
   const { workspace: _, ...rest } = meta;
   return { ...rest, place: 'folder' } as Partial<Record<K | 'workspace' | 'place', string>>;
@@ -183,22 +187,26 @@ export function readKeys<K extends string>(
   const set = (entry: FrontmatterEntry, written: string, inBlock: string | undefined) => {
     const key = keyNamed(written);
     const refused = refusal(key);
-    if (refused !== undefined) refuse(refused);
+    if (refused !== undefined) refuse({ reason: 'FieldValueNotSupported', field: key, message: refused });
     if (Object.hasOwn(meta, key)) {
       const first = spelled[key] ?? key;
       const blocked = inBlock ?? (fenced?.keys.includes(key) ? fenced.harness : undefined);
-      if (blocked !== undefined) refuse(bothSpellings(step, key, blocked));
+      if (blocked !== undefined) refuse({ reason: 'FieldValueDuplicate', field: key, message: bothSpellings(step, key, blocked) });
       if (first !== written) {
-        refuse(
-          `${step}: \`${key}\` is set twice, as \`${first}:\` and as \`${written}:\` — \`${first === key ? written : first}:\` is its former name, and reads as \`${key}:\`. Keep the \`${key}:\` line and delete the other.`,
-        );
+        refuse({
+          reason: 'FieldValueDuplicate',
+          field: key,
+          message: `${step}: \`${key}\` is set twice, as \`${first}:\` and as \`${written}:\` — \`${first === key ? written : first}:\` is its former name, and reads as \`${key}:\`. Keep the \`${key}:\` line and delete the other.`,
+        });
       }
-      refuse(
-        `${step}: \`${written}\` is set twice, and a step that says two things says nothing. Keep one line${key === 'after' ? ' and list every step on it: `after: a, b`' : ''}.`,
-      );
+      refuse({
+        reason: 'FieldValueDuplicate',
+        field: key,
+        message: `${step}: \`${written}\` is set twice, and a step that says two things says nothing. Keep one line${key === 'after' ? ' and list every step on it: `after: a, b`' : ''}.`,
+      });
     }
     const value = keyValue(step, { ...entry, key }, maps);
-    if (!value) refuse(noValue(step, key, written));
+    if (!value) refuse({ reason: 'FieldValueRequired', field: key, message: noValue(step, key, written) });
     meta[key as K] = value;
     if (written !== key) spelled[key] = written;
     if (inBlock !== undefined) fenced?.keys.push(key);
@@ -208,7 +216,7 @@ export function readKeys<K extends string>(
       set(entry, entry.key, undefined);
       continue;
     }
-    if (fenced !== undefined) refuse(twoBlocks(step, fenced.harness, entry.key));
+    if (fenced !== undefined) refuse({ reason: 'FieldValueDuplicate', message: twoBlocks(step, fenced.harness, entry.key) });
     fenced = { harness: entry.key, line: entry.line, keys: [], ...passedOf(blockPassed(step, entry)) };
     for (const [key, value] of blockFence(step, entry)) set({ key, value, line: entry.line }, key, entry.key);
   }
@@ -249,16 +257,20 @@ function blockFence(step: string, entry: FrontmatterEntry) {
   const harness = entry.key;
   const map = entry.value as Readonly<Record<string, FrontmatterValue>>;
   const other = Object.keys(map).find((key) => key !== 'fence' && key !== 'env' && key !== 'options');
-  if (other !== undefined) refuse(blockKeyRefused(step, harness, other));
+  if (other !== undefined) refuse({ reason: 'FieldValueNotSupported', field: other, message: blockKeyRefused(step, harness, other) });
   const fence = map.fence;
   if (fence === undefined) return [];
   const takes = fenceKeysOf(harness);
   if (takes === undefined)
-    refuse(`${step}: \`${harness}:\` names no harness, so its block holds no fence: delete the block, or name a harness`);
-  if (typeof fence !== 'object' || Array.isArray(fence)) refuse(fenceNotMap(step, harness, takes));
+    refuse({
+      reason: 'FieldValueRequired',
+      message: `${step}: \`${harness}:\` names no harness, so its block holds no fence: delete the block, or name a harness`,
+    });
+  if (typeof fence !== 'object' || Array.isArray(fence))
+    refuse({ reason: 'FieldValueInvalid', field: harness, message: fenceNotMap(step, harness, takes) });
   const keys = Object.entries(fence as Readonly<Record<string, FrontmatterValue>>);
   const untaken = keys.find(([key]) => !takes.includes(key));
-  if (untaken !== undefined) refuse(fenceKeyRefused(step, harness, untaken[0], takes));
+  if (untaken !== undefined) refuse({ reason: 'FieldValueNotSupported', message: fenceKeyRefused(step, harness, untaken[0], takes) });
   return keys;
 }
 
@@ -297,7 +309,11 @@ function mapOf(step: string, entry: FrontmatterEntry, key: 'env' | 'options') {
   const value = (entry.value as Readonly<Record<string, FrontmatterValue>>)[key];
   if (value === undefined) return [];
   if (typeof value !== 'object' || Array.isArray(value))
-    refuse(`${step}: \`${entry.key}: { ${key}: … }\` is a map, each entry on a line of its own, indented under \`${key}:\`.`);
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: key,
+      message: `${step}: \`${entry.key}: { ${key}: … }\` is a map, each entry on a line of its own, indented under \`${key}:\`.`,
+    });
   return Object.entries(value as Readonly<Record<string, FrontmatterValue>>);
 }
 
@@ -305,30 +321,46 @@ function mapOf(step: string, entry: FrontmatterEntry, key: 'env' | 'options') {
 function variableOf(step: string, harness: string, name: string, value: FrontmatterValue) {
   const at = entryAt(step, harness, 'env', name);
   if (!VARIABLE_NAME.test(name))
-    refuse(`${at} is no variable's name: a letter or an underscore, then letters, digits and underscores. Correct the name.`);
+    refuse({
+      reason: 'FieldValueInvalid',
+      message: `${at} is no variable's name: a letter or an underscore, then letters, digits and underscores. Correct the name.`,
+    });
   if (typeof value !== 'string')
-    refuse(`${at} holds a list or a map, and a variable is text. Give its value as text — \`${name}: '1'\` — or delete the line.`);
+    refuse({
+      reason: 'FieldValueInvalid',
+      message: `${at} holds a list or a map, and a variable is text. Give its value as text — \`${name}: '1'\` — or delete the line.`,
+    });
   if (NEMIA_VARIABLE_PREFIXES.some((prefix) => name.startsWith(prefix)))
-    refuse(
-      `${at} is a variable Nemia sets on every session (\`WF_…\`, \`NEMIA_…\`): the session's token, memory, files and place. Delete the line.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      message: `${at} is a variable Nemia sets on every session (\`WF_…\`, \`NEMIA_…\`): the session's token, memory, files and place. Delete the line.`,
+    });
   const refused = passedRefusal(harness, 'env', name);
-  if (refused !== undefined) refuse(`${at} is refused. ${refused.message}`);
+  if (refused !== undefined) refuse({ reason: 'FieldValueInvalid', message: `${at} is refused. ${refused.message}` });
   return value;
 }
 
 /** The flag `name` of a block's `options`, valued `value`, as a flag takes it, or refused: Nemia's own, then the runtime's. */
 function optionOf(step: string, harness: string, name: string, value: FrontmatterValue) {
   const at = entryAt(step, harness, 'options', name);
-  if (!OPTION_KEY.test(name)) refuse(`${at} is no flag's name in camelCase: \`--fallback-model\` is \`fallbackModel\`. Correct the key.`);
-  if (Object.hasOwn(NEMIA_OPTIONS, name)) refuse(`${at} is a word Nemia has: write ${NEMIA_OPTIONS[name]} instead, and delete the line.`);
+  if (!OPTION_KEY.test(name))
+    refuse({
+      reason: 'FieldValueNotSupported',
+      message: `${at} is no flag's name in camelCase: \`--fallback-model\` is \`fallbackModel\`. Correct the key.`,
+    });
+  if (Object.hasOwn(NEMIA_OPTIONS, name))
+    refuse({
+      reason: 'FieldValueInvalid',
+      message: `${at} is a word Nemia has: write ${NEMIA_OPTIONS[name]} instead, and delete the line.`,
+    });
   const list = Array.isArray(value) && value.length > 0 && value.every((v) => typeof v === 'string' && v !== '');
   if (!(typeof value === 'string' && value !== '' && value !== 'false') && !list)
-    refuse(
-      `${at} gives no value a flag takes: text, \`true\` for the flag alone, or a list of text. \`false\`, an empty line and a map are not flags — delete the line.`,
-    );
+    refuse({
+      reason: 'FieldValueRequired',
+      message: `${at} gives no value a flag takes: text, \`true\` for the flag alone, or a list of text. \`false\`, an empty line and a map are not flags — delete the line.`,
+    });
   const refused = passedRefusal(harness, 'option', name);
-  if (refused !== undefined) refuse(`${at} is refused. ${refused.message}`);
+  if (refused !== undefined) refuse({ reason: 'FieldValueInvalid', message: `${at} is refused. ${refused.message}` });
   return list ? (value as string[]) : value === 'true' ? true : (value as string);
 }
 
@@ -351,9 +383,11 @@ function blockPassed(step: string, entry: FrontmatterEntry) {
     ...(Object.keys(options).length > 0 && { options }),
   } satisfies HarnessPassed;
   if (Object.keys(passed).length > 0 && !Object.hasOwn(HARNESS_KNOBS, harness))
-    refuse(
-      `${step}: \`${harness}:\` names no harness whose environment and flags a step passes through. Name a harness, or delete \`env\` and \`options\`.`,
-    );
+    refuse({
+      reason: 'FieldValueRequired',
+      field: 'env',
+      message: `${step}: \`${harness}:\` names no harness whose environment and flags a step passes through. Name a harness, or delete \`env\` and \`options\`.`,
+    });
   return Object.keys(passed).length > 0 ? passed : undefined;
 }
 
@@ -396,7 +430,7 @@ function fenceBlockRefusal(file: string, block: FenceBlock | undefined, harness:
 export function refuseFenceBlock(file: string, block: FenceBlock | undefined, ...harnesses: Array<string | undefined>) {
   const runsOn = harnesses.map((harness) => harness?.trim()).find(Boolean) ?? DEFAULT_HARNESS;
   const why = fenceBlockRefusal(file, block, runsOn);
-  if (why !== undefined) refuse(why);
+  if (why !== undefined) refuse({ reason: 'FieldValueInvalid', message: why });
 }
 
 /**

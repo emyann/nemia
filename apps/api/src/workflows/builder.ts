@@ -4,7 +4,7 @@
  *
  * A folder is written by the package's `writeWorkflow` (agent-orchestrator's folder/write.store.ts), which judges the whole folder before a
  * byte is written: each refusal is the parser's sentence, naming the step, and the api answers it with a 422 carrying the steps it names
- * (`stepsNamed`), so the board shows it by them. The body's shape is the api's own to refuse (400), and what was written is answered read
+ * (the causes' `field`, `steps[<name>]`), so the board shows it by them. The body's shape is the api's own to refuse (400), and what was written is answered read
  * back from disk (`listed`), never echoed from the request.
  *
  * A schema pasted for an `output:` is the one file `writeWorkflow` never writes, so it travels in the same PUT (`schemas`) and is judged
@@ -54,7 +54,7 @@ import {
 } from 'agent-orchestrator/workflow';
 import { type Refusal } from '../guard.ts';
 import type { Served } from '../layer.ts';
-import { NODE_KEY_FORM, type WorkflowFile } from 'objects';
+import { NODE_KEY_FORM, stepField, type WorkflowFile } from 'objects';
 import { schemaNameRefusal, WORDS, type KeyKind } from './words.ts';
 import { listed, loadedAt, loadedOf, placesOf, specOf, type WorkflowListing, type WorkflowStepSpec } from './workflows.ts';
 
@@ -156,29 +156,6 @@ export const keyForm = (yours: YourAgents, home: string) => ({
  * What a write answers: the folder read back from disk, as the listing has it, and its files by name — written, left as they were, removed.
  */
 export type WorkflowSaved = { workflow: WorkflowListing; written: string[]; kept: string[]; removed: string[] };
-
-/** A refusal of the package's, and the steps it names: one, several for a cycle, or none for a refusal of the folder. */
-export type BuildRefused = { error: string; steps: string[] };
-
-/**
- * The steps of `names` a refusal of the package's names, which the board shows it by. `validate`'s cycle lists the steps that wait on each
- * other; `stepNameRefusal` and a name given twice name the name; every other refusal of a step opens on its name — `review: …`, or
- * `review is in two loops` — the longest name first, so `review-2: …` is not taken for `review`'s.
- * @param message The package's refusal.
- * @param names The steps' names the request sent.
- */
-export function stepsNamed(message: string, names: readonly string[]) {
-  const [, cycle] = /^these steps wait on each other: (.+)$/.exec(message) ?? [];
-  if (cycle !== undefined) return cycle.split(', ').filter((name) => names.includes(name));
-  const refusedName = names.find((name) => stepNameRefusal(name) === message);
-  if (refusedName !== undefined) return [refusedName];
-  const twice = names.find((name) => message.startsWith(`two steps are named ${name}, `));
-  if (twice !== undefined) return [twice];
-  const opens = [...names]
-    .sort((a, b) => b.length - a.length)
-    .find((name) => message.startsWith(`${name}: `) || message.startsWith(`${name} is in two loops`));
-  return opens === undefined ? [] : [opens];
-}
 
 /**
  * A step as a request sends it, its keys in the order they are refused. Each key of `spec` is typed by its form (objects'
@@ -283,8 +260,13 @@ export function schemasOf(schemas: readonly SchemaFile[] | undefined, route: str
   return out satisfies SchemaFile[] | Refusal;
 }
 
-/** The steps whose `output:` names `file`, which a refusal of its schema is shown by. */
-const namingSchema = (steps: readonly StepDraft[], file: string) => steps.filter((s) => s.output?.file === file).map((s) => s.name);
+/** The refusal of a schema `file`: one cause for each step whose `output:` names it (`steps[<name>].output`), or one with no field where none does. */
+const schemaRefused = (steps: readonly StepDraft[], file: string, message: string) => {
+  const [first, ...rest] = steps
+    .filter((s) => s.output?.file === file)
+    .map((s) => ({ reason: 'FieldValueInvalid' as const, field: stepField(s.name, 'output'), message }));
+  return new WorkflowError([first ?? { reason: 'FieldValueInvalid', message }, ...rest]);
+};
 
 /**
  * Why the folder at `dir` would not read with `steps` and `schemas` written, or null: each schema a JSON object, then each step rendered
@@ -303,16 +285,18 @@ function judgedWith(
     try {
       schema = JSON.parse(text);
     } catch (err) {
-      return {
-        error: `${file} is not JSON (${err instanceof Error ? err.message : String(err)}). A schema is a JSON object — \`{ "type": "object", "properties": { … } }\`.`,
-        steps: namingSchema(steps, file),
-      };
+      throw schemaRefused(
+        steps,
+        file,
+        `${file} is not JSON (${err instanceof Error ? err.message : String(err)}). A schema is a JSON object — \`{ "type": "object", "properties": { … } }\`.`,
+      );
     }
     if (!Predicate.isObject(schema))
-      return {
-        error: `${file} is ${JSON.stringify(schema)}, and a schema is a JSON object — \`{ "type": "object", "properties": { … } }\`.`,
-        steps: namingSchema(steps, file),
-      };
+      throw schemaRefused(
+        steps,
+        file,
+        `${file} is ${JSON.stringify(schema)}, and a schema is a JSON object — \`{ "type": "object", "properties": { … } }\`.`,
+      );
   }
   const given = new Map(schemas.map((s) => [s.file, s.text]));
   const read = (file: string) => {
@@ -324,24 +308,12 @@ function judgedWith(
       return undefined;
     }
   };
-  try {
-    parseFolder(
-      steps.map((step) => [step.name, renderStep(step)] as const),
-      read,
-      found.agents,
-      found.skills,
-    );
-    return null;
-  } catch (err) {
-    if (!(err instanceof WorkflowError)) throw err;
-    return {
-      error: err.message,
-      steps: stepsNamed(
-        err.message,
-        steps.map((s) => s.name),
-      ),
-    };
-  }
+  parseFolder(
+    steps.map((step) => [step.name, renderStep(step)] as const),
+    read,
+    found.agents,
+    found.skills,
+  );
 }
 
 /**
@@ -434,13 +406,6 @@ export async function write(
 ) {
   const places = placesOf(repo, home);
   if (read !== undefined) await inRequest(definitionJudged('Workflow', undefined, name, read, 'write'));
-  const refused = (message: string) => ({
-    error: message,
-    steps: stepsNamed(
-      message,
-      steps.map((s) => (typeof s.name === 'string' ? s.name : '')),
-    ),
-  });
   const writing = unnamed(steps) ? [] : schemas;
   if (writing.length) {
     const found = await inRequest(
@@ -449,8 +414,7 @@ export async function write(
         skills: Effect.flatMap(SkillDoor, (door) => door.skills.found({ dir, places })),
       }),
     );
-    const judged = judgedWith(dir, steps, writing, found);
-    if (judged) return judged;
+    judgedWith(dir, steps, writing, found);
   }
   const before: Array<SchemaWas & { text: string }> = writing.map(({ file, text }) => {
     try {
@@ -479,7 +443,6 @@ export async function write(
     result = await inRequest(WORKFLOWS_WRITE.handler(input));
   } catch (err) {
     putSchemasBack(dir, written);
-    if (err instanceof WorkflowError) return refused(err.message);
     throw err;
   }
   const kept = writing.filter((s) => !schemasWritten.includes(s.file)).map((s) => s.file);

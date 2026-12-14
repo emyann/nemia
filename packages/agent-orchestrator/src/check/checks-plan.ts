@@ -30,23 +30,29 @@ const isMap = (value: unknown): value is Record<string, unknown> => typeof value
 /** What a check is, as written: its `run:` line or its `condition:` name, one of the two. */
 function whatOf(step: string, name: string, entry: Record<string, unknown>) {
   if (entry.run !== undefined && entry.condition !== undefined)
-    refuse(
-      `${step}: the check \`${name}\` has both \`run:\` and \`condition:\`. Keep \`run: <command>\` to run a command, or \`condition: <name>\` to wait on a condition a program or a person writes.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'run',
+      message: `${step}: the check \`${name}\` has both \`run:\` and \`condition:\`. Keep \`run: <command>\` to run a command, or \`condition: <name>\` to wait on a condition a program or a person writes.`,
+    });
   if (entry.condition === undefined) return { run: runOf(step, name, entry.run) };
   if (typeof entry.condition !== 'string' || !CHECK_NAME.test(entry.condition))
-    refuse(
-      `${step}: the check \`${name}\`'s \`condition:\` is a name of lower-case letters, digits and dashes, opening on a letter (${JSON.stringify(entry.condition)} is not): \`condition: ready\`.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'condition',
+      message: `${step}: the check \`${name}\`'s \`condition:\` is a name of lower-case letters, digits and dashes, opening on a letter (${JSON.stringify(entry.condition)} is not): \`condition: ready\`.`,
+    });
   return { condition: entry.condition };
 }
 
 /** A check's `run:` as written, refused when empty or `none`, which the shell would run as a command it cannot find. */
 function runOf(step: string, name: string, run: unknown) {
   if (typeof run !== 'string' || ['', 'none', '""', "''"].includes(run.trim()))
-    refuse(
-      `${step}: the check \`${name}\` has no \`run:\` line, the shell command it executes, nor a \`condition:\` it waits on. Write one: \`- name: ${name}\` and \`run: <command>\`.`,
-    );
+    refuse({
+      reason: 'FieldValueRequired',
+      field: 'run',
+      message: `${step}: the check \`${name}\` has no \`run:\` line, the shell command it executes, nor a \`condition:\` it waits on. Write one: \`- name: ${name}\` and \`run: <command>\`.`,
+    });
   return run;
 }
 
@@ -59,31 +65,46 @@ function afterOf(step: string, name: string, after: unknown) {
       .map((s) => s.trim())
       .filter(Boolean);
   if (Array.isArray(after) && after.every((n) => typeof n === 'string')) return after.map((n) => n.trim()).filter(Boolean);
-  return refuse(
-    `${step}: the check \`${name}\`'s \`after:\` is a list of the checks it waits on, by name: \`after: [types]\`, or \`after: []\` for none.`,
-  );
+  return refuse({
+    reason: 'FieldValueInvalid',
+    field: 'after',
+    message: `${step}: the check \`${name}\`'s \`after:\` is a list of the checks it waits on, by name: \`after: [types]\`, or \`after: []\` for none.`,
+  });
 }
 
 /** A check's `enabled:` as written: `true` or `false`, a YAML word read as text or as a boolean; absent, on. */
 function enabledOf(step: string, name: string, enabled: unknown) {
   if (enabled === undefined || enabled === true || enabled === 'true') return true;
   if (enabled === false || enabled === 'false') return false;
-  return refuse(`${step}: the check \`${name}\`'s \`enabled:\` is \`true\` or \`false\`: \`enabled: false\` turns it off.`);
+  return refuse({
+    reason: 'FieldValueInvalid',
+    field: 'enabled',
+    message: `${step}: the check \`${name}\`'s \`enabled:\` is \`true\` or \`false\`: \`enabled: false\` turns it off.`,
+  });
 }
 
 /** One entry of `checks:`, refused unless it is a map of the five keys with a name of its own. */
 function writtenOf(step: string, entry: unknown) {
-  if (!isMap(entry)) return refuse(`${step}: each item of \`checks:\` is a map with a name and a line: ${EXAMPLE}.`);
+  if (!isMap(entry))
+    return refuse({
+      reason: 'FieldValueInvalid',
+      field: 'checks',
+      message: `${step}: each item of \`checks:\` is a map with a name and a line: ${EXAMPLE}.`,
+    });
   const name = entry.name;
   if (typeof name !== 'string' || !CHECK_NAME.test(name))
-    refuse(
-      `${step}: a check's \`name:\` is a word of lower-case letters, digits and dashes, opening on a letter (${JSON.stringify(name ?? null)} is not): \`name: types\`.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'name',
+      message: `${step}: a check's \`name:\` is a word of lower-case letters, digits and dashes, opening on a letter (${JSON.stringify(name ?? null)} is not): \`name: types\`.`,
+    });
   const unknown = Object.keys(entry).filter((key) => !(ENTRY_KEYS as readonly string[]).includes(key));
   if (unknown.length)
-    refuse(
-      `${step}: the check \`${name}\` has \`${unknown.join('`, `')}\`, which a check does not take: it takes ${ENTRY_KEYS.map((k) => `\`${k}:\``).join(', ')}.`,
-    );
+    refuse({
+      reason: 'FieldValueNotSupported',
+      field: 'checks',
+      message: `${step}: the check \`${name}\` has \`${unknown.join('`, `')}\`, which a check does not take: it takes ${ENTRY_KEYS.map((k) => `\`${k}:\``).join(', ')}.`,
+    });
   return {
     name,
     ...whatOf(step, name, entry),
@@ -115,11 +136,18 @@ const explicitWaits = (written: readonly Written[]) =>
 function waitsRefusal(step: string, checks: readonly { name: string; after: readonly string[] }[]) {
   for (const c of checks) {
     for (const name of c.after) {
-      if (name === c.name) refuse(`${step}: the check \`${c.name}\` waits on itself. Delete \`${name}\` from its \`after:\`.`);
+      if (name === c.name)
+        refuse({
+          reason: 'FieldValueInvalid',
+          field: 'after',
+          message: `${step}: the check \`${c.name}\` waits on itself. Delete \`${name}\` from its \`after:\`.`,
+        });
       if (!checks.some((d) => d.name === name))
-        refuse(
-          `${step}: the check \`${c.name}\` waits on \`${name}\`, which is no check of this step. Name one of its checks in \`after:\`, or delete it.`,
-        );
+        refuse({
+          reason: 'FieldValueNotFound',
+          field: 'after',
+          message: `${step}: the check \`${c.name}\` waits on \`${name}\`, which is no check of this step. Name one of its checks in \`after:\`, or delete it.`,
+        });
     }
   }
   cycleRefusal(step, checks);
@@ -139,9 +167,11 @@ function cycleRefusal(step: string, checks: readonly { name: string; after: read
   }
   const looped = checks.filter((c) => !settled.has(c.name)).map((c) => c.name);
   if (looped.length)
-    refuse(
-      `${step}: the checks \`${looped.join('`, `')}\` wait on each other in a cycle, so none could start. Take one wait out of their \`after:\`.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'checks',
+      message: `${step}: the checks \`${looped.join('`, `')}\` wait on each other in a cycle, so none could start. Take one wait out of their \`after:\`.`,
+    });
 }
 
 /** The waits of the enabled checks, each wait on a check turned off replaced by that check's own waits, in order and once each. */
@@ -180,21 +210,31 @@ function throughDisabled(checks: readonly (Written & { after: readonly string[] 
 export function checksOf(step: string, check: string | undefined, text: string | undefined) {
   if (text === undefined) return undefined;
   if (check !== undefined)
-    refuse(
-      `${step}: \`check:\` and \`checks:\` both say what judges the step. Keep one: \`check: <line>\` is one check named \`check\`, the same as \`checks: [ { name: check, run: <line> } ]\`.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'check',
+      message: `${step}: \`check:\` and \`checks:\` both say what judges the step. Keep one: \`check: <line>\` is one check named \`check\`, the same as \`checks: [ { name: check, run: <line> } ]\`.`,
+    });
   const list = listOf(step, text);
-  if (!Array.isArray(list) || list.length === 0) return refuse(`${step}: \`checks:\` is a list of named checks: ${EXAMPLE}.`);
+  if (!Array.isArray(list) || list.length === 0)
+    return refuse({ reason: 'FieldValueInvalid', field: 'checks', message: `${step}: \`checks:\` is a list of named checks: ${EXAMPLE}.` });
   const written = list.map((entry) => writtenOf(step, entry));
   const twice = written.find((c, i) => written.findIndex((d) => d.name === c.name) !== i);
-  if (twice) refuse(`${step}: two checks are named \`${twice.name}\`, and a wait names one check. Rename one of them.`);
+  if (twice)
+    refuse({
+      reason: 'FieldValueDuplicate',
+      field: 'checks',
+      message: `${step}: two checks are named \`${twice.name}\`, and a wait names one check. Rename one of them.`,
+    });
   const waits = explicitWaits(written);
   waitsRefusal(step, waits);
   const plan = throughDisabled(waits);
   if (plan.length === 0)
-    refuse(
-      `${step}: every check of \`checks:\` is turned off (\`enabled: false\`), so the step would run none. Turn one on, or delete \`checks:\`.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'checks',
+      message: `${step}: every check of \`checks:\` is turned off (\`enabled: false\`), so the step would run none. Turn one on, or delete \`checks:\`.`,
+    });
   return plan satisfies readonly CheckSpec[];
 }
 
@@ -221,15 +261,24 @@ export const checksWritten = (checks: readonly CheckSpec[]) =>
 export function waitChecksOf(step: string, names: readonly string[] | undefined) {
   if (names === undefined) return undefined;
   if (names.length === 0)
-    return refuse(
-      `${step}: \`waitsFor:\` names no condition, so the step would wait on nothing. Name one: \`waitsFor: [ready]\`, or delete the line.`,
-    );
+    return refuse({
+      reason: 'FieldValueRequired',
+      field: 'waitsFor',
+      message: `${step}: \`waitsFor:\` names no condition, so the step would wait on nothing. Name one: \`waitsFor: [ready]\`, or delete the line.`,
+    });
   const bad = names.find((n) => !CHECK_NAME.test(n));
   if (bad !== undefined)
-    refuse(
-      `${step}: \`waitsFor:\` names conditions by words of lower-case letters, digits and dashes, opening on a letter (${JSON.stringify(bad)} is not): \`waitsFor: [ready]\`.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'waitsFor',
+      message: `${step}: \`waitsFor:\` names conditions by words of lower-case letters, digits and dashes, opening on a letter (${JSON.stringify(bad)} is not): \`waitsFor: [ready]\`.`,
+    });
   const twice = names.find((n, i) => names.indexOf(n) !== i);
-  if (twice !== undefined) refuse(`${step}: \`waitsFor:\` names \`${twice}\` twice, and a condition is waited on once. Delete one.`);
+  if (twice !== undefined)
+    refuse({
+      reason: 'FieldValueDuplicate',
+      field: 'waitsFor',
+      message: `${step}: \`waitsFor:\` names \`${twice}\` twice, and a condition is waited on once. Delete one.`,
+    });
   return names.map((name) => ({ name, condition: name, after: [] }) satisfies CheckSpec);
 }

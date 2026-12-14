@@ -3,6 +3,7 @@
  * step and the folders beside it may take, and `parseFolder`, which reads every step and checks them together.
  */
 import path from 'node:path';
+import { stepField } from 'objects';
 import { isDeepStrictEqual } from 'node:util';
 import {
   AGENTS_FOLDER,
@@ -12,7 +13,9 @@ import {
   isWorkflowPage,
   refuse,
   SKILLS_FOLDER,
+  type FileCause,
   type StepSpec,
+  WorkflowError,
 } from '../step/step.ts';
 import {
   FRONTMATTER_AT,
@@ -258,21 +261,29 @@ export function parseFolder(
 ) {
   const byFile = [...files].sort(([a], [b]) => (`${a}.md` < `${b}.md` ? -1 : `${a}.md` > `${b}.md` ? 1 : 0));
   const declared = pageSettings(read?.('WORKFLOW.md'));
-  const steps = byFile.map(([name, text]) =>
-    parseWorkflow(
-      name,
-      stepFilled(name, text, declared, fills?.settings, { repository: fills?.repository ?? true }),
-      read,
-      agents,
-      skills,
-      hireOf(fills, name),
-      fills?.rules,
-    ),
-  );
-  for (const step of steps) {
-    const refused = stepModelRefusal(step, lists);
-    if (refused !== undefined) refuse(refused);
+  const steps: StepSpec[] = [];
+  const causes: FileCause[] = [];
+  for (const [name, text] of byFile) {
+    try {
+      const step = parseWorkflow(
+        name,
+        stepFilled(name, text, declared, fills?.settings, { repository: fills?.repository ?? true }),
+        read,
+        agents,
+        skills,
+        hireOf(fills, name),
+        fills?.rules,
+      );
+      const refused = stepModelRefusal(step, lists);
+      if (refused !== undefined) refuse({ reason: 'FieldValueInvalid', field: 'model', message: refused });
+      steps.push(step);
+    } catch (err) {
+      if (!(err instanceof WorkflowError)) throw err;
+      causes.push(...err.causes.map((cause) => ({ ...cause, field: stepField(name, cause.field) })));
+    }
   }
+  const [first, ...rest] = causes;
+  if (first !== undefined) throw new WorkflowError([first, ...rest]);
   const page = pageHanding(read?.('WORKFLOW.md'));
   validate(
     steps,
@@ -303,20 +314,29 @@ export function pageHanding(page: string | undefined) {
 function takesOf(takes: unknown) {
   if (takes === undefined) return [];
   if (takes === null || typeof takes !== 'object' || Array.isArray(takes)) {
-    refuse(
-      "WORKFLOW.md's `takes:` is a map from each thing's name to its `description:` and `optional:`: write `takes:` then, indented, `<name>:` and its lines.",
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'page.takes',
+      message:
+        "WORKFLOW.md's `takes:` is a map from each thing's name to its `description:` and `optional:`: write `takes:` then, indented, `<name>:` and its lines.",
+    });
   }
   return Object.entries(takes).map(([name, value]) => {
     const given = value === null ? {} : value;
     if (typeof given !== 'object' || Array.isArray(given)) {
-      refuse(
-        `WORKFLOW.md's \`takes: ${name}\` is a map of \`description:\` and \`optional:\`: write them indented under ${name}, or leave it blank.`,
-      );
+      refuse({
+        reason: 'FieldValueInvalid',
+        field: `page.takes.${name}`,
+        message: `WORKFLOW.md's \`takes: ${name}\` is a map of \`description:\` and \`optional:\`: write them indented under ${name}, or leave it blank.`,
+      });
     }
     const { description = '', optional = false } = given as { description?: unknown; optional?: unknown };
     if (typeof description !== 'string' || typeof optional !== 'boolean') {
-      refuse(`WORKFLOW.md's \`takes: ${name}\` says \`description:\` in words and \`optional:\` as true or false: mend the line.`);
+      refuse({
+        reason: 'FieldValueInvalid',
+        field: `page.takes.${name}`,
+        message: `WORKFLOW.md's \`takes: ${name}\` says \`description:\` in words and \`optional:\` as true or false: mend the line.`,
+      });
     }
     return { name, description, optional } satisfies PageTake;
   });
@@ -326,9 +346,12 @@ function takesOf(takes: unknown) {
 function handsBackOf(handsBack: unknown) {
   if (handsBack === undefined) return [];
   if (!Array.isArray(handsBack) || handsBack.some((x) => typeof x !== 'string')) {
-    refuse(
-      "WORKFLOW.md's `handsBack:` is a list of the names of things its nodes produce: write `handsBack: [<name>, …]`, or delete the line.",
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'page.handsBack',
+      message:
+        "WORKFLOW.md's `handsBack:` is a list of the names of things its nodes produce: write `handsBack: [<name>, …]`, or delete the line.",
+    });
   }
   return handsBack as string[];
 }
@@ -345,7 +368,7 @@ export function pageSettings(page: string | undefined) {
   if (page === undefined) return {} as SettingsDeclared;
   const given = workflowPageParts(page).settings;
   const read = declarationsOf(given, PAGE_SETTINGS);
-  if (read.error !== undefined) refuse(read.error);
+  if (read.error !== undefined) refuse({ reason: 'FieldValueInvalid', message: read.error });
   return read.declared;
 }
 
@@ -395,7 +418,7 @@ export function stepFilled(name: string, text: string, declared: SettingsDeclare
     });
     return `---\n${renderFrontmatter(pairs)}---\n${body}`;
   } catch (err) {
-    if (err instanceof SettingError) refuse(`${name}.md: ${err.message}`);
+    if (err instanceof SettingError) refuse({ reason: 'FieldValueInvalid', message: `${name}.md: ${err.message}` });
     throw err;
   }
 }
@@ -410,7 +433,7 @@ export function pageFilled(text: string, held: SettingsHeld | undefined) {
   try {
     return settingsWritten(text, pageSettings(text), held, PAGE_SETTINGS);
   } catch (err) {
-    if (err instanceof SettingError) refuse(`WORKFLOW.md: ${err.message}`);
+    if (err instanceof SettingError) refuse({ reason: 'FieldValueInvalid', message: `WORKFLOW.md: ${err.message}` });
     throw err;
   }
 }

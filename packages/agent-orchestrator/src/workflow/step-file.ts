@@ -105,10 +105,12 @@ function agentless(
     ...passedOf(fenced),
   };
   if (meta.skills !== undefined)
-    refuse(
-      `${name}: \`skills: ${meta.skills}\` adds skills to the step's agent, and this step has none. Name one — \`agent: <name>\` — whose skills these add to, or delete the line.`,
-    );
-  if (meta.mcp !== undefined) refuse(agentlessServers(name, meta.mcp));
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'skills',
+      message: `${name}: \`skills: ${meta.skills}\` adds skills to the step's agent, and this step has none. Name one — \`agent: <name>\` — whose skills these add to, or delete the line.`,
+    });
+  if (meta.mcp !== undefined) refuse({ reason: 'FieldValueInvalid', field: 'mcp', message: agentlessServers(name, meta.mcp) });
   refuseUnwritable(step, undefined);
   return step satisfies StepSpec as StepSpec;
 }
@@ -166,7 +168,8 @@ export function parseWorkflow(
     ? { meta: {} as Partial<Record<NodeKey, string>>, spelled: {}, block: undefined }
     : readKeys<NodeKey>(name, block, (key) => (isStepKey(key) || key === 'workspace' ? undefined : unknownKey(name, key)), MAP_KEYS);
   meta = placeSpelled(name, meta);
-  if (Object.hasOwn(meta, 'workspace')) refuse(unknownKey(name, 'workspace'));
+  if (Object.hasOwn(meta, 'workspace'))
+    refuse({ reason: 'FieldValueNotSupported', field: 'workspace', message: unknownKey(name, 'workspace') });
   const kind = kindOf(name, meta.kind);
   kindRefusal(name, kind, [...Object.keys(meta), ...(written === undefined ? [] : ['agent'])]);
   placedOrWaits(name, meta);
@@ -185,9 +188,12 @@ export function parseWorkflow(
     ['policy', own],
   ]);
   if (!body)
-    throw new WorkflowError(
-      `${name}: the body is empty, and so is ${AGENTS_FOLDER}/${agent.name}.md's — a step with nothing to say is not a step. Write what the agent is told in its file, or this step's own note below its frontmatter.`,
-    );
+    throw new WorkflowError([
+      {
+        reason: 'FieldValueRequired',
+        message: `${name}: the body is empty, and so is ${AGENTS_FOLDER}/${agent.name}.md's — a step with nothing to say is not a step. Write what the agent is told in its file, or this step's own note below its frontmatter.`,
+      },
+    ]);
   const output = mergedOutput(name, agent.name, outputOf(name, agent.keys.output, agent.read), outputOf(name, meta.output, read));
   const resolved = { ...inherited, ...meta };
   delete resolved.output;
@@ -251,9 +257,11 @@ function commandNode(
   const { meta, spelled, fenced } = lines;
   refuseFenceBlock(name, fenced, meta.harness);
   if (fenced?.passed !== undefined)
-    refuse(
-      `${name}: \`${fenced.harness}: { env, options }\` passes variables and flags to a session, and a command node (\`run:\`) runs none. Delete them, or make the node a step with an agent.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'run',
+      message: `${name}: \`${fenced.harness}: { env, options }\` passes variables and flags to a session, and a command node (\`run:\`) runs none. Delete them, or make the node a step with an agent.`,
+    });
   const step = stepFrom(name, meta, own, read, spelled);
   refuseUnwritable(step, undefined);
   const keys = NODE_KEYS.filter((key) => Object.hasOwn(meta, key));
@@ -291,9 +299,11 @@ function refuseStrandedPassed(name: string, step: StepSpec, agent: Agent) {
   const own = agent.keys.harness ?? DEFAULT_HARNESS;
   const runs = step.harness ?? DEFAULT_HARNESS;
   if (runs !== own || isRemoteHarness(runs))
-    refuse(
-      `${name}: ${AGENTS_FOLDER}/${agent.name}.md passes \`env\` or \`options\` through its \`${own}:\` block, and the step runs on ${runs}, which would never receive them. Run the step on ${own}, or delete the block's \`env\` and \`options\` from the agent's file.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'env',
+      message: `${name}: ${AGENTS_FOLDER}/${agent.name}.md passes \`env\` or \`options\` through its \`${own}:\` block, and the step runs on ${runs}, which would never receive them. Run the step on ${own}, or delete the block's \`env\` and \`options\` from the agent's file.`,
+    });
 }
 
 /** `passed` as a step's field, or nothing where it passes nothing. */
@@ -313,9 +323,10 @@ function oneBareName(name: string, agent: Agent, skills: readonly string[]) {
     (skill) =>
       `\`${skill}\`, on ${agent.skills?.includes(skill) ? `${AGENTS_FOLDER}/${agent.name}.md's \`skills:\`` : "this step's `skills:`"}`,
   );
-  refuse(
-    `${name}: its session would be given ${first}, and ${second}: two skills named \`${bareSkillOf(same[1])}\`. ${ONE_BARE_NAME} Keep one of them here, and give the other to another step.`,
-  );
+  refuse({
+    reason: 'FieldValueInvalid',
+    message: `${name}: its session would be given ${first}, and ${second}: two skills named \`${bareSkillOf(same[1])}\`. ${ONE_BARE_NAME} Keep one of them here, and give the other to another step.`,
+  });
 }
 
 /** The refusal of an `mcp:` line, written as `line`, on step `name`, which has no agent whose servers it would add to. */
@@ -341,21 +352,21 @@ function agentStepRefusal(
   skills: SkillsFound | undefined,
 ) {
   const unofferedWhy = offerRefusal(name, agent, own);
-  if (unofferedWhy !== undefined) refuse(unofferedWhy);
+  if (unofferedWhy !== undefined) refuse({ reason: 'FieldValueInvalid', message: unofferedWhy });
   const loosened = fenceRefusal(name, agent, own, step);
-  if (loosened !== undefined) refuse(loosened);
+  if (loosened !== undefined) refuse({ reason: 'FieldValueInvalid', message: loosened });
   const by = `${name}: \`agent: ${agent.name}\``;
   const composed =
     composedRefusal(by, agent.skills, agent.harnessPrompt, step) ??
     serversRefusal(by, agent.mcp, step) ??
     serversRefusal(name, step.mcp, step);
-  if (composed !== undefined) refuse(composed);
+  if (composed !== undefined) refuse({ reason: 'FieldValueInvalid', message: composed });
   if (skills) for (const skill of agent.skills ?? []) skillAt(name, agent.name, skill, skills);
   if (own.skills === undefined || !step.skills) return;
   const unloadable = addedSkillsRefusal(name, agent, own.skills, step.skills, step);
-  if (unloadable !== undefined) refuse(unloadable);
+  if (unloadable !== undefined) refuse({ reason: 'FieldValueInvalid', message: unloadable });
   const added = composedRefusal(name, step.skills, undefined, step);
-  if (added !== undefined) refuse(added);
+  if (added !== undefined) refuse({ reason: 'FieldValueInvalid', message: added });
   const line = `${name}: \`skills: ${own.skills}\``;
   if (skills) for (const skill of step.skills) foundSkill(`${line} adds the skill \`${skill}\``, "this step's", skill, skills);
 }
@@ -377,11 +388,13 @@ export function skillAt(step: string, agent: string, skill: string, skills: Skil
  */
 function foundSkill(named: string, whose: string, skill: string, skills: SkillsFound) {
   const found = skills.at.get(skill);
-  if (found instanceof WorkflowError) refuse(`${named}, which cannot be used — ${found.message}`);
+  if (found instanceof WorkflowError) refuse({ reason: 'FieldValueInvalid', message: `${named}, which cannot be used — ${found.message}` });
   if (found !== undefined) return found;
-  return refuse(
-    `${named}, and no skills folder has it — looked in ${skills.looked.join(', ')}. A skill is a folder holding a SKILL.md: write skills/${skill}/SKILL.md beside ${AGENTS_FOLDER}/, or take \`${skill}\` off ${whose} \`skills:\`.`,
-  );
+  return refuse({
+    reason: 'FieldValueNotFound',
+    field: 'skills',
+    message: `${named}, and no skills folder has it — looked in ${skills.looked.join(', ')}. A skill is a folder holding a SKILL.md: write skills/${skill}/SKILL.md beside ${AGENTS_FOLDER}/, or take \`${skill}\` off ${whose} \`skills:\`.`,
+  });
 }
 
 /** The fence a step's lines write, under either name: Claude Code's permission mode or Codex's sandbox. */
@@ -403,9 +416,11 @@ export type Hire = { agent: string; factory: string; step: string };
 /** The agent a step is resolved with: its file's `agent:`, else the one a factory hires into it. Refused: both, naming each. */
 function attachedAgent(step: string, written: string | undefined, hired: Hire | undefined) {
   if (written !== undefined && hired !== undefined)
-    refuse(
-      `${step}: \`agent: ${written}\` fills this step in every factory, and the factory ${hired.factory} hires ${hired.agent} into it too. Take the hire back — nemia delete hires/${hired.step.replace('/', '.')} -n ${hired.factory} — or delete the step's \`agent:\` line. Nothing was started.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'agent',
+      message: `${step}: \`agent: ${written}\` fills this step in every factory, and the factory ${hired.factory} hires ${hired.agent} into it too. Take the hire back — nemia delete hires/${hired.step.replace('/', '.')} -n ${hired.factory} — or delete the step's \`agent:\` line. Nothing was started.`,
+    });
   return written ?? hired?.agent;
 }
 
@@ -416,8 +431,12 @@ function attachedAgent(step: string, written: string | undefined, hired: Hire | 
 function agentOf(step: string, name: string, agents: Agents | undefined, hired?: Hire) {
   const found = agents?.get(name);
   const named = hired ? `the factory ${hired.factory} hires \`${name}\` into it, and its` : `\`agent: ${name}\` names an agent whose`;
-  if (found instanceof WorkflowError) refuse(`${step}: ${named} file is refused — ${found.message}`);
-  return found ?? refuse(notAnAgent(step, name, [...(agents?.keys() ?? [])].sort(), hired));
+  if (found instanceof WorkflowError)
+    refuse({ reason: 'FieldValueInvalid', message: `${step}: ${named} file is refused — ${found.message}` });
+  return (
+    found ??
+    refuse({ reason: 'FieldValueNotFound', field: 'agent', message: notAnAgent(step, name, [...(agents?.keys() ?? [])].sort(), hired) })
+  );
 }
 
 /** Why `name` is not an agent of `step`, among the agents `there` are: named by its `agent:` line, or by the factory that `hired` it. */
@@ -442,7 +461,12 @@ function kindOf(name: string, written: string | undefined) {
   const kind = written?.trim();
   if (kind === undefined) return undefined;
   const found = NODE_KINDS.find((k) => k === kind);
-  if (found === undefined) refuse(`${name}: \`kind: ${kind}\` is no kind of node. Write one of ${NODE_KINDS.join(', ')}.`);
+  if (found === undefined)
+    refuse({
+      reason: 'FieldValueNotSupported',
+      field: 'kind',
+      message: `${name}: \`kind: ${kind}\` is no kind of node. Write one of ${NODE_KINDS.join(', ')}.`,
+    });
   return found satisfies NodeKind | undefined;
 }
 
@@ -465,19 +489,26 @@ const KIND_NEEDS: Readonly<Partial<Record<NodeKind, readonly NodeKey[]>>> = {
 function kindRefusal(name: string, kind: NodeKind | undefined, keys: readonly string[]) {
   const judged = nodeKeysRefusal(NODE_KIND_KEYS, kind, keys);
   if (judged.kind === 'unkinded')
-    refuse(
-      `${name}: the file says no \`kind:\`, and a node says what it is. Add \`kind: ${NODE_KINDS.join('`, `kind: ')}\` as the first line of its frontmatter.`,
-    );
+    refuse({
+      reason: 'FieldValueRequired',
+      field: 'kind',
+      message: `${name}: the file says no \`kind:\`, and a node says what it is. Add \`kind: ${NODE_KINDS.join('`, `kind: ')}\` as the first line of its frontmatter.`,
+    });
   if (judged.kind === 'refused') {
-    refuse(
-      judged.takenBy.length
+    refuse({
+      reason: 'FieldValueInvalid',
+      message: judged.takenBy.length
         ? `${name}: \`${judged.key}:\` is a key of ${judged.takenBy.join(', ')} nodes, and this node is \`kind: ${kind}\`. Delete the line, or change the node's \`kind:\`.`
         : `${name}: \`${judged.key}:\` is a key no node takes. Delete the line.`,
-    );
+    });
   }
   const needed = kind === undefined ? undefined : KIND_NEEDS[kind]?.find((key) => !keys.includes(key));
   if (needed !== undefined)
-    refuse(`${name}: a \`kind: ${kind}\` node says \`${needed}:\`, and this one has none. Add the line, or change the node's \`kind:\`.`);
+    refuse({
+      reason: 'FieldValueRequired',
+      field: needed,
+      message: `${name}: a \`kind: ${kind}\` node says \`${needed}:\`, and this one has none. Add the line, or change the node's \`kind:\`.`,
+    });
 }
 
 /** A step's `place:` as its file says it, which a wait node need not: it works in no place of its own (`placeRequired`). */
@@ -487,7 +518,10 @@ function placedOrWaits(name: string, meta: Partial<Record<NodeKey, string>>) {
 
 /** A step with no agent has something to say, which a wait node has not: it runs no session. */
 function bodiedOrWaits(name: string, own: string, meta: Partial<Record<NodeKey, string>>) {
-  if (!own && meta.kind !== 'wait') throw new WorkflowError(`${name}: the body is empty — a step with nothing to say is not a step`);
+  if (!own && meta.kind !== 'wait')
+    throw new WorkflowError([
+      { reason: 'FieldValueRequired', message: `${name}: the body is empty — a step with nothing to say is not a step` },
+    ]);
 }
 
 /**
@@ -533,9 +567,11 @@ export function stepFrom(
   if (harness !== undefined && isRemoteHarness(harness)) remoteRefusal(name, meta, harness);
   const output = merged ?? outputOf(name, meta.output, read);
   if (meta.model?.trim() === 'inherit') {
-    refuse(
-      `${name}: \`model: inherit\` is Claude Code's word for a subagent that runs on the model of the conversation that called it, and a step's session is called by no conversation: it would be started as \`--model inherit\`. Delete the line for the harness's own default, or name the id of a model its harness lists: \`model: <id>\`.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'model',
+      message: `${name}: \`model: inherit\` is Claude Code's word for a subagent that runs on the model of the conversation that called it, and a step's session is called by no conversation: it would be started as \`--model inherit\`. Delete the line for the harness's own default, or name the id of a model its harness lists: \`model: <id>\`.`,
+    });
   }
   return {
     name,
@@ -594,9 +630,11 @@ export function stepFrom(
 function tracingOffered(name: string, tracing: boolean | undefined, harness: string | undefined) {
   if (tracing !== false || (harness !== undefined && isRemoteHarness(harness))) return tracing;
   if (declarationOf(harness)?.asks?.tracingOff === undefined)
-    refuse(
-      `${name}: \`tracing: false\` turns off a tracing that ${harness ?? 'the default harness'} does not have. Delete the line, or run the step on a harness that has one.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'tracing',
+      message: `${name}: \`tracing: false\` turns off a tracing that ${harness ?? 'the default harness'} does not have. Delete the line, or run the step on a harness that has one.`,
+    });
   return tracing;
 }
 
@@ -674,8 +712,13 @@ export function renderStep(step: StepDraft) {
     (key) => key !== 'name' && key !== 'body' && key !== 'passed' && !isStepKey(key) && (step as Record<string, unknown>)[key] != null,
   );
   if (unknown !== undefined)
-    refuse(Object.hasOwn(FORMER_KEYS, unknown) ? formerKeyWritten(step.name, unknown) : unknownKey(step.name, unknown));
-  if (fenceKeyOf(step.harness) === 'sandbox' && step.permissionMode != null) refuse(codexModeWritten(step.name, step.permissionMode));
+    refuse({
+      reason: 'FieldValueNotSupported',
+      field: unknown,
+      message: Object.hasOwn(FORMER_KEYS, unknown) ? formerKeyWritten(step.name, unknown) : unknownKey(step.name, unknown),
+    });
+  if (fenceKeyOf(step.harness) === 'sandbox' && step.permissionMode != null)
+    refuse({ reason: 'FieldValueNotSupported', field: 'permissionMode', message: codexModeWritten(step.name, step.permissionMode) });
   const provenance = step.agent != null && typeof step.agent === 'object' ? step.agent : undefined;
   const pairs = NODE_KEYS.flatMap((key) => {
     const mapped = mapPairOf(step, key);
@@ -723,12 +766,14 @@ function writtenValue(step: string, key: NodeKey, value: unknown) {
     const entries = value.map(String);
     const split = key === 'after' || key === 'consumes' ? entries.find((entry) => entry.includes(',')) : undefined;
     if (split !== undefined) {
-      refuse(
-        `${step}: \`${key}\` lists \`${split}\`, and a list is split on every comma, so it would be read as ${split
+      refuse({
+        reason: 'FieldValueNotSupported',
+        field: key,
+        message: `${step}: \`${key}\` lists \`${split}\`, and a list is split on every comma, so it would be read as ${split
           .split(',')
           .map((s) => `\`${s.trim()}\``)
           .join(', ')}. A step's name has no comma: give each step an entry of its own.`,
-      );
+      });
     }
     text = entries.join(', ');
   } else if (key === 'context' && typeof value === 'number') {
@@ -736,9 +781,11 @@ function writtenValue(step: string, key: NodeKey, value: unknown) {
   } else if (key === 'output' && typeof value === 'object') {
     text = writtenValue(step, key, (value as { file?: unknown }).file) ?? '';
   } else if (typeof value === 'object' || typeof value === 'function') {
-    refuse(
-      `${step}: \`${key}\` is ${JSON.stringify(value) ?? `a ${typeof value}`}, and a frontmatter line holds a word, a number or a list: an object would be written as \`[object Object]\`.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: key,
+      message: `${step}: \`${key}\` is ${JSON.stringify(value) ?? `a ${typeof value}`}, and a frontmatter line holds a word, a number or a list: an object would be written as \`[object Object]\`.`,
+    });
   } else {
     // oxlint-disable-next-line typescript/no-base-to-string -- the branches above took an object and a function
     text = String(value);
@@ -759,9 +806,11 @@ function consumesOf(step: string, consumes: string | undefined) {
     .filter(Boolean);
   const dotted = names?.find((n) => n.includes('.'));
   if (dotted !== undefined) {
-    refuse(
-      `${step}: \`consumes: ${dotted}\` names a field, and a handoff is consumed whole, by its name. Write \`consumes: ${dotted.split('.', 1)[0]}\`; a \`forEach:\` or a route table reaches a field of it.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'consumes',
+      message: `${step}: \`consumes: ${dotted}\` names a field, and a handoff is consumed whole, by its name. Write \`consumes: ${dotted.split('.', 1)[0]}\`; a \`forEach:\` or a route table reaches a field of it.`,
+    });
   }
   return names;
 }
@@ -775,9 +824,11 @@ function producesOf(step: string, produces: string | undefined) {
   const name = produces?.trim();
   if (name === undefined) return undefined;
   if (name === '' || /[,.\s]/.test(name)) {
-    refuse(
-      `${step}: \`produces: ${produces}\` is not one name. A node produces one thing, named with no comma, dot or space: \`produces: spec\`.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'produces',
+      message: `${step}: \`produces: ${produces}\` is not one name. A node produces one thing, named with no comma, dot or space: \`produces: spec\`.`,
+    });
   }
   return name;
 }
@@ -789,20 +840,33 @@ function producesOf(step: string, produces: string | undefined) {
 function loopOf(step: string, loop: string | undefined, output: StepOutput | undefined) {
   if (loop === undefined) return undefined;
   if (loop.includes(',')) {
-    refuse(
-      `${step}: \`loop: ${loop}\` names more than one step. A loop runs one earlier step again, and every step between it and this one follows: name the first of them.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'loop',
+      message: `${step}: \`loop: ${loop}\` names more than one step. A loop runs one earlier step again, and every step between it and this one follows: name the first of them.`,
+    });
   }
   const named = `${step}: \`loop: ${loop}\` runs ${loop} again when this step's closeout says \`again: true\``;
   const declare = 'Declare it — `"again": { "type": "boolean" }`, listed in `required` — so the run reads a yes or a no, never prose.';
   if (!output)
-    refuse(`${named}, and this step declares no \`output:\`, so its closeout has no \`again\`. Give it an \`output:\` schema. ${declare}`);
+    refuse({
+      reason: 'FieldValueRequired',
+      field: 'output',
+      message: `${named}, and this step declares no \`output:\`, so its closeout has no \`again\`. Give it an \`output:\` schema. ${declare}`,
+    });
   const again = output.schema.properties.again;
-  if (!again) refuse(`${named}, and \`output: ${output.file}\` does not declare \`again\`. ${declare}`);
+  if (!again)
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'output',
+      message: `${named}, and \`output: ${output.file}\` does not declare \`again\`. ${declare}`,
+    });
   if (again.type !== 'boolean') {
-    refuse(
-      `${named}, and \`output: ${output.file}\` declares \`again\` as ${JSON.stringify(again.type ?? again)}. It is \`"type": "boolean"\`: true or false, and nothing the run would have to interpret.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'output',
+      message: `${named}, and \`output: ${output.file}\` declares \`again\` as ${JSON.stringify(again.type ?? again)}. It is \`"type": "boolean"\`: true or false, and nothing the run would have to interpret.`,
+    });
   }
   return loop;
 }
@@ -810,9 +874,11 @@ function loopOf(step: string, loop: string | undefined, output: StepOutput | und
 /** `rounds:`, which counts the rounds of a loop: refused on a step with no `loop:`, and `DEFAULT_ROUNDS` on one that does not say. */
 function roundsOf(step: string, loop: string | undefined, rounds: string | undefined) {
   if (rounds !== undefined && loop === undefined) {
-    refuse(
-      `${step}: \`rounds: ${rounds}\` counts the rounds of a loop, and this step has no \`loop:\`. Add \`loop: <step>\`, naming the earlier step to run again, or delete the line. To try one step again after its check refuses it, that is \`retries:\`.`,
-    );
+    refuse({
+      reason: 'FieldValueRequired',
+      field: 'rounds',
+      message: `${step}: \`rounds: ${rounds}\` counts the rounds of a loop, and this step has no \`loop:\`. Add \`loop: <step>\`, naming the earlier step to run again, or delete the line. To try one step again after its check refuses it, that is \`retries:\`.`,
+    });
   }
   return loop === undefined ? undefined : (countOf(step, 'rounds', rounds) ?? DEFAULT_ROUNDS);
 }
@@ -828,9 +894,11 @@ const unknownKey = (step: string, key: string) =>
 /** A step's `checkFailurePolicy:`, read only beside a `check:`: with none, no exit code is there for it to read. */
 function checkPolicyOf(step: string, text: string | undefined, check: string | undefined) {
   if (text !== undefined && check === undefined)
-    refuse(
-      `${step}: \`checkFailurePolicy:\` reads the exit code of the step's \`check:\`, and this step has none. Add \`check: <command>\`, or delete the line.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'checkFailurePolicy',
+      message: `${step}: \`checkFailurePolicy:\` reads the exit code of the step's \`check:\`, and this step has none. Add \`check: <command>\`, or delete the line.`,
+    });
   return checkFailurePolicyOf(step, text);
 }
 

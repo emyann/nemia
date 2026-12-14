@@ -59,7 +59,12 @@ test('REFUSED: each kind thrown in a mounted router is answered its status and r
       "no such run: r-nope  (try 'nemia get runs')",
     ],
     [new Conflict({ message: 'the step is still running.' }), 409, 'Conflict', 'the step is still running.'],
-    [new WorkflowError('dev/implement.md: `gate` is set twice.'), 422, 'Invalid', 'dev/implement.md: `gate` is set twice.'],
+    [
+      new WorkflowError([{ reason: 'FieldValueInvalid', message: 'dev/implement.md: `gate` is set twice.' }]),
+      422,
+      'Invalid',
+      'dev/implement.md: `gate` is set twice.',
+    ],
   ];
   for (const [thrown, status, reason, message] of cases) {
     const { body, status: answeredStatus } = await answered(thrown);

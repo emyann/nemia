@@ -245,9 +245,12 @@ export function dependencySkillsOf(volume: string, name: string | undefined, pat
     if (second !== undefined) {
       skills.set(
         skill,
-        new WorkflowError(
-          `${skill} is a skill of two dependencies of the volume ${name ?? volume}, ${first.at} and ${second.at}, and nothing says which a session is given. Narrow the volume's dependencySkills so one holds it (nemia apply -f volume.yaml).`,
-        ),
+        new WorkflowError([
+          {
+            reason: 'FieldValueDuplicate',
+            message: `${skill} is a skill of two dependencies of the volume ${name ?? volume}, ${first.at} and ${second.at}, and nothing says which a session is given. Narrow the volume's dependencySkills so one holds it (nemia apply -f volume.yaml).`,
+          },
+        ]),
       );
     } else {
       DEPENDENCY_BOUNDS.set(path.resolve(first.at), volume);
@@ -374,9 +377,12 @@ function volumesRefusal(
     const one = held[at]?.get(name);
     return typeof one === 'string' ? one : (root?.name ?? root?.root);
   };
-  return new WorkflowError(
-    `${name} is a skill of the volume ${first?.name} (${where(first, looked.at)}) and of the volume ${second?.name} (${where(second, looked.again)}), and nothing says which a session is given. Write ${name}@${first?.name} or ${name}@${second?.name} on the skills line (nemia get volumes lists the volumes).`,
-  );
+  return new WorkflowError([
+    {
+      reason: 'FieldValueDuplicate',
+      message: `${name} is a skill of the volume ${first?.name} (${where(first, looked.at)}) and of the volume ${second?.name} (${where(second, looked.again)}), and nothing says which a session is given. Write ${name}@${first?.name} or ${name}@${second?.name} on the skills line (nemia get volumes lists the volumes).`,
+    },
+  ]);
 }
 
 /**
@@ -405,9 +411,12 @@ function skillOf(
   if (at instanceof WorkflowError) return at;
   const again = looked.kind === 'both' ? held[looked.again]?.get(name) : undefined;
   if (typeof again === 'string' && !oneFolder(at, again))
-    return new WorkflowError(
-      `${name} is a skill in both ${at} and ${again}, one repository's two places for skills, and nothing says which a session is given. Keep one of them.`,
-    );
+    return new WorkflowError([
+      {
+        reason: 'FieldValueDuplicate',
+        message: `${name} is a skill in both ${at} and ${again}, one repository's two places for skills, and nothing says which a session is given. Keep one of them.`,
+      },
+    ]);
   return skillLinkRefusal(at) ?? rulesRefusal(at) ?? at;
 }
 
@@ -465,24 +474,41 @@ function realOf(at: string) {
 function folderSkill(written: string, given: { name: string; folder: string }, repo: string | undefined) {
   const named = `\`${written}\` is the skill \`${given.name}\` of the repository's folder \`${given.folder}\``;
   if (!repo)
-    return new WorkflowError(
-      `${named}, and this is read with no repository: a skill named with its folder is read from the repository a run is started on. Start the run on that repository, or take \`${written}\` off the \`skills:\` line.`,
-    );
+    return new WorkflowError([
+      {
+        reason: 'FieldValueInvalid',
+        field: 'skills',
+        message: `${named}, and this is read with no repository: a skill named with its folder is read from the repository a run is started on. Start the run on that repository, or take \`${written}\` off the \`skills:\` line.`,
+      },
+    ]);
   const root = path.resolve(repo);
   const folder = path.join(root, given.folder);
   const [inside, real] = [realOf(root), realOf(folder)];
   if (inside !== undefined && real !== undefined && !insideOf(inside, real))
-    return new WorkflowError(
-      `${named}, and ${folder} is reached through a link whose target is outside the repository ${root}: make it a folder of the repository's own, or take \`${written}\` off the \`skills:\` line.`,
-    );
+    return new WorkflowError([
+      {
+        reason: 'FieldValueInvalid',
+        field: 'skills',
+        message: `${named}, and ${folder} is reached through a link whose target is outside the repository ${root}: make it a folder of the repository's own, or take \`${written}\` off the \`skills:\` line.`,
+      },
+    ]);
   const dir = path.join(folder, REPOSITORY_HOLDER, SKILLS_FOLDER, given.name);
   if (!holdsSkill(dir))
-    return new WorkflowError(
-      `${named}, and ${dir} holds no SKILL.md. A skill is a folder holding a SKILL.md: write ${path.join(dir, 'SKILL.md')}, or take \`${written}\` off the \`skills:\` line.`,
-    );
+    return new WorkflowError([
+      {
+        reason: 'FieldValueRequired',
+        field: 'skills',
+        message: `${named}, and ${dir} holds no SKILL.md. A skill is a folder holding a SKILL.md: write ${path.join(dir, 'SKILL.md')}, or take \`${written}\` off the \`skills:\` line.`,
+      },
+    ]);
   const link = skillLinkRefusal(dir);
   if (link?.message.endsWith(LEAVES))
-    return new WorkflowError(`${link.message} The links of \`${written}\` stay inside ${folder}, the folder its line names.`);
+    return new WorkflowError([
+      {
+        reason: 'FieldValueInvalid',
+        message: `${link.message} The links of \`${written}\` stay inside ${folder}, the folder its line names.`,
+      },
+    ]);
   return link ?? rulesRefusal(dir) ?? dir;
 }
 
@@ -507,16 +533,24 @@ export function skillsFor(workflowDir: string, places: Places = {}) {
   const inVolume = (written: string, name: string, volume: string) => {
     const known = (places.volumes ?? []).map((v) => v.name);
     if (!known.includes(volume))
-      return new WorkflowError(
-        `\`${written}\` names the volume ${volume}, and the factory's volumes are ${known.length ? known.join(', ') : 'none'}: write one of them after the @ (nemia get volumes -n <factory> lists them), or take \`${written}\` off the \`skills:\` line.`,
-      );
+      return new WorkflowError([
+        {
+          reason: 'FieldValueInvalid',
+          field: 'skills',
+          message: `\`${written}\` names the volume ${volume}, and the factory's volumes are ${known.length ? known.join(', ') : 'none'}: write one of them after the @ (nemia get volumes -n <factory> lists them), or take \`${written}\` off the \`skills:\` line.`,
+        },
+      ]);
     for (const [at, root] of roots.entries()) {
       const one = root.volume && root.name === volume ? held[at]?.get(name) : undefined;
       if (one !== undefined) return one instanceof WorkflowError ? one : (skillLinkRefusal(one) ?? rulesRefusal(one) ?? one);
     }
-    return new WorkflowError(
-      `\`${written}\` is the skill ${name} of the volume ${volume}, and neither its own skills nor its dependencies' hold one: write skills/${name}/SKILL.md in its own skills folder, or take \`${written}\` off the \`skills:\` line.`,
-    );
+    return new WorkflowError([
+      {
+        reason: 'FieldValueInvalid',
+        field: 'skills',
+        message: `\`${written}\` is the skill ${name} of the volume ${volume}, and neither its own skills nor its dependencies' hold one: write skills/${name}/SKILL.md in its own skills folder, or take \`${written}\` off the \`skills:\` line.`,
+      },
+    ]);
   };
   const get = (name: string) => {
     const given = givenSkillOf(name);
@@ -660,7 +694,7 @@ export function skillLinkRefusal(dir: string) {
     return undefined;
   }
   const first = files.find((file) => 'refused' in file);
-  return first && 'refused' in first ? new WorkflowError(first.refused) : undefined;
+  return first && 'refused' in first ? new WorkflowError([{ reason: 'FieldValueInvalid', message: first.refused }]) : undefined;
 }
 
 /**
@@ -671,7 +705,7 @@ export function skillLinkRefusal(dir: string) {
  */
 export function copySkillFiles(dir: string, to: string) {
   const files = skillFiles(dir).map((file) => {
-    if ('refused' in file) throw new WorkflowError(file.refused);
+    if ('refused' in file) throw new WorkflowError([{ reason: 'FieldValueInvalid', message: file.refused }]);
     return file;
   });
   fs.mkdirSync(to, { recursive: true });
@@ -723,22 +757,32 @@ export function readSkillRules(skillDir: string) {
     text = fs.readFileSync(file, 'utf8');
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
-    throw new WorkflowError(`${file} cannot be read (${(err as Error).message}). ${RULES_SHAPE}`);
+    throw new WorkflowError([
+      { reason: 'FieldValueInvalid', message: `${file} cannot be read (${(err as Error).message}). ${RULES_SHAPE}` },
+    ]);
   }
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch (err) {
-    throw new WorkflowError(`${file} is not JSON (${(err as Error).message}). ${RULES_SHAPE}`);
+    throw new WorkflowError([{ reason: 'FieldValueInvalid', message: `${file} is not JSON (${(err as Error).message}). ${RULES_SHAPE}` }]);
   }
   const decoded = Schema.decodeUnknownResult(SkillRulesSchema)(raw);
   if (Result.isFailure(decoded))
-    throw new WorkflowError(`${file} does not read as a skill's rules: ${rulesFieldRefusal(raw)}. ${RULES_SHAPE}`);
+    throw new WorkflowError([
+      { reason: 'FieldValueInvalid', message: `${file} does not read as a skill's rules: ${rulesFieldRefusal(raw)}. ${RULES_SHAPE}` },
+    ]);
   const rules = decoded.success.rules.map((r) => ({ id: r.id, says: r.says, breaks: [...r.breaks] }));
   rules.forEach((r, i) => {
     const before = rules.findIndex((other) => other.id === r.id);
     if (before !== i)
-      throw new WorkflowError(`${file} names the rule \`${r.id}\` twice, at \`rules.${before}\` and \`rules.${i}\`. ${RULES_SHAPE}`);
+      throw new WorkflowError([
+        {
+          reason: 'FieldValueDuplicate',
+          field: 'rules',
+          message: `${file} names the rule \`${r.id}\` twice, at \`rules.${before}\` and \`rules.${i}\`. ${RULES_SHAPE}`,
+        },
+      ]);
   });
   return rules;
 }
@@ -822,18 +866,30 @@ export function cardSkills(agent: Pick<Agent, 'name' | 'description' | 'skills'>
   const named = `${AGENTS_FOLDER}/${agent.name}.md`;
   return agent.skills.map((skill) => {
     const at = found.at.get(skill);
-    if (at instanceof WorkflowError) throw new WorkflowError(`${named} gives the skill \`${skill}\`, which cannot be used — ${at.message}`);
+    if (at instanceof WorkflowError)
+      throw new WorkflowError([
+        { reason: 'FieldValueInvalid', message: `${named} gives the skill \`${skill}\`, which cannot be used — ${at.message}` },
+      ]);
     if (at === undefined) {
-      throw new WorkflowError(
-        `${named} gives the skill \`${skill}\`, and no skills folder has it — looked in ${found.looked.join(', ')}. A skill is a folder holding a SKILL.md: write skills/${skill}/SKILL.md beside ${AGENTS_FOLDER}/, or take \`${skill}\` off the agent's \`skills:\`.`,
-      );
+      throw new WorkflowError([
+        {
+          reason: 'FieldValueNotFound',
+          field: 'skills',
+          message: `${named} gives the skill \`${skill}\`, and no skills folder has it — looked in ${found.looked.join(', ')}. A skill is a folder holding a SKILL.md: write skills/${skill}/SKILL.md beside ${AGENTS_FOLDER}/, or take \`${skill}\` off the agent's \`skills:\`.`,
+        },
+      ]);
     }
     const file = path.join(at, 'SKILL.md');
     let text: string;
     try {
       text = fs.readFileSync(file, 'utf8');
     } catch (err) {
-      throw new WorkflowError(`${file} cannot be read (${(err as Error).message}), and ${named}'s card is read from it.`);
+      throw new WorkflowError([
+        {
+          reason: 'FieldValueInvalid',
+          message: `${file} cannot be read (${(err as Error).message}), and ${named}'s card is read from it.`,
+        },
+      ]);
     }
     return skillEntryOf(file, skill, text);
   });

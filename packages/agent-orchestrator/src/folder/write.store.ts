@@ -9,7 +9,8 @@ import { listedModels } from '../harness/models.store.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { isReadme, isWorkflowPage, WORKFLOW_PAGE, WorkflowError, type StepSpec } from '../step/step.ts';
+import { stepField } from 'objects';
+import { isReadme, isWorkflowPage, WORKFLOW_PAGE, WorkflowError, type FileCause, type StepSpec } from '../step/step.ts';
 import { codexModeWritten } from '../former/former.ts';
 import { fenceKeyOf } from '../harness/harness.ts';
 import { agentDeniesOf, parseWorkflow, renderStep, type StepDraft } from '../workflow/index.ts';
@@ -104,8 +105,8 @@ export function writeWorkflowAt(
   { anywhere = false, places, known, found, files = [], whole = false, fills }: WorkflowWriteOptions,
 ) {
   const at = path.resolve(dir);
-  const refuse = (why: string | undefined) => {
-    if (why) throw new WorkflowError(why);
+  const refuse = (why: string | undefined, cause: Omit<FileCause, 'message'> = { reason: 'FieldValueInvalid' }) => {
+    if (why) throw new WorkflowError([{ ...cause, message: why }]);
   };
   refuse(agentsFolderRefusal(at));
   if (!anywhere) refuse(workflowPlaceRefusal(home, at, places?.repo, known));
@@ -116,12 +117,14 @@ export function writeWorkflowAt(
     entries = fs.readdirSync(at, { withFileTypes: true });
   } catch {}
   refuse(linkedRefusal(at, entries, page !== undefined, files));
-  if (!steps.length) refuse(noStepsRefusal(at));
-  for (const step of steps) refuse(stepNameRefusal(step?.name));
+  if (!steps.length) refuse(noStepsRefusal(at), { reason: 'FieldValueRequired' });
+  for (const step of steps)
+    refuse(stepNameRefusal(step?.name), { reason: 'FieldValueInvalid', field: stepField(String(step?.name ?? ''), 'name') });
   const twice = steps.find((step, i) => steps.findIndex((other) => other.name === step.name) !== i);
-  if (twice) refuse(twiceRefusal(twice.name));
+  if (twice) refuse(twiceRefusal(twice.name), { reason: 'FieldValueDuplicate', field: stepField(twice.name, 'name') });
   const { agents, skills } = found;
-  refuse(codexModeRefusal(steps, agents));
+  const codex = codexModeRefusal(steps, agents);
+  if (codex) refuse(codex.message, { reason: 'FieldValueNotSupported', field: stepField(codex.step, 'permissionMode') });
   const texts = stepFilesOf(steps, agents, fills);
   const there = (file: string) => {
     try {
@@ -214,7 +217,7 @@ function linkedRefusal(at: string, entries: readonly fs.Dirent[], withPage: bool
 function codexModeRefusal(steps: readonly StepDraft[], agents: Agents) {
   for (const step of steps)
     if (step.permissionMode != null && fenceKeyOf(harnessOfDraft(step, agents)) === 'sandbox')
-      return codexModeWritten(step.name, step.permissionMode);
+      return { step: step.name, message: codexModeWritten(step.name, step.permissionMode) };
   return undefined;
 }
 
@@ -247,7 +250,19 @@ function ownLine(step: StepDraft, agents: Agents) {
  * @param fills What a factory gives the workflow's steps, or undefined where none gives any.
  */
 export function stepFilesOf(steps: readonly StepDraft[], agents: Agents, fills: Fills | undefined) {
-  return steps.map((step) => [step.name, hiredLineOut(step.name, renderStep(ownLine(step, agents)), fills)] as const);
+  const files: Array<readonly [string, string]> = [];
+  const causes: FileCause[] = [];
+  for (const step of steps) {
+    try {
+      files.push([step.name, hiredLineOut(step.name, renderStep(ownLine(step, agents)), fills)]);
+    } catch (err) {
+      if (!(err instanceof WorkflowError)) throw err;
+      causes.push(...err.causes.map((cause) => ({ ...cause, field: stepField(step.name, cause.field) })));
+    }
+  }
+  const [first, ...rest] = causes;
+  if (first !== undefined) throw new WorkflowError([first, ...rest]);
+  return files;
 }
 
 /** What `removeWorkflowAt` did: the folder removed, and the files it held, by their path in it, sorted. */

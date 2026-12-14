@@ -129,7 +129,7 @@ function homesOf(page: WorkflowStepPage, place: PagePlace) {
         </>
       ),
     skill: (name) => {
-      const found = page.skillsFrom.find((skill) => skill.name === name);
+      const found = [...(page.shares.agent?.skills ?? []), ...page.shares.step.skills].find((skill) => skill.name === name);
       if (found?.from) return <SkillLink from={found.from} name={name} place={place} />;
       if (!found?.foundIn) return name;
       return (

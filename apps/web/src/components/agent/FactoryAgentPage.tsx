@@ -183,7 +183,7 @@ function useAgentReads(agent: Listing, factory: string, idle: boolean) {
           {
             step: page.data.step,
             added: page.data.layers.addedSkills,
-            skillsFrom: page.data.skillsFrom,
+            found: [...(page.data.shares.agent?.skills ?? []), ...page.data.shares.step.skills],
             mcp: skillList(page.data.keys.find((key) => key.key === 'mcp')?.value ?? ''),
           } satisfies StepGives,
         ]

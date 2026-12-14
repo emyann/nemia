@@ -40,3 +40,5 @@ export {
   waitKeyRefusal,
   waitRefused,
 } from './validate.ts';
+export { layerWordsOf, stepSharesOf } from './shares.ts';
+export type { AgentGives, StepShareRead } from './shares.ts';

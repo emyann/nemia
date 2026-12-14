@@ -260,8 +260,9 @@ and a part takes its colour from exactly one of them.
    tenths of any view, and often more.
 2. **Ink** draws what a person selects, sets and reads the state of.
 3. **The four meanings** are the only hues of state. A part is coloured only
-   when it says one of them. A diff's two tints are drawn on a diff alone
-   (*A diff's two tints*, below) and say no state.
+   when it says one of them. Two tints besides say for and against (green
+   for, rose against): on a diff, a fence and a measure's move alone (*For and
+   against*, below), and they say no state.
 
 ### Neutrals: the surface ladder
 
@@ -378,7 +379,8 @@ board's failure with no mapping. The other three are the board's alone.
 
 Every meaning is a state: what something is doing, or what it asks of a
 person. **Data never takes a hue; only what the data means for a person
-does,** with the one exception of a diff's two tints, below. A cost, a clock, a count and a try's number are data, drawn in
+does,** with the one exception of the for-and-against pair, below, which
+tints a diff, a fence's rules and a measure's move by what they mean for a person. A cost, a clock, a count and a try's number are data, drawn in
 ink. So money is no meaning: a cost's sticker keeps its shape, rounded
 and mono, on the Control rung with plain ink, and takes a colour only
 when the cost becomes a state: over its budget it is `failure`, and a
@@ -409,29 +411,52 @@ spend that needs a person's word is `yours`.
   `#ffffff` light. It is no `outline`, which is a line and too light
   under white ink.
 
-### A diff's two tints
+### For and against
 
-A diff is read as two colours by every tool a person has used: green for what
-a change adds, rose for what it removes. They are no meaning and no fifth
-hue of state. They are grounds, written beside the theme as the meanings are
-(`src/styles.css`, `--diff-*`), and the board draws them on a diff's lines,
-its counts (`+n −n`) and its bar, nowhere else, through the look's Diff part
-(`DiffLines`, `DiffCount`, `DiffBar`, `DiffSquares`: an object chip's five squares are the diff's bar). A line's band is the ground, the
-words that changed inside it take the stronger band, and the mark takes the
-third colour. Text on a band stays `on-surface`; only the mark is ink of a tint.
-The rose is kept off the failure red: a removed line did not fail. Ink on a
-line band reads at 7:1, ink on a word band and a mark on its band and on every
-rung of the ladder at 4.5:1, in both schemes. A third hue is refused
-(`test/palette.test.ts`).
+Two tints say for and against: green for, rose against. Every tool a person
+has used draws a diff in them, so they are read without a key. They are no
+meaning and no fifth hue of state: a tint never says a run's or a step's state.
+The board draws them in three uses, and nowhere else:
+
+1. **A diff:** green for what a change adds, rose for what it removes.
+2. **A fence:** green for a rule allowed, rose for a rule denied.
+3. **A measure's move:** green for a move that is good for a person, rose for
+   one that is bad, judged **by what the move means, never by its direction**.
+   A cost or a count of failures going up is rose; a pass rate going up is
+   green; a move that is neither good nor bad, such as a count of runs, stays
+   ink.
+
+Which way is good is a fact about the figure, not about the page that draws it:
+cost up is bad, a pass rate up is good, a count of runs is neither. It is
+written once per figure, in one table of the board's `src/lib` keyed by the
+figure, which every page that draws a move reads; a page never decides it. The
+look's `FigureMove` takes that way as `good` beside the way the figure moved,
+and judges the tint itself.
+
+Colour is never the only sign: a diff's line has its mark (`+`, `−`), a
+fence's count its glyph (a check for allowed, a ban for denied), and a move its
+arrow. The tints are written beside the theme as the meanings are
+(`src/styles.css`, `--diff-*`, keeping the name of their first use: one name
+for one colour, see *The names the board writes*), and drawn through the look's
+parts alone: the Diff part (`DiffLines`, `DiffCount`, `DiffBar`,
+`DiffSquares`: an object chip's five squares are the diff's bar), a fence's
+`FenceCount` and a measure's `FigureMove`. On a diff, a line's band is the
+ground, the words that changed inside it take the stronger band, and the mark
+takes the third colour. Text on a band stays `on-surface`; only the mark is ink
+of a tint, and a count or a move is drawn in its mark. The rose is kept off the
+failure red: a removed line or a denied rule did not fail, and a move against a
+person is no failure until a page makes it a state. Ink on a line band reads at
+7:1, ink on a word band and a mark on its band and on every rung of the ladder
+at 4.5:1, in both schemes. A third hue is refused (`test/palette.test.ts`).
 
 | Variable | Is | Dark | Light |
 | :--- | :--- | :--- | :--- |
 | `--diff-added` | the band of an added line | `#0f2c1c` | `#e3f6e9` |
 | `--diff-added-word` | the words added inside a line | `#1f5c38` | `#9fdcb3` |
-| `--diff-added-mark` | the mark of an added line, and its count | `#74db9c` | `#126135` |
+| `--diff-added-mark` | for: the mark of an added line, and the ink of a diff's or a fence's count and of a measure's move | `#74db9c` | `#126135` |
 | `--diff-removed` | the band of a removed line | `#36141c` | `#fbe6ea` |
 | `--diff-removed-word` | the words removed inside a line | `#6d2537` | `#f2b8c4` |
-| `--diff-removed-mark` | the mark of a removed line, and its count | `#f3a5b6` | `#a3264a` |
+| `--diff-removed-mark` | against: the mark of a removed line, and the ink of a diff's or a fence's count and of a measure's move | `#f3a5b6` | `#a3264a` |
 
 ### A chart's two inks
 
@@ -444,7 +469,8 @@ series (its grey line, a reach, the parts of a split bar after the first) is
 `on-surface-variant` at 45%. A track is `surface-container-high`, a hatch is
 `outline-variant`. Series are told apart by their order, their gaps and a label
 beside them, never by a hue, and no `--chart-n` variable is written. A figure a
-chart draws is always said in text beside it. Nothing in a chart moves.
+chart draws is always said in text beside it, and a move said there takes the
+for-and-against tint by what it means (*For and against*), never the series. Nothing in a chart moves.
 
 ### The names the board writes
 

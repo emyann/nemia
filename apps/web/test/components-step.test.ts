@@ -2683,10 +2683,17 @@ const hiredPage = async (extra: Record<string, unknown> = {}) => {
     factory: 'hiring',
     layers: { ...LAYERS, task: null },
     hired: 'writer',
-    skillsFrom: [
-      { name: 'alpha', from: 'user', foundIn: null, description: null },
-      { name: 'gamma', from: null, foundIn: null, description: null },
-    ],
+    shares: {
+      agent: null,
+      step: {
+        skills: [
+          { name: 'alpha', from: 'user', foundIn: null, description: null },
+          { name: 'gamma', from: null, foundIn: null, description: null },
+        ],
+        mcp: [],
+        rules: [],
+      },
+    },
     ...extra,
   });
 };
@@ -2695,11 +2702,18 @@ test("on a step's page, a skill named with its folder is drawn as written, the r
   const { StepTold } = await import('../src/components/step/StepParts.tsx');
   const page = await hiredPage({
     layers: { ...LAYERS, task: null, addedSkills: ['apps/site:set-type', 'gamma'] },
-    skillsFrom: [
-      { name: 'alpha', from: 'user', foundIn: null, description: null },
-      { name: 'apps/site:set-type', from: null, foundIn: 'apps/site/.claude/skills/set-type', description: null },
-      { name: 'gamma', from: null, foundIn: null, description: null },
-    ],
+    shares: {
+      agent: null,
+      step: {
+        skills: [
+          { name: 'alpha', from: 'user', foundIn: null, description: null },
+          { name: 'apps/site:set-type', from: null, foundIn: 'apps/site/.claude/skills/set-type', description: null },
+          { name: 'gamma', from: null, foundIn: null, description: null },
+        ],
+        mcp: [],
+        rules: [],
+      },
+    },
   });
   const html = await routedWith(createElement(StepTold, { page, place: { factory: 'hiring' } }));
   const chip = (name: string) =>

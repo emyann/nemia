@@ -365,11 +365,51 @@ export const FILL_ORIGINS = ['step', 'factory', 'unfilled', 'refused'] as const;
 /** One of `FILL_ORIGINS`. */
 export type FillOrigin = (typeof FILL_ORIGINS)[number];
 
-/** Where a setting a session gets came from: the step's own file, its agent's file, or neither, the harness's own default. */
-export const SETTING_ORIGINS = ['step', 'agent', 'default'] as const;
+/**
+ * Where a setting a session gets came from: the step's own file, the factory's template (the step's line there is written by one of its
+ * settings), its agent's file, or neither, the harness's own default.
+ */
+export const SETTING_ORIGINS = ['step', 'template', 'agent', 'default'] as const;
 
 /** One of `SETTING_ORIGINS`. */
 export type SettingOrigin = (typeof SETTING_ORIGINS)[number];
+
+/** What a fence rule does to the call it names: allows it without asking, or denies it. */
+export const RULE_VERDICTS = ['allow', 'deny'] as const;
+
+/** One of `RULE_VERDICTS`. */
+export type RuleVerdict = (typeof RULE_VERDICTS)[number];
+
+/** How a fence rule names its tool: a tool with a scope (`scoped`), a tool whole (`whole`), or a tool of an MCP server (`server`). */
+export const RULE_TOOL_KINDS = ['scoped', 'whole', 'server'] as const;
+
+/** One of `RULE_TOOL_KINDS`. */
+export type RuleToolKind = (typeof RULE_TOOL_KINDS)[number];
+
+/** The five layers of instructions a step's session is told, in the order a person reads them. */
+export const TOLD_LAYERS = ['instructions', 'custom', 'folder', 'factory', 'policy'] as const;
+
+/** One of `TOLD_LAYERS`. */
+export type ToldLayer = (typeof TOLD_LAYERS)[number];
+
+/** The keys of a step every harness takes, whose source a step's page says; `permissionMode` is the fence word. */
+export const COMMON_KEYS = [
+  'model',
+  'effort',
+  'permissionMode',
+  'context',
+  'memoryRequest',
+  'memory',
+  'budget',
+  'retries',
+  'checkMemory',
+] as const;
+
+/** The common key that is a harness's fence word, which its own key names (a permission mode, or a sandbox). */
+export const FENCE_COMMON_KEY = 'permissionMode' satisfies (typeof COMMON_KEYS)[number];
+
+/** One of `COMMON_KEYS`. */
+export type CommonKey = (typeof COMMON_KEYS)[number];
 
 /**
  * What a factory does with a call no role grants: `record` answers it as it always was and keeps it in the Ungranted records; `refuse`

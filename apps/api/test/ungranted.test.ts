@@ -122,7 +122,11 @@ describe('a session’s call that no role grants is answered as today and record
     const viewer = userToken('ungranted-viewer', 'ungranted-viewer', 'view');
     const res = await request('/api/ungrantedcalls', { ...BOARD, authorization: `Bearer ${viewer}` });
     assert.equal(res.status, 403);
-    assert.equal(((await res.json()) as { reason?: string }).reason, 'ungranted');
+    assert.equal(
+      ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+        ?.causes?.[0]?.reason,
+      'Ungranted',
+    );
   });
   s.test('a person’s call records none', async () => {
     await request('/api/namespaces/default/runs', BOARD);

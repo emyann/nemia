@@ -64,7 +64,7 @@ export default {
         ),
         approve.click(),
       ]);
-      const { error } = (await answered.json()) as { error?: string };
+      const { message: error } = (await answered.json()) as { message?: string };
       if (answered.status() !== 422 || !error?.startsWith('The step asks no questions now, so there is nothing to answer.'))
         throw new Refused(
           `the api refuses answers to a step that asks none now, in answerRefusal's words — it answered ${answered.status()}: ${JSON.stringify(error)}`,

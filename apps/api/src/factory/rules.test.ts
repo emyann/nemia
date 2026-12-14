@@ -42,10 +42,10 @@ const held = () => (fs.existsSync(FILE) ? fs.readFileSync(FILE, 'utf8') : null);
 async function refused(res: () => Response | Promise<Response>, status: number) {
   const before = held();
   const answer = await res();
-  const body = (await answer.json()) as { error: string };
-  assert.equal(answer.status, status, body.error);
+  const body = (await answer.json()) as { message: string };
+  assert.equal(answer.status, status, body.message);
   assert.equal(held(), before, 'a refused request leaves the rules as they were');
-  return body.error;
+  return body.message;
 }
 
 /** What the package itself throws for `call`, to compare with what the api answered. */

@@ -4,7 +4,7 @@
  * step and try as a Kubernetes bound ServiceAccount token is bound to its Pod; and a standing one, named, minted for a user through the
  * api (`POST /api/tokens`), printed once, kept as its digest alone and retired by its name, which signs in the user it was minted for, as
  * a Kubernetes credential says who its holder is and no more: what that user may do is the bindings' that name it (a User subject), never
- * the token's. A standing token may expire (`expiresAt`): from that moment on it is refused `token-expired`, judged against the clock on
+ * the token's. A standing token may expire (`expiresAt`): from that moment on it is refused `TokenExpired`, judged against the clock on
  * each request (`now`), as a Kubernetes bound token is refused past its `exp`; one with no expiry never expires (`tokenExpired`). A
  * request with no token, which only an in-process program makes, is the user `owner` (`OWNER_USER`), under no token's name: the owner
  * is a user like any other, whose power is the built-in binding `system:owner`. What a route needs (`TokenNeed`): nothing, which the
@@ -118,17 +118,17 @@ const callerOfSpec = spec<
     },
     noTokenIsRefusedWhereOneIsNeeded: {
       description: 'A request that presents no token, to a route that needs one, is refused for it',
-      condition: ({ input: [presented, need], output }) => presented || need === 'none' || refusedFor(output, 'token-required'),
+      condition: ({ input: [presented, need], output }) => presented || need === 'none' || refusedFor(output, 'TokenRequired'),
     },
     anExpiredStandingTokenIsRefused: {
       description: 'A standing token that has expired is refused as expired, whatever user it signs in and whatever the route needs',
       condition: ({ input: [presented, , standing, , , now], output }) =>
-        !(presented && standing !== null && lapsed(standing.expiresAt, now)) || refusedFor(output, 'token-expired'),
+        !(presented && standing !== null && lapsed(standing.expiresAt, now)) || refusedFor(output, 'TokenExpired'),
     },
     onlyAnExpiredStandingTokenIsRefusedAsExpired: {
       description: 'No request is refused as expired but one that presents a standing token that has expired',
       condition: ({ input: [presented, , standing, , , now], output }) =>
-        !refusedFor(output, 'token-expired') || (presented && standing !== null && lapsed(standing.expiresAt, now)),
+        !refusedFor(output, 'TokenExpired') || (presented && standing !== null && lapsed(standing.expiresAt, now)),
     },
     aStandingTokenSignsInItsUser: {
       description:
@@ -143,17 +143,17 @@ const callerOfSpec = spec<
     unknownRefused: {
       description: 'A token the store never minted is refused as unknown, whatever the route needs',
       condition: ({ input: [presented, , standing, record], output }) =>
-        !(sessionSide(presented, standing) && record === null) || refusedFor(output, 'unknown-token'),
+        !(sessionSide(presented, standing) && record === null) || refusedFor(output, 'UnknownToken'),
     },
     aSessionTokenIsRefusedWhereAStandingOneIsNeeded: {
       description: "A session's token, to a route that needs a user's standing one, is refused for it",
       condition: ({ input: [presented, need, standing, record], output }) =>
-        !(sessionSide(presented, standing) && record !== null && need === 'standing') || refusedFor(output, 'user-token-required'),
+        !(sessionSide(presented, standing) && record !== null && need === 'standing') || refusedFor(output, 'UserTokenRequired'),
     },
     endedRefused: {
       description: "A session's token whose try is no longer live is refused, where the route takes a session's",
       condition: ({ input: [presented, need, standing, record, live], output }) =>
-        !(sessionSide(presented, standing) && record !== null && need !== 'standing' && !live) || refusedFor(output, 'session-ended'),
+        !(sessionSide(presented, standing) && record !== null && need !== 'standing' && !live) || refusedFor(output, 'SessionEnded'),
     },
     liveIsItsAgent: {
       description:

@@ -38,11 +38,11 @@ const liveSession = Effect.fn('liveSession')(function* (record: TokenFiled) {
 
 /**
  * The caller a request is, from the token it presents (`undefined`: it presents none) and what its route needs of one (`need`, `none`
- * where not said): with none, the user `owner` where the route needs none and refused `token-required` where it needs one; a standing
+ * where not said): with none, the user `owner` where the route needs none and refused `TokenRequired` where it needs one; a standing
  * token,
- * the user it signs in under its name, or refused `token-expired` once its expiry has passed; refused `unknown-token`
- * where the store keeps no record of it, `user-token-required` for a session's where
- * the route needs a standing one, `session-ended` where its session is no longer the live one, and otherwise its agent in its factory,
+ * the user it signs in under its name, or refused `TokenExpired` once its expiry has passed; refused `UnknownToken`
+ * where the store keeps no record of it, `UserTokenRequired` for a session's where
+ * the route needs a standing one, `SessionEnded` where its session is no longer the live one, and otherwise its agent in its factory,
  * run and step (`callerOf`). Reads the store's root off the program (`StoreRoot`, through `TokenDoor`), the run off `RunDoor` and the
  * task off the engine (`EngineService`), each only where the judgement turns on it.
  */

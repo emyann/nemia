@@ -243,13 +243,13 @@ await runWith(e, statsRecorded());
 
 const asked = async (query: string) => {
   const res = await app.request(`/api/stats${query}`);
-  return { status: res.status, body: (await res.json()) as Stats & { error?: string } };
+  return { status: res.status, body: (await res.json()) as Stats & { message?: string } };
 };
 
 describe('GET /api/stats: what it counts over a store of several factories, null never 0, the change marks and the tallies, and the keys it refuses', () => {
   test('GET /api/stats counts every run in the store, of every factory and repository, as the package counts them', async () => {
     const { status, body } = await asked('?from=2026-09-28&to=2026-09-28&by=factory');
-    assert.equal(status, 200, body.error);
+    assert.equal(status, 200, body.message);
     assert.deepEqual(
       body.groups.map((g) => [g.key, g.total.tries, g.steps[0]?.costUsd]),
       [
@@ -302,7 +302,7 @@ describe('GET /api/stats: what it counts over a store of several factories, null
   });
   test('GET /api/stats answers the change marks as the package does: a rendered skill that differs from the run before', async () => {
     const { status, body } = await asked('?workflow=review');
-    assert.equal(status, 200, body.error);
+    assert.equal(status, 200, body.message);
     assert.deepEqual(
       body.all.marks.map((m) => [m.day, m.run, m.kind, m.name, m.since]),
       [['2026-09-27', 'm-2', 'skill', 'review-a-change', 'm-1']],
@@ -311,7 +311,7 @@ describe('GET /api/stats: what it counts over a store of several factories, null
   });
   test('GET /api/stats answers each tally a step froze, per day and over the range, as null — never 0 — where no closeout measured it', async () => {
     const { status, body } = await asked(`?ofFactory=tallies&from=2026-09-23&to=${TALLY_DAY}`);
-    assert.equal(status, 200, body.error);
+    assert.equal(status, 200, body.message);
     assert.deepEqual(body.all.tallies, [
       {
         step: 'triage',
@@ -338,7 +338,7 @@ describe('GET /api/stats: what it counts over a store of several factories, null
   });
   test('GET /api/stats keeps the 10 most counted values of a tally key by default, and says how many it left out and their sum', async () => {
     const { status, body } = await asked(`?ofFactory=tallies&from=${TOPIC_DAY}&to=${TOPIC_DAY}`);
-    assert.equal(status, 200, body.error);
+    assert.equal(status, 200, body.message);
     assert.equal(body.tally, null);
     assert.deepEqual(
       body.all.tallies.map((row) => [row.step, row.tally, row.total.sum]),
@@ -348,7 +348,7 @@ describe('GET /api/stats: what it counts over a store of several factories, null
   });
   test('GET /api/stats answers a tally key asked whole with every value of it, and none left out', async () => {
     const { status, body } = await asked(`?ofFactory=tallies&from=${TOPIC_DAY}&to=${TOPIC_DAY}&by=workflow&tally=topics.name`);
-    assert.equal(status, 200, body.error);
+    assert.equal(status, 200, body.message);
     assert.equal(body.tally, 'topics.name');
     for (const group of [body.all, ...body.groups.filter((g) => g.key === 'notes')]) {
       assert.equal(group.tallies.length, 12);
@@ -358,10 +358,10 @@ describe('GET /api/stats: what it counts over a store of several factories, null
   });
   test('GET /api/stats refuses a key to go by it does not know, and a day that is not one, with a 422 naming what it takes', async () => {
     const colour = await asked('?by=colour');
-    assert.deepEqual([colour.status, colour.body.error], [422, '?by= takes one of agent, step, factory, workflow, repo, not "colour".']);
+    assert.deepEqual([colour.status, colour.body.message], [422, '?by= takes one of agent, step, factory, workflow, repo, not "colour".']);
     const day = await asked('?from=2026-13-40');
     assert.equal(day.status, 422);
-    assert.match(day.body.error ?? '', /^\?from= takes a day as YYYY-MM-DD, in UTC/);
+    assert.match(day.body.message ?? '', /^\?from= takes a day as YYYY-MM-DD, in UTC/);
   });
 });
 
@@ -373,7 +373,7 @@ describe('GET /api/stats?view=: one view for each tab, against the same number o
       status: res.status,
       body: (await res.json()) as {
         view: string;
-        error?: string;
+        message?: string;
         before?: unknown;
         insights?: unknown;
         factory?: { workflows: number; agents: number } | null;
@@ -383,7 +383,7 @@ describe('GET /api/stats?view=: one view for each tab, against the same number o
   test('each view answers as itself, with no tallies, and the tabs compare with the days before', async () => {
     for (const view of VIEWS) {
       const { status, body } = await viewAsked(view);
-      assert.equal(status, 200, body.error);
+      assert.equal(status, 200, body.message);
       assert.equal(body.view, view);
       assert.equal('tallies' in body || 'all' in body, false, `${view} carries none of the whole read`);
       if (view !== 'headline') assert.deepEqual(body.before, { from: '2026-09-27', to: '2026-09-27' }, view);
@@ -391,7 +391,7 @@ describe('GET /api/stats?view=: one view for each tab, against the same number o
   });
   test('the factories view carries the machine and no one factory', async () => {
     const { status, body } = await viewAsked('factories');
-    assert.equal(status, 200, body.error);
+    assert.equal(status, 200, body.message);
     const answer = body as typeof body & { machine?: unknown; factory?: unknown };
     assert.equal(typeof answer.machine, 'object');
     assert.equal('factory' in answer, false);
@@ -401,7 +401,7 @@ describe('GET /api/stats?view=: one view for each tab, against the same number o
   });
   test("the overview of one factory counts its workflows and agents as the factory's lists do", async () => {
     const { status, body } = await viewAsked('overview', '&ofFactory=default');
-    assert.equal(status, 200, body.error);
+    assert.equal(status, 200, body.message);
     const count = async (kind: string) =>
       ((await (await app.request(`/api/namespaces/default/${kind}`)).json()) as { items: unknown[] }).items.length;
     assert.deepEqual(body.factory, { workflows: await count('workflows'), agents: await count('agents') });
@@ -419,7 +419,7 @@ test('GET /api/stats?selector= keeps the facts of the runs one of its selectors 
   const day = '?from=2026-09-28&to=2026-09-28';
   const tries = async (query: string) => {
     const { status, body } = await asked(`${day}${query}`);
-    assert.equal(status, 200, body.error);
+    assert.equal(status, 200, body.message);
     return body.all.total.tries;
   };
   assert.equal(await tries('&selector=team%3Dcore'), 1, 'the try of r-home, labelled team=core by a person');
@@ -428,14 +428,14 @@ test('GET /api/stats?selector= keeps the facts of the runs one of its selectors 
   assert.equal(await tries('&selector=team%3Dinfra'), 0, 'and none where it takes no run');
   const refused = await asked(`${day}&selector=No%2Fpe%3Dx`);
   assert.equal(refused.status, 422);
-  names(refused.body.error, 'No/pe');
+  names(refused.body.message, 'No/pe');
 });
 
 test('GET /api/stats?labelSelector= keeps the facts as the former key does, given again for another, beside it or alone', async () => {
   const day = '?from=2026-09-28&to=2026-09-28';
   const tries = async (query: string) => {
     const { status, body } = await asked(`${day}${query}`);
-    assert.equal(status, 200, body.error);
+    assert.equal(status, 200, body.message);
     return body.all.total.tries;
   };
   assert.equal(await tries('&labelSelector=team%3Dcore'), 1, 'the try of r-home, labelled team=core by a person');
@@ -444,7 +444,7 @@ test('GET /api/stats?labelSelector= keeps the facts as the former key does, give
   assert.equal(await tries('&labelSelector=team%3Dinfra'), 0, 'and none where it takes no run');
   const refused = await asked(`${day}&labelSelector=No%2Fpe%3Dx`);
   assert.equal(refused.status, 422);
-  names(refused.body.error, 'No/pe');
+  names(refused.body.message, 'No/pe');
 });
 
 test('GET /api/stats opens no journal: a label put on a run sends no read to a journal', async () => {

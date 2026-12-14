@@ -50,10 +50,10 @@ const headersOf = (from: Request) => {
   return headers;
 };
 
-/** The words of a refused answer: its body's `error`, else its status. */
+/** The words of a refused answer: its body's `message`, else its status. */
 const refusalOf = async (res: Response, asked: string) => {
-  const body = (await res.json().catch(() => undefined)) as { error?: unknown } | undefined;
-  return typeof body?.error === 'string' ? body.error : `GET ${asked} answered ${res.status}`;
+  const body = (await res.json().catch(() => undefined)) as { message?: unknown } | undefined;
+  return typeof body?.message === 'string' ? body.message : `GET ${asked} answered ${res.status}`;
 };
 
 /** The feed's end as `view`'s list answers it to `from` (a page of one), or the api's refusal. */

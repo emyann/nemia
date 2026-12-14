@@ -9,7 +9,7 @@
  * never renewed. Only a read (`GET`) renews it, so a write keeps the one cookie its own handler sets or clears (`POST /api/session`,
  * `DELETE /api/session`, `POST /api/links/claim`), and only a request whose token came from the cookie: a bearer (the owner's `nemia`,
  * a session, an MCP host) has no cookie to renew. What ends it is left as it is: `Forget this browser's token` clears the cookie
- * (`DELETE /api/session`), and a token retired (`nemia token rm`) is refused `unknown-token`, which clears it.
+ * (`DELETE /api/session`), and a token retired (`nemia token rm`) is refused `UnknownToken`, which clears it.
  * And Forget stays forgotten: a read the board sent before it but answered after it carries the token Forget cleared, which is marked
  * forgotten (`forgotten`) until it is signed in again, so its answer sets no cookie that would sign the browser back in.
  */

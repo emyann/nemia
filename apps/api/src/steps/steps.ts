@@ -37,7 +37,7 @@ import {
   Gone,
   Invalid,
   LOG_TAIL,
-  Missing,
+  NotFound,
   ReadFailed,
   STEP_FILE_FROM,
   STEP_PARTS,
@@ -63,7 +63,7 @@ const countOf = (key: string, given: string | undefined, least: 0 | 1, bounds: P
   if (given === undefined) return bounds.byDefault;
   if (!/^\d+$/.test(given) || Number(given) < least)
     throw new Invalid({
-      error: `\`${key}\` is ${JSON.stringify(given)}, which is no whole number from ${least}: send one (at most ${bounds.most} is answered), or leave it out for ${bounds.byDefault}.`,
+      message: `\`${key}\` is ${JSON.stringify(given)}, which is no whole number from ${least}: send one (at most ${bounds.most} is answered), or leave it out for ${bounds.byDefault}.`,
     });
   return Math.min(Number(given), bounds.most);
 };
@@ -87,7 +87,7 @@ const closeoutsNarrowed = ({ fields, bodyFrom, bodyLimit }: CloseoutQuery) => {
 /** The step `step` of the run `id` and its current task (null for one not filed yet), or `Missing` for a run or a step it lacks. */
 const stepOf = async (s: Served, id: string, step: string) => {
   const found = await taskOfStep(id, step, s.home);
-  if ('error' in found) throw new Missing({ error: found.error });
+  if ('error' in found) throw new NotFound({ message: found.error });
   return found;
 };
 
@@ -138,10 +138,10 @@ const unreadAs = (err: unknown) =>
   !(err instanceof Unread)
     ? err
     : err.status === 400
-      ? new BadRequest({ error: err.message })
+      ? new BadRequest({ message: err.message })
       : err.status === 404
-        ? new Missing({ error: err.message })
-        : new ReadFailed({ error: err.message });
+        ? new NotFound({ message: err.message })
+        : new ReadFailed({ message: err.message });
 
 /**
  * One read of a step's conversation from `after`: the events and cursor as the engine's `transcript` gives them, whether the task has not
@@ -424,7 +424,7 @@ const logOf = (runId: string, step: string, tail: string | undefined) =>
     } catch (err) {
       const why = err instanceof Error ? err.message : String(err);
       throw new ReadFailed({
-        error: `Could not read the output of step '${step}' (task ${taskId}): ${why}. \`nemia logs ${runId} ${step}\` reads it the same way from the command line, with the error in full.`,
+        message: `Could not read the output of step '${step}' (task ${taskId}): ${why}. \`nemia logs ${runId} ${step}\` reads it the same way from the command line, with the error in full.`,
       });
     }
   });
@@ -446,7 +446,7 @@ const checkOutputOf = (
       if (isRefusal(err)) throw err;
       const why = err instanceof Error ? err.message : String(err);
       throw new ReadFailed({
-        error: `Could not read what the check of step '${step}', try ${tryNo}, printed: ${why}. \`nemia decide ${runId}\` reads its verdict and the end of its output from the command line.`,
+        message: `Could not read what the check of step '${step}', try ${tryNo}, printed: ${why}. \`nemia decide ${runId}\` reads its verdict and the end of its output from the command line.`,
       });
     }
   });
@@ -464,17 +464,17 @@ const fileOf = (runId: string, step: string, name: string, from: (typeof STEP_FI
   answered(async (s) => {
     const { run } = await stepOf(s, runId, step);
     const refused = refusedPath(name);
-    if (refused) throw new BadRequest({ error: refused });
+    if (refused) throw new BadRequest({ message: refused });
     const { folder, file } = await s.inRequest(STEP_FILE.handler({ runId, step, name, ...(from === undefined ? {} : { from }) }));
     if (from === 'folder') {
       if (!folder) {
-        throw new Missing({
-          error: `Step '${step}' of run '${runId}' works on a branch, not in a folder: it has no files to read here. GET /api/runs/${runId} gives the \`url\` of each file its closeout named, under \`artifacts\`.`,
+        throw new NotFound({
+          message: `Step '${step}' of run '${runId}' works on a branch, not in a folder: it has no files to read here. GET /api/runs/${runId} gives the \`url\` of each file its closeout named, under \`artifacts\`.`,
         });
       }
       if (!file) {
-        throw new Missing({
-          error: `Step '${step}' of run '${runId}' has no file '${name}' in its folder. GET /api/runs/${runId} gives the \`url\` of every file the step's folder holds, under \`files\`.`,
+        throw new NotFound({
+          message: `Step '${step}' of run '${runId}' has no file '${name}' in its folder. GET /api/runs/${runId} gives the \`url\` of every file the step's folder holds, under \`files\`.`,
         });
       }
       return servedFile(name, file);
@@ -482,13 +482,13 @@ const fileOf = (runId: string, step: string, name: string, from: (typeof STEP_FI
     const pruned = run.pruned?.artifacts;
     if (!file && pruned) {
       throw new Gone({
-        error: `Step '${step}' of run '${runId}' has no file '${name}': ${filesPrunedWords(pruned)}. Its record, its closeouts and its branches are kept; \`nemia decide ${runId}\` reads them.`,
-        pruned: pruned.at,
+        message: `Step '${step}' of run '${runId}' has no file '${name}': ${filesPrunedWords(pruned)}. Its record, its closeouts and its branches are kept; \`nemia decide ${runId}\` reads them.`,
+        details: { pruned: pruned.at },
       });
     }
     if (!file) {
-      throw new Missing({
-        error: `Step '${step}' of run '${runId}' has no file '${name}' in its files directory. GET /api/runs/${runId} gives the \`url\` of each file a step's closeout named that the api serves.`,
+      throw new NotFound({
+        message: `Step '${step}' of run '${runId}' has no file '${name}' in its files directory. GET /api/runs/${runId} gives the \`url\` of each file a step's closeout named that the api serves.`,
       });
     }
     return servedFile(name, file);
@@ -498,7 +498,7 @@ const fileOf = (runId: string, step: string, name: string, from: (typeof STEP_FI
 const pathRead = async (s: Served, runId: string, step: string, tried: string | undefined) => {
   const { run } = await stepOf(s, runId, step);
   const asked = tryOfStep(run, step, tried);
-  if ('error' in asked) throw asked.status === 400 ? new BadRequest({ error: asked.error }) : new Missing({ error: asked.error });
+  if ('error' in asked) throw asked.status === 400 ? new BadRequest({ message: asked.error }) : new NotFound({ message: asked.error });
   if (!asked.taskId) return { taskId: null, try: asked.try, path: [], lifecycle: lifecycleGraph() };
   try {
     const whole = await s.inRequest(stepPathOf({ runId: run.id, step, task: asked.taskId }));
@@ -506,7 +506,7 @@ const pathRead = async (s: Served, runId: string, step: string, tried: string | 
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err);
     throw new ReadFailed({
-      error: `Could not read the journal of task ${asked.taskId} (step '${step}', try ${asked.try}): ${why}. \`nemia get runs\` reads the same record from the command line.`,
+      message: `Could not read the journal of task ${asked.taskId} (step '${step}', try ${asked.try}): ${why}. \`nemia get runs\` reads the same record from the command line.`,
     });
   }
 };
@@ -542,8 +542,8 @@ const followedFrom = (runId: string, step: string, after: string | undefined) =>
     const { beats, followings } = s;
     const { taskId } = await stepOf(s, runId, step);
     if (!taskId) {
-      throw new Missing({
-        error: `Step '${step}' of run '${runId}' is not filed yet, so it has no session to follow. GET /api/runs/${runId} gives its task once a tick files it.`,
+      throw new NotFound({
+        message: `Step '${step}' of run '${runId}' is not filed yet, so it has no session to follow. GET /api/runs/${runId} gives its task once a tick files it.`,
       });
     }
     const at = transcriptCursorRead(after);

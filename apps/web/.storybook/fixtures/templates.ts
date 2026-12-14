@@ -6,6 +6,7 @@
  */
 import { delay, http, HttpResponse } from 'msw';
 import type { Factory, FactoryList, Template, TemplateList } from 'objects';
+import { refusal } from './refusal';
 
 /** sdlc, as the api serves it: a team that builds software, its workflows and agents read. */
 export const SDLC: Template = {
@@ -88,7 +89,7 @@ const answering = (items: readonly Template[], refuse = false) => [
     await delay(150);
     const name = typeof body === 'object' && body !== null ? String(Reflect.get(body, 'name')) : '';
     const made = typeof body === 'object' && body !== null && Reflect.has(body, 'template');
-    return refuse ? HttpResponse.json({ error: TAKEN }, { status: 409 }) : HttpResponse.json(created(name, made));
+    return refuse ? HttpResponse.json(refusal(409, TAKEN), { status: 409 }) : HttpResponse.json(created(name, made));
   }),
 ];
 

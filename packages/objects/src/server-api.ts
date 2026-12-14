@@ -13,7 +13,7 @@ import { Schema } from 'effect';
 import { Actor } from './token.ts';
 import { describedNumber, describedOne } from './meta.ts';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
-import { BadRequest, Conflict, Failed, Invalid, Missing } from './api-errors.ts';
+import { BadRequest, Conflict, InternalError, Invalid, NotFound } from './api-errors.ts';
 import { HarnessModels } from './models.ts';
 import { Milestones } from './milestones.ts';
 import { UpgradesRead } from './upgrade.ts';
@@ -492,9 +492,9 @@ const FeedWaitQuery = {
 
 /**
  * What a read of the package's refuses with: a value it does not take, or a file that does not read, a 422; and a failure that is no
- * refusal, a 500 in its own words (`Failed`).
+ * refusal, a 500 in its own words (`InternalError`).
  */
-const readErrors = [Invalid, Failed];
+const readErrors = [Invalid, InternalError];
 
 /** The parts of the daemon read (`GET /api/daemon?include=`): the daemon itself, the quota, the run slots and the passes. */
 export const DAEMON_PARTS = ['daemon', 'quota', 'ceilings', 'passes'] as const;
@@ -596,7 +596,7 @@ export class ServerGroup extends HttpApiGroup.make('server').add(
   HttpApiEndpoint.get('paused', '/api/pause', {
     query: IncludeQuery,
     success: PausedRead,
-    error: [BadRequest, Missing, ...readErrors],
+    error: [BadRequest, NotFound, ...readErrors],
   }).annotate(
     OpenApi.Description,
     "Reads the store's pause, or null where none stands, with each task still finishing under it and each session and check it holds; by `include`, also the pause timeout in force and what a pause at once would cut and cost. paused alone where none is named. Answers PausedRead.",
@@ -604,7 +604,7 @@ export class ServerGroup extends HttpApiGroup.make('server').add(
   HttpApiEndpoint.put('setPauseTimeout', '/api/pause/timeout', {
     payload: PauseTimeoutWrite,
     success: PauseTimeoutAnswer,
-    error: [BadRequest, Invalid, Failed],
+    error: [BadRequest, Invalid, InternalError],
   }).annotate(
     OpenApi.Description,
     "Sets the store's pause timeout from the body. Answers PauseTimeoutAnswer, the timeout in force and that this call wrote it.",
@@ -612,12 +612,12 @@ export class ServerGroup extends HttpApiGroup.make('server').add(
   HttpApiEndpoint.post('pause', '/api/pause', {
     payload: PauseWrite,
     success: PauseAnswer,
-    error: [BadRequest, Conflict, Invalid, Failed],
+    error: [BadRequest, Conflict, Invalid, InternalError],
   }).annotate(
     OpenApi.Description,
     'Pauses the store: no pass starts new work, and each session parks at the end of its tool call, a call still in flight past the timeout cut; with now, the work in flight is cut at once. Answers the pause put, with what it cut and left, or that an earlier pause was kept.',
   ),
-  HttpApiEndpoint.delete('resume', '/api/pause', { success: Resumed, error: [Missing, Failed] }).annotate(
+  HttpApiEndpoint.delete('resume', '/api/pause', { success: Resumed, error: [NotFound, InternalError] }).annotate(
     OpenApi.Description,
     "Lifts the store's pause: each parked session goes on as the same try, and the next pass files what waits. Answers Resumed, the pause lifted.",
   ),

@@ -1,10 +1,10 @@
 /**
  * Who calls the api (`callerOf`), from the token a request presents and what its route needs of one (`TokenNeed`): none, where the route
- * needs none (an in-process program, which presents none), is the user `owner` under no token's name, and refused `token-required` where
+ * needs none (an in-process program, which presents none), is the user `owner` under no token's name, and refused `TokenRequired` where
  * it needs one; a standing token that has not expired is the user it signs in, under the token's name, whatever the route needs (what
- * that user may do is the bindings' that name it); one the store never minted is refused `unknown-token`; one that has expired,
- * `token-expired`; a session's, to a route that needs a standing one, `user-token-required`; one whose session's try is no longer the
- * live one `session-ended`; and a live one its agent in its factory, run and step. Pure: the store's reads of the records and the judge
+ * that user may do is the bindings' that name it); one the store never minted is refused `UnknownToken`; one that has expired,
+ * `TokenExpired`; a session's, to a route that needs a standing one, `UserTokenRequired`; one whose session's try is no longer the
+ * live one `SessionEnded`; and a live one its agent in its factory, run and step. Pure: the store's reads of the records and the judge
  * of liveness are `caller.verb.ts`'s, afresh on each request.
  */
 import { OWNER_USER } from 'objects';
@@ -37,14 +37,14 @@ export const tokenExpired: TokenExpired = (expiresAt, now) => !(expiresAt === nu
  * @param now The time of the request, in milliseconds.
  */
 export const callerOf: CallerOfToken = (presented, need, standing, record, live, now) => {
-  if (!presented) return need === 'none' ? { kind: 'user', name: OWNER_USER, token: null } : { kind: 'refused', reason: 'token-required' };
+  if (!presented) return need === 'none' ? { kind: 'user', name: OWNER_USER, token: null } : { kind: 'refused', reason: 'TokenRequired' };
   if (standing !== null) {
-    if (tokenExpired(standing.expiresAt, now)) return { kind: 'refused', reason: 'token-expired' };
+    if (tokenExpired(standing.expiresAt, now)) return { kind: 'refused', reason: 'TokenExpired' };
     return { kind: 'user', name: standing.user, token: standing.name };
   }
-  if (record === null) return { kind: 'refused', reason: 'unknown-token' };
-  if (need === 'standing') return { kind: 'refused', reason: 'user-token-required' };
-  if (!live) return { kind: 'refused', reason: 'session-ended' };
+  if (record === null) return { kind: 'refused', reason: 'UnknownToken' };
+  if (need === 'standing') return { kind: 'refused', reason: 'UserTokenRequired' };
+  if (!live) return { kind: 'refused', reason: 'SessionEnded' };
   return {
     kind: 'agent',
     agent: record.agent,

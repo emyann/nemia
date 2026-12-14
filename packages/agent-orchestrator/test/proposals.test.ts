@@ -279,7 +279,7 @@ test('REFUSED stale: the workflow written between propose and approve leaves the
   const after = await run(approveProgram(OWNER, 'stale', proposed.metadata.name, PLACE));
   assert.equal(after.status.phase, 'stale');
   assert.match(planIn(tree), /Someone else wrote this\./);
-  assert.equal((await refusalOf(approveProgram(OWNER, 'stale', proposed.metadata.name, PLACE))).reason, 'not-waiting');
+  assert.equal((await refusalOf(approveProgram(OWNER, 'stale', proposed.metadata.name, PLACE))).reason, 'NotWaiting');
 });
 
 /** A file of the `dev` workflow of `tree`, by its name, or undefined where it is not there. */
@@ -839,7 +839,7 @@ test('an agent approves where its roles grant the approval and the change, under
   assert.equal(back.status.phase, 'waiting');
   assert.equal(back.status.approvedBy, undefined);
   assert.doesNotMatch(planIn(tree), /Approved by reviewer/);
-  assert.equal((await refusalOf(approveProgram(agentOf('reviewer', 'deleg'), 'deleg', p.metadata.name, PLACE))).reason, 'ungranted');
+  assert.equal((await refusalOf(approveProgram(agentOf('reviewer', 'deleg'), 'deleg', p.metadata.name, PLACE))).reason, 'Ungranted');
 });
 
 test('a user other than the owner approving is judged by the bindings that name it alone, and the approval holds only while its binding does', async () => {
@@ -873,7 +873,7 @@ test('a user other than the owner approving is judged by the bindings that name 
   );
   assert.equal(
     (await refusalOf(approveProgram(asUser('reviewer-ops'), 'tokapp', p.metadata.name, PLACE))).reason,
-    'ungranted',
+    'Ungranted',
     'a user no binding names holds nothing',
   );
   await run(
@@ -929,7 +929,7 @@ test('REFUSED ungranted: an agent whose roles grant the approval and workflows a
     ),
   );
   const refused = await refusalOf(approveProgram(agentOf('reviewer', 'reach'), 'reach', both.metadata.name, PLACE));
-  assert.deepEqual([refused._tag, refused.reason], ['Forbidden', 'ungranted']);
+  assert.deepEqual([refused._tag, refused.reason], ['Forbidden', 'Ungranted']);
   assert.equal((await run(proposalGet('reach', both.metadata.name))).status.phase, 'waiting');
   assert.doesNotMatch(planIn(tree), /Reach/);
 
@@ -944,10 +944,10 @@ test('REFUSED ungranted: an agent whose roles grant the approval and workflows a
     proposeProgram(agentOf('shipper', 'reach'), 'reach', { title: 'A change', objects: [await devChanged('reach', 'One.\n')] }, PLACE),
   );
   const noApproval = await refusalOf(approveProgram(agentOf('closer', 'reach'), 'reach', one.metadata.name, PLACE));
-  assert.deepEqual([noApproval._tag, noApproval.reason], ['Forbidden', 'ungranted']);
+  assert.deepEqual([noApproval._tag, noApproval.reason], ['Forbidden', 'Ungranted']);
 });
 
-test("REFUSED own-agent: a session of an agent approving its own agent's proposal, even with roles and a rule that cover it", async () => {
+test("REFUSED OwnAgent: a session of an agent approving its own agent's proposal, even with roles and a rule that cover it", async () => {
   factory('own');
   await bound('own', 'implementer', ['workflows'], ['update']);
   await ruleConfirmed('implementer', {
@@ -962,7 +962,7 @@ test("REFUSED own-agent: a session of an agent approving its own agent's proposa
     proposeProgram(agentOf('implementer', 'own', 'r3'), 'own', { title: 'A change', objects: [await devChanged('own', 'Mine.\n')] }, PLACE),
   );
   const refused = await refusalOf(approveProgram(agentOf('implementer', 'own', 'r4'), 'own', p.metadata.name, PLACE));
-  assert.deepEqual([refused._tag, refused.reason, refused.exitCode], ['Forbidden', 'own-agent', 2]);
+  assert.deepEqual([refused._tag, refused.reason, refused.exitCode], ['Forbidden', 'OwnAgent', 2]);
   assert.equal((await run(proposalGet('own', p.metadata.name))).status.phase, 'waiting');
 });
 
@@ -991,7 +991,7 @@ test('widening: an Agent proposal adding an allowedTools rule widens, a rule tha
     [['agents', 'widens']],
   );
   assert.ok(p.status.changes[0]?.widenedBy?.includes('allow Bash(git diff *)'), 'the change says what it widens by, a line for each rule');
-  assert.equal((await refusalOf(approveProgram(agentOf('reviewer', 'widen'), 'widen', p.metadata.name, PLACE))).reason, 'no-rule');
+  assert.equal((await refusalOf(approveProgram(agentOf('reviewer', 'widen'), 'widen', p.metadata.name, PLACE))).reason, 'NoRule');
   const applied = await run(approveProgram(OWNER, 'widen', p.metadata.name, PLACE));
   assert.equal(applied.status.phase, 'applied');
   assert.match(fs.readFileSync(path.join(tree, 'workflows', 'agents', 'implementer.md'), 'utf8'), /git diff/);
@@ -1060,7 +1060,7 @@ test("REFUSED at propose: another factory's session (Forbidden), the person's se
   const elsewhere = await refusalOf(
     proposeProgram(agentOf('implementer', 'other'), 'refuse', { title: 'A change', objects: [object] }, PLACE),
   );
-  assert.deepEqual([elsewhere._tag, elsewhere.reason], ['Forbidden', 'other-factory']);
+  assert.deepEqual([elsewhere._tag, elsewhere.reason], ['Forbidden', 'OtherFactory']);
   const settings: ProposedObject = {
     kind: 'Factory',
     metadata: { name: 'refuse', resourceVersion: 'x' },
@@ -1121,7 +1121,7 @@ test('a Role and a RoleBinding are proposed, and approved by a caller that holds
   assert.equal((await refusalOf(roleGet('access', 'reader')))._tag, 'Missing', 'nothing is written while it waits');
   await bound('access', 'reviewer', ['roles', 'rolebindings'], ['update']);
   const refused = await refusalOf(approveProgram(agentOf('reviewer', 'access'), 'access', filed.metadata.name, PLACE));
-  assert.deepEqual([refused._tag, refused.reason], ['Forbidden', 'escalates']);
+  assert.deepEqual([refused._tag, refused.reason], ['Forbidden', 'Escalates']);
   await run(
     clusterRoleBindingPut(OWNER, 'ops-admin', {
       roleRef: { kind: 'ClusterRole', name: 'admin' },

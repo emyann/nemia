@@ -391,7 +391,7 @@ describe("a run's decision on the api, and the run object beside it: one reading
     assert.deepEqual([status, Object.keys(body)], [200, ['nothing']]);
     const res = await app.request('/api/runs/no-such-run/decision');
     assert.equal(res.status, 404);
-    assert.match(((await res.json()) as { error: string }).error, /no-such-run/);
+    assert.match(((await res.json()) as { message: string }).message, /no-such-run/);
     assert.equal((await app.request('/api/runs/..%2Fescape/decision')).status, 404);
   });
 });

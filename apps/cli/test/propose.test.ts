@@ -19,6 +19,17 @@ import { sessionHeaders } from '../src/client.ts';
 import { configWritten } from '../src/context.ts';
 import type { Said } from './served.ts';
 
+/** The Status the api answers a refusal with. */
+const status = (code: number, reason: string, message: string, cause?: string) => ({
+  kind: 'Status',
+  apiVersion: 'nemia/v1',
+  status: 'Failure',
+  code,
+  reason,
+  message,
+  ...(cause === undefined ? {} : { details: { causes: [{ reason: cause }] } }),
+});
+
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
 
 /** A request the stand-in took: its method, its path, its Authorization header and its body. */
@@ -91,21 +102,24 @@ const DISCOVERY = {
 
 /** What the stand-in answers `method` `url` with `body`, by `authorization`: a status and a JSON body. */
 function answer(method: string, url: string, body: unknown, authorization: string | undefined) {
-  if (authorization === 'Bearer stale') return [401, { error: 'refused', reason: 'session-ended' }] satisfies [number, unknown];
+  if (authorization === 'Bearer stale')
+    return [401, status(401, 'Unauthorized', 'the session ended', 'SessionEnded')] satisfies [number, unknown];
   if (method === 'GET' && url === '/api') return [200, DISCOVERY] satisfies [number, unknown];
   const hired = /^\/api\/namespaces\/f1\/hires\/([^/]+)$/.exec(url);
   if (method === 'GET' && hired) {
     const one = HIRES[hired[1] ?? ''];
-    return (one ? [200, one] : [404, { error: 'none' }]) satisfies [number, unknown];
+    return (one ? [200, one] : [404, status(404, 'NotFound', 'none')]) satisfies [number, unknown];
   }
   if (method === 'POST' && url === '/api/namespaces/f1/proposals')
     return [201, proposal('implementer-ab12c', 'waiting', body)] satisfies [number, unknown];
   if (method === 'POST' && url === '/api/namespaces/f1/proposals/implementer-old01/undo')
     return [201, proposal('implementer-undo1', 'waiting', { objects: [], title: 'Undo implementer-old01' })] satisfies [number, unknown];
-  if (method === 'GET' && url.startsWith('/api/namespaces/f1/proposals/')) return [404, { error: 'none' }] satisfies [number, unknown];
+  if (method === 'GET' && url.startsWith('/api/namespaces/f1/proposals/'))
+    return [404, status(404, 'NotFound', 'none')] satisfies [number, unknown];
   const judged = /^\/api\/namespaces\/f1\/proposals\/([^/]+)\/(approve|decline)$/.exec(url);
   if (method === 'POST' && judged) {
-    if (judged[1] === 'implementer-nope1') return [403, { error: 'refused', reason: 'escalates' }] satisfies [number, unknown];
+    if (judged[1] === 'implementer-nope1')
+      return [403, status(403, 'Forbidden', 'the proposal escalates', 'Escalates')] satisfies [number, unknown];
     return [200, proposal(judged[1] ?? '', judged[2] === 'approve' ? 'applied' : 'declined', { objects: [], title: 'Tidy up' })] satisfies [
       number,
       unknown,
@@ -116,7 +130,7 @@ function answer(method: string, url: string, body: unknown, authorization: strin
     const name = roled[1] ?? '';
     if (method === 'PUT') roles.set(name, body);
     const spec = roles.get(name);
-    if (spec === undefined) return [404, { error: 'none' }] satisfies [number, unknown];
+    if (spec === undefined) return [404, status(404, 'NotFound', 'none')] satisfies [number, unknown];
     return [
       200,
       { apiVersion: 'nemia/v1', kind: 'Role', metadata: meta(name, 'f1', String(took.length)), spec, status: { origin: 'user' } },

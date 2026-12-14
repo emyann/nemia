@@ -63,7 +63,7 @@ const ASKED: Readonly<Record<string, string>> = { '/api/feed/wait': '?for=1ms' }
 
 /** Whether `body` is the api's 404 for a path no route serves (`noRoute`), by the words it says that in. */
 const saysNoRoute = (body: unknown) =>
-  typeof body === 'object' && body !== null && 'error' in body && String(body.error).includes('is no route of this api');
+  typeof body === 'object' && body !== null && 'message' in body && String(body.message).includes('is no route of this api');
 
 test('every endpoint of the Api is served by the mount: neither the 404 for no route nor a 500 with no words', async () => {
   assert.ok(ENDPOINTS.length >= 100, `${ENDPOINTS.length} endpoints read off the Api`);

@@ -4,6 +4,7 @@
  */
 import { http, HttpResponse } from 'msw';
 import type { StatsChecks } from 'objects';
+import { refusal } from './refusal';
 
 const MINUTE = 60_000;
 const SECOND = 1000;
@@ -48,7 +49,7 @@ export const statsChecksHandlers = (answer: StatsChecks | 'out' | 'refused') => 
     const asked = new URL(request.url).searchParams;
     if (asked.get('view') !== 'checks') return undefined;
     if (answer === 'out') return new Promise<never>(() => {});
-    if (answer === 'refused') return HttpResponse.json({ error: 'the store could not be read: run nemia doctor' }, { status: 500 });
+    if (answer === 'refused') return HttpResponse.json(refusal(500, 'the store could not be read: run nemia doctor'), { status: 500 });
     return HttpResponse.json({ ...answer, from: asked.get('from') ?? answer.from, to: asked.get('to') ?? answer.to });
   }),
 ];

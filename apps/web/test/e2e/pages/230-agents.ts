@@ -302,7 +302,9 @@ export default {
         }),
         refused.locator('[data-remove-asks]').getByRole('button', { name: 'Remove', exact: true }).click(),
       ]);
-      const { error, users } = (await answered.json()) as { error?: string; users?: string[] };
+      const refusedWith = (await answered.json()) as { message?: string; details?: { users?: string[] } };
+      const error = refusedWith.message;
+      const users = refusedWith.details?.users;
       if (answered.status() !== 409 || error === undefined || JSON.stringify(users) !== JSON.stringify(['default'])) {
         throw new Refused(
           `the api refuses to remove an agent a factory uses, naming the factory whose workflow names it — it answered ${answered.status()}: ${JSON.stringify({ error, users })}`,

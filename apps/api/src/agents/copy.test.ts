@@ -60,7 +60,7 @@ const held = () =>
 async function refused(body: unknown, status: number, pattern: RegExp) {
   const before = held();
   const res = await copy(body);
-  const { error } = (await res.json()) as { error: string };
+  const { message: error } = (await res.json()) as { message: string };
   assert.equal(res.status, status, error);
   assert.match(error, pattern);
   assert.deepEqual(held(), before, 'nothing written');
@@ -125,7 +125,7 @@ describe('a person copies an agent into theirs with its skill, reads where it ca
       assert.equal(sources.find((s) => s.name === 'counted')?.error?.includes('maxTurns'), true, 'one that does not read says why');
       const missing = await app.request(`/api/agent-sources?path=${encodeURIComponent(path.join(folder, 'nowhere'))}`);
       assert.equal(missing.status, 404);
-      assert.match(((await missing.json()) as { error: string }).error, /is not a folder/);
+      assert.match(((await missing.json()) as { message: string }).message, /is not a folder/);
     },
   );
 });
@@ -140,7 +140,11 @@ describe('a copy the store refuses — a key another harness writes, a file not 
     const before = held();
     const res = await copy({ file: source('scout', ['description: x']), keep: 'scouting' });
     assert.equal(res.status, 400);
-    assert.equal(((await res.json()) as { field?: string }).field, 'payload.keep');
+    assert.equal(
+      ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+        ?.causes?.[0]?.field,
+      'payload.keep',
+    );
     assert.deepEqual(held(), before, 'nothing written');
     const elsewhere = await app.request('/api/namespaces/elsewhere/agents/copy', {
       method: 'POST',

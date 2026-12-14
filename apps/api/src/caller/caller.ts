@@ -17,11 +17,11 @@
  * refused 401 (`Unauthorized`, with its reason), answered by `answerError` (app.ts); on the MCP port with `WWW-Authenticate: Bearer`.
  */
 import { Clock, Effect } from 'effect';
-import { TaggedError } from 'effect/Data';
 import type { MiddlewareHandler } from 'hono';
 import { deleteCookie, setCookie } from 'hono/cookie';
 import { OWNER, PlaceService, sessionCaller, type ProposalCaller, type TokenNeed } from 'agent-orchestrator';
 import { TOKEN_COOKIE, type TokenRefusal } from 'objects';
+import { TokenRefused as Unauthorized } from '../objects/refused.ts';
 import type { NeedOf } from '../../contracts/token-need.contract.ts';
 import { CLAIM_SEGMENT, LINK_CLAIM_PATH, MCP_PATH, OPEN_METHOD, PAIRINGS_PATH } from './paths.ts';
 import type { Presented } from '../../contracts/cookie-renewal.contract.ts';
@@ -31,18 +31,6 @@ import { Forgotten } from '../server/forgotten.ts';
 import { cookieRenewed } from '../server/renewal.ts';
 import { httpsBy, KEPT_SECONDS } from '../server/keeping.ts';
 import { Engine, runPlaced, StoreConfig, StoreRoot } from '../store.ts';
-
-/**
- * A request whose token the api refuses, with the reason where it presented one, and whether the store is marked exposed (`exposed`),
- * so the board's token page says what to do on a store served on this machine alone: the api's 401 (`objects`' `Unauthorized`).
- */
-export class Unauthorized extends TaggedError('Unauthorized')<{
-  readonly message: string;
-  readonly reason?: TokenRefusal;
-  readonly exposed?: boolean;
-}> {
-  readonly exitCode = 2;
-}
 
 /** The paths the api answers on, each with every path under it: the objects' routes and the OpenAPI document and its page. */
 const API_PATHS = ['/api', '/openapi'] as const;
@@ -95,12 +83,12 @@ const SEND =
 
 /** Why a token is refused for `reason`, and what the person who sent it does next. */
 const REFUSED_WORDS: Readonly<Record<TokenRefusal, string>> = {
-  'unknown-token': `no token the store keeps is this one, a session's or yours (a token of yours removed with nemia token rm is refused, and a session's is removed once its try has ended: run the command from the session its run filed): ${SEND}`,
-  'session-ended':
+  UnknownToken: `no token the store keeps is this one, a session's or yours (a token of yours removed with nemia token rm is refused, and a session's is removed once its try has ended: run the command from the session its run filed): ${SEND}`,
+  SessionEnded:
     "the try this session's token was minted for is no longer its step's live one, and a session's token ends with its try: run the command from the session its run filed, which carries WF_SESSION_TOKEN",
-  'token-required': `every route of the api and the MCP port takes a token, on loopback as on a shared address, so a request with none is refused: ${SEND}`,
-  'user-token-required': `the MCP port takes a standing token that signs in a user (\`nemia token add <name> --user <user>\`), never a session's: ${SEND}`,
-  'token-expired': `the token has expired: create another on the board's Tokens page, or with \`nemia token add <name> --user <user> --expires 30d\`: ${SEND}`,
+  TokenRequired: `every route of the api and the MCP port takes a token, on loopback as on a shared address, so a request with none is refused: ${SEND}`,
+  UserTokenRequired: `the MCP port takes a standing token that signs in a user (\`nemia token add <name> --user <user>\`), never a session's: ${SEND}`,
+  TokenExpired: `the token has expired: create another on the board's Tokens page, or with \`nemia token add <name> --user <user> --expires 30d\`: ${SEND}`,
 };
 
 /**

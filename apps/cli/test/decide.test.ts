@@ -80,7 +80,18 @@ const stub = http.createServer((req, res) => {
   const id = /^\/api\/runs\/([^/?]+)\/decision(?:\?.*)?$/.exec(req.url ?? '')?.[1];
   const body = req.url === '/api/health' ? { ok: true } : id !== undefined ? DECISIONS[id] : undefined;
   res.writeHead(body === undefined ? 404 : 200, { 'content-type': 'application/json' });
-  res.end(JSON.stringify(body ?? { error: `no run ${id}: list the runs with nemia get runs` }));
+  res.end(
+    JSON.stringify(
+      body ?? {
+        kind: 'Status',
+        apiVersion: 'nemia/v1',
+        status: 'Failure',
+        code: 404,
+        reason: 'NotFound',
+        message: `no run ${id}: list the runs with nemia get runs`,
+      },
+    ),
+  );
 });
 await new Promise<void>((resolve) => stub.listen(0, '127.0.0.1', resolve));
 afterAll(() => {

@@ -162,7 +162,12 @@ describe('a pasted callback completes a waiting sign-in: answered its state, ref
     for (const body of ['{}', JSON.stringify({ url: 3 })]) {
       const res = await asked(app, 'POST', CALLBACK, BOARD, body);
       assert.equal(res.status, 400, res.text);
-      assert.match((JSON.parse(res.text) as { field?: string }).field ?? '', /url/, res.text);
+      assert.match(
+        (JSON.parse(res.text) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } })
+          .details?.causes?.[0]?.field ?? '',
+        /url/,
+        res.text,
+      );
     }
   });
   test("REFUSED: an address that is not the sign-in's redirect is a 422, and nothing is handed on", async () => {

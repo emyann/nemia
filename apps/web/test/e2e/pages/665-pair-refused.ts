@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Page, Route } from 'playwright';
-import { photograph, themeOf, topBarOf } from '../board.ts';
+import { photograph, refusal, themeOf, topBarOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, watch } from '../checks.ts';
 import { serveExposed } from '../served.ts';
 import type { PageSpec } from '../visit.ts';
@@ -45,7 +45,7 @@ export default {
         return route.fulfill({
           status: 500,
           contentType: 'application/json',
-          body: JSON.stringify({ error: 'The session could not be kept.' }),
+          body: JSON.stringify(refusal(500, 'The session could not be kept.')),
         });
       };
       await other.route(keep, refuse);

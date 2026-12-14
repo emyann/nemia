@@ -61,7 +61,7 @@ test('a limit that is no whole number from 1, and a continue that is no token, a
   for (const query of ['limit=0', 'limit=x', 'continue=not-a-token']) {
     const res = await app.request(`/api/cards?${query}`);
     assert.equal(res.status, 422, query);
-    assert.equal(typeof ((await res.json()) as { error: unknown }).error, 'string', `${query} says why in \`error\``);
+    assert.equal(typeof ((await res.json()) as { message: unknown }).message, 'string', `${query} says why in \`error\``);
   }
 });
 

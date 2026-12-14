@@ -381,12 +381,12 @@
     },
     {
       "term": "WriteFailed",
-      "meaning": "a 502 a run's action answers when the package began it and something under it failed — the engine, git, a harness that did not take the words — naming the command that asks the same way (`WriteFailed`, `packages/objects/src/api.ts`).",
+      "meaning": "a 502 a run's action answers when the package began it and something under it failed — the engine, git, a harness that did not take the words — naming the command that asks the same way (`WriteFailed`, `packages/objects/src/api-errors.ts`).",
       "type": "WriteFailed"
     },
     {
       "term": "BadRequest",
-      "meaning": "a 400 a run's action answers for a request the api read and refused before the package was asked: a body that is no JSON, a name no run can have (`BadRequest`, `packages/objects/src/api.ts`).",
+      "meaning": "a 400 a run's action answers for a request the api read and refused before the package was asked: a body that is no JSON, a name no run can have (`BadRequest`, `packages/objects/src/api-errors.ts`).",
       "type": "BadRequest"
     },
     {
@@ -938,6 +938,286 @@
         "is": "not-a-lifecycle",
         "why": "worked out from the check at each read, never stored by the reader"
       }
+    },
+    {
+      "term": "Status",
+      "meaning": "what every refusal of the api answers, as Kubernetes' `Status` of its `meta` group: `kind`, `apiVersion`, `status: Failure`, the HTTP `code`, a closed `reason`, a `message` that names what to do next, and `details` with the object it is about and a cause for each thing at fault (`Status`, `packages/objects/src/api-errors.ts`). `metadata` is left out, and `details` also carries Nemia's `users`, `exposed` and `pruned`.",
+      "type": "Status",
+      "retired": [
+        {
+          "spelling": "ErrorSentence",
+          "card": "errors: Every refusal answers Kubernetes' Status"
+        }
+      ]
+    },
+    {
+      "term": "Cause",
+      "meaning": "one thing that made a refusal, in `details.causes`: a code (`reason`), the key it is about (`field`) and, where it has words of its own, a `message`; the first is the one a caller switches on (`StatusCause`, `packages/objects/src/api-errors.ts`).",
+      "type": "StatusCause"
+    },
+    {
+      "term": "Status reason",
+      "meaning": "why a Status refused, one closed word for each class of refusal (`STATUS_REASONS`, `packages/objects/src/words.ts`), in Kubernetes' `StatusReason` words.",
+      "type": "StatusReason"
+    },
+    {
+      "term": "Unauthorized",
+      "meaning": "401: a token the api needs and was not given, or does not take.",
+      "type": "StatusReason"
+    },
+    {
+      "term": "Forbidden",
+      "meaning": "403: a caller the api knows and does not let do this.",
+      "type": "StatusReason"
+    },
+    {
+      "term": "NotFound",
+      "meaning": "404: nothing by that name, or not in that namespace.",
+      "type": "StatusReason"
+    },
+    {
+      "term": "Conflict",
+      "meaning": "409: a thing held by something else, or changed since it was read.",
+      "type": "StatusReason"
+    },
+    {
+      "term": "AlreadyExists",
+      "meaning": "409: a name already taken by another object.",
+      "type": "StatusReason"
+    },
+    {
+      "term": "Gone",
+      "meaning": "410: a thing that was there and was removed (`nemia prune --artifacts`), with when in `details.pruned`.",
+      "type": "StatusReason"
+    },
+    {
+      "term": "RequestEntityTooLarge",
+      "meaning": "413: a body past the size the api reads.",
+      "type": "StatusReason",
+      "retired": [
+        {
+          "spelling": "TooLarge",
+          "card": "errors: Every refusal answers Kubernetes' Status"
+        }
+      ]
+    },
+    {
+      "term": "UnsupportedMediaType",
+      "meaning": "415: a body in a form the api does not read.",
+      "type": "StatusReason"
+    },
+    {
+      "term": "Invalid",
+      "meaning": "422: a request the package refuses as it is said, one cause for each key at fault.",
+      "type": "StatusReason"
+    },
+    {
+      "term": "InternalError",
+      "meaning": "500: the api failed in its own words, where nothing a caller sent was wrong.",
+      "type": "StatusReason"
+    },
+    {
+      "term": "ReadFailed",
+      "meaning": "502: a read the store could not answer; Nemia's own.",
+      "type": "StatusReason"
+    },
+    {
+      "term": "Unjudged",
+      "meaning": "502: a step's verdict that could not be judged; Nemia's own.",
+      "type": "StatusReason"
+    },
+    {
+      "term": "NotAcceptable",
+      "meaning": "406: a read asked in a form the api does not answer it in, a watch asked as a Table.",
+      "type": "StatusReason"
+    },
+    {
+      "term": "Cause code",
+      "meaning": "what a cause says, a closed word (`CAUSE_CODES`, `packages/objects/src/words.ts`): Kubernetes' cause types (`FieldValueRequired`, `FieldValueInvalid`, `FieldValueNotSupported`, `FieldValueDuplicate`, `FieldValueNotFound`), then Nemia's where those cannot tell two refusals a caller handles differently apart.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "OtherHost",
+      "meaning": "a request whose Host header is not one this api serves.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "OtherSite",
+      "meaning": "a write sent from another site's page.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "ChangeInLibrary",
+      "meaning": "a write refused in a namespace because the definition is changed at the store's library.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "ChangeInFactory",
+      "meaning": "a write refused at the library because the definition is changed in the factory.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "UnknownToken",
+      "meaning": "a token the store never minted.",
+      "type": "CauseCode",
+      "retired": [
+        {
+          "spelling": "unknown-token",
+          "card": "errors: Every refusal answers Kubernetes' Status"
+        }
+      ]
+    },
+    {
+      "term": "SessionEnded",
+      "meaning": "a session's token whose try is no longer live.",
+      "type": "CauseCode",
+      "retired": [
+        {
+          "spelling": "session-ended",
+          "card": "errors: Every refusal answers Kubernetes' Status"
+        }
+      ]
+    },
+    {
+      "term": "TokenRequired",
+      "meaning": "a route that needs a token and was given none.",
+      "type": "CauseCode",
+      "retired": [
+        {
+          "spelling": "token-required",
+          "card": "errors: Every refusal answers Kubernetes' Status"
+        }
+      ]
+    },
+    {
+      "term": "UserTokenRequired",
+      "meaning": "a route that needs a standing token that signs in a user.",
+      "type": "CauseCode",
+      "retired": [
+        {
+          "spelling": "user-token-required",
+          "card": "errors: Every refusal answers Kubernetes' Status"
+        }
+      ]
+    },
+    {
+      "term": "TokenExpired",
+      "meaning": "a standing token whose expiry has passed.",
+      "type": "CauseCode",
+      "retired": [
+        {
+          "spelling": "token-expired",
+          "card": "errors: Every refusal answers Kubernetes' Status"
+        }
+      ]
+    },
+    {
+      "term": "NotWaiting",
+      "meaning": "a proposal that is no longer waiting for a decision.",
+      "type": "CauseCode",
+      "retired": [
+        {
+          "spelling": "not-waiting",
+          "card": "errors: Every refusal answers Kubernetes' Status"
+        }
+      ]
+    },
+    {
+      "term": "OtherFactory",
+      "meaning": "a proposal of another factory.",
+      "type": "CauseCode",
+      "retired": [
+        {
+          "spelling": "other-factory",
+          "card": "errors: Every refusal answers Kubernetes' Status"
+        }
+      ]
+    },
+    {
+      "term": "OwnAgent",
+      "meaning": "a proposal judged by the agent that made it.",
+      "type": "CauseCode",
+      "retired": [
+        {
+          "spelling": "own-agent",
+          "card": "errors: Every refusal answers Kubernetes' Status"
+        }
+      ]
+    },
+    {
+      "term": "NoRule",
+      "meaning": "a proposal no rule of the factory allows.",
+      "type": "CauseCode",
+      "retired": [
+        {
+          "spelling": "no-rule",
+          "card": "errors: Every refusal answers Kubernetes' Status"
+        }
+      ]
+    },
+    {
+      "term": "Ungranted",
+      "meaning": "a call no role grants the caller.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Escalates",
+      "meaning": "a role or binding past what the caller holds.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "OwnStep",
+      "meaning": "a condition written by the step it waits on.",
+      "type": "CauseCode",
+      "retired": [
+        {
+          "spelling": "own-step",
+          "card": "errors: Every refusal answers Kubernetes' Status"
+        }
+      ]
+    },
+    {
+      "term": "Unwritten",
+      "meaning": "a condition no step has written.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Undeclared",
+      "meaning": "a condition the workflow does not declare.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "OtherTry",
+      "meaning": "a condition written for another try than the one at work.",
+      "type": "CauseCode",
+      "retired": [
+        {
+          "spelling": "other-try",
+          "card": "errors: Every refusal answers Kubernetes' Status"
+        }
+      ]
+    },
+    {
+      "term": "OwnerCredential",
+      "meaning": "a credential that signs in the owner, which only the owner mints or retires.",
+      "type": "CauseCode",
+      "retired": [
+        {
+          "spelling": "owner-credential",
+          "card": "errors: Every refusal answers Kubernetes' Status"
+        }
+      ]
+    },
+    {
+      "term": "NoUser",
+      "meaning": "a credential for a user the store does not have.",
+      "type": "CauseCode",
+      "retired": [
+        {
+          "spelling": "no-user",
+          "card": "errors: Every refusal answers Kubernetes' Status"
+        }
+      ]
     }
   ]
 }

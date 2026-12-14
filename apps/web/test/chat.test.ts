@@ -53,6 +53,7 @@ import type { StreamLike } from '../src/lib/follow.ts';
 import type { AskQuestion, ChatEvent, ChatPresence, PermissionFacts } from '../src/lib/api/chat.ts';
 import type { ChatKept } from '../src/lib/chatOutbox.ts';
 import { apiAnswers } from './network.ts';
+import { refusal as statusOf } from '../.storybook/fixtures/refusal';
 
 const at = (second: number) => new Date(Date.UTC(2026, 9, 15, 17, 40, second)).toISOString();
 
@@ -237,7 +238,7 @@ describe('chatOutbox: a message the api would not take is kept in this browser, 
         stop = retryKept(() => sendChat(text), 2, done);
       });
     try {
-      answer = async () => new Response(JSON.stringify({ error: WHY }), { status: 422, headers: json });
+      answer = async () => new Response(JSON.stringify(statusOf(422, WHY)), { status: 422, headers: json });
       const refused = keptAfter('Approve the land', at(0), await failureOf('Approve the land'));
       assert.deepEqual(refused, { text: 'Approve the land', at: at(0), refused: WHY }, 'a 4xx is a refusal, in the api’s words');
       const html = draw(refused);
@@ -250,7 +251,7 @@ describe('chatOutbox: a message the api would not take is kept in this browser, 
 
       for (const [why, lost] of [
         ['nothing answered', async () => Promise.reject(new TypeError('Failed to fetch'))],
-        ['a 5xx', async () => new Response(JSON.stringify({ error: 'The store is busy.' }), { status: 503, headers: json })],
+        ['a 5xx', async () => new Response(JSON.stringify(statusOf(500, 'The store is busy.')), { status: 503, headers: json })],
       ] as const) {
         answer = lost;
         const kept = keptAfter('Approve the land', at(0), await failureOf('Approve the land'));

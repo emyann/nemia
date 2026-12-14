@@ -23,7 +23,7 @@ import {
   type StartInput,
 } from 'agent-orchestrator';
 import { Effect } from 'effect';
-import { type CardStart, Conflict, Invalid, Missing, type RunStart } from 'objects';
+import { type CardStart, Conflict, Invalid, NotFound, type RunStart } from 'objects';
 import { declaredAs } from '../objects/refused.ts';
 import type { Refusal } from '../guard.ts';
 import type { Served } from '../layer.ts';
@@ -31,7 +31,7 @@ import { repoNeeded } from '../factory/place.ts';
 import { folderOf } from '../workflows/workflows.ts';
 
 /** What a start's own refusals are answered as, by their status: no such workflow, one in each source, no brief. */
-const START_REFUSALS = [Missing, Conflict, Invalid] as const;
+const START_REFUSALS = [NotFound, Conflict, Invalid] as const;
 
 /** Why a start with no card and no brief is not one (422). */
 const NO_BRIEF = `A run needs a brief: what to do, as \`nemia start <brief>\` takes it. Write it in \`brief\` — the run's steps are told it, under "What was asked for".`;
@@ -77,7 +77,7 @@ async function sentOf(s: Served, namespace: string, inputs: NonNullable<RunStart
     if (file !== undefined && kept === undefined)
       throw declaredAs(START_REFUSALS, {
         status: 422,
-        error: `the input ${name ?? file} names the file ${file}, and ${namespace} keeps no file by that id: a file is kept a day from its upload, in the namespace it was uploaded to. Upload it again, POST /api/namespaces/${namespace}/files, or start with nemia start --input <file>, which uploads each. Nothing was started.`,
+        message: `the input ${name ?? file} names the file ${file}, and ${namespace} keeps no file by that id: a file is kept a day from its upload, in the namespace it was uploaded to. Upload it again, POST /api/namespaces/${namespace}/files, or start with nemia start --input <file>, which uploads each. Nothing was started.`,
       });
     return {
       name: name ?? kept?.file.name ?? '',
@@ -96,7 +96,7 @@ async function withInputs<A>(s: Served, namespace: string, inputs: RunStart['inp
   if (inputs === undefined || !inputs.length) return start(undefined);
   const sent = await sentOf(s, namespace, inputs);
   const refused = sentInputRefusal(sent);
-  if (refused !== null) throw declaredAs(START_REFUSALS, { status: 422, error: refused });
+  if (refused !== null) throw declaredAs(START_REFUSALS, { status: 422, message: refused });
   const here = sentInputsWritten(sent);
   try {
     return await start(here.files);
@@ -147,7 +147,8 @@ const handedOf = (body: {
 function startOf(body: RunStart, repo: string | undefined, home: string, tree?: string) {
   const folder = folderOf(body.workflow, body.from, repo, home, tree);
   if ('status' in folder) return folder satisfies Asked | Refusal as Asked | Refusal;
-  if (body.brief === undefined || !body.brief.trim()) return { status: 422, error: NO_BRIEF } satisfies Asked | Refusal as Asked | Refusal;
+  if (body.brief === undefined || !body.brief.trim())
+    return { status: 422, message: NO_BRIEF } satisfies Asked | Refusal as Asked | Refusal;
   return { dir: folder.dir, brief: body.brief.trim(), ...handedOf(body) } satisfies Asked | Refusal as Asked | Refusal;
 }
 

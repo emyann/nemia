@@ -249,14 +249,14 @@ export class AgentRefusal extends Error {
   }
 }
 
-/** The nodes a refusal of an agent's write names: its `users`, none where it names none. */
-const UsersNamed = Schema.Struct({ users: Schema.Array(Schema.String) });
+/** The nodes a refusal of an agent's write names: the `users` of its details, none where it names none. */
+const UsersNamed = Schema.Struct({ details: Schema.Struct({ users: Schema.Array(Schema.String) }) });
 
 /** How an agent's write is refused: an `AgentRefusal` in the api's words, with the nodes it names and its status. */
 const refused: Refuse = (words, status, answer) =>
   new AgentRefusal(
     words,
-    Option.match(Schema.decodeUnknownOption(UsersNamed)(answer), { onNone: () => [], onSome: (u) => u.users }),
+    Option.match(Schema.decodeUnknownOption(UsersNamed)(answer), { onNone: () => [], onSome: (u) => u.details.users }),
     status,
   );
 

@@ -10,7 +10,7 @@
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
-import { BadRequest, Conflict, Failed, Forbidden, Invalid, Missing } from './api-errors.ts';
+import { BadRequest, Conflict, InternalError, Forbidden, Invalid, NotFound } from './api-errors.ts';
 import { SESSION_COOKIE_STATES, TICKET_STATES } from './words.ts';
 
 /** `POST /api/pairings`' body: the client's name, which the token minted at the claim is named after. */
@@ -101,7 +101,7 @@ export const LinkClaimed = Schema.Struct({
 export type LinkClaimed = typeof LinkClaimed.Type;
 
 /** What a claim of a ticket refuses with: an unknown ticket or a wrong secret, a 404; one claimed already or past its time, a 409. */
-const claimErrors = [BadRequest, Missing, Conflict, Failed];
+const claimErrors = [BadRequest, NotFound, Conflict, InternalError];
 
 /**
  * A pairing, both sides of its handshake: the client with no token asks for it and claims it by its secret, and the person lists the
@@ -111,7 +111,7 @@ export class PairingsGroup extends HttpApiGroup.make('pairings').add(
   HttpApiEndpoint.post('ask', '/api/pairings', {
     payload: PairingRequest,
     success: PairingAsked,
-    error: [BadRequest, Invalid, Failed],
+    error: [BadRequest, Invalid, InternalError],
   }).annotate(
     OpenApi.Description,
     'Asks for a pairing, with no token: a single-use ticket a person approves by its short code. Answers PairingAsked, once: its id, the short code and the secret the client claims it with.',
@@ -125,14 +125,14 @@ export class PairingsGroup extends HttpApiGroup.make('pairings').add(
     OpenApi.Description,
     'Claims an approved pairing with the secret its ask answered, minting a person token for the client. Answers PairingClaimed: its phase, and the token once this call claimed it.',
   ),
-  HttpApiEndpoint.get('list', '/api/pairings', { success: PairingList, error: [Failed] }).annotate(
+  HttpApiEndpoint.get('list', '/api/pairings', { success: PairingList, error: [InternalError] }).annotate(
     OpenApi.Description,
     'Lists the pairings the store keeps, newest first, never their code nor their secret. Answers PairingList.',
   ),
   HttpApiEndpoint.post('approve', '/api/pairings/approve', {
     payload: PairingApproval,
     success: Pairing,
-    error: [BadRequest, Missing, Conflict, Forbidden, Failed],
+    error: [BadRequest, NotFound, Conflict, Forbidden, InternalError],
   }).annotate(
     OpenApi.Description,
     'Approves a pairing by the short code the client shows, so the client may claim it. Answers the Pairing.',
@@ -147,7 +147,7 @@ export class LinksGroup extends HttpApiGroup.make('links').add(
   HttpApiEndpoint.post('mint', '/api/links', {
     payload: LinkRequest,
     success: LinkMinted,
-    error: [BadRequest, Invalid, Forbidden, Failed],
+    error: [BadRequest, Invalid, Forbidden, InternalError],
   }).annotate(
     OpenApi.Description,
     'Mints a single-use first-visit link the browser that opens it claims, with no approval. Answers LinkMinted, once: the link to open and when it lapses.',

@@ -1,7 +1,7 @@
 /**
  * What a request's route needs of a token (`callerGate`): every route the api answers takes one, on a store marked exposed
  * (`WF_EXPOSED=1` in the environment record its settings are read from) or not, loopback included, so a request with none is refused
- * 401 `token-required` and never the person; a token of the owner's is the owner under its name, by the bearer or the board's cookie,
+ * 401 `TokenRequired` and never the person; a token of the owner's is the owner under its name, by the bearer or the board's cookie,
  * and one
  * of another user is that user; a live session's is its agent; and the MCP port takes a standing token, any user's, and refuses none
  * and a session's, saying `WWW-Authenticate: Bearer`. Statuses and refusal words are asserted,
@@ -111,35 +111,37 @@ const whoIs = async (headers: Record<string, string>) => {
 };
 
 /** The refusal word a 401 answers. */
-const reasonOf = async (res: Response) => ((await res.json()) as { reason?: string }).reason;
+const reasonOf = async (res: Response) =>
+  ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+    ?.causes?.[0]?.reason;
 
 /** The refusal word a 401 answers and whether it says the store is exposed, the board's token page reading both. */
 const refusalOf = async (res: Response) => {
-  const { reason, exposed } = (await res.json()) as { reason?: string; exposed?: boolean };
-  return { reason, exposed };
+  const { details } = (await res.json()) as { details?: { causes?: { reason?: string }[]; exposed?: boolean } };
+  return { reason: details?.causes?.[0]?.reason, exposed: details?.exposed };
 };
 
-test('REFUSED 401 token-required: a store not marked exposed, on loopback, refuses a request with no token: no request is the person for presenting none', async () => {
+test('REFUSED 401 TokenRequired: a store not marked exposed, on loopback, refuses a request with no token: no request is the person for presenting none', async () => {
   for (const url of ['/api/runs', '/api/health', '/openapi/v3/nemia/v1']) {
     const res = await get(app, url);
     assert.equal(res.status, 401, url);
-    assert.deepEqual(await refusalOf(res), { reason: 'token-required', exposed: false }, url);
+    assert.deepEqual(await refusalOf(res), { reason: 'TokenRequired', exposed: false }, url);
   }
   const local = await app().request('http://127.0.0.1:8787/api/runs', { headers: { ...NO_TOKEN, host: '127.0.0.1:8787' } });
   assert.equal(local.status, 401, 'addressed to loopback by name');
-  assert.deepEqual(await refusalOf(local), { reason: 'token-required', exposed: false });
+  assert.deepEqual(await refusalOf(local), { reason: 'TokenRequired', exposed: false });
   const unknown = await get(app, '/api/runs', 'never-minted');
-  assert.deepEqual(await refusalOf(unknown), { reason: 'unknown-token', exposed: false }, 'a token the store never minted');
+  assert.deepEqual(await refusalOf(unknown), { reason: 'UnknownToken', exposed: false }, 'a token the store never minted');
 });
 
-test('REFUSED 401 token-required: a store marked exposed refuses a request with no token, on any route', async () => {
+test('REFUSED 401 TokenRequired: a store marked exposed refuses a request with no token, on any route', async () => {
   for (const url of ['/api/runs', '/api/health']) {
     const res = await get(exposed, url);
     assert.equal(res.status, 401, url);
-    assert.deepEqual(await refusalOf(res), { reason: 'token-required', exposed: true }, url);
+    assert.deepEqual(await refusalOf(res), { reason: 'TokenRequired', exposed: true }, url);
   }
   const unknown = await get(exposed, '/api/runs', 'never-minted');
-  assert.deepEqual(await refusalOf(unknown), { reason: 'unknown-token', exposed: true }, 'a token the store never minted');
+  assert.deepEqual(await refusalOf(unknown), { reason: 'UnknownToken', exposed: true }, 'a token the store never minted');
 });
 
 test("a store not marked exposed: a token of the person's is the person under the token's name, by the bearer or the board's cookie", async () => {
@@ -148,7 +150,7 @@ test("a store not marked exposed: a token of the person's is the person under th
   assert.deepEqual(await whoIs({ cookie: `${TOKEN_COOKIE}=${personToken}` }), { kind: 'user', name: 'owner', token: 'caller-laptop' });
 });
 
-test("REFUSED 401 token-expired: a standing token past its expiry, the person's or an agent's, on any route; one not yet at it is answered", async () => {
+test("REFUSED 401 TokenExpired: a standing token past its expiry, the person's or an agent's, on any route; one not yet at it is answered", async () => {
   const past = '2020-01-01T00:00:00.000Z';
   const lapsedPerson = minted('caller-lapsed', 'owner', past);
   const lapsedAgent = minted('caller-lapsed-ops', 'operator', past);
@@ -156,7 +158,7 @@ test("REFUSED 401 token-expired: a standing token past its expiry, the person's 
   for (const token of [lapsedPerson, lapsedAgent]) {
     const res = await get(app, '/api/runs', token);
     assert.equal(res.status, 401);
-    assert.deepEqual(await refusalOf(res), { reason: 'token-expired', exposed: false });
+    assert.deepEqual(await refusalOf(res), { reason: 'TokenExpired', exposed: false });
   }
   assert.equal((await get(app, '/api/runs', later)).status, 200);
 });
@@ -164,7 +166,7 @@ test("REFUSED 401 token-expired: a standing token past its expiry, the person's 
 test('a standing token filed before users, its record naming none, signs no one in until it is moved: it is an unknown token', async () => {
   const res = await get(app, '/api/runs', formerToken);
   assert.equal(res.status, 401);
-  assert.deepEqual(await refusalOf(res), { reason: 'unknown-token', exposed: false });
+  assert.deepEqual(await refusalOf(res), { reason: 'UnknownToken', exposed: false });
 });
 
 test("a token of another user is that user under the token's name: it holds what its bindings give and nothing the owner holds", async () => {
@@ -178,15 +180,15 @@ test("a store marked exposed: a token of the person's is the person, and a live 
   standIn().settle(TASK, 'succeeded', { exitCode: 0, closeout: { outcome: 'done', summary: 'Done.', needs: null, artifacts: [] } });
   const ended = await get(exposed, '/api/runs', sessionToken);
   assert.equal(ended.status, 401, 'once the session ended');
-  assert.equal(await reasonOf(ended), 'session-ended');
+  assert.equal(await reasonOf(ended), 'SessionEnded');
 });
 
 test("REFUSED 401 on the MCP port, exposed or not: no token, and a session's, each saying WWW-Authenticate: Bearer", async () => {
   sessionRunning();
   for (const [bearer, reason] of [
-    [undefined, 'token-required'],
-    [sessionToken, 'user-token-required'],
-    ['never-minted', 'unknown-token'],
+    [undefined, 'TokenRequired'],
+    [sessionToken, 'UserTokenRequired'],
+    ['never-minted', 'UnknownToken'],
   ] as const) {
     const res = await get(app, '/mcp', bearer);
     assert.equal(res.status, 401, reason);
@@ -251,18 +253,18 @@ test('needOf: the MCP port needs a standing token, every api route a token on an
   for (const path of ['/', '/assets/x.js', '/runs/x', '/apifoo', '/mcpx']) assert.equal(needOf('GET', path), 'none', path);
 });
 
-test('REFUSED 401 token-required: the pairings listed and a pairing approved, with no token, on a store marked exposed or not', async () => {
+test('REFUSED 401 TokenRequired: the pairings listed and a pairing approved, with no token, on a store marked exposed or not', async () => {
   for (const on of [app, exposed]) {
     const list = await get(on, '/api/pairings');
     assert.equal(list.status, 401, 'GET /api/pairings');
-    assert.equal(await reasonOf(list), 'token-required');
+    assert.equal(await reasonOf(list), 'TokenRequired');
     const approve = await on().request('/api/pairings/approve', {
       method: 'POST',
       headers: { ...NO_TOKEN, 'content-type': 'application/json' },
       body: JSON.stringify({ code: 'ABCD-EFGH' }),
     });
     assert.equal(approve.status, 401, 'POST /api/pairings/approve');
-    assert.equal(await reasonOf(approve), 'token-required');
+    assert.equal(await reasonOf(approve), 'TokenRequired');
   }
 });
 
@@ -274,11 +276,11 @@ test("a store marked exposed: the board's cookie holding a token of the person's
   assert.equal((await byCookie(exposed, '/api/runs', personToken)).status, 200);
 });
 
-test('REFUSED 401 unknown-token: a forged cookie is judged as a forged bearer is, exposed or not, and the refusal clears it', async () => {
+test('REFUSED 401 UnknownToken: a forged cookie is judged as a forged bearer is, exposed or not, and the refusal clears it', async () => {
   for (const on of [exposed, app]) {
     const res = await byCookie(on, '/api/runs', 'never-minted');
     assert.equal(res.status, 401);
-    assert.equal(await reasonOf(res), 'unknown-token');
+    assert.equal(await reasonOf(res), 'UnknownToken');
     const cleared = setCookieOf(res);
     assert.equal(cleared[0], `${TOKEN_COOKIE}=`);
     assert.ok(cleared.includes('max-age=0'), 'the stale cookie is cleared');
@@ -419,7 +421,7 @@ test('REFUSED: POST /api/session with no token, the gate’s 401 on every store;
   for (const on of [app, exposed]) {
     const gated = await session(on, 'POST');
     assert.equal(gated.status, 401);
-    assert.equal(await reasonOf(gated), 'token-required');
+    assert.equal(await reasonOf(gated), 'TokenRequired');
     assert.equal(gated.headers.get('set-cookie'), null);
   }
   const plain = await app().request('http://127.0.0.1:8787/api/session', {
@@ -431,7 +433,7 @@ test('REFUSED: POST /api/session with no token, the gate’s 401 on every store;
   assert.equal(plain.headers.get('set-cookie'), null);
   const forged = await session(exposed, 'POST', 'never-minted');
   assert.equal(forged.status, 401);
-  assert.equal(await reasonOf(forged), 'unknown-token');
+  assert.equal(await reasonOf(forged), 'UnknownToken');
   assert.equal(forged.headers.get('set-cookie'), null, 'a forged token sets no cookie');
 });
 
@@ -463,5 +465,5 @@ test("REFUSED 403 site: a write by the board's cookie alone from a page on anoth
     },
   });
   assert.equal(res.status, 403);
-  assert.equal(await reasonOf(res), 'site');
+  assert.equal(await reasonOf(res), 'OtherSite');
 });

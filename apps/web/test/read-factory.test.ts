@@ -43,6 +43,7 @@ import {
   passCost,
 } from './factory.fixture.ts';
 import { apiAnswers } from './network.ts';
+import { refusal as statusOf } from '../.storybook/fixtures/refusal';
 
 /** Every read answering `body` as JSON, with `status`, for the length of the test. */
 function answering(t: { onTestFinished: (fn: () => void) => void }, body: unknown, status = 200) {
@@ -112,7 +113,7 @@ describe("get, the Factory's and the inbox's reads: each decodes what the api gi
     assert.deepEqual(read, ceilings());
   });
   test("a card the api refused still rejects in the api's words and status, not as an answer unread", async (t) => {
-    answering(t, { error: 'no card x in the inbox' }, 404);
+    answering(t, statusOf(404, 'no card x in the inbox'), 404);
     const err: unknown = await readCard().then(
       () => assert.fail('a 404 was read'),
       (e: unknown) => e,

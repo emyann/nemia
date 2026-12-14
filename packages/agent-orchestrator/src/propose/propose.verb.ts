@@ -303,7 +303,7 @@ const specRead = (body: unknown) => {
 
 /**
  * The proposal `body` of `caller` in the factory `factory`, judged whole and written, waiting: what it answers. Refused: a caller that may
- * not propose there (`Forbidden`, `other-factory`), the default namespace (`Invalid`), an object no proposal carries (`Invalid`), and each
+ * not propose there (`Forbidden`, `OtherFactory`), the default namespace (`Invalid`), an object no proposal carries (`Invalid`), and each
  * object as `changeOf` refuses it.
  */
 export const proposeProgram = Effect.fn('proposeProgram')(function* (
@@ -315,7 +315,7 @@ export const proposeProgram = Effect.fn('proposeProgram')(function* (
   if (!mayPropose(caller, factory))
     return yield* Effect.fail(
       new Forbidden({
-        reason: 'other-factory',
+        reason: 'OtherFactory',
         message: `a session of ${caller.kind === 'agent' ? (caller.factory ?? 'the store') : 'the person'} proposes in its own factory, not ${factory}: propose there, or ask the person.`,
       }),
     );

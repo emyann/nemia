@@ -5,7 +5,7 @@
  */
 import { ByteSize, Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
-import { BadRequest, Invalid, Missing, TooLarge } from './api-errors.ts';
+import { BadRequest, Invalid, NotFound, RequestEntityTooLarge } from './api-errors.ts';
 import { FILE_LIMIT, FileObject, PICTURE_TYPES } from './file.ts';
 
 /**
@@ -48,15 +48,15 @@ export class FilesGroup extends HttpApiGroup.make('files').add(
     params: namespaceParams,
     payload: FileForm,
     success: FileObject.pipe(Schema.annotate({ httpApiStatus: 201 })),
-    error: [BadRequest, Missing, Invalid, TooLarge],
+    error: [BadRequest, NotFound, Invalid, RequestEntityTooLarge],
   }).annotate(
     OpenApi.Description,
-    "Keeps one file for a start in the namespace to hand its run's steps: a multipart/form-data body of one part, file, of 64 MiB at most, written to disk as it is read. A start then names it by its id as an input's file. Kept a day from its upload, or while an inbox card names it. Answers the File with a 201; a file past the cap is TooLarge, a 413.",
+    "Keeps one file for a start in the namespace to hand its run's steps: a multipart/form-data body of one part, file, of 64 MiB at most, written to disk as it is read. A start then names it by its id as an input's file. Kept a day from its upload, or while an inbox card names it. Answers the File with a 201; a file past the cap is RequestEntityTooLarge, a 413.",
   ),
   HttpApiEndpoint.get('content', '/api/namespaces/:namespace/files/:id/content', {
     params: fileParams,
     success: FileContent,
-    error: [Missing],
+    error: [NotFound],
   }).annotate(
     OpenApi.Description,
     "Streams a kept file's bytes: a PNG, JPEG, GIF or WebP picture as its own type, inline, and any other as application/octet-stream, an attachment, never sniffed and never run.",

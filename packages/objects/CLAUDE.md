@@ -57,6 +57,7 @@ orchestrator counts; it imports nothing, as the rest does.
 - **`effect/http-api` and `effect/http` are marked `@stability unstable`** (the paths effect 4.1.5 exports them by): their names may
   move in a minor release of effect, which is why `effect` is pinned exactly (`4.1.5`) here as in every package, and moved in every
   package at once.
+- **Every refusal is a `Status`** (`src/api-errors.ts`, Kubernetes' `meta/v1` `Status`): one class for each reason at its status, `details.causes` for what made it, never a key of its own at the top. A new reason is added to `STATUS_REASONS` (`src/words.ts`) with its class and status; a new cause code to `CAUSE_CODES`, PascalCase, only where Kubernetes' cause types (`KUBERNETES_CAUSES`) cannot tell two refusals apart that a caller must handle differently; each with a glossary row (`glossary.json`). A caller switches on `reason` and `causes[0].reason`, never on `message`.
 - **One client of the api**: `apiClient` (`src/api-client.ts`) is the one constructor of the `Api`'s typed client, which the client and
   the board each make, and what it sets up around the contract (a bodiless write's `{}`, the
   bearer, the headers, the bound, an undeclared status decoded into `Answered`) is decided there alone. Any other `HttpApiClient`

@@ -1108,7 +1108,7 @@ export const workflows = {
     call((c) => c.workflows.get({ params: { namespace, name }, query: originOf(at) }), read(Workflow, repoOf(at))),
   replace: (name: string, body: WorkflowWrite, refuse?: Refuse) =>
     call(
-      (c) => c.workflows.replaceLibrary({ params: { name }, payload: body }).pipe(Effect.flatMap(whole(Workflow))),
+      (c) => c.workflows.replaceLibrary({ params: { name }, query: {}, payload: body }).pipe(Effect.flatMap(whole(Workflow))),
       write(Workflow, WORKFLOW_WRITTEN, undefined, refuse),
     ),
   /** The workflow `name` removed, against the `resourceVersion` it was read at. */

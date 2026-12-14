@@ -136,7 +136,7 @@ const argsOf = (call: string) => {
     else if (c === ',' && depth === 1) commas.push(i);
   }
   const ends = [...commas, blank.length - 1];
-  const args = ends.map((to, i) => ({ from: i === 0 ? 1 : (commas[i - 1] as number) + 1, to }));
+  const args = ends.map((to, i) => ({ from: i === 0 ? 1 : commas[i - 1] + 1, to }));
   return args.filter((a) => call.slice(a.from, a.to).trim() !== '');
 };
 

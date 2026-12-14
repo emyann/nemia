@@ -1,0 +1,4 @@
+apps/web/src/components/welcome/FactoryStep.tsx#A factory is where your workflows run, with the agents it hires. It may start with no volume.
+apps/web/src/components/welcome/FactoryStep.tsx#Her chat opens beside this page. This step moves on by itself once she has made the factory.
+apps/web/src/components/welcome/FactoryStep.tsx#It has no volume yet: a volume is the folder its runs work in.
+apps/web/src/components/welcome/FactoryStep.tsx#On to the board

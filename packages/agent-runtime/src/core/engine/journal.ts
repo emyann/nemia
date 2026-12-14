@@ -522,7 +522,7 @@ const isStart = (entry: unknown) => typeof entry === 'object' && entry !== null 
 
 /** A refusal's words, led by the task it refused, where its own words do not name it. */
 const refusalWords = (taskId: string, refusal: { reason: AppendRefusalReason; message: string }) =>
-  refusal.reason === 'malformed-id' ? refusal.message : `${JSON.stringify(taskId)}: ${refusal.message}`;
+  refusal.reason === 'MalformedId' ? refusal.message : `${JSON.stringify(taskId)}: ${refusal.message}`;
 
 /**
  * The Task door's check of one append (`appendRefusal`), on the task as the store holds it: a refusal fails before the store is
@@ -555,7 +555,9 @@ const appendSplit = (ops: BodiedJournalOps, taskId: TaskId, event: Event, briefP
 
 /** The answer to a store that keeps no bodies, asked to remove one. */
 const noBodies = (ref: unknown) =>
-  Effect.fail(new BodyRefused({ message: `This store keeps no bodies, so there is no body ${String(ref)} to remove.` }));
+  Effect.fail(
+    new BodyRefused({ reason: 'UnknownBody', message: `This store keeps no bodies, so there is no body ${String(ref)} to remove.` }),
+  );
 
 /**
  * What an append says of itself, on its span and its log: its `task`, its event's `kind`, and its `attempt` where the event has one.
@@ -708,8 +710,8 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
        * The task's journal, then the feed, in the one call every writer makes, so no writer can forget the feed, holding the
        * feed's lock (`withFeedLock`), so no rotation drops a line written meanwhile. The task file is the source of truth; the
        * feed is its index. Under the lock still, so two writers cannot both pass the door's check (`appendRefusal`): refused
-       * `not-filed` for a task with no journal, but by its `filed`, since a task forgotten is not written to again; and refused
-       * `filed-twice` for a `filed` to a task that has one, the filing being an exclusive create. Once the lock is let go, a head that
+       * `NotFiled` for a task with no journal, but by its `filed`, since a task forgotten is not written to again; and refused
+       * `FiledTwice` for a `filed` to a task that has one, the filing being an exclusive create. Once the lock is let go, a head that
        * holds a file's worth of lines is rotated (`rotateFeed`), and a rotation that fails is logged and tried again by the next
        * append: the append itself was written.
        */
@@ -722,9 +724,9 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
                 fs.mkdirSync(dir, { recursive: true });
                 const held = fs.existsSync(file(taskId));
                 if (event.kind !== 'filed' && !held)
-                  throw new JournalError({ taskId, reason: 'not-filed', message: forgottenWords(taskId, file(taskId)) });
+                  throw new JournalError({ taskId, reason: 'NotFiled', message: forgottenWords(taskId, file(taskId)) });
                 if (event.kind === 'filed' && held)
-                  throw new JournalError({ taskId, reason: 'filed-twice', message: filedWords(taskId, file(taskId)) });
+                  throw new JournalError({ taskId, reason: 'FiledTwice', message: filedWords(taskId, file(taskId)) });
                 fs.appendFileSync(file(taskId), JSON.stringify(event) + '\n');
                 countWrite();
                 fs.appendFileSync(feedFile, JSON.stringify({ taskId, event }) + '\n');

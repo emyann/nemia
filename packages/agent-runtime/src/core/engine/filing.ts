@@ -2,6 +2,7 @@
  * Filing a task and what comes after it from a person: admitting it, stopping it, answering it and closing it, each with
  * what it refuses. Each journals a fact and returns; the pass (`engine.ts`) acts on it.
  */
+import { REFUSAL_REASONS, type RefusalReason } from '../../core/refusal-reasons.ts';
 import { Effect, Predicate, Schema } from 'effect';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -50,6 +51,7 @@ export type Filing = {
 
 /** A task `file` would not journal, and why, in the sentence `refusalOf` gives. Nothing was written. */
 export class FileRefused extends Schema.TaggedError<FileRefused>()('FileRefused', {
+  reason: Schema.Literals(REFUSAL_REASONS),
   message: Schema.String,
 }) {}
 
@@ -231,7 +233,7 @@ const restartRefusalOf = (spec: Filing) => {
 export const file = Effect.fn('file')(function* (spec: Filing) {
   const runner = yield* Runner;
   const refused = refusalOf(spec) ?? argsRefusalOf(spec) ?? runner.refuses?.(spec);
-  if (refused) return yield* Effect.fail(new FileRefused({ message: refused }));
+  if (refused) return yield* Effect.fail(new FileRefused({ reason: 'BadArgument', message: refused }));
   const journal = yield* Journal;
   const id = spec.id ?? `t-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`;
   yield* journal
@@ -268,18 +270,33 @@ export const file = Effect.fn('file')(function* (spec: Filing) {
  * already filed. Any other failure of the journal is the store's, and stays a `JournalError`.
  */
 const filingRefused = (error: JournalError) =>
-  error.reason === 'malformed-id' || error.reason === 'filed-twice' ? new FileRefused({ message: error.message }) : undefined;
+  error.reason === 'MalformedId' || error.reason === 'FiledTwice'
+    ? new FileRefused({ reason: error.reason, message: error.message })
+    : undefined;
+
+/** A refusal's words with its code, as the functions that tell several faults apart answer. */
+export type Worded = { readonly reason: RefusalReason; readonly message: string };
+
+/** A refusal's words with its code. */
+const worded = (reason: RefusalReason, message: string) => ({ reason, message }) satisfies Worded;
+
+/** The words of a refusal of what was handed as a `Worded`, or `undefined` where there is none. */
+const badArgument = (message: string | undefined) => (message === undefined ? undefined : worded('BadArgument', message));
 
 /** An `admit` the runtime would not journal, and why, in words that say what to do instead. Nothing was written. */
 export class AdmitRefused extends Schema.TaggedError<AdmitRefused>()('AdmitRefused', {
+  reason: Schema.Literals(REFUSAL_REASONS),
   message: Schema.String,
 }) {}
 
 /** Why `admit` would not take this task, or `undefined`: one it has no record of, or one that has settled. Off the record alone. */
 const admitRefusalOf = (taskId: string, state: State | undefined) => {
-  if (!state) return unknownTask(taskId);
+  if (!state) return worded('UnknownTask', unknownTask(taskId));
   if (state.settled)
-    return `\`${taskId}\` has settled (${state.settled}): there is nothing left to start. File a task that continues its session (\`resumeFrom\`) to go on.`;
+    return worded(
+      'WrongState',
+      `\`${taskId}\` has settled (${state.settled}): there is nothing left to start. File a task that continues its session (\`resumeFrom\`) to go on.`,
+    );
   return undefined;
 };
 
@@ -297,7 +314,7 @@ export const admit = Effect.fn('admit')(function* (taskIds: readonly string[]) {
     const events = yield* journal.read(TaskId.read(id));
     const state = events.length ? fold(id, events) : undefined;
     const refused = admitRefusalOf(id, state);
-    if (refused) return yield* Effect.fail(new AdmitRefused({ message: refused }));
+    if (refused) return yield* Effect.fail(new AdmitRefused(refused));
     if (state) states.push(state);
   }
   const admitted: string[] = [];
@@ -317,12 +334,13 @@ export const requestStop: RequestStop = Effect.fn('requestStop')(function* (task
   const journal = yield* Journal;
   const events = yield* journal.read(taskId);
   const refused = stopRefusalOf(taskId, events.length ? fold(taskId, events) : undefined);
-  if (refused !== undefined) return yield* Effect.fail(new StopRefused({ message: refused }));
+  if (refused !== undefined) return yield* Effect.fail(new StopRefused({ reason: refused.reason, message: refused.message }));
   yield* journal.append(taskId, { kind: 'stop-requested', at: new Date().toISOString() });
 });
 
 /** An answer or a close a task held open would not journal, and why, in words that say what to do instead. Nothing was written. */
 export class InputRefused extends Schema.TaggedError<InputRefused>()('InputRefused', {
+  reason: Schema.Literals(REFUSAL_REASONS),
   message: Schema.String,
 }) {}
 
@@ -333,16 +351,22 @@ export class InputRefused extends Schema.TaggedError<InputRefused>()('InputRefus
  * alone, so it costs no registry call.
  */
 const waitRefusalOf = (verb: 'answer' | 'close', taskId: string, state: State | undefined) => {
-  if (!state) return unknownTask(taskId);
+  if (!state) return worded('UnknownTask', unknownTask(taskId));
   const moved = verbMove(verb, lifecycleOf(state));
   if ('refused' in moved) {
-    return state.holdOpen
-      ? REFUSED_IN[moved.refused.state](taskId, state, verb)
-      : `\`${taskId}\` was not filed to be held open, so it settles when an attempt ends and waits for nothing. File it with \`holdOpen: true\` to ${verb} it.`;
+    return worded(
+      'WrongState',
+      state.holdOpen
+        ? REFUSED_IN[moved.refused.state](taskId, state, verb)
+        : `\`${taskId}\` was not filed to be held open, so it settles when an attempt ends and waits for nothing. File it with \`holdOpen: true\` to ${verb} it.`,
+    );
   }
   const last = state.attempts.at(-1);
   return verb === 'answer' && last !== undefined && !last.nativeId
-    ? `\`${taskId}\`'s attempt ${last.n} ended, but its harness recorded no session for it, so there is no conversation for an answer to continue. \`close\` it, and file a task whose brief says the words.`
+    ? worded(
+        'WrongState',
+        `\`${taskId}\`'s attempt ${last.n} ended, but its harness recorded no session for it, so there is no conversation for an answer to continue. \`close\` it, and file a task whose brief says the words.`,
+      )
     : undefined;
 };
 
@@ -355,8 +379,8 @@ const waitRefusalOf = (verb: 'answer' | 'close', taskId: string, state: State | 
  * @param priority The turn's priority, as the caller gave it, or undefined where the turn goes at its filing's.
  */
 export const answerRefusalOf = (taskId: string, state: State | undefined, text: unknown, config?: unknown, priority?: unknown) => {
-  if (typeof text !== 'string' || !text.trim()) return '`text` is empty. Give the words the next turn should begin with.';
-  return turnArgsRefusalOf(config) ?? priorityRefusalOf(priority) ?? waitRefusalOf('answer', taskId, state);
+  if (typeof text !== 'string' || !text.trim()) return badArgument('`text` is empty. Give the words the next turn should begin with.');
+  return badArgument(turnArgsRefusalOf(config) ?? priorityRefusalOf(priority)) ?? waitRefusalOf('answer', taskId, state);
 };
 
 /**
@@ -379,8 +403,9 @@ export const answer = Effect.fn('answer')(function* (taskId: string, text: strin
   const state = events.length ? fold(taskId, events) : undefined;
   const runner = yield* Runner;
   const refused =
-    answerRefusalOf(taskId, state, text, config, priority) ?? (config && state ? runner.refuses?.(filingOf(state, config)) : undefined);
-  if (refused) return yield* Effect.fail(new InputRefused({ message: refused }));
+    answerRefusalOf(taskId, state, text, config, priority) ??
+    badArgument(config && state ? runner.refuses?.(filingOf(state, config)) : undefined);
+  if (refused) return yield* Effect.fail(new InputRefused(refused));
   const input: Input = {
     at: new Date().toISOString(),
     text,
@@ -396,7 +421,7 @@ export const close = Effect.fn('close')(function* (taskId: string) {
   const journal = yield* Journal;
   const events = yield* journal.read(TaskId.read(taskId));
   const refused = closeRefusalOf(taskId, events.length ? fold(taskId, events) : undefined);
-  if (refused) return yield* Effect.fail(new InputRefused({ message: refused }));
+  if (refused) return yield* Effect.fail(new InputRefused(refused));
   yield* journal.append(TaskId.read(taskId), { kind: 'closed', at: new Date().toISOString() });
 });
 

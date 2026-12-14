@@ -1,0 +1,1 @@
+apps/web/src/components/inbox/NewCardSheet.tsx#Files the card carries

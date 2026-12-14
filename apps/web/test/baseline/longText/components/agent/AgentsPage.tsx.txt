@@ -1,0 +1,4 @@
+apps/web/src/components/agent/AgentsPage.tsx#A skill is a folder with a {} : instructions an agent gives its sessions, by name. Yours are under {} and are written here.
+apps/web/src/components/agent/AgentsPage.tsx#An agent is a file in the {} folder beside the workflows: what a node that names it ( {} ) is told first, and how its sessions run. Yours are under {} and are edited here; a repository's, under its {} , are read in the factory that works on it. An edit changes what a run started later freezes, never a run already started.
+apps/web/src/components/agent/AgentsPage.tsx#Filter agents and skills
+apps/web/src/components/agent/AgentsPage.tsx#{} has no agent of its own. A factory's agents come from its template, or from the {} folder of its tree.

@@ -1,0 +1,3 @@
+apps/web/src/components/welcome/WelcomePage.tsx#Nothing runs without a harness: activate one, and see it answer.
+apps/web/src/components/welcome/WelcomePage.tsx#On to the board
+apps/web/src/components/welcome/WelcomePage.tsx#The harness you pick runs Nemia's own agent and every session in your factories.

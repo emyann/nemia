@@ -17,11 +17,11 @@ const given = (value: string | null) => value !== null && value !== '';
  * @param redirect The redirect the sign-in asked the browser to be sent to (`redirectOf`).
  */
 export const callbackRefusal: CallbackRefusalOf = (pasted, redirect) => {
-  if (pasted === undefined) return 'unreadable';
-  if (pasted.origin !== redirect.origin || pasted.pathname !== redirect.pathname) return 'elsewhere';
-  if (given(pasted.error)) return 'denied';
-  if (!given(pasted.code)) return 'no-code';
-  if (!given(pasted.state)) return 'no-state';
+  if (pasted === undefined) return 'Unreadable';
+  if (pasted.origin !== redirect.origin || pasted.pathname !== redirect.pathname) return 'Elsewhere';
+  if (given(pasted.error)) return 'Denied';
+  if (!given(pasted.code)) return 'NoCode';
+  if (!given(pasted.state)) return 'NoState';
   return undefined;
 };
 

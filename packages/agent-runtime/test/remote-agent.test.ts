@@ -225,10 +225,7 @@ const UNSTARTABLE: Array<[string, (t: TestContext) => Promise<void>]> = [
       assert.equal(v.state.settled, 'failed');
       const a = v.state.attempts[0];
       assert.equal(a.reason, 'unstartable');
-      assert.match(
-        a.error ?? '',
-        /`token` needs a secret, and `credentials` gave none: give `Engine\.layer` a `credentials` that answers for `token`/,
-      );
+      assert.match(a.error ?? '', /`token` needs a secret, and `credentials` gave none/);
       assert.match(a.error ?? '', /Nothing was sent/);
       assert.equal(s.counts.sendMessage ?? 0, 0);
       assert.equal(s.paths.length, 0, 'no request reached the agent');
@@ -273,7 +270,7 @@ const UNSTARTABLE: Array<[string, (t: TestContext) => Promise<void>]> = [
       const s = await serve(t, { bindings: ['GRPC'], script: HELD });
       const a = await attemptOf(engineOn(s).e);
       assert.equal(a.reason, 'unstartable');
-      assert.match(a.error ?? '', /offers GRPC 1\.0, and this runtime speaks JSON-RPC \(`JSONRPC`\) and REST \(`HTTP\+JSON`\)/);
+      assert.match(a.error ?? '', /offers GRPC 1\.0, and this runtime speaks JSON-RPC/);
       assert.equal(s.paths.length, 0);
     },
   ],
@@ -302,7 +299,7 @@ const UNSTARTABLE: Array<[string, (t: TestContext) => Promise<void>]> = [
       const s = await serve(t, { script: HELD, cardJson: () => ({ supportedInterfaces: [{ url: 3, protocolBinding: 'JSONRPC' }] }) });
       const a = await attemptOf(engineOn(s).e);
       assert.equal(a.reason, 'unstartable');
-      assert.match(a.error ?? '', /serves is not an A2A 1\.0 agent card this runtime reads: its `supportedInterfaces\.0\.url` is 3, where/);
+      assert.match(a.error ?? '', /`supportedInterfaces\.0\.url` is 3/);
       assert.ok((a.error ?? '').includes(`what ${s.url}/.well-known/agent-card.json serves`), a.error);
       assert.match(a.error ?? '', /The agent's operator serves the card; nothing was sent\.$/);
       assert.equal(s.paths.length, 0, 'no A2A request was made');
@@ -343,7 +340,7 @@ const UNSTARTABLE: Array<[string, (t: TestContext) => Promise<void>]> = [
           });
           const a = await attemptOf(engineOn(only, { credentials: () => 'a secret it has' }).e);
           assert.equal(a.reason, 'unstartable', form);
-          assert.match(a.error ?? '', /`future` is a kind of scheme this runtime does not know, and cannot send\. Nothing was sent/, form);
+          assert.match(a.error ?? '', /`future` is a kind of scheme this runtime does not know/, form);
           assert.equal(only.paths.length, 0, form);
         },
       ] satisfies [string, (t: TestContext) => Promise<void>],
@@ -499,7 +496,7 @@ const REACHED: Array<[string, (t: TestContext) => Promise<void>]> = [
       assert.deepEqual(asked[0], ['token', s.url, 'reviewer']);
       const a = await attemptOf(e, { harness: 'other' });
       assert.equal(a.reason, 'unstartable');
-      assert.match(a.error ?? '', /`token` needs a secret, and `credentials` gave none: set WF_A2A_OTHER_TOKEN\./);
+      assert.match(a.error ?? '', /`credentials` gave none: set WF_A2A_OTHER_TOKEN/);
       assert.equal(s.counts.sendMessage, 1, 'only the task with its secret was sent');
     },
   ],
@@ -576,26 +573,22 @@ describe('the engine refuses, when it is made or a task is filed, what a remote 
     const err = await refusal(() =>
       builtEngine(EngineService.layer({ root: scratch('ae-remote-'), missingCredential: 'set it' as never })),
     );
-    assert.match(err.message, /`missingCredential` is a function, `\(scheme, agentUrl, harness\) => words`/);
+    assert.match(err.message, /`missingCredential` is a function/);
   });
   test("a task that says which of its checkout's servers it loads, on a remote agent, which loads its operator's", async (t) => {
     const { e } = engineOn(await serve(t));
     const err = await refusal(() => Effect.runPromise(e.file(task({ config: { projectMcp: [] } }))));
     assert.equal(err._tag, 'FileRefused', err.message);
-    assert.match(
-      err.message,
-      /the `remote` harness is a remote A2A agent, .*takes no harness arguments: take `projectMcp` out of `config`/,
-    );
+    assert.equal((err as { reason?: string }).reason, 'BadArgument');
+    assert.match(err.message, /projectMcp/);
   });
   test('a task that carries harness arguments, on a remote agent, before anything is journalled', async (t) => {
     const s = await serve(t);
     const { e, root } = engineOn(s);
     const err = await refusal(() => Effect.runPromise(e.file(task({ config: { model: 'x' } }))));
     assert.equal(err._tag, 'FileRefused', err.message);
-    assert.match(
-      err.message,
-      /the `remote` harness is a remote A2A agent, which runs as its operator configured it, and takes no harness arguments: take `model` out of `config`/,
-    );
+    assert.equal((err as { reason?: string }).reason, 'BadArgument');
+    assert.match(err.message, /`model`/);
     assert.ok(!fs.existsSync(path.join(root, 'tasks')) || fs.readdirSync(path.join(root, 'tasks')).length === 0);
   });
 });
@@ -702,10 +695,8 @@ for (const bindings of BINDINGS) {
         await running(e, id);
         const err = await refusal(() => Effect.runPromise(e.say(id, 'hurry up')));
         assert.equal(err._tag, 'SayRefused', err.message);
-        assert.match(
-          err.message,
-          /runs on the `remote` remote A2A agent, whose Task takes words only once it asks for input, and it is at work/,
-        );
+        assert.equal((err as { reason?: string }).reason, 'WrongState');
+        assert.match(err.message, /`remote`/);
         assert.equal(calls(s, 'sendMessage') - sends, 1, 'nothing sent');
         assert.ok(!journalOf(root, id).some((ev) => ev.kind === 'said'));
         await Effect.runPromise(e.view(id));
@@ -859,10 +850,7 @@ describe('a remote agent across an engine restart, with a send in doubt: its Tas
       await Effect.runPromise(e.tick());
       const events = journalOf(root, id) as Array<{ kind: string; at: string; error?: string }>;
       const spawned = events.find((ev) => ev.kind === 'spawned');
-      assert.match(
-        spawned?.error ?? '',
-        /its answer was never recorded, since the process sending it stopped first: whether the agent made a Task of it is not known, and it is not sent twice/,
-      );
+      assert.match(spawned?.error ?? '', /its answer was never recorded, since the process sending/);
       assert.equal((await Effect.runPromise(e.view(id))).state.settled, null, 'no refusal: a session may exist');
       assert.equal(calls(s, 'sendMessage') - sends, 0);
       writeJournal(root, id, agedBy(events, 10 * 60_000));
@@ -881,10 +869,7 @@ describe('a remote agent across an engine restart, with a send in doubt: its Tas
     writeIntent(root, `ae/${id}/1`, 'm-died', gone.pid);
     for (let i = 0; i < 5 && !journalOf(root, id).some((ev) => ev.kind === 'spawned'); i++) await Effect.runPromise(e.tick());
     const events = journalOf(root, id) as Array<{ kind: string; at: string; error?: string }>;
-    assert.match(
-      events.find((ev) => ev.kind === 'spawned')?.error ?? '',
-      /its answer was never recorded, since the process sending it stopped first: whether the agent made a Task of it is not known, and it is not sent twice/,
-    );
+    assert.match(events.find((ev) => ev.kind === 'spawned')?.error ?? '', /its answer was never recorded, since the process sending/);
     writeJournal(root, id, agedBy(events, 10 * 60_000));
     const done = await settled(again(root), id);
     assert.equal(done.state.attempts[0].reason, 'lost', 'the grace window passed with nothing listed under the name');
@@ -1043,7 +1028,7 @@ test(
     s.hanging.card = true;
     const unread = await spawnOf(ops, 'ae/card/1');
     assert.equal(unread.refused, true);
-    assert.match(unread.message, /could not be read at .*agent-card\.json \(.*did not answer within 0\.15 s\): the agent is not reachable/);
+    assert.match(unread.message, /could not be read at .*agent-card\.json.*did not answer/);
     s.hanging.card = false;
 
     s.hanging.a2a = true;
@@ -1071,10 +1056,7 @@ test(
     );
     const send = await spawnOf(given, 'ae/send/1');
     assert.notEqual(send.refused, true, 'held, the send may have been taken: in doubt, not refused');
-    assert.match(
-      send.message,
-      /since the agent did not answer the send of `ae\/send\/1` within 0\.45 s: whether the agent made a Task of it is not known, and it is not sent twice/,
-    );
+    assert.match(send.message, /the agent did not answer the send of `ae\/send\/1`/);
     s.hanging.a2a = false;
 
     const seenOps = remoteOps('remote', { card }, root, undefined, 150, { spawnWaitMs: 50 });

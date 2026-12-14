@@ -3,6 +3,7 @@
  * its harness, the session left open to hear the next words. It journals nothing — the next pass reads the session's state as it reads
  * any other — and so it is no lifecycle verb: no entry of it is on the record, and no state is read from one.
  */
+import { REFUSAL_REASONS, type RefusalReason } from '../core/refusal-reasons.ts';
 import type { Harnessed } from './harnessed.ts';
 import { Effect, Schema } from 'effect';
 import { idleOf, isLive, type Event, type State } from '../core/index.ts';
@@ -12,6 +13,7 @@ import { handedOver, sessionReached, type WrittenVerb } from './written-verb.ts'
 
 /** A turn `interrupt` will not end, and why, in words that say what to do instead. Nothing was sent. */
 export class InterruptRefused extends Schema.TaggedError<InterruptRefused>()('InterruptRefused', {
+  reason: Schema.Literals(REFUSAL_REASONS),
   message: Schema.String,
 }) {}
 
@@ -35,7 +37,7 @@ export const notInterruptible = (name: string) =>
   `the \`${name}\` harness cannot end a turn without ending its session: only a session on streaming input takes it. ${STOP}`;
 
 /** `interrupt`'s refusal, in its words. */
-const refused = (message: string) => new InterruptRefused({ message });
+const refused = (reason: RefusalReason, message: string) => new InterruptRefused({ reason, message });
 
 /** `interrupt` as a verb written to a session: its reach is the runner's `interrupt`, which only a session on streaming input has. */
 const INTERRUPT: WrittenVerb<InterruptRefused, InterruptUnsent, NonNullable<Harnessed['runner']['interrupt']>> = {
@@ -65,12 +67,18 @@ export const interruptVerbOf = (
     const { state, reach: end, last, name, sighting } = yield* sessionReached({ go, read, harnessOf }, INTERRUPT, taskId);
     if (!isLive(sighting.state)) {
       return yield* Effect.fail(
-        refused(`\`${taskId}\`'s session is \`${sighting.state}\` on its harness, not running: there is no turn in it. ${STOP}`),
+        refused(
+          'WrongState',
+          `\`${taskId}\`'s session is \`${sighting.state}\` on its harness, not running: there is no turn in it. ${STOP}`,
+        ),
       );
     }
     if (idleOf(state, sighting)) {
       return yield* Effect.fail(
-        refused(`\`${taskId}\`'s session is open and waiting for its next words, not answering: there is no turn to end. ${STOP}`),
+        refused(
+          'WrongState',
+          `\`${taskId}\`'s session is open and waiting for its next words, not answering: there is no turn to end. ${STOP}`,
+        ),
       );
     }
     yield* go(end({ name, sessionId: sighting.sessionId })).pipe(

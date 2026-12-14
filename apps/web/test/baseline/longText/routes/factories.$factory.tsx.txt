@@ -1,0 +1,2 @@
+apps/web/src/routes/factories.$factory.tsx#Every factory is listed on Home. Make one named {} from the command line {} .
+apps/web/src/routes/factories.$factory.tsx#No factory named {}

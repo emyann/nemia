@@ -920,12 +920,12 @@ describe("the files store refuses by itself, under the feed's lock, a second fil
   test('a filing to a task with no journal is taken', async () => {
     assert.equal(await appended('a', filedAt('2026-01-01T00:00:00Z')), 'taken');
   });
-  test('a second filing is refused filed-twice, and the journal keeps one line', async () => {
-    assert.equal(await appended('a', filedAt('2026-01-01T00:00:01Z')), 'filed-twice');
+  test('a second filing is refused FiledTwice, and the journal keeps one line', async () => {
+    assert.equal(await appended('a', filedAt('2026-01-01T00:00:01Z')), 'FiledTwice');
     assert.equal((await Effect.runPromise(ops.read('a'))).length, 1);
   });
-  test('an entry to a task with no journal is refused not-filed, and no journal is made', async () => {
-    assert.equal(await appended('b', ev('starting', '2026-01-01T00:00:02Z')), 'not-filed');
+  test('an entry to a task with no journal is refused NotFiled, and no journal is made', async () => {
+    assert.equal(await appended('b', ev('starting', '2026-01-01T00:00:02Z')), 'NotFiled');
     assert.equal(fs.existsSync(path.join(board, 'tasks', 'b.jsonl')), false);
   });
 });

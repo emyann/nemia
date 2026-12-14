@@ -2,6 +2,7 @@
  * The engine's `forget` verb, and what refuses it: settled tasks' journals, the files their harness keeps of each session, and
  * their lines in the feed, removed together, or, without `yes`, counted.
  */
+import { REFUSAL_REASONS, type RefusalReason } from '../core/refusal-reasons.ts';
 import type { Harnessed } from './harnessed.ts';
 import fs from 'node:fs';
 import { Effect, Schema } from 'effect';
@@ -14,6 +15,7 @@ import { TaskId } from '../core/model.ts';
 
 /** Why `forget` removed nothing: an argument it does not take, or a task it cannot forget, named by `taskId`. */
 export class ForgetRefused extends Schema.TaggedError<ForgetRefused>()('ForgetRefused', {
+  reason: Schema.Literals(REFUSAL_REASONS),
   taskId: Schema.optional(Schema.String),
   message: Schema.String,
 }) {}
@@ -36,7 +38,7 @@ export type ForgetReport = {
 
 const NOTHING = 'nothing was forgotten';
 
-const refuse = (message: string, taskId?: string) => Effect.fail(new ForgetRefused({ taskId, message }));
+const refuse = (reason: RefusalReason, message: string, taskId?: string) => Effect.fail(new ForgetRefused({ reason, taskId, message }));
 
 type Go = <A, E>(e: Effect.Effect<A, E, Journal | Runner>) => Effect.Effect<A, E>;
 
@@ -131,11 +133,13 @@ const sessionsHeld = (go: Go, held: Held) =>
     const unseen = names.find((name) => unread.has(name));
     if (still)
       return yield* refuse(
+        'WrongState',
         `task ${held.taskId}'s harness, \`${held.harness}\`, still holds session ${still}; the next pass lets a finished session go; forget it after: ${NOTHING}.`,
         held.taskId,
       );
     if (unseen)
       return yield* refuse(
+        'WrongState',
         `task ${held.taskId}'s harness, \`${held.harness}\`, could not be read for session ${unseen}, so whether it still holds it cannot be told; forget it once \`ae ls\` reads it: ${NOTHING}.`,
         held.taskId,
       );
@@ -161,10 +165,12 @@ export const forgetVerbOf = (
 ) => {
   const heldOf = (taskId: string, listed: ReadonlySet<string>) =>
     Effect.gen(function* () {
-      if (!listed.has(taskId)) return yield* refuse(`no task ${taskId} in this store; \`ae ls\` lists them: ${NOTHING}.`, taskId);
+      if (!listed.has(taskId))
+        return yield* refuse('UnknownTask', `no task ${taskId} in this store; \`ae ls\` lists them: ${NOTHING}.`, taskId);
       const events = yield* go(Effect.flatMap(Journal, (j) => j.read(TaskId.read(taskId)))).pipe(
         Effect.catch((e: JournalError) =>
           refuse(
+            'WrongState',
             `${e.message}: whether it settled cannot be told, and forgetting it would lose a record nobody has read: ${NOTHING}.`,
             taskId,
           ),
@@ -174,11 +180,13 @@ export const forgetVerbOf = (
       const standing = STANDING[lifecycleOf(state)](state);
       if (standing !== undefined)
         return yield* refuse(
+          'WrongState',
           `task ${taskId} is ${standing}: forgetting it would lose its journal while a session may still write to it; stop it with \`ae stop ${taskId}\`, wait for it to settle, then forget it: ${NOTHING}.`,
           taskId,
         );
       if (state.harness !== undefined && !Object.hasOwn(runners, state.harness))
         return yield* refuse(
+          'WrongState',
           `task ${taskId} ran on the \`${state.harness}\` harness, which this engine does not have, so its session files cannot be found; give the engine the \`${state.harness}\` harness again: ${NOTHING}.`,
           taskId,
         );
@@ -197,9 +205,9 @@ export const forgetVerbOf = (
 
   return Effect.fn('Engine.forget')(function* (taskIds: readonly string[], options?: { yes?: boolean }) {
     const refused = argumentRefusal([...arguments]);
-    if (refused) return yield* refuse(refused);
+    if (refused) return yield* refuse('BadArgument', refused);
     const forgetStore = yield* go(Effect.map(Journal, (j) => j.forget));
-    if (!forgetStore) return yield* refuse(`this store keeps no way to forget a task: ${NOTHING}.`);
+    if (!forgetStore) return yield* refuse('Unsupported', `this store keeps no way to forget a task: ${NOTHING}.`);
     const ids = [...new Set(taskIds)];
     const listed = new Set(yield* go(Effect.flatMap(Journal, (j) => j.list)));
     const held: Held[] = [];

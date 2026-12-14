@@ -19,6 +19,6 @@ export { McpSignInRefused } from './mcp-sign-in.ts';
 export { HarnessSignInRefused } from './harness-sign-in.ts';
 export type { HarnessSignInState } from './harness-sign-in.ts';
 export type { McpSignedOut, McpSignInStarted, McpSignInState } from './mcp-sign-in.ts';
-export { refusalWords } from './refusal.ts';
+export { refusalWords, WordedRefusal } from './refusal.ts';
 export { testEngine } from './test-engine.ts';
 export type { Printed, TestEnd, TestEngine, TestFiling, TestKeeps, TestMcpState, TestTask } from './test-engine.ts';

@@ -1,0 +1,2 @@
+apps/web/src/components/inbox/CardFilesTab.tsx#Files of the card
+apps/web/src/components/inbox/CardFilesTab.tsx#Stored as {}: read as text and highlighted by its extension.

@@ -35,7 +35,7 @@ test('REFUSED: a door that lets a refused append through fails each invariant wa
     return { journal: { ...journal, append: (...args) => journal.append(...args).pipe(Effect.catch(() => Effect.void)) } } satisfies Side;
   };
   const failed = await failing(lax);
-  for (const reason of ['filed-twice', 'not-filed', 'malformed-id', 'attempt-out-of-order'])
+  for (const reason of ['FiledTwice', 'NotFiled', 'MalformedId', 'AttemptOutOfOrder'])
     assert.ok(
       failed.some((name) => name.startsWith(`append: ${reason}`)),
       `the ${reason} walk fails: ${failed.join('; ')}`,

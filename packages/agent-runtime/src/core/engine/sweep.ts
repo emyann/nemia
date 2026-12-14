@@ -63,16 +63,21 @@ export const removeBody = Effect.fn('removeBody')(function* (ops: BodiedJournalO
   if (typeof ref !== 'string' || !BODY_REF.test(ref)) {
     return yield* Effect.fail(
       new BodyRefused({
+        reason: 'BadArgument',
         message: `${JSON.stringify(ref)} is no body's reference: give the sha256 of its text, in 64 lowercase hex digits, as a journal names it.`,
       }),
     );
   }
   const body = (yield* ops.bodies.list).find((listed) => listed.ref === ref);
-  if (!body) return yield* Effect.fail(new BodyRefused({ message: `There is no body ${ref} in this store: nothing to remove.` }));
+  if (!body)
+    return yield* Effect.fail(
+      new BodyRefused({ reason: 'UnknownBody', message: `There is no body ${ref} in this store: nothing to remove.` }),
+    );
   const named = (yield* referrers(ops)).get(ref);
   if (named) {
     return yield* Effect.fail(
       new BodyRefused({
+        reason: 'Held',
         message: `Body ${ref} is still named by ${named}, and a body is removed only once no journal and no feed entry names it: leave it.`,
       }),
     );
@@ -81,13 +86,17 @@ export const removeBody = Effect.fn('removeBody')(function* (ops: BodiedJournalO
   if (body.atMs >= before) {
     return yield* Effect.fail(
       new BodyRefused({
+        reason: 'Held',
         message: `Body ${ref} was put at ${at(body.atMs)}, within the grace of a put whose line may still be on its way: remove it after ${at(body.atMs + BODY_GRACE_MS)}.`,
       }),
     );
   }
   if (!(yield* ops.bodies.remove(ref, before))) {
     return yield* Effect.fail(
-      new BodyRefused({ message: `Body ${ref} was put again while it was being removed, and is kept: run it again after the grace.` }),
+      new BodyRefused({
+        reason: 'Held',
+        message: `Body ${ref} was put again while it was being removed, and is kept: run it again after the grace.`,
+      }),
     );
   }
 });

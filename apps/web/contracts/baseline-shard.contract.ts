@@ -16,7 +16,8 @@ import { type Implementation, spec } from '@emyann/tsverify';
  * The baseline's lists, each a folder of its own under `test/baseline/`: the five the stories test holds, then the four rules of
  * `DESIGN.md` the pages do not yet obey, which `test/rulebook.test.ts` holds — a kit accent role written by the board's own parts
  * (`accentRole`), the retiring `money` meaning (`money`), a raw type class where the kit's primitive belongs (`rawType`) and a surface
- * role the board's parts write none of (`kitSurface`).
+ * role the board's parts write none of (`kitSurface`); then a text too long for its place, which `test/few-words.test.ts` holds
+ * (`longText`).
  */
 export type BaselineList =
   | 'storyless'
@@ -27,7 +28,8 @@ export type BaselineList =
   | 'accentRole'
   | 'money'
   | 'rawType'
-  | 'kitSurface';
+  | 'kitSurface'
+  | 'longText';
 
 /** The folder every source path of an entry starts with. */
 const SRC = 'apps/web/src/';

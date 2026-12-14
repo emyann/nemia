@@ -1,0 +1,1 @@
+apps/web/src/components/nemia/chat/ChatEmpty.tsx#Ask what waits on you, tell me what to start, or ask why a run stopped. I act on what you tell me and ask before what is yours to decide.

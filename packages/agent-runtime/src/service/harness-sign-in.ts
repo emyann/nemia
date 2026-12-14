@@ -20,28 +20,17 @@ import {
   type ClaudeLoginCodeRefusal,
   type ClaudeLoginSession,
 } from '../harness/claude/login.ts';
+import { REFUSAL_REASONS } from '../core/refusal-reasons.ts';
 import { declarationOf, type HarnessConfig } from './options.ts';
 import { signInForgets, signInMove, signInWaits, type SignInEvent, type SignInWord } from './sign-in-machine.ts';
 
-/** Why an account sign-in is refused: another waits (`held`), none waits to take a code (`none-waiting`), the harness has no
- * account sign-in, or the ask or the paste is refused. */
-const REFUSALS = [
-  'held',
-  'none-waiting',
-  'no-account-sign-in',
-  'not-started',
-  'empty',
-  'credential',
-  'spaced',
-] as const satisfies readonly ('held' | 'none-waiting' | 'no-account-sign-in' | 'not-started' | ClaudeLoginCodeRefusal)[];
-
 /**
- * An account sign-in this engine will not make, and why: `reason` is a closed word (`not-started` where none is given), `message`
+ * An account sign-in this engine will not make, and why: `reason` is one of the runtime's closed words (`REFUSAL_REASONS`), `message`
  * the words, which quote no code.
  */
 export class HarnessSignInRefused extends Schema.TaggedError<HarnessSignInRefused>()('HarnessSignInRefused', {
   message: Schema.String,
-  reason: Schema.Literals(REFUSALS).pipe(Schema.withConstructorDefault(Effect.succeed('not-started' as const))),
+  reason: Schema.Literals(REFUSAL_REASONS),
 }) {}
 
 /**
@@ -98,7 +87,7 @@ export const takesAccountSignIn = (harnesses: Record<string, HarnessConfig>, nam
 export const noAccountSignIn = (name: string, takers: readonly string[]) =>
   new HarnessSignInRefused({
     message: `\`${name}\` has no account sign-in on this engine. ${takers.length ? `Ask one that does: ${takers.join(', ')}.` : 'None of its harnesses has one.'}`,
-    reason: 'no-account-sign-in',
+    reason: 'NoAccountSignIn',
   });
 
 /**
@@ -108,7 +97,7 @@ export const noAccountSignIn = (name: string, takers: readonly string[]) =>
 export const noneWaiting = (name: string) =>
   new HarnessSignInRefused({
     message: `no sign-in of \`${name}\` waits for a code. Press Sign in again, approve in your browser, then paste the code it shows.`,
-    reason: 'none-waiting',
+    reason: 'NoneWaiting',
   });
 
 /**
@@ -118,7 +107,7 @@ export const noneWaiting = (name: string) =>
 export const startHeld = (name: string) =>
   new HarnessSignInRefused({
     message: `a sign-in of \`${name}\` already waits. Finish it in your browser, or cancel it and sign in again.`,
-    reason: 'held',
+    reason: 'Held',
   });
 
 /**
@@ -129,9 +118,9 @@ export const startHeld = (name: string) =>
 export const codeRefusal = (name: string, reason: ClaudeLoginCodeRefusal) =>
   new HarnessSignInRefused({
     message:
-      reason === 'empty'
+      reason === 'Empty'
         ? `nothing was pasted for \`${name}\`. Paste the code claude.ai shows after you approve.`
-        : reason === 'credential'
+        : reason === 'Credential'
           ? `what was pasted for \`${name}\` is a long-lived token or key, not the one-time code. Revoke it on your Claude account, then paste the short code claude.ai shows after you approve.`
           : `what was pasted for \`${name}\` holds a space or a line break, which the one-time code does not. Paste only the code claude.ai shows.`,
     reason,
@@ -195,7 +184,7 @@ export const harnessSignInVerbsOf = (
         catch: (e) =>
           new HarnessSignInRefused({
             message: `the harness gave no address to sign in at: ${(e as Error).message}`,
-            reason: 'not-started',
+            reason: 'NotStarted',
           }),
       });
       const until = new Date(Date.now() + withinMs).toISOString();

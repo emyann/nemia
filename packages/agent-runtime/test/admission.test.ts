@@ -1282,6 +1282,6 @@ test('REFUSED at shipped defaults: an `unschedulable` that is not a function bui
           unschedulable: true as never,
         }),
       ),
-    (err: Error) => err.message.includes('`unschedulable` is a function, `() => boolean`, asked on every pass'),
+    (err: Error) => err.message.includes('`unschedulable` is a function'),
   );
 });

@@ -61,6 +61,8 @@ const filesUnder = (dir: string): string[] =>
     return e.isFile() ? [fs.readFileSync(file, 'latin1')] : [];
   });
 
+const reasonOf = (text: string) => (JSON.parse(text) as { details?: { causes?: { reason?: string }[] } }).details?.causes?.[0]?.reason;
+
 test('an admin signs in, the pasted code is nowhere afterwards, and a pasted credential is refused and nowhere either', async () => {
   const seen: string[] = [];
   const started = await sent('POST', URL, PERSON_TOKEN);
@@ -70,6 +72,7 @@ test('an admin signs in, the pasted code is nowhere afterwards, and a pasted cre
 
   const credential = await sent('POST', `${URL}/code`, PERSON_TOKEN, { code: CREDENTIAL });
   assert.equal(credential.status, 422);
+  assert.equal(reasonOf(credential.text), 'Credential');
   seen.push(credential.text);
 
   const coded = await sent('POST', `${URL}/code`, PERSON_TOKEN, { code: `${PLANTED}#STATE` });
@@ -102,9 +105,13 @@ test('REFUSED 403: a caller without admin starts, sends a code to and cancels no
 });
 
 test('a harness with no account sign-in is 404, a code with none waiting 409, and a cancel reads none', async () => {
-  assert.equal((await sent('POST', '/api/readiness/sign-ins/nosuch', PERSON_TOKEN)).status, 404);
+  const unknown = await sent('POST', '/api/readiness/sign-ins/nosuch', PERSON_TOKEN);
+  assert.equal(unknown.status, 404);
+  assert.equal(reasonOf(unknown.text), 'NoAccountSignIn');
   assert.equal((await sent('GET', '/api/readiness/sign-ins/nosuch', PERSON_TOKEN)).status, 404);
-  assert.equal((await sent('POST', `${URL}/code`, PERSON_TOKEN, { code: 'CODE' })).status, 409);
+  const none = await sent('POST', `${URL}/code`, PERSON_TOKEN, { code: 'CODE' });
+  assert.equal(none.status, 409);
+  assert.equal(reasonOf(none.text), 'NoneWaiting');
   const cancelled = await sent('DELETE', URL, PERSON_TOKEN);
   assert.equal(cancelled.status, 200);
   assert.equal((JSON.parse(cancelled.text) as { state: string }).state, 'none');

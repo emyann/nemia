@@ -1782,7 +1782,7 @@ describe('REFUSED: `nemia say` — exit 2, a Conflict, by name; nothing said and
   for (const words of [[''], [' \n '], []])
     test(`by the engine, in its words: empty words, typed ${JSON.stringify(words)}`, async () => {
       ended(taskId, 'working');
-      await assert.rejects(saying('implement', words.join(' ')), refusedAs('Conflict', '`text` is empty', 'Give the words'));
+      await assert.rejects(saying('implement', words.join(' ')), refusedAs('Invalid', '`text` is empty', 'Give the words'));
     });
   test("each of those was the engine's to answer: it was asked once for each", () => {
     assert.deepEqual(asked, [taskId, taskId, taskId, taskId]);
@@ -1791,7 +1791,7 @@ describe('REFUSED: `nemia say` — exit 2, a Conflict, by name; nothing said and
   test('by the package, before the engine is asked: a step the run does not have', () =>
     assert.rejects(saying('deploy'), refusedAs('Conflict', `${run.id} has no step "deploy"`, 'implement, review')));
   test('by the package: empty words for a step not filed yet, refused as the engine refuses them, and nothing kept', () =>
-    assert.rejects(saying('review', ' \n '), refusedAs('Conflict', '`text` is empty', 'Give the words')));
+    assert.rejects(saying('review', ' \n '), refusedAs('Invalid', '`text` is empty', 'Give the words')));
   for (const phase of ['succeeded', 'failed', 'stopped'] as const)
     test(`by the package: a task settled \`${phase}\`, offering the retry with words`, async () => {
       ended(taskId, phase);

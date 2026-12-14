@@ -70,6 +70,9 @@ const GLOSSARY_TYPES = new Set(
   ),
 );
 
+/** The doc block that ends right before a statement, nothing but blank space between: its own doc, not a trailing or line comment. */
+const OWN_DOC = /\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*$/;
+
 /** Whether an export of `file` named `name` is spared the guard (the module's comment says why for each). */
 const exempt = (file: string, name: string) =>
   GLOSSARY_TYPES.has(name) ||
@@ -186,7 +189,7 @@ function factsOf(texts: ReadonlyMap<string, string>, file: string) {
         facts.declared.push((statement.name as Identifier).text);
         if (isTypeAliasDeclaration(statement) || isInterfaceDeclaration(statement)) facts.types.push(statement.name.text);
       }
-      if (sf.text.slice(statement.pos, statement.getStart(sf)).includes('@public'))
+      if (OWN_DOC.exec(sf.text.slice(statement.pos, statement.getStart(sf)))?.[0].includes('@public'))
         facts.documentedPublic.push(...facts.declared.slice(before));
     }
   }
@@ -280,7 +283,7 @@ test('REFUSED: an export no file imports, one only its own file reads, a door re
     ['test/b.test.ts', "import * as types from '../src/lib/types.ts';\nObject.keys(types);"],
     [
       'src/lib/p.ts',
-      '/** Kept for tsverify.\n * @public tsverify proves it through this export.\n */\nexport const proved = 1;\n/** Not tagged. */\nexport const untagged = 2;',
+      '/** Kept for tsverify.\n * @public tsverify proves it through this export.\n */\nexport const proved = 1;\n/** Not tagged. */\nexport const untagged = 2;\nexport const a = 1; // @public\nexport const trailing = 3;\n// @public in a line comment\nexport const lineComment = 4;',
     ],
   ]);
   assert.deepEqual(deadExports(plant), [
@@ -290,6 +293,9 @@ test('REFUSED: an export no file imports, one only its own file reads, a door re
     'src/lib/c.ts: unread',
     'src/lib/door.ts: b',
     'src/lib/door.ts: c',
+    'src/lib/p.ts: a',
+    'src/lib/p.ts: lineComment',
+    'src/lib/p.ts: trailing',
     'src/lib/p.ts: untagged',
     'src/routes/x.tsx: helper',
   ]);

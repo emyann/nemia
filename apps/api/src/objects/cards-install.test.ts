@@ -92,9 +92,9 @@ describe('on an install, a card is placed by its factory, or filed with no repos
       const runs = () => [...runFolderNames(root), ...runIds(root)];
       const before = runs();
       const res = await send(`/api/namespaces/default/cards/${loose.metadata.name}/start`, 'POST', {});
-      const answer = (await res.json()) as { error: string };
+      const answer = (await res.json()) as { message: string };
       assert.equal(res.status, 422, JSON.stringify(answer));
-      assert.ok(answer.error.includes('?factory=<name>') && answer.error.includes('factory:'), answer.error);
+      assert.ok(answer.message.includes('?factory=<name>') && answer.message.includes('factory:'), answer.message);
       assert.deepEqual(runs(), before, 'no run is started on any folder');
     },
   );

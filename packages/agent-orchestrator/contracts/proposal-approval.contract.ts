@@ -102,8 +102,8 @@ export type Standing = {
 };
 
 /**
- * Why an approval is refused: any refusal of a proposal, `ungranted` where the caller's roles do not grant the approval or a change, and
- * `escalates` where the proposal writes a Role or a RoleBinding that grants a rule the caller does not hold.
+ * Why an approval is refused: any refusal of a proposal, `Ungranted` where the caller's roles do not grant the approval or a change, and
+ * `Escalates` where the proposal writes a Role or a RoleBinding that grants a rule the caller does not hold.
  */
 export type ApprovalRefusedReason = ProposalRefusal;
 
@@ -207,7 +207,7 @@ const proposalApprovalSpec = spec<(caller: Caller, proposal: ProposalFacts, stan
   ensures: {
     onlyWhileWaiting: {
       description: 'A proposal no longer waiting (approved, applied, declined, stale or dropped) is approved by no one',
-      condition: ({ input: [, p], output }) => p.waiting || (output.kind === 'refused' && output.reason === 'not-waiting'),
+      condition: ({ input: [, p], output }) => p.waiting || (output.kind === 'refused' && output.reason === 'NotWaiting'),
     },
     ownFactoryAlone: {
       description: "An agent's session approves nothing of another factory's",

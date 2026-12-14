@@ -12,7 +12,7 @@
  */
 import os from 'node:os';
 import { Effect } from 'effect';
-import { Conflict, Missing, type TicketState } from 'objects';
+import { Conflict, NotFound, type TicketState } from 'objects';
 import { configRead, configWritten } from './context.ts';
 import { askedBare } from './objects.ts';
 import { Refused } from './refused.ts';
@@ -99,7 +99,7 @@ async function claimOnce(server: string, id: string, secret: string) {
       Effect.catch((err) =>
         err instanceof Conflict
           ? Effect.succeed<Claimed>({ kind: 'ended', why: 'lapsed' })
-          : err instanceof Missing
+          : err instanceof NotFound
             ? Effect.succeed<Claimed>({ kind: 'ended', why: 'unknown' })
             : Effect.fail(err),
       ),

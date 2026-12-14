@@ -21,7 +21,7 @@ import {
   libraryVolumesOf,
   type SkillList,
 } from 'agent-orchestrator';
-import { API_VERSION, Api, Invalid, Missing, type SkillGets, type SkillHeldIn, type SkillUse, type SkillUseSpec } from 'objects';
+import { API_VERSION, Api, Invalid, NotFound, type SkillGets, type SkillHeldIn, type SkillUse, type SkillUseSpec } from 'objects';
 import { Effect } from 'effect';
 import type { Served } from '../../layer.ts';
 import { answeredWriteIn } from '../../objects/refused.ts';
@@ -119,16 +119,17 @@ async function judged(
   });
   if (refused === null) return found;
   throw refused.kind === 'Missing'
-    ? new Missing({ error: `${route}: ${refused.message}` })
-    : new Invalid({ error: `${route}: ${refused.message}` });
+    ? new NotFound({ message: `${route}: ${refused.message}`, details: { kind: 'SkillUse', name } })
+    : new Invalid({ message: `${route}: ${refused.message}`, details: { kind: 'SkillUse', name } });
 }
 
 /** The row `name` as it reads now, or Missing for a name no row has. */
 async function rowNamed(s: Served, namespace: string, name: string, route: string) {
   const row = (await rowsOf(s, namespace)).find((one) => one.metadata.name === name);
   if (row === undefined)
-    throw new Missing({
-      error: `${route}: ${namespace} has no row of ${name}: list its skills with nemia get skilluses -n ${namespace}, or use one with nemia skills use ${name} --gets named --factory ${namespace}.`,
+    throw new NotFound({
+      details: { kind: 'SkillUse', name },
+      message: `${route}: ${namespace} has no row of ${name}: list its skills with nemia get skilluses -n ${namespace}, or use one with nemia skills use ${name} --gets named --factory ${namespace}.`,
     });
   return row;
 }
@@ -138,7 +139,7 @@ export const skillUsesHandlers = readsBounded(Api, 'skilluses', (handlers) =>
     .handle('list', ({ params: { namespace }, query }) =>
       Effect.flatMap(wantsTable, (table) =>
         answeredWriteIn(namespace, async (s) => {
-          factoryNamed(`GET /api/namespaces/${namespace}/skilluses`, namespace);
+          factoryNamed(`GET /api/namespaces/${namespace}/skilluses`, namespace, 'params.namespace');
           const page = listed('SkillUse', await rowsOf(s, namespace), queryOf(query));
           return table ? skillUseTable(page) : page;
         }),
@@ -146,14 +147,14 @@ export const skillUsesHandlers = readsBounded(Api, 'skilluses', (handlers) =>
     )
     .handle('get', ({ params: { namespace, name } }) =>
       answeredWriteIn(namespace, async (s) => {
-        factoryNamed(routeOf('GET', namespace, name), namespace);
+        factoryNamed(routeOf('GET', namespace, name), namespace, 'params.namespace');
         return rowNamed(s, namespace, name, routeOf('GET', namespace, name));
       }),
     )
     .handle('put', ({ params: { namespace, name }, payload }) =>
       answeredWriteIn(namespace, async (s) => {
         const route = routeOf('PUT', namespace, name);
-        factoryNamed(route, namespace);
+        factoryNamed(route, namespace, 'params.namespace');
         await judged(s, route, namespace, name, { does: 'put', spec: payload });
         putSkillUse(s.home, namespace, name, {
           gets: payload.gets,
@@ -165,7 +166,7 @@ export const skillUsesHandlers = readsBounded(Api, 'skilluses', (handlers) =>
     .handle('delete', ({ params: { namespace, name } }) =>
       answeredWriteIn(namespace, async (s) => {
         const route = routeOf('DELETE', namespace, name);
-        factoryNamed(route, namespace);
+        factoryNamed(route, namespace, 'params.namespace');
         await judged(s, route, namespace, name, { does: 'delete' });
         const was = await rowNamed(s, namespace, name, route);
         dropSkillUse(s.home, namespace, name);

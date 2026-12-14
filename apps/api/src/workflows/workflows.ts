@@ -45,7 +45,7 @@ import {
   type StepSpec,
 } from 'agent-orchestrator/workflow';
 import { toldLayers, type ToldLayers } from 'agent-orchestrator/run';
-import type { Refusal } from '../guard.ts';
+import type { Refusal } from '../objects/refused.ts';
 import { StoreRoot, type Engine, type RunsOn } from '../store.ts';
 import { BUILTIN_WORKFLOWS, definitionRevisionsNow, graphOf, type RunGraph } from 'agent-orchestrator';
 import { runPlaced } from '../store.ts';
@@ -564,8 +564,9 @@ export function folderOf(name: string, from: WorkflowSource | undefined, repo: s
     return { dir: path.join(only.dir, name) } satisfies { dir: string } | Refusal as { dir: string } | Refusal;
   if (found.length > 1) {
     return {
-      status: 409,
-      error: `Both the repository and yours have a workflow named '${name}' (${found.map((s) => path.join(s.dir, name)).join(' and ')}). Say which with \`"from": "repo"\` or \`"from": "yours"\`.`,
+      reason: 'Conflict',
+      details: { kind: 'Workflow', name },
+      message: `Both the repository and yours have a workflow named '${name}' (${found.map((s) => path.join(s.dir, name)).join(' and ')}). Say which with \`"from": "repo"\` or \`"from": "yours"\`.`,
     } satisfies { dir: string } | Refusal as { dir: string } | Refusal;
   }
   const there = sources.flatMap((s) => foldersIn(s.dir).map((folder) => `${folder} (${s.from})`));
@@ -576,8 +577,9 @@ export function folderOf(name: string, from: WorkflowSource | undefined, repo: s
         .join('')
     : sources.map((s) => s.dir).join(' or ');
   return {
-    status: 404,
-    error: there.length
+    reason: 'NotFound',
+    details: { kind: 'Workflow', name },
+    message: there.length
       ? `No workflow '${name}' in ${where}. The workflows there are: ${there.join(', ')}. GET /api/namespaces/<namespace>/workflows lists them, each Workflow's steps in its \`spec.nodes\`: the namespace \`default\`, or the factory's name.`
       : `No workflow '${name}': there is no workflow at all, in ${sources.map((s) => s.dir).join(' or ')}. A workflow is a folder of steps: add one there, such as workflows/dev/implement.md.`,
   } satisfies { dir: string } | Refusal as { dir: string } | Refusal;

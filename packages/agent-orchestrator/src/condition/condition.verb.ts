@@ -3,7 +3,7 @@
  * person or by a program of the template (`conditionStanding` reads it on every pass). A verb, served on both sides: the api's
  * Run `condition` (`PUT /api/namespaces/:namespace/runs/:name/steps/:step/conditions/:condition`) calls it with its typed input.
  * Refused before anything is written, each refusal naming the fix: a run or step not there (`Missing`), a condition the step waits on
- * no check of (`Invalid`), a try the step is not on (`Conflict`), a session of the step itself (`Forbidden`, `own-step`) and a program
+ * no check of (`Invalid`), a try the step is not on (`Conflict`), a session of the step itself (`Forbidden`, `OwnStep`) and a program
  * of the factory whose `writes:` does not name the condition (`Forbidden`, `unwritten`).
  */
 import { CHECK_UNBLOCKS, CONDITION_WORDS, ConditionReason, WRITTEN_CONDITION_STATUSES } from 'objects';
@@ -133,27 +133,27 @@ export const CONDITION: Served<
       { waitsOn, currentTry },
     );
     yield* unblockAllowed({ runId, step, condition, status, unblock });
-    if (refused === 'own-step')
+    if (refused === 'OwnStep')
       return yield* Effect.fail(
         new Forbidden({
-          reason: 'own-step',
+          reason: 'OwnStep',
           message: `${step}'s own session, and its checks, cannot write ${step}'s conditions: a step never vouches for its own work. The template's program or a person writes ${condition}: nemia condition ${runId} ${step} ${condition} --status True|False|Unknown.`,
         }),
       );
-    if (refused === 'unwritten')
+    if (refused === 'Unwritten')
       return yield* Effect.fail(
         new Forbidden({
-          reason: 'unwritten',
+          reason: 'Unwritten',
           message: `The program ${caller.kind === 'agent' ? caller.agent : ''} writes ${writes?.length ? writes.join(', ') : 'no condition'} (its \`writes:\`), not ${condition}. Add ${condition} to its \`writes:\` in programs/<name>/program.yaml and apply the template (nemia factory upgrade), or a person writes it: nemia condition ${runId} ${step} ${condition} --status True|False|Unknown.`,
         }),
       );
-    if (refused === 'undeclared')
+    if (refused === 'Undeclared')
       return yield* Effect.fail(
         new Invalid({
           message: `${step} waits on no condition named ${condition}${waitsOn.length ? `: it waits on ${waitsOn.join(', ')}` : ' (none of its checks has a condition:)'}. Write one of those, or name ${condition} in a check of ${step}: checks: [{ name: wait, condition: ${condition} }].`,
         }),
       );
-    if (refused === 'other-try')
+    if (refused === 'OtherTry')
       return yield* Effect.fail(
         new Conflict({
           message: `${step} is on try ${currentTry}, and this speaks of try ${n}: a status is written for the try the step is on. Write it again for try ${currentTry}: nemia condition ${runId} ${step} ${condition} --status ${status} --try ${currentTry}.`,

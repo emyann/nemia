@@ -18,6 +18,17 @@ import type { Said } from './served.ts';
 import { configWritten } from '../src/context.ts';
 import { server as serverVerb } from '../src/server/upgrade.ts';
 
+/** The Status the api answers a refusal with. */
+const status = (code: number, reason: string, message: string, cause?: string) => ({
+  kind: 'Status',
+  apiVersion: 'nemia/v1',
+  status: 'Failure',
+  code,
+  reason,
+  message,
+  ...(cause === undefined ? {} : { details: { causes: [{ reason: cause }] } }),
+});
+
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
 
 /** An SSE block. */
@@ -101,8 +112,8 @@ function standIn(stand: Stand, upgrades = true) {
       if (url === '/api/upgrades' && req.method === 'POST') {
         const { tag } = JSON.parse(text) as { tag: string };
         stand.posted.push(tag);
-        if (tag === 'v-conflict') return json(409, { error: 'an upgrade is already running' });
-        if (tag === 'v-forbidden') return json(403, { error: 'a session may not upgrade the server' });
+        if (tag === 'v-conflict') return json(409, status(409, 'Conflict', 'an upgrade is already running'));
+        if (tag === 'v-forbidden') return json(403, status(403, 'Forbidden', 'a session may not upgrade the server'));
         return json(200, upgradeOf(tag, 'pending'));
       }
       const output = /^\/api\/upgrades\/up-([^/]+)\/output$/.exec(url);

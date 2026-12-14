@@ -171,11 +171,11 @@ test('a .json file uploads as the cli sends it and as curl -F sends it, kept und
   }
 });
 
-test('REFUSED: a file a byte past its cap is a 413 `TooLarge`, and nothing of it is kept', async () => {
+test('REFUSED: a file a byte past its cap is a 413 `RequestEntityTooLarge`, and nothing of it is kept', async () => {
   const before = kept();
   const res = await upload(formOf('huge.png', Buffer.alloc(Number(FILE_LIMIT) + 1)));
   assert.equal(res.status, 413, await res.clone().text());
-  assert.equal(((await res.json()) as { _tag?: string; error: string }).error.includes(String(Number(FILE_LIMIT))), true);
+  assert.equal(((await res.json()) as { _tag?: string; message: string }).message.includes(String(Number(FILE_LIMIT))), true);
   assert.deepEqual(kept(), before);
 });
 
@@ -198,10 +198,10 @@ test('REFUSED: a form whose part is no file, and one of two parts, are a 422, an
   for (const form of [field, two, other]) {
     const res = await upload(form);
     assert.equal(res.status, 422, await res.clone().text());
+    const refused = (await res.json()) as { reason: string; details?: { causes?: unknown } };
+    assert.equal(refused.reason, 'Invalid');
+    assert.deepEqual(refused.details?.causes, [{ reason: 'FieldValueInvalid', field: 'payload.file' }]);
   }
-  const { error } = (await (await upload(field)).json()) as { error: string };
-  assert.match(error, /\bfield\b/, 'a part sent as a field is said to be one');
-  assert.doesNotMatch(error, /sent the part `file`\./, 'the key wanted is not named as the one sent');
   assert.deepEqual(kept(), before);
 });
 
@@ -239,18 +239,32 @@ test('REFUSED: a form sent by the board’s cookie with the header a script sets
 
 test('REFUSED: a file uploaded to a namespace that names no factory is kept nowhere', async () => {
   const res = await upload(formOf('a.png', Buffer.from('a')), 'nowhere');
-  assert.ok(res.status === 404 || res.status === 422, `${res.status}: ${await res.clone().text()}`);
+  assert.equal(res.status, 404, await res.clone().text());
+  assert.equal(((await res.json()) as { reason: string }).reason, 'NotFound');
   assert.equal(fs.existsSync(path.join(root, 'files', 'nowhere')), false);
 });
 
-test('REFUSED: a start naming an id no file of its namespace is kept under, or a file uploaded to another, is a 422, nothing started', async () => {
+test('REFUSED: a start naming files its namespace keeps no more answers one FieldValueNotFound cause per input, at its field', async () => {
+  const mine = (await (await upload(formOf('mine.png', Buffer.from('m')))).json()) as FileObject;
   const elsewhere = (await (await upload(formOf('a.png', Buffer.from('a')), 'default')).json()) as FileObject;
+  write(path.join(root, 'inbox', 'lost-card.md'), '---\nworkflow: dev\nfactory: acme\n---\nRead them.\n');
   const before = runCount();
-  for (const file of [`file_${'0'.repeat(32)}`, elsewhere.id, '../acme.json']) {
-    const res = await post('runs', { workflow: 'dev', brief: 'Read it.', inputs: [{ file }] });
-    assert.equal(res.status, 422, `${file}: ${await res.clone().text()}`);
-    assert.match(((await res.json()) as { error: string }).error, /--input/);
+  const inputs = [{ file: mine.id }, { file: `file_${'0'.repeat(32)}` }, { file: elsewhere.id }];
+  for (const [url, body] of [
+    ['runs', { workflow: 'dev', brief: 'Read it.', inputs }],
+    ['cards/lost-card/start', { inputs }],
+  ] as const) {
+    const res = await post(url, body);
+    assert.equal(res.status, 422, `${url}: ${await res.clone().text()}`);
+    const refused = (await res.json()) as { reason: string; details?: { causes?: unknown } };
+    assert.equal(refused.reason, 'Invalid');
+    assert.deepEqual(refused.details?.causes, [
+      { reason: 'FieldValueNotFound', field: 'payload.inputs.1.file' },
+      { reason: 'FieldValueNotFound', field: 'payload.inputs.2.file' },
+    ]);
   }
+  const traversal = await post('runs', { workflow: 'dev', brief: 'Read it.', inputs: [{ file: '../acme.json' }] });
+  assert.equal(traversal.status, 422, await traversal.clone().text());
   assert.equal(runCount(), before);
 });
 

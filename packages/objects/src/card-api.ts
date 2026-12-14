@@ -43,7 +43,7 @@ export class CardsGroup extends HttpApiGroup.make('cards').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Reads one card by its name in its namespace, with its file as written. Answers the Card; a card in another namespace is Missing.',
+    'Reads one card by its name in its namespace, with its file as written. Answers the Card; a card in another namespace is NotFound.',
   ),
   HttpApiEndpoint.get('getAll', '/api/cards/:name', { params: cardNameParams, success: CardObject, error: objectErrors }).annotate(
     OpenApi.Description,

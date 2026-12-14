@@ -4,6 +4,7 @@
  */
 import { http, HttpResponse } from 'msw';
 import type { StatsAgents } from 'objects';
+import { refusal } from './refusal';
 
 /** A command longer than any column, which the panel breaks inside its own line. */
 const LONG_COMMAND = "git -C ../../very/long/path/to/the/repository/worktrees/run-0123456789 log --format='%H %an %ae %s' --since=2026-11-01 --until=2026-12-11 --author=someone --grep=pattern --no-merges --first-parent --stat --patch --follow -- apps/web/src/components/stats/StatsAgents.tsx apps/web/src/components/stats/StatsAgents.stories.tsx apps/web/test/e2e/pages/stats.ts apps/web/src/lib/statsAgents.ts packages/objects/src/stats-views.ts".padEnd(300, ' x');
@@ -146,7 +147,7 @@ export const statsAgentsHandlers = (answer: StatsAgentsAnswer) => [
     return answer === 'out'
       ? new Promise<never>(() => {})
       : answer === 'refused'
-        ? HttpResponse.json({ error: 'the store could not be read: run acme doctor' }, { status: 500 })
+        ? HttpResponse.json(refusal(500, 'the store could not be read: run acme doctor'), { status: 500 })
         : HttpResponse.json(askedFor(answer, asked.get('from'), asked.get('to')));
   }),
 ];

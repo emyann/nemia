@@ -114,13 +114,20 @@ export function readCustomInstructions(home: string, name: string) {
   const stat = fs.lstatSync(file, { throwIfNoEntry: false });
   if (!stat) return undefined;
   if (stat.isSymbolicLink())
-    throw new WorkflowError(
-      linkRefusal(file, `custom instructions are a person's own words: read through a link, they would change with what it points at.`),
-    );
-  if (!stat.isFile()) throw new WorkflowError(notAFileRefusal(file, name));
+    throw new WorkflowError([
+      {
+        reason: 'FieldValueInvalid',
+        message: linkRefusal(
+          file,
+          `custom instructions are a person's own words: read through a link, they would change with what it points at.`,
+        ),
+      },
+    ]);
+  if (!stat.isFile()) throw new WorkflowError([{ reason: 'FieldValueInvalid', message: notAFileRefusal(file, name) }]);
   const text = fs.readFileSync(file, 'utf8');
   const refused = customInstructionsRefusal(file, text);
-  if (refused !== undefined) throw new WorkflowError(`${refused} Or remove them: nemia agents custom ${name} --clear.`);
+  if (refused !== undefined)
+    throw new WorkflowError([{ reason: 'FieldValueInvalid', message: `${refused} Or remove them: nemia agents custom ${name} --clear.` }]);
   return text.trim() || undefined;
 }
 
@@ -159,9 +166,12 @@ export function agentsFor(workflowDir: string, places: Places = {}) {
     found.set(
       name,
       looked.kind === 'both'
-        ? new WorkflowError(
-            `${name} is an agent in both ${file(looked.at)} and ${file(looked.again)}, one repository's two places for agents, and nothing says which runs. Keep one of them.`,
-          )
+        ? new WorkflowError([
+            {
+              reason: 'FieldValueDuplicate',
+              message: `${name} is an agent in both ${file(looked.at)} and ${file(looked.again)}, one repository's two places for agents, and nothing says which runs. Keep one of them.`,
+            },
+          ])
         : agent,
     );
   }
@@ -194,12 +204,15 @@ export function loadAgents(dir: string) {
     const at = path.join(dir, file);
     try {
       if (entries.find((e) => e.name === file)?.isSymbolicLink()) {
-        throw new WorkflowError(
-          linkRefusal(
-            at,
-            `an agent's file is its own: read through a link, what every step naming ${AGENTS_FOLDER}/${file} is told would be whatever the link points at, outside the folder, and would change with it.`,
-          ),
-        );
+        throw new WorkflowError([
+          {
+            reason: 'FieldValueInvalid',
+            message: linkRefusal(
+              at,
+              `an agent's file is its own: read through a link, what every step naming ${AGENTS_FOLDER}/${file} is told would be whatever the link points at, outside the folder, and would change with it.`,
+            ),
+          },
+        ]);
       }
       agents.set(name, parseAgent(name, fs.readFileSync(at, 'utf8'), read));
     } catch (err) {

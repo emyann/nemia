@@ -409,7 +409,7 @@ async function refusedBefore(query: string, headers: Record<string, string>, sta
   if (res.status !== status) await res.body?.cancel();
   assert.equal(res.status, status, where);
   assert.match(res.headers.get('content-type') ?? '', /^application\/json/, `${where}: an answer, not a stream`);
-  const { error } = (await res.json()) as { error: string };
+  const { message: error } = (await res.json()) as { message: string };
   for (const fact of facts) assert.ok(error.includes(fact), `${where}: names ${fact}: ${error}`);
 }
 
@@ -867,7 +867,7 @@ describe(
     s.test('an `until` of any other value is refused before the stream opens, naming `end`', async () => {
       const res = await app.request(`${STREAM}?until=later`);
       assert.equal(res.status, 400);
-      assert.match(((await res.json()) as { error: string }).error, /until=end/);
+      assert.match(((await res.json()) as { message: string }).message, /until=end/);
     });
     s.test('a selector naming a former reason is sent its hint first, as a `hint` event, before any line', async (t) => {
       const pass = emptyFeed();

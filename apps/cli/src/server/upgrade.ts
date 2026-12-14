@@ -91,7 +91,7 @@ async function readOf(env: NodeJS.ProcessEnv) {
     (client) =>
       client.server.server({ query: { include: 'version,upgrades' } }).pipe(
         Effect.catchIf(
-          (err) => err instanceof Answered && err.status === 404,
+          (err: unknown) => err instanceof Answered && err.status === 404,
           () => Effect.succeed('unserved' as const),
         ),
       ),

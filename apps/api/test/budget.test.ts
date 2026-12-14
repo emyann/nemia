@@ -11,7 +11,7 @@
  * On the stand-ins: the runtime's test engine, each task filed and moved by hand (`engine().settle`), and the test place, under
  * the run records this file seeds. One engine for the file, since its runs are seeded as it loads and its tests read them in turn.
  */
-import { root, SEATED } from './harness.ts';
+import { causeOf, root, SEATED } from './harness.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -227,7 +227,7 @@ const detail = async (id = R) => objectOf(app(), id);
 /** What the RunList (`GET /api/runs`) says of `id` (`status`). */
 const summary = async (id = R) => (await listedOf(app(), id)).status;
 const decision = async (id = R) => (await (await app().request(`/api/runs/${id}/decision`)).json()) as RunDecision;
-type Refused = { error: string };
+type Refused = { message: string };
 
 /** What the board sends, through vite's proxy: JSON, same-origin, and Host rewritten to the api's. */
 const BOARD = {
@@ -279,20 +279,20 @@ describe("a raise the package refuses, by POST …/retry of a try and of a round
       const how: RetryHow = { mode: 'continue', budget };
       const res = await askTry('tokens', how);
       assert.equal(res.status, 422, String(budget));
-      const { error } = (await res.json()) as Refused;
+      const { message: error } = (await res.json()) as Refused;
       assert.ok(error.startsWith(`--budget ${budget} is not an amount.`), error);
     }
     for (const budget of ['five', '5', null]) {
       const res = await askTry('tokens', { mode: 'continue', budget });
       assert.equal(res.status, 400, JSON.stringify(budget));
-      const { field } = (await res.json()) as { field?: string };
+      const field = causeOf(await res.json())?.field;
       assert.ok(field?.startsWith('payload.budget'), `${JSON.stringify(budget)}: ${field}`);
     }
 
     const recheck: RetryHow = { mode: 'recheck', budget: 5 };
     const rechecked = await askTry('tokens', recheck);
     assert.equal(rechecked.status, 422);
-    const { error: noSession } = (await rechecked.json()) as Refused;
+    const { message: noSession } = (await rechecked.json()) as Refused;
     assert.ok(noSession.startsWith("--budget raises a step's cap"), noSession);
     assert.ok(noSession.includes('--recheck files none'), noSession);
     nothingWritten('a budget that is not an amount');
@@ -306,28 +306,36 @@ describe("a raise the package refuses, by POST …/retry of a try and of a round
     for (const [how, [start, ...facts]] of refusals) {
       const res = await askTry('tokens', how);
       assert.equal(res.status, 409, JSON.stringify(how));
-      const { error } = (await res.json()) as Refused;
+      const { message: error } = (await res.json()) as Refused;
       assert.equal(error, await retryRefuses('tokens', how), `${JSON.stringify(how)}: retryRefusal's words, verbatim`);
       assert.ok(error.startsWith(start), error);
       for (const fact of facts) assert.ok(error.includes(fact), `${fact} in ${error}`);
     }
     const implement = await askTry('implement', { mode: 'continue', budget: 5 });
     assert.equal(implement.status, 409, "a raise of a step that is not held on its try: implement goes again with review's round");
-    assert.equal(((await implement.json()) as Refused).error, await retryRefuses('implement', { mode: 'continue', budget: 5 }));
+    assert.equal(((await implement.json()) as Refused).message, await retryRefuses('implement', { mode: 'continue', budget: 5 }));
     nothingWritten('a raise the package refuses');
   });
   test("REFUSED at shipped defaults: a round's budget not above zero is a 422 in `nemia retry --round --budget`'s words; a word for it, a round that is not `true`, and a body that is no object, are 400s", async () => {
     const zero = await askRound({ budget: 0 });
     assert.equal(zero.status, 422);
-    const { error: notAnAmount } = (await zero.json()) as Refused;
+    const { message: notAnAmount } = (await zero.json()) as Refused;
     assert.equal(notAnAmount, await roundRefuses(undefined, 0));
     assert.ok(notAnAmount.startsWith('--budget 0 is not an amount.'), notAnAmount);
     const word = await askRound({ step: 'review', budget: 'five' });
     assert.equal(word.status, 400);
-    assert.ok(((await word.json()) as { field?: string }).field?.startsWith('payload.budget'));
+    assert.ok(
+      (
+        (await word.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }
+      ).details?.causes?.[0]?.field?.startsWith('payload.budget'),
+    );
     const notTrue = await askRound({ round: 'yes' });
     assert.equal(notTrue.status, 400);
-    assert.ok(((await notTrue.json()) as { field?: string }).field?.startsWith('payload.round'));
+    assert.ok(
+      (
+        (await notTrue.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }
+      ).details?.causes?.[0]?.field?.startsWith('payload.round'),
+    );
     assert.equal((await post(`/api/namespaces/default/runs/${R}/steps/review/retry`, ['review'])).status, 400, 'a list is no body');
     nothingWritten('a round body that is not one');
   });
@@ -340,17 +348,17 @@ describe("a raise the package refuses, by POST …/retry of a try and of a round
     for (const [step, budget, [start, ...facts]] of refusals) {
       const res = await askRound({ step, ...(budget !== undefined ? { budget } : {}) });
       assert.equal(res.status, 409, `${step} ${budget}`);
-      const { error } = (await res.json()) as Refused;
+      const { message: error } = (await res.json()) as Refused;
       assert.equal(error, await roundRefuses(step, budget));
       assert.ok(error.startsWith(start), error);
       for (const fact of facts) assert.ok(error.includes(fact), `${fact} in ${error}`);
     }
     const noStep = await askRound({ step: 'deploy', budget: 5 });
     assert.equal(noStep.status, 404);
-    assert.match(((await noStep.json()) as Refused).error, new RegExp(`^Run '${R}' has no step 'deploy'`));
+    assert.match(((await noStep.json()) as Refused).message, new RegExp(`^Run '${R}' has no step 'deploy'`));
     const noRun = await askRound({ budget: 5 }, 'r-nope');
     assert.equal(noRun.status, 404);
-    assert.match(((await noRun.json()) as Refused).error, /^No run 'r-nope'/);
+    assert.match(((await noRun.json()) as Refused).message, /^No run 'r-nope'/);
     nothingWritten('a round the package refuses');
   });
 });
@@ -665,7 +673,7 @@ describe('steps past their budget on their own work: one that signed off blocked
       for (const [how, [start, ...facts]] of refusals) {
         const res = await askTry('palette', how, BOARD, R2);
         assert.equal(res.status, 409, JSON.stringify(how));
-        const { error } = (await res.json()) as Refused;
+        const { message: error } = (await res.json()) as Refused;
         assert.equal(error, await retryRefuses('palette', how, R2));
         assert.ok(error.startsWith(start), error);
         for (const fact of facts) assert.ok(error.includes(fact), `${fact} in ${error}`);

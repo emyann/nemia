@@ -64,7 +64,7 @@ export const asAgentListing = (o: Obj) => {
 /** The items of the page at `list`, each read whole by its get at `<list's path>/<name>` with the list's query. */
 async function wholeItems(on: Requesting, list: string) {
   const res = await on.request(list);
-  const body = (await res.json()) as { items?: Obj[]; error?: string };
+  const body = (await res.json()) as { items?: Obj[]; message?: string };
   if (!body.items) return { ok: false as const, status: res.status, body };
   const [at = '', query] = list.split('?');
   const items: Obj[] = [];
@@ -78,7 +78,7 @@ async function wholeItems(on: Requesting, list: string) {
 /** The objects of `plural` in `ns`, each read whole and as its listing, `query` the list's (`origin=user`, `repo=…`). */
 export async function listedIn<T = Record<string, unknown>>(on: Requesting, plural: string, query = '', ns = 'default') {
   const read = await wholeItems(on, `/api/namespaces/${ns}/${plural}${query ? `?${query}` : ''}`);
-  if (!read.ok) throw new Error(`GET ${plural} answered ${read.status}: ${read.body.error}`);
+  if (!read.ok) throw new Error(`GET ${plural} answered ${read.status}: ${read.body.message}`);
   return read.items.map(
     (o) => (plural === 'workflows' ? asWorkflowListing(o) : plural === 'agents' ? asAgentListing(o) : asListing(o)) as T,
   );

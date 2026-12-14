@@ -6,6 +6,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { saysReading, Unread } from '../../../.storybook/unread';
 import { TokenBar } from './TokenBar';
+import { refusal } from '../../../.storybook/fixtures/refusal';
 
 /** The standing tokens the sheet reads: the owner's token, one that expired, and one that never expires. */
 const LIST: TokenList = {
@@ -85,10 +86,7 @@ export const Refused: Story = {
   parameters: {
     msw: [
       http.delete('/api/tokens/:name', () =>
-        HttpResponse.json(
-          { error: 'a credential that signs in owner is retired by owner alone', reason: 'owner-credential' },
-          { status: 403 },
-        ),
+        HttpResponse.json(refusal(403, 'a credential that signs in owner is retired by owner alone', 'OwnerCredential'), { status: 403 }),
       ),
     ],
   },

@@ -3,6 +3,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { PairingAsked, PairingClaimed } from 'objects';
 import { PairBrowser } from './PairBrowser';
+import { refusal } from '../../../.storybook/fixtures/refusal';
 
 /** The room the part is drawn in, in pixels: a token page's column. */
 type Args = { width: number };
@@ -73,7 +74,7 @@ export const ClaimFailed: Story = {
   parameters: {
     msw: [
       http.post('/api/pairings', () => HttpResponse.json(ASKED, { status: 201 })),
-      http.post('/api/pairings/:id/claim', () => HttpResponse.json({ error: 'The claim could not be read.' }, { status: 500 })),
+      http.post('/api/pairings/:id/claim', () => HttpResponse.json(refusal(500, 'The claim could not be read.'), { status: 500 })),
     ],
   },
   play: async ({ canvasElement }) => {
@@ -92,7 +93,7 @@ export const NotKept: Story = {
     msw: [
       http.post('/api/pairings', () => HttpResponse.json(ASKED, { status: 201 })),
       http.post('/api/pairings/:id/claim', () => HttpResponse.json({ phase: 'claimed', token: 't-1', name: 'board-test' })),
-      http.post('/api/session', () => HttpResponse.json({ error: 'The session could not be kept.' }, { status: 500 })),
+      http.post('/api/session', () => HttpResponse.json(refusal(500, 'The session could not be kept.'), { status: 500 })),
     ],
   },
   play: async ({ canvasElement }) => {

@@ -375,6 +375,46 @@ describe('the structure of a workflow: what loads, and what is refused naming th
     });
 });
 
+describe('what the causes of validate say: a reason, and the step and key at fault', () => {
+  const causesOf = (run: () => unknown) => {
+    try {
+      run();
+    } catch (e) {
+      assert.ok(e instanceof WorkflowError, String(e));
+      return e.causes.map(({ reason, field }) => ({ reason, field }));
+    }
+    return assert.fail('refused nothing');
+  };
+
+  test('a step waiting on a name no step has is NotFound at its after, and one waiting on itself is Invalid there', () => {
+    assert.deepEqual(
+      causesOf(() => validate([step('a', ['ghost'])])),
+      [{ reason: 'FieldValueNotFound', field: 'steps[a].after' }],
+    );
+    assert.deepEqual(
+      causesOf(() => validate([step('a', ['a'])])),
+      [{ reason: 'FieldValueInvalid', field: 'steps[a].after' }],
+    );
+  });
+
+  test('steps that wait on each other carry a cause for each, at its after', () => {
+    assert.deepEqual(
+      causesOf(() => validate([step('a', ['b']), step('b', ['a'])])),
+      [
+        { reason: 'FieldValueInvalid', field: 'steps[a].after' },
+        { reason: 'FieldValueInvalid', field: 'steps[b].after' },
+      ],
+    );
+  });
+
+  test('a step resuming a step that is not there is NotFound at its resume', () => {
+    assert.deepEqual(
+      causesOf(() => validate([step('a'), { ...step('b', ['a']), resume: 'ghost' }])),
+      [{ reason: 'FieldValueNotFound', field: 'steps[b].resume' }],
+    );
+  });
+});
+
 test("`orderSteps`: every step after each step its `after` names, and otherwise as given — so an order that already runs forward is kept, and a loop's edge back orders nothing", () => {
   const names = (steps: readonly StepSpec[]) => orderSteps(steps).map((s) => s.name);
   const byName = (steps: readonly StepSpec[]) => [...steps].sort((a, b) => (a.name < b.name ? -1 : 1));

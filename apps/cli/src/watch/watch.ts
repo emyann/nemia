@@ -20,7 +20,7 @@ import { sessionHeaders, urlOf } from '../client.ts';
 import { served } from '../daemon.ts';
 import { asked as objectsAsked } from '../objects.ts';
 import { listArg, switchArg, textArg } from '../commands/requests.ts';
-import { Refused } from '../refused.ts';
+import { Refused, statusIn } from '../refused.ts';
 import { servedAt } from '../where.ts';
 import { bookmarkLine, livenessOf, livenessWords, pausedWords, watchedLine, type Watched } from './lines.ts';
 
@@ -143,9 +143,7 @@ async function opened(base: string, asked: Asked, from: string, signal?: AbortSi
   }
   if (response.ok && response.body !== null) return { kind: 'open', reader: response.body.getReader() } satisfies Opened as Opened;
   const text = await response.text();
-  const said = Option.getOrUndefined(
-    Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ error: Schema.String })))(text),
-  )?.error;
+  const said = statusIn(text);
   return {
     kind: 'refused',
     status: response.status,

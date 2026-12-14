@@ -115,7 +115,7 @@ const ask = (step: string, body: unknown) =>
 const asked = () => askNames(root, R).sort();
 const refused = async (res: Response, status: number) => {
   assert.equal(res.status, status, await res.clone().text());
-  return (await res.json()) as { error: string; field?: string };
+  return (await res.json()) as { message: string; details?: { causes?: { field?: string }[] } };
 };
 
 describe('POST …/retry with answers: what it refuses — answers that do not fit the questions the step asks now, answers on a recheck (422s), answers that are no list (a 400) — and nothing written', () => {
@@ -160,18 +160,18 @@ describe('POST …/retry with answers: what it refuses — answers that do not f
   ];
   for (const [name, step, body, facts] of rows)
     test(name, async () => {
-      const { error } = await refused(await ask(step, body), 422);
+      const { message: error } = await refused(await ask(step, body), 422);
       for (const fact of [facts].flat()) assert.match(error, fact);
       assert.deepEqual(asked(), []);
     });
   test('answers that are no list', async () => {
-    const { field } = await refused(await ask('design', { mode: 'continue', answers: 'a' }), 400);
+    const field = (await refused(await ask('design', { mode: 'continue', answers: 'a' }), 400)).details?.causes?.[0]?.field;
     assert.ok(field?.startsWith('payload.answers'), field);
     assert.deepEqual(asked(), []);
   });
   test('an answer whose none is not true or false', async () => {
     const body = { mode: 'continue', answers: [{ question: cut.title, chose: [], none: 'yes' }] };
-    const { field } = await refused(await ask('design', body), 400);
+    const field = (await refused(await ask('design', body), 400)).details?.causes?.[0]?.field;
     assert.ok(field?.startsWith('payload.answers'), field);
     assert.deepEqual(asked(), []);
   });

@@ -261,7 +261,7 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
               steps={steps}
               form={form.data}
               schemas={base.schemas}
-              refused={refusal?.steps.includes(step.name) ? refusal.message : null}
+              refused={refusal?.steps.includes(step.name) ? refusal.saidOf(step.name) : null}
               layers={layersOf(base, step.name)}
               update={update}
               onRemoved={() => setSelected(null)}

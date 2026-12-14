@@ -9,7 +9,7 @@
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
-import { BadRequest, Gone, Invalid, Missing, ReadFailed, Unjudged } from './api-errors.ts';
+import { BadRequest, Gone, Invalid, NotFound, ReadFailed, Unjudged } from './api-errors.ts';
 import { CheckOutput, StepLog } from './run.ts';
 import { StepTry } from './run-tries.ts';
 import { StepTold } from './run-told.ts';
@@ -291,13 +291,13 @@ export const StepRead = Schema.Struct({
 export type StepRead = typeof StepRead.Type;
 
 /** What a sub-resource of the run object refuses with: none by that name, a try the package refuses, a run not judged. */
-const subResourceErrors = [Missing, Invalid, Unjudged];
+const subResourceErrors = [NotFound, Invalid, Unjudged];
 
 /** What a read of a step through the engine refuses with: a cursor or a try it does not take, none there, a read that failed under it. */
-const engineReadErrors = [BadRequest, Missing, ReadFailed];
+const engineReadErrors = [BadRequest, NotFound, ReadFailed];
 
 /**
- * A run's step's reads. Each answers `Missing` for a run or a step the run does not have; a file's name that is a path is `BadRequest`;
+ * A run's step's reads. Each answers `NotFound` for a run or a step the run does not have; a file's name that is a path is `BadRequest`;
  * a file `nemia prune --artifacts` removed is `Gone`; a read the engine could not make is `ReadFailed`, naming the command that reads the
  * same from the command line. The stream's refusals are answered before it opens: a refused cursor or a lost task is a status, not an
  * event.
@@ -338,7 +338,7 @@ export class StepsGroup extends HttpApiGroup.make('steps').add(
     params: stepParams,
     query: { tail: Schema.optionalKey(Schema.String.annotate({ description: 'How many of its last lines to answer.' })) },
     success: StepLog,
-    error: [Missing, Invalid, ReadFailed],
+    error: [NotFound, Invalid, ReadFailed],
   }).annotate(
     OpenApi.Description,
     "Reads the end of a run's step's session output, its last lines as tail asks. Answers StepLog, with whether there were more.",
@@ -354,7 +354,7 @@ export class StepsGroup extends HttpApiGroup.make('steps').add(
       ),
     },
     success: StepFile,
-    error: [BadRequest, Missing, Gone],
+    error: [BadRequest, NotFound, Gone],
   }).annotate(
     OpenApi.Description,
     "Reads a file a run's step left, at its top or in a folder beneath it, by its path there (encoded whole as one segment, its `/` as `%2F`): from its files directory (artifacts, where `from` is not given) or from a folder step's own folder (folder), as the bytes on disk with the headers that serve an agent's file safely. Answers the file, or Gone where a prune removed it from the files directory.",

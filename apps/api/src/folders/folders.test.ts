@@ -90,7 +90,13 @@ test("REFUSED: a session's token is refused 403 on all three routes, and nothing
     refused.map((r) => r.status),
     [403, 403, 403],
   );
-  const reasons = await Promise.all(refused.map(async (r) => ((await r.json()) as { reason?: string }).reason));
-  assert.deepEqual(reasons, ['ungranted', 'ungranted', 'ungranted']);
+  const reasons = await Promise.all(
+    refused.map(
+      async (r) =>
+        ((await r.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
+          ?.causes?.[0]?.reason,
+    ),
+  );
+  assert.deepEqual(reasons, ['Ungranted', 'Ungranted', 'Ungranted']);
   assert.equal(fs.existsSync(path.join(root, 'repositories', 'acme')), false, 'no repository made');
 });

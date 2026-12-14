@@ -23,7 +23,7 @@ export const eventsHandlers = readsBounded(Api, 'events', (handlers) =>
     .handle('list', ({ params: { namespace }, query }) =>
       listOrTable(
         answered((s) => {
-          factoryNamed(`GET /api/namespaces/${namespace}/events`, namespace);
+          factoryNamed(`GET /api/namespaces/${namespace}/events`, namespace, 'params.namespace');
           return runPlaced(s, s.e, eventList({ ...queryOf(query), namespace }));
         }),
         eventTable,
@@ -32,7 +32,7 @@ export const eventsHandlers = readsBounded(Api, 'events', (handlers) =>
     .handle('getAll', ({ params: { name } }) => answered((s) => runPlaced(s, s.e, eventObject(name))))
     .handle('get', ({ params: { namespace, name } }) =>
       answered((s) => {
-        factoryNamed(`GET /api/namespaces/${namespace}/events/${name}`, namespace);
+        factoryNamed(`GET /api/namespaces/${namespace}/events/${name}`, namespace, 'params.namespace');
         return runPlaced(s, s.e, eventObject(name, namespace));
       }),
     ),

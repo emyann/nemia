@@ -45,7 +45,7 @@
  *
  * A write that presents no token at all reaches the guard on an open route alone (a pairing asked or claimed, a first-visit link claimed:
  * `needOf`, src/caller/caller.ts), which judges its own secret: every other route under `/api/` needs a token on every store, loopback
- * included, and the gate refuses one with none 401 `token-required` before the guard reads it (`needOf`, `callerGate`). No write is the
+ * included, and the gate refuses one with none 401 `TokenRequired` before the guard reads it (`needOf`, `callerGate`). No write is the
  * person's for presenting none, on loopback or not; the host and the site are still read for it, so a page on another site, or a site whose
  * name points here, asks no pairing.
  *
@@ -62,6 +62,7 @@ import { loopback, nameOf, servedAt } from './address/address.ts';
 import { ApiConfig, type ApiEnv } from './layer.ts';
 import { bindOf } from './port.ts';
 import { StoreConfig } from './store.ts';
+import { answeredWith } from './objects/refused.ts';
 import { mediaOf, saysForm, saysJson } from './media/media.ts';
 
 /**
@@ -117,19 +118,23 @@ const hostWords = (route: string, host: string | undefined, exposed: boolean) =>
  * store is marked exposed (`exposed`).
  */
 const answerOf = (refusal: WriteRefusal, route: string, request: WriteRequest, exposed: boolean) => {
-  if (refusal === 'host') return new Forbidden({ reason: 'host', error: hostWords(route, request.host, exposed) });
+  if (refusal === 'host')
+    return new Forbidden({
+      message: hostWords(route, request.host, exposed),
+      details: { causes: [{ reason: 'OtherHost' }] },
+    });
   if (refusal === 'site')
     return new Forbidden({
-      reason: 'site',
-      error: `${route} refuses a request made by a page on another site (Sec-Fetch-Site: ${request.site}): a write is what an agent acts on in this repository, or a person's work gone. Make it from the board, or with \`nemia\`.`,
+      details: { causes: [{ reason: 'OtherSite' }] },
+      message: `${route} refuses a request made by a page on another site (Sec-Fetch-Site: ${request.site}): a write is what an agent acts on in this repository, or a person's work gone. Make it from the board, or with \`nemia\`.`,
     });
   const media = request.contentType === undefined ? '' : mediaOf(request.contentType);
   if (request.cookie && request.contentType !== undefined && saysForm(request.contentType))
     return new UnsupportedMediaType({
-      error: `${route} takes a form of files by the board's cookie only with the header a script sets (\`${SCRIPTED_HEADER}: XMLHttpRequest\`), which no form on another site can send: upload from the board's Start form, or with \`nemia start --input <file>\`.`,
+      message: `${route} takes a form of files by the board's cookie only with the header a script sets (\`${SCRIPTED_HEADER}: XMLHttpRequest\`), which no form on another site can send: upload from the board's Start form, or with \`nemia start --input <file>\`.`,
     });
   return new UnsupportedMediaType({
-    error: `${route} takes its body as \`content-type: application/json\`, and this request sent ${media ? `\`${media}\`` : 'no content-type'} — a body any page can send without asking. Send JSON with that header, \`{}\` where it takes none: ${DOCUMENT} says what it takes.`,
+    message: `${route} takes its body as \`content-type: application/json\`, and this request sent ${media ? `\`${media}\`` : 'no content-type'} — a body any page can send without asking. Send JSON with that header, \`{}\` where it takes none: ${DOCUMENT} says what it takes.`,
   });
 };
 
@@ -148,8 +153,10 @@ const servingOf = Effect.gen(function* () {
 });
 
 /**
- * Every request under `/api/` but a GET or a HEAD, refused before any route reads it where `writeRefused` refuses it: 403 `{ error,
- * reason }` for its host or its site, 415 `{ error }` for a body not sent as JSON. The store's served names (`servingOf`) are read only
+ * Every request under `/api/` but a GET or a HEAD, refused before any route reads it where `writeRefused` refuses it: 403 `Forbidden`
+ * with the cause `OtherHost` or
+ * `OtherSite` for its host or its site, 415 `UnsupportedMediaType` for a body not sent as JSON. The store's served names (`servingOf`)
+ * are read only
  * for a write with no token addressed to a name that is not the loopback, the one the host decides.
  * @param c The request's context.
  * @param next The rest of the request's handling, reached where the write is not refused.
@@ -176,11 +183,5 @@ export const writeGuard: MiddlewareHandler<ApiEnv> = async (c, next) => {
   const refusal = writeRefused(request);
   if (refusal === null) return next();
   const answer = answerOf(refusal, `${request.method} ${path}`, request, serving.exposed);
-  return c.json(Object.fromEntries(Object.entries(answer)), answer instanceof Forbidden ? 403 : 415);
+  return answeredWith(c, answer);
 };
-
-/**
- * One status and what to do next: what the inbox's own check of a card's folder answers before it hands a request to the
- * package (`inbox/inbox.ts`).
- */
-export type Refusal = { status: 400 | 403 | 404 | 409 | 415 | 422; error: string };

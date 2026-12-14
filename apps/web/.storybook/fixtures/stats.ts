@@ -6,6 +6,7 @@ import { http, HttpResponse } from 'msw';
 import type { StatsFactories, StatsOverview } from 'objects';
 import type { Quota } from '@/lib/api/quota';
 import { partsAt } from './parts';
+import { refusal } from './refusal';
 
 /** The headline of a day or a window that counted nothing. */
 const NOTHING = {
@@ -197,7 +198,7 @@ export const statsHandlers = (answer: StatsAnswer, quota: Quota = QUOTA) => [
     return answer === 'out'
       ? new Promise<never>(() => {})
       : answer === 'refused'
-        ? HttpResponse.json({ error: 'the store could not be read: run nemia doctor' }, { status: 500 })
+        ? HttpResponse.json(refusal(500, 'the store could not be read: run nemia doctor'), { status: 500 })
         : HttpResponse.json(askedFor(answer, asked.get('from'), asked.get('to')));
   }),
   partsAt('/api/daemon', { quota }),

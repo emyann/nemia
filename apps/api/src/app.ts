@@ -4,7 +4,6 @@ import { type ErrorHandler, Hono } from 'hono';
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import { compress } from 'hono/compress';
 import { HTTPException } from 'hono/http-exception';
-import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import {
   feedHubLayer,
   gitPlaceLayer,
@@ -23,7 +22,8 @@ import { writeAudited } from './audit/index.ts';
 import { callerGate } from './caller/index.ts';
 import { QuotaAsker } from './gauges/index.ts';
 import { ApiConfig, type ApiEnv, ReadMemo, type Services } from './layer.ts';
-import { bodyOf, MOUNT, mount, noRoute, refusedAs, statusOf } from './objects/index.ts';
+import { answeredWith, MOUNT, mount, noRoute, refusedAs } from './objects/index.ts';
+import { InternalError } from 'objects';
 import { writeGuard } from './guard.ts';
 import { openapi, REFERENCE_BUNDLE, referenceOf } from './openapi/index.ts';
 import { mcpPort, type PortSkills, SKILLS_CACHE_HINT } from './mcp/index.ts';
@@ -36,18 +36,19 @@ import { UpgradeStarts } from './upgrades/index.ts';
 /**
  * What the api answers an error a route on Hono threw: a refusal — the orchestrator's by its tag, the api's own refusal of a session token
  * (`Unauthorized`, caller/caller.ts), an error of `objects`' — as the `Api` answers it (`refusedAs`, objects/refused.ts, the one map), at
- * its class's status (`statusOf`), `{ error }` and its class's other keys (a `Conflict`'s `users`, a `Forbidden`'s `reason`); an
- * `HTTPException` its own response; anything else a 500, `{ error }` its message, said on stderr — an `Error` carrying `exitCode` 2 by hand
+ * its class's status (`statusOf`), its Status (a `Conflict`'s `details.users`, a `Forbidden`'s `details.causes`); an
+ * `HTTPException` its own response; anything else a 500 `InternalError`, its message, said on stderr — an `Error` carrying `exitCode` 2
+ * by hand
  * among them, since only a kind says what a refusal is.
  * @param err What the route threw, of any type.
  * @param c The request's context, which answers it.
  */
 export const answerError: ErrorHandler = (err, c) => {
   const refused = refusedAs(err);
-  if (refused !== undefined) return c.json(bodyOf(refused), statusOf(refused) as ContentfulStatusCode);
+  if (refused !== undefined) return answeredWith(c, refused);
   if (err instanceof HTTPException) return err.getResponse();
   console.error(err);
-  return c.json({ error: err.message }, 500);
+  return answeredWith(c, new InternalError({ message: err.message }));
 };
 
 /**

@@ -162,7 +162,7 @@ const WHY = 'The findings are follow-up work.';
 /** The error a refused request answered with, its status `status`. */
 const refusedWith = async (res: Response, status: number, said: string) => {
   assert.equal(res.status, status, said);
-  return ((await res.json()) as { error: string }).error;
+  return ((await res.json()) as { message: string }).message;
 };
 
 describe('POST …/approve of a loop: what it refuses — a body, a run or step not there, words missing or empty, a loop the package will not end — and nothing written', () => {
@@ -177,8 +177,10 @@ describe('POST …/approve of a loop: what it refuses — a body, a run or step 
     for (const [body, field] of bodies) {
       const res = await acceptOver('review', body);
       assert.equal(res.status, 400, JSON.stringify(body));
-      const said = (await res.json()) as { field?: string };
-      assert.ok(said.field?.startsWith(field), `${JSON.stringify(body)} names ${field}: ${JSON.stringify(said)}`);
+      const said = (await res.json()) as {
+        details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean };
+      };
+      assert.ok(said.details?.causes?.[0]?.field?.startsWith(field), `${JSON.stringify(body)} names ${field}: ${JSON.stringify(said)}`);
     }
     nothingWritten('a body that is not an acceptance');
   });

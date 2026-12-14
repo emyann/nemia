@@ -196,7 +196,7 @@ export default {
       storeRecord(id, JSON.stringify(ungated, null, 2));
       await wordsOf(refused).fill(GATED.words);
       const [answered] = await Promise.all([refused.waitForResponse(approved, { timeout: WAIT_MS }), approveOf(refused).click()]);
-      const { error } = (await answered.json()) as { error?: string };
+      const { message: error } = (await answered.json()) as { message?: string };
       if (
         answered.status() !== 409 ||
         !error?.startsWith(

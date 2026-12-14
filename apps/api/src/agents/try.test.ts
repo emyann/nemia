@@ -128,12 +128,12 @@ async function refused(res: Response | Promise<Response>, status: number, patter
   const runs = records();
   const tries = fs.existsSync(TRIES) ? fs.readdirSync(TRIES).sort() : [];
   const answer = await res;
-  const body = (await answer.json()) as { error: string };
-  assert.equal(answer.status, status, body.error);
-  assert.match(body.error, pattern);
+  const body = (await answer.json()) as { message: string };
+  assert.equal(answer.status, status, body.message);
+  assert.match(body.message, pattern);
   assert.deepEqual(records(), runs, 'a refused try starts no run');
   assert.deepEqual(fs.existsSync(TRIES) ? fs.readdirSync(TRIES).sort() : [], tries, 'and writes no try folder');
-  return body.error;
+  return body.message;
 }
 
 /** A task filed in the step's folder on the engine, and signed off. */
@@ -161,8 +161,8 @@ function ended(id: string) {
 }
 
 const idOf = async (res: Response) => {
-  const body = (await res.json()) as { id: string; error?: string };
-  assert.equal(res.status, 201, body.error);
+  const body = (await res.json()) as { id: string; message?: string };
+  assert.equal(res.status, 201, body.message);
   return body.id;
 };
 
@@ -170,8 +170,8 @@ describe('a person tries an agent of theirs: a folder run fenced with a dollar, 
   const s = story(test);
   s.test('a try of an agent of yours writes its folder and starts a folder run of it, fenced, with a dollar to spend', async () => {
     const res = await tryIt('scribe', { brief: '  Write the notes for a change that renames a flag.  ' });
-    const body = (await res.json()) as { id: string; error?: string };
-    assert.equal(res.status, 201, body.error);
+    const body = (await res.json()) as { id: string; message?: string };
+    assert.equal(res.status, 201, body.message);
     first = body.id;
 
     const file = path.join(TRIES, 'scribe', 'try.md');
@@ -241,9 +241,9 @@ describe('a person tries an agent of theirs: a folder run fenced with a dollar, 
   s.test('a try still in flight is not removed: the package says to cancel it first', async () => {
     const id = await idOf(await tryIt('scribe', { brief: 'Still going.' }));
     const res = await remove(id);
-    const body = (await res.json()) as { error: string };
+    const body = (await res.json()) as { message: string };
     assert.equal(res.status, 409);
-    assert.match(body.error, new RegExp(`nemia cancel ${id}`));
+    assert.match(body.message, new RegExp(`nemia cancel ${id}`));
     assert.ok(runText(root, id) !== undefined, 'and it is still there');
     ended(id);
     assert.equal((await remove(id)).status, 200);
@@ -324,10 +324,10 @@ describe('what a try refuses, and what it is fenced to: the default factory, rul
       assert.equal((await listed()).find((r) => r.id === run.id)!.try, null);
       assert.equal((await objectOf(app(), run.id)).spec.try, null);
       const res = await remove(run.id);
-      const body = (await res.json()) as { error: string };
+      const body = (await res.json()) as { message: string };
       assert.equal(res.status, 409, "the board removes only a try: another run is `nemia delete runs`'s, which says what it leaves");
-      assert.match(body.error, /only a try/);
-      assert.match(body.error, new RegExp(`nemia delete runs/${run.id}`));
+      assert.match(body.message, /only a try/);
+      assert.match(body.message, new RegExp(`nemia delete runs/${run.id}`));
       assert.ok(runText(root, run.id) !== undefined, 'and it is still there');
     } finally {
       dropRun(root, run.id);
@@ -353,7 +353,7 @@ describe('what a try refuses, and what it is fenced to: the default factory, rul
   test('an agent that names MCP servers is refused a try before anything is written, and its listing says the same words', async () => {
     const res = await tryIt('browsing', { brief: 'Look.' });
     assert.equal(res.status, 422, await res.clone().text());
-    assert.equal(((await res.json()) as { error: string }).error, SERVERS_UNTRIED);
+    assert.equal(((await res.json()) as { message: string }).message, SERVERS_UNTRIED);
     assert.equal(fs.existsSync(path.join(TRIES, 'browsing')), false, 'no try folder for it');
     const agents = await everyOrigin<AgentListing>(app(), 'agents', 'default', ON_REPO);
     assert.deepEqual(agents.find((agent) => agent.from === 'user' && agent.name === 'browsing')?.untried, {

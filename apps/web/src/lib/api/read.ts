@@ -5,7 +5,7 @@
  * page (`troubleOf`, `troubleLine`, proved by `contracts/read-trouble.contract.ts`).
  */
 import { Result, Schema, SchemaIssue } from 'effect';
-import { refusedIn, type RefusedPlace, type TokenRefusal } from 'objects';
+import { refusedIn, type RefusedPlace, type StatusCause, type TokenRefusal } from 'objects';
 import type { ReadFailure, Trouble, TroubleKind, TroubleWords } from '../../../contracts/read-trouble.contract.ts';
 
 /** A read the api answered with an error: its words, and its status, which is how a run gone from the store is told apart (`readGone`). */
@@ -30,14 +30,22 @@ export class UnreadAnswer extends Error {
 }
 
 /**
- * A write the api answered with an error: its words, and its status. Apart from `ReadRefusal`, so a write's 404 is never taken for a run
- * gone from the store (`readGone`).
+ * A write the api answered with an error: its words, its status and the causes its Status carries (`details.causes`), which a caller
+ * reads by their code and field, never by the words. Apart from `ReadRefusal`, so a write's 404 is never taken for a run gone from the
+ * store (`readGone`).
  */
 export class WriteRefusal extends Error {
   readonly status: number;
-  constructor(message: string, status: number) {
+  readonly causes: readonly StatusCause[];
+  /**
+   * @param message What the api said.
+   * @param status The answer's HTTP status.
+   * @param causes The causes of the answer's Status; none where it carries none.
+   */
+  constructor(message: string, status: number, causes: readonly StatusCause[] = []) {
     super(message);
     this.status = status;
+    this.causes = causes;
   }
 }
 
@@ -124,36 +132,42 @@ export function decoded<T>(route: string, schema: Schema.Decoder<T>, value: unkn
 }
 
 /**
- * Why the api asks this browser for a token: it sent none (`token-required`, on every store, loopback included), or the one its cookie
- * carries is no token the store keeps (`unknown-token`, one removed since). The three of `objects`' `TOKEN_REFUSALS` a person answers by
- * pasting a token (`token-expired`, one past its expiry): the other two are a session's and the MCP port's, which a browser never is.
+ * Why the api asks this browser for a token: it sent none (`TokenRequired`, on every store, loopback included), or the one its cookie
+ * carries is no token the store keeps (`UnknownToken`, one removed since). The three of `objects`' `TOKEN_REFUSALS` a person answers by
+ * pasting a token (`TokenExpired`, one past its expiry): the other two are a session's and the MCP port's, which a browser never is.
  */
-export type TokenAsk = Extract<TokenRefusal, 'token-required' | 'unknown-token' | 'token-expired'>;
+export type TokenAsk = Extract<TokenRefusal, 'TokenRequired' | 'UnknownToken' | 'TokenExpired'>;
 
 /** The api's ask for a token: its reason, its words, which say where a token is minted, and whether the store is marked exposed. */
 export type TokenAsked = { readonly reason: TokenAsk; readonly message: string; readonly exposed: boolean };
 
 /** The refusals the token page answers, by their words. */
-const TOKEN_ASKS: ReadonlySet<string> = new Set<TokenAsk>(['token-required', 'unknown-token', 'token-expired']);
+const TOKEN_ASKS: ReadonlySet<string> = new Set<TokenAsk>(['TokenRequired', 'UnknownToken', 'TokenExpired']);
+
+/** The value `answer` carries at `key`, where it is an object that carries one. */
+const at = (answer: unknown, key: string) => (typeof answer === 'object' && answer !== null ? Reflect.get(answer, key) : undefined);
 
 /** The string `answer` carries at `key`, where it is an object that carries one. */
 const stringAt = (answer: unknown, key: string) => {
-  const value = typeof answer === 'object' && answer !== null ? Reflect.get(answer, key) : undefined;
+  const value = at(answer, key);
   return typeof value === 'string' ? value : undefined;
 };
 
 /**
- * The token the api asks for where it answered `status` with `answer`: a 401 whose reason is a `TokenAsk`, with its words, and whether
- * the store is marked exposed — only an answer that says `exposed: false` is a store served on this machine alone, so an api that says
+ * The token the api asks for where it answered `status` with `answer`, a Status: a 401 whose first cause is a `TokenAsk`, with its
+ * words, and whether the store is marked exposed — only an answer whose details say `exposed: false` is a store served on this machine
+ * alone, so an api that says
  * nothing keeps today's words; else none.
  * @param status The status the api answered.
  * @param answer The answer's JSON, undefined for one that is not JSON.
  */
 export function tokenAskOf(status: number, answer: unknown) {
-  const reason = stringAt(answer, 'reason');
+  const details = at(answer, 'details');
+  const cause = at(details, 'causes');
+  const reason = Array.isArray(cause) ? stringAt(cause[0], 'reason') : undefined;
   if (status !== 401 || reason === undefined || !TOKEN_ASKS.has(reason)) return null;
-  const exposed = typeof answer === 'object' && answer !== null ? Reflect.get(answer, 'exposed') !== false : true;
-  return { reason: reason as TokenAsk, message: stringAt(answer, 'error') ?? '', exposed };
+  const exposed = at(details, 'exposed') !== false;
+  return { reason: reason as TokenAsk, message: stringAt(answer, 'message') ?? '', exposed };
 }
 
 /** The token the api last asked this page for, until the page loads again: none, until a read or a write is answered with one. */

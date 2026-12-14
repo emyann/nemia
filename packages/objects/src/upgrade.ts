@@ -7,7 +7,7 @@
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
-import { BadRequest, Conflict, Failed, Forbidden, Invalid, Missing } from './api-errors.ts';
+import { BadRequest, Conflict, InternalError, Forbidden, Invalid, NotFound } from './api-errors.ts';
 import { describedNumber } from './meta.ts';
 import { UPGRADE_PHASES, UPGRADE_STREAM_EVENTS } from './words.ts';
 import { QueuedFor } from './run.ts';
@@ -86,19 +86,23 @@ export class UpgradesGroup extends HttpApiGroup.make('upgrades').add(
   HttpApiEndpoint.post('start', '/api/upgrades', {
     payload: UpgradeStart,
     success: Upgrade,
-    error: [BadRequest, Invalid, Conflict, Forbidden, Failed],
+    error: [BadRequest, Invalid, Conflict, Forbidden, InternalError],
   }).annotate(
     OpenApi.Description,
     "Starts the server's upgrade to the release the body's tag names, run as a job of the engine that outlives the daemon it restarts. Answers the Upgrade started.",
   ),
-  HttpApiEndpoint.get('upgradeOf', '/api/upgrades/:id', { params: upgradeParams, success: Upgrade, error: [Missing, Failed] }).annotate(
+  HttpApiEndpoint.get('upgradeOf', '/api/upgrades/:id', {
+    params: upgradeParams,
+    success: Upgrade,
+    error: [NotFound, InternalError],
+  }).annotate(
     OpenApi.Description,
     'Reads an upgrade by its id: the tag it upgrades to, the release it started from, its phase, the tail of what it printed and its exit code once it ended. Answers the Upgrade.',
   ),
   HttpApiEndpoint.get('output', '/api/upgrades/:id/output', {
     params: upgradeParams,
     success: HttpApiSchema.StreamSse({ events: UpgradeStreamEvent }),
-    error: [Missing],
+    error: [NotFound],
   }).annotate(
     OpenApi.Description,
     "Follows an upgrade's output as server-sent events while it runs, and again once the daemon is back. Answers a stream of UpgradeStreamEvent.",

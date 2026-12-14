@@ -9,6 +9,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { parse, stringify } from 'yaml';
+import { Schema } from 'effect';
+import { Status } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { servedStore, write } from './served.ts';
 
@@ -161,4 +163,18 @@ test('`nemia get --help` is its own; `nemia get cards --local` is refused exit 2
   const local = await store.nemia(['get', 'cards', '--local']);
   assert.equal(local.code, 2, local.err);
   assert.match(local.err, /`nemia get cards`/);
+});
+
+test('REFUSED: an object the api does not have, with -o json or -o yaml, is its Status on stderr, exit 2, and nothing on stdout; as words without them', async () => {
+  const words = await store.nemia(['get', 'runs', 'nope-nothing']);
+  assert.equal(words.code, 2, words.err);
+  assert.match(words.err, /\(NotFound\)/, 'the reason is said beside the words');
+  const json = await store.nemia(['get', 'runs', 'nope-nothing', '-o', 'json']);
+  assert.equal(json.code, 2, json.err);
+  assert.equal(json.out, '', 'stdout holds objects alone');
+  const status = Schema.decodeUnknownSync(Schema.fromJsonString(Status))(json.err.trim());
+  assert.equal(status.reason, 'NotFound');
+  const yaml = await store.nemia(['get', 'runs', 'nope-nothing', '-o', 'yaml']);
+  assert.equal(yaml.code, 2, yaml.err);
+  assert.equal(Schema.decodeUnknownSync(Status)(parse(yaml.err)).reason, 'NotFound');
 });

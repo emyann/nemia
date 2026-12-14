@@ -1,152 +1,176 @@
 /**
- * What the api answers a refusal with, an object with one key, `error`, the sentence that says what to do next, each at its status; the
- * lists of refusals an object's verbs and a definition's answer with; and the query every list of the `Api` takes. Shared by every group
+ * What the api answers a refusal with: Kubernetes' `meta/v1` `Status`, one class for each reason, each at its status; the lists of
+ * refusals an object's verbs and a definition's answer with; and the query every list of the `Api` takes. Shared by every group
  * (`api.ts`, `run-api.ts`, `card-api.ts`, …).
+ *
+ * A departure from Kubernetes: `metadata` is left out, and `details` carries Nemia's own `users`, `exposed` and `pruned`.
  */
-import { Schema } from 'effect';
-import { ACCESS_REFUSALS, CONDITION_WRITE_REFUSALS, GUARD_REFUSALS, PROPOSAL_REFUSALS, TOKEN_REFUSALS, WRITE_WAYS } from './words.ts';
+import { Effect, Schema } from 'effect';
+import { API_VERSION } from './meta.ts';
+import { CAUSE_CODES, KINDS, type StatusReason, STATUS_REASONS } from './words.ts';
+
+/** One thing that made a refusal, as Kubernetes' `StatusCause`: a code, the field it is about and the words. */
+export const StatusCause = Schema.Struct({
+  reason: Schema.Literals(CAUSE_CODES).annotate({
+    description:
+      "What this cause is, as a code: one of Kubernetes' cause types (FieldValueInvalid, …) or one of Nemia's, where those cannot tell two refusals apart.",
+  }),
+  field: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'The key it is about, as payload.spec.nodes, query.limit or steps[<name>].<key>; absent where none is.',
+    }),
+  ),
+  message: Schema.optionalKey(Schema.String.annotate({ description: 'What this cause says, where it has words of its own.' })),
+}).annotate({ description: 'One thing that made a refusal: a code, the key it is about and the words.' });
+export type StatusCause = typeof StatusCause.Type;
+
+/** What a refusal is about, as Kubernetes' `StatusDetails`, and Nemia's three keys. */
+export const StatusDetails = Schema.Struct({
+  kind: Schema.optionalKey(
+    Schema.Literals(KINDS).annotate({ description: 'The kind of the object the refusal is about, where it has one.' }),
+  ),
+  name: Schema.optionalKey(Schema.String.annotate({ description: 'The name of the object the refusal is about, where it has one.' })),
+  causes: Schema.optionalKey(
+    Schema.Array(StatusCause).annotate({
+      description: 'What made it refused, one cause each; the first is the one a caller switches on.',
+    }),
+  ),
+  users: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description: 'Nemia: what holds the thing a 409 refuses, by name; absent where the package does not name them.',
+    }),
+  ),
+  exposed: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description:
+        'Nemia: whether the store is marked exposed, reached beyond this machine (WF_EXPOSED); false where it is served on this machine alone, where nemia open signs a browser in.',
+    }),
+  ),
+  pruned: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'Nemia: when a thing a 410 refuses was removed (nemia prune --artifacts), as an ISO 8601 time.',
+    }),
+  ),
+}).annotate({ description: 'What a refusal is about: the object, what made it refused, and what holds it, is exposed or was removed.' });
+export type StatusDetails = typeof StatusDetails.Type;
 
 /**
- * The condition write's refusals that are a 403: a step's own session writing for its step (`own-step`), a program writing what it does
- * not name (`unwritten`).
+ * The fields every refusal has, with the ones that are constant for its class built by default, so `new NotFound({ message })` is the
+ * whole Status. `reason` and `code` are the class's own literals.
+ *
+ * @param code The HTTP status the class answers.
+ * @param reasons The reasons the class answers with, the first its default.
  */
-const CONDITION_FORBIDDEN = CONDITION_WRITE_REFUSALS.filter((r) => r === 'own-step' || r === 'unwritten');
+const statusOf = <const R extends readonly [StatusReason, ...StatusReason[]]>(code: number, reasons: R) =>
+  ({
+    kind: Schema.Literal('Status')
+      .annotate({ description: 'Always Status: this answer is a refusal, as Kubernetes names it.' })
+      .pipe(Schema.withConstructorDefault(Effect.succeed('Status' as const))),
+    apiVersion: Schema.Literal(API_VERSION)
+      .annotate({ description: `The version the refusal is served under, ${API_VERSION}.` })
+      .pipe(Schema.withConstructorDefault(Effect.succeed(API_VERSION))),
+    status: Schema.Literal('Failure')
+      .annotate({ description: 'Always Failure: a refusal never succeeded.' })
+      .pipe(Schema.withConstructorDefault(Effect.succeed('Failure' as const))),
+    code: Schema.Literal(code)
+      .annotate({ description: 'The HTTP status of the answer.' })
+      .pipe(Schema.withConstructorDefault(Effect.succeed(code))),
+    reason: Schema.Literals(reasons)
+      .annotate({ description: "Why, as a closed word, in Kubernetes' StatusReason words." })
+      .pipe(Schema.withConstructorDefault(Effect.succeed(reasons[0]))),
+    message: Schema.String.annotate({ description: 'What was refused and what to do next: the command to type or the field to set.' }),
+    details: Schema.optionalKey(StatusDetails).annotate({
+      description: 'What the refusal is about and what made it, where it says more than its message.',
+    }),
+  }) as const;
 
-/** The sentence every refusal carries under `error`. */
-const ErrorSentence = Schema.String.annotate({
-  description: 'What was refused and what to do next: the command to type or the field to set.',
-});
+/** The Status as a client reads it where it does not know the class: any reason at any status. */
+export class Status extends Schema.Class<Status>('Status')({
+  kind: Schema.Literal('Status'),
+  apiVersion: Schema.Literal(API_VERSION),
+  status: Schema.Literal('Failure'),
+  code: Schema.Number.annotate({ description: 'The HTTP status of the answer.' }),
+  reason: Schema.Literals(STATUS_REASONS).annotate({ description: 'Why, as a closed word, one for each class of refusal.' }),
+  message: Schema.String.annotate({ description: 'What was refused and what to do next: the command to type or the field to set.' }),
+  details: Schema.optionalKey(StatusDetails).annotate({
+    description: 'What the refusal is about and what made it, where it says more than its message.',
+  }),
+}) {}
 
 /** Nothing by that name, or not in that namespace: a 404. */
-export class Missing extends Schema.Class<Missing>('Missing')({ error: ErrorSentence }, { httpApiStatus: 404 }) {}
+export class NotFound extends Schema.Class<NotFound>('NotFound')(statusOf(404, ['NotFound']), { httpApiStatus: 404 }) {}
 
-/** The thing is held by something else, named in `users` where the package names them: a 409. */
-export class Conflict extends Schema.Class<Conflict>('Conflict')(
-  {
-    error: ErrorSentence,
-    users: Schema.optionalKey(
-      Schema.Array(Schema.String).annotate({ description: 'What holds the thing, by name; absent where the package does not name them.' }),
-    ),
-  },
-  { httpApiStatus: 409 },
-) {}
+/** The thing is held by something else, named in `details.users` where the package names them: a 409. */
+export class Conflict extends Schema.Class<Conflict>('Conflict')(statusOf(409, ['Conflict', 'AlreadyExists']), { httpApiStatus: 409 }) {}
 
 /**
  * A request the package refuses as it is said — a label query, a limit, a token, a name: a 422. A write of a definition refused where it
- * is sent carries `way`, how the definition changes instead (`WRITE_WAYS`); a workflow's write refused for some of its steps names them
- * (`steps`), for the builder to mark.
+ * is sent carries the cause `ChangeInLibrary` or `ChangeInFactory` (`WRITE_WAY_CAUSES`), how the definition changes instead; a
+ * workflow's write refused for some of its steps names them, one cause each (`steps[<name>]`, then `.<key>` where one key is at fault),
+ * for the builder to mark.
  */
-export class Invalid extends Schema.Class<Invalid>('Invalid')(
-  {
-    error: ErrorSentence,
-    way: Schema.optionalKey(
-      Schema.Literals(WRITE_WAYS).annotate({
-        description: 'How the definition changes instead, for a write of a definition refused where it was sent; absent otherwise.',
-      }),
-    ),
-    steps: Schema.optionalKey(
-      Schema.Array(Schema.String).annotate({
-        description: "The steps a workflow's write was refused for, by name, for the builder to mark; absent otherwise.",
-      }),
-    ),
-  },
-  { httpApiStatus: 422 },
-) {}
+export class Invalid extends Schema.Class<Invalid>('Invalid')(statusOf(422, ['Invalid']), { httpApiStatus: 422 }) {}
 
 /**
  * A caller the api knows, refused what it asks: an approval its standing does not reach, a proposal in another factory, a write
- * that grants more than the caller holds — a 403, with its reason (`PROPOSAL_REFUSALS`); or a write the api's guard refuses
- * before its body is read, addressed to
- * another host or made by a page on another site (`GUARD_REFUSALS`).
+ * that grants more than the caller holds — a 403, with its cause (`PROPOSAL_REFUSALS`, `ACCESS_REFUSALS`); or a write the api's guard
+ * refuses before its body is read, addressed to another host or made by a page on another site (`GUARD_REFUSALS`).
  */
-export class Forbidden extends Schema.Class<Forbidden>('Forbidden')(
-  {
-    error: ErrorSentence,
-    reason: Schema.optionalKey(
-      Schema.Literals([...PROPOSAL_REFUSALS, ...GUARD_REFUSALS, ...CONDITION_FORBIDDEN, ...ACCESS_REFUSALS]).annotate({
-        description:
-          "Why, as a code: a proposal's refusal, the api's guard refusing a write from another host or site, a step's own session writing a condition its step waits on, a program writing one its writes: does not name (unwritten), a call no role grants (ungranted), a write that would grant past its caller (escalates), a credential that signs in owner made by another (owner-credential), or a call that needs a user made by a session (no-user).",
-      }),
-    ),
-  },
-  { httpApiStatus: 403 },
-) {}
+export class Forbidden extends Schema.Class<Forbidden>('Forbidden')(statusOf(403, ['Forbidden']), { httpApiStatus: 403 }) {}
 
 /**
  * A session token the api refuses — never minted, its session's try no longer live, or a standing token that has
- * expired: a 401, with its reason (`TOKEN_REFUSALS`).
+ * expired: a 401, with its cause (`TOKEN_REFUSALS`) and whether the store is exposed (`details.exposed`).
  */
-export class Unauthorized extends Schema.Class<Unauthorized>('Unauthorized')(
-  {
-    error: ErrorSentence,
-    reason: Schema.optionalKey(
-      Schema.Literals(TOKEN_REFUSALS).annotate({
-        description:
-          "Why the token was refused, as a code: never minted, its session's try no longer live, or a standing token that has expired.",
-      }),
-    ),
-    exposed: Schema.optionalKey(
-      Schema.Boolean.annotate({
-        description:
-          'Whether the store is marked exposed, reached beyond this machine (WF_EXPOSED); false where it is served on this machine alone, where nemia open signs a browser in.',
-      }),
-    ),
-  },
-  { httpApiStatus: 401 },
-) {}
+export class Unauthorized extends Schema.Class<Unauthorized>('Unauthorized')(statusOf(401, ['Unauthorized']), { httpApiStatus: 401 }) {}
 
 /** A write the package let through and the disk then refused (a file that is a folder, one read-only): a 500, saying what failed. */
-export class Failed extends Schema.Class<Failed>('Failed')({ error: ErrorSentence }, { httpApiStatus: 500 }) {}
+export class InternalError extends Schema.Class<InternalError>('InternalError')(statusOf(500, ['InternalError']), { httpApiStatus: 500 }) {}
 
 /**
  * A request the api reads and refuses before the package is asked — a body that is no JSON, a name no run can have, a key its endpoint's
- * Schema does not decode: a 400, with the key refused (`field`, as `payload.spec.nodes` or `query.limit`) where a decode refused one.
+ * Schema does not decode: a 400, with the key refused (`FieldValueInvalid`, its `field` as `payload.spec.nodes` or `query.limit`) where
+ * a decode refused one.
  */
-export class BadRequest extends Schema.Class<BadRequest>('BadRequest')(
-  {
-    error: ErrorSentence,
-    field: Schema.optionalKey(
-      Schema.String.annotate({ description: 'The key a decode refused, as payload.spec.nodes or query.limit; absent where none was.' }),
-    ),
-  },
-  { httpApiStatus: 400 },
-) {}
+export class BadRequest extends Schema.Class<BadRequest>('BadRequest')(statusOf(400, ['BadRequest']), { httpApiStatus: 400 }) {}
+
+/** A read asked in a form the api does not answer it in, a watch asked as a `Table`: a 406. */
+export class NotAcceptable extends Schema.Class<NotAcceptable>('NotAcceptable')(statusOf(406, ['NotAcceptable']), { httpApiStatus: 406 }) {}
 
 /** A write whose body is not sent as `application/json`, which any page can send without the browser asking first: a 415. */
 export class UnsupportedMediaType extends Schema.Class<UnsupportedMediaType>('UnsupportedMediaType')(
-  { error: ErrorSentence },
-  { httpApiStatus: 415 },
+  statusOf(415, ['UnsupportedMediaType']),
+  {
+    httpApiStatus: 415,
+  },
 ) {}
 
 /**
  * A run's action the package began and something under it then failed — the engine, git, a harness that did not take the words: a 502,
  * naming the command that asks the same way, since asking again may work.
  */
-export class WriteFailed extends Schema.Class<WriteFailed>('WriteFailed')({ error: ErrorSentence }, { httpApiStatus: 502 }) {}
+export class WriteFailed extends Schema.Class<WriteFailed>('WriteFailed')(statusOf(502, ['WriteFailed']), { httpApiStatus: 502 }) {}
 
 /** A run one of whose tasks does not read, so it is not judged: a 502, in the words the list says it with. */
-export class Unjudged extends Schema.Class<Unjudged>('Unjudged')({ error: ErrorSentence }, { httpApiStatus: 502 }) {}
+export class Unjudged extends Schema.Class<Unjudged>('Unjudged')(statusOf(502, ['Unjudged']), { httpApiStatus: 502 }) {}
 
 /**
  * A read of the package's the api made and that failed under it — a step's session output, its task's journal, its conversation, which
  * the engine or a harness could not read: a 502, naming the command that reads the same thing from the command line.
  */
-export class ReadFailed extends Schema.Class<ReadFailed>('ReadFailed')({ error: ErrorSentence }, { httpApiStatus: 502 }) {}
+export class ReadFailed extends Schema.Class<ReadFailed>('ReadFailed')(statusOf(502, ['ReadFailed']), { httpApiStatus: 502 }) {}
 
 /** A body past the most its endpoint takes — a file past its cap — naming the cap and what to send instead: a 413. */
-export class TooLarge extends Schema.Class<TooLarge>('TooLarge')({ error: ErrorSentence }, { httpApiStatus: 413 }) {}
+export class RequestEntityTooLarge extends Schema.Class<RequestEntityTooLarge>('RequestEntityTooLarge')(
+  statusOf(413, ['RequestEntityTooLarge']),
+  { httpApiStatus: 413 },
+) {}
 
 /**
  * A thing that was there and was removed on purpose, its record kept — a step's file `nemia prune --artifacts` removed: a 410, with when
- * it was removed (`pruned`), so a client tells it from one that never was (a 404).
+ * it was removed (`details.pruned`), so a client tells it from one that never was (a 404).
  */
-export class Gone extends Schema.Class<Gone>('Gone')(
-  {
-    error: ErrorSentence,
-    pruned: Schema.String.annotate({ description: 'When it was removed (nemia prune --artifacts), as an ISO 8601 time.' }),
-  },
-  { httpApiStatus: 410 },
-) {}
+export class Gone extends Schema.Class<Gone>('Gone')(statusOf(410, ['Gone']), { httpApiStatus: 410 }) {}
 
 /**
  * One label query, or several given again, OR'd.
@@ -188,7 +212,7 @@ export const listQuery = {
  * What every verb of an object's group refuses with: a request its reader refuses before the package is asked (400), nothing by that
  * name (404), a thing held by something else (409) and a request the package refuses as it is said (422).
  */
-export const objectErrors = [BadRequest, Missing, Conflict, Invalid];
+export const objectErrors = [BadRequest, NotFound, Conflict, Invalid];
 
 /** What a definition's verbs refuse with: an object's refusals, and a write the disk failed. */
-export const definitionErrors = [...objectErrors, Failed];
+export const definitionErrors = [...objectErrors, InternalError];

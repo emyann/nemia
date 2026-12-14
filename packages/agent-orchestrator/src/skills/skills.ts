@@ -70,9 +70,11 @@ export function skillEntryOf(file: string, id: string, text: string) {
   const { words, list } = entryValuesOf(file, text);
   const description = words('description');
   if (description === undefined) {
-    refuse(
-      `${file} has no \`description:\`, and the A2A protocol marks a skill's description REQUIRED — Claude Code lists a skill by it too. Write one line saying what it does: \`description: <what it does, one line>\`.`,
-    );
+    refuse({
+      reason: 'FieldValueRequired',
+      field: 'description',
+      message: `${file} has no \`description:\`, and the A2A protocol marks a skill's description REQUIRED — Claude Code lists a skill by it too. Write one line saying what it does: \`description: <what it does, one line>\`.`,
+    });
   }
   const examples = list('examples');
   return {
@@ -91,9 +93,10 @@ export function skillEntryOf(file: string, id: string, text: string) {
 function entryValuesOf(file: string, text: string) {
   const { block } = splitFrontmatter(file, text);
   if (block === null) {
-    refuse(
-      `${file} has no frontmatter, and a skill's card entry is read from it: Claude Code lists a skill by its description. Open the file with \`---\`, \`description: <what it does, one line>\` and \`---\`.`,
-    );
+    refuse({
+      reason: 'FieldValueRequired',
+      message: `${file} has no frontmatter, and a skill's card entry is read from it: Claude Code lists a skill by its description. Open the file with \`---\`, \`description: <what it does, one line>\` and \`---\`.`,
+    });
   }
   const { entries } = readFrontmatter(file, block);
   const values: Partial<Record<EntryKey, FrontmatterValue>> = {};
@@ -101,15 +104,21 @@ function entryValuesOf(file: string, text: string) {
     if (!(ENTRY_KEYS as readonly string[]).includes(key)) continue;
     const reading = key as EntryKey;
     if (Object.hasOwn(values, reading))
-      refuse(`${file}: \`${reading}\` is set twice, and YAML reads no file that says two things. Keep one line.`);
+      refuse({
+        reason: 'FieldValueDuplicate',
+        field: reading,
+        message: `${file}: \`${reading}\` is set twice, and YAML reads no file that says two things. Keep one line.`,
+      });
     values[reading] = value;
   }
   const words = (key: EntryKey) => {
     const value = values[key];
     if (value !== undefined && typeof value !== 'string')
-      refuse(
-        `${file}: \`${key}\` is one line of text, not a list or a map. Write it so: \`${key}: <${key === 'description' ? 'what it does' : key}>\`.`,
-      );
+      refuse({
+        reason: 'FieldValueInvalid',
+        field: key,
+        message: `${file}: \`${key}\` is one line of text, not a list or a map. Write it so: \`${key}: <${key === 'description' ? 'what it does' : key}>\`.`,
+      });
     return value?.trim() || undefined;
   };
   const list = (key: EntryKey) => {
@@ -117,15 +126,30 @@ function entryValuesOf(file: string, text: string) {
     if (value === undefined || value === '') return undefined;
     const example = key === 'tags' ? '[code, review]' : '["Use this when…"]';
     if (typeof value === 'string')
-      refuse(`${file}: \`${key}: ${value}\` is one line of text, and \`${key}\` is a list: \`${key}: ${example}\`.`);
-    if (!Array.isArray(value)) refuse(`${file}: \`${key}\` is a map, and it is a list: \`${key}: ${example}\`.`);
+      refuse({
+        reason: 'FieldValueInvalid',
+        field: key,
+        message: `${file}: \`${key}: ${value}\` is one line of text, and \`${key}\` is a list: \`${key}: ${example}\`.`,
+      });
+    if (!Array.isArray(value))
+      refuse({
+        reason: 'FieldValueInvalid',
+        field: key,
+        message: `${file}: \`${key}\` is a map, and it is a list: \`${key}: ${example}\`.`,
+      });
     const items = value as readonly FrontmatterValue[];
     if (!items.length)
-      refuse(
-        `${file}: \`${key}\` is an empty list, which says as little as none. Give ${key === 'tags' ? 'a word or two' : 'one'} — \`${key}: ${example}\` — or delete the line${key === 'tags' ? ', and the skill is tagged with its name' : ''}.`,
-      );
+      refuse({
+        reason: 'FieldValueInvalid',
+        field: key,
+        message: `${file}: \`${key}\` is an empty list, which says as little as none. Give ${key === 'tags' ? 'a word or two' : 'one'} — \`${key}: ${example}\` — or delete the line${key === 'tags' ? ', and the skill is tagged with its name' : ''}.`,
+      });
     if (items.some((item) => typeof item !== 'string' || !item.trim()))
-      refuse(`${file}: \`${key}\` is not a list of words, each a line of text. Write it so: \`${key}: ${example}\`.`);
+      refuse({
+        reason: 'FieldValueInvalid',
+        field: key,
+        message: `${file}: \`${key}\` is not a list of words, each a line of text. Write it so: \`${key}: ${example}\`.`,
+      });
     return (items as readonly string[]).map((item) => item.trim());
   };
   return { words, list };
@@ -210,10 +234,15 @@ export function skillDraftOf(file: string, id: string, text: string) {
  */
 export function renderSkill(draft: SkillDraft, was?: string) {
   const named = skillNameRefusal(draft?.name);
-  if (named !== undefined) refuse(named);
+  if (named !== undefined) refuse({ reason: 'FieldValueInvalid', message: named });
   const file = `${SKILLS_FOLDER}/${draft.name}/SKILL.md`;
   const oneLine = (key: string, text: string) => {
-    if (/[\r\n]/.test(text)) refuse(`${file}: \`${key}\` holds a line break, and a card's value is one line. Write it on one line.`);
+    if (/[\r\n]/.test(text))
+      refuse({
+        reason: 'FieldValueInvalid',
+        field: key,
+        message: `${file}: \`${key}\` holds a line break, and a card's value is one line. Write it on one line.`,
+      });
     return text;
   };
   const words = (key: 'title' | 'description') => {
@@ -223,7 +252,12 @@ export function renderSkill(draft: SkillDraft, was?: string) {
   const list = (key: 'tags' | 'examples') => {
     const value = draft[key];
     if (value == null) return [] satisfies FrontmatterPair[];
-    if (!Array.isArray(value)) refuse(`${file}: \`${key}\` is a list of one-line items, and the draft's is ${JSON.stringify(value)}.`);
+    if (!Array.isArray(value))
+      refuse({
+        reason: 'FieldValueInvalid',
+        field: key,
+        message: `${file}: \`${key}\` is a list of one-line items, and the draft's is ${JSON.stringify(value)}.`,
+      });
     return [[key, value.map((item) => oneLine(key, String(item).trim())).filter(Boolean)]] satisfies FrontmatterPair[];
   };
   const preload = draft.preload ?? (was !== undefined && frontmatterKey(was, 'preload') === 'true');
@@ -264,15 +298,19 @@ export function withPreload(file: string, text: string, on: boolean) {
   const normal = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
   const opened = FRONTMATTER.exec(normal);
   if (block === null || opened === null)
-    refuse(
-      `${file} has no frontmatter, and \`preload:\` is a line of it. Open the file with \`---\`, \`description: <what it does, one line>\` and \`---\`.`,
-    );
+    refuse({
+      reason: 'FieldValueRequired',
+      field: 'preload',
+      message: `${file} has no frontmatter, and \`preload:\` is a line of it. Open the file with \`---\`, \`description: <what it does, one line>\` and \`---\`.`,
+    });
   const rest = normal.slice(opened[0].length);
   const written = `---\n${withKey(file, block, 'preload', on ? 'true' : undefined)}---\n${rest}`;
   if ((frontmatterKey(written, 'preload') === 'true') !== on) {
-    refuse(
-      `${file}: its \`preload:\` could not be written so it reads ${on}: a line of its frontmatter sets it where a line of its own would not be read. Edit the file by hand.`,
-    );
+    refuse({
+      reason: 'FieldValueInvalid',
+      field: 'preload',
+      message: `${file}: its \`preload:\` could not be written so it reads ${on}: a line of its frontmatter sets it where a line of its own would not be read. Edit the file by hand.`,
+    });
   }
   return written;
 }

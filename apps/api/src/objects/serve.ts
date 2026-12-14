@@ -29,7 +29,7 @@ import { HttpIncomingMessage, HttpRouter, HttpServer, HttpServerRequest, HttpSer
 import { HttpApiBuilder, HttpApiError } from 'effect/http-api';
 import type { Context as RequestContext } from 'hono';
 import { isWatchedKind } from 'agent-orchestrator';
-import { Api, refusedIn } from 'objects';
+import { Api, BadRequest, Invalid, NotFound, refusedIn, RequestEntityTooLarge, UnsupportedMediaType } from 'objects';
 import { type ApiEnv, type ApiRuntime, served } from '../layer.ts';
 import { cardsHandlers } from './cards.ts';
 import {
@@ -59,7 +59,7 @@ import { AnswerPastBound } from './answer-bound.ts';
 import { endpointOf } from './endpoints.ts';
 import { minimalAnswered } from './minimal.ts';
 import { revisioned } from './revisioned.ts';
-import { ServedNow } from './refused.ts';
+import { answeredWith, bodyOf, ServedNow } from './refused.ts';
 import { runsHandlers } from './runs.ts';
 import { filesHandlers } from '../files/files.ts';
 import { stepsHandlers } from '../steps/index.ts';
@@ -99,11 +99,11 @@ const OBJECT_BODY_LIMIT_SAID = `${ByteSize.format(OBJECT_BODY_LIMIT)} (${Number(
  * @param c The request's context.
  */
 export function noRoute(c: RequestContext<ApiEnv>) {
-  return c.json(
-    {
-      error: `${c.req.method} ${new URL(c.req.url).pathname} is no route of this api, which a client of another build may still ask: restart the daemon with \`nemia service restart\` so the two are one build, or ask a path ${DOCUMENT} lists.`,
-    },
-    404,
+  return answeredWith(
+    c,
+    new NotFound({
+      message: `${c.req.method} ${new URL(c.req.url).pathname} is no route of this api, which a client of another build may still ask: restart the daemon with \`nemia service restart\` so the two are one build, or ask a path ${DOCUMENT} lists.`,
+    }),
   );
 }
 
@@ -132,10 +132,12 @@ const decodeRefused = HttpRouter.middleware(
         const request = yield* HttpServerRequest.HttpServerRequest;
         const { field, said } = refusedOf(defect);
         return HttpServerResponse.jsonUnsafe(
-          {
-            error: `${request.method} ${new URL(request.url, 'http://api').pathname} does not read as its route takes it: \`${field}\` is not what it takes${said ? ` (${said})` : ''}. Send it in that shape: ${DOCUMENT} says each key and value.`,
-            field,
-          },
+          bodyOf(
+            new BadRequest({
+              message: `${request.method} ${new URL(request.url, 'http://api').pathname} does not read as its route takes it: \`${field}\` is not what it takes${said ? ` (${said})` : ''}. Send it in that shape: ${DOCUMENT} says each key and value.`,
+              details: { causes: [{ reason: 'FieldValueInvalid', field }] },
+            }),
+          ),
           { status: 400 },
         );
       });
@@ -151,7 +153,7 @@ const answerRefused = HttpRouter.middleware(
   (httpEffect) =>
     Effect.catchDefect(httpEffect, (defect) =>
       defect instanceof AnswerPastBound
-        ? Effect.succeed(HttpServerResponse.jsonUnsafe({ error: defect.message }, { status: 422 }))
+        ? Effect.succeed(HttpServerResponse.jsonUnsafe(bodyOf(new Invalid({ message: defect.message })), { status: 422 }))
         : Effect.die(defect),
     ),
   { global: true },
@@ -190,33 +192,39 @@ const causesSaid = (request: Request, causes: readonly Error[]) => {
   );
 };
 
-/** Whether `response` already says a refusal of the api's: a JSON object whose `error` is a sentence. */
-const saysError = async (response: Response) => {
+/** Whether `response` already says a refusal of the api's: a JSON object whose `kind` is `Status`. */
+const saysStatus = async (response: Response) => {
   try {
     const body: unknown = await response.clone().json();
-    return typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string';
+    return typeof body === 'object' && body !== null && 'kind' in body && body.kind === 'Status';
   } catch {
     return false;
   }
 };
 
 /**
- * `response`, which the web handler answered `c`'s request with, in the api's words where HttpApi answered on its own with no `{ error }`:
+ * `response`, which the web handler answered `c`'s request with, in the api's words where HttpApi answered on its own with no Status:
  * a 404 the api's `noRoute`, a 413 the limit, a 415 a body of a content-type its endpoint does not take (JSON sent to the form a file is
  * uploaded as), a 400 its decoding said nothing of where the document is. Anything else as it is.
  */
 async function inApiWords(c: RequestContext<ApiEnv>, response: Response) {
   if (response.status !== 400 && response.status !== 404 && response.status !== 413 && response.status !== 415) return response;
-  if (await saysError(response)) return response;
+  if (await saysStatus(response)) return response;
   if (response.status === 404) return noRoute(c);
   const route = `${c.req.method} ${new URL(c.req.url).pathname}`;
-  const error =
+  const message =
     response.status === 413
       ? `${route} was sent an object too large: a body may be ${OBJECT_BODY_LIMIT_SAID} at most. ${CARD_PATH.test(new URL(c.req.url).pathname) ? "Keep the card's text short, and attach what is long as a file: upload it (POST /api/namespaces/<namespace>/files), then name it under files, as nemia inbox add <idea> --file <path> does." : 'Send a smaller one.'}`
       : response.status === 415
         ? `${route} does not take a body of the content-type sent (${c.req.header('content-type') ?? 'none'}): ${DOCUMENT} says what it takes.`
         : `${route} does not read as its route takes it. Send it in that shape: ${DOCUMENT} says each key and value.`;
-  return c.json({ error }, response.status);
+  const refusal =
+    response.status === 413
+      ? new RequestEntityTooLarge({ message })
+      : response.status === 415
+        ? new UnsupportedMediaType({ message })
+        : new BadRequest({ message });
+  return answeredWith(c, refusal);
 }
 
 /**

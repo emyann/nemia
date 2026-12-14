@@ -108,7 +108,7 @@ describe('A person talks with Nemia in her chat: a page of history, a send to he
     withHer([]);
     const empty = await asked('POST', '/api/nemia/chat/send', { text: '   ' });
     assert.equal(empty.status, 422);
-    assert.match(String(empty.body.error), /^The message is empty/);
+    assert.match(String(empty.body.message), /^The message is empty/);
     assert.equal((await asked('POST', '/api/nemia/chat/send', { words: 'hi' })).status, 400);
     const sent = await asked('POST', '/api/nemia/chat/send', { text: 'Hello' });
     assert.equal(sent.status, 201);
@@ -194,12 +194,12 @@ describe('A person talks with Nemia in her chat: a page of history, a send to he
       assert.equal((await asked('POST', '/api/nemia/chat/answer', { id: 'q1', picks: [] })).status, 422, 'the question left out');
       const stray = await asked('POST', '/api/nemia/chat/answer', { id: 'q1', picks: [{ question, labels: ['Something else'] }] });
       assert.equal(stray.status, 422);
-      assert.match(String(stray.body.error), /is no choice of/);
+      assert.match(String(stray.body.message), /is no choice of/);
       assert.equal((await asked('POST', '/api/nemia/chat/answer', { id: 'q1', answers: {} })).status, 400, 'no picks at all');
       assert.equal((await asked('POST', '/api/nemia/chat/answer', { id: 'q1', picks })).status, 200);
       const twice = await asked('POST', '/api/nemia/chat/answer', { id: 'q1', picks });
       assert.equal(twice.status, 409);
-      assert.match(String(twice.body.error), /read her chat again/);
+      assert.match(String(twice.body.message), /read her chat again/);
     },
   );
   s.test(
@@ -226,7 +226,7 @@ describe('A person talks with Nemia in her chat: a page of history, a send to he
     for (const headers of [{ 'Last-Event-ID': 'page-2' }, { 'Last-Event-ID': '9.0.0.0.0' }]) {
       const res = await app.request('/api/nemia/chat/stream', { headers });
       assert.equal(res.status, 422);
-      assert.match(String(((await res.json()) as { error: string }).error), /is not a cursor a chat read gave/);
+      assert.match(String(((await res.json()) as { message: string }).message), /is not a cursor a chat read gave/);
     }
   });
 });

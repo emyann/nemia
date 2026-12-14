@@ -31,6 +31,6 @@ export const decisionHandler = (runId: string, sensitive?: string, diffs?: strin
     answered((s) => s.inRequest(Effect.provideService(runDecision(runId, globsOf(sensitive)), Informer, s.informer))),
     (read) =>
       'unjudged' in read
-        ? Effect.fail(new Unjudged({ error: read.unjudged }))
+        ? Effect.fail(new Unjudged({ message: read.unjudged }))
         : Effect.succeed(decisionNarrowed(read.decision, diffs === undefined ? undefined : fieldsNamed(diffs))),
   );

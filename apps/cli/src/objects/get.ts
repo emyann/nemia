@@ -19,7 +19,7 @@ import { type APIResource, DEFAULT_NAMESPACE, INBOX_SORTS, READ_BOUND_MS, type T
 import { stringify } from 'yaml';
 import { isObject } from 'effect/Predicate';
 import { asked, discovered, resourceFor } from '../objects.ts';
-import { Refused } from '../refused.ts';
+import { Refused, refusedAs } from '../refused.ts';
 import { AS_METADATA, AS_TABLE, tableOf as askedTable } from '../reads/table.ts';
 import { cardsPrinted } from './get-cards.ts';
 import { watched } from './get-watch.ts';
@@ -398,7 +398,7 @@ const pageAnswered = <P extends { readonly items: readonly Served[] }>(answer: P
 
 /**
  * `nemia get <resource> [<name>]`, on the words after `get`: the object, or the list, printed as asked; answers the exit code,
- * or throws its refusal.
+ * or throws its refusal; with `-o json` or `-o yaml` the refusal of the api is its Status, whole, in place of its words.
  * @param args The words typed after `get`: the resource, a name, and the options `--help` lists.
  */
 export async function get(args: readonly string[]) {
@@ -408,5 +408,7 @@ export async function get(args: readonly string[]) {
   }
   const typed = parsed(args);
   const resource = resourceFor('get', await discovered('get'), typed.word);
-  return typed.name === undefined ? getList(resource, typed) : getOne(resource, typed, typed.name);
+  return (typed.name === undefined ? getList(resource, typed) : getOne(resource, typed, typed.name)).catch((failed: unknown) => {
+    throw failed instanceof Refused ? refusedAs(failed, typed.output) : failed;
+  });
 }

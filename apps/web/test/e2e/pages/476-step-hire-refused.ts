@@ -49,7 +49,7 @@ export default {
         ),
         form.getByRole('button', { name: 'Create agent' }).click(),
       ]);
-      const { error } = (await answered.json()) as { error?: string };
+      const { message: error } = (await answered.json()) as { message?: string };
       const sentence = error ?? '';
       if (answered.status() !== 404 || !sentence.includes(`nemia edit factories/${FACTORY}`))
         throw new Refused(`the api refuses the hire in the package's words — it answered ${answered.status()}: ${error}`);

@@ -119,7 +119,9 @@ describe('where a skill is: the skill folders of a folder, the first folder that
   });
   test("REFUSED: a given skill no folder has, naming where a start looked; one two folders of a place have, in the package's words", () => {
     const root = scratch('wf-skills-');
-    const both = new WorkflowError("twice is in both of the repository's folders of skills: say which.");
+    const both = new WorkflowError([
+      { reason: 'FieldValueInvalid', message: "twice is in both of the repository's folders of skills: say which." },
+    ]);
     const all = new Map<string, string | InstanceType<typeof WorkflowError>>([
       ['tidy', skillAt(root, 'tidy', SKILL)],
       ['twice', both],

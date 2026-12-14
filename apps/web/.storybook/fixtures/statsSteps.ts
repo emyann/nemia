@@ -6,6 +6,7 @@
 import { http, HttpResponse } from 'msw';
 import type { StatsSteps } from 'objects';
 import type { StatsAnswer } from './stats';
+import { refusal } from './refusal';
 
 const MINUTE = 60_000;
 const GI = 2 ** 30;
@@ -153,7 +154,7 @@ export const statsStepsHandlers = (answer: StatsSteps | Exclude<StatsAnswer, obj
     return answer === 'out'
       ? new Promise<never>(() => {})
       : answer === 'refused'
-        ? HttpResponse.json({ error: 'the store could not be read: run nemia doctor' }, { status: 500 })
+        ? HttpResponse.json(refusal(500, 'the store could not be read: run nemia doctor'), { status: 500 })
         : HttpResponse.json(askedFor(answer, asked.get('from'), asked.get('to')));
   }),
 ];

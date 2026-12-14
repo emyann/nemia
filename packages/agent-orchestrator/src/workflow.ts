@@ -126,8 +126,8 @@ export {
   writtenAfter,
 } from './workflow/index.ts';
 export type { StepDraft } from './workflow/index.ts';
-export { layerWordsOf, stepSharesOf } from './workflow/shares.ts';
-export type { AgentGives, StepShareRead } from './workflow/shares.ts';
+export { layerWordsOf, stepSharesOf } from './workflow/index.ts';
+export type { AgentGives, StepShareRead } from './workflow/index.ts';
 export {
   agentsDir,
   agentsFolderRefusal,

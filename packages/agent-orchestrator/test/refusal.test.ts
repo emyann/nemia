@@ -213,7 +213,7 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * make and what it refuses: importing nothing but types and `step/step.ts`, and touching no disk.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 240, effect: 15 },
+  'agent-orchestrator/run': { all: 241, effect: 15 },
   'agent-orchestrator/workflow': { all: 177, effect: 15 },
 };
 

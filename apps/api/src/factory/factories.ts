@@ -116,6 +116,7 @@ const wholePaths = (
   const relative = (values ?? []).filter((given) => isPath(given) && !path.isAbsolute(given));
   if (relative.length)
     throw new Refused({
+      details: { causes: [{ reason: 'FieldValueInvalid', field: `payload.${key}` }] },
       message: `${route}: ${key} names a folder of the machine the api runs on by its whole path, and ${relative.join(', ')} is not one: give it from /${orElse}.`,
     });
 };

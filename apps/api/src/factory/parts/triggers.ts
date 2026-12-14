@@ -53,6 +53,7 @@ export const triggersHandlers = readsBounded(Api, 'triggers', (handlers) =>
         if (when.kind === 'time') {
           if (target.name !== name)
             throw new Refused({
+              details: { kind: 'Trigger', name, causes: [{ reason: 'FieldValueInvalid', field: 'payload.target.name' }] },
               message: `${route}: a trigger of the time kind is the factory's schedule of its workflow, named by it: PUT it as /api/namespaces/${namespace}/triggers/${target.name}. Nothing was scheduled.`,
             });
           const { file, replaced } = await s.inRequest(

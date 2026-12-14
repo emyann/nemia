@@ -35,5 +35,9 @@ export const queryOf = (query: ListQuery) =>
  */
 export const factoryNamed = (route: string, name: string) => {
   const wrong = factoryNameRefusal(name);
-  if (wrong !== undefined) throw new Refused({ message: `${route}: ${wrong}` });
+  if (wrong !== undefined)
+    throw new Refused({
+      message: `${route}: ${wrong}`,
+      details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'params.name' }] },
+    });
 };

@@ -119,8 +119,8 @@ async function judged(
   });
   if (refused === null) return found;
   throw refused.kind === 'Missing'
-    ? new NotFound({ message: `${route}: ${refused.message}` })
-    : new Invalid({ message: `${route}: ${refused.message}` });
+    ? new NotFound({ message: `${route}: ${refused.message}`, details: { kind: 'SkillUse', name } })
+    : new Invalid({ message: `${route}: ${refused.message}`, details: { kind: 'SkillUse', name } });
 }
 
 /** The row `name` as it reads now, or Missing for a name no row has. */
@@ -128,6 +128,7 @@ async function rowNamed(s: Served, namespace: string, name: string, route: strin
   const row = (await rowsOf(s, namespace)).find((one) => one.metadata.name === name);
   if (row === undefined)
     throw new NotFound({
+      details: { kind: 'SkillUse', name },
       message: `${route}: ${namespace} has no row of ${name}: list its skills with nemia get skilluses -n ${namespace}, or use one with nemia skills use ${name} --gets named --factory ${namespace}.`,
     });
   return row;

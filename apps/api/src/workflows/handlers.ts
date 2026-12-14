@@ -177,6 +177,7 @@ async function folderRead(s: Served, { name, files }: DefinitionFiles) {
     throw new Invalid({
       message:
         'POST /api/workflows/read reads a folder under its name: send `{ "name": "<the folder\'s name>", "files": [{ "path", "text" }] }`.',
+      details: { causes: [{ reason: 'FieldValueRequired', field: 'payload.name' }] },
     });
   const { places, fills } =
     s.factory === undefined
@@ -267,7 +268,7 @@ const listPath = (namespace: string) => `GET /api/namespaces/${namespace}/workfl
  * @param asked The origin asked for, or undefined for the one the name resolves to.
  */
 async function workflowAt(s: Served, namespace: string, name: string, asked?: Origin) {
-  const [one] = await workflowObjectsOf(s, [servedNamed(readableIn(s), name, asked, listPath(namespace))], namespace);
+  const [one] = await workflowObjectsOf(s, [servedNamed(readableIn(s), name, asked, listPath(namespace), 'Workflow')], namespace);
   if (one === undefined) throw new Error(`${name} was served and then not read.`);
   return one satisfies Workflow;
 }
@@ -292,7 +293,7 @@ const libraryObjectsOf = async (s: Served, served: Parameters<typeof workflowObj
 
 /** The library's workflow `name` (from `asked`, where one is), read now. */
 async function libraryAt(s: Served, name: string, asked?: Origin) {
-  const [one] = await libraryObjectsOf(s, [servedNamed(libraryHeld(s), name, asked, LIBRARY_PATH)]);
+  const [one] = await libraryObjectsOf(s, [servedNamed(libraryHeld(s), name, asked, LIBRARY_PATH, 'Workflow')]);
   if (one === undefined) throw new Error(`${name} was served and then not read.`);
   return one satisfies Workflow as Workflow;
 }
@@ -335,12 +336,19 @@ const builderRefused = (saved: Awaited<ReturnType<typeof write>>) => {
 async function libraryReplaced(s: Served, name: string, payload: WorkflowWrite) {
   const route = `PUT /api/workflows/${name}`;
   const there = thereOf(libraryHeld(s), name);
-  writeGoes('library', there === 'none' ? 'create' : 'replace', there);
+  writeGoes({ kind: 'Workflow', name }, 'library', there === 'none' ? 'create' : 'replace', there);
   if (there === 'none') {
     const wrong = workflowNameRefusal(name);
-    if (wrong !== undefined) throw new Invalid({ message: `${route}: ${wrong}` });
+    if (wrong !== undefined)
+      throw new Invalid({
+        message: `${route}: ${wrong}`,
+        details: { kind: 'Workflow', name, causes: [{ reason: 'FieldValueInvalid', field: 'params.name' }] },
+      });
     if (payload.spec.nodes.length === 0)
-      throw new Invalid({ message: `${route}: a workflow is made with its first step. Send ${SHAPE}, with one step at least.` });
+      throw new Invalid({
+        message: `${route}: a workflow is made with its first step. Send ${SHAPE}, with one step at least.`,
+        details: { kind: 'Workflow', name, causes: [{ reason: 'FieldValueRequired', field: 'payload.spec.nodes' }] },
+      });
   }
   const steps = draftsOf(payload.spec.nodes, route);
   const schemas = schemasOf(payload.schemas, route, SHAPE);
@@ -350,6 +358,7 @@ async function libraryReplaced(s: Served, name: string, payload: WorkflowWrite) 
   if (given === undefined && there !== 'none')
     throw new Invalid({
       message: `${route} takes the \`metadata.resourceVersion\` the Workflow was read at, so a folder changed since is not written over: ${SHAPE}.`,
+      details: { kind: 'Workflow', name, causes: [{ reason: 'FieldValueRequired', field: 'payload.metadata.resourceVersion' }] },
     });
   const at = writing(s, name, given);
   builderRefused(await write(at, steps, workflowPageOf(at.dir, payload.spec), schemas, files));
@@ -383,17 +392,22 @@ export const workflowsHandlers = readsBounded(Api, 'workflows', (handlers) =>
     )
     .handle('create', ({ params: { namespace }, payload }) =>
       answeredWriteIn(namespace, async (s) => {
-        namespacedWriteRefused(namespace, 'create', thereOf(heldIn(s), payload.metadata.name));
+        namespacedWriteRefused(
+          { kind: 'Workflow', name: payload.metadata.name },
+          namespace,
+          'create',
+          thereOf(heldIn(s), payload.metadata.name),
+        );
       }),
     )
     .handle('replace', ({ params: { namespace, name } }) =>
       answeredWriteIn(namespace, async (s) => {
-        namespacedWriteRefused(namespace, 'replace', thereOf(heldIn(s), name));
+        namespacedWriteRefused({ kind: 'Workflow', name }, namespace, 'replace', thereOf(heldIn(s), name));
       }),
     )
     .handle('delete', ({ params: { namespace, name } }) =>
       answeredWriteIn(namespace, async (s) => {
-        namespacedWriteRefused(namespace, 'remove', thereOf(heldIn(s), name));
+        namespacedWriteRefused({ kind: 'Workflow', name }, namespace, 'remove', thereOf(heldIn(s), name));
       }),
     )
     .handle('listLibrary', ({ query }) =>
@@ -414,8 +428,15 @@ export const workflowsHandlers = readsBounded(Api, 'workflows', (handlers) =>
         if (!version)
           throw new Invalid({
             message: `${route} takes the \`?resourceVersion=\` the Workflow was read at, so a folder changed since is not removed unseen.`,
+            details: { kind: 'Workflow', name, causes: [{ reason: 'FieldValueRequired', field: 'query.resourceVersion' }] },
           });
-        writeGoes('library', 'remove', thereOf(libraryHeld(s), name), await s.inRequest(libraryUsers(s.home, { kind: 'Workflow', name })));
+        writeGoes(
+          { kind: 'Workflow', name },
+          'library',
+          'remove',
+          thereOf(libraryHeld(s), name),
+          await s.inRequest(libraryUsers(s.home, { kind: 'Workflow', name })),
+        );
         const before = await libraryAt(s, name, 'user');
         const { removed } = await s.inRequest(WORKFLOWS_REMOVE.handler({ from: 'user', name, version, repo: query.repo }));
         return { ...before, status: { ...before.status, removed } };
@@ -424,8 +445,8 @@ export const workflowsHandlers = readsBounded(Api, 'workflows', (handlers) =>
     .handle('step', ({ params: { namespace, name, step }, query }) =>
       answeredIn(namespace, async (s) => {
         const unattached = s.factory && unattachedRefusal(s.factory, name);
-        if (unattached) throw new NotFound({ message: unattached });
-        const { item } = servedNamed(readableIn(s), name, originIn(s, query.origin), listPath(namespace));
+        if (unattached) throw new NotFound({ message: unattached, details: { kind: 'Workflow', name } });
+        const { item } = servedNamed(readableIn(s), name, originIn(s, query.origin), listPath(namespace), 'Workflow');
         return stepPage(s, { name, ...item }, step);
       }),
     )

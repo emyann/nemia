@@ -475,16 +475,22 @@ const fileOf = (runId: string, step: string, name: string, from: (typeof STEP_FI
   answered(async (s) => {
     const { run } = await stepOf(s, runId, step);
     const refused = refusedPath(name);
-    if (refused) throw new BadRequest({ message: refused });
+    if (refused)
+      throw new BadRequest({
+        message: refused,
+        details: { causes: [{ reason: 'FieldValueInvalid', field: 'params.name' }] },
+      });
     const { folder, file } = await s.inRequest(STEP_FILE.handler({ runId, step, name, ...(from === undefined ? {} : { from }) }));
     if (from === 'folder') {
       if (!folder) {
         throw new NotFound({
+          details: { kind: 'Run', name: runId },
           message: `Step '${step}' of run '${runId}' works on a branch, not in a folder: it has no files to read here. GET /api/runs/${runId} gives the \`url\` of each file its closeout named, under \`artifacts\`.`,
         });
       }
       if (!file) {
         throw new NotFound({
+          details: { kind: 'Run', name: runId, causes: [{ reason: 'FieldValueNotFound', field: 'params.name' }] },
           message: `Step '${step}' of run '${runId}' has no file '${name}' in its folder. GET /api/runs/${runId} gives the \`url\` of every file the step's folder holds, under \`files\`.`,
         });
       }
@@ -499,6 +505,7 @@ const fileOf = (runId: string, step: string, name: string, from: (typeof STEP_FI
     }
     if (!file) {
       throw new NotFound({
+        details: { kind: 'Run', name: runId, causes: [{ reason: 'FieldValueNotFound', field: 'params.name' }] },
         message: `Step '${step}' of run '${runId}' has no file '${name}' in its files directory. GET /api/runs/${runId} gives the \`url\` of each file a step's closeout named that the api serves.`,
       });
     }
@@ -554,6 +561,7 @@ const followedFrom = (runId: string, step: string, after: string | undefined) =>
     const { taskId } = await stepOf(s, runId, step);
     if (!taskId) {
       throw new NotFound({
+        details: { kind: 'Run', name: runId },
         message: `Step '${step}' of run '${runId}' is not filed yet, so it has no session to follow. GET /api/runs/${runId} gives its task once a tick files it.`,
       });
     }

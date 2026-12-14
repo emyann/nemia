@@ -49,7 +49,11 @@ const routeOf = (method: string, namespace: string, name: string, sub = '') =>
 const named = (route: string, namespace: string, name: string) => {
   factoryNamed(route, namespace);
   const wrong = serverNameRefusal(name);
-  if (wrong !== undefined) throw new Refused({ message: `${route}: ${wrong}` });
+  if (wrong !== undefined)
+    throw new Refused({
+      message: `${route}: ${wrong}`,
+      details: { kind: 'McpServer', name, causes: [{ reason: 'FieldValueInvalid', field: 'params.name' }] },
+    });
 };
 
 /** The library's server `name`, read now; `Missing` naming the list where the library holds none. */
@@ -57,6 +61,7 @@ const libraryServerIn = async (s: Served, name: string) => {
   const found = (await s.inRequest(libraryServerObjects(s.home))).find((one) => one.metadata.name === name);
   if (found === undefined)
     throw new NotFound({
+      details: { kind: 'McpServer', name },
       message: `the library holds no server ${name}: list them with GET /api/mcpservers, or record it with PUT /api/mcpservers/${name}.`,
     });
   return found;
@@ -67,7 +72,13 @@ const serverIn = (s: Served, namespace: string, name: string) => s.inRequest(mcp
 
 /** The library's server `name` removed, once its users are read: refused where a factory still names it; the server as it was. */
 const libraryRemoved = async (s: Served, name: string) => {
-  writeGoes('library', 'remove', libraryServerThere(s.home, name), await s.inRequest(libraryUsers(s.home, { kind: 'McpServer', name })));
+  writeGoes(
+    { kind: 'McpServer', name },
+    'library',
+    'remove',
+    libraryServerThere(s.home, name),
+    await s.inRequest(libraryUsers(s.home, { kind: 'McpServer', name })),
+  );
   const server = await libraryServerIn(s, name);
   libraryServerTaken(s.home, name);
   return server;
@@ -84,7 +95,12 @@ export const mcpServersHandlers = readsBounded(Api, 'mcpservers', (handlers) =>
     .handle('getLibrary', ({ params: { name } }) => answered(async (s) => libraryServerIn(s, name)))
     .handle('putLibrary', ({ params: { name }, payload }) =>
       answered(async (s) => {
-        writeGoes('library', libraryServerThere(s.home, name) === 'none' ? 'create' : 'replace', libraryServerThere(s.home, name));
+        writeGoes(
+          { kind: 'McpServer', name },
+          'library',
+          libraryServerThere(s.home, name) === 'none' ? 'create' : 'replace',
+          libraryServerThere(s.home, name),
+        );
         libraryServerWritten(s.home, name, payload);
         return libraryServerIn(s, name);
       }),

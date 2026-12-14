@@ -21,7 +21,6 @@
  * A step of one is read for its page (`step`, step/step.ts) in the namespace's factory, its folder the one the namespace serves of that
  * name (from `?origin=`, where one is asked); and the builder's form (`keys`), in no namespace, is read from the library's agents.
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import { Result, Schema } from 'effect';
 import {
@@ -59,7 +58,7 @@ import { repoLayer } from '../factory/place.ts';
 import { queryOf } from '../factory/parts/index.ts';
 import { answered, answeredIn, answeredWriteIn, readerRefused } from '../objects/refused.ts';
 import { stepPage } from '../step/step.ts';
-import { draftOf, keyForm, schemasOf, write, yourAgentsRead } from './builder.ts';
+import { draftOf, keepsFilesOf, keyForm, schemasOf, write, yourAgentsRead } from './builder.ts';
 import { workflowNameRefusal } from './words.ts';
 import {
   listed as listingOf,
@@ -369,27 +368,13 @@ async function libraryReplaced(s: Served, name: string, payload: WorkflowWrite, 
     ...(page === undefined ? [] : [{ name: 'WORKFLOW.md', text: page }]),
     ...(
       payload.spec.files ??
-      keptFilesOf(
+      keepsFilesOf(
         at.dir,
         schemas.map((f) => f.file),
       )
     ).map((f) => ({ name: f.path, text: f.text })),
     ...schemas.map((f) => ({ name: f.file, text: f.text })),
   ]);
-}
-
-/**
- * The text files a write that sends no `spec.files` leaves in the folder: each regular file directly in it that is no markdown and that
- * no schema of the request writes over.
- * @param dir The workflow's folder.
- * @param over The names of the schema files the request writes.
- */
-function keptFilesOf(dir: string, over: readonly string[]) {
-  if (!fs.existsSync(dir)) return [];
-  return fs
-    .readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isFile() && !e.name.endsWith('.md') && !over.includes(e.name))
-    .map((e) => ({ path: e.name, text: fs.readFileSync(path.join(dir, e.name), 'utf8') }));
 }
 
 /**

@@ -566,3 +566,17 @@ export const filesUnder = (dir: string, under = ''): string[] =>
     .readdirSync(path.join(dir, under), { withFileTypes: true })
     .flatMap((e) => (e.isDirectory() ? filesUnder(dir, path.join(under, e.name)) : [path.join(under, e.name)]))
     .sort();
+
+/**
+ * The text files a write that sends no `spec.files` leaves in the folder: each regular file directly in it that is no markdown and that
+ * no schema of the request writes over.
+ * @param dir The workflow's folder.
+ * @param over The names of the schema files the request writes.
+ */
+export function keepsFilesOf(dir: string, over: readonly string[]) {
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isFile() && !e.name.endsWith('.md') && !over.includes(e.name))
+    .map((e) => ({ path: e.name, text: fs.readFileSync(path.join(dir, e.name), 'utf8') }));
+}

@@ -129,17 +129,22 @@ export function builtinDefinition(dir: string = SHIPPED_NEMIA) {
 export function readNemia(file: string = nemiaDefinition()) {
   const text = fs.readFileSync(file, 'utf8');
   if (/^askTools:/m.test(text))
-    throw new Invalid({ message: `${file}: her askTools: is derived from the command table: take it out of nemia.md.` });
+    throw new Invalid({
+      message: `${file}: her askTools: is derived from the command table: take it out of nemia.md.`,
+      details: { kind: 'Agent', name: 'nemia', causes: [{ reason: 'FieldValueNotSupported', field: 'askTools' }] },
+    });
   const agent = parseAgent('nemia', text);
   const step = stepFrom('nemia/agents/nemia.md', agent.keys, agent.body, undefined);
   const handed = (step.allowedTools ?? []).filter((rule) => /^Bash\(\s*nemia\b/.test(rule));
   if (handed.length)
     throw new Invalid({
       message: `${file}: her allowedTools: ${handed.join(', ')} is derived from the command table: take it out of nemia.md.`,
+      details: { kind: 'Agent', name: 'nemia', causes: [{ reason: 'FieldValueNotSupported', field: 'allowedTools' }] },
     });
   if (step.permissionMode !== 'auto')
     throw new Invalid({
       message: `${file}: her permissionMode is ${step.permissionMode ?? 'not set'}, and she reads unasked while her fence asks what waits on the person: permissionMode: auto.`,
+      details: { kind: 'Agent', name: 'nemia', causes: [{ reason: 'FieldValueInvalid', field: 'permissionMode' }] },
     });
   return step;
 }
@@ -453,6 +458,7 @@ export function readFact(home: string, name: string) {
     const kept = listFacts(home);
     throw new NotFound({
       message: `Nemia keeps no fact named ${name}: ${kept.length ? `she keeps ${kept.join(', ')}` : 'she keeps none yet'} (nemia memory lists them).`,
+      details: { kind: 'Agent', name: 'nemia', causes: [{ reason: 'FieldValueNotFound', field: `memory[${name}]` }] },
     });
   }
   return fs.readFileSync(path.join(memoryDir(home), name), 'utf8');

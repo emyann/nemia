@@ -95,10 +95,18 @@ export type AgentDoorShape = {
 };
 
 /** A name the door is given, as `AgentName.OnCreate` checks it. */
-const nameChecked = checked(AgentName.OnCreate, (name: unknown) => `the agent ${JSON.stringify(name)}`);
+const nameChecked = checked(AgentName.OnCreate, (name: unknown) => ({
+  words: `the agent ${JSON.stringify(name)}`,
+  kind: 'Agent',
+  field: 'metadata.name',
+}));
 
 /** The agent a draft renders to, as the model's `Agent` checks it. */
-const agentChecked = checked(AgentRecord, (agent: { name: string }) => `${AGENTS_FOLDER}/${agent.name}.md`);
+const agentChecked = checked(AgentRecord, (agent: { name: string }) => ({
+  words: `${AGENTS_FOLDER}/${agent.name}.md`,
+  kind: 'Agent',
+  name: agent.name,
+}));
 
 /**
  * A draft as the door parses it, its `output:` line left out: the result schema it names is a file beside the agent, which the layer

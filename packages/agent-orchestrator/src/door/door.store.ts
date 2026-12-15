@@ -15,7 +15,7 @@
  * `effect/Data`. The client builds `tried` on `fromThrow`, so a verb's read and a door's act fail and die alike.
  */
 import { Effect, Option, Result, Schema } from 'effect';
-import { refusedIn, type RefusedPlace } from 'objects';
+import { refusedIn, type KINDS, type RefusedPlace } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
 import { Invalid, isRefusal, type Refusal } from '../refusal/refusal.ts';
 
@@ -85,25 +85,49 @@ const placeWords = (place: RefusedPlace | undefined) => {
  * @param value The value to decode.
  */
 export function brokenBy(schema: Schema.Top, value: unknown) {
+  const broken = brokenAt(schema, value);
+  if (broken === null) return null;
+  return `${broken.at ? `its \`${broken.at}\` ` : ''}${broken.words}`;
+}
+
+/** The first place `value` breaks `schema` (`brokenBy`): its dotted path, whether the key is missing, and its words; null when it decodes. */
+function brokenAt(schema: Schema.Top, value: unknown) {
   const decoded = Schema.decodeUnknownResult(schema as Schema.Codec<unknown>)(value, { reportInput: true });
   if (Result.isSuccess(decoded)) return null;
   const [place] = refusedIn(decoded.failure.issue);
-  const at = (place?.path ?? []).map(String).join('.');
-  return `${at ? `its \`${at}\` ` : ''}${placeWords(place)}`;
+  return { at: (place?.path ?? []).map(String).join('.'), missing: place?._tag === 'MissingKey', words: placeWords(place) };
 }
 
 /**
+ * What a door's write check says of what is written, for its refusal: the `words` naming it, the served object it is (`kind`, `name`)
+ * where one holds it, and the `field` its keys are under, which the refused key's path is joined to.
+ */
+export type Subject = { words: string; kind?: (typeof KINDS)[number]; name?: string; field?: string };
+
+/**
  * The write check of a door: `value` as given, or `Invalid` naming what of `subject` it breaks (`brokenBy`), before any layer writes it.
+ * Its cause is `FieldValueRequired` where the first refused key is missing, else `FieldValueInvalid`, on the subject's `field` joined to
+ * that key's path.
  * @param schema The aggregate's schema the write is checked by.
  * @param subject Names what is written, for the refusal, from the value.
  */
 export const checked =
-  <S extends Schema.Top>(schema: S, subject: (value: never) => string) =>
+  <S extends Schema.Top>(schema: S, subject: (value: never) => Subject) =>
   <A>(value: A) => {
-    const broken = brokenBy(schema, value);
-    return broken === null
-      ? Effect.succeed(value)
-      : Effect.fail(new Invalid({ message: `${subject(value as never)} is not written: ${broken}` }));
+    const broken = brokenAt(schema, value);
+    if (broken === null) return Effect.succeed(value);
+    const { words, kind, name, field } = subject(value as never);
+    const where = [field, broken.at].filter((part) => part !== undefined && part !== '').join('.');
+    return Effect.fail(
+      new Invalid({
+        message: `${words} is not written: ${broken.at ? `its \`${broken.at}\` ` : ''}${broken.words}`,
+        details: {
+          ...(kind === undefined ? {} : { kind }),
+          ...(name === undefined ? {} : { name }),
+          causes: [{ reason: broken.missing ? 'FieldValueRequired' : 'FieldValueInvalid', ...(where === '' ? {} : { field: where }) }],
+        },
+      }),
+    );
   };
 
 /**
@@ -117,6 +141,7 @@ export const checked =
 export function rootedDoor<D extends object>(over: (root: string) => D, door: string) {
   const unrooted = new Invalid({
     message: `the ${door} was given no store root: provide StoreRoot where the program is composed (storeRootLayer, src/config/root.store.ts), or give the program the door's memory layer. Nothing was read or written.`,
+    details: { causes: [{ reason: 'FieldValueRequired', field: 'StoreRoot' }] },
   });
   const at = (root: string) => over(root) as Record<string, Record<string, (...args: never[]) => Effect.Effect<unknown, Refusal>>>;
   return Object.fromEntries(

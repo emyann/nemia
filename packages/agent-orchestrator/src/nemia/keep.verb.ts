@@ -415,6 +415,7 @@ export const keepOnce = Effect.fn('keepOnce')(function* (
       return yield* Effect.fail(
         new Conflict({
           message: `her machine refuses ${one} while she is ${state}, so the keeper wrote nothing for it: what the keeper owes (nemiaDue) and her machine (nemiaMove) disagree, which is a defect to report with her record (session.json) and her task's state.`,
+          details: { kind: 'Agent', name: 'nemia', causes: [{ reason: 'WrongState' }] },
         }),
       );
     if (one === 'trust' && !(yield* trustHer(home))) break;

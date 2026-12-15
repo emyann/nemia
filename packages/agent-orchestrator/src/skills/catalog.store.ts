@@ -153,7 +153,10 @@ function catalogDoorOver(door: CatalogDoorShape) {
     catalogs: {
       ...door.catalogs,
       write: (record) =>
-        Effect.flatMap(checked(CatalogSpec, () => `the catalog ${record.name}`)(record.spec), () => door.catalogs.write(record)),
+        Effect.flatMap(
+          checked(CatalogSpec, () => ({ words: `the catalog ${record.name}`, kind: 'Catalog', name: record.name }))(record.spec),
+          () => door.catalogs.write(record),
+        ),
     },
   } satisfies CatalogDoorShape;
 }

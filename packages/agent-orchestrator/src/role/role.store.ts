@@ -20,6 +20,14 @@ import { tableKeyOf, type AccessTable } from '../keyspace/index.ts';
 import { firstRefusal } from '../record/record.store.ts';
 import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
 
+/** The served kind each collection's `what` names in a refusal. */
+const KIND_OF = {
+  role: 'Role',
+  'cluster role': 'ClusterRole',
+  'role binding': 'RoleBinding',
+  'cluster role binding': 'ClusterRoleBinding',
+} as const satisfies Record<string, 'Role' | 'ClusterRole' | 'RoleBinding' | 'ClusterRoleBinding'>;
+
 /** The keys the bindings are announced under when written, a factory's and the store's: what a reader of who is bound wakes on. */
 export const BINDINGS_PREFIXES = ['/registry/role_bindings/', '/registry/cluster_role_bindings/'] as const;
 
@@ -101,7 +109,11 @@ const checkedCollection = <Spec>(collection: RoleCollection<Spec>, schema: Schem
     ...collection,
     write: (record) =>
       Effect.gen(function* () {
-        yield* checked(schema, () => `the ${what} ${record.name}`)(record.spec);
+        yield* checked(schema, () => ({
+          words: `the ${what} ${record.name}`,
+          kind: KIND_OF[what as keyof typeof KIND_OF],
+          name: record.name,
+        }))(record.spec);
         if (record.origin !== 'template') {
           const there = yield* collection.read(record.namespace, record.name);
           if (there?.origin === 'template') return yield* Effect.fail(keptByTemplate(what, record.name, record.namespace));

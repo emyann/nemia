@@ -46,10 +46,18 @@ export type TemplateLayer = {
 export type TemplateDoorShape = DoorOf<TemplateLayer, TemplateSource>;
 
 /** A place a template is written at, as `TemplateSource.OnCreate` checks it. */
-const placeChecked = checked(TemplateSource.OnCreate, (at: string) => `a template at ${JSON.stringify(at)}`);
+const placeChecked = checked(TemplateSource.OnCreate, (at: string) => ({
+  words: `a template at ${JSON.stringify(at)}`,
+  kind: 'Template',
+  field: 'spec.source',
+}));
 
 /** A tree written: what `TemplateTreeWrite` refuses of it. */
-const treeChecked = checked(TemplateTreeWrite, (tree: TreeWrite) => `the template ${tree.name}`);
+const treeChecked = checked(TemplateTreeWrite, (tree: TreeWrite) => ({
+  words: `the template ${tree.name}`,
+  kind: 'Template',
+  name: tree.name,
+}));
 
 /**
  * The door over `layer`: each method as `doorOf` makes it, each write's place and tree checked before the layer writes.

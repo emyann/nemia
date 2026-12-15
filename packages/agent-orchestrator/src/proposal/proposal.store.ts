@@ -151,7 +151,11 @@ const factoryPrefix = (factory: string) => `${PREFIX}${factory}/`;
 const keyOf = (factory: string, name: string) => `${factoryPrefix(factory)}${name}`;
 
 /** A proposal written: as objects' `Proposal` decodes it. */
-const proposalChecked = checked(Proposal, (proposal: Proposal) => `the proposal ${proposal.metadata.name}`);
+const proposalChecked = checked(Proposal, (proposal: Proposal) => ({
+  words: `the proposal ${proposal.metadata.name}`,
+  kind: 'Proposal',
+  name: proposal.metadata.name,
+}));
 
 /** Why `raw` is no proposal, naming `where` it was read and the fix, or the proposal it decodes to. */
 function decoded(raw: unknown, where: string, fix: string) {

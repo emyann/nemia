@@ -135,7 +135,7 @@ export function yoursOrRefused(
   target?: FactoryTarget,
 ) {
   const refused = yoursOnlyRefusal(who, kind, from, name, repo, home, target);
-  if (refused) throw new Invalid({ message: refused });
+  if (refused) throw new Invalid({ message: refused, details: { causes: [{ reason: 'FieldValueInvalid', field: 'from' }] } });
   return from === 'factory' && target?.factory !== undefined ? yoursOf(kind, target.treeOf(target.factory)) : yoursOf(kind, home);
 }
 

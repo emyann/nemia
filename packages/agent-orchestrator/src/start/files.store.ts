@@ -51,7 +51,7 @@ const formerFileIn = Schema.decodeUnknownOption(
 );
 
 /** A File kept: written as objects' `FileObject` decodes it. */
-const fileChecked = checked(FileObject, (file: FileObject) => `the file ${file.id}`);
+const fileChecked = checked(FileObject, (file: FileObject) => ({ words: `the file ${file.id}`, name: file.id }));
 
 /** The keyspace's prefix of the keys Files are pointed to by. */
 const PREFIX = '/registry/files/';

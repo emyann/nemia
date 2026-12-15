@@ -78,6 +78,7 @@ export const appendLines = (home: string, tier: Tier, lines: readonly RollupLine
     if (strange.length)
       throw new Invalid({
         message: `A series line may not be labelled ${strange.join(', ')}: its labels are ${SERIES_LABEL_KEYS.join(', ')}. A run's own detail stays in its record.`,
+        details: { causes: [{ reason: 'FieldValueNotSupported', field: 'lines[].l' }] },
       });
   }
   if (!lines.length) return;
@@ -278,7 +279,11 @@ const RANGE_TAKES = `--range takes ${Object.keys(RANGES).join(', ')}: nemia seri
  */
 export const rangeOf = (text: string | undefined) => {
   if (text === undefined) return '24h';
-  if (!isRange(text)) throw new Invalid({ message: `${RANGE_TAKES}, not ${JSON.stringify(text)}.` });
+  if (!isRange(text))
+    throw new Invalid({
+      message: `${RANGE_TAKES}, not ${JSON.stringify(text)}.`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.range' }] },
+    });
   return text;
 };
 

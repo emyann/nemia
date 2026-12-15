@@ -32,7 +32,7 @@ function answering(body: unknown, status: number) {
 describe("Nemia's check of a step's file", () => {
   test('a dry run sends every step as its file, this one typed, at the version read', async () => {
     const sent = answering(workflowObject(), 200);
-    assert.deepEqual(await checkStepFile(listing(), 'ship', 'new\n'), { kind: 'clean' });
+    assert.equal((await checkStepFile(listing(), 'ship', 'new\n')).kind, 'clean');
     assert.equal(sent[0]?.method, 'PUT');
     assert.equal(sent[0]?.url, '/api/workflows/build?dryRun=All');
     assert.deepEqual(sent[0]?.body, {

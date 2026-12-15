@@ -451,14 +451,15 @@ const stepFileWrite = (workflow: WorkflowListing, step: string, text: string) =>
 
 /** What Nemia's check answered of a step's file: it is clean, it has problems, or the workflow changed since it was read. */
 export type StepChecked =
-  | { kind: 'clean' }
+  | { kind: 'clean'; keys: Readonly<Record<string, unknown>>; body: string }
   | { kind: 'problems'; causes: readonly StatusCause[] }
   | { kind: 'conflict'; message: string };
 
 /**
  * Nemia's own check of one step's file text, the api's dry run of the workflow's write (`PUT /api/workflows/<name>?dryRun=All`): every
  * step is sent as its file, this one's as `text`, at the version read, and nothing is written. The board checks nothing itself.
- * Answers the problems of a 422, a conflict for a 409; rejects for any other answer.
+ * Answers the step as the file reads when clean, its keys and note; the problems of a 422; a conflict for a 409; rejects for any other
+ * answer.
  * @param workflow The workflow as read, whose files and version are sent.
  * @param step The step whose file is checked.
  * @param text The step's file as typed.
@@ -466,8 +467,9 @@ export type StepChecked =
  */
 export const checkStepFile = async (workflow: WorkflowListing, step: string, text: string, signal?: AbortSignal): Promise<StepChecked> => {
   try {
-    await served.replace(workflow.name, stepFileWrite(workflow, step, text), undefined, { signal });
-    return { kind: 'clean' };
+    const answer = await served.replace(workflow.name, stepFileWrite(workflow, step, text), undefined, { signal });
+    const node = answer.spec.nodes.find((one) => one.name === step);
+    return { kind: 'clean', keys: node?.keys ?? {}, body: node?.body ?? '' };
   } catch (error) {
     if (error instanceof WriteRefusal && error.status === 422) return { kind: 'problems', causes: error.causes };
     if (error instanceof WriteRefusal && error.status === 409) return { kind: 'conflict', message: error.message };

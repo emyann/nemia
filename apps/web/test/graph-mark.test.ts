@@ -5,9 +5,10 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { brokenOn } from '@emyann/tsverify';
-import { columnsAssumed, type MarkEdge, type MarkNode, type MarkSize } from '../contracts/graph-mark.contract.ts';
-import { GEOMETRY, markLayout } from '../src/lib/graphMark.ts';
+import { brokenOn, holds } from '@emyann/tsverify';
+import { graphColumnTestedSpec } from '../contracts/graph-column.contract.ts';
+import { columnsAssumed, markLayoutTestedSpec, type MarkEdge, type MarkNode, type MarkSize } from '../contracts/graph-mark.contract.ts';
+import { GEOMETRY, graphColumn, markLayout } from '../src/lib/graphMark.ts';
 
 const nodes = (...names: Array<[string, MarkNode['kind']]>) => names.map(([name, kind]) => ({ name, kind, word: name }));
 
@@ -92,6 +93,46 @@ const segmentsOf = (path: string) => {
 };
 
 const GRAPHS = [BUILD, FRONT_DOOR, ALPHABET];
+
+const laws = Object.entries(markLayoutTestedSpec.ensures).map(
+  ([name, law]) => [name, holds(law as never) as (run: { input: unknown[]; output: unknown }) => boolean] as const,
+);
+
+describe('the tested law of graphColumn', () => {
+  const whole = holds(graphColumnTestedSpec.ensures.everyGraphWhole as never) as (run: { input: unknown[]; output: unknown }) => boolean;
+  const TABLES = [[], [0], [5], [3, 9, 4], [168, 168], [32, 0, 84, 250, 84]];
+
+  test('holds of each table of widths', () => {
+    for (const widths of TABLES) assert.ok(whole({ input: [widths], output: graphColumn(widths) }), JSON.stringify(widths));
+  });
+
+  test('refuses a column narrower than its widest graph', () => {
+    assert.equal(whole({ input: [[3, 9, 4]], output: 8 }), false);
+  });
+});
+
+describe('the tested laws of markLayout', () => {
+  test('hold of every graph the board draws, at each size, with and without its edges', () => {
+    for (const graph of GRAPHS)
+      for (const size of SIZES)
+        for (const edges of [graph.edges, null]) {
+          const input = [graph.nodes, edges, size];
+          const output = markLayout(graph.nodes, edges, size);
+          assert.deepEqual(
+            laws.filter(([, law]) => !law({ input, output })).map(([name]) => name),
+            [],
+            `${size}`,
+          );
+        }
+  });
+
+  test('refuse a layout that leaves a node out', () => {
+    const output = markLayout(BUILD.nodes, BUILD.edges, 's');
+    const broken = { ...output, points: output.points.slice(1) };
+    const refused = laws.filter(([, law]) => !law({ input: [BUILD.nodes, BUILD.edges, 's'], output: broken })).map(([name]) => name);
+    assert.ok(refused.includes('everyNodeDrawnOnce'));
+  });
+});
 
 describe('markLayout on the graphs the board draws', () => {
   for (const [name, graph] of Object.entries({ BUILD, FRONT_DOOR, ALPHABET })) {

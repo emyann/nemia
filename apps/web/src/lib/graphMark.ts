@@ -1,7 +1,9 @@
 /**
  * How a small graph is laid out and how its lines are drawn (`GraphMark`, `components/look/GraphMark.tsx`): where each node stands at
  * a size (`markLayout`) and whether each line has happened (`markLine`, rule C). `markLine`'s laws are proved by
- * `contracts/graph-mark.contract.ts`, `markLayout`'s are bounded there and held on real graphs by `test/graph-mark.test.ts`. Pure.
+ * `contracts/graph-mark.contract.ts`, `markLayout`'s are tested, not proved (`markLayoutTestedSpec` there: the verifier runs out of time
+ * on it), and `graphColumn`'s fitting law likewise (`graphColumnTestedSpec`); both are held on real graphs by
+ * `test/graph-mark.test.ts`. Pure.
  *
  * The layout reads the graph alone, never a run's states, so a workflow and a run of it are drawn on one layout, whole and at its natural
  * width: nothing is folded. The columns are `layers`' (`lib/layout.ts`), a node standing right of every node it waits on.

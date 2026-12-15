@@ -180,11 +180,11 @@ const nameTaken = (name: string, user: string) =>
     message: `a token named ${name} is already kept: name this one otherwise, or nemia token rm ${name} first, which refuses the old one from then on.`,
   });
 
-/** A write raced by another, as a refusal, with the `details` of the User a standing token's write is about; a session token has none. */
-const raced = (details?: StatusDetails) => (err: KeyRefused) =>
+/** A write raced by another, as a refusal, with the `details` of the User a standing token's write is about; a session token's names none. */
+const raced = (details: StatusDetails) => (err: KeyRefused) =>
   new Conflict({
     message: `${err.key} was written by another while it was written here: run again.`,
-    ...(details === undefined ? {} : { details }),
+    details,
   }) satisfies Refusal as Refusal;
 
 /** A session token's row as a read selects it. */
@@ -336,7 +336,7 @@ const sessionTokens = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effe
       Effect.gen(function* () {
         const keyspace = yield* open;
         const token = yield* fromThrow(() => derivedToken(home, record.task));
-        yield* keyspace.within((tx) => sessionInserted(tx, tokenDigest(token), record)).pipe(Effect.mapError(raced()));
+        yield* keyspace.within((tx) => sessionInserted(tx, tokenDigest(token), record)).pipe(Effect.mapError(raced({})));
         return token;
       }),
     read: (token) =>
@@ -369,7 +369,7 @@ const sessionTokens = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effe
               return removed;
             }),
           )
-          .pipe(Effect.mapError(raced()));
+          .pipe(Effect.mapError(raced({})));
       }),
   }) satisfies TokenDoorShape['tokens'];
 

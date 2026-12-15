@@ -1096,7 +1096,11 @@ test("REFUSED at propose: another factory's session (Forbidden), the person's se
     },
   };
   const checked = await refusalOf(proposeProgram(OWNER, 'refuse', { title: 'A change', objects: [brokenStep] }, PLACE));
-  assert.deepEqual([checked._tag, checked.reason], ['Invalid', 'FieldValueNotSupported'], 'a step that does not check is refused when filed');
+  assert.deepEqual(
+    [checked._tag, checked.reason],
+    ['Invalid', 'FieldValueNotSupported'],
+    'a step that does not check is refused when filed',
+  );
   assert.deepEqual(await run(Effect.flatMap(ProposalDoor, (d) => d.proposals.list('refuse'))), [], 'and nothing is filed');
   const moved: ProposedObject = { ...object, metadata: { ...object.metadata, resourceVersion: 'not-it' } };
   assert.equal((await refusalOf(proposeProgram(OWNER, 'refuse', { title: 'A change', objects: [moved] }, PLACE)))._tag, 'Conflict');

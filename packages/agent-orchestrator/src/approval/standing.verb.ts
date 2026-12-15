@@ -42,11 +42,7 @@ const rulesOfRef = (factory: string, objects: ProposalMade['spec']['objects'], r
  * @param objects The objects the proposal writes.
  * @param object The object.
  */
-const grantedByObject = (
-  factory: string,
-  objects: ProposalMade['spec']['objects'],
-  object: ProposalMade['spec']['objects'][number],
-) =>
+const grantedByObject = (factory: string, objects: ProposalMade['spec']['objects'], object: ProposalMade['spec']['objects'][number]) =>
   Effect.gen(function* () {
     if (object.verb === 'delete' || object.spec === undefined) return { granted: [], unresolved: false };
     if (object.kind === 'Role') {

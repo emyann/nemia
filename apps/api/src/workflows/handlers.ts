@@ -1,6 +1,7 @@
 /**
  * The workflows group's handlers (`objects`' `Api`): a namespace's workflows as objects. `default` is the person's library, and the
- * repository a `?repo=` names where a factory works on it; a factory's namespace is the workflows attached to it, its tree's first (origin
+ * repository a `?repo=` names where a factory works on it; a factory's namespace is the workflows attached to it, its tree's
+ * first (origin
  * `factory`) in one made from a template.
  *
  * Each folder is read where it is (`heldIn`, no folder loaded), the one served of each name chosen by `definitionServed` (served.ts), and
@@ -9,9 +10,12 @@
  * folder's markdown as written (`sources`), the settings its page declares, the steps resolved in graph order, each with the output it
  * signs off with, the typed graph (`inputGraphOf`), and its revision, which a run started on it pins.
  *
- * The store's library, in no namespace (`/api/workflows`): the person's workflows beside the builtins, each with the factories that attach
- * it. Writes are the person's, at the library alone (`writeGoes`), a write sent to a namespace refused naming its way — but a replace of a
- * factory's own workflow there, which is saved as a proposal its caller approves in one call (`workflowSaved`, `saveProgram`); a builtin's or the
+ * The store's library, in no namespace (`/api/workflows`): the person's workflows beside the builtins, each with the factories
+ * that attach
+ * it. Writes are the person's, at the library alone (`writeGoes`), a write sent to a namespace refused naming its way — but a
+ * replace of a
+ * factory's own workflow there, which is saved as a proposal its caller approves in one call (`workflowSaved`, `saveProgram`); a
+ * builtin's or the
  * person's is written at the library, a checkout's in its repository: made with its steps
  * (the builder's `write`, builder.ts), written whole at the `metadata.resourceVersion` it was read at, its `spec.files` — served as the
  * folder's other text files — the whole set of them where given, so one it leaves out is removed; its `spec.description`, `needs`
@@ -174,7 +178,8 @@ const specAt = (dir: string) => {
 /**
  * A folder sent as its files (`POST /api/workflows/read`), judged by the package's reader on the request's repository and yours, and
  * answered as a GET of the same folder answers its spec, as its files hold it (`workflowSpecOf`): its name and its spec, writing nothing.
- * On a request that reads no repository (the default factory with no `?repo=`), its steps' agents and skills are looked for in yours alone:
+ * On a request that reads no repository (the default factory with no `?repo=`), its steps' agents and skills are looked for in
+ * yours alone:
  * a read names no repository it needs. Read for a factory (`?factory=`), as a run of it there reads it (`factoryDraftIn`): each step the
  * factory hires an agent into read as if its file named that agent, and a templated factory's agents looked for in its tree. Refused
  * `Invalid` without a name, and as the reader refuses.
@@ -413,7 +418,8 @@ async function previewed(
 /**
  * A factory's own workflow `name` saved from `payload`: the change filed as a proposal and approved by the caller in one call
  * (`saveProgram`), which judges it whole before it writes anything — each step file as the library's write checks it, the
- * `metadata.resourceVersion` it was read at (a stale one is a Conflict), the caller's approval — and answers the workflow as it is now, its
+ * `metadata.resourceVersion` it was read at (a stale one is a Conflict), the caller's approval — and answers the workflow as it
+ * is now, its
  * `status.savedAs` naming the applied proposal. `schemas` are folded into `spec.files`, the folder's other files whole, so a file neither
  * names is removed. Under `dryRun` every judgement is made and nothing is written: the answer is the workflow as it reads now.
  * @param s The request's services, its caller and the place it is answered in.
@@ -437,7 +443,14 @@ async function workflowSaved(s: Served, namespace: string, name: string, payload
   const whole =
     files === undefined && schemas.length === 0
       ? undefined
-      : [...(files ?? keepsFilesOf(dir, schemas.map((f) => f.file))), ...schemas.map((f) => ({ path: f.file, text: f.text }))];
+      : [
+          ...(files ??
+            keepsFilesOf(
+              dir,
+              schemas.map((f) => f.file),
+            )),
+          ...schemas.map((f) => ({ path: f.file, text: f.text })),
+        ];
   const body = {
     objects: [
       {
@@ -458,6 +471,39 @@ async function workflowSaved(s: Served, namespace: string, name: string, payload
       details: { kind: 'Workflow', name },
     });
   return { ...one, status: { ...one.status, savedAs: saved.metadata.name } } satisfies Workflow as Workflow;
+}
+
+/**
+ * The workflow `name` a namespace serves, and, where it is a factory's own, whether the caller's save of it would be approved by
+ * the caller
+ * (`status.savesApproved`, from `saveApprovedFor`, the approval a save is judged by), so a client offers Propose only where
+ * another approves.
+ * @param s The request's services, its caller and the place it is answered in.
+ * @param namespace The namespace the request names.
+ * @param name The workflow's name.
+ * @param asked The origin asked for, or undefined for the one the name resolves to.
+ */
+async function workflowGot(s: Served, namespace: string, name: string, asked: Origin | undefined) {
+  const one = await workflowAt(s, namespace, name, asked);
+  if (one.status.origin !== 'factory') return one;
+  const savesApproved = await s.inRequest(saveApprovedFor(s.caller, namespace, name, { home: s.home }));
+  return { ...one, status: { ...one.status, savesApproved } } satisfies Workflow as Workflow;
+}
+
+/**
+ * A write sent to the namespace's workflow: refused naming its way (`writeGoes`) unless it replaces a factory's own, which is saved
+ * (`workflowSaved`).
+ * @param s The request's services, its caller and the place it is answered in.
+ * @param namespace The namespace the write was sent to.
+ * @param name The workflow's name.
+ * @param payload The write.
+ * @param dryRun Whether to judge only.
+ */
+async function workflowReplaced(s: Served, namespace: string, name: string, payload: WorkflowWrite, dryRun: boolean) {
+  const there = thereOf(heldIn(s), name);
+  if (namespace === DEFAULT_NAMESPACE) namespacedWriteRefused({ kind: 'Workflow', name }, namespace, 'replace', there);
+  writeGoes({ kind: 'Workflow', name }, 'factory', 'replace', there);
+  return workflowSaved(s, namespace, name, payload, dryRun);
 }
 
 /**
@@ -483,12 +529,7 @@ export const workflowsHandlers = readsBounded(Api, 'workflows', (handlers) =>
       ),
     )
     .handle('get', ({ params: { namespace, name }, query }) =>
-      answeredWriteIn(namespace, async (s) => {
-        const one = await workflowAt(s, namespace, name, originIn(s, query.origin));
-        if (one.status.origin !== 'factory') return one;
-        const savesApproved = await s.inRequest(saveApprovedFor(s.caller, namespace, name, { home: s.home }));
-        return { ...one, status: { ...one.status, savesApproved } } satisfies Workflow as Workflow;
-      }),
+      answeredWriteIn(namespace, (s) => workflowGot(s, namespace, name, originIn(s, query.origin))),
     )
     .handle('create', ({ params: { namespace }, payload }) =>
       answeredWriteIn(namespace, async (s) => {
@@ -501,12 +542,7 @@ export const workflowsHandlers = readsBounded(Api, 'workflows', (handlers) =>
       }),
     )
     .handle('replace', ({ params: { namespace, name }, payload, query }) =>
-      answeredWriteIn(namespace, async (s) => {
-        const there = thereOf(heldIn(s), name);
-        if (namespace === DEFAULT_NAMESPACE) namespacedWriteRefused({ kind: 'Workflow', name }, namespace, 'replace', there);
-        writeGoes({ kind: 'Workflow', name }, 'factory', 'replace', there);
-        return workflowSaved(s, namespace, name, payload, query.dryRun === 'All');
-      }),
+      answeredWriteIn(namespace, (s) => workflowReplaced(s, namespace, name, payload, query.dryRun === 'All')),
     )
     .handle('delete', ({ params: { namespace, name } }) =>
       answeredWriteIn(namespace, async (s) => {

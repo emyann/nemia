@@ -736,11 +736,12 @@ export const WorkflowStatus = Schema.Struct({
   ),
   savesApproved: Schema.optionalKey(
     Schema.Boolean.annotate({
-      description: "Whether the caller's own save of this workflow would be approved by the caller; on a factory's own workflow read alone.",
+      description:
+        "Whether the caller's own save of this workflow would be approved by the caller; on a factory's own workflow read alone.",
     }),
   ),
   savedAs: Schema.optionalKey(
-    Schema.String.annotate({ description: "The proposal a save was recorded as, applied, on that answer alone." }),
+    Schema.String.annotate({ description: 'The proposal a save was recorded as, applied, on that answer alone.' }),
   ),
 }).annotate({
   description:

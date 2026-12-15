@@ -1,5 +1,6 @@
 /**
- * A factory's Workflow saved in one call (`saveProgram`), on a scratch store over a templated factory whose tree is rendered by hand: a step
+ * A factory's Workflow saved in one call (`saveProgram`), on a scratch store over a templated factory whose tree is rendered by
+ * hand: a step
  * sent as its file is written byte for byte and recorded as one applied proposal approved by its caller; every refusal — a step file
  * with problems, a stale version, a caller whose roles grant no approval, an agent saving its own agent's proposal — leaves no proposal
  * behind and the file as it was; a dry run writes nothing; and `saveApprovedFor` says which callers' saves would be approved.
@@ -53,7 +54,9 @@ function factory(name: string) {
 /** The save body of `dev` with its plan step sent as `file`, at `version`. */
 const saved = (version: string | undefined, file: string) => ({
   title: 'Save dev',
-  objects: [{ kind: 'Workflow', verb: 'update', metadata: { name: 'dev', resourceVersion: version }, spec: { nodes: [{ name: 'plan', file }] } }],
+  objects: [
+    { kind: 'Workflow', verb: 'update', metadata: { name: 'dev', resourceVersion: version }, spec: { nodes: [{ name: 'plan', file }] } },
+  ],
 });
 
 /** The version `dev` of `name` is read at now. */
@@ -64,12 +67,24 @@ const proposalsOf = (name: string) => run(Effect.flatMap(ProposalDoor, (d) => d.
 
 /** The refusal a program fails with: its `_tag` and the reason of its first cause. */
 const refusalOf = async (program: Effect.Effect<unknown, unknown, any>) => {
-  const err = (await run(Effect.flip(program))) as { _tag: string; details?: { causes?: readonly { reason?: string; line?: number; column?: number }[] } };
+  const err = (await run(Effect.flip(program))) as {
+    _tag: string;
+    details?: { causes?: readonly { reason?: string; line?: number; column?: number }[] };
+  };
   return { _tag: err._tag, reason: err.details?.causes?.[0]?.reason, causes: err.details?.causes ?? [] };
 };
 
 const GUEST: ProposalCaller = { kind: 'user', name: 'guest', token: null };
-const AGENT: ProposalCaller = { kind: 'agent', agent: 'implementer', holds: 'agent', factory: 'agented', run: null, workflow: null, step: null, asks: false };
+const AGENT: ProposalCaller = {
+  kind: 'agent',
+  agent: 'implementer',
+  holds: 'agent',
+  factory: 'agented',
+  run: null,
+  workflow: null,
+  step: null,
+  asks: false,
+};
 
 describe('a save files a proposal and approves it in one call', () => {
   test('a step sent as its file is written byte for byte and recorded as one applied proposal approved by the person', async () => {
@@ -87,7 +102,13 @@ describe('a save files a proposal and approves it in one call', () => {
   test('REFUSED Invalid: a step file with problems is refused with positioned causes, the file left and no proposal filed', async () => {
     const file = factory('bad');
     const refused = await refusalOf(
-      saveProgram(OWNER, 'bad', saved(await versionOf('bad'), '---\nkind: step\nplace: folder\nbogus: 1\nworse: 2\n---\nPlan.\n'), PLACE, false),
+      saveProgram(
+        OWNER,
+        'bad',
+        saved(await versionOf('bad'), '---\nkind: step\nplace: folder\nbogus: 1\nworse: 2\n---\nPlan.\n'),
+        PLACE,
+        false,
+      ),
     );
     assert.equal(refused._tag, 'Invalid');
     assert.deepEqual(
@@ -119,7 +140,7 @@ describe('a save files a proposal and approves it in one call', () => {
     assert.deepEqual(await proposalsOf('guarded'), []);
   });
 
-  test("REFUSED Forbidden OwnAgent: an agent saving in its own factory is never its own approver, and nothing is filed", async () => {
+  test('REFUSED Forbidden OwnAgent: an agent saving in its own factory is never its own approver, and nothing is filed', async () => {
     const file = factory('agented');
     const refused = await refusalOf(saveProgram(AGENT, 'agented', saved(await versionOf('agented'), `${STEP}x\n`), PLACE, false));
     assert.equal(refused._tag, 'Forbidden');
@@ -134,7 +155,7 @@ describe('a save files a proposal and approves it in one call', () => {
     assert.deepEqual(await proposalsOf('dry'), []);
   });
 
-  test("saveApprovedFor is true for the person and false for a caller with no approval and for an agent", async () => {
+  test('saveApprovedFor is true for the person and false for a caller with no approval and for an agent', async () => {
     factory('says');
     assert.equal(await run(saveApprovedFor(OWNER, 'says', 'dev', PLACE)), true);
     assert.equal(await run(saveApprovedFor(GUEST, 'says', 'dev', PLACE)), false);

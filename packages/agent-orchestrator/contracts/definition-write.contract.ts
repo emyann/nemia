@@ -84,8 +84,7 @@ const definitionWriteRefusalSpec = spec<
         !(at === 'factory' && does !== 'create' && there === 'repo') || (output?.kind === 'Invalid' && output.way === 'repository'),
     },
     libraryDefinitionsAtTheLibrary: {
-      description:
-        "A replace, a removal or an action in a namespace on the person's, a builtin or nothing is Invalid, naming the library",
+      description: "A replace, a removal or an action in a namespace on the person's, a builtin or nothing is Invalid, naming the library",
       condition: ({ input: [at, does, there], output }) =>
         !(at === 'factory' && does !== 'create' && (there === 'user' || there === 'builtin' || there === 'none')) ||
         (output?.kind === 'Invalid' && output.way === 'library'),

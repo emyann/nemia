@@ -39,6 +39,7 @@ import {
   SkillSpec,
   SubscriptionSpec,
   VolumeSpec,
+  WorkflowSpec,
   WorkflowWriteSpec,
 } from 'objects';
 import { everyPage, type ObjectsClient, type ObjectsUrls, type PageAsked } from '../objects.ts';
@@ -387,7 +388,10 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
       create: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
           ? c.workflows.replaceLibrary({ params: { name: a.name }, query: {}, payload: { metadata: {}, spec } })
-          : c.workflows.create({ params: { namespace: a.namespace }, payload: { metadata: { name: a.name }, spec } }),
+          : Effect.flatMap(
+              Effect.try(() => Schema.decodeUnknownSync(WorkflowSpec)(spec)),
+              (plain) => c.workflows.create({ params: { namespace: a.namespace }, payload: { metadata: { name: a.name }, spec: plain } }),
+            ),
       update: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
           ? c.workflows.replaceLibrary({ params: { name: a.name }, query: {}, payload: { metadata: versioned(a), spec } })

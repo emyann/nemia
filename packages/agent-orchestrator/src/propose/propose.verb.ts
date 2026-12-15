@@ -1,7 +1,9 @@
 /**
  * A proposal made (`proposeProgram`), and an undo proposed (`undoProgram`): the objects a caller proposes for a factory, judged whole
- * before a byte is written — the caller may propose there (`mayPropose`); each object of a kind a proposal carries, its spec as that kind's
- * spec says it, a Workflow's steps checked as a write of them is (`workflowStepsWritten`) (objects' `WorkflowWriteSpec`, each step its keys and note or its whole file, `AgentSpec` with the result schema its `output` carries, `SkillSpec` with the folder's other
+ * before a byte is written — the caller may propose there (`mayPropose`); each object of a kind a proposal carries, its spec as
+ * that kind's
+ * spec says it, a Workflow's steps checked as a write of them is (`workflowStepsWritten`) (objects' `WorkflowWriteSpec`, each
+ * step its keys and note or its whole file, `AgentSpec` with the result schema its `output` carries, `SkillSpec` with the folder's other
  * text files its `files` carry, `HireSpec`, `McpServerSpec`, and the Factory's attached workflows, rules and instruction), never the
  * person's settings nor an agent's custom instructions; each at the version it was read at, still the one served — then its changes,
  * what each does to access (`accessOf`, `accessChange`) and whether the whole widens it, written as a proposal that waits, named by the
@@ -311,7 +313,8 @@ export const proposedByOf = (caller: ProposalCaller) =>
     : { user: caller.name };
 
 /**
- * The proposal `body` of `caller` in the factory `factory`, judged whole, as the proposal that would be written, with no phase yet. Refused:
+ * The proposal `body` of `caller` in the factory `factory`, judged whole, as the proposal that would be written, with no phase
+ * yet. Refused:
  * a caller that may not propose there (`Forbidden`, `OtherFactory`), the default namespace (`Invalid`), an object no proposal carries
  * (`Invalid`), and each object as `changeOf` refuses it. Writes nothing.
  * @param caller Who proposes.

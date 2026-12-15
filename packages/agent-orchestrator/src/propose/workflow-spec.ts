@@ -151,5 +151,5 @@ export const stepDraftOf = (step: WorkflowNode) => {
  * the draft its keys and body make (`stepDraftOf`).
  * @param node The node as the write's spec says it: its keys and body, or its file.
  */
-export const nodeDraftOf = (node: WorkflowNode | WorkflowNodeText): StepDraft | StepText =>
-  'file' in node ? { name: node.name, text: node.file } : stepDraftOf(node);
+export const nodeDraftOf = (node: WorkflowNode | WorkflowNodeText) =>
+  'file' in node ? ({ name: node.name, text: node.file } satisfies StepText) : stepDraftOf(node);

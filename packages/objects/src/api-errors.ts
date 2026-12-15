@@ -117,7 +117,8 @@ export class Conflict extends Schema.Class<Conflict>('Conflict')(statusOf(409, [
 
 /**
  * A request the package refuses as it is said — a label query, a limit, a token, a name: a 422. A write of a definition refused where it
- * is sent carries the cause `ChangeInLibrary`, `ChangeInFactory` or `ChangeInRepository` (`WRITE_WAY_CAUSES`), how the definition changes instead; a
+ * is sent carries the cause `ChangeInLibrary`, `ChangeInFactory` or `ChangeInRepository` (`WRITE_WAY_CAUSES`), how the definition
+ * changes instead; a
  * workflow's write refused for some of its steps names them, one cause each (`steps[<name>]`, then `.<key>` where one key is at fault),
  * for the builder to mark.
  */

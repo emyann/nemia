@@ -26,7 +26,7 @@ function NothingToSchedule({ none, onCancel }: { none: boolean; onCancel: () => 
   return (
     <div data-add-schedule className="flex min-w-0 flex-col gap-4">
       <Body size="medium" colorRole="on-surface-variant" data-add-schedule-none>
-        {none ? 'This factory offers no workflow yet.' : 'Every workflow of this factory has a schedule. Remove one to set it again.'}
+        {none ? 'No workflows' : 'Every workflow has a schedule. Remove one first.'}
       </Body>
       <div>
         <Button variant="outlined" data-add-schedule-cancel onPress={onCancel}>
@@ -90,7 +90,7 @@ export function AddScheduleForm({
         placeholder="Pick a workflow"
       />
       <CutTextField
-        label="When, as a cron"
+        label="When (cron)"
         placeholder="0 9 * * 1-5"
         description={read}
         value={cron}
@@ -98,7 +98,7 @@ export function AddScheduleForm({
         data-add-schedule-cron
       />
       <CutTextField label="Time zone (optional)" description="Empty: the machine's own." value={tz} onChange={setTz} />
-      <CutTextArea label="What each run is asked" value={brief} onChange={setBrief} data-add-schedule-brief />
+      <CutTextArea label="Brief" value={brief} onChange={setBrief} data-add-schedule-brief />
       {tried && refusal !== null && (
         <Body size="medium" role="alert" colorRole="on-surface-variant" data-add-schedule-refusal={refusal}>
           {REFUSAL_WORDS[refusal]}

@@ -48,16 +48,20 @@ const FactoryServersSchema = Schema.StructWithRest(Schema.Struct({ servers: Sche
  * @param text What the record or file holds, or undefined where there is none.
  * @param where The record's key or the file's path, named in a refusal.
  * @param fix The command that writes it again, as a refusal names it.
+ * @param of The served object a refusal names: the factory whose record it is, or the McpServers of the library's file.
  */
-function serversIn(text: string | undefined, where: string, fix: string) {
+function serversIn(text: string | undefined, where: string, fix: string, of: { kind: 'Factory' | 'McpServer'; name?: string }) {
   if (text === undefined) return undefined;
   const json = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text);
-  if (Option.isNone(json)) throw new Invalid({ message: `${where} is not JSON: ${fix}.` });
+  if (Option.isNone(json)) throw new Invalid({ message: `${where} is not JSON: ${fix}.`, details: { ...of } });
   const raw = json.value;
   const read = Schema.decodeUnknownResult(FactoryServersSchema)(raw);
   if (Result.isFailure(read)) {
     const { path: at, words } = firstRefusal(FactoryServersSchema, raw);
-    throw new Invalid({ message: `${where}: ${at.length ? `its ${at.join('.')} ` : ''}${words}: ${fix}.` });
+    throw new Invalid({
+      message: `${where}: ${at.length ? `its ${at.join('.')} ` : ''}${words}: ${fix}.`,
+      details: { ...of, ...(at.length ? { causes: [{ reason: 'FieldValueInvalid', field: at.join('.') }] } : {}) },
+    });
   }
   return read.success;
 }
@@ -76,7 +80,7 @@ export function readServersAt(file: string, fix: string) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw err;
   }
-  return serversIn(text, file, fix);
+  return serversIn(text, file, fix, { kind: 'McpServer' });
 }
 
 /**
@@ -86,8 +90,10 @@ export function readServersAt(file: string, fix: string) {
  * @param name The factory's name.
  */
 export const serversOf = (text: string | undefined, name: string) =>
-  (serversIn(text, serversKey(name), `add the server again with nemia apply -f server.yaml -n ${name}`)?.servers ??
-    {}) satisfies FactoryServers;
+  (serversIn(text, serversKey(name), `add the server again with nemia apply -f server.yaml -n ${name}`, {
+    kind: 'Factory',
+    name,
+  })?.servers ?? {}) satisfies FactoryServers;
 
 /**
  * The text of a servers record that keeps every other key `was` held — a key a newer tick wrote, which this one does not name: the text
@@ -100,7 +106,7 @@ export const serversOf = (text: string | undefined, name: string) =>
 export function serversTextOf(was: string | undefined, servers: FactoryServers) {
   let kept: Record<string, unknown> = {};
   try {
-    const { servers: _gone, ...rest } = serversIn(was, '', '') ?? {};
+    const { servers: _gone, ...rest } = serversIn(was, '', '', { kind: 'McpServer' }) ?? {};
     kept = rest;
   } catch {
     kept = {};

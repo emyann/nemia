@@ -72,12 +72,15 @@ describe('A person keeps her rules: the default in force, a proposed rule refuse
       const ghost = await asked('PUT', '/api/policy/nemia/rules/ghost', { words: WORDS });
       assert.equal(ghost.status, 404);
       assert.equal(ghost.body.reason, 'NotFound');
+      assert.equal((ghost.body.details as { kind?: string; name?: string }).kind, 'Agent');
+      assert.equal((ghost.body.details as { name?: string }).name, 'nemia');
+      assert.deepEqual(causeOf(ghost.body), { reason: 'FieldValueNotFound', field: 'policy.proposed.rules[ghost]' });
       const wordless = await asked('PUT', '/api/policy/nemia/rules/tries', {});
       assert.equal(wordless.status, 400);
       assert.equal(causeOf(wordless.body)?.field, 'payload.words');
       const blank = await asked('PUT', '/api/policy/nemia/rules/tries', { words: '  ' });
       assert.equal(blank.status, 422);
-      assert.equal(blank.body.reason, 'Invalid');
+      assert.deepEqual(causeOf(blank.body), { reason: 'FieldValueRequired', field: 'words' });
       const foreign = await asked(
         'PUT',
         '/api/policy/nemia/rules/tries',
@@ -89,7 +92,7 @@ describe('A person keeps her rules: the default in force, a proposed rule refuse
       assert.equal(fs.existsSync(CONFIRMED), false);
       const hidden = await asked('GET', '/api/policy/.nemia');
       assert.equal(hidden.status, 422);
-      assert.equal(hidden.body.reason, 'Invalid');
+      assert.deepEqual(causeOf(hidden.body), { reason: 'FieldValueInvalid', field: 'metadata.name' });
     },
   );
   s.test('REFUSED (409), writing nothing: a confirm of the words the person read, once the agent proposed the rule otherwise', async () => {
@@ -97,7 +100,7 @@ describe('A person keeps her rules: the default in force, a proposed rule refuse
     try {
       const stale = await asked('PUT', '/api/policy/nemia/rules/tries', { words: WORDS });
       assert.equal(stale.status, 409);
-      assert.equal(stale.body.reason, 'Conflict');
+      assert.deepEqual(causeOf(stale.body), { reason: 'FieldValueInvalid', field: 'words' });
       assert.equal(fs.existsSync(CONFIRMED), false);
     } finally {
       propose(TRIES);
@@ -115,6 +118,8 @@ describe('A person keeps her rules: the default in force, a proposed rule refuse
     );
     const twice = await asked('PUT', '/api/policy/nemia/rules/tries', { words: WORDS });
     assert.equal(twice.status, 409);
+    assert.equal(twice.body.reason, 'AlreadyExists');
+    assert.deepEqual(causeOf(twice.body), { reason: 'FieldValueDuplicate', field: 'policy.rules[tries]' });
     const dropped = await asked('DELETE', '/api/policy/nemia/rules/default');
     assert.equal(dropped.status, 200);
     assert.deepEqual(

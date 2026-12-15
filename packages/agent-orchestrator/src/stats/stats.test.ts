@@ -1471,11 +1471,24 @@ const QUERIES: Array<{ name: string; given: Parameters<typeof statsQueryOf>[0]; 
   { name: 'REFUSED: a tally key with a view of a tab', given: { view: 'skills', tally: 'x.y' }, query: 'refused' },
 ];
 
+/** Whether a refusal names a cause on a `query.` key, as every refusal of a query does. */
+const queryCauseOf = (err: Invalid) => err.details?.causes?.[0]?.field?.startsWith('query.') === true;
+
 describe('`statsQueryOf`: a query off what a person gave, refused by its kind where a key, a day or a range is no such thing', () => {
   for (const row of QUERIES)
     test(row.name, () => {
       const read = () => statsQueryOf(row.given, (k) => `--${k}`);
       if (row.query !== 'refused') return assert.deepEqual(read(), row.query);
-      assert.throws(read, (err: unknown) => err instanceof Invalid && err._tag === 'Invalid' && err.exitCode === 2);
+      assert.throws(read, (err: unknown) => err instanceof Invalid && err._tag === 'Invalid' && err.exitCode === 2 && queryCauseOf(err));
     });
+  test('REFUSED: a view that is none names the query key, and no object', () => {
+    assert.throws(
+      () => statsQueryOf({ view: 'nope' }, (k) => `--${k}`),
+      (err: unknown) => {
+        assert.ok(err instanceof Invalid);
+        assert.deepEqual(err.details, { causes: [{ reason: 'FieldValueNotSupported', field: 'query.view' }] });
+        return true;
+      },
+    );
+  });
 });

@@ -85,6 +85,28 @@ export const namesFor = (why: string, said: string | null | undefined, ...facts:
 export const names = (said: string | null | undefined, ...facts: string[]) => namesFor('refused', said, ...facts);
 
 /**
+ * A refusal of the class `tag`, exit 2, whose `details` name the served object `kind` (and its `name`, where given) and whose first
+ * cause is `reason` (on `field`, where given): what a caller reads, never the words. For `assert.rejects`.
+ */
+export const refusedFor =
+  (tag: string, reason: string, about: { kind?: string; name?: string; field?: string } = {}) =>
+  (
+    err: Error & {
+      exitCode?: number;
+      _tag?: string;
+      details?: { kind?: string; name?: string; causes?: { reason: string; field?: string }[] };
+    },
+  ) => {
+    assert.equal(err._tag, tag, err.message);
+    assert.equal(err.exitCode, 2, err.message);
+    assert.equal(err.details?.causes?.[0]?.reason, reason, err.message);
+    if (about.kind !== undefined) assert.equal(err.details?.kind, about.kind);
+    if (about.name !== undefined) assert.equal(err.details?.name, about.name);
+    if (about.field !== undefined) assert.equal(err.details?.causes?.[0]?.field, about.field);
+    return true;
+  };
+
+/**
  * A run whose implement is on the try after the run's one sign-off nudge, spent: what `retriesDue` leaves an unsigned step to a person
  * on.
  */

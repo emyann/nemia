@@ -80,9 +80,7 @@ type RowReads = {
 };
 
 /** What a node sent, named: its run, each run of its parts, or its card. */
-const sentTo = (
-  sent: { run: string } | { runs: readonly { run: string }[] } | { card: string } | { cards: readonly { card: string }[] },
-) =>
+const sentTo = (sent: { run: string } | { runs: readonly { run: string }[] } | { card: string } | { cards: readonly { card: string }[] }) =>
   'run' in sent
     ? sent.run
     : 'runs' in sent

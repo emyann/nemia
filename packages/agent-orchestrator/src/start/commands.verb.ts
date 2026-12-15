@@ -153,7 +153,13 @@ export const cardRepoRefusal = (card: string) =>
  */
 const cardStart = Effect.fnUntraced(function* (card: string, given: StartInput) {
   const { instead: brief, workflows: workflow, factory } = given;
-  if (given.repo !== undefined) return yield* Effect.fail(new Invalid({ message: cardRepoRefusal(card) }));
+  if (given.repo !== undefined)
+    return yield* Effect.fail(
+      new Invalid({
+        message: cardRepoRefusal(card),
+        details: { kind: 'Card', name: card, causes: [{ reason: 'FieldValueNotSupported', field: 'query.repo' }] },
+      }),
+    );
   const started = yield* startFromInbox({
     name: card,
     ...(brief !== undefined ? { brief } : {}),
@@ -263,14 +269,17 @@ type Concluded = { run: string; succeeded: boolean; section: string };
  */
 export const concludedOf = Effect.fnUntraced(function* (id: string) {
   const notId = idRefusal(id, 'read', 'nemia record --include concluded');
-  if (notId) throw new Invalid({ message: notId });
+  if (notId)
+    throw new Invalid({ message: notId, details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: 'name' }] } });
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     throw new NotFound({
+      details: { kind: 'Run', name: id },
       message: `nemia record ${id} --include concluded: the store has no run ${id}. It takes a run by its id — nemia get runs lists them.`,
     });
   const [parent] = yield* parentCloseouts(yield* EngineService, [id], 'read');
   if (parent === undefined)
     throw new NotFound({
+      details: { kind: 'Run', name: id },
       message: `nemia record ${id} --include concluded: nothing was read of run ${id}. See what it holds with nemia get runs ${id}.`,
     });
   return { run: id, succeeded: parent.succeeded, section: contextSection(parent) } satisfies Concluded;
@@ -283,7 +292,11 @@ export const concludedOf = Effect.fnUntraced(function* (id: string) {
 const modelsGiven = (given: Pick<StartInput, 'models'>) => {
   if (!given.models?.length) return {};
   const read = modelsOf(given.models);
-  if ('why' in read) throw new Invalid({ message: `nemia start --model ${read.why}, once per step. Nothing was started.` });
+  if ('why' in read)
+    throw new Invalid({
+      message: `nemia start --model ${read.why}, once per step. Nothing was started.`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'payload.models' }] },
+    });
   return { models: read.models };
 };
 

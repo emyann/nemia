@@ -59,6 +59,13 @@ type Judged = Asked &
     floor?: Raise;
   };
 
+/** A retry refused: its cause code, the field it is about where it has one, and the words that name the fix. */
+export type RetryRefused = {
+  readonly cause: 'FieldValueInvalid' | 'FieldValueNotFound' | 'RunCancelled' | 'RunPruned' | 'RunHeld' | 'NotWaiting';
+  readonly field?: string;
+  readonly message: string;
+};
+
 /**
  * Why `nemia retry` will not ask for this, in words that say what to do instead — or null, when it may. Pure.
  *
@@ -133,18 +140,23 @@ export function retryRefusal(
     lists,
   };
   const step = askedStep(asked);
-  if (typeof step === 'string') return step;
-  const c = judged(asked, step);
-  return (
+  if ('cause' in step) {
+    const refused: RetryRefused = step;
+    return refused;
+  }
+  const c = judged(asked, step.step);
+  const standing =
     pendingRefusal(c) ??
     (c.modes.length ? undefined : nothingToTry(c)) ??
     modeRefusal(c) ??
     checkNameRefusal(c) ??
     wordlessRefusal(c) ??
     runTriesItself(c) ??
-    budgetAskRefusal(c) ??
-    null
-  );
+    budgetAskRefusal(c);
+  const none: RetryRefused | null = null;
+  if (standing === undefined) return none;
+  const refused: RetryRefused = { cause: 'NotWaiting', field: `steps[${name}]`, message: standing };
+  return refused;
 }
 
 /**
@@ -154,27 +166,43 @@ export function retryRefusal(
  */
 function askedStep(asked: Asked) {
   const { steps, run, name, how, command } = asked;
-  const wrong = messageRefusal(how, command) ?? budgetRefusal(how, command);
-  if (wrong) return wrong;
+  const words = messageRefusal(how, command);
+  if (words) return { cause: 'FieldValueInvalid', field: 'payload.message', message: words } satisfies RetryRefused;
+  const amount = budgetRefusal(how, command);
+  if (amount) return { cause: 'FieldValueInvalid', field: 'payload.budget', message: amount } satisfies RetryRefused;
   const step = steps.find((s) => s.name === name);
-  if (!step || !run.steps[name]) return `${run.id} has no step "${name}" — its steps are ${steps.map((s) => s.name).join(', ')}.`;
-  const remote =
-    (how.model === undefined ? undefined : remoteRetryRefusal(step, 'model', how.model, command)) ??
-    (how.budget === undefined ? undefined : remoteRetryRefusal(step, 'budget', how.budget, command));
-  if (remote) return remote;
-  const words =
+  if (!step || !run.steps[name])
+    return {
+      cause: 'FieldValueNotFound',
+      field: `steps[${name}]`,
+      message: `${run.id} has no step "${name}" — its steps are ${steps.map((s) => s.name).join(', ')}.`,
+    } satisfies RetryRefused;
+  const remoteModel = how.model === undefined ? undefined : remoteRetryRefusal(step, 'model', how.model, command);
+  if (remoteModel) return { cause: 'FieldValueInvalid', field: 'payload.model', message: remoteModel } satisfies RetryRefused;
+  const remoteBudget = how.budget === undefined ? undefined : remoteRetryRefusal(step, 'budget', how.budget, command);
+  if (remoteBudget) return { cause: 'FieldValueInvalid', field: 'payload.budget', message: remoteBudget } satisfies RetryRefused;
+  const modelSaid =
     how.model === undefined
       ? undefined
       : modelWords(how.model, stepModelJudged(how.model, step, asked.lists), listedFor(step.harness, asked.lists));
-  if (words) return `\`--model ${how.model}\`: ${name}: ${words} The step's mode is frozen with the run.`;
+  if (modelSaid)
+    return {
+      cause: 'FieldValueInvalid',
+      field: 'payload.model',
+      message: `\`--model ${how.model}\`: ${name}: ${modelSaid} The step's mode is frozen with the run.`,
+    } satisfies RetryRefused;
   if (run.cancelledAt) {
-    return `${run.id} was cancelled at ${run.cancelledAt}, and a cancelled run files nothing, so a retry would never be honoured. Start a new run for the work with nemia start.`;
+    return {
+      cause: 'RunCancelled',
+      message: `${run.id} was cancelled at ${run.cancelledAt}, and a cancelled run files nothing, so a retry would never be honoured. Start a new run for the work with nemia start.`,
+    } satisfies RetryRefused;
   }
   const pruned = prunedRefusal(run, 'a retry');
-  if (pruned) return pruned;
+  if (pruned) return { cause: 'RunPruned', message: pruned } satisfies RetryRefused;
   const holding = heldRefusal(run, 'a retry');
-  if (holding) return holding;
-  return step;
+  if (holding) return { cause: 'RunHeld', message: holding } satisfies RetryRefused;
+  const asking: { step: StepSpec } = { step };
+  return asking;
 }
 
 /** The ask with the step's standing read, once the step is known to exist. */

@@ -36,11 +36,11 @@ function ProposalsPage() {
     <article data-proposals-page={name} className="flex flex-col gap-6">
       {factory === undefined ? (
         <p data-no-factory={name} className="text-body-medium text-on-surface-variant">
-          No factory is named {name}: every factory is listed on Home.
+          No factory named {name}.
         </p>
       ) : factory.default ? (
         <p data-default-factory className="text-body-medium text-on-surface-variant">
-          The default factory has no proposals: they are made in the factories a person makes.
+          The default factory has no proposals.
         </p>
       ) : (
         <FactoryProposals factory={name} choice={choice} />

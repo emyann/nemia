@@ -10,8 +10,8 @@
  * so each write is checked the one way on both: a new factory's name as `FactoryName.OnCreate` checks it, and a factory written through
  * the model's `Factory`, whose checks are its invariants — one repository at least, hires and schedules only into a workflow it offers —
  * or `Invalid` names the check broken and nothing is written; a name a level, rules or servers are written under as
- * `FactoryName.OnCreate` checks it. A factory already at a new one's name is `Conflict`. The walks of `test/factory-walks.ts` hold both
- * to one table.
+ * `FactoryName.OnCreate` checks it. A factory already at a new one's name is `AlreadyExists`. The walks of `test/factory-walks.ts`
+ * hold both to one table.
  *
  * The default factory is the door's too, the same on both: it is no record, and the door serves it as one (`DefaultFactory`), listed first
  * and read under its name; every write of it — filed, written back, removed, its rules, its instruction, its level, which is the
@@ -60,7 +60,7 @@ const isDefault = (name: string) => name === DEFAULT_NAMESPACE;
 
 /** `act` on the factory `name`, or, the default factory's, `Conflict` in `refusal`'s words: what the door refuses of the default. */
 const notDefault = <A>(name: string, refusal: string, act: Effect.Effect<A, Refusal>) =>
-  isDefault(name) ? Effect.fail(new Conflict({ message: refusal })) : act;
+  isDefault(name) ? Effect.fail(new Conflict({ message: refusal, details: { kind: 'Factory', name } })) : act;
 
 /** The refusal of the default factory's folder, which no move takes: it is no file, and its runs and cards are the store's own. */
 const DEFAULT_FOLDER_REFUSAL = `\`${DEFAULT_NAMESPACE}\` is the default factory: it holds every run and card that names no factory, and has no folder of its own to move. Move a factory nemia get factories lists. Nothing was moved.`;
@@ -140,6 +140,7 @@ export function factoryDoorOver(layer: FactoryLayer) {
 export const folderKeptRefusal = (name: string, file: string) =>
   new Conflict({
     message: `${name}'s instruction is read from ${file}, in the factory's first folder, and the store writes no file there: edit it in the folder, or keep it in the store first — nemia factory words ${name} --store. Nothing was written.`,
+    details: { kind: 'Factory', name },
   });
 
 /**
@@ -280,14 +281,19 @@ export const FactoryDoor = Context.Reference<FactoryDoorShape>('agent-orchestrat
  */
 export const filedFactory = (name: string, verb: FactoryWrite) =>
   Effect.gen(function* () {
-    const record = yield* (yield* FactoryDoor).factories
-      .read(FactoryName.read(name))
-      .pipe(
-        Effect.catchTag('NotFound', (miss) =>
-          Effect.fail(new NotFound({ message: miss.message.replace(/Nothing was read\.$/, 'Nothing was changed.') })),
+    const record = yield* (yield* FactoryDoor).factories.read(FactoryName.read(name)).pipe(
+      Effect.catchTag('NotFound', (miss) =>
+        Effect.fail(
+          new NotFound({
+            message: miss.message.replace(/Nothing was read\.$/, 'Nothing was changed.'),
+            details: { kind: 'Factory', name },
+          }),
         ),
-      );
-    return isDefaultFactory(record) ? yield* Effect.fail(new Conflict({ message: defaultFactoryRefusal(verb) })) : record;
+      ),
+    );
+    return isDefaultFactory(record)
+      ? yield* Effect.fail(new Conflict({ message: defaultFactoryRefusal(verb), details: { kind: 'Factory', name } }))
+      : record;
   });
 
 /**
@@ -341,7 +347,13 @@ export const labelValuesJudged = Effect.fn('labelValuesJudged')(function* (
   if (values === undefined) return;
   const rules = Object.entries(values).map(([key, taken]) => ({ key, values: taken }));
   const offences = labelValuesRefused(rules, labels);
-  if (offences.length) return yield* Effect.fail(new Invalid({ message: labelValuesRefusal(factory, offences, notDone) }));
+  if (offences.length)
+    return yield* Effect.fail(
+      new Invalid({
+        message: labelValuesRefusal(factory, offences, notDone),
+        details: { kind: 'Factory', name: factory, causes: [{ reason: 'FieldValueInvalid', field: 'labels' }] },
+      }),
+    );
 });
 
 /**
@@ -401,6 +413,7 @@ export {
   scheduleRefused,
   volumesGiven,
   wiringChecked,
+  wiringPart,
   wiringNamesRefused,
 } from '../factory.store.ts';
 
@@ -423,13 +436,16 @@ export const startFactory = Effect.fn('startFactory')(function* (
   const listing = yield* door.factories.listed();
   if (named === DEFAULT_NAMESPACE) return yield* Effect.fail(defaultNamedRefusal(listing, fix));
   if (named !== undefined) {
-    const read = yield* door.factories
-      .read(FactoryName.read(named))
-      .pipe(
-        Effect.catchTag('NotFound', (miss) =>
-          Effect.fail(new NotFound({ message: miss.message.replace(/Nothing was read\.$/, 'Nothing was started.') })),
+    const read = yield* door.factories.read(FactoryName.read(named)).pipe(
+      Effect.catchTag('NotFound', (miss) =>
+        Effect.fail(
+          new NotFound({
+            message: miss.message.replace(/Nothing was read\.$/, 'Nothing was started.'),
+            details: { kind: 'Factory', name: named },
+          }),
         ),
-      );
+      ),
+    );
     const atName: { factory?: Factory; repo?: string } = { factory: read as Factory };
     return atName;
   }

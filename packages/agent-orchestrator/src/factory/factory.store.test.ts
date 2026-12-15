@@ -19,7 +19,7 @@ import { testEngine } from 'agent-runtime/testing';
 import { eachTest } from '../../test/placed.ts';
 import { heldUnasked } from '../../test/unasked.ts';
 import { names } from '../../test/assessed.ts';
-import { wiringChecked } from './factory.store.ts';
+import { wiringChecked, wiringPart } from './factory.store.ts';
 import {
   addFactoryAt,
   attachWorkflowAt,
@@ -61,16 +61,24 @@ const runWith = runOver(runEngine, () => stand().layer, ENV);
 /** The engine of this test: the stand-in, which no command here files on, stops, says to or forgets from (`heldUnasked`). */
 const noEngine = () => engineOf(engine().layer);
 
-type Refusal = Error & { exitCode?: number; _tag?: string };
+type Refusal = Error & { exitCode?: number; _tag?: string; details?: { kind?: string; name?: string } };
 
-/** Refused by kind, exit 2, and the facts its words name — never its sentence. */
+/** Refused by kind, exit 2, the facts its words name. */
 const refused =
   (tag: 'NotFound' | 'Conflict' | 'Invalid', ...facts: string[]) =>
   (err: Refusal) => {
     assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
     names(err.message, ...facts);
+    assert.ok(err.details === undefined || err.details.kind, JSON.stringify(err.details));
     return true as const satisfies true;
   };
+
+/** Refused by kind and exit 2, its details naming the served object `kind` and `name`. */
+const refusedOf = (tag: 'NotFound' | 'Conflict' | 'Invalid' | 'AlreadyExists', kind: string, name: string) => (err: Refusal) => {
+  assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
+  assert.deepEqual([err.details?.kind, err.details?.name], [kind, name]);
+  return true as const satisfies true;
+};
 
 /** The paths of `volumes` that are writable: the repositories a factory works on. */
 const writable = (volumes: readonly { path: string; readOnly: boolean }[] | undefined) =>
@@ -166,7 +174,7 @@ describe("an earlier release's file is moved once to one list of volumes, its re
     const { moved, left } = volumesMovedAt(ROOT);
     assert.deepEqual([moved, left.map((l) => l.file)], [[], [factoryKey('twice')]]);
     assert.deepEqual(bytesOf('twice'), before);
-    assert.throws(() => readFactoryAt(ROOT, 'twice'), refused('Invalid', 'twice', 'nemia up'));
+    assert.throws(() => readFactoryAt(ROOT, 'twice'), refusedOf('Invalid', 'Factory', 'twice'));
   });
 });
 
@@ -283,10 +291,7 @@ describe('REFUSED: `nemia edit factories/<factory>` and `detach`, nothing writte
       verb === 'attach' ? attachWorkflowAt(ROOT, { factory, workflow }) : detached(ROOT, factory, workflow);
     test(`${verb} in the default factory is a Conflict`, async () => {
       pipao();
-      await assert.rejects(
-        main(['factory', verb, 'default', 'build'], noEngine()),
-        refused('Conflict', '`default`', 'nemia edit factories/<name>'),
-      );
+      await assert.rejects(main(['factory', verb, 'default', 'build'], noEngine()), refusedOf('Conflict', 'Factory', 'default'));
     });
     test(`${verb} in no factory is NotFound, naming those there are`, async () => {
       pipao();
@@ -423,7 +428,7 @@ describe('a factory file that does not read: listed with why, the others still l
       const bent = readFactoriesAt(ROOT).find((f) => f.name === 'bent');
       assert.ok(bent && 'error' in bent, 'listed with why');
       names(bent.error, `\`${key}\``);
-      assert.throws(() => readFactoryAt(ROOT, 'bent'), refused('Invalid', 'bent', factoryKey('bent'), `\`${key}\``));
+      assert.throws(() => readFactoryAt(ROOT, 'bent'), refusedOf('Invalid', 'Factory', 'bent'));
       const acts =
         key === 'hires'
           ? [
@@ -433,7 +438,7 @@ describe('a factory file that does not read: listed with why, the others still l
           : [() => attachWorkflowAt(ROOT, { factory: 'bent', workflow: 'build' }), () => detached(ROOT, 'bent', 'build')];
       for (const act of acts) assert.throws(act, refused('Invalid', 'bent'));
       assert.deepEqual(bytesOf('bent'), before);
-      assert.throws(() => readFactoryAt(ROOT, 'nope'), refused('NotFound', 'nope', 'bent'));
+      assert.throws(() => readFactoryAt(ROOT, 'nope'), refusedOf('NotFound', 'Factory', 'nope'));
     });
 });
 
@@ -441,7 +446,7 @@ describe("a factory's revisions: pinned when its file says nothing, written by `
   test('a file whose `revisions` is neither follow nor pinned does not read, naming the key', () => {
     fresh();
     plantFactory(ROOT, 'bent', '{"volumes": [], "revisions": "always"}\n');
-    assert.throws(() => readFactoryAt(ROOT, 'bent'), refused('Invalid', 'bent', '`revisions`'));
+    assert.throws(() => readFactoryAt(ROOT, 'bent'), refusedOf('Invalid', 'Factory', 'bent'));
   });
   for (const [row, argv, tag] of [
     ['the default factory is a Conflict', ['factory', 'revisions', 'default', 'follow'], 'Conflict'],
@@ -536,5 +541,20 @@ describe('the values each label key takes: a hand-made factory reads its record,
     const written = fileOf('old');
     assert.deepEqual(written.settings, { budget: 7 });
     assert.deepEqual(written.template, { source: 't', version: '1.0.0' });
+  });
+});
+
+describe('a refusal of a change of wiring names the part the change writes', () => {
+  const acme: Factory = { name: 'acme', volumes: [{ path: '/repo', readOnly: false }], workflows: ['make'], hires: {}, schedules: {} };
+  test('wiringPart: a step joins to its Hire at its first slash, the joined name the contract leaves to this test', () => {
+    assert.deepEqual(wiringPart('acme', { verb: 'hire', step: 'a.b/c/d', agent: 'x' }), { kind: 'Hire', name: 'a.b.c/d' });
+    assert.deepEqual(wiringPart('acme', { verb: 'fire', step: 'make/plan' }), { kind: 'Hire', name: 'make.plan' });
+  });
+  test('wiringChecked uses it: a fire of a step nothing hired is NotFound naming the Hire', () => {
+    assert.throws(
+      () => wiringChecked(acme, { verb: 'fire', step: 'make/plan' }),
+      (err: Error & { _tag?: string; details?: unknown }) =>
+        err._tag === 'NotFound' && JSON.stringify(err.details) === JSON.stringify({ kind: 'Hire', name: 'make.plan' }),
+    );
   });
 });

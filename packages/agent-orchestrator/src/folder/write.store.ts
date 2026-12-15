@@ -320,25 +320,29 @@ export function removeWorkflowAt(home: string, dir: string, users: readonly stri
   const at = path.resolve(dir);
   const yours = path.resolve(home, 'workflows');
   const folderRefused = agentsFolderRefusal(at);
-  if (folderRefused) throw new Invalid({ message: folderRefused });
+  if (folderRefused) throw new Invalid({ message: folderRefused, details: { kind: 'Workflow', name: path.basename(at) } });
   const holder = path.dirname(at);
   const inTree = path.basename(holder) === 'workflows' && known.trees.has(path.dirname(holder));
   if (holder !== yours && !inTree)
     throw new Invalid({
       message: `${at} is not a workflow of yours (${path.join(yours, '<name>')}) nor of a factory's tree: only those are removed here, and a repository's workflow is removed from its checkout, as a change to commit. Nothing was removed.`,
+      details: { kind: 'Workflow', name: path.basename(at) },
     });
   const stat = fs.lstatSync(at, { throwIfNoEntry: false });
   if (stat?.isSymbolicLink())
     throw new Invalid({
       message: linkRefusal(at, 'removing it would remove the link and leave the folder it points at. Nothing was removed.'),
+      details: { kind: 'Workflow', name: path.basename(at) },
     });
   if (!stat?.isDirectory())
     throw new NotFound({
       message: stat
         ? `${at} is a file, not a workflow folder: nothing of yours is removed under that name.`
         : `${at} is not there: it was removed already.`,
+      details: { kind: 'Workflow', name: path.basename(at) },
     });
-  if (users.length) throw new Conflict({ message: workflowInUse(at, users) });
+  if (users.length)
+    throw new Conflict({ message: workflowInUse(at, users), details: { kind: 'Workflow', name: path.basename(at), users: [...users] } });
   const removed = fs
     .readdirSync(at, { recursive: true, encoding: 'utf8' })
     .filter((file) => !fs.lstatSync(path.join(at, file)).isDirectory())

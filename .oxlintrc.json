@@ -4,7 +4,8 @@
   // a rule below or an override sets it, each with its reason, so that none refuses what a rule of ours asks for.
   "extends": ["./node_modules/@interfere/landmines/configs/recommended.json"],
   "options": {
-    "typeAware": true
+    "typeAware": true,
+    "typeCheck": true
   },
   // The code that is not ours, as .gitattributes marks it: the design system kit the shadcn CLI writes into the board from the `@ds`
   // registry and its skills beside it (another project's, vendored unchanged), the route tree TanStack Router's plugin writes, and the
@@ -84,6 +85,9 @@
     "typescript/no-unnecessary-type-arguments": "error",
     // An `as T` or a `!` that tells the compiler what it already knows is noise that hides the casts that matter.
     "typescript/no-unnecessary-type-assertion": "error",
+    // Off: tsrs-lint (7.1.0-rc.1, the type-aware backend Vite+ runs) reports it where the operand is not void, a counter's `n++` or
+    // an awaited FontFaceSet, so each `() => void expr` that keeps a callback's return undefined is refused; tsgolint never did.
+    "typescript/no-meaningless-void-operator": "off",
     "unicorn/no-array-fill-with-reference-type": "error",
     // The size and complexity limits. The sizes skip blank lines and comments, so a JSDoc is never a reason to split. max-lines is a stop
     // at 800 code lines for every file, with no ceiling for any one (docs/architecture.md, "Folders, in every package"): a file that
@@ -718,9 +722,9 @@
     {
       "files": ["packages/agent-orchestrator/src/agents/agents.store.ts"],
       "rules": {
-        "max-lines-per-function": ["error", { "max": 117, "skipBlankLines": true, "skipComments": true }],
-        "complexity": ["error", { "max": 38 }],
-        "sonarjs/cognitive-complexity": ["error", 50]
+        "max-lines-per-function": ["error", { "max": 86, "skipBlankLines": true, "skipComments": true }],
+        "complexity": ["error", { "max": 26 }],
+        "sonarjs/cognitive-complexity": ["error", 31]
       }
     },
     {

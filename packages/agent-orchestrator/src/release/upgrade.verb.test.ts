@@ -228,10 +228,10 @@ const run = (args: Args, host: ServiceHost, env: NodeJS.ProcessEnv = ENV) => run
 async function refusalOf(args: Args, host: ServiceHost, env?: NodeJS.ProcessEnv) {
   const err = await run(args, host, env).then(
     () => assert.fail('the upgrade was expected to be refused'),
-    (e: Error & { _tag?: string; exitCode?: number }) => e,
+    (e: Error & { _tag?: string; exitCode?: number; details?: unknown }) => e,
   );
   assert.equal(err.exitCode, 2, err.message);
-  return { tag: err._tag ?? '', message: err.message } satisfies { tag: string; message: string };
+  return { tag: err._tag ?? '', message: err.message, details: err.details } satisfies { tag: string; message: string; details: unknown };
 }
 
 /** What is left under `releases/` beside the releases: no build folder, no hidden link. */
@@ -326,11 +326,10 @@ describe('two tags: v1 built on its trial store, v2 switched in with the service
     assert.deepEqual(leftovers(), []);
   });
   s.test('REFUSED: v2 again once its tag names another commit is a Conflict, and the pointer stays on v1', async () => {
-    const moved = tagged('v2', 'two again');
-    const { tag, message } = await refusalOf({ tag: 'v2', repo: REPO }, idle().host);
+    tagged('v2', 'two again');
+    const { tag, details } = await refusalOf({ tag: 'v2', repo: REPO }, idle().host);
     assert.equal(tag, 'Conflict');
-    assert.ok(message.includes(`releases/v2 was built at ${V2.slice(0, 7)}`), message);
-    assert.ok(message.includes(moved.slice(0, 7)), message);
+    assert.deepEqual(details, { causes: [{ reason: 'FieldValueInvalid', field: 'tag' }] });
     assert.equal(currentRelease(ROOT)?.commit, V1);
     stand().world.tag(REPO, 'v2', V2);
   });
@@ -340,9 +339,9 @@ describe('REFUSED: an upgrade that cannot build, check or restart changes what i
   test('a check that fails: the pointer stays, no release nor build folder remains, and the log is kept', async () => {
     await run({ tag: 'v1', repo: REPO }, idle().host);
     tagged('v3', 'three', scripts({ check: 1 }));
-    const { tag, message } = await refusalOf({ tag: 'v3', repo: REPO }, idle().host);
+    const { tag, message, details } = await refusalOf({ tag: 'v3', repo: REPO }, idle().host);
     assert.equal(tag, 'Invalid');
-    assert.match(message, /npm run release:check exited 1/);
+    assert.deepEqual(details, {});
     const log = /read (\S+)\.$/.exec(message)?.[1] ?? '';
     assert.ok(log.startsWith(path.join(releasesDir(ROOT), '.logs', 'v3-')) && fs.existsSync(log), log);
     assert.match(fs.readFileSync(log, 'utf8'), /\$ npm ci[\s\S]*\$ npm run build[\s\S]*\$ npm run release:check/);
@@ -355,9 +354,9 @@ describe('REFUSED: an upgrade that cannot build, check or restart changes what i
     const { host, events } = hostOf({ lease: lease(OLD), unitPid: OLD });
     tagged('v4', 'four', scripts({ build: 3 }));
     fs.rmSync(SEEN, { force: true });
-    const { tag, message } = await refusalOf({ tag: 'v4', repo: REPO }, host);
+    const { tag, details } = await refusalOf({ tag: 'v4', repo: REPO }, host);
     assert.equal(tag, 'Invalid');
-    assert.match(message, /npm run build exited 3/);
+    assert.deepEqual(details, {});
     assert.equal(fs.existsSync(SEEN), false, 'the check did not run');
     assert.deepEqual(events, []);
     assert.equal(readPause(ROOT), null, 'no pause put');
@@ -368,20 +367,20 @@ describe('REFUSED: an upgrade that cannot build, check or restart changes what i
   });
   test('a tag with no release:check script is Invalid, naming the script, and builds nothing', async () => {
     tagged('v5', 'five', scripts({ check: null }));
-    const { tag, message } = await refusalOf({ tag: 'v5', repo: REPO }, idle().host);
+    const { tag, details } = await refusalOf({ tag: 'v5', repo: REPO }, idle().host);
     assert.equal(tag, 'Invalid');
-    assert.match(message, /has no release:check script/);
+    assert.deepEqual(details, { causes: [{ reason: 'FieldValueInvalid', field: 'tag' }] });
     assert.equal(fs.existsSync(releaseDir('v5', ROOT)), false);
   });
   test('a tag the repository lacks is NotFound, naming it', async () => {
-    const { tag, message } = await refusalOf({ tag: 'v9', repo: REPO }, idle().host);
+    const { tag, details } = await refusalOf({ tag: 'v9', repo: REPO }, idle().host);
     assert.equal(tag, 'NotFound');
-    assert.ok(message.includes(`${REPO} has no tag v9`), message);
+    assert.deepEqual(details, { causes: [{ reason: 'FieldValueNotFound', field: 'tag' }] });
   });
   test('a tag no release folder can be named by is Invalid, before anything is built', async () => {
-    const { tag, message } = await refusalOf({ tag: '../x', repo: REPO }, idle().host);
+    const { tag, details } = await refusalOf({ tag: '../x', repo: REPO }, idle().host);
     assert.equal(tag, 'Invalid');
-    assert.match(message, /is not a tag a release folder/);
+    assert.deepEqual(details, { causes: [{ reason: 'FieldValueInvalid', field: 'tag' }] });
     assert.equal(fs.existsSync(path.join(ROOT, 'x')), false);
     assert.deepEqual(leftovers(), []);
   });

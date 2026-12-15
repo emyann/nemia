@@ -154,7 +154,8 @@ test("the request's q-values choose the copy: a higher gzip beats br, and * take
 
 test('a request that accepts neither copy, or sends no header, is answered the plain file', async () => {
   const app = appWith({ NEMIA_BOARD_DIR: copied });
-  for (const headers of [{ 'accept-encoding': 'identity' }, { 'accept-encoding': 'br;q=0, gzip;q=0' }, {}]) {
+  const asked: HeadersInit[] = [{ 'accept-encoding': 'identity' }, { 'accept-encoding': 'br;q=0, gzip;q=0' }, {}];
+  for (const headers of asked) {
     const res = await app.request('/assets/index-abc.js', { headers });
     assert.equal(res.headers.get('content-encoding'), null, JSON.stringify(headers));
     assert.equal(await res.text(), SCRIPT, JSON.stringify(headers));

@@ -1,3 +1,0 @@
-apps/web/src/components/factory/AccessCard.tsx#Block calls no role grants in {} ?
-apps/web/src/components/factory/AccessCard.tsx#No call would be refused: every call the factory's team has made is granted by a role.
-apps/web/src/components/factory/AccessCard.tsx#These calls are granted by no role, and would be refused. Add a rule for each the factory's team needs, or switch anyway.

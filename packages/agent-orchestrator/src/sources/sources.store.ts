@@ -62,7 +62,10 @@ export const agentSources = Effect.fn('agentSources')(function* ({
   const named = at === undefined ? undefined : path.resolve(homeOf(at));
   if (named !== undefined && !fs.statSync(named, { throwIfNoEntry: false })?.isDirectory())
     return yield* Effect.fail(
-      new NotFound({ message: `${named} is not a folder: name the folder that holds the agent files, <folder>/<name>.md.` }),
+      new NotFound({
+        message: `${named} is not a folder: name the folder that holds the agent files, <folder>/<name>.md.`,
+        details: { causes: [{ reason: 'FieldValueNotFound', field: 'at' }] },
+      }),
     );
   const sources: AgentSource[] = [];
   for (const repo of [...(yield* knownIn(home)).repos].sort())

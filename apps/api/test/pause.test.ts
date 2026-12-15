@@ -47,7 +47,7 @@ function refused(answer: { status: number; body: Record<string, unknown> }, stat
   assert.equal(answer.status, status, JSON.stringify(answer.body));
   assert.deepEqual(
     Object.keys(answer.body),
-    ['kind', 'apiVersion', 'status', 'code', 'reason', 'message', ...(status === 400 ? ['details'] : [])],
+    ['kind', 'apiVersion', 'status', 'code', 'reason', 'message', 'details'],
     'the refusal and nothing else',
   );
   assert.equal(answer.body.reason, { 400: 'BadRequest', 404: 'NotFound', 409: 'Conflict', 422: 'Invalid' }[status]);

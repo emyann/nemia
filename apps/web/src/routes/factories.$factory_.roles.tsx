@@ -36,13 +36,13 @@ function FactoryRoles() {
   if (factory === undefined)
     return (
       <Body size="medium" data-no-factory={name} colorRole="on-surface-variant">
-        No factory is named {name}: every factory is listed on Home.
+        No factory named {name}.
       </Body>
     );
   if (factory.default)
     return (
       <Body size="medium" data-default-factory colorRole="on-surface-variant">
-        The default factory keeps no roles of its own: the store's are on the Roles page of Settings.
+        The default factory has no roles. See Settings › Roles.
       </Body>
     );
   return <RolesPage factory={name} />;

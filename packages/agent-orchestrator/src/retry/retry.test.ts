@@ -30,7 +30,10 @@ import {
   type RetryMode,
 } from './retry-ask.ts';
 import { deniedOffer, pauseAskVoid, pauseAsksVoid, retriesDue, tryNote } from './retry.ts';
-import { retryRefusal } from './retry-refusal.ts';
+import { retryRefusal as retryRefused } from './retry-refusal.ts';
+
+/** What `retryRefusal` refuses with, as its words: null where it refuses nothing. */
+const retryRefusal = (...args: Parameters<typeof retryRefused>) => retryRefused(...args)?.message ?? null;
 import { retrySection } from '../brief/brief-sections.ts';
 import { answerIn, deniedWords, harnessWaitLine, waitingWords } from '../list/list.ts';
 import { names, phases, run, step, STEPS } from '../../test/assessed.ts';
@@ -803,5 +806,30 @@ describe('a recheck `retries:` filed: the same task, marked retried, counted by 
     const r: Retry = { step: 'implement', try: 2, mode: 'recheck', by: 'retries' };
     namesFor('dueNote', dueNote(s, pauseRun('t1', 'c1'), r), ['try 2 due', 'retries: 1', 'check']);
     namesFor('tryWord', tryWord(r, s), ['retries: 1', 'check']);
+  });
+});
+
+describe('retryRefusal: each refusal carries the cause it is told by, not only its words', () => {
+  const causeOf = (r: Run, p: Record<string, TaskPhase>, how: RetryHow = { mode: 'continue' }, name = 'implement') => {
+    const refused = retryRefused(RETRIED, r, name, how, phases(p), signedDone, asked, () => 'unfinished', []);
+    return refused === null ? null : { cause: refused.cause, field: refused.field };
+  };
+  test('words that cannot ride, and a step the run does not have, name the key and the step', () => {
+    assert.deepEqual(causeOf(onTry([], 'c1'), waiting, { mode: 'continue', message: ' ' }), {
+      cause: 'FieldValueInvalid',
+      field: 'payload.message',
+    });
+    assert.deepEqual(causeOf(onTry([], 'c1'), waiting, { mode: 'continue' }, 'deploy'), {
+      cause: 'FieldValueNotFound',
+      field: 'steps[deploy]',
+    });
+  });
+  test('a run cancelled or pruned is said so, naming no step', () => {
+    assert.deepEqual(causeOf(onTry([], 'c1', CANCELLED), waiting), { cause: 'RunCancelled', field: undefined });
+    const pruned = { pruned: { at: '2026-01-02T00:00:00Z', worktrees: [] } };
+    assert.deepEqual(causeOf(onTry([], 'c1', pruned), waiting), { cause: 'RunPruned', field: undefined });
+  });
+  test('a step that is not waiting for a try is NotWaiting, naming the step', () => {
+    assert.deepEqual(causeOf(failedRun(), { t1: 'running' }), { cause: 'NotWaiting', field: 'steps[implement]' });
   });
 });

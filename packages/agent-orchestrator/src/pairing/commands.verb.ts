@@ -33,7 +33,15 @@ const mintedFor = (marked: Marked, nowMs: number, next: string) =>
     marked.user === undefined
       ? Effect.fail(new Error('no user'))
       : door.standing.mintFree(marked.name, marked.user, marked.user, new Date(nowMs)),
-  ).pipe(Effect.mapError(() => new Conflict({ message: `no token could be minted for this claim, and its ticket is spent: ${next}.` })));
+  ).pipe(
+    Effect.mapError(
+      () =>
+        new Conflict({
+          message: `no token could be minted for this claim, and its ticket is spent: ${next}.`,
+          details: { kind: 'User', ...(marked.user === undefined ? {} : { name: marked.user }) },
+        }),
+    ),
+  );
 
 /**
  * The pairing `id` claimed with `secret` at `nowMs`: a pairing that waits for its approval answers its phase alone, and the client asks

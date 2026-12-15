@@ -301,7 +301,8 @@ export const writeLibraryAdd = Effect.fn('writeLibraryAdd')(function* (
   const { adds } = yield* tried(() => addsIn(listing, home, name));
   const added = adds.some((a) => sameAdd(a, ref));
   const refused = libraryAddRefusal(does, libraryOrigin(home, ref) !== undefined, added);
-  if (refused !== null) return yield* Effect.fail(new NotFound({ message: refused.message }));
+  if (refused !== null)
+    return yield* Effect.fail(new NotFound({ message: refused.message, details: { kind: 'LibraryAdd', name: `${ref.kind}.${ref.name}` } }));
   const now = does === 'add' ? (added ? adds : [...adds, ref]) : adds.filter((a) => !sameAdd(a, ref));
   yield* tried(() => writeLibraryAdds(home, name, now));
   const at = yield* atRevisions('LibraryAdd', home);
@@ -464,7 +465,12 @@ export const libraryAddWritten = (factory: string, does: 'add' | 'remove', addna
     const home = yield* StoreRoot;
     const ref = refOf(addname);
     if (ref === undefined)
-      return yield* Effect.fail(new NotFound({ message: `${addname} is no add: name it <kind>.<name>, its kind Agent or McpServer.` }));
+      return yield* Effect.fail(
+        new NotFound({
+          message: `${addname} is no add: name it <kind>.<name>, its kind Agent or McpServer.`,
+          details: { kind: 'LibraryAdd', name: addname },
+        }),
+      );
     return yield* writeLibraryAdd(home, factory, does, ref);
   }) satisfies Effect.Effect<LibraryAdd, Refusal, StoreRoot>;
 
@@ -503,6 +509,7 @@ export const libraryAddNamed = Effect.fn('libraryAddNamed')(function* (home: str
     return yield* Effect.fail(
       new NotFound({
         message: `${name} has no add ${addname}: list them with GET /api/namespaces/${name}/libraryadds, or add it with nemia library add.`,
+        details: { kind: 'LibraryAdd', name: addname },
       }),
     );
   return addObjectIn(listing, home, name, ref, recorded, at) satisfies LibraryAdd;

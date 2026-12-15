@@ -64,12 +64,8 @@ const sameIn = (held: readonly CardTriggerHeld[], labels: string, workflow: stri
   held.some((one) => one.workflow === workflow && one.labels.trim() === labels.trim());
 
 const triggerAddRefusalSpec = spec<(ask: TriggerAsk, held: readonly CardTriggerHeld[]) => TriggerRefusal | null>({
+  open: ['output'],
   ensures: {
-    sentWhenWhole: {
-      description: 'The form sends exactly where labels and a workflow are given and no card trigger already starts it on those labels',
-      condition: ({ input: [ask, held], output }) =>
-        (output === null) === (!blank(ask.labels) && ask.workflow !== null && !sameIn(held, ask.labels, ask.workflow)),
-    },
     noLabelsFirst: {
       description: 'Blank labels are refused as no labels, whatever else is missing',
       condition: ({ input: [ask], output }) => (blank(ask.labels) ? output === 'no-labels' : true),
@@ -77,6 +73,21 @@ const triggerAddRefusalSpec = spec<(ask: TriggerAsk, held: readonly CardTriggerH
     noWorkflowNext: {
       description: 'With labels given, a form with no workflow picked is refused as no workflow',
       condition: ({ input: [ask], output }) => (!blank(ask.labels) && ask.workflow === null ? output === 'no-workflow' : true),
+    },
+  },
+});
+
+/**
+ * The laws of `triggerAddRefusal` held by a test (apps/web/test/automation.test.ts) and not by the verifier: tsverify 0.10.3 runs out of
+ * work on both (73 s and 64 s), the labels compared trimmed on each side against every trigger held. No function takes an
+ * `Implementation` of it; the test runs each law on the real function.
+ */
+export const triggerAddRefusalTestedSpec = spec<(ask: TriggerAsk, held: readonly CardTriggerHeld[]) => TriggerRefusal | null>({
+  ensures: {
+    sentWhenWhole: {
+      description: 'The form sends exactly where labels and a workflow are given and no card trigger already starts it on those labels',
+      condition: ({ input: [ask, held], output }) =>
+        (output === null) === (!blank(ask.labels) && ask.workflow !== null && !sameIn(held, ask.labels, ask.workflow)),
     },
     sameLast: {
       description: 'Labels and a workflow some card trigger of the factory already starts on are refused as the same',

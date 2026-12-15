@@ -65,14 +65,14 @@ function PasteBack({ pending, pasting }: { pending: boolean; pasting: Pasting })
   return (
     <div data-sign-in-paste className="flex flex-wrap items-start gap-3">
       <TextField
-        label="the address your browser was sent to"
+        label="Callback address"
         name="callback"
         value={pasting.pasted}
         onChange={pasting.onPasted}
         placeholder="http://localhost:8791/callback?code=…&state=…"
         autoComplete="off"
         spellCheck="false"
-        supportingText="Where Nemia runs on another machine, the page your browser lands on after you approve fails to load. Paste its whole address here."
+        supportingText="If the page fails to load, paste its address."
         inputClassName="font-mono"
         className="min-w-64 flex-1"
       />
@@ -95,13 +95,11 @@ function PasteBack({ pending, pasting }: { pending: boolean; pasting: Pasting })
  * being good; by the browser, the link to open and the field to paste the address the browser was sent to. Either has a Cancel.
  */
 function Waiting({
-  name,
   started,
   pending,
   pasting,
   onCancel,
 }: {
-  name: string;
   started: SignInStarted;
   pending: boolean;
   pasting: Pasting;
@@ -116,7 +114,7 @@ function Waiting({
     return (
       <>
         <p className="text-body-medium text-on-surface">
-          Type this code at{' '}
+          Enter this code at{' '}
           <a
             data-sign-in-link
             href={started.verificationUri}
@@ -125,8 +123,8 @@ function Waiting({
             className={`${TEXT_LINK} underline`}
           >
             {hostOf(started.verificationUri)}
-          </a>{' '}
-          and approve {name} there:
+          </a>
+          :
         </p>
         <Body size="large" component="p" data-sign-in-code className="font-mono tracking-widest text-on-surface select-all">
           {started.userCode}
@@ -134,7 +132,7 @@ function Waiting({
         <div className="flex flex-wrap items-center gap-3">
           {cancel}
           <span className="text-body-small text-on-surface-variant">
-            Waiting until <Instant at={started.until} />.
+            Expires <Instant at={started.until} />.
           </span>
         </div>
       </>
@@ -144,9 +142,9 @@ function Waiting({
     <>
       <p className="text-body-medium text-on-surface">
         <a data-sign-in-link href={started.authUrl} target="_blank" rel="noopener noreferrer" className={`${TEXT_LINK} underline`}>
-          Open {hostOf(started.authUrl)} to sign in
+          Open {hostOf(started.authUrl)}
         </a>
-        , pick the repositories {name} may reach, and approve. Waiting until <Instant at={started.until} />.
+        . Approve there. Expires <Instant at={started.until} />.
       </p>
       <PasteBack pending={pending} pasting={pasting} />
       <div>{cancel}</div>
@@ -161,7 +159,6 @@ function Waiting({
  * is of, and it draws the kit's small ProgressIndicator while it is. Exported for its stories.
  */
 export function SignInView({
-  name,
   shown,
   refused,
   pending,
@@ -169,7 +166,6 @@ export function SignInView({
   onSignIn,
   onSignOut,
 }: {
-  name: string;
   shown: SignInShown;
   refused: string | null;
   pending: boolean;
@@ -184,20 +180,15 @@ export function SignInView({
           <Button variant="outlined" size="xsmall" icon={pending ? Pending : undefined} isDisabled={pending} onPress={onSignOut}>
             Sign out
           </Button>
-          <span className="text-body-small text-on-surface-variant">Sessions of this factory reach what was granted at the provider.</span>
         </div>
       ) : shown.at === 'waiting' ? (
-        <Waiting name={name} started={shown.started} pending={pending} pasting={pasting} onCancel={onSignOut} />
+        <Waiting started={shown.started} pending={pending} pasting={pasting} onCancel={onSignOut} />
       ) : (
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="outlined" size="xsmall" icon={pending ? Pending : undefined} isDisabled={pending} onPress={onSignIn}>
             {shown.at === 'ended' ? 'Sign in again' : 'Sign in'}
           </Button>
-          <span className="text-body-small text-on-surface-variant">
-            {shown.at === 'ended'
-              ? shown.why
-              : `Signs ${name} in with what you grant at its provider: you get a code to type there, or a link to open.`}
-          </span>
+          {shown.at === 'ended' && <span className="text-body-small text-on-surface-variant">{shown.why}</span>}
         </div>
       )}
       {refused !== null && (
@@ -266,7 +257,6 @@ export function ServerSignIn({ factory, server, state, oauth }: { factory: strin
   const failed = signIn.error ?? signOut.error ?? complete.error;
   return (
     <SignInView
-      name={server}
       shown={shown}
       refused={failed === null ? null : failed instanceof Error ? failed.message : String(failed)}
       pending={signIn.isPending || signOut.isPending || complete.isPending}

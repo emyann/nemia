@@ -49,6 +49,7 @@ export function boundedAttributes(attributes: Readonly<Record<string, string>>) 
   const loose = Object.keys(attributes).find((key) => !STEP_ATTRIBUTE_KEYS.includes(key));
   if (loose !== undefined) {
     throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueNotSupported', field: `attributes.${loose}` }] },
       message:
         `a step's metric carries the attribute "${loose}", which is not one of ${STEP_ATTRIBUTE_KEYS.join(', ')}: ` +
         "a run's or a task's id makes a series of every run, so record it by those five alone.",

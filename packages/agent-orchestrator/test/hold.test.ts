@@ -32,7 +32,7 @@ import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { decidedOn, decisionOn } from './screens.ts';
 import { staged, story, type Board } from './story.ts';
-import { names } from './assessed.ts';
+import { names, refusedFor } from './assessed.ts';
 import { storeGiven } from './config-given.ts';
 import {
   acceptRun,
@@ -359,14 +359,13 @@ describe('a run held until another succeeds: said by every screen with why and w
       await said(sub, 'hold', atGate.id, '--until', target.id, ...why);
       await said(sub, 'hold', olderGate.id, '--until', target.id);
       asOlder(olderGate.id);
-      const held = `${atGate.id} is held until ${target.id} succeeds`;
       await assert.rejects(
         stage.runWith(b.e, approveRun(atGate.id, 'implement')),
-        refusedNaming('Conflict', held, 'an approval would release', `nemia hold ${atGate.id} --off`),
+        refusedFor('Conflict', 'RunHeld', { kind: 'Run', name: atGate.id }),
       );
       await assert.rejects(
         stage.runWith(b.e, retryRun(atGate.id, 'implement', { mode: 'continue', message: 'change it' })),
-        refusedNaming('Conflict', held, 'a retry would release'),
+        refusedFor('Conflict', 'RunHeld', { kind: 'Run', name: atGate.id }),
       );
       await aPass(b.e);
       const ls = await listed(atGate.id);
@@ -414,11 +413,13 @@ describe('a run held until another succeeds: said by every screen with why and w
       const loop = await outOfRounds(b, repo);
       assert.deepEqual(await exhaustedOf(loop.id), ['review'], 'out of rounds, waiting on you');
       await said(sub, 'hold', loop.id, '--until', target.id);
-      const held = `${loop.id} is held until ${target.id} succeeds`;
-      await assert.rejects(stage.runWith(b.e, roundRun(loop.id, 'review')), refusedNaming('Conflict', held, 'a round would release'));
+      await assert.rejects(
+        stage.runWith(b.e, roundRun(loop.id, 'review')),
+        refusedFor('Conflict', 'RunHeld', { kind: 'Run', name: loop.id }),
+      );
       await assert.rejects(
         stage.runWith(b.e, acceptRun(loop.id, 'review', 'as it stands')),
-        refusedNaming('Conflict', held, 'an acceptance would release'),
+        refusedFor('Conflict', 'RunHeld', { kind: 'Run', name: loop.id }),
       );
       const loopScreen = await decisionText(loop.id);
       assert.deepEqual(await exhaustedOf(loop.id), [], 'held: no round is out on you');
@@ -762,7 +763,7 @@ describe('REFUSED by name at shipped defaults: what `nemia hold` refuses — its
     runIds(ROOT)
       .filter((held) => markerText(ROOT, held, 'hold') !== undefined)
       .sort();
-  const rows: Array<[string, () => [string[], string, string[]]]> = [
+  const rows: Array<[string, () => [string[], string, string[], string?]]> = [
     ['both', () => [['hold', 'r-x', '--until', 'a', '--off'], 'Invalid', ['nemia hold takes --until or --off, not both']]],
     ['a flag it does not take', () => [['hold', 'r-x', '--after', 'a'], 'Invalid', ['nemia hold does not take --after']]],
     ['--until with no run', () => [['hold', 'r-x', '--until'], 'Invalid', ['--until takes the run to wait on']]],
@@ -819,7 +820,7 @@ describe('REFUSED by name at shipped defaults: what `nemia hold` refuses — its
       '--until one cancelled',
       () => [['hold', id, '--until', called.id], 'Conflict', [`--until ${called.id}:`, `${called.id} was cancelled`]],
     ],
-    ['--off of a run nobody holds', () => [['hold', id, '--off'], 'Conflict', [`${id} is not held`, 'no hold to lift']]],
+    ['--off of a run nobody holds', () => [['hold', id, '--off'], 'Conflict', [`nemia hold ${id}`], 'NotHeld']],
     [
       'a run already held, with no words: the fix puts it back as it was',
       () => [
@@ -828,17 +829,14 @@ describe('REFUSED by name at shipped defaults: what `nemia hold` refuses — its
         ['A hold is put once, whole: lift it', `then nemia hold ${already.id} --until ${target.id}.`],
       ],
     ],
-    [
-      'a run cancelled',
-      () => [['hold', called.id, '--until', target.id], 'Conflict', [`${called.id} was cancelled at`, 'nothing to hold']],
-    ],
-    ['a run cancelled, held naming no run', () => [['hold', called.id], 'Conflict', [`${called.id} was cancelled at`, 'nothing to hold']]],
-    ['a run succeeded, held naming no run', () => [['hold', done.id], 'Conflict', [`${done.id} has succeeded`, 'nothing to hold']]],
+    ['a run cancelled', () => [['hold', called.id, '--until', target.id], 'Conflict', ['nothing to hold'], 'RunCancelled']],
+    ['a run cancelled, held naming no run', () => [['hold', called.id], 'Conflict', ['nothing to hold'], 'RunCancelled']],
+    ['a run succeeded, held naming no run', () => [['hold', done.id], 'Conflict', ['nothing to hold'], 'RunSucceeded']],
     [
       'a run already held, held again naming no run',
       () => [['hold', already.id], 'Conflict', ['A hold is put once, whole: lift it', `nemia hold ${already.id} --off`]],
     ],
-    ['a run succeeded', () => [['hold', done.id, '--until', target.id], 'Conflict', [`${done.id} has succeeded`, 'nothing to hold']]],
+    ['a run succeeded', () => [['hold', done.id, '--until', target.id], 'Conflict', ['nothing to hold'], 'RunSucceeded']],
     [
       'a run held with words: the fix that puts them back, quoted for a shell',
       () => [
@@ -873,10 +871,11 @@ describe('REFUSED by name at shipped defaults: what `nemia hold` refuses — its
   ];
   for (const [what, later] of rows) {
     test(what, async (t) => {
-      const [argv, tag, facts] = later();
+      const [argv, tag, facts, reason] = later();
       const { error } = await typed(t, ...argv);
       assert.ok(error, `nemia ${argv.join(' ')} was not refused`);
       refusedNaming(tag, ...facts)(error);
+      if (reason !== undefined) refusedFor(tag, reason)(error);
     });
   }
   test('nothing written: no hold on a run refused, and the first hold stands as it was', () => {
@@ -919,15 +918,14 @@ test('REFUSED at shipped defaults: a hold that closes a circle — on a run star
   );
   assert.ok(!(holdText(a.id) !== undefined));
   const others = [runRecord(ROOT, d.id), runRecord(ROOT, c.id), runRecord(ROOT, child.id)];
-  assert.match(
+  assert.equal(
     holdRefusal(
       runRecord(ROOT, a.id),
       [c.id],
       () => ({ record: runRecord(ROOT, c.id), standing: { kind: 'waiting', on: 'running' } as const }),
       others,
-    ) ?? '',
-    /each would wait on the other for ever/,
-    'pure, with the store in the opposite order: the circle is found whichever run is read first',
+    )?.cause,
+    'FieldValueInvalid',
   );
 });
 

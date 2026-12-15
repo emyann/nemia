@@ -77,18 +77,25 @@ const takeoverAsked = Effect.fn('takeoverAsked')(function* (args: Args, verb: st
   if (given === undefined)
     return yield* Effect.fail(
       new Invalid({
+        details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueRequired', field: 'payload.template' }] },
         message: `${verb}: ${name} is made from no template, so name the template to take it over with: ${verb} ${name} --template <name|folder|archive> [--set <key>=<value> ...]. ${notDone}`,
       }),
     );
   const factory = yield* filedFactory(name, 'adopt');
   if (factory.template !== undefined)
-    return yield* Effect.fail(new Conflict({ message: `${verb}: ${templatedAdoptRefusal(name)} ${notDone}` }));
+    return yield* Effect.fail(
+      new Conflict({
+        details: { kind: 'Factory', name, causes: [{ reason: 'Templated' }] },
+        message: `${verb}: ${templatedAdoptRefusal(name)} ${notDone}`,
+      }),
+    );
   const source = sourceGiven(given);
   const sets = manyOf(args, 'sets');
   const render = yield* renderedAt(source, sets);
   if ('problems' in render)
     return yield* Effect.fail(
       new Invalid({
+        details: { kind: 'Factory', name, causes: render.problems.map((message) => ({ reason: 'FieldValueInvalid', message })) },
         message: `${verb}: ${source} cannot take ${name} over, with ${render.problems.length} problem${render.problems.length === 1 ? '' : 's'}:\n${render.problems.join('\n')}\n${notDone}`,
       }),
     );
@@ -138,6 +145,7 @@ const adoptedNow = Effect.fn('adoptedNow')(function* (args: Args) {
   if (plan === undefined)
     return yield* Effect.fail(
       new Invalid({
+        details: { kind: 'Factory', name: factory.name, causes: [{ reason: 'FieldValueRequired', field: 'payload.plan' }] },
         message: `${verb} takes over only a plan a person previewed: ${preview} prints it and its digest, then ${verb} … --plan <digest>. ${notDone}`,
       }),
     );
@@ -145,12 +153,19 @@ const adoptedNow = Effect.fn('adoptedNow')(function* (args: Args) {
   if (plan !== digest)
     return yield* Effect.fail(
       new Conflict({
+        details: { kind: 'Factory', name: factory.name, causes: [{ reason: 'FieldValueInvalid', field: 'payload.plan' }] },
         message: `${verb}: --plan ${plan} is not the plan of ${factory.name}'s takeover now — the factory's file, the template, its version, its settings or its render changed since it was previewed: preview it again, ${preview}. ${notDone}`,
       }),
     );
   const read = yield* adoptionAt(home, factory, render, notDone);
   const refused = adoptRefusal(factory, read.adoption);
-  if (refused !== null) return yield* Effect.fail(new Conflict({ message: `${verb}: ${refused.message} ${notDone}` }));
+  if (refused !== null)
+    return yield* Effect.fail(
+      new Conflict({
+        details: { kind: 'Factory', name: factory.name, causes: [{ reason: 'LeftBehind' }] },
+        message: `${verb}: ${refused.message} ${notDone}`,
+      }),
+    );
   yield* tried(() => stageAdoption(home, factory.name, render.entries));
   const template: FactoryTemplate = { source, version: render.version };
   const tree = treeDir(home, factory.name);

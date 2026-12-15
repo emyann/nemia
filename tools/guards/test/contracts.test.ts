@@ -11,9 +11,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { readWorkflow, type Workflow } from './ci-workflow.ts';
-import { isIdentifier, isVariableStatement, SyntaxKind } from 'tsrs/ast';
+import {
+  isIdentifier,
+  isImportDeclaration,
+  isNamedImports,
+  isStringLiteral,
+  isTypeAliasDeclaration,
+  isTypeReferenceNode,
+  isVariableStatement,
+  SyntaxKind,
+} from 'tsrs/ast';
 import { loadProject, readContract } from '@emyann/tsverify/api';
 import { parsed } from 'test-kit/compiler';
+import { files as repoFiles } from 'test-kit/repo';
 import {
   ALONE,
   LEGS,
@@ -253,4 +263,82 @@ test('a run whose tsverify left a contract undecided ends on that contract and i
     passed.every((l) => l === '' || l.startsWith('\ntsverify ')),
     'a run that proved everything repeats nothing',
   );
+});
+
+/** The names of `file`'s own exports that are `type X = Implementation<…>`: what a contract hands an implementer to be typed by. */
+const implementationTypes = (file: string) =>
+  parsed(file, fs.readFileSync(file, 'utf8'))
+    .statements.filter(isTypeAliasDeclaration)
+    .filter((s) => isTypeReferenceNode(s.type) && isIdentifier(s.type.typeName) && s.type.typeName.text === 'Implementation')
+    .map((s) => s.name.text);
+
+/**
+ * The files of `files` (paths from `root`) that export a variable typed by a contract's `Implementation` alias, imported by a relative
+ * `.contract` path, and that no root of `roots` reads: tsverify proves a file only through a leg that names it.
+ * @param root The repository's root, where the paths of `files` and `roots` start.
+ * @param files Every file of the repository, from `root`.
+ * @param roots The roots the legs prove, from `root`.
+ */
+const unprovedImplementers = (root: string, files: readonly string[], roots: readonly string[]) => {
+  const proved = new Set(roots.flatMap((r) => contractFilesUnder(path.join(root, r))).map((f) => path.relative(root, f)));
+  const aliases = new Map<string, string[]>();
+  const implementing = (file: string) => {
+    const tree = parsed(file, fs.readFileSync(path.join(root, file), 'utf8'));
+    const typed = new Set<string>();
+    for (const stmt of tree.statements) {
+      if (!isImportDeclaration(stmt) || !isStringLiteral(stmt.moduleSpecifier) || !/\.contract(\.ts)?$/.test(stmt.moduleSpecifier.text))
+        continue;
+      const bindings = stmt.importClause?.namedBindings;
+      if (bindings === undefined || !isNamedImports(bindings)) continue;
+      const from = path.join(path.dirname(path.join(root, file)), stmt.moduleSpecifier.text);
+      const target = from.endsWith('.ts') ? from : `${from}.ts`;
+      if (!fs.existsSync(target)) continue;
+      let known = aliases.get(target);
+      if (known === undefined) aliases.set(target, (known = implementationTypes(target)));
+      for (const el of bindings.elements) if (known.includes((el.propertyName ?? el.name).text)) typed.add(el.name.text);
+    }
+    return tree.statements.some(
+      (stmt) =>
+        isVariableStatement(stmt) &&
+        stmt.modifiers?.some((m) => m.kind === SyntaxKind.ExportKeyword) &&
+        stmt.declarationList.declarations.some(
+          (d) => d.type !== undefined && isTypeReferenceNode(d.type) && isIdentifier(d.type.typeName) && typed.has(d.type.typeName.text),
+        ),
+    );
+  };
+  return files
+    .filter(
+      (f) => /\.tsx?$/.test(f) && !f.endsWith('.d.ts') && !f.split('/').includes('node_modules') && !f.split('/').includes('contracts'),
+    )
+    .filter((f) => !proved.has(f) && fs.existsSync(path.join(root, f)) && implementing(f))
+    .sort();
+};
+
+test('every file that implements a contract is proved by a leg', () => {
+  assert.deepEqual(
+    unprovedImplementers(ROOT, repoFiles(ROOT), ROOTS),
+    [],
+    'add each file listed, or its folder, to ROOTS in tools/contracts/legs.ts: no leg proves its laws today',
+  );
+});
+
+test("REFUSED: a file implementing a contract that no root reads, and not a file that only takes a contract's shape", () => {
+  const root = scratch('unproved-implementers');
+  fs.mkdirSync(path.join(root, 'contracts'));
+  fs.mkdirSync(path.join(root, 'src'));
+  fs.writeFileSync(
+    path.join(root, 'contracts', 'f.contract.ts'),
+    "import { spec, type Implementation } from '@emyann/tsverify';\nconst fSpec = spec<() => number>({ ensures: {} });\nexport type FOf = Implementation<typeof fSpec>;\nexport type Shape = { readonly a: number };\n",
+  );
+  fs.writeFileSync(
+    path.join(root, 'src', 'f.ts'),
+    "import type { FOf as Made } from '../contracts/f.contract.ts';\nexport const f: Made = () => 1;\n",
+  );
+  fs.writeFileSync(
+    path.join(root, 'src', 'shape.ts'),
+    "import type { Shape } from '../contracts/f.contract.ts';\nexport const s: Shape = { a: 1 };\n",
+  );
+  const all = ['contracts/f.contract.ts', 'src/f.ts', 'src/shape.ts'];
+  assert.deepEqual(unprovedImplementers(root, all, []), ['src/f.ts']);
+  assert.deepEqual(unprovedImplementers(root, all, ['src']), []);
 });

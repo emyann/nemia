@@ -15,6 +15,7 @@ import { Invalid, NotFound } from '../refusal/refusal.ts';
  * @param exists Whether the store has the run of that id.
  * @param self The run itself, by id, or undefined where there is none to name.
  * @param flag How the caller names one, in its refusal: `--from` at a start, `from:` on a card.
+ * @param field The key of the caller's request the runs are given in: the start's `payload.context`, a card's `spec.from`.
  */
 export function contextRefusal(
   context: readonly string[],
@@ -22,22 +23,32 @@ export function contextRefusal(
   exists: (runId: string) => boolean,
   self?: string,
   flag = '--from',
+  field = 'payload.context',
 ) {
   const seen = new Set<string>();
   for (const id of context) {
     const notId = idRefusal(id, 'read', flag);
-    if (notId) return new Invalid({ message: `${flag} ${notId}` });
+    if (notId) return new Invalid({ message: `${flag} ${notId}`, details: { causes: [{ reason: 'FieldValueInvalid', field }] } });
     if (seen.has(id))
-      return new Invalid({ message: `${flag} ${id} is given twice, and a run is handed another once. Name each run once.` });
+      return new Invalid({
+        message: `${flag} ${id} is given twice, and a run is handed another once. Name each run once.`,
+        details: { causes: [{ reason: 'FieldValueDuplicate', field }] },
+      });
     seen.add(id);
     if (after.includes(id)) {
       return new Invalid({
+        details: { causes: [{ reason: 'FieldValueDuplicate', field }] },
         message: `${flag} ${id}: it is already waited on (--after ${id}), and --after hands what it concluded too. Drop ${flag} ${id}.`,
       });
     }
-    if (id === self) return new Invalid({ message: `${flag} ${id}: that is the run itself, which has concluded nothing yet. Drop it.` });
+    if (id === self)
+      return new Invalid({
+        message: `${flag} ${id}: that is the run itself, which has concluded nothing yet. Drop it.`,
+        details: { causes: [{ reason: 'FieldValueInvalid', field }] },
+      });
     if (!exists(id))
       return new NotFound({
+        details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueNotFound', field }] },
         message: `${flag} ${id}: the store has no run ${id}. ${flag} takes a run by its id — nemia get runs lists them.`,
       });
   }

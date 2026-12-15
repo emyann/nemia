@@ -1,6 +1,7 @@
 /**
  * The words and decisions of a factory's Automation tab (`AutomationTab`, `AddTrigger`, `AddSchedule`). Pure. What a trigger is doing now
- * and what each short form refuses before it sends are proved by their contract (`contracts/automation.contract.ts`).
+ * and most of what each short form refuses before it sends are proved by their contract (`contracts/automation.contract.ts`); that a
+ * trigger form sends exactly where whole, and refuses a trigger the factory has, is tested (`triggerAddRefusalTestedSpec`).
  */
 import type {
   ScheduleAddRefusal,

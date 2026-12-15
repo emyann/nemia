@@ -153,7 +153,6 @@ describe('placeFor: the repository and the factory a request is answered on, and
     assert.equal((await workflowsListed<never>(app, 'factory=Bad')).status, 422);
   });
   test("a repository outside the factory is a 422 naming the factory's, the ?repo= and the add; of two, none named, a 422 naming them", async () => {
-    const sorted = [repoR, repoS].sort();
     const named = await workflowsListed<never>(app, `factory=pair&repo=${encodeURIComponent(own)}`);
     assert.equal(named.status, 422);
     assert.equal(reasonOf(named.body), 'Invalid');
@@ -188,7 +187,6 @@ describe('placeFor: the repository and the factory a request is answered on, and
     t.onTestFinished(() => {
       removeFactory('owned');
     });
-    const sorted = [own, repoR].sort();
     const fallen = await workflowsListed<never>(app, 'factory=owned');
     assert.equal(fallen.status, 422, JSON.stringify(fallen.body));
     assert.equal(reasonOf(fallen.body), 'Invalid');

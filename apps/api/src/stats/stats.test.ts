@@ -242,7 +242,7 @@ await runWith(e, statsRecorded());
 
 const asked = async (query: string) => {
   const res = await app.request(`/api/stats${query}`);
-  return { status: res.status, body: (await res.json()) as Stats & { reason?: string } };
+  return { status: res.status, body: (await res.json()) as Stats & { message?: string; reason?: string } };
 };
 
 describe('GET /api/stats: what it counts over a store of several factories, null never 0, the change marks and the tallies, and the keys it refuses', () => {

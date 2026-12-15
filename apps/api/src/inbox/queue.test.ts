@@ -155,7 +155,7 @@ const packageListed = (l: Omit<InboxListing, 'state' | 'phase' | 'filedAt' | 'fo
   tried: l.tried ?? null,
 });
 
-/** The class of what the package refuses a queue of `name` with — or its taking back — asked of it directly, which writes nothing when it refuses. */
+/** The class of what the package refuses a queue of `name` with — or its taking back — asked of it directly; it writes nothing. */
 const refusalOf = (name: string, off = false) => {
   try {
     onStore(queueInInbox(name, { off }));

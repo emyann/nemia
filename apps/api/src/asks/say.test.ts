@@ -32,7 +32,7 @@ import {
   testPlace,
 } from 'agent-orchestrator/testing';
 import type { Said } from 'agent-orchestrator';
-import type { RunSaid } from 'objects';
+import type { Status, RunSaid } from 'objects';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from '../../test/placed.ts';
 import { listedOf, objectOf } from '../../test/run-reads.ts';
 import { list, OWNER, sayRun, TokenDoor, tokenDoorAt } from 'agent-orchestrator';

@@ -8,11 +8,12 @@
  * said all along that "its words are nobody's to check": such an assertion owns the sentence, so the day it is made clearer the test
  * fails with nothing about the behaviour changed.
  *
- * 67 lines in 22 files today, after the narrowing and the api's tests moved to codes. It was 1,263 lines in 244 files, as the sweep read them the day the rule was
- * written, 801 of them in the orchestrator, which the card that moved the repository's guards took to none: what is left is the
- * runtime's, the api's and the web's. An assertion whose subject, read with its literals blanked, names a stderr, a why or a reason is
- * counted; so is what an `assert.throws` or an `assert.rejects` expects through a helper. An assertion over a page's heading, a
- * rendered line or a brief the test wrote itself is not counted for holding the word "refused" inside the sentence it expects.
+ * 67 lines in 22 files today, after the narrowing and the api's tests moved to codes. It was 1,263 lines in 244 files, as the
+ * sweep read them the day the rule was written, 801 of them in the orchestrator, which the card that moved the repository's
+ * guards took to none: what is left is the runtime's and the web's. An assertion whose subject, read with its literals blanked,
+ * names a stderr, a why or a reason is counted; so is what an `assert.throws` or an `assert.rejects` expects through a helper. An
+ * assertion over a page's heading, a rendered line or a brief the test wrote itself is not counted for holding the word "refused"
+ * inside the sentence it expects.
  *
  * A floor at a bound the shipped code owns has no list here: none is left, so `test-rules.test.ts` refuses every one. A test that
  * needs a bound shorter adds a seam to the code — as `remoteOps`'s `requestMs`, `withFeedLock`'s bound and `ClaudeOptions.sayTimeoutMs`

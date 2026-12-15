@@ -121,7 +121,7 @@ describe('REFUSED: a path asked of a try that is not a whole number or not yet, 
   test('REFUSED: a journal that does not read is 502, naming the task', async () => {
     const { status, body } = await get('/api/runs/r-spoiled/steps/implement?include=path');
     assert.equal(status, 502);
-    assert.equal((body as Status).reason, 'ReadFailed');
+    assert.equal((body as unknown as Status).reason, 'ReadFailed');
   });
 });
 

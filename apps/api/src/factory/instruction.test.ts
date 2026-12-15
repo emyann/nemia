@@ -14,6 +14,7 @@ import { addFactory, factoriesNow, recordText, setInstruction } from 'agent-orch
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { app } from '../app.ts';
+import type { Status } from 'objects';
 
 type FactoryInstruction = import('agent-orchestrator').FactoryInstruction;
 

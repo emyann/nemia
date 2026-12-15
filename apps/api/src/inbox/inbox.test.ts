@@ -305,7 +305,6 @@ test('POST /api/runs with `card` of a card already started is refused, 409, nami
   const { card } = onStore(addToInbox({ text: 'Stays in the inbox' }));
   const res = await startCard({ workflow: 'dev', card: card.name });
   assert.equal(res.status, 201, await res.clone().text());
-  const answered = (await res.json()) as CardStarted;
   assert.deepEqual(cards(), [`${card.name}.md`], 'the card is still there');
 
   const again = await startCard({ workflow: 'dev', card: card.name });

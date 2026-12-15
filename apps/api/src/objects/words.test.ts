@@ -2,7 +2,8 @@
  * What HttpApi answers on its own, as a Status (src/objects/serve.ts, `inApiWords`): a body its decoding refuses — not JSON, or
  * JSON of another shape — and a query it refuses are each a 400 `BadRequest` whose cause names the key refused (`decodeRefused`); a
  * path the routes hand it and it serves nothing on is a 404 `NotFound`. Its own refusals keep their status and reason. A write whose body
- * is over `OBJECT_BODY_LIMIT` is a 413 `RequestEntityTooLarge`, and one under it is filed as before. And the inbox's routes the Card's verbs replaced answer 404, so a client still reading them fails.
+ * is over `OBJECT_BODY_LIMIT` is a 413 `RequestEntityTooLarge`, and one under it is filed as before. And the inbox's routes the Card's
+ * verbs replaced answer 404, so a client still reading them fails.
  */
 import { root } from '../../test/harness.ts';
 import { cardNames, cardText, dropCard } from 'agent-orchestrator/testing';

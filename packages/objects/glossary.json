@@ -1062,7 +1062,7 @@
     },
     {
       "term": "ChangeInRepository",
-      "meaning": "a write refused in a namespace because the definition is a checkout's, changed in its repository.",
+      "meaning": "a write refused in a namespace because the definition is a repository's, changed there by a commit.",
       "type": "CauseCode"
     },
     {

@@ -51,7 +51,6 @@ import { isStepText, renderStep, WorkflowError, type StepText } from 'agent-orch
 import {
   Api,
   API_VERSION,
-  Conflict,
   DEFAULT_NAMESPACE,
   Invalid,
   NotFound,
@@ -465,11 +464,6 @@ async function workflowSaved(s: Served, namespace: string, name: string, payload
   const saved = await s.inRequest(saveProgram(s.caller, namespace, body, { home: s.home }, dryRun));
   const one = await workflowAt(s, namespace, name, 'factory');
   if (dryRun) return one;
-  if (!('phase' in saved.status) || saved.status.phase !== 'applied')
-    throw new Conflict({
-      message: `${route}: the save was filed as ${saved.metadata.name} and was not applied: ${saved.status.message ?? 'read it with nemia get proposals'}.`,
-      details: { kind: 'Workflow', name },
-    });
   return { ...one, status: { ...one.status, savedAs: saved.metadata.name } } satisfies Workflow as Workflow;
 }
 

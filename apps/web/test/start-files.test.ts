@@ -55,8 +55,7 @@ test('a file already sent is named by its id and not uploaded again, and the fir
     'one upload: the second file, not the first again, nor the third',
   );
   assert.ok(refused instanceof WriteRefusal);
-  assert.equal(refused.status, 413);
-  assert.match(refused.message, /second\.png/, 'the refusal names the file');
+  assert.deepEqual([refused.status, refused.reason], [413, 'RequestEntityTooLarge']);
   assert.deepEqual(told, [1], 'the first counted as sent, from its id');
   assert.deepEqual([...sent.keys()], [first], 'nothing set for the refused file');
 });

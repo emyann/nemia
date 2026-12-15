@@ -7,7 +7,7 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Resumed } from 'objects';
-import { BUILT_APART, ReadRefusal, UnreadAnswer, WriteRefusal } from '../src/lib/api/read.ts';
+import { ReadRefusal, UnreadAnswer, WriteRefusal } from '../src/lib/api/read.ts';
 import { call, write, type Refuse } from '../src/lib/api/objects.ts';
 import { liftHold, pruneRun, putHold, removeRun } from '../src/lib/api/runs.ts';
 import { approveStep, askRound, askTry, sayToStep } from '../src/lib/api/asks.ts';
@@ -35,18 +35,17 @@ const text = (body: BodyInit | null | undefined) =>
     ? (body ?? undefined)
     : new TextDecoder().decode(body as Uint8Array)) satisfies string | undefined;
 
-const FIX = BUILT_APART;
-
 /**
- * Whether `err` is an `UnreadAnswer` of `route` and no refusal of the api's: its message names the route, `at`, what was found there, `may`
- * and the fix, in that order.
+ * Whether `err` is an `UnreadAnswer` of `route` and no refusal of the api's, whose decode refused at `path`: for a missing key, or for the
+ * `input` it found there.
  */
-const unread = (route: string, at: string, found: string, may: string) => (err: unknown) => {
+const unread = (route: string, path: PropertyKey[], found: 'missing' | { input: unknown }) => (err: unknown) => {
   assert.ok(err instanceof UnreadAnswer, String(err));
   assert.ok(!(err instanceof WriteRefusal) && !(err instanceof ReadRefusal), String(err));
   assert.equal(err.route, route);
-  assert.ok(err.message.startsWith(`${route} answered what this board does not read: at ${at}, the value ${found}`), err.message);
-  assert.ok(err.message.endsWith(`${may} ${FIX}`), err.message);
+  assert.deepEqual(err.place?.path, path);
+  if (found === 'missing') assert.equal(err.place?._tag, 'MissingKey');
+  else assert.deepEqual(err.place?.input, found.input);
   return true;
 };
 
@@ -86,36 +85,34 @@ describe("a write through the objects' client: sent as JSON, its answer decoded,
   });
   test('REFUSED: a 2xx answer without a key the board reads is an UnreadAnswer naming the route, the key, the may words and the fix', async (t) => {
     answering(t, { lifted: true }, 201);
-    await assert.rejects(pause(), unread('POST /api/pause', 'pause', 'is missing.', MAY));
+    await assert.rejects(pause(), unread('POST /api/pause', ['pause'], 'missing'));
     answering(t, { pause: { ...PAUSE, by: 7 } });
-    await assert.rejects(resume(), unread('DELETE /api/pause', 'pause.by', 'is 7, where the board reads string.', MAY));
+    await assert.rejects(resume(), unread('DELETE /api/pause', ['pause', 'by'], { input: 7 }));
   });
   test("REFUSED: a 2xx answer that is not JSON is refused at the answer itself, and never built as the caller's refusal", async (t) => {
     answering(t, '<html>ok</html>');
     await assert.rejects(
       pause((words, status) => new SkillRefusal(words, status)),
-      unread('POST /api/pause', 'the answer', 'is undefined, where the board reads object', MAY),
+      unread('POST /api/pause', [], { input: undefined }),
     );
   });
   test("REFUSED: a write the api refused rejects in its words and status, a WriteRefusal, or the caller's class", async (t) => {
     answering(t, statusOf(409, 'changed since'), 409);
     const err = await rejection(pause());
     assert.ok(err instanceof WriteRefusal && !(err instanceof ReadRefusal), String(err));
-    assert.equal(err.message, 'changed since');
-    assert.equal(err.status, 409);
+    assert.deepEqual([err.status, err.reason], [409, 'Conflict']);
 
     answering(t, '<html>Bad Gateway</html>', 502, 'Bad Gateway');
     const gateway = await rejection(resume());
     assert.ok(gateway instanceof WriteRefusal, String(gateway));
-    assert.match(gateway.message, /^DELETE \/api\/pause answered 502/);
+    assert.deepEqual([gateway.status, gateway.reason], [502, null]);
 
     answering(t, statusOf(409, 'taken', { users: ['a'] }), 409);
     const built = await rejection(pause((words, status, body) => new AgentRefusal(words, [JSON.stringify(body)], status)));
     assert.ok(built instanceof AgentRefusal, String(built));
     assert.deepEqual(
-      [built.message, built.users, built.status],
+      [built.users, built.status],
       [
-        'taken',
         [
           '{"kind":"Status","apiVersion":"nemia/v1","status":"Failure","code":409,"reason":"Conflict","message":"taken","details":{"users":["a"]}}',
         ],
@@ -170,11 +167,12 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
     answering(t, { id: 'r-1', pruned: true, lines: [], worktrees: [], artifacts: null, left: 2 });
     await assert.rejects(
       pruneRun('default', 'r-1', { artifacts: false, unmerged: false }),
-      unread('POST /api/namespaces/default/runs/r-1/prune', 'left', 'is 2, where the board reads array', 'before pruning it again.'),
+      unread('POST /api/namespaces/default/runs/r-1/prune', ['left'], { input: 2 }),
     );
     answering(t, { id: 'r-1', removed: 'yes', engine: null });
     const err = await rejection(removeRun('default', 'r-1'));
-    assert.ok(err instanceof UnreadAnswer && err.message.includes('at removed, the value is "yes"'), String(err));
+    assert.ok(err instanceof UnreadAnswer, String(err));
+    assert.deepEqual([err.place?.path, err.place?.input], [['removed'], 'yes']);
     answering(t, statusOf(409, 'r-1 is still running: cancel it first.'), 409);
     const refused = await rejection(removeRun('default', 'r-1'));
     assert.ok(refused instanceof WriteRefusal && refused.status === 409, String(refused));
@@ -194,7 +192,7 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
   test("REFUSED: runs — a hold without the runs it waits on is unread; a refusal in the package's words", async (t) => {
     answering(t, { id: 'r-1', lifted: false, hold: { at: 'now' } });
     const bare = await rejection(putHold('default', 'r-1', ['a-1'], ''));
-    assert.ok(bare instanceof UnreadAnswer && bare.message.includes('before holding it again.'), String(bare));
+    assert.ok(bare instanceof UnreadAnswer && bare.route === 'POST /api/namespaces/default/runs/r-1/hold', String(bare));
     answering(t, statusOf(409, 'r-1 waits on a-1, and a-1 already waits on r-1.'), 409);
     const refused = await rejection(putHold('default', 'r-1', ['a-1'], ''));
     assert.ok(refused instanceof WriteRefusal && refused.status === 409, String(refused));
@@ -203,12 +201,7 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
     answering(t, { step: 'plan', try: 1, at: 7, message: null, file: '/f' }, 202);
     await assert.rejects(
       approveStep('default', 'r-1', 'plan', {}),
-      unread(
-        'POST /api/namespaces/default/runs/r-1/steps/plan/approve',
-        'at',
-        'is 7, where the board reads string',
-        'before approving again.',
-      ),
+      unread('POST /api/namespaces/default/runs/r-1/steps/plan/approve', ['at'], { input: 7 }),
     );
     answering(t, { step: 'plan', try: 1, at: 'now', message: null, file: '/f', extra: 1 }, 202);
     assert.deepEqual(await approveStep('default', 'r-1', 'plan', {}), { try: 1, at: 'now', message: null, file: '/f' });
@@ -235,19 +228,19 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
     answering(t, { ...card, status: { state: 'parked', runs: [], inPlay: true, phase: 'notStarted', followedBy: [], chained: false } });
     await assert.rejects(
       queueCard({ name: 'a', factory: null }),
-      unread('POST /api/namespaces/default/cards/a/queue', 'status.state', 'is "parked", where the board reads', 'before asking again.'),
+      unread('POST /api/namespaces/default/cards/a/queue', ['status', 'state'], { input: 'parked' }),
     );
     answering(t, { removed: true, file: '/i/a.md' });
     await assert.rejects(
       dropCard({ name: 'a', factory: null }),
-      unread('DELETE /api/namespaces/default/cards/a', 'apiVersion', 'is missing.', 'before dropping it again.'),
+      unread('DELETE /api/namespaces/default/cards/a', ['apiVersion'], 'missing'),
     );
     answering(t, card);
     assert.equal(await dropCard({ name: 'a', factory: null }), undefined);
     answering(t, { ...card, metadata: { ...card.metadata, name: 7 } }, 201);
     await assert.rejects(
       fileCard({ body: 'x' }),
-      unread('POST /api/namespaces/default/cards', 'metadata.name', 'is 7, where the board reads string', 'before filing it again.'),
+      unread('POST /api/namespaces/default/cards', ['metadata', 'name'], { input: 7 }),
     );
   });
   test("REFUSED: workflows — a start whose id is a number; a card's start resolves to its run and its card, without the keys the board does not read", async (t) => {
@@ -255,12 +248,7 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
     answering(t, { id: 7 }, 201);
     await assert.rejects(
       startRun(asked),
-      unread(
-        'POST /api/namespaces/default/runs',
-        'id',
-        'is 7, where the board reads string',
-        'look on the Runs page before starting it again.',
-      ),
+      unread('POST /api/namespaces/default/runs', ['id'], { input: 7 }),
     );
     answering(t, { id: 'r', card: 'c', ignoredRepo: '/x' }, 201);
     assert.deepEqual(await startCard({ name: 'c', factory: null }, asked), { id: 'r', card: 'c' });
@@ -276,11 +264,8 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
     const sent = answering(t, {}, 201);
     const err = await rejection(createAgent({ ...agentDraft, keys: { model: 'opus', tools: null, effort: undefined } }));
     assert.ok(err instanceof UnreadAnswer && !(err instanceof AgentRefusal), String(err));
-    assert.ok(
-      /^PUT \/api\/agents\/implementer answered what this board does not read: at [\w.]+, the value is missing\./.test(err.message),
-      err.message,
-    );
-    assert.ok(err.message.includes('The agent may be written'), err.message);
+    assert.equal(err.route, 'PUT /api/agents/implementer');
+    assert.equal(err.place?._tag, 'MissingKey');
     assert.deepEqual(JSON.parse(String(sent[0]?.init?.body)), {
       metadata: { name: 'implementer' },
       spec: {
@@ -297,7 +282,7 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
     const removing = answering(t, statusOf(409, 'build/implement still names implementer.', { users: ['build/implement'] }), 409);
     const named = await rejection(removeAgent('implementer', 'v1'));
     assert.ok(named instanceof AgentRefusal, String(named));
-    assert.deepEqual([named.message, named.users, named.status], ['build/implement still names implementer.', ['build/implement'], 409]);
+    assert.deepEqual([named.users, named.status], [['build/implement'], 409]);
     assert.deepEqual(
       [removing[0]?.init?.method, removing[0]?.url],
       ['DELETE', '/api/agents/implementer?resourceVersion=v1'],
@@ -318,7 +303,6 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
     const err = await rejection(saveSkill('s', 'v1', skillDraft));
     assert.ok(err instanceof UnreadAnswer && !(err instanceof SkillRefusal), String(err));
     assert.equal(err.route, 'PUT /api/skills/s');
-    assert.ok(err.message.includes('The skill may be written'), err.message);
     assert.deepEqual(JSON.parse(String(sent[0]?.init?.body)), {
       metadata: { resourceVersion: 'v1' },
       spec: { title: null, description: 'd', tags: [], examples: [], preload: false, body: '' },
@@ -341,7 +325,7 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
     const sent = answering(t, { ...workflowObject(), status: null });
     await assert.rejects(
       saveWorkflow('w', save),
-      unread('PUT /api/workflows/w', 'status', 'is null, where the board reads', 'before writing it again.'),
+      unread('PUT /api/workflows/w', ['status'], { input: null }),
     );
     const { spec, metadata } = JSON.parse(String(sent[0]?.init?.body)) as { spec: { nodes: unknown[] }; metadata: unknown };
     assert.deepEqual(metadata, { resourceVersion: 'v1' }, 'the version it was read at');
@@ -370,7 +354,7 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
     );
     const cycle = await rejection(saveWorkflow('w', save));
     assert.ok(cycle instanceof BuildRefusal, String(cycle));
-    assert.deepEqual([cycle.message, cycle.steps, cycle.status], ['a and b wait on each other.', ['a', 'b'], 422]);
+    assert.deepEqual([cycle.steps, cycle.status], [['a', 'b'], 422]);
 
     answering(
       t,

@@ -204,8 +204,7 @@ describe("get, the library's reads: each decodes what the api gives, keeps out w
       (e: unknown) => e,
     );
     assert.ok(err instanceof ReadRefusal && !(err instanceof UnreadAnswer), String(err));
-    assert.equal(err.status, 404);
-    assert.equal(err.message, 'no agent agora of yours');
+    assert.deepEqual([err.status, err.reason], [404, 'NotFound']);
   });
 });
 

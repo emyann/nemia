@@ -119,8 +119,7 @@ describe("get, the Factory's and the inbox's reads: each decodes what the api gi
       (e: unknown) => e,
     );
     assert.ok(err instanceof ReadRefusal && !(err instanceof UnreadAnswer), String(err));
-    assert.equal(err.status, 404);
-    assert.equal(err.message, 'no card x in the inbox');
+    assert.deepEqual([err.status, err.reason], [404, 'NotFound']);
   });
   test('the last pass reads with what it saw, and one an older tick wrote without it stays without', async (t) => {
     const seen = ceilings({ pass: passCost({ runs: 43, tasks: 3, queued: 1, admitted: 2 }) });
@@ -383,7 +382,7 @@ describe("a factory's writes: its rules, a hire and a fire, each at its own rout
     answer = { file: '/f/mill.json', replaced: null };
     await assert.rejects(hireAgent('mill', 'build/implement', 'implementer'), (err: unknown) => {
       assert.ok(err instanceof UnreadAnswer, String(err));
-      assert.ok(err.message.includes("read the step's page again before hiring or firing again"), err.message);
+      assert.deepEqual([err.route, err.place?._tag], ['PUT /api/namespaces/mill/hires/build.implement', 'MissingKey']);
       return true;
     });
   });

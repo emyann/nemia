@@ -5,6 +5,7 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
+import { UnreadAnswer } from '../src/lib/api/read.ts';
 import { FINISHED_SIZE, finishedRunsQuery, type FinishedPage } from '../src/lib/api/runs.ts';
 import { finishedSearch, newerOf, olderTrailOf, pageSaid, pastLast, rowsSaid, trailOf, trailSearch } from '../src/lib/finished.ts';
 import { detail, runList, runObject } from './run.fixture.ts';
@@ -111,7 +112,7 @@ describe('finishedRunsQuery: the RunList asked by state read as a page, nine at 
   test('REFUSED: an outcome the board has no word for', async () => {
     const shelved = answer();
     (shelved.items[0].status as { outcome: string }).outcome = 'shelved';
-    await assert.rejects(read(shelved), /outcome/);
+    await assert.rejects(read(shelved), (err: unknown) => err instanceof UnreadAnswer && err.place?.path.includes('outcome') === true && err.place.input === 'shelved');
   });
   test('the query asks the finished state nine a page, by factory and token, under a key of its factory and token', async (t) => {
     const asked: string[] = [];

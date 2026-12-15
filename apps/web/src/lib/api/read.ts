@@ -5,47 +5,68 @@
  * page (`troubleOf`, `troubleLine`, proved by `contracts/read-trouble.contract.ts`).
  */
 import { Result, Schema, SchemaIssue } from 'effect';
-import { refusedIn, type RefusedPlace, type StatusCause, type TokenRefusal } from 'objects';
+import { refusedIn, type RefusedPlace, type StatusCause, type StatusReason, type TokenRefusal } from 'objects';
 import type { ReadFailure, Trouble, TroubleKind, TroubleWords } from '../../../contracts/read-trouble.contract.ts';
 
-/** A read the api answered with an error: its words, and its status, which is how a run gone from the store is told apart (`readGone`). */
+/**
+ * A read the api answered with an error: its words, its status, which is how a run gone from the store is told apart (`readGone`), and the
+ * Status `reason` its answer carries, which a caller tells cases apart by; null where the answer is no Status this board reads.
+ */
 export class ReadRefusal extends Error {
   readonly status: number;
-  constructor(message: string, status: number) {
+  readonly reason: StatusReason | null;
+  /**
+   * @param message What the api said.
+   * @param status The answer's HTTP status.
+   * @param reason The answer's Status reason; null where it carries none.
+   */
+  constructor(message: string, status: number, reason: StatusReason | null = null) {
     super(message);
     this.status = status;
+    this.reason = reason;
   }
 }
 
 /**
  * A read the api answered, with what this board does not read: `route` the read (`GET /api/runs`), and a message naming the first key that
- * is wrong, what was there, and the fix, `BUILT_APART`: the board and the api are of different builds.
+ * is wrong, what was there, and the fix, `BUILT_APART`: the board and the api are of different builds. `place` is where the decode
+ * refused (its path, its kind and what it found), null where no decode refused.
  */
 export class UnreadAnswer extends Error {
   readonly route: string;
-  constructor(route: string, message: string) {
+  readonly place: RefusedPlace | null;
+  /**
+   * @param route The read or write, by its method and path.
+   * @param message What the board says of the answer.
+   * @param place Where the decode refused; null where none did.
+   */
+  constructor(route: string, message: string, place: RefusedPlace | null = null) {
     super(message);
     this.route = route;
+    this.place = place;
   }
 }
 
 /**
- * A write the api answered with an error: its words, its status and the causes its Status carries (`details.causes`), which a caller
+ * A write the api answered with an error: its words, its status, the Status `reason` and the causes it carries (`details.causes`), which a caller
  * reads by their code and field, never by the words. Apart from `ReadRefusal`, so a write's 404 is never taken for a run gone from the
  * store (`readGone`).
  */
 export class WriteRefusal extends Error {
   readonly status: number;
   readonly causes: readonly StatusCause[];
+  readonly reason: StatusReason | null;
   /**
    * @param message What the api said.
    * @param status The answer's HTTP status.
    * @param causes The causes of the answer's Status; none where it carries none.
+   * @param reason The answer's Status reason; null where it carries none.
    */
-  constructor(message: string, status: number, causes: readonly StatusCause[] = []) {
+  constructor(message: string, status: number, causes: readonly StatusCause[] = [], reason: StatusReason | null = null) {
     super(message);
     this.status = status;
     this.causes = causes;
+    this.reason = reason;
   }
 }
 
@@ -63,15 +84,25 @@ const pathWords = (path: readonly PropertyKey[]) =>
   path.length ? path.map((key, i) => (typeof key === 'number' ? `[${key}]` : `${i ? '.' : ''}${String(key)}`)).join('') : 'the answer';
 
 /**
- * Why `route` answered what the board does not read, from the deepest place `issue` refused of its failed decode — the first, where they
- * are as deep: a union answers an issue for each member, and the one that read furthest is the member the answer meant. Sentences ending
- * on the fix, with `may` before it: what a write may have done, and what to look at before sending it again.
+ * The deepest place `issue` refused of a failed decode — the first, where they are as deep: a union answers an issue for each member, and
+ * the one that read furthest is the member the answer meant.
+ * @param issue The decode's failure.
  */
-function unreadWords(route: string, issue: SchemaIssue.Issue, may?: string) {
-  const deepest = refusedIn(issue).reduce<RefusedPlace | undefined>(
+function deepestPlace(issue: SchemaIssue.Issue) {
+  return refusedIn(issue).reduce<RefusedPlace | undefined>(
     (found, next) => (found && next.path.length <= found.path.length ? found : next),
     undefined,
   );
+}
+
+/**
+ * Why `route` answered what the board does not read, from the deepest place its decode refused: sentences ending on the fix, with `may`
+ * before it — what a write may have done, and what to look at before sending it again.
+ * @param route The read or write, by its method and path.
+ * @param deepest Where the decode refused furthest; none where no place says.
+ * @param may What a write may have done, said before the fix.
+ */
+function unreadWords(route: string, deepest: RefusedPlace | undefined, may?: string) {
   const path = deepest?.path ?? [];
   const what =
     deepest === undefined
@@ -128,7 +159,8 @@ export const troubleLine = (what: string, error: unknown) => `Could not read ${w
 export function decoded<T>(route: string, schema: Schema.Decoder<T>, value: unknown, may?: string) {
   const result = Schema.decodeUnknownResult(schema)(value, { reportInput: true });
   if (Result.isSuccess(result)) return result.success;
-  throw new UnreadAnswer(route, unreadWords(route, result.failure.issue, may));
+  const place = deepestPlace(result.failure.issue);
+  throw new UnreadAnswer(route, unreadWords(route, place, may), place ?? null);
 }
 
 /**

@@ -44,13 +44,14 @@ export const problemsPlaced: ProblemsPlaced = (problems, step, lines) => {
  * @param cause The api's cause.
  * @param step The step whose file was sent.
  */
-export const problemOf = (cause: StatusCause, step: string): Problem => ({
-  step: cause.field === undefined ? step : (stepOfField(cause.field) ?? null),
-  line: cause.line ?? null,
-  column: cause.column ?? null,
-  reason: cause.reason,
-  message: cause.message ?? '',
-});
+export const problemOf = (cause: StatusCause, step: string) =>
+  ({
+    step: cause.field === undefined ? step : (stepOfField(cause.field) ?? null),
+    line: cause.line ?? null,
+    column: cause.column ?? null,
+    reason: cause.reason,
+    message: cause.message ?? '',
+  }) satisfies Problem;
 
 /** What each word of Save says in the check's status. */
 export const SAVE_WORDS = {

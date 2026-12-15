@@ -543,7 +543,11 @@ export function WorkflowTrail({
         ...factoryLevel(place.factory),
         { name: 'Workflows', to: workflowsLink(place) },
         step === undefined ? { name: workflow } : { name: workflow, to: workflowLink(place, from, workflow) },
-        ...(step === undefined ? [] : edit ? [{ name: step, to: workflowLink(place, from, workflow, step) }, { name: 'Edit' }] : [{ name: step }]),
+        ...(step === undefined
+          ? []
+          : edit
+            ? [{ name: step, to: workflowLink(place, from, workflow, step) }, { name: 'Edit' }]
+            : [{ name: step }]),
       ]}
     />
   );

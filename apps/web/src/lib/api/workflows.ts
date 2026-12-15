@@ -465,14 +465,16 @@ export type StepChecked =
  * @param text The step's file as typed.
  * @param signal Aborts the check, for a newer text.
  */
-export const checkStepFile = async (workflow: WorkflowListing, step: string, text: string, signal?: AbortSignal): Promise<StepChecked> => {
+export const checkStepFile = async (workflow: WorkflowListing, step: string, text: string, signal?: AbortSignal) => {
   try {
     const answer = await served.replace(workflow.name, stepFileWrite(workflow, step, text), undefined, { signal });
     const node = answer.spec.nodes.find((one) => one.name === step);
-    return { kind: 'clean', keys: node?.keys ?? {}, body: node?.body ?? '' };
+    return { kind: 'clean', keys: node?.keys ?? {}, body: node?.body ?? '' } satisfies StepChecked as StepChecked;
   } catch (error) {
-    if (error instanceof WriteRefusal && error.status === 422) return { kind: 'problems', causes: error.causes };
-    if (error instanceof WriteRefusal && error.status === 409) return { kind: 'conflict', message: error.message };
+    if (error instanceof WriteRefusal && error.status === 422)
+      return { kind: 'problems', causes: error.causes } satisfies StepChecked as StepChecked;
+    if (error instanceof WriteRefusal && error.status === 409)
+      return { kind: 'conflict', message: error.message } satisfies StepChecked as StepChecked;
     throw error;
   }
 };

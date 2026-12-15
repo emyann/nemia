@@ -32,7 +32,7 @@ describe('the problems of a check on the file', () => {
     );
   });
 
-  test('a cause with no field is the edited step\'s, and one of another step names it', () => {
+  test("a cause with no field is the edited step's, and one of another step names it", () => {
     assert.equal(problemOf({ reason: 'FieldValueInvalid', message: 'm', line: 2 }, 'a').step, 'a');
     assert.equal(problemOf({ reason: 'FieldValueInvalid', field: 'steps[b].retry' }, 'a').step, 'b');
   });

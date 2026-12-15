@@ -50,7 +50,9 @@ describe("Nemia's check of a step's file", () => {
     );
     const problems = await checkStepFile(listing(), 'ship', 'x');
     assert.equal(problems.kind, 'problems');
-    assert.deepEqual(problems.kind === 'problems' ? problems.causes.map((c) => [c.field, c.line, c.column]) : [], [['steps[ship].retry', 3, 1]]);
+    assert.deepEqual(problems.kind === 'problems' ? problems.causes.map((c) => [c.field, c.line, c.column]) : [], [
+      ['steps[ship].retry', 3, 1],
+    ]);
     answering(refusal(409, 'build changed since it was read.'), 409);
     assert.equal((await checkStepFile(listing(), 'ship', 'x')).kind, 'conflict');
   });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { markdown } from '@codemirror/lang-markdown';
 import { yamlFrontmatter } from '@codemirror/lang-yaml';
@@ -125,8 +125,8 @@ const frontmatterGround = ViewPlugin.fromClass(
 );
 
 /** The plugin that boxes each match of `pattern`. */
-const boxes = (pattern: string | undefined): Extension => {
-  if (!pattern) return [];
+const boxes = (pattern: string | undefined) => {
+  if (!pattern) return [] satisfies Extension;
   const decorator = new MatchDecorator({ regexp: new RegExp(pattern, 'g'), decoration: Decoration.mark({ class: 'cm-boxed' }) });
   return ViewPlugin.fromClass(
     class {
@@ -143,9 +143,9 @@ const boxes = (pattern: string | undefined): Extension => {
 };
 
 /** The bar on the lines of the text that differ from `base`. */
-const bars = (base: string | undefined): Extension =>
+const bars = (base: string | undefined) =>
   base === undefined
-    ? []
+    ? ([] satisfies Extension)
     : EditorView.decorations.compute(['doc'], (state) => {
         const changed = changedLines(state.doc.toString(), base);
         const builder = new RangeSetBuilder<Decoration>();
@@ -156,76 +156,62 @@ const bars = (base: string | undefined): Extension =>
       });
 
 /** The diagnostics of the problems: each on its line, from its column over the word there, or the line's start to its end. */
-const diagnosticsOf = (state: EditorState, problems: NonNullable<MarkdownEditorProps['problems']>): Diagnostic[] =>
+const diagnosticsOf = (state: EditorState, problems: NonNullable<MarkdownEditorProps['problems']>) =>
   problems
     .filter((problem) => problem.line >= 1 && problem.line <= state.doc.lines)
     .map((problem) => {
       const line = state.doc.line(problem.line);
       const from = Math.min(line.to, line.from + Math.max(0, (problem.column ?? 1) - 1));
       const word = /^[^\s:,[\]{}]+/.exec(line.text.slice(from - line.from))?.[0].length ?? 0;
-      return { from, to: word > 0 ? from + word : line.to, severity: 'error' as const, message: problem.message };
+      return { from, to: word > 0 ? from + word : line.to, severity: 'error', message: problem.message } satisfies Diagnostic;
     });
 
+/** The extensions a view starts with: its editing, language, look and the listener that tells the caller and the foot of a change. */
+const startOf = (changed: (next: string) => void, seen: (line: number, lines: number) => void) => [
+  lineNumbers(),
+  highlightActiveLine(),
+  history(),
+  keymap.of([...defaultKeymap, ...historyKeymap]),
+  yamlFrontmatter({ content: markdown() }),
+  syntaxHighlighting(highlight),
+  lintGutter(),
+  theme,
+  frontmatterGround,
+  editable.of([]),
+  boxing.of([]),
+  barring.of([]),
+  EditorView.updateListener.of((update) => {
+    if (update.docChanged) changed(update.state.doc.toString());
+    if (update.selectionSet || update.docChanged)
+      seen(update.state.doc.lineAt(update.state.selection.main.head).number, update.state.doc.lines);
+  }),
+];
+
 /**
- * The editor's body, on CodeMirror 6: only `MarkdownEditor`'s `import()` reaches this file, so the chunk that holds CodeMirror is read
- * when the editor first draws. The props are `MarkdownEditorProps`.
+ * The CodeMirror view in `host`, made once with `text`: `onText` hears each change that is not the text the caller gave.
+ * @param text The text, whole.
+ * @param onText Called with the whole text after a change a person makes.
  */
-export function MarkdownEditorView({
-  name,
-  glyph,
-  text,
-  base,
-  onText,
-  readOnly = false,
-  problems = [],
-  boxed,
-  goTo,
-  dirty = false,
-  status,
-  read,
-}: MarkdownEditorProps) {
+function useView(text: string, onText: (text: string) => void) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const changed = useRef(onText);
   const shown = useRef(text);
-  const [line, setLine] = useState(1);
-  const [lines, setLines] = useState(text.split('\n').length);
-  const [mode, setMode] = useState<'write' | 'read'>('write');
-  const reading = mode === 'read' && read !== undefined;
-
+  const [place, setPlace] = useState({ line: 1, lines: text.split('\n').length });
   useEffect(() => {
     changed.current = onText;
     shown.current = text;
   });
-
   useEffect(() => {
     if (!host.current) return;
     const made = new EditorView({
       parent: host.current,
       state: EditorState.create({
         doc: text,
-        extensions: [
-          lineNumbers(),
-          highlightActiveLine(),
-          history(),
-          keymap.of([...defaultKeymap, ...historyKeymap]),
-          yamlFrontmatter({ content: markdown() }),
-          syntaxHighlighting(highlight),
-          lintGutter(),
-          theme,
-          frontmatterGround,
-          editable.of([]),
-          boxing.of([]),
-          barring.of([]),
-          EditorView.updateListener.of((update) => {
-            if (update.docChanged) {
-              setLines(update.state.doc.lines);
-              const next = update.state.doc.toString();
-              if (next !== shown.current) changed.current(next);
-            }
-            if (update.selectionSet || update.docChanged) setLine(update.state.doc.lineAt(update.state.selection.main.head).number);
-          }),
-        ],
+        extensions: startOf(
+          (next) => next !== shown.current && changed.current(next),
+          (line, lines) => setPlace({ line, lines }),
+        ),
       }),
     });
     view.current = made;
@@ -233,17 +219,21 @@ export function MarkdownEditorView({
       made.destroy();
       view.current = null;
     };
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the view is made once; `text` and the rest reach it below
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the view is made once; `text` and the rest reach it in `useViewProps`
   }, []);
+  return { host, view, ...place };
+}
 
+/**
+ * What a view takes of its props after it is made: the text a caller gave in place of the one typed, its editing, its pattern and bar,
+ * its problems, and the line it is sent to.
+ */
+function useViewProps(view: React.RefObject<EditorView | null>, props: MarkdownEditorProps, wrote: () => void) {
+  const { text, readOnly = false, boxed, base, name, problems = [], goTo } = props;
   useEffect(() => {
     const made = view.current;
-    if (made && made.state.doc.toString() !== text) {
-      made.dispatch({ changes: { from: 0, to: made.state.doc.length, insert: text } });
-      setLines(made.state.doc.lines);
-    }
-  }, [text]);
-
+    if (made && made.state.doc.toString() !== text) made.dispatch({ changes: { from: 0, to: made.state.doc.length, insert: text } });
+  }, [view, text]);
   useEffect(() => {
     view.current?.dispatch({
       effects: [
@@ -256,80 +246,124 @@ export function MarkdownEditorView({
         barring.reconfigure(bars(base)),
       ],
     });
-  }, [readOnly, boxed, base, name]);
-
+  }, [view, readOnly, boxed, base, name]);
   useEffect(() => {
     const made = view.current;
     if (made) made.dispatch(setDiagnostics(made.state, diagnosticsOf(made.state, problems)));
-  }, [problems, text]);
-
+  }, [view, problems, text]);
   useEffect(() => {
     const made = view.current;
     if (!made || goTo === undefined || goTo.line < 1 || goTo.line > made.state.doc.lines) return;
-    setMode('write');
-    made.dispatch({
-      selection: { anchor: made.state.doc.line(goTo.line).from },
-      effects: EditorView.scrollIntoView(made.state.doc.line(goTo.line).from, { y: 'center' }),
-    });
+    wrote();
+    const from = made.state.doc.line(goTo.line).from;
+    made.dispatch({ selection: { anchor: from }, effects: EditorView.scrollIntoView(from, { y: 'center' }) });
     made.focus();
-  }, [goTo]);
+  }, [view, goTo, wrote]);
+}
 
+/** The editor's head: the file's mark and name with a dot while changed, then Write and Read, or the word Source for a file only read. */
+function EditorHead({
+  glyph,
+  name,
+  dirty,
+  readOnly,
+  reading,
+  canRead,
+  onMode,
+}: {
+  glyph: ReactNode;
+  name: string;
+  dirty: boolean;
+  readOnly: boolean;
+  reading: boolean;
+  canRead: boolean;
+  onMode: (mode: 'write' | 'read') => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant px-3 py-2">
+      <Body size="small" component="div" className="flex min-w-0 items-center gap-2 font-mono">
+        <span aria-hidden className="shrink-0">
+          {glyph}
+        </span>
+        <span className="min-w-0 truncate" data-editor-name>
+          {name}
+        </span>
+        {dirty && <span aria-label="Changed" role="img" className="size-1.5 shrink-0 rounded-full bg-on-surface" data-dirty />}
+      </Body>
+      {readOnly ? (
+        <Body size="small" component="span" className="text-on-surface-variant">
+          Source
+        </Body>
+      ) : (
+        <SegmentedButton
+          aria-label="View"
+          className="w-auto"
+          disallowEmptySelection
+          selectedKeys={[reading ? 'read' : 'write']}
+          onSelectionChange={(keys) => onMode([...keys][0] === 'read' ? 'read' : 'write')}
+        >
+          <Segment id="write">Write</Segment>
+          <Segment id="read" isDisabled={!canRead}>
+            Read
+          </Segment>
+        </SegmentedButton>
+      )}
+    </div>
+  );
+}
+
+/** The editor's foot: the check's word, the line the cursor is on, the language and the line count. */
+function EditorFoot({ status, line, lines }: { status: MarkdownEditorProps['status']; line: number; lines: number }) {
+  return (
+    <Body
+      size="small"
+      component="div"
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-outline-variant px-3 py-1.5 text-on-surface-variant"
+    >
+      <span className="flex flex-wrap items-center gap-x-4">
+        {status && (
+          <span data-editor-status className={cn(status.ink === 'failure' && 'text-failure')}>
+            {status.word}
+          </span>
+        )}
+        <span data-editor-line>Line {line}</span>
+      </span>
+      <span className="flex gap-x-4">
+        <span>Markdown</span>
+        <span data-editor-lines>{lines} lines</span>
+      </span>
+    </Body>
+  );
+}
+
+/**
+ * The editor's body, on CodeMirror 6: only `MarkdownEditor`'s `import()` reaches this file, so the chunk that holds CodeMirror is read
+ * when the editor first draws. The props are `MarkdownEditorProps`.
+ */
+export function MarkdownEditorView(props: MarkdownEditorProps) {
+  const { name, glyph, text, onText, readOnly = false, dirty = false, status, read } = props;
+  const { host, view, line, lines } = useView(text, onText);
+  const [mode, setMode] = useState<'write' | 'read'>('write');
+  const reading = mode === 'read' && read !== undefined;
+  useViewProps(view, props, () => setMode('write'));
   return (
     <div data-markdown-editor className="@container/editor min-w-0 border border-outline-variant bg-surface">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant px-3 py-2">
-        <Body size="small" component="div" className="flex min-w-0 items-center gap-2 font-mono">
-          <span aria-hidden className="shrink-0">
-            {glyph}
-          </span>
-          <span className="min-w-0 truncate" data-editor-name>
-            {name}
-          </span>
-          {dirty && <span aria-label="Changed" role="img" className="size-1.5 shrink-0 rounded-full bg-on-surface" data-dirty />}
-        </Body>
-        {readOnly ? (
-          <Body size="small" component="span" className="text-on-surface-variant">
-            Source
-          </Body>
-        ) : (
-          <SegmentedButton
-            aria-label="View"
-            className="w-auto"
-            disallowEmptySelection
-            selectedKeys={[reading ? 'read' : 'write']}
-            onSelectionChange={(keys) => setMode([...keys][0] === 'read' ? 'read' : 'write')}
-            isDisabled={false}
-          >
-            <Segment id="write">Write</Segment>
-            <Segment id="read" isDisabled={read === undefined}>
-              Read
-            </Segment>
-          </SegmentedButton>
-        )}
-      </div>
+      <EditorHead
+        glyph={glyph}
+        name={name}
+        dirty={dirty}
+        readOnly={readOnly}
+        reading={reading}
+        canRead={read !== undefined}
+        onMode={setMode}
+      />
       <div ref={host} data-editor-text hidden={reading} className="min-w-0 overflow-hidden py-1" />
       {reading && (
         <div data-editor-read className="min-w-0 p-3">
           {read}
         </div>
       )}
-      <Body
-        size="small"
-        component="div"
-        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-outline-variant px-3 py-1.5 text-on-surface-variant"
-      >
-        <span className="flex flex-wrap items-center gap-x-4">
-          {status && (
-            <span data-editor-status className={cn(status.ink === 'failure' && 'text-failure')}>
-              {status.word}
-            </span>
-          )}
-          <span data-editor-line>Line {line}</span>
-        </span>
-        <span className="flex gap-x-4">
-          <span>Markdown</span>
-          <span data-editor-lines>{lines} lines</span>
-        </span>
-      </Body>
+      <EditorFoot status={status} line={line} lines={lines} />
     </div>
   );
 }

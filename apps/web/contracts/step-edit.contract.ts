@@ -58,8 +58,7 @@ const answered = (state: EditState) => state.checked !== null && state.checked.t
 const changed = (state: EditState) => state.text !== state.base;
 
 const saveOfferSpec = spec<(state: EditState) => SaveWord>({
-  requires: ({ input: [state] }) =>
-    state.checked === null || (Number.isInteger(state.checked.problems) && state.checked.problems >= 0),
+  requires: ({ input: [state] }) => state.checked === null || (Number.isInteger(state.checked.problems) && state.checked.problems >= 0),
   ensures: {
     readOnlyNeverSaves: {
       description: 'A workflow the board does not write offers no Save, whatever is typed',
@@ -173,7 +172,7 @@ const problemsPlacedSpec = spec<(problems: readonly Problem[], step: string, lin
       condition: ({ input: [, step, lines], output }) => output.placed.every((p) => onTheFile(p, step, lines)),
     },
     restAbove: {
-      description: "A problem of another step, of no line, or of a line the file no longer has, is listed above the file",
+      description: 'A problem of another step, of no line, or of a line the file no longer has, is listed above the file',
       condition: ({ input: [, step, lines], output }) => output.above.every((p) => !onTheFile(p, step, lines)),
     },
     placedInLineOrder: {

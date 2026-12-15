@@ -10,11 +10,14 @@ const sent: Sent[] = [];
 
 /** Replaces the text of the editor, as typing does: the page reads it as a change a person made. */
 const typeInto = async (canvasElement: HTMLElement, text: string) => {
-  const content = await waitFor(() => {
-    const found = canvasElement.querySelector<HTMLElement>('.cm-content');
-    if (!found) throw new Error('the editor is not drawn yet');
-    return found;
-  }, { timeout: 10000 });
+  const content = await waitFor(
+    () => {
+      const found = canvasElement.querySelector<HTMLElement>('.cm-content');
+      if (!found) throw new Error('the editor is not drawn yet');
+      return found;
+    },
+    { timeout: 10000 },
+  );
   const view = EditorView.findFromDOM(canvasElement)!;
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
   return content;
@@ -102,7 +105,9 @@ export const Conflict: Story = {
     const mine = CLEAN.replace('model: sonnet', 'model: opus');
     await typeInto(canvasElement, mine);
     const page = within(canvasElement);
-    const note = await page.findByRole('status', { name: '' }, { timeout: 8000 }).catch(() => canvasElement.querySelector('[data-step-conflict]'));
+    const note = await page
+      .findByRole('status', { name: '' }, { timeout: 8000 })
+      .catch(() => canvasElement.querySelector('[data-step-conflict]'));
     await expect(note).not.toBeNull();
     await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
     const compare = await page.findByRole('button', { name: 'Compare' });

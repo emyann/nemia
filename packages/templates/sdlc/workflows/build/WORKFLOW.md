@@ -59,7 +59,7 @@ settings:
   roundCheck:
     type: string
     description: "The command the implement step's check runs on each round's tree before CI judges, from the workspace's root: the quick refusal before CI judges. Read only where github is true; where it is false, localCheck judges."
-    default: npm run --if-present lint && npm run --if-present typecheck
+    default: npm run --if-present check
     group: Checks
   localCheck:
     type: string

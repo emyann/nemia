@@ -1,10 +1,10 @@
 /**
  * `node local-check.ts --runner <package manager>` — sdlc's default `localCheck`, the judge of the work where the factory lands in its
- * checkout: from the workspace's root, the repository's own `lint`, `typecheck` and `test` scripts, each run as `<runner> run <name>`, in
- * that order, each only where its `package.json` declares it, and the placeholder test a package manager's init writes (`echo "Error: no
+ * checkout: from the workspace's root, the repository's own `check` (its static check: the format, the lint and the types in one
+ * command) and `test` scripts, each run as `<runner> run <name>`, in that order, each only where its `package.json` declares it, and the placeholder test a package manager's init writes (`echo "Error: no
  * test specified" && exit 1`) left out, since it fails every tree alike; it exits with the first that fails. The runner is the factory's,
  * named by the setting's default; with none given it is refused, exit 2, before anything runs. A folder with no `package.json`, or one
- * that declares none of the three, runs nothing and passes, saying so: Nemia knows nothing of how such a repository is judged, and the
+ * that declares neither, runs nothing and passes, saying so: Nemia knows nothing of how such a repository is judged, and the
  * review reads the work. A `package.json` that does not parse is refused, exit 1, naming it. Which scripts run is `localPlan`, pure. It
  * imports Node's own modules alone: a run freezes the carried folder whole (`$WF_CARRIED_FILES`), so it runs wherever the scripts beside it
  * do.
@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /** The scripts a local check runs, in order. */
-const JUDGES = ['lint', 'typecheck', 'test'] as const;
+const JUDGES = ['check', 'test'] as const;
 
 /** The test script a package manager's init writes, which fails whatever the tree holds. */
 const PLACEHOLDER = /^echo "Error: no test specified" && exit 1$/;
@@ -61,7 +61,7 @@ function main(root: string, runner: string) {
     return 1;
   }
   const plan = localPlan(manifest);
-  if (!plan.length) process.stdout.write('nemia local check: package.json declares no lint, typecheck or test, so nothing is run\n');
+  if (!plan.length) process.stdout.write('nemia local check: package.json declares no check or test, so nothing is run\n');
   for (const name of plan) {
     process.stdout.write(`nemia local check: ${runner} run ${name}\n`);
     const ran = spawnSync(runner, ['run', name], { cwd: root, stdio: 'inherit' });

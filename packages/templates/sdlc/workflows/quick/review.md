@@ -35,7 +35,8 @@ the factory's own check, its `implementCheck` setting (`${{ settings.implementCh
 `${{ settings.ciCheck }}` context judged the repository's suite on the commit implement pushed, and your brief hands you the check's
 exit and the end of its output, that verdict in it; a check that did not pass is a finding, and so is a round whose suite nothing ran.
 
-Run the repository's typecheck and lint yourself, each bare and one command per call, as its settings allow you, and its tests only
+Run the repository's static check yourself, the one command its instructions name for the format, the lint and the types, bare, as
+its settings allow you, and its tests only
 where a finding needs a run to stand on; run nothing that writes the workspace or watches it, and never the whole suite: CI ran it on
 the commit implement pushed, and its verdict is in the check you are handed.
 

@@ -180,7 +180,7 @@ const nameTaken = (name: string, user: string) =>
     message: `a token named ${name} is already kept: name this one otherwise, or nemia token rm ${name} first, which refuses the old one from then on.`,
   });
 
-/** A write raced by another, as a refusal, with the `details` of the User a standing token's write is about; a session token's names none. */
+/** A write raced by another, as a refusal: `details` name the User a standing token's write is about, and are empty for a session token. */
 const raced = (details: StatusDetails) => (err: KeyRefused) =>
   new Conflict({
     message: `${err.key} was written by another while it was written here: run again.`,

@@ -69,8 +69,7 @@ const bodyOf = (paths: readonly string[]) => paths.join('\n') || 'no candidate n
  * @param paths The candidates review named.
  * @param commit The approval's commit, or null where the command changed nothing.
  */
-export const answerOf = (paths: readonly string[], commit: string | null) =>
-  `${JSON.stringify({ approved: paths.length, commit })}\n`;
+export const answerOf = (paths: readonly string[], commit: string | null) => `${JSON.stringify({ approved: paths.length, commit })}\n`;
 
 /**
  * The commit of an approval of exactly `paths` that the branch already holds, where none of them is left in the workspace `at`: what a
@@ -121,7 +120,9 @@ function main(argv: string[]) {
     );
   const already = approvedAt(process.cwd(), named);
   if (already !== undefined) {
-    console.log(`approve: the approval of ${named.length} candidate${named.length === 1 ? '' : 's'} is already committed at ${already}: the command is not run again`);
+    console.log(
+      `approve: the approval of ${named.length} candidate${named.length === 1 ? '' : 's'} is already committed at ${already}: the command is not run again`,
+    );
     pushed(github);
     if (process.env.WF_ANSWER) fs.writeFileSync(process.env.WF_ANSWER, answerOf(named, already));
     return;

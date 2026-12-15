@@ -35,10 +35,7 @@ function placed() {
   const aside = scratch('wf-approve-aside-');
   const record = path.join(aside, 'record.txt');
   const command = path.join(aside, 'command.sh');
-  fs.writeFileSync(
-    command,
-    `for p in "$@"; do echo "$p" >> ${record}; rm -f "${repo}/$p"; done\necho "$#" >> ${repo}/moved.txt\n`,
-  );
+  fs.writeFileSync(command, `for p in "$@"; do echo "$p" >> ${record}; rm -f "${repo}/$p"; done\necho "$#" >> ${repo}/moved.txt\n`);
   return { repo, bare, aside, record, command: `sh ${command}` };
 }
 

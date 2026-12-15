@@ -260,7 +260,10 @@ export function listing(input: ListingInput) {
     standing(step, run, read.phaseOf, read.signedOff, read.asked, read.steps, read.spendOf, read.verdictOf);
   const statuses = new Map(steps.map((s) => [s.name, stoodOf(s).status]));
   const words = steps.some(routes) ? routedWords(steps, run, statuses, read.signedOff) : statuses;
-  const listed = answerNoted(input, conditionNoted(input, memoryNoted(input, admissionNoted(input, listedSteps(input, assessed, stoodOf, words)))));
+  const listed = answerNoted(
+    input,
+    conditionNoted(input, memoryNoted(input, admissionNoted(input, listedSteps(input, assessed, stoodOf, words)))),
+  );
   const routed = routedRows({ steps, run, closeoutOf: input.closeoutOf }, words);
   if (!routed.size) return listed;
   const rows = listed.steps.map((s) => {

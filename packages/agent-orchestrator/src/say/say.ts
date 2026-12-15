@@ -3,12 +3,12 @@
  * refuses before the engine is asked (`sayRefusal`), when the words are kept for a step's first try instead (`saidAhead`), and how
  * `nemia get runs` and `nemia decide` show them (`saidWord`, `saidBeforeWord`, `saidLines`). Pure.
  */
-import type { StepSpec } from '../step/step.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
-import { fenced, prunedWords, tryOf, type Run, type TaskPhase } from '../record/record.ts';
+import { fenced, prunedWords, tryOf, type Run } from '../record/record.ts';
 import { holdWord } from '../wait/wait.ts';
 import type { SaidAfter } from 'objects';
 import type { SaidBy } from '../../contracts/step-speaker.contract.ts';
+import type { SayRefusal } from '../../contracts/say-refusal.contract.ts';
 import { AGENT_OPENS, AGENT_WRITES } from './agent-frame/agent-frame.ts';
 
 /**
@@ -40,8 +40,10 @@ export const saidAhead = (run: Run, name: string) => {
 };
 
 /**
- * Why `nemia say` will not hand a step's session words, in words that say what to do instead — or null, when the engine may be asked, or
- * the words kept for a step nothing of which is filed (`saidAhead`). Pure.
+ * Why `nemia say` will not hand a step's session words, as the kind of refusal, its cause code and words that say what to do instead — or
+ * null, when the engine may be asked, or the words kept for a step nothing of which is filed (`saidAhead`). Pure. A step the run does
+ * not have is a `NotFound` (`FieldValueNotFound`); the rest are `Conflict`s: `RunCancelled`, `RunPruned`, `NoSession` and
+ * `SessionEnded`, as the contract's laws say.
  *
  * The package's own refusals, before the engine is asked: a step the run does not have; a cancelled run, whose sessions are being stopped;
  * a step with no task filed whose tries are behind it (sent back, or a round to be filed again), where no session is there to hear and no
@@ -54,32 +56,46 @@ export const saidAhead = (run: Run, name: string) => {
  * @param steps The workflow the run is judged by: the steps it has.
  * @param run The run whose step is said to.
  * @param name The step the words are said to.
- * @param phaseOf The phase of each of the run's tasks, by its id: whether the current try's task has settled.
+ * @param phase The phase of the step's current try's task (`unknown` where none is filed): whether it has settled.
  */
-export function sayRefusal(steps: readonly StepSpec[], run: Run, name: string, phaseOf: (taskId: string) => TaskPhase) {
-  if (!steps.some((s) => s.name === name) || !run.steps[name])
-    return `${run.id} has no step "${name}" — its steps are ${steps.map((s) => s.name).join(', ')}.`;
-  if (run.cancelledAt) {
-    return `${run.id} was cancelled at ${run.cancelledAt}: its sessions are being stopped, not steered, and a cancelled run files nothing more. Start a new run for the work with nemia start.`;
+export const sayRefusal: SayRefusal = (steps, run, name, phase) => {
+  const step = Object.hasOwn(run.steps, name) ? run.steps[name] : undefined;
+  if (!steps.some((s) => s.name === name) || !step) {
+    const message = `${run.id} has no step "${name}" — its steps are ${steps.map((s) => s.name).join(', ')}.`;
+    return { kind: 'NotFound', cause: 'FieldValueNotFound', message };
   }
-  const taskId = run.steps[name].taskId;
-  if (!taskId && run.pruned)
-    return `${name} has not been filed, and it never will be: ${run.id} was ${prunedWords(run.pruned)}, so nothing would carry the words.`;
+  if (run.cancelledAt) {
+    const message = `${run.id} was cancelled at ${run.cancelledAt}: its sessions are being stopped, not steered, and a cancelled run files nothing more. Start a new run for the work with nemia start.`;
+    return { kind: 'Conflict', cause: 'RunCancelled', message };
+  }
+  const taskId = step.taskId;
+  if (!taskId && run.pruned) {
+    const message = `${name} has not been filed, and it never will be: ${run.id} was ${prunedWords(run.pruned)}, so nothing would carry the words.`;
+    return { kind: 'Conflict', cause: 'RunPruned', message };
+  }
   if (!taskId) {
     if (saidAhead(run, name)) return null;
-    return `${name} has no session to hear anything: try ${tryOf(run, name) - 1} is behind it and its next try is not filed yet, which is handed no words said before. Say them once that try runs: nemia get runs ${run.id}.`;
+    const message = `${name} has no session to hear anything: try ${tryOf(run, name) - 1} is behind it and its next try is not filed yet, which is handed no words said before. Say them once that try runs: nemia get runs ${run.id}.`;
+    return { kind: 'Conflict', cause: 'NoSession', message };
   }
-  const phase = phaseOf(taskId);
   if (phase === 'succeeded' || phase === 'failed' || phase === 'stopped') {
     const settled = `${name} is not running: try ${tryOf(run, name)}'s task settled \`${phase}\`, so no session of it is there to hear anything.`;
-    if (run.pruned) return `${settled} Nor is it tried again: ${run.id} was ${prunedWords(run.pruned)}.`;
+    if (run.pruned)
+      return {
+        kind: 'Conflict',
+        cause: 'RunPruned',
+        message: `${settled} Nor is it tried again: ${run.id} was ${prunedWords(run.pruned)}.`,
+      };
     const held = holdOf(run);
-    if (held)
-      return `${settled} Words for the step go into its next try's brief, and no try is filed while ${run.id} is ${holdWord(held.until.map((id) => ({ run: id })))}: say them once the hold lifts, or lift it first: nemia hold ${run.id} --off.`;
-    return `${settled} Words for the step go into its next try's brief, where it may be tried again (nemia decide ${run.id} says): nemia retry ${run.id} ${name} --message "<words>".`;
+    if (held) {
+      const message = `${settled} Words for the step go into its next try's brief, and no try is filed while ${run.id} is ${holdWord(held.until.map((id) => ({ run: id })))}: say them once the hold lifts, or lift it first: nemia hold ${run.id} --off.`;
+      return { kind: 'Conflict', cause: 'SessionEnded', message };
+    }
+    const message = `${settled} Words for the step go into its next try's brief, where it may be tried again (nemia decide ${run.id} says): nemia retry ${run.id} ${name} --message "<words>".`;
+    return { kind: 'Conflict', cause: 'SessionEnded', message };
   }
   return null;
-}
+};
 
 /**
  * How `nemia get runs` notes a step whose current try a person said something to (`nemia say`): `said to 2×`. Empty when nobody did.

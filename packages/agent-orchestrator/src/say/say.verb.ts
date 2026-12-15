@@ -12,7 +12,7 @@ import type { Caller } from '../caller/index.ts';
 import { framedForStep, stepSpeaker, type Speaker } from '../chat/index.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { phaseOfView } from '../views/views-words.ts';
-import { Conflict, Invalid, isRefusal } from '../refusal/refusal.ts';
+import { Conflict, Invalid, NotFound, isRefusal } from '../refusal/refusal.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 
@@ -48,8 +48,9 @@ export type SaidWho = { readonly caller: Caller };
  * and no try after it. The engine is not asked. A pass that files the step while the words are being kept may compose its brief before
  * they are there: the record is the tick's, and a person's file beside it is read on the next filing, which for that step is no first try.
  *
- * Refused before the engine is asked, with what to do instead (`sayRefusal`): a step the run does not have, a cancelled run, a pruned
- * run's step not filed, a step whose tries are behind it with none filed now, and one whose task has settled — each a `Conflict`; and
+ * Refused before the engine is asked, with what to do instead (`sayRefusal`): a step the run does not have, a `NotFound`; a cancelled
+ * run, a pruned run's step not filed, a step whose tries are behind it with none filed now, and one whose task has settled — each a
+ * `Conflict`, naming the run and the step with its cause code (`RunCancelled`, `RunPruned`, `NoSession`, `SessionEnded`); and
  * empty words for a step not filed, an `Invalid`, as the engine refuses them of a session. Then the engine's refusals, each a refusal of
  * its own kind in the engine's words — empty words, an attempt not started, a harness with no way in, a session its harness does not
  * list running — and a failure to deliver, as the engine throws it, which journals nothing and has no exit code: ask again. Fails with a
@@ -62,12 +63,22 @@ export const sayRun = Effect.fn('say')(function* (id: string, stepName: string, 
   const steps = yield* stepsOf(run);
   const taskId = run.steps[stepName]?.taskId;
   const phase = taskId ? phaseOfView(yield* asked('view', e.view(taskId))) : 'unknown';
-  const refused = sayRefusal(steps, run, stepName, () => phase);
-  if (refused) return yield* Effect.fail(new Conflict({ message: refused }));
+  const refused = sayRefusal(steps, run, stepName, phase);
+  if (refused) {
+    const details = { kind: 'Run', name: run.id, causes: [{ reason: refused.cause, field: `steps[${stepName}]` }] } as const;
+    return yield* Effect.fail(
+      refused.kind === 'NotFound'
+        ? new NotFound({ message: refused.message, details })
+        : new Conflict({ message: refused.message, details }),
+    );
+  }
   if (saidAhead(run, stepName)) return yield* keptFor(run, stepName, text, from);
   if (!taskId)
     return yield* Effect.fail(
-      new Conflict({ message: `${stepName} has no task filed, so there is no session to hear anything: nemia get runs ${run.id}.` }),
+      new Conflict({
+        message: `${stepName} has no task filed, so there is no session to hear anything: nemia get runs ${run.id}.`,
+        details: { kind: 'Run', name: run.id, causes: [{ reason: 'NoSession', field: `steps[${stepName}]` }] },
+      }),
     );
   const said = yield* toldBy(e, taskId, framedForStep(from, text));
   return { run, taskId, try: tryOf(run, stepName), said, from } satisfies Told;
@@ -83,6 +94,7 @@ const keptFor = Effect.fnUntraced(function* (run: Run, stepName: string, text: s
     return yield* Effect.fail(
       new Invalid({
         message: `\`text\` is empty: there is nothing to keep for ${stepName}. Give the words: nemia say ${run.id} ${stepName} "<words>".`,
+        details: { kind: 'Run', name: run.id, causes: [{ reason: 'FieldValueRequired', field: 'text' }] },
       }),
     );
   const kept = yield* (yield* RunDoor).said.put(RunId.read(run.id), stepName, framedForStep(from, text));

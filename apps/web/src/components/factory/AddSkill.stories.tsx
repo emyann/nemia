@@ -145,7 +145,7 @@ const PLAN = {
 /** Opens the catalog source and chooses the catalog and its first skill. */
 const chooseCatalogSkill = async (canvasElement: HTMLElement) => {
   const page = within(canvasElement);
-  await userEvent.click(page.getByRole('radio', { name: 'A catalog' }));
+  await userEvent.click(page.getByRole('radio', { name: 'Catalog' }));
   await userEvent.click(page.getByRole('button', { name: /Catalog/ }));
   await userEvent.click(await within(document.body).findByRole('option', { name: 'team-skills' }));
   await userEvent.click(await page.findByRole('radio', { name: /tidy/ }));
@@ -215,11 +215,11 @@ export const FromUrlFound: Story = {
   },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await userEvent.click(page.getByRole('radio', { name: 'A URL' }));
+    await userEvent.click(page.getByRole('radio', { name: 'URL' }));
     await userEvent.type(page.getByRole('textbox', { name: /Source/ }), 'acme/team-skills');
     await userEvent.click(page.getByRole('button', { name: 'Look it up' }));
     await expect(page.getByText(/No license found/)).toBeVisible();
-    await expect(page.getByText('In no catalog of yours')).toBeVisible();
+    await expect(page.getByText('None')).toBeVisible();
   },
 };
 
@@ -228,7 +228,7 @@ export const FromUrlRefused: Story = {
   args: { plan: { kind: 'refused', error: new Error('Nothing could be fetched from /nowhere: check the path and try again.') } },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await userEvent.click(page.getByRole('radio', { name: 'A URL' }));
+    await userEvent.click(page.getByRole('radio', { name: 'URL' }));
     await userEvent.type(page.getByRole('textbox', { name: /Source/ }), '/nowhere');
     await userEvent.click(page.getByRole('button', { name: 'Look it up' }));
     await expect(page.getByText(/Nothing could be fetched/)).toBeVisible();
@@ -243,7 +243,7 @@ export const CatalogNothing: Story = {
   args: { catalogs: CATALOGS },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await userEvent.click(page.getByRole('radio', { name: 'A catalog' }));
+    await userEvent.click(page.getByRole('radio', { name: 'Catalog' }));
     await userEvent.click(page.getByRole('button', { name: /Catalog/ }));
     await userEvent.click(await within(document.body).findByRole('option', { name: 'plugins-only' }));
     await expect(canvasElement.querySelector('[data-add-skill-catalog-none]')).not.toBeNull();

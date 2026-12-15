@@ -29,7 +29,6 @@ const DEVICE = { route: 'device', userCode: 'WDJB-MJHT', verificationUri: 'https
 const view = (shown: SignInShown, refused: string | null = null, pasted = '') => (
   <div style={BOX}>
     <SignInView
-      name="github"
       shown={shown}
       refused={refused}
       pending={false}

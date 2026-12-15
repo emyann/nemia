@@ -261,7 +261,7 @@ export const NemiaReads: Story = {
   render: () => shaped(settingsSeeded(settingsFactory()), 1100, { open: 'instruction' }),
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await page.findByRole('heading', { name: 'What Nemia reads here' });
+    await page.findByRole('heading', { name: 'Instruction' });
     await expect(page.getByRole('link', { name: 'Factory' })).toBeVisible();
     await expect(canvasElement.querySelector('[data-reader-text]')?.textContent ?? '').toContain('Ask before a change');
   },

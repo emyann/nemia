@@ -1,2 +1,0 @@
-apps/web/src/routes/factories.$factory_.proposals.index.tsx#No factory is named {} : every factory is listed on Home.
-apps/web/src/routes/factories.$factory_.proposals.index.tsx#The default factory has no proposals: they are made in the factories a person makes.

@@ -80,7 +80,7 @@ export const ReadingTheFactories: Story = {
       </div>
     </Unread>
   ),
-  play: saysReading('Reading the factories…'),
+  play: saysReading('Reading factories…'),
 };
 
 /** In none yet, the factories it may start in still read. */
@@ -95,5 +95,5 @@ export const ReadingTheWorkflows: Story = {
       </div>
     </QueryClientProvider>
   ),
-  play: saysReading('Reading the workflows…'),
+  play: saysReading('Reading workflows…'),
 };

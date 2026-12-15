@@ -34,6 +34,7 @@ const stepNowOf = (e: Engine, runId: string, step: string) =>
     if (taskId === null)
       return yield* Effect.fail(
         new NotFound({
+          details: { kind: 'Run', name: runId, causes: [{ reason: 'FieldValueNotFound', field: `steps[${step}]` }] },
           message: `run ${runId} has no session of a step \`${step}\` to follow: follow it once \`nemia get runs\` shows it filed.`,
         }),
       );

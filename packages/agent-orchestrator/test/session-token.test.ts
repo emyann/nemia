@@ -301,7 +301,7 @@ test('nemia token add mints a token for a user, answered once; ls lists it by na
 
   await assert.rejects(
     handled(TOKEN_ADD, { name: 'cli-ops', user: 'operator' }, over),
-    (err: unknown) => (err as { _tag?: string })._tag === 'Conflict',
+    (err: unknown) => (err as { _tag?: string })._tag === 'AlreadyExists',
   );
   await assert.rejects(
     handled(TOKEN_ADD, { name: 'cli-x', factory: 'a' }, over),

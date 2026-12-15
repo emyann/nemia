@@ -46,6 +46,7 @@ import { AgentName } from '../src/agents/agents.model.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';
 import { RunDoor, runDoorKeyspace } from '../src/runs/runs.store.ts';
 import type { Env } from '../src/config/config.store.ts';
+import type { StatusDetails } from 'objects';
 
 const ROOT = scratch('wf-auto-rules-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_VERIFY_REST: '1' };
@@ -83,12 +84,12 @@ const shown = (home = ROOT, agents?: Layer.Layer<never>) => {
   return stage.runWith(stage.board().e, agents === undefined ? program : Effect.provide(program, agents));
 };
 
-/** The kind of what `fn` throws, and its message. */
+/** The kind of what `fn` throws, its message and its details. */
 function refusal(fn: () => unknown) {
   try {
     fn();
   } catch (err) {
-    return { kind: (err as { _tag: string })._tag, message: (err as Error).message };
+    return { kind: (err as { _tag: string })._tag, message: (err as Error).message, details: (err as { details?: StatusDetails }).details };
   }
   return assert.fail('no refusal');
 }
@@ -358,17 +359,31 @@ describe('`nemia admit` refuses an --auto naming no agent', () => {
 });
 
 describe('The rules on disk refuse, by their kind, writing nothing', () => {
-  test('REFUSED (NotFound, Conflict, Invalid): a rule not proposed, one in force already, a drop of one not in force, a name that is no agent', () => {
+  test('REFUSED (NotFound, AlreadyExists, Invalid): a rule not proposed, one in force already, a drop of one not in force, a name that is no agent', () => {
     const home = proposed();
-    assert.equal(refusal(() => confirmRule(home, 'nemia', 'ghost', TRIES, NOW)).kind, 'NotFound');
+    const ghost = refusal(() => confirmRule(home, 'nemia', 'ghost', TRIES, NOW));
+    assert.equal(ghost.kind, 'NotFound');
+    assert.deepEqual(ghost.details, {
+      kind: 'Agent',
+      name: 'nemia',
+      causes: [{ reason: 'FieldValueNotFound', field: 'policy.proposed.rules[ghost]' }],
+    });
     assert.equal(fs.existsSync(confirmedFile(home, 'nemia')), false);
-    assert.equal(refusal(() => confirmRule(home, 'nemia', 'default', DEFAULT, NOW)).kind, 'Conflict', 'the default is in force already');
-    assert.equal(refusal(() => dropRule(home, 'nemia', 'tries', NOW)).kind, 'NotFound');
+    const inForce = refusal(() => confirmRule(home, 'nemia', 'default', DEFAULT, NOW));
+    assert.equal(inForce.kind, 'AlreadyExists', 'the default is in force already');
+    assert.deepEqual(inForce.details, {
+      kind: 'Agent',
+      name: 'nemia',
+      causes: [{ reason: 'FieldValueDuplicate', field: 'policy.rules[default]' }],
+    });
+    const notInForce = refusal(() => dropRule(home, 'nemia', 'tries', NOW));
+    assert.equal(notInForce.kind, 'NotFound');
+    assert.deepEqual(notInForce.details?.causes, [{ reason: 'FieldValueNotFound', field: 'policy.rules[tries]' }]);
     assert.equal(fs.existsSync(confirmedFile(home, 'nemia')), false);
     confirmRule(home, 'nemia', 'tries', TRIES, NOW);
-    const { kind, message } = refusal(() => confirmRule(home, 'nemia', 'tries', TRIES, NOW));
-    assert.equal(kind, 'Conflict');
-    names(message, 'nemia policy rm nemia tries');
+    const { kind, details } = refusal(() => confirmRule(home, 'nemia', 'tries', TRIES, NOW));
+    assert.equal(kind, 'AlreadyExists');
+    assert.deepEqual(details?.causes, [{ reason: 'FieldValueDuplicate', field: 'policy.rules[tries]' }]);
     assert.equal(refusal(() => confirmedFile(home, '../x')).kind, 'Invalid');
   });
   test('REFUSED (Conflict): a confirm of words the rule under its id no longer reads, proposed again since', () => {
@@ -378,10 +393,9 @@ describe('The rules on disk refuse, by their kind, writing nothing', () => {
       ...proposalOf(JSON.stringify({ rules: [{ id: 'tries', answer: 'approve', when: [] }], guidance: [] })),
       digest: null,
     });
-    const { kind, message } = refusal(() => confirmRule(home, 'nemia', 'tries', TRIES, NOW));
+    const { kind, details } = refusal(() => confirmRule(home, 'nemia', 'tries', TRIES, NOW));
     assert.equal(kind, 'Conflict');
-    assert.ok(message.startsWith("nemia's rule tries"), message);
-    names(message, '"Approve any step on its own', 'nemia policy nemia');
+    assert.deepEqual(details, { kind: 'Agent', name: 'nemia', causes: [{ reason: 'FieldValueInvalid', field: 'words' }] });
     assert.equal(fs.existsSync(confirmedFile(home, 'nemia')), false);
     assert.equal(refusal(() => confirmRule(home, 'nemia', 'default', `${DEFAULT} `, NOW)).kind, 'Conflict', "the default's own words");
     assert.equal(fs.existsSync(confirmedFile(home, 'nemia')), false);
@@ -393,9 +407,9 @@ describe('The rules on disk refuse, by their kind, writing nothing', () => {
       confirmedFile(home, 'nemia'),
       JSON.stringify({ since: NOW.toISOString(), rules: [{ id: 'x', answer: 'merge', when: [] }] }),
     );
-    const { kind, message } = refusal(() => readConfirmed(home, 'nemia'));
+    const { kind, details } = refusal(() => readConfirmed(home, 'nemia'));
     assert.equal(kind, 'Invalid');
-    names(message, 'nemia.json: its rules.0.answer', 'move it aside');
+    assert.deepEqual(details, { kind: 'Agent', name: 'nemia', causes: [{ reason: 'FieldValueInvalid', field: 'policy' }] });
   });
   const rule = { id: 'r', answer: 'approve', when: ['checked'] };
   for (const [name, words] of [

@@ -354,6 +354,7 @@ test("the factory's landing refresh and local check reach the landing program as
     'unset, each is given empty, which the program takes as no refresh and no install',
   );
   assert.ok(plain.includes('--local-check \'node "$WF_CARRIED_FILES/local-check.ts" --runner npm\''), plain);
+  assert.ok(plain.endsWith('--parallel false'), `unset, landingParallel lands one run at a time: ${plain}`);
 });
 
 test("build's and quick's implement try again on their own twice when their check refuses, either way, and land never does", () => {

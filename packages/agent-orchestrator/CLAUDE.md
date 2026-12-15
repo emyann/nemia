@@ -128,7 +128,7 @@ of its kind, never from an older file that looks alike:
   The steps that hold what a `Conflict` is about are `details.users`; a `Forbidden`'s reason is
   `details.causes[0].reason`, and its `details` is required. A cause code is added only under `packages/objects/CLAUDE.md`'s rule.
 - **A create that meets a taken name throws `AlreadyExists`**, never `Conflict`; a client that read `Conflict` to mean "there already"
-  reads `AlreadyExists` in the same change. No client reads `reason === 'Conflict'`, but these take an `AlreadyExists` (answered as the
+  reads `AlreadyExists` in the same change. Only `apps/cli/src/objects.ts`'s `answerOf` reads `reason === 'Conflict'`; these take an `AlreadyExists` (answered as the
   `Conflict` class at 409) as a `Conflict`, and an area that turns a site into `AlreadyExists` fixes the read in the same change:
   `apps/cli/src/pair.ts:100` reads it as lapsed;
   `apps/web/src/components/agent/SkillPage.tsx:50,62` reads it as stale; `LinkRefusal.tsx:17-18`, `PairBrowser.tsx:73` and

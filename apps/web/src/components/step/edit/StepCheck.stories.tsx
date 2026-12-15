@@ -16,7 +16,7 @@ const PLACED = {
  * changes since the file was read. It draws what the api answered and works out no suggestion.
  */
 const meta: Meta<typeof StepCheck> = {
-  title: 'Step/StepCheck',
+  title: 'Run/StepCheck',
   component: StepCheck,
   args: { word: '3 problems', failing: true, placed: PLACED, step: 'review', changes: [], onGoTo: fn() },
   render: (args) => (

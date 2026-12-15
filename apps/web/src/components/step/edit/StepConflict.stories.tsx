@@ -13,7 +13,7 @@ const ROWS = [
  * draws the file as it is now against the text typed; Take theirs puts the file as it is now in place of it.
  */
 const meta: Meta<typeof StepConflict> = {
-  title: 'Step/StepConflict',
+  title: 'Run/StepConflict',
   component: StepConflict,
   args: { rows: ROWS, onTake: fn() },
   render: (args) => (

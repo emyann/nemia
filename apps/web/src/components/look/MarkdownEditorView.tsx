@@ -19,7 +19,42 @@ import {
 import { tags } from '@lezer/highlight';
 import { Body, Segment, SegmentedButton } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
-import type { MarkdownEditorProps } from './MarkdownEditor';
+
+/** One problem to mark: the line it is on and its place in it, and its words; the editor puts it on that line and keeps it in its list. */
+export type EditorProblem = { line: number; column: number | null; message: string };
+
+/** What the editor's foot says of the check: its word, and the ink it is in. */
+export type EditorStatus = { word: string; ink: 'rest' | 'failure' };
+
+export type MarkdownEditorProps = {
+  /** The file's name, which the header says. */
+  name: string;
+  /** The mark before the name. */
+  glyph: ReactNode;
+  /** The text, whole. A text given that differs from the one typed replaces it. */
+  text: string;
+  /** What the text was before it was typed on: the lines that differ from it are barred. */
+  base?: string;
+  /** Called with the whole text after each change a person makes. */
+  onText: (text: string) => void;
+  /** Whether the text is read and not typed on: the header says Source in place of Write and Read. */
+  readOnly?: boolean;
+  /** The problems of the last check, each put on its line. */
+  problems?: readonly EditorProblem[];
+  /** A pattern (a regular expression's source) whose matches are drawn boxed. */
+  boxed?: string;
+  /** A line to put the cursor on and show; a new `at` moves it again to the same line. */
+  goTo?: { line: number; at: number };
+  /** Whether the text differs from what was read: a dot after the name. */
+  dirty?: boolean;
+  /** The word of the check and its ink. */
+  status?: EditorStatus;
+  /** What Read draws in place of the text; with none, Read is off. */
+  read?: ReactNode;
+};
+
+/** A segment's words on one line, with no check mark before them. */
+const SEGMENT = { icon: 'hidden', label: 'flex items-center gap-2 whitespace-nowrap' } as const;
 
 /** The editor's line height and the lines it shows before it scrolls inside itself. */
 const LINE = 21;
@@ -302,8 +337,10 @@ function EditorHead({
           selectedKeys={[reading ? 'read' : 'write']}
           onSelectionChange={(keys) => onMode([...keys][0] === 'read' ? 'read' : 'write')}
         >
-          <Segment id="write">Write</Segment>
-          <Segment id="read" isDisabled={!canRead}>
+          <Segment id="write" classNames={SEGMENT} className="flex-none basis-auto">
+            Write
+          </Segment>
+          <Segment id="read" isDisabled={!canRead} classNames={SEGMENT} className="flex-none basis-auto">
             Read
           </Segment>
         </SegmentedButton>

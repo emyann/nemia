@@ -4,8 +4,7 @@ import { expect, waitFor } from 'storybook/test';
 import { settled } from '../../../.storybook/play';
 import { Body } from '@/components/ui/ds';
 import { Glyph } from './Glyph';
-import type { MarkdownEditorProps } from './MarkdownEditor';
-import { MarkdownEditorView } from './MarkdownEditorView';
+import { MarkdownEditorView, type MarkdownEditorProps } from './MarkdownEditorView';
 
 const SOURCE = ['---', 'kind: step', 'place: git', 'budget: 50', '---', 'Say what the change does.', ''].join('\n');
 

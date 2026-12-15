@@ -44,7 +44,7 @@ const meta: Meta<typeof WorkflowStepEdit> = {
     sent.length = 0;
   },
   render: (args) => (
-    <EditGround from="user" width={1440}>
+    <EditGround from="user" width={1100}>
       <WorkflowStepEdit {...args} />
     </EditGround>
   ),
@@ -98,23 +98,31 @@ export const Ready: Story = {
   },
 };
 
-/** The workflow changed since the file was read: nothing is written, the text is kept, and Compare and Take theirs are offered. */
+/** The workflow changed since the file was read: nothing is written, the text is kept, and Compare shows theirs against yours. */
 export const Conflict: Story = {
   parameters: { msw: editAnswers(sent, { stale: true, theirs: CLEAN.replace('effort: high', 'effort: low') }) },
   play: async ({ canvasElement, userEvent }) => {
-    const mine = CLEAN.replace('model: sonnet', 'model: opus');
-    await typeInto(canvasElement, mine);
+    await typeInto(canvasElement, CLEAN.replace('model: sonnet', 'model: opus'));
     const page = within(canvasElement);
-    const note = await page
-      .findByRole('status', { name: '' }, { timeout: 8000 })
-      .catch(() => canvasElement.querySelector('[data-step-conflict]'));
-    await expect(note).not.toBeNull();
+    await waitFor(() => expect(canvasElement.querySelector('[data-step-conflict]')).not.toBeNull(), { timeout: 8000 });
     await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
     const compare = await page.findByRole('button', { name: 'Compare' });
     await waitFor(() => expect(compare).toBeEnabled());
     await userEvent.click(compare);
     await expect(canvasElement.querySelector('[data-compare]')).toHaveTextContent('effort: low');
-    await userEvent.click(page.getByRole('button', { name: 'Take theirs' }));
+    await settled(canvasElement);
+  },
+};
+
+/** Take theirs puts the workflow as it is now in place of the text, and the note goes. */
+export const TakeTheirs: Story = {
+  parameters: { msw: editAnswers(sent, { stale: true, theirs: CLEAN.replace('effort: high', 'effort: low') }) },
+  play: async ({ canvasElement, userEvent }) => {
+    await typeInto(canvasElement, CLEAN.replace('model: sonnet', 'model: opus'));
+    const page = within(canvasElement);
+    const take = await page.findByRole('button', { name: 'Take theirs' }, { timeout: 8000 });
+    await waitFor(() => expect(take).toBeEnabled());
+    await userEvent.click(take);
     await waitFor(() => expect(canvasElement.querySelector('[data-step-conflict]')).toBeNull());
     await expect(canvasElement.querySelector('.cm-content')).toHaveTextContent('effort: low');
     await settled(canvasElement);
@@ -124,7 +132,7 @@ export const Conflict: Story = {
 /** A workflow Nemia comes with: the text is source, there is no Save, and one line says why. */
 export const ReadOnlyBuiltin: Story = {
   render: (args) => (
-    <EditGround from="builtin" width={1440}>
+    <EditGround from="builtin" width={1100}>
       <WorkflowStepEdit {...args} from="builtin" />
     </EditGround>
   ),
@@ -140,7 +148,7 @@ export const ReadOnlyBuiltin: Story = {
 /** The repository's workflow: read only, edited in the repository. */
 export const ReadOnlyRepo: Story = {
   render: (args) => (
-    <EditGround from="repo" width={1440}>
+    <EditGround from="repo" width={1100}>
       <WorkflowStepEdit {...args} from="repo" />
     </EditGround>
   ),

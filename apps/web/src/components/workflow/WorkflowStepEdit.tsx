@@ -128,7 +128,7 @@ export function WorkflowStepEdit({ from, workflow, step, place }: { from: string
         </Body>
       )}
       {edit.conflict && <StepConflict rows={edit.theirs === null ? null : rowsOf(step, edit.theirs, edit.text)} onTake={edit.take} />}
-      <div className="grid min-w-0 grid-cols-1 gap-6 @3xl/page:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-6 @3xl/page:grid-cols-[minmax(0,1fr)_340px]">
         <MarkdownEditor
           name={`${step}.md`}
           glyph={<MarkOutline kind={NODE_KINDS.find((word) => word === kind) ?? 'step'} size={16} />}

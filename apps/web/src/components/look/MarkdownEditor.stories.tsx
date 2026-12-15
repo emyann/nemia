@@ -4,7 +4,8 @@ import { expect, waitFor } from 'storybook/test';
 import { settled } from '../../../.storybook/play';
 import { Body } from '@/components/ui/ds';
 import { Glyph } from './Glyph';
-import { MarkdownEditor, type MarkdownEditorProps } from './MarkdownEditor';
+import { MarkdownEditor } from './MarkdownEditor';
+import type { MarkdownEditorProps } from './MarkdownEditorView';
 
 const SOURCE = [
   '---',

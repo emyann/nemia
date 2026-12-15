@@ -734,6 +734,14 @@ export const WorkflowStatus = Schema.Struct({
   removed: Schema.optionalKey(
     Strings.annotate({ description: 'The files a removal took, by their path in the folder, on that answer alone.' }),
   ),
+  savesApproved: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description: "Whether the caller's own save of this workflow would be approved by the caller; on a factory's own workflow read alone.",
+    }),
+  ),
+  savedAs: Schema.optionalKey(
+    Schema.String.annotate({ description: "The proposal a save was recorded as, applied, on that answer alone." }),
+  ),
 }).annotate({
   description:
     'What Nemia reads of the workflow: where it was found, its folder, its graph, each step resolved, why it does not load or cannot start in the factory, and its revision.',

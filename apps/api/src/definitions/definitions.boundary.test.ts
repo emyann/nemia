@@ -1,7 +1,7 @@
 /**
  * The Workflows, Agents and Skills served as objects (definitions/): each list a `<Kind>List`, each name served once from the first origin
  * that holds it and every origin by `?origin=`, the factory's tree as `factory`; writes of yours taken in `default` alone, a factory's own
- * refused the factory's way and the files left as they were; a stale version a 409; the builder's save round-tripping its spec; and the
+ * workflow saved as an applied proposal, any other of a namespace's refused its way and the files left as they were; a stale version a 409; the builder's save round-tripping its spec; and the
  * routes these retire answering 404 — in a scratch store and a scratch repository.
  */
 import { causeOf, detailsOf, root } from '../../test/harness.ts';
@@ -149,13 +149,42 @@ test("a factory's own agent finds its tree's skill as a start there finds it, an
   assert.deepEqual(outline.status.usedBy, [{ from: 'factory', name: 'drafter' }], "the tree's outline is given by the tree's drafter");
 });
 
-test("a factory's own workflow, a make in a factory and yours outside default are refused, each its way, nothing written", async () => {
+test("a factory's own workflow is saved as an applied proposal, a stale version is a 409 and a dry run writes nothing", async () => {
   const file = path.join(tree, 'workflows', 'make', 'implement.md');
   const before = fs.readFileSync(file, 'utf8');
-  const own = await send('PUT', '/api/namespaces/treed/workflows/make', { metadata: { resourceVersion: 'x' }, spec: { nodes: [] } });
-  assert.deepEqual([own.status, causeOf(own.body)?.reason], [422, 'ChangeInFactory']);
-  assert.match(String(own.body.message), /nemia propose/);
-  assert.equal(fs.readFileSync(file, 'utf8'), before);
+  const sent = `${before}\n# saved\n`;
+  const nodes = [{ name: 'implement', file: sent }];
+  const stale = await send('PUT', '/api/namespaces/treed/workflows/make', { metadata: { resourceVersion: '1' }, spec: { nodes } });
+  assert.equal(stale.status, 409);
+  assert.equal(fs.readFileSync(file, 'utf8'), before, 'a stale version writes nothing');
+  assert.equal((await get<List>('/api/namespaces/treed/proposals')).body.items.length, 0, 'and files nothing');
+  const read = (await get<Obj>('/api/namespaces/treed/workflows/make')).body;
+  assert.equal(read.status.savesApproved, true, 'the owner approves its own save');
+  const dry = await send('PUT', '/api/namespaces/treed/workflows/make?dryRun=All', {
+    metadata: { resourceVersion: read.metadata.resourceVersion },
+    spec: { nodes },
+  });
+  assert.equal(dry.status, 200, JSON.stringify(dry.body));
+  assert.equal(fs.readFileSync(file, 'utf8'), before, 'a dry run writes nothing');
+  const put = await send('PUT', '/api/namespaces/treed/workflows/make', {
+    metadata: { resourceVersion: read.metadata.resourceVersion },
+    spec: { nodes },
+  });
+  assert.equal(put.status, 200);
+  const savedAs = String((put.body.status as { savedAs?: string }).savedAs);
+  assert.equal(fs.readFileSync(file, 'utf8'), sent, 'the file is written byte for byte');
+  const proposals = (await get<List>('/api/namespaces/treed/proposals')).body.items;
+  assert.deepEqual(
+    proposals.map((p) => [p.metadata.name, p.status.phase]),
+    [[savedAs, 'applied']],
+  );
+});
+
+test("a make in a factory, a builtin's or the person's workflow in a namespace and a checkout's are refused, each its way, nothing written", async () => {
+  const checkout = await send('PUT', '/api/namespaces/works/workflows/make', { metadata: { resourceVersion: 'x' }, spec: { nodes: [] } });
+  assert.deepEqual([checkout.status, causeOf(checkout.body)?.reason], [422, 'ChangeInRepository']);
+  const shared = await send('PUT', '/api/namespaces/treed/workflows/shared', { metadata: { resourceVersion: 'x' }, spec: { nodes: [] } });
+  assert.deepEqual([shared.status, causeOf(shared.body)?.reason], [422, 'ChangeInLibrary']);
   const made = await send('POST', '/api/namespaces/works/workflows', { metadata: { name: 'fresh' }, spec: { nodes: [] } });
   assert.deepEqual([made.status, causeOf(made.body)?.reason], [422, 'ChangeInFactory']);
   assert.equal(fs.existsSync(path.join(STORE, 'fresh')), false);

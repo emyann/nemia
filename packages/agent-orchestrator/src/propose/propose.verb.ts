@@ -1,7 +1,7 @@
 /**
  * A proposal made (`proposeProgram`), and an undo proposed (`undoProgram`): the objects a caller proposes for a factory, judged whole
  * before a byte is written — the caller may propose there (`mayPropose`); each object of a kind a proposal carries, its spec as that kind's
- * spec says it (objects' `WorkflowSpec`, `AgentSpec` with the result schema its `output` carries, `SkillSpec` with the folder's other
+ * spec says it, a Workflow's steps checked as a write of them is (`workflowStepsWritten`) (objects' `WorkflowWriteSpec`, each step its keys and note or its whole file, `AgentSpec` with the result schema its `output` carries, `SkillSpec` with the folder's other
  * text files its `files` carry, `HireSpec`, `McpServerSpec`, and the Factory's attached workflows, rules and instruction), never the
  * person's settings nor an agent's custom instructions; each at the version it was read at, still the one served — then its changes,
  * what each does to access (`accessOf`, `accessChange`) and whether the whole widens it, written as a proposal that waits, named by the
@@ -21,12 +21,11 @@ import {
   type ProposalUndo,
   RESOURCE_PLURALS,
   SkillSpec,
-  WorkflowSpec,
+  WorkflowWriteSpec,
   type ChangeVerb,
   PROPOSAL_OFFERS,
   type ProposalChange,
   type ProposedObject,
-  type WorkflowNode,
   DEFAULT_NAMESPACE,
 } from 'objects';
 import { Conflict, Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';
@@ -48,7 +47,7 @@ const FactoryProposed = Schema.Struct({
 
 /** Each kind's spec as a proposal carries it. */
 const SPECS = {
-  Workflow: WorkflowSpec,
+  Workflow: WorkflowWriteSpec,
   Agent: AgentSpec,
   Skill: SkillSpec,
   Hire: HireSpec,
@@ -116,9 +115,9 @@ function verbRefusal(object: ProposedObject, label: string, verb: ChangeVerb, fa
  */
 function workflowSpecRefusal(object: ProposedObject, label: string) {
   const spec = recordOf(object.spec) ?? {};
-  const unread = Object.keys(spec).filter((key) => !Object.hasOwn(WorkflowSpec.fields, key));
+  const unread = Object.keys(spec).filter((key) => !Object.hasOwn(WorkflowWriteSpec.fields, key));
   if (unread.length > 0)
-    return `${label}: its spec carries ${unread.map((key) => `\`${key}\``).join(', ')}, which a Workflow does not read: its keys are ${Object.keys(WorkflowSpec.fields).join(', ')} (nemia explain workflows.spec).`;
+    return `${label}: its spec carries ${unread.map((key) => `\`${key}\``).join(', ')}, which a Workflow does not read: its keys are ${Object.keys(WorkflowWriteSpec.fields).join(', ')} (nemia explain workflows.spec).`;
   if (spec.description === undefined) return undefined;
   const description = typeof spec.description === 'string' && spec.description.trim() !== '' ? spec.description : null;
   const refused = workflowPageRefusal({ found: true, description });
@@ -247,14 +246,15 @@ const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject)
  * The spec `merged` an object will hold once written, in the shape `currentOf` reads what is there now, so `accessOf` reads both sides
  * alike: a Workflow's steps as its folder would read them once written (`workflowStepsWritten`), each step's keys its file's own, never
  * those its agent gives it or the agent its factory hires into it, which the api serves on each step; its steps as given where one does
- * not render, or where it gives none. Any other kind's spec as it is.
+ * is checked by the Workflow door's own dry-run write first; any other kind's spec as it is.
  */
 const folderShaped = (place: ProposalPlace, factory: string, object: ProposedObject, merged: unknown) => {
   const spec = recordOf(merged);
   if (object.kind !== 'Workflow' || spec === undefined || !Array.isArray(spec.nodes)) return Effect.succeed(merged);
-  return Effect.map(workflowStepsWritten(place, factory, object.metadata.name, spec.nodes as readonly WorkflowNode[]), (steps) =>
-    steps === undefined ? merged : { ...spec, nodes: steps },
-  );
+  return Effect.map(workflowStepsWritten(place, factory, object.metadata.name, spec as WorkflowWriteSpec), (steps) => ({
+    ...spec,
+    nodes: steps,
+  }));
 };
 
 /** `value` as a record, or none where it is not an object. */
@@ -302,11 +302,24 @@ const specRead = (body: unknown) => {
 };
 
 /**
- * The proposal `body` of `caller` in the factory `factory`, judged whole and written, waiting: what it answers. Refused: a caller that may
- * not propose there (`Forbidden`, `OtherFactory`), the default namespace (`Invalid`), an object no proposal carries (`Invalid`), and each
- * object as `changeOf` refuses it.
+ * Who a proposal made by `caller` is proposed by, as its status records it: the user, or the agent with its run and step.
+ * @param caller Who proposes.
  */
-export const proposeProgram = Effect.fn('proposeProgram')(function* (
+export const proposedByOf = (caller: ProposalCaller) =>
+  caller.kind === 'agent'
+    ? { agent: caller.agent, ...(caller.run != null && { run: caller.run }), ...(caller.step != null && { step: caller.step }) }
+    : { user: caller.name };
+
+/**
+ * The proposal `body` of `caller` in the factory `factory`, judged whole, as the proposal that would be written, with no phase yet. Refused:
+ * a caller that may not propose there (`Forbidden`, `OtherFactory`), the default namespace (`Invalid`), an object no proposal carries
+ * (`Invalid`), and each object as `changeOf` refuses it. Writes nothing.
+ * @param caller Who proposes.
+ * @param factory The factory the proposal is in.
+ * @param body The proposal as the caller sent it: its objects, title and body.
+ * @param place Where the definitions are read and judged.
+ */
+export const proposalMade = Effect.fn('proposalMade')(function* (
   caller: ProposalCaller,
   factory: string,
   body: unknown,
@@ -336,14 +349,28 @@ export const proposeProgram = Effect.fn('proposeProgram')(function* (
     metadata: { name: proposalNameOf(proposer), namespace: factory, creationTimestamp: new Date().toISOString(), resourceVersion: '' },
     spec,
     status: {
-      proposedBy:
-        caller.kind === 'agent'
-          ? { agent: caller.agent, ...(caller.run != null && { run: caller.run }), ...(caller.step != null && { step: caller.step }) }
-          : { user: caller.name },
+      proposedBy: proposedByOf(caller),
       changes,
       widens: changes.some((c) => c.access === 'widens'),
     },
   };
+  return proposal;
+});
+
+/**
+ * The proposal `body` of `caller` in the factory `factory`, judged whole (`proposalMade`) and written, waiting: what it answers.
+ * @param caller Who proposes.
+ * @param factory The factory the proposal is in.
+ * @param body The proposal as the caller sent it: its objects, title and body.
+ * @param place Where the definitions are read and judged.
+ */
+export const proposeProgram = Effect.fn('proposeProgram')(function* (
+  caller: ProposalCaller,
+  factory: string,
+  body: unknown,
+  place: ProposalPlace,
+) {
+  const proposal = yield* proposalMade(caller, factory, body, place);
   return yield* (yield* ProposalDoor).proposals.create(proposal);
 });
 

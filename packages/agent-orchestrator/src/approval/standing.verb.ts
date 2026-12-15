@@ -5,7 +5,8 @@
  * proposals (`proposalRulesIn`). Read afresh at each approval and each pass.
  */
 import { Effect, Option, Schema } from 'effect';
-import { RULE_VOCABULARY, RoleBindingSpec, RoleSpec, type Proposal } from 'objects';
+import { RULE_VOCABULARY, RoleBindingSpec, RoleSpec } from 'objects';
+import type { ProposalMade } from '../proposal/proposal.store.ts';
 import type { Caller, ProposalFacts, ProposalRule } from '../../contracts/proposal-approval.contract.ts';
 import { tried } from '../runtime-client.ts';
 import { listInForce, proposalRulesIn } from '../auto/index.ts';
@@ -25,7 +26,7 @@ const roleBindingSpecOf = Schema.decodeUnknownOption(RoleBindingSpec);
  * @param objects The objects the proposal writes.
  * @param roleRef The role the binding names.
  */
-const rulesOfRef = (factory: string, objects: Proposal['spec']['objects'], roleRef: RoleBindingSpec['roleRef']) =>
+const rulesOfRef = (factory: string, objects: ProposalMade['spec']['objects'], roleRef: RoleBindingSpec['roleRef']) =>
   Effect.gen(function* () {
     const door = yield* RoleDoor;
     const proposed = objects.find((one) => one.kind === 'Role' && one.metadata.name === roleRef.name && one.spec !== undefined);
@@ -41,7 +42,11 @@ const rulesOfRef = (factory: string, objects: Proposal['spec']['objects'], roleR
  * @param objects The objects the proposal writes.
  * @param object The object.
  */
-const grantedByObject = (factory: string, objects: Proposal['spec']['objects'], object: Proposal['spec']['objects'][number]) =>
+const grantedByObject = (
+  factory: string,
+  objects: ProposalMade['spec']['objects'],
+  object: ProposalMade['spec']['objects'][number],
+) =>
   Effect.gen(function* () {
     if (object.verb === 'delete' || object.spec === undefined) return { granted: [], unresolved: false };
     if (object.kind === 'Role') {
@@ -65,7 +70,7 @@ const grantedByObject = (factory: string, objects: Proposal['spec']['objects'], 
  * @param factory The proposal's factory.
  * @param proposal The proposal as the store holds it.
  */
-const grantedByProposal = (factory: string, proposal: Proposal) =>
+const grantedByProposal = (factory: string, proposal: ProposalMade) =>
   Effect.map(
     Effect.forEach(proposal.spec.objects, (object) => grantedByObject(factory, proposal.spec.objects, object)),
     (each) => ({ granted: each.flatMap((one) => one.granted), unresolved: each.some((one) => one.unresolved) }),
@@ -77,9 +82,10 @@ const grantedByProposal = (factory: string, proposal: Proposal) =>
  * @param home The store's root.
  * @param caller The user or agent that approves.
  * @param facts The proposal as approval reads it, whose factory the standing is in.
- * @param proposal The proposal as the store holds it, whose Roles and RoleBindings the caller must hold every rule of.
+ * @param proposal The proposal as the store holds it, or as it is made before it is written (it has no phase to read here), whose Roles and
+ * RoleBindings the caller must hold every rule of.
  */
-export const standingOf = (home: string, caller: Caller, facts: ProposalFacts, proposal: Proposal) =>
+export const standingOf = (home: string, caller: Caller, facts: ProposalFacts, proposal: ProposalMade) =>
   Effect.gen(function* () {
     const factory = facts.factory;
     const bound = yield* boundGrantsFor(factory);
@@ -113,10 +119,10 @@ const writtenAs = (resource: string, verb: 'create' | 'update' | 'delete') => {
 
 /**
  * A proposal as approval reads it, waiting or not as `waiting` says.
- * @param proposal The proposal as the store holds it.
+ * @param proposal The proposal as the store holds it, or as it is made before it is written.
  * @param waiting Whether it waits on an approval.
  */
-export const factsOf = (proposal: Proposal, waiting: boolean) => ({
+export const factsOf = (proposal: ProposalMade, waiting: boolean) => ({
   factory: proposal.metadata.namespace ?? '',
   name: proposal.metadata.name,
   proposedBy: proposal.status.proposedBy.agent ?? proposal.status.proposedBy.user ?? null,

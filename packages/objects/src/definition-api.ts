@@ -148,11 +148,12 @@ export class WorkflowsGroup extends HttpApiGroup.make('workflows').add(
   HttpApiEndpoint.put('replace', '/api/namespaces/:namespace/workflows/:name', {
     params: cardParams,
     payload: WorkflowWrite,
+    query: { dryRun: dryRunQuery },
     success: WorkflowWritten,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    'Writes one of your workflows whole, in default alone, at the resourceVersion it was read at: its steps, its other files (one left out is removed) and its needs. Answers the Workflow as it is now; a stale write is a Conflict.',
+    "Saves a factory's own workflow whole, at the resourceVersion it was read at: every step file is checked as the library's write checks it (a file with problems is refused 422, one cause for each, with its line and column), then the change is filed as a proposal and approved by the caller in one call, and the answer is the workflow as it is now, with status.savedAs naming the proposal. A stale resourceVersion is a 409, and a caller who cannot approve it is refused 403; neither writes anything. With ?dryRun=All every check runs and nothing is written. A builtin's or the person's workflow is changed at the library (PUT /api/workflows/<name>), a checkout's in its repository: each is refused 422.",
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/workflows/:name', {
     params: cardParams,

@@ -363,8 +363,6 @@ export type ConditionWriteRefusal = (typeof CONDITION_WRITE_REFUSALS)[number];
  * `Status` (`CAUSE_CODES`).
  */
 export const RUN_CAUSES = [
-  'RunCancelled',
-  'RunPruned',
   'RunHeld',
   'RunSucceeded',
   'Raced',

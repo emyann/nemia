@@ -1349,16 +1349,6 @@
       ]
     },
     {
-      "term": "RunCancelled",
-      "meaning": "a run that was cancelled, which files nothing more.",
-      "type": "CauseCode"
-    },
-    {
-      "term": "RunPruned",
-      "meaning": "a run whose artifacts were pruned, which no verb reads past its record.",
-      "type": "CauseCode"
-    },
-    {
       "term": "RunHeld",
       "meaning": "a run held by a person (`nemia hold`), whose steps wait until it is lifted.",
       "type": "CauseCode"

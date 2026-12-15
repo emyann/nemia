@@ -606,19 +606,15 @@ const parentsOf = (after: readonly string[]) =>
   );
 
 /**
- * An `--after` refused, as the run it is about: a run the store does not have is not found, a run named twice or called off is invalid.
+ * An `--after` refused, as the run it is about: `Invalid`, as a start's refusals are, whether the run is not there, is named twice or
+ * was called off.
  * @param refused What `afterRefusal` found: the cause, the run it is about, and the words.
  */
 const afterRefused = (refused: NonNullable<ReturnType<typeof afterRefusal>>) =>
-  refused.cause === 'FieldValueNotFound'
-    ? new NotFound({
-        message: refused.message,
-        details: { kind: 'Run', name: refused.run, causes: [{ reason: refused.cause, field: 'payload.after' }] },
-      })
-    : new Invalid({
-        message: refused.message,
-        details: { kind: 'Run', name: refused.run, causes: [{ reason: refused.cause, field: 'payload.after' }] },
-      });
+  new Invalid({
+    message: refused.message,
+    details: { kind: 'Run', name: refused.run, causes: [{ reason: refused.cause, field: 'payload.after' }] },
+  });
 
 /**
  * A folder run's record, its workspace its own directory in the store: fails with an `--after`'s refusal (`afterRefusal`), where the runs

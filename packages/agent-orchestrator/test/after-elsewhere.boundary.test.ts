@@ -259,7 +259,7 @@ test('REFUSED at `nemia start`, before a run is written: --after an unknown run,
 
   await assert.rejects(
     starting('no-such-run-zz9z'),
-    refusedFor('NotFound', 'FieldValueNotFound', { kind: 'Run', name: 'no-such-run-zz9z', field: 'payload.after' }),
+    refusedFor('Invalid', 'FieldValueNotFound', { kind: 'Run', name: 'no-such-run-zz9z', field: 'payload.after' }),
   );
   await assert.rejects(
     starting(p.run.id, p.run.id),

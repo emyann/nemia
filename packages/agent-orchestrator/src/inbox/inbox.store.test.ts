@@ -743,7 +743,7 @@ describe('REFUSED by name at shipped defaults: `nemia start` of an inbox card, b
     ],
     'an --after start() refuses': () => [
       () => starting(kept.file, '--workflows', 'dev', '--after', 'no-such-run-zz99'),
-      'NotFound',
+      'Invalid',
       '--after no-such-run-zz99',
       'nemia get runs',
     ],

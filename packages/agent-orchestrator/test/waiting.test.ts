@@ -613,7 +613,7 @@ describe('`nemia start --after` reads no branch: a parent whose branch is droppe
     const before = runsWritten();
     await assert.rejects(
       stage.runPlaced(startRun({ brief: 'another child', repo, workflowDir: twoSteps(), after: ['nobody-x9'] })),
-      refusedFor('NotFound', 'FieldValueNotFound', { kind: 'Run', name: 'nobody-x9', field: 'payload.after' }),
+      refusedFor('Invalid', 'FieldValueNotFound', { kind: 'Run', name: 'nobody-x9', field: 'payload.after' }),
     );
     assert.equal(runsWritten(), before, 'nothing written');
   });

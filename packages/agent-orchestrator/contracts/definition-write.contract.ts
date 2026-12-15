@@ -2,17 +2,19 @@
  * Whether a write of a Workflow, an Agent or a Skill on the generic path goes on (agent-orchestrator, src/definition/served.ts,
  * `definitionWriteRefusal`): where it is sent — the store's library (`/api/skills`, `/api/agents`, `/api/workflows`, in no namespace) or a
  * factory's namespace, `default` among them —, what it does, the origin of the definition it addresses there (`none` where nothing is at
- * the name), and the factories that use it (`users`, each that has added it or fills a step with it). The api writes the person's library
- * alone, at the library's level alone, never a checkout nor what Nemia builds in: a builtin is never changed in place, and a replace of
- * one is written as the person's copy that shadows it. A library definition a factory uses is never removed: the refusal names each.
- * A factory's own definitions — its tree, origin `factory` — change the factory's way, never through this path: a proposal, `nemia
- * propose -f <file> -n <factory>`, which the person approves, or an agent its roles let, at auto; and a library definition is
- * written at the library, never in a namespace. So a refusal in a namespace says which way the definition changes (`way`): the library's,
- * or the factory's. Its kind is the api's answer (its `refusedAs`); its words are nobody's law. A version's judgement stays
+ * the name), the factories that use it (`users`, each that has added it or fills a step with it), and its kind. The api writes the
+ * person's library at the library's level, never a checkout nor what Nemia builds in: a builtin is never changed in place, and a replace
+ * of one is written as the person's copy that shadows it. A library definition a factory uses is never removed: the refusal names each.
+ * A factory's own definitions — its tree, origin `factory` — change the factory's way, a proposal the person approves, or an agent its
+ * roles let, at auto: a replace of a factory's own Workflow in its namespace goes on, saved as a proposal filed and approved by its caller
+ * in one call (`saveProgram`); any other write of a factory's own is refused naming `nemia propose -f <file> -n <factory>`. A checkout's
+ * definition (origin `repo`) is changed in its repository, by a commit there, never through the api; a library definition is written at
+ * the library, never in a namespace. So a refusal in a namespace says which way the definition changes (`way`): the library's, the
+ * factory's or the repository's. Its kind is the api's answer (its `refusedAs`); its words are nobody's law. A version's judgement stays
  * `definitionVersionRefusal`'s and `workflowVersionRefusal`'s, after this one lets a write through.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { DefinitionOrigin, WriteWay as ObjectsWriteWay } from 'objects';
+import type { DefinitionOrigin, Kind, WriteWay as ObjectsWriteWay } from 'objects';
 
 /** Where a definition is read from: `objects`' `DEFINITION_ORIGINS`. */
 export type Origin = DefinitionOrigin;
@@ -26,7 +28,13 @@ export type WriteAt = 'library' | 'factory';
 /** What a write does: makes a definition, replaces one, removes one, or runs one of its named actions (`try`, `copy`). */
 export type DefinitionWrite = 'create' | 'replace' | 'remove' | 'act';
 
-/** The way a refused definition changes instead: at the store's library, or the factory's own way (`objects`' `WRITE_WAYS`). */
+/** The kind of the definition written, as `objects` names it: a Workflow, an Agent, a Skill, or a library's McpServer. */
+export type DefinitionKind = Kind;
+
+/**
+ * The way a refused definition changes instead: at the store's library, the factory's own way, or in its repository (`objects`'
+ * `WRITE_WAYS`).
+ */
 export type WriteWay = ObjectsWriteWay;
 
 /**
@@ -44,26 +52,43 @@ export type WriteRefused = {
 const sameNames = (a: readonly string[] | undefined, b: readonly string[]) =>
   a !== undefined && a.length === b.length && a.every((name, i) => name === b[i]);
 
+/** Whether a write in a namespace replaces a factory's own Workflow: the one write there that is saved as an approved proposal. */
+const savedInTheFactory = (at: WriteAt, does: DefinitionWrite, there: WriteThere, kind: DefinitionKind) =>
+  at === 'factory' && does === 'replace' && there === 'factory' && kind === 'Workflow';
+
 const definitionWriteRefusalSpec = spec<
-  (at: WriteAt, does: DefinitionWrite, there: WriteThere, users: readonly string[]) => WriteRefused | null
+  (at: WriteAt, does: DefinitionWrite, there: WriteThere, users: readonly string[], kind: DefinitionKind) => WriteRefused | null
 >({
   /** The library holds the person's definitions and Nemia's builtins alone: no factory's tree, no repository. */
   requires: ({ input: [at, , there] }) => at === 'factory' || there === 'user' || there === 'builtin' || there === 'none',
   ensures: {
+    factoryWorkflowSaved: {
+      description: "A replace of a factory's own Workflow in its namespace goes on: it is saved as a proposal its caller approves",
+      condition: ({ input: [at, does, there, , kind], output }) => !savedInTheFactory(at, does, there, kind) || output === null,
+    },
     factoryDefinitionsTheFactorysWay: {
-      description: "A replace, a removal or an action on a factory's own definition is Invalid, naming the factory's way",
-      condition: ({ input: [at, does, there], output }) =>
-        !(at === 'factory' && does !== 'create' && there === 'factory') || (output?.kind === 'Invalid' && output.way === 'factory'),
+      description:
+        "Any other replace, a removal or an action on a factory's own definition is Invalid, naming the factory's way: a proposal",
+      condition: ({ input: [at, does, there, , kind], output }) =>
+        !(at === 'factory' && does !== 'create' && there === 'factory' && !savedInTheFactory(at, does, there, kind)) ||
+        (output?.kind === 'Invalid' && output.way === 'factory'),
     },
     createInAFactoryTheFactorysWay: {
       description: "A definition made in a factory's namespace is Invalid, naming the factory's way: a factory's definitions are its own",
       condition: ({ input: [at, does], output }) =>
         !(at === 'factory' && does === 'create') || (output?.kind === 'Invalid' && output.way === 'factory'),
     },
-    libraryDefinitionsAtTheLibrary: {
-      description: 'A replace, a removal or an action in a namespace on anything but its own definition is Invalid, naming the library',
+    checkoutInItsRepository: {
+      description: "A replace, a removal or an action in a namespace on a checkout's definition is Invalid, naming its repository",
       condition: ({ input: [at, does, there], output }) =>
-        !(at === 'factory' && does !== 'create' && there !== 'factory') || (output?.kind === 'Invalid' && output.way === 'library'),
+        !(at === 'factory' && does !== 'create' && there === 'repo') || (output?.kind === 'Invalid' && output.way === 'repository'),
+    },
+    libraryDefinitionsAtTheLibrary: {
+      description:
+        "A replace, a removal or an action in a namespace on the person's, a builtin or nothing is Invalid, naming the library",
+      condition: ({ input: [at, does, there], output }) =>
+        !(at === 'factory' && does !== 'create' && (there === 'user' || there === 'builtin' || there === 'none')) ||
+        (output?.kind === 'Invalid' && output.way === 'library'),
     },
     createAtTheLibraryGoes: {
       description: "A definition made at the library goes on, to the person's, whatever builtin holds its name",

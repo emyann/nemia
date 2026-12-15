@@ -137,7 +137,7 @@ const selectorCheck = (args: Args) => selectorsRefusal(selectorTexts(args)) ?? n
  */
 export const selectorsIn = (args: Args) => {
   const refusal = selectorCheck(args);
-  return Effect.andThen(checked(refusal, 'query.selector'), () => parseSelectors(selectorTexts(args))) satisfies Effect.Effect<
+  return Effect.map(checked(refusal, 'query.selector'), () => parseSelectors(selectorTexts(args))) satisfies Effect.Effect<
     Selectors,
     Invalid
   >;

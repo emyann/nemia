@@ -75,7 +75,9 @@ test('a file over the ceiling stops the import Invalid, and nothing is written o
   const big = planted(root, 'b', JSON.stringify({ b: 'x'.repeat(RECORD_CEILING) }));
   const exit = await Effect.runPromiseExit(kindKeyspace(root, TOYS));
   assert.ok(Exit.isFailure(exit));
-  assert.equal(exit.cause.reasons.find(Cause.isFailReason)?.error._tag, 'Invalid');
+  const refused = exit.cause.reasons.find(Cause.isFailReason)?.error;
+  assert.equal(refused?._tag, 'Invalid');
+  assert.deepEqual(refused?.details, { causes: [{ reason: 'FieldValueInvalid', field: path.join('toys', 'b.json') }] });
   assert.ok(fs.existsSync(small) && fs.existsSync(big));
   fs.rmSync(big);
   assert.equal(await valueAt(root, '/registry/conversions/a'), '{"a":1}');

@@ -74,6 +74,13 @@ test("objects' refusal of a command line is the package's own: Invalid, exit 2",
     (err) => (err as { _tag?: string })._tag === 'Invalid',
   );
   assert.equal(parseArgv(SPEC, ['r-1'])?.runId, 'r-1', 'what is read is returned as it is');
+  assert.throws(
+    () => parseArgv(SPEC, ['r-1', '--fast', '--slow']),
+    (err) => {
+      assert.deepEqual((err as { details?: unknown }).details, { causes: [{ reason: 'FieldValueInvalid' }] });
+      return true;
+    },
+  );
 });
 
 test('no command the client holds is named by a former name', () => {

@@ -45,7 +45,7 @@ import {
   draftReadQuery,
   libraryParams,
 } from './api-params.ts';
-import { definitionErrors, listQuery } from './api-errors.ts';
+import { definitionErrors, dryRunQuery, listQuery } from './api-errors.ts';
 
 /** The definitions and a page of each, named so that the document holds each as a component. */
 export const WorkflowObject = Workflow.annotate({ identifier: 'Workflow' });
@@ -102,11 +102,12 @@ export class WorkflowsGroup extends HttpApiGroup.make('workflows').add(
   HttpApiEndpoint.put('replaceLibrary', '/api/workflows/:name', {
     params: libraryParams,
     payload: WorkflowWrite,
+    query: { dryRun: dryRunQuery },
     success: WorkflowWritten,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    "Writes a workflow of the person's library whole, at the resourceVersion it was read at; a builtin's is written as the person's copy, and a name nothing holds is made, with its first step and no resourceVersion.",
+    "Writes a workflow of the person's library whole, at the resourceVersion it was read at; a builtin's is written as the person's copy, and a name nothing holds is made, with its first step and no resourceVersion. A step is sent as its keys and note, or as its whole file, read by the same reader as a file on disk; a file with problems is refused 422, one cause for each, with its line and column. With ?dryRun=All every check runs and nothing is written: the answer is the workflow as it would read, or the same refusal.",
   ),
   HttpApiEndpoint.delete('deleteLibrary', '/api/workflows/:name', {
     params: libraryParams,

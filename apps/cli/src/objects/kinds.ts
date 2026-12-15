@@ -386,11 +386,11 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     writes: writable(Schema.decodeUnknownSync(WorkflowSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
       create: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
-          ? c.workflows.replaceLibrary({ params: { name: a.name }, payload: { metadata: {}, spec } })
+          ? c.workflows.replaceLibrary({ params: { name: a.name }, query: {}, payload: { metadata: {}, spec } })
           : c.workflows.create({ params: { namespace: a.namespace }, payload: { metadata: { name: a.name }, spec } }),
       update: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
-          ? c.workflows.replaceLibrary({ params: { name: a.name }, payload: { metadata: versioned(a), spec } })
+          ? c.workflows.replaceLibrary({ params: { name: a.name }, query: {}, payload: { metadata: versioned(a), spec } })
           : c.workflows.replace({ ...params(a), payload: { metadata: versioned(a), spec } }),
     })),
   },

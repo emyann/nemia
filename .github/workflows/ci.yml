@@ -148,8 +148,9 @@ jobs:
           TZ: America/New_York
           WF_TEST_SHARD: ${{ matrix.shard }}
 
-  lint:
-    # Whole, and on the floor engines.node claims: the linter's verdict does not differ by node, so one leg is enough.
+  check:
+    # Whole, and on the floor engines.node claims: Vite+'s `vp check` formats, lints and type-checks in one pass (oxlint's type-aware
+    # rules and tsrs's diagnostics through one TypeScript analysis), and its verdict does not differ by node, so one leg is enough.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -161,7 +162,7 @@ jobs:
         timeout-minutes: 5
         with:
           node-version: '24.16.0'
-      - name: Decide whether the lint is due
+      - name: Decide whether the check is due
         id: due
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -169,39 +170,11 @@ jobs:
           GROUP_BASE: ${{ github.event.merge_group.base_sha }}
           GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
-        run: node tools/guards/due.ts lint
+        run: node tools/guards/due.ts check
       - run: npm ci
         if: steps.due.outputs.due == 'true'
         timeout-minutes: 10
-      - run: npm run lint
-        if: steps.due.outputs.due == 'true'
-
-  typecheck:
-    # Whole, on the same floor: tsrs reads the repository's own TypeScript, not the runtime's.
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-        timeout-minutes: 5
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v7
-        timeout-minutes: 5
-        with:
-          node-version: '24.16.0'
-      - name: Decide whether the typecheck is due
-        id: due
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
-          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
-          BEFORE: ${{ github.event.before }}
-        run: node tools/guards/due.ts typecheck
-      - run: npm ci
-        if: steps.due.outputs.due == 'true'
-        timeout-minutes: 10
-      - run: npm run typecheck
+      - run: npm run check
         if: steps.due.outputs.due == 'true'
 
   contracts:
@@ -495,7 +468,7 @@ jobs:
 
   build:
     # The board builds, and the two paths a generator writes are the bytes that are committed. A stale one is green here without this
-    # job and red on the next person's typecheck.
+    # job and red on the next person's check.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -519,7 +492,7 @@ jobs:
       - run: npm ci
         if: steps.due.outputs.due == 'true'
         timeout-minutes: 10
-      # Writes apps/web/src/routeTree.gen.ts, which a new route file needs before typecheck passes.
+      # Writes apps/web/src/routeTree.gen.ts, which a new route file needs before the check passes.
       - run: npm run build
         if: steps.due.outputs.due == 'true'
       # Writes apps/web/theme/, which is generated from DESIGN.md and never edited (the kit's generator, recorded in apps/web/package.json).
@@ -830,7 +803,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: always()
-    needs: [test, lint, typecheck, contracts, e2e, e2e-look, e2e-stories, build, gitleaks, guards, design-system]
+    needs: [test, check, contracts, e2e, e2e-look, e2e-stories, build, gitleaks, guards, design-system]
     # A dispatched run — the release workflow's, on the release pull request's head — also posts the ci context as a commit status. Its
     # check runs belong to a check suite no pull request is linked to, so the pull request never counts them; a status belongs to the
     # commit, and one posted with this token is set by GitHub Actions, the app branch protection pins. This job alone may write one,

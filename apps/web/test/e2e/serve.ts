@@ -205,7 +205,7 @@ function build(dist: string) {
   const before = status();
   try {
     keeping(path.join(WEB, 'src', 'routeTree.gen.ts'), () =>
-      execFileSync(process.execPath, [fromNodeModules(path.join('vite', 'bin', 'vite.js')), 'build', '--outDir', dist, '--emptyOutDir'], {
+      execFileSync(process.execPath, [fromNodeModules(path.join('vite-plus', 'bin', 'vp')), 'build', '--outDir', dist, '--emptyOutDir'], {
         cwd: WEB,
         stdio: 'pipe',
         timeout: BUILD_MS,

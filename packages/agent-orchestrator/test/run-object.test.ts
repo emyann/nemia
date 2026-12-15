@@ -100,8 +100,7 @@ const object = async (id: string) =>
   await runWith(e(), Effect.provideService(runObject(runRecord(ROOT, id), { memo: { said: new Map() } }), StoreRoot, ROOT));
 
 /** What the effect answers, given the store's root, as the api's handlers run it. */
-const viaRoot = <A, E, R>(read: Effect.Effect<A, E, R>) =>
-  runWith(e(), Effect.provideService(read, StoreRoot, ROOT) as never) as Promise<A>;
+const viaRoot = <A, E, R>(read: Effect.Effect<A, E, R>) => runWith<A, E>(e(), Effect.provideService(read, StoreRoot, ROOT) as never);
 
 /** What a promise rejects with. */
 const refusal = async (p: Promise<unknown>) => {
@@ -115,7 +114,7 @@ const refusal = async (p: Promise<unknown>) => {
 
 test('runObject: the run as one object, its status the list’s judged fields, its current tries the TRY entry’s', async () => {
   const ids = await threeRuns();
-  const rows = (await runWith(e(), RUNS.handler({}) as never)) as RunSummary[];
+  const rows = await runWith<RunSummary[], never>(e(), RUNS.handler({}) as never);
   const phases = new Set<string>();
   let compared = 0;
   for (const id of ids) {

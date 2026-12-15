@@ -377,14 +377,15 @@ export async function stopServers() {
 /**
  * Starts the api over the store the environment names (`apiEnv`), ticking nothing, and `vite preview` of the built app proxying `/api`
  * to it, each on a free port, and fills `seat` in as each says where it listens, answering both once they do. The app served is the
- * one built into `dist`, or into the web app's own `dist/` when none is given.
+ * one built into `dist`, or into the web app's own `dist/` when none is given. Each preview passes `--bypass-lock`: Vite 8.4 refuses a
+ * second preview of the same project, and every worker of the e2e runs its own.
  */
 export async function startServers(seat: Served, dist?: string) {
-  const vite = fromNodeModules(path.join('vite', 'bin', 'vite.js'));
+  const vite = fromNodeModules(path.join('vite-plus', 'bin', 'vp'));
   seat.apiPort = await startServer('the api', [SERVING, '--no-tick'], API, apiEnv, /api listening on http:\/\/127\.0\.0\.1:(\d+)/);
   seat.base = await startServer(
     'vite preview',
-    [vite, 'preview', '--port', '0', '--host', '127.0.0.1', ...(dist ? ['--outDir', dist] : [])],
+    [vite, 'preview', '--bypass-lock', '--port', '0', '--host', '127.0.0.1', ...(dist ? ['--outDir', dist] : [])],
     WEB,
     { ...process.env, HKB_API_URL: `http://127.0.0.1:${seat.apiPort}` },
     /Local:\s+(http:\/\/[^\s/]+)/,
@@ -399,7 +400,7 @@ export async function startServers(seat: Served, dist?: string) {
  * `stop`, which ends both and waits for them, leaving the worker's own servers running: a page that starts one stops it before it ends.
  */
 export async function serveSeat(name: string, env: NodeJS.ProcessEnv = {}) {
-  const vite = fromNodeModules(path.join('vite', 'bin', 'vite.js'));
+  const vite = fromNodeModules(path.join('vite-plus', 'bin', 'vp'));
   const from = servers.length;
   const stop = async () => {
     const own = servers.splice(from, 2);
@@ -428,7 +429,7 @@ export async function serveSeat(name: string, env: NodeJS.ProcessEnv = {}) {
     );
     const base = await startServer(
       `the ${name} vite preview`,
-      [vite, 'preview', '--port', '0', '--host', '127.0.0.1'],
+      [vite, 'preview', '--bypass-lock', '--port', '0', '--host', '127.0.0.1'],
       WEB,
       { ...process.env, HKB_API_URL: `http://127.0.0.1:${apiPort}` },
       /Local:\s+(http:\/\/[^\s/]+)/,

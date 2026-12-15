@@ -62,7 +62,7 @@ const ruled = (name: string, words: string | null | undefined) =>
  */
 export const factoryInstruction = (home: string, name: string) =>
   name === DEFAULT_NAMESPACE
-    ? Effect.fail(new Conflict({ message: defaultFactoryRefusal('instruction') }))
+    ? Effect.fail(new Conflict({ message: defaultFactoryRefusal('instruction'), details: { kind: 'Factory', name } }))
     : doorAt(home, (door) => door.instruction.read(FactoryName.read(name)));
 
 /** The instruction of the factory `name`, read through the Factory door. */
@@ -83,13 +83,20 @@ export const instructionPlaced = (name: string, at: InstructionAt | undefined) =
   Effect.gen(function* () {
     if (at !== undefined && 'path' in at) {
       const bad = instructionPathRefusal(at.path);
-      if (bad) return yield* Effect.fail(new Invalid({ message: `${bad} Nothing was changed.` }));
+      if (bad)
+        return yield* Effect.fail(
+          new Invalid({
+            message: `${bad} Nothing was changed.`,
+            details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'instruction' }] },
+          }),
+        );
     }
     const factory = yield* filedFactory(name, 'instruction');
     if (factory.tree !== undefined)
       return yield* Effect.fail(
         new Invalid({
           message: `${name} is made from a template, and its instruction is its tree's NEMIA.md, at ${path.join(factory.tree, DEFAULT_INSTRUCTION)}: write it with nemia factory words ${name} --instruction <path>. Nothing was changed.`,
+          details: { kind: 'Factory', name },
         }),
       );
     const { instruction: _was, ...rest } = factory;

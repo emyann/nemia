@@ -1,2 +1,0 @@
-apps/web/src/routes/factories.$factory_.permissions.tsx#No factory is named {} : every factory is listed on Home.
-apps/web/src/routes/factories.$factory_.permissions.tsx#The default factory has no home or volumes of its own, so it has no permissions to show: they belong to the factories a person makes.

@@ -7,7 +7,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect, Exit, Schema } from 'effect';
+import { Cause, Effect, Exit, Schema } from 'effect';
 import { Hire } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { StoreRoot } from '../../config/root.store.ts';
@@ -90,10 +90,16 @@ test('two steps whose names join to one are both listed with an error naming the
     assert.match(h.status.error ?? '', /the step c of a\.b/);
     assert.match(h.status.error ?? '', /the step b\.c of a/);
   }
-  const got = await Effect.runPromiseExit(hireNamedIn(hires, 'acme', 'a.b.c'));
-  assert.ok(Exit.isFailure(got) && JSON.stringify(got.cause).includes('"_tag":"Conflict"'));
-  const none = await Effect.runPromiseExit(hireNamedIn(hires, 'acme', 'make.none'));
-  assert.ok(Exit.isFailure(none) && JSON.stringify(none.cause).includes('"_tag":"NotFound"'));
+  const refusedAs = async (name: string) => {
+    const exit = await Effect.runPromiseExit(hireNamedIn(hires, 'acme', name));
+    const failed = Exit.isFailure(exit) ? exit.cause.reasons.find(Cause.isFailReason) : undefined;
+    return failed === undefined ? assert.fail('it was not refused') : { tag: failed.error._tag, details: failed.error.details };
+  };
+  assert.deepEqual(await refusedAs('a.b.c'), {
+    tag: 'Conflict',
+    details: { kind: 'Hire', name: 'a.b.c', users: ['a.b/c', 'a/b.c'] },
+  });
+  assert.deepEqual(await refusedAs('make.none'), { tag: 'NotFound', details: { kind: 'Hire', name: 'make.none' } });
   assert.equal((await Effect.runPromise(hireNamedIn(hires, 'acme', 'make.plan'))).metadata.name, 'make.plan');
 });
 

@@ -1,2 +1,0 @@
-apps/web/src/components/factory/template/RootView.tsx#Nothing of yours: this factory runs the template as it comes.
-apps/web/src/components/factory/template/RootView.tsx#not rendered yet: the daemon renders its tree on its next pass

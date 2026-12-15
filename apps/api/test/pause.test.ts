@@ -51,46 +51,47 @@ function refused(answer: { status: number; body: Record<string, unknown> }, stat
     'the refusal and nothing else',
   );
   assert.equal(answer.body.reason, { 400: 'BadRequest', 404: 'NotFound', 409: 'Conflict', 422: 'Invalid' }[status]);
-  if (field) assert.equal(((answer.body.details as { causes: { field: string }[] }).causes[0]).field, field);
+  if (field) assert.equal((answer.body.details as { causes: { field: string }[] }).causes[0].field, field);
 }
 
 describe('POST /api/pause refuses, before the store is written: a body that is not a pause, words nemia pause refuses, the cordon gone', () => {
-  const ROWS: { name: string; ask: () => Promise<{ status: number; body: Record<string, unknown> }>; status: 400 | 422; field?: string }[] = [
-    {
-      name: 'a body that is not JSON: 400, pointing at the document',
-      ask: () => asked('POST', 'not json'),
-      status: 400,
-    },
-    {
-      name: 'a `why` that is no text: 400, naming it and the document',
-      ask: () => asked('POST', { why: 7 }),
-      status: 400,
-      field: 'payload.why',
-    },
-    { name: "a `by` of blanks: the package's 422, naming --by", ask: () => asked('POST', { by: ' ' }), status: 422 },
-    {
-      name: 'a `now` that is not a switch: 400, naming it and the document',
-      ask: () => asked('POST', { now: 'yes' }),
-      status: 400,
-      field: 'payload.now',
-    },
-    {
-      name: 'a `timeout` that is no text: 400, naming it and the document',
-      ask: () => asked('POST', { timeout: 15 }),
-      status: 400,
-      field: 'payload.timeout',
-    },
-    {
-      name: "a `timeout` out of its form: the package's 422, naming --timeout and the form",
-      ask: () => asked('POST', { timeout: 'x' }),
-      status: 422,
-    },
-    {
-      name: "a `timeout` with `now`: the package's 422, naming both",
-      ask: () => asked('POST', { timeout: '15m', now: true }),
-      status: 422,
-    },
-  ];
+  const ROWS: { name: string; ask: () => Promise<{ status: number; body: Record<string, unknown> }>; status: 400 | 422; field?: string }[] =
+    [
+      {
+        name: 'a body that is not JSON: 400, pointing at the document',
+        ask: () => asked('POST', 'not json'),
+        status: 400,
+      },
+      {
+        name: 'a `why` that is no text: 400, naming it and the document',
+        ask: () => asked('POST', { why: 7 }),
+        status: 400,
+        field: 'payload.why',
+      },
+      { name: "a `by` of blanks: the package's 422, naming --by", ask: () => asked('POST', { by: ' ' }), status: 422 },
+      {
+        name: 'a `now` that is not a switch: 400, naming it and the document',
+        ask: () => asked('POST', { now: 'yes' }),
+        status: 400,
+        field: 'payload.now',
+      },
+      {
+        name: 'a `timeout` that is no text: 400, naming it and the document',
+        ask: () => asked('POST', { timeout: 15 }),
+        status: 400,
+        field: 'payload.timeout',
+      },
+      {
+        name: "a `timeout` out of its form: the package's 422, naming --timeout and the form",
+        ask: () => asked('POST', { timeout: 'x' }),
+        status: 422,
+      },
+      {
+        name: "a `timeout` with `now`: the package's 422, naming both",
+        ask: () => asked('POST', { timeout: '15m', now: true }),
+        status: 422,
+      },
+    ];
   for (const row of ROWS)
     test(row.name, async () => {
       const answer = await row.ask();

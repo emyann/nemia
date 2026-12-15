@@ -299,7 +299,11 @@ describe("a raise the package refuses, by POST …/retry of a try and of a round
     for (const how of refusals) {
       const res = await askTry('tokens', how);
       assert.equal(res.status, 409, JSON.stringify(how));
-      assert.equal(((await res.json()) as Refused).reason, await retryRefuses('tokens', how), `${JSON.stringify(how)}: retryRefusal's class`);
+      assert.equal(
+        ((await res.json()) as Refused).reason,
+        await retryRefuses('tokens', how),
+        `${JSON.stringify(how)}: retryRefusal's class`,
+      );
     }
     const implement = await askTry('implement', { mode: 'continue', budget: 5 });
     assert.equal(implement.status, 409, "a raise of a step that is not held on its try: implement goes again with review's round");
@@ -341,7 +345,11 @@ describe("a raise the package refuses, by POST …/retry of a try and of a round
     }
     const noStep = await askRound({ step: 'deploy', budget: 5 });
     assert.equal(noStep.status, 404);
-    assert.deepEqual((await noStep.json() as Refused).details, { kind: 'Run', name: R, causes: [{ reason: 'FieldValueNotFound', field: 'params.step' }] });
+    assert.deepEqual(((await noStep.json()) as Refused).details, {
+      kind: 'Run',
+      name: R,
+      causes: [{ reason: 'FieldValueNotFound', field: 'params.step' }],
+    });
     const noRun = await askRound({ budget: 5 }, 'r-nope');
     assert.equal(noRun.status, 404);
     assert.deepEqual(((await noRun.json()) as Refused).details, { kind: 'Run', name: 'r-nope' });

@@ -149,7 +149,7 @@ describe('the Hire writes: what a hire or a fire refuses, the factory file as it
       fs.rmSync(path.join(folder, 'workflows', 'a'), { recursive: true });
     }
   });
-  test("a step whose own file names its agent is a 409, then the file", async () => {
+  test('a step whose own file names its agent is a 409, then the file', async () => {
     naming(folder, 'named', 'agora');
     const said = await refused(() => send('PUT', '/api/namespaces/mill/hires/make.named', { agent: 'implementer' }), 409);
     assert.equal(said.reason, 'Conflict');

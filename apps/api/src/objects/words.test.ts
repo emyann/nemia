@@ -59,7 +59,9 @@ test('REFUSED: a write whose body is a byte over the limit is a 413 `{ error }` 
   const before = inboxAsIs();
   const body = cardOfBytes(limit + 1);
   assert.equal(Buffer.byteLength(body), limit + 1);
-  const { status, reason } = await refusal(await app.request('/api/namespaces/default/cards', { method: 'POST', headers: JSON_TYPE, body }));
+  const { status, reason } = await refusal(
+    await app.request('/api/namespaces/default/cards', { method: 'POST', headers: JSON_TYPE, body }),
+  );
   assert.equal(status, 413);
   assert.equal(reason, 'RequestEntityTooLarge');
   assert.deepEqual(inboxAsIs(), before);

@@ -289,11 +289,7 @@ describe('a person reads the agents: both places listed, one read by name, the c
         assert.equal(lost.error, null, 'the agent still reads: the skill is refused where loaded');
         assert.equal(lost.card, null);
         assert.match(lost.cardError ?? '', /^agents\/courier\.md gives the skill `pass-a-note`, and no skills folder has it/);
-        await refused(
-          readAt('/api/agents/user/courier/card'),
-          422,
-          'Invalid',
-        );
+        await refused(readAt('/api/agents/user/courier/card'), 422, 'Invalid');
       } finally {
         fs.rmSync(path.join(repo, '.claude'), { recursive: true, force: true });
         fs.rmSync(path.join(AGENTS, 'courier.md'), { force: true });
@@ -446,11 +442,7 @@ describe('the listing of an agent that does not read: its refusal, and its lines
     await refused(readAt('/api/agents/user/..%2Fdev%2Fplan/card'), 404, 'NotFound');
     fs.writeFileSync(path.join(AGENTS, 'nameless.md'), '---\nmodel: opus\n---\nDo it.\n');
     try {
-      await refused(
-        readAt('/api/agents/user/nameless/card'),
-        422,
-        'Invalid',
-      );
+      await refused(readAt('/api/agents/user/nameless/card'), 422, 'Invalid');
       const nameless = (await listed()).find((a) => a.name === 'nameless')!;
       assert.equal(nameless.card, null);
       assert.match(nameless.cardError ?? '', /^agents\/nameless\.md has no `description:`/);
@@ -754,17 +746,9 @@ describe('a write of an agent the api or the package refuses â€” the repositoryâ
     const own = path.join(repo, '.claude', 'agents', 'lender.md');
     try {
       const lender = (await listed()).find((a) => a.from === 'user' && a.name === 'lender')!;
-      const inUse = await refused(
-        send('DELETE', '/api/agents/user/lender', { version: lender.version }),
-        409,
-        'Conflict',
-      );
+      const inUse = await refused(send('DELETE', '/api/agents/user/lender', { version: lender.version }), 409, 'Conflict');
       assert.deepEqual(inUse.details?.users, ['lent/borrow']);
-      await refused(
-        send('PUT', '/api/agents/user/lender', { ...scribe, name: 'giver', version: lender.version }),
-        409,
-        'Conflict',
-      );
+      await refused(send('PUT', '/api/agents/user/lender', { ...scribe, name: 'giver', version: lender.version }), 409, 'Conflict');
       fs.mkdirSync(path.dirname(own), { recursive: true });
       fs.writeFileSync(own, "---\ndescription: The repository's own.\n---\nDo it.\n");
       const res = await send('DELETE', '/api/agents/user/lender', { version: lender.version });

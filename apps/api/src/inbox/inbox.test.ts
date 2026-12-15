@@ -770,19 +770,11 @@ describe("what a filing, a card's page or a drop refuses, writing nothing", () =
     for (const idea of [undefined, 42, null, ['an idea']]) await refused(await file({ body: idea }), 400, idea, 'payload.body');
     await refused(await file({ body: 'An idea', workflow: 42 }), 400, 42, 'payload.workflow');
     for (const workflow of ['', '../workflows/dev', '/tmp/dev', 'dev/implement.md', 'a\\b'])
-      await refused(
-        await file({ body: 'An idea', workflow }),
-        422,
-        JSON.stringify(workflow),
-      );
+      await refused(await file({ body: 'An idea', workflow }), 422, JSON.stringify(workflow));
     await refused(await file({ body: 'An idea', workflow: 'dev', from: 'elsewhere' }), 400, 'from', 'payload.from');
     for (const about of [42, null, ['/tmp']]) await refused(await file({ body: 'An idea', repo: about }), 400, about, 'payload.repo');
 
-    await refused(
-      await file({ body: 'An idea', workflow: '.draft' }),
-      422,
-      'a hidden folder names no workflow',
-    );
+    await refused(await file({ body: 'An idea', workflow: '.draft' }), 422, 'a hidden folder names no workflow');
 
     assert.deepEqual(cards(), []);
   });

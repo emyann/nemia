@@ -884,7 +884,8 @@ describe('a step with an agent on the board: listed resolved, with its layers an
       try {
         assert.throws(
           () => loadWorkflows(dir),
-          (e: WorkflowError) => e instanceof WorkflowError && e.causes[0].reason === 'FieldValueNotFound' && e.causes[0].field === 'steps[build].skills',
+          (e: WorkflowError) =>
+            e instanceof WorkflowError && e.causes[0].reason === 'FieldValueNotFound' && e.causes[0].field === 'steps[build].skills',
           'read with its own place alone, the skill is not there',
         );
         const listing = (

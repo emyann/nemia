@@ -637,42 +637,22 @@ test('REFUSED at shipped defaults: a name that is not a folder-safe id, a clash 
   await refused(send('/api/skills/yours', { skill: { ...NOTES, name: 'mine' } }), 422, 'Invalid');
   await refused(send('/api/skills/yours', { skill: { ...NOTES, name: 'fresh', description: '' } }), 422, 'Invalid');
   await refused(send('/api/skills/yours', { skill: { ...NOTES, name: 'fresh', tags: [] } }), 422, 'Invalid');
-  await refused(
-    send('/api/skills/yours', { skill: { ...NOTES, name: 'fresh', description: 'one\npreload: true' } }),
-    422,
-    'Invalid',
-  );
+  await refused(send('/api/skills/yours', { skill: { ...NOTES, name: 'fresh', description: 'one\npreload: true' } }), 422, 'Invalid');
   assert.equal(fs.existsSync(path.join(LIBRARY, 'fresh')), false);
 });
 
 test('REFUSED at shipped defaults: a change at a version the skill has moved on from, of a skill not there, or under another name', async () => {
   const { version } = await detail('user', 'always');
   fs.appendFileSync(path.join(LIBRARY, 'always', 'SKILL.md'), 'Edited by hand.\n');
-  await refused(
-    put('/api/skills/yours/always', { version, preload: false }),
-    409,
-    'Conflict',
-  );
+  await refused(put('/api/skills/yours/always', { version, preload: false }), 409, 'Conflict');
   await refused(put('/api/skills/yours/gone', { version, preload: false }), 422, 'Invalid');
   const now = (await detail('user', 'always')).version;
-  await refused(
-    put('/api/skills/yours/always', { version: now, skill: { ...NOTES, name: 'renamed' } }),
-    422,
-    'Invalid',
-  );
-  await refused(
-    put('/api/skills/yours/always', { version: now, skill: { ...NOTES, name: 'always', examples: [] } }),
-    422,
-    'Invalid',
-  );
+  await refused(put('/api/skills/yours/always', { version: now, skill: { ...NOTES, name: 'renamed' } }), 422, 'Invalid');
+  await refused(put('/api/skills/yours/always', { version: now, skill: { ...NOTES, name: 'always', examples: [] } }), 422, 'Invalid');
   await refused(put('/api/skills/yours/always', { version: now }), 400, 'BadRequest');
   await refused(put('/api/skills/yours/always', { preload: true }), 422, 'Invalid');
   await refused(put('/api/skills/yours/always', { version: now, preload: 'yes' }), 400, 'BadRequest');
-  await refused(
-    send('/api/skills/yours', { skill: { ...NOTES, name: 'fresh', tags: 'notes' } }),
-    400,
-    'BadRequest',
-  );
+  await refused(send('/api/skills/yours', { skill: { ...NOTES, name: 'fresh', tags: 'notes' } }), 400, 'BadRequest');
 });
 
 test("a skill's copy command, run as the page gives it, puts the folder under its name where the skills folder is not there yet, in a checkout whose path has a space and a quote", async () => {

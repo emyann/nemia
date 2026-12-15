@@ -129,7 +129,8 @@ describe('the rules routes: what a read or a write refuses, writing nothing', ()
     for (const body of [{ rules: 7 }, { place: 'x' }, 'not json']) {
       const said = await refused(() => send('PUT', URL, body), 400);
       assert.equal(said.reason, 'BadRequest');
-      if (typeof body === 'object') assert.ok(said.details?.causes?.[0]?.field?.startsWith(`payload.${Object.keys(body)[0]}`), JSON.stringify(said));
+      if (typeof body === 'object')
+        assert.ok(said.details?.causes?.[0]?.field?.startsWith(`payload.${Object.keys(body)[0]}`), JSON.stringify(said));
     }
   });
   test('a put that names no part, or two, is a 422, and writes nothing', async () => {

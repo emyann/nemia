@@ -301,11 +301,7 @@ describe('what a try refuses, and what it is fenced to: the default factory, rul
       ended(id);
       assert.equal((await remove(id)).status, 200);
     }
-    const why = await refused(
-      tryIt('outward', { brief: 'Reach out.' }),
-      422,
-      'Invalid',
-    );
+    const why = await refused(tryIt('outward', { brief: 'Reach out.' }), 422, 'Invalid');
     const agents = await everyOrigin<AgentListing>(app(), 'agents', 'default', ON_REPO);
     assert.equal(agents.find((agent) => agent.name === 'outward')!.untried!.why, why.message, 'the listing says what the try refuses with');
     assert.equal(agents.find((agent) => agent.name === 'careful')!.untried, null);
@@ -337,11 +333,7 @@ describe('what a try refuses, and what it is fenced to: the default factory, rul
   });
   test("an agent a try's fence does not reach is refused before anything is written: codex, a remote agent, and one bridged to claude.ai", async () => {
     assert.equal(fs.existsSync(path.join(TRIES, 'coder')), false);
-    await refused(
-      tryIt('coder', { brief: 'Code it.' }),
-      422,
-      'Invalid',
-    );
+    await refused(tryIt('coder', { brief: 'Code it.' }), 422, 'Invalid');
     await refused(tryIt('faraway', { brief: 'Do it there.' }), 422, 'Invalid');
     await refused(tryIt('bridged', { brief: 'Do it.' }), 422, 'Invalid');
     for (const name of ['coder', 'faraway', 'bridged'])
@@ -372,8 +364,7 @@ describe('what a try refuses, and what it is fenced to: the default factory, rul
   test('an empty brief is refused, and a brief that is no string', async () => {
     await refused(tryIt('scribe', { brief: '   ' }), 422, 'Invalid');
     await refused(tryIt('scribe', { brief: '' }), 422, 'Invalid');
-    for (const body of [{}, 'not json', { brief: ['Do it.'] }, ['Do it.']])
-      await refused(tryIt('scribe', body), 400, 'BadRequest');
+    for (const body of [{}, 'not json', { brief: ['Do it.'] }, ['Do it.']]) await refused(tryIt('scribe', body), 400, 'BadRequest');
   });
   test('an agent not there, one named as a try folder cannot be, and one giving a skill only the repository has, are refused', async () => {
     await refused(tryIt('nobody', { brief: 'Do it.' }), 404, 'NotFound');

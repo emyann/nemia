@@ -168,8 +168,9 @@ export const markWidthOf = (run: { graph: Frozen<RunGraph>; steps: ReadonlyArray
   Math.ceil(markLayout(markNodesOf(run.graph, run.steps), drawnEdges(run.graph), size).width);
 
 /**
- * How wide the runs table's graph column is: as wide as the widest graph, so every graph is whole and the columns line up. Proved by
- * `contracts/graph-column.contract.ts`.
+ * How wide the runs table's graph column is: as wide as the widest graph, so every graph is whole and the columns line up. That it is no
+ * wider than the widest graph is proved by `contracts/graph-column.contract.ts`;
+ * that it fits every graph is tested (`graphColumnTestedSpec`).
  * @param widths Each row's graph width, in pixels.
  */
 export const graphColumn: GraphColumnOf = (widths) => widths.find((one) => widths.every((other) => other <= one)) ?? 0;

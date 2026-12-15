@@ -1,7 +1,7 @@
 /**
  * GraphMark's layout on real graphs (`src/lib/graphMark.ts`): the laws of `contracts/graph-mark.contract.ts` held on the workflows the
- * board draws, at each size, and the layering its proof leans on (`columnsAssumed`). `markLayout`'s laws are `bounded` by the verifier
- * (no counterexample up to four nodes), which these graphs carry on to the real ones.
+ * board draws, at each size, and the layering it calls (`columnsAssumed`). `markLayout`'s laws are tested here (`markLayoutTestedSpec`),
+ * the verifier running out of time on them, each seen refusing the break it names.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -126,11 +126,39 @@ describe('the tested laws of markLayout', () => {
         }
   });
 
-  test('refuse a layout that leaves a node out', () => {
-    const output = markLayout(BUILD.nodes, BUILD.edges, 's');
-    const broken = { ...output, points: output.points.slice(1) };
-    const refused = laws.filter(([, law]) => !law({ input: [BUILD.nodes, BUILD.edges, 's'], output: broken })).map(([name]) => name);
-    assert.ok(refused.includes('everyNodeDrawnOnce'));
+  test('each law refuses the break it names', () => {
+    type Layout = ReturnType<typeof markLayout>;
+    const laid = (edges: typeof BUILD.edges | null, size: MarkSize) => markLayout(BUILD.nodes, edges, size);
+    const withPoint = (layout: Layout, at: number, change: Partial<Layout['points'][number]>) => ({
+      ...layout,
+      points: layout.points.map((point, i) => (i === at ? { ...point, ...change } : point)),
+    });
+    const aLine = { from: 'x', to: 'y', kind: 'after', path: '' } as const;
+    const first = laid(BUILD.edges, 's').points[0];
+    const second = laid(BUILD.edges, 's').points[1];
+    const design = laid(BUILD.edges, 's').points.findIndex((point) => point.name === 'design');
+    const rows: Array<[string, typeof BUILD.edges | null, MarkSize, (layout: Layout) => Layout]> = [
+      ['everyNodeDrawnOnce', BUILD.edges, 's', (l) => ({ ...l, points: l.points.slice(1) })],
+      ['noTwoShareAPlace', BUILD.edges, 's', (l) => withPoint(l, 1, { x: first.x, y: first.y })],
+      ['insideItsBox', BUILD.edges, 's', (l) => ({ ...l, width: 0 })],
+      ['aColumnIsOneUpright', BUILD.edges, 's', (l) => withPoint(l, 0, { x: second.x })],
+      ['rightOfWhatItWaitsOn', BUILD.edges, 's', (l) => ({ ...l, points: l.points.map((point) => ({ ...point, column: 0 })) })],
+      ['everyEdgeButInputIsALine', BUILD.edges, 's', (l) => ({ ...l, lines: [] })],
+      ['noLineItHasNoEdgeFor', BUILD.edges, 's', (l) => ({ ...l, lines: [...l.lines, aLine] })],
+      ['inItsOrderWithoutAnOrder', null, 's', (l) => ({ ...l, lines: [aLine] })],
+      ['aCycleOnlyOfEdges', null, 's', (l) => ({ ...l, cycle: 'x' })],
+      ['noNamesAtXs', BUILD.edges, 'xs', (l) => withPoint(l, 0, { label: 'below' })],
+      ['everyNodeNamedAboveXs', BUILD.edges, 's', (l) => withPoint(l, 0, { label: 'none' })],
+      ['namesApart', BUILD.edges, 's', (l) => ({ ...l, points: l.points.map((point) => ({ ...point, x: 10 })) })],
+      ['aSideNameOnlyAtS', BUILD.edges, 'm', (l) => withPoint(l, 0, { label: 'side' })],
+      ['aSideNameOnlyForAnEnd', BUILD.edges, 's', (l) => withPoint(l, design, { label: 'side' })],
+    ];
+    assert.deepEqual(rows.map(([name]) => name).sort(), laws.map(([name]) => name).sort(), 'a break for every law');
+    for (const [name, edges, size, breakIt] of rows) {
+      const output = breakIt(laid(edges, size));
+      const refused = laws.filter(([, law]) => !law({ input: [BUILD.nodes, edges, size], output })).map(([law]) => law);
+      assert.ok(refused.includes(name), `${name} refuses its break: ${refused.join()}`);
+    }
   });
 });
 

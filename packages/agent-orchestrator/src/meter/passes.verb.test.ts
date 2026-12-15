@@ -62,9 +62,9 @@ row('REFUSED: a `last` that is not a whole number from 1, as Invalid, naming it 
   for (const last of ['0', 'x', '-1', '1.5']) {
     assert.throws(
       () => passesOf(ROOT, { last }),
-      (err: Error & { exitCode?: number }) => {
+      (err: Error & { exitCode?: number; details?: unknown }) => {
         assert.equal(err.exitCode, 2);
-        assert.ok(err.message.includes(JSON.stringify(last)), err.message);
+        assert.deepEqual(err.details, { causes: [{ reason: 'FieldValueInvalid', field: 'query.last' }] });
         return true;
       },
     );

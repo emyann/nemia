@@ -52,6 +52,7 @@ export const eventList = Effect.fn('eventList')(function* (query: EventQuery, bo
   if (size === undefined)
     return yield* Effect.fail(
       new Invalid({
+        details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.limit' }] },
         message: `limit ${String(query.limit)} is no whole number from 1: pass ?limit=<n>, n from 1, or leave limit out for the default page`,
       }),
     );
@@ -65,6 +66,7 @@ export const eventList = Effect.fn('eventList')(function* (query: EventQuery, bo
     if (at.kind !== 'at')
       return yield* Effect.fail(
         new Invalid({
+          details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.continue' }] },
           message: `continue ${JSON.stringify(query.continue)} carries no cursor the feed holds: pass the continue a page of GET /api/events answered, as it is, or leave continue out to read from the first event`,
         }),
       );
@@ -99,6 +101,7 @@ export const eventList = Effect.fn('eventList')(function* (query: EventQuery, bo
 /** The event named `name`, the cursor of its row, in `namespace` where one is given; `NotFound` where there is none. */
 export const eventObject = Effect.fn('eventObject')(function* (name: string, namespace?: string) {
   const missing = new NotFound({
+    details: { kind: 'Event', name },
     message: `no event ${JSON.stringify(name)}${namespace !== undefined ? ` in namespace ${namespace}` : ''}: an event is named by the cursor of its row in the feed — GET /api/events lists them`,
   });
   const door = yield* FeedDoor;

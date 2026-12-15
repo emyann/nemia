@@ -120,8 +120,8 @@ export const modeAt = (home: string) => pauseModeOf(readPause(home));
 
 /** What each refusal of the machine is thrown as, by what the caller was doing. */
 const REFUSED: Readonly<Record<'Conflict' | 'NotFound', (message: string) => Conflict | NotFound>> = {
-  Conflict: (message) => new Conflict({ message }),
-  NotFound: (message) => new NotFound({ message }),
+  Conflict: (message) => new Conflict({ message, details: { causes: [{ reason: 'Paused' }] } }),
+  NotFound: (message) => new NotFound({ message, details: { causes: [{ reason: 'NotPaused' }] } }),
 };
 
 /** The move the machine answers `event` on the store as it stands, a refusal thrown as its kind with `refusal`'s words. */
@@ -177,7 +177,7 @@ export function putPause(
     fs.writeFileSync(pauseFile(home), `${JSON.stringify(heldBy ? { ...pause, heldBy } : pause)}\n`, { flag: 'wx' });
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
-    throw new Conflict({ message: standing() });
+    throw new Conflict({ message: standing(), details: { causes: [{ reason: 'Paused' }] } });
   }
   return pause satisfies Pause;
 }
@@ -192,7 +192,7 @@ export function cutPause(home: string) {
   const nothing = 'the store is not paused: there is nothing to cut (nemia pause --now puts one).';
   const move = moved(home, 'cut', () => nothing);
   const stands = readPauseFile(home);
-  if (stands === null) throw new NotFound({ message: nothing });
+  if (stands === null) throw new NotFound({ message: nothing, details: { causes: [{ reason: 'NotPaused' }] } });
   if (move.kind === 'stays') return stands.pause;
   const pause: Pause = { ...stands.pause, timeoutMs: 0 };
   const file = pauseFile(home);
@@ -240,7 +240,7 @@ export function resumePause(home: string, actor?: Actor) {
     fs.unlinkSync(pauseFile(home));
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-    throw new NotFound({ message: nothing });
+    throw new NotFound({ message: nothing, details: { causes: [{ reason: 'NotPaused' }] } });
   }
   return pause ?? { at: '', by: '' };
 }

@@ -15,7 +15,7 @@ import { filedConfig, tryModel } from '../filed/filed.ts';
 import { budgetOf, budgetUsdFor, stepSpend, type SpendOf } from '../status/status.ts';
 import { filedAt, toldOf, type StepTold } from '../tick/told.verb.ts';
 import type { StepSpec } from '../workflow.ts';
-import { retryable, retryRefusal, type RetryAsk, type RetryHow } from './index.ts';
+import { retryable, retryRefusal, type RetryAsk, type RetryHow, type RetryRefused } from './index.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { strayAsk } from '../say/say.verb.ts';
 import {
@@ -32,6 +32,21 @@ import { PlaceService } from '../place/place.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { headsNow } from '../standing/standing.verb.ts';
+
+/**
+ * The refusal of a retry, as a `Conflict` on the run: the decider's cause and field.
+ * @param id The run.
+ * @param refused What `retryRefusal` said.
+ */
+const retryRefused = (id: string, refused: RetryRefused) =>
+  new Conflict({
+    message: refused.message,
+    details: {
+      kind: 'Run',
+      name: id,
+      causes: [{ reason: refused.cause, ...(refused.field === undefined ? {} : { field: refused.field }) }],
+    },
+  });
 
 /**
  * A person's ask, written: the run, the ask and its file — and `stopFirst`, when the tick stops the step's blocked session before it files
@@ -54,6 +69,33 @@ const askOf = (run: Run, stepName: string, how: RetryHow, actor: Actor | undefin
   at: new Date().toISOString(),
   ...(actor ? { actor } : {}),
 });
+
+/**
+ * The refusal of a retry whose ask could not be written at `file`, read again once the look finds nothing to refuse: the file there that is
+ * not an ask, named with why and how to clear it, else the ask someone else wrote first.
+ * @param id The run.
+ * @param stepName The step retried.
+ * @param tryNo The try asked for.
+ * @param file Where the ask was to go.
+ * @param stray Why the file there is not an ask, or null where it is one.
+ */
+function askedAlready(id: string, stepName: string, tryNo: number, file: string, stray: string | null) {
+  const strayWords = strayAsk(
+    file,
+    stray,
+    `try ${tryNo} of ${stepName}`,
+    `nemia retry ${id} ${stepName}`,
+    `nemia retry ${id} ${stepName} --off`,
+  );
+  return new Conflict({
+    message: strayWords ?? `try ${tryNo} of ${stepName} is already asked for. Wait for it: nemia get runs ${id}.`,
+    details: {
+      kind: 'Run',
+      name: id,
+      causes: [{ reason: strayWords === undefined ? 'Raced' : 'NotWaiting', field: `steps[${stepName}]` }],
+    },
+  });
+}
 
 /**
  * Ask for another try of a step — `nemia retry` — by writing the ask, and nothing else. The next tick honours it once.
@@ -107,29 +149,36 @@ export const retryRun = Effect.fn('retry')(function* (
     );
 
   const refused = refusal((yield* (yield* RunDoor).asks.read(RunId.read(id))).asks);
-  if (refused) return yield* Effect.fail(new Conflict({ message: refused }));
+  if (refused) return yield* Effect.fail(retryRefused(id, refused));
   const step = steps.find((s) => s.name === stepName);
   if (step === undefined) {
     const names = steps.map((s) => s.name).join(', ');
-    return yield* Effect.fail(new Invalid({ message: `run ${id} has no step ${stepName}: retry one of its steps (${names})` }));
+    return yield* Effect.fail(
+      new Invalid({
+        message: `run ${id} has no step ${stepName}: retry one of its steps (${names})`,
+        details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueNotFound', field: `steps[${stepName}]` }] },
+      }),
+    );
   }
   const home = yield* StoreRoot;
   const { own, servers } = yield* toldOf(run, step);
   const refusedConfig = yield* tried(() => tryRefused(run, steps, step, how, spendOf, home, own, servers));
-  if (refusedConfig) return yield* Effect.fail(new Invalid({ message: refusedConfig }));
+  if (refusedConfig)
+    return yield* Effect.fail(
+      new Invalid({
+        message: refusedConfig,
+        details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: `steps[${stepName}]` }] },
+      }),
+    );
   const ask = askOf(run, stepName, how, actor);
   const written = yield* (yield* RunDoor).asks.write(RunId.read(id), { kind: 'retry', of: 'try', ask });
   const file = written.where;
   if (!written.written) {
     const { stray } = written;
     const asksNow = (yield* (yield* RunDoor).asks.read(RunId.read(id))).asks;
-    const why = yield* tried(
-      () =>
-        refusal(asksNow) ??
-        strayAsk(file, stray, `try ${ask.try} of ${stepName}`, `nemia retry ${id} ${stepName}`, `nemia retry ${id} ${stepName} --off`) ??
-        `try ${ask.try} of ${stepName} is already asked for. Wait for it: nemia get runs ${id}.`,
-    );
-    return yield* Effect.fail(new Conflict({ message: why }));
+    const again = yield* tried(() => refusal(asksNow));
+    if (again) return yield* Effect.fail(retryRefused(id, again));
+    return yield* Effect.fail(askedAlready(id, stepName, ask.try, file, stray));
   }
   return {
     run,

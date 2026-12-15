@@ -8,6 +8,7 @@
 import {
   LIST_KEYS,
   refuse,
+  type Gathered,
   splitFrontmatter,
   type HarnessPassed,
   type PassedOption,
@@ -173,49 +174,65 @@ const keyNamed = (written: string) => (Object.hasOwn(FORMER_KEYS, written) ? FOR
  * @param block The frontmatter's text, between its fences.
  * @param refusal Why a key is refused in this file, or undefined for a key it takes.
  * @param maps The keys that may hold a map; none when not given.
+ * @param gather Where the problems of the lines are kept, a line refused being left out and the rest read on; none, and the first problem
+ *   of a line is thrown.
  */
 export function readKeys<K extends string>(
   step: string,
   block: string,
   refusal: (key: string) => string | undefined,
   maps: readonly string[] = [],
+  gather?: Gathered,
 ) {
   const meta: Partial<Record<K, string>> = {};
   const spelled: Spelled = {};
   let fenced: FenceBlock | undefined;
-  const set = (entry: FrontmatterEntry, written: string, inBlock: string | undefined) => {
+  const place = { line: 0, column: 1 };
+  const setLine = (entry: FrontmatterEntry, written: string, inBlock: string | undefined) => {
     const key = keyNamed(written);
+    place.line = entry.line;
     const refused = refusal(key);
-    if (refused !== undefined) refuse({ reason: 'FieldValueNotSupported', field: key, message: refused });
+    if (refused !== undefined) refuse({ reason: 'FieldValueNotSupported', field: key, ...place, message: refused });
     if (Object.hasOwn(meta, key)) {
       const first = spelled[key] ?? key;
       const blocked = inBlock ?? (fenced?.keys.includes(key) ? fenced.harness : undefined);
-      if (blocked !== undefined) refuse({ reason: 'FieldValueDuplicate', field: key, message: bothSpellings(step, key, blocked) });
+      if (blocked !== undefined)
+        refuse({ reason: 'FieldValueDuplicate', field: key, ...place, message: bothSpellings(step, key, blocked) });
       if (first !== written) {
         refuse({
           reason: 'FieldValueDuplicate',
           field: key,
+          ...place,
           message: `${step}: \`${key}\` is set twice, as \`${first}:\` and as \`${written}:\` — \`${first === key ? written : first}:\` is its former name, and reads as \`${key}:\`. Keep the \`${key}:\` line and delete the other.`,
         });
       }
       refuse({
         reason: 'FieldValueDuplicate',
         field: key,
+        ...place,
         message: `${step}: \`${written}\` is set twice, and a step that says two things says nothing. Keep one line${key === 'after' ? ' and list every step on it: `after: a, b`' : ''}.`,
       });
     }
     const value = keyValue(step, { ...entry, key }, maps);
-    if (!value) refuse({ reason: 'FieldValueRequired', field: key, message: noValue(step, key, written) });
+    if (!value) refuse({ reason: 'FieldValueRequired', field: key, ...place, message: noValue(step, key, written) });
     meta[key as K] = value;
     if (written !== key) spelled[key] = written;
     if (inBlock !== undefined) fenced?.keys.push(key);
   };
+  const set = (entry: FrontmatterEntry, written: string, inBlock: string | undefined) =>
+    gather === undefined ? setLine(entry, written, inBlock) : gather.run(() => setLine(entry, written, inBlock));
   for (const entry of readFrontmatter(step, block).entries) {
     if (!isBlockEntry(entry)) {
       set(entry, entry.key, undefined);
       continue;
     }
-    if (fenced !== undefined) refuse({ reason: 'FieldValueDuplicate', message: twoBlocks(step, fenced.harness, entry.key) });
+    if (fenced !== undefined) {
+      const twice = () =>
+        refuse({ reason: 'FieldValueDuplicate', line: entry.line, column: 1, message: twoBlocks(step, fenced?.harness ?? '', entry.key) });
+      if (gather === undefined) twice();
+      gather?.run(twice);
+      continue;
+    }
     fenced = { harness: entry.key, line: entry.line, keys: [], ...passedOf(blockPassed(step, entry)) };
     for (const [key, value] of blockFence(step, entry)) set({ key, value, line: entry.line }, key, entry.key);
   }

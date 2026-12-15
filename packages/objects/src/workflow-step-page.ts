@@ -4,7 +4,16 @@
  */
 import { Schema } from 'effect';
 import { CardSkill } from './definition.ts';
-import { COMMON_KEYS, DEFINITION_ORIGINS, RULE_TOOL_KINDS, RULE_VERDICTS, SETTING_ORIGINS, TOLD_LAYERS } from './words.ts';
+import {
+  CHECK_FAILURE_ACTIONS,
+  COMMON_KEYS,
+  DEFINITION_ORIGINS,
+  EXIT_CODE_OPERATORS,
+  RULE_TOOL_KINDS,
+  RULE_VERDICTS,
+  SETTING_ORIGINS,
+  TOLD_LAYERS,
+} from './words.ts';
 import { StepLayers } from './workflow.ts';
 
 const Text = Schema.NullOr(Schema.String);
@@ -52,7 +61,7 @@ export type StepShare = typeof StepShare.Type;
  * agent says it can do (`agentSkills`, null for none), and, read now in the namespace's factory (`factory`, null for `default`): what a run
  * of it would be told by layer, the agent the factory hires into it, the factories that hire into it (with none named), whether an agent
  * can be hired into it and which, its skills, servers and rules as the agent's share and the step's, the size of each layer in words,
- * where each key every harness takes comes from, and its newest runs.
+ * where each key every harness takes comes from, its checks, and its newest runs.
  */
 export const WorkflowStepPage = Schema.Struct({
   workflow: Schema.String.annotate({ description: 'The workflow the step is of.' }),
@@ -120,6 +129,25 @@ export const WorkflowStepPage = Schema.Struct({
       agentValue: Text.annotate({ description: "The agent's value where the step's file overrides it; null otherwise." }),
     }),
   ).annotate({ description: 'Where each key every harness takes comes from: the step, its template, its agent or the default.' }),
+  checks: Schema.Struct({
+    chain: Schema.Array(
+      Schema.Struct({
+        name: Schema.String.annotate({ description: "The check's name." }),
+        condition: Text.annotate({ description: 'The condition it waits on; null for a check that runs a command.' }),
+        after: Schema.Array(Schema.String).annotate({ description: 'The checks it waits on.' }),
+      }),
+    ).annotate({ description: "The step's checks, in the order its file writes them; empty where it has none." }),
+    retries: Schema.NullOr(Schema.Int).annotate({
+      description: 'How many times a refused check is tried again; null where the step sets none.',
+    }),
+    failurePolicy: Schema.Array(
+      Schema.Struct({
+        action: Schema.Literals(CHECK_FAILURE_ACTIONS).annotate({ description: 'What the rule does with a refusal it matches.' }),
+        operator: Schema.Literals(EXIT_CODE_OPERATORS).annotate({ description: 'Whether the exit code is among the codes, or not.' }),
+        codes: Schema.Array(Schema.Int).annotate({ description: 'The exit codes the rule reads.' }),
+      }),
+    ).annotate({ description: "The rules of the step's failure policy, read in order; empty where it has none." }),
+  }).annotate({ description: "The step's checks, their retries and the exit codes that fail it, as the loader read them." }),
   recentRuns: Schema.Array(
     Schema.Struct({
       id: Schema.String.annotate({ description: "The run's id." }),

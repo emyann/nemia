@@ -506,6 +506,13 @@ export const WorkflowNode = Schema.Struct({
 });
 export type WorkflowNode = typeof WorkflowNode.Type;
 
+/** A step sent as its whole file, as a write takes it beside a step as its keys: its name and the file's text, read as a file is. */
+export const WorkflowNodeText = Schema.Struct({
+  name: Schema.String.annotate({ description: "The step's name." }),
+  file: Schema.String.annotate({ description: "The step's whole file, its frontmatter and its note, as it is written." }),
+});
+export type WorkflowNodeText = typeof WorkflowNodeText.Type;
+
 /** A text file directly in a workflow's folder that is no markdown — a script, a schema, a table: its name in the folder and its text. */
 export const WorkflowFile = Schema.Struct({
   path: Schema.String.annotate({ description: "The file's name in the folder, with / between folders." }),
@@ -643,6 +650,17 @@ export const WorkflowSpec = Schema.Struct({
     "The workflow as its files hold it, the shape a proposal carries: its description, needs, what a run takes and hands back, settings and body, each step's file in file-name order, and the folder's other text files.",
 });
 export type WorkflowSpec = typeof WorkflowSpec.Type;
+
+/** The spec a write is sent: a workflow's spec whose each node is its keys and note (`WorkflowNode`) or its file (`WorkflowNodeText`). */
+export const WorkflowWriteSpec = WorkflowSpec.mapFields((fields) => ({
+  ...fields,
+  nodes: Schema.Array(Schema.Union([WorkflowNode, WorkflowNodeText])).annotate({
+    description: 'Each node, in file-name order: its keys and note, or its whole file as it is written.',
+  }),
+})).annotate({
+  description: 'The workflow a write is sent: the spec a read serves, each node given as its keys and note or as its whole file.',
+});
+export type WorkflowWriteSpec = typeof WorkflowWriteSpec.Type;
 
 /** What a run of a step would be told, by layer (`ToldLayers`): its agent's, the person's and the factory's, and the step's policy. */
 export const StepLayers = Schema.Struct({
@@ -795,7 +813,7 @@ export type SchemaFile = typeof SchemaFile.Type;
  */
 export const WorkflowWrite = Schema.Struct({
   metadata: Schema.optionalKey(WriteMeta),
-  spec: WorkflowSpec,
+  spec: WorkflowWriteSpec,
   schemas: Schema.optionalKey(Schema.Array(SchemaFile).annotate({ description: 'The schema files beside the steps.' })),
 });
 export type WorkflowWrite = typeof WorkflowWrite.Type;

@@ -10,6 +10,7 @@ export const MOUNT_FRESH_MS = 2_000;
 /**
  * Whether a mounting reader reads again: an answer marked to be read again, or one read `freshMs` ago or longer. Proved by
  * `contracts/mount-read.contract.ts`.
+ * @public tsverify proves it through this export.
  * @param invalidated Whether something marked the answer to be read again.
  * @param ageMs How long ago the answer was read, in ms.
  * @param freshMs How young an answer is taken as it is, in ms.

@@ -386,6 +386,18 @@ export const RULE_TOOL_KINDS = ['scoped', 'whole', 'server'] as const;
 /** One of `RULE_TOOL_KINDS`. */
 export type RuleToolKind = (typeof RULE_TOOL_KINDS)[number];
 
+/** What a step's `checkFailurePolicy:` rule does with a refused check it matches: `FailStep` waits on a person, `Count` is a try. */
+export const CHECK_FAILURE_ACTIONS = ['FailStep', 'Count'] as const;
+
+/** One of `CHECK_FAILURE_ACTIONS`. */
+export type CheckFailureAction = (typeof CHECK_FAILURE_ACTIONS)[number];
+
+/** How a policy rule reads a check's exit code: it is among the listed codes (`In`), or is not (`NotIn`). */
+export const EXIT_CODE_OPERATORS = ['In', 'NotIn'] as const;
+
+/** One of `EXIT_CODE_OPERATORS`. */
+export type ExitCodeOperator = (typeof EXIT_CODE_OPERATORS)[number];
+
 /** The five layers of instructions a step's session is told, in the order a person reads them. */
 export const TOLD_LAYERS = ['instructions', 'custom', 'folder', 'factory', 'policy'] as const;
 
@@ -897,6 +909,16 @@ export const TOKEN_REFUSALS = ['UnknownToken', 'SessionEnded', 'TokenRequired', 
 export type TokenRefusal = (typeof TOKEN_REFUSALS)[number];
 
 /**
+ * Why a say or a chat turn is refused where a field alone does not tell: the run was cancelled (`RunCancelled`) or pruned (`RunPruned`),
+ * so nothing more is filed; the step has no session filed between tries (`NoSession`), so say it once the next try runs; an interrupt
+ * was not delivered (`Unsent`), so ask again. A cause code of the `Status`.
+ */
+export const SESSION_REFUSALS = ['RunCancelled', 'RunPruned', 'NoSession', 'Unsent'] as const;
+
+/** One of `SESSION_REFUSALS`. */
+export type SessionRefusal = (typeof SESSION_REFUSALS)[number];
+
+/**
  * The runtime's own refusal reasons, served as a cause's code where a call the runtime refuses answers a `Status`: the words of
  * `REFUSAL_REASONS` in `agent-runtime`, which this package never imports, so the orchestrator holds the two sets equal.
  */
@@ -935,11 +957,13 @@ export const CAUSE_CODES = [
   ...KUBERNETES_CAUSES,
   ...WRITE_WAY_CAUSES,
   ...TOKEN_REFUSALS,
+  ...SESSION_REFUSALS,
   ...PROPOSAL_REFUSALS,
   ...GUARD_REFUSALS,
   ...RUNTIME_REFUSALS,
   ...CONDITION_WRITE_REFUSALS,
   'OwnerCredential',
+  'NeedUnmet',
   'NoUser',
   'LinkLeaves',
 ] as const;

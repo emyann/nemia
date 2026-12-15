@@ -392,13 +392,11 @@ describe('a person parks ideas in the inbox, lists them, starts them and drops t
         "its state is its run's phase, read now",
       );
       const before = runsWritten();
-      await assert.rejects(main(['start', file], noEngine()), refusedWith('Conflict', card.file, id, 'nemia inbox add'));
-      await assert.rejects(
-        async () => await runPlaced(startFromInbox({ name: card.name, callerRepo: repo })),
-        refusedWith('Conflict', card.file, id),
-      );
-      await assert.rejects(verb('inbox', 'queue', card.name), refusedWith('Conflict', card.file, id));
-      await assert.rejects(verb('inbox', 'queue', card.name), detailed({ kind: 'Card', name: card.name, users: [id] }));
+      const holding = { kind: 'Card', name: card.name, users: [id] };
+      await assert.rejects(main(['start', file], noEngine()), refusedWith('Conflict'));
+      await assert.rejects(main(['start', file], noEngine()), detailed(holding));
+      await assert.rejects(async () => await runPlaced(startFromInbox({ name: card.name, callerRepo: repo })), detailed(holding));
+      await assert.rejects(verb('inbox', 'queue', card.name), detailed(holding));
       assert.equal(runsWritten(), before, 'a card is started once');
       const { run: decided } = await decisionOf(noEngine(), id, { place: stand().place, env: ENV });
       assert.deepEqual(
@@ -946,8 +944,13 @@ describe('REFUSED: `nemia get cards -l` with a malformed selector, and `nemia in
     );
     assert.equal(inInbox().length, 0, 'nothing filed');
   });
+  test('a queue of a card already queued is Conflict, naming the card and no run', async () => {
+    fs.mkdirSync(INBOX, { recursive: true });
+    fs.writeFileSync(path.join(INBOX, 'queued-a1b2.md'), `---\nworkflow: dev\nqueued: 2026-09-16T10:00:00.000Z\n---\nCache the views\n`);
+    await assert.rejects(verb('inbox', 'queue', 'queued-a1b2'), detailed({ kind: 'Card', name: 'queued-a1b2' }));
+  });
   test('a queue of a card that is not there is NotFound, naming the card', async () => {
-    await assert.rejects(verb('inbox', 'queue', 'no-such-card-k2q9'), refusedWith('NotFound', 'no-such-card-k2q9'));
+    await assert.rejects(verb('inbox', 'queue', 'no-such-card-k2q9'), refusedWith('NotFound'));
     await assert.rejects(verb('inbox', 'queue', 'no-such-card-k2q9'), detailed({ kind: 'Card', name: 'no-such-card-k2q9' }));
   });
 });

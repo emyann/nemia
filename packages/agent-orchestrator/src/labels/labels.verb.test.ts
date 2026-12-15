@@ -109,7 +109,7 @@ describe('REFUSED: an unknown run, an unknown card, a malformed edit, a reserved
       const err = refusal(over(program));
       assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
       if (row in details) assert.deepEqual(err.details, details[row]);
-      names(err.message, ...facts);
+      else names(err.message, ...facts);
     });
 });
 

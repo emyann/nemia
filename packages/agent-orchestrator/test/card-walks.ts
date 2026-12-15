@@ -10,6 +10,7 @@
  */
 import type { DoorWalk } from './door-walks.ts';
 import { act, done } from './door-walks.ts';
+import { Effect, Exit, Cause } from 'effect';
 import type { CardDoorShape } from '../src/cards/cards.store.ts';
 import { CardName } from '../src/inbox/inbox.model.ts';
 import type { MissedStart } from '../src/inbox/index.ts';
@@ -23,6 +24,15 @@ const nameOf = (name: string) => CardName.read(name) satisfies CardName;
 export const aCard = (body: string, keys: Readonly<Record<string, string>> = {}) => {
   const pairs = Object.entries(keys);
   return pairs.length ? `---\n${pairs.map(([k, v]) => `${k}: ${v}`).join('\n')}\n---\n\n${body}\n` : `${body}\n`;
+};
+
+/** An act that must be refused: the refusal's kind and its `details`. */
+const detailed = (effect: Effect.Effect<unknown, { readonly _tag: string; readonly details?: unknown }>) => {
+  const exit = Effect.runSyncExit(effect);
+  if (Exit.isSuccess(exit)) throw new Error('refused');
+  const failed = exit.cause.reasons.find(Cause.isFailReason);
+  if (!failed) throw Cause.squash(exit.cause);
+  return { refused: failed.error._tag, details: failed.error.details };
 };
 
 /** `name` filed on `door`, with `text`. */
@@ -138,9 +148,9 @@ export const CARD_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       name: 'REFUSED: a name taken is AlreadyExists, the first card kept',
       walk: ({ door }) => {
         filed(door, 'an-idea', aCard('First'));
-        return { again: act(door.cards.add(nameOf('an-idea'), aCard('Second'))), text: done(door.cards.read(nameOf('an-idea'))) };
+        return { again: detailed(door.cards.add(nameOf('an-idea'), aCard('Second'))), text: done(door.cards.read(nameOf('an-idea'))) };
       },
-      says: { again: { refused: 'AlreadyExists' }, text: aCard('First') },
+      says: { again: { refused: 'AlreadyExists', details: { kind: 'Card', name: 'an-idea' } }, text: aCard('First') },
     },
     {
       name: "REFUSED: a name that is no card's is Invalid, nothing filed",
@@ -179,8 +189,8 @@ export const CARD_WALKS: Readonly<Record<string, readonly Walk[]>> = {
     },
     {
       name: 'REFUSED: no card is NotFound, and none is filed',
-      walk: ({ door }) => ({ written: act(door.cards.rewrite(nameOf('gone-idea'), aCard('Anew'))), list: listed(door) }),
-      says: { written: { refused: 'NotFound' }, list: [] },
+      walk: ({ door }) => ({ written: detailed(door.cards.rewrite(nameOf('gone-idea'), aCard('Anew'))), list: listed(door) }),
+      says: { written: { refused: 'NotFound', details: { kind: 'Card', name: 'gone-idea' } }, list: [] },
     },
     {
       name: "REFUSED: a text breaking the model's Card is Invalid, the old text kept",

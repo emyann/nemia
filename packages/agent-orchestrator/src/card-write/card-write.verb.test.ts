@@ -9,7 +9,7 @@ import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect, Exit, Layer } from 'effect';
 import type { CardWrite } from 'objects';
-import { replaceCard } from './card-write.verb.ts';
+import { detachFromCard, replaceCard } from './card-write.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { runDoorMemory } from '../runs/memory.store.ts';
 import { CardDoor } from '../cards/cards.store.ts';
@@ -129,6 +129,17 @@ test('a write keeping every key leaves the file byte-equal', () => {
   const versioned = over(replaceCard('cache-a1', 'alpha', { ...asIs(), metadata: { resourceVersion: FILED_AT } }));
   assert.equal(Exit.isSuccess(versioned.exit), true, 'the version the card has is no stale one');
   assert.equal(versioned.text, PLANTED);
+});
+
+test('a file the card does not carry, taken off, is NotFound at its name in spec.files, and nothing is written', () => {
+  const { exit, text } = over(detachFromCard('cache-a1', 'alpha', ['nope.txt']));
+  assert.deepEqual(refusal(exit), ['NotFound', 2]);
+  assert.deepEqual(detailsOf(exit), {
+    kind: 'Card',
+    name: 'cache-a1',
+    causes: [{ reason: 'FieldValueNotFound', field: 'spec.files[nope.txt]' }],
+  });
+  assert.equal(text, PLANTED, 'nothing written');
 });
 
 describe('each refusal by its kind, and the file left as it was', () => {

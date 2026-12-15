@@ -245,6 +245,18 @@ test('REFUSED: a card of another namespace is NotFound, naming the card', () => 
   );
 });
 
+test('REFUSED: a card that is not there is NotFound, naming the card', () => {
+  assert.deepEqual(
+    detailsOf(
+      over(
+        five,
+        Effect.flatMap(listed, (l) => cardObjectOf(l, 'gone')),
+      ),
+    ),
+    { kind: 'Card', name: 'gone' },
+  );
+});
+
 test('REFUSED: a card of another namespace and a card not there are NotFound; a bad limit, token or selector is Invalid', () => {
   assert.equal(
     kindOf(

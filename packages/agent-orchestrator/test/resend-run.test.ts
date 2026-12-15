@@ -83,7 +83,7 @@ describe('a run no card started, waiting on its person at a gate, is sent on as 
   let id = '';
   s.test('a run still at work is refused Conflict, and nothing is filed', async () => {
     id = await loose(b, repo);
-    await assert.rejects(resend(b, id, 'triage'), refusedAs('Conflict'));
+    await assert.rejects(resend(b, id, 'triage'), refusedAs('Conflict', { kind: 'Run', name: id }));
     assert.deepEqual([...cardNames(ROOT)], []);
   });
   s.test(

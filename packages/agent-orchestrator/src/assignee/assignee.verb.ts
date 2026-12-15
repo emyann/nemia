@@ -19,7 +19,6 @@ import { RunId } from '../record/record.model.ts';
 /** What `nemia assign` did: the run, and the assignee put on it or given back. */
 type Assigning = { run: Run; assignee: Assignee };
 
-/** The refusal of a run not there, naming the verb's forms. */
 /**
  * The details of a run's assignment refused: the assignee a held run names, where it is held.
  * @param id The run's id.
@@ -32,6 +31,7 @@ const assignedDetails = (id: string, held: boolean) =>
     ...(held ? { causes: [{ reason: 'FieldValueInvalid', field: 'status.assignee' }] } : {}),
   }) satisfies StatusDetails;
 
+/** The refusal of a run not there, naming the verb's forms. */
 const missing = (id: string) =>
   new NotFound({
     details: { kind: 'Run', name: id },

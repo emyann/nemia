@@ -43,15 +43,20 @@ export type Resent = {
  * already is the name taken.
  * @param why What `resendRefusal` says.
  * @param message The words of the refusal.
- * @param card The card asked to be sent on.
+ * @param asked The card or the run asked to be sent on.
  * @param sent The name the card would be filed again under.
  */
-const refusalOf = (why: 'unstarted' | 'sent' | 'in-flight', message: string, card: string, sent: string) =>
+const refusalOf = (
+  why: 'unstarted' | 'sent' | 'in-flight',
+  message: string,
+  asked: { kind: 'Card' | 'Run'; name: string },
+  sent: string,
+) =>
   why === 'unstarted'
-    ? new Invalid({ details: { kind: 'Card', name: card }, message })
+    ? new Invalid({ details: asked, message })
     : why === 'sent'
       ? new AlreadyExists({ details: { kind: 'Card', name: sent }, message })
-      : new Conflict({ details: { kind: 'Card', name: card }, message });
+      : new Conflict({ details: asked, message });
 
 /**
  * Send the card `asked.name` on: its runs judged now through the engine (`cardRuns`, over `how`), refused as `resendRefusal` says
@@ -97,11 +102,12 @@ export const resendCard = Effect.fn('resendCard')(function* (asked: ResendAsked,
   const all = yield* cardRuns(yield* EngineService, how);
   const claims = yield* (yield* RunDoor).runs.claims();
   const runs = cardWork(card.name, workRuns(all, claims)).flatMap((id) => all.find((r) => r.id === id) ?? []);
-  return yield* sentOn({ name, card, runs, workflow, actor });
+  return yield* sentOn({ of: 'Card', name, card, runs, workflow, actor });
 });
 
 /** What `sentOn` sends on: the name asked (a card's or a run's), its card as read, its runs as read now in the order they were started. */
 type SendOn = {
+  readonly of: 'Card' | 'Run';
   readonly name: string;
   readonly card: InboxCard;
   readonly runs: readonly { readonly id: string; readonly phase: RunPhase }[];
@@ -113,7 +119,7 @@ type SendOn = {
  * File `card` again as `<run>-resent` from the run its state reads (`resentFrom`), refused as `resendRefusal` says, then cancel that run
  * where it waits on a person.
  */
-const sentOn = Effect.fnUntraced(function* ({ name, card, runs, workflow, actor }: SendOn) {
+const sentOn = Effect.fnUntraced(function* ({ of, name, card, runs, workflow, actor }: SendOn) {
   const door = yield* CardDoor;
   const run = resentFrom(runs);
   const state = cardState({ queued: false, refused: false, phases: runs.map((r) => r.phase) });
@@ -122,7 +128,7 @@ const sentOn = Effect.fnUntraced(function* ({ name, card, runs, workflow, actor 
   if (why !== null || run === undefined) {
     const said = why ?? 'unstarted';
     return yield* Effect.fail(
-      refusalOf(said, resendRefusalMessage(said, name, run?.id, CARD_IN_PLAY[state]), name, resentCardName(run?.id ?? name)),
+      refusalOf(said, resendRefusalMessage(said, name, run?.id, CARD_IN_PLAY[state]), { kind: of, name }, resentCardName(run?.id ?? name)),
     );
   }
   const factory = yield* factoryOrNone(card.factory);
@@ -130,7 +136,7 @@ const sentOn = Effect.fnUntraced(function* ({ name, card, runs, workflow, actor 
   if (unattached !== undefined)
     return yield* Effect.fail(
       new Invalid({
-        details: { kind: 'Card', name, causes: [{ reason: 'FieldValueNotSupported', field: 'spec.workflow' }] },
+        details: { kind: of, name, causes: [{ reason: 'FieldValueNotSupported', field: 'spec.workflow' }] },
         message: unattached.replace('Nothing was started.', 'Nothing was filed.'),
       }),
     );
@@ -200,5 +206,5 @@ export const resendRun = Effect.fn('resendRun')(function* (asked: ResendRunAsked
     ...(run.factory !== undefined ? { factory: run.factory } : {}),
     ...(labels !== undefined && Object.keys(labels).length ? { labels } : {}),
   };
-  return yield* sentOn({ name: id, card, runs: phase === undefined ? [] : [{ id, phase }], workflow, actor });
+  return yield* sentOn({ of: 'Run', name: id, card, runs: phase === undefined ? [] : [{ id, phase }], workflow, actor });
 });

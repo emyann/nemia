@@ -143,6 +143,10 @@ describe('a run at its gate assigned: in flight while it stands, given back to w
   });
 });
 
+test('a run that is not there is refused NotFound, naming the run', async () => {
+  await assert.rejects(assignTyped('no-such-run-k2q9'), refusedAs('NotFound', { kind: 'Run', name: 'no-such-run-k2q9' }));
+});
+
 test('a cancelled run is refused an assignee, and nothing is written', async () => {
   const b = stage.board();
   const run = await atItsGate(b, aRepo(), 'cancelled at its gate');

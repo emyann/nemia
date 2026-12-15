@@ -72,7 +72,7 @@ test('REFUSED: a daemon whose health says v9, asked by a client whose release.js
   await assert.rejects(served('ls', storeAt(urlOf(v9)), mine), (err: unknown) => {
     assert.ok(err instanceof Refused, String(err));
     assert.equal(err.code, 2);
-    assert.match(err.message, /`nemia version`/);
+    assert.equal(err.reason, 'ReleaseDiffers');
     return true;
   });
 });

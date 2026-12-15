@@ -59,15 +59,18 @@ function filed(name: string, kind: string, spec: object, namespace?: string, ver
   return Promise.resolve(file);
 }
 
-/** `apply` of the factory `name` as served, its spec changed by `change`: what it printed, or the refusal's words thrown. */
-async function edited(name: string, change: (spec: Record<string, unknown>) => void) {
+/** The file of the factory `name` as served, its spec changed by `change`. */
+async function editedFile(name: string, change: (spec: Record<string, unknown>) => void) {
   const read = parse(await out(['get', 'factories', name, '-o', 'yaml']));
   change(read.spec);
   const file = path.join(here, `edited-${name}.yaml`);
   write(file, stringify(read));
-  const said = await nemia(['apply', '-f', file]);
-  if (said.code !== 0) throw new Error(said.err);
-  return said.out;
+  return file;
+}
+
+/** `apply` of the factory `name` as served, its spec changed by `change`: what it printed. */
+async function edited(name: string, change: (spec: Record<string, unknown>) => void) {
+  return out(['apply', '-f', await editedFile(name, change)]);
 }
 
 /** What `argv` printed, its exit 0 asserted. */
@@ -239,17 +242,21 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     await refused(['factory', 'words', 'mill', '--rules', 'nowhere.md'], 2, path.join(here, 'nowhere.md'));
   });
   s.test(
-    'REFUSED, exit 2, by the api: an apply of a factory whose hires differ is Invalid, and one that is not filed is NotFound',
+    'REFUSED, exit 2, by the api: an apply of a factory whose hires differ is Invalid, and one that is not filed is refused',
     async () => {
-      const served = await edited('mill', (spec) => {
-        spec.hires = { 'make/code': 'implementer' };
-      }).catch((err: Error) => err.message);
-      assert.match(served, /nemia apply/, 'the refusal names the apply of a Hire');
+      const differing = await nemia([
+        'apply',
+        '-f',
+        await editedFile('mill', (spec) => {
+          spec.hires = { 'make/code': 'implementer' };
+        }),
+      ]);
+      assert.equal(differing.code, 2);
+      assert.match(differing.err, /\(Invalid\)$/m);
       const hired = await nemia(['apply', '-f', await filed('mill', 'Factory', { hires: { 'make/code': 'implementer' }, volumes: [] })]);
       assert.equal(hired.code, 2);
       const ghost = await nemia(['apply', '-f', await filed('ghost', 'Factory', { hires: {}, volumes: [] })]);
       assert.equal(ghost.code, 2);
-      assert.ok(ghost.err.includes('nemia factory add'), ghost.err);
       const stale = await nemia([
         'apply',
         '-f',

@@ -1,6 +1,15 @@
 import { Option, Schema } from 'effect';
-import { Status } from 'objects';
+import { Status, type StatusReason } from 'objects';
 import { stringify } from 'yaml';
+
+/** The reasons this client gives a refusal of its own, which the api never answers: a read's bound passed, no daemon, two releases. */
+export const CLIENT_REASONS = ['Timeout', 'Unserved', 'ReleaseDiffers'] as const;
+
+/** One of `CLIENT_REASONS`. */
+export type ClientReason = (typeof CLIENT_REASONS)[number];
+
+/** Why a refusal: the api's Status reason where it refused, or the client's own. */
+export type RefusedReason = StatusReason | ClientReason;
 
 /**
  * A refusal this client says and exits with: its words name what to type next, and `code` is the exit code (2, a usage refusal).
@@ -9,11 +18,19 @@ import { stringify } from 'yaml';
 export class Refused extends Error {
   readonly code: number;
   readonly status: Status | undefined;
-  constructor(message: string, code = 2, status?: Status) {
+  readonly reason: RefusedReason | undefined;
+  /**
+   * @param message What a person reads: what went wrong and what to type next.
+   * @param code The exit code.
+   * @param status The Status the api answered, where it refused.
+   * @param reason Why, as a closed word: the Status's where one is given, else the client's own, else none.
+   */
+  constructor(message: string, code = 2, status?: Status, reason: RefusedReason | undefined = status?.reason) {
     super(message);
     this.name = 'Refused';
     this.code = code;
     this.status = status;
+    this.reason = reason;
   }
 }
 
@@ -36,7 +53,7 @@ export const statusWords = (status: Status) =>
 export const refusedAs = (refused: Refused, output: string) => {
   if (refused.status === undefined || (output !== 'json' && output !== 'yaml')) return refused;
   const said = output === 'json' ? JSON.stringify(refused.status, null, 2) : stringify(refused.status).trimEnd();
-  return new Refused(said, refused.code, refused.status);
+  return new Refused(said, refused.code, refused.status, refused.reason);
 };
 
 /**

@@ -1,6 +1,6 @@
 /**
  * The bound of a moved read (`src/objects.ts`): on a stand-in api that takes the connection and never answers, a read gives up once its
- * bound is gone, refused with the exit code of a usage refusal and naming what to type next. The shipped bound, `READ_BOUND_MS`, is not
+ * bound is gone, refused with the exit code of a usage refusal and the reason `Timeout`. The shipped bound, `READ_BOUND_MS`, is not
  * waited out: the test shortens it at the seam `asked` gives for it, and floors the wait there. And the page follower (`everyPage`): a
  * list printed whole is asked for pages of `LIST_PAGE.most`, each `continue` sent back as answered, until a page answers none, its
  * objects (or its `Table`'s rows) read as one list in order; a page answering back the `continue` it was asked with is refused.
@@ -15,7 +15,7 @@ import { scratch } from 'test-kit/scratch';
 import { Effect, Schema } from 'effect';
 import { LIST_PAGE, Status } from 'objects';
 import { asked, everyPage, type PageAsked } from '../src/objects.ts';
-import { Refused, refusedAs } from '../src/refused.ts';
+import { Refused, refusedAs, statusWords } from '../src/refused.ts';
 
 /** The bound the test gives the read, in place of the shipped one. */
 const SHORT_MS = 200;
@@ -47,9 +47,7 @@ test('REFUSED: a moved read the api never answers gives up at its bound, exit 2,
 
   assert.ok(refused instanceof Refused, `a Refused, not ${String(refused)}`);
   assert.equal(refused.code, 2);
-  assert.match(refused.message, /nemia service status/, 'it names the status');
-  assert.match(refused.message, /nemia service restart/, 'and the restart');
-  assert.doesNotMatch(refused.message, /--local/, 'never --local, which is refused');
+  assert.equal(refused.reason, 'Timeout');
   assert.ok(waited >= SHORT_MS - TIMER_SLACK_MS, `it waited out its bound before it gave up: ${waited} ms`);
 });
 
@@ -158,10 +156,11 @@ test("REFUSED: a refusal the daemon answers in the api's own error shape is said
 
   assert.ok(refused instanceof Refused, `a Refused, not ${String(refused)}`);
   assert.equal(refused.code, 2);
-  assert.ok(refused.message.includes('harness: command'), `the api's own words: ${refused.message}`);
-  assert.doesNotMatch(refused.message, /nemia version|nemia upgrade/, 'no release mismatch is named');
-  assert.match(refused.message, /InternalError/, 'the reason is said');
-  assert.match(refused.message, /FieldValueInvalid spec\.harness/, 'each cause is a line');
+  assert.equal(refused.reason, 'InternalError');
+  assert.deepEqual(refused.status?.details?.causes, [{ reason: 'FieldValueInvalid', field: 'spec.harness' }]);
+  const lines = statusWords(refused.status as Status).split('\n');
+  assert.ok(lines[0]?.endsWith('(InternalError)'), 'the reason ends the first line');
+  assert.deepEqual(lines.slice(1), ['  FieldValueInvalid spec.harness']);
   const printed = Schema.decodeUnknownSync(Schema.fromJsonString(Status))(refusedAs(refused, 'json').message);
   assert.equal(printed.reason, 'InternalError', '-o json prints the Status, which decodes as one');
   assert.equal(printed.details?.causes?.[0]?.reason, 'FieldValueInvalid');

@@ -92,6 +92,9 @@ const attempt = <A, E>(
 const notInTime = (verb: string, base: string, boundMs: number) =>
   new Refused(
     `the daemon at ${base} did not answer \`nemia ${verb}\` within ${boundMs / 1000} s. See whether it is up, \`nemia service status\`, or restart it, \`nemia service restart\``,
+    2,
+    undefined,
+    'Timeout',
   );
 
 /**

@@ -1,7 +1,7 @@
 /**
  * The daemon made ready before a read asks it (`daemon.ts`): a probe of `GET /api/health` tells a daemon that answers (any status), one
  * that took the connection and is silent, and none listening; a start's readiness is polled until the daemon answers, bounded, never a
- * read retried after a refused connection; a lease whose port takes no connection, with the start off, is refused naming `nemia up`.
+ * read retried after a refused connection; a lease whose port takes no connection, with the start off, is refused as `Unserved`.
  */
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -70,8 +70,7 @@ test('a lease whose daemon listens is served as it is; one whose port takes no c
   await assert.rejects(served('ls', env), (err: unknown) => {
     assert.ok(err instanceof Refused, String(err));
     assert.equal(err.code, 2);
-    assert.match(err.message, /`nemia up`/);
-    assert.doesNotMatch(err.message, /--local/);
+    assert.equal(err.reason, 'Unserved');
     return true;
   });
 });

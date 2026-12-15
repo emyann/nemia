@@ -39,6 +39,7 @@ export const templateGiven = (given: string) =>
     if (tree.problems.length)
       throw new Invalid({
         message: `${at} cannot be sent, since it cannot be packed:\n${tree.problems.map((p) => `  ${p.file}: ${p.message}`).join('\n')}\nNothing was sent.`,
+        details: { kind: 'Template', name: tree.name, causes: [{ reason: 'FieldValueInvalid', field: 'template' }] },
       });
     return { archive: packArchive(tree.name, tree.files).archive.toString('base64') };
   }) satisfies Effect.Effect<TemplateGiven, Refusal> as Effect.Effect<TemplateGiven, Refusal>;
@@ -54,6 +55,7 @@ function taken(home: string, given: TemplateGiven) {
     if (templateNameRefusal(given.name) !== null)
       throw new Invalid({
         message: `${JSON.stringify(given.name)} names no builtin template: name one by its folder's name, lowercase words joined by dashes, or send the template packed, { "archive": <base64 of nemia template pack's archive> }.`,
+        details: { kind: 'Template', causes: [{ reason: 'FieldValueInvalid', field: 'template.name' }] },
       });
     return { source: given.name, wrote: null };
   }
@@ -61,6 +63,7 @@ function taken(home: string, given: TemplateGiven) {
     if (!path.isAbsolute(given.path))
       throw new Invalid({
         message: `${JSON.stringify(given.path)} is no whole path: name the template's folder or archive on the machine the api runs on from its root, { "path": "/…" }, or send it packed, { "archive": <base64 of nemia template pack's archive> }.`,
+        details: { kind: 'Template', causes: [{ reason: 'FieldValueInvalid', field: 'template.path' }] },
       });
     return { source: given.path, wrote: null };
   }

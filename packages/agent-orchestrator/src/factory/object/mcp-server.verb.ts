@@ -80,6 +80,7 @@ const noServer = (namespace: string, name: string) =>
   Effect.fail<NotFound | Invalid>(
     new NotFound({
       message: `no server ${name} in the factory ${namespace}: list them with nemia get mcpservers -n ${namespace}, or record it with nemia apply -f server.yaml -n ${namespace}`,
+      details: { kind: 'McpServer', name },
     }),
   );
 

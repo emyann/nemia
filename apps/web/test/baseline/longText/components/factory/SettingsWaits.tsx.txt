@@ -1,2 +1,0 @@
-apps/web/src/components/factory/SettingsWaits.tsx#The rules file does not read, so no run starts here
-apps/web/src/components/factory/SettingsWaits.tsx#is not trusted for {} . Withheld: {} . {}

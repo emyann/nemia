@@ -58,6 +58,24 @@ export class Forbidden extends TaggedError('Forbidden')<{
   readonly exitCode = 2;
 }
 
+/**
+ * The refusal of the class a judged kind names: a version judgement answers a kind and its words, and the door that knows the served
+ * object adds `details`.
+ * @param kind The class to build: what the judgement chose.
+ * @param fields The refusal's words and the `details` that name the served object.
+ */
+export const refusalOf = (
+  kind: 'NotFound' | 'AlreadyExists' | 'Conflict' | 'Invalid',
+  fields: { readonly message: string; readonly details: StatusDetails },
+) =>
+  kind === 'NotFound'
+    ? new NotFound({ message: fields.message, details: fields.details })
+    : kind === 'AlreadyExists'
+      ? new AlreadyExists({ message: fields.message, details: fields.details })
+      : kind === 'Conflict'
+        ? new Conflict({ message: fields.message, details: fields.details })
+        : new Invalid({ message: fields.message, details: fields.details });
+
 /** Every refusal the orchestrator throws, by its kind. */
 export type Refusal = NotFound | AlreadyExists | Conflict | Invalid | Forbidden;
 

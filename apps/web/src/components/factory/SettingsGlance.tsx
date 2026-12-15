@@ -58,7 +58,7 @@ export function SettingsGlance({
           {upgrade !== null ? (
             <span className={ink.yours}>Upgrading to {upgrade.to}</span>
           ) : template.applied === null ? (
-            <span className="text-on-surface-variant">Not applied yet</span>
+            <span className="text-on-surface-variant">Not applied</span>
           ) : (
             <span className="text-on-surface-variant">Applied</span>
           )}

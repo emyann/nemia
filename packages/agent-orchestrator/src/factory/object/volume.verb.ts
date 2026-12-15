@@ -114,6 +114,7 @@ export const volumeObject = Effect.fn('volumeObject')(function* (
     return yield* Effect.fail<NotFound | Invalid>(
       new NotFound({
         message: `the factory ${namespace} mounts no volume ${name}: list them with nemia get volumes -n ${namespace}, or mount one with nemia apply -f volume.yaml -n ${namespace} (spec.path, spec.readOnly)`,
+        details: { kind: 'Volume', name },
       }),
     );
   return found;

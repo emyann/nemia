@@ -1,4 +1,0 @@
-apps/web/src/components/factory/FoldersCard.tsx#A repository's skills, its dependencies' included, are offered to the runs that work in it; a read-only folder's to every run. On unless you turn it off.
-apps/web/src/components/factory/FoldersCard.tsx#No folder yet: this factory starts no run until it has one.
-apps/web/src/components/factory/FoldersCard.tsx#The memory files it holds load into the sessions of this factory's runs. Off unless you turn it on.
-apps/web/src/components/factory/FoldersCard.tsx#What this factory's runs reach: the repositories it works on and the folders every local step reads.

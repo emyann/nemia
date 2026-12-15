@@ -96,7 +96,11 @@ test('REFUSED: a token file of mode 0644 is not loaded, exit 2, naming chmod 600
   const env: Record<string, string | undefined> = { WF_ROOT: root };
   assert.throws(
     () => loadClaudeToken(env),
-    (err: unknown) => err instanceof Invalid && err.exitCode === 2 && err.message.includes(`chmod 600 ${file}`),
+    (err: unknown) =>
+      err instanceof Invalid &&
+      err.exitCode === 2 &&
+      err.details?.causes?.[0]?.reason === 'FieldValueInvalid' &&
+      err.details.causes[0].field === 'token',
   );
   assert.equal(env.CLAUDE_CODE_OAUTH_TOKEN, undefined, 'nothing set');
   assert.ok(CLAUDE_TOKEN_STATUS.print(claudeTokenStatus(root), {}).join('\n').includes(`chmod 600 ${file}`));

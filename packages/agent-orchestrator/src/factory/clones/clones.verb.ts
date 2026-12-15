@@ -21,11 +21,19 @@ const cloneRefusal = Effect.fn('cloneRefusal')(function* (url: string, into: str
 /**
  * Each of `urls`, a folder to the URL it is cloned from, cloned there where it is not yet. Refused, `Invalid`, at the first the place
  * did not clone, in its words, nothing filed: a factory is filed on clones that are there.
+ * @param urls Each folder, by the URL it is cloned from.
+ * @param name The factory the clones are for, named in a refusal.
  */
-export const cloned = Effect.fn('cloned')(function* (urls: Readonly<Record<string, string>>) {
+export const cloned = Effect.fn('cloned')(function* (urls: Readonly<Record<string, string>>, name: string) {
   for (const [into, url] of Object.entries(urls)) {
     const refused = yield* cloneRefusal(url, into);
-    if (refused !== undefined) return yield* Effect.fail(new Invalid({ message: `${refused} Nothing was filed.` }));
+    if (refused !== undefined)
+      return yield* Effect.fail(
+        new Invalid({
+          message: `${refused} Nothing was filed.`,
+          details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'spec.volumes' }] },
+        }),
+      );
   }
 });
 

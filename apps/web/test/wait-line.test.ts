@@ -1,6 +1,7 @@
 /**
- * A wait node's condition line (src/lib/waitLine.ts): what `waitLineOf` hands the head for a condition served with a reason and a message,
- * with none, still pending, or not filed; and `reasonWords`, the readable form of a code, which the verifier cannot read.
+ * A wait node's condition line (src/lib/waitLine.ts): `waitLineOf` where a condition is served with a reason, has no reason, has an
+ * empty message or is not filed (wait-line.contract.ts proves the rest, and these hold the arms no other test takes); and
+ * `reasonWords`, the readable form of a code, which the verifier cannot read.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -19,15 +20,6 @@ test('a condition written with no reason and no message shows its word alone', (
   assert.deepEqual(waitLineOf('turn', { status: 'True', reason: null, message: null }), {
     name: 'turn',
     word: 'passed',
-    reason: null,
-    message: null,
-  });
-});
-
-test('a condition nothing was written for is pending, with no reason and no message', () => {
-  assert.deepEqual(waitLineOf('ci', { status: null, reason: null, message: null }), {
-    name: 'ci',
-    word: 'pending',
     reason: null,
     message: null,
   });

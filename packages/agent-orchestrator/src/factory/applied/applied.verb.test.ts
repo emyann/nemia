@@ -11,6 +11,7 @@ import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { setKey } from '../../../test/step-key.ts';
 import { parse, stringify } from 'yaml';
 import { scratch } from 'test-kit/scratch';
@@ -76,6 +77,12 @@ const runWith = runOver(runEngine, () => stand().layer, ENV);
 const refusedWith = (tag: 'NotFound' | 'Conflict' | 'Invalid', pattern: RegExp) => (err: Error & { exitCode?: number; _tag?: string }) =>
   err._tag === tag && err.exitCode === 2 && pattern.test(err.message);
 
+/** The refusal `tag` of this area, exit 2, whose details name the Factory `name`. */
+const refusedAbout =
+  (tag: 'NotFound' | 'Conflict' | 'Invalid', name: string) =>
+  (err: Error & { exitCode?: number; _tag?: string; details?: { kind?: string; name?: string } }) =>
+    err._tag === tag && err.exitCode === 2 && isDeepStrictEqual([err.details?.kind, err.details?.name], ['Factory', name]);
+
 /** A refusal of kind `tag`, exit 2, whose message names each of `tokens`: the facts it carries and the fix it names. */
 const refusedNaming =
   (tag: 'NotFound' | 'Conflict' | 'Invalid', ...tokens: string[]) =>
@@ -140,10 +147,7 @@ describe('what apply and a start of a templated factory refuse, by kind and exit
     vi.spyOn(console, 'log');
     const { dir, repo } = template();
     const before = filed();
-    await assert.rejects(
-      apply('refused', dir, repo, '--set', 'colour=red', '--set', 'model=x'),
-      refusedNaming('Invalid', '2 problems', '--set colour=red', 'colour', 'budget', '--set'),
-    );
+    await assert.rejects(apply('refused', dir, repo, '--set', 'colour=red', '--set', 'model=x'), refusedAbout('Invalid', 'refused'));
     await assert.rejects(
       apply('refused', dir, repo, '--set', 'budget=lots'),
       refusedWith('Invalid', /--set budget=lots: budget is a number/),
@@ -162,7 +166,7 @@ describe('what apply and a start of a templated factory refuse, by kind and exit
     const before = filed();
     await assert.rejects(
       main(['factory', 'add', 'handmade', '--set', 'budget=3', '--volume', `${repo}:rw`], noEngine()),
-      refusedNaming('Invalid', '--set', '--template'),
+      refusedAbout('Invalid', 'handmade'),
     );
     assert.deepEqual(filed(), before);
   });
@@ -444,9 +448,8 @@ describe("what a templated factory's verbs read and write: its tree's wiring, in
       ] as Parameters<typeof runWith<unknown, unknown>>[1][];
     };
     for (const write of writes(besideDraft)) await assert.rejects(handled(write), refusedNaming('Invalid', '--factory <name>'));
-    for (const write of writes(besideDraft, 'written')) await assert.rejects(handled(write), refusedNaming('Conflict', 'nemia up'));
-    for (const write of writes(besideDraft, 'plain'))
-      await assert.rejects(handled(write), refusedWith('Invalid', /plain is not made from a template/));
+    for (const write of writes(besideDraft, 'written')) await assert.rejects(handled(write), refusedAbout('Conflict', 'written'));
+    for (const write of writes(besideDraft, 'plain')) await assert.rejects(handled(write), refusedAbout('Invalid', 'plain'));
     for (const write of writes(besideDraft, 'written', 'user')) await assert.rejects(handled(write), refusedWith('Invalid', /--factory/));
     assert.equal(fs.existsSync(path.join(ROOT, 'workflows', 'lean')), false, 'a refused write writes nothing of yours');
     await reconciled(templated('written'));

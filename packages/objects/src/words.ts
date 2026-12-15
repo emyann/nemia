@@ -909,6 +909,16 @@ export const TOKEN_REFUSALS = ['UnknownToken', 'SessionEnded', 'TokenRequired', 
 export type TokenRefusal = (typeof TOKEN_REFUSALS)[number];
 
 /**
+ * Why a say or a chat turn is refused where a field alone does not tell: the run was cancelled (`RunCancelled`) or pruned (`RunPruned`),
+ * so nothing more is filed; the step has no session filed between tries (`NoSession`), so say it once the next try runs; an interrupt
+ * was not delivered (`Unsent`), so ask again. A cause code of the `Status`.
+ */
+export const SESSION_REFUSALS = ['RunCancelled', 'RunPruned', 'NoSession', 'Unsent'] as const;
+
+/** One of `SESSION_REFUSALS`. */
+export type SessionRefusal = (typeof SESSION_REFUSALS)[number];
+
+/**
  * The runtime's own refusal reasons, served as a cause's code where a call the runtime refuses answers a `Status`: the words of
  * `REFUSAL_REASONS` in `agent-runtime`, which this package never imports, so the orchestrator holds the two sets equal.
  */
@@ -947,12 +957,15 @@ export const CAUSE_CODES = [
   ...KUBERNETES_CAUSES,
   ...WRITE_WAY_CAUSES,
   ...TOKEN_REFUSALS,
+  ...SESSION_REFUSALS,
   ...PROPOSAL_REFUSALS,
   ...GUARD_REFUSALS,
   ...RUNTIME_REFUSALS,
   ...CONDITION_WRITE_REFUSALS,
   'OwnerCredential',
+  'NeedUnmet',
   'NoUser',
+  'LinkLeaves',
 ] as const;
 
 /** One of `CAUSE_CODES`. */

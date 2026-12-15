@@ -63,18 +63,28 @@ async function fetched(url: string, by: string) {
     try {
       return fs.readFileSync(fileURLToPath(url));
     } catch {
-      throw new NotFound({ message: `${by}: ${url} is not there: check the tag and the download base in release.json (source).` });
+      throw new NotFound({
+        message: `${by}: ${url} is not there: check the tag and the download base in release.json (source).`,
+        details: { causes: [{ reason: 'FieldValueNotFound', field: 'tag' }] },
+      });
     }
   }
   let response: Response;
   try {
     response = await fetch(url, { headers: { 'user-agent': CLIENT_NAME }, redirect: 'follow' });
   } catch (err) {
-    throw new Conflict({ message: `${by}: ${url} could not be reached (${(err as Error).message}): check the network and run it again.` });
+    throw new Conflict({
+      message: `${by}: ${url} could not be reached (${(err as Error).message}): check the network and run it again.`,
+      details: {},
+    });
   }
   if (response.status === 404)
-    throw new NotFound({ message: `${by}: ${url} answered 404: no such release is published; check the tag, like nemia upgrade v1.3.0.` });
-  if (!response.ok) throw new Conflict({ message: `${by}: ${url} answered ${response.status}: nothing changed; run it again.` });
+    throw new NotFound({
+      message: `${by}: ${url} answered 404: no such release is published; check the tag, like nemia upgrade v1.3.0.`,
+      details: { causes: [{ reason: 'FieldValueNotFound', field: 'tag' }] },
+    });
+  if (!response.ok)
+    throw new Conflict({ message: `${by}: ${url} answered ${response.status}: nothing changed; run it again.`, details: {} });
   return Buffer.from(await response.arrayBuffer());
 }
 
@@ -133,6 +143,7 @@ async function awaitedAsset(source: string, tag: string, name: string, by: strin
     if (attached === undefined || attached.includes(name)) throw err;
     throw new Conflict({
       message: `${by}: ${tag} is published, but ${name} is not attached to it yet: its release workflow attaches the archives a few minutes after the tag; upgrade again then, like nemia upgrade ${tag}.`,
+      details: { causes: [{ reason: 'FieldValueNotFound', field: 'tag' }] },
     });
   }
 }
@@ -195,6 +206,7 @@ export async function fetchLatest(source: string, by: string) {
   if (latest === undefined)
     throw new Invalid({
       message: `${by}: ${url} does not read as { "tag": "v1.2.3", "version": "1.2.3" }: name the tag, like nemia upgrade v1.3.0.`,
+      details: { causes: [{ reason: 'FieldValueRequired', field: 'tag' }] },
     });
   return latest;
 }
@@ -216,18 +228,25 @@ export async function unpackedArchive(source: string, tag: string, platform: Rel
   const sums = (await awaitedAsset(source, tag, SUMS, by)).toString('utf8');
   const expected = sumOf(sums, name);
   if (expected === undefined)
-    throw new Invalid({ message: `${by}: ${tag}'s ${SUMS} names no checksum of ${name}, so it cannot be checked: nothing changed.` });
+    throw new Invalid({
+      message: `${by}: ${tag}'s ${SUMS} names no checksum of ${name}, so it cannot be checked: nothing changed.`,
+      details: {},
+    });
   const actual = crypto.createHash('sha256').update(bytes).digest('hex');
   if (actual !== expected)
     throw new Invalid({
       message: `${by}: ${name} does not match its checksum in ${SUMS} (${actual.slice(0, 12)}…, ${expected.slice(0, 12)}… expected): the download is damaged or not the release's, so nothing changed; run it again.`,
+      details: {},
     });
   const file = path.join(building.dir, name);
   fs.writeFileSync(file, bytes);
   fs.mkdirSync(building.tree, { recursive: true });
   const exit = ranInto(['tar', '-xzf', file, '-C', building.tree], building.dir, process.env, building.log);
   if (exit !== 0)
-    throw new Invalid({ message: `${by}: tar could not unpack ${name} (exit ${exit}), so nothing changed: read ${building.log}.` });
+    throw new Invalid({
+      message: `${by}: tar could not unpack ${name} (exit ${exit}), so nothing changed: read ${building.log}.`,
+      details: {},
+    });
 }
 
 /** Writes `text` to `file` whole: a file beside it, renamed over it, so no reader meets half of it. */

@@ -94,6 +94,7 @@ const lintedTemplate = Effect.fn('templateLint')(function* (folder: string) {
     return yield* Effect.fail(
       new Invalid({
         message: `${folder} does not pass, with ${problems.length} problem${problems.length === 1 ? '' : 's'}:\n${problems.map(problemLine).join('\n')}`,
+        details: { kind: 'Template', name: read.name },
       }),
     );
   return { folder, digest };
@@ -183,14 +184,27 @@ const partsGiven = Effect.fn('partsGiven')(function* (name: string, from: string
   const handOn = `the client hands them: nemia template export <folder> --from <repo> --factory ${name}`;
   const text = yield* Effect.try({
     try: () => fs.readFileSync(from === '-' ? 0 : from, 'utf8'),
-    catch: (err) => new Invalid({ message: `the parts of the factory ${name} do not read at ${from}: ${String(err)}; ${handOn}.` }),
+    catch: (err) =>
+      new Invalid({
+        message: `the parts of the factory ${name} do not read at ${from}: ${String(err)}; ${handOn}.`,
+        details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'from' }] },
+      }),
   });
   const parts = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(PartsGiven))(text).pipe(
-    Effect.mapError((err) => new Invalid({ message: `the parts of the factory ${name} are not a factory's: ${err.message}; ${handOn}.` })),
+    Effect.mapError(
+      (err) =>
+        new Invalid({
+          message: `the parts of the factory ${name} are not a factory's: ${err.message}; ${handOn}.`,
+          details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'from' }] },
+        }),
+    ),
   );
   if (parts.factory.name !== name)
     return yield* Effect.fail(
-      new Invalid({ message: `the parts handed are the factory ${parts.factory.name}'s, not ${name}'s; ${handOn}.` }),
+      new Invalid({
+        message: `the parts handed are the factory ${parts.factory.name}'s, not ${name}'s; ${handOn}.`,
+        details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'factory.name' }] },
+      }),
     );
   return parts satisfies FactoryParts;
 });

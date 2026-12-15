@@ -8,8 +8,11 @@ import { type Implementation, spec } from '@emyann/tsverify';
 /** What is at a workflow's folder before a write or a removal: nothing, a file, or a folder at its version (`workflowVersion`). */
 export type WorkflowThere = { kind: 'none' } | { kind: 'file' } | { kind: 'folder'; version: string };
 
-/** A refusal of a workflow's write or removal: the kind the api answers it with, and its words. */
-export type VersionRefused = { kind: 'Invalid' | 'Conflict' | 'NotFound'; message: string };
+/**
+ * A refusal of a definition's write or removal: the kind the api answers it with, and its words. `AlreadyExists` is a new write that meets
+ * a name taken; `Conflict` a write or a removal given a version the definition is no longer at.
+ */
+export type VersionRefused = { kind: 'Invalid' | 'AlreadyExists' | 'Conflict' | 'NotFound'; message: string };
 
 const workflowVersionRefusalSpec = spec<
   (dir: string, does: 'write' | 'remove', there: WorkflowThere, given: string | undefined) => VersionRefused | null
@@ -30,13 +33,14 @@ const workflowVersionRefusalSpec = spec<
       condition: ({ input: [, does, there], output }) => !(does === 'remove' && there.kind !== 'folder') || output === null,
     },
     fileIsTaken: {
-      description: 'A write where a file is is a Conflict: the name is taken by what is no workflow',
-      condition: ({ input: [, does, there], output }) => !(does === 'write' && there.kind === 'file') || output?.kind === 'Conflict',
+      description: 'A write where a file is is AlreadyExists: the name is taken by what is no workflow',
+      condition: ({ input: [, does, there], output }) =>
+        !(does === 'write' && there.kind === 'file') || output?.kind === 'AlreadyExists',
     },
     unversionedWriteIsTaken: {
-      description: 'A write with no version over a folder is a Conflict: it would write over a workflow it never read',
+      description: 'A write with no version over a folder is AlreadyExists: a new workflow meets a name taken',
       condition: ({ input: [, does, there, given], output }) =>
-        !(does === 'write' && there.kind === 'folder' && given === undefined) || output?.kind === 'Conflict',
+        !(does === 'write' && there.kind === 'folder' && given === undefined) || output?.kind === 'AlreadyExists',
     },
     unversionedRemoveIsInvalid: {
       description: 'A removal with no version of a folder is Invalid: it is checked against the version it was read at',

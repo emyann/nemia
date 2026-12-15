@@ -211,7 +211,10 @@ const removed = (dirs: readonly string[]) =>
         }),
       ),
     catch: (err) =>
-      new Conflict({ message: `frozen content moved aside could not be removed: ${String(err)}; the next sweep tries again.` }),
+      new Conflict({
+        message: `frozen content moved aside could not be removed: ${String(err)}; the next sweep tries again.`,
+        details: {},
+      }),
   });
 
 /** What a sweep did with the content it let go of: the digests, and the folders moved aside to remove. */
@@ -310,7 +313,7 @@ export const keptIn = (keyspace: Keyspace, home: string, files: readonly Workflo
       const hex = yield* fromThrow(() => freezeAt(parent, files));
       if (yield* stamped(keyspace, parent, hex).pipe(Effect.mapError(raced))) return hex;
     }
-    return yield* Effect.fail(new Conflict({ message: 'the frozen content was removed as it was kept, twice: start again.' }));
+    return yield* Effect.fail(new Conflict({ message: 'the frozen content was removed as it was kept, twice: start again.', details: {} }));
   });
 
 /**

@@ -68,6 +68,7 @@ test('REFUSED: a rename or a removal of an agent a step beside it still names is
     const err = failure?._tag === 'Fail' ? failure.error : undefined;
     assert.equal(err?._tag, 'Conflict');
     assert.deepEqual(users(err?._tag === 'Conflict' && err.details?.users), ['dev/notes']);
+    assert.deepEqual(err?._tag === 'Conflict' && [err.details?.kind, err.details?.name], ['Agent', 'scribe']);
   }
   assert.deepEqual(done(side.door.agents.list(yoursAt(side).dir)), ['scribe']);
 });

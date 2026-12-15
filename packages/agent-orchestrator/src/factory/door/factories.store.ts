@@ -60,6 +60,7 @@ const factoryChecked = checked(FactoryModel, (factory: Factory) => ({
 const nameChecked = checked(FactoryName.OnCreate, (name: string) => ({
   words: `a factory under ${JSON.stringify(name)}`,
   kind: 'Factory',
+  name,
   field: 'metadata.name',
 }));
 

@@ -38,6 +38,7 @@ const runChecked = checked(RunModel, (run: Run) => ({ words: `run ${run.id}'s re
 const idChecked = checked(RunId.OnCreate, (id: string) => ({
   words: `a new run under ${JSON.stringify(id)}`,
   kind: 'Run',
+  name: id,
   field: 'metadata.name',
 }));
 

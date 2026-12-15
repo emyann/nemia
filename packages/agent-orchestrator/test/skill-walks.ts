@@ -13,7 +13,7 @@
  */
 import path from 'node:path';
 import type { DoorSide, DoorWalk } from './door-walks.ts';
-import { act, done } from './door-walks.ts';
+import { act, done, refusal } from './door-walks.ts';
 import type { SkillDoorShape } from '../src/skills/skill-door.store.ts';
 import { SkillName } from '../src/agents/agents.model.ts';
 import { renderSkill, type SkillDraft } from '../src/skills/index.ts';
@@ -208,22 +208,24 @@ export const SKILL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       walk: (side) => {
         const version = made(side);
         const now = done(side.door.skills.write(named('tidy-notes'), aSkill('tidy-notes', { body: 'Second.' }), version, libraryOn(side)));
-        const write = act(side.door.skills.write(named('tidy-notes'), aSkill('tidy-notes', { body: 'Lost.' }), version, libraryOn(side)));
+        const write = refusal(
+          side.door.skills.write(named('tidy-notes'), aSkill('tidy-notes', { body: 'Lost.' }), version, libraryOn(side)),
+        );
         const kept = done(side.door.skills.there(named('tidy-notes'), libraryOn(side)));
         return { write, kept: kept.kind === 'held' && kept.version === now.version };
       },
-      says: { write: { refused: 'Conflict' }, kept: true },
+      says: { write: { refused: 'Conflict', details: { kind: 'Skill', name: 'tidy-notes' } }, kept: true },
     },
     {
-      name: 'REFUSED: a new skill at a name taken is a Conflict, the skill as it was',
+      name: 'REFUSED: a new skill at a name taken is AlreadyExists, the skill as it was',
       walk: (side) => {
         made(side);
         return {
-          write: act(side.door.skills.write(named('tidy-notes'), aSkill('tidy-notes', { body: 'Other.' }), undefined, libraryOn(side))),
+          write: refusal(side.door.skills.write(named('tidy-notes'), aSkill('tidy-notes', { body: 'Other.' }), undefined, libraryOn(side))),
           text: done(side.door.skills.read(named('tidy-notes'), libraryOn(side))).text,
         };
       },
-      says: { write: { refused: 'Conflict' }, text: renderSkill(aSkill()) },
+      says: { write: { refused: 'AlreadyExists', details: { kind: 'Skill', name: 'tidy-notes' } }, text: renderSkill(aSkill()) },
     },
     {
       name: 'REFUSED: a name that is no skill’s is Invalid, nothing written',
@@ -366,16 +368,34 @@ export const SKILL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { dir: '<root>/workflows/skills/tidy-notes', name: 'tidy-notes', written: ['SKILL.md'], text: renderSkill(aSkill()) },
     },
     {
-      name: 'REFUSED: onto a name the library has is a Conflict, the library as it was',
+      name: 'REFUSED: over a version the library no longer has is a Conflict, the library as it was',
       walk: (side) => {
         const from = sourceOn(side);
         made(side, aSkill('tidy-notes', { body: 'Mine.' }));
         return {
-          copy: act(side.door.skills.copy(named('tidy-notes'), from, libraryOn(side))),
+          copy: refusal(side.door.skills.copy(named('tidy-notes'), from, libraryOn(side), { over: 'stale' })),
           text: done(side.door.skills.read(named('tidy-notes'), libraryOn(side))).text,
         };
       },
-      says: { copy: { refused: 'Conflict' }, text: renderSkill(aSkill('tidy-notes', { body: 'Mine.' })) },
+      says: {
+        copy: { refused: 'Conflict', details: { kind: 'Skill', name: 'tidy-notes' } },
+        text: renderSkill(aSkill('tidy-notes', { body: 'Mine.' })),
+      },
+    },
+    {
+      name: 'REFUSED: onto a name the library has is AlreadyExists, the library as it was',
+      walk: (side) => {
+        const from = sourceOn(side);
+        made(side, aSkill('tidy-notes', { body: 'Mine.' }));
+        return {
+          copy: refusal(side.door.skills.copy(named('tidy-notes'), from, libraryOn(side))),
+          text: done(side.door.skills.read(named('tidy-notes'), libraryOn(side))).text,
+        };
+      },
+      says: {
+        copy: { refused: 'AlreadyExists', details: { kind: 'Skill', name: 'tidy-notes' } },
+        text: renderSkill(aSkill('tidy-notes', { body: 'Mine.' })),
+      },
     },
     {
       name: 'REFUSED: a skill the source does not have is NotFound, nothing written',

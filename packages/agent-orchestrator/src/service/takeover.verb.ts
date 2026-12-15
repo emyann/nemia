@@ -82,9 +82,9 @@ function takeOverRefusal(pid: number, lease: DaemonStanding, by: string = INSTAL
  */
 export const takeOverConfirmed = (pid: number, host: TakeoverHost, by: string = INSTALL_BY) =>
   tried(() => {
-    const refusal = takeOverRefusal(pid, host.lease(), by);
+    const lease = host.lease();
+    const refusal = takeOverRefusal(pid, lease, by);
     if (refusal !== null) {
-      const lease = host.lease();
       throw new Conflict({
         message: refusal,
         details: { causes: [lease.kind !== 'ticking' ? { reason: 'NotTicking' } : { reason: 'FieldValueInvalid', field: 'take-over' }] },

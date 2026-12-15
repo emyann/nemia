@@ -20,7 +20,7 @@ import path from 'node:path';
 import { Context, Effect, Layer } from 'effect';
 import { knownIn } from '../folder/known.store.ts';
 import { checked, doorOf, fromThrow, rootedDoor, type DoorOf } from '../door/door.store.ts';
-import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
+import { Invalid, NotFound, refusalOf, type Refusal } from '../refusal/refusal.ts';
 import { AGENTS_FOLDER } from '../step/step.ts';
 import { Agent as AgentRecord, AgentName } from './agents.model.ts';
 import {
@@ -33,7 +33,6 @@ import {
   type DefinitionThere,
   type SkillsFound,
 } from './agents.ts';
-import type { VersionRefused } from '../folder/folder.ts';
 import { removeAgent, writeAgent, type AgentSidecar, type AgentWritten } from './agents.store.ts';
 import { clearCustomInstructions, customInstructionsFor, writeCustomInstructions } from '../custom/custom.store.ts';
 import { agentsFor, agentVersion, loadAgents, readCustomInstructions } from './read.store.ts';
@@ -98,6 +97,7 @@ export type AgentDoorShape = {
 const nameChecked = checked(AgentName.OnCreate, (name: unknown) => ({
   words: `the agent ${JSON.stringify(name)}`,
   kind: 'Agent',
+  ...(typeof name === 'string' ? { name } : {}),
   field: 'metadata.name',
 }));
 
@@ -114,14 +114,6 @@ const agentChecked = checked(AgentRecord, (agent: { name: string }) => ({
  */
 const unread = (draft: AgentDraft) => ({ ...draft, keys: { ...draft.keys, output: null } });
 
-/** The refusal `definitionVersionRefusal` chose, as the refusal of its kind. */
-const refusalOf = (refused: VersionRefused) =>
-  refused.kind === 'NotFound'
-    ? new NotFound({ message: refused.message })
-    : refused.kind === 'Conflict'
-      ? new Conflict({ message: refused.message })
-      : new Invalid({ message: refused.message });
-
 /**
  * The door over `layer`: each method as `doorOf` makes it, each name and each write checked before the layer acts.
  * @param layer The layer the door acts on: the store's files, or the memory stand-in.
@@ -131,7 +123,9 @@ export function agentDoorOver(layer: AgentLayer) {
   const judged = (name: AgentName, does: 'write' | 'remove', version: string | undefined, at: AgentAt) =>
     Effect.flatMap(door.agents.there(name, at), (there) => {
       const refused = definitionVersionRefusal('agent', name, does, there, version);
-      return refused === null ? Effect.void : Effect.fail(refusalOf(refused));
+      return refused === null
+        ? Effect.void
+        : Effect.fail(refusalOf(refused.kind, { message: refused.message, details: { kind: 'Agent', name } }));
     });
   return {
     agents: {
@@ -139,7 +133,12 @@ export function agentDoorOver(layer: AgentLayer) {
       list: (holder) =>
         path.isAbsolute(holder)
           ? door.agents.list(holder as AgentName)
-          : Effect.fail(new Invalid({ message: `${holder} is not absolute: name the folder of agents by its whole path.` })),
+          : Effect.fail(
+              new Invalid({
+                message: `${holder} is not absolute: name the folder of agents by its whole path.`,
+                details: { causes: [{ reason: 'FieldValueInvalid', field: 'dir' }] },
+              }),
+            ),
       read: (name, at) => Effect.andThen(nameChecked(name), door.agents.read(name, at)),
       there: (name, at) => Effect.andThen(nameChecked(name), door.agents.there(name, at)),
       write: (name, draft, version, at) =>
@@ -150,6 +149,7 @@ export function agentDoorOver(layer: AgentLayer) {
             return yield* Effect.fail(
               new Invalid({
                 message: `a new agent is not renamed from another: to rename ${AGENTS_FOLDER}/${name}.md to ${draft.name}, give the version it was read at.`,
+                details: { kind: 'Agent', name: draft.name },
               }),
             );
           yield* agentChecked(yield* fromThrow(() => parseAgent(draft.name, renderAgent(unread(draft)))));
@@ -173,6 +173,7 @@ export function agentDoorOver(layer: AgentLayer) {
             return yield* Effect.fail(
               new Invalid({
                 message: `the custom instructions for ${name} are blank. Write the words the agent is to be told, or remove them: nemia agents custom ${name} --clear.`,
+                details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueRequired', field: 'text' }] },
               }),
             );
           return yield* door.custom.write(name, text, repo);
@@ -205,6 +206,7 @@ export function agentFiles(home: string) {
         if (agent === undefined)
           throw new NotFound({
             message: `${path.join(at.dir, `${name}.md`)} is not there: name an agent the folder has, or write it first.`,
+            details: { kind: 'Agent', name },
           });
         if (agent instanceof Error) throw agent;
         return agent;

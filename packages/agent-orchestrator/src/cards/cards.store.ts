@@ -116,6 +116,7 @@ const noCardToRewrite = (name: string) =>
 const nameChecked = checked(CardName.OnCreate, (name: string) => ({
   words: `a card under ${JSON.stringify(name)}`,
   kind: 'Card',
+  name,
   field: 'metadata.name',
 }));
 

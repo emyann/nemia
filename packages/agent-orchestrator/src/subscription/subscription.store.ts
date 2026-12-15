@@ -101,6 +101,7 @@ export const noSubscription = (name: string) =>
 const nameChecked = checked(SubscriptionName.OnCreate, (name: string) => ({
   words: `a subscription under ${JSON.stringify(name)}`,
   kind: 'Subscription',
+  name,
   field: 'metadata.name',
 }));
 

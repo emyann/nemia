@@ -73,12 +73,12 @@ export const days = (home: string, tier: Tier) => {
  * @param lines The rolled lines, each appended to its day's file.
  */
 export const appendLines = (home: string, tier: Tier, lines: readonly RollupLine[]) => {
-  for (const line of lines) {
+  for (const [i, line] of lines.entries()) {
     const strange = strangeLabels(line.l);
     if (strange.length)
       throw new Invalid({
         message: `A series line may not be labelled ${strange.join(', ')}: its labels are ${SERIES_LABEL_KEYS.join(', ')}. A run's own detail stays in its record.`,
-        details: { causes: [{ reason: 'FieldValueNotSupported', field: 'lines[].l' }] },
+        details: { causes: [{ reason: 'FieldValueNotSupported', field: `lines[${i}].l` }] },
       });
   }
   if (!lines.length) return;

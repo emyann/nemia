@@ -5,7 +5,7 @@
  * not held but something else is at its name is `other`. The words are nobody's law; the kind is the api's answer (its `refusedAs`).
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { VersionRefused } from '../src/folder/folder.ts';
+import type { VersionRefused } from './workflow-version.contract.ts';
 
 /** What is at a definition's name now: nothing, something that is none (a skill's folder with no SKILL.md), or one held at a version. */
 export type DefinitionThere = { kind: 'none' } | { kind: 'other' } | { kind: 'held'; version: string };
@@ -35,14 +35,14 @@ const definitionVersionRefusalSpec = spec<
       condition: ({ input: [, , does, there], output }) => !(does === 'remove' && there.kind !== 'held') || output === null,
     },
     otherIsTaken: {
-      description: 'A new write where something else is is a Conflict: the name is taken by what is no definition',
+      description: 'A new write where something else is is AlreadyExists: the name is taken by what is no definition',
       condition: ({ input: [, , does, there, given], output }) =>
-        !(does === 'write' && there.kind === 'other' && given === undefined) || output?.kind === 'Conflict',
+        !(does === 'write' && there.kind === 'other' && given === undefined) || output?.kind === 'AlreadyExists',
     },
     unversionedWriteIsTaken: {
-      description: 'A write with no version over a held one is a Conflict: it would write over a definition it never read',
+      description: 'A write with no version over a held one is AlreadyExists: a new definition meets a name taken',
       condition: ({ input: [, , does, there, given], output }) =>
-        !(does === 'write' && there.kind === 'held' && given === undefined) || output?.kind === 'Conflict',
+        !(does === 'write' && there.kind === 'held' && given === undefined) || output?.kind === 'AlreadyExists',
     },
     unversionedRemoveIsInvalid: {
       description: 'A removal with no version of a held one is Invalid: it is checked against the version it was read at',

@@ -6,9 +6,10 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { Schema } from 'effect';
+import { Effect, Schema } from 'effect';
 import { COMMAND_WORDS, CommandRefused, dollarsOf as dollarsOfObjects, parseArgv as parseArgvOf } from 'objects';
 import { dollarsOf } from '../keys/keys.ts';
+import { checked, selectorsIn } from './entry.verb.ts';
 import { amountOf, commandBreaks, helpOf, leftOut, parseArgv, RENAMED, renamedIn, renamedValues, type Spec, toolsOf } from './command.ts';
 import { TABLE } from './commands.verb.ts';
 
@@ -583,4 +584,20 @@ test("a link's tool carries the query values its link sends where a call gives n
 test("a budget's dollars read as the command line's parser reads an amount: keys' dollarsOf and objects' agree", () => {
   for (const written of ['5', '2.50', ' 3 ', '0', '0.0', '-1', '1e3', '$5', '5 USD', '', '.5', '5.', '007'])
     assert.equal(dollarsOf(written), dollarsOfObjects(written), written);
+});
+
+test("a command entry's usage refusal carries the key it is about: the field given, and the selector's own", async () => {
+  const refusedBy = async <A>(effect: Effect.Effect<A, { _tag: string; details?: unknown }>) => {
+    const err = await Effect.runPromise(Effect.flip(effect));
+    return { _tag: err._tag, details: err.details };
+  };
+  assert.deepEqual(await refusedBy(checked('words', 'budget')), {
+    _tag: 'Invalid',
+    details: { causes: [{ reason: 'FieldValueInvalid', field: 'budget' }] },
+  });
+  assert.deepEqual(await refusedBy(checked('words')), { _tag: 'Invalid', details: { causes: [{ reason: 'FieldValueInvalid' }] } });
+  assert.deepEqual(await refusedBy(selectorsIn({ selector: ' ' })), {
+    _tag: 'Invalid',
+    details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.selector' }] },
+  });
 });

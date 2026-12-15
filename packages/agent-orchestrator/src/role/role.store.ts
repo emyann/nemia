@@ -20,14 +20,6 @@ import { tableKeyOf, type AccessTable } from '../keyspace/index.ts';
 import { firstRefusal } from '../record/record.store.ts';
 import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
 
-/** The served kind each collection's `what` names in a refusal. */
-const KIND_OF = {
-  role: 'Role',
-  'cluster role': 'ClusterRole',
-  'role binding': 'RoleBinding',
-  'cluster role binding': 'ClusterRoleBinding',
-} as const satisfies Record<string, 'Role' | 'ClusterRole' | 'RoleBinding' | 'ClusterRoleBinding'>;
-
 /** The keys the bindings are announced under when written, a factory's and the store's: what a reader of who is bound wakes on. */
 export const BINDINGS_PREFIXES = ['/registry/role_bindings/', '/registry/cluster_role_bindings/'] as const;
 
@@ -76,47 +68,72 @@ export type RoleDoorShape = {
   };
 };
 
-/** Each collection: its table, whether a namespace holds it, the Schema of its spec and what it is called in a refusal. */
+/** Each collection: its table, whether a namespace holds it, the Schema of its spec and its kind. */
 const COLLECTIONS = {
-  roles: { table: 'roles', namespaced: true, schema: RoleSpec, what: 'role' },
-  clusterRoles: { table: 'cluster_roles', namespaced: false, schema: RoleSpec, what: 'cluster role' },
-  bindings: { table: 'role_bindings', namespaced: true, schema: RoleBindingSpec, what: 'role binding' },
-  clusterBindings: { table: 'cluster_role_bindings', namespaced: false, schema: ClusterRoleBindingSpec, what: 'cluster role binding' },
-} as const satisfies Record<string, { table: AccessTable; namespaced: boolean; schema: Schema.Top; what: string }>;
+  roles: { table: 'roles', namespaced: true, schema: RoleSpec, kind: 'Role' },
+  clusterRoles: { table: 'cluster_roles', namespaced: false, schema: RoleSpec, kind: 'ClusterRole' },
+  bindings: { table: 'role_bindings', namespaced: true, schema: RoleBindingSpec, kind: 'RoleBinding' },
+  clusterBindings: {
+    table: 'cluster_role_bindings',
+    namespaced: false,
+    schema: ClusterRoleBindingSpec,
+    kind: 'ClusterRoleBinding',
+  },
+} as const satisfies Record<string, { table: AccessTable; namespaced: boolean; schema: Schema.Top; kind: RoleKind }>;
+
+/** A kind the door's collections serve. */
+export type RoleKind = 'Role' | 'ClusterRole' | 'RoleBinding' | 'ClusterRoleBinding';
+
+/** What each kind is called in a refusal's words. */
+export const ROLE_WHAT = {
+  Role: 'role',
+  ClusterRole: 'cluster role',
+  RoleBinding: 'role binding',
+  ClusterRoleBinding: 'cluster role binding',
+} as const satisfies Record<RoleKind, string>;
 
 /** Each name refused (`Invalid`) where it is no factory's or no object's; what both layers check before they touch a record. */
-function named(namespace: string | null, name: string) {
-  const bad = (namespace === null ? undefined : factoryNameRefusal(namespace)) ?? agentNameRefusal(name);
-  if (bad !== undefined) throw new Invalid({ message: bad });
+function named(kind: RoleKind, namespace: string | null, name: string) {
+  const badNamespace = namespace === null ? undefined : factoryNameRefusal(namespace);
+  const bad = badNamespace ?? agentNameRefusal(name);
+  if (bad !== undefined)
+    throw new Invalid({
+      message: bad,
+      details: {
+        kind,
+        name,
+        causes: [{ reason: 'FieldValueInvalid', field: badNamespace === undefined ? 'metadata.name' : 'metadata.namespace' }],
+      },
+    });
 }
 
 /** A write raced by another between its read and its write, as a refusal. */
-const raced = (err: { readonly key: string }) =>
-  new Conflict({ message: `${err.key} was written by another while it was written here: run again.` }) satisfies Refusal as Refusal;
+const raced = (kind: RoleKind, name: string) => (err: { readonly key: string }) =>
+  new Conflict({
+    message: `${err.key} was written by another while it was written here: run again.`,
+    details: { kind, name },
+  }) satisfies Refusal as Refusal;
 
 /** The refusal of a person's write or removal over a record the template keeps: its file in the tree is where it changes. */
-const keptByTemplate = (what: string, name: string, namespace: string | null) =>
+const keptByTemplate = (kind: RoleKind, name: string, namespace: string | null) =>
   new Conflict({
-    message: `the ${what} ${name}${namespace === null ? '' : ` of ${namespace}`} is kept by the factory's template, which writes it from the factory's tree on each pass: change its file under roles/, rolebindings/ or clusterrolebindings/ in the tree, and the next pass applies it. Nothing was written.`,
+    message: `the ${ROLE_WHAT[kind]} ${name}${namespace === null ? '' : ` of ${namespace}`} is kept by the factory's template, which writes it from the factory's tree on each pass: change its file under roles/, rolebindings/ or clusterrolebindings/ in the tree, and the next pass applies it. Nothing was written.`,
+    details: { kind, name, causes: [{ reason: 'FieldValueInvalid', field: 'status.origin' }] },
   }) satisfies Refusal as Refusal;
 
 /**
  * The collection `over` makes of `door`'s, each write's spec checked by its Schema before it is written, and a person's write or removal
  * over a record the template keeps refused (`Conflict`): the one gate the api's PUT and DELETE and an approved proposal's apply all pass.
  */
-const checkedCollection = <Spec>(collection: RoleCollection<Spec>, schema: Schema.Top, what: string) =>
+const checkedCollection = <Spec>(collection: RoleCollection<Spec>, schema: Schema.Top, kind: RoleKind) =>
   ({
     ...collection,
     write: (record) =>
       Effect.gen(function* () {
-        yield* checked(schema, () => ({
-          words: `the ${what} ${record.name}`,
-          kind: KIND_OF[what as keyof typeof KIND_OF],
-          name: record.name,
-        }))(record.spec);
+        yield* checked(schema, () => ({ words: `the ${ROLE_WHAT[kind]} ${record.name}`, kind, name: record.name }))(record.spec);
         if (record.origin !== 'template') {
           const there = yield* collection.read(record.namespace, record.name);
-          if (there?.origin === 'template') return yield* Effect.fail(keptByTemplate(what, record.name, record.namespace));
+          if (there?.origin === 'template') return yield* Effect.fail(keptByTemplate(kind, record.name, record.namespace));
         }
         return yield* collection.write(record);
       }),
@@ -124,7 +141,7 @@ const checkedCollection = <Spec>(collection: RoleCollection<Spec>, schema: Schem
       Effect.gen(function* () {
         if (origin !== 'template') {
           const there = yield* collection.read(namespace, name);
-          if (there?.origin === 'template') return yield* Effect.fail(keptByTemplate(what, name, namespace));
+          if (there?.origin === 'template') return yield* Effect.fail(keptByTemplate(kind, name, namespace));
         }
         return yield* collection.remove(namespace, name, origin);
       }),
@@ -136,16 +153,16 @@ const checkedCollection = <Spec>(collection: RoleCollection<Spec>, schema: Schem
  */
 export function roleDoorOver(door: RoleDoorShape) {
   return {
-    roles: checkedCollection(door.roles, COLLECTIONS.roles.schema, COLLECTIONS.roles.what),
-    clusterRoles: checkedCollection(door.clusterRoles, COLLECTIONS.clusterRoles.schema, COLLECTIONS.clusterRoles.what),
-    bindings: checkedCollection(door.bindings, COLLECTIONS.bindings.schema, COLLECTIONS.bindings.what),
-    clusterBindings: checkedCollection(door.clusterBindings, COLLECTIONS.clusterBindings.schema, COLLECTIONS.clusterBindings.what),
+    roles: checkedCollection(door.roles, COLLECTIONS.roles.schema, COLLECTIONS.roles.kind),
+    clusterRoles: checkedCollection(door.clusterRoles, COLLECTIONS.clusterRoles.schema, COLLECTIONS.clusterRoles.kind),
+    bindings: checkedCollection(door.bindings, COLLECTIONS.bindings.schema, COLLECTIONS.bindings.kind),
+    clusterBindings: checkedCollection(door.clusterBindings, COLLECTIONS.clusterBindings.schema, COLLECTIONS.clusterBindings.kind),
     subjects: door.subjects,
   } satisfies RoleDoorShape;
 }
 
 /** The record `text` holds, or why it is none, naming the key and the fix. */
-function recordIn<Spec>(text: string, key: string, namespace: string | null, name: string, schema: Schema.Top) {
+function recordIn<Spec>(kind: RoleKind, text: string, key: string, namespace: string | null, name: string, schema: Schema.Top) {
   const file = Schema.Struct({
     since: Schema.String,
     spec: schema as Schema.Codec<unknown>,
@@ -154,11 +171,18 @@ function recordIn<Spec>(text: string, key: string, namespace: string | null, nam
   });
   const fix = 'write it again with a PUT of its path in the api';
   const json = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))(text);
-  if (Result.isFailure(json)) throw new Invalid({ message: `the record ${key} is not JSON: ${fix}.` });
+  if (Result.isFailure(json))
+    throw new Invalid({
+      message: `the record ${key} is not JSON: ${fix}.`,
+      details: { kind, name, causes: [{ reason: 'FieldValueInvalid', field: 'doc' }] },
+    });
   const read = Schema.decodeUnknownResult(file)(json.success);
   if (Result.isFailure(read)) {
     const { path: at, words } = firstRefusal(file, json.success);
-    throw new Invalid({ message: `the record ${key}: ${at.length ? `its ${at.join('.')} ` : ''}${words}: ${fix}.` });
+    throw new Invalid({
+      message: `the record ${key}: ${at.length ? `its ${at.join('.')} ` : ''}${words}: ${fix}.`,
+      details: { kind, name, causes: [{ reason: 'FieldValueInvalid', field: at.length ? at.join('.') : 'doc' }] },
+    });
   }
   const { since, spec, origin, factory } = read.success;
   return {
@@ -175,12 +199,13 @@ function recordIn<Spec>(text: string, key: string, namespace: string | null, nam
 type AccessRow = { readonly namespace: string; readonly name: string; readonly doc: string };
 
 /** One collection's entry: its table, whether a namespace holds it, and the Schema of its spec. */
-type Entry = { readonly table: AccessTable; readonly namespaced: boolean; readonly schema: Schema.Top };
+type Entry = { readonly table: AccessTable; readonly namespaced: boolean; readonly schema: Schema.Top; readonly kind: RoleKind };
 
 /** The record a row holds, in the namespace the collection says (none where store-wide). */
 const recordOf = <Spec>(entry: Entry, row: AccessRow) =>
   fromThrow(() =>
     recordIn<Spec>(
+      entry.kind,
       row.doc,
       tableKeyOf(entry.table, row.namespace, row.name),
       entry.namespaced ? row.namespace : null,
@@ -218,24 +243,25 @@ function collectionOf<Spec>(open: Effect.Effect<Keyspace, Refusal>, held: Effect
   const select = `SELECT namespace, name, doc FROM ${entry.table}`;
   const scope = (namespace: string | null) => (entry.namespaced ? (namespace ?? '') : '');
   const bound = entry.table === 'role_bindings' || entry.table === 'cluster_role_bindings';
-  const kind = entry.table === 'role_bindings' ? 'RoleBinding' : 'ClusterRoleBinding';
+  const { kind } = entry;
+  const binding = kind === 'RoleBinding' || kind === 'ClusterRoleBinding' ? kind : undefined;
   return {
     list: (namespace) =>
       Effect.gen(function* () {
-        yield* fromThrow(() => named(namespace, 'any'));
+        yield* fromThrow(() => named(kind, namespace, 'any'));
         return yield* recordsOf<Spec>(held, entry, `${select} WHERE namespace = ? ORDER BY name`, [scope(namespace)]);
       }),
     templated: () => recordsOf<Spec>(held, entry, `${select} WHERE origin = 'template' ORDER BY namespace, name`, []),
     every: () => recordsOf<Spec>(held, entry, `${select} ORDER BY namespace, name`, []),
     read: (namespace, name) =>
       Effect.gen(function* () {
-        yield* fromThrow(() => named(namespace, name));
+        yield* fromThrow(() => named(kind, namespace, name));
         const [one] = yield* recordsOf<Spec>(held, entry, `${select} WHERE namespace = ? AND name = ?`, [scope(namespace), name]);
         return one;
       }),
     write: (record) =>
       Effect.gen(function* () {
-        yield* fromThrow(() => named(record.namespace, record.name));
+        yield* fromThrow(() => named(kind, record.namespace, record.name));
         const keyspace = yield* open;
         const namespace = scope(record.namespace);
         const doc = JSON.stringify({
@@ -260,15 +286,15 @@ function collectionOf<Spec>(open: Effect.Effect<Keyspace, Refusal>, held: Effect
                 columns: { origin: record.origin ?? 'user', ...(bound ? roleOf(record.spec) : {}), doc },
                 files: [],
               });
-              if (bound) yield* subjectsWritten(tx, kind, namespace, record.name, subjects);
+              if (binding !== undefined) yield* subjectsWritten(tx, binding, namespace, record.name, subjects);
             }),
           )
-          .pipe(Effect.mapError(raced));
+          .pipe(Effect.mapError(raced(kind, record.name)));
         return record;
       }),
     remove: (namespace, name) =>
       Effect.gen(function* () {
-        yield* fromThrow(() => named(namespace, name));
+        yield* fromThrow(() => named(kind, namespace, name));
         const keyspace = yield* held;
         if (keyspace === undefined) return false;
         const at = scope(namespace);
@@ -278,11 +304,11 @@ function collectionOf<Spec>(open: Effect.Effect<Keyspace, Refusal>, held: Effect
               const there = yield* tx.rows.all(`SELECT 1 AS one FROM ${entry.table} WHERE namespace = ? AND name = ?`, [at, name]);
               if (there.length === 0) return false;
               yield* tx.put(entry.table, { verb: 'delete', namespace: at, name, expected: null, columns: {}, files: [] });
-              if (bound) yield* subjectsWritten(tx, kind, at, name, []);
+              if (binding !== undefined) yield* subjectsWritten(tx, binding, at, name, []);
               return true;
             }),
           )
-          .pipe(Effect.mapError(raced));
+          .pipe(Effect.mapError(raced(kind, name)));
       }),
   } satisfies RoleCollection<Spec>;
 }

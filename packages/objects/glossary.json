@@ -1377,6 +1377,12 @@
           "card": "errors: Every refusal answers Kubernetes' Status"
         }
       ]
+    },
+    {
+      "term": "LinkLeaves",
+      "meaning": "a link in a skill's folder whose target is outside the folder its links may stay inside.",
+      "type": "CauseCode",
+      "retired": []
     }
   ]
 }

@@ -131,14 +131,15 @@ of its kind, never from an older file that looks alike:
   `env.<NAME>`, a file of the store by its name (`a2a-agents.json`, `standing.json`), and an api body or query key as `payload.<key>` or
   `query.<key>`. A refusal that is no key's names its cause by `StoreHeld`, `NotTicking`, `ServiceFailed` or `InstalledStore`.
 - **A create that meets a taken name throws `AlreadyExists`**, never `Conflict`; a client that read `Conflict` to mean "there already"
-  reads `AlreadyExists` in the same change. No client reads `reason === 'Conflict'`, but these take an `AlreadyExists` (answered as the
+  reads `AlreadyExists` in the same change. Only `apps/cli/src/objects.ts`'s `answerOf` reads `reason === 'Conflict'`; these take an `AlreadyExists` (answered as the
   `Conflict` class at 409) as a `Conflict`, and an area that turns a site into `AlreadyExists` fixes the read in the same change:
   `apps/cli/src/pair.ts:100` reads it as lapsed;
+  `apps/web/src/components/agent/SkillPage.tsx:50,62` reads it as stale (it sends versioned writes only, as `WorkflowBuilder` does, so it meets none from a definition's write); `LinkRefusal.tsx:17-18`, `PairBrowser.tsx:73` and
   `apps/web/src/components/agent/SkillPage.tsx:50,62` reads it as stale; `LinkRefusal.tsx:17-18`, `PairBrowser.tsx:73` and
   `WorkflowBuilder.tsx:473` (under `apps/web/src/components`) key on status 409.
 - **`tools/guards/test/refusal-details.test.ts` counts what is still owed**: each refusal built with no `details`, per file, against a
-  baseline that only shrinks (`refusal-details.baseline.ts`). A helper that builds refusals for its callers (`refuse` in
-  `agents.store.ts`, `refusalOf` in `workflows.store.ts`, the `REFUSED` table in `pause.store.ts`) escapes the count: read it too.
+  baseline that only shrinks (`refusal-details.baseline.ts`). A helper that builds refusals for its callers (the `REFUSED` table in `pause.store.ts`)
+  escapes the count: read it too. `refusalOf` in `src/refusal/refusal.ts` builds the class a version judgement chose from the `details` its door gives.
 
 ## Runs, phases and asks
 

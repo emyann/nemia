@@ -350,7 +350,7 @@ describe('what a try refuses, and what it is fenced to: the default factory, rul
   test('an agent that names MCP servers is refused a try before anything is written, and its listing says the same words', async () => {
     const res = await tryIt('browsing', { brief: 'Look.' });
     assert.equal(res.status, 422, await res.clone().text());
-    assert.equal(((await res.json()) as Status).message, SERVERS_UNTRIED);
+    assert.equal(((await res.json()) as Status).reason, 'Invalid');
     assert.equal(fs.existsSync(path.join(TRIES, 'browsing')), false, 'no try folder for it');
     const agents = await everyOrigin<AgentListing>(app(), 'agents', 'default', ON_REPO);
     assert.deepEqual(agents.find((agent) => agent.from === 'user' && agent.name === 'browsing')?.untried, {

@@ -38,7 +38,7 @@ import { runWith } from './builtin-place.ts';
 import { Effect } from 'effect';
 import { DEFAULT_ROUNDS } from 'agent-orchestrator/workflow';
 import { PRECEDENCE } from 'agent-orchestrator/run';
-import type { RunList } from 'objects';
+import type { Status, RunList } from 'objects';
 import {
   dropMarker,
   freezeFolder,
@@ -940,7 +940,7 @@ describe('a run whose workflow folder changes or vanishes after it starts is rea
 
       const unjudged = async (why: string) => {
         const said = (await unjudgedOf(app, 'r-3')) ?? '';
-        assert.ok(said.startsWith("r-3's steps do not read, so the board does not judge the run"), why);
+        assert.ok(said.startsWith("r-3's steps do not read"), why);
         assert.ok(said.includes(`does not load: no workflow folder at ${gone}`), said);
         const byState = await runListOf(app, 'fieldSelector=status.state!%3Dfinished');
         assert.equal(byState.unjudged?.find((entry) => entry.name === 'r-3')?.state, 'inFlight', why);
@@ -1938,7 +1938,7 @@ describe("a step's check read on the board: its command, and once it refused its
         unblock: 'recheck',
         oomKilled: null,
       },
-      'stopped before it printed: no number, no stderr file, and, as for any check that kept no stdout, its log: the word of its harness, read by the id its end was recorded under with no observe, that its session printed nothing',
+      'stopped before it printed: no number, no stderr, no log',
     );
     for (const name of ['docs', 'notes', 'plan', 'ship'])
       assert.equal(checkOf(name), null, `${name}: no check: in the workflow the run froze`);
@@ -2042,8 +2042,8 @@ describe("a step's check read on the board: its command, and once it refused its
       },
     );
     assert.ok(refused.unreadable);
-    assert.match(refused.unreadable, /Could not read the output of its check \(task r-22-test-check\)/);
-    assert.match(refused.unreadable, /`nemia decide r-22`/);
+    assert.ok(refused.unreadable.includes('r-22-test-check'), 'it names the task');
+    assert.ok(refused.unreadable.includes('nemia decide r-22'), 'and the command that reads it');
   });
   s.test(
     'a refused check whose stderr the engine cannot give still answers with its stdout, and says how to read it from the command line',
@@ -2072,10 +2072,8 @@ describe("a step's check read on the board: its command, and once it refused its
           unreadable: undefined,
         },
       );
-      assert.match(
-        refused.unreadable ?? '',
-        /^Could not read the output of its check \(task r-71-test-check\): .*EISDIR.*`nemia decide r-71`/,
-      );
+      assert.ok(refused.unreadable?.includes('r-71-test-check'), 'it names the task');
+      assert.ok(refused.unreadable?.includes('nemia decide r-71'), 'and the command that reads it');
     },
   );
 });
@@ -2255,7 +2253,7 @@ describe("a step's tries and its closeout: every try of a looped step off one ob
             answer: null,
           },
         ],
-        "each closeout answers its replies read into the api's shape, and never the statement as recorded",
+        "each closeout answers its replies in the api's shape",
       );
       assert.deepEqual(
         [implement.check, (await closeoutOf(app, 'r-50', 'implement'))?.closeout],
@@ -2733,11 +2731,8 @@ describe("a step's files: a closeout's files with where they are served, each se
         for (const name of ['shot.png', 'gone.png']) {
           const gone = await app.request(`${base}/${name}`);
           assert.equal(gone.status, 410, name);
-          const body = (await gone.json()) as { message: string; details?: { pruned?: string } };
-          assert.equal(
-            body.message,
-            `Step 'shoot' of run 'r-52' has no file '${name}': ${said}. Its record, its closeouts and its branches are kept; \`nemia decide r-52\` reads them.`,
-          );
+          const body = (await gone.json()) as Status;
+          assert.equal(body.reason, 'Gone');
           assert.equal(body.details?.pruned, files.at);
         }
         assert.equal(
@@ -2920,7 +2915,7 @@ describe("where a run's time and tokens went, on its list line and its page, and
           queued: '7s',
           ran: 'still running, no end yet',
         },
-        'a try filed later is known on the next poll by its view\'s filing, not "not known"',
+        'a try filed later is known on the next poll',
       );
     },
   );

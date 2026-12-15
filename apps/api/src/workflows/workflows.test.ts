@@ -282,7 +282,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
           settings: {},
           folderTeam: false,
           version: await revisionOf('broken'),
-          error: refused.message,
+          error: refused.causes[0].message,
           unfilled: null,
         },
         {

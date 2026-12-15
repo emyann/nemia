@@ -242,7 +242,7 @@ describe('a person works in a factory with hires: the listing names what is unfi
           { refused: null, agents: [{ name: 'ada', description: null }] },
           { refused: null, agents: [{ name: 'ada', description: null }] },
         ],
-        'in a factory that offers the workflow, the repository agents are hired',
+        'a factory that offers the workflow hires the agents',
       );
       assert.deepEqual(
         plain.body.hiring,

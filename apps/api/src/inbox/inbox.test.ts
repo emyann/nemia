@@ -554,7 +554,7 @@ describe("a person files cards, in a factory and out of one, lists them, opens a
           filedAt: old.toISOString(),
           labels: {},
         },
-        'listed with its title and filing time, its body left out, and started as none',
+        'listed with its title and time, its body left out',
       );
       const namedEntry = entries.find((e) => e.name === named.name)!;
       assert.deepEqual(

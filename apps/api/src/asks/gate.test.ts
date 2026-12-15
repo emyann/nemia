@@ -102,7 +102,9 @@ const R = 'r-gate';
 let record = '';
 /** The same run, called off while its plan waited at its gate. */
 const CANCELLED = 'r-gate-cancelled';
-/** What the decision says of the approve command it offers at the plan gate. */
+/** The commands the decision offers at the plan gate, and what it says of the approve one. */
+const approveCommand = `nemia approve ${R} plan`;
+const sendBackCommand = `nemia retry ${R} plan --message "<objection>"`;
 const approveSaid = `plan waits at its gate — with words: nemia approve ${R} plan --message "<words>"`;
 beforeEachTest(() => {
   record = gatedRun(R);
@@ -392,10 +394,10 @@ describe('a person approves a gate on the board: the need on the list and the de
       assert.deepEqual(
         await commandsOf(),
         [
-          { label: 'approve', command: `nemia approve ${R} plan`, said: approveSaid, step: 'plan' },
-          { label: 'send back', command: `nemia retry ${R} plan --message "<objection>"`, said: null, step: 'plan' },
+          { label: 'approve', command: approveCommand, said: approveSaid, step: 'plan' },
+          { label: 'send back', command: sendBackCommand, said: null, step: 'plan' },
         ],
-        "the decision offers the gate's two commands, as `nemia decide` prints them under the step, and nothing else on a run with no branch to land",
+        "the decision offers the gate's two commands alone",
       );
 
       const cancelled = await summary(CANCELLED);

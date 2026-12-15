@@ -230,7 +230,7 @@ describe("a person queues cards, reads their order and the tick's tries, and tak
       assert.deepEqual(
         byName.get(second.name)?.status.lastStart,
         { at: tried.at, repo, why: tried.why, refused: true },
-        "the tick's file for a start it refused, of the card as it stands",
+        "the tick's file for a start it refused",
       );
       assert.equal(byName.get(parked.name)?.spec.queued, undefined, 'a card not queued carries no `queued`');
     },

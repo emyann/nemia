@@ -1117,7 +1117,7 @@
     },
     {
       "term": "NotWaiting",
-      "meaning": "a proposal that is no longer waiting for a decision.",
+      "meaning": "a proposal no longer waiting for a decision, or a step not waiting where approve, retry, round, accept or merge acts.",
       "type": "CauseCode",
       "retired": [
         {
@@ -1377,6 +1377,141 @@
           "card": "errors: Every refusal answers Kubernetes' Status"
         }
       ]
+    },
+    {
+      "term": "RunHeld",
+      "meaning": "a run held by a person (`nemia hold`), whose steps wait until it is lifted.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "RunSucceeded",
+      "meaning": "a run that already succeeded, so what is asked of it is moot.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Raced",
+      "meaning": "a write that another writer won between the look and the write: look again and ask again.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NotApproved",
+      "meaning": "a step whose try is not approved, so there is no approval to take back.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "HandedOn",
+      "meaning": "a step that has handed on, so what is asked of it cannot be taken back.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NoLoop",
+      "meaning": "a step that closes no loop, so there is no round or acceptance to take back.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NotAsked",
+      "meaning": "a round or acceptance nobody asked for, so there is nothing to take back.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NotHeld",
+      "meaning": "a run that is not held, so there is nothing to lift.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Released",
+      "meaning": "a hold already released.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Paused",
+      "meaning": "a store that is already paused.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NotPaused",
+      "meaning": "a store that is not paused, so there is nothing to resume.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NotATry",
+      "meaning": "a run that is not an agent's try, which an agent's page does not remove.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "InFlight",
+      "meaning": "a run still working, which is not forgotten until it ends.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NotPrunable",
+      "meaning": "a run whose artifacts cannot be pruned.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NothingToPrune",
+      "meaning": "nothing a prune would remove.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Untrusted",
+      "meaning": "a place the factory has not trusted, so a run does not start on it.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Unfilled",
+      "meaning": "an agent of a workflow that the factory has not filled.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Unoffered",
+      "meaning": "a workflow the factory does not offer, so a run cannot start it.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "InUse",
+      "meaning": "a thing that runs still hold, named by `users`.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Templated",
+      "meaning": "a factory already taken over by a template.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "LeftBehind",
+      "meaning": "what an adoption would leave behind of the folder's own files.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "ArchiveTooLarge",
+      "meaning": "an archive over the size a template may be.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NotAnArchive",
+      "meaning": "bytes that are not a gzip archive, or do not unpack.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NoRepository",
+      "meaning": "a factory with no repository, which the need asked of needs one.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "ByPerson",
+      "meaning": "a step only a person takes: a sign-in or a command typed on the server.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NotInstalled",
+      "meaning": "a carried program that did not install.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "TryRunning",
+      "meaning": "an agent whose try is still running, so another is not started.",
+      "type": "CauseCode"
     },
     {
       "term": "LinkLeaves",

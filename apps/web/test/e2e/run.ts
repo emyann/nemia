@@ -181,7 +181,7 @@ function build() {
   }
   console.log('e2e: building the web app');
   try {
-    execFileSync(process.execPath, [fromNodeModules(path.join('vite', 'bin', 'vite.js')), 'build'], { cwd: WEB, stdio: 'pipe' });
+    execFileSync(process.execPath, [fromNodeModules(path.join('vite-plus', 'bin', 'vp')), 'build'], { cwd: WEB, stdio: 'pipe' });
   } catch (err) {
     const { stdout, stderr } = err as { stdout?: Buffer; stderr?: Buffer };
     throw new Error(plain(`the web app did not build:\n${String(stdout ?? '')}${String(stderr ?? '')}`), { cause: err });

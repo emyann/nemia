@@ -84,7 +84,14 @@ export function pathRefusals(name: string, files: readonly TreeFile[]) {
 function tarOf(name: string, files: readonly TreeFile[]) {
   const refused = pathRefusals(name, files);
   if (refused.length)
-    throw new Invalid({ message: `${name} was not packed:\n${refused.map((r) => `  ${r.file}: ${r.message}`).join('\n')}` });
+    throw new Invalid({
+      message: `${name} was not packed:\n${refused.map((r) => `  ${r.file}: ${r.message}`).join('\n')}`,
+      details: {
+        kind: 'Template',
+        name,
+        causes: refused.map((r) => ({ reason: 'FieldValueInvalid', field: `files[${r.file}]`, message: r.message })),
+      },
+    });
   const sorted = [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const parts = sorted.flatMap((file) => {
     const split = splitPath(`${name}/${file.path}`) ?? { prefix: '', name: file.path };
@@ -114,7 +121,10 @@ export const contentDigest = (name: string, files: readonly TreeFile[]) => diges
 export function packArchive(name: string, files: readonly TreeFile[], limit = ARCHIVE_LIMIT) {
   const tar = tarOf(name, files);
   if (tar.length > limit)
-    throw new Invalid({ message: `${name} was not packed: its tar is ${tar.length} bytes, over the ${limit} an archive holds.` });
+    throw new Invalid({
+      message: `${name} was not packed: its tar is ${tar.length} bytes, over the ${limit} an archive holds.`,
+      details: { kind: 'Template', name, causes: [{ reason: 'ArchiveTooLarge' }] },
+    });
   return { archive: gzipSync(tar), digest: digestOfTar(tar) };
 }
 
@@ -218,12 +228,18 @@ function clashes(entries: Entries) {
 /** The tar inside `bytes`, gunzipped up to `limit`; refused where they are no gzip, or unpack to more. */
 function gunzipped(bytes: Uint8Array, limit: number, source: string) {
   if (bytes[0] !== 0x1f || bytes[1] !== 0x8b)
-    throw new Invalid({ message: `${source} is no archive: its bytes are not gzip. Name an archive nemia template pack wrote.` });
+    throw new Invalid({
+      message: `${source} is no archive: its bytes are not gzip. Name an archive nemia template pack wrote.`,
+      details: { kind: 'Template', causes: [{ reason: 'NotAnArchive' }] },
+    });
   try {
     return gunzipSync(bytes, { maxOutputLength: limit });
   } catch (err) {
     const why = err instanceof RangeError ? `it unpacks to more than ${limit} bytes, the most an archive holds` : (err as Error).message;
-    throw new Invalid({ message: `${source} does not unpack: ${why}. Name an archive nemia template pack wrote.` });
+    throw new Invalid({
+      message: `${source} does not unpack: ${why}. Name an archive nemia template pack wrote.`,
+      details: { kind: 'Template', causes: [{ reason: err instanceof RangeError ? 'ArchiveTooLarge' : 'NotAnArchive' }] },
+    });
   }
 }
 
@@ -244,6 +260,11 @@ export function unpackArchive(bytes: Uint8Array, limit = ARCHIVE_LIMIT, source =
   if (!entries.refused.length && name === undefined) entries.refused.push({ entry: source, why: 'holds no file' });
   if (entries.refused.length || name === undefined)
     throw new Invalid({
+      details: {
+        kind: 'Template',
+        ...(name === undefined ? {} : { name }),
+        causes: entries.refused.map((r) => ({ reason: 'FieldValueInvalid', field: `files[${r.entry}]`, message: r.why })),
+      },
       message: `${source} was refused, and nothing was written:\n${entries.refused.map((r) => `  ${r.entry}: ${r.why}`).join('\n')}`,
     });
   const files = entries.files

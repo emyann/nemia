@@ -34,7 +34,7 @@ import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { FACTORY_NAME } from '../factory/factory.ts';
 import { fileLetGo } from '../inbox/index.ts';
 import { keyspaceAt, keyspaceFile, type Cell, type KeyTxn, type Keyspace } from '../keyspace/keyspace.store.ts';
-import { Conflict, NotFound, type Refusal } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, NotFound, type Refusal } from '../refusal/refusal.ts';
 
 /** A File's id: the prefix, then 32 hexadecimal digits of a random number, so no id is guessed from another. */
 const FILE_ID = new RegExp(`^${FILE_ID_PREFIX}[0-9a-f]{32}$`);
@@ -286,6 +286,7 @@ const keptIn = (open: Effect.Effect<Keyspace, Refusal>, home: string, namespace:
       const dir = filesDir(home, namespace);
       if (!FILE_ID.test(kept.id) || !namespaceKept(namespace) || !fs.existsSync(path.join(dir, `${kept.id}.part`)))
         throw new NotFound({
+          details: { kind: 'Factory', name: namespace, causes: [{ reason: 'FieldValueNotFound', field: `files[${kept.id}]` }] },
           message: `no file ${kept.id} was begun in ${namespace}, or it was let go of on its way: upload it again, POST /api/namespaces/${namespace}/files.`,
         });
       fs.renameSync(path.join(dir, `${kept.id}.part`), path.join(dir, kept.id));
@@ -296,7 +297,8 @@ const keptIn = (open: Effect.Effect<Keyspace, Refusal>, home: string, namespace:
       .pipe(
         Effect.mapError(
           (err) =>
-            new Conflict({
+            new AlreadyExists({
+              details: { kind: 'Factory', name: namespace, causes: [{ reason: 'FieldValueDuplicate', field: `files[${kept.id}]` }] },
               message: `${namespace} keeps a file ${kept.id} already (${err.refusal}): upload it again, under an id of its own.`,
             }),
         ),
@@ -375,6 +377,12 @@ const droppedIn = (held: Held, home: string, namespace: string, id: string) =>
           Effect.mapError(
             (err) =>
               new Conflict({
+                details: {
+                  kind: 'Factory',
+                  name: namespace,
+                  causes: [{ reason: err.refusal === 'referenced' ? 'InUse' : 'Raced', field: `files[${id}]` }],
+                  ...(err.refusal === 'referenced' && typeof err.pointer === 'string' ? { users: [err.pointer] } : {}),
+                },
                 message:
                   err.refusal === 'referenced'
                     ? `the file ${id} of ${namespace} is named by the record ${err.pointer ?? 'of another key'}, and was kept: remove that first.`
@@ -470,7 +478,15 @@ export const filesImported = Effect.fnUntraced(function* (home: string, keyspace
             files: [],
           }),
         )
-        .pipe(Effect.mapError((err) => new Conflict({ message: `${err.key} was written while it was imported: run again.` })));
+        .pipe(
+          Effect.mapError(
+            (err) =>
+              new Conflict({
+                details: { kind: 'Factory', name: former.namespace, causes: [{ reason: 'Raced', field: `files[${former.id}]` }] },
+                message: `${err.key} was written while it was imported: run again.`,
+              }),
+          ),
+        );
       made += 1;
     }
     yield* fromThrow(() => {

@@ -356,7 +356,7 @@ const modelSaid = (card: InboxCard, flags: RunModels | undefined, step: string) 
  * The runs a card's run is handed as context: its `from:`, then `opts.context`, a run both name once — refused as `contextRefusal` says.
  */
 function cardContext(card: InboxCard, opts: InboxStart, exists: (id: string) => boolean) {
-  const refusedFrom = contextRefusal(card.from ?? [], opts.after ?? [], exists, undefined, `${card.file}: from:`);
+  const refusedFrom = contextRefusal(card.from ?? [], opts.after ?? [], exists, undefined, `${card.file}: from:`, 'spec.from');
   if (refusedFrom) throw refusedFrom;
   return [...new Set([...(card.from ?? []), ...(opts.context ?? [])])];
 }

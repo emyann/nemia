@@ -27,8 +27,8 @@ const proposalAt = (factory: string, name: string) =>
     if (p === undefined)
       return yield* Effect.fail(
         new NotFound({
-          message: `${factory} has no proposal ${name}: list them with nemia get proposals -n ${factory}.`,
           details: { kind: 'Proposal', name },
+          message: `${factory} has no proposal ${name}: list them with nemia get proposals -n ${factory}.`,
         }),
       );
     return p;
@@ -40,7 +40,7 @@ const selectorOf = (fieldSelector: string | undefined) => {
   return selector === null
     ? Effect.fail(
         new Invalid({
-          details: { kind: 'Proposal', causes: [{ reason: 'FieldValueInvalid', field: 'fieldSelector' }] },
+          details: { kind: 'Proposal', causes: [{ reason: 'FieldValueInvalid', field: 'query.fieldSelector' }] },
           message: `fieldSelector ${fieldSelector} is none a proposal list takes: give status.phase=<phase> (or ==, !=), a phase being one of ${PROPOSAL_PHASES.join(', ')}, or an empty one for every proposal`,
         }),
       )

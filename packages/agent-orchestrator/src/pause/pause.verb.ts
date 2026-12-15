@@ -33,7 +33,11 @@ import {
 /** The timeout `text` says, in milliseconds; refused `Invalid` where it is out of its form. */
 const timeoutGiven = (text: string) => {
   const ms = timeoutOf(text);
-  if (ms === undefined) throw new Invalid({ message: `--timeout: ${timeoutRefusal(text)}: as nemia pause --timeout 10m` });
+  if (ms === undefined)
+    throw new Invalid({
+      message: `--timeout: ${timeoutRefusal(text)}: as nemia pause --timeout 10m`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'payload.timeout' }] },
+    });
   return ms;
 };
 

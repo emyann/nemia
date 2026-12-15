@@ -20,7 +20,7 @@ import {
   retriesDue,
   retryable,
   retryLines,
-  retryRefusal,
+  retryRefusal as retryRefused,
   retrySection,
   shownNote,
   shownStatus,
@@ -55,6 +55,9 @@ import { retryOffers } from '../src/retry/retry.ts';
 import { retriesNamed } from '../src/retry/index.ts';
 import { needsRefusedOf } from '../src/decide/decide.verb.ts';
 import { aRead, listing, names, phases, run, signedOffOnce, step, STEPS } from './assessed.ts';
+
+/** What `retryRefusal` refuses with, as its words: null where it refuses nothing. */
+const retryRefusal = (...args: Parameters<typeof retryRefused>) => retryRefused(...args)?.message ?? null;
 
 const CANCELLED = { cancelledAt: '2026-01-02T00:00:00Z' };
 const nothingShipped = () => false;
@@ -1839,7 +1842,7 @@ describe('`denials: fail`: a step that signed off denied a call reads denied', (
     assert.equal(refusal({ mode: 'continue' }), null);
     const GATED: StepSpec[] = [{ ...DENYING[0], gate: true }, DENYING[1]];
     names(
-      approvalRefusal(GATED, r, 'implement', undefined, p, signedDone, asked, () => undefined, [], denied),
+      approvalRefusal(GATED, r, 'implement', undefined, p, signedDone, asked, () => undefined, [], denied)?.message,
       'implement signed off',
       '`denials: fail`',
       'nothing to approve',

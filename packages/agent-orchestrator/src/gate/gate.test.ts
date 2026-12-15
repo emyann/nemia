@@ -231,6 +231,9 @@ describe('gateLines', () => {
   }
 });
 
+/** The words of a refusal, or null where there is none: what these tests read of an approval's, a retry's or a merge's refusal. */
+const wordsOf = (refusal: { readonly message: string } | null | undefined) => refusal?.message ?? null;
+
 /** `nemia approve <run> <name>` of `PLANNED` on `r`, as the verb asks it. */
 const refused = (
   r: Run,
@@ -239,7 +242,7 @@ const refused = (
   closeoutOf: (step: string) => Closeout | undefined = signedDone,
   message?: string,
   asks: RetryAsk[] = [],
-) => approvalRefusal(PLANNED, r, name, message, p, closeoutOf, asked, () => undefined, asks);
+) => wordsOf(approvalRefusal(PLANNED, r, name, message, p, closeoutOf, asked, () => undefined, asks));
 
 const WORDLESS: RetryAsk = { step: 'plan', try: 2, mode: 'continue', at: '2026-09-16T23:00:00.000Z' };
 
@@ -305,15 +308,17 @@ describe('approvalRefusal: a step that has not signed off, each in its own words
   }
   const checked: StepSpec[] = [{ ...step('plan'), check: 'test -f PLAN.md' }, ...PLANNED.slice(1)];
   const withPlanCheck = (phase: TaskPhase) =>
-    approvalRefusal(
-      checked,
-      atPlan({ steps: { plan: { taskId: 't1', check: { taskId: 'c1' } }, implement: { taskId: null }, review: { taskId: null } } }),
-      'plan',
-      undefined,
-      phases({ t1: 'succeeded', c1: phase }),
-      signedDone,
-      asked,
-      () => 1,
+    wordsOf(
+      approvalRefusal(
+        checked,
+        atPlan({ steps: { plan: { taskId: 't1', check: { taskId: 'c1' } }, implement: { taskId: null }, review: { taskId: null } } }),
+        'plan',
+        undefined,
+        phases({ t1: 'succeeded', c1: phase }),
+        signedDone,
+        asked,
+        () => 1,
+      ),
     );
   test('REFUSED its check still due or running: a gated step is verified first, then held', () => {
     names(withPlanCheck('running'), 'plan has signed off', 'check is still due or running');
@@ -338,13 +343,13 @@ describe('approvalRefusal: approved already, and a send-back asked', () => {
     const refusal = refused(filed, 'plan', all);
     names(refusal, 'try 1 of plan is already approved', 'with words', 'has been filed', 'nemia get runs r-1');
     assert.ok(!refusal?.includes('nemia retry'), refusal ?? '');
-    const sendBack = retryRefusal(PLANNED, filed, 'plan', { mode: 'continue', message: 'x' }, all, signedDone, asked);
+    const sendBack = wordsOf(retryRefusal(PLANNED, filed, 'plan', { mode: 'continue', message: 'x' }, all, signedDone, asked));
     assert.ok(sendBack?.startsWith('plan signed off done'), sendBack ?? '');
   });
   test('REFUSED approved, and nothing waits on it: its run goes on without it', () => {
     const one: StepSpec[] = [step('implement')];
     const r = run({ implement: 't1' }, { gates: ['implement'], approvals: [approval('implement', 1)] });
-    const refusal = approvalRefusal(one, r, 'implement', undefined, phases({ t1: 'succeeded' }), signedDone, asked);
+    const refusal = wordsOf(approvalRefusal(one, r, 'implement', undefined, phases({ t1: 'succeeded' }), signedDone, asked));
     names(refusal, 'try 1 of implement is already approved', 'nothing waits on it', 'nemia get runs r-1');
     assert.ok(!refusal?.includes('nemia retry'), refusal ?? '');
   });
@@ -390,7 +395,7 @@ const atTriage = (extra: Partial<RepositoryRun> = {}) =>
   run({ plan: 't1', triage: null, 'build-web': null, 'build-backend': null }, { gates: ['triage'], ...extra });
 const planSaid = (surface: string) => (name: string) => (name === 'plan' ? { ...signedDone(), output: { surface } } : undefined);
 const triaged = (r: Run, p: (id: string) => TaskPhase, closeoutOf: (step: string) => Closeout | undefined) =>
-  approvalRefusal(ROUTED, r, 'triage', undefined, p, closeoutOf, asked);
+  wordsOf(approvalRefusal(ROUTED, r, 'triage', undefined, p, closeoutOf, asked));
 
 describe('approvalRefusal: a gated table condition, never filed, at the gate the run reads', () => {
   test('its table answered and nobody approved it: it may be approved', () => {

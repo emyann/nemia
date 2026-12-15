@@ -6,8 +6,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "vitest run",
-    "typecheck": "tsrs --noEmit"
+    "test": "vp test run"
   },
   "dependencies": {
     "agent-orchestrator": "*"
@@ -17,6 +16,6 @@
     "@types/node": "^24.19.2",
     "js-yaml": "^4.3.2",
     "test-kit": "*",
-    "vitest": "5.1.0"
+    "vite-plus": "1.10.0"
   }
 }

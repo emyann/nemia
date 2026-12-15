@@ -207,12 +207,14 @@ const filesOf = Effect.fnUntraced(function* (l: InboxListing, body: string) {
 /** The refusal of a field selector term that is none, naming the forms a card list takes. */
 const badTerm = (term: string) =>
   new Invalid({
+    details: { causes: [{ reason: 'FieldValueNotSupported', field: 'query.fieldSelector' }] },
     message: `fieldSelector term ${JSON.stringify(term)} is none a card list takes: give terms joined by commas, each status.inPlay=true|false, status.chained=true|false or status.phase=<${CARD_PHASES.join('|')}>, with = (or ==) or !=, or leave fieldSelector out for every card`,
   });
 
 /** The refusal of an orderBy that is none, naming the forms a card list takes. */
 const badOrder = (orderBy: string) =>
   new Invalid({
+    details: { causes: [{ reason: 'FieldValueNotSupported', field: 'query.orderBy' }] },
     message: `orderBy ${JSON.stringify(orderBy)} is none a card list takes: give metadata.creationTimestamp or metadata.name, ascending, or followed by one space and desc, or leave orderBy out to order by name`,
   });
 
@@ -345,6 +347,7 @@ export const cardObjectOf = Effect.fn('cardObjectOf')(function* (
   if (card === null)
     return yield* Effect.fail(
       new NotFound({
+        details: { kind: 'Card', name },
         message: `no card ${name}${namespace === undefined ? '' : ` in the namespace ${namespace}`}: list the cards with nemia get cards, a card's namespace being its factory, default for one that names none`,
       }),
     );

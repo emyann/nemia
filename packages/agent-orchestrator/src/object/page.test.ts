@@ -62,3 +62,11 @@ test('REFUSED: a limit of 0, below 0 or no whole number, and a continue that is 
   assert.equal(kindOf(pageOf(names, same, { limit: 2, continue: '!!' })), 'Invalid');
   assert.equal(kindOf(pageOf(names, same, { limit: 2 })), 'ok');
 });
+
+test('REFUSED: a bad limit and a bad token name their query parameter, and no object', () => {
+  const limit = pageOf(names, same, { limit: 0 });
+  const token = continuedAfter('not a token');
+  assert.ok(limit instanceof Invalid && token instanceof Invalid);
+  assert.deepEqual(limit.details, { causes: [{ reason: 'FieldValueInvalid', field: 'query.limit' }] });
+  assert.deepEqual(token.details, { causes: [{ reason: 'FieldValueInvalid', field: 'query.continue' }] });
+});

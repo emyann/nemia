@@ -264,7 +264,7 @@ const cardFiled = Effect.fn('cardFiled')(function* (name: string, text: string) 
   for (let at = CardName.read(name); ; at = CardName.read(runId(firstPiece(body, '\n')))) {
     const filed = yield* Effect.result(cards.add(at, text));
     if (filed._tag === 'Success') return at;
-    if (filed.failure._tag !== 'Conflict') return yield* Effect.fail(filed.failure);
+    if (filed.failure._tag !== 'AlreadyExists' && filed.failure._tag !== 'Conflict') return yield* Effect.fail(filed.failure);
   }
 });
 

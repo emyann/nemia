@@ -30,7 +30,7 @@ import {
   type ProposedObject,
   DEFAULT_NAMESPACE,
 } from 'objects';
-import { Conflict, Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, Forbidden, Invalid, NotFound } from '../refusal/refusal.ts';
 import { brokenBy } from '../door/door.store.ts';
 import { mayPropose } from '../approval/index.ts';
 import { accessChange, accessOf, widenedLines } from './access.ts';
@@ -187,13 +187,30 @@ function objectRefusal(object: ProposedObject, factory: string) {
 /** The objects of a proposal, each named once per kind; refused (`Invalid`) where one is no object a proposal carries. */
 const objectsChecked = (objects: readonly ProposedObject[], factory: string) => {
   if (objects.length === 0)
-    return Effect.fail(new Invalid({ message: 'a proposal carries one object at least: give its objects as spec.objects.' }));
+    return Effect.fail(
+      new Invalid({
+        message: 'a proposal carries one object at least: give its objects as spec.objects.',
+        details: { kind: 'Proposal', causes: [{ reason: 'FieldValueRequired', field: 'spec.objects' }] },
+      }),
+    );
   const seen = new Set<string>();
   for (const object of objects) {
     const why = objectRefusal(object, factory);
-    if (why !== undefined) return Effect.fail(new Invalid({ message: why }));
     const key = `${object.kind}/${object.metadata.name}`;
-    if (seen.has(key)) return Effect.fail(new Invalid({ message: `${labelOf(object)} is given twice: give each object once.` }));
+    if (why !== undefined)
+      return Effect.fail(
+        new Invalid({
+          message: why,
+          details: { kind: 'Proposal', causes: [{ reason: 'FieldValueInvalid', field: `spec.objects[${key}]` }] },
+        }),
+      );
+    if (seen.has(key))
+      return Effect.fail(
+        new Invalid({
+          message: `${labelOf(object)} is given twice: give each object once.`,
+          details: { kind: 'Proposal', causes: [{ reason: 'FieldValueDuplicate', field: `spec.objects[${key}]` }] },
+        }),
+      );
     seen.add(key);
   }
   return Effect.void;
@@ -221,19 +238,26 @@ const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject,
     const now = yield* currentOf(place, factory, object.kind, object.metadata.name);
     if (verb === 'create' && now.version !== null)
       return yield* Effect.fail(
-        new Conflict({
+        new AlreadyExists({
+          details: { kind: object.kind, name: object.metadata.name, causes: [{ reason: 'FieldValueDuplicate', field: 'metadata.name' }] },
           message: `${label} is there already, at ${now.version}: propose an update at that resourceVersion (nemia get ${RESOURCE_PLURALS[object.kind]} ${object.metadata.name} -n ${factory}).`,
         }),
       );
     if (verb !== 'create' && now.version === null)
       return yield* Effect.fail(
         new NotFound({
+          details: { kind: object.kind, name: object.metadata.name },
           message: `${label} is not there to ${verb}: propose it with verb create, or list what is there (nemia get ${RESOURCE_PLURALS[object.kind]} -n ${factory}).`,
         }),
       );
     if (verb !== 'create' && !readFresh(now, object.metadata.resourceVersion))
       return yield* Effect.fail(
         new Conflict({
+          details: {
+            kind: object.kind,
+            name: object.metadata.name,
+            causes: [{ reason: 'FieldValueInvalid', field: 'metadata.resourceVersion' }],
+          },
           message: `${label} was read at ${object.metadata.resourceVersion ?? 'none'} and is now at ${now.version}: read it again as its files hold it (nemia get ${RESOURCE_PLURALS[object.kind]} ${object.metadata.name} -n ${factory}) and propose its spec as it reads.`,
         }),
       );
@@ -305,6 +329,7 @@ const specRead = (body: unknown) => {
     ? Effect.succeed(read.success)
     : Effect.fail(
         new Invalid({
+          details: { kind: 'Proposal', causes: [{ reason: 'FieldValueInvalid', field: 'spec' }] },
           message: `the proposal ${brokenBy(ProposalCreate, body) ?? 'does not read'}: send { "objects": [...], "title": "<one line>", "body"?, "applyAt"? }.`,
         }),
       );
@@ -338,13 +363,14 @@ export const proposalMade = Effect.fn('proposalMade')(function* (
   if (!mayPropose(caller, factory))
     return yield* Effect.fail(
       new Forbidden({
-        details: { causes: [{ reason: 'OtherFactory' }] },
+        details: { kind: 'Proposal', causes: [{ reason: 'OtherFactory', field: 'metadata.namespace' }] },
         message: `a session of ${caller.kind === 'agent' ? (caller.factory ?? 'the store') : 'the person'} proposes in its own factory, not ${factory}: propose there, or ask the person.`,
       }),
     );
   if (factory === DEFAULT_NAMESPACE)
     return yield* Effect.fail(
       new Invalid({
+        details: { kind: 'Proposal', causes: [{ reason: 'FieldValueNotSupported', field: 'metadata.namespace' }] },
         message: 'the default namespace holds your own library, which you write yourself: propose in a factory, -n <factory>.',
       }),
     );
@@ -417,10 +443,18 @@ export const undoProgram = Effect.fn('undoProgram')(function* (
   const applied = yield* door.read(factory, name);
   if (applied === undefined)
     return yield* Effect.fail(
-      new NotFound({ message: `${factory} has no proposal ${name}: list them with nemia get proposals -n ${factory}.` }),
+      new NotFound({
+        message: `${factory} has no proposal ${name}: list them with nemia get proposals -n ${factory}.`,
+        details: { kind: 'Proposal', name },
+      }),
     );
   if (!PROPOSAL_OFFERS[applied.status.phase].undo || applied.status.before === undefined)
-    return yield* Effect.fail(new Conflict({ message: notAppliedMessage(factory, name, applied.status.phase) }));
+    return yield* Effect.fail(
+      new Conflict({
+        message: notAppliedMessage(factory, name, applied.status.phase),
+        details: { kind: 'Proposal', name, causes: [{ reason: 'FieldValueInvalid', field: 'status.phase' }] },
+      }),
+    );
   const before = applied.status.before;
   const objects: ProposedObject[] = [];
   for (const object of applied.spec.objects) {

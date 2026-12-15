@@ -39,7 +39,7 @@ const instructionFolder = (home: string, name: string) => instructionFolderAt(ho
  */
 function instructionFolderAt(home: string, name: string) {
   const bad = factoryNameRefusal(name);
-  if (bad) throw new Invalid({ message: bad });
+  if (bad) throw new Invalid({ message: bad, details: { kind: 'Factory', name } });
   return path.join(home, 'factories', name);
 }
 
@@ -148,11 +148,13 @@ export function writeInstructionText(
   if (!words.trim())
     throw new Invalid({
       message: `the instruction of ${name} is blank. Write the words Nemia is to know of the factory, or clear it: nemia factory words ${name} --clear-instruction. Nothing was written.`,
+      details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueRequired', field: 'instruction' }] },
     });
   const folder = path.dirname(file);
   if (file !== storeFile && !fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory())
     throw new Conflict({
       message: `${name} is made from a template, and its tree is not rendered yet, at ${folder}: start the daemon, nemia up, and write it once nemia get factories shows it applied. Nothing was written.`,
+      details: { kind: 'Factory', name },
     });
   const there = fs.lstatSync(folder, { throwIfNoEntry: false });
   if (there && !there.isDirectory()) fs.rmSync(folder, { force: true });

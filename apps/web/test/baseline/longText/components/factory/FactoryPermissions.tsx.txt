@@ -1,4 +1,0 @@
-apps/web/src/components/factory/FactoryPermissions.tsx#No settings file was found in the factory's home or its volumes. Rules go in a settings file's permissions list.
-apps/web/src/components/factory/FactoryPermissions.tsx#Read by no session: this folder is only added beside one.
-apps/web/src/components/factory/FactoryPermissions.tsx#The allow, ask and deny rules of the settings files of this factory's home and of each volume, each under where it comes from. A session only follows the rules of the folder it starts in.
-apps/web/src/components/factory/FactoryPermissions.tsx#{} did not load, so its steps are not listed: {}

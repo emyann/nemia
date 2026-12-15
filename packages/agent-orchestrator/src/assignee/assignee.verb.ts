@@ -4,7 +4,7 @@
  * its refusal (`Invalid`, `NotFound`, `Conflict`) and dies of anything else the store or the engine throws.
  */
 import { Effect } from 'effect';
-import type { Actor } from 'objects';
+import type { Actor, StatusDetails } from 'objects';
 import type { Assignee, Run } from '../record/record.ts';
 import { assignRefusal, assignStop, DEFAULT_FOR_MS } from './assignee.ts';
 import { idRefusal } from '../forget/forget.ts';
@@ -19,9 +19,22 @@ import { RunId } from '../record/record.model.ts';
 /** What `nemia assign` did: the run, and the assignee put on it or given back. */
 type Assigning = { run: Run; assignee: Assignee };
 
+/**
+ * The details of a run's assignment refused: the assignee a held run names, where it is held.
+ * @param id The run's id.
+ * @param held Whether the run is in someone's hand.
+ */
+const assignedDetails = (id: string, held: boolean) =>
+  ({
+    kind: 'Run',
+    name: id,
+    ...(held ? { causes: [{ reason: 'FieldValueInvalid', field: 'status.assignee' }] } : {}),
+  }) satisfies StatusDetails;
+
 /** The refusal of a run not there, naming the verb's forms. */
 const missing = (id: string) =>
   new NotFound({
+    details: { kind: 'Run', name: id },
     message: `no such run: ${id}. nemia assign takes a run by its id, as nemia get runs lists it: nemia assign <runId> [--to <name>], or nemia assign <runId> --off.`,
   });
 
@@ -41,7 +54,10 @@ const missing = (id: string) =>
  */
 export const assign = Effect.fn('assign')(function* (id: string, said: Partial<Omit<Assignee, 'at'>> = {}) {
   const bad = idRefusal(id, 'assign');
-  if (bad) return yield* Effect.fail(new Invalid({ message: bad }));
+  if (bad)
+    return yield* Effect.fail(
+      new Invalid({ details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] }, message: bad }),
+    );
   const door = yield* RunDoor;
   if (!(yield* door.runs.exists(RunId.read(id)))) return yield* Effect.fail(missing(id));
   const run = yield* door.runs.read(RunId.read(id));
@@ -50,7 +66,10 @@ export const assign = Effect.fn('assign')(function* (id: string, said: Partial<O
   const inPlay = judged ? RUN_PHASE_IN_PLAY[judged.phase] : true;
   const assigned = judged ? judged.assignee !== null : run.assignee !== undefined;
   const stop = assignStop({ cancelled: Boolean(run.cancelledAt), pruned: run.pruned !== undefined, inPlay, assigned });
-  if (stop) return yield* Effect.fail(new Conflict({ message: assignRefusal(id, stop, run.assignee) }));
+  if (stop)
+    return yield* Effect.fail(
+      new Conflict({ details: assignedDetails(id, stop === 'assigned'), message: assignRefusal(id, stop, run.assignee) }),
+    );
   if (run.assignee) yield* door.assignees.end(RunId.read(id), run.assignee.at, 'lapsed');
   const put = yield* door.assignees.put(RunId.read(id), {
     forMs: said.forMs ?? DEFAULT_FOR_MS,
@@ -60,7 +79,7 @@ export const assign = Effect.fn('assign')(function* (id: string, said: Partial<O
   });
   if (!put) {
     const again = yield* door.runs.read(RunId.read(id));
-    return yield* Effect.fail(new Conflict({ message: assignRefusal(id, 'assigned', again.assignee) }));
+    return yield* Effect.fail(new Conflict({ details: assignedDetails(id, true), message: assignRefusal(id, 'assigned', again.assignee) }));
   }
   return { run: { ...run, assignee: put }, assignee: put } satisfies Assigning;
 });
@@ -76,7 +95,10 @@ export const assign = Effect.fn('assign')(function* (id: string, said: Partial<O
  */
 export const unassign = Effect.fn('unassign')(function* (id: string, actor?: Actor) {
   const bad = idRefusal(id, 'assign');
-  if (bad) return yield* Effect.fail(new Invalid({ message: bad }));
+  if (bad)
+    return yield* Effect.fail(
+      new Invalid({ details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] }, message: bad }),
+    );
   const door = yield* RunDoor;
   if (!(yield* door.runs.exists(RunId.read(id)))) return yield* Effect.fail(missing(id));
   const run = yield* door.runs.read(RunId.read(id));
@@ -84,12 +106,14 @@ export const unassign = Effect.fn('unassign')(function* (id: string, actor?: Act
   if (!assignee)
     return yield* Effect.fail(
       new Conflict({
+        details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueNotFound', field: 'status.assignee' }] },
         message: `nobody has ${id} in hand, so there is nothing to give back. To take it: nemia assign ${id} [--to <name>].`,
       }),
     );
   if (!(yield* door.assignees.end(RunId.read(id), assignee.at, 'given-back', actor)) && (yield* door.assignees.stands(RunId.read(id))))
     return yield* Effect.fail(
       new Conflict({
+        details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: 'status.assignee' }] },
         message: `${id}'s assignee changed as it was given back: read it again (nemia get runs ${id}), then give it back: nemia assign ${id} --off.`,
       }),
     );

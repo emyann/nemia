@@ -32,7 +32,7 @@ export const rulesFolder = (home: string, name: string) => rulesFolderAt(home, n
  */
 function rulesFolderAt(home: string, name: string) {
   const bad = factoryNameRefusal(name);
-  if (bad) throw new Invalid({ message: bad });
+  if (bad) throw new Invalid({ message: bad, details: { kind: 'Factory', name } });
   return path.join(home, 'factories', name);
 }
 
@@ -127,13 +127,19 @@ export function rulesWritten(file: string, factory: Pick<Factory, 'name' | 'tree
   if (!words.trim())
     throw new Invalid({
       message: `the rules of ${name} are blank. Write the words every agent hired into it is to be told, or clear them: nemia factory words ${name} --clear-rules. Nothing was written.`,
+      details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueRequired', field: 'rules' }] },
     });
   const refused = factoryRulesRefusal(file, words);
-  if (refused !== undefined) throw new Invalid({ message: `${refused} Nothing was written.` });
+  if (refused !== undefined)
+    throw new Invalid({
+      message: `${refused} Nothing was written.`,
+      details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'rules' }] },
+    });
   const folder = path.dirname(file);
   if (factory.tree !== undefined && !fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory())
     throw new Conflict({
       message: `${name} is made from a template, and its tree is not rendered yet, at ${folder}: start the daemon, nemia up, and write its rules once nemia get factories shows it applied. Nothing was written.`,
+      details: { kind: 'Factory', name },
     });
   const there = fs.lstatSync(folder, { throwIfNoEntry: false });
   if (there && !there.isDirectory()) fs.rmSync(folder, { force: true });

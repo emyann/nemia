@@ -67,6 +67,7 @@ export const programObject = Effect.fn('programObject')(function* (e: Engine, ho
     return yield* Effect.fail<NotFound | Invalid>(
       new NotFound({
         message: `the factory ${namespace} declares no program ${name}: list them with GET /api/namespaces/${namespace}/programs.`,
+        details: { kind: 'Program', name },
       }),
     );
   return found;

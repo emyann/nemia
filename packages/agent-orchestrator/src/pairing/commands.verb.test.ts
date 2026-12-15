@@ -41,12 +41,12 @@ test('nemia pairings approve <code> approves the pairing the client shows, which
   assert.equal(claimed.phase, 'claimed');
   assert.equal(claimed.name, 'approved-laptop');
   await assert.rejects(typed(['pairings', 'approve', asked.code], undefined, undefined, undefined, ENV), (err: unknown) => {
-    const refused = err as { _tag?: string; exitCode?: number };
-    return refused._tag === 'Conflict' && refused.exitCode === 2;
+    const refused = err as { _tag?: string; exitCode?: number; details?: { causes?: readonly { field?: string }[] } };
+    return refused._tag === 'Conflict' && refused.exitCode === 2 && refused.details?.causes?.[0]?.field === 'code';
   });
   await assert.rejects(typed(['pairings', 'approve', 'ZZZZ-ZZZZ'], undefined, undefined, undefined, ENV), (err: unknown) => {
-    const refused = err as { _tag?: string; exitCode?: number };
-    return refused._tag === 'NotFound' && refused.exitCode === 2;
+    const refused = err as { _tag?: string; exitCode?: number; details?: { causes?: readonly { field?: string }[] } };
+    return refused._tag === 'NotFound' && refused.exitCode === 2 && refused.details?.causes?.[0]?.field === 'code';
   });
 });
 

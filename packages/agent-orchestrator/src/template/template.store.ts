@@ -246,7 +246,10 @@ export function openedTree(source: string, tree: TemplateTree, packageSkills: re
   const file = (at: string) => {
     const found = byPath.get(at);
     if (found === undefined)
-      throw new Invalid({ message: `${at} is no file of the template ${source}: name a file of the template, by its path in it.` });
+      throw new Invalid({
+        message: `${at} is no file of the template ${source}: name a file of the template, by its path in it.`,
+        details: { kind: 'Template', name: tree.name, causes: [{ reason: 'FieldValueNotFound', field: `files[${at}]` }] },
+      });
     return found;
   };
   const text = (at: string) => Buffer.from(file(at).bytes).toString('utf8');
@@ -365,9 +368,14 @@ function factorySource(parts: FactoryParts, from: string, refusals: string[]) {
   const outside = outsideRefusal(factory, from);
   if (outside) {
     const worked = workedOn(factory).sort();
-    if (!worked.length) throw new Invalid({ message: outside.replace('Nothing was started.', 'Nothing was written.') });
+    if (!worked.length)
+      throw new Invalid({
+        message: outside.replace('Nothing was started.', 'Nothing was written.'),
+        details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'from' }] },
+      });
     throw new Invalid({
       message: `${from}: the factory ${name} works on ${worked.join(', ')}, and its workflows are read from one of them: --from ${worked[0]}. Nothing was written.`,
+      details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'from' }] },
     });
   }
   if (instruction.error) refusals.push(`the factory ${name}'s instruction: ${instruction.error}`);
@@ -390,7 +398,10 @@ function factorySource(parts: FactoryParts, from: string, refusals: string[]) {
 function copiedFiles(from: string, at: string): TreeFile[] {
   const stat = fs.lstatSync(from);
   if (stat.isSymbolicLink())
-    throw new Invalid({ message: `${from} is a link, and a template's files are its own: copy what it points at there.` });
+    throw new Invalid({
+      message: `${from} is a link, and a template's files are its own: copy what it points at there.`,
+      details: { kind: 'Template', causes: [{ reason: 'FieldValueInvalid', field: `files[${at}]` }] },
+    });
   if (stat.isDirectory())
     return fs
       .readdirSync(from)
@@ -468,10 +479,17 @@ export function exportTree(ask: ExportAsk, packageSkills: readonly string[], fou
   const from = path.resolve(ask.from);
   const name = path.basename(dir);
   const misnamed = templateNameRefusal(name);
-  if (misnamed !== null) throw new Invalid({ message: `${dir}: ${misnamed}` });
+  if (misnamed !== null)
+    throw new Invalid({
+      message: `${dir}: ${misnamed}`,
+      details: { kind: 'Template', name, causes: [{ reason: 'FieldValueInvalid', field: 'dir' }] },
+    });
   const root = path.join(from, 'workflows');
   if (!fs.statSync(root, { throwIfNoEntry: false })?.isDirectory())
-    throw new NotFound({ message: `${from} holds no workflows/, the folder export reads: name the repository that does, with --from.` });
+    throw new NotFound({
+      message: `${from} holds no workflows/, the folder export reads: name the repository that does, with --from.`,
+      details: { kind: 'Template', name, causes: [{ reason: 'FieldValueNotFound', field: 'from' }] },
+    });
   const refusals: string[] = [];
   const factory = ask.factory === undefined ? undefined : factorySource(ask.factory, from, refusals);
   const held = new Set(workflowsIn(root));
@@ -479,12 +497,17 @@ export function exportTree(ask: ExportAsk, packageSkills: readonly string[], fou
   const workflows = workflowSources(root, own, ask.factory?.factory.name, refusals);
   const draft = draftOf({ template: name, workflows, factory: factory?.source, ...lookups(found) });
   refusals.push(...draft.refusals);
-  if (refusals.length) throw new Invalid({ message: `${dir} was not written:\n${refusals.map((r) => `  ${r}`).join('\n')}` });
+  if (refusals.length)
+    throw new Invalid({
+      message: `${dir} was not written:\n${refusals.map((r) => `  ${r}`).join('\n')}`,
+      details: { kind: 'Template', name },
+    });
   const files = treeOfDraft(draft);
   const { problems } = checkedTree(folderTreeOf(name, files), packageSkills);
   if (problems.length)
     throw new Invalid({
       message: `${dir} was not written, since the draft does not pass:\n${problems.map((p) => `  ${problemLine(p)}`).join('\n')}`,
+      details: { kind: 'Template', name },
     });
   return { dir, name, files, from: draft.from };
 }
@@ -498,6 +521,7 @@ function defaultOut(dir: string, name: string, version: unknown) {
   if (!VERSION_PART.test(text))
     throw new Invalid({
       message: `${dir}: the version ${JSON.stringify(text)} in nemia.yaml names no file, and pack names its archive <name>-<version>.tgz: write a version of letters, digits, dots, + and -, or name the archive with --out.`,
+      details: { kind: 'Template', name, causes: [{ reason: 'FieldValueInvalid', field: 'version' }] },
     });
   return `${name}-${text}.tgz`;
 }
@@ -508,7 +532,10 @@ function defaultOut(dir: string, name: string, version: unknown) {
  */
 export function folderAsked(dir: string) {
   if (!fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory())
-    throw new NotFound({ message: `${dir} is no folder: name a template's folder, the one that holds its nemia.yaml.` });
+    throw new NotFound({
+      message: `${dir} is no folder: name a template's folder, the one that holds its nemia.yaml.`,
+      details: { kind: 'Template', name: path.basename(dir), causes: [{ reason: 'FieldValueNotFound', field: 'dir' }] },
+    });
   return path.resolve(dir);
 }
 
@@ -518,7 +545,10 @@ export function folderAsked(dir: string) {
  */
 export function archiveAsked(archive: string) {
   if (!fs.statSync(archive, { throwIfNoEntry: false })?.isFile())
-    throw new NotFound({ message: `${archive} is no file: name an archive nemia template pack wrote.` });
+    throw new NotFound({
+      message: `${archive} is no file: name an archive nemia template pack wrote.`,
+      details: { kind: 'Template', causes: [{ reason: 'FieldValueNotFound', field: 'archive' }] },
+    });
   return path.resolve(archive);
 }
 
@@ -536,6 +566,7 @@ export function packOut(ask: PackAsk, read: CheckedTemplate) {
   if (read.problems.length)
     throw new Invalid({
       message: `${ask.dir} was not packed, since it does not pass:\n${read.problems.map((p) => `  ${problemLine(p)}`).join('\n')}`,
+      details: { kind: 'Template', name: read.name },
     });
   return path.resolve(ask.cwd, ask.out ?? defaultOut(ask.dir, read.name, read.version));
 }

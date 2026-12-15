@@ -45,24 +45,25 @@ function NoSuchFactory({ name }: { name: string }) {
         <CardContent
           headline={
             <Title size="medium" component="h2">
-              No factory named {name}
+              Unknown factory
             </Title>
           }
           supportingText={
             <>
-              Every factory is listed on Home. Make one named {name} from the command line
+              Make {name}{' '}
               {store ? (
                 <>
-                  {' '}
                   with <code>{store.fileFactory}</code>
                 </>
-              ) : null}
+              ) : (
+                'from the command line'
+              )}
               .
             </>
           }
           actions={
             <RouterLinkButton to="/" variant="outlined" size="xsmall">
-              Go to Home
+              Home
             </RouterLinkButton>
           }
           classNames={{ header: 'mb-0', actions: 'mt-0 justify-start' }}

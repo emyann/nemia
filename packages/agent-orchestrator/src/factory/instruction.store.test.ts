@@ -43,14 +43,18 @@ heldUnasked(engine);
 /** The engine of this test: the stand-in, which no command here files on, stops, says to or forgets from (`heldUnasked`). */
 const noEngine = () => engineOf(engine().layer);
 
-/** Refused by kind, exit 2, and the facts its words name — never its sentence. */
+/** Refused by kind, exit 2, its details as given (null where the refusal is not this area's): the Factory it names, and the cause. */
 const refused =
-  (tag: 'NotFound' | 'Conflict' | 'Invalid', ...facts: string[]) =>
-  (err: Error & { exitCode?: number; _tag?: string }) => {
+  (tag: 'NotFound' | 'Conflict' | 'Invalid', details: object | null) =>
+  (err: Error & { exitCode?: number; _tag?: string; details?: unknown }) => {
     assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
-    names(err.message, ...facts);
+    if (details !== null) assert.deepEqual(err.details, details);
     return true;
   };
+
+const PLANTED = 'pipao';
+const F = (name: string, ...causes: { reason: 'FieldValueInvalid' | 'FieldValueRequired'; field: string }[]) =>
+  ({ kind: 'Factory', name, ...(causes.length ? { causes } : {}) }) as const;
 
 const recordOf = (name: string) => factoryText(ROOT, name);
 const storeFolder = (name: string) => path.join(FACTORIES, name);
@@ -65,31 +69,41 @@ function filed(extra: Record<string, unknown> = {}) {
 }
 
 describe('REFUSED: `nemia factory words` where the instruction is kept, the record unchanged', () => {
-  const rows: Array<[string, () => unknown, 'NotFound' | 'Conflict' | 'Invalid', string[]]> = [
-    ['the default factory', () => setInstructionAt(ROOT, { factory: 'default', at: { store: true } }), 'Conflict', ['nemia factory words']],
+  const rows: Array<[string, () => unknown, 'NotFound' | 'Conflict' | 'Invalid', object | null]> = [
+    ['the default factory', () => setInstructionAt(ROOT, { factory: 'default', at: { store: true } }), 'Conflict', F('default')],
     [
       'the default factory, by its handler',
       () => runWith(noEngine(), FACTORY_WORDS.handler({ factory: 'default' })),
       'Conflict',
-      ['nemia factory words'],
+      F('default'),
     ],
-    ['a name with no factory', () => setInstructionAt(ROOT, { factory: 'nope', at: { store: true } }), 'NotFound', ['nope', 'pipao']],
-    ['a record that does not read', () => setInstructionAt(ROOT, { factory: 'torn', at: { store: true } }), 'Invalid', ['torn', 'JSON']],
-    ['an absolute path', () => setInstructionAt(ROOT, { factory: 'pipao', at: { path: '/etc/passwd' } }), 'Invalid', ['`/etc/passwd`']],
-    ['a path that climbs out', () => setInstructionAt(ROOT, { factory: 'pipao', at: { path: '../x' } }), 'Invalid', ['`../x`']],
+    ['a name with no factory', () => setInstructionAt(ROOT, { factory: 'nope', at: { store: true } }), 'NotFound', F('nope')],
+    ['a record that does not read', () => setInstructionAt(ROOT, { factory: 'torn', at: { store: true } }), 'Invalid', F('torn')],
+    [
+      'an absolute path',
+      () => setInstructionAt(ROOT, { factory: 'pipao', at: { path: '/etc/passwd' } }),
+      'Invalid',
+      F(PLANTED, { reason: 'FieldValueInvalid', field: 'instruction' }),
+    ],
+    [
+      'a path that climbs out',
+      () => setInstructionAt(ROOT, { factory: 'pipao', at: { path: '../x' } }),
+      'Invalid',
+      F(PLANTED, { reason: 'FieldValueInvalid', field: 'instruction' }),
+    ],
     [
       'two places at once, by the check, before anything is read',
       () => main(['factory', 'words', 'pipao', '--path', 'X.md', '--store'], noEngine()),
       'Invalid',
-      ['--path', '--store', '--clear-place'],
+      null,
     ],
   ];
-  for (const [row, act, tag, facts] of rows)
+  for (const [row, act, tag, details] of rows)
     test(row, async () => {
       filed();
       plantFactory(ROOT, 'torn', '{ not json');
       const before = [recordOf('pipao'), recordOf('torn')];
-      await assert.rejects(async () => await act(), refused(tag, ...facts));
+      await assert.rejects(async () => await act(), refused(tag, details));
       assert.deepEqual([recordOf('pipao'), recordOf('torn')], before);
     });
   test('a put that names no place, by the check', () => assert.notEqual(FACTORY_WORDS.check!({ factory: 'pipao', put: true }), null));
@@ -99,21 +113,24 @@ describe('REFUSED: `nemia factory words --instruction`, nothing written', () => 
   test('the default factory', async () => {
     await assert.rejects(
       runWith(noEngine(), FACTORY_WORDS.handler({ factory: 'default', instruction: 'x' })),
-      refused('Conflict', 'nemia factory words'),
+      refused('Conflict', F('default')),
     );
     assert.ok(!fs.existsSync(storeFolder('default')));
   });
   test("words for an instruction kept in the factory's folder: a Conflict naming the file and the --store, no store folder made", async () => {
-    const repo = filed();
+    filed();
     await assert.rejects(
       runWith(noEngine(), FACTORY_WORDS.handler({ factory: 'pipao', instruction: 'x' })),
-      refused('Conflict', path.join(repo, 'NEMIA.md'), 'nemia factory words pipao --store'),
+      refused('Conflict', F(PLANTED)),
     );
     assert.ok(!fs.existsSync(storeFolder('pipao')), 'no store folder');
   });
   test('blank words', () => {
     filed({ instruction: { store: true } });
-    assert.throws(() => writeInstructionText(ROOT, 'pipao', ' \n'), refused('Invalid', 'pipao'));
+    assert.throws(
+      () => writeInstructionText(ROOT, 'pipao', ' \n'),
+      refused('Invalid', F(PLANTED, { reason: 'FieldValueRequired', field: 'instruction' })),
+    );
     assert.ok(!fs.existsSync(path.join(storeFolder('pipao'), 'NEMIA.md')));
   });
 });

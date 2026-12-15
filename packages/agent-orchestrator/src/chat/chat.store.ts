@@ -133,7 +133,10 @@ const textOf = (file: string) => {
 
 /** The refusal of what `where` holds, which does not read: it names the place, and that the file is the chat's. */
 const unreadLine = (where: string) =>
-  new Invalid({ message: `${where} is not a line of the chat's record: move the file aside and the chat reads without it.` });
+  new Invalid({
+    message: `${where} is not a line of the chat's record: move the file aside and the chat reads without it.`,
+    details: { causes: [{ reason: 'FieldValueInvalid', field: where }] },
+  });
 
 /**
  * The lines of a JSONL file, each decoded by `schema`: none where there is no file, and a last line not yet ended left out, as an append

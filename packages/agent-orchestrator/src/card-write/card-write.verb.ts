@@ -37,21 +37,25 @@ export type CardReplaced = { card: InboxCard; file: string; written: boolean };
 const refusalOf = (refusal: CardWriteRefusal, card: InboxCard, file: string, started: readonly string[]) => {
   switch (refusal) {
     case 'started':
-      return new Conflict({ message: startedRefusal(card, file, started) });
+      return new Conflict({ details: { kind: 'Card', name: card.name, users: started }, message: startedRefusal(card, file, started) });
     case 'stale':
       return new Conflict({
+        details: { kind: 'Card', name: card.name },
         message: `the card ${card.name} has changed since it was read: read it again (nemia get card ${card.name} -o yaml), make the change on what it holds now, and write that`,
       });
     case 'queued':
       return new Invalid({
+        details: { kind: 'Card', name: card.name, causes: [{ reason: 'FieldValueInvalid', field: 'spec.queued' }] },
         message: `spec.queued of the card ${card.name} is not what the card has (${card.queued ?? 'unset'}): send it back as read, and queue or unqueue the card with nemia inbox queue ${card.name} [--off]`,
       });
     case 'repo':
       return new Invalid({
+        details: { kind: 'Card', name: card.name, causes: [{ reason: 'FieldValueNotSupported', field: 'spec.repo' }] },
         message: `spec.repo of the card ${card.name} is retired: a card names its factory and its workflow, and the factory places its run. Send the card's repo back as read (${card.repo ?? 'unset'}) or leave it out, and name the workflow's repository with nemia edit factories/<factory>`,
       });
     case 'empty':
       return new Invalid({
+        details: { kind: 'Card', name: card.name, causes: [{ reason: 'FieldValueRequired', field: 'spec.body' }] },
         message: `spec.body of the card ${card.name} is empty: a card's body is its run's brief; write what the run is asked to do`,
       });
   }
@@ -93,7 +97,10 @@ export const filesKept = Effect.fn('filesKept')(function* (namespace: string, re
  */
 const cardToWrite = Effect.fn('cardToWrite')(function* (name: string, namespace: string) {
   const refused = inboxNameRefusal(name);
-  if (refused) return yield* Effect.fail(new Invalid({ message: refused }));
+  if (refused)
+    return yield* Effect.fail(
+      new Invalid({ details: { kind: 'Card', name, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] }, message: refused }),
+    );
   const door = yield* CardDoor;
   const card$ = CardName.read(name);
   const file = yield* door.cards.where(card$);
@@ -102,6 +109,7 @@ const cardToWrite = Effect.fn('cardToWrite')(function* (name: string, namespace:
   if (text === null || card === null || (card.factory ?? DEFAULT_NAMESPACE) !== namespace)
     return yield* Effect.fail(
       new NotFound({
+        details: { kind: 'Card', name },
         message: `no card ${name} in the namespace ${namespace}: list the cards with nemia get cards, a card's namespace being its factory, default for one that names none; file a new one with nemia inbox add "<idea>"`,
       }),
     );
@@ -145,7 +153,13 @@ export const replaceCard = Effect.fn('replaceCard')(function* (name: string, nam
   });
   if (refusal !== null) return yield* Effect.fail(refusalOf(refusal, card, file, started));
   const refusedWorkflow = workflowWriteRefusal(spec.workflow, card.workflow);
-  if (refusedWorkflow !== undefined) return yield* Effect.fail(new Invalid({ message: refusedWorkflow }));
+  if (refusedWorkflow !== undefined)
+    return yield* Effect.fail(
+      new Invalid({
+        details: { kind: 'Card', name: card.name, causes: [{ reason: 'FieldValueInvalid', field: 'spec.workflow' }] },
+        message: refusedWorkflow,
+      }),
+    );
   const ids = new Set(yield* runDoor.runs.ids());
   const refusedRuns = contextRefusal(spec.from ?? [], [], (id) => ids.has(id), undefined, 'spec.from');
   if (refusedRuns) return yield* Effect.fail(refusedRuns);
@@ -210,6 +224,7 @@ export const detachFromCard = Effect.fn('detachFromCard')(function* (name: strin
   if (unknown !== undefined)
     return yield* Effect.fail(
       new NotFound({
+        details: { kind: 'Card', name, causes: [{ reason: 'FieldValueNotFound', field: `spec.files[${unknown}]` }] },
         message: `the card ${name} carries no file named ${unknown}: it carries ${held.map((f) => f.name).join(', ') || 'none'}. List them with nemia inbox files ${name}. Nothing was written.`,
       }),
     );

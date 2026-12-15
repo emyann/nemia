@@ -55,12 +55,12 @@ export const scheduleAddRefusal: ScheduleAddRefusal = (ask, scheduled) => {
 
 /** The line under a form for each refusal, in plain words. */
 export const REFUSAL_WORDS = {
-  'no-labels': 'Add the labels a card is given.',
-  'no-workflow': 'Pick the workflow it starts.',
-  same: 'This factory already starts that workflow on those labels.',
-  scheduled: 'That workflow already has a schedule: remove it first to set another.',
-  'no-cron': 'Add when it starts, as a cron.',
-  'no-brief': 'Add what each run is asked.',
+  'no-labels': 'Add labels.',
+  'no-workflow': 'Pick a workflow.',
+  same: 'Already a trigger for these labels.',
+  scheduled: 'Already scheduled. Remove it first.',
+  'no-cron': 'Add a cron.',
+  'no-brief': 'Add a brief.',
 } satisfies Record<TriggerRefusal | ScheduleRefusal, string>;
 
 /**

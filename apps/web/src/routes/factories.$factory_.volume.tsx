@@ -10,9 +10,7 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
 export const Route = createFileRoute('/factories/$factory_/volume')({
   loader: ({ context, params }) => context.queryClient.ensureQueryData(factoryViewQuery(params.factory)),
   component: VolumePage,
-  errorComponent: ({ error }) => (
-    <ReadTrouble what="this factory" error={error} className="p-4" then="Its Settings name the factories there are." />
-  ),
+  errorComponent: ({ error }) => <ReadTrouble what="this factory" error={error} className="p-4" then="Settings lists the factories." />,
 });
 
 /** The step, for the factory the path names. */

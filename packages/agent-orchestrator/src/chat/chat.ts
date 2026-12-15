@@ -587,7 +587,11 @@ export function answerFor(ask: Pick<Ask, 'questions'>, picks: readonly AskPick[]
   const answers: Record<string, string> = {};
   for (const q of ask.questions) {
     const pick = picks.find((p) => p.question === q.question);
-    if (pick === undefined) throw new Invalid({ message: `\`${q.question}\` is not answered: answer every question of the ask.` });
+    if (pick === undefined)
+      throw new Invalid({
+        message: `\`${q.question}\` is not answered: answer every question of the ask.`,
+        details: { causes: [{ reason: 'FieldValueRequired', field: `picks[${q.question}]` }] },
+      });
     answers[q.question] = answerOne(q, pick);
   }
   return answers;
@@ -597,17 +601,28 @@ export function answerFor(ask: Pick<Ask, 'questions'>, picks: readonly AskPick[]
 function answerOne(q: AskQuestion, pick: AskPick) {
   if (pick.words !== undefined) {
     if (pick.words.trim() === '')
-      throw new Invalid({ message: `the words answering \`${q.question}\` are empty: write something, or pick a choice.` });
+      throw new Invalid({
+        message: `the words answering \`${q.question}\` are empty: write something, or pick a choice.`,
+        details: { causes: [{ reason: 'FieldValueRequired', field: `picks[${q.question}]` }] },
+      });
     return pick.words;
   }
   const labels = pick.labels ?? [];
-  if (labels.length === 0) throw new Invalid({ message: `\`${q.question}\` is not answered: pick a choice, or answer in your own words.` });
+  if (labels.length === 0)
+    throw new Invalid({
+      message: `\`${q.question}\` is not answered: pick a choice, or answer in your own words.`,
+      details: { causes: [{ reason: 'FieldValueRequired', field: `picks[${q.question}]` }] },
+    });
   if (labels.length > 1 && !q.multiSelect)
-    throw new Invalid({ message: `\`${q.question}\` takes one choice, and ${labels.length} were picked: pick one.` });
+    throw new Invalid({
+      message: `\`${q.question}\` takes one choice, and ${labels.length} were picked: pick one.`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: `picks[${q.question}]` }] },
+    });
   const stray = labels.find((label) => !q.options.some((o) => o.label === label));
   if (stray !== undefined)
     throw new Invalid({
       message: `\`${stray}\` is no choice of \`${q.question}\`: pick one of ${q.options.map((o) => `\`${o.label}\``).join(', ')}, or answer in your own words.`,
+      details: { causes: [{ reason: 'FieldValueNotSupported', field: `picks[${q.question}]` }] },
     });
   return labels.join(', ');
 }
@@ -662,9 +677,16 @@ const PAGE_DEFAULT = 50;
  */
 export function chatPage(events: readonly ChatEvent[], before: string | undefined, limit: number = PAGE_DEFAULT) {
   if (!Number.isInteger(limit) || limit < 1 || limit > PAGE_MAX)
-    throw new Invalid({ message: `limit ${String(limit)} is no page size: ask for a whole number from 1 to ${PAGE_MAX}.` });
+    throw new Invalid({
+      message: `limit ${String(limit)} is no page size: ask for a whole number from 1 to ${PAGE_MAX}.`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'limit' }] },
+    });
   const end = before === undefined ? events.length : events.findIndex((e) => e.id === before);
-  if (end < 0) throw new Invalid({ message: `${before} is no event of this chat: pass the \`before\` the last page gave, or none.` });
+  if (end < 0)
+    throw new Invalid({
+      message: `${before} is no event of this chat: pass the \`before\` the last page gave, or none.`,
+      details: { causes: [{ reason: 'FieldValueNotFound', field: 'before' }] },
+    });
   const start = Math.max(0, end - limit);
   return { events: events.slice(start, end), before: start > 0 ? (events[start]?.id ?? null) : null };
 }
@@ -727,7 +749,7 @@ const NOT_A_CURSOR = (text: string) =>
 export function readChatCursor(text: string) {
   const parts = text.split('.');
   if (parts.length < COUNTS_LEAST || parts.length > COUNTS || parts.some((p) => !/^(0|[1-9]\d*)$/.test(p)))
-    throw new Invalid({ message: NOT_A_CURSOR(text) });
+    throw new Invalid({ message: NOT_A_CURSOR(text), details: { causes: [{ reason: 'FieldValueInvalid', field: 'cursor' }] } });
   const [attempts = 0, events = 0, said = 0, outbox = 0, delivered = 0, stops = 0, asks = 0, answers = 0, closed = 0] = parts.map(Number);
   return { attempts, events, said, outbox, delivered, stops, asks, answers, closed };
 }
@@ -751,7 +773,7 @@ export function sourcesAt(sources: ChatSources, c: ChatCursor, text: string) {
     c.asks > sources.asks.length ||
     c.answers > sources.answers.length ||
     c.closed > sources.closed.length;
-  if (beyond) throw new Invalid({ message: NOT_A_CURSOR(text) });
+  if (beyond) throw new Invalid({ message: NOT_A_CURSOR(text), details: { causes: [{ reason: 'FieldValueInvalid', field: 'cursor' }] } });
   const sessions = sources.sessions.slice(0, c.attempts);
   return {
     ...sources,

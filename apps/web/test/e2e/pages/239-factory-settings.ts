@@ -96,7 +96,7 @@ async function openMenu(page: Page) {
   const menu = page.locator('[data-settings-menu]');
   if (home === null) return expectCount(menu, 0, 'a factory with no home has no ⋯');
   await menu.click();
-  await expectVisible(page.getByRole('menuitem', { name: 'Copy the session command' }), 'the ⋯ holds the session command');
+  await expectVisible(page.getByRole('menuitem', { name: 'Copy session command' }), 'the ⋯ holds the session command');
   await page.keyboard.press('Escape');
 }
 
@@ -174,8 +174,8 @@ async function keepWhatNemiaReads(page: Page, checkout: string, stored: string, 
   await expectCount(page.getByRole('button', { name: 'Edit', exact: true }), 0, 'a folder-kept file is read only');
   await page.getByRole('button', { name: 'Where it is kept' }).click();
   await page.getByRole('menuitem', { name: 'Read another file…' }).click();
-  await section.getByRole('textbox', { name: /A file of the factory's first folder/ }).fill(README);
-  await wrote(page, 'Read this file', () => section.getByRole('button', { name: 'Read this file' }).click());
+  await section.getByRole('textbox', { name: 'File path' }).fill(README);
+  await wrote(page, 'Read', () => section.getByRole('button', { name: 'Read' }).click());
   await expectKept(section, 'folder', path.join(checkout, README), 'pointed at a file, it is read from it');
   await expectVisible(section.locator('[data-reader-text]'), "and the file's words are shown");
   const record = JSON.parse(storedFactory(factoryName)) as { instruction?: unknown };
@@ -186,9 +186,9 @@ async function keepWhatNemiaReads(page: Page, checkout: string, stored: string, 
     await page.getByRole('menuitem', { name: 'Back to NEMIA.md' }).click();
   });
   await expectKept(section, 'folder', path.join(checkout, 'NEMIA.md'), 'Back to NEMIA.md reads NEMIA.md again');
-  await wrote(page, 'Keep it in the store', async () => {
+  await wrote(page, 'Keep in store', async () => {
     await page.getByRole('button', { name: 'Where it is kept' }).click();
-    await page.getByRole('menuitem', { name: 'Keep it in the store' }).click();
+    await page.getByRole('menuitem', { name: 'Keep in store' }).click();
   });
   await expectKept(section, 'store', stored, 'kept in the store, it is read from the store');
   await section.getByRole('button', { name: 'Edit', exact: true }).click();

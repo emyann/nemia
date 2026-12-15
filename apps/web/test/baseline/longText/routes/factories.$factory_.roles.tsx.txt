@@ -1,2 +1,0 @@
-apps/web/src/routes/factories.$factory_.roles.tsx#No factory is named {} : every factory is listed on Home.
-apps/web/src/routes/factories.$factory_.roles.tsx#The default factory keeps no roles of its own: the store's are on the Roles page of Settings.

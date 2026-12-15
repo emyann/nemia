@@ -280,7 +280,8 @@ const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject,
  * The spec `merged` an object will hold once written, in the shape `currentOf` reads what is there now, so `accessOf` reads both sides
  * alike: a Workflow's steps as its folder would read them once written (`workflowStepsWritten`), each step's keys its file's own, never
  * those its agent gives it or the agent its factory hires into it, which the api serves on each step; its steps as given where one does
- * is checked by the Workflow door's own dry-run write first where the proposal writes nothing it is judged against; any other kind's spec as it is.
+ * is checked by the Workflow door's own dry-run write first where the proposal writes nothing it is judged against; any other
+ * kind's spec as it is.
  */
 const folderShaped = (place: ProposalPlace, factory: string, object: ProposedObject, merged: unknown, judged: boolean) => {
   const spec = recordOf(merged);

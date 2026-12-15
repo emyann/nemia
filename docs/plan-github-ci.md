@@ -135,7 +135,7 @@ and forgetting to wire it in:
   which the mutant runner passed before it was removed. The first is what sets the floor: libuv 1.52.1 keeps the millisecond, no Node 22 release
   ships it (22.23.3, the line's latest, carries 1.51.0), and 24.16.0 is the first 24.x that does — 24.15.0 still carries 1.51.0. So the
   floor is the first release the suite passes on, not a round number.
-- **`npm run lint` and `npm run typecheck`**, whole, on the floor. So are the e2e shards and the build: every job but the
+- **`npm run check`** (Vite+'s `vp check`: format, lint and types in one pass), whole, on the floor. So are the e2e shards and the build: every job but the
   legs runs this repository's code on the one version it claims to run on, and `pinDrift` refuses a pin that is not the floor wherever
   it is, so a job a later card adds is held the day it is written.
 - **The whole e2e in four shards**, each leg running `npm run e2e -- --shard ${{ matrix.shard }} --of ${{ strategy.job-total }}`: the

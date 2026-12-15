@@ -769,11 +769,12 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
     return yield* Effect.fail(
       new Invalid({
         message: `${source} cannot make ${name}, with ${read.problems.length} problem${read.problems.length === 1 ? '' : 's'}:\n${read.problems.join('\n')}\nNothing was filed.`,
+        details: { kind: 'Factory', name },
       }),
     );
   const template = { source, version: read.version };
   const tree = treeDir(home, name);
-  yield* cloned(clonesOf(volumes));
+  yield* cloned(clonesOf(volumes), name);
   yield* writableRooted(volumes, 'Nothing was filed.');
   const factory: Factory = {
     name,

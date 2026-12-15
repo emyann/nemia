@@ -21,7 +21,7 @@ const mark = <Factory aria-hidden className="size-3 shrink-0" />;
 export function FactoryTag({ name, linked = false }: { name: string; linked?: boolean }) {
   if (name === DEFAULT_NAMESPACE) {
     return (
-      <span data-factory-tag={name} title="The default factory: it holds every run and card that names none" className={cn(TAG, MUTED)}>
+      <span data-factory-tag={name} title="Holds runs and cards that name no factory." className={cn(TAG, MUTED)}>
         {mark}
         <Body size="small" component="span" className="leading-none font-medium">
           {name}

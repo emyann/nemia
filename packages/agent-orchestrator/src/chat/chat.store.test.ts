@@ -9,7 +9,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { names } from '../../test/assessed.ts';
 import {
   appendAsk,
   appendDelivered,
@@ -28,11 +27,10 @@ import {
   writeReadMark,
 } from './chat.store.ts';
 
-/** That `read` refuses, naming the file and line `at`. */
+/** That `read` refuses, its cause naming the file and line `at` as its field. */
 const refused = (read: () => unknown, at: string) =>
-  assert.throws(read, (err: Error) => {
-    names(err.message, at);
-    assert.ok(err.message.startsWith(at), err.message);
+  assert.throws(read, (err: Error & { details?: unknown }) => {
+    assert.deepEqual(err.details, { causes: [{ reason: 'FieldValueInvalid', field: at }] });
     return true;
   });
 
@@ -81,19 +79,19 @@ describe("the chat's files: read back in order, a last line still being written 
     const dir = scratch('wf-chat-store-');
     appendStop(dir, { at: '2026-10-15T12:00:05.000Z', attempt: 1 });
     fs.appendFileSync(stopsFile(dir), '{"at":"2026-10-15T12:00:07.000Z"}\n');
-    refused(() => readStops(dir), `${stopsFile(dir)}:2 is not a line`);
+    refused(() => readStops(dir), `${stopsFile(dir)}:2`);
   });
   test('REFUSED: a delivered line that does not decode, naming the file and the line', () => {
     const dir = scratch('wf-chat-store-');
     appendDelivered(dir, { id: 'o1', said: '2026-10-15T12:00:02.000Z', attempt: 1 });
     fs.appendFileSync(deliveredFile(dir), '{"id":"o2"}\n');
-    refused(() => readDelivered(dir), `${deliveredFile(dir)}:2 is not a line`);
+    refused(() => readDelivered(dir), `${deliveredFile(dir)}:2`);
   });
   test('REFUSED: a read mark that is none, naming the file', () => {
     const dir = scratch('wf-chat-store-');
     fs.mkdirSync(path.dirname(readMarkFile(dir)), { recursive: true });
     fs.writeFileSync(readMarkFile(dir), 'not json');
-    refused(() => readReadMark(dir), `${readMarkFile(dir)} is not a line`);
+    refused(() => readReadMark(dir), readMarkFile(dir));
   });
   test('an ask line that says no kind reads as a question, and a permission reads back with its facts', () => {
     const dir = scratch('wf-chat-store-');
@@ -116,6 +114,6 @@ describe("the chat's files: read back in order, a last line still being written 
     const dir = scratch('wf-chat-store-');
     fs.mkdirSync(path.dirname(asksFile(dir)), { recursive: true });
     fs.appendFileSync(asksFile(dir), `${JSON.stringify({ id: 'call-1', at: '2026-10-15T12:00:00.000Z', kind: 'plan', questions: [] })}\n`);
-    refused(() => readAsks(dir), `${asksFile(dir)}:1 is not a line`);
+    refused(() => readAsks(dir), `${asksFile(dir)}:1`);
   });
 });

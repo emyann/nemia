@@ -47,10 +47,12 @@ import {
   NODE_KEY_MEANINGS,
   NODE_KEYS,
   stepNameRefusal,
+  isStepText,
   WorkflowError,
   type Agents,
   type SkillsFound,
   type StepDraft,
+  type StepText,
   type NodeKey,
 } from 'agent-orchestrator/workflow';
 import { type Refusal } from '../objects/refused.ts';
@@ -269,9 +271,9 @@ export function schemasOf(schemas: readonly SchemaFile[] | undefined, route: str
 }
 
 /** The refusal of a schema `file`: a cause for each step whose `output:` names it (`steps[<name>].output`), else one without a field. */
-const schemaRefused = (steps: readonly StepDraft[], file: string, message: string) => {
+const schemaRefused = (steps: readonly (StepDraft | StepText)[], file: string, message: string) => {
   const [first, ...rest] = steps
-    .filter((s) => s.output?.file === file)
+    .filter((s) => !isStepText(s) && s.output?.file === file)
     .map((s) => ({ reason: 'FieldValueInvalid' as const, field: stepField(s.name, 'output'), message }));
   return new WorkflowError([first ?? { reason: 'FieldValueInvalid', message }, ...rest]);
 };
@@ -284,7 +286,7 @@ const schemaRefused = (steps: readonly StepDraft[], file: string, message: strin
  */
 function judgedWith(
   dir: string,
-  steps: readonly StepDraft[],
+  steps: readonly (StepDraft | StepText)[],
   schemas: readonly SchemaFile[],
   found: { readonly agents: Agents; readonly skills: SkillsFound },
 ) {
@@ -317,7 +319,7 @@ function judgedWith(
     }
   };
   parseFolder(
-    steps.map((step) => [step.name, renderStep(step)] as const),
+    steps.map((step) => [step.name, isStepText(step) ? step.text : renderStep(step)] as const),
     read,
     found.agents,
     found.skills,
@@ -328,7 +330,7 @@ function judgedWith(
  * Whether `writeWorkflow` refuses the steps by their names — none, one not a file's, one twice — before it renders any: its words, not
  * these.
  */
-const unnamed = (steps: readonly StepDraft[]) =>
+const unnamed = (steps: readonly (StepDraft | StepText)[]) =>
   !steps.length || steps.some((s) => stepNameRefusal(s.name) !== undefined) || new Set(steps.map((s) => s.name)).size < steps.length;
 
 /** A schema as the folder held it before a save wrote it: its text, or undefined where the folder had no such file. */
@@ -404,13 +406,16 @@ export type Writing = {
  * @param page The text of the folder's WORKFLOW.md, or undefined to leave it.
  * @param schemas The schemas pasted for it; none by default.
  * @param files The folder's other files, written whole with the schemas where given; undefined leaves them as they are.
+ * @param dryRun Whether to judge it all and write nothing: not a schema, not a step, and the folder's revision is unchanged. The
+ *   answer then holds the steps as they would read, and the files a write would write, keep and remove.
  */
 export async function write(
   { e, placeService, config, trace, name, dir, repo, home, read, inRequest }: Writing,
-  steps: readonly StepDraft[],
+  steps: readonly (StepDraft | StepText)[],
   page: string | undefined,
   schemas: readonly SchemaFile[] = [],
   files?: readonly WorkflowFile[],
+  dryRun = false,
 ) {
   const places = placesOf(repo, home);
   if (read !== undefined) await inRequest(definitionJudged('Workflow', undefined, name, read, 'write'));
@@ -424,14 +429,18 @@ export async function write(
     );
     judgedWith(dir, steps, writing, found);
   }
-  const before: Array<SchemaWas & { text: string }> = writing.map(({ file, text }) => {
+  const before: Array<SchemaWas & { text: string }> = (dryRun ? [] : writing).map(({ file, text }) => {
     try {
       return { file, text, was: fs.readFileSync(path.join(dir, file), 'utf8') };
     } catch {
       return { file, text, was: undefined };
     }
   });
-  const schemasWritten = before.filter((s) => s.text !== s.was).map((s) => s.file);
+  const schemasWritten = (
+    dryRun
+      ? writing.filter((s) => !fs.existsSync(path.join(dir, s.file)) || fs.readFileSync(path.join(dir, s.file), 'utf8') !== s.text)
+      : before.filter((s) => s.text !== s.was)
+  ).map((s) => s.file);
   const written: SchemaWas[] = [];
   let result;
   try {
@@ -447,6 +456,8 @@ export async function write(
       ...(page !== undefined && { page }),
       ...(read !== undefined && { version: String(await inRequest(definitionRevisionNow('Workflow', undefined, name))) }),
       ...(files !== undefined && { files: [...files, ...writing.map(({ file, text }) => ({ path: file, text }))], whole: true }),
+      ...(files === undefined && dryRun && writing.length > 0 && { files: writing.map(({ file, text }) => ({ path: file, text })) }),
+      ...(dryRun && { dryRun }),
     };
     result = await inRequest(WORKFLOWS_WRITE.handler(input));
   } catch (err) {
@@ -455,7 +466,16 @@ export async function write(
   }
   const kept = writing.filter((s) => !schemasWritten.includes(s.file)).map((s) => s.file);
   const unpasted = (file: string) => !writing.some((s) => s.file === file);
+  if (dryRun)
+    return {
+      workflow: listed(name, 'user', dir, { steps: result.steps }, read ?? ''),
+      steps: result.steps,
+      written: [...result.written.filter(unpasted), ...schemasWritten].sort(),
+      kept: [...result.kept.filter(unpasted), ...kept].sort(),
+      removed: result.removed,
+    };
   return {
+    steps: result.steps,
     workflow: listed(
       name,
       'user',
@@ -546,3 +566,17 @@ export const filesUnder = (dir: string, under = ''): string[] =>
     .readdirSync(path.join(dir, under), { withFileTypes: true })
     .flatMap((e) => (e.isDirectory() ? filesUnder(dir, path.join(under, e.name)) : [path.join(under, e.name)]))
     .sort();
+
+/**
+ * The text files a write that sends no `spec.files` leaves in the folder: each regular file directly in it that is no markdown and that
+ * no schema of the request writes over.
+ * @param dir The workflow's folder.
+ * @param over The names of the schema files the request writes.
+ */
+export function keepsFilesOf(dir: string, over: readonly string[]) {
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isFile() && !e.name.endsWith('.md') && !over.includes(e.name))
+    .map((e) => ({ path: e.name, text: fs.readFileSync(path.join(dir, e.name), 'utf8') }));
+}

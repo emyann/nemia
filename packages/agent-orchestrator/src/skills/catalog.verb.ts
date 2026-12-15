@@ -17,7 +17,7 @@ import {
   type Catalog,
   type CatalogTrust,
 } from 'objects';
-import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { agentNameRefusal } from '../agents/agents.ts';
@@ -160,6 +160,7 @@ export const heldCatalog = (name: string) =>
       return yield* Effect.fail(
         new NotFound({
           message: `there is no catalog ${name}: add one with nemia catalogs add <source>, and list them with nemia get catalogs.`,
+          details: { kind: 'Catalog', name },
         }),
       );
     return record;
@@ -175,11 +176,15 @@ const served = (record: CatalogRecord) =>
 /** The repository `source` names as a catalog, or `Invalid` where it is no source, or names a folder. */
 const repositoryOf = (source: string) => {
   const read = skillSourceOf(source);
-  if (read.kind === 'refused') return Effect.fail(new Invalid({ message: read.message }));
+  if (read.kind === 'refused')
+    return Effect.fail(
+      new Invalid({ message: read.message, details: { kind: 'Catalog', causes: [{ reason: 'FieldValueInvalid', field: 'source' }] } }),
+    );
   if (read.path !== null)
     return Effect.fail(
       new Invalid({
         message: `${source} names a folder of a repository, and a catalog is a whole repository: give owner/repo, or the repository's URL.`,
+        details: { kind: 'Catalog', causes: [{ reason: 'FieldValueInvalid', field: 'source' }] },
       }),
     );
   return Effect.succeed(read);
@@ -195,14 +200,21 @@ const readOf = (url: string, ref: string | null, asked: string | null) =>
     return yield* inWork(root, (work) =>
       Effect.gen(function* () {
         const tree = path.join(work, 'tree');
-        const fetched = yield* snapshotted(url, ref, tree);
+        const fetched = yield* snapshotted(url, ref, tree, { kind: 'Catalog', ...(asked !== null && { name: asked }) });
         const found = catalogOf(catalogReadIn(tree, url, asked));
-        if (found.kind === 'refused') return yield* Effect.fail(new Invalid({ message: found.message }));
+        if (found.kind === 'refused')
+          return yield* Effect.fail(
+            new Invalid({
+              message: found.message,
+              details: { kind: 'Catalog', causes: [{ reason: 'FieldValueInvalid', field: 'source' }] },
+            }),
+          );
         const bad = agentNameRefusal(found.name);
         if (bad !== undefined)
           return yield* Effect.fail(
             new Invalid({
               message: `${bad} The catalog is named ${found.name}: name it another with nemia catalogs add <source> --name <name>.`,
+              details: { kind: 'Catalog', name: found.name },
             }),
           );
         return {
@@ -224,7 +236,7 @@ const readOf = (url: string, ref: string | null, asked: string | null) =>
 /**
  * A catalog added from a source: its commit fetched and read as a plugin marketplace or a skill repository, and kept under its name with
  * the trust label asked, `unreviewed` where none. Refused as `Invalid` for a source that is none, a folder, a repository of neither shape
- * or a fetch the place refused; as `Conflict` for a name or a repository already held.
+ * or a fetch the place refused; as `AlreadyExists` for a name or a repository already held.
  */
 export const CATALOGS_ADD: Served<Catalog, CatalogAddInput> = {
   ...CATALOGS_ADD_WORDS,
@@ -235,14 +247,15 @@ export const CATALOGS_ADD: Served<Catalog, CatalogAddInput> = {
       const read = yield* repositoryOf(source);
       if (name !== undefined) {
         const bad = agentNameRefusal(name);
-        if (bad !== undefined) return yield* Effect.fail(new Invalid({ message: `--name ${bad}` }));
+        if (bad !== undefined) return yield* Effect.fail(new Invalid({ message: `--name ${bad}`, details: { kind: 'Catalog', name } }));
       }
       const held = yield* door.list();
       const same = held.find((record) => sameRepository(record.read.url) === sameRepository(read.url));
       if (same !== undefined)
         return yield* Effect.fail(
-          new Conflict({
+          new AlreadyExists({
             message: `${read.url} is already the catalog ${same.name}: read it again with nemia catalogs update ${same.name}, or remove it first with nemia delete catalog ${same.name}.`,
+            details: { kind: 'Catalog', name: same.name },
           }),
         );
       const catalog = yield* readOf(read.url, ref ?? read.ref, name ?? null);
@@ -288,12 +301,14 @@ export const CATALOGS_TRUST: Served<Catalog, CatalogTrustInput> = {
         return yield* Effect.fail(
           new Conflict({
             message: `the catalog ${name} was written since you read it: read it again with nemia get catalog ${name}, and write it from that.`,
+            details: { kind: 'Catalog', name },
           }),
         );
       if ((source !== undefined && source !== record.spec.source) || (ref !== undefined && ref !== (record.spec.ref ?? undefined)))
         return yield* Effect.fail(
           new Invalid({
             message: `a catalog's source and ref are not changed by a write: remove it with nemia delete catalog ${name}, then add it again with nemia catalogs add <source>.`,
+            details: { kind: 'Catalog', name },
           }),
         );
       const written = yield* (yield* CatalogDoor).catalogs.write({ ...record, spec: { ...record.spec, trust } });

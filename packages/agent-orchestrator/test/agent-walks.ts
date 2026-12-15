@@ -11,7 +11,7 @@
  * still names an agent, the place — is a test of the files' own (`agent-door.store.test.ts`, `test/write-agent.test.ts`).
  */
 import type { DoorSide, DoorWalk } from './door-walks.ts';
-import { act, done } from './door-walks.ts';
+import { act, done, refusal } from './door-walks.ts';
 import type { AgentAt, AgentDoorShape } from '../src/agents/agent-door.store.ts';
 import { AgentName } from '../src/agents/agents.model.ts';
 import type { AgentDraft } from '../src/agents/agents.ts';
@@ -189,15 +189,15 @@ export const AGENT_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { written: ['notary.md'], removed: ['scribe.md'], listed: ['notary'] },
     },
     {
-      name: 'REFUSED: a new agent at a name taken is a Conflict, the agent as it was',
+      name: 'REFUSED: a new agent at a name taken is AlreadyExists, the agent as it was',
       walk: (side) => {
         written(side);
         return {
-          write: act(side.door.agents.write(named('scribe'), anAgent('scribe', { body: 'Over it.' }), undefined, yoursAt(side))),
+          write: refusal(side.door.agents.write(named('scribe'), anAgent('scribe', { body: 'Over it.' }), undefined, yoursAt(side))),
           body: done(side.door.agents.read(named('scribe'), yoursAt(side))).body,
         };
       },
-      says: { write: { refused: 'Conflict' }, body: 'Write the notes, scribe.' },
+      says: { write: { refused: 'AlreadyExists', details: { kind: 'Agent', name: 'scribe' } }, body: 'Write the notes, scribe.' },
     },
     {
       name: 'REFUSED: at a version it moved on from is a Conflict, the agent as it was',
@@ -205,11 +205,11 @@ export const AGENT_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         const version = written(side);
         done(side.door.agents.write(named('scribe'), anAgent('scribe', { body: 'Write less.' }), version, yoursAt(side)));
         return {
-          write: act(side.door.agents.write(named('scribe'), anAgent('scribe', { body: 'Write more.' }), version, yoursAt(side))),
+          write: refusal(side.door.agents.write(named('scribe'), anAgent('scribe', { body: 'Write more.' }), version, yoursAt(side))),
           body: done(side.door.agents.read(named('scribe'), yoursAt(side))).body,
         };
       },
-      says: { write: { refused: 'Conflict' }, body: 'Write less.' },
+      says: { write: { refused: 'Conflict', details: { kind: 'Agent', name: 'scribe' } }, body: 'Write less.' },
     },
     {
       name: 'REFUSED: given a version of one gone is NotFound, nothing written',
@@ -247,17 +247,21 @@ export const AGENT_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { write: { refused: 'Invalid' }, listed: ['scribe'] },
     },
     {
-      name: 'REFUSED: a rename onto another agent is a Conflict, both as they were',
+      name: 'REFUSED: a rename onto another agent is AlreadyExists, both as they were',
       walk: (side) => {
         const version = written(side);
         written(side, 'notary');
         return {
-          write: act(side.door.agents.write(named('scribe'), anAgent('notary', { body: 'Over it.' }), version, yoursAt(side))),
+          write: refusal(side.door.agents.write(named('scribe'), anAgent('notary', { body: 'Over it.' }), version, yoursAt(side))),
           body: done(side.door.agents.read(named('notary'), yoursAt(side))).body,
           listed: listed(side),
         };
       },
-      says: { write: { refused: 'Conflict' }, body: 'Write the notes, notary.', listed: ['notary', 'scribe'] },
+      says: {
+        write: { refused: 'AlreadyExists', details: { kind: 'Agent', name: 'notary' } },
+        body: 'Write the notes, notary.',
+        listed: ['notary', 'scribe'],
+      },
     },
   ],
   'agents.remove': [

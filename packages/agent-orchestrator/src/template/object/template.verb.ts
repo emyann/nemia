@@ -66,15 +66,17 @@ function notOwned(dir: string, uid: number | undefined) {
  * the machine's temporary folder, which is sticky, so its owner or root removes it, or the api is started where `os.tmpdir()` is this
  * user's own (`TMPDIR`).
  */
-const rootRefusal = (why: string, root: string) =>
+const rootRefusal = (why: string, root: string, name: string) =>
   new Conflict({
     message: `${why}, so no template is rendered or served from it: have its owner, or root, remove it (rm -rf ${root}) and ask again, or restart the api with TMPDIR set to a folder of this user's own, under which it renders.`,
+    details: { kind: 'Template', name },
   });
 
 /** `Conflict` saying why `dir`, inside this user's own folder of renders, is not this user's, and that removing it lets it be staged. */
-const insideRefusal = (why: string, dir: string) =>
+const insideRefusal = (why: string, dir: string, name: string) =>
   new Conflict({
     message: `${why}, so it is not served: remove it (rm -rf ${dir}), and the next ask stages the render again.`,
+    details: { kind: 'Template', name },
   });
 
 /**
@@ -82,15 +84,15 @@ const insideRefusal = (why: string, dir: string) =>
  * it is not there, reused where it is this user's and its content digests as `entries` do, and staged again where it is this user's and
  * does not. `Conflict` where `root` or a folder on the way to `dir` is not this user's: nothing of it is served.
  */
-const renderStaged = Effect.fn('renderStaged')(function* (root: string, dir: string, entries: readonly Entry[]) {
+const renderStaged = Effect.fn('renderStaged')(function* (root: string, dir: string, entries: readonly Entry[], name: string) {
   const uid = yield* RenderOwner;
   fs.mkdirSync(root, { recursive: true, mode: 0o700 });
   const rootWhy = notOwned(root, uid);
-  if (rootWhy !== undefined) return yield* Effect.fail(rootRefusal(rootWhy, root));
+  if (rootWhy !== undefined) return yield* Effect.fail(rootRefusal(rootWhy, root, name));
   if ((fs.statSync(root).mode & 0o077) !== 0) fs.chmodSync(root, 0o700);
   for (const on of [path.dirname(dir), dir]) {
     const why = notOwned(on, uid);
-    if (why !== undefined) return yield* Effect.fail(insideRefusal(why, on));
+    if (why !== undefined) return yield* Effect.fail(insideRefusal(why, on, name));
   }
   if (fs.existsSync(dir) && digestOf(entriesIn(dir)) !== digestOf(entries)) fs.rmSync(dir, { recursive: true, force: true });
   stageFolder(dir, entries, false);
@@ -235,7 +237,10 @@ const builtinNamed = Effect.fn('builtinNamed')(function* (name: string) {
   if (builtins.includes(name)) return path.join(folder, name);
   const has = builtins.length ? `the builtin templates are ${builtins.join(', ')}` : 'Nemia has no builtin template';
   return yield* Effect.fail(
-    new NotFound({ message: `Nemia has no builtin template named ${name}: ${has}. Name one of them; GET /api/templates lists them.` }),
+    new NotFound({
+      message: `Nemia has no builtin template named ${name}: ${has}. Name one of them; GET /api/templates lists them.`,
+      details: { kind: 'Template', name },
+    }),
   );
 });
 
@@ -269,12 +274,13 @@ export const templateTree = Effect.fn('templateTree')(function* (name: string) {
     return yield* Effect.fail(
       new Invalid({
         message: `the template ${name} does not render with its parameters' defaults${problems.length ? `:\n${problems.join('\n')}\n` : '. '}Give each setting a default in its nemia.yaml and fix each problem; nemia template lint ${place} checks it.`,
+        details: { kind: 'Template', name },
       }),
     );
   }
   const root = yield* TemplateRenders;
   const dir = path.join(root, tree.digest, name);
-  yield* renderStaged(root, dir, read.entries);
+  yield* renderStaged(root, dir, read.entries, name);
   return {
     name,
     source: place,
@@ -325,6 +331,7 @@ export const templateProgram = Effect.fn('templateProgram')(function* (name: str
     return yield* Effect.fail(
       new NotFound({
         message: `The template ${name} declares no program named ${program}: GET /api/templates/${name}/programs lists them.`,
+        details: { kind: 'Template', name, causes: [{ reason: 'FieldValueNotFound', field: `programs[${program}]` }] },
       }),
     );
   return found;

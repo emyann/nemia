@@ -343,9 +343,11 @@ test('REFUSED: a step with no task filed, as NotFound, in words saying when to f
   assert.ok(Exit.isFailure(exit));
   const err = Cause.squash(exit.cause) as Error & { _tag?: string };
   assert.equal(err._tag, 'NotFound');
-  assert.ok(err.message.startsWith('run r-5 '), err.message);
-  assert.ok(err.message.includes('`implement`'), err.message);
-  assert.ok(err.message.includes('`nemia get runs`'), err.message);
+  assert.deepEqual((err as { details?: unknown }).details, {
+    kind: 'Run',
+    name: 'r-5',
+    causes: [{ reason: 'FieldValueNotFound', field: 'steps[implement]' }],
+  });
 });
 
 /** `followTask` of `taskId` on `rt`, waiting `waitMs` between its attempts: each moment pushed to `got` as it comes, ringing `rung`. */

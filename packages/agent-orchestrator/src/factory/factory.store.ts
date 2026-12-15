@@ -38,10 +38,12 @@ import {
   type Volume,
   volumeEntry,
 } from './factory.ts';
+import { hireNamed } from './hire/hire.ts';
 import { volumeOf, volumeRefusal, withVolume } from './volume/volume.ts';
 import { volumesFromRepos, type FileVolume } from './from-repos/from-repos.ts';
 import { firesOf } from './schedule/schedule.store.ts';
-import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
+import type { WiringPartOf } from '../../contracts/wiring-part.contract.ts';
 import { firstRefusal, isDirectory } from '../record/record.store.ts';
 import { CardTriggerSchema, readTreeWiring, statusOf, treeDir, treeTriggersOn, writeTreeWiring } from './applied/applied.store.ts';
 import { rewired, wiringRefusal, type WiringChange } from './wiring/wiring.ts';
@@ -313,7 +315,10 @@ export function volumesGiven(home: string, name: string, given: readonly string[
     else if (typeof volume !== 'string') volumes = withVolume({ volumes }, volume).volumes;
   }
   if (refusals.length)
-    throw new Invalid({ message: refusals.map((r) => r.replace(' Nothing was changed.', '')).join(' ') + ' Nothing was filed.' });
+    throw new Invalid({
+      message: refusals.map((r) => r.replace(' Nothing was changed.', '')).join(' ') + ' Nothing was filed.',
+      details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'spec.volumes' }] },
+    });
   return volumes;
 }
 
@@ -324,8 +329,8 @@ export function volumesGiven(home: string, name: string, given: readonly string[
  */
 export function refuseName(name: string, verb: FactoryWrite) {
   const bad = factoryNameRefusal(name);
-  if (bad) throw new Invalid({ message: bad });
-  if (name === DEFAULT_NAMESPACE) throw new Conflict({ message: defaultFactoryRefusal(verb) });
+  if (bad) throw new Invalid({ message: bad, details: { kind: 'Factory', name } });
+  if (name === DEFAULT_NAMESPACE) throw new Conflict({ message: defaultFactoryRefusal(verb), details: { kind: 'Factory', name } });
 }
 
 /**
@@ -344,15 +349,19 @@ export const workedOnNone = (volumes: readonly Volume[]) => volumes.every((v) =>
  */
 export function createdFactory(home: string, factory: Factory) {
   if (factory.template !== undefined && (factory.workflows.length || Object.keys(factory.hires).length || factory.revisions !== undefined))
-    throw new Conflict({ message: unrenderedTreeRefusal(factory.name, treeDir(home, factory.name), 'Nothing was filed.') });
+    throw new Conflict({
+      message: unrenderedTreeRefusal(factory.name, treeDir(home, factory.name), 'Nothing was filed.'),
+      details: { kind: 'Factory', name: factory.name },
+    });
   return `${JSON.stringify(fileContentOf(undefined, { ...factory, generation: 1 }), null, 2)}\n`;
 }
 
 /**
- * The refusal of a filing under a name the store holds one at already.
+ * The refusal of a filing under a name the store holds one at already (`AlreadyExists`).
  * @param name The factory's name.
  */
-export const factoryTaken = (name: string) => new Conflict({ message: takenFactoryRefusal(name, factoryKey(name)) });
+export const factoryTaken = (name: string) =>
+  new AlreadyExists({ message: takenFactoryRefusal(name, factoryKey(name)), details: { kind: 'Factory', name } });
 
 /**
  * What the file of `factory` holds, written over `content`, what it held, every key the model does not name kept where it was: its
@@ -407,6 +416,7 @@ const noFactory = (held: FactoryHeld, name: string, notDone: string) =>
       name,
       readFactoriesAt(held).map((f) => f.name),
     )} ${notDone}`,
+    details: { kind: 'Factory', name },
   });
 
 /**
@@ -432,12 +442,13 @@ export function removedFactory(held: FactoryHeld, name: string) {
  */
 export function readFactoryAt(held: FactoryHeld, name: string, notDone = 'Nothing was started.') {
   const bad = factoryNameRefusal(name);
-  if (bad) throw new Invalid({ message: bad });
+  if (bad) throw new Invalid({ message: bad, details: { kind: 'Factory', name } });
   const read = factoryFile(held, name);
   if ('absent' in read) throw noFactory(held, name, notDone);
-  if ('error' in read) throw new Invalid({ message: `the factory ${name}: ${read.file} ${read.error}` });
+  if ('error' in read)
+    throw new Invalid({ message: `the factory ${name}: ${read.file} ${read.error}`, details: { kind: 'Factory', name } });
   const factory = factoryOf(held.home, name, read.content);
-  if ('error' in factory) throw new Invalid({ message: `the factory ${name}: ${factory.error}` });
+  if ('error' in factory) throw new Invalid({ message: `the factory ${name}: ${factory.error}`, details: { kind: 'Factory', name } });
   return factory;
 }
 
@@ -453,10 +464,12 @@ export function treeChecked<F extends { tree?: string }>(name: string, factory: 
   if (factory === undefined || tree === undefined)
     throw new Invalid({
       message: `${who}: the factory ${name} is not made from a template, so it has no tree to write; its workflows are its repositories' and yours. Write yours: \`${who} yours …\`. Nothing was written.`,
+      details: { kind: 'Factory', name },
     });
   if (!fs.existsSync(tree))
     throw new Conflict({
       message: `${who}: ${name} is made from a template, and its tree is not rendered yet, at ${tree}: start the daemon, nemia up, and try again once nemia get factories shows it applied. Nothing was written.`,
+      details: { kind: 'Factory', name },
     });
   return { ...factory, tree };
 }
@@ -481,7 +494,10 @@ const factoryNamesOf = (listing: readonly FactoryListing[]) => readable(listing)
  * @param fix The start's words for naming a factory, `<name>` in them.
  */
 export const defaultNamedRefusal = (listing: readonly FactoryListing[], fix: string) =>
-  new Invalid({ message: defaultStartRefusal(fix, factoryNamesOf(listing)) });
+  new Invalid({
+    message: defaultStartRefusal(fix, factoryNamesOf(listing)),
+    details: { kind: 'Factory', name: DEFAULT_NAMESPACE },
+  });
 
 /**
  * The factory a start of a workflow that names none is made in, found from the folder `at`: the one factory of the store a repository of
@@ -500,7 +516,11 @@ export function foundFactory(listing: readonly FactoryListing[], at: string, fix
   const holding = factoriesHolding(factories, at);
   const [only] = holding;
   if (holding.length === 1 && only !== undefined) return only;
-  if (holding.length > 1) throw new Invalid({ message: ambiguousFactoryRefusal(at, holding, fix) });
+  if (holding.length > 1)
+    throw new Invalid({
+      message: ambiguousFactoryRefusal(at, holding, fix),
+      details: { kind: 'Factory', causes: [{ reason: 'FieldValueInvalid', field: 'folder' }] },
+    });
   if (defaultStarts) return {};
   throw new Invalid({
     message: noFactoryRefusal(
@@ -509,6 +529,7 @@ export function foundFactory(listing: readonly FactoryListing[], at: string, fix
       fix,
       unread,
     ),
+    details: { kind: 'Factory', causes: [{ reason: 'FieldValueNotFound', field: 'folder' }] },
   });
 }
 
@@ -540,7 +561,7 @@ const wiringKey = (wiring: Pick<Factory, 'workflows' | 'hires' | 'revisions' | '
 function treeRewired(home: string, factory: Factory, notDone: string) {
   const { name } = factory;
   const tree = readTreeWiring(home, name);
-  if ('error' in tree) throw new Invalid({ message: `the factory ${name}: ${tree.error} ${notDone}` });
+  if ('error' in tree) throw new Invalid({ message: `the factory ${name}: ${tree.error} ${notDone}`, details: { kind: 'Factory', name } });
   const was = 'absent' in tree ? { workflows: [], hires: {} } : tree.wiring;
   const { revisions: _was, workflowRepos: _wired, ...rest } = was;
   const wired = factory.workflowRepos !== undefined && Object.keys(factory.workflowRepos).length ? factory.workflowRepos : undefined;
@@ -552,7 +573,8 @@ function treeRewired(home: string, factory: Factory, notDone: string) {
     ...(wired === undefined ? {} : { workflowRepos: wired }),
   };
   if (wiringKey(was) === wiringKey(next)) return undefined;
-  if ('absent' in tree) throw new Conflict({ message: unrenderedTreeRefusal(name, treeDir(home, name), notDone) });
+  if ('absent' in tree)
+    throw new Conflict({ message: unrenderedTreeRefusal(name, treeDir(home, name), notDone), details: { kind: 'Factory', name } });
   writeTreeWiring(home, name, next);
   return path.join(treeDir(home, name), 'factory.json');
 }
@@ -576,7 +598,10 @@ export function rewriteFactoryAt(held: FactoryHeld, factory: Factory, notDone = 
   const read = factoryFile(held, name);
   if ('absent' in read) throw noFactory(held, name, notDone);
   if ('error' in read)
-    throw new Invalid({ message: `the factory ${name}: ${read.file} ${read.error} It was left as it is, and nothing was changed.` });
+    throw new Invalid({
+      message: `the factory ${name}: ${read.file} ${read.error} It was left as it is, and nothing was changed.`,
+      details: { kind: 'Factory', name },
+    });
   const content = read.content;
   const written = generationWritten(factoryOf(held.home, name, content), factory, counted);
   let changed = read.file;
@@ -585,6 +610,23 @@ export function rewriteFactoryAt(held: FactoryHeld, factory: Factory, notDone = 
   const text = JSON.stringify(after) === JSON.stringify(content) ? undefined : `${JSON.stringify(after, null, 2)}\n`;
   return { file: changed, text };
 }
+
+/**
+ * The served object a refusal of `change` names (`details`): the factory for an attach or a detach, the Hire of its step for a hire or a
+ * fire, the Schedule of its workflow, the Trigger of its name; proved by `contracts/wiring-part.contract.ts`. A Hire's step is split at
+ * its first slash by `slice(at).slice(1)`, the form the verifier proves.
+ * @param factory The factory's name.
+ * @param change The change of its wiring: its verb and what it names.
+ */
+export const wiringPart: WiringPartOf = (factory, change) => {
+  if (change.verb === 'attach' || change.verb === 'detach') return { kind: 'Factory', name: factory };
+  if (change.verb === 'hire' || change.verb === 'fire') {
+    const at = change.step.indexOf('/');
+    return { kind: 'Hire', name: at < 0 ? change.step : hireNamed(change.step.slice(0, at), change.step.slice(at).slice(1)) };
+  }
+  if (change.verb === 'schedule' || change.verb === 'unschedule') return { kind: 'Schedule', name: change.workflow };
+  return { kind: 'Trigger', name: change.name };
+};
 
 /**
  * What a change of the wiring of the factory `name` is refused by before the factory is read, each `Invalid` in the words
@@ -599,7 +641,7 @@ export function wiringNamesRefused(name: string, change: WiringChange) {
       change.verb === 'hire'
         ? hireRefusal(change.step, change.agent)
         : workflowNameRefusal(change.verb === 'trigger' || change.verb === 'untrigger' ? change.name : change.workflow);
-    if (bad) throw new Invalid({ message: `${bad} Nothing was ${DONE[change.verb]}.` });
+    if (bad) throw new Invalid({ message: `${bad} Nothing was ${DONE[change.verb]}.`, details: wiringPart(name, change) });
   }
   refuseName(name, change.verb);
 }
@@ -615,13 +657,22 @@ export function wiringChecked(factory: Factory, change: WiringChange, onDisk: (f
   const tree = factory.tree;
   const own = ['schedule', 'unschedule', 'trigger', 'untrigger'].includes(change.verb);
   if (tree !== undefined && !own && !fs.existsSync(path.join(tree, 'factory.json')))
-    throw new Conflict({ message: unrenderedTreeRefusal(factory.name, tree, `Nothing was ${DONE[change.verb]}.`) });
+    throw new Conflict({
+      message: unrenderedTreeRefusal(factory.name, tree, `Nothing was ${DONE[change.verb]}.`),
+      details: { kind: 'Factory', name: factory.name },
+    });
   const judged = wiringRefusal(factory, change);
-  if (judged) throw judged.kind === 'NotFound' ? new NotFound({ message: judged.message }) : new Invalid({ message: judged.message });
+  if (judged)
+    throw judged.kind === 'NotFound'
+      ? new NotFound({ message: judged.message, details: wiringPart(factory.name, change) })
+      : new Invalid({ message: judged.message, details: wiringPart(factory.name, change) });
   const templated = tree !== undefined && change.verb === 'detach' ? treeTriggersOn(tree, change.workflow) : [];
   const unowned = templated.filter((t) => factory.triggers === undefined || !Object.hasOwn(factory.triggers, t));
   if (unowned.length && change.verb === 'detach')
-    throw new Invalid({ message: templateTriggeredDetachRefusal(factory.name, change.workflow, unowned) });
+    throw new Invalid({
+      message: templateTriggeredDetachRefusal(factory.name, change.workflow, unowned),
+      details: { kind: 'Factory', name: factory.name },
+    });
   const bad = onDisk(factory);
   if (bad) throw bad;
   return rewired(factory, change);
@@ -675,7 +726,7 @@ export const scheduleOf = (opts: { cron: string; brief: string; repo?: string; t
  */
 export function scheduleRefused(factory: Factory, opts: { workflow: string; cron: string; brief: string; repo?: string; tz?: string }) {
   const bad = scheduleRefusal(factory, opts);
-  return bad === undefined ? undefined : new Invalid({ message: bad });
+  return bad === undefined ? undefined : new Invalid({ message: bad, details: { kind: 'Schedule', name: opts.workflow } });
 }
 
 /** What the move of a store's factory files did: each file it moved, and each it left as it was, with why. */

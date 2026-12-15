@@ -36,7 +36,7 @@ export default {
       const section = refused.locator('section[data-factory-rules]');
       const untold = section.locator('[data-rules-error]');
       await expectVisible(
-        untold.getByText('These rules cannot be told, and no run starts in this factory until they can', { exact: false }),
+        untold.getByText('No run starts until these rules read', { exact: false }),
         'rules that cannot be told say so, and what that stops',
       );
       await expectVisible(untold.getByText(`${kept} is not a file: remove it, and write the rules again.`, { exact: false }), 'and why');

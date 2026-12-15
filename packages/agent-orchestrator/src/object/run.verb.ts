@@ -476,11 +476,15 @@ const stepRead = Effect.fnUntraced(function* (runId: string, step: string) {
   const at = yield* stepsReading(run);
   if ('unjudged' in at)
     return yield* Effect.fail(
-      new Conflict({ message: `Run ${runId} is not judged: ${at.unjudged}. Mend what that names, then ask again.` }),
+      new Conflict({
+        details: { kind: 'Run', name: runId },
+        message: `Run ${runId} is not judged: ${at.unjudged}. Mend what that names, then ask again.`,
+      }),
     );
   if (!at.names.includes(step))
     return yield* Effect.fail(
       new NotFound({
+        details: { kind: 'Run', name: runId, causes: [{ reason: 'FieldValueNotFound', field: `steps[${step}]` }] },
         message: `Run ${runId} has no step '${step}': it has ${at.names.join(', ')}. Type \`nemia step ${runId} <step>\` with one of them.`,
       }),
     );
@@ -495,6 +499,11 @@ const tryIn = (runId: string, step: string, tries: readonly StepTry[], asked: st
   const has = tries.length ? `it has tries ${tries.map((t) => t.try).join(', ')}` : 'it has no try yet';
   return Effect.fail(
     new NotFound({
+      details: {
+        kind: 'Run',
+        name: runId,
+        causes: [{ reason: 'FieldValueNotFound', field: `steps[${step}].tries[${asked ?? ''}]` }],
+      },
       message: `Step ${step} of run ${runId} has no try ${asked ?? ''}: ${has}. Type \`nemia step ${runId} ${step} --try <n>\` with one of them.`,
     }),
   );

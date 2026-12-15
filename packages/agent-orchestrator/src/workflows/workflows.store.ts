@@ -26,7 +26,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Context, Effect, Layer, Schema } from 'effect';
 import { brokenBy, doorOf, fromThrow, rootedDoor, type DoorOf } from '../door/door.store.ts';
-import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
+import { Invalid, refusalOf, type Refusal } from '../refusal/refusal.ts';
 import { WorkflowError, type StepSpec as Step } from '../step/step.ts';
 import { stepField } from '../step/step.ts';
 import { cycleRefusal, cycleSteps, waitCauses, type StepDraft } from '../workflow/index.ts';
@@ -56,6 +56,7 @@ import {
 import { versionDigest, versionGathered, versionNamed, type VersionGathered } from '../folder/version.store.ts';
 import { knownIn, NO_KNOWN, type Known } from '../folder/known.store.ts';
 import { placesAroundAt, removeWorkflowAt, writeWorkflowAt, type WorkflowRemoved, type WorkflowWritten } from '../folder/write.store.ts';
+import { isStepText, type StepText } from '../step/step.ts';
 import { AgentDoor, agentDoorOver, agentFiles, type AgentDoorShape } from '../agents/agent-door.store.ts';
 import { SkillDoor, skillDoorOver, skillFiles, type SkillDoorShape } from '../skills/skill-door.store.ts';
 
@@ -69,11 +70,13 @@ export type CarriedFile = { readonly path: string; readonly text: string };
  * What a workflow is written from: its steps as the builder sends them, its WORKFLOW.md page where one is given, and the other
  * files its draft folder carries where given (`files`), which the command line reads off `--folder` and a Workflow's `spec.files`
  * gives. Where `whole`, the files are the whole set of the folder's other text files: one it does not carry is removed
- * (`writeWorkflowAt`), as a spec's `files` says; the command line's `--folder` never sets it.
+ * (`writeWorkflowAt`), as a spec's `files` says; the command line's `--folder` never sets it. A step may be sent as its file's text
+ * (`StepText`). Where `dryRun`, every judgement is made and nothing is written.
  */
 export type WorkflowDraft = {
-  readonly steps: readonly StepDraft[];
+  readonly steps: readonly (StepDraft | StepText)[];
   readonly page?: string;
+  readonly dryRun?: boolean;
   readonly files?: readonly CarriedFile[];
   readonly whole?: boolean;
 };
@@ -182,7 +185,10 @@ const carriedChecked = (files: readonly CarriedFile[] = []) => {
       (files.findIndex((other) => other.path === file.path) !== i
         ? `${file.path} is carried twice: give the draft one file of that name.`
         : undefined);
-    if (why) return Effect.fail(new Invalid({ message: why }));
+    if (why)
+      return Effect.fail(
+        new Invalid({ message: why, details: { causes: [{ reason: 'FieldValueInvalid', field: `files[${file.path}]` }] } }),
+      );
   }
   return Effect.void;
 };
@@ -194,7 +200,14 @@ const carriedChecked = (files: readonly CarriedFile[] = []) => {
 const pageChecked = (dir: string, page: string | undefined) => {
   if (page === undefined) return Effect.void;
   const refused = workflowPageRefusal({ found: true, description: workflowPageParts(page).description });
-  return refused === undefined ? Effect.void : Effect.fail(new Invalid({ message: workflowPageRefusalMessage(dir, refused.reason) }));
+  return refused === undefined
+    ? Effect.void
+    : Effect.fail(
+        new Invalid({
+          message: workflowPageRefusalMessage(dir, refused.reason),
+          details: { kind: 'Workflow', name: path.basename(dir), causes: [{ reason: 'FieldValueInvalid', field: 'page' }] },
+        }),
+      );
 };
 
 /**
@@ -204,7 +217,14 @@ const pageChecked = (dir: string, page: string | undefined) => {
  */
 const leftPageChecked = (dir: string) => {
   const unwritten = workflowPageRefused(dir);
-  return unwritten === undefined ? Effect.void : Effect.fail(new Invalid({ message: unwritten }));
+  return unwritten === undefined
+    ? Effect.void
+    : Effect.fail(
+        new Invalid({
+          message: unwritten,
+          details: { kind: 'Workflow', name: path.basename(dir), causes: [{ reason: 'FieldValueInvalid', field: 'page' }] },
+        }),
+      );
 };
 
 /** The model's `Workflow`, refused `Invalid` in the words of the invariant it breaks. */
@@ -237,22 +257,17 @@ const workflowChecked = <A extends { readonly steps: readonly { readonly name: s
 const draftedWorkflow = (dir: string, draft: WorkflowDraft) => ({
   dir,
   name: path.basename(dir),
-  steps: draft.steps.map((step) => ({
-    name: step?.name,
-    after: step?.after ?? [],
-    ...(step?.loop != null && { loop: step.loop }),
-    ...(step?.gate != null && { gate: step.gate }),
-    ...(step?.check != null && { check: step.check }),
-  })),
+  steps: draft.steps.map((sent) => {
+    const step = isStepText(sent) ? undefined : sent;
+    return {
+      name: sent?.name,
+      after: step?.after ?? [],
+      ...(step?.loop != null && { loop: step.loop }),
+      ...(step?.gate != null && { gate: step.gate }),
+      ...(step?.check != null && { check: step.check }),
+    };
+  }),
 });
-
-/** The refusal `workflowVersionRefusal` chose, as the refusal of its kind. */
-const refusalOf = (refused: { kind: 'Invalid' | 'Conflict' | 'NotFound'; message: string }) =>
-  refused.kind === 'NotFound'
-    ? new NotFound({ message: refused.message })
-    : refused.kind === 'Conflict'
-      ? new Conflict({ message: refused.message })
-      : new Invalid({ message: refused.message });
 
 /** The Agent and Skill doors a Workflow door finds a workflow's agents and skills through. */
 export type WorkflowDefs = { readonly agents: AgentDoorShape; readonly skills: SkillDoorShape };
@@ -281,14 +296,21 @@ export function workflowDoorOver(layer: WorkflowLayer, defs?: WorkflowDefs) {
   const judged = (dir: WorkflowDir, does: 'write' | 'remove', version: string | undefined, places?: Places) =>
     Effect.flatMap(thereOf(dir, places), (there) => {
       const refused = workflowVersionRefusal(dir, does, there, version);
-      return refused === null ? Effect.void : Effect.fail(refusalOf(refused));
+      return refused === null
+        ? Effect.void
+        : Effect.fail(refusalOf(refused.kind, { message: refused.message, details: { kind: 'Workflow', name: path.basename(dir) } }));
     });
   return {
     workflows: {
       list: (holder) =>
         path.isAbsolute(holder)
           ? door.list(holder as WorkflowDir)
-          : Effect.fail(new Invalid({ message: `${holder} is not absolute: name the folder that holds the workflows by its whole path.` })),
+          : Effect.fail(
+              new Invalid({
+                message: `${holder} is not absolute: name the folder that holds the workflows by its whole path.`,
+                details: { causes: [{ reason: 'FieldValueInvalid', field: 'dir' }] },
+              }),
+            ),
       read: (dir, places, fills) =>
         Effect.gen(function* () {
           yield* dirChecked(dir);
@@ -307,10 +329,14 @@ export function workflowDoorOver(layer: WorkflowLayer, defs?: WorkflowDefs) {
           yield* judged(dir, 'write', version, places);
           const found = yield* foundIn(dir, yield* door.around(dir, places));
           const written = yield* door.write(dir, draft, found, places, fills);
+          if (draft.dryRun === true) return { ...written, version: version ?? '' };
           const after = yield* thereOf(WorkflowDir.read(written.dir), places);
           if (after.kind !== 'folder')
             return yield* Effect.fail(
-              new Invalid({ message: `${written.dir} is not a folder after it was written: look at what is there, and write it again.` }),
+              new Invalid({
+                message: `${written.dir} is not a folder after it was written: look at what is there, and write it again.`,
+                details: { kind: 'Workflow', name: path.basename(written.dir) },
+              }),
             );
           return { ...written, version: after.version };
         }),
@@ -355,6 +381,7 @@ function workflowFiles(home: string) {
                 ...(places !== undefined && { places }),
                 ...(draft.files !== undefined && { files: draft.files }),
                 ...(draft.whole !== undefined && { whole: draft.whole }),
+                ...(draft.dryRun !== undefined && { dryRun: draft.dryRun }),
               }),
             ),
           ),
@@ -483,7 +510,13 @@ export const workflowDraftOfFiles = Effect.fn('workflowDraftOfFiles')(function* 
       file.path,
       files.slice(0, i).map((f) => f.path),
     );
-    if (why !== undefined) return yield* Effect.fail(new Invalid({ message: why }));
+    if (why !== undefined)
+      return yield* Effect.fail(
+        new Invalid({
+          message: why,
+          details: { kind: 'Workflow', name, causes: [{ reason: 'FieldValueInvalid', field: `files[${file.path}]` }] },
+        }),
+      );
   }
   const door = yield* WorkflowDoor;
   return yield* Effect.acquireUseRelease(

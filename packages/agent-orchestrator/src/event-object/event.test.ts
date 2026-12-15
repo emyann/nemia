@@ -190,6 +190,9 @@ test('a token that is no cursor, a byte offset of the feed of before, a cursor p
   assert.ok(failure(over(lines, eventList({ continue: Buffer.from('3').toString('base64url') }))) instanceof Invalid);
   assert.ok(failure(over(lines, eventList({ continue: Buffer.from('f99').toString('base64url') }))) instanceof Invalid);
   assert.ok(failure(over(lines, eventList({ limit: 0 }))) instanceof Invalid);
+  assert.deepEqual((failure(over(lines, eventList({ limit: 0 }))) as Invalid).details, {
+    causes: [{ reason: 'FieldValueInvalid', field: 'query.limit' }],
+  });
   assert.ok(failure(over(lines, eventList({ labelSelector: ['(('] }))) instanceof Invalid);
 });
 
@@ -234,6 +237,7 @@ test('a name that is a byte offset of the feed of before, a row past the feed, r
   const lines = [inMill('r-1'), inMill('r-2')];
   assert.ok(failure(over(lines, eventObject('3'))) instanceof NotFound);
   assert.ok(failure(over(lines, eventObject('99999'))) instanceof NotFound);
+  assert.deepEqual((failure(over(lines, eventObject('99999'))) as NotFound).details, { kind: 'Event', name: '99999' });
   assert.ok(failure(over(lines, eventObject('r-1'))) instanceof NotFound);
   assert.ok(failure(over(lines, eventObject('-0'))) instanceof NotFound);
   assert.ok(failure(over(lines, eventObject('f0'))) instanceof NotFound);

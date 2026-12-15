@@ -79,10 +79,12 @@ function placesOf(all: readonly FactoryListing[], name: string) {
         name,
         all.map((f) => f.name),
       )} Nothing was trusted.`,
+      details: { kind: 'Factory', name },
     });
   if ('error' in found)
     throw new NotFound({
       message: `${found.file} ${found.error}, so the factory ${name} names no place to trust: fix or remove the file (nemia delete factories/${name}). Nothing was trusted.`,
+      details: { kind: 'Factory', name },
     });
   return workedOn(found);
 }

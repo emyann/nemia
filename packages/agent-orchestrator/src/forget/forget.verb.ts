@@ -107,7 +107,10 @@ export const forgetRun = Effect.fn('forget')(function* (id: string, how: ForgetH
   const home = yield* StoreRoot;
   const e = yield* EngineService;
   const refusedId = idRefusal(id);
-  if (refusedId) return yield* Effect.fail(new Invalid({ message: refusedId }));
+  if (refusedId)
+    return yield* Effect.fail(
+      new Invalid({ message: refusedId, details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: 'name' }] } }),
+    );
   const dir = path.join(home, 'worktrees', id);
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id)))) return yield* forgetMissing(id, dir);
   const f = yield* readForgetting(e, id);

@@ -1755,7 +1755,7 @@ describe('telling a running step something with `nemia say`, and the try that co
   });
 });
 
-describe('REFUSED: `nemia say` — exit 2, a Conflict, by name; nothing said and nothing written', () => {
+describe('REFUSED: `nemia say` — exit 2, by kind and cause; nothing said and nothing written', () => {
   let b!: import('./story.ts').Board;
   let run!: Awaited<ReturnType<typeof startedRun>>;
   let taskId!: string;
@@ -1776,6 +1776,14 @@ describe('REFUSED: `nemia say` — exit 2, a Conflict, by name; nothing said and
     };
   });
   const asked: string[] = [];
+  const detailed =
+    (tag: string, reason: string, field: string, kind?: 'Run') =>
+    (err: Error & { exitCode?: number; _tag?: string; details?: unknown }) => {
+      assert.equal(err._tag, tag, err.message);
+      assert.equal(err.exitCode, 2, err.message);
+      assert.deepEqual(err.details, { ...(kind ? { kind, name: run.id } : {}), causes: [{ reason, field }] });
+      return true as const satisfies true;
+    };
   const saying = (step: string, words = 'Widen the scope.') => stage.runWith(e, sayRun(run.id, step, words, { caller: OWNER }));
   test('by the engine, in its words: a task filed with no attempt started', () =>
     assert.rejects(saying('implement'), refusedAs('Conflict', taskId, 'has not started an attempt')));
@@ -1789,21 +1797,22 @@ describe('REFUSED: `nemia say` — exit 2, a Conflict, by name; nothing said and
     asked.length = 0;
   });
   test('by the package, before the engine is asked: a step the run does not have', () =>
-    assert.rejects(saying('deploy'), refusedAs('Conflict', `${run.id} has no step "deploy"`, 'implement, review')));
+    assert.rejects(saying('deploy'), (err: Error & { _tag?: string; details?: unknown }) => {
+      assert.equal(err._tag, 'NotFound');
+      assert.deepEqual(err.details, { kind: 'Run', name: run.id, causes: [{ reason: 'FieldValueNotFound', field: 'steps[deploy]' }] });
+      return true;
+    }));
   test('by the package: empty words for a step not filed yet, refused as the engine refuses them, and nothing kept', () =>
-    assert.rejects(saying('review', ' \n '), refusedAs('Invalid', '`text` is empty', 'Give the words')));
+    assert.rejects(saying('review', ' \n '), detailed('Invalid', 'FieldValueRequired', 'text', 'Run')));
   for (const phase of ['succeeded', 'failed', 'stopped'] as const)
     test(`by the package: a task settled \`${phase}\`, offering the retry with words`, async () => {
       ended(taskId, phase);
-      await assert.rejects(
-        saying('implement'),
-        refusedAs('Conflict', 'implement is not running', `settled \`${phase}\``, `nemia retry ${run.id} implement --message "<words>"`),
-      );
+      await assert.rejects(saying('implement'), detailed('Conflict', 'SessionEnded', 'steps[implement]', 'Run'));
     });
   test('by the package: a cancelled run, its task still running', async () => {
     ended(taskId, 'working');
     markCancelled(ROOT, run.id);
-    await assert.rejects(saying('implement'), refusedAs('Conflict', `${run.id} was cancelled at `, 'not steered'));
+    await assert.rejects(saying('implement'), detailed('Conflict', 'RunCancelled', 'steps[implement]', 'Run'));
   });
   test('the engine was never asked by any of the package refusals; nothing said, nothing written', () => {
     assert.deepEqual(asked, [], 'the engine was never asked');

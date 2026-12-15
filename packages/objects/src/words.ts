@@ -356,6 +356,45 @@ export const CONDITION_WRITE_REFUSALS = ['OwnStep', 'Unwritten', 'Undeclared', '
 /** One of `CONDITION_WRITE_REFUSALS`. */
 export type ConditionWriteRefusal = (typeof CONDITION_WRITE_REFUSALS)[number];
 
+/**
+ * Why a verb on a run, a start, a try or a store of the run lifecycle is refused where Kubernetes' causes cannot tell two refusals
+ * apart: the run's own state (`RunCancelled`, `RunPruned`, `RunHeld`, `RunSucceeded`), another writer winning (`Raced`), what a
+ * take-back, a hold, a pause, a forget, a start, an adoption, an archive, a need and a try each refuse. Each is a cause code of a
+ * `Status` (`CAUSE_CODES`).
+ */
+export const RUN_CAUSES = [
+  'RunHeld',
+  'RunSucceeded',
+  'Raced',
+  'NotApproved',
+  'HandedOn',
+  'NoLoop',
+  'NotAsked',
+  'NotHeld',
+  'Released',
+  'Paused',
+  'NotPaused',
+  'NotATry',
+  'InFlight',
+  'NotPrunable',
+  'NothingToPrune',
+  'Untrusted',
+  'Unfilled',
+  'Unoffered',
+  'InUse',
+  'Templated',
+  'LeftBehind',
+  'ArchiveTooLarge',
+  'NotAnArchive',
+  'NoRepository',
+  'ByPerson',
+  'NotInstalled',
+  'TryRunning',
+] as const;
+
+/** One of `RUN_CAUSES`. */
+export type RunCause = (typeof RUN_CAUSES)[number];
+
 /** What an MCP server's header value is served as: never a value a header is sent with. Sent back, it keeps the stored value. */
 export const HEADER_MASK = '********';
 
@@ -385,6 +424,18 @@ export const RULE_TOOL_KINDS = ['scoped', 'whole', 'server'] as const;
 
 /** One of `RULE_TOOL_KINDS`. */
 export type RuleToolKind = (typeof RULE_TOOL_KINDS)[number];
+
+/** What a step's `checkFailurePolicy:` rule does with a refused check it matches: `FailStep` waits on a person, `Count` is a try. */
+export const CHECK_FAILURE_ACTIONS = ['FailStep', 'Count'] as const;
+
+/** One of `CHECK_FAILURE_ACTIONS`. */
+export type CheckFailureAction = (typeof CHECK_FAILURE_ACTIONS)[number];
+
+/** How a policy rule reads a check's exit code: it is among the listed codes (`In`), or is not (`NotIn`). */
+export const EXIT_CODE_OPERATORS = ['In', 'NotIn'] as const;
+
+/** One of `EXIT_CODE_OPERATORS`. */
+export type ExitCodeOperator = (typeof EXIT_CODE_OPERATORS)[number];
 
 /** The five layers of instructions a step's session is told, in the order a person reads them. */
 export const TOLD_LAYERS = ['instructions', 'custom', 'folder', 'factory', 'policy'] as const;
@@ -859,9 +910,10 @@ export const ROLE_ORIGINS = ['builtin', 'user', 'template'] as const;
 export type ProposableKind = (typeof PROPOSABLE_KINDS)[number];
 
 /**
- * Why a call on a proposal is refused where the caller may not make it (a 403): an approval refused (`proposalApproval`), a proposal in
- * another factory than the caller's (`mayPropose`), an approval the caller's roles do not grant (`Ungranted`), or one that would grant a
- * Role or a binding past what the caller holds (`Escalates`).
+ * Why a call is refused where the caller may not make it: a proposal's (a 403), or a run step's that is not waiting (`NotWaiting`, a
+ * 409: an approval, retry, round, acceptance or merge of a step that does not wait for it). A proposal's: an approval refused
+ * (`proposalApproval`), a proposal in another factory than the caller's (`mayPropose`), an approval the caller's roles do not grant
+ * (`Ungranted`), or one that would grant a Role or a binding past what the caller holds (`Escalates`).
  */
 export const PROPOSAL_REFUSALS = ['NotWaiting', 'OtherFactory', 'OwnAgent', 'Ungranted', 'NoRule', 'Escalates'] as const;
 
@@ -895,6 +947,16 @@ export const TOKEN_REFUSALS = ['UnknownToken', 'SessionEnded', 'TokenRequired', 
 
 /** One of `TOKEN_REFUSALS`. */
 export type TokenRefusal = (typeof TOKEN_REFUSALS)[number];
+
+/**
+ * Why a say or a chat turn is refused where a field alone does not tell: the run was cancelled (`RunCancelled`) or pruned (`RunPruned`),
+ * so nothing more is filed; the step has no session filed between tries (`NoSession`), so say it once the next try runs; an interrupt
+ * was not delivered (`Unsent`), so ask again. A cause code of the `Status`.
+ */
+export const SESSION_REFUSALS = ['RunCancelled', 'RunPruned', 'NoSession', 'Unsent'] as const;
+
+/** One of `SESSION_REFUSALS`. */
+export type SessionRefusal = (typeof SESSION_REFUSALS)[number];
 
 /**
  * The runtime's own refusal reasons, served as a cause's code where a call the runtime refuses answers a `Status`: the words of
@@ -935,12 +997,16 @@ export const CAUSE_CODES = [
   ...KUBERNETES_CAUSES,
   ...WRITE_WAY_CAUSES,
   ...TOKEN_REFUSALS,
+  ...SESSION_REFUSALS,
   ...PROPOSAL_REFUSALS,
   ...GUARD_REFUSALS,
   ...RUNTIME_REFUSALS,
   ...CONDITION_WRITE_REFUSALS,
+  ...RUN_CAUSES,
   'OwnerCredential',
+  'NeedUnmet',
   'NoUser',
+  'LinkLeaves',
 ] as const;
 
 /** One of `CAUSE_CODES`. */

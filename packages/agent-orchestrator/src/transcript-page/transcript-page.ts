@@ -65,6 +65,7 @@ export const transcriptCursorRead = (after: string | undefined) => {
   const skip = /^(0|[1-9][0-9]*)$/.test(count) ? Number(count) : Number.NaN;
   if (!Number.isSafeInteger(skip))
     return new Invalid({
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.after' }] },
       message: `after ${JSON.stringify(after)} is no cursor of this conversation, its count after ${MARK} no whole number from 0: pass the cursor the last read answered, as it is, or leave after out to read from the start`,
     });
   const engine = after.slice(0, mark);
@@ -82,6 +83,7 @@ export const transcriptKindsOf = (kinds: string | undefined) => {
   const unknown = asked.find((k) => !(SAID_AFTER as readonly string[]).includes(k));
   if (unknown !== undefined)
     return new Invalid({
+      details: { causes: [{ reason: 'FieldValueNotSupported', field: 'query.kinds' }] },
       message: `kinds: ${JSON.stringify(unknown)} is no kind of event: pass ?kinds= as a comma list of ${SAID_AFTER.join(', ')}, or leave kinds out for every kind`,
     });
   return SAID_AFTER.filter((k) => asked.includes(k));
@@ -105,6 +107,16 @@ type Said = { readonly kind: SaidAfter };
 export type TranscriptPaged<E> = { readonly events: E[]; readonly cursor: string; readonly more?: boolean };
 
 /**
+ * The causes of a cut refused: the count asked that is no whole number from 1, or both counts asked.
+ * @param refused What `transcriptCut` refused.
+ */
+const cutCauses = (refused: 'limit' | 'last' | 'both') =>
+  (refused === 'both' ? (['limit', 'last'] as const) : ([refused] as const)).map((key) => ({
+    reason: 'FieldValueInvalid' as const,
+    field: `query.${key}`,
+  }));
+
+/**
  * The kinds `asked` keeps, or its refusal before anything is read: a `limit` or a `last` that is no whole number from 1, both asked, or a
  * kind `SAID_AFTER` has not.
  * @param asked What the request asked: its limit, its last and its kinds.
@@ -114,6 +126,7 @@ export const transcriptAskedRead = (asked: TranscriptAsked, bounds: PageBounds) 
   const cut = transcriptCut(0, countOf(asked.limit), countOf(asked.last), bounds);
   if ('refused' in cut)
     return new Invalid({
+      details: { causes: cutCauses(cut.refused) },
       message:
         cut.refused === 'both'
           ? 'limit and last are both asked: pass ?limit=<n> for the first events after the cursor, or ?last=<n> for the last ones, not both'
@@ -144,7 +157,11 @@ export const transcriptPaged = <E extends Said>(
   const after = read.events.slice(at.skip);
   const kept = after.flatMap((event, i) => (checked.kinds === undefined || checked.kinds.includes(event.kind) ? [i] : []));
   const cut = transcriptCut(kept.length, countOf(asked.limit), countOf(asked.last), bounds);
-  if ('refused' in cut) return new Invalid({ message: `${cut.refused}: pass ?limit=<n> or ?last=<n>, n from 1, not both` });
+  if ('refused' in cut)
+    return new Invalid({
+      details: { causes: cutCauses(cut.refused) },
+      message: `${cut.refused}: pass ?limit=<n> or ?last=<n>, n from 1, not both`,
+    });
   const answered = kept.slice(cut.from, cut.to);
   const lastAnswered = answered.at(-1);
   const reached = lastAnswered === undefined ? 0 : lastAnswered + 1;

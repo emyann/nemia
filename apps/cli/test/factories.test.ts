@@ -96,6 +96,7 @@ describe('a person files a factory, wires its parts, sees each in the listing, a
     assert.match(said, new RegExp(`^mill  ${repo}$`, 'm'));
     assert.match(said, /^filed: \/registry\/factories\/mill$/m);
     assert.match(await out(['get', 'factories']), new RegExp(`^mill +${repo}( |$)`, 'm'));
+    await refused(['factory', 'add', 'mill', '--volume', 'mill:rw', '--no-trust'], 2, 'mill');
   });
   s.test('a factory is written whole by apply: its workflows, settings and cost lines, at the version it was read at', async () => {
     const changed = await edited('mill', (spec) => {

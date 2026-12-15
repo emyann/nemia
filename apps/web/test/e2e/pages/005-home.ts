@@ -104,12 +104,12 @@ export default {
     await page.goto(new URL('/factories/nope', page.url()).href, { waitUntil: 'load' });
     await idle(page);
     await expectVisible(
-      page.locator('[data-no-factory="nope"]', { hasText: 'No factory named nope' }),
+      page.locator('[data-no-factory="nope"]', { hasText: 'Unknown factory' }),
       'a name no factory has says so, and the api refuses nothing',
     );
     await settled(page);
     await photograph(page, path.join(OUT, `home-none-${await themeOf(page)}.png`));
-    await page.getByRole('link', { name: 'Go to Home' }).click();
+    await page.locator('[data-no-factory="nope"]').getByRole('link', { name: 'Home' }).click();
     await page.waitForURL((url) => url.pathname === '/', { timeout: WAIT_MS });
     await expectCount(rows, LISTED.length, 'and leads back to Home');
 

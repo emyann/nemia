@@ -1,4 +1,0 @@
-apps/web/src/components/factory/ServerSignIn.tsx#Sessions of this factory reach what was granted at the provider.
-apps/web/src/components/factory/ServerSignIn.tsx#Signs {} in with what you grant at its provider: you get a code to type there, or a link to open.
-apps/web/src/components/factory/ServerSignIn.tsx#Where Nemia runs on another machine, the page your browser lands on after you approve fails to load. Paste its whole address here.
-apps/web/src/components/factory/ServerSignIn.tsx#the address your browser was sent to

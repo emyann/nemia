@@ -1,7 +1,0 @@
-apps/web/src/components/factory/InstructionReader.tsx#A file of the factory's first folder, by its path from there
-apps/web/src/components/factory/InstructionReader.tsx#No file there yet: the factory has no instruction until one is written there.
-apps/web/src/components/factory/InstructionReader.tsx#Read by whoever operates this factory, before acting here. No step is told it.
-apps/web/src/components/factory/InstructionReader.tsx#The store still holds an instruction for this factory, unread while the folder's file is: keep it in the store to read it again.
-apps/web/src/components/factory/InstructionReader.tsx#This file does not read, so it is not the instruction: {}
-apps/web/src/components/factory/InstructionReader.tsx#What Nemia reads here
-apps/web/src/components/factory/InstructionReader.tsx#{} It is edited in the checkout, with the code it speaks of: this page does not write it. {}

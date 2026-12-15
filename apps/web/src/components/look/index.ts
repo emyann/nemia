@@ -28,6 +28,7 @@ export { FileView, type FileContent } from './FileView';
 export { Glyph, type GlyphName } from './Glyph';
 export { HeldTooltip } from './HeldTooltip';
 export { Marker } from './Marker';
+export { MarkdownEditor, type EditorProblem, type EditorStatus } from './MarkdownEditor';
 export { MotionRoot, Moving, MovingGroup, PageFade, useEmptied } from './Moving';
 export { MeaningTag } from './MeaningTag';
 export { KIND_GLYPH, ObjectChip } from './ObjectChip';

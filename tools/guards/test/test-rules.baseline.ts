@@ -86,7 +86,6 @@ export const REFUSAL_WORDS: Readonly<Record<string, number>> = {
   'apps/api/src/asks/accept.test.ts': 1,
   'apps/api/src/asks/gate.test.ts': 2,
   'apps/api/src/asks/say.test.ts': 1,
-  'apps/api/src/definitions/definitions.boundary.test.ts': 1,
   'apps/api/src/definitions/install.test.ts': 1,
   'apps/api/src/factory/factories.test.ts': 1,
   'apps/api/src/factory/instruction.test.ts': 2,

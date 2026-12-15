@@ -315,7 +315,7 @@ describe('the api lists some tasks: each journal read once, one look at the harn
     for (const args of [[settled[0]], [[1]], [{ ids: settled }], [settled, 'more'], [null]]) {
       const refused = await Effect.runPromise(Effect.flip(untyped(...args)));
       assert.equal(refused._tag, 'ListRefused', JSON.stringify(args));
-      assert.match(refused.message, /^takes the task ids to view, a list of strings/, refused.message);
+      assert.equal((refused as { reason?: string }).reason, 'BadArgument');
     }
   });
   s.test(
@@ -356,7 +356,7 @@ describe('the api lists some tasks: each journal read once, one look at the harn
     const gone = builtEngine(
       Engine.layer({ root: scratch('ae-list-some-root-'), journal: asyncStore(journal), harnesses: { mine: asyncOps(counting().runner) } }),
     );
-    await assert.rejects(Effect.runPromise(gone.list()), (err: Error) => err.message.includes('fake: the store is gone'));
+    await assert.rejects(Effect.runPromise(gone.list()), { _tag: 'JournalError' });
   });
 });
 

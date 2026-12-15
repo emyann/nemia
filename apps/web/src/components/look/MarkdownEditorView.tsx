@@ -87,14 +87,14 @@ const theme = EditorView.theme({
   },
   '.cm-frontmatter': { backgroundColor: 'var(--md-sys-color-surface-container)' },
   '.cm-changed': { boxShadow: 'inset 2px 0 0 var(--md-sys-color-on-surface)' },
-  '.cm-boxed': { outline: '1px solid var(--md-sys-color-outline-variant)', borderRadius: '2px' },
+  '.cm-boxed': { outline: '1px solid var(--md-sys-color-outline-variant)' },
   '.cm-lintRange-error': {
     backgroundImage: 'none',
     textDecoration: 'underline wavy var(--meaning-failure)',
     textUnderlineOffset: '3px',
   },
   '.cm-gutter-lint': { width: '1em' },
-  '.cm-lint-marker': { backgroundImage: 'none', content: '""', width: '6px', height: '6px', borderRadius: '9999px', marginTop: '7px' },
+  '.cm-lint-marker': { backgroundImage: 'none', content: '""', width: '6px', height: '6px', marginTop: '7px' },
   '.cm-lint-marker-error': { backgroundColor: 'var(--meaning-failure)' },
   '.cm-tooltip': {
     backgroundColor: 'var(--md-sys-color-surface-container-high)',

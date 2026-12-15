@@ -104,7 +104,7 @@ const leftWords = (contents: PluginContents) =>
 const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
   Effect.gen(function* () {
     const catalogTree = path.join(work, 'catalog');
-    yield* snapshotted(record.read.url, record.read.commit, catalogTree);
+    yield* snapshotted(record.read.url, record.read.commit, catalogTree, { kind: 'Catalog', name: record.name });
     const found = entryIn(catalogTree, plugin);
     if (found === undefined)
       return yield* Effect.fail(
@@ -125,7 +125,7 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
     const tree = fromCatalog ? catalogTree : path.join(work, 'plugin');
     const fetched = fromCatalog
       ? { commit: record.read.commit, ref: record.read.ref }
-      : yield* snapshotted(source.url, source.commit ?? source.ref, tree);
+      : yield* snapshotted(source.url, source.commit ?? source.ref, tree, { kind: 'Catalog', name: record.name });
     const root = path.join(tree, source.path);
     if (!fs.lstatSync(root, { throwIfNoEntry: false })?.isDirectory())
       return yield* Effect.fail(

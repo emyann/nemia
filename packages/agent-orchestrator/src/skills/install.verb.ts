@@ -71,7 +71,7 @@ export const SKILLS_INSTALL: Served<SkillInstalled | SkillPlanned, SkillInstallI
       return yield* inWork(root, (work) =>
         Effect.gen(function* () {
           const tree = path.join(work, 'tree');
-          const fetched = yield* snapshotted(read.url, ref ?? read.ref, tree);
+          const fetched = yield* snapshotted(read.url, ref ?? read.ref, tree, { kind: 'Skill' });
           if (commit !== undefined && commit !== fetched.commit)
             return yield* Effect.fail(
               new Conflict({
@@ -209,7 +209,7 @@ export const SKILLS_UPDATE: Served<SkillUpdated, SkillUpdateInput> = {
       return yield* inWork(root, (work) =>
         Effect.gen(function* () {
           const tree = path.join(work, 'tree');
-          const fetched = yield* snapshotted(pin.sourceUrl, pin.ref, tree);
+          const fetched = yield* snapshotted(pin.sourceUrl, pin.ref, tree, { kind: 'Skill', name });
           const folder = pin.skillPath.slice(0, Math.max(pin.skillPath.length - 'SKILL.md'.length - 1, 0));
           const there = skillFoldersIn(tree).find((f) => f.path === folder);
           const staged = there === undefined ? null : yield* tried(() => stagedSkill(tree, there, name, path.join(work, 'stage')));

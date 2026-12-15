@@ -368,6 +368,21 @@ export const SKILL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { dir: '<root>/workflows/skills/tidy-notes', name: 'tidy-notes', written: ['SKILL.md'], text: renderSkill(aSkill()) },
     },
     {
+      name: 'REFUSED: over a version the library no longer has is a Conflict, the library as it was',
+      walk: (side) => {
+        const from = sourceOn(side);
+        made(side, aSkill('tidy-notes', { body: 'Mine.' }));
+        return {
+          copy: refusal(side.door.skills.copy(named('tidy-notes'), from, libraryOn(side), { over: 'stale' })),
+          text: done(side.door.skills.read(named('tidy-notes'), libraryOn(side))).text,
+        };
+      },
+      says: {
+        copy: { refused: 'Conflict', details: { kind: 'Skill', name: 'tidy-notes' } },
+        text: renderSkill(aSkill('tidy-notes', { body: 'Mine.' })),
+      },
+    },
+    {
       name: 'REFUSED: onto a name the library has is AlreadyExists, the library as it was',
       walk: (side) => {
         const from = sourceOn(side);

@@ -200,7 +200,7 @@ const readOf = (url: string, ref: string | null, asked: string | null) =>
     return yield* inWork(root, (work) =>
       Effect.gen(function* () {
         const tree = path.join(work, 'tree');
-        const fetched = yield* snapshotted(url, ref, tree);
+        const fetched = yield* snapshotted(url, ref, tree, { kind: 'Catalog', ...(asked !== null && { name: asked }) });
         const found = catalogOf(catalogReadIn(tree, url, asked));
         if (found.kind === 'refused')
           return yield* Effect.fail(

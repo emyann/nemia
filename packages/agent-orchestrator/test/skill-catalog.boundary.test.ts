@@ -164,6 +164,15 @@ describe('a catalog read from a repository: its items listed, its trust label se
     await refusedAs(add({ source: 'https://github.com/o/r/tree/main/folder' }), 'Invalid', 'owner/repo');
     const broken = repository('broken', (repo) => put(repo, '.claude-plugin/marketplace.json', '{"name":"b","plugins":[{"name":"p"}]}'));
     await refusedAs(add({ source: broken }), 'Invalid', 'source');
+    await assert.rejects(
+      add({ source: path.join(ROOT, 'no-such-repository') }),
+      (err: { _tag?: string; details?: { kind?: string; causes?: { reason?: string; field?: string }[] } }) => {
+        assert.equal(err._tag, 'Invalid');
+        assert.equal(err.details?.kind, 'Catalog');
+        assert.deepEqual(err.details?.causes?.[0], { reason: 'FieldValueInvalid', field: 'source' });
+        return true;
+      },
+    );
   });
 
   test('an update reads the new commit, listing a skill added, and keeps the label and when it was added', async () => {

@@ -16,7 +16,7 @@
 import { versionDigest } from '../digest/digest.ts';
 import path from 'node:path';
 import { Layer } from 'effect';
-import { AlreadyExists, Invalid, NotFound } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import { SKILLS_FOLDER, WorkflowError } from '../step/step.ts';
 import { skillTurnCost, type SkillsFound } from '../agents/agents.ts';
 import { lookedUp } from './skills.ts';
@@ -200,9 +200,14 @@ export function skillDoorMemory() {
         asRefusal(() => skillEntryOf(path.posix.join(from, name, 'SKILL.md'), name, source));
         const dir = path.posix.join(to, name);
         const over = where?.over;
-        if (held.has(dir) && (over === undefined || versionOf(held.get(dir) ?? '', othersAt(dir)) !== over))
+        if (held.has(dir) && over === undefined)
           throw new AlreadyExists({
             message: `${SKILLS_FOLDER}/${name} is there already, in ${to}: give it as it is, or remove it first.`,
+            details: { kind: 'Skill', name },
+          });
+        if (held.has(dir) && versionOf(held.get(dir) ?? '', othersAt(dir)) !== over)
+          throw new Conflict({
+            message: `${SKILLS_FOLDER}/${name} changed since it was read, in ${to}: read it again, and copy over the version it holds now.`,
             details: { kind: 'Skill', name },
           });
         const others = othersAt(path.posix.join(from, name));

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Effect } from 'effect';
-import type { SkillSourceType } from 'objects';
+import type { SkillSourceType, StatusDetails } from 'objects';
 import { Invalid } from '../refusal/refusal.ts';
 import { PlaceService } from '../place/place.store.ts';
 
@@ -28,18 +28,27 @@ export const inWork = <A, E, R>(root: string, body: (work: string) => Effect.Eff
   );
 };
 
-/** The commit of `url` at `ref` (its default branch where none) written into `into`, or the place's refusal as `Invalid`. */
-export const snapshotted = Effect.fn('snapshotted')(function* (url: string, ref: string | null, into: string) {
+/**
+ * The commit of `url` at `ref` (its default branch where none) written into `into`, or the place's refusal as `Invalid`.
+ * @param url The repository's URL.
+ * @param ref The ref to fetch, none for the default branch.
+ * @param into The folder the commit is written into.
+ * @param about The served object the fetch is for, which a refusal names: a skill, or a catalog by its name.
+ */
+export const snapshotted = Effect.fn('snapshotted')(function* (
+  url: string,
+  ref: string | null,
+  into: string,
+  about: { readonly kind: 'Skill' | 'Catalog'; readonly name?: string },
+) {
+  const details = { ...about, causes: [{ reason: 'FieldValueInvalid', field: 'source' }] } satisfies StatusDetails;
   const outcome = yield* (yield* PlaceService).ask('snapshot', { url, ref, into });
   if ('answer' in outcome) return outcome.answer;
-  if ('refused' in outcome)
-    return yield* Effect.fail(
-      new Invalid({ message: outcome.refused, details: { kind: 'Skill', causes: [{ reason: 'FieldValueInvalid', field: 'source' }] } }),
-    );
+  if ('refused' in outcome) return yield* Effect.fail(new Invalid({ message: outcome.refused, details }));
   return yield* Effect.fail(
     new Invalid({
       message: `${url} was not fetched in time (${outcome.unread.said}): ask again once this machine reaches it.`,
-      details: { kind: 'Skill', causes: [{ reason: 'FieldValueInvalid', field: 'source' }] },
+      details,
     }),
   );
 });

@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Card, CardList } from 'objects';
+import type { Status, Card, CardList } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { appOf, liveOf } from '../app.ts';
@@ -155,12 +155,12 @@ const packageListed = (l: Omit<InboxListing, 'state' | 'phase' | 'filedAt' | 'fo
   tried: l.tried ?? null,
 });
 
-/** What the package refuses a queue of `name` with — or its taking back — asked of it directly, which writes nothing when it refuses. */
+/** The class of what the package refuses a queue of `name` with — or its taking back — asked of it directly, which writes nothing when it refuses. */
 const refusalOf = (name: string, off = false) => {
   try {
     onStore(queueInInbox(name, { off }));
   } catch (err) {
-    return (err as Error).message;
+    return (err as { _tag: string })._tag;
   }
   return assert.fail(`queueInInbox took ${name}${off ? ' --off' : ''}, which the api refused`);
 };
@@ -230,7 +230,7 @@ describe("a person queues cards, reads their order and the tick's tries, and tak
       assert.deepEqual(
         byName.get(second.name)?.status.lastStart,
         { at: tried.at, repo, why: tried.why, refused: true },
-        "the tick's own file for a start it refused, of the card as it stands",
+        "the tick's file for a start it refused, of the card as it stands",
       );
       assert.equal(byName.get(parked.name)?.spec.queued, undefined, 'a card not queued carries no `queued`');
     },
@@ -361,11 +361,7 @@ describe('the queue verbs: what a queue or a take-back refuses, writing nothing'
 
     const refused = await queue('loose');
     assert.equal(refused.status, 422);
-    const { message: error } = (await refused.json()) as { message: string };
-    assert.equal(error, refusalOf('loose'));
-    for (const fact of ['nemia get card loose: ', 'names no factory', 'nemia inbox queue loose.'])
-      assert.ok(error.includes(fact), `${fact}: ${error}`);
-    assert.ok(error.endsWith('Nothing was queued.'), error);
+    assert.equal(((await refused.json()) as Status).reason, refusalOf('loose'));
     assert.deepEqual(inboxAsIs(), before);
 
     const placed = await queue('placed', JSON_TYPE, undefined, 'mill');

@@ -76,11 +76,13 @@ export const TOKEN_ADD: Served<TokenMinted> = {
       const expiresAt = textOf(args, 'expiresAt');
       if (expiresAt !== undefined && !(Date.parse(expiresAt) > now))
         return yield* new Invalid({
+          details: { kind: 'User', causes: [{ reason: 'FieldValueInvalid', field: 'expiresAt' }] },
           message: `expiresAt is not a time after now: send an ISO 8601 time in the future, or leave it out for a token that never expires.`,
         });
       const user = textOf(args, 'user');
       if (user === undefined)
         return yield* new Invalid({
+          details: { kind: 'User', causes: [{ reason: 'FieldValueRequired', field: 'user' }] },
           message:
             'a token signs in a user, and this one names none: nemia token add <name> --user <user>, as nemia token add laptop --user owner.',
         });

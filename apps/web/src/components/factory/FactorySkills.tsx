@@ -34,7 +34,7 @@ const getsWords = (gets: SkillGets) => {
     case 'every-run':
       return 'Every run';
     case 'one-repository':
-      return 'Runs in one repository';
+      return 'One repository';
     case 'named':
       return 'Only where named';
   }
@@ -45,9 +45,9 @@ const storedWords = (skill: Pick<FactorySkillRow, 'storedIn' | 'volume'>) => {
   const volume = skill.volume ?? 'a volume';
   switch (skill.storedIn) {
     case 'home':
-      return "The factory's home";
+      return 'Home';
     case 'factory':
-      return "The factory's own";
+      return 'Factory';
     case 'repository':
       return `Repository ${volume}`;
     case 'dependency':
@@ -55,7 +55,7 @@ const storedWords = (skill: Pick<FactorySkillRow, 'storedIn' | 'volume'>) => {
     case 'shared':
       return `Shared folder ${volume}`;
     case 'library':
-      return 'Your library';
+      return 'Library';
     case 'builtin':
       return 'Built in';
     case null:
@@ -155,14 +155,14 @@ function NamedCell({ skill }: { skill: FactorySkillRow }) {
         className="[overflow-wrap:anywhere]"
         colorRole={skill.namedBy.length === 0 ? 'on-surface-variant' : undefined}
       >
-        {skill.namedBy.length === 0 ? 'No agent or step' : skill.namedBy.join(', ')}
+        {skill.namedBy.length === 0 ? 'None' : skill.namedBy.join(', ')}
       </Body>
       {(() => {
         const remove = removeOf(skill);
         return remove.kind === 'kept' && remove.why === 'named';
       })() && (
         <Body size="small" component="span" colorRole="on-surface-variant" data-skill-kept>
-          In the list while an agent or a step names it.
+          Kept while named.
         </Body>
       )}
     </div>
@@ -225,7 +225,7 @@ function GetsCell({
       )}
       {skill.homeOff && (
         <Body size="small" component="span" colorRole="on-surface-variant" data-skill-note>
-          Turned off in the home's settings
+          Off in home settings
         </Body>
       )}
     </div>
@@ -304,7 +304,7 @@ export function SkillsTable({
   if (skills.length === 0)
     return (
       <Body size="medium" colorRole="on-surface-variant" data-skills-none>
-        This factory uses no skill yet: a skill is a folder holding a SKILL.md, in the factory's home, a repository or a shared folder.
+        No skills. A skill is a folder with a SKILL.md.
       </Body>
     );
   const rows = [...skills].sort((a, b) => a.name.localeCompare(b.name));
@@ -389,11 +389,6 @@ export function FactorySkills({ name }: { name: string }) {
         </CutPress>
       </div>
       <AddSkill factory={name} isOpen={adding} onClose={() => setAdding(false)} />
-      <Body size="medium" colorRole="on-surface-variant" data-skills-told>
-        Every skill this factory uses, once each. Who gets a skill decides which sessions are offered it in a run started from now on; a
-        step or an agent that names a skill still gets it. Skills in the factory's folders appear by themselves; add a skill from your
-        library with Add a skill. A skill of the factory's folders is set to Only where named rather than removed.
-      </Body>
       {data ? (
         <SkillsTable
           skills={skills}
@@ -415,7 +410,7 @@ export function FactorySkills({ name }: { name: string }) {
       ) : error instanceof Error ? (
         <ReadTrouble what="the skills" error={error} className="text-on-surface-variant" />
       ) : (
-        <Reading label="Reading the skills…">
+        <Reading label="Reading skills…">
           <CutFrame size={12}>
             <div className="flex flex-col divide-y divide-outline-variant px-4">
               {[0, 1, 2].map((at) => (

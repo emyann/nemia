@@ -16,7 +16,7 @@ type Step = FactoryPermissions['steps'][number];
 /** Where a file is held, in words. */
 const originWords = (source: Pick<Source, 'heldIn' | 'volume'>) =>
   source.heldIn === 'home'
-    ? "The factory's home"
+    ? 'Home'
     : source.heldIn === 'repository'
       ? `Repository ${source.volume ?? ''}`
       : `Shared folder ${source.volume ?? ''}`;
@@ -24,14 +24,13 @@ const originWords = (source: Pick<Source, 'heldIn' | 'volume'>) =>
 /** Which sessions read a file, in words. */
 const readByWords = (readBy: Source['readBy']) =>
   readBy === 'sessions-in-home'
-    ? 'Read by every session that starts in the home.'
+    ? 'Read by sessions that start here.'
     : readBy === 'sessions-in-repository'
-      ? 'Read by sessions that start in this repository.'
-      : 'Read by no session: this folder is only added beside one.';
+      ? 'Read by sessions that start here.'
+      : 'Read by no session.';
 
 /** Where a step's session starts, in words. */
-const startsWords = (startsIn: Step['startsIn']) =>
-  startsIn === 'home' ? "Starts in the factory's home" : "Starts in the run's repository";
+const startsWords = (startsIn: Step['startsIn']) => (startsIn === 'home' ? 'Starts in home' : 'Starts in repository');
 
 /** A list of names, or a dash where there are none. */
 const listed = (names: readonly string[]) => (names.length ? names.join(', ') : 'none');
@@ -62,7 +61,7 @@ function SourceBlock({ source, rules }: { source: Source; rules: FactoryPermissi
         )}
         {rules.length === 0 ? (
           <Body size="medium" colorRole="on-surface-variant">
-            No rules in this file.
+            No rules
           </Body>
         ) : (
           <ul className="flex flex-col gap-1">
@@ -85,13 +84,8 @@ function SourceBlock({ source, rules }: { source: Source; rules: FactoryPermissi
 
 /** One step: where it is, its agent, where it starts and whose rules it runs under, its fence, the skills it names and its servers. */
 function StepBlock({ step }: { step: Step }) {
-  const names = step.rulesFrom.map((r) => (r.volume === null ? "the home's" : `${r.volume}'s`));
-  const rulesFrom =
-    step.startsIn === 'workspace' && names.length > 1
-      ? `the rules of the repository it works in (${names.join(' or ')})`
-      : names.length
-        ? `${names.join(', ')} settings rules`
-        : 'no settings rules';
+  const names = step.rulesFrom.map((r) => (r.volume === null ? 'home' : r.volume));
+  const rulesFrom = names.length ? names.join(step.startsIn === 'workspace' ? ' or ' : ', ') : 'none';
   return (
     <CutFrame size={16}>
       <section
@@ -105,7 +99,7 @@ function StepBlock({ step }: { step: Step }) {
         </Label>
         <Body size="medium">Agent: {step.agent ?? 'none'}</Body>
         <Body size="medium">
-          {startsWords(step.startsIn)}; runs under {rulesFrom}.
+          {startsWords(step.startsIn)} · rules of {rulesFrom}
         </Body>
         {step.fence.map((line) => (
           <Body key={line.key} size="medium" data-step-fence={line.key} className="[overflow-wrap:anywhere]">
@@ -113,7 +107,7 @@ function StepBlock({ step }: { step: Step }) {
           </Body>
         ))}
         <Body size="medium" data-step-skills>
-          Skills it names: {step.named.length ? step.named.map((n) => `${n.name} (${n.from})`).join(', ') : 'none'}
+          Skills: {step.named.length ? step.named.map((n) => `${n.name} (${n.from})`).join(', ') : 'none'}
         </Body>
         <Body size="medium" data-step-mcp>
           MCP servers: {listed(step.mcp)}
@@ -131,12 +125,11 @@ export function PermissionsView({ permissions }: { permissions: FactoryPermissio
       <section aria-label="Rules" data-permission-rules className="flex flex-col gap-3">
         <Plate count={rules.length} title="Rules" hue="alive" quiet={rules.length === 0} />
         <Body size="medium" colorRole="on-surface-variant">
-          The allow, ask and deny rules of the settings files of this factory's home and of each volume, each under where it comes from. A
-          session only follows the rules of the folder it starts in.
+          A session follows only its start folder's rules.
         </Body>
         {sources.length === 0 ? (
           <Body size="medium" colorRole="on-surface-variant" data-permissions-none>
-            No settings file was found in the factory's home or its volumes. Rules go in a settings file's permissions list.
+            No settings files
           </Body>
         ) : (
           sources.map((source) => (
@@ -151,19 +144,19 @@ export function PermissionsView({ permissions }: { permissions: FactoryPermissio
       <section aria-label="Steps" data-permission-steps className="flex flex-col gap-3">
         <Plate count={steps.length} title="Steps" hue="alive" quiet={steps.length === 0} />
         <Body size="medium" colorRole="on-surface-variant" data-offered>
-          Offered to every run: {listed(offered.everyRun)}.
-          {offered.byRepository.map((one) => ` Offered to runs in ${one.volume}: ${listed(one.names)}.`).join('')}
+          Skills offered: {listed(offered.everyRun)}
+          {offered.byRepository.map((one) => `; in ${one.volume}: ${listed(one.names)}`).join('')}.
         </Body>
         {steps.length === 0 && unloaded.length === 0 ? (
           <Body size="medium" colorRole="on-surface-variant" data-steps-none>
-            This factory runs no workflow yet.
+            No workflows
           </Body>
         ) : (
           steps.map((step) => <StepBlock key={`${step.workflow}/${step.step}`} step={step} />)
         )}
         {unloaded.map((one) => (
           <Body key={one.workflow} size="medium" data-unloaded={one.workflow} className="[overflow-wrap:anywhere]">
-            {one.workflow} did not load, so its steps are not listed: {one.message}
+            {one.workflow} did not load: {one.message}
           </Body>
         ))}
       </section>
@@ -181,7 +174,7 @@ export function FactoryPermissionsPage({ name }: { name: string }) {
       ) : error instanceof Error ? (
         <ReadTrouble what="the permissions" error={error} className="text-on-surface-variant" />
       ) : (
-        <Reading label="Reading the permissions…">
+        <Reading label="Reading permissions…">
           <CutFrame size={12}>
             <div className="flex flex-col gap-3 p-4">
               <ReadingLines widths={['w-40', 'w-2/3', 'w-1/2']} />

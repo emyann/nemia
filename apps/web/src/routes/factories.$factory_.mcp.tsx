@@ -41,13 +41,13 @@ function FactoryMcp() {
   if (factory === undefined)
     return (
       <Body size="medium" data-no-factory={name} colorRole="on-surface-variant">
-        No factory is named {name}: every factory is listed on Home.
+        No factory named {name}.
       </Body>
     );
   if (factory.default)
     return (
       <Body size="medium" data-default-factory colorRole="on-surface-variant">
-        The default factory has no file, so it keeps no MCP servers: they are kept by the factories a person makes.
+        The default factory has no MCP servers.
       </Body>
     );
   return (

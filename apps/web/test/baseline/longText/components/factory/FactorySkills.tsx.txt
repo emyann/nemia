@@ -1,3 +1,0 @@
-apps/web/src/components/factory/FactorySkills.tsx#Every skill this factory uses, once each. Who gets a skill decides which sessions are offered it in a run started from now on; a step or an agent that names a skill still gets it. Skills in the factory's folders appear by themselves; add a skill from your library with Add a skill. A skill of the factory's folders is set to Only where named rather than removed.
-apps/web/src/components/factory/FactorySkills.tsx#In the list while an agent or a step names it.
-apps/web/src/components/factory/FactorySkills.tsx#This factory uses no skill yet: a skill is a folder holding a SKILL.md, in the factory's home, a repository or a shared folder.

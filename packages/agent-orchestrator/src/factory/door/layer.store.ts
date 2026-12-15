@@ -23,7 +23,8 @@ import type { Status } from '../applied/applied.store.ts';
  * instruction (where it is kept and its words; the text the store keeps written, answering its file, or cleared, answering whether there
  * was any), its servers (none where it has none), what the controller last observed of it (`status`: none where it wrote none; a write
  * answering whether it changed what was there), and its own folder as a whole (its files, by path from it, sorted, but those that stay
- * with the store, which it names; placed where none is, answering the folder, `Conflict` where one is; removed with its level, servers and
+ * with the store, which it names; placed where none is, answering the folder, `AlreadyExists` where one is; removed with its level,
+ * servers and
  * status, answering whether there was any). A layer knows no default factory: the door answers it before a layer is asked.
  */
 export type FactoryLayer = {

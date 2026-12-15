@@ -17,9 +17,7 @@ export const BranchEmpty: Story = {
   args: { width: 1100 },
   render: ({ width }) => shaped(appliedSeeded(millFactory(), {}), width, 'mcp'),
   play: async ({ canvasElement }) => {
-    await waitFor(() =>
-      expect(canvasElement.querySelector('[data-template-view="mcp"]')?.textContent).toContain('This template brings none.'),
-    );
+    await waitFor(() => expect(canvasElement.querySelector('[data-template-view="mcp"]')?.textContent).toContain('None'));
   },
 };
 

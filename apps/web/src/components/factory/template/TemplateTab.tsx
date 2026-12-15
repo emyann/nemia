@@ -58,6 +58,7 @@ function branchOf({ applied, factory, tree, node }: Shown) {
       template={applied.template.metadata.name}
       rows={branchRows(applied, shown)}
       marked={shown.id === node.id ? null : node.id}
+      about={shown.id === 'agents' ? 'A hire is the agent chosen to do a step.' : undefined}
       read={shown.word !== null}
     />
   );
@@ -97,7 +98,7 @@ export function TemplateTab({ factory, node }: { factory: Factory; node: string 
         <RootView applied={null} factory={factory} refused={template.error} />
       </div>
     ) : (
-      <Reading label="the template this factory applied">
+      <Reading label="Reading template…">
         <ReadingLines widths={['60%', '90%', '75%']} />
       </Reading>
     );
@@ -134,7 +135,7 @@ export function TemplateTab({ factory, node }: { factory: Factory; node: string 
         <Inspector applied={applied} factory={factory} tree={tree} node={picked} />
         {[workflows, agents, skills, programs, files].some((q) => q.isError) && (
           <Body size="small" component="p" className="pt-2 text-failure">
-            Some of what the template brings could not be read.
+            Part of the template did not read.
           </Body>
         )}
       </div>

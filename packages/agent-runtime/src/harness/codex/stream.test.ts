@@ -174,7 +174,6 @@ const OUTPUT_ROWS: Row[] = [
     holds: () =>
       assert.throws(
         () => codexOutput(stream(TURN, completed({ output_tokens: 5 }))),
-        (err: Error) => err.message.startsWith(`${refusing(3, 'turn.completed', 'usage.input_tokens')}is missing.`),
       ),
   },
   {

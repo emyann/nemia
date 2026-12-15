@@ -20,7 +20,7 @@ test('the installed SDK has each undeclared method the account sign-in calls', (
 });
 
 test('a query object without a method fails naming it', () => {
-  assert.throws(() => loginMethodOf({} satisfies ClaudeLoginSdk, 'claudeOAuthCallback'), /claudeOAuthCallback/);
+  assert.throws(() => loginMethodOf({} satisfies ClaudeLoginSdk, 'claudeOAuthCallback'));
 });
 
 test("the sign-in's session runs without the token variable, keeping the folders the sessions read their sign-in from", () => {

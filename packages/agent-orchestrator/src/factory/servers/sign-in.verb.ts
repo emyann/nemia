@@ -36,6 +36,7 @@ const recorded = (factory: string, server: string, home: string, verb: string) =
         return yield* Effect.fail(
           new NotFound({
             message: `${factory} records no server \`${server}\`, so none was ${verb}. Add it first: nemia apply -f server.yaml -n ${factory}, or add the library's: nemia library add McpServer ${server} --factory ${factory}.`,
+            details: { kind: 'McpServer', name: server },
           }),
         );
       return mcpServerOf(found);

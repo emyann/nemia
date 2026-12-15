@@ -222,6 +222,7 @@ export const hireNamedIn = (hires: readonly Hire[], namespace: string, name: str
     return Effect.fail(
       new NotFound({
         message: `no step of ${namespace} is named ${name}: list its Hires with GET /api/namespaces/${namespace}/hires, each named <workflow>.<step>, or attach the workflow with nemia edit factories/${namespace}`,
+        details: { kind: 'Hire', name },
       }),
     ) satisfies Effect.Effect<Hire, NotFound | Conflict | Invalid> as Effect.Effect<Hire, NotFound | Conflict | Invalid>;
   if (rest.length)
@@ -232,6 +233,7 @@ export const hireNamedIn = (hires: readonly Hire[], namespace: string, name: str
           name,
           found.map((h) => ({ workflow: h.spec.workflow, step: h.spec.step })),
         ),
+        details: { kind: 'Hire', name, users: found.map((h) => `${h.spec.workflow}/${h.spec.step}`).sort() },
       }),
     ) satisfies Effect.Effect<Hire, NotFound | Conflict | Invalid> as Effect.Effect<Hire, NotFound | Conflict | Invalid>;
   return Effect.succeed(one) satisfies Effect.Effect<Hire, NotFound | Conflict | Invalid> as Effect.Effect<

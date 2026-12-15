@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { frontmatterKey } from '../../former/former.ts';
 import { Conflict } from '../../refusal/refusal.ts';
+import { hireNamed } from '../hire/hire.ts';
 import { hireRefusalOf, type Factory, workedOn } from '../factory.ts';
 
 /**
@@ -55,5 +56,8 @@ export function ownAgentRefusal(home: string, factory: Factory, step: string) {
   const workflow = step.slice(0, step.indexOf('/'));
   const own = ownAgentOf(rootsOf(home, factory, workflow), workflow, step.slice(workflow.length + 1));
   if (own === undefined) return undefined;
-  return new Conflict({ message: `${hireRefusalOf(factory, workflow, own.named)} ${own.file} names it. Nothing was hired.` });
+  return new Conflict({
+    message: `${hireRefusalOf(factory, workflow, own.named)} ${own.file} names it. Nothing was hired.`,
+    details: { kind: 'Hire', name: hireNamed(workflow, step.slice(workflow.length + 1)) },
+  });
 }

@@ -288,7 +288,7 @@ test('a folder placed, refused or failing, leaves no hidden staging folder besid
   const { root, door } = store();
   const file = (at: string) => ({ path: at, mode: 0o644, bytes: new TextEncoder().encode('words\n') });
   done(door.folder.place(FactoryName.read('acme'), [file('tree/a.md')]));
-  assert.deepEqual(act(door.folder.place(FactoryName.read('acme'), [file('tree/b.md')])), { refused: 'Conflict' });
+  assert.deepEqual(act(door.folder.place(FactoryName.read('acme'), [file('tree/b.md')])), { refused: 'AlreadyExists' });
   assert.throws(() => act(door.folder.place(FactoryName.read('other'), [file('tree'), file('tree/a.md')])));
   assert.deepEqual(fs.readdirSync(path.join(root, 'factories')), ['acme']);
 });

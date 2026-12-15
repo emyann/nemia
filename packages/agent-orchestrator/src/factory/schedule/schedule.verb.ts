@@ -41,6 +41,7 @@ const started = (r: Read, due: string) =>
       return yield* Effect.fail(
         new NotFound({
           message: `The factory ${r.factory.name} is no longer filed, so its schedule of ${r.workflow} starts nothing: see the factories with nemia get factories. Nothing was started.`,
+          details: { kind: 'Factory', name: r.factory.name },
         }),
       );
     const home = yield* StoreRoot;
@@ -136,7 +137,12 @@ export const FACTORY_UNSCHEDULE: Handled<{ file: string; cleared: Schedule }, Un
       const { was, file } = yield* wire(factory, { verb: 'unschedule', workflow });
       const cleared = was.schedules[workflow];
       if (cleared === undefined)
-        return yield* Effect.fail(new NotFound({ message: unscheduledRefusal(factory, workflow, Object.keys(was.schedules)) }));
+        return yield* Effect.fail(
+          new NotFound({
+            message: unscheduledRefusal(factory, workflow, Object.keys(was.schedules)),
+            details: { kind: 'Schedule', name: workflow },
+          }),
+        );
       return { file, cleared };
     });
   },

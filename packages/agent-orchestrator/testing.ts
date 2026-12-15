@@ -163,7 +163,7 @@ export const readFactoryAt = (home: string, name: string, notDone = 'Nothing was
           .read(FactoryName.read(name))
           .pipe(
             Effect.catchTag('NotFound', (miss) =>
-              Effect.fail(new NotFound({ message: miss.message.replace(/Nothing was read\.$/, notDone) })),
+              Effect.fail(new NotFound({ message: miss.message.replace(/Nothing was read\.$/, notDone), details: miss.details })),
             ),
           ),
       );

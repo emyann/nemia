@@ -35,7 +35,7 @@ import {
 } from './builtin.ts';
 import { credentialVerdictOf, escalationOf, userGrantsOf, type Escalation, type GrantedRules } from './escalation.ts';
 import { boundGrantsEverywhere, rulesOfRoleRef } from './grant.verb.ts';
-import { RoleDoor, type RoleCollection, type RoleKind, type RoleDoorShape, type RoleRecord } from './role.store.ts';
+import { ROLE_WHAT, RoleDoor, type RoleCollection, type RoleKind, type RoleDoorShape, type RoleRecord } from './role.store.ts';
 
 /** When Nemia's built-in roles are said to have been made: the epoch, since they are code and no record. */
 const BUILTIN_SINCE = new Date(0).toISOString();
@@ -411,7 +411,7 @@ const refuseEscalation = (escalation: Escalation, kind: RoleKind, name: string) 
     : Effect.fail(
         new Forbidden({
           details: { kind, name, causes: [{ reason: 'Escalates' }] },
-          message: `the ${kind === 'Role' ? 'role' : kind === 'ClusterRole' ? 'cluster role' : kind === 'RoleBinding' ? 'role binding' : 'cluster role binding'} ${name} would grant ${wordsOf(escalation.missing)}, which you do not hold: ask someone who holds it to do this, or have a role that grants it bound to you first. Nothing was written.`,
+          message: `the ${ROLE_WHAT[kind]} ${name} would grant ${wordsOf(escalation.missing)}, which you do not hold: ask someone who holds it to do this, or have a role that grants it bound to you first. Nothing was written.`,
         }),
       );
 

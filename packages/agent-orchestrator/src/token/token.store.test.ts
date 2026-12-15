@@ -82,7 +82,21 @@ test('REFUSED: a name already used is AlreadyExists, and a name that is no name 
     },
   );
   for (const name of ['', ' ', '-x', 'a b', 'a/b', 'x'.repeat(64)])
-    assert.deepEqual(refusedAs(() => mintStandingToken(home, name), Invalid)?.causes, [{ reason: 'FieldValueInvalid', field: 'name' }]);
+    assert.deepEqual(
+      refusedAs(() => mintStandingToken(home, name), Invalid),
+      {
+        kind: 'User',
+        name: 'owner',
+        causes: [{ reason: 'FieldValueInvalid', field: 'name' }],
+      },
+    );
+  assert.deepEqual(
+    refusedAs(() => mintStandingToken(home, 'laptop-2', new Date(), 'a:b'), Invalid),
+    {
+      kind: 'User',
+      causes: [{ reason: 'FieldValueInvalid', field: 'user' }],
+    },
+  );
   assert.equal(standingTokenNames(home).length, 1, 'only the first token was written');
 });
 

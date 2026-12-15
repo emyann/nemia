@@ -33,7 +33,7 @@ import { fromThrow, rootedDoor } from '../door/door.store.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import { SESSION_SECRET } from '../filed/filed.ts';
 import { asideOf, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from '../keyspace/import.store.ts';
-import { OWNER_USER } from 'objects';
+import { OWNER_USER, type StatusDetails } from 'objects';
 import { SESSION_PAGE_SQL, SESSION_TOKEN_SQL, STANDING_TOKEN_SQL } from '../keyspace/access-tables.store.ts';
 import type { KeyRefused, KeyTxn, Keyspace } from '../keyspace/keyspace.store.ts';
 import type { Run } from '../record/record.ts';
@@ -158,7 +158,11 @@ export const sessionSecrets = (home: string) => (name: string, task: string) =>
 function personRefusal(name: string, user: string) {
   if (!PERSON_TOKEN_NAME.test(name))
     return new Invalid({
-      details: { kind: 'User', causes: [{ reason: 'FieldValueInvalid', field: 'name' }] },
+      details: {
+        kind: 'User',
+        ...(PERSON_TOKEN_NAME.test(user) ? { name: user } : {}),
+        causes: [{ reason: 'FieldValueInvalid', field: 'name' }],
+      },
       message: `nemia token add takes a name of letters, digits, \`.\`, \`_\` or \`-\`, starting with a letter or a digit, 63 at most, and \`${name}\` is not one: name it for where it is used, as nemia token add laptop --user owner.`,
     });
   if (!PERSON_TOKEN_NAME.test(user))
@@ -176,11 +180,11 @@ const nameTaken = (name: string, user: string) =>
     message: `a token named ${name} is already kept: name this one otherwise, or nemia token rm ${name} first, which refuses the old one from then on.`,
   });
 
-/** A write raced by another, as a refusal, naming the user `name` where the write is one's. */
-const raced = (name?: string) => (err: KeyRefused) =>
+/** A write raced by another, as a refusal, with the `details` of the User a standing token's write is about; a session token has none. */
+const raced = (details?: StatusDetails) => (err: KeyRefused) =>
   new Conflict({
     message: `${err.key} was written by another while it was written here: run again.`,
-    details: { kind: 'User', ...(name === undefined ? {} : { name }) },
+    ...(details === undefined ? {} : { details }),
   }) satisfies Refusal as Refusal;
 
 /** A session token's row as a read selects it. */
@@ -322,7 +326,7 @@ const mintedUnder = (
           return { token, name };
         }),
       )
-      .pipe(Effect.mapError(raced(user)));
+      .pipe(Effect.mapError(raced({ kind: 'User', name: user })));
   });
 
 /** The session tokens of the keyspace `open` opens, as the door's `tokens`, a read asking `held`. */
@@ -442,7 +446,7 @@ function tokenRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effec
                 return one;
               }),
             )
-            .pipe(Effect.mapError(raced()));
+            .pipe(Effect.mapError(raced({ kind: 'User' })));
           if (found === undefined) return yield* missing;
           return standingFrom(found);
         }),

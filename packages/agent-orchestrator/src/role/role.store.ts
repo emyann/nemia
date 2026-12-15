@@ -68,22 +68,29 @@ export type RoleDoorShape = {
   };
 };
 
-/** Each collection: its table, whether a namespace holds it, the Schema of its spec and what it is called in a refusal. */
+/** Each collection: its table, whether a namespace holds it, the Schema of its spec and its kind. */
 const COLLECTIONS = {
-  roles: { table: 'roles', namespaced: true, schema: RoleSpec, what: 'role', kind: 'Role' },
-  clusterRoles: { table: 'cluster_roles', namespaced: false, schema: RoleSpec, what: 'cluster role', kind: 'ClusterRole' },
-  bindings: { table: 'role_bindings', namespaced: true, schema: RoleBindingSpec, what: 'role binding', kind: 'RoleBinding' },
+  roles: { table: 'roles', namespaced: true, schema: RoleSpec, kind: 'Role' },
+  clusterRoles: { table: 'cluster_roles', namespaced: false, schema: RoleSpec, kind: 'ClusterRole' },
+  bindings: { table: 'role_bindings', namespaced: true, schema: RoleBindingSpec, kind: 'RoleBinding' },
   clusterBindings: {
     table: 'cluster_role_bindings',
     namespaced: false,
     schema: ClusterRoleBindingSpec,
-    what: 'cluster role binding',
     kind: 'ClusterRoleBinding',
   },
-} as const satisfies Record<string, { table: AccessTable; namespaced: boolean; schema: Schema.Top; what: string; kind: RoleKind }>;
+} as const satisfies Record<string, { table: AccessTable; namespaced: boolean; schema: Schema.Top; kind: RoleKind }>;
 
 /** A kind the door's collections serve. */
 export type RoleKind = 'Role' | 'ClusterRole' | 'RoleBinding' | 'ClusterRoleBinding';
+
+/** What each kind is called in a refusal's words. */
+export const ROLE_WHAT = {
+  Role: 'role',
+  ClusterRole: 'cluster role',
+  RoleBinding: 'role binding',
+  ClusterRoleBinding: 'cluster role binding',
+} as const satisfies Record<RoleKind, string>;
 
 /** Each name refused (`Invalid`) where it is no factory's or no object's; what both layers check before they touch a record. */
 function named(kind: RoleKind, namespace: string | null, name: string) {
@@ -108,9 +115,9 @@ const raced = (kind: RoleKind, name: string) => (err: { readonly key: string }) 
   }) satisfies Refusal as Refusal;
 
 /** The refusal of a person's write or removal over a record the template keeps: its file in the tree is where it changes. */
-const keptByTemplate = (kind: RoleKind, what: string, name: string, namespace: string | null) =>
+const keptByTemplate = (kind: RoleKind, name: string, namespace: string | null) =>
   new Conflict({
-    message: `the ${what} ${name}${namespace === null ? '' : ` of ${namespace}`} is kept by the factory's template, which writes it from the factory's tree on each pass: change its file under roles/, rolebindings/ or clusterrolebindings/ in the tree, and the next pass applies it. Nothing was written.`,
+    message: `the ${ROLE_WHAT[kind]} ${name}${namespace === null ? '' : ` of ${namespace}`} is kept by the factory's template, which writes it from the factory's tree on each pass: change its file under roles/, rolebindings/ or clusterrolebindings/ in the tree, and the next pass applies it. Nothing was written.`,
     details: { kind, name, causes: [{ reason: 'FieldValueInvalid', field: 'status.origin' }] },
   }) satisfies Refusal as Refusal;
 
@@ -118,15 +125,15 @@ const keptByTemplate = (kind: RoleKind, what: string, name: string, namespace: s
  * The collection `over` makes of `door`'s, each write's spec checked by its Schema before it is written, and a person's write or removal
  * over a record the template keeps refused (`Conflict`): the one gate the api's PUT and DELETE and an approved proposal's apply all pass.
  */
-const checkedCollection = <Spec>(collection: RoleCollection<Spec>, schema: Schema.Top, what: string, kind: RoleKind) =>
+const checkedCollection = <Spec>(collection: RoleCollection<Spec>, schema: Schema.Top, kind: RoleKind) =>
   ({
     ...collection,
     write: (record) =>
       Effect.gen(function* () {
-        yield* checked(schema, () => `the ${what} ${record.name}`)(record.spec);
+        yield* checked(schema, () => `the ${ROLE_WHAT[kind]} ${record.name}`)(record.spec);
         if (record.origin !== 'template') {
           const there = yield* collection.read(record.namespace, record.name);
-          if (there?.origin === 'template') return yield* Effect.fail(keptByTemplate(kind, what, record.name, record.namespace));
+          if (there?.origin === 'template') return yield* Effect.fail(keptByTemplate(kind, record.name, record.namespace));
         }
         return yield* collection.write(record);
       }),
@@ -134,7 +141,7 @@ const checkedCollection = <Spec>(collection: RoleCollection<Spec>, schema: Schem
       Effect.gen(function* () {
         if (origin !== 'template') {
           const there = yield* collection.read(namespace, name);
-          if (there?.origin === 'template') return yield* Effect.fail(keptByTemplate(kind, what, name, namespace));
+          if (there?.origin === 'template') return yield* Effect.fail(keptByTemplate(kind, name, namespace));
         }
         return yield* collection.remove(namespace, name, origin);
       }),
@@ -146,20 +153,10 @@ const checkedCollection = <Spec>(collection: RoleCollection<Spec>, schema: Schem
  */
 export function roleDoorOver(door: RoleDoorShape) {
   return {
-    roles: checkedCollection(door.roles, COLLECTIONS.roles.schema, COLLECTIONS.roles.what, COLLECTIONS.roles.kind),
-    clusterRoles: checkedCollection(
-      door.clusterRoles,
-      COLLECTIONS.clusterRoles.schema,
-      COLLECTIONS.clusterRoles.what,
-      COLLECTIONS.clusterRoles.kind,
-    ),
-    bindings: checkedCollection(door.bindings, COLLECTIONS.bindings.schema, COLLECTIONS.bindings.what, COLLECTIONS.bindings.kind),
-    clusterBindings: checkedCollection(
-      door.clusterBindings,
-      COLLECTIONS.clusterBindings.schema,
-      COLLECTIONS.clusterBindings.what,
-      COLLECTIONS.clusterBindings.kind,
-    ),
+    roles: checkedCollection(door.roles, COLLECTIONS.roles.schema, COLLECTIONS.roles.kind),
+    clusterRoles: checkedCollection(door.clusterRoles, COLLECTIONS.clusterRoles.schema, COLLECTIONS.clusterRoles.kind),
+    bindings: checkedCollection(door.bindings, COLLECTIONS.bindings.schema, COLLECTIONS.bindings.kind),
+    clusterBindings: checkedCollection(door.clusterBindings, COLLECTIONS.clusterBindings.schema, COLLECTIONS.clusterBindings.kind),
     subjects: door.subjects,
   } satisfies RoleDoorShape;
 }

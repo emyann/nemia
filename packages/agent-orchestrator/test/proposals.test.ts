@@ -1197,6 +1197,13 @@ test("every factory's role bindings list Nemia's own, which a write over it or a
   assert.deepEqual(removed.details?.causes, [{ reason: 'FieldValueInvalid', field: 'metadata.name' }]);
 });
 
+test('REFUSED: a proposal of no objects is Invalid, required at spec.objects', async () => {
+  factory('empty');
+  const refused = await refusalOf(proposeProgram(OWNER, 'empty', { title: 'A change', objects: [] }, PLACE));
+  assert.equal(refused._tag, 'Invalid');
+  assert.deepEqual(refused.details, { kind: 'Proposal', causes: [{ reason: 'FieldValueRequired', field: 'spec.objects' }] });
+});
+
 test('REFUSED: a binding to a role not there is Invalid at its roleRef, and a role that grants more than the writer holds is Forbidden, each naming its object', async () => {
   factory('roleref');
   const none = await refusalOf(

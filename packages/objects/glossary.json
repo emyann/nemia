@@ -1073,7 +1073,7 @@
     },
     {
       "term": "SessionEnded",
-      "meaning": "a session's token whose try is no longer live.",
+      "meaning": "a session whose try is no longer live: its token is refused, and a say to its settled step is.",
       "type": "CauseCode",
       "retired": [
         {
@@ -1300,6 +1300,31 @@
           "card": "errors: Every refusal answers Kubernetes' Status"
         }
       ]
+    },
+    {
+      "term": "RunCancelled",
+      "meaning": "a run that was cancelled, whose sessions are being stopped: it files nothing more.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "RunPruned",
+      "meaning": "a run that was pruned, so a step not filed never will be.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NoSession",
+      "meaning": "no session of a step or of the chat is filed to hear anything: a step between tries, or the chat before its first task.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "Unsent",
+      "meaning": "an interrupt the harness did not deliver: nothing was recorded, ask again.",
+      "type": "CauseCode"
+    },
+    {
+      "term": "NeedUnmet",
+      "meaning": "a need of a harness that is not met, named by the refused field.",
+      "type": "CauseCode"
     },
     {
       "term": "OwnerCredential",

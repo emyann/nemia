@@ -478,8 +478,10 @@ describe('a run held until another succeeds: said by every screen with why and w
     await stage.runWith(b.e, hold(blocked.id, [target.id]));
     await assert.rejects(
       stage.runWith(b.e, sayRun(blocked.id, 'implement', 'hello', { caller: OWNER })),
-      (err: Error & { exitCode?: number }) => {
+      (err: Error & { exitCode?: number; _tag?: string; details?: unknown }) => {
         assert.equal(err.exitCode, 2);
+        assert.equal(err._tag, 'Conflict');
+        assert.deepEqual(err.details, { kind: 'Run', name: blocked.id, causes: [{ reason: 'SessionEnded', field: 'steps[implement]' }] });
         names(err.message, `no try is filed while ${blocked.id} is held until ${target.id} succeeds`, `nemia hold ${blocked.id} --off`);
         assert.doesNotMatch(err.message, VERBS);
         return true;
@@ -489,7 +491,11 @@ describe('a run held until another succeeds: said by every screen with why and w
     assert.equal((await stage.runWith(b.e, prune(done.id, { yes: true, unmerged: true }))).kind, 'pruned');
     await assert.rejects(
       stage.runWith(b.e, sayRun(done.id, 'implement', 'hello', { caller: OWNER })),
-      (err: Error) => /Nor is it tried again: .* was pruned at /.test(err.message) && !VERBS.test(err.message),
+      (err: Error & { _tag?: string; details?: unknown }) => {
+        assert.equal(err._tag, 'Conflict');
+        assert.deepEqual(err.details, { kind: 'Run', name: done.id, causes: [{ reason: 'RunPruned', field: 'steps[implement]' }] });
+        return !VERBS.test(err.message);
+      },
     );
   });
   s.test(

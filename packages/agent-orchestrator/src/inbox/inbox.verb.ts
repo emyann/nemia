@@ -145,7 +145,13 @@ const cardPlace = Effect.fn('cardPlace')(function* (
 ) {
   const refusedWorkflow =
     opts.workflow === undefined ? undefined : cardWorkflowRefusal('--workflows', opts.workflow, 'Nothing was started.');
-  if (refusedWorkflow !== undefined) return yield* Effect.fail(new Invalid({ message: refusedWorkflow }));
+  if (refusedWorkflow !== undefined)
+    return yield* Effect.fail(
+      new Invalid({
+        details: { kind: 'Card', name: card.name, causes: [{ reason: 'FieldValueInvalid', field: 'spec.workflow' }] },
+        message: refusedWorkflow,
+      }),
+    );
   const name = opts.workflow ?? cardWorkflowName(card.workflow);
   if (name === undefined) {
     const dir = path.join(opts.callerRepo, 'workflows');
@@ -169,13 +175,24 @@ const cardFactory = Effect.fn('cardFactory')(function* (
   opts: Pick<InboxStart, 'factory' | 'fix'>,
   named: string | undefined,
   file: string,
+  card: string,
 ) {
   const factory = opts.factory ?? named;
   if (factory === undefined && !(yield* setting('defaultFactoryStarts')))
-    return yield* Effect.fail(new Invalid({ message: unfactoredCardRefusal(file, yield* filedNames(), opts.fix) }));
+    return yield* Effect.fail(
+      new Invalid({
+        details: { kind: 'Card', name: card, causes: [{ reason: 'FieldValueRequired', field: 'metadata.namespace' }] },
+        message: unfactoredCardRefusal(file, yield* filedNames(), opts.fix),
+      }),
+    );
   if (factory === DEFAULT_NAMESPACE) {
     const fix = opts.factory === undefined ? `\`factory: <name>\` in ${file}` : (opts.fix ?? '<name>');
-    return yield* Effect.fail(new Invalid({ message: defaultStartRefusal(fix, yield* filedNames()) }));
+    return yield* Effect.fail(
+      new Invalid({
+        details: { kind: 'Card', name: card, causes: [{ reason: 'FieldValueNotSupported', field: 'metadata.namespace' }] },
+        message: defaultStartRefusal(fix, yield* filedNames()),
+      }),
+    );
   }
   return factory;
 });
@@ -216,6 +233,7 @@ export const startFromInbox = Effect.fn('startFromInbox')(function* (opts: Inbox
   if (text === null) {
     return yield* Effect.fail(
       new NotFound({
+        details: { kind: 'Card', name: opts.name },
         message: `${noCardLine(opts.name, yield* inboxCards())} Start one of those — nemia start <name> — or park the idea first: nemia inbox add "<idea>".`,
       }),
     );
@@ -223,9 +241,12 @@ export const startFromInbox = Effect.fn('startFromInbox')(function* (opts: Inbox
   const card = parseInboxCard(`${opts.name}.md`, text);
   const claims = yield* runs.runs.claims();
   const started = (yield* runs.runs.list()).filter((r) => r.from?.inbox === card.name && holdsItsCard(r, claims)).map((r) => r.id);
-  if (started.length) return yield* Effect.fail(new Conflict({ message: startedRefusal(card, file, started) }));
+  if (started.length)
+    return yield* Effect.fail(
+      new Conflict({ details: { kind: 'Card', name: card.name, users: started }, message: startedRefusal(card, file, started) }),
+    );
 
-  const factory = yield* cardFactory(opts, card.factory, file);
+  const factory = yield* cardFactory(opts, card.factory, file, card.name);
   const filed = yield* factoryOrNone(factory);
   const { repo, workflowDir } = yield* cardPlace(opts, card, filed);
   if (opts.brief !== undefined && !opts.brief.trim()) {

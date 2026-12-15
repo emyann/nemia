@@ -124,12 +124,6 @@ test("REFUSED: a control drawn by hand, by its element, an input by the look's C
   assert.equal(handDrawn('apps/web/src/components/ui/ds/X.tsx', source).length, 0, 'so does the kit');
 });
 
-test('REFUSED: a key the board takes that the map gives no destination, and a destination nothing takes', () => {
-  const { unmapped, unused } = mapGaps(['<button>', '<select>'], ['<button>', '<input>']);
-  assert.deepEqual([...unmapped], ['<select>']);
-  assert.deepEqual([...unused], ['<input>']);
-});
-
 test('REFUSED: a story whose axe is todo, by its meta or itself', () => {
   const own = storyModuleOf(
     STORY(

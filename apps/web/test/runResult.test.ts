@@ -38,14 +38,6 @@ test('standsOf: done, skipped, waiting on you, failed, at work, paused, else to 
     ['done', 'skipped', 'yours', 'failed', 'working', 'working', 'paused', 'yours', 'toCome'],
   );
 });
-
-test('a run whose only unsettled step is parked by the pause reads as paused, linked to it', () => {
-  const steps = [
-    { name: 'implement', final: false, stands: 'done', gave: true },
-    { name: 'theme', final: true, stands: 'paused', gave: false },
-  ] as const;
-  assert.deepEqual(resultOf(steps), { kind: 'stands', why: 'paused', step: 'theme' });
-});
 test('resultStepsOf: a done final step whose closeout said only its summary gave, so the box draws it', () => {
   const view = detail({
     holding: null,

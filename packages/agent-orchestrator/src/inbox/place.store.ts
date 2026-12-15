@@ -5,7 +5,7 @@
  */
 import path from 'node:path';
 import { Effect } from 'effect';
-import { DEFAULT_NAMESPACE } from 'objects';
+import { DEFAULT_NAMESPACE, type StatusDetails } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
 import { workflowFolder } from '../folder/folder.store.ts';
 import { unattachedRefusal, wiredRepo, type Factory } from '../factory/factory.ts';
@@ -14,6 +14,17 @@ import { Invalid } from '../refusal/refusal.ts';
 import { FileDoor, filesDir } from '../start/files.store.ts';
 import { WorkflowError } from '../step/step.ts';
 import type { InboxCard } from './inbox.ts';
+
+/**
+ * The details of a workflow refused for a card: the card where it is named, and its `spec.workflow`.
+ * @param card The card's name, where the workflow is a card's.
+ */
+const workflowDetails = (card: string | undefined) =>
+  ({
+    kind: 'Card',
+    ...(card !== undefined ? { name: card } : {}),
+    causes: [{ reason: 'FieldValueNotSupported', field: 'spec.workflow' }],
+  }) satisfies StatusDetails;
 
 /**
  * The repository and the folder a workflow named `name` starts in: the repository the factory's wiring names for it (`wiredRepo`), in the
@@ -32,9 +43,10 @@ export const workflowPlace = Effect.fn('workflowPlace')(function* (place: {
   const home = yield* StoreRoot;
   const { filed, name } = place;
   const unattached = filed === undefined ? undefined : unattachedRefusal(filed, name);
-  if (unattached !== undefined) return yield* Effect.fail(new Invalid({ message: unattached }));
+  if (unattached !== undefined) return yield* Effect.fail(new Invalid({ details: workflowDetails(place.card?.name), message: unattached }));
   const wired = filed === undefined ? { repo: place.callerRepo } : wiredRepo(filed, name);
-  if (!('repo' in wired) && wired.refused !== 'none') return yield* Effect.fail(new Invalid({ message: wired.message }));
+  if (!('repo' in wired) && wired.refused !== 'none')
+    return yield* Effect.fail(new Invalid({ details: workflowDetails(place.card?.name), message: wired.message }));
   const repo = 'repo' in wired ? wired.repo : undefined;
   const workflowDir = yield* Effect.try({
     try: () => cardWorkflow(home, name, place.card, repo, filed?.tree),

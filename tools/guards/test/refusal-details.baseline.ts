@@ -31,7 +31,6 @@ export const UNDETAILED: Readonly<Record<string, number>> = {
   'packages/agent-orchestrator/src/daemon/up.verb.ts': 1,
   'packages/agent-orchestrator/src/definition-index/definition-index.store.ts': 1,
   'packages/agent-orchestrator/src/door/door.store.ts': 2,
-  'packages/agent-orchestrator/src/event-object/event.verb.ts': 3,
   'packages/agent-orchestrator/src/feed/feed.store.ts': 2,
   'packages/agent-orchestrator/src/folder/write.store.ts': 5,
   'packages/agent-orchestrator/src/forget/commands.verb.ts': 5,

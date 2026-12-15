@@ -356,6 +356,45 @@ export const CONDITION_WRITE_REFUSALS = ['OwnStep', 'Unwritten', 'Undeclared', '
 /** One of `CONDITION_WRITE_REFUSALS`. */
 export type ConditionWriteRefusal = (typeof CONDITION_WRITE_REFUSALS)[number];
 
+/**
+ * Why a verb on a run, a start, a try or a store of the run lifecycle is refused where Kubernetes' causes cannot tell two refusals
+ * apart: the run's own state (`RunCancelled`, `RunPruned`, `RunHeld`, `RunSucceeded`), another writer winning (`Raced`), what a
+ * take-back, a hold, a pause, a forget, a start, an adoption, an archive, a need and a try each refuse. Each is a cause code of a
+ * `Status` (`CAUSE_CODES`).
+ */
+export const RUN_CAUSES = [
+  'RunHeld',
+  'RunSucceeded',
+  'Raced',
+  'NotApproved',
+  'HandedOn',
+  'NoLoop',
+  'NotAsked',
+  'NotHeld',
+  'Released',
+  'Paused',
+  'NotPaused',
+  'NotATry',
+  'InFlight',
+  'NotPrunable',
+  'NothingToPrune',
+  'Untrusted',
+  'Unfilled',
+  'Unoffered',
+  'InUse',
+  'Templated',
+  'LeftBehind',
+  'ArchiveTooLarge',
+  'NotAnArchive',
+  'NoRepository',
+  'ByPerson',
+  'NotInstalled',
+  'TryRunning',
+] as const;
+
+/** One of `RUN_CAUSES`. */
+export type RunCause = (typeof RUN_CAUSES)[number];
+
 /** What an MCP server's header value is served as: never a value a header is sent with. Sent back, it keeps the stored value. */
 export const HEADER_MASK = '********';
 
@@ -871,9 +910,10 @@ export const ROLE_ORIGINS = ['builtin', 'user', 'template'] as const;
 export type ProposableKind = (typeof PROPOSABLE_KINDS)[number];
 
 /**
- * Why a call on a proposal is refused where the caller may not make it (a 403): an approval refused (`proposalApproval`), a proposal in
- * another factory than the caller's (`mayPropose`), an approval the caller's roles do not grant (`Ungranted`), or one that would grant a
- * Role or a binding past what the caller holds (`Escalates`).
+ * Why a call is refused where the caller may not make it: a proposal's (a 403), or a run step's that is not waiting (`NotWaiting`, a
+ * 409: an approval, retry, round, acceptance or merge of a step that does not wait for it). A proposal's: an approval refused
+ * (`proposalApproval`), a proposal in another factory than the caller's (`mayPropose`), an approval the caller's roles do not grant
+ * (`Ungranted`), or one that would grant a Role or a binding past what the caller holds (`Escalates`).
  */
 export const PROPOSAL_REFUSALS = ['NotWaiting', 'OtherFactory', 'OwnAgent', 'Ungranted', 'NoRule', 'Escalates'] as const;
 
@@ -962,6 +1002,7 @@ export const CAUSE_CODES = [
   ...GUARD_REFUSALS,
   ...RUNTIME_REFUSALS,
   ...CONDITION_WRITE_REFUSALS,
+  ...RUN_CAUSES,
   'OwnerCredential',
   'NeedUnmet',
   'NoUser',

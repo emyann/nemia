@@ -48,7 +48,11 @@ const settledBy = (condition: string, run: Run, steps: readonly StepSpec[]) =>
 function routeRefused(run: Run, steps: readonly StepSpec[], step: string, route: string) {
   const condition = steps.find((s) => s.name === step);
   const line = `nemia route ${run.id} <condition> <route>`;
-  if (!condition) return new NotFound({ message: `${run.id} has no step ${step}. Name one of its conditions: ${line}.` });
+  if (!condition)
+    return new NotFound({
+      message: `${run.id} has no step ${step}. Name one of its conditions: ${line}.`,
+      details: { kind: 'Run', name: run.id, causes: [{ reason: 'FieldValueNotFound', field: `steps[${step}]` }] },
+    });
   const routes = condition.routes === undefined ? undefined : routeWords(condition);
   if (routes === undefined) {
     const conditions = steps.filter((s) => s.routes !== undefined).map((s) => s.name);
@@ -69,6 +73,7 @@ function routeRefused(run: Run, steps: readonly StepSpec[], step: string, route:
   const settled = settledBy(step, run, steps);
   if (settled)
     return new Conflict({
+      details: { kind: 'Run', name: run.id, causes: [{ reason: 'HandedOn', field: `steps[${step}]` }] },
       message: `${step}'s route is taken: ${settled}, after it, is already ${run.steps[settled]?.sent ? `sent (${sentName(run.steps[settled]?.sent)})` : 'filed'}. To route it again, cancel the run — nemia cancel ${run.id} — and start it again.`,
     });
   return undefined;
@@ -86,7 +91,10 @@ export const ROUTE: Served<{ step: string; try: number; route: string; at: strin
     const door = (yield* RunDoor).runs;
     if (!(yield* door.exists(RunId.read(id))))
       return yield* Effect.fail(
-        new NotFound({ message: `no such run: ${id}. nemia route takes a run by its id, as nemia get runs lists it.` }),
+        new NotFound({
+          details: { kind: 'Run', name: id },
+          message: `no such run: ${id}. nemia route takes a run by its id, as nemia get runs lists it.`,
+        }),
       );
     const run = yield* door.read(RunId.read(id));
     const refused = routeRefused(run, yield* stepsOf(run), step, route);

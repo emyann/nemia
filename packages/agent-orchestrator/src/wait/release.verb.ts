@@ -36,26 +36,41 @@ export type Releasing = { run: Run; released: Released };
  */
 export const release = Effect.fn('release')(function* (id: string, actor?: Actor) {
   const bad = idRefusal(id, 'release');
-  if (bad) return yield* Effect.fail(new Invalid({ message: bad }));
+  if (bad)
+    return yield* Effect.fail(
+      new Invalid({ message: bad, details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: 'name' }] } }),
+    );
   const door = yield* RunDoor;
   if (!(yield* door.runs.exists(RunId.read(id))))
     return yield* Effect.fail(
       new NotFound({
+        details: { kind: 'Run', name: id },
         message: `no such run: ${id}. nemia release takes the run others wait on, by its id, as nemia get runs lists it: nemia release <runId>.`,
       }),
     );
   const run = yield* door.runs.read(RunId.read(id));
   const already = releasedOf(run);
   if (already)
-    return yield* Effect.fail(new Conflict({ message: `${id}'s waiters were released at ${already.at}: nothing more to release.` }));
+    return yield* Effect.fail(
+      new Conflict({
+        details: { kind: 'Run', name: id, causes: [{ reason: 'Released' }] },
+        message: `${id}'s waiters were released at ${already.at}: nothing more to release.`,
+      }),
+    );
   if (honoursAsks(run) && assess((yield* readRun(yield* EngineService, run)).read).status === 'succeeded')
     return yield* Effect.fail(
-      new Conflict({ message: `${id} has succeeded, so what waits on it goes on without a release: nemia get runs shows them.` }),
+      new Conflict({
+        details: { kind: 'Run', name: id, causes: [{ reason: 'RunSucceeded' }] },
+        message: `${id} has succeeded, so what waits on it goes on without a release: nemia get runs shows them.`,
+      }),
     );
   const put = yield* (yield* WaitPoint).release(releaseWait(run), actor ? { actor } : {});
   if (!put)
     return yield* Effect.fail(
-      new Conflict({ message: `${id}'s waiters were released by another caller just now: nothing more to release.` }),
+      new Conflict({
+        details: { kind: 'Run', name: id, causes: [{ reason: 'Raced' }] },
+        message: `${id}'s waiters were released by another caller just now: nothing more to release.`,
+      }),
     );
   return { run: { ...run, released: put }, released: put } satisfies Releasing;
 });

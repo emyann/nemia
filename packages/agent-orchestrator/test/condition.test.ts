@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Effect } from 'effect';
 import path from 'node:path';
-import { Invalid } from '../src/refusal/refusal.ts';
+import { Conflict, Forbidden, Invalid } from '../src/refusal/refusal.ts';
 import { testPlace } from '../place/memory/index.ts';
 import { testEngine } from 'agent-runtime/testing';
 import { eachTest, runGiven, runOver } from './placed.ts';
@@ -216,4 +216,33 @@ test('a False written with --unblock recheck runs the check again by retries, th
 test('--unblock is refused with any status but False', async () => {
   const w = await signedOff();
   await assert.rejects(write(w, 'True', 1, 'green', 'person'), (err) => err instanceof Invalid);
+});
+
+test("a write is refused naming the run and the step, by why: a condition the step waits on nothing of, another try, the step's own session", async () => {
+  const w = await signedOff();
+  const writes = (over: Record<string, unknown>) =>
+    runWith(
+      w.e,
+      CONDITION.handler({
+        runId: w.id,
+        step: 'implement',
+        condition: 'ci-green',
+        status: 'True',
+        try: 1,
+        message: 'green',
+        caller: OWNER,
+        ...over,
+      } as never),
+    );
+  const about = (reason: string) => (err: unknown) => {
+    const { details } = err as { details?: { kind?: string; name?: string; causes?: { reason: string; field?: string }[] } };
+    assert.deepEqual(details, { kind: 'Run', name: w.id, causes: [{ reason, field: 'steps[implement]' }] });
+    return true;
+  };
+  await assert.rejects(writes({ condition: 'not-awaited' }), (err) => err instanceof Invalid && about('Undeclared')(err));
+  await assert.rejects(writes({ try: 2 }), (err) => err instanceof Conflict && about('OtherTry')(err));
+  await assert.rejects(
+    writes({ caller: { kind: 'agent', agent: 'implementer', run: w.id, step: 'implement' } }),
+    (err) => err instanceof Forbidden && about('OwnStep')(err),
+  );
 });

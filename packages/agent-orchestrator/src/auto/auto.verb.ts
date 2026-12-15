@@ -70,7 +70,14 @@ export type ConfirmInput = typeof ConfirmInput.Type;
 /** The refusal (`Invalid`) of a name that is no agent's, or nothing: what `check` says, for a caller that runs none. */
 const agentNamed = (name: string) => {
   const wrong = agentNameRefusal(name);
-  return wrong === undefined ? Effect.void : Effect.fail(new Invalid({ message: wrong }));
+  return wrong === undefined
+    ? Effect.void
+    : Effect.fail(
+        new Invalid({
+          message: wrong,
+          details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] },
+        }),
+      );
 };
 
 /** A rule with its words. */
@@ -134,7 +141,10 @@ export const POLICY: Served<PolicyList, PolicyInput> = {
 
 /** The refusal of a proposal that is none. */
 const proposalRefusal = (why: string) =>
-  new Invalid({ message: `${why}. A proposal is JSON: { "rules": [{ "id", "answer", "steps"?, "when", "under"? }], "guidance": ["…"] }.` });
+  new Invalid({
+    message: `${why}. A proposal is JSON: { "rules": [{ "id", "answer", "steps"?, "when", "under"? }], "guidance": ["…"] }.`,
+    details: { kind: 'Agent', causes: [{ reason: 'FieldValueInvalid', field: 'words' }] },
+  });
 
 /**
  * The proposal in `words`: its rules and its guidance. Refused (`Invalid`): no JSON, a rule that is none, an id twice, guidance not words.
@@ -216,6 +226,7 @@ const withinRoles = Effect.fnUntraced(function* (home: string, agent: string, id
   const pairs = past.map((p) => `${p.verb} ${p.resource}`).join(', ');
   return yield* Effect.fail(
     new Invalid({
+      details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueInvalid', field: `policy.rules[${id}]` }] },
       message: `${agent}'s rule ${id} reaches past what its roles in ${rule.factory} grant (${pairs}), and is not confirmed: bind ${agent} a Role in ${rule.factory} that grants them, written with nemia apply -f or on the board's Roles page, or ask ${agent} to propose a narrower rule.`,
     }),
   );
@@ -237,7 +248,13 @@ export const POLICY_CONFIRM: Served<PolicyList, ConfirmInput> = {
       Effect.andThen(
         agentNamed(name),
         Effect.gen(function* () {
-          if (!words.trim()) return yield* Effect.fail(new Invalid({ message: confirmWordless(name) }));
+          if (!words.trim())
+            return yield* Effect.fail(
+              new Invalid({
+                message: confirmWordless(name),
+                details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueRequired', field: 'words' }] },
+              }),
+            );
           yield* withinRoles(home, name, id);
           yield* tried(() => confirmRule(home, name, id, words, new Date()));
           return yield* listed(home, name);

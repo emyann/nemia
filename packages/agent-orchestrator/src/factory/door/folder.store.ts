@@ -10,14 +10,14 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import type { TreeFile } from '../../archive/archive.ts';
 import { factoryNameRefusal } from '../factory.ts';
-import { Conflict, Invalid } from '../../refusal/refusal.ts';
+import { AlreadyExists, Invalid } from '../../refusal/refusal.ts';
 import { FOLDER_STAYS } from '../move/move.ts';
 import { firstPiece } from '../../piece/piece.ts';
 
 /** The folder the store `home` keeps the factory `name`'s own files in. Refused (`Invalid`): a name that is no factory's. */
 function folderOf(home: string, name: string) {
   const bad = factoryNameRefusal(name);
-  if (bad) throw new Invalid({ message: bad });
+  if (bad) throw new Invalid({ message: bad, details: { kind: 'Factory', name } });
   return path.join(home, 'factories', name);
 }
 
@@ -70,7 +70,7 @@ export function folderReadAt(home: string, name: string) {
 /**
  * The factory `name`'s folder in the store `home` made of `files`: written in a hidden sibling, then renamed into place, and that sibling
  * removed whatever happens. Refused before anything is written: a path that is no file of it (`Invalid`, `folderPathRefusal`), and a
- * folder already there (`Conflict`, left as it was). Answers the folder.
+ * folder already there (`AlreadyExists`, left as it was). Answers the folder.
  * @param home The store's root.
  * @param name The factory's name.
  * @param files The files of the folder, each by its path from it, its mode and its bytes.
@@ -78,9 +78,11 @@ export function folderReadAt(home: string, name: string) {
 export function folderPlacedAt(home: string, name: string, files: readonly TreeFile[]) {
   const dir = folderOf(home, name);
   const refused = files.map((file) => folderPathRefusal(file.path)).find((why) => why !== undefined);
-  if (refused !== undefined) throw new Invalid({ message: refused });
+  if (refused !== undefined)
+    throw new Invalid({ message: refused, details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'path' }] } });
   const taken = () =>
-    new Conflict({
+    new AlreadyExists({
+      details: { kind: 'Factory', name },
       message: `${dir} is there already, and a factory's folder is placed only where none is: remove the factory with nemia delete factories/${name}, or move it under another name. Nothing was placed.`,
     });
   if (fs.lstatSync(dir, { throwIfNoEntry: false }) !== undefined) throw taken();

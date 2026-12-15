@@ -48,7 +48,8 @@ function PathForm({ data, pending, onChange }: { data: Instruction; pending: boo
       }}
     >
       <TextField
-        label="A file of the factory's first folder, by its path from there"
+        label="File path"
+        supportingText="From the factory's first folder."
         value={path}
         onChange={setPath}
         placeholder="NEMIA.md"
@@ -56,7 +57,7 @@ function PathForm({ data, pending, onChange }: { data: Instruction; pending: boo
         className="min-w-60 flex-1"
       />
       <Button type="submit" variant="outlined" isDisabled={pending}>
-        Read this file
+        Read
       </Button>
     </form>
   );
@@ -66,7 +67,7 @@ function PathForm({ data, pending, onChange }: { data: Instruction; pending: boo
 function ClearAsks({ pending, onClear, onKeep }: { pending: boolean; onClear: () => void; onKeep: () => void }) {
   return (
     <Body component="span" size="small" data-instruction-clear-asks className="flex flex-wrap items-center gap-2 text-on-surface-variant">
-      Remove the words the store keeps?
+      Clear the stored words?
       <Button variant="outlined" color="error" size="xsmall" isDisabled={pending} onPress={onClear}>
         Clear
       </Button>
@@ -81,10 +82,9 @@ function ClearAsks({ pending, onClear, onKeep }: { pending: boolean; onClear: ()
 function FolderNote({ data }: { data: Instruction }) {
   return (
     <Body component="p" size="small" className="text-on-surface-variant">
-      {data.words === null && data.error === null ? 'No file there yet: the factory has no instruction until one is written there. ' : ''}
-      It is edited in the checkout, with the code it speaks of: this page does not write it.
-      {data.stored &&
-        " The store still holds an instruction for this factory, unread while the folder's file is: keep it in the store to read it again."}
+      {data.words === null && data.error === null ? 'No file there yet. ' : ''}
+      Edited in the checkout, not here.
+      {data.stored && ' An unread copy stays in the store.'}
     </Body>
   );
 }
@@ -106,7 +106,7 @@ function KeptMenu({
       placement="bottom end"
       triggerButton={<IconButton variant="standard" size="xsmall" icon={Ellipsis} aria-label="Where it is kept" data-instruction-menu />}
       items={[
-        ...(data.store ? [] : [{ id: 'store', label: 'Keep it in the store', onAction: () => ask({ kind: 'store' }) }]),
+        ...(data.store ? [] : [{ id: 'store', label: 'Keep in store', onAction: () => ask({ kind: 'store' }) }]),
         ...(data.store || data.path !== null ? [{ id: 'reset', label: 'Back to NEMIA.md', onAction: () => ask({ kind: 'reset' }) }] : []),
         { id: 'path', label: 'Read another file…', onAction: onPlace },
         ...(data.store && data.stored ? [{ id: 'clear', label: 'Clear…', onAction: onClear }] : []),
@@ -139,42 +139,40 @@ export function InstructionReader({ name }: { name: string }) {
     change.mutate(asked);
   };
   return (
-    <section aria-label="What Nemia reads here" data-factory-instruction className="flex flex-col gap-4">
+    <section aria-label="Instruction" data-factory-instruction className="flex flex-col gap-4">
       <TextLink to="/factories/$factory/settings" params={{ factory: name }} search={{}} data-instruction-back>
         Factory
       </TextLink>
       <div className="flex flex-col gap-1">
         <Title component="h2" size="large">
-          What Nemia reads here
+          Instruction
         </Title>
         <Body component="p" size="medium" className="text-on-surface-variant">
-          Read by whoever operates this factory, before acting here. No step is told it.
+          Read before operating here. No step is told it.
         </Body>
       </div>
       {data === undefined ? (
         error instanceof Error ? (
           <ReadTrouble what="the instruction" error={error} className="text-on-surface-variant" />
         ) : (
-          <Reading label="Reading the instruction…" className="flex flex-col gap-2">
+          <Reading label="Reading instruction…" className="flex flex-col gap-2">
             <Skeleton shape="rectangle" className="h-32" />
           </Reading>
         )
       ) : (
         <div data-instruction-kept={data.store ? 'store' : 'folder'} className="flex flex-col gap-4">
           <Body component="p" size="small" data-instruction-file className="font-mono break-all text-on-surface-variant">
-            {data.store ? 'Kept in the store: ' : "Kept in a file of the factory's folder: "}
+            {data.store ? 'Kept in the store: ' : "In the factory's folder: "}
             {data.file}
           </Body>
-          {data.error !== null && (
-            <Failure data-instruction-error>This file does not read, so it is not the instruction: {data.error}</Failure>
-          )}
+          {data.error !== null && <Failure data-instruction-error>Unreadable, so not used: {data.error}</Failure>}
           {!data.store && <FolderNote data={data} />}
           {asking && <ClearAsks pending={change.isPending} onClear={() => ask({ kind: 'clear' })} onKeep={() => setAsking(false)} />}
           {placing && <PathForm key={data.path ?? ''} data={data} pending={change.isPending} onChange={ask} />}
           {change.isError && <Failure data-instruction-refused>Not moved: {change.error.message}</Failure>}
           <OutlineReader
             words={data.words ?? ''}
-            label="What Nemia reads here"
+            label="Instruction"
             editable={data.store}
             save={(words) => writeInstruction(name, words).then(wrote)}
             menu={<KeptMenu data={data} ask={ask} onPlace={() => setPlacing(true)} onClear={() => setAsking(true)} />}

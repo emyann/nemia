@@ -26,11 +26,24 @@ import type { RunPart } from '../run-status/index.ts';
 type Shape = DoorOf<RunStore, RunId>;
 
 /**
+ * The run a key of the registry is of: its id, the third segment of `/registry/<table>/<id>`; undefined for a key that names none.
+ * @param key The keyspace's key.
+ */
+const runOfKey = (key: string) => {
+  const [, registry, , id] = key.split('/');
+  return registry === 'registry' && id ? id : undefined;
+};
+
+/**
  * A keyspace's refusal of a write the door did not foresee, as a refusal naming its key.
  * @param err The keyspace's refusal.
  */
 export const raced = (err: { readonly key: string; readonly refusal?: string; readonly pointer?: string | null }) =>
   new Conflict({
+    details: {
+      ...(runOfKey(err.key) === undefined ? {} : { kind: 'Run', name: runOfKey(err.key) }),
+      causes: [{ reason: 'Raced', field: err.key }],
+    },
     message:
       err.refusal === 'dangling'
         ? `${err.key} names frozen content that is not kept (${err.pointer ?? 'a frozen key'}): start or refresh the run again, which keeps it first.`

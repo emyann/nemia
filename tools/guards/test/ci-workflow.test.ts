@@ -271,7 +271,7 @@ function nodeDrift(workflow: Workflow, engine: string) {
 
 /**
  * A job that pins its node by hand and pins it off the floor. Every job of this workflow but the legs runs the repository's own code on
- * the one version it claims to run on — `docs/plan-github-ci.md` says lint and typecheck run "whole, on the floor", and the e2e shards,
+ * the one version it claims to run on — `docs/plan-github-ci.md` says the check runs "whole, on the floor", and the e2e shards,
  * their bound and the build run it no less — so a pin that is not the floor is refused wherever it is, and a job a later card adds is
  * held the day it is written. The legs' own `${{ matrix.node }}` is `nodeDrift`'s, and skipped here.
  *
@@ -871,7 +871,7 @@ function buildDrift(workflow: Workflow, generated: readonly string[] = GENERATED
   if (workflow.jobs[BUILD] === undefined)
     return [
       ...sentences,
-      `${FILE} has no ${BUILD} job: add the job that runs ${BUILT.map((built) => `\`${built.command}\``).join(' and ')} and then refuses a diff of ${generated.join(' and ')}, or a generated file committed stale passes CI and fails a person's typecheck`,
+      `${FILE} has no ${BUILD} job: add the job that runs ${BUILT.map((built) => `\`${built.command}\``).join(' and ')} and then refuses a diff of ${generated.join(' and ')}, or a generated file committed stale passes CI and fails a person's check`,
     ] satisfies string[];
   const runs = runSteps(workflow, BUILD)
     .filter((step) => step.id !== STALE_STEP)
@@ -1394,9 +1394,9 @@ test('REFUSED: a workspace with no leg, a leg with no workspace, a node floor ad
   };
 
   const lowered = structuredClone(shipped);
-  setupOf(lowered, 'lint').with!['node-version'] = '22.18.0';
+  setupOf(lowered, 'check').with!['node-version'] = '22.18.0';
   assert.deepEqual(pinDrift(lowered, '>=24.16.0'), [
-    "the lint job in .github/workflows/ci.yml runs on node 22.18.0, not 24.16.0, the floor engines.node claims in package.json: every job but the legs runs this repository's code on its floor, so write node-version: '24.16.0', or npm ci refuses the job with EBADENGINE",
+    "the check job in .github/workflows/ci.yml runs on node 22.18.0, not 24.16.0, the floor engines.node claims in package.json: every job but the legs runs this repository's code on its floor, so write node-version: '24.16.0', or npm ci refuses the job with EBADENGINE",
   ]);
 
   const unpinned = structuredClone(shipped);
@@ -1422,10 +1422,10 @@ test('REFUSED: a workspace with no leg, a leg with no workspace, a node floor ad
   const unneeded = structuredClone(shipped);
   const gate = unneeded.jobs[GATE];
   const needed = gate?.needs;
-  assert.ok(gate !== undefined && needed !== undefined && needed.includes('lint'), 'the gate needs lint today');
-  gate.needs = needed.filter((job) => job !== 'lint');
+  assert.ok(gate !== undefined && needed !== undefined && needed.includes('check'), 'the gate needs check today');
+  gate.needs = needed.filter((job) => job !== 'check');
   assert.deepEqual(gateDrift(unneeded), [
-    "the ci job in .github/workflows/ci.yml does not need lint: branch protection names ci and nothing else, so add lint to the gate's needs, or its failure reports green",
+    "the ci job in .github/workflows/ci.yml does not need check: branch protection names ci and nothing else, so add check to the gate's needs, or its failure reports green",
   ]);
 
   const always = structuredClone(shipped);
@@ -1856,7 +1856,7 @@ test('REFUSED: no build job, a generator not run, a staleness step that names on
   delete unbuilt.jobs[BUILD];
   assert.deepEqual(buildDrift(unbuilt), [
     '.github/workflows/ci.yml has no build job: add the job that runs `npm run build` and `npm run theme:generate` and then refuses a ' +
-      "diff of apps/web/src/routeTree.gen.ts and apps/web/theme/, or a generated file committed stale passes CI and fails a person's typecheck",
+      "diff of apps/web/src/routeTree.gen.ts and apps/web/theme/, or a generated file committed stale passes CI and fails a person's check",
   ]);
 
   for (const [command, writes] of [
@@ -2125,12 +2125,12 @@ test('REFUSED: a job that works without asking due.ts, asks it late or shallow, 
   };
 
   const undecided = structuredClone(shipped);
-  undecided.jobs.lint.steps = stepsOf(undecided, 'lint').filter((step) => step.id !== DUE_STEP);
-  refused(dueDrift(undecided, keys), dueCommand('lint'), "the lint job's due step removed");
+  undecided.jobs.check.steps = stepsOf(undecided, 'check').filter((step) => step.id !== DUE_STEP);
+  refused(dueDrift(undecided, keys), dueCommand('check'), "the check job's due step removed");
 
   const unconditioned = structuredClone(shipped);
-  delete named(unconditioned, 'typecheck', 'npm run typecheck').if;
-  refused(dueDrift(unconditioned, keys), 'npm run typecheck', 'a step after the due step unconditioned');
+  delete named(unconditioned, 'check', 'npm run check').if;
+  refused(dueDrift(unconditioned, keys), 'npm run check', 'a step after the due step unconditioned');
 
   const bypassed = structuredClone(shipped);
   named(bypassed, 'build', 'npm run build').if = `${DUE_IF} && github.event_name == 'push' || true`;
@@ -2141,10 +2141,10 @@ test('REFUSED: a job that works without asking due.ts, asks it late or shallow, 
   refused(dueDrift(reopened, keys), 'npm run build', 'a parenthesis that closes before the end');
 
   const late = structuredClone(shipped);
-  const lintSteps = stepsOf(late, 'lint');
+  const lintSteps = stepsOf(late, 'check');
   const install = lintSteps.findIndex((step) => step.run === 'npm ci');
   const at = lintSteps.findIndex((step) => step.id === DUE_STEP);
-  assert.ok(install > at, 'the lint job asks due.ts before npm ci today');
+  assert.ok(install > at, 'the check job asks due.ts before npm ci today');
   [lintSteps[at], lintSteps[install]] = [lintSteps[install], lintSteps[at]];
   assert.ok(
     dueDrift(late, keys).some((sentence) => sentence.includes('before its due step')),
@@ -2165,7 +2165,7 @@ test('REFUSED: a job that works without asking due.ts, asks it late or shallow, 
   refused(dueDrift(crossed, keys), 'LEG', 'the contracts leg read off another axis');
 
   const unread = structuredClone(shipped);
-  const unreadEnv = dueOf(unread, 'lint').env ?? {};
+  const unreadEnv = dueOf(unread, 'check').env ?? {};
   unreadEnv.BEFORE = '${{ github.sha }}';
   refused(dueDrift(unread, keys), 'BEFORE', 'a sha read from elsewhere');
 
@@ -2220,6 +2220,6 @@ test('REFUSED: the ci status posted on every event, under another name, granted 
     'the pending status posted on a push and a pull request too',
   );
   refused('          CONTEXT: ci\n', '          CONTEXT: ci-dispatched\n', 'the context ci', 'the status under another name');
-  refused('  lint:\n', '  lint:\n    permissions:\n      statuses: write\n', 'the lint job', 'statuses granted to another job');
+  refused('  check:\n', '  check:\n    permissions:\n      statuses: write\n', 'the check job', 'statuses granted to another job');
   refused('        id: verdict\n', '', `steps.${VERDICT}.outcome`, 'the result read off no step');
 });

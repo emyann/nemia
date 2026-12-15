@@ -13,6 +13,7 @@ import {
   stepPlace,
   NODE_KEYS,
   type StepSpec,
+  gathered,
   WorkflowError,
 } from '../step/step.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
@@ -132,59 +133,67 @@ export function validate(written: readonly StepSpec[], page: PageHanding = { tak
     ]);
   refuseCycle(written);
   const steps = flowOrdered(written);
+  const gather = gathered();
   for (const s of steps) {
     if (s.resume) {
-      const target = steps.find((x) => x.name === s.resume);
-      if (!target)
-        throw new WorkflowError([
-          {
-            reason: 'FieldValueNotFound',
-            field: stepField(s.name, 'resume'),
-            message: `${s.name}: resumes "${s.resume}", which is not a step here`,
-          },
-        ]);
-      if ((target.harness ?? 'claude') !== (s.harness ?? 'claude')) {
-        throw new WorkflowError([
-          {
-            reason: 'FieldValueInvalid',
-            field: stepField(s.name, undefined),
-            message: `${s.name}: resumes ${target.name}, which runs on a different harness (${target.harness ?? 'claude'})`,
-          },
-        ]);
-      }
-      const window = sessionContext(target, steps);
-      if (s.context !== undefined && s.context !== window) {
-        throw new WorkflowError([
-          {
-            reason: 'FieldValueInvalid',
-            field: stepField(s.name, 'context'),
-            message: `${s.name}: \`context: ${contextText(s.context)}\`, and it continues ${target.name}'s session, which runs on ${window === undefined ? "the model's whole window" : `\`context: ${contextText(window)}\``}. A session keeps one window: delete the line, and ${s.name} continues on ${target.name}'s${window === undefined ? '' : `, or give ${target.name} the window you meant for both`}.`,
-          },
-        ]);
-      }
+      gather.run(() => {
+        const target = steps.find((x) => x.name === s.resume);
+        if (!target)
+          throw new WorkflowError([
+            {
+              reason: 'FieldValueNotFound',
+              field: stepField(s.name, 'resume'),
+              message: `${s.name}: resumes "${s.resume}", which is not a step here`,
+            },
+          ]);
+        if ((target.harness ?? 'claude') !== (s.harness ?? 'claude')) {
+          throw new WorkflowError([
+            {
+              reason: 'FieldValueInvalid',
+              field: stepField(s.name, undefined),
+              message: `${s.name}: resumes ${target.name}, which runs on a different harness (${target.harness ?? 'claude'})`,
+            },
+          ]);
+        }
+        const window = sessionContext(target, steps);
+        if (s.context !== undefined && s.context !== window) {
+          throw new WorkflowError([
+            {
+              reason: 'FieldValueInvalid',
+              field: stepField(s.name, 'context'),
+              message: `${s.name}: \`context: ${contextText(s.context)}\`, and it continues ${target.name}'s session, which runs on ${window === undefined ? "the model's whole window" : `\`context: ${contextText(window)}\``}. A session keeps one window: delete the line, and ${s.name} continues on ${target.name}'s${window === undefined ? '' : `, or give ${target.name} the window you meant for both`}.`,
+            },
+          ]);
+        }
+      });
     }
   }
 
-  validateFolder(steps);
-  validateSlot(steps);
+  gather.run(() => validateFolder(steps));
+  gather.run(() => validateSlot(steps));
 
-  validateWaits(steps);
-  validateLoops(steps);
-  validateRoutes(steps);
-  validateCommands(steps);
+  gather.run(() => validateWaits(steps));
+  gather.run(() => validateLoops(steps));
+  gather.run(() => validateRoutes(steps));
+  gather.run(() => validateCommands(steps));
 
   const ordered = orderSteps(steps);
-  const gap = gapRefusal(gapWorkflow(ordered, page));
-  if (gap.kind !== 'closed') throw new WorkflowError([{ reason: 'FieldValueInvalid', message: gapWords(gap) }]);
+  gather.run(() => {
+    const gap = gapRefusal(gapWorkflow(ordered, page));
+    if (gap.kind !== 'closed') throw new WorkflowError([{ reason: 'FieldValueInvalid', message: gapWords(gap) }]);
+  });
   const handed = started === undefined ? undefined : handings(ordered, page, started);
   if (handed !== undefined)
-    throw new WorkflowError([
-      {
-        reason: 'FieldValueInvalid',
-        field: stepField(handed.node.name, undefined),
-        message: handingWords(handed.node.name, handed.workflow, handed.refused),
-      },
-    ]);
+    gather.run(() => {
+      throw new WorkflowError([
+        {
+          reason: 'FieldValueInvalid',
+          field: stepField(handed.node.name, undefined),
+          message: handingWords(handed.node.name, handed.workflow, handed.refused),
+        },
+      ]);
+    });
+  gather.refused();
 }
 
 /**

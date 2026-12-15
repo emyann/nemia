@@ -35,6 +35,7 @@ function refuseNoAgent(home: string, name: string, repo: string | undefined) {
   const where = at === undefined ? 'in yours' : `where a run on ${at} looks for one, nor in yours`;
   throw new NotFound({
     message: `no agent named ${name} ${where} (${path.join(home, 'workflows', 'agents')}). ${names.length ? `The agents there: ${names.join(', ')}.` : 'There are none.'} Name one of them, or the repository it is in.`,
+    details: { kind: 'Agent', name },
   });
 }
 
@@ -65,11 +66,14 @@ export function writeCustomInstructions(home: string, name: string, text: string
   if (!text.trim())
     throw new Invalid({
       message: `the custom instructions for ${name} are blank. Write the words the agent is to be told, or remove them: nemia agents custom ${name} --clear.`,
+      details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueRequired', field: 'text' }] },
     });
   const refused = customInstructionsRefusal(file, text);
-  if (refused !== undefined) throw new Invalid({ message: refused });
+  if (refused !== undefined)
+    throw new Invalid({ message: refused, details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid', field: 'text' }] } });
   const there = fs.lstatSync(file, { throwIfNoEntry: false });
-  if (there && !there.isFile() && !there.isSymbolicLink()) throw new Invalid({ message: notAFileRefusal(file, name) });
+  if (there && !there.isFile() && !there.isSymbolicLink())
+    throw new Invalid({ message: notAFileRefusal(file, name), details: { kind: 'Agent', name } });
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.rmSync(file, { force: true });
   fs.writeFileSync(file, text.trim() + '\n');

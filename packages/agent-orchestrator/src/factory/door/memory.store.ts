@@ -14,7 +14,7 @@ import path from 'node:path';
 import { Effect, Layer } from 'effect';
 import { fromThrow } from '../../door/door.store.ts';
 import { memoryKeyspace } from '../../keyspace/keyspace.store.ts';
-import { Conflict, Invalid } from '../../refusal/refusal.ts';
+import { AlreadyExists, Invalid } from '../../refusal/refusal.ts';
 import { DEFAULT_INSTRUCTION } from '../factory.ts';
 import { factoryRulesRefusal, FACTORY_RULES_FILE } from '../rules/rules.ts';
 import { FactoryDoor, factoryDoorOver, factoryLayerOf, folderKeptRefusal, instructionRead, type FactoryLayer } from './factories.store.ts';
@@ -45,9 +45,14 @@ function rulesIn(rules: Map<string, string>, read: FactoryRead) {
         if (!words.trim())
           return yield* new Invalid({
             message: `the rules of ${name} are blank. Write the words every agent hired into it is to be told, or clear them: nemia factory words ${name} --clear-rules. Nothing was written.`,
+            details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueRequired', field: 'rules' }] },
           });
         const refused = factoryRulesRefusal(file, words);
-        if (refused !== undefined) return yield* new Invalid({ message: `${refused} Nothing was written.` });
+        if (refused !== undefined)
+          return yield* new Invalid({
+            message: `${refused} Nothing was written.`,
+            details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'rules' }] },
+          });
         rules.set(name, words.trim());
         return file;
       }),
@@ -83,6 +88,7 @@ function instructionsIn(instructions: Map<string, string>, read: FactoryRead) {
         if (!words.trim())
           return yield* new Invalid({
             message: `the instruction of ${name} is blank. Write the words Nemia is to know of the factory, or clear it: nemia factory words ${name} --clear-instruction. Nothing was written.`,
+            details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueRequired', field: 'instruction' }] },
           });
         instructions.set(name, `${words.trim()}\n`);
         return file;
@@ -126,9 +132,14 @@ function foldersIn(kept: Kept) {
     place: (name, files) =>
       Effect.gen(function* () {
         const refused = files.map((file) => folderPathRefusal(file.path)).find((why) => why !== undefined);
-        if (refused !== undefined) return yield* new Invalid({ message: refused });
+        if (refused !== undefined)
+          return yield* new Invalid({
+            message: refused,
+            details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'path' }] },
+          });
         if (there(name))
-          return yield* new Conflict({
+          return yield* new AlreadyExists({
+            details: { kind: 'Factory', name },
             message: `${factoriesAt(name)} is there already, and a factory's folder is placed only where none is. Nothing was placed.`,
           });
         const byPath = new Map(files.map((file) => [file.path, file] as const));

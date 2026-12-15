@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Result, Schema } from 'effect';
 import { refusedIn } from 'objects';
-import { AGENTS_FOLDER, SKILLS_FOLDER, splitFrontmatter, WorkflowError } from '../step/step.ts';
+import { AGENTS_FOLDER, SKILLS_FOLDER, splitFrontmatter, WorkflowError, type FileCause } from '../step/step.ts';
 import { frontmatterKey } from '../former/former.ts';
 import { agentsDir } from '../folder/folder.ts';
 import { ownSkill, type Agent, type SkillsFound } from '../agents/agents.ts';
@@ -502,12 +502,10 @@ function folderSkill(written: string, given: { name: string; folder: string }, r
       },
     ]);
   const link = skillLinkRefusal(dir);
-  if (link?.message.endsWith(LEAVES))
+  const cause = link?.causes[0];
+  if (cause?.reason === 'LinkLeaves')
     return new WorkflowError([
-      {
-        reason: 'FieldValueInvalid',
-        message: `${link.message} The links of \`${written}\` stay inside ${folder}, the folder its line names.`,
-      },
+      { ...cause, message: `${link?.message} The links of \`${written}\` stay inside ${folder}, the folder its line names.` },
     ]);
   return link ?? rulesRefusal(dir) ?? dir;
 }
@@ -565,11 +563,24 @@ export function skillsFor(workflowDir: string, places: Places = {}) {
   return { at: { get }, all, looked };
 }
 
-/** A file of a skill's folder, by its path in the skill: the real file it is read from, or why the link there is refused. */
-export type SkillFile = { path: string; real: string } | { path: string; refused: string };
+/** A file of a skill's folder, by its path in the skill: the real file it is read from, or the cause that refuses the link there. */
+export type SkillFile = { path: string; real: string } | { path: string; refused: FileCause };
 
-/** Why a link that leaves is refused, after its name. */
-const LEAVES = 'is a link, and what it points at is outside the folder of skills: make it a folder of its own.';
+/** A link refused: the cause that says why, whose `reason` a caller decides on. */
+type Refused = { refused: FileCause };
+
+/**
+ * The cause of a link that leaves: `LinkLeaves`, its words naming the link and what to do. A link in a skill's folder has the file it is
+ * in as its `field`; the skill's own folder, a link itself, has none.
+ */
+const leaves = (named: string, file?: string) =>
+  ({
+    refused: {
+      reason: 'LinkLeaves',
+      ...(file !== undefined && { field: `files[${file}]` }),
+      message: `${named} is a link, and what it points at is outside the folder of skills: make it a folder of its own.`,
+    },
+  }) satisfies Refused;
 
 /** The skill a walk reads: its folder's name, and the checkout its links may stay inside, none where every link is refused. */
 type Walked = { name: string; checkout: string | undefined };
@@ -598,36 +609,40 @@ function insideOf(checkout: string, real: string) {
   return rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 }
 
+/** What a link is read as: the real file or folder it points at, or why it is refused. */
+type Followed = { real: string; folder: boolean } | Refused;
+
 /**
  * What the link `at`, named `named`, is read as: the real file or folder it points at, or why it is refused — any link of a skill no
  * checkout holds, one whose target is outside the checkout or cannot be reached, and one that points back at a folder of `held`, the
  * folders the walk is in. A refused link's target is never opened.
  */
-function followed(walk: Walked, at: string, named: string, held: readonly string[]) {
-  if (walk.checkout === undefined)
-    return { refused: `${named} ${LEAVES}` } satisfies { real: string; folder: boolean } | { refused: string } as
-      | { real: string; folder: boolean }
-      | { refused: string };
+function followed(walk: Walked, at: string, named: string, held: readonly string[], file?: string) {
+  const field = file === undefined ? {} : { field: `files[${file}]` };
+  if (walk.checkout === undefined) return leaves(named, file) satisfies Followed as Followed;
   let real: string;
   try {
     real = fs.realpathSync(at);
   } catch {
     return {
-      refused: `${named} is a link, and what it points at cannot be reached: point it at a file or a folder inside the repository, or remove it.`,
-    } satisfies { real: string; folder: boolean } | { refused: string } as { real: string; folder: boolean } | { refused: string };
+      refused: {
+        reason: 'FieldValueInvalid',
+        ...field,
+        message: `${named} is a link, and what it points at cannot be reached: point it at a file or a folder inside the repository, or remove it.`,
+      },
+    } satisfies Refused as Followed;
   }
-  if (!insideOf(walk.checkout, real))
-    return { refused: `${named} ${LEAVES}` } satisfies { real: string; folder: boolean } | { refused: string } as
-      | { real: string; folder: boolean }
-      | { refused: string };
+  if (!insideOf(walk.checkout, real)) return leaves(named, file) satisfies Followed as Followed;
   const folder = fs.statSync(real).isDirectory();
   if (folder && held.includes(real))
     return {
-      refused: `${named} is a link that points back at a folder it is in, and the skill's files would never end: remove it.`,
-    } satisfies { real: string; folder: boolean } | { refused: string } as { real: string; folder: boolean } | { refused: string };
-  return { real, folder } satisfies { real: string; folder: boolean } | { refused: string } as
-    | { real: string; folder: boolean }
-    | { refused: string };
+      refused: {
+        reason: 'FieldValueInvalid',
+        ...field,
+        message: `${named} is a link that points back at a folder it is in, and the skill's files would never end: remove it.`,
+      },
+    } satisfies Refused as Followed;
+  return { real, folder } satisfies Followed as Followed;
 }
 
 /** The files of the real folder `dir`, each by its path in the skill from `under`, a followed linked folder walked as the folder it is. */
@@ -639,28 +654,31 @@ function filesUnder(walk: Walked, dir: string, under: string, held: readonly str
     const at = path.join(dir, entry.name);
     if (entry.isDirectory()) return filesUnder(walk, at, file, [...held, at]);
     if (!entry.isSymbolicLink()) return [{ path: file, real: at }];
-    const to = followed(walk, at, path.join(walk.name, file), held);
+    const to = followed(walk, at, path.join(walk.name, file), held, file);
     if ('refused' in to) return [{ path: file, refused: to.refused }];
     return to.folder ? filesUnder(walk, to.real, file, [...held, to.real]) : [{ path: file, real: to.real }];
   });
 }
+
+/** The skill folder a walk starts in: the real folder, or why it is refused. */
+type Folder = { real: string } | Refused;
 
 /**
  * The skill folder `dir` itself as a walk starts in it: the real folder, or why it is refused — as a link beneath it is (`followed`),
  * and, for a folder that is no link, where the folder of skills it is in is reached through a link that leaves the checkout.
  */
 function folderOf(walk: Walked, dir: string) {
-  if (fs.lstatSync(dir).isSymbolicLink())
-    return followed(walk, dir, walk.name, []) satisfies { real: string } | { refused: string } as { real: string } | { refused: string };
-  if (walk.checkout === undefined)
-    return { real: dir } satisfies { real: string } | { refused: string } as { real: string } | { refused: string };
+  if (fs.lstatSync(dir).isSymbolicLink()) return followed(walk, dir, walk.name, []) satisfies Folder as Folder;
+  if (walk.checkout === undefined) return { real: dir } satisfies Folder as Folder;
   const real = fs.realpathSync(dir);
-  if (insideOf(walk.checkout, real))
-    return { real } satisfies { real: string } | { refused: string } as { real: string } | { refused: string };
+  if (insideOf(walk.checkout, real)) return { real } satisfies Folder as Folder;
   const skills = path.dirname(path.resolve(dir));
   return {
-    refused: `${walk.name} is in a folder of skills reached through a link, ${skills} or the folder it is in, and what it points at is outside the repository: make it a folder of the repository's own.`,
-  } satisfies { real: string } | { refused: string } as { real: string } | { refused: string };
+    refused: {
+      reason: 'FieldValueInvalid',
+      message: `${walk.name} is in a folder of skills reached through a link, ${skills} or the folder it is in, and what it points at is outside the repository: make it a folder of the repository's own.`,
+    },
+  } satisfies Refused as Folder;
 }
 
 /**
@@ -694,7 +712,7 @@ export function skillLinkRefusal(dir: string) {
     return undefined;
   }
   const first = files.find((file) => 'refused' in file);
-  return first && 'refused' in first ? new WorkflowError([{ reason: 'FieldValueInvalid', message: first.refused }]) : undefined;
+  return first && 'refused' in first ? new WorkflowError([first.refused]) : undefined;
 }
 
 /**
@@ -705,7 +723,7 @@ export function skillLinkRefusal(dir: string) {
  */
 export function copySkillFiles(dir: string, to: string) {
   const files = skillFiles(dir).map((file) => {
-    if ('refused' in file) throw new WorkflowError([{ reason: 'FieldValueInvalid', message: file.refused }]);
+    if ('refused' in file) throw new WorkflowError([file.refused]);
     return file;
   });
   fs.mkdirSync(to, { recursive: true });

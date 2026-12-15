@@ -287,7 +287,7 @@ async function pastesBack(page: Page) {
     if (pressed.length) throw new Refused(`pressing Sign in reads no states — it read them ${pressed.length} times`);
     const panel = row.locator('[data-server-sign-in="waiting"]');
     await expectVisible(panel.locator('[data-sign-in-link]'), 'a sign-in started waits, with the address to open');
-    const field = panel.getByRole('textbox', { name: 'the address your browser was sent to' });
+    const field = panel.getByRole('textbox', { name: 'Callback address' });
     await expectVisible(field, 'and a field to paste the address the browser was sent to');
     const complete = panel.getByRole('button', { name: 'Complete', exact: true });
 
@@ -458,12 +458,8 @@ export default {
       const section = page.locator('section[data-factory-servers]');
       await expectVisible(section, "the factory's servers are a section of its MCP page");
       await expectVisible(
-        section.locator('[data-servers-told]', { hasText: 'before the checkout' }),
-        'the section says the record is resolved before the checkout',
-      );
-      await expectVisible(
-        section.locator('[data-servers-told]', { hasText: 'read when this page opens and when you press Check again' }),
-        'and that a state is read on load and on a press, never on the poll',
+        section.locator('[data-servers-told]', { hasText: 'Steps wait until these are signed in' }),
+        'the section says steps wait on a sign-in',
       );
       await expectRows(section, states);
       await checkAgain(page, section);

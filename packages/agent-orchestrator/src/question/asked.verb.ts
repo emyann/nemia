@@ -53,7 +53,13 @@ export const typedAnswers = Effect.fn('typedAnswers')(function* (
   const questions = (yield* askedNow(yield* StoreRoot, run, step)).flatMap((a) => a.questions);
   const answers = numberedAnswers(questions, typed, `nemia decide ${runId}`);
   const wrong = Array.isArray(answers) ? answerRefusal(questions, answers, INSTEAD) : answers.error;
-  if (wrong !== null || !Array.isArray(answers)) return yield* Effect.fail(new Invalid({ message: wrong ?? '' }));
+  if (wrong !== null || !Array.isArray(answers))
+    return yield* Effect.fail(
+      new Invalid({
+        message: wrong ?? '',
+        details: { kind: 'Run', name: runId, causes: [{ reason: 'FieldValueInvalid', field: 'payload.answers' }] },
+      }),
+    );
   const by = actor === undefined ? AT_THE_TERMINAL : actorWords(actor);
   return approval ? approvedAnswerText(step, questions, answers, note, by) : answerText(questions, answers, note, by);
 });
@@ -79,7 +85,13 @@ export const givenAnswers = Effect.fn('givenAnswers')(function* (
   const run = yield* (yield* RunDoor).runs.read(RunId.read(runId));
   const questions = (yield* askedNow(home ?? (yield* StoreRoot), run, step)).flatMap((a) => a.questions);
   const wrong = answerRefusal(questions, answers);
-  if (wrong !== null) return yield* Effect.fail(new Invalid({ message: wrong }));
+  if (wrong !== null)
+    return yield* Effect.fail(
+      new Invalid({
+        message: wrong,
+        details: { kind: 'Run', name: runId, causes: [{ reason: 'FieldValueInvalid', field: 'payload.answers' }] },
+      }),
+    );
   const by = actor === undefined ? undefined : actorWords(actor);
   return approval ? approvedAnswerText(step, questions, answers, note, by) : answerText(questions, answers, note, by);
 });

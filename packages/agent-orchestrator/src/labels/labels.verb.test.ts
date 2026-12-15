@@ -37,7 +37,7 @@ function refusal(exit: Exit.Exit<unknown, unknown>) {
   if (!Exit.isFailure(exit)) throw new Error('unreachable');
   const failure = exit.cause.reasons.find((r) => r._tag === 'Fail');
   assert.ok(failure && failure._tag === 'Fail', 'a failure, not a defect');
-  const error: { _tag: string; exitCode: number; message: string } = failure.error as never;
+  const error: { _tag: string; exitCode: number; message: string; details?: object } = failure.error as never;
   return error;
 }
 
@@ -97,11 +97,19 @@ describe('REFUSED: an unknown run, an unknown card, a malformed edit, a reserved
     'no edit': [labelRun('r-1', []), 'Invalid', ['key=value']],
     'an id that is not a run’s': [labelRun('R 1', ['team=core']), 'Invalid', ['"R 1"']],
   };
+  const labels = (kind: 'Run' | 'Card', name: string, reason: string) => ({ kind, name, causes: [{ reason, field: 'metadata.labels' }] });
+  const details: Record<string, object> = {
+    'a run the store does not have': { kind: 'Run', name: 'r-gone' },
+    'a card the inbox does not have': { kind: 'Card', name: 'gone-b2' },
+    'a reserved key': labels('Run', 'r-1', 'FieldValueInvalid'),
+    'no edit': labels('Run', 'r-1', 'FieldValueRequired'),
+  };
   for (const [row, [program, tag, facts]] of Object.entries(rows))
     test(row, () => {
       const err = refusal(over(program));
       assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
-      names(err.message, ...facts);
+      if (row in details) assert.deepEqual(err.details, details[row]);
+      else names(err.message, ...facts);
     });
 });
 

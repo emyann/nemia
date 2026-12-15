@@ -12,7 +12,7 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { Layer } from 'effect';
-import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
+import { AlreadyExists, Invalid, NotFound } from '../refusal/refusal.ts';
 import { AGENTS_FOLDER, WorkflowError } from '../step/step.ts';
 import { customInstructionsRefusal, parseAgent, renderAgent, type Agent } from './agents.ts';
 import { lookedUp } from '../skills/index.ts';
@@ -52,7 +52,10 @@ function placeRefused(at: AgentAt) {
   const dir = path.posix.resolve(at.dir);
   const repo = at.repo === undefined ? undefined : path.posix.join(path.posix.resolve(at.repo), 'workflows', AGENTS_FOLDER);
   if (path.posix.basename(dir) !== AGENTS_FOLDER || !(dir === MEMORY_AGENTS || dir === repo || at.anywhere === true))
-    throw new Invalid({ message: `${dir} is not a folder of agents the stand-in lists: write to ${MEMORY_AGENTS}, or pass anywhere.` });
+    throw new Invalid({
+      message: `${dir} is not a folder of agents the stand-in lists: write to ${MEMORY_AGENTS}, or pass anywhere.`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'dir' }] },
+    });
 }
 
 /** Every agent a workflow at `dir` may name, as `agentsFor` finds them: the first root that has a name wins (`lookedUp`). */
@@ -91,7 +94,10 @@ function refuseNoAgent(held: Holding, name: string, repo: string | undefined) {
   const places = at === undefined ? { home: MEMORY_ROOT } : { repo: at, home: MEMORY_ROOT };
   if (foundIn(held, path.posix.join(at ?? MEMORY_ROOT, 'workflows', '_'), places).has(name)) return;
   const where = at === undefined ? 'in yours' : `where a run on ${at} looks for one, nor in yours`;
-  throw new NotFound({ message: `no agent named ${name} ${where} (${MEMORY_AGENTS}). Name one that is there.` });
+  throw new NotFound({
+    message: `no agent named ${name} ${where} (${MEMORY_AGENTS}). Name one that is there.`,
+    details: { kind: 'Agent', name },
+  });
 }
 
 /** A fresh Agent door over maps: no agent held, no custom instructions. */
@@ -106,7 +112,10 @@ export function agentDoorMemory() {
       read: (name, at) => {
         const held = folder(at.dir).get(name);
         if (held === undefined)
-          throw new NotFound({ message: `${at.dir}/${name}.md is not there: name an agent the folder has, or write it first.` });
+          throw new NotFound({
+            message: `${at.dir}/${name}.md is not there: name an agent the folder has, or write it first.`,
+            details: { kind: 'Agent', name },
+          });
         return parsed(name, held);
       },
       there: (name, at) => {
@@ -118,8 +127,9 @@ export function agentDoorMemory() {
         const dir = path.posix.resolve(at.dir);
         const agents = folder(dir);
         if (draft.name !== name && agents.has(draft.name))
-          throw new Conflict({
+          throw new AlreadyExists({
             message: `${AGENTS_FOLDER}/${draft.name}.md is there already, and renaming ${name} to it would write over it.`,
+            details: { kind: 'Agent', name: draft.name },
           });
         const text = renderAgent(draft);
         const before = agents.get(name);
@@ -137,7 +147,11 @@ export function agentDoorMemory() {
         const dir = path.posix.resolve(at.dir);
         const agents = folder(dir);
         const held = agents.get(name);
-        if (held === undefined) throw new NotFound({ message: `${AGENTS_FOLDER}/${name}.md is not there: it was removed already.` });
+        if (held === undefined)
+          throw new NotFound({
+            message: `${AGENTS_FOLDER}/${name}.md is not there: it was removed already.`,
+            details: { kind: 'Agent', name },
+          });
         agents.delete(name);
         folders.set(dir, agents);
         return { dir, removed: [`${name}.md`, ...(held.schema !== undefined ? [held.schema.file] : [])] };
@@ -151,7 +165,11 @@ export function agentDoorMemory() {
       write: (name, text, repo) => {
         refuseNoAgent(store, name, repo);
         const refused = customInstructionsRefusal(customInstructionsFile(MEMORY_ROOT, name), text);
-        if (refused !== undefined) throw new Invalid({ message: refused });
+        if (refused !== undefined)
+          throw new Invalid({
+            message: refused,
+            details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid', field: 'text' }] },
+          });
         custom.set(name, text.trim());
         return customInstructionsFile(MEMORY_ROOT, name);
       },

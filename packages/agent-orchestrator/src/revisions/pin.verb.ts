@@ -616,6 +616,7 @@ export const refreshRun = Effect.fn('refresh')(function* (id: string) {
     return yield* Effect.fail(
       new Conflict({
         message: `run ${id} has filed nothing yet: it resolves its kinds afresh at its first filing, so an edit made while it waits reaches its first step with no refresh. Nothing was written.`,
+        details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueRequired', field: 'pinned' }] },
       }),
     );
   const read = yield* passRevisions();
@@ -623,6 +624,7 @@ export const refreshRun = Effect.fn('refresh')(function* (id: string) {
     return yield* Effect.fail(
       new Conflict({
         message: `run ${id} is in the factory ${run.factory}, which follows revisions: its every filing takes what the files hold, so there is nothing to refresh. To keep a run's revisions until a refresh, nemia edit factories/${run.factory} pinned. Nothing was written.`,
+        details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueNotSupported', field: 'factory' }] },
       }),
     );
   const resolved = yield* refreshedNow(run, yield* everyStep(run), read);
@@ -630,6 +632,7 @@ export const refreshRun = Effect.fn('refresh')(function* (id: string) {
     return yield* Effect.fail(
       new Conflict({
         message: `run ${id}: its workflow folder, ${run.workflowDir}, does not load, so there is no revision to take. Mend the folder, and nemia refresh ${id} again. Nothing was written.`,
+        details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueInvalid', field: 'workflowDir' }] },
       }),
     );
   const drift = kindsDrift(run.pinned, resolved.pins);
@@ -637,10 +640,16 @@ export const refreshRun = Effect.fn('refresh')(function* (id: string) {
     return yield* Effect.fail(
       new Conflict({
         message: `run ${id} is already on the newest revision of every kind it resolved: there is nothing to take. Edit a workflow, an agent, a skill or the factory's rules, and nemia refresh ${id} again. Nothing was written.`,
+        details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueDuplicate', field: 'pinned' }] },
       }),
     );
   if (!(yield* (yield* RunDoor).refresh.put(RunId.read(id))))
-    return yield* Effect.fail(new Conflict({ message: `run ${id} is already asked to refresh: the next pass takes the new revisions.` }));
+    return yield* Effect.fail(
+      new Conflict({
+        message: `run ${id} is already asked to refresh: the next pass takes the new revisions.`,
+        details: { kind: 'Run', name: id, causes: [{ reason: 'FieldValueDuplicate', field: 'refresh' }] },
+      }),
+    );
   return drift;
 });
 

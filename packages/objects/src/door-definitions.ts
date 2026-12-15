@@ -24,6 +24,7 @@ export {
   NeedFix,
   WorkflowStatus,
   WorkflowNode,
+  WorkflowNodeText,
   WorkflowStepStatus,
   WorkflowWrite,
 } from './workflow.ts';

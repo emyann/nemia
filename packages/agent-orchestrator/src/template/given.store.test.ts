@@ -32,9 +32,12 @@ const exitOf = <A, E>(effect: Effect.Effect<A, E, StoreRoot>) => Effect.runPromi
 /** The archives the store keeps of the templates sent to it. */
 const sent = () => (fs.existsSync(sentTemplatesDir(ROOT)) ? fs.readdirSync(sentTemplatesDir(ROOT)).sort() : []);
 
+/** The refusal `exit` failed with, as its tag and details. */
+const failureOf = (exit: Exit.Exit<unknown, unknown>) =>
+  Exit.isFailure(exit) ? (exit.cause.reasons[0] as { error?: { _tag?: string; details?: unknown } } | undefined)?.error : undefined;
+
 /** The tag of the refusal `exit` failed with. */
-const refusedAs = (exit: Exit.Exit<unknown, unknown>) =>
-  Exit.isFailure(exit) ? (exit.cause.reasons[0] as { error?: { _tag?: string } } | undefined)?.error?._tag : undefined;
+const refusedAs = (exit: Exit.Exit<unknown, unknown>) => failureOf(exit)?._tag;
 
 test("a --template word is made the request's: a name as it is, a folder packed as pack packs it, an archive's bytes; REFUSED: a place that is neither", async () => {
   assert.deepEqual(await Effect.runPromise(templateGiven('sdlc')), { name: 'sdlc' });
@@ -76,9 +79,17 @@ test('what was sent is the source a verb reads: kept where a factory is made of 
   assert.equal(await Effect.runPromise(Effect.provideService(withTemplateTaken({ name: 'sdlc' }, 'made', read), StoreRoot, ROOT)), 'sdlc');
   assert.equal(refusedAs(await exitOf(withTemplateTaken({ archive: Buffer.from('plain').toString('base64') }, 'made', read))), 'Invalid');
   assert.equal(refusedAs(await exitOf(withTemplateTaken({ name: '../sdlc' }, 'made', read))), 'Invalid');
+  assert.deepEqual(failureOf(await exitOf(withTemplateTaken({ name: '../sdlc' }, 'made', read)))?.details, {
+    kind: 'Template',
+    causes: [{ reason: 'FieldValueInvalid', field: 'template.name' }],
+  });
   const at = folder('kept');
   const before = sent();
   assert.equal(await Effect.runPromise(Effect.provideService(withTemplateTaken({ path: at }, 'made', read), StoreRoot, ROOT)), at);
   assert.deepEqual(sent(), before, "a path of the api's machine is read where it is, and nothing kept");
   assert.equal(refusedAs(await exitOf(withTemplateTaken({ path: 'kept' }, 'made', read))), 'Invalid');
+  assert.deepEqual(failureOf(await exitOf(withTemplateTaken({ path: 'kept' }, 'made', read)))?.details, {
+    kind: 'Template',
+    causes: [{ reason: 'FieldValueInvalid', field: 'template.path' }],
+  });
 });

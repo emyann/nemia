@@ -103,11 +103,11 @@ const serverObject = (
  */
 export function libraryServerWritten(home: string, name: string, write: McpServerWrite) {
   const bad = serverNameRefusal(name) ?? writeRefusal(write);
-  if (bad !== undefined) throw new Invalid({ message: bad });
+  if (bad !== undefined) throw new Invalid({ message: bad, details: { kind: 'McpServer', name } });
   const { type, ...rest } = write;
   const server = { ...rest, type: type ?? 'http' };
   const refused = factoryServerRefusal(server);
-  if (refused !== undefined) throw new Invalid({ message: `${refused} Nothing was recorded.` });
+  if (refused !== undefined) throw new Invalid({ message: `${refused} Nothing was recorded.`, details: { kind: 'McpServer', name } });
   const mine = libraryServers(home);
   writeLibraryServers(home, { ...mine, [name]: headersKept(server, mine[name]) });
 }

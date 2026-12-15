@@ -18,7 +18,15 @@ import { machineTempDir, scratch } from 'test-kit/scratch';
 import { teamCopy } from '../../../test/team.ts';
 import { templated, withBuiltins } from '../../../test/templated.ts';
 import { StoreRoot } from '../../config/root.store.ts';
-import { RenderOwner, TemplateRenders, templateDocumentsOf, templateList, templateObject, templateTree } from './template.verb.ts';
+import {
+  RenderOwner,
+  TemplateRenders,
+  templateDocumentsOf,
+  templateList,
+  templateObject,
+  templateProgram,
+  templateTree,
+} from './template.verb.ts';
 
 const ROOT = scratch('wf-template-object-');
 const { exportTemplate } = templated(ROOT);
@@ -82,6 +90,12 @@ const failedWith = <A, E>(program: Effect.Effect<A, E, StoreRoot>, folder: strin
   const exit = exitOf(program, folder, scratch('wf-template-renders-'));
   if (Exit.isSuccess(exit)) return undefined;
   return (Cause.squash(exit.cause) as { _tag?: string })._tag;
+};
+
+/** The refusal `program` fails with, over the renders under `renders`, claimed by `uid` where one is given. */
+const failureOf = <A, E>(program: Effect.Effect<A, E, StoreRoot>, folder: string, renders: string, uid?: number) => {
+  const exit = exitOf(uid === undefined ? program : Effect.provideService(program, RenderOwner, uid), folder, renders);
+  return Exit.isSuccess(exit) ? undefined : (Cause.squash(exit.cause) as { _tag?: string; details?: unknown });
 };
 
 describe('the builtin templates as objects, and their renders', () => {
@@ -148,6 +162,15 @@ describe('the builtin templates as objects, and their renders', () => {
   });
   test('an unknown name is NotFound', () => {
     assert.equal(failedWith(templateObject('nowhere'), folder), 'NotFound');
+    assert.deepEqual(failureOf(templateObject('nowhere'), folder, scratch('wf-template-renders-'))?.details, {
+      kind: 'Template',
+      name: 'nowhere',
+    });
+    assert.deepEqual(failureOf(templateProgram('mill', 'nope'), folder, scratch('wf-template-renders-'))?.details, {
+      kind: 'Template',
+      name: 'mill',
+      causes: [{ reason: 'FieldValueNotFound', field: 'programs[nope]' }],
+    });
     assert.equal(failedWith(templateTree('nowhere'), folder), 'NotFound');
   });
   test("a render is written once, as a factory's tree, and read again untouched", () => {
@@ -201,6 +224,7 @@ describe('the builtin templates as objects, and their renders', () => {
     const { dir } = run(templateTree('mill'), folder, renders);
     fs.writeFileSync(path.join(dir, 'workflows', 'agents', 'reviewer.md'), 'planted\n');
     assert.equal(failedAs(templateTree('mill'), folder, renders, uid + 1), 'Conflict');
+    assert.deepEqual(failureOf(templateTree('mill'), folder, renders, uid + 1)?.details, { kind: 'Template', name: 'mill' });
     assert.equal(fs.readFileSync(path.join(dir, 'workflows', 'agents', 'reviewer.md'), 'utf8'), 'planted\n');
   });
   test('a setting with no default does not render, Invalid, and is still served as a Template', () => {

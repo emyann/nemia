@@ -79,7 +79,8 @@ export const startUpgrade = Effect.fn('startUpgrade')(function* (start: UpgradeS
   const running = (yield* RunningCode)();
   const { tag } = start;
   const wrong = tagRefusal(tag);
-  if (wrong !== null) return yield* Effect.fail(new Invalid({ message: wrong }));
+  if (wrong !== null)
+    return yield* Effect.fail(new Invalid({ message: wrong, details: { causes: [{ reason: 'FieldValueInvalid', field: 'tag' }] } }));
   const last = yield* tried(() => lastUpgradeRecord(home));
   const lastAtWork = last === undefined ? false : yield* atWork(e, last);
   const typed = buildUnderWay(home, alive);
@@ -92,9 +93,13 @@ export const startUpgrade = Effect.fn('startUpgrade')(function* (start: UpgradeS
           lastAtWork && last !== undefined
             ? `an upgrade to ${last.tag} is at work (${last.id}): follow it on Settings, or GET /api/upgrades/${last.id}, and start another once it has ended.`
             : `nemia upgrade is building a release under ${path.join(home, 'releases')} on the server: let it end, then start the upgrade again.`,
+        details: lastAtWork && last !== undefined ? { users: [last.id] } : {},
       }),
     );
-  if (refusal === 'below-floor' && floor !== null) return yield* Effect.fail(new Conflict({ message: floorWords(tag, floor) }));
+  if (refusal === 'below-floor' && floor !== null)
+    return yield* Effect.fail(
+      new Conflict({ message: floorWords(tag, floor), details: { causes: [{ reason: 'FieldValueNotSupported', field: 'tag' }] } }),
+    );
   const id = `upgrade-${Date.now().toString(36)}-${randomBytes(16).toString('hex')}`;
   const record: UpgradeRecord = {
     id,
@@ -148,6 +153,7 @@ const upgradeRead = (record: UpgradeRecord, phase: UpgradePhase, view: TaskView 
 const lostUpgrade = (record: UpgradeRecord) =>
   new NotFound({
     message: `the upgrade ${record.id} is not at the runtime, which holds no filing of its task: Settings starts one again, or POST /api/upgrades.`,
+    details: { causes: [{ reason: 'FieldValueNotFound', field: 'id' }] },
   });
 
 /** The record of the upgrade `id`, refused (`NotFound`) where the store has none, naming where the upgrades are read. */
@@ -155,7 +161,10 @@ const recordOf = (home: string, id: string) => {
   const record = readUpgradeRecord(home, id);
   return record === undefined
     ? Effect.fail(
-        new NotFound({ message: `no upgrade ${id} was started here: GET /api/upgrades names the last one, and Settings starts one.` }),
+        new NotFound({
+          message: `no upgrade ${id} was started here: GET /api/upgrades names the last one, and Settings starts one.`,
+          details: { causes: [{ reason: 'FieldValueNotFound', field: 'id' }] },
+        }),
       )
     : Effect.succeed(record);
 };

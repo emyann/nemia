@@ -1,6 +1,6 @@
 /**
  * The *From your library* section of a factory's MCP page: a row for each MCP server of your library the factory has added, with its
- * state where it is not resolved and a Remove. Add an MCP server opens the box that adds one. An add is a reference, never a copy.
+ * state where it is not resolved and a Remove. Add a server opens the box that adds one. An add is a reference, never a copy.
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -93,7 +93,7 @@ function AddedServer({
 }
 
 /**
- * The section: its head with the count and Add an MCP server, a line saying what an add is, then a row for each add.
+ * The section: its head with the count and Add a server, then a row for each add.
  * @param props.factory The factory's name.
  */
 export function ServersFromYourLibrary({ factory }: { factory: string }) {
@@ -112,10 +112,10 @@ export function ServersFromYourLibrary({ factory }: { factory: string }) {
   });
   const mine = (adds.data ?? []).filter((one) => one.kind === 'McpServer');
   return (
-    <section aria-label="From your library" data-factory-library-servers className="flex flex-col gap-3">
+    <section aria-label="Library" data-factory-library-servers className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
-        <Title size="small" component="h2" className="m-0">
-          From your library
+        <Title size="small" component="h2" className="m-0" title="Linked from your library; the factory's own come first.">
+          Library
         </Title>
         {adds.data !== undefined && (
           <Label size="medium" component="span" colorRole="on-surface-variant">
@@ -123,25 +123,21 @@ export function ServersFromYourLibrary({ factory }: { factory: string }) {
           </Label>
         )}
         <CutPress data-add-server-open onPress={() => setAdding(true)} className="ml-auto">
-          Add an MCP server
+          Add a server
         </CutPress>
       </div>
       <AddServer factory={factory} isOpen={adding} onClose={() => setAdding(false)} />
-      <Body size="medium" colorRole="on-surface-variant">
-        Servers of your library this factory uses by reference: an edit in your library reaches every factory that adds it. A server the
-        factory records itself, above, is used first.
-      </Body>
       {adds.data === undefined ? (
         adds.error instanceof Error ? (
           <ReadTrouble what="the servers you added" error={adds.error} className="text-on-surface-variant" />
         ) : (
-          <Reading label="Reading the servers you added…">
+          <Reading label="Reading servers…">
             <ReadingLines widths={['w-48', 'w-40', 'w-56']} className="gap-2" />
           </Reading>
         )
       ) : mine.length === 0 ? (
         <Body size="medium" colorRole="on-surface-variant" data-server-add-none>
-          Nothing added from your library yet. Add an MCP server picks one.
+          No servers
         </Body>
       ) : (
         <CutFrame size={12}>

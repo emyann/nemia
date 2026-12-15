@@ -36,6 +36,8 @@
     "build": "turbo run build",
     "test": "turbo run test --continue",
     "check": "vp check",
+    "typecheck": "vp check --no-fmt --no-lint",
+    "lint": "vp check",
     "rules": "node tools/guards/rules.ts",
     "touched": "node tools/touched/touched.ts",
     "api": "node apps/api/src/openapi/overview.ts",
@@ -46,7 +48,7 @@
     "board:serve": "npm run board:serve --workspace web",
     "board:stop": "npm run board:stop --workspace web",
     "storybook": "npm run storybook --workspace web",
-    "release:check": "npm run typecheck && npm test",
+    "release:check": "npm run check && npm test",
     "prepare": "husky || true",
     "design-system": "npm run produce --workspace design-system --"
   },

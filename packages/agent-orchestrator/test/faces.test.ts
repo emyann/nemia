@@ -504,6 +504,7 @@ describe("each verb's program, given its services, answers what its plain face a
       'words that say they are from an agent',
     );
     assert.ok(named instanceof Invalid && named.exitCode === 2, String(named));
+    assert.deepEqual(named.details, { kind: 'Run', name: run.id, causes: [{ reason: 'FieldValueNotSupported', field: 'from' }] });
     assert.equal(heard().length, 1, 'nothing said');
 
     const byToken = await runWith(b.e, sayRun(run.id, 'implement', 'Cut it.', { caller: standing }));

@@ -478,14 +478,30 @@ const entryId = () => `${Date.now().toString(36)}-${randomBytes(3).toString('hex
  */
 export const chatSay = Effect.fn('chatSay')(function* (place: ChatPlace, text: string, caller: ProposalCaller, from?: Speaker) {
   if (typeof text !== 'string' || text.trim() === '')
-    return yield* Effect.fail(new Invalid({ message: 'The message is empty: write something to send.' }));
+    return yield* Effect.fail(
+      new Invalid({
+        message: 'The message is empty: write something to send.',
+        details: { causes: [{ reason: 'FieldValueRequired', field: 'text' }] },
+      }),
+    );
   if (text.length > CHAT_TEXT_MAX)
     return yield* Effect.fail(
-      new Invalid({ message: `The message is ${text.length} characters: send at most ${CHAT_TEXT_MAX}, in parts if it is longer.` }),
+      new Invalid({
+        message: `The message is ${text.length} characters: send at most ${CHAT_TEXT_MAX}, in parts if it is longer.`,
+        details: { causes: [{ reason: 'FieldValueInvalid', field: 'text' }] },
+      }),
     );
   const speaker = stepSpeaker(caller);
-  const refused = fromRefusal(from) ?? speakerRefusal(speaker);
-  if (refused !== null) return yield* Effect.fail(new Invalid({ message: refused.message }));
+  const fromRefused = fromRefusal(from);
+  if (fromRefused !== null)
+    return yield* Effect.fail(
+      new Invalid({ message: fromRefused.message, details: { causes: [{ reason: 'FieldValueNotSupported', field: 'from' }] } }),
+    );
+  const speakerRefused = speakerRefusal(speaker);
+  if (speakerRefused !== null)
+    return yield* Effect.fail(
+      new Invalid({ message: speakerRefused.message, details: { causes: [{ reason: 'FieldValueInvalid', field: 'caller' }] } }),
+    );
   const at = new Date().toISOString();
   const entry: OutboxEntry = speaker.kind === 'agent' ? { id: entryId(), at, text, from: speaker } : { id: entryId(), at, text };
   yield* tried(() => appendOutbox(place.dir, entry));
@@ -506,12 +522,20 @@ export const chatAnswer = Effect.fn('chatAnswer')(function* (place: ChatPlace, g
   const asks = yield* tried(() => readAsks(place.dir));
   const ask = asks.find((one) => one.id === given.id);
   if (ask === undefined)
-    return yield* Effect.fail(new NotFound({ message: `${given.id} is no question of this chat: answer one its history gave.` }));
+    return yield* Effect.fail(
+      new NotFound({
+        message: `${given.id} is no question of this chat: answer one its history gave.`,
+        details: { causes: [{ reason: 'FieldValueNotFound', field: 'id' }] },
+      }),
+    );
   const answered = yield* tried(() => readAnswers(place.dir));
   const already = answered.find((one) => one.id === given.id);
   if (already !== undefined)
     return yield* Effect.fail(
-      new Conflict({ message: `${given.id} was answered at ${already.at}: read her chat again, which draws the answer.` }),
+      new Conflict({
+        message: `${given.id} was answered at ${already.at}: read her chat again, which draws the answer.`,
+        details: { causes: [{ reason: 'FieldValueDuplicate', field: 'id' }] },
+      }),
     );
   const answers = yield* tried(() => answerFor(ask, given.picks));
   const answer: AskAnswer = { id: given.id, at: new Date().toISOString(), answers };
@@ -531,11 +555,19 @@ export const chatAnswer = Effect.fn('chatAnswer')(function* (place: ChatPlace, g
 export const chatStop = Effect.fn('chatStop')(function* (place: ChatPlace) {
   const e = yield* EngineService;
   const task = place.tasks.at(-1);
-  if (task === undefined) return yield* Effect.fail(new Conflict({ message: 'No session of hers is filed, so there is no turn to stop.' }));
+  if (task === undefined)
+    return yield* Effect.fail(
+      new Conflict({
+        message: 'No session of hers is filed, so there is no turn to stop.',
+        details: { causes: [{ reason: 'NoSession', field: 'task' }] },
+      }),
+    );
   const ended = yield* e.interrupt(task).pipe(
     Effect.catchTags({
-      InterruptRefused: (refused) => Effect.fail(new Conflict({ message: refused.message })),
-      InterruptUnsent: (unsent) => Effect.fail(new Conflict({ message: unsent.message })),
+      InterruptRefused: (refused) =>
+        Effect.fail(new Conflict({ message: refused.message, details: { causes: [{ reason: refused.reason, field: 'task' }] } })),
+      InterruptUnsent: (unsent) =>
+        Effect.fail(new Conflict({ message: unsent.message, details: { causes: [{ reason: 'Unsent', field: 'task' }] } })),
     }),
   );
   const stop: SourceStop = { at: ended.at, attempt: ended.attempt, task };
@@ -551,7 +583,12 @@ export const chatRead = Effect.fn('chatRead')(function* (place: ChatPlace, throu
   const events = projectChat(yield* sourcesOf(place));
   const at = events.findIndex((e) => e.id === through);
   if (at < 0)
-    return yield* Effect.fail(new NotFound({ message: `${through} is no event of this chat: mark one the history gave as read.` }));
+    return yield* Effect.fail(
+      new NotFound({
+        message: `${through} is no event of this chat: mark one the history gave as read.`,
+        details: { causes: [{ reason: 'FieldValueNotFound', field: 'through' }] },
+      }),
+    );
   const kept = yield* tried(() => readReadMark(place.dir));
   if (kept !== undefined && events.findIndex((e) => e.id === kept.through) >= at) return kept;
   const mark: ReadMark = { through, at: new Date().toISOString() };

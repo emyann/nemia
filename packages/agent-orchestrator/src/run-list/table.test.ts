@@ -177,12 +177,27 @@ test('a run waiting on a run that never lands waits on you with its advice; a se
   const run = runOf('r-after', {
     status: {
       status: 'waiting',
-      steps: [stepOf('build', 'needs-human', { waitingFor: { words: 'a permission', advice: 'answer it' } })],
+      steps: [
+        stepOf('build', 'working', {
+          reason: 'AwaitingAnswer',
+          via: 'session',
+          waitingFor: { words: 'a permission', advice: 'answer it' },
+        }),
+      ],
       waiting: { runs: [], word: 'waiting on r-gone', advice: 'the store has no run r-gone — nemia cancel r-after', waitingOnYou: true },
     },
   });
   assert.equal(cellOf(run, 'Waits'), 'waiting on you: the store has no run r-gone — nemia cancel r-after');
   assert.equal(cellOf(run, 'Steps'), 'build needs-human: a permission');
+  const running = runOf('r-running', {
+    status: {
+      status: 'running',
+      steps: [
+        stepOf('build', 'working', { reason: 'Running', via: 'session', waitingFor: { words: 'a permission', advice: 'answer it' } }),
+      ],
+    },
+  });
+  assert.equal(cellOf(running, 'Steps'), 'build working');
 });
 
 test('a step notes the questions its closeout asks and what its session at work runs on; an ended attempt says nothing it ran on', () => {

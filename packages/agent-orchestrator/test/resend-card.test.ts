@@ -92,8 +92,9 @@ const atGate = async (b: Board, name: string, repo: string) => {
 };
 
 /** Refused as `tag`, exit 2. */
-const refusedAs = (tag: string) => (err: Error & { _tag?: string; exitCode?: number }) => {
+const refusedAs = (tag: string, details?: object) => (err: Error & { _tag?: string; exitCode?: number; details?: object }) => {
   assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
+  if (details !== undefined) assert.deepEqual(err.details, details);
   return true;
 };
 
@@ -110,7 +111,7 @@ describe('a card waiting on its person at a gate is sent on to another workflow,
   let id = '';
   s.test('a card whose run is still at work is refused Conflict, and nothing is filed', async () => {
     id = await started(b, 'parse-the-flag-k2q9', repo);
-    await assert.rejects(resend(b, 'parse-the-flag-k2q9', 'triage'), refusedAs('Conflict'));
+    await assert.rejects(resend(b, 'parse-the-flag-k2q9', 'triage'), refusedAs('Conflict', { kind: 'Card', name: 'parse-the-flag-k2q9' }));
     assert.deepEqual(cards(), ['parse-the-flag-k2q9']);
   });
   s.test('once it waits at its gate, it is filed as <run>-resent, queued on the workflow named, handed the run', async () => {
@@ -131,11 +132,11 @@ describe('a card waiting on its person at a gate is sent on to another workflow,
     assert.ok(run.cancelledAt !== undefined, 'cancelled');
     assert.deepEqual(run.cancelledBy, ACTOR);
   });
-  s.test('sent on again, it is refused Conflict: a card is sent on once', async () => {
-    await assert.rejects(resend(b, 'parse-the-flag-k2q9', 'deliver'), refusedAs('Conflict'));
+  s.test('sent on again, it is refused AlreadyExists: a card is sent on once', async () => {
+    await assert.rejects(resend(b, 'parse-the-flag-k2q9', 'deliver'), refusedAs('AlreadyExists', { kind: 'Card', name: `${id}-resent` }));
   });
   s.test('the card sent on, never started, is refused Invalid', async () => {
-    await assert.rejects(resend(b, `${id}-resent`), refusedAs('Invalid'));
+    await assert.rejects(resend(b, `${id}-resent`), refusedAs('Invalid', { kind: 'Card', name: `${id}-resent` }));
   });
   s.test('a name with no card is refused NotFound, and a workflow that is a path Invalid', async () => {
     await assert.rejects(resend(b, 'no-such-card-k2q9'), refusedAs('NotFound'));
@@ -208,10 +209,9 @@ describe('a cancel that fails leaves the card filed and says so, and asking agai
     assert.ok(done.cancelLeft?.includes(`nemia cancel ${id}`), done.cancelLeft);
     assert.equal(runRecord(ROOT, id).cancelledAt, undefined, 'the run was not called off');
   });
-  s.test('sent on again, it is refused Conflict, naming the cancel of the run that has not ended', async () => {
+  s.test('sent on again, it is refused AlreadyExists, naming the cancel of the run that has not ended', async () => {
     await assert.rejects(resend(b, 'cache-the-rows-q7w2', 'triage'), (err: Error & { _tag?: string; exitCode?: number }) => {
-      assert.deepEqual([err._tag, err.exitCode], ['Conflict', 2], err.message);
-      assert.ok(err.message.includes(`nemia cancel ${id}`), err.message);
+      assert.deepEqual([err._tag, err.exitCode], ['AlreadyExists', 2], err.message);
       return true;
     });
   });

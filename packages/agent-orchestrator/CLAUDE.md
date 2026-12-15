@@ -123,7 +123,9 @@ of its kind, never from an older file that looks alike:
   reason says so.
 - **Every refusal carries `details`**, `objects`' `StatusDetails`: `kind` and `name` name the served object (`objects`' `KINDS`) that
   holds what is refused, and `causes` what made it. A step, a try or a session names its `Run`, with a cause `field` such as
-  `steps[<name>]`. The steps that hold what a `Conflict` is about are `details.users`; a `Forbidden`'s reason is
+  `steps[<name>]`. A cause's `field` is the key's path in the served object (`spec.workflow`, `metadata.labels`, `steps[<name>]`), or
+  `query.<param>` for a list's or a read's query, whose refusal names no object (no `kind`, as Kubernetes answers a bad list option).
+  The steps that hold what a `Conflict` is about are `details.users`; a `Forbidden`'s reason is
   `details.causes[0].reason`, and its `details` is required. A cause code is added only under `packages/objects/CLAUDE.md`'s rule.
 - **A create that meets a taken name throws `AlreadyExists`**, never `Conflict`; a client that read `Conflict` to mean "there already"
   reads `AlreadyExists` in the same change. No client reads `reason === 'Conflict'`, but these take an `AlreadyExists` (answered as the

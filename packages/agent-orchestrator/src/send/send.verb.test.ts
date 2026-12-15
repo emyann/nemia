@@ -7,7 +7,11 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { Run } from '../record/record.ts';
 import { parseWorkflow } from '../workflow/step-file.ts';
-import { childBrief, filesLeftOff, handsRefusal } from './send.verb.ts';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Effect } from 'effect';
+import { scratch } from 'test-kit/scratch';
+import { childBrief, filesLeftOff, handsRefusal, handsWhatIsTaken } from './send.verb.ts';
 
 const RUN: Run = {
   id: 'r-door',
@@ -74,5 +78,24 @@ describe('what a node hands the workflow it starts, judged against the page of t
   test('what is taken, handed, or optional and left out, is not refused', () => {
     assert.equal(handsRefusal(nodeOf('to', 'workflow: quick\nconsumes: [y]'), page('  y: {}\n')), undefined);
     assert.equal(handsRefusal(nodeOf('to', 'workflow: quick'), page('  y:\n    optional: true\n')), undefined);
+  });
+});
+
+describe('the refusal of a start that hands the workflow too little or too much', () => {
+  test("is an Invalid naming the run and the node's consumes, or the workflow's takes where its page does not read", async () => {
+    const dir = scratch('wf-hands-');
+    const page = (text: string) => fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), text);
+    page('---\ndescription: A workflow.\ntakes:\n  y: {}\n---\n');
+    const unhanded = await Effect.runPromise(Effect.flip(handsWhatIsTaken(RUN, nodeOf('to', 'workflow: quick'), dir)));
+    assert.equal(unhanded._tag, 'Invalid');
+    assert.deepEqual(unhanded.details, {
+      kind: 'Run',
+      name: RUN.id,
+      causes: [{ reason: 'FieldValueInvalid', field: 'steps[to].consumes' }],
+    });
+    page('---\ntakes: [a]\n---\n');
+    const unread = await Effect.runPromise(Effect.flip(handsWhatIsTaken(RUN, nodeOf('to', 'workflow: quick'), dir)));
+    assert.equal(unread._tag, 'Invalid');
+    assert.deepEqual(unread.details, { kind: 'Workflow', name: 'quick', causes: [{ reason: 'FieldValueInvalid', field: 'takes' }] });
   });
 });

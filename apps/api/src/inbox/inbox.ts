@@ -31,7 +31,12 @@ export async function filingOf(body: CardFile, s: Pick<Served, 'inRequest'>) {
     await s.inRequest(
       factoryOrNone(body.factory).pipe(
         Effect.catchTag('NotFound', (miss) =>
-          Effect.fail(new NotFound({ message: miss.message.replace(/Nothing was read\.$/, 'Nothing was filed.') })),
+          Effect.fail(
+            new NotFound({
+              ...(miss.details !== undefined ? { details: miss.details } : {}),
+              message: miss.message.replace(/Nothing was read\.$/, 'Nothing was filed.'),
+            }),
+          ),
         ),
       ),
     );

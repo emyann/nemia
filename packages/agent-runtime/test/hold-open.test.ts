@@ -349,18 +349,9 @@ describe('answer and close: what each refuses — InputRefused, and nothing jour
           () => Effect.runPromise(b.engine.answer('t-w', 'go', { config: { budgetUsd } })),
         ] satisfies [string, () => Promise<unknown>],
     ),
-    [
-      'a budget beside config',
-      () => Effect.runPromise(b.engine.answer('t-w', 'go', { budgetUsd: 1 } as never)),
-    ],
-    [
-      "any other key of a turn's",
-      () => Effect.runPromise(b.engine.answer('t-w', 'go', { config: { model: 'opus' } })),
-    ],
-    [
-      "a turn's configuration that is no object",
-      () => Effect.runPromise(b.engine.answer('t-w', 'go', { config: 'cheap' as never })),
-    ],
+    ['a budget beside config', () => Effect.runPromise(b.engine.answer('t-w', 'go', { budgetUsd: 1 } as never))],
+    ["any other key of a turn's", () => Effect.runPromise(b.engine.answer('t-w', 'go', { config: { model: 'opus' } }))],
+    ["a turn's configuration that is no object", () => Effect.runPromise(b.engine.answer('t-w', 'go', { config: 'cheap' as never }))],
   ];
   for (const [name, fn] of answering)
     test(`answer refuses ${name}`, () => {
@@ -368,17 +359,9 @@ describe('answer and close: what each refuses — InputRefused, and nothing jour
       return refuses(b, 't-w', fn);
     });
   const cases: Array<[string, Event[], Partial<Extract<Event, { kind: 'filed' }>>]> = [
-    [
-      't-plain',
-      signedJournal(),
-      { holdOpen: undefined },
-    ],
+    ['t-plain', signedJournal(), { holdOpen: undefined }],
     ['t-new', [], {}],
-    [
-      't-running',
-      signedJournal().slice(0, 2),
-      {},
-    ],
+    ['t-running', signedJournal().slice(0, 2), {}],
     [
       't-between',
       [
@@ -395,26 +378,10 @@ describe('answer and close: what each refuses — InputRefused, and nothing jour
       ],
       {},
     ],
-    [
-      't-answered',
-      [...signedJournal(), { kind: 'input', at: new Date().toISOString(), text: 'go' }],
-      {},
-    ],
-    [
-      't-closed',
-      [...signedJournal(), { kind: 'closed', at: new Date().toISOString() }],
-      {},
-    ],
-    [
-      't-stopping',
-      [...signedJournal(), { kind: 'stop-requested', at: new Date().toISOString() }],
-      {},
-    ],
-    [
-      't-settled',
-      [...signedJournal(), { kind: 'settled', at: new Date().toISOString(), outcome: 'succeeded', note: 'closed' }],
-      {},
-    ],
+    ['t-answered', [...signedJournal(), { kind: 'input', at: new Date().toISOString(), text: 'go' }], {}],
+    ['t-closed', [...signedJournal(), { kind: 'closed', at: new Date().toISOString() }], {}],
+    ['t-stopping', [...signedJournal(), { kind: 'stop-requested', at: new Date().toISOString() }], {}],
+    ['t-settled', [...signedJournal(), { kind: 'settled', at: new Date().toISOString(), outcome: 'succeeded', note: 'closed' }], {}],
   ];
   for (const [id, events, filed] of cases) {
     test(`answer and close refuse \`${id}\`, each saying what to do`, async () => {
@@ -426,11 +393,7 @@ describe('answer and close: what each refuses — InputRefused, and nothing jour
   test('answer refuses a signed attempt whose harness recorded no session: no conversation to continue, and `close` closes it', async () => {
     const unrecorded = signedJournal().map((e) => (e.kind === 'ended' ? (({ nativeId: _, ...rest }) => rest)(e) : e)) as Event[];
     b.write('t-unrecorded', unrecorded);
-    await refuses(
-      b,
-      't-unrecorded',
-      () => Effect.runPromise(b.engine.answer('t-unrecorded', 'go')),
-    );
+    await refuses(b, 't-unrecorded', () => Effect.runPromise(b.engine.answer('t-unrecorded', 'go')));
     assert.equal((await Effect.runPromise(b.engine.view('t-unrecorded'))).phase, 'input-required');
     await Effect.runPromise(b.engine.close('t-unrecorded'));
     assert.equal(b.tasks.get('t-unrecorded')!.at(-1)!.kind, 'closed');

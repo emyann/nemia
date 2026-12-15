@@ -138,13 +138,7 @@ const SCHEMAS = (() => {
  */
 const BRIEF_REFUSALS: Array<[string, string]> = [
   ['an unknown key, by name', brief('afer: implement')],
-  ...['yes', 'True', '1', 'held'].map(
-    (bad) =>
-      [
-        `queued: ${bad}`,
-        brief(`queued: ${bad}`),
-      ] satisfies [string, string],
-  ),
+  ...['yes', 'True', '1', 'held'].map((bad) => [`queued: ${bad}`, brief(`queued: ${bad}`)] satisfies [string, string]),
   ...['yes', 'True', '1'].map(
     (bad) =>
       [`holdOpen: ${bad}`, brief(`holdOpen: ${bad}`), /^brief: `holdOpen: .*` is not true or false\. Write `holdOpen: true`/] satisfies [
@@ -163,20 +157,15 @@ const BRIEF_REFUSALS: Array<[string, string]> = [
         ),
       ] satisfies [string, string, RegExp],
   ),
-  [
-    'queued: yes, in its own whole sentence',
-    brief('queued: yes'),
-  ],
-  [
-    'holdOpen: yes, in its own whole sentence',
-    brief('holdOpen: yes'),
-  ],
+  ['queued: yes, in its own whole sentence', brief('queued: yes')],
+  ['holdOpen: yes, in its own whole sentence', brief('holdOpen: yes')],
   ...['5m', '0', '-30', 'Infinity', 'soon', '1e400'].map(
     (bad) =>
-      [
-        `deadlineSeconds: ${bad}, which would be NaN and stop the task on its first pass`,
-        brief(`deadlineSeconds: ${bad}`),
-      ] satisfies [string, string, RegExp],
+      [`deadlineSeconds: ${bad}, which would be NaN and stop the task on its first pass`, brief(`deadlineSeconds: ${bad}`)] satisfies [
+        string,
+        string,
+        RegExp,
+      ],
   ),
   ...['$5', '5 USD', '0', '0.0', '-1', '1e2', 'Infinity', 'lots', '9'.repeat(400)].map(
     (bad) =>
@@ -186,17 +175,10 @@ const BRIEF_REFUSALS: Array<[string, string]> = [
         RegExp,
       ],
   ),
-  [
-    'contextTokens: 200k, written back as its digits',
-    brief('contextTokens: 200k'),
-  ],
+  ['contextTokens: 200k, written back as its digits', brief('contextTokens: 200k')],
   ['contextTokens: 1M, written back as its digits', brief('contextTokens: 1M')],
   ...['0', '-1', '1e5', '200000.5', 'lots', '9'.repeat(400)].map(
-    (bad) =>
-      [
-        `contextTokens: ${bad.slice(0, 12)}`,
-        brief(`contextTokens: ${bad}`),
-      ] satisfies [string, string, RegExp],
+    (bad) => [`contextTokens: ${bad.slice(0, 12)}`, brief(`contextTokens: ${bad}`)] satisfies [string, string, RegExp],
   ),
   [
     'maxAttempts, retired at what was its default, pointing at filing again, and naming no command of a layer above',
@@ -221,9 +203,7 @@ const BRIEF_REFUSALS: Array<[string, string]> = [
 describe('parseBrief: what it refuses, exit code 2 and the sentence — never a raw exception, never a default', () => {
   for (const [name, text] of BRIEF_REFUSALS) test(name, () => refuses(text));
   test('an unknown key is refused with the list of keys a brief has', () => {
-    assert.throws(
-      () => parse(brief('maxAtempts: 3')),
-    );
+    assert.throws(() => parse(brief('maxAtempts: 3')));
   });
   test('a brief wrong in every value is refused in one order: the prompt, then each value from `deadlineSeconds` to `tools`', () => {
     const dir = tmp();

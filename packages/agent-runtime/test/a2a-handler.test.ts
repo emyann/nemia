@@ -222,16 +222,8 @@ const REFUSALS: Array<[string, (h: H) => Promise<unknown>, (e: Error) => boolean
     (h) => h.handler.sendMessage({ ...spawn(), configuration: undefined }, ctx),
     refusedWith(UnsupportedOperationError),
   ],
-  [
-    'a spawn with no message',
-    (h) => h.handler.sendMessage({ ...spawn(), message: undefined }, ctx),
-    refusedWith(RequestMalformedError),
-  ],
-  [
-    'a spawn that names no task',
-    (h) => h.handler.sendMessage(spawn('ae/t-1/1', { taskId: '' }), ctx),
-    refusedWith(RequestMalformedError),
-  ],
+  ['a spawn with no message', (h) => h.handler.sendMessage({ ...spawn(), message: undefined }, ctx), refusedWith(RequestMalformedError)],
+  ['a spawn that names no task', (h) => h.handler.sendMessage(spawn('ae/t-1/1', { taskId: '' }), ctx), refusedWith(RequestMalformedError)],
   [
     'a spawn under a name that is not a session name',
     (h) => h.handler.sendMessage(spawn('ae/t-1/0', { contextId: '' }), ctx),
@@ -274,47 +266,18 @@ const REFUSALS: Array<[string, (h: H) => Promise<unknown>, (e: Error) => boolean
     (h) => h.handler.sendMessage(spawn('ae/t-1/1', { metadata: { harness: 'fake' } }), ctx),
     refusedWith(RequestMalformedError),
   ],
-  [
-    'a page of none',
-    (h) => h.handler.listTasks(listing({ pageSize: 0 }), ctx),
-    refusedWith(RequestMalformedError),
-  ],
-  [
-    'a page of 101',
-    (h) => h.handler.listTasks(listing({ pageSize: 101 }), ctx),
-    refusedWith(RequestMalformedError),
-  ],
-  [
-    'a page of 1.5',
-    (h) => h.handler.listTasks(listing({ pageSize: 1.5 }), ctx),
-    refusedWith(RequestMalformedError),
-  ],
-  [
-    'a page of a listing never made',
-    (h) => h.handler.listTasks(listing({ pageToken: '1:1' }), ctx),
-    refusedWith(RequestMalformedError),
-  ],
-  [
-    'a page token that is no token',
-    (h) => h.handler.listTasks(listing({ pageToken: 'next' }), ctx),
-    refusedWith(RequestMalformedError),
-  ],
+  ['a page of none', (h) => h.handler.listTasks(listing({ pageSize: 0 }), ctx), refusedWith(RequestMalformedError)],
+  ['a page of 101', (h) => h.handler.listTasks(listing({ pageSize: 101 }), ctx), refusedWith(RequestMalformedError)],
+  ['a page of 1.5', (h) => h.handler.listTasks(listing({ pageSize: 1.5 }), ctx), refusedWith(RequestMalformedError)],
+  ['a page of a listing never made', (h) => h.handler.listTasks(listing({ pageToken: '1:1' }), ctx), refusedWith(RequestMalformedError)],
+  ['a page token that is no token', (h) => h.handler.listTasks(listing({ pageToken: 'next' }), ctx), refusedWith(RequestMalformedError)],
   [
     'a listing since a time',
     (h) => h.handler.listTasks(listing({ statusTimestampAfter: '2026-09-23T00:00:00Z' }), ctx),
-    refusedWith(
-      UnsupportedOperationError),
+    refusedWith(UnsupportedOperationError),
   ],
-  [
-    'a session nobody knows',
-    (h) => h.handler.getTask({ tenant: '', id: 'ae/t-9/1' }, ctx),
-    refusedWith(TaskNotFoundError),
-  ],
-  [
-    'a session under no session name',
-    (h) => h.handler.getTask({ tenant: '', id: 'fake-1' }, ctx),
-    refusedWith(TaskNotFoundError),
-  ],
+  ['a session nobody knows', (h) => h.handler.getTask({ tenant: '', id: 'ae/t-9/1' }, ctx), refusedWith(TaskNotFoundError)],
+  ['a session under no session name', (h) => h.handler.getTask({ tenant: '', id: 'fake-1' }, ctx), refusedWith(TaskNotFoundError)],
   [
     'a stop of a session nobody lists',
     (h) => h.handler.cancelTask({ tenant: '', id: 'ae/t-9/1', metadata: undefined }, ctx),
@@ -336,16 +299,8 @@ const REFUSALS: Array<[string, (h: H) => Promise<unknown>, (e: Error) => boolean
     },
     refusedWith(TaskNotCancelableError),
   ],
-  [
-    'a stream',
-    (h) => h.handler.sendMessageStream(spawn(), ctx).next(),
-    refusedWith(UnsupportedOperationError),
-  ],
-  [
-    'a resubscription',
-    (h) => h.handler.resubscribe({ tenant: '', id: 'ae/t-1/1' }, ctx).next(),
-    refusedWith(UnsupportedOperationError),
-  ],
+  ['a stream', (h) => h.handler.sendMessageStream(spawn(), ctx).next(), refusedWith(UnsupportedOperationError)],
+  ['a resubscription', (h) => h.handler.resubscribe({ tenant: '', id: 'ae/t-1/1' }, ctx).next(), refusedWith(UnsupportedOperationError)],
   [
     'a push config set',
     (h) =>
@@ -378,27 +333,21 @@ const REFUSALS: Array<[string, (h: H) => Promise<unknown>, (e: Error) => boolean
   [
     'a message with no mark and no task: a new task, which only a spawn starts',
     (h) => h.handler.sendMessage(said('ae/t-1/1', 'hi', { taskId: '' }), ctx),
-    refusedWith(
-      RequestMalformedError),
+    refusedWith(RequestMalformedError),
   ],
   [
     'a spawn with its mark taken off: words to a session it names',
     (h) => h.handler.sendMessage(spawn('ae/t-1/1', { extensions: [] }), ctx),
     refusedWith(TaskNotFoundError),
   ],
-  [
-    'words to a name that is not a session name',
-    (h) => h.handler.sendMessage(said('fake-1'), ctx),
-    refusedWith(RequestMalformedError),
-  ],
+  ['words to a name that is not a session name', (h) => h.handler.sendMessage(said('fake-1'), ctx), refusedWith(RequestMalformedError)],
   [
     "words in a context that is not their session's",
     (h) => {
       h.sessions.set('ae/t-1/1', { sessionId: 's-1', state: 'working', nativeId: 'conv-a' });
       return h.handler.sendMessage(said('ae/t-1/1', 'hi', { contextId: 'conv-b' }), ctx);
     },
-    refusedWith(
-      RequestMalformedError),
+    refusedWith(RequestMalformedError),
   ],
   [
     'words in a context, to a session none is known for yet',
@@ -406,8 +355,7 @@ const REFUSALS: Array<[string, (h: H) => Promise<unknown>, (e: Error) => boolean
       h.sessions.set('ae/t-1/1', { sessionId: 's-1', state: 'working' });
       return h.handler.sendMessage(said('ae/t-1/1', 'hi', { contextId: 't-1' }), ctx);
     },
-    refusedWith(
-      RequestMalformedError),
+    refusedWith(RequestMalformedError),
   ],
   [
     'words said by the agent',
@@ -436,11 +384,7 @@ const REFUSALS: Array<[string, (h: H) => Promise<unknown>, (e: Error) => boolean
       ),
     refusedWith(RequestMalformedError),
   ],
-  [
-    'empty words',
-    (h) => h.handler.sendMessage(said('ae/t-1/1', '  \n'), ctx),
-    refusedWith(RequestMalformedError),
-  ],
+  ['empty words', (h) => h.handler.sendMessage(said('ae/t-1/1', '  \n'), ctx), refusedWith(RequestMalformedError)],
   [
     'words not sent returnImmediately',
     (h) => h.handler.sendMessage({ ...said(), configuration: undefined }, ctx),
@@ -452,15 +396,10 @@ const REFUSALS: Array<[string, (h: H) => Promise<unknown>, (e: Error) => boolean
       h.sessions.set('ae/t-1/1', { sessionId: 's-1', state: 'working' });
       return h.handler.sendMessage(said(), ctx);
     },
-    refusedWith(
-      UnsupportedOperationError),
+    refusedWith(UnsupportedOperationError),
     { bare: true },
   ],
-  [
-    'words to a session nobody lists',
-    (h) => h.handler.sendMessage(said('ae/t-9/1'), ctx),
-    refusedWith(TaskNotFoundError),
-  ],
+  ['words to a session nobody lists', (h) => h.handler.sendMessage(said('ae/t-9/1'), ctx), refusedWith(TaskNotFoundError)],
   [
     'words to a session that is done',
     (h) => {
@@ -496,16 +435,11 @@ const REFUSALS: Array<[string, (h: H) => Promise<unknown>, (e: Error) => boolean
     (h) => h.handler.findSession({ name: 'ae/t-1/0' }, ctx),
     refusedWith(RequestMalformedError),
   ],
-  [
-    'the logs of no session',
-    (h) => h.handler.sessionLogs({ sessionId: '' }, ctx),
-    refusedWith(RequestMalformedError),
-  ],
+  ['the logs of no session', (h) => h.handler.sessionLogs({ sessionId: '' }, ctx), refusedWith(RequestMalformedError)],
   [
     'the output of a session on a harness that keeps no stream whole',
     (h) => h.handler.sessionOutput({ name: 'ae/t-1/1', stream: 'stdout' }, ctx),
-    refusedWith(
-      UnsupportedOperationError),
+    refusedWith(UnsupportedOperationError),
     { bare: true },
   ],
   [
@@ -544,8 +478,7 @@ const REFUSALS: Array<[string, (h: H) => Promise<unknown>, (e: Error) => boolean
   [
     'a kept of a name that is not a session name',
     (h) => h.handler.sessionKept({ sessions: [{ name: 'ae/t-1/1' }, { name: 'elsewhere' }] }, ctx),
-    refusedWith(
-      RequestMalformedError),
+    refusedWith(RequestMalformedError),
   ],
   [
     'a compact on a harness that keeps every capture whole',
@@ -579,8 +512,7 @@ const REFUSALS: Array<[string, (h: H) => Promise<unknown>, (e: Error) => boolean
       h.sessions.set('ae/t-1/1', { sessionId: 's-1', state: 'working' });
       return h.handler.sessionTranscript({ name: 'ae/t-1/1' }, ctx);
     },
-    refusedWith(
-      UnsupportedOperationError),
+    refusedWith(UnsupportedOperationError),
     { bare: true },
   ],
   [
@@ -596,17 +528,11 @@ const REFUSALS: Array<[string, (h: H) => Promise<unknown>, (e: Error) => boolean
     (h) => h.handler.sessionTranscript({ name: undefined as unknown as string }, ctx),
     refusedWith(RequestMalformedError),
   ],
-  [
-    'a transcript by an empty id',
-    (h) => h.handler.sessionTranscript({ sessionId: '' }, ctx),
-    refusedWith(
-      RequestMalformedError),
-  ],
+  ['a transcript by an empty id', (h) => h.handler.sessionTranscript({ sessionId: '' }, ctx), refusedWith(RequestMalformedError)],
   [
     'a transcript by an id that is no string',
     (h) => h.handler.sessionTranscript({ sessionId: 7 as unknown as string }, ctx),
-    refusedWith(
-      RequestMalformedError),
+    refusedWith(RequestMalformedError),
   ],
   [
     'a transcript that names its session twice',
@@ -619,8 +545,7 @@ const REFUSALS: Array<[string, (h: H) => Promise<unknown>, (e: Error) => boolean
   [
     'a transcript by id on a harness that keeps none',
     (h) => h.handler.sessionTranscript({ sessionId: 's-1' }, ctx),
-    refusedWith(
-      UnsupportedOperationError),
+    refusedWith(UnsupportedOperationError),
     { bare: true },
   ],
 ];
@@ -763,10 +688,7 @@ describe("the card and the runtime's extension: each method offered as the drive
   });
   test('REFUSED: observeSessions on a driver without the verb, and with a list that names no session', async () => {
     const bare = harness({ bare: true });
-    await assert.rejects(
-      bare.handler.observeSessions({ expected: [] }, ctx),
-      refusedWith(UnsupportedOperationError),
-    );
+    await assert.rejects(bare.handler.observeSessions({ expected: [] }, ctx), refusedWith(UnsupportedOperationError));
     const h = harness();
     for (const expected of [undefined, 'ae/t-1/1', [{ name: 'ae/t-1/0' }], [{ name: 7 }], [null]]) {
       await assert.rejects(h.handler.observeSessions({ expected } as never, ctx), refusedWith(RequestMalformedError));
@@ -826,8 +748,7 @@ describe('listTasks in pages: sorted by name, one observe a listing, filtered, a
   test('REFUSED: a page of a listing whose last page was served, of one dropped, of other filters, or past its end', async () => {
     const h = harness();
     for (let i = 1; i <= 3; i++) h.sessions.set(`ae/t-${i}/1`, { sessionId: `s-${i}`, state: 'working' });
-    const refused = (token: string) =>
-      refusedWith(RequestMalformedError);
+    const refused = (token: string) => refusedWith(RequestMalformedError);
 
     const done = await h.handler.listTasks(listing({ pageSize: 2 }), ctx);
     await h.handler.listTasks(listing({ pageSize: 2, pageToken: done.nextPageToken }), ctx);
@@ -1174,10 +1095,7 @@ describe('a running session told words and stopped: the harness asked once, with
   test("a stop the harness failed throws the harness's words, unchanged", async () => {
     const h = harness({ stopFails: 'fake stop s-1: no such session (exit 1)' });
     h.sessions.set('ae/t-1/1', { sessionId: 's-1', state: 'working' });
-    await assert.rejects(
-      h.handler.cancelTask({ tenant: '', id: 'ae/t-1/1', metadata: undefined }, ctx),
-      refusedWith(HarnessFailed),
-    );
+    await assert.rejects(h.handler.cancelTask({ tenant: '', id: 'ae/t-1/1', metadata: undefined }, ctx), refusedWith(HarnessFailed));
   });
   test('words to a running session reach the harness with the id it lists, looked for by its one name, and the Task answers as it was seen', async () => {
     const h = harness();
@@ -1215,10 +1133,7 @@ describe('a running session told words and stopped: the harness asked once, with
     const open = await h.handler.sendMessage(said('ae/t-1/1', 'next'), ctx);
     assert.ok('status' in open);
     assert.equal(open.status.state, TaskState.TASK_STATE_COMPLETED, 'answered as the harness lists it');
-    await assert.rejects(
-      h.handler.sendMessage(said('ae/t-2/1', 'next', { contextId: '' }), ctx),
-      refusedWith(UnsupportedOperationError),
-    );
+    await assert.rejects(h.handler.sendMessage(said('ae/t-2/1', 'next', { contextId: '' }), ctx), refusedWith(UnsupportedOperationError));
     assert.deepEqual(h.asked, [
       ['observeFor', [{ name: 'ae/t-1/1' }]],
       ['say', [{ name: 'ae/t-1/1', sessionId: 's-1' }, 'next']],
@@ -1381,10 +1296,7 @@ describe('sessionTranscript: read by the id the record names, found or observed 
       transcriptFails: new RunnerError({ verb: 'transcript', message: 'fake: transcript s-1 unreadable (EACCES)' }),
     });
     words.sessions.set('ae/t-1/1', { sessionId: 's-1', state: 'working' });
-    await assert.rejects(
-      words.handler.sessionTranscript({ name: 'ae/t-1/1' }, ctx),
-      refusedWith(HarnessFailed),
-    );
+    await assert.rejects(words.handler.sessionTranscript({ name: 'ae/t-1/1' }, ctx), refusedWith(HarnessFailed));
     const boom = new TypeError('the reader fell over');
     const defect = harness({ transcriptFails: boom });
     defect.sessions.set('ae/t-1/1', { sessionId: 's-1', state: 'working' });

@@ -294,10 +294,7 @@ const ROWS: { name: string; check: () => void }[] = [
   },
   {
     name: 'REFUSED: a task giving both prompt files, naming both keys',
-    check: () =>
-      assert.throws(
-        () => attachedOptions(withClaude({ appendSystemPromptFile: APPEND, systemPromptFile: REPLACE })),
-      ),
+    check: () => assert.throws(() => attachedOptions(withClaude({ appendSystemPromptFile: APPEND, systemPromptFile: REPLACE }))),
   },
   {
     name: 'REFUSED: a prompt file that cannot be read, naming the key and the path',
@@ -361,10 +358,7 @@ const ROWS: { name: string; check: () => void }[] = [
   },
   {
     name: 'REFUSED: a flag of config.claude given twice, naming the flag',
-    check: () =>
-      assert.throws(
-        () => attachedOptions({ ...RICH, config: { claude: { mcpDebug: ['a', 'b'] } } }),
-      ),
+    check: () => assert.throws(() => attachedOptions({ ...RICH, config: { claude: { mcpDebug: ['a', 'b'] } } })),
   },
 ];
 

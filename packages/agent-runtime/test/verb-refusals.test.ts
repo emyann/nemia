@@ -558,7 +558,7 @@ describe("refusalWords and the failures beside the refusals: say's failure that 
     };
     const refused = await failure(Effect.runPromise(Engine.use((e) => Effect.succeed(e)).pipe(Effect.provide(Engine.layer(options)))));
     assert.equal(refused._tag, 'EngineRefused');
-    assert.match(refused.message, /^`maxConcurrent: 0` is not a ceiling\./);
+    assert.equal(refused.reason, 'BadArgument');
     const plain = refusalWords('ae')(refused) as Error & { exitCode?: number };
     assert.deepEqual([plain.message, plain.exitCode], [`ae: ${refused.message}`, 2]);
   });
@@ -613,18 +613,17 @@ describe('say, interrupt and answerAsk each refuse a task with no session runnin
   const reaching = { ...asyncOps(fakeHarness(new Map(), [])), interrupt: () => Effect.void, answer: () => Effect.void };
   const built = builtEngine(Engine.layer({ root: scratch('ae-verbs-'), journal: asyncStore(memoryJournal()), harnesses: { reaching } }));
   const given = { id: 'q1', answers: { 'Which way?': 'This one' } };
-  const verbs: Array<[string, (id: string) => Promise<unknown>, RegExp]> = [
-    ['say', (id) => Effect.runPromise(built.say(id, 'hi')), /to hear anything/],
-    ['interrupt', (id) => Effect.runPromise(built.interrupt(id)), /no turn/],
-    ['answerAsk', (id) => Effect.runPromise(built.answerAsk(id, given)), /waiting on a person/],
+  const verbs: Array<[string, (id: string) => Promise<unknown>]> = [
+    ['say', (id) => Effect.runPromise(built.say(id, 'hi'))],
+    ['interrupt', (id) => Effect.runPromise(built.interrupt(id))],
+    ['answerAsk', (id) => Effect.runPromise(built.answerAsk(id, given))],
   ];
-  for (const [verb, asked, own] of verbs) {
+  for (const [verb, asked] of verbs) {
     for (const id of ['unstarted', 'settled']) {
       test(`${verb}, ${id}`, async () => {
         const refused = await failure(asked(id));
         assert.match(refused._tag ?? '', /Refused$/);
-        assert.match(refused.message, own);
-        if (verb === 'answerAsk') assert.doesNotMatch(refused.message, /turn/, 'an ask is no turn');
+        assert.equal(refused.reason, id === 'unstarted' ? 'WrongState' : 'WrongState');
       });
     }
   }

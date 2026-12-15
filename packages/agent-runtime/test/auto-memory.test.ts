@@ -57,9 +57,7 @@ describe('auto-memory: every Claude Code session is given it off in the one sett
       assert.deepEqual(attachedOptions(row.task).settings, row.settings);
     });
   test('REFUSED: excludes that are no list of globs, which Claude Code takes nothing else for', () => {
-    assert.throws(
-      () => attachedOptions(taskOf('/r', { settings: JSON.stringify({ claudeMdExcludes: '/x/CLAUDE.md' }) })),
-    );
+    assert.throws(() => attachedOptions(taskOf('/r', { settings: JSON.stringify({ claudeMdExcludes: '/x/CLAUDE.md' }) })));
   });
   test('settings given as a file are handed over as they are: the runtime rewrites no file', () => {
     assert.equal(memorylessSettings('/a/settings.json'), undefined);

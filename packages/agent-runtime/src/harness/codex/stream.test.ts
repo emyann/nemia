@@ -171,10 +171,7 @@ const OUTPUT_ROWS: Row[] = [
   },
   {
     name: 'REFUSED: codexOutput refuses a stream that does not decode by throwing its words',
-    holds: () =>
-      assert.throws(
-        () => codexOutput(stream(TURN, completed({ output_tokens: 5 }))),
-      ),
+    holds: () => assert.throws(() => codexOutput(stream(TURN, completed({ output_tokens: 5 })))),
   },
   {
     name: 'codexPartials marks nothing in a stream that decodes, its messages printed whole, and passes a torn line and another type',

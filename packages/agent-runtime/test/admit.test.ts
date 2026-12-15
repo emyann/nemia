@@ -226,10 +226,7 @@ describe('a queued task waits for its word, then starts on the pass after it; a 
 test('admit refuses a task it has no record of, and a settled one — AdmitRefused, and nothing written for any task in the call', async () => {
   const b = board();
   const queued = await Effect.runPromise(b.engine.file({ brief: 'q', cwd: '/r', queued: true }));
-  await assert.rejects(
-    Effect.runPromise(b.engine.admit([queued, 'nobody'])),
-    { _tag: 'AdmitRefused', reason: 'UnknownTask' },
-  );
+  await assert.rejects(Effect.runPromise(b.engine.admit([queued, 'nobody'])), { _tag: 'AdmitRefused', reason: 'UnknownTask' });
   assert.equal(
     b.journal.tasks.get(queued)!.some((e) => e.kind === 'admitted'),
     false,
@@ -240,10 +237,7 @@ test('admit refuses a task it has no record of, and a settled one — AdmitRefus
   await Effect.runPromise(b.engine.stop(settled));
   await Effect.runPromise(b.engine.tick());
   assert.equal((await Effect.runPromise(b.engine.view(settled))).state.settled, 'stopped');
-  await assert.rejects(
-    Effect.runPromise(b.engine.admit([settled])),
-    { _tag: 'AdmitRefused', reason: 'WrongState' },
-  );
+  await assert.rejects(Effect.runPromise(b.engine.admit([settled])), { _tag: 'AdmitRefused', reason: 'WrongState' });
 });
 
 test('a tick observes each harness once, whatever it reports, and admit observes none — the word costs no look at a harness', async () => {

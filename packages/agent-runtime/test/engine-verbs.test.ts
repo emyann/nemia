@@ -646,22 +646,13 @@ describe('the engine refuses what it cannot be built from — a `maxConcurrent` 
   const BAD_LIMITS: Array<[string, Partial<EngineOptions>]> = [
     ['a default limit that is no quantity', { defaultLimits: { memory: '8 GB' } }],
     ['a default limit of a fraction', { defaultLimits: { memory: '1.5Gi' } }],
-    [
-      'a default limit beside another',
-      { defaultLimits: { memory: '8Gi', cpu: '1' } as never },
-    ],
+    ['a default limit beside another', { defaultLimits: { memory: '8Gi', cpu: '1' } as never }],
     ['a default limit that is a quantity alone', { defaultLimits: '8Gi' as never }],
     ['a reserve of a fraction', { reserved: { memory: '2.5Gi' } }],
     ['a reserve that is a quantity alone', { reserved: '1Gi' as never }],
     ['a default request that is no quantity', { defaultRequests: { memory: 'lots' } }],
-    [
-      'a default request above the default limit',
-      { defaultLimits: { memory: '2Gi' }, defaultRequests: { memory: '3Gi' } },
-    ],
-    [
-      'a machine that is no function',
-      { reserved: { memory: '1Gi' }, machine: { totalBytes: 1, availableBytes: 1 } as never },
-    ],
+    ['a default request above the default limit', { defaultLimits: { memory: '2Gi' }, defaultRequests: { memory: '3Gi' } }],
+    ['a machine that is no function', { reserved: { memory: '1Gi' }, machine: { totalBytes: 1, availableBytes: 1 } as never }],
     ['a cgroup parent that is no slice', { cgroupParent: 'nemia.service' }],
     ['a cgroup parent that is a path', { cgroupParent: '/user.slice/nemia.slice' }],
   ];
@@ -783,7 +774,6 @@ describe('the engine refuses what it cannot be built from — a `maxConcurrent` 
     for (const args of [[3], [3, { fake: 'fake' }], [undefined]]) {
       const e = await Effect.runPromise(Effect.flip(tick(...args)));
       assert.deepEqual([e._tag, e.reason], ['TickRefused', 'BadArgument']);
-
     }
     assert.equal(started.size, 0, 'nothing started');
     assert.equal((await Effect.runPromise(engine.view('waits'))).phase, 'pending');

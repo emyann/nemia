@@ -1273,14 +1273,13 @@ describe('keptRoom: an engine keeps room only as given, and refuses what it cann
 });
 
 test('REFUSED at shipped defaults: an `unschedulable` that is not a function builds no engine', () => {
-  assert.throws(
-    () =>
-      builtEngine(
-        Engine.layer({
-          root: scratch('ae-admission-root-'),
-          journal: asyncStore(memoryJournal()),
-          unschedulable: true as never,
-        }),
-      ),
+  assert.throws(() =>
+    builtEngine(
+      Engine.layer({
+        root: scratch('ae-admission-root-'),
+        journal: asyncStore(memoryJournal()),
+        unschedulable: true as never,
+      }),
+    ),
   );
 });

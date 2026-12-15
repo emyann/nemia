@@ -580,10 +580,10 @@ describe("REFUSED at the door: Claude Code's flags on the wrong harness, a flag 
     const e = builtEngine(Engine.layer({ root: tmp('root'), harnesses: { claude: 'claude', codex, other } }));
     const claude = { appendSystemPromptFile: '/a/prompt.md' };
     for (const harness of ['codex', 'other']) {
-      await assert.rejects(
-        Effect.runPromise(e.file({ brief: 'b', cwd: '/r', harness, config: { claude } })),
-        { _tag: 'FileRefused', reason: 'BadArgument' },
-      );
+      await assert.rejects(Effect.runPromise(e.file({ brief: 'b', cwd: '/r', harness, config: { claude } })), {
+        _tag: 'FileRefused',
+        reason: 'BadArgument',
+      });
     }
     const codexSays = codex.refuses!({ brief: 'b', cwd: '/r', config: { claude } }) ?? '';
     assert.match(codexSays, /^`claude: \{"appendSystemPromptFile":"\/a\/prompt\.md"\}` gives /);

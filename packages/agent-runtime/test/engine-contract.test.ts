@@ -133,9 +133,7 @@ test('two stand-ins share no task, no filing and no word said', async () => {
 });
 
 test('REFUSED: settling a task never filed, by a sentence naming the fix', () => {
-  assert.throws(
-    () => testEngine().settle('nope', 'succeeded'),
-  );
+  assert.throws(() => testEngine().settle('nope', 'succeeded'));
 });
 
 test('a restart after a settle keeps the attempt as it ended, its usage with it; a restart of one at work ends it failed', async () => {

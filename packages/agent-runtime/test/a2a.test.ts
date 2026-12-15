@@ -753,10 +753,7 @@ describe('REFUSED by the seam alone: what no driver is asked, and what the agent
     const t = new InProcessTransport(new HarnessHandler('fake', d.ops, async () => []));
     assert.equal(t.protocolName, 'in-process');
     assert.equal(t.protocolVersion, A2A_PROTOCOL_VERSION);
-    await assert.rejects(
-      t.getExtendedAgentCard({ tenant: '' }),
-      (e) => e instanceof ExtendedAgentCardNotConfiguredError,
-    );
+    await assert.rejects(t.getExtendedAgentCard({ tenant: '' }), (e) => e instanceof ExtendedAgentCardNotConfiguredError);
     await assert.rejects(
       t.listTaskPushNotificationConfig({ tenant: '', taskId: 'ae/t-1/1', pageSize: 0, pageToken: '' }),
       (e) => e instanceof PushNotificationNotSupportedError,
@@ -765,10 +762,7 @@ describe('REFUSED by the seam alone: what no driver is asked, and what the agent
       for await (const _ of g) {
       }
     };
-    await assert.rejects(
-      drain(t.resubscribeTask({ tenant: '', id: 'ae/t-1/1' })),
-      (e) => e instanceof UnsupportedOperationError,
-    );
+    await assert.rejects(drain(t.resubscribeTask({ tenant: '', id: 'ae/t-1/1' })), (e) => e instanceof UnsupportedOperationError);
     await assert.rejects(
       drain(t.sendMessageStream({ tenant: '', message: undefined, configuration: undefined, metadata: undefined })),
       (e) => e instanceof UnsupportedOperationError,

@@ -320,12 +320,10 @@ describe('file(): command, niceness, env and projectMcp go to the harnesses that
     refusedAs(await filed('command', { command: ['true'], secretEnv: { 'A-B': 'a-secret' } }));
   });
   test('secretEnv is refused on a remote agent, which spawns no process, naming the harnesses that take it', async () => {
-    refusedAs(
-      await filed('remote', { secretEnv: { TOKEN: 'a-secret' } }));
+    refusedAs(await filed('remote', { secretEnv: { TOKEN: 'a-secret' } }));
   });
   test('env is refused on a remote agent, which spawns no process, naming the harnesses that take it', async () => {
-    refusedAs(
-      await filed('remote', { env: { CI: '1' } }));
+    refusedAs(await filed('remote', { env: { CI: '1' } }));
   });
   test("a Codex task's env reaches the command that runs its session", () => {
     const r = { name: 'ae/t/1', brief: 'b', cwd: '/r' };
@@ -333,8 +331,7 @@ describe('file(): command, niceness, env and projectMcp go to the harnesses that
     assert.equal(codex.command(r).env, undefined, 'none given, none laid');
   });
   test('projectMcp is refused on the command harness, which loads no server to leave out, naming the harnesses that hold it', async () => {
-    refusedAs(
-      await filed('command', { command: ['true'], projectMcp: [] }));
+    refusedAs(await filed('command', { command: ['true'], projectMcp: [] }));
     assert.equal((await filed('codex', { projectMcp: [] })).tag, 'filed');
     assert.equal((await filed('claude', { projectMcp: ['a'] })).tag, 'filed');
   });

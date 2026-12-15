@@ -39,7 +39,7 @@ import {
   SkillSpec,
   SubscriptionSpec,
   VolumeSpec,
-  WorkflowSpec,
+  WorkflowWriteSpec,
 } from 'objects';
 import { everyPage, type ObjectsClient, type ObjectsUrls, type PageAsked } from '../objects.ts';
 
@@ -383,7 +383,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
           }),
         ),
     },
-    writes: writable(Schema.decodeUnknownSync(WorkflowSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
+    writes: writable(Schema.decodeUnknownSync(WorkflowWriteSpec), { create: true, update: true, upsert: false, labels: false }, (spec) => ({
       create: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
           ? c.workflows.replaceLibrary({ params: { name: a.name }, query: {}, payload: { metadata: {}, spec } })
@@ -391,7 +391,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
       update: (a) => (c) =>
         a.namespace === DEFAULT_NAMESPACE
           ? c.workflows.replaceLibrary({ params: { name: a.name }, query: {}, payload: { metadata: versioned(a), spec } })
-          : c.workflows.replace({ ...params(a), payload: { metadata: versioned(a), spec } }),
+          : c.workflows.replace({ ...params(a), query: {}, payload: { metadata: versioned(a), spec } }),
     })),
   },
   Agent: {

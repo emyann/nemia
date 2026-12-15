@@ -1,0 +1,143 @@
+/**
+ * A factory's Workflow saved in one call (`saveProgram`), on a scratch store over a templated factory whose tree is rendered by hand: a step
+ * sent as its file is written byte for byte and recorded as one applied proposal approved by its caller; every refusal — a step file
+ * with problems, a stale version, a caller whose roles grant no approval, an agent saving its own agent's proposal — leaves no proposal
+ * behind and the file as it was; a dry run writes nothing; and `saveApprovedFor` says which callers' saves would be approved.
+ * Kinds and reasons are asserted, never a sentence.
+ */
+import { describe, test } from 'vitest';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Effect } from 'effect';
+import { testEngine } from 'agent-runtime/testing';
+import { scratch } from 'test-kit/scratch';
+import { testPlace } from '../../place/memory/index.ts';
+import { eachTest, runOver } from '../../test/placed.ts';
+import { runWith as runEngine } from '../runner.ts';
+import { engineOf } from '../runtime-client.ts';
+import { plantFactory } from '../../testing.ts';
+import type { Env } from '../config/config.store.ts';
+import { ProposalDoor } from '../proposal/proposal.store.ts';
+import { currentOf } from './current.verb.ts';
+import { saveApprovedFor, saveProgram } from './save.verb.ts';
+import { OWNER, type ProposalCaller } from '../caller/index.ts';
+
+const ROOT = scratch('wf-save-');
+const ENV: Env = { ...process.env, WF_ROOT: ROOT };
+const stand = eachTest(testPlace);
+const engine = eachTest(testEngine);
+const runWith = runOver(runEngine, () => stand().layer, ENV);
+const run = <A, E>(program: Effect.Effect<A, E, any>) => runWith(engineOf(engine().layer), program) satisfies Promise<A>;
+const PLACE = { home: ROOT, repo: ROOT };
+const STEP = '---\nkind: step\nplace: folder\n---\nPlan the change.\n';
+
+/** A factory `name` made from a template, its tree rendered: one workflow `dev` with a step `plan`; its tree's folder. */
+function factory(name: string) {
+  const repo = scratch(`wf-save-repo-${name}-`);
+  fs.mkdirSync(path.join(ROOT, 'factories'), { recursive: true });
+  plantFactory(
+    ROOT,
+    name,
+    JSON.stringify({ volumes: [{ path: repo, readOnly: false }], template: { source: '/t/team', version: '0.1.0', params: {} } }),
+  );
+  const tree = path.join(ROOT, 'factories', name, 'tree');
+  fs.mkdirSync(path.join(tree, 'workflows', 'dev'), { recursive: true });
+  fs.mkdirSync(path.join(tree, 'workflows', 'agents'), { recursive: true });
+  fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['dev'], hires: {} }));
+  fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'WORKFLOW.md'), '---\ndescription: Plan.\n---\n# dev\n');
+  fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), STEP);
+  return path.join(tree, 'workflows', 'dev', 'plan.md');
+}
+
+/** The save body of `dev` with its plan step sent as `file`, at `version`. */
+const saved = (version: string | undefined, file: string) => ({
+  title: 'Save dev',
+  objects: [{ kind: 'Workflow', verb: 'update', metadata: { name: 'dev', resourceVersion: version }, spec: { nodes: [{ name: 'plan', file }] } }],
+});
+
+/** The version `dev` of `name` is read at now. */
+const versionOf = async (name: string) => (await run(currentOf(PLACE, name, 'Workflow', 'dev'))).version ?? undefined;
+
+/** The proposals `name` holds. */
+const proposalsOf = (name: string) => run(Effect.flatMap(ProposalDoor, (d) => d.proposals.list(name)));
+
+/** The refusal a program fails with: its `_tag` and the reason of its first cause. */
+const refusalOf = async (program: Effect.Effect<unknown, unknown, any>) => {
+  const err = (await run(Effect.flip(program))) as { _tag: string; details?: { causes?: readonly { reason?: string; line?: number; column?: number }[] } };
+  return { _tag: err._tag, reason: err.details?.causes?.[0]?.reason, causes: err.details?.causes ?? [] };
+};
+
+const GUEST: ProposalCaller = { kind: 'user', name: 'guest', token: null };
+const AGENT: ProposalCaller = { kind: 'agent', agent: 'implementer', holds: 'agent', factory: 'agented', run: null, workflow: null, step: null, asks: false };
+
+describe('a save files a proposal and approves it in one call', () => {
+  test('a step sent as its file is written byte for byte and recorded as one applied proposal approved by the person', async () => {
+    const file = factory('ok');
+    const sent = `${STEP}# a comment, kept\n`;
+    const answered = await run(saveProgram(OWNER, 'ok', saved(await versionOf('ok'), sent), PLACE, false));
+    assert.equal(fs.readFileSync(file, 'utf8'), sent);
+    const filed = await proposalsOf('ok');
+    assert.deepEqual(
+      filed.map((p) => [p.metadata.name, p.status.phase, p.status.approvedBy?.by]),
+      [[answered.metadata.name, 'applied', 'person']],
+    );
+  });
+
+  test('REFUSED Invalid: a step file with problems is refused with positioned causes, the file left and no proposal filed', async () => {
+    const file = factory('bad');
+    const refused = await refusalOf(
+      saveProgram(OWNER, 'bad', saved(await versionOf('bad'), '---\nkind: step\nplace: folder\nbogus: 1\nworse: 2\n---\nPlan.\n'), PLACE, false),
+    );
+    assert.equal(refused._tag, 'Invalid');
+    assert.deepEqual(
+      refused.causes.map((c) => [c.line, c.column]),
+      [
+        [4, 1],
+        [5, 1],
+      ],
+      'one cause for each problem, each placed',
+    );
+    assert.equal(fs.readFileSync(file, 'utf8'), STEP);
+    assert.deepEqual(await proposalsOf('bad'), []);
+  });
+
+  test('REFUSED Conflict: a stale version writes nothing and files nothing', async () => {
+    const file = factory('stale');
+    const was = await versionOf('stale');
+    const refused = await refusalOf(saveProgram(OWNER, 'stale', saved(`${Number(was) - 1}`, `${STEP}x\n`), PLACE, false));
+    assert.equal(refused._tag, 'Conflict');
+    assert.equal(fs.readFileSync(file, 'utf8'), STEP);
+    assert.deepEqual(await proposalsOf('stale'), []);
+  });
+
+  test('REFUSED Forbidden Ungranted: a caller whose roles grant no approval files nothing, where two calls would have left a proposal waiting', async () => {
+    const file = factory('guarded');
+    const refused = await refusalOf(saveProgram(GUEST, 'guarded', saved(await versionOf('guarded'), `${STEP}x\n`), PLACE, false));
+    assert.deepEqual([refused._tag, refused.reason], ['Forbidden', 'Ungranted']);
+    assert.equal(fs.readFileSync(file, 'utf8'), STEP);
+    assert.deepEqual(await proposalsOf('guarded'), []);
+  });
+
+  test("REFUSED Forbidden OwnAgent: an agent saving in its own factory is never its own approver, and nothing is filed", async () => {
+    const file = factory('agented');
+    const refused = await refusalOf(saveProgram(AGENT, 'agented', saved(await versionOf('agented'), `${STEP}x\n`), PLACE, false));
+    assert.equal(refused._tag, 'Forbidden');
+    assert.equal(fs.readFileSync(file, 'utf8'), STEP);
+    assert.deepEqual(await proposalsOf('agented'), []);
+  });
+
+  test('a dry run judges everything and writes nothing: the file is as it was and no proposal is filed', async () => {
+    const file = factory('dry');
+    await run(saveProgram(OWNER, 'dry', saved(await versionOf('dry'), `${STEP}x\n`), PLACE, true));
+    assert.equal(fs.readFileSync(file, 'utf8'), STEP);
+    assert.deepEqual(await proposalsOf('dry'), []);
+  });
+
+  test("saveApprovedFor is true for the person and false for a caller with no approval and for an agent", async () => {
+    factory('says');
+    assert.equal(await run(saveApprovedFor(OWNER, 'says', 'dev', PLACE)), true);
+    assert.equal(await run(saveApprovedFor(GUEST, 'says', 'dev', PLACE)), false);
+    assert.equal(await run(saveApprovedFor({ ...AGENT, factory: 'says' }, 'says', 'dev', PLACE)), false);
+  });
+});

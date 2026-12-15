@@ -283,7 +283,8 @@ const filedHere = (name: string) =>
  * writable
  * volume with no origin and nothing typed, every volume this machine refuses and every key typed that names none, in one refusal each
  * naming its flag, a folder that does not unpack and a card that does not read (`Invalid`). Then its repositories cloned (`cloned`), its
- * folder placed (`Conflict` where one is), its file filed, its cards filed — and on a failure after a write, what was written taken back,
+ * folder placed (`AlreadyExists` where one is), its file filed, its cards filed — and on a failure after a write, what was written
+ * taken back,
  * cards, file and folder. Its places are not trusted: `untrusted` names each, for the person to trust (`nemia factory trust <name>`).
  */
 export const factoryImported = Effect.fn('factoryImported')(function* (
@@ -329,7 +330,7 @@ export const factoryImported = Effect.fn('factoryImported')(function* (
     renamed: renamedFolders(source, decision.writable),
     ...(instruction === undefined ? {} : { instruction }),
   });
-  yield* cloned(decision.clonedFrom);
+  yield* cloned(decision.clonedFrom, name);
   const wrote: Wrote = { folder: false, file: false, cards: [] };
   const filed = yield* Effect.gen(function* () {
     yield* door.folder.place(id, placed);

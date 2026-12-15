@@ -210,7 +210,7 @@ export const FACTORY_VOLUME_ADD: Handled<Added> = {
             details: { kind: 'Volume', name: given, causes: [{ reason: 'FieldValueInvalid', field: 'spec.path' }] },
           }),
         );
-      yield* cloned(clonesOf([volume]));
+      yield* cloned(clonesOf([volume]), name);
       yield* writableRooted([volume], 'Nothing was changed.');
       const sets = yield* originSets(factory, volume);
       const { volumes, was } = withVolume(factory, volume);

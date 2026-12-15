@@ -21,7 +21,8 @@ import { factoryText, plantKey, readFactoryServers, recordText, writeFactoryServ
 import { serversKey } from '../door/index.ts';
 import { Effect } from 'effect';
 import { HEADER_MASK } from 'objects';
-import { FACTORY_SERVER_ADD, listedOf } from './servers.verb.ts';
+import { FACTORY_SERVER_ADD, FACTORY_SERVER_RM, listedOf } from './servers.verb.ts';
+import { handled } from '../../../test/typed.ts';
 import type { Env } from '../../config/config.store.ts';
 
 const ROOT = scratch('wf-servers-');
@@ -225,4 +226,20 @@ describe("a server's headers are served masked, and a mask sent back keeps the v
     assert.deepEqual(await add('other', `X-Key=${HEADER_MASK}`), { refused: 'Invalid' });
     assert.equal(recordText(root, serversKey(DEFAULT_NAMESPACE)), before);
   });
+});
+
+test('REFUSED: removing a server the record does not hold is NotFound naming the McpServer, and a factory not filed is NotFound naming the Factory', async () => {
+  const refusedWith = (run: Promise<unknown>) =>
+    run.then(
+      () => assert.fail('it was not refused'),
+      (err: { _tag?: string; details?: unknown }) => [err._tag, err.details],
+    );
+  assert.deepEqual(await refusedWith(handled(FACTORY_SERVER_RM, { factory: DEFAULT_NAMESPACE, server: 'ghost' }, { env: ENV })), [
+    'NotFound',
+    { kind: 'McpServer', name: 'ghost' },
+  ]);
+  assert.deepEqual(await refusedWith(handled(FACTORY_SERVER_RM, { factory: 'nowhere', server: 'ghost' }, { env: ENV })), [
+    'NotFound',
+    { kind: 'Factory', name: 'nowhere' },
+  ]);
 });

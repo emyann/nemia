@@ -63,9 +63,14 @@ const raced = (err: KeyRefused, name?: string) =>
     details: { kind: 'Factory', ...(name === undefined ? {} : { name }) },
   }) satisfies Refusal as Refusal;
 
-/** What a transaction's body fails with, the keyspace's refusal of a write turned into a `Conflict` that says to run again. */
-const racedOn = <A>(body: Effect.Effect<A, Refusal | KeyRefused>) =>
-  Effect.mapError(body, (err) => (err instanceof KeyRefused ? raced(err) : err)) satisfies Effect.Effect<A, Refusal>;
+/**
+ * What a transaction's body fails with, the keyspace's refusal of a write turned into a `Conflict` that says to run again.
+ * @param name The factory the transaction writes; none where it writes no one factory (`moveVolumes`).
+ */
+const racedOn =
+  (name?: string) =>
+  <A>(body: Effect.Effect<A, Refusal | KeyRefused>) =>
+    Effect.mapError(body, (err) => (err instanceof KeyRefused ? raced(err, name) : err)) satisfies Effect.Effect<A, Refusal>;
 
 /** The records of a table as a listing of the keyspace `keyspace` answers them. */
 const listedIn = (keyspace: Keyspace) => (table: DocTable) => Effect.map(keyspace.docList(table), (listing) => listing.records);
@@ -138,7 +143,7 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
               return file;
             }),
           )
-          .pipe(racedOn);
+          .pipe(racedOn(factory.name));
       }),
     remove: (name) =>
       Effect.gen(function* () {
@@ -154,7 +159,7 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
               return file;
             }),
           )
-          .pipe(racedOn);
+          .pipe(racedOn(name));
       }),
     moveVolumes: () =>
       Effect.gen(function* () {
@@ -182,7 +187,7 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
               return { moved, left, skillOverrides: taken.map((t) => t.file) };
             }),
           )
-          .pipe(racedOn);
+          .pipe(racedOn());
       }),
   }) satisfies FactoryLayer['factories'];
 
@@ -224,7 +229,7 @@ const accessRecords = ({ home, open, recordOf }: Context) =>
                 });
             }),
           )
-          .pipe(racedOn);
+          .pipe(racedOn(name));
       }),
   }) satisfies FactoryLayer['access'];
 
@@ -246,7 +251,7 @@ const serversRecords = ({ open, recordOf }: Context) =>
               yield* putIn(tx, serversKey(name), serversTextOf(was, servers));
             }),
           )
-          .pipe(racedOn, Effect.asVoid);
+          .pipe(racedOn(name), Effect.asVoid);
       }),
   }) satisfies FactoryLayer['servers'];
 
@@ -266,7 +271,7 @@ const statusRecords = ({ open, recordOf }: Context) =>
               return true;
             }),
           )
-          .pipe(racedOn);
+          .pipe(racedOn(name));
       }),
   }) satisfies FactoryLayer['status'];
 
@@ -302,7 +307,7 @@ export function factoryRecords(home: string, open: Open, held: Held = open) {
             return gone.some(Boolean);
           }),
         )
-        .pipe(racedOn);
+        .pipe(racedOn(name));
     });
   const kept = (name: string) =>
     Effect.gen(function* () {
@@ -327,7 +332,7 @@ export function factoryRecords(home: string, open: Open, held: Held = open) {
             for (const { key, text } of mine) yield* putIn(tx, key, text);
           }),
         )
-        .pipe(racedOn);
+        .pipe(racedOn(name));
     });
   return {
     factories: factoryRecordsOf(context),

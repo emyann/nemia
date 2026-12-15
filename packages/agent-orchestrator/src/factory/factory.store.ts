@@ -38,6 +38,7 @@ import {
   type Volume,
   volumeEntry,
 } from './factory.ts';
+import { hireNamed } from './hire/hire.ts';
 import { volumeOf, volumeRefusal, withVolume } from './volume/volume.ts';
 import { volumesFromRepos, type FileVolume } from './from-repos/from-repos.ts';
 import { firesOf } from './schedule/schedule.store.ts';
@@ -612,7 +613,8 @@ export function rewriteFactoryAt(held: FactoryHeld, factory: Factory, notDone = 
 
 /**
  * The served object a refusal of `change` names (`details`): the factory for an attach or a detach, the Hire of its step for a hire or a
- * fire, the Schedule of its workflow, the Trigger of its name; proved by `contracts/wiring-part.contract.ts`.
+ * fire, the Schedule of its workflow, the Trigger of its name; proved by `contracts/wiring-part.contract.ts`. A Hire's step is split at
+ * its first slash by `slice(at).slice(1)`, the form the verifier proves.
  * @param factory The factory's name.
  * @param change The change of its wiring: its verb and what it names.
  */
@@ -620,7 +622,7 @@ export const wiringPart: WiringPartOf = (factory, change) => {
   if (change.verb === 'attach' || change.verb === 'detach') return { kind: 'Factory', name: factory };
   if (change.verb === 'hire' || change.verb === 'fire') {
     const at = change.step.indexOf('/');
-    return { kind: 'Hire', name: at < 0 ? change.step : `${change.step.slice(0, at)}.${change.step.slice(at).slice(1)}` };
+    return { kind: 'Hire', name: at < 0 ? change.step : hireNamed(change.step.slice(0, at), change.step.slice(at).slice(1)) };
   }
   if (change.verb === 'schedule' || change.verb === 'unschedule') return { kind: 'Schedule', name: change.workflow };
   return { kind: 'Trigger', name: change.name };

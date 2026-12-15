@@ -83,7 +83,7 @@ export const FACTORY_ADD: Served<Filed> = {
         refuseName(name, 'add');
         return volumesGiven(home, name, given, process.cwd());
       });
-      yield* cloned(clonesOf(volumes));
+      yield* cloned(clonesOf(volumes), name);
       yield* writableRooted(volumes, 'Nothing was filed.');
       const stored = workedOn({ volumes }).length ? {} : { instruction: { store: true as const } };
       const factory: Factory = { name, volumes, workflows: [...BUILTIN_WORKFLOW_NAMES], hires: {}, schedules: {}, ...stored };

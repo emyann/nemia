@@ -11,7 +11,8 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { scratch } from 'test-kit/scratch';
 import { handled } from '../../../test/typed.ts';
-import { addFactoryAt, factoryText, readFactoryAt } from '../../../testing.ts';
+import { addFactoryAt, factoryText, plantKey, readFactoryAt } from '../../../testing.ts';
+import { factoryKey } from '../door/index.ts';
 import type { Env } from '../../config/config.store.ts';
 import { FACTORY_VOLUME_RM, FACTORY_VOLUME_SET } from './volume.verb.ts';
 
@@ -87,4 +88,24 @@ test('REFUSED: the default factory, which keeps no volumes', async () => {
 
 test('REFUSED, nothing written: the removal of a volume the factory does not reach is NotFound, naming the Volume as it was asked', async () => {
   await refused(handled(FACTORY_VOLUME_RM, { factory: 'mill', path: '/nowhere' }, { env: ENV }), 'NotFound', '/nowhere');
+});
+
+test('REFUSED: the removal of a repository the wiring names for a workflow is a Conflict, whose users are those workflows', async () => {
+  const repo = path.join(DATA, 'wired');
+  fs.mkdirSync(repo);
+  plantKey(
+    ROOT,
+    factoryKey('wired'),
+    JSON.stringify({
+      volumes: [{ path: repo, readOnly: false, name: 'wired' }],
+      workflows: ['make'],
+      workflowRepos: { make: 'wired' },
+      hires: {},
+    }),
+  );
+  await assert.rejects(
+    handled(FACTORY_VOLUME_RM, { factory: 'wired', path: repo }, { env: ENV }),
+    (err: Error & { _tag?: string; details?: unknown }) =>
+      err._tag === 'Conflict' && isDeepStrictEqual(err.details, { kind: 'Volume', name: repo, users: ['make'] }),
+  );
 });

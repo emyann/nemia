@@ -337,6 +337,11 @@ describe('REFUSED: the import refuses before anything is written, and writes not
     assert.deepEqual(refused.details, { kind: 'Factory', name: NAME });
     assert.deepEqual(held(dst), before);
   });
+  test('the default factory is no move: Conflict, naming the Factory default', async () => {
+    const refused = refusal(await on(src, factoryExported('default', {})));
+    assert.equal(refused.kind, 'Conflict');
+    assert.deepEqual(refused.details, { kind: 'Factory', name: 'default' });
+  });
   test('a writable volume with no origin and nothing typed is Invalid, naming the flag that gives it one by its path', async () => {
     const dst = side('wf-move-dst-');
     const refused = refusal(await imported(dst, local, { volumes: { data: scratch('wf-move-volume-') } }));

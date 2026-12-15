@@ -386,13 +386,26 @@ export function holdRefusal(
 export function afterRefusal(after: readonly string[], parentOf: (runId: string) => Pick<ParentRun, 'record'>) {
   const seen = new Set<string>();
   for (const id of after) {
-    if (seen.has(id)) return `--after ${id} is given twice, and a run waits on another once. Give each run one --after.`;
+    if (seen.has(id))
+      return {
+        cause: 'FieldValueDuplicate',
+        run: id,
+        message: `--after ${id} is given twice, and a run waits on another once. Give each run one --after.`,
+      } as const;
     seen.add(id);
     const { record } = parentOf(id);
     if (!record)
-      return `--after ${id}: the store has no run ${id}. --after takes a run this one waits on, by its id — nemia get runs lists them.`;
+      return {
+        cause: 'FieldValueNotFound',
+        run: id,
+        message: `--after ${id}: the store has no run ${id}. --after takes a run this one waits on, by its id — nemia get runs lists them.`,
+      } as const;
     if (record.cancelledAt)
-      return `--after ${id}: ${id} was cancelled at ${record.cancelledAt}, and a cancelled run never succeeds, so this run would wait for ever. Start it without --after ${id}.`;
+      return {
+        cause: 'RunCancelled',
+        run: id,
+        message: `--after ${id}: ${id} was cancelled at ${record.cancelledAt}, and a cancelled run never succeeds, so this run would wait for ever. Start it without --after ${id}.`,
+      } as const;
   }
   return null;
 }

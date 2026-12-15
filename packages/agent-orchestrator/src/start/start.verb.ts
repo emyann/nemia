@@ -606,6 +606,21 @@ const parentsOf = (after: readonly string[]) =>
   );
 
 /**
+ * An `--after` refused, as the run it is about: a run the store does not have is not found, a run named twice or called off is invalid.
+ * @param refused What `afterRefusal` found: the cause, the run it is about, and the words.
+ */
+const afterRefused = (refused: NonNullable<ReturnType<typeof afterRefusal>>) =>
+  refused.cause === 'FieldValueNotFound'
+    ? new NotFound({
+        message: refused.message,
+        details: { kind: 'Run', name: refused.run, causes: [{ reason: refused.cause, field: 'payload.after' }] },
+      })
+    : new Invalid({
+        message: refused.message,
+        details: { kind: 'Run', name: refused.run, causes: [{ reason: refused.cause, field: 'payload.after' }] },
+      });
+
+/**
  * A folder run's record, its workspace its own directory in the store: fails with an `--after`'s refusal (`afterRefusal`), where the runs
  * it waits on read now.
  */
@@ -613,10 +628,7 @@ const folderRun = Effect.fn('folderRun')(function* (id: string, told: Told, step
   const home = yield* StoreRoot;
   const parents = yield* parentsOf(told.after ?? []);
   const refusedAfter = yield* tried(() => afterRefusal(told.after ?? [], (id) => parents.get(id) ?? {}));
-  if (refusedAfter)
-    return yield* Effect.fail(
-      new Invalid({ message: refusedAfter, details: { causes: [{ reason: 'FieldValueInvalid', field: 'payload.after' }] } }),
-    );
+  if (refusedAfter) return yield* Effect.fail(afterRefused(refusedAfter));
   const run: Run = {
     id,
     place: { kind: 'folder' },
@@ -638,10 +650,7 @@ const repositoryRun = Effect.fn('repositoryRun')(function* (id: string, told: To
   const { baseRef, branch } = yield* tried(() => openPlace(place, repo, isolate));
   const parents = yield* parentsOf(told.after ?? []);
   const refusedAfter = yield* tried(() => afterRefusal(told.after ?? [], (id) => parents.get(id) ?? {}));
-  if (refusedAfter)
-    return yield* Effect.fail(
-      new Invalid({ message: refusedAfter, details: { causes: [{ reason: 'FieldValueInvalid', field: 'payload.after' }] } }),
-    );
+  if (refusedAfter) return yield* Effect.fail(afterRefused(refusedAfter));
   const run: Run = {
     id,
     repo,
@@ -816,7 +825,7 @@ export const wiredRepoFor = Effect.fnUntraced(function* (name: string, workflow:
   return yield* Effect.fail(
     new Invalid({
       message: of.message,
-      details: { kind: 'Factory', name: name, causes: [{ reason: 'FieldValueInvalid', field: 'payload.repo' }] },
+      details: { kind: 'Factory', name: name, causes: [{ reason: 'FieldValueInvalid', field: 'query.repo' }] },
     }),
   );
 });
@@ -990,7 +999,7 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
   const unplaced = repoRefusal(opts, folder, factory, home);
   if (unplaced)
     return yield* Effect.fail(
-      new Invalid({ message: unplaced, details: { causes: [{ reason: 'FieldValueInvalid', field: 'payload.repo' }] } }),
+      new Invalid({ message: unplaced, details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.repo' }] } }),
     );
   const refusedGates = refusedAtStart(opts, steps);
   if (refusedGates)

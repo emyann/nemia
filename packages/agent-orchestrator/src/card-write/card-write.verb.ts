@@ -147,7 +147,7 @@ export const replaceCard = Effect.fn('replaceCard')(function* (name: string, nam
   const refusedWorkflow = workflowWriteRefusal(spec.workflow, card.workflow);
   if (refusedWorkflow !== undefined) return yield* Effect.fail(new Invalid({ message: refusedWorkflow }));
   const ids = new Set(yield* runDoor.runs.ids());
-  const refusedRuns = contextRefusal(spec.from ?? [], [], (id) => ids.has(id), undefined, 'spec.from');
+  const refusedRuns = contextRefusal(spec.from ?? [], [], (id) => ids.has(id), undefined, 'spec.from', 'spec.from');
   if (refusedRuns) return yield* Effect.fail(refusedRuns);
   const files = yield* cardFilesJudged(card.name, yield* filesKept(namespace, spec.files ?? []), card.files ?? [], started.length > 0);
   const labels = metadata.labels ?? card.labels ?? {};

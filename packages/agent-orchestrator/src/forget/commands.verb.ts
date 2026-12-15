@@ -59,7 +59,12 @@ export const forgetRefusal = (forgot: Forgot) => {
   if (kind === 'missing') return new NotFound({ message, details: { kind: 'Run', name: forgot.id } });
   return new Conflict({
     message: kind === 'refused' ? (forgot.refusal ?? message) : message,
-    details: { kind: 'Run', name: forgot.id, causes: [{ reason: kind === 'refused' ? 'InFlight' : 'InUse' }] },
+    details: {
+      kind: 'Run',
+      name: forgot.id,
+      causes: [{ reason: kind === 'refused' ? 'InFlight' : 'InUse' }],
+      ...(kind === 'held' ? { users: forgot.left.flatMap((l) => (l.heldBy ? [l.heldBy] : [])) } : {}),
+    },
   });
 };
 

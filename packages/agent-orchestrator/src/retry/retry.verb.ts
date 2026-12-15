@@ -34,10 +34,6 @@ import { RunId } from '../record/record.model.ts';
 import { headsNow } from '../standing/standing.verb.ts';
 
 /**
- * A person's ask, written: the run, the ask and its file — and `stopFirst`, when the tick stops the step's blocked session before it files
- * the try.
- */
-/**
  * The refusal of a retry, as a `Conflict` on the run: the decider's cause and field.
  * @param id The run.
  * @param refused What `retryRefusal` said.
@@ -52,6 +48,10 @@ const retryRefused = (id: string, refused: RetryRefused) =>
     },
   });
 
+/**
+ * A person's ask, written: the run, the ask and its file — and `stopFirst`, when the tick stops the step's blocked session before it files
+ * the try.
+ */
 export type Asked = { run: Run; ask: RetryAsk; file: string; stopFirst: boolean };
 
 /**

@@ -912,9 +912,10 @@ export const ROLE_ORIGINS = ['builtin', 'user', 'template'] as const;
 export type ProposableKind = (typeof PROPOSABLE_KINDS)[number];
 
 /**
- * Why a call on a proposal is refused where the caller may not make it (a 403): an approval refused (`proposalApproval`), a proposal in
- * another factory than the caller's (`mayPropose`), an approval the caller's roles do not grant (`Ungranted`), or one that would grant a
- * Role or a binding past what the caller holds (`Escalates`).
+ * Why a call is refused where the caller may not make it: a proposal's (a 403), or a run step's that is not waiting (`NotWaiting`, a
+ * 409: an approval, retry, round, acceptance or merge of a step that does not wait for it). A proposal's: an approval refused
+ * (`proposalApproval`), a proposal in another factory than the caller's (`mayPropose`), an approval the caller's roles do not grant
+ * (`Ungranted`), or one that would grant a Role or a binding past what the caller holds (`Escalates`).
  */
 export const PROPOSAL_REFUSALS = ['NotWaiting', 'OtherFactory', 'OwnAgent', 'Ungranted', 'NoRule', 'Escalates'] as const;
 

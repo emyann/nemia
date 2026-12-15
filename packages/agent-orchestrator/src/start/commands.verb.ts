@@ -295,7 +295,7 @@ const modelsGiven = (given: Pick<StartInput, 'models'>) => {
   if ('why' in read)
     throw new Invalid({
       message: `nemia start --model ${read.why}, once per step. Nothing was started.`,
-      details: { causes: [{ reason: 'FieldValueInvalid', field: 'payload.model' }] },
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'payload.models' }] },
     });
   return { models: read.models };
 };

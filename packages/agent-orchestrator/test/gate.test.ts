@@ -27,6 +27,7 @@ import {
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
+import { refusedFor } from './assessed.ts';
 import { ASKED_PRIORITY } from '../src/status/status.ts';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -872,7 +873,7 @@ describe('`nemia approve`, REFUSED with nothing written', () => {
     markCancelled(ROOT, called.id);
     await assert.rejects(
       runWith(called.e, approveRun(called.id, 'plan')),
-      refusedAs('Conflict', 'was cancelled at ', 'a cancelled run files nothing'),
+      refusedFor('Conflict', 'RunCancelled', { kind: 'Run', name: called.id }),
     );
     assert.deepEqual(asksOf(called.id), []);
   });

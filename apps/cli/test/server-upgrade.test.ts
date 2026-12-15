@@ -113,6 +113,7 @@ function standIn(stand: Stand, upgrades = true) {
         const { tag } = JSON.parse(text) as { tag: string };
         stand.posted.push(tag);
         if (tag === 'v-conflict') return json(409, status(409, 'Conflict', 'an upgrade is already running'));
+        if (tag === 'v-exists') return json(409, status(409, 'AlreadyExists', 'an upgrade of that tag is already there'));
         if (tag === 'v-forbidden') return json(403, status(403, 'Forbidden', 'a session may not upgrade the server'));
         return json(200, upgradeOf(tag, 'pending'));
       }
@@ -224,9 +225,10 @@ test('an upgrade that failed exits 1, its output, naming its log, on stdout', as
   assert.match(said.out, /\/srv\/nemia\/upgrade\.log/);
 });
 
-test("REFUSED: the api's refusals keep their codes: a conflict exits 1, a forbidden start 2", async () => {
+test("REFUSED: the api's refusals keep their codes: a conflict exits 1, a taken name and a forbidden start 2", async () => {
   const env = aLaptop('nemia-su-refused-', await started(freshStand()));
   assert.equal((await nemia(['server', 'upgrade', 'v-conflict'], env)).code, 1);
+  assert.equal((await nemia(['server', 'upgrade', 'v-exists'], env)).code, 2, 'a create that meets a taken name is a refusal, not a clash');
   assert.equal((await nemia(['server', 'upgrade', 'v-forbidden'], env)).code, 2);
 });
 

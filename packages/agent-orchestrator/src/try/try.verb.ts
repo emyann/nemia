@@ -50,7 +50,7 @@ const triedAgent = Effect.fnUntraced(function* ({ who, from, name, brief, repo, 
   const where = yoursOnlyRefusal(who, 'agents', from, name, repo, home);
   if (where)
     return yield* Effect.fail(
-      new Invalid({ message: where, details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid', field: 'payload.place' }] } }),
+      new Invalid({ message: where, details: { kind: 'Agent', name, causes: [{ reason: 'FieldValueInvalid', field: 'name' }] } }),
     );
   if (!brief.trim()) {
     return yield* Effect.fail(

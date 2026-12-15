@@ -25,7 +25,7 @@ import type { RepositoryRun, Run } from '../src/run.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story, type Board } from './story.ts';
 import { decisionOn } from './screens.ts';
-import { names, namesFor } from './assessed.ts';
+import { names, namesFor, refusedFor } from './assessed.ts';
 import {
   advanceRun,
   cancelRun,
@@ -613,7 +613,7 @@ describe('`nemia start --after` reads no branch: a parent whose branch is droppe
     const before = runsWritten();
     await assert.rejects(
       stage.runPlaced(startRun({ brief: 'another child', repo, workflowDir: twoSteps(), after: ['nobody-x9'] })),
-      refusedNaming('Invalid', '--after nobody-x9:', 'no run nobody-x9', 'nemia get runs'),
+      refusedFor('NotFound', 'FieldValueNotFound', { kind: 'Run', name: 'nobody-x9', field: 'payload.after' }),
     );
     assert.equal(runsWritten(), before, 'nothing written');
   });
@@ -627,7 +627,7 @@ describe('`nemia start --after` reads no branch: a parent whose branch is droppe
     board().settle(`${failed.run.id}-implement`, 'failed');
     await tick(failed.run.id);
     await releasing(failed.run.id);
-    await assert.rejects(releasing(failed.run.id), refusedNaming('Conflict', `${failed.run.id}'s waiters were released at`));
+    await assert.rejects(releasing(failed.run.id), refusedFor('Conflict', 'Released', { kind: 'Run', name: failed.run.id }));
   });
   test('a parent that succeeded, its branch dropped unmerged, frees its child, which starts from the base as it is without the parent’s work', async () => {
     const p = await aParent(repo, { work: 'dropped.txt' });

@@ -22,14 +22,13 @@ type Change = { kind: 'remove'; name: string } | { kind: 'switch'; name: string;
 const SWITCHES: ReadonlyArray<{ key: SwitchKey; label: string; means: string }> = [
   {
     key: 'claudeMd',
-    label: 'Load its memory files',
-    means: "The memory files it holds load into the sessions of this factory's runs. Off unless you turn it on.",
+    label: 'Memory files',
+    means: 'Loads its memory files into sessions. Off by default.',
   },
   {
     key: 'skills',
-    label: 'Offer its skills',
-    means:
-      "A repository's skills, its dependencies' included, are offered to the runs that work in it; a read-only folder's to every run. On unless you turn it off.",
+    label: 'Skills',
+    means: 'Offers its skills to its runs. On by default.',
   },
 ];
 
@@ -132,12 +131,11 @@ export function FoldersCard({ factory }: { factory: Pick<Factory, 'name' | 'volu
             Folders <span className="text-on-surface-variant">{factory.volumes.length}</span>
           </Title>
         }
-        supportingText="What this factory's runs reach: the repositories it works on and the folders every local step reads."
         classNames={{ header: 'mb-0' }}
       />
       {factory.volumes.length === 0 ? (
         <Body component="p" size="medium" data-no-volumes className="text-on-surface-variant">
-          No folder yet: this factory starts no run until it has one.
+          No folders. Runs need one.
         </Body>
       ) : (
         factory.volumes.map((v, i) => (

@@ -28,6 +28,18 @@ export function act<A>(effect: Effect.Effect<A, { readonly _tag: string }>) {
   throw Cause.squash(exit.cause);
 }
 
+/**
+ * An act of a door that must be refused: the refusal's kind and the `details` it carries, which name the served object it is about. A
+ * success or a defect fails the walk.
+ */
+export function refusal(effect: Effect.Effect<unknown, { readonly _tag: string; readonly details?: unknown }>) {
+  const exit = Effect.runSyncExit(effect);
+  if (Exit.isSuccess(exit)) return assert.fail('was not refused');
+  const failed = exit.cause.reasons.find(Cause.isFailReason);
+  if (failed) return { refused: failed.error._tag, details: failed.error.details };
+  throw Cause.squash(exit.cause);
+}
+
 /** An act of a door that must succeed: what it succeeded with; a refusal fails the walk. */
 export function done<A>(effect: Effect.Effect<A, { readonly _tag: string }>) {
   const answer = act(effect);

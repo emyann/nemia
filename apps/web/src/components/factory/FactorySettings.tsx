@@ -36,7 +36,7 @@ function HeadMenu({ line }: { line: string }) {
     <Menu
       placement="bottom end"
       triggerButton={<IconButton variant="standard" size="small" icon={Ellipsis} aria-label="More about this factory" data-settings-menu />}
-      items={[{ id: 'session', label: 'Copy the session command', onAction: copy }]}
+      items={[{ id: 'session', label: 'Copy session command', onAction: copy }]}
     />
   );
 }
@@ -140,7 +140,7 @@ export function FactorySettings({
       <Page name={name} gap="gap-8">
         {head}
         <Body component="p" size="medium" data-no-factory={name} className="text-on-surface-variant">
-          No factory is named {name}: every factory is listed on Home.
+          No factory named {name}.
         </Body>
       </Page>
     );
@@ -173,6 +173,9 @@ export function FactorySettings({
   return (
     <Page name={name} gap="gap-6">
       {head}
+      <Body component="p" size="medium" className="text-on-surface-variant">
+        Where your workflows run, with the agents it hires.
+      </Body>
       <SettingsGlance factory={factory} programs={programs} nemiaOn={nemiaOn} />
       <SettingsWaits factory={factory} programs={programs} rulesError={rules?.error ?? null} />
       {shown.offered.length === 1 ? content.general : <TabStrip name={name} shown={shown} label={label} content={content} />}

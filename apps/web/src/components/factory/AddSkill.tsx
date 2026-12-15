@@ -171,10 +171,7 @@ function useAdd(factory: string, onClose: () => void) {
         return await setSkillGets(factory, made.metadata.name, added.gets);
       } catch (e) {
         await reload();
-        throw new Error(
-          `${made.metadata.name} is now in your library, but adding it to the list was refused: ${e instanceof Error ? e.message : String(e)} Add it from Your library.`,
-          { cause: e },
-        );
+        throw new Error(`Not added: ${e instanceof Error ? e.message : String(e)} ${made.metadata.name} is in Library.`, { cause: e });
       }
     },
     onSuccess: async () => {
@@ -234,7 +231,7 @@ export function AddSkill({ factory, isOpen, onClose }: { factory: string; isOpen
             {read instanceof Error ? (
               <ReadTrouble what="your library" error={read} className="text-on-surface-variant" />
             ) : library.data === undefined || table.data === undefined || catalogs.data === undefined ? (
-              <Reading label="Reading your library…">
+              <Reading label="Reading library…">
                 <ReadingLines widths={['w-40', 'w-2/3', 'w-48']} className="gap-2" />
               </Reading>
             ) : (

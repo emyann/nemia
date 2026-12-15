@@ -48,7 +48,13 @@ export const SAY: Served<
   input: SayInput,
   handler: Effect.fnUntraced(function* ({ runId, step, text: given, caller, from }: SayInput) {
     const refused = fromRefusal(from);
-    if (refused !== null) return yield* Effect.fail(new Invalid({ message: refused.message }));
+    if (refused !== null)
+      return yield* Effect.fail(
+        new Invalid({
+          message: refused.message,
+          details: { kind: 'Run', name: runId, causes: [{ reason: 'FieldValueNotSupported', field: 'from' }] },
+        }),
+      );
     const told = yield* sayRun(runId, step, given, { caller });
     const answer =
       'kept' in told

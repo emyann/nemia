@@ -97,7 +97,7 @@ export const Reading: Story = {
     </Unread>
   ),
   play: async (context) => {
-    await saysReading('Reading the triggers…')(context);
+    await saysReading('Reading triggers…')(context);
     await expect(within(context.canvasElement).getByRole('button', { name: 'Add a trigger' })).toBeDisabled();
     await expect(within(context.canvasElement).getByRole('button', { name: 'Add a schedule' })).toBeDisabled();
   },
@@ -144,7 +144,7 @@ export const Filled: Story = {
     await expect(janitor.querySelector('[data-schedule-last] a')).toHaveAttribute('href', '/runs/sweep-the-stats-k2v9');
     await expect(janitor.querySelector('[data-schedule-refused]')).toBeNull();
     const refused = canvasElement.querySelector('[data-factory-schedule="report"] [data-schedule-refused]');
-    await expect(refused).toHaveTextContent('Its latest start was refused: report: the factory does not offer this workflow.');
+    await expect(refused).toHaveTextContent('Last start refused: report: the factory does not offer this workflow.');
     await expect(page.getByRole('heading', { name: /Triggers/ })).toBeVisible();
   },
 };

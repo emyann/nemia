@@ -47,7 +47,13 @@ function hiddenLine(prompt: string) {
     const typed = (chunk: Buffer | string) => {
       for (const ch of chunk.toString()) {
         if (ch === '\r' || ch === '\n') return done();
-        if (ch === STOP) return done(new Invalid({ message: `nemia ${TOKEN_NAME} set: stopped, and nothing was written: run it again.` }));
+        if (ch === STOP)
+          return done(
+            new Invalid({
+              details: { causes: [{ reason: 'FieldValueRequired', field: 'token' }] },
+              message: `nemia ${TOKEN_NAME} set: stopped, and nothing was written: run it again.`,
+            }),
+          );
         line = ERASE.includes(ch) ? line.slice(0, -1) : line + ch;
       }
     };

@@ -18,7 +18,7 @@ import { cardText, fromLine, parseInboxCard, sendBackStep, type InboxCard } from
 import { cardFilesJudged } from '../inbox/inbox.store.ts';
 import { withKey } from '../frontmatter/frontmatter.ts';
 import { filesKept, replaceCard } from '../card-write/card-write.verb.ts';
-import { Conflict, NotFound } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, NotFound } from '../refusal/refusal.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { cardActOf, cardsOf, type CardItem } from './index.ts';
 
@@ -262,7 +262,9 @@ const fileOne = Effect.fnUntraced(function* (
   );
   const filed = yield* Effect.result(door.cards.add(card$, text));
   if (filed._tag === 'Success') return said('create');
-  return filed.failure instanceof Conflict ? said('filed') : stopped(node, name, 'filed', filed.failure.message);
+  return filed.failure instanceof AlreadyExists || filed.failure instanceof Conflict
+    ? said('filed')
+    : stopped(node, name, 'filed', filed.failure.message);
 });
 
 /** Write the card `card` as the item of a `patch` node says, at the version the step read, as `nemia apply` writes a card. */

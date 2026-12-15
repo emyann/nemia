@@ -481,6 +481,20 @@ is three words at most, a line ten words or two sentences. A text over
 that is listed in the `longText` baseline, one file per source file, which
 only shrinks; one that stays is in `KEPT` with why.
 
+The patterns the factory's pages set, which the other areas copy:
+
+- **Loading label:** `Reading <noun>…`, no article: "Reading servers…".
+- **Unknown name:** "No factory named {name}."; with a page's own heading, "Unknown factory" and one line that says what to type.
+- **The default factory's empty page:** "The default factory has no <noun>." Nothing about why.
+- **Empty list:** "No <nouns>", or "None" in a cell. A second short sentence stays only where it gives the next step or a format ("No skills. A skill is a folder with a SKILL.md.").
+- **Paragraph under a title or card heading:** deleted. What it said that the title does not goes on the title's hover (a native `title`) as one sentence; a warning stays as one line.
+- **Field hint:** kept for a format ("Letters, digits, - and _.", "name=value, separated by commas.") or a warning; one that restates its label goes.
+- **Done line:** "<Past>. <What follows, five words at most>." ("Recorded. New runs use it.")
+- **Add buttons** stay three words ("Add a skill"); each dialog's title matches its button.
+- **Radio tile description** that restates its title is deleted.
+- **A state or a switch:** one word or two, its meaning on hover ("Memory files", hover "Loads its memory files into sessions.").
+- **The concept sentences** (factory, hire, proposal, program) are ten words or fewer, so `KEPT` stays empty.
+
 ### File names, counts and marks
 
 Three small rules hold for every page.

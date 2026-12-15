@@ -53,6 +53,7 @@ const resolutionProposed: ResolutionProposed = (factory, owned, title, body) =>
       return yield* Effect.fail(
         new Conflict({
           message: `nemia factory resolve: the session token in WF_SESSION_TOKEN is refused (${caller.reason}): run it from the session its run filed, or from your own shell, where none is set. Nothing was proposed; your choice is kept.`,
+          details: { kind: 'Factory', name: factory, causes: [{ reason: caller.reason }] },
         }),
       );
     return yield* proposedBy(caller, place)(factory, owned, title, body);

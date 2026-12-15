@@ -85,8 +85,15 @@ const repoOf = (args: Args, running: Running) =>
 /** The answer of a place verb, or refused: `NotFound` in the place's words where it refused, `Conflict` where it could not be read. */
 function answered<V extends PlaceVerb>(tag: string, outcome: PlaceOutcome<V>) {
   if ('answer' in outcome) return outcome.answer;
-  if ('refused' in outcome) throw new NotFound({ message: `${BY} ${tag}: ${outcome.refused}` });
-  throw new Conflict({ message: `${BY} ${tag}: the git place did not answer (${outcome.unread.said}): nothing changed; run it again.` });
+  if ('refused' in outcome)
+    throw new NotFound({
+      message: `${BY} ${tag}: ${outcome.refused}`,
+      details: { causes: [{ reason: 'FieldValueNotFound', field: 'tag' }] },
+    });
+  throw new Conflict({
+    message: `${BY} ${tag}: the git place did not answer (${outcome.unread.said}): nothing changed; run it again.`,
+    details: {},
+  });
 }
 
 /** Runs the build's commands in its tree on its trial store; refused (`Invalid`) at the first that fails, naming it, its exit and log. */
@@ -96,6 +103,7 @@ function checked(tag: string, building: Building, env: NodeJS.ProcessEnv) {
     if (exit !== 0)
       throw new Invalid({
         message: `${BY} ${tag}: ${argv.join(' ')} exited ${exit}, so nothing changed and releases/${CURRENT} stays where it was: read ${building.log}.`,
+        details: {},
       });
   }
 }
@@ -115,6 +123,7 @@ function carried(tag: string, building: Building, archive: boolean, root: string
     const last = lastLineFrom(building.log, from);
     throw new Invalid({
       message: `${BY} ${tag}: its nemia doctor carry, which installs this store's harnesses at ${tag}'s pins, exited ${exit}${last === undefined ? '' : `, its last line: ${last}`}; so nothing changed and releases/${CURRENT} stays where it was: read ${building.log}, then run the upgrade again.`,
+      details: {},
     });
   }
 }
@@ -140,10 +149,12 @@ function prepared(place: Place, tag: string, repo: string, root: string, env: No
     if (had !== undefined)
       throw new Conflict({
         message: `${BY} ${tag}: releases/${tag} was built at ${had.commit.slice(0, 7)}, and the tag now names ${commit.slice(0, 7)}: the tag moved. Tag the new commit with a new name.`,
+        details: { causes: [{ reason: 'FieldValueInvalid', field: 'tag' }] },
       });
     if (typeof scriptsOf(building.tree)[RELEASE_CHECK] !== 'string')
       throw new Invalid({
         message: `${BY} ${tag}: the tag's package.json has no ${RELEASE_CHECK} script, so it cannot be checked as a release: tag a commit that has one.`,
+        details: { causes: [{ reason: 'FieldValueInvalid', field: 'tag' }] },
       });
     checked(tag, building, env);
     answered(tag, place.askNow('seal', { tree: building.tree }));
@@ -153,6 +164,7 @@ function prepared(place: Place, tag: string, repo: string, root: string, env: No
     if (!placeRelease(building.tree, tag, root))
       throw new Conflict({
         message: `${BY} ${tag}: releases/${tag} was placed by another upgrade meanwhile: run it again to switch to it.`,
+        details: {},
       });
     switchCurrent(tag, root);
     return { release, built: true };
@@ -176,9 +188,13 @@ async function archived(install: Extract<Running, { kind: 'install' }>, tag: str
   if (platform === null)
     throw new Invalid({
       message: `${BY} ${tag}: no archive is published for ${process.platform}-${process.arch}: build the release from its repository, nemia upgrade ${tag} --repo <checkout>.`,
+      details: { causes: [{ reason: 'FieldValueRequired', field: 'repo' }] },
     });
   if (parseVersion(tag) === null)
-    throw new Invalid({ message: `${BY} ${tag}: a published release's tag is its version, like nemia upgrade v1.3.0.` });
+    throw new Invalid({
+      message: `${BY} ${tag}: a published release's tag is its version, like nemia upgrade v1.3.0.`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'tag' }] },
+    });
   const building = buildingOf(tag, new Date().toISOString().replace(/[:.]/g, '-'), root);
   try {
     const had = releaseFileOf(releaseDir(tag, root));
@@ -199,17 +215,22 @@ function placedArchive(source: string, tag: string, platform: ReleasePlatform, b
   if (packed?.tag !== tag)
     throw new Invalid({
       message: `${BY} ${tag}: the archive holds no release.json of ${tag} at its root, so it is no release of it: nothing changed; check the download base in release.json (source).`,
+      details: {},
     });
   const exit = ranInto([path.join(building.tree, 'bin', 'nemia'), 'version'], building.tree, trialEnv(env, building.trial), building.log);
   if (exit !== 0)
     throw new Invalid({
       message: `${BY} ${tag}: its bin/nemia version exited ${exit}, so nothing changed and releases/${CURRENT} stays where it was: read ${building.log}.`,
+      details: {},
     });
   carried(tag, building, true, root, env);
   const release: ReleaseFile = { tag, commit: packed.commit, source, builtAt: new Date().toISOString(), from: 'archive', platform };
   writeReleaseFile(building.tree, release);
   if (!placeRelease(building.tree, tag, root))
-    throw new Conflict({ message: `${BY} ${tag}: releases/${tag} was placed by another upgrade meanwhile: run it again to switch to it.` });
+    throw new Conflict({
+      message: `${BY} ${tag}: releases/${tag} was placed by another upgrade meanwhile: run it again to switch to it.`,
+      details: {},
+    });
   switchCurrent(tag, root);
   return release;
 }
@@ -225,6 +246,7 @@ function floorRefusal(tag: string, root: string) {
   const oldest = versionTag(floor);
   throw new Conflict({
     message: `${BY} ${tag}: the store ${root} has been run by a release that ${tag} cannot read; the oldest release that can is ${oldest} (store.json). Upgrade to ${oldest} or newer, like nemia upgrade ${oldest}.`,
+    details: { causes: [{ reason: 'FieldValueNotSupported', field: 'tag' }] },
   });
 }
 
@@ -375,7 +397,10 @@ const tagOf = (args: Args, running: Running) => {
       (latest) => latest.tag,
     );
   return Effect.fail(
-    new Invalid({ message: `${BY} takes the tag to build on a release built from its repository, like nemia upgrade v1.2.0: ${SHAPE}.` }),
+    new Invalid({
+      message: `${BY} takes the tag to build on a release built from its repository, like nemia upgrade v1.2.0: ${SHAPE}.`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'tag' }] },
+    }),
   );
 };
 
@@ -398,7 +423,7 @@ export const upgrade = Effect.fn('upgrade')(function* (
   const tag = yield* tagOf(args, running);
   yield* tried(() => {
     const wrong = tagRefusal(tag);
-    if (wrong !== null) throw new Invalid({ message: wrong });
+    if (wrong !== null) throw new Invalid({ message: wrong, details: { causes: [{ reason: 'FieldValueInvalid', field: 'tag' }] } });
     floorRefusal(tag, root);
   });
   const archive = archiveInstall(running) ? running : null;

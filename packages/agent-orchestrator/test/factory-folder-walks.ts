@@ -83,13 +83,13 @@ export const FOLDER_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { placed: '<root>/factories/acme', servers: { docs: { type: 'http', url: 'https://docs.example/mcp' } } },
     },
     {
-      name: 'REFUSED: where its folder is, a Conflict, the folder left as it was',
+      name: 'REFUSED: where its folder is, AlreadyExists, the folder left as it was',
       walk: ({ door }) => {
         done(door.folder.place(nameOf('acme'), [aFile('tree/a.md', 'one\n')]));
         const again = act(door.folder.place(nameOf('acme'), [aFile('tree/b.md', 'two\n')]));
         return { again, paths: pathsOf(done(door.folder.read(nameOf('acme'))).files) };
       },
-      says: { again: { refused: 'Conflict' }, paths: ['tree/a.md'] },
+      says: { again: { refused: 'AlreadyExists' }, paths: ['tree/a.md'] },
     },
     {
       name: 'REFUSED: a path that climbs out of the folder, or is whole, is Invalid, nothing placed',

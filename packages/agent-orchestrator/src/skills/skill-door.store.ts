@@ -23,10 +23,9 @@ import path from 'node:path';
 import { Context, Effect, Layer } from 'effect';
 import { knownIn } from '../folder/known.store.ts';
 import { checked, doorOf, fromThrow, rootedDoor, type DoorOf } from '../door/door.store.ts';
-import { Conflict, Invalid, NotFound, type Refusal } from '../refusal/refusal.ts';
+import { Invalid, NotFound, refusalOf, type Refusal } from '../refusal/refusal.ts';
 import { definitionVersionRefusal, type DefinitionThere, type SkillsFound } from '../agents/agents.ts';
 import { Skill, SkillName } from '../agents/agents.model.ts';
-import type { VersionRefused } from '../folder/folder.ts';
 import { skillFilesRefusal, type SkillDraft, type SkillOther } from './skills.ts';
 import { skillsFor, skillVersion, type Places } from './read.store.ts';
 import {
@@ -117,14 +116,6 @@ const draftedSkill = (name: string, draft: SkillDraft) => ({
   body: String(draft.body ?? ''),
 });
 
-/** The refusal `definitionVersionRefusal` chose, as the refusal of its kind. */
-const refusalOf = (refused: VersionRefused) =>
-  refused.kind === 'NotFound'
-    ? new NotFound({ message: refused.message })
-    : refused.kind === 'Conflict'
-      ? new Conflict({ message: refused.message })
-      : new Invalid({ message: refused.message });
-
 /**
  * The door over `layer`: each method as `doorOf` makes it, each name and each write checked before the layer acts.
  * @param layer The layer the door's methods act on, once each name and write is checked.
@@ -137,7 +128,12 @@ export function skillDoorOver(layer: SkillLayer) {
       list: (holder) =>
         path.isAbsolute(holder)
           ? door.list(holder as SkillName)
-          : Effect.fail(new Invalid({ message: `${holder} is not absolute: name the folder of skills by its whole path.` })),
+          : Effect.fail(
+              new Invalid({
+                message: `${holder} is not absolute: name the folder of skills by its whole path.`,
+                details: { causes: [{ reason: 'FieldValueInvalid', field: 'dir' }] },
+              }),
+            ),
       read: (name, at) => door.read(name, at),
       others: (name, at) => door.others(name, at),
       there: (name, at) => door.there(name, at),
@@ -148,10 +144,17 @@ export function skillDoorOver(layer: SkillLayer) {
           if ('body' in named) {
             yield* skillChecked(draftedSkill(name, named));
             const files = skillFilesRefusal(named.files);
-            if (files !== undefined) return yield* Effect.fail(new Invalid({ message: `skills/${name}: ${files}` }));
+            if (files !== undefined)
+              return yield* Effect.fail(
+                new Invalid({
+                  message: `skills/${name}: ${files}`,
+                  details: { kind: 'Skill', name, causes: [{ reason: 'FieldValueInvalid', field: 'files' }] },
+                }),
+              );
           }
           const refused = definitionVersionRefusal('skill', name, 'write', yield* door.there(name, at), version);
-          if (refused !== null) return yield* Effect.fail(refusalOf(refused));
+          if (refused !== null)
+            return yield* Effect.fail(refusalOf(refused.kind, { message: refused.message, details: { kind: 'Skill', name } }));
           return yield* door.write(name, named, version, at, where);
         }),
       copy: (name, from, to, where) => Effect.andThen(nameChecked(name), door.copy(name, from, to, where)),
@@ -162,10 +165,14 @@ export function skillDoorOver(layer: SkillLayer) {
           const there = yield* door.there(name, at);
           if (there.kind === 'none')
             return yield* Effect.fail(
-              new NotFound({ message: `No skill ${name} in ${at}: list the skills there, and remove one it holds.` }),
+              new NotFound({
+                message: `No skill ${name} in ${at}: list the skills there, and remove one it holds.`,
+                details: { kind: 'Skill', name },
+              }),
             );
           const refused = definitionVersionRefusal('skill', name, 'remove', there, version);
-          if (refused !== null) return yield* Effect.fail(refusalOf(refused));
+          if (refused !== null)
+            return yield* Effect.fail(refusalOf(refused.kind, { message: refused.message, details: { kind: 'Skill', name } }));
           return yield* door.remove(name, at);
         }),
     },

@@ -256,6 +256,7 @@ export function instructionAt(factory: Pick<Factory, 'name' | 'volumes' | 'instr
   if (folder === undefined)
     throw new Invalid({
       message: `the factory ${factory.name} works on no repository, so its instruction has no folder: ${volumeAddLine(factory.name)}, or keep it in the store with nemia factory words ${factory.name} --store`,
+      details: { kind: 'Factory', name: factory.name },
     });
   const relative = at?.path ?? DEFAULT_INSTRUCTION;
   return { in: 'folder', folder, path: relative, file: path.join(folder, relative) } satisfies InstructionPlace;

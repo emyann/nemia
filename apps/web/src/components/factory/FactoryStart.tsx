@@ -67,17 +67,14 @@ function StartIn({ name, workflow }: { name: string; workflow?: string }) {
   const factory = factories.data?.find((f) => f.name === name);
   const place = factory ? startPlace(factory) : null;
   return (
-    <BarPanel
-      title={<>Start a run in {name}</>}
-      description="A run of one of the workflows the factory offers, with its hires, on one of its repositories; it shows in its Runs."
-    >
+    <BarPanel title={<>Start a run in {name}</>}>
       {factories.error ? (
         <ReadTrouble what="the factories" error={factories.error} />
       ) : !factories.data ? (
-        <StartReading label="Reading the factories…" />
+        <StartReading label="Reading factories…" />
       ) : place === null ? (
         <p data-unplaced className="text-body-medium text-yours">
-          {factory ? 'The default factory starts no run from here: start one from the Workflows page.' : `No factory is named ${name}.`}
+          {factory ? 'The default factory starts runs from Workflows.' : `No factory named ${name}.`}
         </p>
       ) : 'why' in place ? (
         <p data-unplaced className="text-body-medium text-yours">
@@ -108,11 +105,11 @@ function StartReading({ label }: { label: string }) {
 function AskFactory() {
   const factories = useQuery(factoriesQuery);
   return (
-    <BarPanel title="Start a run" description="A run starts in a factory: pick the one it starts in, then its repository and workflow.">
+    <BarPanel title="Start a run">
       {factories.error ? (
         <ReadTrouble what="the factories" error={factories.error} />
       ) : !factories.data ? (
-        <StartReading label="Reading the factories…" />
+        <StartReading label="Reading factories…" />
       ) : (
         <FactoryChoice factories={factories.data} />
       )}
@@ -138,9 +135,7 @@ export function FactoryChoice({ factories }: { factories: readonly Factory[] }) 
         Factory
       </legend>
       {!places.length ? (
-        <p className="text-body-small text-on-surface-variant">
-          No factory is filed to start a run in: a run in none starts from the Workflows page.
-        </p>
+        <p className="text-body-small text-on-surface-variant">No factories. Start from Workflows.</p>
       ) : (
         <ul className="divide-y divide-outline-variant border border-outline">
           {places.map(({ name, why }) => (
@@ -187,11 +182,11 @@ function OnRepo({ place, workflow }: { place: { factory: string; repos: string[]
         <Workflows key={place.repo} place={{ factory: place.factory, repo: place.repo }} initial={workflow} />
       </>
     );
-  return factory === undefined ? null : <Unfixed factory={factory} repos={place.repos.length} initial={workflow} />;
+  return factory === undefined ? null : <Unfixed factory={factory} initial={workflow} />;
 }
 
-/** The start in `factory`, of `repos` repositories: the workflow picked by name, then the repository its wiring gives it. */
-function Unfixed({ factory, repos, initial }: { factory: Factory; repos: number; initial?: string }) {
+/** The start in `factory`: the workflow picked by name, then the repository its wiring gives it. */
+function Unfixed({ factory, initial }: { factory: Factory; initial?: string }) {
   const [picked, setPicked] = useState<string | null>(initial?.slice(initial.indexOf(':') + 1) ?? null);
   const offered = factory.workflows ?? [];
   const on = picked === null ? null : startRepo(factory, picked);
@@ -202,13 +197,13 @@ function Unfixed({ factory, repos, initial }: { factory: Factory; repos: number;
           <>
             <p className="text-body-medium font-medium">Workflow</p>
             <p data-no-workflow className="text-body-small text-yours">
-              The factory {code(factory.name)} offers no workflow yet: attach one with {code(factory.commands.attach)}.
+              No workflows. Attach one with {code(factory.commands.attach)}.
             </p>
           </>
         ) : (
           <Select
             label="Workflow"
-            placeholder="Pick what runs"
+            placeholder="Pick a workflow"
             value={picked}
             onChange={(key) => setPicked(key === null ? null : String(key))}
             data-pick-workflow
@@ -219,9 +214,6 @@ function Unfixed({ factory, repos, initial }: { factory: Factory; repos: number;
             ))}
           </Select>
         )}
-        <p className="text-body-small text-on-surface-variant">
-          The factory {code(factory.name)} works on {repos} repositories: its wiring says which one each workflow runs on.
-        </p>
       </div>
       {on !== null && 'why' in on && (
         <p data-unwired={on.refused} className="text-body-small break-words text-yours">
@@ -261,14 +253,14 @@ function Workflows({ place, only, initial }: { place: Place; only?: string; init
           Workflow
         </legend>
         {workflows.error ? (
-          <ReadTrouble what={`the workflows of the factory ${place.factory}`} error={workflows.error} className="text-body-small" />
+          <ReadTrouble what={'the workflows'} error={workflows.error} className="text-body-small" />
         ) : !workflows.data ? (
-          <Reading label="Reading the workflows…">
+          <Reading label="Reading workflows…">
             <ReadingLines widths={['w-40', 'w-48', 'w-36']} className="gap-1.5 text-body-medium" />
           </Reading>
         ) : !workflows.data.length ? (
           <p className="text-body-small text-on-surface-variant">
-            No workflow the factory attaches is on {path(place.repo)}: attach one there{attach ? <> with {code(attach)}</> : null}.
+            No workflows on {path(place.repo)}. Attach one{attach ? <> with {code(attach)}</> : null}.
           </p>
         ) : (
           <RadioTileGroup aria-labelledby={legend} value={picked} onChange={setPicked} layout="column">

@@ -90,6 +90,7 @@ export const scheduleObject = Effect.fn('scheduleObject')(function* (
     return yield* Effect.fail<NotFound | Invalid>(
       new NotFound({
         message: `the factory ${namespace} schedules no workflow ${name}: schedule it with nemia apply -f schedule.yaml -n ${namespace}`,
+        details: { kind: 'Schedule', name },
       }),
     );
   return found;

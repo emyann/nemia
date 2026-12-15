@@ -42,6 +42,6 @@ export const None: Story = {
     </QueryClientProvider>
   ),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText('No program.')).toBeVisible();
+    await expect(within(canvasElement).getByText('No programs')).toBeVisible();
   },
 };

@@ -41,7 +41,7 @@ test('REFUSED: the start in no factory yet offers each factory a run starts in, 
     "each factory the kit's button, which a press picks",
   );
   assert.doesNotMatch(html, /type="radio"/, 'refused: a radio, which an arrow key checks, and so picks, while moving past it');
-  assert.match(await pagedWith(createElement(FactoryChoice, { factories: [factories[0]] })), /No factory is filed to start a run in/);
+  assert.match(await pagedWith(createElement(FactoryChoice, { factories: [factories[0]] })), /No factories\. Start from Workflows/);
 });
 
 test('REFUSED: the start in a factory of several repositories offers no repository to pick: the workflow is picked, and the wiring places it', async () => {
@@ -51,7 +51,7 @@ test('REFUSED: the start in a factory of several repositories offers no reposito
   assert.doesNotMatch(html, /<option value="\/code\/a"/, 'refused: a repository a person picks, which the api would not run on');
   assert.match(
     html,
-    /data-pick-workflow[\s\S]*data-placeholder="true">Pick what runs<\/span>[\s\S]*>Workflow<\/span>/,
+    /data-pick-workflow[\s\S]*data-placeholder="true">Pick a workflow<\/span>[\s\S]*>Workflow<\/span>/,
     "the kit's select, nothing picked",
   );
   assert.match(html, /<option value="dev">dev<\/option><\/select>/, 'the workflows the factory offers, by name');
@@ -63,16 +63,16 @@ test("FactoryTrust says each place that is not trusted, what is withheld and the
   const place = { place: '/code/nemia', harness: 'A harness', withheld: 'the allow rules of its settings', never: null };
   const one = renderToStaticMarkup(createElement(FactoryTrust, { factory: filed('nemia', { untrusted: [place] }) }));
   assert.match(one, /data-untrusted="nemia"/);
-  assert.match(one, /A place is not trusted/);
+  assert.match(one, /Untrusted place/);
   assert.match(one, /data-untrusted-place="\/code\/nemia"/);
-  assert.match(one, /is not trusted for A harness\. Withheld:.*the allow rules of its settings\./);
+  assert.match(one, /A harness withholds .*the allow rules of its settings.* from .*\/code\/nemia/);
   assert.match(one, /Trust it:.*nemia factory trust nemia/);
   const home = { ...place, place: '/home/me', never: 'No trust is kept for a home directory.' };
   const never = renderToStaticMarkup(createElement(FactoryTrust, { factory: filed('nemia', { untrusted: [home] }) }));
   assert.match(never, /No trust is kept for a home directory\./);
   assert.doesNotMatch(never, /data-trust-command/, 'a place no line repairs is offered none');
   const two = renderToStaticMarkup(createElement(FactoryTrust, { factory: filed('nemia', { untrusted: [place, home] }) }));
-  assert.match(two, /2 places are not trusted/);
+  assert.match(two, /2 untrusted places/);
   assert.match(two, /Trust them:/);
 });
 
@@ -84,15 +84,11 @@ test('REFUSED: the start of a card that names no factory draws no start form bef
     ]);
   const html = await start(LISTED);
   assert.match(html, /data-start-unassigned="true"/);
-  assert.match(
-    html,
-    /data-pick-factory[\s\S]*data-placeholder="true">Pick the factory it runs in<\/span>/,
-    "the kit's select, nothing picked",
-  );
+  assert.match(html, /data-pick-factory[\s\S]*data-placeholder="true">Pick a factory<\/span>/, "the kit's select, nothing picked");
   assert.match(html, /<option value="solo">solo<\/option><option value="pair">pair<\/option><\/select>/);
   assert.doesNotMatch(html, /<form|>Workflow<|aria-label="Start idea"/);
   const none = await start([LISTED[0]]);
-  assert.match(none, /data-no-factory="true"[^>]*>A card starts in a factory, and the store has none yet: file one with /);
+  assert.match(none, /data-no-factory="true"[^>]*>No factories\. File one with /);
   assert.doesNotMatch(none, /<select|<form/);
 });
 

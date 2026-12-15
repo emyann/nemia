@@ -93,7 +93,9 @@ describe('Settings upgrades the server, one upgrade at a time, never below the f
   });
   s.test('a second start while that task is unsettled is refused Conflict, and files nothing', async () => {
     engine().settle(id, 'working');
-    assert.ok((await refusedBy(startUpgrade({ tag: 'v1.5.0' }))) instanceof Conflict);
+    const second = await refusedBy(startUpgrade({ tag: 'v1.5.0' }));
+    assert.ok(second instanceof Conflict);
+    assert.deepEqual(second.details, { users: [id] });
     assert.equal(engine().tasks.size, 1);
     const running = await run(upgradeOf(id));
     assert.deepEqual([running.phase, 'queuedFor' in running], ['running', false], 'started: it waits for nothing');
@@ -130,8 +132,12 @@ describe('Settings upgrades the server, one upgrade at a time, never below the f
   });
   s.test('a tag below the floor is refused Conflict before anything is filed, and a tag no folder is named by Invalid', async () => {
     writeStoreFloor(ROOT, { major: 1, minor: 2, patch: 0 });
-    assert.ok((await refusedBy(startUpgrade({ tag: 'v1.1.0' }))) instanceof Conflict);
-    assert.ok((await refusedBy(startUpgrade({ tag: '../v1.4.0' }))) instanceof Invalid);
+    const below = await refusedBy(startUpgrade({ tag: 'v1.1.0' }));
+    assert.ok(below instanceof Conflict);
+    assert.deepEqual(below.details, { causes: [{ reason: 'FieldValueNotSupported', field: 'tag' }] });
+    const odd = await refusedBy(startUpgrade({ tag: '../v1.4.0' }));
+    assert.ok(odd instanceof Invalid);
+    assert.deepEqual(odd.details, { causes: [{ reason: 'FieldValueInvalid', field: 'tag' }] });
     assert.equal(engine().tasks.size, 1, 'the engine holds no task but the first');
   });
   s.test('the read names the newest older release installed, with the floor’s words where it refuses going back', async () => {
@@ -146,7 +152,9 @@ describe('Settings upgrades the server, one upgrade at a time, never below the f
     assert.equal(typeof refused.previous?.refused, 'string');
   });
   s.test('an id no upgrade was started under is refused NotFound', async () => {
-    assert.ok((await refusedBy(upgradeOf('upgrade-none'))) instanceof NotFound);
+    const none = await refusedBy(upgradeOf('upgrade-none'));
+    assert.ok(none instanceof NotFound);
+    assert.deepEqual(none.details, { causes: [{ reason: 'FieldValueNotFound', field: 'id' }] });
     assert.ok((await refusedBy(followUpgrade('upgrade-none'))) instanceof NotFound);
   });
 });

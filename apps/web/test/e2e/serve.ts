@@ -150,6 +150,25 @@ export const linesOf = (served: Pick<ServedBoard, 'board' | 'api' | 'token'>) =>
 /** A refusal: said on stderr, exit 1. */
 class Refusal extends Error {}
 
+/** The holder ended before it served: `log` is the file it wrote its error to, `tail` that file's last lines, `exited` how it ended. */
+export class HolderEnded extends Refusal {
+  readonly log: string;
+  readonly tail: readonly string[];
+  readonly exited: string;
+  /**
+   * @param message What the runner says, with the fix.
+   * @param log The holder's log file.
+   * @param tail The log's last lines, as the holder wrote them.
+   * @param exited How the holder ended: a signal or an exit code.
+   */
+  constructor(message: string, log: string, tail: readonly string[], exited: string) {
+    super(message);
+    this.log = log;
+    this.tail = tail;
+    this.exited = exited;
+  }
+}
+
 /** This workspace's folder: `BOARD_SERVE_DIR` when it is set, else `folderOf` the repository under the machine's temp directory. */
 const folder = () => process.env.BOARD_SERVE_DIR || folderOf(REPO, os.tmpdir());
 
@@ -239,8 +258,9 @@ export async function startHolder(dir: string, tree: string, env: NodeJS.Process
   holder.unref();
   let exited: string | undefined;
   holder.on('exit', (code, signal) => (exited = signal ?? `code ${code}`));
+  const tail = () => (fs.existsSync(log) ? plain(fs.readFileSync(log, 'utf8')).trimEnd() : '').split('\n').slice(-SAID_LINES);
   const said = () => {
-    const lines = (fs.existsSync(log) ? plain(fs.readFileSync(log, 'utf8')).trimEnd() : '').split('\n').slice(-SAID_LINES);
+    const lines = tail();
     if (lines.join('').trim()) return `the last lines of ${log}:\n${lines.join('\n')}`;
     return (
       `it wrote nothing to ${log} before it ended (${exited ?? 'still running'}): a kill or a crash. ` +
@@ -249,7 +269,8 @@ export async function startHolder(dir: string, tree: string, env: NodeJS.Process
   };
   return awaited(
     () => {
-      if (exited !== undefined) throw new Refusal(`the board's holder ended (${exited}) before it served: ${said()}`);
+      if (exited !== undefined)
+        throw new HolderEnded(`the board's holder ended (${exited}) before it served: ${said()}`, log, tail(), exited);
       return servedIn(dir);
     },
     ANSWER_MS,

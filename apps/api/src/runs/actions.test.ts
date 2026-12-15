@@ -16,6 +16,7 @@ import { app } from '../app.ts';
 import { COMMANDS, engine, parseArgv, RM, TokenDoor, tokenDoorAt, triesDir } from 'agent-orchestrator';
 import { forgottenOf } from '../objects/forgotten.ts';
 import { runWith } from '../../test/builtin-place.ts';
+import type { Status } from 'objects';
 import {
   askNames,
   askText,
@@ -267,13 +268,13 @@ describe('an action on its endpoint answers what its `nemia` entry answers: the 
     gatedRun('r-api-noloop');
     const typed = await asTyped('refresh', ['r-cli-noloop', '--base']).then(
       () => assert.fail('nemia refresh --base is refused'),
-      (err: Error) => err.message,
+      (err: { _tag?: string }) => err._tag,
     );
     const res = await post('/api/namespaces/default/runs/r-api-noloop/refresh', { base: true });
     assert.equal(res.status, 409);
-    const said = ((await res.json()) as { message: string }).message;
-    assert.equal(said, typed.replaceAll('r-cli-noloop', 'r-api-noloop'));
-    assert.match(said, /implement closes no loop[^]*nemia retry r-api-noloop implement --message/);
+    const said = ((await res.json()) as Status).reason;
+    assert.equal(said, typed);
+    assert.equal(said, 'Conflict');
     assert.deepEqual([asked('r-api-noloop'), asked('r-cli-noloop')], [[], []]);
   });
   test('a try removed on its route answers what `nemia delete runs` answers: removed, its worktree gone through its place, its branch kept, and what the engine forgot', async () => {

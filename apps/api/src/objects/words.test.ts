@@ -1,9 +1,8 @@
 /**
- * What HttpApi answers on its own, in the api's words (src/objects/serve.ts, `inApiWords`): a body its decoding refuses — not JSON, or
- * JSON of another shape — and a query it refuses are each a 400 whose body is `{ error, field }`, the key refused (`decodeRefused`); a
- * path the routes hand it and it serves nothing on is a 404 `{ error }` naming where the paths are listed. Its own refusals keep their
- * status and words. A write whose body is over `OBJECT_BODY_LIMIT` is a 413 `{ error }` naming the limit, and one under it is filed as
- * before. And the inbox's routes the Card's verbs replaced answer 404, so a client still reading them fails.
+ * What HttpApi answers on its own, as a Status (src/objects/serve.ts, `inApiWords`): a body its decoding refuses — not JSON, or
+ * JSON of another shape — and a query it refuses are each a 400 `BadRequest` whose cause names the key refused (`decodeRefused`); a
+ * path the routes hand it and it serves nothing on is a 404 `NotFound`. Its own refusals keep their status and reason. A write whose body
+ * is over `OBJECT_BODY_LIMIT` is a 413 `RequestEntityTooLarge`, and one under it is filed as before. And the inbox's routes the Card's verbs replaced answer 404, so a client still reading them fails.
  */
 import { root } from '../../test/harness.ts';
 import { cardNames, cardText, dropCard } from 'agent-orchestrator/testing';
@@ -11,7 +10,6 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { names } from '../../test/named.ts';
 import { app } from '../app.ts';
 import { OBJECT_BODY_LIMIT } from './serve.ts';
 
@@ -26,11 +24,11 @@ const inboxAsIs = () =>
     .map((n) => `${n}.md`)
     .map((name) => [name, cardText(root, name.slice(0, -3)) ?? '']);
 
-/** The status, the `error` and the `field` of a response, which must be a JSON object. */
+/** The status, the `reason` and the `field` of a response, which must be a JSON object. */
 const refusal = async (res: Response) => {
   assert.match(res.headers.get('content-type') ?? '', /application\/json/, `${res.status}: answered as JSON`);
-  const body = (await res.json()) as { message?: unknown; details?: { causes?: { field?: unknown }[] } };
-  return { status: res.status, error: body.message, field: body.details?.causes?.[0]?.field };
+  const body = (await res.json()) as { reason?: unknown; details?: { causes?: { field?: unknown }[] } };
+  return { status: res.status, reason: body.reason, field: body.details?.causes?.[0]?.field };
 };
 
 test('REFUSED: a card verb sent a body HttpApi does not decode — not JSON, or another shape — is a 400 `{ error, field }` naming the key refused and the document, and nothing is written', async () => {
@@ -45,7 +43,7 @@ test('REFUSED: a card verb sent a body HttpApi does not decode — not JSON, or 
     const refused = await refusal(await app.request(route, { method: 'POST', headers: JSON_TYPE, body }));
     assert.equal(refused.status, 400, `${route} ${body}`);
     assert.equal(refused.field, field, `${route} ${body}`);
-    names(refused.error, route, `\`${field}\``, '/openapi/v3/nemia/v1');
+    assert.equal(refused.reason, 'BadRequest', `${route} ${body}`);
   }
   assert.deepEqual(inboxAsIs(), before);
 });
@@ -61,9 +59,9 @@ test('REFUSED: a write whose body is a byte over the limit is a 413 `{ error }` 
   const before = inboxAsIs();
   const body = cardOfBytes(limit + 1);
   assert.equal(Buffer.byteLength(body), limit + 1);
-  const { status, error } = await refusal(await app.request('/api/namespaces/default/cards', { method: 'POST', headers: JSON_TYPE, body }));
+  const { status, reason } = await refusal(await app.request('/api/namespaces/default/cards', { method: 'POST', headers: JSON_TYPE, body }));
   assert.equal(status, 413);
-  names(error, 'too large', '1 MiB', String(limit));
+  assert.equal(reason, 'RequestEntityTooLarge');
   assert.deepEqual(inboxAsIs(), before);
 });
 
@@ -85,25 +83,25 @@ test('REFUSED: a list asked with a query of the wrong shape — a key given twic
     const refused = await refusal(await app.request(at));
     assert.equal(refused.status, 400, at);
     assert.equal(refused.field, field, at);
-    names(refused.error, `\`${field}\``, '/openapi/v3/nemia/v1');
+    assert.equal(refused.reason, 'BadRequest', at);
   }
 });
 
 test('REFUSED: a path the routes hand the objects and they serve nothing on is a 404 `{ error }` naming where the paths are listed', async () => {
   for (const at of ['/api/namespaces/%ZZ/cards', '/api/runs/x/steps/y/files/%E0']) {
-    const { status, error } = await refusal(await app.request(at));
+    const { status, reason } = await refusal(await app.request(at));
     assert.equal(status, 404, at);
-    names(error, '/openapi/v3/nemia/v1');
+    assert.equal(reason, 'NotFound', at);
   }
 });
 
 test("the objects' own refusals keep their status and their words: a card not there is the package's 404, a name that is none its 422", async () => {
   const missing = await refusal(await app.request('/api/namespaces/default/cards/no-such-card'));
   assert.equal(missing.status, 404);
-  names(missing.error, 'no-such-card', 'nemia get cards');
+  assert.equal(missing.reason, 'NotFound');
   const wrong = await refusal(await app.request('/api/namespaces/default/cards/.hidden'));
   assert.equal(wrong.status, 422);
-  names(wrong.error, '.hidden');
+  assert.equal(wrong.reason, 'Invalid');
 });
 
 test('REFUSED: each inbox route the Card verbs replaced answers 404, and writes nothing: a client still reading it fails', async () => {

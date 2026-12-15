@@ -294,7 +294,7 @@ describe(
           message: 'daemon started · first daemon on this store',
         },
         daemon,
-        'the package reads a line written before the feed was signed back as a signed one',
+        'a line written before the feed was signed reads as signed',
       );
       const opened = await open();
       const all = await readUntil(t, opened.reader, opened.text, (s) => s.length >= 3);

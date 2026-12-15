@@ -45,6 +45,7 @@ export const auditRead = (asked: AuditAsked) =>
     const since = asked.since === undefined ? null : Date.parse(asked.since);
     if (since !== null && Number.isNaN(since))
       return yield* new Invalid({
+        details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.since' }] },
         message: `since ${asked.since} is no time: pass an ISO 8601 time, as since=2026-12-06T08:00:00Z, or leave since out for every entry kept.`,
       });
     const day = since === null ? null : new Date(since).toISOString().slice(0, 10);

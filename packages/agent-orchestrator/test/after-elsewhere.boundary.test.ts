@@ -9,6 +9,7 @@
 import { markCancelled, runIds, runRecord, runText } from '../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import { refusedFor } from './assessed.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -258,12 +259,15 @@ test('REFUSED at `nemia start`, before a run is written: --after an unknown run,
 
   await assert.rejects(
     starting('no-such-run-zz9z'),
-    refusal('Invalid', '--after no-such-run-zz9z:', 'no run no-such-run-zz9z', 'nemia get runs'),
+    refusedFor('Invalid', 'FieldValueNotFound', { kind: 'Run', name: 'no-such-run-zz9z', field: 'payload.after' }),
   );
-  await assert.rejects(starting(p.run.id, p.run.id), refusedWith(new RegExp(`^--after ${escaped(p.run.id)} is given twice`)));
+  await assert.rejects(
+    starting(p.run.id, p.run.id),
+    refusedFor('Invalid', 'FieldValueDuplicate', { kind: 'Run', name: p.run.id, field: 'payload.after' }),
+  );
   await assert.rejects(
     starting(called.run.id),
-    refusal('Invalid', `--after ${called.run.id}:`, 'was cancelled at', 'never succeeds', `without --after ${called.run.id}`),
+    refusedFor('Invalid', 'RunCancelled', { kind: 'Run', name: called.run.id, field: 'payload.after' }),
   );
   assert.equal(runsWritten(), before, 'no run written');
 

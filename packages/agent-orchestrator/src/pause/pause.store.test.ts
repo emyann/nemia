@@ -26,9 +26,13 @@ function refusedAs(fn: () => unknown, kind: string, ...facts: string[]) {
   try {
     fn();
   } catch (err) {
-    const e = err as Error & { exitCode?: number; _tag?: string };
+    const e = err as Error & { exitCode?: number; _tag?: string; details?: { causes?: { reason: string }[] } };
     assert.equal(e.exitCode, 2);
     assert.equal(e._tag, kind);
+    assert.deepEqual(
+      e.details?.causes?.map((cause) => cause.reason),
+      [kind === 'Conflict' ? 'Paused' : 'NotPaused'],
+    );
     names(e.message, ...facts);
     return;
   }

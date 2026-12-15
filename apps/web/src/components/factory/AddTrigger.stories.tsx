@@ -44,7 +44,7 @@ type Story = StoryObj<typeof meta>;
 export const Blank: Story = {
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Add' }));
-    await expect(canvasElement.querySelector('[data-add-trigger-refusal]')).toHaveTextContent('Add the labels a card is given.');
+    await expect(canvasElement.querySelector('[data-add-trigger-refusal]')).toHaveTextContent('Add labels.');
     await expect(args.onAdd).not.toHaveBeenCalled();
   },
 };
@@ -57,7 +57,7 @@ export const Same: Story = {
     await userEvent.click(page.getByRole('button', { name: /Starts/ }));
     await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'quick' }));
     await userEvent.click(page.getByRole('button', { name: 'Add' }));
-    await expect(canvasElement.querySelector('[data-add-trigger-refusal]')).toHaveTextContent('already starts');
+    await expect(canvasElement.querySelector('[data-add-trigger-refusal]')).toHaveTextContent('Already a trigger');
     await expect(args.onAdd).not.toHaveBeenCalled();
   },
 };
@@ -74,7 +74,7 @@ export const Refused: Story = {
 export const NoWorkflow: Story = {
   args: { workflows: [] },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-add-trigger-none]')).toHaveTextContent('This factory offers no workflow yet.');
+    await expect(canvasElement.querySelector('[data-add-trigger-none]')).toHaveTextContent('No workflows');
     await expect(within(canvasElement).queryByRole('button', { name: 'Add' })).toBeNull();
   },
 };

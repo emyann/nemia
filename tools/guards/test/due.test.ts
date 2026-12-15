@@ -136,7 +136,7 @@ test("on the repository's own claims, a change reaches the jobs that read it and
   const rows: { file: string; due: string[]; not: string[] }[] = [
     {
       file: 'apps/docs/src/content/docs/x.mdx',
-      due: ['build', 'test docs', 'guards', 'lint', 'typecheck', 'test agent-runtime', 'test agent-orchestrator'],
+      due: ['build', 'test docs', 'guards', 'check', 'test agent-runtime', 'test agent-orchestrator'],
       not: [
         'test api',
         'test cli',
@@ -149,7 +149,7 @@ test("on the repository's own claims, a change reaches the jobs that read it and
         ...LEGS.map((leg) => `contracts ${leg}`),
       ],
     },
-    { file: 'README.md', due: ['test docs'], not: ['contracts rest', 'e2e', 'lint', 'build', 'guards'] },
+    { file: 'README.md', due: ['test docs'], not: ['contracts rest', 'e2e', 'check', 'build', 'guards'] },
     {
       file: 'packages/agent-runtime/src/core/domain.ts',
       due: [
@@ -161,8 +161,7 @@ test("on the repository's own claims, a change reaches the jobs that read it and
         'contracts approval-refusal',
         'contracts rest',
         'e2e',
-        'typecheck',
-        'lint',
+        'check',
       ],
       not: ['e2e-look', 'e2e-stories', 'build', 'test objects'],
     },
@@ -171,10 +170,10 @@ test("on the repository's own claims, a change reaches the jobs that read it and
       due: ['e2e', 'e2e-look', 'e2e-stories', 'build', 'test web', 'contracts rest'],
       not: ['contracts observe', 'contracts approval-refusal', 'test api'],
     },
-    { file: 'tools/release/release.ts', due: ['typecheck', 'guards', 'lint'], not: ['build', 'e2e', 'contracts rest'] },
-    { file: 'tools/observe/render/seed.ts', due: ['typecheck', 'test agent-orchestrator'], not: ['build', 'e2e'] },
-    { file: 'apps/web/tsconfig.json', due: ['lint', 'typecheck', 'test web'], not: ['contracts observe'] },
-    { file: 'packages/objects/test/tsconfig.json', due: ['lint', 'typecheck'], not: ['contracts observe'] },
+    { file: 'tools/release/release.ts', due: ['check', 'guards'], not: ['build', 'e2e', 'contracts rest'] },
+    { file: 'tools/observe/render/seed.ts', due: ['check', 'test agent-orchestrator'], not: ['build', 'e2e'] },
+    { file: 'apps/web/tsconfig.json', due: ['check', 'test web'], not: ['contracts observe'] },
+    { file: 'packages/objects/test/tsconfig.json', due: ['check'], not: ['contracts observe'] },
   ];
   for (const row of rows) {
     const due = reached(row.file);
@@ -184,11 +183,11 @@ test("on the repository's own claims, a change reaches the jobs that read it and
   for (const file of EVERYWHERE) assert.deepEqual(reached(file), Object.keys(ROOT_CLAIMS), `${file} reaches every job`);
 });
 
-test("the repository's claims hold a key for each workspace's suite, the guards, typecheck, build, lint, the e2e, the look, the stories and each contracts leg", () => {
+test("the repository's claims hold a key for each workspace's suite, the guards, the check, build, the e2e, the look, the stories and each contracts leg", () => {
   const suites = Object.keys(ROOT_CLAIMS).filter((key) => key.startsWith('test '));
   assert.ok(suites.includes('test agent-orchestrator') && suites.includes('test web'), 'a key per suite');
   assert.ok(!suites.includes('test guards'), 'the guards are their own job');
-  for (const key of ['guards', 'typecheck', 'build', 'lint', 'e2e', 'e2e-look', 'e2e-stories']) assert.ok(key in ROOT_CLAIMS, key);
+  for (const key of ['guards', 'check', 'build', 'e2e', 'e2e-look', 'e2e-stories']) assert.ok(key in ROOT_CLAIMS, key);
   assert.deepEqual(
     Object.keys(ROOT_CLAIMS)
       .filter((key) => key.startsWith('contracts '))
@@ -212,21 +211,21 @@ test('each contracts leg claims the workspaces of the files tools/contracts/legs
   for (const key of Object.keys(WRITTEN)) assert.ok(writtenFolders(key).length > 0, `${key} names a workspace`);
 });
 
-test("each extension lint's claim takes out is one .oxfmtrc.json skips, and the lint configs are read whatever their extension", () => {
+test("each extension the check's claim takes out is one .oxfmtrc.json skips, and the check's configs are read whatever their extension", () => {
   const text = fs.readFileSync(path.join(ROOT, '.oxfmtrc.json'), 'utf8').replace(/^\s*\/\/.*$/gm, '');
   const ignored = (JSON.parse(text) as { ignorePatterns: string[] }).ignorePatterns;
   for (const ext of LINT_SKIPS) assert.ok(ignored.includes(`**/*.${ext}`), `.oxfmtrc.json skips **/*.${ext}`);
   for (const file of LINT_CONFIGS) {
     assert.ok(fs.existsSync(path.join(ROOT, file)), `${file} is there`);
-    assert.ok(reached(file).includes('lint'), `${file} makes lint due`);
+    assert.ok(reached(file).includes('check'), `${file} makes check due`);
   }
-  const lint = ROOT_CLAIMS.lint ?? [];
+  const lint = ROOT_CLAIMS.check ?? [];
   for (const input of LINT_READS)
     assert.ok(
       lint.some((each) => each.inputs.includes(input)),
-      `lint reads ${input}`,
+      `check reads ${input}`,
     );
-  assert.ok(reached('tools/x/tsconfig.test.json').includes('lint'), 'a tsconfig the type-aware rules resolve through makes lint due');
+  assert.ok(reached('tools/x/tsconfig.test.json').includes('check'), 'a tsconfig the type-aware rules resolve through makes check due');
 });
 
 test("due.ts imports Node's built-ins alone, so a job runs it before npm ci", () => {

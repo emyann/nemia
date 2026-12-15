@@ -9,7 +9,6 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { names } from '../../test/assessed.ts';
 import {
   answerFor,
   answeredBefore,
@@ -162,11 +161,11 @@ const sources = (over: Partial<ChatSources> = {}) =>
     ...over,
   }) satisfies ChatSources;
 
-/** That `f` refuses (`Invalid`), naming each of `facts`. */
-const refusedBy = (f: () => unknown, ...facts: string[]) =>
-  assert.throws(f, (err: Error & { _tag?: string }) => {
+/** That `f` refuses (`Invalid`), its details carrying exactly `cause`. */
+const refusedBy = (f: () => unknown, cause: { reason: string; field: string }) =>
+  assert.throws(f, (err: Error & { _tag?: string; details?: unknown }) => {
     assert.equal(err._tag, 'Invalid', err.message);
-    names(err.message, ...facts);
+    assert.deepEqual(err.details, { causes: [cause] });
     return true;
   });
 
@@ -298,8 +297,8 @@ describe('`chatPage`: a page across the session line, and the pages it refuses',
   });
   test('REFUSED: a page of a size that is none, or before an id the chat does not hold', () => {
     const events = projectChat(twoSessions());
-    for (const limit of [0, 201, 1.5]) refusedBy(() => chatPage(events, undefined, limit), `limit ${String(limit)} is no page size`);
-    refusedBy(() => chatPage(events, 'nope', 5), 'nope is no event of this chat', '`before`');
+    for (const limit of [0, 201, 1.5]) refusedBy(() => chatPage(events, undefined, limit), { reason: 'FieldValueInvalid', field: 'limit' });
+    refusedBy(() => chatPage(events, 'nope', 5), { reason: 'FieldValueNotFound', field: 'before' });
   });
 });
 
@@ -346,7 +345,7 @@ describe("the chat's cursor: it round-trips, says what changed since it, reads a
   });
   for (const bad of ['', '1.2.3', 'a.b.c.d.e', '1.2.3.4.-1', '01.0.0.0.0', '1.0.0.0.0.0.0.0.0.0', '1.0.0.0.0.x'])
     test(`REFUSED: ${JSON.stringify(bad)} is no cursor, naming the fix`, () => {
-      refusedBy(() => readChatCursor(bad), `${bad} is not a cursor a chat read gave`, '`cursor`');
+      refusedBy(() => readChatCursor(bad), { reason: 'FieldValueInvalid', field: 'cursor' });
     });
   for (const [why, sources, cursor] of [
     ['counting more events than the chat holds', twoSessions(), '2.9.0.0.0'],
@@ -355,7 +354,7 @@ describe("the chat's cursor: it round-trips, says what changed since it, reads a
     ['counting a mark of an ask’s call the chat does not hold', twoSessions(), '2.1.0.1.0.1.0.0.1'],
   ] as const)
     test(`REFUSED: a cursor ${why}`, () => {
-      refusedBy(() => sourcesAt(sources, readChatCursor(cursor), cursor), `${cursor} is not a cursor a chat read gave`);
+      refusedBy(() => sourcesAt(sources, readChatCursor(cursor), cursor), { reason: 'FieldValueInvalid', field: 'cursor' });
     });
 });
 
@@ -471,18 +470,21 @@ describe('her asks: what an ask is and which board draws it, the answer its held
       [question]: 'Cut it on read, First line as it is',
     });
   });
-  for (const [why, picks, facts] of [
-    ['a question left out', [], ['is not answered', 'answer every question']],
-    ['no choice', [{ question, labels: [] }], ['is not answered', 'pick a choice, or answer in your own words']],
-    ['a stray label', [{ question, labels: ['Something else'] }], ['`Something else` is no choice of']],
-    ['blank words', [{ question, words: '   ' }], ['are empty', 'write something, or pick a choice']],
-    ['two for one', [{ question, labels: ['Cut it on read', 'First line as it is'] }], ['takes one choice, and 2 were picked']],
+  for (const [why, picks, reason] of [
+    ['a question left out', [], 'FieldValueRequired'],
+    ['no choice', [{ question, labels: [] }], 'FieldValueRequired'],
+    ['a stray label', [{ question, labels: ['Something else'] }], 'FieldValueNotSupported'],
+    ['blank words', [{ question, words: '   ' }], 'FieldValueRequired'],
+    ['two for one', [{ question, labels: ['Cut it on read', 'First line as it is'] }], 'FieldValueInvalid'],
   ] as const)
     test(`REFUSED: picks that do not answer the ask: ${why}`, () => {
-      refusedBy(() => answerFor(askOf(RAW), picks), ...facts);
+      refusedBy(() => answerFor(askOf(RAW), picks), { reason, field: `picks[${question}]` });
     });
   test('REFUSED: picks that leave a question of several out, naming it', () => {
-    refusedBy(() => answerFor(askOf(MANY), [{ question, labels: ['Cut it on read'] }]), 'And the values?');
+    refusedBy(() => answerFor(askOf(MANY), [{ question, labels: ['Cut it on read'] }]), {
+      reason: 'FieldValueRequired',
+      field: 'picks[And the values?]',
+    });
   });
   test('a permission is drawn as one, with the facts of the call it holds, and waits on the person until answered', () => {
     const ask = askOf(PERMISSION);

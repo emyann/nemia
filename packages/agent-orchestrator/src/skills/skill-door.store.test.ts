@@ -50,7 +50,7 @@ test('REFUSED: a link is never written through, a new skill at its name nor a ch
   const outside = scratch('wf-skill-outside-');
   fs.mkdirSync(library, { recursive: true });
   fs.symlinkSync(outside, path.join(library, 'linked'));
-  assert.deepEqual(act(door.skills.write(SkillName.read('linked'), aSkill('linked'), undefined, library)), { refused: 'Conflict' });
+  assert.deepEqual(act(door.skills.write(SkillName.read('linked'), aSkill('linked'), undefined, library)), { refused: 'AlreadyExists' });
   assert.deepEqual(fs.readdirSync(outside), []);
   const far = path.join(scratch('wf-skill-far-'), 'skills');
   const { version } = done(door.skills.write(SkillName.read('far'), aSkill('far'), undefined, far, { anywhere: true }));

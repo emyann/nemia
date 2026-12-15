@@ -35,7 +35,7 @@ const MONO = `font-mono break-words whitespace-pre-wrap ${ink.failure}`;
 function FileRow({ wait, factory, rulesError }: { wait: 'error' | 'rules' | 'conflicts'; factory: Shown; rulesError: string | null }) {
   if (wait === 'error')
     return (
-      <Row wait={wait} head="This factory's file does not read">
+      <Row wait={wait} head="Factory file unreadable">
         <Body component="span" size="small" className={MONO}>
           {factory.error}
         </Body>
@@ -43,12 +43,12 @@ function FileRow({ wait, factory, rulesError }: { wait: 'error' | 'rules' | 'con
     );
   if (wait === 'rules')
     return (
-      <Row wait={wait} head="The rules file does not read, so no run starts here">
+      <Row wait={wait} head="Rules unreadable: no run starts">
         <Body component="span" size="small" className={MONO}>
           {rulesError}
         </Body>
         <TextLink to="/factories/$factory/settings" params={{ factory: factory.name }} search={{ tab: 'rules' }}>
-          Open the rules
+          Open rules
         </TextLink>
       </Row>
     );
@@ -56,7 +56,7 @@ function FileRow({ wait, factory, rulesError }: { wait: 'error' | 'rules' | 'con
   return (
     <Row
       wait={wait}
-      head={`The upgrade to ${factory.upgrade?.to ?? ''} has conflicts in ${conflicts.length} ${conflicts.length === 1 ? 'file' : 'files'}`}
+      head={`Upgrade to ${factory.upgrade?.to ?? ''}: ${conflicts.length} conflicting ${conflicts.length === 1 ? 'file' : 'files'}`}
     >
       {conflicts.map((c) => (
         <Body component="span" size="small" key={c.at} data-wait-conflict={c.at} className="font-mono [overflow-wrap:anywhere]">
@@ -78,7 +78,7 @@ function FileRow({ wait, factory, rulesError }: { wait: 'error' | 'rules' | 'con
 /** The row of the programs that are Down, each with its words. */
 function DownRow({ downs }: { downs: readonly Program[] }) {
   return (
-    <Row wait="down" head={downs.length === 1 ? 'A program is down' : `${downs.length} programs are down`}>
+    <Row wait="down" head={downs.length === 1 ? 'Program down' : `${downs.length} programs down`}>
       {downs.map((p) => (
         <span key={p.metadata.name} className="flex flex-wrap items-center gap-2">
           <Body component="span" size="small" className="font-mono text-on-surface">
@@ -100,16 +100,14 @@ function UntrustedRow({ factory }: { factory: Shown }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['factories'] }),
   });
   return (
-    <Row
-      wait="untrusted"
-      head={factory.untrusted.length === 1 ? 'A place is not trusted' : `${factory.untrusted.length} places are not trusted`}
-    >
+    <Row wait="untrusted" head={factory.untrusted.length === 1 ? 'Untrusted place' : `${factory.untrusted.length} untrusted places`}>
       {factory.untrusted.map((u) => (
         <span key={`${u.harness} ${u.place}`} data-untrusted-place={u.place} className="[overflow-wrap:anywhere]">
+          {u.harness} withholds {u.withheld} from{' '}
           <Body component="span" size="small" className="font-mono text-on-surface">
             {u.place}
-          </Body>{' '}
-          is not trusted for {u.harness}. Withheld: {u.withheld}.{u.never !== null && <> {u.never}</>}
+          </Body>
+          .{u.never !== null && <> {u.never}</>}
         </span>
       ))}
       {factory.untrusted.some((u) => u.never === null) && (

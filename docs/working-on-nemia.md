@@ -29,7 +29,7 @@ first landed change. This section is for working on Nemia itself, from a checkou
 npm install
 npm run dev         # for working on the board: an api on :8788 that ticks nothing (--no-tick), web on :5173 (it proxies /api)
 npm test
-npm run typecheck
+npm run check      # format, lint and types in one pass (Vite+'s `vp check`)
 npx wf              # the workspace CLIs are linked at the root
 ```
 
@@ -44,7 +44,7 @@ names with how to stop it. That daemon has the service's environment, not your s
 
 ## Editor
 
-Nemia checks its types with tsrs, so your editor should use tsrs too, or it will show errors the typecheck does not.
+Nemia checks its types with tsrs, so your editor should use tsrs too, or it will show errors the check does not.
 
 - **VS Code:** the repository's `.vscode/settings.json` already points the editor at tsrs. Install the recommended extension
   (`TypeScriptTeam.native-preview`), trust the workspace when it asks, then run "TypeScript 7: Restart Server".

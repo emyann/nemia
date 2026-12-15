@@ -291,7 +291,7 @@ describe('--template names a builtin template by its name: the takeover records 
     return t.end;
   });
   const handled = <D extends object>(command: { handler: (...a: never[]) => unknown }, args: Record<string, unknown>) =>
-    stage.runWith(stage.board().e, withBuiltins((command.handler as Function)(args, undefined, ROOT), builtins)) as Promise<D>;
+    stage.runWith<D, unknown>(stage.board().e, withBuiltins((command.handler as Function)(args, undefined, ROOT), builtins));
   test('REFUSED NotFound, nothing written: a preview and a takeover by a name no builtin template has', async () => {
     const before = bytesUnder(ROOT);
     await assert.rejects(

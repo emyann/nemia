@@ -10,7 +10,7 @@ import path from 'node:path';
 import { Effect, Schema } from 'effect';
 import { SKILL_UPDATE_KINDS, SKILLS_ADD_WORDS, SKILLS_UPDATE_WORDS } from 'objects';
 import { tried } from '../runtime-client.ts';
-import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { definitionsSwept } from '../definition-index/definition-index.store.ts';
@@ -53,8 +53,9 @@ export type SkillPlanned = {
  * A skill installed from a source into the store's library: the source read (`skillSourceOf`), its commit fetched, the skill's folder found
  * in it (`skillFolderIn`) and copied whole under its name, and the pin written to the lock. Refused, as `Invalid`, for a
  * source that is none
- * or a fetch the place refused; as `Conflict`, naming `nemia skills update`, for a name the library holds, or for a `commit` the ref no
- * longer names. With `dryRun` every check runs and nothing is written: it answers what the lock would pin (`SkillPlanned`).
+ * or a fetch the place refused; as `AlreadyExists`, naming `nemia skills update`, for a name the library holds, and `Conflict` for a
+ * `commit` the ref no longer names. With `dryRun` every check runs and nothing is written: it answers what the lock would pin
+ * (`SkillPlanned`).
  */
 export const SKILLS_INSTALL: Served<SkillInstalled | SkillPlanned, SkillInstallInput> = {
   ...SKILLS_ADD_WORDS,
@@ -63,32 +64,46 @@ export const SKILLS_INSTALL: Served<SkillInstalled | SkillPlanned, SkillInstallI
     Effect.gen(function* () {
       const root = yield* StoreRoot;
       const read = skillSourceOf(source);
-      if (read.kind === 'refused') return yield* Effect.fail(new Invalid({ message: read.message }));
+      if (read.kind === 'refused')
+        return yield* Effect.fail(
+          new Invalid({ message: read.message, details: { kind: 'Skill', causes: [{ reason: 'FieldValueInvalid', field: 'source' }] } }),
+        );
       return yield* inWork(root, (work) =>
         Effect.gen(function* () {
           const tree = path.join(work, 'tree');
-          const fetched = yield* snapshotted(read.url, ref ?? read.ref, tree);
+          const fetched = yield* snapshotted(read.url, ref ?? read.ref, tree, { kind: 'Skill' });
           if (commit !== undefined && commit !== fetched.commit)
             return yield* Effect.fail(
               new Conflict({
                 message: `${source} is at ${fetched.commit} now, not the ${commit} you looked at: look again, and install the commit you are shown.`,
+                details: { kind: 'Skill', causes: [{ reason: 'FieldValueInvalid', field: 'commit' }] },
               }),
             );
           const found = skillFolderIn(skillFoldersIn(tree), { path: read.path, skill: skill ?? null });
-          if (found.kind === 'refused') return yield* Effect.fail(new Invalid({ message: found.message }));
+          if (found.kind === 'refused')
+            return yield* Effect.fail(
+              new Invalid({
+                message: found.message,
+                details: { kind: 'Skill', causes: [{ reason: 'FieldValueInvalid', field: 'skill' }] },
+              }),
+            );
           const name = found.folder.name;
           const bad = skillNameRefusal(name);
           if (bad !== undefined)
             return yield* Effect.fail(
-              new Invalid({ message: `${bad} Its SKILL.md names it so: fix its name: line, or install another skill.` }),
+              new Invalid({
+                message: `${bad} Its SKILL.md names it so: fix its name: line, or install another skill.`,
+                details: { kind: 'Skill', name },
+              }),
             );
           const staged = yield* tried(() => stagedSkill(tree, found.folder, name, path.join(work, 'stage')));
           const library = yourSkillsDir(root);
           const there = yield* (yield* SkillDoor).skills.there(SkillName.read(name), library);
           if (there.kind !== 'none')
             return yield* Effect.fail(
-              new Conflict({
+              new AlreadyExists({
                 message: `Your library holds a skill named ${name} already: update it with nemia skills update ${name}, or remove it first.`,
+                details: { kind: 'Skill', name },
               }),
             );
           const install = pinOf(read.url, fetched, found.folder.path, staged);
@@ -149,6 +164,34 @@ export type SkillUpdated = {
 const pathsOf = ({ added, removed, changed }: FilesChanged) => [...new Set([...added, ...removed, ...changed])].sort();
 
 /**
+ * The pin of the skill `name` an update reads, or why there is none: a name the library refuses, a skill not installed from a source, or
+ * one a plugin installed, which a plugin updates whole.
+ * @param root The store's root.
+ * @param name The skill's name.
+ */
+const pinnedSkill = (root: string, name: string) =>
+  Effect.gen(function* () {
+    const bad = skillNameRefusal(name);
+    if (bad !== undefined) return yield* Effect.fail(new Invalid({ message: bad, details: { kind: 'Skill', name } }));
+    const pin = installedSkills(root)[name];
+    if (pin === undefined)
+      return yield* Effect.fail(
+        new NotFound({
+          message: `${name} was not installed from a source: install it with nemia skills add <source>, or update only a skill that was installed that way.`,
+          details: { kind: 'Skill', name },
+        }),
+      );
+    if (pin.plugin !== undefined)
+      return yield* Effect.fail(
+        new Invalid({
+          message: `${name} was installed by the plugin ${pin.plugin}, and a plugin is updated whole: nemia plugins update ${pin.plugin}.`,
+          details: { kind: 'Skill', name },
+        }),
+      );
+    return pin;
+  });
+
+/**
  * An installed skill updated to the commit its ref names now, or, with `dryRun`, judged and nothing written. A skill edited in the library
  * is refused as `Conflict`, naming each edited file and `--discard-edits`; one gone from the library, or from its source, as `NotFound`.
  */
@@ -158,21 +201,7 @@ export const SKILLS_UPDATE: Served<SkillUpdated, SkillUpdateInput> = {
   handler: ({ name, discardEdits = false, dryRun = false }) =>
     Effect.gen(function* () {
       const root = yield* StoreRoot;
-      const bad = skillNameRefusal(name);
-      if (bad !== undefined) return yield* Effect.fail(new Invalid({ message: bad }));
-      const pin = installedSkills(root)[name];
-      if (pin === undefined)
-        return yield* Effect.fail(
-          new NotFound({
-            message: `${name} was not installed from a source: install it with nemia skills add <source>, or update only a skill that was installed that way.`,
-          }),
-        );
-      if (pin.plugin !== undefined)
-        return yield* Effect.fail(
-          new Invalid({
-            message: `${name} was installed by the plugin ${pin.plugin}, and a plugin is updated whole: nemia plugins update ${pin.plugin}.`,
-          }),
-        );
+      const pin = yield* pinnedSkill(root, name);
       const library = yourSkillsDir(root);
       const dir = path.join(library, name);
       const localFiles = fs.lstatSync(path.join(dir, 'SKILL.md'), { throwIfNoEntry: false }) ? filesOf(dir) : null;
@@ -180,7 +209,7 @@ export const SKILLS_UPDATE: Served<SkillUpdated, SkillUpdateInput> = {
       return yield* inWork(root, (work) =>
         Effect.gen(function* () {
           const tree = path.join(work, 'tree');
-          const fetched = yield* snapshotted(pin.sourceUrl, pin.ref, tree);
+          const fetched = yield* snapshotted(pin.sourceUrl, pin.ref, tree, { kind: 'Skill', name });
           const folder = pin.skillPath.slice(0, Math.max(pin.skillPath.length - 'SKILL.md'.length - 1, 0));
           const there = skillFoldersIn(tree).find((f) => f.path === folder);
           const staged = there === undefined ? null : yield* tried(() => stagedSkill(tree, there, name, path.join(work, 'stage')));
@@ -199,18 +228,21 @@ export const SKILLS_UPDATE: Served<SkillUpdated, SkillUpdateInput> = {
             return yield* Effect.fail(
               new Conflict({
                 message: `${name} was edited in your library (${edited.join(', ')}), and an update would write over it. Keep your edit, or update it all the same with nemia skills update ${name} --discard-edits.`,
+                details: { kind: 'Skill', name },
               }),
             );
           if (kind === 'missing')
             return yield* Effect.fail(
               new NotFound({
                 message: `${name} is no longer in your library: install it again with nemia skills add ${pin.source} --skill ${name}.`,
+                details: { kind: 'Skill', name },
               }),
             );
           if (kind === 'gone' || staged === null)
             return yield* Effect.fail(
               new NotFound({
                 message: `${name} is gone from ${pin.source} at ${pin.ref}, and its folder is kept as it is: nothing is updated.`,
+                details: { kind: 'Skill', name },
               }),
             );
           if (kind === 'updated') {

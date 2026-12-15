@@ -80,6 +80,7 @@ export function writeClaudeToken(home: string, token: string) {
   const trimmed = token.trim();
   if (trimmed === '' || /\s/.test(trimmed))
     throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'token' }] },
       message: `nemia ${TOKEN_NAME} set: the token read is empty or holds a space or a line break: run ${TOKEN_MAKER} and give its token alone, like nemia ${TOKEN_NAME} set < token.txt.`,
     });
   const file = claudeTokenFile(home);
@@ -179,11 +180,13 @@ export function loadClaudeToken(env: Record<string, string | undefined>, root: s
   if (stat === undefined) return 'none';
   if ((stat.mode & 0o077) !== 0)
     throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'token' }] },
       message: `nemia: the sign-in token file ${file} is mode ${modeWords(stat.mode)}, readable by more than you: run chmod 600 ${file}, then start the daemon again.`,
     });
   const token = fs.readFileSync(file, 'utf8').trim();
   if (token === '')
     throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'token' }] },
       message: `nemia: the sign-in token file ${file} is empty: run nemia ${TOKEN_NAME} set, or nemia ${TOKEN_NAME} rm.`,
     });
   env[TOKEN_VARIABLE] = token;

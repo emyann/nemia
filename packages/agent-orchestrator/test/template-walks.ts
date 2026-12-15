@@ -84,7 +84,7 @@ export const TEMPLATE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: '<root>/templates/shop',
     },
     {
-      name: 'REFUSED: a folder that holds files is a Conflict, the first left as it was',
+      name: 'REFUSED: a folder that holds files is AlreadyExists, the first left as it was',
       walk: ({ door, root }) => {
         done(door.templates.create(at(root, 'shop'), aTree('shop')));
         const again = act(
@@ -92,10 +92,10 @@ export const TEMPLATE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         );
         return { again, files: done(door.templates.read(at(root, 'shop'))).files.length };
       },
-      says: { again: { refused: 'Conflict' }, files: 2 },
+      says: { again: { refused: 'AlreadyExists' }, files: 2 },
     },
     {
-      name: 'REFUSED: a place that is no folder is a Conflict, the archive left as it was',
+      name: 'REFUSED: a place that is no folder is AlreadyExists, the archive left as it was',
       walk: ({ door, root }) => {
         done(door.templates.pack(at(root, 'shop'), aTree('shop')));
         return {
@@ -103,7 +103,7 @@ export const TEMPLATE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
           still: seen(done(door.templates.read(at(root, 'shop')))).name,
         };
       },
-      says: { made: { refused: 'Conflict' }, still: 'shop' },
+      says: { made: { refused: 'AlreadyExists' }, still: 'shop' },
     },
     {
       name: 'REFUSED: a name that is no template’s is Invalid, nothing written',
@@ -146,7 +146,7 @@ export const TEMPLATE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { source: '<root>/out/shop.tgz', digest: true },
     },
     {
-      name: 'REFUSED: an archive there already is a Conflict, the first left as it was',
+      name: 'REFUSED: an archive there already is AlreadyExists, the first left as it was',
       walk: ({ door, root }) => {
         const first = done(door.templates.pack(at(root, 'shop.tgz'), aTree('shop')));
         const again = act(
@@ -154,7 +154,7 @@ export const TEMPLATE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         );
         return { again, same: done(door.templates.read(at(root, 'shop.tgz'))).digest === first.digest };
       },
-      says: { again: { refused: 'Conflict' }, same: true },
+      says: { again: { refused: 'AlreadyExists' }, same: true },
     },
     {
       name: 'REFUSED: a name that is no template’s is Invalid, nothing written',

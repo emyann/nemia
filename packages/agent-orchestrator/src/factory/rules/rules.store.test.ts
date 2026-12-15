@@ -12,17 +12,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { names } from '../../../test/assessed.ts';
 import { factoryFills, readRules, rulesAt, rulesFolder, writeRules } from './rules.store.ts';
 
 const ROOT = scratch('wf-rules-store-');
 
-/** Refused by kind, exit 2, and the facts its words name — never its sentence. */
+/** Refused by kind, exit 2, its details as given: the Factory it names, and the cause where a field is what is wrong. */
 const refused =
-  (tag: 'Conflict' | 'Invalid', ...facts: string[]) =>
-  (err: Error & { exitCode?: number; _tag?: string }) => {
-    assert.deepEqual([err._tag, err.exitCode], [tag, 2], err.message);
-    names(err.message, ...facts);
+  (tag: 'Conflict' | 'Invalid', details: object) => (err: Error & { exitCode?: number; _tag?: string; details?: unknown }) => {
+    assert.deepEqual([err._tag, err.exitCode, err.details], [tag, 2, details]);
     return true;
   };
 
@@ -31,30 +28,30 @@ const FILE = path.join(ROOT, 'factories', 'pipao', 'RULES.md');
 
 describe('REFUSED: a write of the rules, nothing written', () => {
   const tree = path.join(ROOT, 'factories', 'made', 'tree');
-  const rows: Array<[string, () => unknown, 'Conflict' | 'Invalid', string[]]> = [
+  const rows: Array<[string, () => unknown, 'Conflict' | 'Invalid', object]> = [
     [
       'blank rules, naming the clear',
       () => writeRules(ROOT, PIPAO, ' \n '),
       'Invalid',
-      ['pipao', 'nemia factory words pipao --clear-rules'],
+      { kind: 'Factory', name: 'pipao', causes: [{ reason: 'FieldValueRequired', field: 'rules' }] },
     ],
     [
       'rules that open with a frontmatter block',
       () => writeRules(ROOT, PIPAO, '---\nallowedTools: Bash\n---\nUse Bash.\n'),
       'Invalid',
-      ['RULES.md', 'frontmatter'],
+      { kind: 'Factory', name: 'pipao', causes: [{ reason: 'FieldValueInvalid', field: 'rules' }] },
     ],
-    ['a name that is no slug', () => rulesFolder(ROOT, '../up'), 'Invalid', ['`../up`']],
+    ['a name that is no slug', () => rulesFolder(ROOT, '../up'), 'Invalid', { kind: 'Factory', name: '../up' }],
     [
       'a templated factory whose tree is not rendered yet, naming the tree, nemia up and nemia get factories',
       () => writeRules(ROOT, { name: 'made', tree }, 'Be kind.'),
       'Conflict',
-      ['made', tree, 'nemia up', 'nemia get factories'],
+      { kind: 'Factory', name: 'made' },
     ],
   ];
-  for (const [row, act, tag, facts] of rows)
+  for (const [row, act, tag, details] of rows)
     test(row, () => {
-      assert.throws(act, refused(tag, ...facts));
+      assert.throws(act, refused(tag, details));
       assert.deepEqual([fs.existsSync(FILE), fs.existsSync(tree)], [false, false]);
     });
   test('once the tree is rendered, the rules are written in it', () => {

@@ -881,9 +881,16 @@ function viewKept(given: Partial<Record<QueryKey, string>>, nameOf: (key: QueryK
   const view = given.view;
   if (view === undefined) return;
   if (!(STATS_VIEWS as readonly string[]).includes(view))
-    throw new Invalid({ message: `${nameOf('view')} takes one of ${STATS_VIEWS.join(', ')}, not ${JSON.stringify(view)}.` });
+    throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueNotSupported', field: 'query.view' }] },
+      message: `${nameOf('view')} takes one of ${STATS_VIEWS.join(', ')}, not ${JSON.stringify(view)}.`,
+    });
   const dropped = view === 'all' ? undefined : (['by', 'tally'] as const).find((key) => given[key] !== undefined);
-  if (dropped) throw new Invalid({ message: `${nameOf(dropped)} goes with the whole read: drop it, or drop ${nameOf('view')} ${view}.` });
+  if (dropped)
+    throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueNotSupported', field: `query.${dropped}` }] },
+      message: `${nameOf(dropped)} goes with the whole read: drop it, or drop ${nameOf('view')} ${view}.`,
+    });
 }
 
 /**
@@ -898,19 +905,34 @@ export function statsQueryOf(given: Partial<Record<QueryKey, string>>, nameOf: (
   const view = given.view;
   viewKept(given, nameOf);
   if (by !== undefined && !(BY_KEYS as readonly string[]).includes(by))
-    throw new Invalid({ message: `${nameOf('by')} takes one of ${BY_KEYS.join(', ')}, not ${JSON.stringify(by)}.` });
+    throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueNotSupported', field: 'query.by' }] },
+      message: `${nameOf('by')} takes one of ${BY_KEYS.join(', ')}, not ${JSON.stringify(by)}.`,
+    });
   for (const key of ['from', 'to'] as const) {
     const day = given[key];
     if (day !== undefined && !isDay(day))
-      throw new Invalid({ message: `${nameOf(key)} takes a day as YYYY-MM-DD, in UTC, such as 2026-09-30 — not ${JSON.stringify(day)}.` });
+      throw new Invalid({
+        details: { causes: [{ reason: 'FieldValueInvalid', field: `query.${key}` }] },
+        message: `${nameOf(key)} takes a day as YYYY-MM-DD, in UTC, such as 2026-09-30 — not ${JSON.stringify(day)}.`,
+      });
   }
   if (given.from && given.to && given.from > given.to)
-    throw new Invalid({ message: `${nameOf('from')} ${given.from} is after ${nameOf('to')} ${given.to}: give the earlier day first.` });
+    throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.from' }] },
+      message: `${nameOf('from')} ${given.from} is after ${nameOf('to')} ${given.to}: give the earlier day first.`,
+    });
   const empty = (['tally', ...BY_KEYS] as const).find((key) => given[key] === '');
   if (empty === 'tally')
-    throw new Invalid({ message: `${nameOf('tally')} takes a tally key to answer whole, such as issues.kind; it was given none.` });
+    throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueRequired', field: 'query.tally' }] },
+      message: `${nameOf('tally')} takes a tally key to answer whole, such as issues.kind; it was given none.`,
+    });
   if (empty !== undefined)
-    throw new Invalid({ message: `${nameOf(empty)} takes a value to keep, such as the name of a ${empty}; it was given none.` });
+    throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueRequired', field: `query.${empty}` }] },
+      message: `${nameOf(empty)} takes a value to keep, such as the name of a ${empty}; it was given none.`,
+    });
   const query: StatsQuery = by === undefined ? {} : { by: by as ByKey };
   if (view !== undefined) query.view = view as StatsView;
   for (const key of ['from', 'to', 'tally', ...BY_KEYS] as const) if (given[key] !== undefined) query[key] = given[key];

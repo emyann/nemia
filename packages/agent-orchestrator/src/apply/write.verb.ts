@@ -235,7 +235,10 @@ const libraryAddWritten = (factory: string, object: ProposedObject) =>
     const ref = spec ?? refOf(object.metadata.name);
     if (ref === undefined)
       return yield* Effect.fail(
-        new Invalid({ message: `${object.metadata.name} is no add: name it <kind>.<name>, its kind Agent, Skill or McpServer.` }),
+        new Invalid({
+          details: { kind: 'LibraryAdd', name: object.metadata.name, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] },
+          message: `${object.metadata.name} is no add: name it <kind>.<name>, its kind Agent, Skill or McpServer.`,
+        }),
       );
     yield* writeLibraryAdd(home, factory, verbOf(object) === 'delete' ? 'remove' : 'add', ref);
     return uncounted(object);

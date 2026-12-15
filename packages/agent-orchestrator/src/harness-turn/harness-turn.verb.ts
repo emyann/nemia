@@ -167,6 +167,7 @@ export const startTurn = Effect.fn('startTurn')(function* (start: TurnStart) {
     return yield* Effect.fail(
       new NotFound({
         message: `${start.harness} runs no check turn: name one of ${turnHarnesses().join(', ')} (nemia doctor lists the harnesses).`,
+        details: { causes: [{ reason: 'FieldValueNotSupported', field: 'harness' }] },
       }),
     );
   const reading = yield* readingsOf(home);
@@ -174,12 +175,14 @@ export const startTurn = Effect.fn('startTurn')(function* (start: TurnStart) {
     return yield* Effect.fail(
       new Invalid({
         message: `${needs.title} is not installed: nemia doctor fix ${start.harness} installs it, then start the check turn again.`,
+        details: { causes: [{ reason: 'NeedUnmet', field: `needs[${start.harness}]` }] },
       }),
     );
   if (reading(signInNeedOf(start.harness)) !== 'met')
     return yield* Effect.fail(
       new Invalid({
         message: `${needs.title} is not signed in: type ${needs.signIn.fixes[0]?.command ?? `nemia doctor fix ${signInNeedOf(start.harness)}`} on the server as the user the daemon runs as, then start the check turn again.`,
+        details: { causes: [{ reason: 'NeedUnmet', field: `needs[${signInNeedOf(start.harness)}]` }] },
       }),
     );
   const latest = latestTurnRecord(home, start.harness);
@@ -222,7 +225,10 @@ export const turnOf = Effect.fn('turnOf')(function* (id: string) {
   const record = readTurnRecord(home, id);
   if (record === undefined)
     return yield* Effect.fail(
-      new NotFound({ message: `no check turn ${id} was started here: POST /api/readiness/turns starts one, and answers its id.` }),
+      new NotFound({
+        message: `no check turn ${id} was started here: POST /api/readiness/turns starts one, and answers its id.`,
+        details: { causes: [{ reason: 'FieldValueNotFound', field: 'id' }] },
+      }),
     );
   return yield* turnRead(record);
 });

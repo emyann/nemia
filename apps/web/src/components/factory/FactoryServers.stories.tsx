@@ -55,17 +55,13 @@ export const Rows: StoryObj = {
         server={server('github', 'connected', { tools: 42, oauth: { clientId: 'Iv1.b507a08c87ecfe98', callbackPort: 33418 } })}
         pending={false}
         onRemove={() => {}}
-        signIn={
-          <SignInView name="github" shown={{ at: 'connected' }} refused={null} pending={false} onSignIn={() => {}} onSignOut={() => {}} />
-        }
+        signIn={<SignInView shown={{ at: 'connected' }} refused={null} pending={false} onSignIn={() => {}} onSignOut={() => {}} />}
       />
       <ServerRow
         server={server('linear', 'needs-auth', { oauth: { clientId: 'lin_app_01' } })}
         pending={false}
         onRemove={() => {}}
-        signIn={
-          <SignInView name="linear" shown={{ at: 'offer' }} refused={null} pending={false} onSignIn={() => {}} onSignOut={() => {}} />
-        }
+        signIn={<SignInView shown={{ at: 'offer' }} refused={null} pending={false} onSignIn={() => {}} onSignOut={() => {}} />}
       />
       <ServerRow server={server('sentry', 'failed', { error: 'connect ETIMEDOUT 140.82.121.6:443' })} pending={false} onRemove={() => {}} />
       <ServerRow server={server('notion', 'pending')} pending={false} onRemove={() => {}} />
@@ -103,5 +99,5 @@ export const Reading: StoryObj = {
       </div>
     </Unread>
   ),
-  play: saysReading('Reading the servers…'),
+  play: saysReading('Reading servers…'),
 };

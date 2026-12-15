@@ -4,7 +4,7 @@
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
-import { askOnMount, MOUNT_FRESH_MS, readsOnMount } from '../src/lib/api/mounted.ts';
+import { askOnMount, MOUNT_FRESH_MS } from '../src/lib/api/mounted.ts';
 
 test("a mounting observer reads nothing for a loader's answer, and reads an old or invalidated one", async () => {
   const client = new QueryClient();
@@ -28,9 +28,4 @@ test("a mounting observer reads nothing for a loader's answer, and reads an old 
   await vi.waitFor(() => assert.equal(reads, 2, 'an answer marked to be read again is read on mount, however young'));
   stopMarked();
   client.clear();
-});
-
-test('the fresh window is the moment a loader and its readers are apart: nothing marked, nothing older', () => {
-  assert.equal(readsOnMount(false, 0, MOUNT_FRESH_MS), false);
-  assert.equal(readsOnMount(false, MOUNT_FRESH_MS, MOUNT_FRESH_MS), true);
 });

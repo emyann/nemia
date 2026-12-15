@@ -537,7 +537,9 @@ export const files = {
         (await files.upload(namespace, file, `${file.name} may be kept: starting again uploads it again.`).then(
           (kept) => kept.id,
           (error: unknown) => {
-            throw error instanceof WriteRefusal ? new WriteRefusal(`${file.name}: ${error.message}`, error.status, error.causes, error.reason) : error;
+            throw error instanceof WriteRefusal
+              ? new WriteRefusal(`${file.name}: ${error.message}`, error.status, error.causes, error.reason)
+              : error;
           },
         ));
       sent.set(file, id);

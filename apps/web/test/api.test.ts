@@ -92,7 +92,14 @@ describe("startRun: posted as JSON, refused in the api's words, and an answer wi
         "build-check: a step may not be named for another step's check. build has a `check:`, and the run files it as build-check. Rename build-check.md.",
       ],
     ];
-    const reasons = { 400: 'BadRequest', 403: 'Forbidden', 404: 'NotFound', 409: 'Conflict', 415: 'UnsupportedMediaType', 422: 'Invalid' } as const;
+    const reasons = {
+      400: 'BadRequest',
+      403: 'Forbidden',
+      404: 'NotFound',
+      409: 'Conflict',
+      415: 'UnsupportedMediaType',
+      422: 'Invalid',
+    } as const;
     for (const [status, error] of refusals) {
       answer = answered(status, statusOf(status, error));
       await refusedAs(startRun(asked), status, reasons[status as keyof typeof reasons]);
@@ -231,7 +238,9 @@ describe("each ask of a run's page: posted as the api takes it, read back, and r
     answer = () => new Response(JSON.stringify(statusOf(409, refusal)), { status: 409 });
     await refusedAs(sayToStep('default', 'r-1', 'implement', 'Widen it.'), 409, 'Conflict');
     answer = () => new Response('{}', { status: 202 });
-    await unreadAt(sayToStep('default', 'r-1', 'implement', 'Widen it.'), 'POST /api/namespaces/default/runs/r-1/steps/implement/say', ['at']);
+    await unreadAt(sayToStep('default', 'r-1', 'implement', 'Widen it.'), 'POST /api/namespaces/default/runs/r-1/steps/implement/say', [
+      'at',
+    ]);
   });
   test("an answer is asked for as the api takes it — POST, JSON, the step by name — and resolves with the try, its ask file and the package's `stopFirst`", async (t) => {
     const sent: Array<{ url: string; init: RequestInit }> = [];
@@ -263,9 +272,11 @@ describe("each ask of a run's page: posted as the api takes it, read back, and r
     await refusedAs(askTry('default', 'r-1', 'working', { mode: 'continue' }), 409, 'Conflict');
 
     apiAnswers(async () => new Response(JSON.stringify({ file: '/f' }), { status: 202 }));
-    await unreadAt(askTry('default', 'r-1', 'implement', { mode: 'continue' }), 'POST /api/namespaces/default/runs/r-1/steps/implement/retry', [
-      'try',
-    ]);
+    await unreadAt(
+      askTry('default', 'r-1', 'implement', { mode: 'continue' }),
+      'POST /api/namespaces/default/runs/r-1/steps/implement/retry',
+      ['try'],
+    );
 
     apiAnswers(async () => new Response('<html>Bad Gateway</html>', { status: 502, statusText: 'Bad Gateway' }));
     await refusedAs(askTry('default', 'r-1', 'implement', { mode: 'continue' }), 502, null);
@@ -294,7 +305,9 @@ describe("each ask of a run's page: posted as the api takes it, read back, and r
     answer = () => answered(409, statusOf(409, words));
     await refusedAs(askRound('default', 'r-1', 'review', { budget: 2 }), 409, 'Conflict');
     answer = () => answered(202, { file: '/f' });
-    await unreadAt(askRound('default', 'r-1', 'review', { budget: 3 }), 'POST /api/namespaces/default/runs/r-1/steps/review/retry', ['step']);
+    await unreadAt(askRound('default', 'r-1', 'review', { budget: 3 }), 'POST /api/namespaces/default/runs/r-1/steps/review/retry', [
+      'step',
+    ]);
 
     assert.deepEqual(
       sent.map(({ url, init }) => [url, init?.method, new Headers(init?.headers).get('content-type'), JSON.parse(text(init?.body))]),

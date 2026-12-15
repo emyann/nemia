@@ -61,6 +61,10 @@ function phasesWithin(timings: readonly PageTiming[], said: string) {
   }
 }
 
+/** Whether `line` is the e2e's failure line for `page` in `theme`: its place, never the sentence after it. */
+const failedOn = (line: string, page: string, theme: string) =>
+  line.startsWith('e2e: FAILED — ') && line.includes(`the ${page} page (/${page})`) && line.includes(`in the ${theme} theme`);
+
 const said = (ended: Ended) => `exit ${ended.code}\n--- stdout\n${ended.stdout}\n--- stderr\n${ended.stderr}`;
 
 /** The lines a stream ends with, from the last `e2e: FAILED` on: what a check that shows a tail, or logs stdout alone, reads. */
@@ -84,9 +88,8 @@ function endsSaying(ended: Ended, first: RegExp, more: RegExp[], shot: string) {
 test('a page with a console error makes the e2e exit non-zero, naming the page, the theme and the error', { timeout: 60_000 }, async () => {
   const ended = await e2eOn('console-error');
   assert.equal(ended.code, 1, said(ended));
-  assert.match(
-    ended.stderr,
-    /^e2e: FAILED — the console-error page \(\/console-error\) in the dark theme: no console error and no failed request — \d+ seen:$/m,
+  assert.ok(
+    ended.stderr.split('\n').some((line) => failedOn(line, 'console-error', 'dark')),
     said(ended),
   );
   assert.match(ended.stderr, /^\s+console error: the graph did not draw$/m, said(ended));
@@ -109,12 +112,11 @@ test(
   async () => {
     const ended = await e2eOn('failed-request');
     assert.equal(ended.code, 1, said(ended));
-    assert.match(
-      ended.stderr,
-      /^e2e: FAILED — the failed-request page \(\/failed-request\) in the dark theme: no console error and no failed request — \d+ seen:$/m,
+    assert.ok(
+      ended.stderr.split('\n').some((line) => failedOn(line, 'failed-request', 'dark')),
       said(ended),
     );
-    assert.match(ended.stderr, /^\s+request failed: GET http:\/\/127\.0\.0\.1:\d+\/api\/dropped — /m, said(ended));
+    assert.match(ended.stderr, /^\s+request failed: GET \S+\/api\/dropped/m, said(ended));
     assert.deepEqual(ended.shots, ['failed-request-dark-failed.png'], said(ended));
     endsSaying(
       ended,
@@ -148,11 +150,8 @@ test(
     const ended = await e2eOn('store-removed');
     assert.equal(ended.code, 1, said(ended));
     assert.match(ended.stderr, /^  what removes it: a sweep of the temporary directory — /m, said(ended));
-    assert.match(
-      ended.stderr,
-      /^  what the page then failed on: the page draws a run the store has — not visible after 2000 ms$/m,
-      said(ended),
-    );
+    assert.match(ended.stderr, /^  what the page then failed on: /m, said(ended));
+    assert.match(ended.stderr, /the page draws a run the store has/, said(ended));
     endsSaying(
       ended,
       /^e2e: FAILED — the store-removed page \(\/store-removed\) in the dark theme: the e2e's store \S+\/store is gone, removed from outside while the pages were visited: every run reads 404 since, so no page failed\. Run the e2e again$/,

@@ -86,7 +86,11 @@ export class PagesRefused extends Error {
 export function namesIn(dir = PAGES_DIR) {
   const file = path.join(dir, NAMES);
   if (!fs.existsSync(file))
-    throw new PagesRefused(`${file} is not there, and it says which pages the e2e visits: write it, the name of each page on a line of its own.`, 'NoNamesFile', []);
+    throw new PagesRefused(
+      `${file} is not there, and it says which pages the e2e visits: write it, the name of each page on a line of its own.`,
+      'NoNamesFile',
+      [],
+    );
   return new Set(
     fs
       .readFileSync(file, 'utf8')
@@ -108,7 +112,10 @@ export function pageFiles(dir = PAGES_DIR, list: (dir: string) => fs.Dirent[] = 
   if (strays.length) {
     throw new PagesRefused(
       `${dir} holds only pages, each a file NNN-<name>.ts, and ${NAMES}, and the e2e would never visit ${orderOf(strays).join(', ')}. ` +
-        'Name a page for its place and its name (250-<name>.ts); put a helper beside pages.ts (board.ts, canvas.ts), not in pages/.', 'Strays', orderOf(strays));
+        'Name a page for its place and its name (250-<name>.ts); put a helper beside pages.ts (board.ts, canvas.ts), not in pages/.',
+      'Strays',
+      orderOf(strays),
+    );
   }
   const files = orderOf(entries.map((entry) => entry.name));
   const names = namesIn(dir);
@@ -116,14 +123,20 @@ export function pageFiles(dir = PAGES_DIR, list: (dir: string) => fs.Dirent[] = 
   if (unlisted.length) {
     throw new PagesRefused(
       `${unlisted.join(', ')} ${unlisted.length > 1 ? 'are pages' : 'is a page'} ${path.join(dir, NAMES)} does not name: ` +
-        `add a line for each (${unlisted.map(nameOf).join(', ')}), or the e2e cannot tell it went missing.`, 'Unlisted', unlisted);
+        `add a line for each (${unlisted.map(nameOf).join(', ')}), or the e2e cannot tell it went missing.`,
+      'Unlisted',
+      unlisted,
+    );
   }
   const pages = new Set(files.map(nameOf));
   const missing = [...names].filter((name) => !pages.has(name)).sort();
   if (missing.length) {
     throw new PagesRefused(
       `${path.join(dir, NAMES)} names ${missing.join(', ')}, and ${dir} has no page file for ${missing.length > 1 ? 'them' : 'it'}, ` +
-        'so the e2e would not visit it: restore the file (NNN-<name>.ts, from git), or, if the page was deleted on purpose, delete its line from NAMES.', 'Missing', missing);
+        'so the e2e would not visit it: restore the file (NNN-<name>.ts, from git), or, if the page was deleted on purpose, delete its line from NAMES.',
+      'Missing',
+      missing,
+    );
   }
   return files satisfies string[];
 }
@@ -141,19 +154,29 @@ export async function loadPages(dir = PAGES_DIR) {
   const from = new Map<string, string>();
   for (const file of pageFiles(dir)) {
     const { default: spec } = (await import(pathToFileURL(path.join(dir, file)).href)) as { default?: unknown };
-    if (!isPageSpec(spec)) throw new PagesRefused(`${file} default-exports its page: export default { name, route, expect } satisfies PageSpec.`, 'NoPageSpec', [file]);
+    if (!isPageSpec(spec))
+      throw new PagesRefused(`${file} default-exports its page: export default { name, route, expect } satisfies PageSpec.`, 'NoPageSpec', [
+        file,
+      ]);
     const name = nameOf(file);
     if (spec.name !== name)
       throw new PagesRefused(
-        `${file} is the ${name} page, which its screenshots are named for, and it says it is ${spec.name}: make the two the same.`, 'MisNamed', [file]);
+        `${file} is the ${name} page, which its screenshots are named for, and it says it is ${spec.name}: make the two the same.`,
+        'MisNamed',
+        [file],
+      );
     const other = from.get(spec.name);
     if (other)
       throw new PagesRefused(
-        `${other} and ${file} are both the ${spec.name} page, which would be visited twice and photographed over itself: rename one.`, 'Twice', [other, file]);
+        `${other} and ${file} are both the ${spec.name} page, which would be visited twice and photographed over itself: rename one.`,
+        'Twice',
+        [other, file],
+      );
     from.set(spec.name, file);
     pages.push(spec);
   }
-  if (!pages.length) throw new PagesRefused(`${dir} has no page in it, and an e2e that visits nothing passes: put the pages back.`, 'NoPages', []);
+  if (!pages.length)
+    throw new PagesRefused(`${dir} has no page in it, and an e2e that visits nothing passes: put the pages back.`, 'NoPages', []);
   return pages;
 }
 
@@ -219,36 +242,72 @@ export function planOf<P extends { name: string }>(argv: readonly string[], page
     else
       throw new PagesRefused(
         `the e2e takes --look, --photos, --light, --contrast, --pages <name,…>, --workers <n> and --shard <i> --of <n>, not ${argv[i]}: ` +
-          'npm run e2e -- --photos --pages <name,…>', 'UnknownFlag', [argv[i]]);
+          'npm run e2e -- --photos --pages <name,…>',
+        'UnknownFlag',
+        [argv[i]],
+      );
   }
   if (shard !== undefined && of === undefined)
     throw new PagesRefused(
-      `--shard ${shard} says which shard to visit, and --of says how many shards there are: give both (--shard ${shard} --of 4)`, 'ShardWithoutOf', []);
+      `--shard ${shard} says which shard to visit, and --of says how many shards there are: give both (--shard ${shard} --of 4)`,
+      'ShardWithoutOf',
+      [],
+    );
   if (of !== undefined && shard === undefined)
-    throw new PagesRefused(`--of ${of} says how many shards there are, and --shard says which of them to visit: give both (--shard 1 --of ${of})`, 'OfWithoutShard', []);
+    throw new PagesRefused(
+      `--of ${of} says how many shards there are, and --shard says which of them to visit: give both (--shard 1 --of ${of})`,
+      'OfWithoutShard',
+      [],
+    );
   if (shard !== undefined && of !== undefined) {
-    if (shard > of) throw new PagesRefused(`--shard ${shard} is no shard of ${of}: name a shard from 1 to ${of} (--shard 1 --of ${of})`, 'ShardPastOf', []);
+    if (shard > of)
+      throw new PagesRefused(
+        `--shard ${shard} is no shard of ${of}: name a shard from 1 to ${of} (--shard 1 --of ${of})`,
+        'ShardPastOf',
+        [],
+      );
     if (of > pages.length)
       throw new PagesRefused(
         `--of ${of} asks for more shards than the e2e has pages (${pages.length}), and a shard of them would visit nothing: ` +
-          `give --of ${pages.length} at most`, 'OfPastPages', []);
+          `give --of ${pages.length} at most`,
+        'OfPastPages',
+        [],
+      );
   }
   if (look && shard !== undefined)
     throw new PagesRefused(
       "--look runs the look's tests once, and a shard is one of several runs of the pages: run them apart " +
-        '(npm run e2e -- --look, and npm run e2e -- --shard 1 --of 4)', 'LookWithShard', []);
+        '(npm run e2e -- --look, and npm run e2e -- --shard 1 --of 4)',
+      'LookWithShard',
+      [],
+    );
   if (look && !named && (photos || light || measured || workers !== undefined))
     throw new PagesRefused(
       '--photos, --light, --contrast and --workers are about the pages a run visits, and --look alone visits none: name them ' +
-        '(npm run e2e -- --look --pages <name,…> --photos)', 'LookWithoutPages', []);
+        '(npm run e2e -- --look --pages <name,…> --photos)',
+      'LookWithoutPages',
+      [],
+    );
   if (measured && !photos)
-    throw new PagesRefused('--contrast measures what is pictured, and nothing is without --photos: npm run e2e -- --photos --contrast', 'ContrastWithoutPhotos', []);
+    throw new PagesRefused(
+      '--contrast measures what is pictured, and nothing is without --photos: npm run e2e -- --photos --contrast',
+      'ContrastWithoutPhotos',
+      [],
+    );
   if (light && !photos)
     throw new PagesRefused(
-      '--light pictures the pages in the light theme too, and nothing is pictured without --photos: npm run e2e -- --photos --light', 'LightWithoutPhotos', []);
+      '--light pictures the pages in the light theme too, and nothing is pictured without --photos: npm run e2e -- --photos --light',
+      'LightWithoutPhotos',
+      [],
+    );
   const themes: Theme[] = [...themesOf({ photos, light, contrast: measured })];
   if (shard !== undefined && of !== undefined) {
-    if (named) throw new PagesRefused('--shard deals the pages itself and --pages names them: give one of the two, not both (--shard 1 --of 4)', 'ShardWithPages', []);
+    if (named)
+      throw new PagesRefused(
+        '--shard deals the pages itself and --pages names them: give one of the two, not both (--shard 1 --of 4)',
+        'ShardWithPages',
+        [],
+      );
     return {
       visit: shardOf(pages, shard, of),
       themes,
@@ -291,7 +350,11 @@ export function planOf<P extends { name: string }>(argv: readonly string[], page
   const all = pages.map((p) => p.name);
   const unknown = named.filter((name) => !all.includes(name));
   if (unknown.length)
-    throw new PagesRefused(`the e2e has no page ${unknown.join(', ')}: name pages there are, as pages/NAMES lists them: ${all.join(', ')}`, 'UnknownPage', unknown);
+    throw new PagesRefused(
+      `the e2e has no page ${unknown.join(', ')}: name pages there are, as pages/NAMES lists them: ${all.join(', ')}`,
+      'UnknownPage',
+      unknown,
+    );
   const chosen = new Set(named);
   return {
     visit: pages.filter((p) => chosen.has(p.name)),
@@ -311,7 +374,9 @@ export function planOf<P extends { name: string }>(argv: readonly string[], page
 function workersAfter(arg: string | undefined) {
   const n = Number(arg);
   if (!arg || !/^\d+$/.test(arg) || n < 1)
-    throw new PagesRefused(`--workers takes a whole number of workers, one or more (--workers 4), not ${arg ?? 'nothing'}`, 'NotWhole', ['--workers']);
+    throw new PagesRefused(`--workers takes a whole number of workers, one or more (--workers 4), not ${arg ?? 'nothing'}`, 'NotWhole', [
+      '--workers',
+    ]);
   return n;
 }
 
@@ -329,6 +394,11 @@ function namesAfter(arg: string | undefined) {
     .split(',')
     .map((name) => name.trim())
     .filter(Boolean);
-  if (!names.length) throw new PagesRefused('--pages names no page: give it the pages to visit, separated by commas (--pages factory,runs)', 'NoPageNamed', []);
+  if (!names.length)
+    throw new PagesRefused(
+      '--pages names no page: give it the pages to visit, separated by commas (--pages factory,runs)',
+      'NoPageNamed',
+      [],
+    );
   return names satisfies string[];
 }

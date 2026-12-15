@@ -199,9 +199,7 @@ describe('fileCard, dropCard, startCard, queueCard: what the board sends the api
     await assert.rejects(
       fileCard(card),
       (err: Error) =>
-        err instanceof UnreadAnswer &&
-        err.route === 'POST /api/namespaces/pair/cards' &&
-        err.place?.path.join('.') === 'metadata.name',
+        err instanceof UnreadAnswer && err.route === 'POST /api/namespaces/pair/cards' && err.place?.path.join('.') === 'metadata.name',
     );
   });
   test("a card is dropped by its namespace and name in the path, sent as `{}` in JSON; a refusal rejects with the api's words", async (t) => {

@@ -148,10 +148,16 @@ describe('nemiaQuery, nemiaMemoryQuery, nemiaFactQuery: what the api answers of 
   });
   test('REFUSED: a state the board has no word for, and an answer with no reach', async (t) => {
     answering(t, { ...up, state: 'on' });
-    await assert.rejects(readStatus(), (err: unknown) => err instanceof UnreadAnswer && err.place?.path.join('.') === 'state' && err.place.input === 'on');
+    await assert.rejects(
+      readStatus(),
+      (err: unknown) => err instanceof UnreadAnswer && err.place?.path.join('.') === 'state' && err.place.input === 'on',
+    );
     const { reach: _reach, ...noReach } = up;
     answering(t, noReach);
-    await assert.rejects(readStatus(), (err: unknown) => err instanceof UnreadAnswer && err.place?._tag === 'MissingKey' && err.place.path.join('.') === 'reach');
+    await assert.rejects(
+      readStatus(),
+      (err: unknown) => err instanceof UnreadAnswer && err.place?._tag === 'MissingKey' && err.place.path.join('.') === 'reach',
+    );
   });
   test('her memory reads with no fact asked, and one fact with its words', async (t) => {
     answering(t, { dir: '/store/nemia/memory', facts: ['style', 'owner'], fact: null });

@@ -194,11 +194,19 @@ test('places out of their order are refused, naming both orders — and so are a
   await expectTexts(places, ['Inbox', 'Factory', 'Runs'], 'the menu starts with the Inbox');
   await assert.rejects(
     expectTexts(places, ['Factory', 'Inbox', 'Runs'], 'the menu starts with the Factory', 300),
-    refusedWith('the menu starts with the Factory', { kind: 'Texts', expected: ['Factory', 'Inbox', 'Runs'], found: ['Inbox', 'Factory', 'Runs'] }),
+    refusedWith('the menu starts with the Factory', {
+      kind: 'Texts',
+      expected: ['Factory', 'Inbox', 'Runs'],
+      found: ['Inbox', 'Factory', 'Runs'],
+    }),
   );
   await assert.rejects(
     expectTexts(places, ['Inbox', 'Factory', 'Runs', 'Workflows'], 'the menu has Workflows', 300),
-    refusedWith('the menu has Workflows', { kind: 'Texts', expected: ['Inbox', 'Factory', 'Runs', 'Workflows'], found: ['Inbox', 'Factory', 'Runs'] }),
+    refusedWith('the menu has Workflows', {
+      kind: 'Texts',
+      expected: ['Inbox', 'Factory', 'Runs', 'Workflows'],
+      found: ['Inbox', 'Factory', 'Runs'],
+    }),
   );
   await assert.rejects(
     expectTexts(places, ['Inbox', 'Factory'], 'the menu has two places', 300),
@@ -229,7 +237,10 @@ test('a state below the bottom of a scrolling view is refused, naming both spans
   const [state, view] = [page.locator('#state'), page.locator('#view')];
   await assert.rejects(
     expectInView(state, view, 'the lit state is in view', 300),
-    refusedWith('the lit state is in view', { kind: 'OutOfView', misses: [{ axis: 'down', from: 420, to: 460, viewFrom: 20, viewTo: 220 }] }),
+    refusedWith('the lit state is in view', {
+      kind: 'OutOfView',
+      misses: [{ axis: 'down', from: 420, to: 460, viewFrom: 20, viewTo: 220 }],
+    }),
   );
   await view.evaluate((el) => (el.scrollTop = 300));
   await expectInView(state, view, 'the lit state is in view', 300);
@@ -357,18 +368,21 @@ test('an edge back that runs beside its steps, or over them, is refused, naming 
   await expectBeneath(page.locator('.edge'), page.locator('.step'), 'the edge back runs beneath the row');
   await assert.rejects(
     expectBeneath(page.locator('.beside'), page.locator('.step'), 'the edge back runs beneath the row'),
-    refusedWith('the edge back runs beneath the row', { kind: 'NotBeneath', problems: [{ problem: 'NoLower', name: 'beside', other: 'review' }] }),
+    refusedWith('the edge back runs beneath the row', {
+      kind: 'NotBeneath',
+      problems: [{ problem: 'NoLower', name: 'beside', other: 'review' }],
+    }),
     'an edge level with the row reaches no lower than review, the taller of the two, and is refused',
   );
   await assert.rejects(
     expectBeneath(page.locator('.over'), page.locator('.step'), 'the edge back runs beneath the row'),
     refusedWith('the edge back runs beneath the row', {
-        kind: 'NotBeneath',
-        problems: [
-          { problem: 'RisesAbove', name: 'over', other: 'implement' },
-          { problem: 'RisesAbove', name: 'over', other: 'review' },
-        ],
-      }),
+      kind: 'NotBeneath',
+      problems: [
+        { problem: 'RisesAbove', name: 'over', other: 'implement' },
+        { problem: 'RisesAbove', name: 'over', other: 'review' },
+      ],
+    }),
     'an edge lower than both steps and over them too rises above the middle of each, and is refused',
   );
   await assert.rejects(
@@ -693,19 +707,16 @@ test('text in a frame, an inset and an inset again is refused, naming it — a f
       <div style="${frame}"><div style="${inset}"><div role="dialog" style="${inset}"><p>Over the page</p></div></div></div>
       <div style="${frame}"><div style="${inset};border-bottom:1px solid gray"><span style="background:gray">inline mark</span></div></div>
     </main>`);
-  await assert.rejects(
-    expectTwoDeep(page, 'two boxes deep', 'main[data-frame-page]', 300),
-    (err: unknown) => {
-      assert.ok(err instanceof Refused);
-      assert.equal(err.facts?.finding.kind, 'ThreeDeep');
-      const sits = err.facts?.finding.kind === 'ThreeDeep' ? err.facts.finding.sits : [];
-      assert.deepEqual(
-        sits.map((s) => s.text),
-        ['Third box text', 'Row box text'],
-      );
-      return true;
-    },
-  );
+  await assert.rejects(expectTwoDeep(page, 'two boxes deep', 'main[data-frame-page]', 300), (err: unknown) => {
+    assert.ok(err instanceof Refused);
+    assert.equal(err.facts?.finding.kind, 'ThreeDeep');
+    const sits = err.facts?.finding.kind === 'ThreeDeep' ? err.facts.finding.sits : [];
+    assert.deepEqual(
+      sits.map((s) => s.text),
+      ['Third box text', 'Row box text'],
+    );
+    return true;
+  });
   await page.evaluate(() => {
     document.querySelector('[data-cut-frame] > div > div')?.removeAttribute('style');
     document.querySelector('[role=row] > div')?.removeAttribute('style');

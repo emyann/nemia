@@ -35,7 +35,10 @@ export type Finding =
   | { kind: 'OffScreen'; from: number; to: number; height: number }
   | { kind: 'NotLeftOf'; pairs: Array<[string, string]> }
   | { kind: 'NotBetween'; names: Array<{ name: string; one: string; other: string }> }
-  | { kind: 'NotBeneath'; problems: Array<{ problem: 'NotOnPage'; name: string } | { problem: 'NoLower' | 'RisesAbove'; name: string; other: string }> }
+  | {
+      kind: 'NotBeneath';
+      problems: Array<{ problem: 'NotOnPage'; name: string } | { problem: 'NoLower' | 'RisesAbove'; name: string; other: string }>;
+    }
   | { kind: 'NothingToStay' }
   | { kind: 'LeadNotOnPage' }
   | { kind: 'NothingFollows'; lead: string }
@@ -43,6 +46,8 @@ export type Finding =
   | { kind: 'DidNotFollow'; lead: string; names: string[] }
   | { kind: 'MovedToo'; names: string[] }
   | { kind: 'NoDatetime' }
+  | { kind: 'AgoForm'; words: string[] }
+  | { kind: 'AgoRoom'; times: Array<{ words: string; width: number; room: number }> }
   | { kind: 'Instant'; expected: string[]; found: string | null }
   | { kind: 'Hover'; expected: string; found: string | null }
   | { kind: 'Said'; words: string };
@@ -121,6 +126,10 @@ export function said(finding: Finding) {
       return `${finding.names.join(', ')} moved too`;
     case 'NoDatetime':
       return 'it has no datetime';
+    case 'AgoForm':
+      return `each time of the finished table says how long ago it was, as \`just now\` or one unit and \`ago\` — ${finding.words.map((w) => JSON.stringify(w)).join(', ')}`;
+    case 'AgoRoom':
+      return `each time has the room of its own cell — ${finding.times.map((t) => `${JSON.stringify(t.words)} is ${t.width}px in ${t.room}px`).join(', ')}`;
     case 'Instant':
       return `it reads ${JSON.stringify(finding.found)}`;
     case 'Hover':
@@ -650,9 +659,7 @@ export async function expectBetween(middle: Locator, one: Locator, other: Locato
       const counts = [m.length, o ? 1 : 0, p ? 1 : 0];
       if (!m.length || !o || !p) return { kind: 'NothingToCompare', counts } satisfies Finding;
       const [top, bottom] = [Math.min(centre(o), centre(p)), Math.max(centre(o), centre(p))];
-      const wrong = m
-        .filter((b) => !(top < centre(b) && centre(b) < bottom))
-        .map((b) => ({ name: b.name, one: o.name, other: p.name }));
+      const wrong = m.filter((b) => !(top < centre(b) && centre(b) < bottom)).map((b) => ({ name: b.name, one: o.name, other: p.name }));
       return wrong.length ? ({ kind: 'NotBetween', names: wrong } satisfies Finding) : null;
     },
     assertion,

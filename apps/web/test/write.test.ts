@@ -238,18 +238,12 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
     answering(t, card);
     assert.equal(await dropCard({ name: 'a', factory: null }), undefined);
     answering(t, { ...card, metadata: { ...card.metadata, name: 7 } }, 201);
-    await assert.rejects(
-      fileCard({ body: 'x' }),
-      unread('POST /api/namespaces/default/cards', ['metadata', 'name'], { input: 7 }),
-    );
+    await assert.rejects(fileCard({ body: 'x' }), unread('POST /api/namespaces/default/cards', ['metadata', 'name'], { input: 7 }));
   });
   test("REFUSED: workflows — a start whose id is a number; a card's start resolves to its run and its card, without the keys the board does not read", async (t) => {
     const asked = { workflow: 'dev', from: 'repo' as const, brief: 'b' };
     answering(t, { id: 7 }, 201);
-    await assert.rejects(
-      startRun(asked),
-      unread('POST /api/namespaces/default/runs', ['id'], { input: 7 }),
-    );
+    await assert.rejects(startRun(asked), unread('POST /api/namespaces/default/runs', ['id'], { input: 7 }));
     answering(t, { id: 'r', card: 'c', ignoredRepo: '/x' }, 201);
     assert.deepEqual(await startCard({ name: 'c', factory: null }, asked), { id: 'r', card: 'c' });
     const tree = answering(t, { id: 'r' }, 201);
@@ -323,10 +317,7 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
     };
     const save = { version: 'v1', steps: [own, bare], schemas: [] };
     const sent = answering(t, { ...workflowObject(), status: null });
-    await assert.rejects(
-      saveWorkflow('w', save),
-      unread('PUT /api/workflows/w', ['status'], { input: null }),
-    );
+    await assert.rejects(saveWorkflow('w', save), unread('PUT /api/workflows/w', ['status'], { input: null }));
     const { spec, metadata } = JSON.parse(String(sent[0]?.init?.body)) as { spec: { nodes: unknown[] }; metadata: unknown };
     assert.deepEqual(metadata, { resourceVersion: 'v1' }, 'the version it was read at');
     assert.deepEqual(

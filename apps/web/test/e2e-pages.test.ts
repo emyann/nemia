@@ -7,18 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'vitest';
-import {
-  loadPages,
-  NAMES,
-  namesIn,
-  orderOf,
-  PAGES_DIR,
-  PagesRefused,
-  type PagesRefusal,
-  pageFiles,
-  planOf,
-  shardOf,
-} from './e2e/pages.ts';
+import { loadPages, NAMES, namesIn, orderOf, PAGES_DIR, PagesRefused, type PagesRefusal, pageFiles, planOf, shardOf } from './e2e/pages.ts';
 import { scratch } from 'test-kit/scratch';
 
 /**
@@ -26,11 +15,13 @@ import { scratch } from 'test-kit/scratch';
  * as a page is, unless `files` gives one of its own.
  */
 /** Whether a rejection is the runner's refusal for `reason`, about `names`: the case it turns on, never its words. */
-const refusedAs = (reason: PagesRefusal, names: readonly string[] = []) => (e: unknown) => {
-  assert.ok(e instanceof PagesRefused, String(e));
-  assert.deepEqual([e.reason, e.names], [reason, names]);
-  return true;
-};
+const refusedAs =
+  (reason: PagesRefusal, names: readonly string[] = []) =>
+  (e: unknown) => {
+    assert.ok(e instanceof PagesRefused, String(e));
+    assert.deepEqual([e.reason, e.names], [reason, names]);
+    return true;
+  };
 
 function dirOf(files: Record<string, string>) {
   const dir = scratch('nemia-e2e-pages-');
@@ -164,10 +155,7 @@ test('the shipped pages are refused with one of theirs deleted: the real NAMES, 
   fs.cpSync(PAGES_DIR, dir, { recursive: true });
   const gone = pageFiles(dir)[0];
   fs.rmSync(path.join(dir, gone));
-  assert.throws(
-    () => pageFiles(dir),
-    refusedAs('Missing', [gone.slice(4, -3)]),
-  );
+  assert.throws(() => pageFiles(dir), refusedAs('Missing', [gone.slice(4, -3)]));
 });
 
 test('a page NAMES does not name is refused', async () => {
@@ -180,10 +168,7 @@ test('a page NAMES does not name is refused', async () => {
 test('pages/ without NAMES is refused', () => {
   const dir = dirOf({ '010-a.ts': page('a') });
   fs.rmSync(path.join(dir, NAMES));
-  assert.throws(
-    () => pageFiles(dir),
-    refusedAs('NoNamesFile'),
-  );
+  assert.throws(() => pageFiles(dir), refusedAs('NoNamesFile'));
 });
 
 test('NAMES is read a name a line, in any order, blank lines and spaces aside', () => {
@@ -197,10 +182,7 @@ test('pages/ refuses a folder, and a link, however they are named', () => {
   fs.symlinkSync(path.join(dir, '010-a.ts'), path.join(dir, '030-again.ts'));
   fs.rmSync(path.join(dir, NAMES));
   fs.symlinkSync(path.join(dir, '010-a.ts'), path.join(dir, NAMES));
-  assert.throws(
-    () => pageFiles(dir),
-    refusedAs('Strays', ['020-more.ts', '030-again.ts', 'NAMES']),
-  );
+  assert.throws(() => pageFiles(dir), refusedAs('Strays', ['020-more.ts', '030-again.ts', 'NAMES']));
 });
 
 test('a page is refused when its file exports none', async () => {

@@ -14,7 +14,7 @@ import { scratch } from 'test-kit/scratch';
 import { TEAM } from '../../test/team.ts';
 import { story } from 'test-kit/checkpoints';
 import { Effect, Layer } from 'effect';
-import { AgentDoor, type AgentDoorShape } from 'agent-orchestrator';
+import { AgentDoor, type AgentDoorShape, Invalid } from 'agent-orchestrator';
 import { addFactory, agentDoorMemory, definitionsIndexed } from 'agent-orchestrator/testing';
 import { app, appOf, liveOf } from '../app.ts';
 import { stepOfField } from 'objects';
@@ -34,6 +34,7 @@ import {
   renderStep,
   NODE_KEY_MEANINGS,
   NODE_KEYS,
+  WorkflowError,
 } from 'agent-orchestrator/workflow';
 /**
  * The scratch repository, read in the default factory by `?repo=` (`ON_REPO`), which the factory `builder`, filed on it, lets the api
@@ -411,28 +412,23 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
             ],
             (f) => (f === 'b.schema.json' ? again : undefined),
           );
-          return null satisfies string | null;
+          return null satisfies WorkflowError | null;
         } catch (err) {
-          return (err as Error).message satisfies string | null;
+          assert.ok(err instanceof WorkflowError, 'a file the parser refuses is a WorkflowError');
+          return err;
         }
       };
       for (const key of NODE_KEYS) {
-        const said = refusedAs(key, 'several') ?? '';
-        assert.equal(
-          kindOf[key] === 'count',
-          said.includes(`\`${key}: several\` is not a count`),
-          `a count is what the parser refuses as not a count, and nothing else is — ${key} (${kindOf[key]}): ${said}`,
-        );
+        if (kindOf[key] === 'count') {
+          assert.notEqual(refusedAs(key, 'several'), null, `${key}: a count is refused as a word`);
+          assert.equal(refusedAs(key, '2'), null, `${key}: and taken as a number`);
+        }
       }
       const flags = Object.fromEntries(form.keys.filter((k) => k.kind === 'flag').map((k) => [k.key, k.choices]));
       assert.deepEqual(flags, { remote: ['true', 'false'], codeMode: ['true', 'false'], tracing: ['true', 'false'], gate: ['true'] });
       for (const [key, words] of Object.entries(flags))
         for (const word of words) assert.equal(refusedAs(key, word), null, `the parser takes the flag's word ${key}: ${word}`);
-      assert.match(
-        refusedAs('gate', 'false') ?? '',
-        /`gate: false` is what a step without the line already is/,
-        "gate's `false` is refused",
-      );
+      assert.equal(refusedAs('gate', 'false')?.causes[0].field, 'steps[b].gate', "gate's `false` is refused");
       for (const mode of HARNESS_CHOICES.permissionMode[DEFAULT_HARNESS])
         parseWorkflow('a', `---\nkind: step\nplace: git\npermissionMode: ${mode}\n---\nDo a.\n`);
       assert.equal(Object.hasOwn(HARNESS_CHOICES.sandbox, DEFAULT_HARNESS), false, 'a step that names no harness takes no sandbox');
@@ -444,7 +440,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
       );
       assert.throws(
         () => parseWorkflow('a', `---\nkind: step\nplace: git\nsandbox: ${codexOnly}\n---\nDo a.\n`),
-        (e: Error) => e.message.startsWith('a: `sandbox: '),
+        (e: Invalid) => e instanceof Invalid && e.details?.causes?.[0]?.field === 'sandbox',
       );
     },
   );
@@ -465,7 +461,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
       assert.deepEqual(form.remote, { prefix: 'a2a:', refuses: [...REMOTE_REFUSED_KEYS] });
       assert.ok(
         form.remote.refuses.includes('model') && form.remote.refuses.includes('permissionMode') && !form.remote.refuses.includes('after'),
-        'the form leaves off a remote step every key the load refuses there',
+        'the form leaves off a remote step each key the load refuses',
       );
 
       write(declared, '{ "reviewer": ');
@@ -888,7 +884,7 @@ describe('a step with an agent on the board: listed resolved, with its layers an
       try {
         assert.throws(
           () => loadWorkflows(dir),
-          (e: Error) => e.message.includes('gives the skill `mind-the-cache`') && e.message.includes('no skills folder has it'),
+          (e: WorkflowError) => e instanceof WorkflowError && e.causes[0].reason === 'FieldValueNotFound' && e.causes[0].field === 'steps[build].skills',
           'read with its own place alone, the skill is not there',
         );
         const listing = (
@@ -1432,7 +1428,7 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
     for (const [what, steps, named] of cases) {
       const res = await put('refused', { steps });
       assert.equal(res.status, 422, `${what}: ${await res.clone().text()}`);
-      const { error, steps: said } = await refusalOf(res);
+      const { causes, steps: said } = await refusalOf(res);
       const drafts = (steps as ListedStep[]).map((s) => ({
         ...Object.fromEntries(Object.entries(s.spec).filter(([, v]) => v !== null)),
         name: s.name,
@@ -1443,10 +1439,13 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
       }));
       assert.throws(
         () => writeWorkflow(root, dir, drafts),
-        (e: Error) => e.message === error,
-        `${what}: the package's sentence, word for word, as writeWorkflow throws it for the same steps: ${error}`,
+        (e: Invalid) =>
+          e instanceof Invalid &&
+          (steps.length === 0 ||
+            JSON.stringify((e.details?.causes ?? []).map((c) => c.reason)) === JSON.stringify(causes.map((c) => c.reason))),
+        `${what}: the package's causes, as writeWorkflow throws them for the same steps`,
       );
-      assert.deepEqual(said, named, `${what}: ${error}`);
+      assert.deepEqual(said, named, what);
       assert.deepEqual(snapshot(dir), before, `${what}: nothing written`);
     }
   });

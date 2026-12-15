@@ -18,12 +18,12 @@ import { story } from 'test-kit/checkpoints';
 import { app, runtime } from '../app.ts';
 import { ReadMemo } from '../layer.ts';
 import { Effect } from 'effect';
-import { filesHeld, LISTED_WITHOUT } from 'objects';
+import { filesHeld, LISTED_WITHOUT, type Status } from 'objects';
 import { definitionRevisionNow, StoreRoot } from 'agent-orchestrator';
 import { listedOf, objectOf } from '../../test/run-reads.ts';
 import { listWorkflows, specOf } from './workflows.ts';
 import { engine, builtinGitPlace, hireRefusalOf, loadWorkflows, settingsOf } from 'agent-orchestrator';
-import { AGENTS_FOLDER, parseWorkflow, NODE_KEY_MEANINGS, NODE_KEYS } from 'agent-orchestrator/workflow';
+import { AGENTS_FOLDER, parseWorkflow, NODE_KEY_MEANINGS, NODE_KEYS, WorkflowError } from 'agent-orchestrator/workflow';
 import {
   addFactory,
   attachWorkflow,
@@ -166,12 +166,13 @@ const spec = (fields: Partial<WorkflowStepSpec>) => ({
   ...fields,
 });
 
-/** What the loader refuses `dir` with. */
+/** What the loader refuses `dir` with: the `WorkflowError` it throws. */
 const loaderRefusal = (dir: string) => {
   try {
     loadWorkflows(dir);
   } catch (err) {
-    return (err as Error).message;
+    assert.ok(err instanceof WorkflowError, 'a folder the loader refuses is a WorkflowError');
+    return err;
   }
   return assert.fail(`${dir} loaded, and should have been refused`);
 };
@@ -256,7 +257,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
     "GET /api/namespaces/default/workflows lists each folder, the repository's then yours (each by its ?origin=): its description, its steps' specs and bodies, its graph, the schemas beside its steps and its other text files — and a folder the loader refuses, with the refusal and no steps",
     async () => {
       const refused = loaderRefusal(broken);
-      assert.match(refused, /review: `afer` is not a key a node has/);
+      assert.equal(refused.causes[0].field, 'steps[review].afer');
 
       const every = await everyOrigin<WorkflowListing>(app, 'workflows', 'default', ON_REPO);
       const listing = every;
@@ -281,7 +282,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
           settings: {},
           folderTeam: false,
           version: await revisionOf('broken'),
-          error: refused,
+          error: refused.message,
           unfilled: null,
         },
         {
@@ -892,13 +893,11 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
         )
       ).find((w) => w.name === 'clash')?.error,
       null,
-      "the loader reads this folder; `nemia start` refuses it, as the run files build's check as `build-check`",
+      'the loader reads this folder; a start refuses it',
     );
     const res = await post({ workflow: 'clash', brief: 'Do it.' });
     assert.equal(res.status, 422);
-    const { message: error } = (await res.json()) as { message: string };
-    assert.ok(error.startsWith('build-check: a step may not be named for another'), error);
-    assert.ok(error.includes('build has a `check:`'), error);
+    assert.equal(((await res.json()) as Status).reason, 'Invalid');
 
     assert.deepEqual(runFiles(), before);
     assert.deepEqual(filedTasks(), []);

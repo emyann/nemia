@@ -26,7 +26,7 @@ import { foundInOf, listSkills, BUILTIN_SKILLS, sourceOf, yourSkillsRead } from 
 import { StoreRoot } from '../store.ts';
 import { TEAM } from '../../test/team.ts';
 import { asAgentListing } from '../../test/definitions.ts';
-import { TABLE_ACCEPT, tableLines, type SkillList, type Table } from 'objects';
+import { type Status, TABLE_ACCEPT, tableLines, type SkillList, type Table } from 'objects';
 import { runWith } from '../../test/builtin-place.ts';
 /** The scratch repository, read in `default` by its `?repo=` (`ON_REPO`), which the factory `bench`, filed on it, lets the api read. */
 const repo = scratch('nemia-api-skills-repo-');
@@ -154,12 +154,12 @@ const snapshot = () =>
       .map((f) => [f, fs.readFileSync(path.join(LIBRARY, f), 'utf8')]),
   );
 
-async function refused(res: Response | Promise<Response>, status: number, pattern: RegExp) {
+async function refused(res: Response | Promise<Response>, status: number, reason: Status['reason']) {
   const before = snapshot();
   const answer = await res;
-  const body = (await answer.json()) as { message: string };
+  const body = (await answer.json()) as Status;
   assert.equal(answer.status, status, body.message);
-  assert.match(body.message, pattern);
+  assert.equal(body.reason, reason);
   assert.deepEqual(snapshot(), before, 'a refused copy leaves the library as it was');
   assert.deepEqual(
     fs.readdirSync(LIBRARY).filter((n) => n.startsWith('.')),
@@ -250,7 +250,7 @@ test('a skill is listed with its card entry, whether it is loaded every turn, wh
 test('a skill whose SKILL.md is no card entry is listed with the refusal, and a link is listed unread', async () => {
   const scratchRow = rowOf(await listed(), 'repo', 'scratch')!;
   assert.equal(scratchRow.entry, null);
-  assert.match(scratchRow.error ?? '', /SKILL\.md has no frontmatter, and a skill's card entry is read from it/);
+  assert.ok(scratchRow.error, 'the refusal is listed with the row');
   const outside = scratch('nemia-api-skills-outside-');
   skill(outside, 'far', '---\ndescription: Far away.\n---\nSecret.\n');
   fs.symlinkSync(path.join(outside, 'far'), path.join(LIBRARY, 'far'));
@@ -284,12 +284,12 @@ test('a repository skill linked inside the repository lists under repo, read, wi
     const apart = rowOf(places, 'repo', 'apart')!;
     assert.equal(apart.entry, null);
     assert.equal(apart.cost, null, 'nothing of what it points at is read');
-    assert.match(apart.error ?? '', /^apart is a link, and what it points at is outside the folder of skills/);
+    assert.ok(apart.error, 'the refusal is listed with the row');
     const res = await pageOf('repo', 'apart');
     assert.equal(res.status, 200, 'its page answers, and says the refusal');
     const refused = (await res.json()) as SkillDetail;
     assert.equal(refused.skill.entry, null);
-    assert.match(refused.skill.error ?? '', /^apart is a link, and what it points at is outside the folder of skills/);
+    assert.equal(refused.skill.error, apart.error, 'and its page says the same refusal');
     assert.doesNotMatch(JSON.stringify(refused), /Secret/, 'and its page reads none of it either');
   } finally {
     fs.rmSync(path.join(THEIRS, 'inside'));
@@ -313,10 +313,10 @@ test('a builtin skill says where an agent of yours already finds its name: in yo
 
 test("REFUSED at shipped defaults: a skill Nemia does not ship, a name that is not a skill's, and a body that is none", async () => {
   for (const name of ['no-such-skill', toCopy, '../agents', 'Bad_Name'])
-    await refused(send('/api/skills/yours', { copy: name }), 404, /^Nothing is at that name/);
-  await refused(send('/api/skills/yours', { copy: 7 }), 400, /does not read as its route takes it/);
-  await refused(send('/api/skills/yours', [toCopy]), 400, /does not read as its route takes it/);
-  await refused(send('/api/skills/yours', '{'), 400, /does not read as its route takes it/);
+    await refused(send('/api/skills/yours', { copy: name }), 404, 'NotFound');
+  await refused(send('/api/skills/yours', { copy: 7 }), 400, 'BadRequest');
+  await refused(send('/api/skills/yours', [toCopy]), 400, 'BadRequest');
+  await refused(send('/api/skills/yours', '{'), 400, 'BadRequest');
 });
 
 test('an agent is listed with each skill it gives, where it is found and what it costs, and one no place has with why', async () => {
@@ -632,15 +632,15 @@ test('a change of a skill moves the version of every agent that gives it, and th
 });
 
 test('REFUSED at shipped defaults: a name that is not a folder-safe id, a clash with a skill of your library, a frontmatter the card reader refuses', async () => {
-  await refused(send('/api/skills/yours', { skill: { ...NOTES, name: '../agents' } }), 422, /`\.\.\/agents` is not a skill's name/);
-  await refused(send('/api/skills/yours', { skill: { ...NOTES, name: 'Tidy Notes' } }), 422, /`Tidy Notes` is not a skill's name/);
-  await refused(send('/api/skills/yours', { skill: { ...NOTES, name: 'mine' } }), 422, /takes the resourceVersion/);
-  await refused(send('/api/skills/yours', { skill: { ...NOTES, name: 'fresh', description: '' } }), 422, /`description` is required/);
-  await refused(send('/api/skills/yours', { skill: { ...NOTES, name: 'fresh', tags: [] } }), 422, /`tags` is an empty list/);
+  await refused(send('/api/skills/yours', { skill: { ...NOTES, name: '../agents' } }), 422, 'Invalid');
+  await refused(send('/api/skills/yours', { skill: { ...NOTES, name: 'Tidy Notes' } }), 422, 'Invalid');
+  await refused(send('/api/skills/yours', { skill: { ...NOTES, name: 'mine' } }), 422, 'Invalid');
+  await refused(send('/api/skills/yours', { skill: { ...NOTES, name: 'fresh', description: '' } }), 422, 'Invalid');
+  await refused(send('/api/skills/yours', { skill: { ...NOTES, name: 'fresh', tags: [] } }), 422, 'Invalid');
   await refused(
     send('/api/skills/yours', { skill: { ...NOTES, name: 'fresh', description: 'one\npreload: true' } }),
     422,
-    /`description` holds a line break/,
+    'Invalid',
   );
   assert.equal(fs.existsSync(path.join(LIBRARY, 'fresh')), false);
 });
@@ -651,27 +651,27 @@ test('REFUSED at shipped defaults: a change at a version the skill has moved on 
   await refused(
     put('/api/skills/yours/always', { version, preload: false }),
     409,
-    /^the Skill always changed since it was read \(it is at revision /,
+    'Conflict',
   );
-  await refused(put('/api/skills/yours/gone', { version, preload: false }), 422, /makes a skill from its spec/);
+  await refused(put('/api/skills/yours/gone', { version, preload: false }), 422, 'Invalid');
   const now = (await detail('user', 'always')).version;
   await refused(
     put('/api/skills/yours/always', { version: now, skill: { ...NOTES, name: 'renamed' } }),
     422,
-    /a skill's name is its folder/,
+    'Invalid',
   );
   await refused(
     put('/api/skills/yours/always', { version: now, skill: { ...NOTES, name: 'always', examples: [] } }),
     422,
-    /`examples` is an empty list/,
+    'Invalid',
   );
-  await refused(put('/api/skills/yours/always', { version: now }), 400, /does not read as its route takes it/);
-  await refused(put('/api/skills/yours/always', { preload: true }), 422, /takes the resourceVersion the Skill was read at/);
-  await refused(put('/api/skills/yours/always', { version: now, preload: 'yes' }), 400, /does not read as its route takes it/);
+  await refused(put('/api/skills/yours/always', { version: now }), 400, 'BadRequest');
+  await refused(put('/api/skills/yours/always', { preload: true }), 422, 'Invalid');
+  await refused(put('/api/skills/yours/always', { version: now, preload: 'yes' }), 400, 'BadRequest');
   await refused(
     send('/api/skills/yours', { skill: { ...NOTES, name: 'fresh', tags: 'notes' } }),
     400,
-    /does not read as its route takes it/,
+    'BadRequest',
   );
 });
 

@@ -18,7 +18,6 @@ import { runWith } from '../../test/builtin-place.ts';
 import type { Stats } from './stats.ts';
 import { app, runtime } from '../app.ts';
 import { Engine } from '../store.ts';
-import { names } from '../../test/named.ts';
 
 const e = await runtime.runPromise(Engine.useSync((engine) => engine));
 
@@ -243,7 +242,7 @@ await runWith(e, statsRecorded());
 
 const asked = async (query: string) => {
   const res = await app.request(`/api/stats${query}`);
-  return { status: res.status, body: (await res.json()) as Stats & { message?: string } };
+  return { status: res.status, body: (await res.json()) as Stats & { reason?: string } };
 };
 
 describe('GET /api/stats: what it counts over a store of several factories, null never 0, the change marks and the tallies, and the keys it refuses', () => {
@@ -358,10 +357,10 @@ describe('GET /api/stats: what it counts over a store of several factories, null
   });
   test('GET /api/stats refuses a key to go by it does not know, and a day that is not one, with a 422 naming what it takes', async () => {
     const colour = await asked('?by=colour');
-    assert.deepEqual([colour.status, colour.body.message], [422, '?by= takes one of agent, step, factory, workflow, repo, not "colour".']);
+    assert.deepEqual([colour.status, colour.body.reason], [422, 'Invalid']);
     const day = await asked('?from=2026-13-40');
     assert.equal(day.status, 422);
-    assert.match(day.body.message ?? '', /^\?from= takes a day as YYYY-MM-DD, in UTC/);
+    assert.equal(day.body.reason, 'Invalid');
   });
 });
 
@@ -428,7 +427,7 @@ test('GET /api/stats?selector= keeps the facts of the runs one of its selectors 
   assert.equal(await tries('&selector=team%3Dinfra'), 0, 'and none where it takes no run');
   const refused = await asked(`${day}&selector=No%2Fpe%3Dx`);
   assert.equal(refused.status, 422);
-  names(refused.body.message, 'No/pe');
+  assert.equal(refused.body.reason, 'Invalid');
 });
 
 test('GET /api/stats?labelSelector= keeps the facts as the former key does, given again for another, beside it or alone', async () => {
@@ -444,7 +443,7 @@ test('GET /api/stats?labelSelector= keeps the facts as the former key does, give
   assert.equal(await tries('&labelSelector=team%3Dinfra'), 0, 'and none where it takes no run');
   const refused = await asked(`${day}&labelSelector=No%2Fpe%3Dx`);
   assert.equal(refused.status, 422);
-  names(refused.body.message, 'No/pe');
+  assert.equal(refused.body.reason, 'Invalid');
 });
 
 test('GET /api/stats opens no journal: a label put on a run sends no read to a journal', async () => {

@@ -15,7 +15,7 @@ import { Effect } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import type { StepTranscript } from 'objects';
+import type { Status, StepTranscript } from 'objects';
 import { app } from '../app.ts';
 import { engine } from 'agent-orchestrator';
 
@@ -173,9 +173,9 @@ describe("REFUSED: a step's conversation, read or streamed — a cursor no read 
       const res = await app.request(route, { headers });
       assert.equal(res.status, 400, route);
       assert.match(res.headers.get('content-type') ?? '', /^application\/json/, `${route}: an answer, not a stream`);
-      const { message: error } = (await res.json()) as { message: string };
-      assert.match(error, /^`page-2` is not a cursor a read of this conversation gave\. Pass the `cursor` the last read returned/, route);
-      assert.match(error, /or none to read from the start\.$/, route);
+      const refused = (await res.json()) as Status;
+      assert.equal(refused.reason, 'BadRequest', route);
+      assert.equal(refused.details?.causes?.[0]?.field, 'query.after', route);
     }
     const fromStart = await app.request(url('implement', '?after='));
     assert.equal(fromStart.status, 200, 'an empty `after` is none: read from the start');
@@ -191,16 +191,14 @@ describe("REFUSED: a step's conversation, read or streamed — a cursor no read 
     for (const route of [`/api/runs/r-nope/steps/implement/transcript`, `/api/runs/r-nope/steps/implement/transcript/stream`]) {
       const res = await app.request(route);
       assert.equal(res.status, 404, route);
-      assert.match(((await res.json()) as { message: string }).message, /^No run 'r-nope' in this store\./, route);
+      const refused = (await res.json()) as Status;
+      assert.deepEqual([refused.reason, refused.details?.name], ['NotFound', 'r-nope'], route);
     }
     for (const route of [url('lost'), streamUrl('lost')]) {
       const res = await app.request(route);
       assert.equal(res.status, 404, route);
-      assert.match(
-        ((await res.json()) as { message: string }).message,
-        /^Step 'lost' of run 'r-talk' was filed as task t-lost, and the engine has no record of it/,
-        route,
-      );
+      const refused = (await res.json()) as Status;
+      assert.equal(refused.reason, 'NotFound', route);
     }
   });
   test("a conversation the engine cannot read is a 502 that says how to read the step's output from the command line", async () => {
@@ -209,9 +207,7 @@ describe("REFUSED: a step's conversation, read or streamed — a cursor no read 
     fs.mkdirSync(transcriptFile(sessionId));
     const res = await app.request(url('broken'));
     assert.equal(res.status, 502, 'a directory where the transcript should be: found, opened, and not read');
-    const { message: error } = (await res.json()) as { message: string };
-    assert.match(error, /^Could not read the conversation of step 'broken' \(task t-broken\): /);
-    assert.match(error, /`nemia logs r-talk broken` reads its output from the command line\.$/);
+    assert.equal(((await res.json()) as Status).reason, 'ReadFailed');
   });
   test('a live task whose journal cannot be read is a 502 on the read and on the stream, which says where the same record is read', async () => {
     runningTask('t-unread');
@@ -219,10 +215,7 @@ describe("REFUSED: a step's conversation, read or streamed — a cursor no read 
     for (const route of [url('unread'), streamUrl('unread')]) {
       const res = await app.request(route);
       assert.equal(res.status, 502, `${route}: a journal no runtime wrote, read before any stream opens`);
-      assert.match(
-        ((await res.json()) as { message: string }).message,
-        /^Could not read task t-unread of step 'unread': .*`nemia get runs` reads the same record/,
-      );
+      assert.equal(((await res.json()) as Status).reason, 'ReadFailed', route);
     }
   });
 });
@@ -235,10 +228,8 @@ describe("A person reads a step's conversation through its task's life: nothing 
     assert.deepEqual(await res.json(), { events: [], cursor: null, live: false, open: false });
     const stream = await app.request(streamUrl('review'));
     assert.equal(stream.status, 404);
-    assert.match(
-      ((await stream.json()) as { message: string }).message,
-      /^Step 'review' of run 'r-talk' is not filed yet, so it has no session to follow\./,
-    );
+    const refused = (await stream.json()) as Status;
+    assert.equal(refused.reason, 'NotFound');
   });
   s.test(
     "a step's transcript is the engine's read of its task's session — its events and cursor — neither live nor open once the task settled",

@@ -10,4 +10,11 @@ import type { HarnessDeclaration } from '../declaration.ts';
  * starts again, after `RESTART_BACKOFF`, each time it ends with no stop asked (`keepsOpen`): a Pod's `restartPolicy: Always`, with no
  * session to resume.
  */
+/**
+ * The most of a termination message the runtime keeps, in bytes: a longer file keeps its first this many, as Kubernetes keeps 4096 of a
+ * container's `terminationMessagePath`, and nothing says it was cut. A caller that reads the message as a whole (a JSON answer) tells a
+ * cut one by its size reaching this.
+ */
+export const TERMINATION_MESSAGE_BYTES = 4096;
+
 export const COMMAND_DECLARATION: HarnessDeclaration = { can: ['commandArgs', 'env', 'keepsOpen', 'memoryLimit'] };

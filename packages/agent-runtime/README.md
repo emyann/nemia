@@ -533,8 +533,10 @@ number above 0, a task the board does not have, and a harness that keeps no whol
 the command line, `ae output <task> [stdout|stderr]`, which says on stderr when there is nothing kept to print.
 
 A task's `terminationMessagePath` is Kubernetes' name for it, read as the kubelet reads a container's: once, when the process
-exits, its first 4096 bytes (`TERMINATION_MESSAGE_BYTES`, `src/harness/detached/termination-message.ts`) kept on the attempt as
-`terminationMessage`, beside `exitCode`, and nothing where the file is missing or no regular file. Its stdout never answers for
+exits, its first 4096 bytes (`TERMINATION_MESSAGE_BYTES`, `src/harness/command/vocabulary.ts`, on the `agent-runtime/vocabulary`
+door) kept on the attempt as `terminationMessage`, beside `exitCode`, and nothing where the file is missing or no regular file. A
+longer file is cut there with nothing said, as a Pod's status says nothing: a caller that reads the message whole tells a cut one
+by its size reaching the cap. Its stdout never answers for
 it: what a caller reads off the attempt is only what the process wrote to that file. `decide` never reads it.
 
 ### Beneath the harnesses: an A2A seam

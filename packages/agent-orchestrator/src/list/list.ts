@@ -44,6 +44,7 @@ import { staleAfterMs, type DaemonStanding } from '../daemon/daemon.ts';
 import type { Paused } from '../pause/pause.ts';
 import type { QueuedFor } from 'objects';
 import { waitFiled } from '../wait-node/index.ts';
+import { answerCut, answerCutWords } from '../command-node/index.ts';
 import type { ScheduleListed } from '../factory/schedule/schedule.ts';
 
 export type Listing = {
@@ -228,6 +229,11 @@ export interface ListingInput {
    * for a task, no note says one.
    */
   readonly memoryOf?: (taskId: string) => AttemptMemory | undefined;
+  /**
+   * The answer the runtime kept of each task's last attempt, its `terminationMessage`: an `unsigned` command node whose answer filled the
+   * runtime's cap says so in its note (`answerNoted`). Left out, or undefined for a task, no note says one.
+   */
+  readonly answerOf?: (taskId: string) => string | undefined;
 }
 
 /** Where a step stands on a pass: its word, and its own work's (`standing`). */
@@ -254,7 +260,7 @@ export function listing(input: ListingInput) {
     standing(step, run, read.phaseOf, read.signedOff, read.asked, read.steps, read.spendOf, read.verdictOf);
   const statuses = new Map(steps.map((s) => [s.name, stoodOf(s).status]));
   const words = steps.some(routes) ? routedWords(steps, run, statuses, read.signedOff) : statuses;
-  const listed = conditionNoted(input, memoryNoted(input, admissionNoted(input, listedSteps(input, assessed, stoodOf, words))));
+  const listed = answerNoted(input, conditionNoted(input, memoryNoted(input, admissionNoted(input, listedSteps(input, assessed, stoodOf, words)))));
   const routed = routedRows({ steps, run, closeoutOf: input.closeoutOf }, words);
   if (!routed.size) return listed;
   const rows = listed.steps.map((s) => {
@@ -364,6 +370,23 @@ const memoryNoted = ({ steps, read, memoryOf }: ListingInput, listed: Listing) =
       const rec = run.steps[s.name];
       const words = [said(rec?.taskId, owns.get(s.name), 'session'), said(rec?.check?.taskId, undefined, 'check')].filter(Boolean);
       return words.length ? { ...s, note: [s.note, ...words].filter(Boolean).join(' · ') } : s;
+    }),
+  };
+};
+
+/**
+ * Each `unsigned` command node's note with why, where its answer filled the runtime's cap on what it keeps (`answerCut`,
+ * `answerCutWords`), after the note's own words: a bare `unsigned` would leave a person to find the cut in the bytes.
+ */
+const answerNoted = ({ steps, read, answerOf }: ListingInput, listed: Listing) => {
+  if (!answerOf) return listed;
+  return {
+    ...listed,
+    steps: listed.steps.map((s) => {
+      const taskId = read.run.steps[s.name]?.taskId;
+      const command = steps.some((one) => one.name === s.name && one.run !== undefined);
+      const bytes = command && s.message === 'unsigned' && taskId ? answerCut(answerOf(taskId)) : undefined;
+      return bytes === undefined ? s : { ...s, note: [s.note, answerCutWords(bytes)].filter(Boolean).join(' · ') };
     }),
   };
 };

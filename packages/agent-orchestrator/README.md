@@ -2468,7 +2468,10 @@ wrote on the next pass. A person's write or approved proposal over a template's 
 A node with `run:` and no session runs its shell line as a workload of its own on the `command` harness, in its first parent's
 workspace, told its parent's closeout (`WF_CLOSEOUT`), its parent's files folder (`WF_PARENT_ARTIFACTS`) and the file it may answer in (`WF_ANSWER`). Every node that runs signs off with a
 closeout: a session's own, a condition's answer, a command's exit. Exit 0 signs it off `done`, its output the JSON object it left in `WF_ANSWER`
-(decoded by `output:`); any other exit fails it, and an answer that is not one JSON object leaves it unsigned. It takes `retries:`
+(decoded by `output:`); any other exit fails it, and an answer that is not one JSON object leaves it unsigned. The runtime keeps the
+first 4096 bytes of an answer (`TERMINATION_MESSAGE_BYTES`) and says nothing of a cut, so an answer stays well under them, never a
+list that grows with the work: one that fills them is cut, and `nemia get runs` notes it beside `unsigned` with the cap and the bytes
+kept (`answerCut`). A try runs the whole line again, so a line that commits or pushes finds the work an earlier try did, and answers from it. It takes `retries:`
 (each try runs the line afresh), a failure policy by exit code, `nemia retry` and `gate:` as a step does, and nothing a session or a
 check needs (`check:`, `checks:`, `workspace:`, `resume:`, a route, an instruction). It acts as the agent it names, under a token
 bound to its try, and load refuses one that names none.

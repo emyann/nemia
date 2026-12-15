@@ -1106,10 +1106,18 @@ export const workflows = {
     ).then((list) => [...list.items]) satisfies Promise<WorkflowList['items'][number][]>,
   get: (namespace: string, name: string, at?: DefinitionRead) =>
     call((c) => c.workflows.get({ params: { namespace, name }, query: originOf(at) }), read(Workflow, repoOf(at))),
-  replace: (name: string, body: WorkflowWrite, refuse?: Refuse) =>
+  /**
+   * The workflow `name` written whole, or, with `dry`, only checked: every check runs and nothing is written (`?dryRun=All`). `signal`
+   * aborts the call.
+   */
+  replace: (name: string, body: WorkflowWrite, refuse?: Refuse, dry?: { signal?: AbortSignal }) =>
     call(
-      (c) => c.workflows.replaceLibrary({ params: { name }, query: {}, payload: body }).pipe(Effect.flatMap(whole(Workflow))),
+      (c) =>
+        c.workflows
+          .replaceLibrary({ params: { name }, query: dry ? { dryRun: 'All' } : {}, payload: body })
+          .pipe(Effect.flatMap(whole(Workflow))),
       write(Workflow, WORKFLOW_WRITTEN, undefined, refuse),
+      dry?.signal,
     ),
   /** The workflow `name` removed, against the `resourceVersion` it was read at. */
   delete: (name: string, resourceVersion: string, refuse?: Refuse) =>

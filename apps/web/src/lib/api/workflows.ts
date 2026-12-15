@@ -5,7 +5,7 @@
  */
 import { queryOptions } from '@tanstack/react-query';
 import { Option, Schema } from 'effect';
-import { stepOfField } from 'objects';
+import { stepOfField, type StatusCause } from 'objects';
 import {
   DEFAULT_NAMESPACE,
   DEFINITION_ORIGINS,
@@ -20,6 +20,7 @@ import type { GraphEdge, RunGraph } from './graph.ts';
 import type { StepLayers } from './layers.ts';
 import { files, library, runs, workflows as served, type Refuse, type StartFiles } from './objects.ts';
 import { namespaceOf } from './namespace.ts';
+import { WriteRefusal } from './read.ts';
 import { sourceOf, type SchemaFile, NodeKeySchema, WorkflowStepSpecSchema, type NodeKey, type WorkflowStepSpec } from './library.ts';
 
 /**
@@ -435,6 +436,54 @@ export const saveWorkflow = async (
       refused,
     ),
   );
+
+/** A step file's write: every step as its file's text, at the version read. */
+const stepFileWrite = (workflow: WorkflowListing, step: string, text: string) => ({
+  metadata: { resourceVersion: workflow.version },
+  spec: {
+    nodes: workflow.steps.map(({ name }) => {
+      const file = name === step ? text : workflow.sources?.find(({ path }) => path === `${name}.md`)?.text;
+      if (file === undefined) throw new Error(`The read holds no file for the step ${name}: read the workflow again.`);
+      return { name, file };
+    }),
+  },
+});
+
+/** What Nemia's check answered of a step's file: it is clean, it has problems, or the workflow changed since it was read. */
+export type StepChecked =
+  | { kind: 'clean' }
+  | { kind: 'problems'; causes: readonly StatusCause[] }
+  | { kind: 'conflict'; message: string };
+
+/**
+ * Nemia's own check of one step's file text, the api's dry run of the workflow's write (`PUT /api/workflows/<name>?dryRun=All`): every
+ * step is sent as its file, this one's as `text`, at the version read, and nothing is written. The board checks nothing itself.
+ * Answers the problems of a 422, a conflict for a 409; rejects for any other answer.
+ * @param workflow The workflow as read, whose files and version are sent.
+ * @param step The step whose file is checked.
+ * @param text The step's file as typed.
+ * @param signal Aborts the check, for a newer text.
+ */
+export const checkStepFile = async (workflow: WorkflowListing, step: string, text: string, signal?: AbortSignal): Promise<StepChecked> => {
+  try {
+    await served.replace(workflow.name, stepFileWrite(workflow, step, text), undefined, { signal });
+    return { kind: 'clean' };
+  } catch (error) {
+    if (error instanceof WriteRefusal && error.status === 422) return { kind: 'problems', causes: error.causes };
+    if (error instanceof WriteRefusal && error.status === 409) return { kind: 'conflict', message: error.message };
+    throw error;
+  }
+};
+
+/**
+ * Write one step's file text into the workflow of yours, at the version read (`PUT /api/workflows/<name>`): answers the workflow read
+ * back. Rejects with the api's refusal, a `WriteRefusal`.
+ * @param workflow The workflow as read, whose files and version are sent.
+ * @param step The step whose file is written.
+ * @param text The step's file as typed.
+ */
+export const saveStepFile = async (workflow: WorkflowListing, step: string, text: string) =>
+  workflowViewOf(await served.replace(workflow.name, stepFileWrite(workflow, step, text)));
 
 /**
  * Make a folder of yours with its first step (`POST /api/namespaces/default/workflows`). Rejects with a `BuildRefusal`, as a save does: a

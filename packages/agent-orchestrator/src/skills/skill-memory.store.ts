@@ -16,7 +16,7 @@
 import { versionDigest } from '../digest/digest.ts';
 import path from 'node:path';
 import { Layer } from 'effect';
-import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
+import { AlreadyExists, Invalid, NotFound } from '../refusal/refusal.ts';
 import { SKILLS_FOLDER, WorkflowError } from '../step/step.ts';
 import { skillTurnCost, type SkillsFound } from '../agents/agents.ts';
 import { lookedUp } from './skills.ts';
@@ -43,10 +43,14 @@ const sorted = (files: readonly SkillOther[]) => [...files].sort((a, b) => (a.pa
 /** Why a write or a copy may not go to the folder of skills `at`, as the files refuse it, or nothing. */
 function placeRefusal(at: string, where: SkillWhere | undefined) {
   if (path.posix.basename(at) !== SKILLS_FOLDER)
-    return new Invalid({ message: `${at} is not a folder of skills: name <workflows>/${SKILLS_FOLDER}.` });
+    return new Invalid({
+      message: `${at} is not a folder of skills: name <workflows>/${SKILLS_FOLDER}.`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'dir' }] },
+    });
   if (where?.anywhere !== true && path.posix.dirname(at) !== MEMORY_WORKFLOWS)
     return new Invalid({
       message: `${at} is not your ${SKILLS_FOLDER}/ (${path.posix.join(MEMORY_WORKFLOWS, SKILLS_FOLDER)}): write it there, or pass { anywhere: true }.`,
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'dir' }] },
     });
   return undefined;
 }
@@ -175,6 +179,7 @@ export function skillDoorMemory() {
         if (!('body' in change) && (version === undefined || was === undefined))
           throw new Invalid({
             message: `${SKILLS_FOLDER}/${name} is a change of \`preload:\` alone, and there is no skill to change: write the whole skill to make it.`,
+            details: { kind: 'Skill', name },
           });
         const text = asRefusal(() => ('body' in change ? renderSkill(change, was) : withPreload(file, was ?? '', change.preload)));
         held.set(dir, text);
@@ -188,12 +193,18 @@ export function skillDoorMemory() {
         if (placed) throw placed;
         const source = held.get(path.posix.join(from, name));
         if (source === undefined)
-          throw new NotFound({ message: `${from} has no skill named ${name}: a skill is a folder holding a SKILL.md. Name one it holds.` });
+          throw new NotFound({
+            message: `${from} has no skill named ${name}: a skill is a folder holding a SKILL.md. Name one it holds.`,
+            details: { kind: 'Skill', name },
+          });
         asRefusal(() => skillEntryOf(path.posix.join(from, name, 'SKILL.md'), name, source));
         const dir = path.posix.join(to, name);
         const over = where?.over;
         if (held.has(dir) && (over === undefined || versionOf(held.get(dir) ?? '', othersAt(dir)) !== over))
-          throw new Conflict({ message: `${SKILLS_FOLDER}/${name} is there already, in ${to}: give it as it is, or remove it first.` });
+          throw new AlreadyExists({
+            message: `${SKILLS_FOLDER}/${name} is there already, in ${to}: give it as it is, or remove it first.`,
+            details: { kind: 'Skill', name },
+          });
         const others = othersAt(path.posix.join(from, name));
         held.set(dir, source);
         othersHeld.set(dir, others);

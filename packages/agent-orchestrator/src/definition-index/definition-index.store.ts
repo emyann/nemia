@@ -410,6 +410,7 @@ export const definitionJudged = Effect.fn('definitionJudged')(function* (
     return yield* Effect.fail(
       new Conflict({
         message: `the ${kind} ${name} changed since it was read (it is at revision ${now}, not ${read}), and a ${what} would lose what changed: read it again, make the change on what it holds now, and ${what} that`,
+        details: { kind, name },
       }),
     );
 });

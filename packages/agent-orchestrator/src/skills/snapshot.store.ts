@@ -32,9 +32,15 @@ export const inWork = <A, E, R>(root: string, body: (work: string) => Effect.Eff
 export const snapshotted = Effect.fn('snapshotted')(function* (url: string, ref: string | null, into: string) {
   const outcome = yield* (yield* PlaceService).ask('snapshot', { url, ref, into });
   if ('answer' in outcome) return outcome.answer;
-  if ('refused' in outcome) return yield* Effect.fail(new Invalid({ message: outcome.refused }));
+  if ('refused' in outcome)
+    return yield* Effect.fail(
+      new Invalid({ message: outcome.refused, details: { kind: 'Skill', causes: [{ reason: 'FieldValueInvalid', field: 'source' }] } }),
+    );
   return yield* Effect.fail(
-    new Invalid({ message: `${url} was not fetched in time (${outcome.unread.said}): ask again once this machine reaches it.` }),
+    new Invalid({
+      message: `${url} was not fetched in time (${outcome.unread.said}): ask again once this machine reaches it.`,
+      details: { kind: 'Skill', causes: [{ reason: 'FieldValueInvalid', field: 'source' }] },
+    }),
   );
 });
 

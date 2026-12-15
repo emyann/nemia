@@ -10,10 +10,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Result, Schema } from 'effect';
-import { PLUGINS_ADD_WORDS, PLUGINS_UPDATE_WORDS, type McpServerWrite, type PluginInstalled, type PluginUpdated } from 'objects';
+import {
+  PLUGINS_ADD_WORDS,
+  PLUGINS_UPDATE_WORDS,
+  type McpServerWrite,
+  type PluginInstalled,
+  type PluginUpdated,
+  type StatusDetails,
+} from 'objects';
 import { PLUGIN_MARKETPLACE_FILE } from 'agent-runtime/vocabulary';
 import { tried } from '../runtime-client.ts';
-import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { skillNameRefusal } from '../agents/agents.ts';
@@ -103,10 +110,17 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
       return yield* Effect.fail(
         new NotFound({
           message: `${plugin} is gone from the catalog ${record.name}'s marketplace at ${record.read.commit.slice(0, 7)}: list its plugins with nemia get catalog ${record.name}.`,
+          details: pluginAbout(record.name, plugin),
         }),
       );
     const source = pluginSourceOf(sourceReadOf(found.entry.source, found.root), { url: record.read.url, commit: record.read.commit });
-    if (source.kind === 'refused') return yield* Effect.fail(new Invalid({ message: `${plugin}: ${source.message}` }));
+    if (source.kind === 'refused')
+      return yield* Effect.fail(
+        new Invalid({
+          message: `${plugin}: ${source.message}`,
+          details: pluginAbout(record.name, plugin),
+        }),
+      );
     const fromCatalog = source.url === record.read.url && source.commit === record.read.commit;
     const tree = fromCatalog ? catalogTree : path.join(work, 'plugin');
     const fetched = fromCatalog
@@ -117,6 +131,7 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
       return yield* Effect.fail(
         new Invalid({
           message: `${plugin}'s folder ${source.path || '.'} is not in ${source.url} at ${fetched.commit.slice(0, 7)}: fix its source in the marketplace file.`,
+          details: pluginAbout(record.name, plugin),
         }),
       );
     const read = pluginFolderRead(root, plugin, found.entry, (file) => keyOf(file, 'name'));
@@ -124,6 +139,7 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
       return yield* Effect.fail(
         new Invalid({
           message: `${plugin} has a plugin.json and its marketplace entry says strict: false yet declares ${read.conflict.join(', ')}, so the plugin standard refuses to load it: ask the marketplace to remove those keys from the entry or set strict to true.`,
+          details: pluginAbout(record.name, plugin),
         }),
       );
     const contents = pluginContentsOf(read.read);
@@ -134,12 +150,14 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
         return yield* Effect.fail(
           new Invalid({
             message: `${bad} ${plugin}'s skill in ${skill.path || '.'} is named so by its SKILL.md: ask the plugin to fix its name: line.`,
+            details: pluginAbout(record.name, plugin),
           }),
         );
       if (staged[skill.name] !== undefined)
         return yield* Effect.fail(
           new Invalid({
             message: `${plugin} holds two skills named ${skill.name}, and the library's names are flat: ask the plugin to rename one in its SKILL.md name: line.`,
+            details: pluginAbout(record.name, plugin),
           }),
         );
       if (contents.kind === 'installs')
@@ -213,7 +231,7 @@ const serverDigests = (f: Fetched) =>
  * remote server the library takes recorded, the plugin pinned in the plugins lock, and every part left out named in the answer. Refused as
  * `NotFound` for a catalog or a plugin not held, as `Invalid` for a skill repository, a source Nemia does not fetch or a plugin
  * with nothing
- * to install, and as `Conflict`, writing nothing, for a plugin installed already or a name the library holds.
+ * to install, and as `AlreadyExists`, writing nothing, for a plugin installed already or a name the library holds.
  */
 export const PLUGINS_INSTALL: Served<PluginInstalled, PluginAddInput> = {
   ...PLUGINS_ADD_WORDS,
@@ -227,31 +245,37 @@ export const PLUGINS_INSTALL: Served<PluginInstalled, PluginAddInput> = {
         return yield* Effect.fail(
           new Invalid({
             message: `${catalog} is a repository of skills, not a plugin marketplace: install a skill of it with nemia skills add <source> --skill <name>.`,
+            details: pluginAbout(catalog, plugin),
           }),
         );
       if (installedPlugins(root)[id] !== undefined)
-        return yield* Effect.fail(new Conflict({ message: `${id} is installed already: update it with nemia plugins update ${id}.` }));
+        return yield* Effect.fail(
+          new AlreadyExists({
+            message: `${id} is installed already: update it with nemia plugins update ${id}.`,
+            details: pluginAbout(catalog, plugin),
+          }),
+        );
       if (!record.read.items.some((item) => item.name === plugin))
         return yield* Effect.fail(
-          new NotFound({ message: `the catalog ${catalog} lists no plugin ${plugin}: list them with nemia get catalog ${catalog}.` }),
+          new NotFound({
+            message: `the catalog ${catalog} lists no plugin ${plugin}: list them with nemia get catalog ${catalog}.`,
+            details: pluginAbout(catalog, plugin),
+          }),
         );
       return yield* inWork(root, (work) =>
         Effect.gen(function* () {
           const f = yield* fetchedIn(record, plugin, work);
           if (f.contents.kind === 'refused')
-            return yield* Effect.fail(new Invalid({ message: `${f.contents.message}${leftWords(f.contents)}` }));
-          const door = (yield* SkillDoor).skills;
-          const library = yourSkillsDir(root);
-          const held: string[] = [];
-          for (const name of Object.keys(f.staged))
-            if ((yield* door.there(SkillName.read(name), library)).kind === 'held') held.push(`the skill ${name}`);
-          for (const name of f.contents.servers) if (libraryServerThere(root, name) !== 'none') held.push(`the server ${name}`);
-          if (held.length > 0)
             return yield* Effect.fail(
-              new Conflict({
-                message: `the library holds ${held.join(', ')}, which ${id} brings, so nothing was installed: remove or rename what the library holds, then nemia plugins add ${id} again.`,
+              new Invalid({
+                message: `${f.contents.message}${leftWords(f.contents)}`,
+                details: pluginAbout(catalog, plugin),
               }),
             );
+          const door = (yield* SkillDoor).skills;
+          const library = yourSkillsDir(root);
+          const held = yield* heldParts(root, f, f.contents.servers);
+          if (held.skills.length + held.servers.length > 0) return yield* Effect.fail(heldRefusal(id, held));
           for (const [name, skill] of Object.entries(f.staged)) {
             yield* door.copy(SkillName.read(name), path.join(work, 'stage'), library);
             yield* tried(() => recordInstall(root, name, skillPin(id, f, skill)));
@@ -271,6 +295,37 @@ export const PLUGINS_INSTALL: Served<PluginInstalled, PluginAddInput> = {
         }),
       );
     }),
+};
+
+/** The details of a refusal about the plugin `plugin` of the catalog `catalog`: the catalog, and the plugin by its field. */
+const pluginAbout = (catalog: string, plugin: string) =>
+  ({ kind: 'Catalog', name: catalog, causes: [{ reason: 'FieldValueInvalid', field: `plugins[${plugin}]` }] }) satisfies StatusDetails;
+
+/**
+ * The skills and the servers of a plugin fetched `f` that the library holds already.
+ * @param root The store's root.
+ * @param f The plugin as fetched.
+ * @param installs The names of the servers it brings.
+ */
+const heldParts = (root: string, f: Fetched, installs: readonly string[]) =>
+  Effect.gen(function* () {
+    const door = (yield* SkillDoor).skills;
+    const library = yourSkillsDir(root);
+    const skills: string[] = [];
+    for (const name of Object.keys(f.staged)) if ((yield* door.there(SkillName.read(name), library)).kind === 'held') skills.push(name);
+    const servers = installs.filter((name) => libraryServerThere(root, name) !== 'none');
+    return { skills, servers };
+  });
+
+/** The refusal of an install of `id` over what the library holds: its first skill, else its first server, the parts each a duplicate. */
+const heldRefusal = (id: string, held: { readonly skills: readonly string[]; readonly servers: readonly string[] }) => {
+  const words = [...held.skills.map((name) => `the skill ${name}`), ...held.servers.map((name) => `the server ${name}`)].join(', ');
+  const message = `the library holds ${words}, which ${id} brings, so nothing was installed: remove or rename what the library holds, then nemia plugins add ${id} again.`;
+  const duplicate = (field: string, names: readonly string[]) =>
+    names.map((name) => ({ reason: 'FieldValueDuplicate' as const, field: `${field}[${name}]` }));
+  return held.skills.length > 0
+    ? new AlreadyExists({ message, details: { kind: 'Skill', name: held.skills[0], causes: duplicate('skills', held.skills) } })
+    : new AlreadyExists({ message, details: { kind: 'McpServer', name: held.servers[0], causes: duplicate('servers', held.servers) } });
 };
 
 /** One part of an installed plugin an update judges: its kind, its name, and what the update does to it. */
@@ -305,17 +360,26 @@ const judgedParts = (root: string, pin: PluginInstall, f: Fetched, discard: bool
   });
 
 /** The refusal of an update that cannot go on: a part edited in the library, or a name the plugin now brings that the library holds. */
-const refusalOf = (id: string, parts: readonly PartJudged[]) => {
+const refusalOf = (id: string, catalog: string, parts: readonly PartJudged[]) => {
   const named = (change: PartJudged['change']) => parts.filter((p) => p.change === change).map((p) => `${p.kind} ${p.name}`);
   const edited = named('edited');
   const held = named('held');
   if (edited.length > 0)
     return new Conflict({
       message: `${edited.join(', ')} of ${id} was edited in your library, and an update would write over it. Keep your edit, or update all the same with nemia plugins update ${id} --discard-edits.`,
+      details: { kind: 'Catalog', name: catalog },
     });
-  if (held.length > 0)
-    return new Conflict({
+  const first = parts.find((p) => p.change === 'held');
+  if (held.length > 0 && first !== undefined)
+    return new AlreadyExists({
       message: `the library holds ${held.join(', ')}, which ${id} now brings: remove or rename what the library holds, then nemia plugins update ${id} again.`,
+      details: {
+        kind: first.kind === 'skill' ? 'Skill' : 'McpServer',
+        name: first.name,
+        causes: parts
+          .filter((p) => p.change === 'held')
+          .map((p) => ({ reason: 'FieldValueDuplicate' as const, field: `${p.kind === 'skill' ? 'skills' : 'servers'}[${p.name}]` })),
+      },
     });
   return undefined;
 };
@@ -372,6 +436,7 @@ export const PLUGINS_UPDATE: Served<PluginUpdated, PluginUpdateInput> = {
         return yield* Effect.fail(
           new NotFound({
             message: `${id} is not installed: install it with nemia plugins add ${id}, and update only a plugin installed that way.`,
+            details: pluginAbout(catalog, plugin),
           }),
         );
       const record = yield* heldCatalog(catalog);
@@ -389,7 +454,7 @@ export const PLUGINS_UPDATE: Served<PluginUpdated, PluginUpdateInput> = {
             left: [...f.contents.left],
           } satisfies PluginUpdated;
           if (dryRun || !moved) return answer;
-          const refusal = refusalOf(id, parts);
+          const refusal = refusalOf(id, catalog, parts);
           if (refusal !== undefined) return yield* Effect.fail(refusal);
           for (const part of parts)
             yield* part.kind === 'skill' ? skillDone(root, work, id, f, part, versions.get(part.name)) : serverDone(root, f, part);

@@ -941,6 +941,7 @@ export const CAUSE_CODES = [
   ...CONDITION_WRITE_REFUSALS,
   'OwnerCredential',
   'NoUser',
+  'LinkLeaves',
 ] as const;
 
 /** One of `CAUSE_CODES`. */

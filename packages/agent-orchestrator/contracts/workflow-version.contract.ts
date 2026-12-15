@@ -34,8 +34,7 @@ const workflowVersionRefusalSpec = spec<
     },
     fileIsTaken: {
       description: 'A write where a file is is AlreadyExists: the name is taken by what is no workflow',
-      condition: ({ input: [, does, there], output }) =>
-        !(does === 'write' && there.kind === 'file') || output?.kind === 'AlreadyExists',
+      condition: ({ input: [, does, there], output }) => !(does === 'write' && there.kind === 'file') || output?.kind === 'AlreadyExists',
     },
     unversionedWriteIsTaken: {
       description: 'A write with no version over a folder is AlreadyExists: a new workflow meets a name taken',

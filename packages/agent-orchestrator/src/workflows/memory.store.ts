@@ -35,7 +35,11 @@ const MEMORY_WORKFLOWS = path.posix.join(MEMORY_ROOT, 'workflows');
  * @param held The page the layer holds.
  */
 const pageLeft = (dir: string, given: string | undefined, held: string | undefined) => {
-  if (given === undefined && held === undefined) throw new Invalid({ message: workflowPageRefusalMessage(dir, 'no-page') });
+  if (given === undefined && held === undefined)
+    throw new Invalid({
+      message: workflowPageRefusalMessage(dir, 'no-page'),
+      details: { kind: 'Workflow', name: path.posix.basename(dir), causes: [{ reason: 'FieldValueInvalid', field: 'page' }] },
+    });
   return { text: given ?? held, written: given !== undefined && given !== held, kept: given !== undefined && given === held };
 };
 
@@ -94,6 +98,32 @@ const parsedDraft = (
   );
 
 /**
+ * The workflow `held` at `dir` as a removal takes it, or the refusal: a folder that is not yours (`Invalid`), none there (`NotFound`),
+ * or one `users` still need (`Conflict`).
+ * @param dir The workflow's folder.
+ * @param held What the stand-in holds there, if anything.
+ * @param users One sentence for each thing that still needs the workflow.
+ */
+function removable(dir: string, held: Held | undefined, users: readonly string[]) {
+  const about = { kind: 'Workflow', name: path.posix.basename(dir) } as const;
+  if (path.posix.dirname(dir) !== MEMORY_WORKFLOWS)
+    throw new Invalid({
+      message: `${dir} is not a workflow of yours (${MEMORY_WORKFLOWS}/<name>): only yours are removed here.`,
+      details: about,
+    });
+  if (held === undefined) throw new NotFound({ message: `${dir} is not there: it was removed already.`, details: about });
+  if (users.length) throw new Conflict({ message: workflowInUse(dir, users), details: { ...about, users: [...users] } });
+  return held;
+}
+
+/** The refusal of a read of the folder `dir`, where the stand-in holds none. */
+const noFolder = (dir: string) =>
+  new Invalid({
+    message: `no workflow folder at ${dir}: write it first, or name one that is there.`,
+    details: { kind: 'Workflow', name: path.posix.basename(dir) },
+  });
+
+/**
  * A fresh Workflow door over a map: no workflow held. Its agents and skills found through `defs`, the Agent and Skill doors given, else
  * through those the program is given.
  * @param defs The Agent and Skill doors to find agents and skills through; left out, those the program is given.
@@ -110,7 +140,7 @@ export function workflowDoorMemory(defs?: WorkflowDefs) {
           .sort(),
       around: (_dir, places) => places ?? {},
       read: (dir, found, fills) => {
-        if (!workflows.has(dir)) throw new Invalid({ message: `no workflow folder at ${dir}: write it first, or name one that is there.` });
+        if (!workflows.has(dir)) throw noFolder(dir);
         return read(dir, found, fills);
       },
       named: () => ({ agents: [], added: [] }),
@@ -151,11 +181,7 @@ export function workflowDoorMemory(defs?: WorkflowDefs) {
         };
       },
       remove: (dir, users) => {
-        if (path.posix.dirname(dir) !== MEMORY_WORKFLOWS)
-          throw new Invalid({ message: `${dir} is not a workflow of yours (${MEMORY_WORKFLOWS}/<name>): only yours are removed here.` });
-        const held = workflows.get(dir);
-        if (held === undefined) throw new NotFound({ message: `${dir} is not there: it was removed already.` });
-        if (users.length) throw new Conflict({ message: workflowInUse(dir, users) });
+        const held = removable(dir, workflows.get(dir), users);
         workflows.delete(dir);
         return {
           dir,

@@ -42,7 +42,7 @@ export type SkillList = Readonly<Record<string, SkillChoice>>;
  */
 export function skillListFile(home: string, name: string) {
   const bad = factoryNameRefusal(name);
-  if (bad) throw new Invalid({ message: bad });
+  if (bad) throw new Invalid({ message: bad, details: { kind: 'Factory', name } });
   return path.join(home, 'factories', name, 'skills.json');
 }
 

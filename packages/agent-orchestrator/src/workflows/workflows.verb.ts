@@ -127,7 +127,11 @@ const yoursWorkflowDir = Effect.fn('yoursWorkflowDir')(function* (
   return yield* tried(() => {
     const yours = yoursOrRefused(who, 'workflows', from, name, repo, home, { factory, treeOf: () => tree });
     const badName = workflowNameRefusal(name);
-    if (badName) throw new Invalid({ message: `${who}: ${badName}` });
+    if (badName)
+      throw new Invalid({
+        message: `${who}: ${badName}`,
+        details: { kind: 'Workflow', name, causes: [{ reason: 'FieldValueInvalid', field: 'name' }] },
+      });
     return workflowDirAt(path.resolve(yours, name));
   });
 });

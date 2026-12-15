@@ -4,7 +4,7 @@ metadata:
   name: sdlc
   description: "For building software on a repository, each change reviewed before it lands. Four workflows: front-door routes a raw card in the sprint and ready to work (sdlc's own labels, sdlc/stage=sprint and sdlc/state=ready-to-work) to the workflow it needs, intake turns an idea into an intent with the person, build takes an intent through a written spec, the code and its review to the base branch, and quick builds a change its card settles with no spec. Nemia's own stats-review workflow is on every factory's list beside them. Four agents fill their steps: a product engineer, an architect, a lead engineer and a code reviewer. A person decides at intake's end and on build's spec, and the front door asks only where it cannot tell; build and quick each land once their review passes, by the factory's landing program and with no session. To approve before a landing, gate the review: start the run with --gate review."
 spec:
-  version: 15.2.0
+  version: 15.2.1
   rules:
     path: RULES.md
   settings:

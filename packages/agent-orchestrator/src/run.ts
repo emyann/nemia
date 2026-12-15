@@ -106,7 +106,7 @@ export type { RunSlot } from './cap/cap.ts';
 export { resultSteps, tipBranches, tipsSeen } from './branches/index.ts';
 export { cutName, GIVEN, givenPlan, handOffDue, LINE_NAME, ranShape, workspacePlan } from './workspace/workspace.ts';
 export type { Given } from './workspace/workspace.ts';
-export { saidLines, saidWord, sayRefusal } from './say/say.ts';
+export { saidLines, saidWord } from './say/say.ts';
 export type { Said } from './say/say.ts';
 export { assess } from './tick/assess.ts';
 export type { Assessment } from './tick/assess.ts';

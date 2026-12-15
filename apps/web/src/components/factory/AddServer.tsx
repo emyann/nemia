@@ -51,7 +51,7 @@ export function AddServerForm({
     >
       {servers.length === 0 ? (
         <Body size="medium" colorRole="on-surface-variant" data-add-server-none>
-          Every MCP server of your library is in this factory already.
+          Nothing to add
         </Body>
       ) : (
         <div className="flex min-w-0 flex-col gap-2">
@@ -109,20 +109,20 @@ export function AddServer({ factory, isOpen, onClose }: { factory: string; isOpe
   };
   const read = servers.error ?? adds.error;
   return (
-    <ModalDialog isOpen={isOpen} onClose={close} title={`Add an MCP server to ${factory}`} className={CUT_MODAL}>
+    <ModalDialog isOpen={isOpen} onClose={close} title={`Add a server to ${factory}`} className={CUT_MODAL}>
       {isOpen && (
         <CutFrame size={24} className="w-[640px] max-w-full">
           <div className="flex max-h-[calc(100dvh-2rem-2px)] flex-col gap-4 overflow-y-auto p-4">
             <div className="flex items-center justify-between gap-4">
               <Title size="medium" component="h2" className="m-0">
-                Add an MCP server
+                Add a server
               </Title>
               <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={close} className="shrink-0" />
             </div>
             {read instanceof Error ? (
               <ReadTrouble what="your library" error={read} className="text-on-surface-variant" />
             ) : servers.data === undefined || adds.data === undefined ? (
-              <Reading label="Reading your library…">
+              <Reading label="Reading library…">
                 <ReadingLines widths={['w-40', 'w-2/3', 'w-48']} className="gap-2" />
               </Reading>
             ) : (

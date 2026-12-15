@@ -30,15 +30,13 @@ export function FactoryTrust({
   return (
     <Alert data-untrusted={factory.name} className={edged.yours}>
       <ShieldAlert className={ink.yours} />
-      <AlertTitle className={ink.yours}>
-        {untrusted.length === 1 ? 'A place is not trusted' : `${untrusted.length} places are not trusted`}
-      </AlertTitle>
+      <AlertTitle className={ink.yours}>{untrusted.length === 1 ? 'Untrusted place' : `${untrusted.length} untrusted places`}</AlertTitle>
       <AlertDescription className="flex min-w-0 flex-col gap-2">
         <ul className="flex flex-col gap-2">
           {untrusted.map((u) => (
             <li key={`${u.harness} ${u.place}`} data-untrusted-place={u.place} className="min-w-0">
-              <span className="font-mono text-body-small break-all text-on-surface">{u.place}</span> is not trusted for {u.harness}.
-              Withheld: <span className="break-words">{u.withheld}.</span>
+              {u.harness} withholds <span className="break-words">{u.withheld}</span> from{' '}
+              <span className="font-mono text-body-small break-all text-on-surface">{u.place}</span>.
               {u.never !== null && <span data-untrusted-never> {u.never}</span>}
             </li>
           ))}

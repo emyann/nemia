@@ -222,6 +222,7 @@ export const factoryObjectsOf = Effect.fn('factoryObjectsOf')(function* (listed:
 const noFactory = (name: string) =>
   new NotFound({
     message: `no factory ${name}: list them with nemia factory (GET /api/factories), or file one with nemia factory add ${name} --volume <path|url>:rw`,
+    details: { kind: 'Factory', name },
   });
 
 /**
@@ -428,6 +429,7 @@ export const factoryHomeOf = Effect.fn('factoryHomeOf')(function* (name: string)
     return yield* Effect.fail(
       new NotFound({
         message: `${name} has no home: it was not made from a template, and a home is a template's. Take it over by one that gives a home/ (nemia factory adopt ${name} --dry-run --template <folder|archive>, then nemia factory adopt), then open it again.`,
+        details: { kind: 'Factory', name },
       }),
     );
   const files = yield* tried(() => homeFilesOf(tree));
@@ -435,6 +437,7 @@ export const factoryHomeOf = Effect.fn('factoryHomeOf')(function* (name: string)
     return yield* Effect.fail(
       new NotFound({
         message: `${name} has no home: its tree (${tree}) holds no home/, which its template does not give. Upgrade it onto a version of its template that does (nemia factory upgrade ${name} --to <x.y.z>), then open it again.`,
+        details: { kind: 'Factory', name },
       }),
     );
   return {

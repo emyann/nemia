@@ -281,10 +281,7 @@ export default {
 
       const review = (await sectionOf(page, 'review')).locator('details[data-told]');
       await review.locator('summary').click();
-      await expectVisible(
-        review.getByText('No agent: of the words Nemia composes, its own are all it was told', { exact: false }),
-        'review has no agent',
-      );
+      await expectVisible(review.getByText('No agent: its words are all it was told', { exact: false }), 'review has no agent');
       await expectCount(review.locator('[data-layer="instructions"], [data-layer="custom"]'), 0, "and so no agent's layer");
       await expectCount(
         review.locator('[data-layer="folder"]'),

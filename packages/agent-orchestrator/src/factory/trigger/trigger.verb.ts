@@ -36,7 +36,13 @@ export const FACTORY_TRIGGER: Handled<Triggered, TriggerInput> = {
   handler: ({ factory, name, labelSelector, to }) =>
     Effect.gen(function* () {
       const bad = selectorsRefusal([labelSelector]);
-      if (bad !== undefined) return yield* Effect.fail(new Invalid({ message: triggerSelectorRefusal(bad) }));
+      if (bad !== undefined)
+        return yield* Effect.fail(
+          new Invalid({
+            message: triggerSelectorRefusal(bad),
+            details: { kind: 'Trigger', name, causes: [{ reason: 'FieldValueInvalid', field: 'spec.labelSelector' }] },
+          }),
+        );
       const trigger: CardTrigger = {
         selector: labelSelector.trim(),
         target: { kind: 'Workflow', name: to },
@@ -55,7 +61,12 @@ export const FACTORY_UNTRIGGER: Handled<{ file: string; cleared: CardTrigger }, 
       const { was, file } = yield* wire(factory, { verb: 'untrigger', name });
       const cleared = was.triggers?.[name];
       if (cleared === undefined)
-        return yield* Effect.fail(new NotFound({ message: untriggeredRefusal(factory, name, Object.keys(was.triggers ?? {})) }));
+        return yield* Effect.fail(
+          new NotFound({
+            message: untriggeredRefusal(factory, name, Object.keys(was.triggers ?? {})),
+            details: { kind: 'Trigger', name },
+          }),
+        );
       return { file, cleared };
     }),
 };

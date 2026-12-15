@@ -26,7 +26,11 @@ const lastOf = (args: Args) => {
   const last = textOf(args, 'last');
   if (last === undefined) return Infinity;
   const n = /^\d+$/.test(last) ? Number(last) : 0;
-  if (n < 1) throw new Invalid({ message: `${LAST_TAKES}, not ${JSON.stringify(last)}.` });
+  if (n < 1)
+    throw new Invalid({
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.last' }] },
+      message: `${LAST_TAKES}, not ${JSON.stringify(last)}.`,
+    });
   return n;
 };
 

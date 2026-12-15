@@ -29,13 +29,13 @@ function FactorySkillsPage() {
   if (factory === undefined)
     return (
       <Body size="medium" data-no-factory={name} colorRole="on-surface-variant">
-        No factory is named {name}: every factory is listed on Home.
+        No factory named {name}.
       </Body>
     );
   if (factory.default)
     return (
       <Body size="medium" data-default-factory colorRole="on-surface-variant">
-        The default factory has no skill list of its own to change here: that is for the factories a person makes.
+        The default factory has no skills.
       </Body>
     );
   return <FactorySkills name={name} />;

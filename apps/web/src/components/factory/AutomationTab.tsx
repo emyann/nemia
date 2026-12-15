@@ -70,7 +70,7 @@ function RowMenu({ name, onRemove, pending }: { name: string; onRemove: () => vo
 }
 
 /**
- * A card of the tab: its glyph in a box, its title with a count, its line, its Add and its body. Its Add waits (`isDisabled`) until the
+ * A card of the tab: its glyph in a box, its title with a count, its Add and its body. Its Add waits (`isDisabled`) until the
  * triggers are read: a form that does not know them would name a trigger already taken, or offer a workflow already scheduled.
  */
 function Section({
@@ -78,7 +78,6 @@ function Section({
   glyph,
   title,
   count,
-  line,
   add,
   onAdd,
   isDisabled,
@@ -88,7 +87,6 @@ function Section({
   glyph: GlyphName;
   title: string;
   count: number | undefined;
-  line: string;
   add: string;
   onAdd: () => void;
   isDisabled: boolean;
@@ -107,9 +105,6 @@ function Section({
               {count === undefined ? '' : count === 0 ? 'None' : count}
             </span>
           </Title>
-          <Body component="p" size="medium" className="text-on-surface-variant">
-            {line}
-          </Body>
         </div>
         <Button variant="outlined" data-automation-add={kind} isDisabled={isDisabled} onPress={onAdd}>
           {add}
@@ -142,7 +137,7 @@ function TriggerRow({
       title={t.metadata.name}
       className={`relative border border-outline-variant p-3 ${TRIGGER_ROW}`}
     >
-      <Cell label="When a card is labelled">
+      <Cell label="Labels">
         <div className="flex flex-wrap gap-1.5 pr-8 @3xl/page:pr-0">
           {selectorTerms(t.spec.when.labelSelector).map((term) => (
             <Tag key={term} variant="outlined" data-trigger-label>
@@ -167,11 +162,7 @@ function TriggerRow({
           component="span"
           size="medium"
           data-trigger-now={now.state}
-          title={
-            clashes
-              .map((c) => `${c.card} waits: triggers ${c.with.join(', ')} clash. Change a selector or the card's labels.`)
-              .join('\n') || undefined
-          }
+          title={clashes.map((c) => `${c.card} waits: ${c.with.join(', ')} clash. Change their labels.`).join('\n') || undefined}
           className={now.state === 'clashing' ? ink.yours : undefined}
         >
           {now.state === 'clashing'
@@ -243,7 +234,7 @@ function ScheduleRow({
       </div>
       {t.status.refused && (
         <Body component="p" size="small" data-schedule-refused className={`[overflow-wrap:anywhere] ${ink.failure}`}>
-          Its latest start was refused: {t.status.refused}
+          Last start refused: {t.status.refused}
         </Body>
       )}
     </li>
@@ -267,7 +258,7 @@ function Listed({
   if (list === undefined && error instanceof Error) return <ReadTrouble what="the triggers" error={error} />;
   if (list === undefined)
     return (
-      <Reading label="Reading the triggers…" className="flex flex-col gap-2">
+      <Reading label="Reading triggers…" className="flex flex-col gap-2">
         <ReadingLines widths={['w-1/2', 'w-3/4']} />
       </Reading>
     );
@@ -336,7 +327,6 @@ export function AutomationTab({ factory }: { factory: Pick<Factory, 'name' | 'wo
         glyph="trigger"
         title="Triggers"
         count={cards?.length}
-        line="Start a workflow when something happens: a card is given its labels."
         add="Add a trigger"
         onAdd={() => setAdding('trigger')}
         isDisabled={data === undefined}
@@ -344,10 +334,10 @@ export function AutomationTab({ factory }: { factory: Pick<Factory, 'name' | 'wo
         <Listed
           list={cards}
           error={error}
-          columns={['When a card is labelled', 'Starts', 'Kept by', 'Now']}
+          columns={['Labels', 'Starts', 'Kept by', 'Now']}
           empty={
             <Body component="p" size="medium" data-no-triggers className="text-on-surface-variant">
-              No workflow starts on its own when a card is labelled.
+              No triggers
             </Body>
           }
           row={(t) => (
@@ -367,7 +357,6 @@ export function AutomationTab({ factory }: { factory: Pick<Factory, 'name' | 'wo
         glyph="schedule"
         title="Schedules"
         count={timed?.length}
-        line="Start a workflow at set times, whatever happens: every weekday at 9 AM, every hour."
         add="Add a schedule"
         onAdd={() => setAdding('schedule')}
         isDisabled={data === undefined}
@@ -378,7 +367,7 @@ export function AutomationTab({ factory }: { factory: Pick<Factory, 'name' | 'wo
           columns={['At', 'Starts', 'Kept by', 'Next']}
           empty={
             <Body component="p" size="medium" data-no-schedules className="text-on-surface-variant">
-              No workflow starts on its own at a time.
+              No schedules
             </Body>
           }
           row={(t) => (

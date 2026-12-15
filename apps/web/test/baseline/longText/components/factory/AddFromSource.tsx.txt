@@ -1,6 +1,0 @@
-apps/web/src/components/factory/AddFromSource.tsx#Every session of every run in this factory is offered it.
-apps/web/src/components/factory/AddFromSource.tsx#Every skill of your library is in this factory's list already.
-apps/web/src/components/factory/AddFromSource.tsx#If the source holds several skills, pick one in the Skill field, then look it up again.
-apps/web/src/components/factory/AddFromSource.tsx#Looking the source up…
-apps/web/src/components/factory/AddFromSource.tsx#Skill, where the source holds several
-apps/web/src/components/factory/AddFromSource.tsx#every skill is in the list or in your library (see

@@ -56,7 +56,7 @@ function WholeFile({ words, onSave, onCancel }: { words: string; onSave: (words:
 function ClearAsks({ pending, onClear, onKeep }: { pending: boolean; onClear: () => void; onKeep: () => void }) {
   return (
     <Body component="span" size="small" data-rules-clear-asks className="flex flex-wrap items-center gap-2 text-on-surface-variant">
-      Remove the rules of this factory?
+      Clear the rules?
       <Button variant="outlined" color="error" size="xsmall" isDisabled={pending} onPress={onClear}>
         Clear
       </Button>
@@ -84,7 +84,7 @@ export function RulesTab({ name }: { name: string }) {
     return error instanceof Error ? (
       <ReadTrouble what="the rules" error={error} className="text-on-surface-variant" />
     ) : (
-      <Reading label="Reading the rules…" className="flex flex-col gap-2">
+      <Reading label="Reading rules…" className="flex flex-col gap-2">
         <Skeleton shape="rectangle" className="h-32" />
       </Reading>
     );
@@ -94,7 +94,7 @@ export function RulesTab({ name }: { name: string }) {
       placement="bottom end"
       triggerButton={<IconButton variant="standard" size="xsmall" icon={Ellipsis} aria-label="More about the rules" data-rules-menu />}
       items={[
-        ...(whole || data.error !== null ? [] : [{ id: 'whole', label: 'Edit the whole file', onAction: () => setWhole(true) }]),
+        ...(whole || data.error !== null ? [] : [{ id: 'whole', label: 'Edit file', onAction: () => setWhole(true) }]),
         ...(kept ? [{ id: 'clear', label: 'Clear…', onAction: () => setAsking(true) }] : []),
       ]}
     />
@@ -102,15 +102,13 @@ export function RulesTab({ name }: { name: string }) {
   return (
     <section aria-label="Rules" data-factory-rules className="flex flex-col gap-4">
       <Body component="p" size="medium" data-rules-told className="text-on-surface-variant">
-        Told to every agent hired into this factory, after its custom instructions and before the step's own policy. Kept in{' '}
+        Told to every agent here. Kept in{' '}
         <Body component="span" size="small" data-rules-file className="font-mono break-all">
           {data.file}
         </Body>
         .
       </Body>
-      {data.error !== null && (
-        <Failure data-rules-error>These rules cannot be told, and no run starts in this factory until they can: {data.error}</Failure>
-      )}
+      {data.error !== null && <Failure data-rules-error>No run starts until these rules read: {data.error}</Failure>}
       {asking && <ClearAsks pending={clear.isPending} onClear={() => clear.mutate()} onKeep={() => setAsking(false)} />}
       {clear.isError && <Failure data-rules-refused>Not cleared: {clear.error.message}</Failure>}
       {whole || data.error !== null ? (

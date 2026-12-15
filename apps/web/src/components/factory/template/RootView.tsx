@@ -54,8 +54,8 @@ function UpgradeState({ factory, template }: { factory: Factory; template: Templ
   if (factory.upgrade !== null)
     return (
       <Body size="medium" component="p" data-upgrade="waiting" className="text-yours">
-        Upgrading from {factory.upgrade.from} to {factory.upgrade.to}: {factory.upgrade.conflicts.length}{' '}
-        {factory.upgrade.conflicts.length === 1 ? 'conflict waits' : 'conflicts wait'} on you.
+        Upgrading {factory.upgrade.from} → {factory.upgrade.to}: {factory.upgrade.conflicts.length}{' '}
+        {factory.upgrade.conflicts.length === 1 ? 'conflict' : 'conflicts'}.
       </Body>
     );
   const name = t.source.startsWith('builtin:') ? t.source.slice('builtin:'.length) : null;
@@ -66,13 +66,13 @@ function UpgradeState({ factory, template }: { factory: Factory; template: Templ
   if (newest === applied)
     return (
       <Body size="medium" component="p" data-upgrade="newest">
-        You are on the newest release.
+        Up to date.
       </Body>
     );
   return (
     <div className="flex flex-col gap-2" data-upgrade="available">
       <Body size="medium" component="p">
-        Nemia has {name} {newest} built in; this factory applied {applied}.
+        Built in: {name} {newest}. Applied: {applied}.
       </Body>
     </div>
   );
@@ -87,7 +87,7 @@ function YoursSection({ factory, template }: { factory: Factory; template: Templ
     <Section title="Yours" data-template-yours="">
       {changed === 0 && yours.length === 0 ? (
         <Body size="medium" component="p" className="text-on-surface-variant">
-          Nothing of yours: this factory runs the template as it comes.
+          None
         </Body>
       ) : (
         <ul className="flex flex-col gap-1">
@@ -102,16 +102,9 @@ function YoursSection({ factory, template }: { factory: Factory; template: Templ
             <Body size="medium" component="li" key={r.at} data-yours-hire={r.at}>
               <NodeLink factory={factory.name} node={`workflow:${r.at.split('/')[0]}`}>
                 {r.at}
-              </NodeLink>{' '}
-              is done by <span className="font-mono">{r.agent}</span>;{' '}
-              {r.template === null ? (
-                'the template hires none'
-              ) : (
-                <>
-                  the template hires <span className="font-mono">{r.template}</span>
-                </>
-              )}
-              .
+              </NodeLink>
+              : <span className="font-mono">{r.agent}</span> (template:{' '}
+              {r.template === null ? 'none' : <span className="font-mono">{r.template}</span>})
             </Body>
           ))}
         </ul>
@@ -127,13 +120,13 @@ function UpgradeSection({ factory, template }: { factory: Factory; template: Tem
     <Section title="Upgrade" data-template-upgrade="">
       {t !== null && (
         <Body size="medium" component="p" className="text-on-surface-variant">
-          <code className="font-mono break-all">{t.source}</code> at version <span className="font-mono">{t.version}</span>
+          <code className="font-mono break-all">{t.source}</code> <span className="font-mono">{t.version}</span>
           {' · '}
           {t.applied === null ? (
-            <span data-template-applied="">not rendered yet: the daemon renders its tree on its next pass</span>
+            <span data-template-applied="">not rendered yet</span>
           ) : (
             <span data-template-applied={t.applied}>
-              applied at <span className="font-mono">{t.applied}</span>
+              applied <span className="font-mono">{t.applied}</span>
             </span>
           )}
         </Body>
@@ -191,7 +184,7 @@ export function RootView({ applied, factory, refused }: { applied: Applied | nul
       >
         {template?.spec.description}
       </ViewHead>
-      {refused !== null && <ReadTrouble what="the template this factory applied" error={refused} />}
+      {refused !== null && <ReadTrouble what="the template" error={refused} />}
       {template !== undefined && (
         <>
           <Counts template={template} settings={Object.keys(template.spec.parameters).length} />

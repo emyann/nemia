@@ -25,18 +25,18 @@ function Calls({ factory, rows }: { factory: string; rows: Parameters<typeof Ung
   if (rows.length === 0)
     return (
       <Body size="medium" data-access-none colorRole="on-surface-variant">
-        No call would be refused: every call the factory's team has made is granted by a role.
+        Nothing would be blocked.
       </Body>
     );
   const waiting = [own, cluster, ownBindings, clusterBindings].some((read) => read.data === undefined);
   return (
     <div className="flex flex-col gap-3">
       <Body size="medium" data-access-warning>
-        These calls are granted by no role, and would be refused. Add a rule for each the factory's team needs, or switch anyway.
+        Would be blocked. Add a role rule, or enforce anyway.
       </Body>
       {waiting ? (
         <Body size="small" colorRole="on-surface-variant">
-          Reading the roles…
+          Reading roles…
         </Body>
       ) : (
         <UngrantedCalls
@@ -74,7 +74,7 @@ function EnforceDialog({
           <div data-access-dialog className="flex max-h-[calc(100dvh-2rem-2px)] flex-col gap-4 overflow-y-auto p-4">
             <div className="flex items-center justify-between gap-4">
               <Title size="medium" component="h2" className="m-0">
-                Block calls no role grants in {factory}?
+                Enforce access?
               </Title>
               <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={close} className="shrink-0" />
             </div>
@@ -82,7 +82,7 @@ function EnforceDialog({
               <Refusal error={preview.error} not="Not read" />
             ) : preview.data === undefined ? (
               <Body size="medium" colorRole="on-surface-variant">
-                Reading the calls that would be refused…
+                Reading calls…
               </Body>
             ) : (
               <Calls factory={factory} rows={preview.data.refused} />
@@ -124,7 +124,7 @@ export function AccessCard({ factory }: { factory: Pick<Factory, 'name' | 'acces
             Access <Tag variant="tonal">{factory.access === 'refuse' ? 'Enforce' : 'Watch'}</Tag>
           </Title>
         }
-        supportingText="When an agent does something no role allows:"
+        supportingText="When no role allows a call:"
         classNames={{ header: 'mb-0' }}
       />
       <RadioTileGroup
@@ -140,8 +140,8 @@ export function AccessCard({ factory }: { factory: Pick<Factory, 'name' | 'acces
           } else if (mode === 'record' && factory.access !== 'record') switched.mutate('record');
         }}
       >
-        <RadioTile value="record" title="Watch" description="Allowed, and noted for you to review." />
-        <RadioTile value="refuse" title="Enforce" description="Blocked, and noted." />
+        <RadioTile value="record" title="Watch" description="Allowed and noted." />
+        <RadioTile value="refuse" title="Enforce" description="Blocked and noted." />
       </RadioTileGroup>
       {!asking && switched.isError && <Refusal error={switched.error} not="Not switched" />}
       <Body component="p" size="medium" className="flex flex-wrap gap-x-4">

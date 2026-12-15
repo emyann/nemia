@@ -47,12 +47,12 @@ export function ProgramsCard({ name }: { name: string }) {
             Programs <span className="text-on-surface-variant">{data?.length ?? ''}</span>
           </Title>
         }
-        supportingText="What this factory's template keeps running for it. Each writes the conditions that steps wait on."
+        supportingText="Runs beside the factory; steps wait on what it writes."
         classNames={{ header: 'mb-0' }}
       />
       {data === undefined ? null : data.length === 0 ? (
         <Body component="p" size="medium" className="text-on-surface-variant">
-          No program.
+          No programs
         </Body>
       ) : (
         <ul className="flex flex-col gap-3">

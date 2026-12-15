@@ -131,7 +131,12 @@ describe('a person files a factory over the api, then mounts a volume and takes 
   s.test('REFUSED: a repository named from where the api runs is a 422, the default factory a 409, a second filing a 409', async () => {
     await refused('stones', () => send('POST', '/api/factories', { name: 'stones', volumes: ['repo:rw'], noTrust: true }), 422);
     await refused('default', () => send('POST', '/api/factories', { name: 'default', volumes: [`${repo}:rw`], noTrust: true }), 409);
-    await refused('tiles', () => send('POST', '/api/factories', { name: 'tiles', volumes: [`${repo}:rw`], noTrust: true }), 409);
+    const taken = fileOf('tiles');
+    const again = await send('POST', '/api/factories', { name: 'tiles', volumes: [`${repo}:rw`], noTrust: true });
+    const answer = (await again.json()) as { reason?: string; details?: unknown };
+    assert.equal(again.status, 409);
+    assert.deepEqual([answer.reason, answer.details], ['AlreadyExists', { kind: 'Factory', name: 'tiles' }]);
+    assert.equal(fileOf('tiles'), taken, "tiles' file is left as it was");
   });
   s.test("a volume mounted read-only is written in the factory's file by a PUT of the Volume; its DELETE takes it off", async () => {
     const added = await answered<Volume>(

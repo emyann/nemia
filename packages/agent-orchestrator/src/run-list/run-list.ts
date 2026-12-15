@@ -74,6 +74,7 @@ export const finishedToken = (run: Finished) =>
 /** The token's refusal: it names the fix. */
 const badFinishedToken = (token: string) =>
   new Invalid({
+    details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.continue' }] },
     message: `continue ${JSON.stringify(token)} is no token of the finished runs' list (fieldSelector=status.state=finished, or status.outcome=<outcome>): pass the continue its last page's metadata answered, as it is, or leave continue out to read from the newest`,
   });
 

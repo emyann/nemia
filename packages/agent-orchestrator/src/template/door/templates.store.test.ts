@@ -35,6 +35,65 @@ test('a folder there and empty is written into, and a write leaves nothing stage
   assert.equal(fs.statSync(path.join(root, 'shop', 'workflows', 'dev', 'run.sh')).mode & 0o777, 0o755);
 });
 
+/** The refusal an effect fails with, as its tag, exit and details. */
+const refusedBy = (effect: Effect.Effect<unknown, { readonly _tag: string; readonly exitCode?: number; readonly details?: unknown }>) => {
+  const result = Effect.runSync(Effect.result(effect));
+  assert.ok(result._tag === 'Failure', 'it is refused');
+  return { tag: result.failure._tag, exitCode: result.failure.exitCode, details: result.failure.details };
+};
+
+test('REFUSED: a taken folder or archive is AlreadyExists, a misnamed folder Invalid, each naming its Template', () => {
+  const { root, door } = place();
+  done(door.templates.create(TemplateSource.read(path.join(root, 'shop')), aTree('shop')));
+  fs.writeFileSync(path.join(root, 'plain'), 'x');
+  const taken = (at: string, name: string) =>
+    assert.deepEqual(refusedBy(door.templates.create(TemplateSource.read(path.join(root, at)), aTree(name))), {
+      tag: 'AlreadyExists',
+      exitCode: 2,
+      details: { kind: 'Template', name: at },
+    });
+  taken('shop', 'shop');
+  taken('plain', 'plain');
+  done(door.templates.pack(TemplateSource.read(path.join(root, 'shop.tgz')), aTree('shop')));
+  assert.deepEqual(refusedBy(door.templates.pack(TemplateSource.read(path.join(root, 'shop.tgz')), aTree('shop'))), {
+    tag: 'AlreadyExists',
+    exitCode: 2,
+    details: {
+      kind: 'Template',
+      causes: [{ reason: 'FieldValueDuplicate', field: 'out', message: `${path.join(root, 'shop.tgz')} is there already` }],
+    },
+  });
+  const misnamed = refusedBy(door.templates.create(TemplateSource.read(path.join(root, 'other')), aTree('shop')));
+  assert.deepEqual(
+    [misnamed.tag, misnamed.details],
+    [
+      'Invalid',
+      {
+        kind: 'Template',
+        name: 'shop',
+        causes: [{ reason: 'FieldValueInvalid', field: 'dir', message: `${path.join(root, 'other')} is not named shop` }],
+      },
+    ],
+  );
+});
+
+test('REFUSED: a place that is neither a folder nor a file, and a builtin that is not there, are NotFound naming the Template', () => {
+  const { root, door } = place();
+  const at = path.join(root, 'nothing');
+  assert.deepEqual(refusedBy(door.templates.read(TemplateSource.read(at))), {
+    tag: 'NotFound',
+    exitCode: 2,
+    details: {
+      kind: 'Template',
+      name: 'nothing',
+      causes: [{ reason: 'FieldValueNotFound', field: 'source', message: `${at} is neither a folder nor a file` }],
+    },
+  });
+  const gone = Effect.runSync(Effect.result(templatePlace('nope').pipe(Effect.provideService(BuiltinTemplates, path.join(root, 'gone')))));
+  assert.ok(gone._tag === 'Failure');
+  assert.deepEqual(gone.failure.details, { kind: 'Template', name: 'nope' });
+});
+
 test('the default door reads the files where the program was given a store root, and refuses Invalid where it was given none', () => {
   const { root, door } = place();
   const at = TemplateSource.read(path.join(root, 'shop'));

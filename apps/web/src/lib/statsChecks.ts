@@ -22,6 +22,7 @@ export const checkKeyOf: CheckKeyOf = (workflow, step, check) =>
 
 /**
  * Whether a row leaves the table for the strip of the checks that always pass quickly.
+ * @public tsverify proves it through this export.
  * @param check The check's name, or null for all the step's checks together.
  * @param refused The share of its tries it refused, from 0 to 1.
  * @param p90Ms The 90th percentile of the ms it ran, or null where none was measured.

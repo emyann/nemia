@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Body, Label, Select, SelectItem, Skeleton } from '@/components/ui/ds';
-import { factoriesQuery, type Factory } from '../../lib/api/factories.ts';
+import { factoriesQuery } from '../../lib/api/factories.ts';
 import { factoryWorkflowsQuery, type Place, type Started, type WorkflowRow } from '../../lib/api/workflows.ts';
 import { storeQuery } from '../../lib/api/store.ts';
 import { cardBodyQuery, type InboxEntry } from '../../lib/api/inbox.ts';
@@ -35,9 +35,9 @@ export function FactoryCardStart({ entry, onStarted, onRefused }: { entry: Inbox
   return (
     <div data-start-card className="space-y-3 border-t border-outline-variant pt-4">
       {factories.error ? (
-        <ReadTrouble what="the factories to start it in" error={factories.error} size="small" />
+        <ReadTrouble what="the factories" error={factories.error} size="small" />
       ) : !place ? (
-        <Reading label="Reading the factory…" className="flex flex-col gap-1.5">
+        <Reading label="Reading factory…" className="flex flex-col gap-1.5">
           <Label size="medium" component="span" className="contents">
             <Skeleton className="w-20" />
           </Label>
@@ -65,9 +65,9 @@ export function UnassignedStart({ entry, onStarted, onRefused }: { entry: InboxE
   return (
     <div data-start-card data-start-unassigned className="space-y-3 border-t border-outline-variant pt-4">
       {factories.error ? (
-        <ReadTrouble what="the factories to start it in" error={factories.error} size="small" />
+        <ReadTrouble what="the factories" error={factories.error} size="small" />
       ) : !factories.data || !store ? (
-        <Reading label="Reading the factories…" className="flex flex-col gap-1.5">
+        <Reading label="Reading factories…" className="flex flex-col gap-1.5">
           <Label size="medium" component="span" className="contents">
             <Skeleton className="w-20" />
           </Label>
@@ -75,15 +75,14 @@ export function UnassignedStart({ entry, onStarted, onRefused }: { entry: InboxE
         </Reading>
       ) : offered.length === 0 ? (
         <Body size="small" data-no-factory className="text-yours">
-          A card starts in a factory, and the store has none yet: file one with {code(store.fileFactory)}.
+          No factories. File one with {code(store.fileFactory)}.
         </Body>
       ) : (
         <Select
           label="Factory"
-          placeholder="Pick the factory it runs in"
+          placeholder="Pick a factory"
           value={picked || null}
           onChange={(key) => setPicked(key === null ? '' : String(key))}
-          supportingText="The card names no factory, and a run starts in one."
           data-pick-factory
           className="@md/page:max-w-xs"
         >
@@ -123,17 +122,15 @@ function Placed({ entry, place, onStarted, onRefused }: { entry: InboxEntry; pla
             Workflow
           </Body>
           <Body size="small" data-no-workflow className="text-yours">
-            The factory {code(factory.name)} offers no workflow yet: attach one with {code(factory.commands.attach)}.
+            No workflows. Attach one with {code(factory.commands.attach)}.
           </Body>
-          <Body size="small">The workflows the factory {code(factory.name)} offers.</Body>
         </div>
       ) : (
         <Select
           label="Workflow"
-          placeholder="Pick what runs it"
+          placeholder="Pick a workflow"
           value={workflow}
           onChange={(key) => setPicked(key === null ? null : String(key))}
-          supportingText={<>The workflows the factory {code(factory.name)} offers.</>}
           data-pick-workflow
           className="@md/page:max-w-xs"
         >
@@ -142,7 +139,7 @@ function Placed({ entry, place, onStarted, onRefused }: { entry: InboxEntry; pla
           ))}
         </Select>
       )}
-      {on !== null && workflow !== null && <Wired factory={factory} workflow={workflow} on={on} />}
+      {on !== null && workflow !== null && <Wired on={on} />}
       {on !== null && workflow !== null && 'repo' in on && (
         <OnRepo
           key={`${workflow}:${on.repo}`}
@@ -158,10 +155,10 @@ function Placed({ entry, place, onStarted, onRefused }: { entry: InboxEntry; pla
 }
 
 /**
- * The repository `factory` wires for `workflow`, as text a person reads and never a pick: the factory alone places a card's run. Or why
+ * The repository the factory wires, as text a person reads and never a pick: the factory alone places a card's run. Or why
  * it gives none, with the attach that fixes it (`startRepo`).
  */
-function Wired({ factory, workflow, on }: { factory: Pick<Factory, 'name'>; workflow: string; on: ReturnType<typeof startRepo> }) {
+function Wired({ on }: { on: ReturnType<typeof startRepo> }) {
   if ('why' in on) {
     return (
       <Body size="small" data-unwired={on.refused} className="break-words text-yours">
@@ -177,9 +174,7 @@ function Wired({ factory, workflow, on }: { factory: Pick<Factory, 'name'>; work
       <Body size="small" colorRole="on-surface-variant" data-factory-repo className="font-mono break-all">
         {on.repo}
       </Body>
-      <Body size="small">
-        Where the factory {code(factory.name)} runs {code(workflow)}: its wiring decides, never the card.
-      </Body>
+      <Body size="small">Set by the factory's wiring.</Body>
     </div>
   );
 }
@@ -195,11 +190,11 @@ function OnRepo({ entry, workflow, place, onStarted, onRefused }: { entry: Inbox
   const unread = read === null && listed.some((w) => w.error !== null);
 
   if (workflows.error) {
-    return <ReadTrouble what={`the workflow ${workflow} of the factory ${place.factory}`} error={workflows.error} size="small" />;
+    return <ReadTrouble what={`the workflow ${workflow}`} error={workflows.error} size="small" />;
   }
   if (!workflows.data)
     return (
-      <Reading label="Reading the workflow…" className="flex flex-col gap-2">
+      <Reading label="Reading workflow…" className="flex flex-col gap-2">
         <Body size="small" component="div" className="contents">
           <ReadingLines widths={['w-2/3']} />
         </Body>
@@ -213,7 +208,7 @@ function OnRepo({ entry, workflow, place, onStarted, onRefused }: { entry: Inbox
     </Body>
   ) : read === null ? (
     <Body size="small" data-not-offered className="text-yours">
-      The factory {code(place.factory)} lists no workflow {code(workflow)} on {code(place.repo)}.
+      No workflow {code(workflow)} on {code(place.repo)}.
     </Body>
   ) : (
     <StartCard entry={entry} workflow={read} place={place} onStarted={onStarted} onRefused={onRefused} />
@@ -229,7 +224,7 @@ function StartCard({ entry, workflow, place, onStarted, onRefused }: { entry: In
   if (body.error) return <ReadTrouble what={`the card ${entry.name}`} error={body.error} size="small" />;
   if (body.data === undefined)
     return (
-      <Reading label="Reading the card…" className="flex flex-col gap-2">
+      <Reading label="Reading card…" className="flex flex-col gap-2">
         <Body size="small" component="div" className="contents">
           <ReadingLines widths={['w-2/3']} />
         </Body>

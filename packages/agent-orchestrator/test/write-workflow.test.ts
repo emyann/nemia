@@ -17,6 +17,7 @@ import { scratch } from 'test-kit/scratch';
 import { TEAM, TEAM_DEV } from './team.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { writeWorkflow } from '../src/runner.ts';
+import { writeWorkflowAt } from '../src/folder/write.store.ts';
 import { addFactoryAt, knownAt } from '../testing.ts';
 
 const ROOT = scratch('wf-write-');
@@ -317,7 +318,7 @@ describe('REFUSED at shipped defaults, with the folder as it was, before a byte 
       dir: () => devIn('refused-key'),
       write: (dir) => writeWorkflow(ROOT, dir, [devSteps(dir)[0], { ...devSteps(dir)[1], afer: ['implement'] } as StepDraft]),
       naming: ['review: ', '`afer` is not a key a node has', 'after, resume'],
-      asLoaded: () => loadRefusal('review.md', '---\nafer: implement\n---\nreview it\n'),
+      asLoaded: () => loadRefusal('review.md', '---\nkind: step\nplace: git\nafer: implement\n---\nreview it\n'),
     },
     {
       row: 'a loop to a step it does not wait on',
@@ -542,4 +543,40 @@ test('a line break in a value is written as a literal block, and read back as th
   const [read] = loadWorkflows(dir) as [StepSpec];
   assert.equal(read.check, 'npm test\nharness: codex');
   assert.equal(read.harness, implement.harness);
+});
+
+describe('a step sent as its file, and a dry run of a write', () => {
+  const found: never = { agents: new Map(), skills: new Map() } as never;
+  const sent = '---\nkind: step\nplace: git\n# Kept as written.\ncheck: npm test\n---\nDo it.\n';
+  const options = { anywhere: true, found };
+
+  test('a step sent as its text is written byte for byte, comment and all, reads back, and a second write of the same bytes keeps it', () => {
+    const dir = path.join(STORE, 'texted');
+    const first = writeWorkflowAt(ROOT, dir, [{ name: 'plan', text: sent }], '---\ndescription: A test workflow.\n---\n', options);
+    assert.equal(fs.readFileSync(path.join(dir, 'plan.md'), 'utf8'), sent);
+    assert.deepEqual(first.written, ['WORKFLOW.md', 'plan.md']);
+    assert.deepEqual(
+      loadWorkflows(dir).map((s) => s.name),
+      ['plan'],
+    );
+    const again = writeWorkflowAt(ROOT, dir, [{ name: 'plan', text: sent }], '---\ndescription: A test workflow.\n---\n', options);
+    assert.deepEqual([again.written, again.kept], [[], ['WORKFLOW.md', 'plan.md']]);
+  });
+
+  test('a dry run judges the folder and writes nothing, and answers what a write would write', () => {
+    const dir = path.join(STORE, 'dried');
+    const plan = '---\nkind: step\nplace: git\n---\nPlan it.\n';
+    const dry = writeWorkflowAt(ROOT, dir, [{ name: 'plan', text: plan }], '---\ndescription: A test workflow.\n---\n', {
+      ...options,
+      dryRun: true,
+    });
+    assert.deepEqual(dry.written, ['WORKFLOW.md', 'plan.md']);
+    assert.equal(fs.existsSync(dir), false, 'a folder that was not there is not made');
+    refusal(dir, () =>
+      writeWorkflowAt(ROOT, dir, [{ name: 'plan', text: '---\nkind: step\nplace: git\nretry: 2\n---\nPlan it.\n' }], undefined, {
+        ...options,
+        dryRun: true,
+      }),
+    );
+  });
 });

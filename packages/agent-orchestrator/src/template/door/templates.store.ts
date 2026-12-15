@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Context, Effect, Layer } from 'effect';
 import { checked, doorOf, rootedDoor, type DoorOf } from '../../door/door.store.ts';
-import { Conflict, Invalid, NotFound, type Refusal } from '../../refusal/refusal.ts';
+import { AlreadyExists, Invalid, NotFound, type Refusal } from '../../refusal/refusal.ts';
 import { ARCHIVE_LIMIT, contentDigest, packArchive, pathRefusals, unpackArchive, type TreeFile } from '../../archive/archive.ts';
 import { TemplateSource, TemplateTreeWrite } from './templates.model.ts';
 import { templateNameRefusal, type Problem } from './templates.ts';
@@ -31,8 +31,8 @@ export type TreeWrite = { readonly name: string; readonly files: readonly TreeFi
 
 /**
  * A layer of the Template door, as plain synchronous methods: a template read from its folder or archive (`NotFound` where it is
- * neither), a tree written as a new folder (`Conflict` where its place is no folder, or holds files), answering the folder, and a tree
- * packed as a new archive (`Conflict` where its place is taken), answering the archive and the digest of its content.
+ * neither), a tree written as a new folder (`AlreadyExists` where its place is no folder, or holds files), answering the folder, and a tree
+ * packed as a new archive (`AlreadyExists` where its place is taken), answering the archive and the digest of its content.
  */
 export type TemplateLayer = {
   readonly templates: {
@@ -79,6 +79,11 @@ export function templateDoorOver(layer: TemplateLayer) {
 const misnamed = (at: string, name: string) =>
   new Invalid({
     message: `${at} is not written: a template is named by its folder, and this one holds the template ${name}. Write it at a folder named ${name}.`,
+    details: {
+      kind: 'Template',
+      name,
+      causes: [{ reason: 'FieldValueInvalid', field: 'dir', message: `${at} is not named ${name}` }],
+    },
   });
 
 /**
@@ -88,6 +93,11 @@ const misnamed = (at: string, name: string) =>
 export const noTemplateAt = (source: string) =>
   new NotFound({
     message: `${source} is neither a folder nor a file: name a template's folder, the one that holds its nemia.yaml, or an archive nemia template pack wrote.`,
+    details: {
+      kind: 'Template',
+      name: path.basename(source),
+      causes: [{ reason: 'FieldValueNotFound', field: 'source', message: `${source} is neither a folder nor a file` }],
+    },
   });
 
 /**
@@ -98,12 +108,14 @@ export const noTemplateAt = (source: string) =>
  */
 export function takenFolder(at: string, kind: 'folder' | 'file' | 'files' | undefined) {
   if (kind === 'file')
-    return new Conflict({
+    return new AlreadyExists({
       message: `${at} is there, and is no folder: a template is written as a new folder. Move it away, or name another.`,
+      details: { kind: 'Template', name: path.basename(at) },
     });
   if (kind === 'files')
-    return new Conflict({
+    return new AlreadyExists({
       message: `${at} holds files already, and a template is written as a new folder: name one that is not there, or is empty.`,
+      details: { kind: 'Template', name: path.basename(at) },
     });
   return null;
 }
@@ -113,7 +125,10 @@ export function takenFolder(at: string, kind: 'folder' | 'file' | 'files' | unde
  * @param at The new archive's place.
  */
 export const takenArchive = (at: string) =>
-  new Conflict({ message: `${at} is there already, and pack writes a new file: name another with --out, or remove it.` });
+  new AlreadyExists({
+    message: `${at} is there already, and pack writes a new file: name another with --out, or remove it.`,
+    details: { kind: 'Template', causes: [{ reason: 'FieldValueDuplicate', field: 'out', message: `${at} is there already` }] },
+  });
 
 /**
  * The files under `dir`, by path from it with `/` between parts, sorted; each link a problem by name, never followed, and each entry
@@ -265,6 +280,7 @@ export const templatePlace = Effect.fn('templatePlace')(function* (source: strin
   return yield* Effect.fail(
     new NotFound({
       message: `Nemia has no builtin template named ${source} (looked in ${folder}): ${has}. Name one of them, or a folder of that name by its path, ./${source}.`,
+      details: { kind: 'Template', name: source },
     }),
   );
 });

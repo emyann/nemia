@@ -12,7 +12,7 @@ import path from 'node:path';
 import { Effect, Option, Schema } from 'effect';
 import type { FactoryExport, FactoryImported, FactoryImportWrite, MoveCards } from 'objects';
 import { brokenBy, fromThrow as tried } from '../../door/door.store.ts';
-import { Conflict, Invalid, isRefusal } from '../../refusal/refusal.ts';
+import { AlreadyExists, Conflict, Invalid, isRefusal } from '../../refusal/refusal.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { FactoryDoor, refuseName, volumesGiven } from '../door/factories.store.ts';
 import { Factory as FactoryModel, FactoryName, isDefaultFactory } from '../factory.model.ts';
@@ -65,7 +65,9 @@ export const factoryExported = Effect.fn('factoryExported')(function* (name: str
   const folder = yield* door.folder.read(id);
   const record = yield* door.factories.read(id);
   if (isDefaultFactory(record))
-    return yield* Effect.fail(new Conflict({ message: `${name} is the default factory, which no move takes.` }));
+    return yield* Effect.fail(
+      new Conflict({ message: `${name} is the default factory, which no move takes.`, details: { kind: 'Factory', name } }),
+    );
   const archive = folder.files.length ? (yield* tried(() => packArchive(PACKED_AS, folder.files))).archive.toString('base64') : '';
   const template = record.template === undefined ? undefined : yield* templateGiven(record.template.source);
   const instruction = yield* instructionCarried(record);
@@ -135,14 +137,14 @@ const oneList = (raw: object) => {
 function factorySent(name: string, text: string) {
   const again = `Export it again from its store: nemia factory move ${name} --to <context>. Nothing was filed.`;
   const json = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text);
-  if (Option.isNone(json)) throw new Invalid({ message: `the factory sent is not JSON. ${again}` });
+  if (Option.isNone(json)) throw new Invalid({ message: `the factory sent is not JSON. ${again}`, details: { kind: 'Factory', name } });
   const raw = json.value;
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
-    throw new Invalid({ message: `the factory sent is no factory's file. ${again}` });
+    throw new Invalid({ message: `the factory sent is no factory's file. ${again}`, details: { kind: 'Factory', name } });
   const sent: object = { volumes: [], workflows: [], hires: {}, schedules: {}, ...oneList(raw), name };
   const { schedules: _schedules, costLines: _costLines, ...wiringFree } = sent as Factory;
   const broken = brokenBy(FactoryModel, 'template' in sent ? { ...wiringFree, schedules: {} } : sent);
-  if (broken !== null) throw new Invalid({ message: `the factory sent: ${broken}. ${again}` });
+  if (broken !== null) throw new Invalid({ message: `the factory sent: ${broken}. ${again}`, details: { kind: 'Factory', name } });
   return sent as Factory;
 }
 
@@ -233,7 +235,10 @@ function cardSent(card: { readonly name: string; readonly source: string }, fact
   try {
     return { name: card.name, text: cardMoved(card.source, { name: card.name, factory, from }) };
   } catch (err) {
-    throw new Invalid({ message: `the card ${card.name} sent does not read as a card: ${(err as Error).message} Nothing was filed.` });
+    throw new Invalid({
+      message: `the card ${card.name} sent does not read as a card: ${(err as Error).message} Nothing was filed.`,
+      details: { kind: 'Card', name: card.name },
+    });
   }
 }
 
@@ -259,13 +264,14 @@ const cardFiled = Effect.fn('cardFiled')(function* (name: string, text: string) 
   for (let at = CardName.read(name); ; at = CardName.read(runId(firstPiece(body, '\n')))) {
     const filed = yield* Effect.result(cards.add(at, text));
     if (filed._tag === 'Success') return at;
-    if (filed.failure._tag !== 'Conflict') return yield* Effect.fail(filed.failure);
+    if (filed.failure._tag !== 'AlreadyExists' && filed.failure._tag !== 'Conflict') return yield* Effect.fail(filed.failure);
   }
 });
 
-/** The refusal of an import under `name`, which this store files a factory under already. */
+/** The refusal (`AlreadyExists`) of an import under `name`, which this store files a factory under already. */
 const filedHere = (name: string) =>
-  new Conflict({
+  new AlreadyExists({
+    details: { kind: 'Factory', name },
     message: `this store holds a factory ${name} already: remove it here with nemia delete factories/${name}, or keep it and move none over it. Nothing was filed.`,
   });
 
@@ -273,10 +279,12 @@ const filedHere = (name: string) =>
  * `POST /api/factories/<name>/import`: the factory the export in `write` carries filed in this store under `name`, its template read at
  * `template` — the source the caller took the export's template at (`withTemplateTaken(write.export.template, 'made', …)`), none for a
  * factory made from none. Refused before anything is written: a name that is no factory's (`Invalid`) or the default's (`Conflict`), a
- * factory filed here under it (`Conflict`), a file sent that reads as no factory, a template it names and none was given, every writable
+ * factory filed here under it (`AlreadyExists`), a file sent that reads as no factory, a template it names and none was given, every
+ * writable
  * volume with no origin and nothing typed, every volume this machine refuses and every key typed that names none, in one refusal each
  * naming its flag, a folder that does not unpack and a card that does not read (`Invalid`). Then its repositories cloned (`cloned`), its
- * folder placed (`Conflict` where one is), its file filed, its cards filed — and on a failure after a write, what was written taken back,
+ * folder placed (`AlreadyExists` where one is), its file filed, its cards filed — and on a failure after a write, what was written
+ * taken back,
  * cards, file and folder. Its places are not trusted: `untrusted` names each, for the person to trust (`nemia factory trust <name>`).
  */
 export const factoryImported = Effect.fn('factoryImported')(function* (
@@ -296,6 +304,7 @@ export const factoryImported = Effect.fn('factoryImported')(function* (
     return yield* Effect.fail(
       new Invalid({
         message: `the factory sent is made from a template, and the export carries none: export it again with its template, nemia factory move ${name} --to <context>. Nothing was filed.`,
+        details: { kind: 'Factory', name },
       }),
     );
   const decision = yield* tried(() => decided(home, source, write));
@@ -303,6 +312,7 @@ export const factoryImported = Effect.fn('factoryImported')(function* (
     return yield* Effect.fail(
       new Invalid({
         message: `${name} cannot be filed here:\n${decision.refused.map((why) => `  ${why}`).join('\n')}\nNothing was filed.`,
+        details: { kind: 'Factory', name },
       }),
     );
   const files = yield* tried(() => folderSent(write.export.folder.archive));
@@ -320,7 +330,7 @@ export const factoryImported = Effect.fn('factoryImported')(function* (
     renamed: renamedFolders(source, decision.writable),
     ...(instruction === undefined ? {} : { instruction }),
   });
-  yield* cloned(decision.clonedFrom);
+  yield* cloned(decision.clonedFrom, name);
   const wrote: Wrote = { folder: false, file: false, cards: [] };
   const filed = yield* Effect.gen(function* () {
     yield* door.folder.place(id, placed);

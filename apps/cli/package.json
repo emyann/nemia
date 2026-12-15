@@ -9,8 +9,7 @@
     "wf": "bin/wf.ts"
   },
   "scripts": {
-    "test": "vitest run",
-    "typecheck": "tsrs --noEmit && tsrs --noEmit -p test"
+    "test": "vp test run"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.4.0",
@@ -23,6 +22,6 @@
     "@modelcontextprotocol/client": "^2.4.0",
     "@types/node": "^24.19.2",
     "test-kit": "*",
-    "vitest": "5.1.0"
+    "vite-plus": "1.10.0"
   }
 }

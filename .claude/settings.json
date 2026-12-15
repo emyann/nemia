@@ -9,10 +9,8 @@
   "permissions": {
     "allow": [
       "Bash(npm test)",
-      "Bash(npm run typecheck)",
-      "Bash(npm run lint)",
-      "Bash(npm run lint:fast)",
-      "Bash(npx turbo run typecheck --force)",
+      "Bash(npm run check)",
+      "Bash(npx vp check)",
       "Bash(npx tsrs --noEmit:*)",
       "Bash(npx oxlint:*)",
       "Bash(npx tsverify:*)",

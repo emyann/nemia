@@ -107,9 +107,17 @@ describe('a turn ended at its deadline, at its cap, or with nothing said fails s
 });
 
 test('REFUSED: a turn while the harness is not installed or not signed in, through a harness that runs none, and of an unknown id', async () => {
-  assert.ok((await refusedBy(startTurn({ harness: HARNESS }), memoWith('missing', 'missing'))) instanceof Invalid);
-  assert.ok((await refusedBy(startTurn({ harness: HARNESS }), memoWith('met', 'missing'))) instanceof Invalid);
-  assert.ok((await refusedBy(startTurn({ harness: 'command' }))) instanceof NotFound);
-  assert.ok((await refusedBy(turnOf('turn-none'))) instanceof NotFound);
+  const notInstalled = await refusedBy(startTurn({ harness: HARNESS }), memoWith('missing', 'missing'));
+  assert.ok(notInstalled instanceof Invalid);
+  assert.deepEqual(notInstalled.details, { causes: [{ reason: 'NeedUnmet', field: `needs[${HARNESS}]` }] });
+  const notSignedIn = await refusedBy(startTurn({ harness: HARNESS }), memoWith('met', 'missing'));
+  assert.ok(notSignedIn instanceof Invalid);
+  assert.deepEqual(notSignedIn.details, { causes: [{ reason: 'NeedUnmet', field: `needs[${signInNeedOf(HARNESS)}]` }] });
+  const none = await refusedBy(startTurn({ harness: 'command' }));
+  assert.ok(none instanceof NotFound);
+  assert.deepEqual(none.details, { causes: [{ reason: 'FieldValueNotSupported', field: 'harness' }] });
+  const unknown = await refusedBy(turnOf('turn-none'));
+  assert.ok(unknown instanceof NotFound);
+  assert.deepEqual(unknown.details, { causes: [{ reason: 'FieldValueNotFound', field: 'id' }] });
   assert.equal(engine().specs.length, 0);
 });

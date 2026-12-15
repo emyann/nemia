@@ -28,7 +28,7 @@ function One({ problem, step, onGoTo }: { problem: Problem; step: string; onGoTo
     <li data-problem className="space-y-1 border-l-2 border-failure bg-surface-container px-3 py-2">
       <Body size="small" component="div" className="flex flex-wrap items-baseline gap-x-2">
         {line !== null && problem.step === step ? (
-          <Button variant="text" size="xsmall" className="-ml-3" onPress={() => onGoTo(line)}>
+          <Button variant="outlined" size="xsmall" onPress={() => onGoTo(line)}>
             Line {line}
           </Button>
         ) : (
@@ -73,7 +73,7 @@ export function StepCheck({
   return (
     <aside aria-label="Nemia's check" data-step-check className="min-w-0 space-y-4">
       <div className="flex items-baseline justify-between gap-2">
-        <Title size="small" component="h2" className="uppercase tracking-wide">
+        <Title size="small" component="h2">
           Nemia&apos;s check
         </Title>
         <Body size="small" component="span" role="status" data-check-word className={cn(failing && 'text-failure')}>
@@ -88,7 +88,7 @@ export function StepCheck({
         </ul>
       )}
       <section aria-label="Changes" data-changes className="space-y-2">
-        <Title size="small" component="h3" className="uppercase tracking-wide">
+        <Title size="small" component="h3">
           Changes
         </Title>
         {changes.length === 0 ? (

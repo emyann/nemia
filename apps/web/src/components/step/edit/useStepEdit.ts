@@ -9,7 +9,12 @@ import { problemOf, problemsPlaced, saveOffer, statusWord } from '@/lib/stepEdit
 /** How long the text rests before Nemia's check is asked, in milliseconds. */
 const PAUSE = 500;
 
-/** The lines that turn `from` into `to` as a step's file, drawn as a diff. */
+/**
+ * The lines that turn `from` into `to` as a step's file, drawn as a diff.
+ * @param step The step's name.
+ * @param from The text before.
+ * @param to The text after.
+ */
 export const rowsOf = (step: string, from: string, to: string) =>
   fieldChanges('Workflow', step, { file: from }, { file: to }).flatMap((field) => markedRows(field.lines));
 

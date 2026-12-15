@@ -11,7 +11,7 @@ import { refusal } from '../.storybook/fixtures/refusal';
 
 const listing = () =>
   workflow({
-    name: 'build',
+    name: 'w',
     version: 'v-7',
     sources: [
       { path: 'WORKFLOW.md', text: '# build\n' },
@@ -34,7 +34,7 @@ describe("Nemia's check of a step's file", () => {
     const sent = answering(workflowObject(), 200);
     assert.equal((await checkStepFile(listing(), 'ship', 'new\n')).kind, 'clean');
     assert.equal(sent[0]?.method, 'PUT');
-    assert.equal(sent[0]?.url, '/api/workflows/build?dryRun=All');
+    assert.equal(sent[0]?.url, '/api/workflows/w?dryRun=All');
     assert.deepEqual(sent[0]?.body, {
       metadata: { resourceVersion: 'v-7' },
       spec: { nodes: [{ name: 'ship', file: 'new\n' }] },
@@ -53,13 +53,13 @@ describe("Nemia's check of a step's file", () => {
     assert.deepEqual(problems.kind === 'problems' ? problems.causes.map((c) => [c.field, c.line, c.column]) : [], [
       ['steps[ship].retry', 3, 1],
     ]);
-    answering(refusal(409, 'build changed since it was read.'), 409);
+    answering(refusal(409, 'w changed since it was read.'), 409);
     assert.equal((await checkStepFile(listing(), 'ship', 'x')).kind, 'conflict');
   });
 
   test('a save sends the same write without the dry run', async () => {
     const sent = answering(workflowObject(), 200);
     await saveStepFile(listing(), 'ship', 'new\n');
-    assert.equal(sent[0]?.url, '/api/workflows/build');
+    assert.equal(sent[0]?.url, '/api/workflows/w');
   });
 });

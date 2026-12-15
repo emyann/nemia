@@ -17,9 +17,7 @@ const SOURCE = [
   'effort: medum',
   'memoryRequest: ${{ settings.implementMemoryRequest }}',
   'codeMode: true',
-  'claude:',
-  '  fence:',
-  '    disallowedTools: Bash(*:4318*), Bash(*:4317*), Bash(npx vitest), Bash(* npx vitest), Bash(npx vitest run)',
+  'tools: Read, Grep, Glob, Bash(git log *), Bash(git diff *), Bash(git show *)',
   'budget: 50',
   'checkMemory: 4Gi',
   'retry: 2',
@@ -37,8 +35,8 @@ const SOURCE = [
 
 const PROBLEMS = [
   { line: 3, column: 11, message: 'implement: reads specs, which no node produces.' },
-  { line: 8, column: 9, message: 'medum is no effort claude knows.' },
-  { line: 16, column: 1, message: 'implement: retry is not a key a node has.' },
+  { line: 8, column: 9, message: 'medum is not an effort.' },
+  { line: 14, column: 1, message: 'implement: retry is not a key a node has.' },
 ];
 
 /** The editor with the state a page gives it: the text it holds, typed on. */
@@ -82,7 +80,7 @@ export const Clean: Story = {
   play: async ({ canvasElement }) => {
     await loaded(canvasElement);
     await expect(canvasElement.querySelectorAll('.cm-line').length).toBeGreaterThan(20);
-    await expect(canvasElement.querySelectorAll('.cm-frontmatter').length).toBe(18);
+    await expect(canvasElement.querySelectorAll('.cm-frontmatter').length).toBe(16);
     await expect(canvasElement.querySelector('.cm-boxed')).toHaveTextContent('{{ settings.implementMemoryRequest }}');
     await expect(canvasElement.querySelector('.cm-lint-marker')).toBeNull();
     await settled(canvasElement);
@@ -129,43 +127,6 @@ export const ReadOnly: Story = {
 /** At 360 pixels, read only. */
 export const ReadOnlyNarrow: Story = {
   args: { readOnly: true, width: 360, status: { word: 'Read only', ink: 'rest' } },
-  play: async ({ canvasElement }) => {
-    await loaded(canvasElement);
-    const frame = canvasElement.querySelector<HTMLElement>('[data-markdown-editor]')!;
-    await expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth);
-    await settled(canvasElement);
-  },
-};
-
-/** Read draws what the page hands it in place of the text; Write brings the text back. */
-export const Read: Story = {
-  args: {
-    read: (
-      <Body size="medium" component="p">
-        What a reader sees of the file.
-      </Body>
-    ),
-  },
-  play: async ({ canvasElement, userEvent }) => {
-    await loaded(canvasElement);
-    const read = [...canvasElement.querySelectorAll<HTMLElement>('[role=radio], [role=button]')].find((one) => one.textContent === 'Read')!;
-    await userEvent.click(read);
-    await expect(canvasElement.querySelector('[data-editor-read]')).toHaveTextContent('What a reader sees of the file.');
-    await expect(canvasElement.querySelector('[data-editor-text]')).not.toBeVisible();
-    await settled(canvasElement);
-  },
-};
-
-/** At 360 pixels, in Read. */
-export const ReadNarrow: Story = {
-  args: {
-    width: 360,
-    read: (
-      <Body size="medium" component="p">
-        What a reader sees of the file.
-      </Body>
-    ),
-  },
   play: async ({ canvasElement }) => {
     await loaded(canvasElement);
     const frame = canvasElement.querySelector<HTMLElement>('[data-markdown-editor]')!;

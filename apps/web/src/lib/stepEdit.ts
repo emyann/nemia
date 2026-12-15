@@ -4,7 +4,7 @@
  * cause of the api's dry run, read by `problemOf`.
  */
 import { stepOfField, type DefinitionOrigin, type StatusCause } from 'objects';
-import type { EditState, Placed, Problem, ProblemsPlaced, SaveOffer, SaveWord } from '../../contracts/step-edit.contract.ts';
+import type { Placed, Problem, ProblemsPlaced, SaveOffer, SaveWord } from '../../contracts/step-edit.contract.ts';
 import { byLine } from './byLine';
 import { FACTORY_WAY } from './factories';
 
@@ -54,7 +54,7 @@ export const problemOf = (cause: StatusCause, step: string) =>
   }) satisfies Problem;
 
 /** What each word of Save says in the check's status. */
-export const SAVE_WORDS = {
+const SAVE_WORDS = {
   readOnly: 'Read only',
   unchanged: 'Nothing changed',
   checking: 'Checking',
@@ -79,5 +79,3 @@ export const EDIT_WAYS = {
   repo: { editable: false, line: "The repository's file: edit it there." },
   factory: { editable: false, line: `Read only: ${FACTORY_WAY}.` },
 } as const satisfies Record<DefinitionOrigin, { editable: boolean; line: string }>;
-
-export type { EditState };

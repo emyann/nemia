@@ -443,14 +443,14 @@ const stepFileWrite = (workflow: WorkflowListing, step: string, text: string) =>
   spec: {
     nodes: workflow.steps.map(({ name }) => {
       const file = name === step ? text : workflow.sources?.find(({ path }) => path === `${name}.md`)?.text;
-      if (file === undefined) throw new Error(`The read holds no file for the step ${name}: read the workflow again.`);
+      if (file === undefined) throw new Error(`No file for step ${name}: read the workflow again.`);
       return { name, file };
     }),
   },
 });
 
 /** What Nemia's check answered of a step's file: it is clean, it has problems, or the workflow changed since it was read. */
-export type StepChecked =
+type StepChecked =
   | { kind: 'clean'; keys: Readonly<Record<string, unknown>>; body: string }
   | { kind: 'problems'; causes: readonly StatusCause[] }
   | { kind: 'conflict'; message: string };

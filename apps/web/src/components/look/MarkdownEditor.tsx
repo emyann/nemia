@@ -58,6 +58,7 @@ function Waiting() {
  * frontmatter set apart, the problems of a check marked on their lines, a changed line barred, a pattern boxed. Its code is another
  * chunk, read when the editor first draws (`MarkdownEditorView`, the one file that imports CodeMirror); the check is the caller's.
  * It names no workflow or step.
+ * @param props The editor's props (`MarkdownEditorProps`).
  */
 export function MarkdownEditor(props: MarkdownEditorProps) {
   return (

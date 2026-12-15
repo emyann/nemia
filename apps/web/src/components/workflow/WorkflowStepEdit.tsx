@@ -75,7 +75,7 @@ function EditHead({
         </Body>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="text" size="small" onPress={onDiscard}>
+        <Button variant="outlined" size="small" onPress={onDiscard}>
           Discard
         </Button>
         {edit.offer === 'save' || edit.offer === 'saving' ? (

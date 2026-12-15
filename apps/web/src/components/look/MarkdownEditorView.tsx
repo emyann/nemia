@@ -31,7 +31,7 @@ const theme = EditorView.theme({
     color: 'var(--md-sys-color-on-surface)',
     backgroundColor: 'transparent',
     fontFamily: "'JetBrains Mono', ui-monospace, monospace",
-    fontSize: '13px',
+    fontSize: 'inherit',
     maxHeight: `${LINE * LINES_SHOWN}px`,
   },
   '&.cm-focused': { outline: 'none' },
@@ -93,7 +93,7 @@ function frontmatterLines(view: EditorView) {
 }
 
 /** The numbers of the lines of `text` that no line of `base` is: a line a person wrote or changed. */
-export function changedLines(text: string, base: string) {
+function changedLines(text: string, base: string) {
   const known = new Map<string, number>();
   for (const line of base.split('\n')) known.set(line, (known.get(line) ?? 0) + 1);
   const changed = new Set<number>();
@@ -338,7 +338,8 @@ function EditorFoot({ status, line, lines }: { status: MarkdownEditorProps['stat
 
 /**
  * The editor's body, on CodeMirror 6: only `MarkdownEditor`'s `import()` reaches this file, so the chunk that holds CodeMirror is read
- * when the editor first draws. The props are `MarkdownEditorProps`.
+ * when the editor first draws.
+ * @param props The editor's props (`MarkdownEditorProps`).
  */
 export function MarkdownEditorView(props: MarkdownEditorProps) {
   const { name, glyph, text, onText, readOnly = false, dirty = false, status, read } = props;
@@ -347,7 +348,7 @@ export function MarkdownEditorView(props: MarkdownEditorProps) {
   const reading = mode === 'read' && read !== undefined;
   useViewProps(view, props, () => setMode('write'));
   return (
-    <div data-markdown-editor className="@container/editor min-w-0 border border-outline-variant bg-surface">
+    <div data-markdown-editor className="@container/editor min-w-0 border border-outline-variant bg-background">
       <EditorHead
         glyph={glyph}
         name={name}
@@ -357,7 +358,9 @@ export function MarkdownEditorView(props: MarkdownEditorProps) {
         canRead={read !== undefined}
         onMode={setMode}
       />
-      <div ref={host} data-editor-text hidden={reading} className="min-w-0 overflow-hidden py-1" />
+      <Body size="small" component="div" className="contents font-mono">
+        <div ref={host} data-editor-text hidden={reading} className="min-w-0 overflow-hidden py-1" />
+      </Body>
       {reading && (
         <div data-editor-read className="min-w-0 p-3">
           {read}

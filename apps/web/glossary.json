@@ -25,6 +25,16 @@
       "type": "WaitLine"
     },
     {
+      "term": "Step check",
+      "meaning": "Nemia's check of the text a person types into a step's file, which the board never makes itself: each pause asks the api's dry run of the workflow's write (`checkStepFile`, `apps/web/src/lib/api/workflows.ts`), its causes are the problems drawn on the editor's lines and in the check's list (`problemsPlaced`), and what Save offers, one word, is `saveOffer` (`apps/web/src/lib/stepEdit.ts`), proved by `apps/web/contracts/step-edit.contract.ts`.",
+      "type": "SaveWord"
+    },
+    {
+      "term": "Step check",
+      "meaning": "Nemia's check of the text a person types into a step's file, which the board never makes itself: each pause asks the api's dry run of the workflow's write (`checkStepFile`, `apps/web/src/lib/api/workflows.ts`), its causes are the problems drawn on the editor's lines and in the check's list (`problemsPlaced`), and what Save offers, one word, is `saveOffer` (`apps/web/src/lib/stepEdit.ts`), proved by `apps/web/contracts/step-edit.contract.ts`.",
+      "type": "SaveWord"
+    },
+    {
       "term": "Diff row",
       "meaning": "one row of a diff as the look's `DiffLines` draws it: its kind (added, removed, kept, a hunk's header or a header), its number on each side it stands on, and its words, those that changed inside the line lit, from `apps/web/src/lib/diffRows.ts`, and a proposal's fields from `packages/objects/src/proposal-diff.ts`, its laws in `apps/web/contracts/diff-rows.contract.ts`.",
       "type": "DiffRow"

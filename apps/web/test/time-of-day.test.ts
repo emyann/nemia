@@ -108,7 +108,7 @@ export type Finding =
  */
 export function findings(files: Record<string, string>, numbers: Numbers[] = NUMBERS) {
   const at = (rule: 'Hour' | 'Formatter' | 'Library', file: string, text: string, families: Record<string, RegExp>) =>
-    foundAt(text, families).map((found): Finding => ({ rule, file, at: found.at, words: found.words }));
+    foundAt(text, families).map((found) => ({ rule, file, at: found.at, words: found.words }) satisfies Finding);
   const options = Object.entries(files)
     .filter(([file]) => file !== WRITER)
     .flatMap(([file, text]) => at('Hour', file, text, OPTIONS));
@@ -117,10 +117,10 @@ export function findings(files: Record<string, string>, numbers: Numbers[] = NUM
     .filter(([file]) => !WRITERS.includes(file))
     .flatMap(([file, text]) => at('Library', file, text, LIBRARY));
   const names = [...new Set([...Object.keys(files), ...numbers.map((n) => n.file)])].sort();
-  const locale = names.flatMap((file): Finding[] => {
+  const locale = names.flatMap((file) => {
     const found = foundAt(files[file] ?? '', LOCALE);
     const allowed = numbers.find((n) => n.file === file)?.count ?? 0;
-    return found.length === allowed ? [] : [{ rule: 'Locale', file, ats: found.map((f) => f.at), allowed }];
+    return found.length === allowed ? [] : [{ rule: 'Locale', file, ats: found.map((f) => f.at), allowed } satisfies Finding];
   });
   return [...options, ...formatters, ...library, ...locale] satisfies Finding[];
 }

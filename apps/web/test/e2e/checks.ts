@@ -454,7 +454,7 @@ export async function expectApart(these: Locator, those: Locator, assertion: str
             one.box.y < other.box.y + other.box.height &&
             other.box.y < one.box.y + one.box.height,
         )
-        .map((other): [string, string] => [one.name, other.name]),
+        .map((other) => [one.name, other.name] satisfies [string, string]),
     );
     return (over.length ? { kind: 'Overlap', pairs: over } : null) satisfies Finding | null;
   };
@@ -619,7 +619,7 @@ export async function expectLeftOf(left: Locator, right: Locator, assertion: str
       const wrong = a.flatMap((one) =>
         b
           .filter((other) => !one.box || !other.box || one.box.x + one.box.width > other.box.x)
-          .map((other): [string, string] => [one.name, other.name]),
+          .map((other) => [one.name, other.name] satisfies [string, string]),
       );
       return wrong.length ? ({ kind: 'NotLeftOf', pairs: wrong } satisfies Finding) : null;
     },
@@ -675,13 +675,14 @@ export async function expectBetween(middle: Locator, one: Locator, other: Locato
 export async function expectBeneath(these: Locator, row: Locator, assertion: string) {
   const [under, over] = await Promise.all([boxesOf(these), boxesOf(row)]);
   if (!under.length || !over.length) throw refusedBy(assertion, { kind: 'NothingToCompare', counts: [under.length, over.length] });
-  const problems = under.flatMap(({ name, box }): Extract<Finding, { kind: 'NotBeneath' }>['problems'] => {
-    if (!box) return [{ problem: 'NotOnPage', name }];
-    return over.flatMap((other): Extract<Finding, { kind: 'NotBeneath' }>['problems'] => {
-      if (!other.box) return [{ problem: 'NotOnPage', name: other.name }];
-      if (box.y + box.height <= other.box.y + other.box.height) return [{ problem: 'NoLower', name, other: other.name }];
-      if (box.y < other.box.y + other.box.height / 2) return [{ problem: 'RisesAbove', name, other: other.name }];
-      return [];
+  type Problem = Extract<Finding, { kind: 'NotBeneath' }>['problems'][number];
+  const problems = under.flatMap(({ name, box }) => {
+    if (!box) return [{ problem: 'NotOnPage', name } satisfies Problem];
+    return over.flatMap((other) => {
+      if (!other.box) return [{ problem: 'NotOnPage', name: other.name } satisfies Problem];
+      if (box.y + box.height <= other.box.y + other.box.height) return [{ problem: 'NoLower', name, other: other.name } satisfies Problem];
+      if (box.y < other.box.y + other.box.height / 2) return [{ problem: 'RisesAbove', name, other: other.name } satisfies Problem];
+      return [] as Problem[];
     });
   });
   if (problems.length) throw refusedBy(assertion, { kind: 'NotBeneath', problems });

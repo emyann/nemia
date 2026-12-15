@@ -48,9 +48,9 @@ export class UnreadAnswer extends Error {
 }
 
 /**
- * A write the api answered with an error: its words, its status, the Status `reason` and the causes it carries (`details.causes`), which a caller
- * reads by their code and field, never by the words. Apart from `ReadRefusal`, so a write's 404 is never taken for a run gone from the
- * store (`readGone`).
+ * A write the api answered with an error: its words, its status, the Status `reason` and the causes it carries (`details.causes`), which a
+ * caller reads by their code and field, never by the words. Apart from `ReadRefusal`, so a write's 404 is never taken for a run gone from
+ * the store (`readGone`).
  */
 export class WriteRefusal extends Error {
   readonly status: number;

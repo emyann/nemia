@@ -131,7 +131,7 @@ export function readNemia(file: string = nemiaDefinition()) {
   if (/^askTools:/m.test(text))
     throw new Invalid({
       message: `${file}: her askTools: is derived from the command table: take it out of nemia.md.`,
-      details: { kind: 'Agent', name: 'nemia', causes: [{ reason: 'FieldValueNotSupported', field: 'askTools' }] },
+      details: { kind: 'Agent', name: 'nemia', causes: [{ reason: 'FieldValueNotSupported' }] },
     });
   const agent = parseAgent('nemia', text);
   const step = stepFrom('nemia/agents/nemia.md', agent.keys, agent.body, undefined);
@@ -139,12 +139,12 @@ export function readNemia(file: string = nemiaDefinition()) {
   if (handed.length)
     throw new Invalid({
       message: `${file}: her allowedTools: ${handed.join(', ')} is derived from the command table: take it out of nemia.md.`,
-      details: { kind: 'Agent', name: 'nemia', causes: [{ reason: 'FieldValueNotSupported', field: 'allowedTools' }] },
+      details: { kind: 'Agent', name: 'nemia', causes: [{ reason: 'FieldValueNotSupported' }] },
     });
   if (step.permissionMode !== 'auto')
     throw new Invalid({
       message: `${file}: her permissionMode is ${step.permissionMode ?? 'not set'}, and she reads unasked while her fence asks what waits on the person: permissionMode: auto.`,
-      details: { kind: 'Agent', name: 'nemia', causes: [{ reason: 'FieldValueInvalid', field: 'permissionMode' }] },
+      details: { kind: 'Agent', name: 'nemia', causes: [{ reason: 'FieldValueInvalid' }] },
     });
   return step;
 }

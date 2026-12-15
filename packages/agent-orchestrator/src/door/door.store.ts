@@ -90,7 +90,7 @@ export function brokenBy(schema: Schema.Top, value: unknown) {
   return `${broken.at ? `its \`${broken.at}\` ` : ''}${broken.words}`;
 }
 
-/** The first place `value` breaks `schema` (`brokenBy`): its dotted path, whether the key is missing, and its words; null when it decodes. */
+/** The first place `value` breaks `schema` (`brokenBy`): its dotted path, if its key is missing, and its words; null when it decodes. */
 function brokenAt(schema: Schema.Top, value: unknown) {
   const decoded = Schema.decodeUnknownResult(schema as Schema.Codec<unknown>)(value, { reportInput: true });
   if (Result.isSuccess(decoded)) return null;

@@ -119,13 +119,6 @@ export const attachedCalls = <E, R>(list: (ids?: readonly string[]) => Effect.Ef
 /** The engine's list, as the live host reads the attached calls through it (`attachedCalls`). */
 const engineList = (ids?: readonly string[]) => Effect.flatMap(EngineService, (e) => asked('list', e.list(ids)));
 
-/**
- * The timeout a take-over gives the calls in flight: `--timeout` where given (`timeoutOf`), else the store's at `home` (`timeoutAt`).
- * Refused (`Invalid`): a `--timeout` that does not read, naming `by`'s flag, or a timeout file that does not read.
- * @param args The command's parsed arguments, whose `timeout` is read where given.
- * @param home The store's root, whose timeout file is read where no `--timeout` is given.
- * @param by The command asking, which a refusal opens on (`nemia upgrade`, `nemia service restart`).
- */
 /** An `Invalid` about one flag or variable, its cause on `field`. */
 const flagged = (
   message: string,
@@ -133,6 +126,13 @@ const flagged = (
   reason: 'FieldValueInvalid' | 'FieldValueRequired' | 'FieldValueDuplicate' | 'FieldValueNotSupported' = 'FieldValueInvalid',
 ) => new Invalid({ message, details: { causes: [{ reason, field }] } });
 
+/**
+ * The timeout a take-over gives the calls in flight: `--timeout` where given (`timeoutOf`), else the store's at `home` (`timeoutAt`).
+ * Refused (`Invalid`): a `--timeout` that does not read, naming `by`'s flag, or a timeout file that does not read.
+ * @param args The command's parsed arguments, whose `timeout` is read where given.
+ * @param home The store's root, whose timeout file is read where no `--timeout` is given.
+ * @param by The command asking, which a refusal opens on (`nemia upgrade`, `nemia service restart`).
+ */
 export const timeoutGiven = (args: Args, home: string, by: string) =>
   tried(() => {
     if (typeof args.timeout !== 'string') return timeoutAt(home).ms;

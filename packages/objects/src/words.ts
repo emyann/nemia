@@ -920,7 +920,7 @@ export type SessionRefusal = (typeof SESSION_REFUSALS)[number];
 
 /**
  * Why a daemon verb is refused where a field alone does not tell: another process holds the store (`StoreHeld`), no daemon ticks the
- * store where one was named or awaited (`NotTicking`), the service did not come up (`ServiceFailed`), or a checkout acts on a store an
+ * store where one was named or awaited (`NotTicking`), the service did not come up (`ServiceFailed`), or a source tree acts on a store an
  * installed release runs (`InstalledStore`). A cause code of the `Status`.
  */
 export const DAEMON_REFUSALS = ['StoreHeld', 'NotTicking', 'ServiceFailed', 'InstalledStore'] as const;

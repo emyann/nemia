@@ -1196,7 +1196,7 @@
     },
     {
       "term": "InstalledStore",
-      "meaning": "a checkout acts on a store an installed release runs: use a trial store, or set NEMIA_ON_INSTALLED=1.",
+      "meaning": "a source tree acts on a store an installed release runs: use a trial store, or set NEMIA_ON_INSTALLED=1.",
       "type": "CauseCode"
     },
     {

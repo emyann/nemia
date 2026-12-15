@@ -142,7 +142,10 @@ const called = (host: TakeoverHost) =>
     );
   });
 
-/** Waits, at most `ms`, until the lease reads as `done` says; else refused (`Conflict`, its cause `reason`) with `refusal`, its words read then. */
+/**
+ * Waits, at most `ms`, until the lease reads as `done` says; else refused (`Conflict`, its cause `reason`) with `refusal`, its words read
+ * then.
+ */
 const leaseUntil = (
   host: TakeoverHost,
   ms: number,

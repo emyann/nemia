@@ -11,7 +11,8 @@
  * `memory.store.ts`, over a keyspace in memory) are both `subscriptionRecords` under `subscriptionDoorOver`, so each write is checked the
  * one way on both: a name as `SubscriptionName.OnCreate` checks it, a subscription as the model's `Subscription` with its task named, a
  * cursor from 0 and selectors the feed takes, a delivery as the model's `Delivery` with cursors from 0, or `Invalid` names what is broken
- * and nothing is written; a name taken is `AlreadyExists`, checked and created in one transaction, and a drop of none `NotFound`. A delivery's
+ * and nothing is written; a name taken is `AlreadyExists`, checked and created in one transaction, and a drop of none `NotFound`.
+ * A delivery's
  * cursor is not held at or above its `from`: a feed cut under it sets it to 0 (`deliver.verb.ts`). The walks of
  * `test/subscription-walks.ts` hold both to one table.
  *

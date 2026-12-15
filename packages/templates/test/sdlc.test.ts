@@ -275,7 +275,7 @@ test('applied with no --set, each setting takes its default', () => {
   assert.match(programIn(tree, 'ci-watch').run, ciCheck('ci'), 'the ci-watch program reads the default CI context');
   assert.ok(programIn(tree, 'ci-watch').run.includes('--refresh "" --derives "" --install ""'), 'and refreshes nothing by default');
   const build = checkOf(tree, 'build', 'implement');
-  assert.ok(build.includes('{ npm run --if-present lint && npm run --if-present typecheck; }'), build);
+  assert.ok(build.includes('{ npm run --if-present check; }'), build);
   for (const workflow of ['build', 'quick'])
     assert.ok(checkOf(tree, workflow, 'implement').includes('push --labels ""; fi && '), `${workflow}/implement labels nothing by default`);
   for (const [workflow, step] of WAYS) {

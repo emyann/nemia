@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Glyph } from '@/components/look';
 import { Body, Tree, TreeItem } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
@@ -52,10 +52,11 @@ export function TemplateTree({ root, selected, onPick }: { root: TreeNode; selec
   const above = (pathTo(root, selected) ?? []).slice(0, -1).map((n) => n.id);
   const [open, setOpen] = useState<Set<string | number>>(() => new Set(['template', 'workflows', ...above]));
   const key = above.join('>');
-  useEffect(() => {
+  const [openedFor, setOpenedFor] = useState(key);
+  if (openedFor !== key) {
+    setOpenedFor(key);
     if (above.length > 0) setOpen((was) => new Set([...was, ...above]));
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` is `above`, joined, so the effect runs when the ancestors change
-  }, [key]);
+  }
   return (
     <Tree
       aria-label="What the template brings"

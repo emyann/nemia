@@ -39,11 +39,11 @@ test('the gate reports the ci context green only when every job it needs read su
   assert.equal(steps.length, 1, 'the gate has one step that runs a command today');
   const run = steps[0].run ?? '';
 
-  const green = verdictOf(run, resultsOf({ test: 'success', lint: 'success', typecheck: 'success' }));
+  const green = verdictOf(run, resultsOf({ test: 'success', check: 'success' }));
   assert.equal(green.status, 0, `every job succeeded, so the gate passes: ${green.said}`);
 
   for (const result of ['failure', 'cancelled', 'skipped', 'neutral', 'timed_out']) {
-    const red = verdictOf(run, resultsOf({ test: 'success', lint: result, typecheck: 'success' }));
+    const red = verdictOf(run, resultsOf({ test: 'success', check: result }));
     assert.equal(red.status, 1, `a job that read ${result} is not a success: ${red.said}`);
     assert.match(red.said, /read that job's log/, `the gate says what to do next about ${result}: ${red.said}`);
   }

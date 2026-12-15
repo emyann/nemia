@@ -7,7 +7,7 @@
  * whether a caller's save would be approved by the caller (`saveApprovedFor`), judged by the same approval, so a read and a save agree.
  */
 import { Effect } from 'effect';
-import { API_VERSION, PROPOSAL_OFFERS, type Proposal } from 'objects';
+import { API_VERSION, PROPOSAL_OFFERS } from 'objects';
 import { Conflict, Forbidden } from '../refusal/refusal.ts';
 import { approvalJudged, approvedApplied } from '../approval/approve.verb.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
@@ -55,7 +55,7 @@ export const saveProgram = Effect.fn('saveProgram')(function* (
 ) {
   const made = yield* proposalMade(caller, factory, body, place);
   const approvedBy = yield* saveApproved(caller, made, place);
-  if (dryRun) return made satisfies ProposalMade as Proposal | ProposalMade;
+  if (dryRun) return made;
   const waiting = yield* (yield* ProposalDoor).proposals.create(made);
   const applied = yield* approvedApplied(waiting, approvedBy, place);
   if (!PROPOSAL_OFFERS[applied.status.phase].undo)
@@ -65,7 +65,7 @@ export const saveProgram = Effect.fn('saveProgram')(function* (
         message: `the save was filed as ${applied.metadata.name} and approved, and was not applied: ${applied.status.message ?? 'read it'} (nemia get proposal ${applied.metadata.name} -n ${factory}).`,
       }),
     );
-  return applied satisfies Proposal as Proposal | ProposalMade;
+  return applied;
 });
 
 /**

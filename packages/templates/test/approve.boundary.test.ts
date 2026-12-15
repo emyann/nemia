@@ -4,7 +4,9 @@
  * `approveCommand`. A closeout naming two candidates runs the command with exactly those paths, commits once, and on GitHub pushes the
  * branch (through `pull-request.ts branch`, which makes no call to GitHub); in the checkout it pushes nothing. No name and a command
  * that changes nothing commits nothing; a command that exits 1 fails the node with no commit; a dirty workspace is a person's refusal,
- * exit 78, and the command is not run.
+ * exit 78, and the command is not run. An approval of so many candidates that their paths pass the runtime's 4096 bytes answers in one
+ * JSON object well under them, the count and the commit, which a command node with no `output:` reads `done`; and a try after it,
+ * the candidates moved, runs the command no more and answers the same commit.
  *
  * Its subject is git and a spawned script: a boundary file.
  */
@@ -33,7 +35,10 @@ function placed() {
   const aside = scratch('wf-approve-aside-');
   const record = path.join(aside, 'record.txt');
   const command = path.join(aside, 'command.sh');
-  fs.writeFileSync(command, `for p in "$@"; do echo "$p" >> ${record}; done\necho moved > ${repo}/moved.txt\n`);
+  fs.writeFileSync(
+    command,
+    `for p in "$@"; do echo "$p" >> ${record}; rm -f "${repo}/$p"; done\necho "$#" >> ${repo}/moved.txt\n`,
+  );
   return { repo, bare, aside, record, command: `sh ${command}` };
 }
 
@@ -68,7 +73,8 @@ function approve(at: ReturnType<typeof placed>, names: string[], args: string[])
     encoding: 'utf8',
     timeout: 60_000,
   });
-  return { code: ran.status, answer: fs.existsSync(answer) ? (JSON.parse(fs.readFileSync(answer, 'utf8')) as unknown) : undefined };
+  const text = fs.existsSync(answer) ? fs.readFileSync(answer, 'utf8') : undefined;
+  return { code: ran.status, text, answer: text === undefined ? undefined : (JSON.parse(text) as unknown) };
 }
 
 /** How many commits the repository's branch holds. */
@@ -84,7 +90,46 @@ test('a closeout naming two candidates runs the command with exactly those paths
   assert.deepEqual(fs.readFileSync(at.record, 'utf8').trim().split('\n'), NAMES);
   assert.equal(commits(at.repo), before + 1);
   assert.equal(tip(at.bare, BRANCH), gitIn(at.repo, 'rev-parse', 'HEAD').trim());
-  assert.deepEqual(ran.answer, { approved: NAMES });
+  assert.deepEqual(ran.answer, { approved: NAMES.length, commit: gitIn(at.repo, 'rev-parse', 'HEAD').trim() });
+});
+
+/** The most of an answer the runtime keeps: a longer one is cut there and reads as no JSON object, which leaves the node unsigned. */
+const KEPT_BYTES = 4096;
+
+test('an approval of candidates whose paths pass the 4096 bytes the runtime keeps answers well under them, and a try after it runs nothing', () => {
+  const at = placed();
+  const many = Array.from({ length: 150 }, (_, i) => `apps/web/test/candidates/a-story-with-a-long-name--its-state-${i}.png`);
+  fs.mkdirSync(path.join(at.repo, 'apps/web/test/candidates'), { recursive: true });
+  for (const one of many) fs.writeFileSync(path.join(at.repo, one), 'p\n');
+  gitIn(at.repo, 'add', '-A');
+  gitIn(at.repo, 'commit', '-qm', 'candidates');
+  assert.ok(Buffer.byteLength(JSON.stringify(many)) > KEPT_BYTES, 'the paths alone pass what the runtime keeps');
+  const first = approve(at, many, ['--github', 'true', '--command', at.command]);
+  assert.equal(first.code, 0);
+  const head = gitIn(at.repo, 'rev-parse', 'HEAD').trim();
+  assert.ok(Buffer.byteLength(first.text ?? '') < KEPT_BYTES / 8, first.text);
+  assert.deepEqual(first.answer, { approved: many.length, commit: head });
+  const before = commits(at.repo);
+  const recorded = fs.readFileSync(at.record, 'utf8');
+  const again = approve(at, many, ['--github', 'true', '--command', at.command]);
+  assert.equal(again.code, 0);
+  assert.deepEqual(again.answer, { approved: many.length, commit: head });
+  assert.equal(commits(at.repo), before);
+  assert.equal(fs.readFileSync(at.record, 'utf8'), recorded, 'the command is not run again');
+  assert.equal(tip(at.bare, BRANCH), head);
+});
+
+test('a try whose candidates are still there runs the command, though an approval of the same names was committed before', () => {
+  const at = placed();
+  assert.equal(approve(at, NAMES, ['--github', 'false', '--command', at.command]).code, 0);
+  fs.mkdirSync(path.join(at.repo, 'apps/web/test/candidates'), { recursive: true });
+  fs.writeFileSync(path.join(at.repo, NAMES[0]), 'drawn again\n');
+  gitIn(at.repo, 'add', '-A');
+  gitIn(at.repo, 'commit', '-qm', 'drawn again');
+  const before = commits(at.repo);
+  assert.equal(approve(at, NAMES, ['--github', 'false', '--command', at.command]).code, 0);
+  assert.equal(commits(at.repo), before + 1);
+  assert.equal(fs.readFileSync(at.record, 'utf8').trim().split('\n').length, NAMES.length * 2);
 });
 
 test('in the checkout it commits and pushes nothing', () => {

@@ -121,7 +121,7 @@ describe('the tested laws of markLayout', () => {
           assert.deepEqual(
             laws.filter(([, law]) => !law({ input, output })).map(([name]) => name),
             [],
-            `${size}`,
+            size,
           );
         }
   });

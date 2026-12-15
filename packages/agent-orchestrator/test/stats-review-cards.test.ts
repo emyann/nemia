@@ -81,7 +81,7 @@ test('a refusal names a label of the card that is a repeat, unnamed or outside i
 });
 
 test('each law of a refusal refuses the label it should not name', () => {
-  const rules = RULES[1] as FactoryLabels;
+  const rules = RULES[1];
   const labels = [{ key: 'work', value: 'fix' }];
   assert.deepEqual(brokenBy(labels, rules, { kind: 'refused', reason: 'value', label: 0 }), ['valueNamesAValueOutsideItsKey']);
   assert.deepEqual(brokenBy(labels, rules, { kind: 'refused', reason: 'twice', label: 0 }), ['twiceNamesARepeat']);

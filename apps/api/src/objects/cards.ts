@@ -198,7 +198,7 @@ export const cardsHandlers = readsBounded(Api, 'cards', (handlers) =>
       answered(async (s) => {
         const card = await cardIn(s, namespace, name);
         const dropped = await s.inRequest(INBOX_RM.handler({ name }));
-        if (!dropped.removed) throw new NotFound({ message: noCardLine(name, dropped.cards) });
+        if (!dropped.removed) throw new NotFound({ details: { kind: 'Card', name }, message: noCardLine(name, dropped.cards) });
         return card;
       }),
     )

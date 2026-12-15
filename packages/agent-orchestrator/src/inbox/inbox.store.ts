@@ -10,8 +10,8 @@
  * is `inbox.verb.ts`'s, through `startRun`.
  */
 import { setting } from '../config/config.store.ts';
-import { CARD_FILES_BYTES_MOST, CARD_FILES_MOST, DEFAULT_NAMESPACE } from 'objects';
-import { type CardFileGiven, cardFilesRefusal, cardFilesWords } from './card-files.ts';
+import { CARD_FILES_BYTES_MOST, CARD_FILES_MOST, DEFAULT_NAMESPACE, type StatusCause } from 'objects';
+import { type CardFileGiven, type CardFilesRefusal, cardFilesRefusal, cardFilesWords } from './card-files.ts';
 import fs from 'node:fs';
 import { Effect } from 'effect';
 import {
@@ -97,6 +97,12 @@ export const filedNames = () =>
   );
 
 /**
+ * Whether a card's add failed because the name was taken, or its write raced: another is drawn.
+ * @param failure What the add failed with.
+ */
+const filedAlready = (failure: Refusal) => failure._tag === 'AlreadyExists' || failure._tag === 'Conflict';
+
+/**
  * `nemia inbox add`: an idea filed as a card (`ideaCard`), under the slug `runId` makes of its body's first line, suffix and all, so two
  * ideas alike are two cards, and a name already taken is drawn again, never written over. `text` is a note, or a file's text; `from` is
  * what a refusal calls it. `workflow` and `factory` are written as the card's keys, over the text's own: `workflow` a workflow's name, and
@@ -132,10 +138,21 @@ export const addToInbox = Effect.fn('addToInbox')(function* (opts: {
   files?: readonly CardFileGiven[];
 }) {
   const edits = parseLabelEdits(opts.labels ?? []);
-  if ('refused' in edits) return yield* Effect.fail(new Invalid({ message: `--label: ${edits.refused}. Nothing was filed.` }));
+  if ('refused' in edits)
+    return yield* Effect.fail(
+      new Invalid({
+        details: { kind: 'Card', causes: [{ reason: 'FieldValueInvalid', field: 'metadata.labels' }] },
+        message: `--label: ${edits.refused}. Nothing was filed.`,
+      }),
+    );
   if (opts.repo !== undefined)
-    return yield* Effect.fail(new Invalid({ message: `repository ${opts.repo}: ${retiredRepoRefusal('Nothing was filed.')}` }));
-  const files = opts.files?.length ? yield* cardFilesJudged('filed', opts.files, [], false) : undefined;
+    return yield* Effect.fail(
+      new Invalid({
+        details: { kind: 'Card', causes: [{ reason: 'FieldValueNotSupported', field: 'spec.repo' }] },
+        message: `repository ${opts.repo}: ${retiredRepoRefusal('Nothing was filed.')}`,
+      }),
+    );
+  const files = opts.files?.length ? yield* cardFilesJudged('filed', opts.files, [], false, false) : undefined;
   const given = {
     workflow: opts.workflow,
     factory: opts.factory,
@@ -162,7 +179,7 @@ export const addToInbox = Effect.fn('addToInbox')(function* (opts: {
   for (;;) {
     const name = CardName.read(runId(firstPiece(body, '\n')));
     const filed = yield* Effect.result(door.cards.add(name, text));
-    if (filed._tag === 'Failure' && filed.failure._tag === 'Conflict') continue;
+    if (filed._tag === 'Failure' && filedAlready(filed.failure)) continue;
     if (filed._tag === 'Failure') return yield* Effect.fail(filed.failure);
     const out: { card: InboxCard; file: string; labelsLeftOut?: readonly LeftOut[] } = {
       card: parseInboxCard(`${name}.md`, text),
@@ -177,6 +194,24 @@ export const addToInbox = Effect.fn('addToInbox')(function* (opts: {
 const CARD_MOST = { count: CARD_FILES_MOST, bytes: CARD_FILES_BYTES_MOST };
 
 /**
+ * The cause of a card's files refused, by its reason: a name given that is no file's, given twice or kept nowhere, or a count or size past
+ * what a card carries.
+ * @param refusal What `cardFilesRefusal` refused, other than the files of a started card.
+ */
+const cardFilesCause = (refusal: Exclude<CardFilesRefusal, { reason: 'started' }>) =>
+  ({
+    reason:
+      refusal.reason === 'name'
+        ? 'FieldValueInvalid'
+        : refusal.reason === 'twice'
+          ? 'FieldValueDuplicate'
+          : refusal.reason === 'unkept'
+            ? 'FieldValueNotFound'
+            : 'FieldValueInvalid',
+    field: 'name' in refusal ? `spec.files[${refusal.name}]` : 'spec.files',
+  }) satisfies StatusCause;
+
+/**
  * The files `given` as the card `card` is to carry them, judged against what the card holds now (`held`) by `cardFilesRefusal`:
  * refused `Conflict` where the card was started and they change, and `Invalid` where a name is no file's own, is given twice, names no
  * File the namespace keeps (a size of null), or the files pass what a card carries.
@@ -184,18 +219,23 @@ const CARD_MOST = { count: CARD_FILES_MOST, bytes: CARD_FILES_BYTES_MOST };
  * @param given The files as they are to be, each its name, its File's id and that File's size where it is kept (`filesKept`).
  * @param held The files the card carries now.
  * @param started Whether a run was started from the card.
+ * @param named Whether `card` is the name of a card filed, and not a word for one still to be filed.
  */
 export const cardFilesJudged = Effect.fn('cardFilesJudged')(function* (
   card: string,
   given: readonly CardFileGiven[],
   held: CardFiles,
   started: boolean,
+  named = true,
 ) {
   const bytes = given.reduce((sum, f) => sum + (f.size ?? 0), 0);
   const refusal = cardFilesRefusal(given, held, started, CARD_MOST, bytes);
   if (refusal !== undefined) {
     const message = `${cardFilesWords(refusal, card, CARD_MOST)} Nothing was written.`;
-    return yield* Effect.fail(refusal.reason === 'started' ? new Conflict({ message }) : new Invalid({ message }));
+    const subject = named ? { kind: 'Card' as const, name: card } : { kind: 'Card' as const };
+    if (refusal.reason === 'started') return yield* Effect.fail(new Conflict({ details: subject, message }));
+    const cause = cardFilesCause(refusal);
+    return yield* Effect.fail(new Invalid({ details: { ...subject, causes: [cause] }, message }));
   }
   const files: CardFiles = given.map(({ name, file }) => ({ name, file }));
   return files;
@@ -206,12 +246,26 @@ export const cardFilesJudged = Effect.fn('cardFilesJudged')(function* (
  * not done. Silent for a card of the default factory, one with no workflow, and one whose factory is not filed or does not read: the
  * start says that.
  */
-const refuseUnattached = Effect.fn('refuseUnattached')(function* (card: Pick<InboxCard, 'workflow' | 'factory'>, notDone: string) {
+const refuseUnattached = Effect.fn('refuseUnattached')(function* (
+  card: Pick<InboxCard, 'workflow' | 'factory'>,
+  notDone: string,
+  name?: string,
+) {
   const { workflow } = card;
   if (workflow === undefined || card.factory === undefined || card.factory === DEFAULT_NAMESPACE) return;
   const filed = yield* factoryOrNone(card.factory).pipe(Effect.orElseSucceed(() => undefined));
   const refused = filed === undefined ? undefined : unattachedRefusal(filed, workflow);
-  if (refused !== undefined) return yield* Effect.fail(new Invalid({ message: refused.replace('Nothing was started.', notDone) }));
+  if (refused !== undefined)
+    return yield* Effect.fail(
+      new Invalid({
+        details: {
+          kind: 'Card',
+          ...(name !== undefined ? { name } : {}),
+          causes: [{ reason: 'FieldValueNotSupported', field: 'spec.workflow' }],
+        },
+        message: refused.replace('Nothing was started.', notDone),
+      }),
+    );
 });
 
 /**
@@ -233,7 +287,7 @@ const queued = (done: InboxQueued) => done;
 /** A queue `queueRefusal` refused, by its kind: a card a run's record names, or one already queued, is a `Conflict`; the rest `Invalid`. */
 const queueRefused = (why: string, card: InboxCard, startedAs: readonly string[]) =>
   startedAs.length || card.queued !== undefined
-    ? new Conflict({ message: why })
+    ? new Conflict({ details: { kind: 'Card', name: card.name, ...(startedAs.length ? { users: startedAs } : {}) }, message: why })
     : new WorkflowError([{ reason: 'FieldValueInvalid', message: why }]);
 
 /**
@@ -275,6 +329,7 @@ export const queueInInbox = Effect.fn('queueInInbox')(function* (name: string, h
   const text = yield* door.cards.read(card$);
   if (text === null) {
     return yield* new NotFound({
+      details: { kind: 'Card', name },
       message: `${noCardLine(name, yield* inboxCards())} Queue one of those — nemia inbox queue <name> — or park the idea first: nemia inbox add "<idea>".`,
     });
   }
@@ -282,10 +337,17 @@ export const queueInInbox = Effect.fn('queueInInbox')(function* (name: string, h
   if (how.off && card.queued === undefined) return queued({ card, file, was: 'not queued', factoryRepo: null });
   if (how.workflow !== undefined) {
     const refusedWorkflow = cardWorkflowRefusal('--workflow', how.workflow, 'Nothing was queued.');
-    if (refusedWorkflow !== undefined) return yield* Effect.fail(new Invalid({ message: refusedWorkflow }));
+    if (refusedWorkflow !== undefined)
+      return yield* Effect.fail(
+        new Invalid({
+          details: { kind: 'Card', name, causes: [{ reason: 'FieldValueInvalid', field: 'spec.workflow' }] },
+          message: refusedWorkflow,
+        }),
+      );
     yield* refuseUnattached(
       { workflow: how.workflow, ...(card.factory !== undefined ? { factory: card.factory } : {}) },
       'Nothing was queued.',
+      name,
     );
   }
   if (!how.off) yield* refuseQueue(card, file, how.workflow);

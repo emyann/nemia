@@ -69,7 +69,10 @@ export const selectorsRefused = (selectors: readonly string[], what: string) => 
   const refusal = selectorsRefusal(selectors);
   return refusal === undefined
     ? undefined
-    : new Invalid({ message: `labelSelector: ${refusal}. Correct it, or leave labelSelector out to list every ${what}` });
+    : new Invalid({
+        details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.labelSelector' }] },
+        message: `labelSelector: ${refusal}. Correct it, or leave labelSelector out to list every ${what}`,
+      });
 };
 
 /** How a list reads an item it pages: the key it is sorted and paged by, and the labels its selectors read. */

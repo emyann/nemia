@@ -7,13 +7,31 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'vitest';
-import { loadPages, NAMES, namesIn, orderOf, PAGES_DIR, pageFiles, planOf, shardOf } from './e2e/pages.ts';
+import {
+  loadPages,
+  NAMES,
+  namesIn,
+  orderOf,
+  PAGES_DIR,
+  PagesRefused,
+  type PagesRefusal,
+  pageFiles,
+  planOf,
+  shardOf,
+} from './e2e/pages.ts';
 import { scratch } from 'test-kit/scratch';
 
 /**
  * A directory of pages: each file's name and what it holds — a page named as given, or any text. And a NAMES naming each file that is named
  * as a page is, unless `files` gives one of its own.
  */
+/** Whether a rejection is the runner's refusal for `reason`, about `names`: the case it turns on, never its words. */
+const refusedAs = (reason: PagesRefusal, names: readonly string[] = []) => (e: unknown) => {
+  assert.ok(e instanceof PagesRefused, String(e));
+  assert.deepEqual([e.reason, e.names], [reason, names]);
+  return true;
+};
+
 function dirOf(files: Record<string, string>) {
   const dir = scratch('nemia-e2e-pages-');
   const names = Object.keys(files).flatMap((file) => /^\d{3}-(.+)\.ts$/.exec(file)?.[1] ?? []);
@@ -120,33 +138,23 @@ test('the pages are visited in that order whatever order the directory lists the
   );
 });
 
-for (const [what, files, refusal] of [
-  [
-    'a helper among the pages',
-    { '010-a.ts': page('a'), 'helpers.ts': 'export const x = 1;\n' },
-    /would never visit helpers\.ts\. .*put a helper beside pages\.ts/,
-  ],
-  ['a page without its number', { '010-a.ts': page('a'), 'b.ts': page('b') }, /would never visit b\.ts\. Name a page for its place/],
-  ['a page with a number of two digits', { '10-a.ts': page('a') }, /would never visit 10-a\.ts/],
-  ['a page in another language', { '010-a.tsx': page('a') }, /would never visit 010-a\.tsx/],
+for (const [what, files, stray] of [
+  ['a helper among the pages', { '010-a.ts': page('a'), 'helpers.ts': 'export const x = 1;\n' }, 'helpers.ts'],
+  ['a page without its number', { '010-a.ts': page('a'), 'b.ts': page('b') }, 'b.ts'],
+  ['a page with a number of two digits', { '10-a.ts': page('a') }, '10-a.ts'],
+  ['a page in another language', { '010-a.tsx': page('a') }, '010-a.tsx'],
 ] as const) {
   test(`pages/ refuses ${what}`, async () => {
     const dir = dirOf(files);
-    assert.throws(
-      () => pageFiles(dir),
-      (e: Error) => refusal.test(e.message),
-    );
-    await assert.rejects(loadPages(dir), (e: Error) => refusal.test(e.message));
+    assert.throws(() => pageFiles(dir), refusedAs('Strays', [stray]));
+    await assert.rejects(loadPages(dir), refusedAs('Strays', [stray]));
   });
 }
 
 test('a page deleted by mistake is refused: its line in NAMES is still there', async () => {
   const dir = dirOf({ '010-a.ts': page('a'), '020-b.ts': page('b'), '030-c.ts': page('c') });
   fs.rmSync(path.join(dir, '020-b.ts'));
-  const refusal = (e: Error) =>
-    /NAMES names b, and .* has no page file for it, .*: restore the file .*, or, if the page was deleted on purpose, delete its line from NAMES\.$/.test(
-      e.message,
-    );
+  const refusal = refusedAs('Missing', ['b']);
   assert.throws(() => pageFiles(dir), refusal);
   await assert.rejects(loadPages(dir), refusal);
 });
@@ -158,13 +166,13 @@ test('the shipped pages are refused with one of theirs deleted: the real NAMES, 
   fs.rmSync(path.join(dir, gone));
   assert.throws(
     () => pageFiles(dir),
-    (e: Error) => new RegExp(`NAMES names ${gone.slice(4, -3)}, and .* has no page file for it`).test(e.message),
+    refusedAs('Missing', [gone.slice(4, -3)]),
   );
 });
 
 test('a page NAMES does not name is refused', async () => {
   const dir = dirOf({ '010-a.ts': page('a'), '020-b.ts': page('b'), [NAMES]: 'a\n' });
-  const refusal = (e: Error) => /^020-b\.ts is a page .*NAMES does not name: add a line for each \(b\)/.test(e.message);
+  const refusal = refusedAs('Unlisted', ['020-b.ts']);
   assert.throws(() => pageFiles(dir), refusal);
   await assert.rejects(loadPages(dir), refusal);
 });
@@ -174,7 +182,7 @@ test('pages/ without NAMES is refused', () => {
   fs.rmSync(path.join(dir, NAMES));
   assert.throws(
     () => pageFiles(dir),
-    (e: Error) => /NAMES is not there, and it says which pages the e2e visits/.test(e.message),
+    refusedAs('NoNamesFile'),
   );
 });
 
@@ -191,31 +199,27 @@ test('pages/ refuses a folder, and a link, however they are named', () => {
   fs.symlinkSync(path.join(dir, '010-a.ts'), path.join(dir, NAMES));
   assert.throws(
     () => pageFiles(dir),
-    (e: Error) => /would never visit 020-more\.ts, 030-again\.ts, NAMES\./.test(e.message),
+    refusedAs('Strays', ['020-more.ts', '030-again.ts', 'NAMES']),
   );
 });
 
 test('a page is refused when its file exports none', async () => {
   const dir = dirOf({ '010-a.ts': 'export const spec = { name: "a", route: "/", expect: async () => {} };\n' });
-  await assert.rejects(loadPages(dir), (e: Error) => e.message.startsWith('010-a.ts default-exports its page'));
+  await assert.rejects(loadPages(dir), refusedAs('NoPageSpec', ['010-a.ts']));
 });
 
 test("a page is refused when its name is not its file's, which names its screenshots", async () => {
   const dir = dirOf({ '010-a.ts': page('b') });
-  await assert.rejects(loadPages(dir), (e: Error) =>
-    /^010-a\.ts is the a page, .* it says it is b: make the two the same\.$/.test(e.message),
-  );
+  await assert.rejects(loadPages(dir), refusedAs('MisNamed', ['010-a.ts']));
 });
 
 test('a page is refused the second time it is there, under another number', async () => {
   const dir = dirOf({ '010-a.ts': page('a'), '020-b.ts': page('b'), '030-a.ts': page('a') });
-  await assert.rejects(loadPages(dir), (e: Error) =>
-    e.message.startsWith('010-a.ts and 030-a.ts are both the a page, which would be visited twice'),
-  );
+  await assert.rejects(loadPages(dir), refusedAs('Twice', ['010-a.ts', '030-a.ts']));
 });
 
 test('an empty pages/ is refused: an e2e that visits nothing passes', async () => {
-  await assert.rejects(loadPages(dirOf({})), (e: Error) => /has no page in it/.test(e.message));
+  await assert.rejects(loadPages(dirOf({})), refusedAs('NoPages'));
 });
 
 /** Three pages, in the order they are visited, for a plan to choose from. */
@@ -244,12 +248,12 @@ test('--photos visits every page in the dark theme alone, and pictures each; --l
 });
 
 test('REFUSED: --light without --photos, which pictures nothing', () => {
-  for (const argv of [['--light'], ['--light', '--pages', 'b'], ['--look', '--light']])
-    assert.throws(
-      () => planOf(argv, ABC),
-      (e: Error) => e instanceof Error && e.message.includes('--photos'),
-      argv.join(' '),
-    );
+  for (const [argv, reason] of [
+    [['--light'], 'LightWithoutPhotos'],
+    [['--light', '--pages', 'b'], 'LightWithoutPhotos'],
+    [['--look', '--light'], 'LookWithoutPages'],
+  ] as const)
+    assert.throws(() => planOf(argv, ABC), refusedAs(reason), argv.join(' '));
 });
 
 test('--pages visits only the pages named, in the order of the pages, and --photos pictures only those', () => {
@@ -270,14 +274,8 @@ test('--contrast measures what --photos pictures, in light then dark, and is ref
   assert.deepEqual(planOf(['--contrast', '--photos', '--pages', 'b'], ABC).themes, ['light', 'dark']);
   assert.equal(planOf(['--photos'], ABC).measured, false);
   assert.equal(planOf([], ABC).measured, false);
-  assert.throws(
-    () => planOf(['--contrast'], ABC),
-    (e: Error) => /^--contrast measures what is pictured.*npm run e2e -- --photos --contrast$/.test(e.message),
-  );
-  assert.throws(
-    () => planOf(['--contrast', '--pages', 'b'], ABC),
-    (e: Error) => e.message.includes('--photos'),
-  );
+  assert.throws(() => planOf(['--contrast'], ABC), refusedAs('ContrastWithoutPhotos'));
+  assert.throws(() => planOf(['--contrast', '--pages', 'b'], ABC), refusedAs('ContrastWithoutPhotos'));
 });
 
 test('only a run of every page in the dark theme is whole', () => {
@@ -313,17 +311,13 @@ test("a whole run runs every story after the look's tests; --look, a run of page
 });
 
 test('REFUSED: --look with a shard, and --look alone with a flag about pages', () => {
-  for (const argv of [
-    ['--look', '--shard', '1', '--of', '2'],
-    ['--look', '--photos'],
-    ['--look', '--workers', '2'],
-    ['--look', '--photos', '--contrast'],
-  ]) {
-    assert.throws(
-      () => planOf(argv, ABC),
-      (e: Error) => e instanceof Error && e.message.includes('npm run e2e -- --look'),
-      argv.join(' '),
-    );
+  for (const [argv, reason] of [
+    [['--look', '--shard', '1', '--of', '2'], 'LookWithShard'],
+    [['--look', '--photos'], 'LookWithoutPages'],
+    [['--look', '--workers', '2'], 'LookWithoutPages'],
+    [['--look', '--photos', '--contrast'], 'LookWithoutPages'],
+  ] as const) {
+    assert.throws(() => planOf(argv, ABC), refusedAs(reason), argv.join(' '));
   }
 });
 
@@ -335,40 +329,23 @@ test('--workers says how many workers visit the pages; without it the machine sa
 
 test('REFUSED: --workers with no whole number of one or more after it', () => {
   for (const argv of [['--workers'], ['--workers', '0'], ['--workers', 'x'], ['--workers', '1.5'], ['--workers', '--photos']]) {
-    assert.throws(
-      () => planOf(argv, ABC),
-      (e: Error) => e.message.startsWith('--workers takes a whole number of workers, one or more (--workers 4), not '),
-      argv.join(' '),
-    );
+    assert.throws(() => planOf(argv, ABC), refusedAs('NotWhole', ['--workers']), argv.join(' '));
   }
 });
 
 test('REFUSED: a page --pages names that there is not, naming it and the pages there are', () => {
-  assert.throws(
-    () => planOf(['--photos', '--pages', 'b,nope'], ABC),
-    (e: Error) => /^the e2e has no page nope: name pages there are, as pages\/NAMES lists them: a, b, c$/.test(e.message),
-  );
+  assert.throws(() => planOf(['--photos', '--pages', 'b,nope'], ABC), refusedAs('UnknownPage', ['nope']));
 });
 
 test('REFUSED: --pages with no page after it', () => {
   for (const argv of [['--pages'], ['--pages', '--photos'], ['--pages', ',']]) {
-    assert.throws(
-      () => planOf(argv, ABC),
-      (e: Error) => e.message.startsWith('--pages names no page: give it the pages to visit, separated by commas'),
-      argv.join(' '),
-    );
+    assert.throws(() => planOf(argv, ABC), refusedAs('NoPageNamed'), argv.join(' '));
   }
 });
 
 test('REFUSED: a flag the e2e does not know', () => {
-  assert.throws(
-    () => planOf(['--colour'], ABC),
-    (e: Error) => e instanceof Error && e.message.includes('--colour') && e.message.includes('--light'),
-  );
-  assert.throws(
-    () => planOf(['b'], ABC),
-    (e: Error) => e instanceof Error && e.message.includes('not b:'),
-  );
+  assert.throws(() => planOf(['--colour'], ABC), refusedAs('UnknownFlag', ['--colour']));
+  assert.throws(() => planOf(['b'], ABC), refusedAs('UnknownFlag', ['b']));
 });
 
 test('the shards deal every page into exactly one of them, in the pages’ order, within one page of each other', async () => {
@@ -412,16 +389,8 @@ test('--shard <i> --of <n> visits that shard and is no whole run', async () => {
 });
 
 test('REFUSED: --shard without --of, and --of without --shard', () => {
-  assert.throws(
-    () => planOf(['--shard', '2'], ABC),
-    (e: Error) =>
-      e.message === '--shard 2 says which shard to visit, and --of says how many shards there are: give both (--shard 2 --of 4)',
-  );
-  assert.throws(
-    () => planOf(['--of', '4'], ABC),
-    (e: Error) =>
-      e.message === '--of 4 says how many shards there are, and --shard says which of them to visit: give both (--shard 1 --of 4)',
-  );
+  assert.throws(() => planOf(['--shard', '2'], ABC), refusedAs('ShardWithoutOf'));
+  assert.throws(() => planOf(['--of', '4'], ABC), refusedAs('OfWithoutShard'));
 });
 
 test('REFUSED: --shard with --pages, since a shard deals its own pages and the two would name different ones', () => {
@@ -430,39 +399,19 @@ test('REFUSED: --shard with --pages, since a shard deals its own pages and the t
     ['--shard', '1', '--of', '2', '--pages', 'b'],
     ['--photos', '--pages', 'a,c', '--shard', '2', '--of', '2'],
   ])
-    assert.throws(
-      () => planOf(argv, ABC),
-      (e: Error) => e.message === '--shard deals the pages itself and --pages names them: give one of the two, not both (--shard 1 --of 4)',
-      argv.join(' '),
-    );
+    assert.throws(() => planOf(argv, ABC), refusedAs('ShardWithPages'), argv.join(' '));
 });
 
 test('REFUSED: a shard past the shards there are, and an --of past the pages there are', () => {
-  assert.throws(
-    () => planOf(['--shard', '5', '--of', '4'], ABC),
-    (e: Error) => e.message === '--shard 5 is no shard of 4: name a shard from 1 to 4 (--shard 1 --of 4)',
-  );
-  assert.throws(
-    () => planOf(['--shard', '1', '--of', '200'], ABC),
-    (e: Error) =>
-      e.message ===
-      '--of 200 asks for more shards than the e2e has pages (3), and a shard of them would visit nothing: give --of 3 at most',
-  );
+  assert.throws(() => planOf(['--shard', '5', '--of', '4'], ABC), refusedAs('ShardPastOf'));
+  assert.throws(() => planOf(['--shard', '1', '--of', '200'], ABC), refusedAs('OfPastPages'));
 });
 
 test('REFUSED: --shard or --of with no whole number of one or more after it', () => {
   for (const argv of [['--shard'], ['--shard', '0'], ['--shard', 'x'], ['--shard', '1.5'], ['--shard', '--of']]) {
-    assert.throws(
-      () => planOf([...argv, '--of', '2'], ABC),
-      (e: Error) => e.message.startsWith('--shard takes the whole number of one shard, one or more (--shard 1 --of 4), not '),
-      argv.join(' '),
-    );
+    assert.throws(() => planOf([...argv, '--of', '2'], ABC), refusedAs('NotWhole', ['--shard']), argv.join(' '));
   }
   for (const argv of [['--of'], ['--of', '0'], ['--of', 'x'], ['--of', '1.5'], ['--of', '--shard']]) {
-    assert.throws(
-      () => planOf(['--shard', '1', ...argv], ABC),
-      (e: Error) => e.message.startsWith('--of takes the whole number of shards, one or more (--shard 1 --of 4), not '),
-      argv.join(' '),
-    );
+    assert.throws(() => planOf(['--shard', '1', ...argv], ABC), refusedAs('NotWhole', ['--of']), argv.join(' '));
   }
 });

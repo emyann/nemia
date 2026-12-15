@@ -42,6 +42,9 @@ export type Finding =
   | { kind: 'DidNotMove'; lead: string }
   | { kind: 'DidNotFollow'; lead: string; names: string[] }
   | { kind: 'MovedToo'; names: string[] }
+  | { kind: 'NoDatetime' }
+  | { kind: 'Instant'; expected: string[]; found: string | null }
+  | { kind: 'Hover'; expected: string; found: string | null }
   | { kind: 'Said'; words: string };
 
 /**
@@ -116,6 +119,12 @@ export function said(finding: Finding) {
       return `${finding.names.join(', ')} did not move with ${finding.lead}`;
     case 'MovedToo':
       return `${finding.names.join(', ')} moved too`;
+    case 'NoDatetime':
+      return 'it has no datetime';
+    case 'Instant':
+      return `it reads ${JSON.stringify(finding.found)}`;
+    case 'Hover':
+      return `its title is ${JSON.stringify(finding.found)}`;
     case 'Said':
       return finding.words;
   }

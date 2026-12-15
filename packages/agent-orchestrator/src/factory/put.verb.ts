@@ -37,12 +37,26 @@ function putRefusal(
 ) {
   const refusal = factoryApplyRefusal(served === null ? null : served.spec, spec);
   if (refusal !== null)
-    return refusal.kind === 'NotFound' ? new NotFound({ message: refusal.message }) : new Invalid({ message: refusal.message });
+    return refusal.kind === 'NotFound'
+      ? new NotFound({ message: refusal.message, details: { kind: 'Factory', name } })
+      : new Invalid({
+          message: refusal.message,
+          details: {
+            kind: 'Factory',
+            name,
+            causes: refusal.fields.map((field) => ({ reason: 'FieldValueInvalid' as const, field: `spec.${field}` })),
+          },
+        });
   const wrongRequired = requiredLabelsRefusal(spec.requiredLabels ?? []);
-  if (wrongRequired !== undefined) return new Invalid({ message: `requiredLabels: ${wrongRequired}. Nothing was changed.` });
+  if (wrongRequired !== undefined)
+    return new Invalid({
+      message: `requiredLabels: ${wrongRequired}. Nothing was changed.`,
+      details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'spec.requiredLabels' }] },
+    });
   if (served !== null && resourceVersion !== undefined && resourceVersion !== served.metadata.resourceVersion)
     return new Conflict({
       message: `${name} changed since it was read at ${resourceVersion}: read it again, nemia get factories/${name} -o yaml, and write that. Nothing was written.`,
+      details: { kind: 'Factory', name },
     });
   return null;
 }
@@ -100,11 +114,23 @@ export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null },
       const base = yield* wired(was, spec, lines);
       for (const [workflow, usd] of lines) {
         const refused = costLineRefusal(base, workflow, usd);
-        if (refused !== undefined) return yield* Effect.fail(new Invalid({ message: refused }));
+        if (refused !== undefined)
+          return yield* Effect.fail(
+            new Invalid({
+              message: refused,
+              details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'spec.costLines' }] },
+            }),
+          );
       }
       const harnessSettings = spec.harnessSettings;
       const refusedSettings = harnessSettings === undefined ? undefined : harnessSettingsRefusal(harnessSettings, name);
-      if (refusedSettings) return yield* Effect.fail(new Invalid({ message: `${refusedSettings}. Nothing was changed.` }));
+      if (refusedSettings)
+        return yield* Effect.fail(
+          new Invalid({
+            message: `${refusedSettings}. Nothing was changed.`,
+            details: { kind: 'Factory', name, causes: [{ reason: 'FieldValueInvalid', field: 'spec.harnessSettings' }] },
+          }),
+        );
       const next: Factory = {
         ...base,
         ...(lines.length ? { costLines: Object.fromEntries(lines) } : {}),

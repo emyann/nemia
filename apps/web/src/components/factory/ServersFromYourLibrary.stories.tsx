@@ -55,7 +55,7 @@ type Story = StoryObj<typeof meta>;
 export const Reading: Story = {
   args: { reading: true },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText('Reading the servers you added…')).toBeVisible();
+    await expect(within(canvasElement).getByText('Reading servers…')).toBeVisible();
     await expect(canvasElement.querySelector('[data-server-add-none]')).toBeNull();
   },
 };

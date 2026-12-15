@@ -54,7 +54,7 @@ export const NoLicenseNoCatalog: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText(/No license found/)).toBeVisible();
-    await expect(within(canvasElement).getByText('In no catalog of yours')).toBeVisible();
+    await expect(within(canvasElement).getByText('None')).toBeVisible();
   },
 };
 

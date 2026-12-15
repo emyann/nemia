@@ -1,3 +1,0 @@
-apps/web/src/lib/serverState.ts#Needs a sign-in: a session of it would reach no tool until the server is signed in
-apps/web/src/lib/serverState.ts#The harness says "{}", which this board does not know: it is shown as read and nothing is concluded from it
-apps/web/src/lib/serverState.ts#Unread: the state could not be read, which is not an absence — press Check again

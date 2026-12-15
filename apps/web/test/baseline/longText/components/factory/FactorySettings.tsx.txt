@@ -1,1 +1,0 @@
-apps/web/src/components/factory/FactorySettings.tsx#No factory is named {} : every factory is listed on Home.

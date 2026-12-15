@@ -1,2 +1,0 @@
-apps/web/src/components/factory/RulesTab.tsx#These rules cannot be told, and no run starts in this factory until they can: {}
-apps/web/src/components/factory/RulesTab.tsx#Told to every agent hired into this factory, after its custom instructions and before the step's own policy. Kept in

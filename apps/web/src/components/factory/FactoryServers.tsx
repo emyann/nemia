@@ -40,8 +40,8 @@ type Change = { kind: 'record'; server: string; body: McpServerWrite } | { kind:
 
 /** What a change did, said once it is done, and what a refusal of it is headed with. */
 const SAID: Record<Change['kind'], { done: string; refused: string }> = {
-  record: { done: 'Recorded: a run started from now on hands it to every step whose agent names it.', refused: 'Not recorded' },
-  remove: { done: "Removed: a step naming it resolves the name against the checkout's .mcp.json instead.", refused: 'Not removed' },
+  record: { done: 'Recorded. New runs use it.', refused: 'Not recorded' },
+  remove: { done: 'Removed. Steps fall back to .mcp.json.', refused: 'Not removed' },
 };
 
 /** One server's state as a chip: the harness's own word, in the one meaning it carries (`stateDrawn`). */
@@ -158,11 +158,8 @@ function HeaderField({ draft, set }: Fills) {
       placeholder="X-MCP-Toolsets=actions,repos"
       supportingText={
         <span data-server-header-note>
-          One <code className="font-mono text-body-small">name=value</code> per header, separated by commas. A header changed after a
-          sign-in asks for a new one: the state reads needs-auth again on the next read. A value shown as{' '}
-          <code className="font-mono text-body-small">{HEADER_MASK}</code> is the one recorded, kept as it is when sent back unchanged.{' '}
-          <code className="font-mono text-body-small">Authorization</code> is refused — nothing a person types enters the record, and a
-          server signs in instead.
+          <code className="font-mono text-body-small">name=value</code>, separated by commas.{' '}
+          <code className="font-mono text-body-small">{HEADER_MASK}</code> keeps the recorded value.
         </span>
       }
     />
@@ -179,16 +176,9 @@ function SignInFields({ draft, set }: Fills) {
         value={draft.clientId}
         onChange={set('clientId')}
         placeholder="Iv23li…"
-        supportingText="For a server that signs in. No secret: a builtin server signs in with the secret built into Nemia, and the harness reads any other's from its own store."
+        supportingText="For a server that signs in."
       />
-      <TextField
-        label="Callback port"
-        name="callbackPort"
-        value={draft.callbackPort}
-        onChange={set('callbackPort')}
-        placeholder="8791"
-        supportingText="The port the OAuth app's callback is registered on."
-      />
+      <TextField label="Callback port" name="callbackPort" value={draft.callbackPort} onChange={set('callbackPort')} placeholder="8791" />
     </>
   );
 }
@@ -206,11 +196,7 @@ function AddressFields({ draft, set, known }: Fills & { known: boolean }) {
         value={draft.name}
         onChange={set('name')}
         placeholder="github"
-        supportingText={
-          <>
-            The name an agent's <code className="font-mono text-body-small">mcp:</code> line asks for. Letters, digits, - and _.
-          </>
-        }
+        supportingText="Letters, digits, - and _."
       />
       <TextField
         label="Address"
@@ -218,12 +204,7 @@ function AddressFields({ draft, set, known }: Fills & { known: boolean }) {
         value={draft.url}
         onChange={set('url')}
         placeholder="https://api.githubcopilot.com/mcp/"
-        supportingText={
-          <>
-            A factory records a remote server alone: a program to start belongs to the checkout's{' '}
-            <code className="font-mono text-body-small">.mcp.json</code>.
-          </>
-        }
+        supportingText="Remote servers only."
       />
       <TextField
         label="Transport"
@@ -233,7 +214,7 @@ function AddressFields({ draft, set, known }: Fills & { known: boolean }) {
         placeholder="http"
         supportingText={
           <span data-server-transport-note className={known ? undefined : 'text-failure'}>
-            http or sse. The harness loads no server from an address without one.
+            http or sse.
           </span>
         }
       />
@@ -308,7 +289,7 @@ export function ServerForm({
     >
       {builtin.length > 0 && (
         <div data-server-builtin className="flex flex-wrap items-center gap-2">
-          <span className="text-body-medium text-on-surface-variant">Built into Nemia:</span>
+          <span className="text-body-medium text-on-surface-variant">Built in:</span>
           {builtin.map((one) => (
             <Button key={one.name} variant="outlined" size="xsmall" onPress={() => setDraft(draftOf(one))}>
               {one.name}
@@ -318,7 +299,7 @@ export function ServerForm({
       )}
       {recorded.length > 0 && (
         <div data-server-recorded className="flex flex-wrap items-center gap-2">
-          <span className="text-body-medium text-on-surface-variant">Change one recorded:</span>
+          <span className="text-body-medium text-on-surface-variant">Recorded:</span>
           {recorded.map((one) => (
             <Button key={one.name} variant="outlined" size="xsmall" onPress={() => setDraft(draftOf(one))}>
               {one.name}
@@ -404,17 +385,14 @@ export function FactoryServers({ name }: { name: string }) {
     <section aria-label="MCP servers" data-factory-servers className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <Plate count={servers.length} title="MCP servers" hue="alive" quiet={servers.length === 0} />
-        <span className="ml-auto">
+        <span className="ml-auto" title="Checking starts a short harness session.">
           <Button variant="outlined" size="xsmall" isDisabled={isFetching} onPress={() => void refetch()}>
             Check again
           </Button>
         </span>
       </div>
       <p data-servers-told className="text-body-medium text-on-surface-variant">
-        Handed to every step of every run started in this factory whose agent names one, before the checkout's{' '}
-        <code className="font-mono text-body-small">.mcp.json</code>. A step does not start until the servers this factory records are
-        signed in. Servers added from your library don't hold it back yet. The state is read when this page opens and when you press Check
-        again, never on the board's poll: reading one starts a short-lived harness session.
+        Steps wait until these are signed in.
       </p>
       {data ? (
         <>
@@ -436,7 +414,7 @@ export function FactoryServers({ name }: { name: string }) {
       ) : error instanceof Error ? (
         <ReadTrouble what="the servers" error={error} className="text-on-surface-variant" />
       ) : (
-        <Reading label="Reading the servers…">
+        <Reading label="Reading servers…">
           <CutFrame size={12}>
             <div className="flex flex-col divide-y divide-outline-variant px-4">
               {[0, 1].map((at) => (

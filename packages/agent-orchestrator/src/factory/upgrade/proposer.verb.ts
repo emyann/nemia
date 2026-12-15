@@ -28,11 +28,12 @@ export type ResolutionProposed = (
 
 /** The proposer `nemia factory resolve` hands an owner's resolution to: refused where the program was composed without one. */
 export const ResolutionProposer = Context.Reference<ResolutionProposed>('agent-orchestrator/ResolutionProposer', {
-  defaultValue: () => () =>
+  defaultValue: () => (factory) =>
     Effect.fail(
       new Invalid({
         message:
           'nemia factory resolve proposes a resolution only from the command line, where a template is a folder on the machine: type nemia factory resolve <name> <conflict> --ours|--theirs|--file <path>.',
+        details: { kind: 'Factory', name: factory },
       }),
     ),
 });

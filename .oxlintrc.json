@@ -718,9 +718,9 @@
     {
       "files": ["packages/agent-orchestrator/src/agents/agents.store.ts"],
       "rules": {
-        "max-lines-per-function": ["error", { "max": 117, "skipBlankLines": true, "skipComments": true }],
-        "complexity": ["error", { "max": 38 }],
-        "sonarjs/cognitive-complexity": ["error", 50]
+        "max-lines-per-function": ["error", { "max": 86, "skipBlankLines": true, "skipComments": true }],
+        "complexity": ["error", { "max": 26 }],
+        "sonarjs/cognitive-complexity": ["error", 31]
       }
     },
     {

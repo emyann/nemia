@@ -103,6 +103,7 @@ function foldersOf(args: Args, home: string) {
     if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory())
       throw new NotFound({
         message: `nemia frontmatter rewrite: ${dir} is no folder. Name a folder of markdown files, or none for the store's own: nemia frontmatter rewrite [<folder>...]. Nothing was rewritten.`,
+        details: { causes: [{ reason: 'FieldValueNotFound', field: 'folder' }] },
       });
     return dir;
   });

@@ -1,0 +1,82 @@
+/**
+ * What the board decides while a person edits a step's file: what Save offers (`saveOffer`) and where each problem Nemia's check
+ * answered is drawn (`problemsPlaced`), both proved by contracts/step-edit.contract.ts. The board checks nothing itself: a problem is a
+ * cause of the api's dry run, read by `problemOf`.
+ */
+import { stepOfField, type DefinitionOrigin, type StatusCause } from 'objects';
+import type { EditState, Placed, Problem, ProblemsPlaced, SaveOffer, SaveWord } from '../../contracts/step-edit.contract.ts';
+import { byLine } from './byLine';
+import { FACTORY_WAY } from './factories';
+
+export type { Placed, Problem, SaveWord };
+
+/**
+ * What Save offers where an edit stands: only `save` turns it on, for a changed text the last check answered clean.
+ * @param state Whether the workflow is writable, the text as read, the text as typed, the last check and whether a save is out.
+ */
+export const saveOffer: SaveOffer = (state) => {
+  if (!state.editable) return 'readOnly';
+  if (state.text === state.base) return 'unchanged';
+  if (state.saving) return 'saving';
+  const checked = state.checked;
+  if (checked === null || checked.text !== state.text) return 'checking';
+  if (checked.conflict) return 'conflict';
+  if (checked.problems > 0) return 'problems';
+  return 'save';
+};
+
+/**
+ * Each problem of a check put on a line of the file `step`, from the first line down, or above the file where it is about another
+ * step, has no line, or a line the file lacks.
+ * @param problems What the check answered.
+ * @param step The step whose file is edited.
+ * @param lines How many lines the text has.
+ */
+export const problemsPlaced: ProblemsPlaced = (problems, step, lines) => {
+  const placed = byLine(problems.filter((p) => p.step === step && p.line !== null && p.line >= 1 && p.line <= lines));
+  const above = problems.filter((p) => !(p.step === step && p.line !== null && p.line >= 1 && p.line <= lines));
+  return { placed, above };
+};
+
+/**
+ * One cause of the api's refusal as a problem: the step its field names, its line and column, its code and its words.
+ * A cause with no field is about the one file a dry run changes, which the caller names.
+ * @param cause The api's cause.
+ * @param step The step whose file was sent.
+ */
+export const problemOf = (cause: StatusCause, step: string): Problem => ({
+  step: cause.field === undefined ? step : (stepOfField(cause.field) ?? null),
+  line: cause.line ?? null,
+  column: cause.column ?? null,
+  reason: cause.reason,
+  message: cause.message ?? '',
+});
+
+/** What each word of Save says in the check's status. */
+export const SAVE_WORDS = {
+  readOnly: 'Read only',
+  unchanged: 'Nothing changed',
+  checking: 'Checking',
+  problems: 'Problems',
+  conflict: 'Conflict',
+  saving: 'Saving',
+  save: 'Valid',
+} as const satisfies Record<SaveWord, string>;
+
+/**
+ * The words of the check's status: how many problems stand, or the word of what Save offers.
+ * @param offer What Save offers.
+ * @param problems How many problems the last check answered.
+ */
+export const statusWord = (offer: SaveWord, problems: number) =>
+  offer === 'problems' ? `${problems} problem${problems === 1 ? '' : 's'}` : SAVE_WORDS[offer];
+
+/** Why a workflow of each origin is or is not edited here: the line the page says. */
+export const EDIT_WAYS = {
+  user: { editable: true, line: 'Yours: Save writes it.' },
+  builtin: { editable: false, line: 'Comes with Nemia: read only.' },
+  repo: { editable: false, line: "The repository's file: edit it there." },
+  factory: { editable: false, line: `Read only: ${FACTORY_WAY}.` },
+} as const satisfies Record<DefinitionOrigin, { editable: boolean; line: string }>;
+
+export type { EditState };

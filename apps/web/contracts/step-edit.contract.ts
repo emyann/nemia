@@ -10,8 +10,9 @@
  * one, a problem of another step, or of no line, is listed above the file's problems, at the head of the check's list, with no line to
  * go to. None is dropped and none is made up.
  */
-import { type Implementation, spec } from '@emyann/tsverify';
+import { assume, type Implementation, spec } from '@emyann/tsverify';
 import type { CauseCode } from 'objects';
+import { byLine } from '../src/lib/byLine.ts';
 
 /** What the last check said of a text: the text it was asked about, how many problems it answered, and whether it was a conflict. */
 export type Checked = {
@@ -119,6 +120,33 @@ const same = (a: Problem, b: Problem) =>
 /** Whether a problem is drawn on a line of the file `step`, which has `lines` lines. */
 const onTheFile = (p: Problem, step: string, lines: number) => p.step === step && p.line !== null && p.line >= 1 && p.line <= lines;
 
+/**
+ * The problems of the file's lines from the first line down (`src/lib/byLine.ts`): a sort with a comparison, which the verifier does not
+ * read (tsverify's `docs/reads.md`), so declared here with what the laws lean on of it, and held on real problems by `brokenOn`
+ * (`test/step-edit.test.ts`).
+ */
+export const byLineOf = assume(byLine, {
+  pure: true,
+  ensures: {
+    sameCount: {
+      description: 'As many problems come out as go in',
+      condition: ({ input: [problems], output }) => output.length === problems.length,
+    },
+    keepsEach: {
+      description: 'Every problem that comes out is one that went in',
+      condition: ({ input: [problems], output }) => output.every((q) => problems.some((p) => same(p, q))),
+    },
+    keepsAll: {
+      description: 'Every problem that went in comes out',
+      condition: ({ input: [problems], output }) => problems.every((p) => output.some((q) => same(p, q))),
+    },
+    firstLineFirst: {
+      description: 'The problems go from the first line down',
+      condition: ({ output }) => output.every((p, i) => i === 0 || (output.at(i - 1)?.line ?? 0) <= (p.line ?? 0)),
+    },
+  },
+});
+
 const problemsPlacedSpec = spec<(problems: readonly Problem[], step: string, lines: number) => Placed>({
   requires: ({ input: [problems, , lines] }) =>
     Number.isInteger(lines) &&
@@ -135,6 +163,7 @@ const problemsPlacedSpec = spec<(problems: readonly Problem[], step: string, lin
       condition: ({ input: [problems], output }) =>
         output.placed.every((q) => problems.some((p) => same(p, q))) && output.above.every((q) => problems.some((p) => same(p, q))),
     },
+    /** Left `bounded` by the solver (out of work, a count over two lists): held by `test/step-edit.test.ts`. */
     eachDrawnOnce: {
       description: 'As many problems are drawn as the check answered: none twice',
       condition: ({ input: [problems], output }) => output.placed.length + output.above.length === problems.length,

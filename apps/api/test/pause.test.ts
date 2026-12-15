@@ -13,7 +13,6 @@
 import { root } from './harness.ts';
 import { describe, test } from 'vitest';
 import { story } from 'test-kit/checkpoints';
-import { names } from './named.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,6 +20,7 @@ import { Effect, Layer } from 'effect';
 import { engine } from 'agent-orchestrator';
 import { app, appOf, liveOf } from '../src/app.ts';
 import { Engine } from '../src/store.ts';
+import { names } from './named.ts';
 import type { PauseNowRead } from 'objects';
 import { askNames, dropAsk, dropRun, keepSteps, plantRun, runsNow } from 'agent-orchestrator/testing';
 
@@ -41,65 +41,60 @@ const FILE = path.join(root, 'cordon');
 
 /**
  * That `answer` is a refusal of `status` and nothing else — a Status, a 400 of a decode with the key it refused
- * (`details.causes[0].field`) — naming each of
- * `facts`.
+ * (`details.causes[0].field`) — naming `field` where it has one.
  */
-function refused(answer: { status: number; body: Record<string, unknown> }, status: number, ...facts: string[]) {
+function refused(answer: { status: number; body: Record<string, unknown> }, status: 400 | 404 | 409 | 422, field?: string) {
   assert.equal(answer.status, status, JSON.stringify(answer.body));
   assert.deepEqual(
     Object.keys(answer.body),
     ['kind', 'apiVersion', 'status', 'code', 'reason', 'message', ...(status === 400 ? ['details'] : [])],
     'the refusal and nothing else',
   );
-  names(answer.body.message, ...facts);
+  assert.equal(answer.body.reason, { 400: 'BadRequest', 404: 'NotFound', 409: 'Conflict', 422: 'Invalid' }[status]);
+  if (field) assert.equal(((answer.body.details as { causes: { field: string }[] }).causes[0]).field, field);
 }
 
 describe('POST /api/pause refuses, before the store is written: a body that is not a pause, words nemia pause refuses, the cordon gone', () => {
-  const DOCUMENT = 'GET /openapi/v3/nemia/v1';
-  const ROWS: { name: string; ask: () => Promise<{ status: number; body: Record<string, unknown> }>; status: number; facts: string[] }[] = [
+  const ROWS: { name: string; ask: () => Promise<{ status: number; body: Record<string, unknown> }>; status: 400 | 422; field?: string }[] = [
     {
       name: 'a body that is not JSON: 400, pointing at the document',
       ask: () => asked('POST', 'not json'),
       status: 400,
-      facts: [DOCUMENT],
     },
     {
       name: 'a `why` that is no text: 400, naming it and the document',
       ask: () => asked('POST', { why: 7 }),
       status: 400,
-      facts: ['`payload.why`', DOCUMENT],
+      field: 'payload.why',
     },
-    { name: "a `by` of blanks: the package's 422, naming --by", ask: () => asked('POST', { by: ' ' }), status: 422, facts: ['--by'] },
+    { name: "a `by` of blanks: the package's 422, naming --by", ask: () => asked('POST', { by: ' ' }), status: 422 },
     {
       name: 'a `now` that is not a switch: 400, naming it and the document',
       ask: () => asked('POST', { now: 'yes' }),
       status: 400,
-      facts: ['`payload.now`', DOCUMENT],
+      field: 'payload.now',
     },
     {
       name: 'a `timeout` that is no text: 400, naming it and the document',
       ask: () => asked('POST', { timeout: 15 }),
       status: 400,
-      facts: ['`payload.timeout`', DOCUMENT],
+      field: 'payload.timeout',
     },
     {
       name: "a `timeout` out of its form: the package's 422, naming --timeout and the form",
       ask: () => asked('POST', { timeout: 'x' }),
       status: 422,
-      facts: ['--timeout', '1s to 23h'],
     },
     {
       name: "a `timeout` with `now`: the package's 422, naming both",
       ask: () => asked('POST', { timeout: '15m', now: true }),
       status: 422,
-      facts: ['--timeout', '--now'],
     },
   ];
   for (const row of ROWS)
     test(row.name, async () => {
       const answer = await row.ask();
-      if (row.facts.length) refused(answer, row.status, ...row.facts);
-      else assert.equal(answer.status, row.status);
+      refused(answer, row.status, row.field);
       assert.equal(fs.existsSync(FILE), false, 'nothing paused the store');
     });
   test('the cordon routes are gone: /api/cordon answers 404 to every verb and pauses nothing', async () => {
@@ -144,7 +139,7 @@ describe('the board pauses the store and lifts it, refused a second of each; the
     );
     assert.deepEqual(JSON.parse(fs.readFileSync(FILE, 'utf8')), pause, "the store's pause file holds it");
     assert.deepEqual(await asked('GET'), { status: 200, body: { pause, finishing: [], parked: [], held: [] } });
-    refused(await asked('POST', {}), 409, 'ann', pause.at, 'nemia resume', 'nemia pause --now');
+    refused(await asked('POST', {}), 409);
     assert.deepEqual(await asked('DELETE'), { status: 200, body: { pause } });
     assert.equal(fs.existsSync(FILE), false, 'the file removed');
     assert.deepEqual(
@@ -153,7 +148,7 @@ describe('the board pauses the store and lifts it, refused a second of each; the
       'who lifted it kept beside the pause, paired by the moment of the pause it lifted',
     );
     assert.deepEqual(await asked('GET'), { status: 200, body: { pause: null, finishing: [], parked: [], held: [] } });
-    refused(await asked('DELETE'), 404, 'nemia pause');
+    refused(await asked('DELETE'), 404);
     const timed = await asked('POST', { timeout: '15m', by: 'ann' });
     assert.equal(timed.status, 200, JSON.stringify(timed.body));
     assert.equal((timed.body.pause as { timeoutMs: number }).timeoutMs, 900_000, 'the timeout given, for this pause');

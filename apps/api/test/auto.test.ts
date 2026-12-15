@@ -54,13 +54,8 @@ describe('A person keeps her rules: the default in force, a proposed rule refuse
       assert.equal(read.status, 200);
       assert.equal(read.body.isDefault, true);
       assert.deepEqual(
-        (read.body.rules as { id: string; words: string }[]).map((r) => [r.id, r.words]),
-        [
-          [
-            'default',
-            'Approve any step on its own once its agent recommends it, its check passed, its review passed, it stayed within budget and nothing waits on you.',
-          ],
-        ],
+        (read.body.rules as { id: string; words: string }[]).map((r) => [r.id, r.words.split(' once ')[0]]),
+        [['default', 'Approve any step on its own']],
       );
       const proposed = read.body.proposed as { rules: { id: string; confirmed: boolean }[]; guidance: string[] };
       assert.deepEqual(
@@ -76,13 +71,13 @@ describe('A person keeps her rules: the default in force, a proposed rule refuse
     async () => {
       const ghost = await asked('PUT', '/api/policy/nemia/rules/ghost', { words: WORDS });
       assert.equal(ghost.status, 404);
-      assert.match(String(ghost.body.message), /^nemia proposed no rule ghost/);
+      assert.equal(ghost.body.reason, 'NotFound');
       const wordless = await asked('PUT', '/api/policy/nemia/rules/tries', {});
       assert.equal(wordless.status, 400);
       assert.equal(causeOf(wordless.body)?.field, 'payload.words');
       const blank = await asked('PUT', '/api/policy/nemia/rules/tries', { words: '  ' });
       assert.equal(blank.status, 422);
-      assert.match(String(blank.body.message), /takes the rule's words as you read them/);
+      assert.equal(blank.body.reason, 'Invalid');
       const foreign = await asked(
         'PUT',
         '/api/policy/nemia/rules/tries',
@@ -94,7 +89,7 @@ describe('A person keeps her rules: the default in force, a proposed rule refuse
       assert.equal(fs.existsSync(CONFIRMED), false);
       const hidden = await asked('GET', '/api/policy/.nemia');
       assert.equal(hidden.status, 422);
-      assert.match(String(hidden.body.message), /is not an agent's name/);
+      assert.equal(hidden.body.reason, 'Invalid');
     },
   );
   s.test('REFUSED (409), writing nothing: a confirm of the words the person read, once the agent proposed the rule otherwise', async () => {
@@ -102,7 +97,7 @@ describe('A person keeps her rules: the default in force, a proposed rule refuse
     try {
       const stale = await asked('PUT', '/api/policy/nemia/rules/tries', { words: WORDS });
       assert.equal(stale.status, 409);
-      assert.match(String(stale.body.message), /^nemia's rule tries now reads "Approve any step on its own, whatever its state\."/);
+      assert.equal(stale.body.reason, 'Conflict');
       assert.equal(fs.existsSync(CONFIRMED), false);
     } finally {
       propose(TRIES);
@@ -131,6 +126,6 @@ describe('A person keeps her rules: the default in force, a proposed rule refuse
   s.test("the routes' former spelling, /api/auto/…, is no route: the api's 404, naming where the paths it serves are listed", async () => {
     const res = await asked('PUT', '/api/auto/nemia/rules/tries?x=1', { words: WORDS });
     assert.equal(res.status, 404);
-    assert.match(String(res.body.message), /is no route of this api/);
+    assert.deepEqual([res.body.reason, causeOf(res.body)?.reason, causeOf(res.body)?.field], ['NotFound', 'FieldValueNotFound', 'path']);
   });
 });

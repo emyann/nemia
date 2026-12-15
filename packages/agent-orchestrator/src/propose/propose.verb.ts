@@ -39,6 +39,7 @@ import { currentOf, readFresh, workflowStepsWritten, type ProposalPlace } from '
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
 import { proposerOf, type ProposalCaller } from '../caller/index.ts';
 import { skillFilesRefusal } from '../skills/index.ts';
+import { readResolutions } from '../factory/applied/applied.store.ts';
 
 /** What a proposal of the Factory may change: its attached workflows, its rules and its instruction. */
 const FactoryProposed = Schema.Struct({
@@ -59,6 +60,13 @@ const SPECS = {
   Role: RoleSpec,
   RoleBinding: RoleBindingSpec,
 } as const;
+
+/**
+ * The kinds a Workflow's steps are judged against: a proposal that writes one beside a Workflow leaves the steps to the apply, which
+ * judges each object in order, after those it wrote; so does a factory that holds an upgrade's resolutions, whose steps the apply judges
+ * against the tree the upgrade composes.
+ */
+const JUDGED_AGAINST: ReadonlySet<ProposedObject['kind']> = new Set(['Agent', 'Skill', 'Hire', 'Factory']);
 
 /** The person's own settings of a Factory, each with what the person types to change it: no proposal carries one. */
 const PERSONS_SETTINGS: Readonly<Record<string, string>> = {
@@ -206,7 +214,7 @@ const proposalNameOf = (proposer: string) => {
  * The change `object` makes, read against what is there now: its resource, name, verb and access. Refused: a creation where something is
  * there already (`Conflict`), a change or removal of nothing (`NotFound`), and one read at a version no longer served (`Conflict`).
  */
-const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject) =>
+const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject, judged: boolean) =>
   Effect.gen(function* () {
     const verb = verbOf(object);
     const label = labelOf(object);
@@ -232,7 +240,7 @@ const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject)
     const before = accessOf(object.kind, object.metadata.name, now.spec);
     const merged = verb === 'delete' ? undefined : mergedSpec(object, now.spec);
     const after =
-      verb === 'delete' ? null : accessOf(object.kind, object.metadata.name, yield* folderShaped(place, factory, object, merged));
+      verb === 'delete' ? null : accessOf(object.kind, object.metadata.name, yield* folderShaped(place, factory, object, merged, judged));
     const widened = widenedLines(before, after);
     const change: ProposalChange = {
       resource: RESOURCE_PLURALS[object.kind],
@@ -248,15 +256,14 @@ const changeOf = (place: ProposalPlace, factory: string, object: ProposedObject)
  * The spec `merged` an object will hold once written, in the shape `currentOf` reads what is there now, so `accessOf` reads both sides
  * alike: a Workflow's steps as its folder would read them once written (`workflowStepsWritten`), each step's keys its file's own, never
  * those its agent gives it or the agent its factory hires into it, which the api serves on each step; its steps as given where one does
- * is checked by the Workflow door's own dry-run write first; any other kind's spec as it is.
+ * is checked by the Workflow door's own dry-run write first where the proposal writes nothing it is judged against; any other kind's spec as it is.
  */
-const folderShaped = (place: ProposalPlace, factory: string, object: ProposedObject, merged: unknown) => {
+const folderShaped = (place: ProposalPlace, factory: string, object: ProposedObject, merged: unknown, judged: boolean) => {
   const spec = recordOf(merged);
   if (object.kind !== 'Workflow' || spec === undefined || !Array.isArray(spec.nodes)) return Effect.succeed(merged);
-  return Effect.map(workflowStepsWritten(place, factory, object.metadata.name, spec as WorkflowWriteSpec), (steps) => ({
-    ...spec,
-    nodes: steps,
-  }));
+  return Effect.map(workflowStepsWritten(place, factory, object.metadata.name, spec as WorkflowWriteSpec, judged), (steps) =>
+    steps === undefined ? merged : { ...spec, nodes: steps },
+  );
 };
 
 /** `value` as a record, or none where it is not an object. */
@@ -344,7 +351,8 @@ export const proposalMade = Effect.fn('proposalMade')(function* (
   const spec = yield* specRead(body);
   yield* objectsChecked(spec.objects, factory);
   const changes: ProposalChange[] = [];
-  for (const object of spec.objects) changes.push(yield* changeOf(place, factory, object));
+  const judged = !spec.objects.some((object) => JUDGED_AGAINST.has(object.kind)) && readResolutions(place.home, factory) === undefined;
+  for (const object of spec.objects) changes.push(yield* changeOf(place, factory, object, judged));
   const proposer = proposerOf(caller);
   const proposal: ProposalMade = {
     apiVersion: API_VERSION,

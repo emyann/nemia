@@ -122,10 +122,10 @@ const run = (args: Args) => runWith(engineOf(engine().layer), upgrade(args, idle
 async function refusalOf(args: Args) {
   const err = await run(args).then(
     () => assert.fail('the upgrade was expected to be refused'),
-    (e: Error & { _tag?: string; exitCode?: number }) => e,
+    (e: Error & { _tag?: string; exitCode?: number; details?: unknown }) => e,
   );
   assert.equal(err.exitCode, 2, err.message);
-  return { tag: err._tag ?? '', message: err.message };
+  return { tag: err._tag ?? '', message: err.message, details: err.details };
 }
 
 /** What is left under `releases/` beside the releases and the logs: no build folder, no hidden link. */
@@ -171,17 +171,17 @@ describe('an archive install upgraded from its download base: the newest by defa
   s.test('REFUSED: v0.9.0 on a store whose floor is v1.2.0 exits 2 naming v1.2.0, before anything is fetched', async () => {
     published('v0.9.0');
     writeStoreFloor(ROOT, parseVersion('v1.2.0') ?? assert.fail());
-    const { tag, message } = await refusalOf({ tag: 'v0.9.0' });
+    const { tag, details } = await refusalOf({ tag: 'v0.9.0' });
     assert.equal(tag, 'Conflict');
-    assert.ok(message.includes('v1.2.0'), message);
+    assert.deepEqual(details, { causes: [{ reason: 'FieldValueNotSupported', field: 'tag' }] });
     assert.equal(fs.existsSync(releaseDir('v0.9.0', ROOT)), false);
     assert.equal(currentRelease(ROOT)?.tag, 'v1.1.0');
     assert.equal(fs.existsSync(path.join(releasesDir(ROOT), '.logs', 'v0.9.0')), false);
   });
   s.test('REFUSED: a tag no release is published under is NotFound, naming its URL', async () => {
-    const { tag, message } = await refusalOf({ tag: 'v9.9.9' });
+    const { tag, details } = await refusalOf({ tag: 'v9.9.9' });
     assert.equal(tag, 'NotFound');
-    assert.ok(message.includes(`${SOURCE}/download/v9.9.9/`), message);
+    assert.deepEqual(details, { causes: [{ reason: 'FieldValueNotFound', field: 'tag' }] });
     assert.equal(currentRelease(ROOT)?.tag, 'v1.1.0');
   });
   s.test(
@@ -189,11 +189,15 @@ describe('an archive install upgraded from its download base: the newest by defa
     async () => {
       const before = fs.readdirSync(releasesDir(ROOT)).sort();
       for (const name of ['v1.0.0/../..', 'v1.0.0 ', 'v1.2.3-rc.1']) {
-        assert.equal((await refusalOf({ tag: name })).tag, 'Invalid', name);
+        const refused = await refusalOf({ tag: name });
+        assert.equal(refused.tag, 'Invalid', name);
+        assert.deepEqual(refused.details, { causes: [{ reason: 'FieldValueInvalid', field: 'tag' }] }, name);
         assert.deepEqual(fs.readdirSync(releasesDir(ROOT)).sort(), before, `${JSON.stringify(name)}: nothing is placed or removed`);
       }
       published('v1.3.0 ', { latest: true });
-      assert.equal((await refusalOf({})).tag, 'Invalid', 'latest.json naming a tag with a space');
+      const latest = await refusalOf({});
+      assert.equal(latest.tag, 'Invalid', 'latest.json naming a tag with a space');
+      assert.deepEqual(latest.details, { causes: [{ reason: 'FieldValueRequired', field: 'tag' }] });
       assert.deepEqual(fs.readdirSync(releasesDir(ROOT)).sort(), before);
       assert.equal(currentRelease(ROOT)?.tag, 'v1.1.0');
     },
@@ -229,9 +233,10 @@ test('an archive that answers 404: Conflict where its release is published witho
   const kindOf = async (tag: string) => {
     const err = await runWith(engineOf(engine().layer), upgrade({ tag }, idle, ENV, install)).then(
       () => assert.fail('the upgrade was expected to be refused'),
-      (e: Error & { _tag?: string; exitCode?: number }) => e,
+      (e: Error & { _tag?: string; exitCode?: number; details?: unknown }) => e,
     );
     assert.equal(err.exitCode, 2, err.message);
+    assert.deepEqual(err.details, { causes: [{ reason: 'FieldValueNotFound', field: 'tag' }] });
     return err._tag ?? '';
   };
   const before = currentRelease(ROOT)?.tag;

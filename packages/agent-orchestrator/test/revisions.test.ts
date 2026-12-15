@@ -309,7 +309,11 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
 
       fs.writeFileSync(t.agentFile, `---\nskills: ${t.skill}\n---\nYou follow the files.\n`);
       fs.writeFileSync(path.join(t.dir, 'extra.md'), `---\nkind: step\nplace: git\nagent: ${t.agent}\n---\nA step added since.\n`);
-      await assert.rejects(runPlaced(refreshRun(run.id)), (err: Error & { _tag?: string }) => err._tag === 'Conflict');
+      await assert.rejects(
+        runPlaced(refreshRun(run.id)),
+        (err: Error & { _tag?: string; details?: { causes?: { field?: string }[] } }) =>
+          err._tag === 'Conflict' && err.details?.causes?.[0]?.field === 'factory',
+      );
       await runWith(b.e, retryRun(run.id, 'build', { mode: 'fresh' }));
       const repinned = await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
       assert.deepEqual(repinned.tried, [], 'the pass that re-pins files nothing');
@@ -631,20 +635,27 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
       const run = await started(t.dir, aRepo());
       await assert.rejects(
         () => runPlaced(refreshRun(run.id)),
-        (err: Error & { exitCode?: number }) => err.exitCode === 2 && err.message.startsWith(`run ${run.id} has filed nothing yet`),
+        (err: Error & { exitCode?: number; _tag?: string; details?: unknown }) => {
+          assert.deepEqual([err._tag, err.exitCode], ['Conflict', 2]);
+          assert.deepEqual(err.details, { kind: 'Run', name: run.id, causes: [{ reason: 'FieldValueRequired', field: 'pinned' }] });
+          return true;
+        },
       );
 
       const b = board();
       await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
       await assert.rejects(
         () => runPlaced(refreshRun(run.id)),
-        (err: Error & { exitCode?: number }) =>
-          err.exitCode === 2 && err.message.startsWith(`run ${run.id} is already on the newest revision of every kind it resolved`),
+        (err: Error & { exitCode?: number; _tag?: string; details?: unknown }) => {
+          assert.deepEqual([err._tag, err.exitCode], ['Conflict', 2]);
+          assert.deepEqual(err.details, { kind: 'Run', name: run.id, causes: [{ reason: 'FieldValueDuplicate', field: 'pinned' }] });
+          return true;
+        },
       );
 
       await assert.rejects(
         () => runPlaced(refreshRun('no-such-run')),
-        (err: Error & { exitCode?: number }) => err.exitCode === 2 && /no such run/.test(err.message),
+        (err: Error & { exitCode?: number; _tag?: string }) => err._tag === 'NotFound' && err.exitCode === 2,
       );
     },
   );

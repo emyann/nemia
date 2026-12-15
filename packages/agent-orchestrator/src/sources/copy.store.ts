@@ -44,11 +44,17 @@ const deleteFix = (file: string) =>
  */
 export function readSource(file: string, as: string | undefined) {
   const at = path.resolve(file);
+  const agent = as ?? path.basename(at, '.md');
   if (!fs.lstatSync(at, { throwIfNoEntry: false })?.isFile())
     throw new NotFound({
       message: `${at} is not there, or is not a file: name an agent's file. nemia agents sources lists the agents the store knows, by file.`,
+      details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueNotFound', field: 'file' }] },
     });
-  if (!at.endsWith('.md')) throw new Invalid({ message: `${at} is not an agent's file: an agent is a <name>.md. Name one.` });
+  if (!at.endsWith('.md'))
+    throw new Invalid({
+      message: `${at} is not an agent's file: an agent is a <name>.md. Name one.`,
+      details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueInvalid', field: 'file' }] },
+    });
   const read = (f: string) => {
     try {
       return fs.readFileSync(path.resolve(path.dirname(at), f), 'utf8');
@@ -60,10 +66,17 @@ export function readSource(file: string, as: string | undefined) {
   try {
     draft = agentDraftOf(path.basename(at, '.md'), fs.readFileSync(at, 'utf8'), read);
   } catch (err) {
-    throw new Invalid({ message: `${err instanceof Error ? err.message : String(err)} ${deleteFix(at)}` });
+    throw new Invalid({
+      message: `${err instanceof Error ? err.message : String(err)} ${deleteFix(at)}`,
+      details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueInvalid', field: 'file' }] },
+    });
   }
   const named = agentNameRefusal(as);
-  if (as !== undefined && named) throw new Invalid({ message: `--as ${as}: ${named}` });
+  if (as !== undefined && named)
+    throw new Invalid({
+      message: `--as ${as}: ${named}`,
+      details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueInvalid', field: 'name' }] },
+    });
   const renamed = { ...draft, name: as ?? draft.name };
   const text = renderAgent(renamed);
   const schemaFile = frontmatterKey(text, 'output');
@@ -95,8 +108,13 @@ export function skillsOf(source: Source, home: string) {
     if (dir === undefined)
       throw new NotFound({
         message: `${source.file} gives the skill ${name}, found in none of ${found.looked.join(', ')}: put it beside the agent, in <folder>/skills/${name}, and copy again.`,
+        details: { kind: 'Agent', name: source.draft.name, causes: [{ reason: 'FieldValueNotFound', field: `skills[${name}]` }] },
       });
-    if (typeof dir !== 'string') throw new Invalid({ message: `${dir.message} ${deleteFix(source.file)}` });
+    if (typeof dir !== 'string')
+      throw new Invalid({
+        message: `${dir.message} ${deleteFix(source.file)}`,
+        details: { kind: 'Agent', name: source.draft.name, causes: [{ reason: 'FieldValueInvalid', field: `skills[${name}]` }] },
+      });
     return isBuiltinSkill(dir) ? [] : [{ name, dir }];
   });
 }
@@ -114,7 +132,7 @@ const holds = (file: string, text: string) => {
  * The library's file `file`, an agent's own, `whose` it is: whether a file is there. Refused as `Invalid`, in `writeAgent`'s words,
  * where it is a link, dangling or not: a write follows a link, out of the library.
  */
-function heldOwn(file: string, whose: string) {
+function heldOwn(file: string, whose: string, agent: string, part: string) {
   const there = fs.lstatSync(file, { throwIfNoEntry: false });
   if (there?.isSymbolicLink())
     throw new Invalid({
@@ -122,6 +140,7 @@ function heldOwn(file: string, whose: string) {
         file,
         `${whose} is its own: a write follows a link, and would write into whatever it points at, outside the folder.`,
       ),
+      details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueInvalid', field: part }] },
     });
   return there !== undefined;
 }
@@ -140,7 +159,7 @@ export function partsOf(source: Source, skills: readonly SkillJudged[], keep: re
   const agents = yoursOf('agents', home);
   const { name } = source.draft;
   const agentFile = path.join(agents, `${name}.md`);
-  const agentHeld = heldOwn(agentFile, "an agent's file");
+  const agentHeld = heldOwn(agentFile, "an agent's file", name, `agents/${name}.md`);
   const parts: Part[] = [
     {
       part: `agents/${name}.md`,
@@ -152,7 +171,7 @@ export function partsOf(source: Source, skills: readonly SkillJudged[], keep: re
   ];
   if (source.schema) {
     const there = path.join(agents, source.schema.file);
-    const held = heldOwn(there, "an agent's result schema");
+    const held = heldOwn(there, "an agent's result schema", name, source.schema.file);
     parts.push({
       part: source.schema.file,
       held,

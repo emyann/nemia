@@ -40,7 +40,7 @@ const selectorOf = (fieldSelector: string | undefined) => {
   return selector === null
     ? Effect.fail(
         new Invalid({
-          details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.fieldSelector' }] },
+          details: { kind: 'Proposal', causes: [{ reason: 'FieldValueInvalid', field: 'query.fieldSelector' }] },
           message: `fieldSelector ${fieldSelector} is none a proposal list takes: give status.phase=<phase> (or ==, !=), a phase being one of ${PROPOSAL_PHASES.join(', ')}, or an empty one for every proposal`,
         }),
       )

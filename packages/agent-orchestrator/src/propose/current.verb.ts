@@ -75,6 +75,7 @@ export const treeDir = Effect.fn('treeDir')(function* (home: string, factory: st
   if (filed?.tree === undefined)
     return yield* Effect.fail(
       new Invalid({
+        details: { kind: 'Proposal', causes: [{ reason: 'FieldValueNotSupported', field: 'metadata.namespace' }] },
         message:
           `nemia propose: the factory ${factory} is made from no template, so it has no tree a proposal writes: its ${what} are its ` +
           "repositories', changed there, and your library's, which the person writes (`nemia apply -f workflow.yaml`, " +
@@ -264,7 +265,10 @@ export const contentNow = (place: ProposalPlace, factory: string, kind: Proposab
       return name === factory
         ? factoryNow(place, factory)
         : Effect.fail(
-            new Invalid({ message: `a proposal in ${factory} changes the Factory ${factory} alone, not ${name}: name it ${factory}.` }),
+            new Invalid({
+              message: `a proposal in ${factory} changes the Factory ${factory} alone, not ${name}: name it ${factory}.`,
+              details: { kind: 'Proposal', causes: [{ reason: 'FieldValueInvalid', field: `spec.objects[Factory/${name}]` }] },
+            }),
           );
   }
 };

@@ -1482,6 +1482,12 @@
       "term": "TryRunning",
       "meaning": "an agent whose try is still running, so another is not started.",
       "type": "CauseCode"
+    },
+    {
+      "term": "LinkLeaves",
+      "meaning": "a link in a skill's folder whose target is outside the folder its links may stay inside.",
+      "type": "CauseCode",
+      "retired": []
     }
   ]
 }

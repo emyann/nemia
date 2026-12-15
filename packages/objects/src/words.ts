@@ -1006,6 +1006,7 @@ export const CAUSE_CODES = [
   'OwnerCredential',
   'NeedUnmet',
   'NoUser',
+  'LinkLeaves',
 ] as const;
 
 /** One of `CAUSE_CODES`. */

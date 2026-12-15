@@ -199,10 +199,10 @@ describe("a factory's places trusted: added, left as they are, listed and truste
   );
   s.test('REFUSED: factory trust of a name with no factory, as NotFound, and nothing written', async () => {
     anew();
-    await assert.rejects(typed(['factory', 'trust', 'nowhere']), (err: Error & { _tag?: string; exitCode?: number }) => {
+    await assert.rejects(typed(['factory', 'trust', 'nowhere']), (err: Error & { _tag?: string; exitCode?: number; details?: unknown }) => {
       assert.equal(err._tag, 'NotFound');
       assert.equal(err.exitCode, 2);
-      assert.match(err.message, /no factory nowhere in the store\. .* Nothing was trusted\.$/);
+      assert.deepEqual(err.details, { kind: 'Factory', name: 'nowhere' });
       return true;
     });
     assert.equal(fs.existsSync(file), false);

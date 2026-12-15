@@ -1,14 +1,14 @@
 /**
  * Whether a push, a pull request or a merge group is due a job of `.github/workflows/ci.yml`: whether it changed a path that job
- * reads. Each job, or each leg of a matrix job, is a key (`test <workspace>`, `contracts <leg>`, `guards`, `lint`, …), and each key
+ * reads. Each job, or each leg of a matrix job, is a key (`test <workspace>`, `contracts <leg>`, `guards`, `check`, …), and each key
  * holds claims: a claim names paths by inputs as turbo reads them, and the folders of the workspaces its own workspace depends on.
  *
  * Where a job runs a turbo task, its claims are turbo's own (`claimsOf`): the task's `inputs` in `turbo.json` (`<workspace>#<task>`,
  * else `<task>`, else `$TURBO_DEFAULT$`) and the folders of the workspaces its workspace depends on, followed through `dependencies`
  * and `devDependencies` as `^transit` and `^build` follow them. So turbo's cache and CI's filter are one list. Where a job runs no turbo
- * task (`lint`, `e2e`, `e2e-look`, `e2e-stories`, `contracts <leg>`), its claims are written below (`LINT_SKIPS`, `LINT_CONFIGS`,
- * `LINT_READS`, `WRITTEN`), each held by `test/due.test.ts` to what it is read off. A typecheck reads its workspace's tests too
- * (`TURBO_JOBS`).
+ * task (`check`, `e2e`, `e2e-look`, `e2e-stories`, `contracts <leg>`), its claims are written below (`LINT_SKIPS`, `LINT_CONFIGS`,
+ * `LINT_READS`, `WRITTEN`), each held by `test/due.test.ts` to what it is read off. `check`, Vite+'s `vp check`, formats, lints and
+ * type-checks the whole repository in one pass, so it claims every file it reads, tests included.
  *
  * `jobDueOf` is the decision, pure, and `dueOf` the decision of one claim. It fails closed: a path in `EVERYWHERE`, or a path no
  * job's claim names, makes every job due. Run as a program from the repository's root, `node tools/guards/due.ts <job>` reads
@@ -62,15 +62,15 @@ export const EVERYWHERE: readonly string[] = [
   'tools/guards/due.ts',
 ];
 
-/** The extensions `npm run lint` reads none of: oxlint lints none of them, and `.oxfmtrc.json`'s `ignorePatterns` skips each. */
+/** The extensions `npm run check` reads none of: oxlint lints none of them, and `.oxfmtrc.json`'s `ignorePatterns` skips each. */
 export const LINT_SKIPS: readonly string[] = ['md', 'json', 'jsonc', 'yaml', 'yml', 'html'];
 
-/** The files that configure `npm run lint`, read whatever their extension. */
-export const LINT_CONFIGS: readonly string[] = ['.oxlintrc.json', '.oxlintrc.fast.json', '.oxfmtrc.json'];
+/** The files that configure `npm run check` (`vite.config.ts` hands it the other two), read whatever their extension. */
+export const LINT_CONFIGS: readonly string[] = ['.oxlintrc.json', '.oxfmtrc.json', 'vite.config.ts'];
 
 /**
- * The JSON `npm run lint` reads wherever it lies, as inputs: its type-aware rules (`typeAware` in `.oxlintrc.json`) resolve types
- * through each workspace's tsconfig, and resolve an import of a workspace through its manifest.
+ * The JSON `npm run check` reads wherever it lies, as inputs: its type-aware rules and its type check (the options of
+ * `.oxlintrc.json`) resolve types through each workspace's tsconfig, and resolve an import of a workspace through its manifest.
  */
 export const LINT_READS: readonly string[] = ['$TURBO_ROOT$/**/tsconfig*.json', '$TURBO_ROOT$/**/package.json'];
 
@@ -263,7 +263,7 @@ export const dependencyFolders = (root: string, folder = GUARDS) => {
 
 /**
  * Every key a job of `ci.yml` asks, with its claims, read off the repository at `root`: `test <name>` for each workspace with a `test`
- * script but the guards, `guards`, `typecheck` and `build` from turbo's tasks; `lint`, `e2e`, `e2e-look`, `e2e-stories` and
+ * script but the guards, `guards` and `build` from turbo's tasks; `check`, `e2e`, `e2e-look`, `e2e-stories` and
  * `contracts <leg>` from this file's table. Throws on a workspace the table names that the repository has not.
  *
  * @param root the repository's root.
@@ -277,14 +277,10 @@ export const claimsOf = (root: string) => {
 };
 
 /**
- * Which turbo task's inputs make which job due, each needing the scripts it names. A workspace's typecheck reads its `test/` too, whose
- * files import what the tests read outside the workspace (`tools/release`, `tools/observe`, …), so the typecheck claims the `test`
- * task's inputs as well as its own.
+ * Which turbo task's inputs make which job due, each needing the scripts it names.
  */
-const TURBO_JOBS: readonly { job: 'test' | 'typecheck' | 'build'; task: string; scripts: readonly string[] }[] = [
+const TURBO_JOBS: readonly { job: 'test' | 'build'; task: string; scripts: readonly string[] }[] = [
   { job: 'test', task: 'test', scripts: ['test'] },
-  { job: 'typecheck', task: 'typecheck', scripts: ['typecheck'] },
-  { job: 'typecheck', task: 'test', scripts: ['typecheck', 'test'] },
   { job: 'build', task: 'build', scripts: ['build'] },
 ];
 
@@ -316,8 +312,8 @@ const turboClaims = (root: string, workspaces: Map<string, string>) => {
 /** The claims of the jobs that run no turbo task, each beside its key, from this file's table. */
 const writtenClaims = (root: string, workspaces: Map<string, string>) =>
   [
-    ['lint', { inputs: ['$TURBO_ROOT$/**', ...LINT_SKIPS.map((ext) => `!$TURBO_ROOT$/**/*.${ext}`)], folder: '.', folders: [] }],
-    ['lint', { inputs: [...LINT_CONFIGS.map((file) => `$TURBO_ROOT$/${file}`), ...LINT_READS], folder: '.', folders: [] }],
+    ['check', { inputs: ['$TURBO_ROOT$/**', ...LINT_SKIPS.map((ext) => `!$TURBO_ROOT$/**/*.${ext}`)], folder: '.', folders: [] }],
+    ['check', { inputs: [...LINT_CONFIGS.map((file) => `$TURBO_ROOT$/${file}`), ...LINT_READS], folder: '.', folders: [] }],
     ...Object.entries(WRITTEN).flatMap(([key, names]) => [
       ...names.map((name) => {
         const folder = workspaces.get(name);

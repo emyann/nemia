@@ -10,7 +10,7 @@ import path from 'node:path';
 import { Option, Result, Schema } from 'effect';
 import { agentNameRefusal } from '../agents/agents.ts';
 import { firstRefusal, When } from '../record/record.store.ts';
-import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
+import { AlreadyExists, Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
 import {
   RULE_ANSWERS,
   POLICY_FOLDER,
@@ -78,7 +78,11 @@ const policyDir = (home: string) => path.join(home, POLICY_FOLDER);
 /** `agent`'s name, refused (`Invalid`) where it is no agent's. */
 function named(agent: string) {
   const bad = agentNameRefusal(agent);
-  if (bad) throw new Invalid({ message: bad });
+  if (bad)
+    throw new Invalid({
+      message: bad,
+      details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueInvalid', field: 'metadata.name' }] },
+    });
   return agent;
 }
 
@@ -127,7 +131,7 @@ const ruleOf = (rule: Schema.Schema.Type<typeof RuleSchema>) =>
       };
 
 /** The JSON in `file`, or undefined where no file is there; refused (`Invalid`), naming `fix`, where it is no JSON. */
-function jsonIn(file: string, fix: string) {
+function jsonIn(file: string, fix: string, agent: string) {
   let text: string;
   try {
     text = fs.readFileSync(file, 'utf8');
@@ -136,14 +140,21 @@ function jsonIn(file: string, fix: string) {
     throw err;
   }
   const raw = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text);
-  if (Option.isNone(raw)) throw new Invalid({ message: `${file} is not JSON: ${fix}.` });
+  if (Option.isNone(raw))
+    throw new Invalid({
+      message: `${file} is not JSON: ${fix}.`,
+      details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueInvalid', field: 'policy' }] },
+    });
   return raw.value;
 }
 
 /** The refusal of `raw`, read from `file`, that `schema` refused: its first wrong field, and `fix`. */
-function unread(file: string, raw: unknown, schema: Schema.ConstraintDecoder<unknown>, fix: string) {
+function unread(file: string, raw: unknown, schema: Schema.ConstraintDecoder<unknown>, fix: string, agent: string) {
   const { path: at, words } = firstRefusal(schema, raw);
-  return new Invalid({ message: `${file}: ${at.length ? `its ${at.join('.')} ` : ''}${words}: ${fix}.` });
+  return new Invalid({
+    message: `${file}: ${at.length ? `its ${at.join('.')} ` : ''}${words}: ${fix}.`,
+    details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueInvalid', field: 'policy' }] },
+  });
 }
 
 /** Writes `value` to `file` whole, through a hidden file renamed over it. */
@@ -161,10 +172,10 @@ function jsonWritten(file: string, value: unknown) {
 export function readConfirmed(home: string, agent: string) {
   const file = confirmedFile(home, agent);
   const fix = `it is yours, written by nemia policy confirm and nemia policy rm alone: move it aside, and confirm the rules again`;
-  const raw = jsonIn(file, fix);
+  const raw = jsonIn(file, fix, agent);
   if (raw === undefined) return undefined;
   const read = Schema.decodeUnknownResult(ConfirmedSchema)(raw);
-  if (Result.isFailure(read)) throw unread(file, raw, ConfirmedSchema, fix);
+  if (Result.isFailure(read)) throw unread(file, raw, ConfirmedSchema, fix, agent);
   return { since: read.success.since, rules: read.success.rules.map(ruleOf) };
 }
 
@@ -176,10 +187,10 @@ export function readConfirmed(home: string, agent: string) {
 export function readProposed(home: string, agent: string) {
   const fix = `propose again with nemia policy propose ${agent} --file <path>`;
   const file = proposedFile(home, agent);
-  const raw = jsonIn(file, fix);
+  const raw = jsonIn(file, fix, agent);
   if (raw === undefined) return undefined;
   const read = Schema.decodeUnknownResult(ProposedSchema)(raw);
-  if (Result.isFailure(read)) throw unread(file, raw, ProposedSchema, fix);
+  if (Result.isFailure(read)) throw unread(file, raw, ProposedSchema, fix, agent);
   const { at, rules, guidance, digest } = read.success;
   return { at, rules: rules.map(ruleOf), guidance: [...guidance], digest };
 }
@@ -210,15 +221,18 @@ export function confirmRule(home: string, agent: string, id: string, words: stri
   const rule = id === DEFAULT_ID ? DEFAULT_POLICY : readProposed(home, agent)?.rules.find((r) => r.id === id);
   if (rule === undefined)
     throw new NotFound({
+      details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueNotFound', field: `policy.proposed.rules[${id}]` }] },
       message: `${agent} proposed no rule ${id}: see what it proposed with nemia policy ${agent}, or ask it to propose again.`,
     });
   if (ruleWords(rule) !== words)
     throw new Conflict({
+      details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueInvalid', field: 'words' }] },
       message: `${agent}'s rule ${id} now reads "${ruleWords(rule)}", not the words you confirmed: read it again with nemia policy ${agent}, and confirm what it says.`,
     });
   const rules = readConfirmed(home, agent)?.rules ?? [DEFAULT_POLICY];
   if (rules.some((r) => r.id === id))
-    throw new Conflict({
+    throw new AlreadyExists({
+      details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueDuplicate', field: `policy.rules[${id}]` }] },
       message: `the rule ${id} is in force already for ${agent}: drop it first with nemia policy rm ${agent} ${id}.`,
     });
   const confirmed = { since: now.toISOString(), rules: [...rules, id === DEFAULT_ID ? rule : { ...rule, from: 'proposed' as const }] };
@@ -238,6 +252,7 @@ export function dropRule(home: string, agent: string, id: string, now: Date) {
   const rules = readConfirmed(home, agent)?.rules ?? [DEFAULT_POLICY];
   if (!rules.some((r) => r.id === id))
     throw new NotFound({
+      details: { kind: 'Agent', name: agent, causes: [{ reason: 'FieldValueNotFound', field: `policy.rules[${id}]` }] },
       message: `no rule ${id} is in force for ${agent}: the rules in force are ${rules.map((r) => r.id).join(', ') || 'none'} (nemia policy ${agent}).`,
     });
   const confirmed = { since: now.toISOString(), rules: rules.filter((r) => r.id !== id) };

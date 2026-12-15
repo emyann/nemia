@@ -136,6 +136,9 @@ export const ungrantedCallGet = (namespace: string | null, name: string) =>
   Effect.gen(function* () {
     const found = (yield* ungrantedCallsList(namespace)).find((call) => call.metadata.name === name);
     if (found === undefined)
-      return yield* new NotFound({ message: `no call no role granted is named ${name}: list them with nemia get ungrantedcalls.` });
+      return yield* new NotFound({
+        message: `no call no role granted is named ${name}: list them with nemia get ungrantedcalls.`,
+        details: { kind: 'UngrantedCall', name },
+      });
     return found;
   });

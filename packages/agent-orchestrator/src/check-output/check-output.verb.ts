@@ -30,6 +30,7 @@ const countOf = (text: string | undefined) =>
 /** The refusal of a page asked wrong, naming the key to change. */
 const refusedPage = (refused: 'limit' | 'last' | 'both', asked: CheckOutputAsked) =>
   new Invalid({
+    details: { causes: [{ reason: 'FieldValueInvalid', field: `query.${refused === 'both' ? 'last' : refused}` }] },
     message:
       refused === 'both'
         ? 'last is asked with from or limit: pass ?last=<n> for the last lines, or ?from=<n> and ?limit=<n> to read on from a line, not both'
@@ -52,6 +53,7 @@ const lineOf = (key: 'from' | 'before', text: string | undefined) => {
   const n = countOf(text);
   if (n === null || (Number.isSafeInteger(n) && n >= 1)) return n;
   return new Invalid({
+    details: { causes: [{ reason: 'FieldValueInvalid', field: `query.${key}` }] },
     message: `${key} ${JSON.stringify(text)} is no line number: pass ?${key}=<n>, n from 1, as a page's ${key === 'from' ? 'next' : 'before'} says it, or leave it out to read ${key === 'from' ? 'from the first line' : 'the last lines'}`,
   });
 };
@@ -68,6 +70,7 @@ const pageAskedOf = (ask: CheckOutputAsked) => {
   const page = { from, before, limit: countOf(ask.limit), last: countOf(ask.last) } satisfies PageAsked;
   if (before !== null && (from !== null || ask.last !== undefined))
     return new Invalid({
+      details: { causes: [{ reason: 'FieldValueInvalid', field: 'query.before' }] },
       message:
         'before is asked with from or last: pass ?before=<n> to read the lines before a line, ?from=<n> to read on from one, or ?last=<n> for the last lines, one of them',
     });
@@ -138,11 +141,17 @@ const namedCheck = <C extends { readonly name: string }>(checks: readonly C[], n
   const names = checks.map((c) => c.name).join(', ');
   if (name === undefined)
     return checks.length > 1
-      ? new Invalid({ message: `This step has ${checks.length} checks (${names}): name one with --check <name>, or ?check=<name>.` })
+      ? new Invalid({
+          details: { causes: [{ reason: 'FieldValueRequired', field: 'query.check' }] },
+          message: `This step has ${checks.length} checks (${names}): name one with --check <name>, or ?check=<name>.`,
+        })
       : undefined;
   return (
     checks.find((c) => c.name === name) ??
-    new Invalid({ message: `This step has no check named ${name}: name one of ${names || 'none'} with --check <name>.` })
+    new Invalid({
+      details: { causes: [{ reason: 'FieldValueNotFound', field: 'query.check' }] },
+      message: `This step has no check named ${name}: name one of ${names || 'none'} with --check <name>.`,
+    })
   );
 };
 
@@ -171,6 +180,7 @@ export const stepCheckOutput = Effect.fn('stepCheckOutput')(function* (
   if (check === null)
     return yield* Effect.fail(
       new NotFound({
+        details: { kind: 'Run', name: runId, causes: [{ reason: 'FieldValueNotFound', field: `steps[${step}].check` }] },
         message: `Step ${step} of run ${runId} has no check: line, so nothing checked it. Type \`nemia logs ${runId} ${step}\` for what its session printed.`,
       }),
     );

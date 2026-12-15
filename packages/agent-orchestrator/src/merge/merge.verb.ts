@@ -6,6 +6,7 @@
  * after a merge reads its own closeout (`closeoutsAfterMerge`).
  */
 import { Effect } from 'effect';
+import type { CauseCode } from 'objects';
 import { asked, type Engine } from '../runtime-client.ts';
 import { isRepositoryRun, type CloseoutAsked, type Run, type TaskPhase } from '../record/record.ts';
 import { merged, standing, type RoundAsk, type SpendOf } from '../status/status.ts';
@@ -23,6 +24,17 @@ import { mergeAsk, mergeOffer, type MergeAsk } from './merge.ts';
 import type { Decision } from '../decide/decide.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
+
+/**
+ * A merge refused, as a `Conflict` on the run: the decider's cause and the step it is about.
+ * @param id The run.
+ * @param said What `mergeAsk` refused with: its words, cause and field.
+ */
+const mergeRefused = (id: string, said: { refusal: string; cause: CauseCode; field?: string }) =>
+  new Conflict({
+    message: said.refusal,
+    details: { kind: 'Run', name: id, causes: [{ reason: said.cause, ...(said.field === undefined ? {} : { field: said.field }) }] },
+  });
 
 type MergeAsked = { run: Run; ask: MergeAsk; file: string };
 
@@ -109,6 +121,7 @@ export const mergeRun = Effect.fn('merge')(function* (id: string, stepName?: str
   if (!(yield* (yield* RunDoor).runs.exists(RunId.read(id))))
     return yield* Effect.fail(
       new NotFound({
+        details: { kind: 'Run', name: id },
         message: `no such run: ${id}. nemia refresh --base takes a run by its id, as nemia get runs lists it: nemia refresh <runId> [<step>] --base.`,
       }),
     );
@@ -129,23 +142,28 @@ export const mergeRun = Effect.fn('merge')(function* (id: string, stepName?: str
   const answer = (asks: readonly RoundAsk[]) => mergeAsk(steps, run, stepName, reads, asks, trialOf(run, place), at);
 
   const first = answer((yield* (yield* RunDoor).asks.read(RunId.read(id))).rounds);
-  if ('refusal' in first) return yield* Effect.fail(new Conflict({ message: first.refusal }));
+  if ('refusal' in first) return yield* Effect.fail(mergeRefused(id, first));
   const { ask } = first;
   const written = yield* (yield* RunDoor).asks.write(RunId.read(id), { kind: 'refresh', of: 'base', ask });
   if (!written.written) {
     const now = answer((yield* (yield* RunDoor).asks.read(RunId.read(id))).rounds);
-    const why =
-      'refusal' in now
-        ? now.refusal
-        : strayAsk(
-            written.where,
-            written.stray,
-            `a merge into ${ask.merge.target}'s work`,
-            `nemia refresh ${id} ${ask.step} --base`,
-            `nemia refresh ${id} ${ask.step} --base --off`,
-          );
+    if ('refusal' in now) return yield* Effect.fail(mergeRefused(id, now));
+    const stray = strayAsk(
+      written.where,
+      written.stray,
+      `a merge into ${ask.merge.target}'s work`,
+      `nemia refresh ${id} ${ask.step} --base`,
+      `nemia refresh ${id} ${ask.step} --base --off`,
+    );
     return yield* Effect.fail(
-      new Conflict({ message: why ?? `a merge into ${ask.merge.target}'s work is already asked. Wait for it: nemia get runs ${id}.` }),
+      new Conflict({
+        message: stray ?? `a merge into ${ask.merge.target}'s work is already asked. Wait for it: nemia get runs ${id}.`,
+        details: {
+          kind: 'Run',
+          name: id,
+          causes: [{ reason: stray === undefined ? 'Raced' : 'NotWaiting', field: `steps[${ask.step}]` }],
+        },
+      }),
     );
   }
   return { run, ask, file: written.where } satisfies MergeAsked;

@@ -169,12 +169,16 @@ export function readJson<S extends Schema.ConstraintDecoder<unknown>>(file: stri
     throw err;
   }
   const json = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text);
-  if (Option.isNone(json)) throw new Invalid({ message: `${file} is not JSON: ${fix}.` });
+  if (Option.isNone(json))
+    throw new Invalid({ message: `${file} is not JSON: ${fix}.`, details: { causes: [{ reason: 'FieldValueInvalid' }] } });
   const raw = json.value;
   const read = Schema.decodeUnknownResult(schema)(raw);
   if (Result.isFailure(read)) {
     const { path: at, words } = firstRefusal(schema, raw);
-    throw new Invalid({ message: `${file}: ${at.length ? `its ${at.join('.')} ` : ''}${words}: ${fix}.` });
+    throw new Invalid({
+      message: `${file}: ${at.length ? `its ${at.join('.')} ` : ''}${words}: ${fix}.`,
+      details: { causes: [{ reason: 'FieldValueInvalid', ...(at.length ? { field: at.join('.') } : {}) }] },
+    });
   }
   return read.success;
 }

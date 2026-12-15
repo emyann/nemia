@@ -43,6 +43,10 @@ const reasonOf = async (res: Response) =>
   ((await res.json()) as { details?: { causes?: { reason?: string; field?: string }[]; users?: string[]; exposed?: boolean } }).details
     ?.causes?.[0]?.reason;
 
+/** The details of the refusal `res` answers. */
+const detailsOf = async (res: Response) =>
+  ((await res.json()) as { details?: { kind?: string; name?: string; causes?: { reason?: string; field?: string }[] } }).details;
+
 test('who-am-I answers the user the token signs in, in the group of every caller', async () => {
   for (const [bearer, username] of [
     [OPERATOR, 'operator'],
@@ -116,11 +120,15 @@ test('an admin user mints a token for a user who holds less, binds a role it hol
   assert.equal((await send('PUT', '/api/clusterrolebindings/users-viewer-view', ADMIN, spec)).status, 200);
   const owner = await send('POST', '/api/tokens', ADMIN, { name: 'users-for-owner', user: 'owner' });
   assert.equal(owner.status, 403);
-  assert.equal(await reasonOf(owner), 'OwnerCredential');
+  assert.deepEqual(await detailsOf(owner), { kind: 'User', name: 'owner', causes: [{ reason: 'OwnerCredential' }] });
   assert.equal((await send('POST', '/api/tokens', PERSON_TOKEN, { name: 'users-owner-kept', user: 'owner' })).status, 201);
   const retired = await send('DELETE', '/api/tokens/users-owner-kept', ADMIN);
   assert.equal(retired.status, 403);
-  assert.equal(await reasonOf(retired), 'OwnerCredential');
+  assert.deepEqual(await detailsOf(retired), {
+    kind: 'User',
+    name: 'owner',
+    causes: [{ reason: 'OwnerCredential', field: 'tokens[users-owner-kept]' }],
+  });
 });
 
 test('REFUSED 403 escalates: a user who writes bindings but holds no admin binds none, and an edit user is ungranted', async () => {

@@ -297,7 +297,7 @@ export const needsRefusedOf = (steps: readonly StepSpec[], run: Run, read: Asses
       checkKillOf,
       tipOf,
     );
-    if (refused) return `the nemia retry its needs names is refused: ${refused}`;
+    if (refused) return `the nemia retry its needs names is refused: ${refused.message}`;
   }
   return undefined;
 };

@@ -62,8 +62,8 @@ logs): the `ci-watch` program re-runs what it re-runs.
 **Nothing runs your tests for you.** The check measures the change, proves the probes and the parts, then pushes the branch, and the `ci` condition waits on CI: it
 runs `change.ts size`, `probe.ts`, `parts.ts`, the factory's own check, its `implementCheck` setting (`${{ settings.implementCheck }}`; `true` checks nothing), `pull-request.ts push` and `pull-request.ts declares-ci`, in that order, and nothing else; where neither the head nor the base branch declares
 a CI workflow under `.github/workflows`, its `local` check runs the local check (`${{ settings.localCheck }}`) in place of the condition, which is then written `True`. Run them yourself
-before you sign off, as the repository's instructions say of a session's checks: the tests of what you changed, the types and the
-lint. CI's `${{ settings.ciCheck }}` context runs the repository's suite on the commit your check pushed, before the review, and that
+before you sign off, as the repository's instructions say of a session's checks: the tests of what you changed, and the
+repository's static check, the one command its instructions name for the format, the lint and the types. CI's `${{ settings.ciCheck }}` context runs the repository's suite on the commit your check pushed, before the review, and that
 is the last thing any suite reads: the landing program merges that same commit. A red
 `${{ settings.ciCheck }}` comes back to you, with what the check said; the landing program refuses before anything is merged — a pull request
 GitHub calls unmergeable, a `${{ settings.ciCheck }}` no longer green — and nothing landed.

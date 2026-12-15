@@ -40,15 +40,13 @@ async function asked(method: string, body?: unknown, headers: Record<string, str
 const FILE = path.join(root, 'cordon');
 
 /**
- * That `answer` is a refusal of `status` and nothing else — a Status, a 400 of a decode with the key it refused
- * (`details.causes[0].field`) — naming each of
- * `facts`.
+ * That `answer` is a refusal of `status` and nothing else — a Status, with its `details` — naming each of `facts`.
  */
 function refused(answer: { status: number; body: Record<string, unknown> }, status: number, ...facts: string[]) {
   assert.equal(answer.status, status, JSON.stringify(answer.body));
   assert.deepEqual(
     Object.keys(answer.body),
-    ['kind', 'apiVersion', 'status', 'code', 'reason', 'message', ...(status === 400 ? ['details'] : [])],
+    ['kind', 'apiVersion', 'status', 'code', 'reason', 'message', 'details'],
     'the refusal and nothing else',
   );
   names(answer.body.message, ...facts);

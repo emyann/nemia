@@ -18,7 +18,7 @@ import { fromThrow, type DoorOf } from '../door/door.store.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { mergeSpent } from '../merge/merge.ts';
 import { readPause } from '../pause/pause.store.ts';
-import { Conflict, NotFound } from '../refusal/refusal.ts';
+import { AlreadyExists, NotFound } from '../refusal/refusal.ts';
 import { spentAsks, type RetryAsk } from '../retry/index.ts';
 import { spentRoundAsks } from '../round/round.ts';
 import { routeAsk } from '../route/index.ts';
@@ -73,7 +73,10 @@ type Shape = DoorOf<RunStore, RunId>;
  * @param id The id of the new run.
  */
 export const runTaken = (id: string) =>
-  new Conflict({ message: `run ${id} already exists: start it under a new id, or forget the one there with nemia delete runs/${id}` });
+  new AlreadyExists({
+    details: { kind: 'Run', name: id },
+    message: `run ${id} already exists: start it under a new id, or forget the one there with nemia delete runs/${id}`,
+  });
 
 /**
  * A run from a card another run from it stands for, as a refusal: one run per card, held by the card's claim.
@@ -81,9 +84,10 @@ export const runTaken = (id: string) =>
  * @param run The id of the run already started from it.
  */
 export const cardStartedTwice = (card: string, run: string) =>
-  new Conflict({
+  new AlreadyExists({
+    details: { kind: 'Run', name: run, causes: [{ reason: 'FieldValueDuplicate', field: 'payload.card' }] },
     message: `card ${card} was started already as run ${run}: read it with nemia get runs/${run}, or forget it with nemia delete runs/${run} and start the card again`,
-  }) satisfies Conflict;
+  }) satisfies AlreadyExists;
 
 /**
  * A workflow node's run started twice, as a refusal: one run per node of a run, or per part of its list, held by the node's claim.
@@ -93,9 +97,10 @@ export const cardStartedTwice = (card: string, run: string) =>
  * @param part The name of the part the run was started for; absent for a node that starts one run.
  */
 export const childStartedTwice = (parent: string, node: string, run: string, part?: string) =>
-  new Conflict({
+  new AlreadyExists({
+    details: { kind: 'Run', name: run, causes: [{ reason: 'FieldValueDuplicate', field: `steps[${node}]` }] },
     message: `the node ${node}${part === undefined ? '' : ` of its part ${part}`} of run ${parent} started run ${run} already: read it with nemia get runs/${run}, or forget it with nemia delete runs/${run}`,
-  }) satisfies Conflict;
+  }) satisfies AlreadyExists;
 
 /** The waiting asks among a run's rows, each named as it is and found where a person finds it. */
 const waitingOf = (id: string, rows: readonly AskRow[]) =>
@@ -377,7 +382,8 @@ function runReads(home: string, held: Held) {
     read: (id) =>
       Effect.gen(function* () {
         const one = yield* oneOf(id);
-        if (one === undefined) return yield* new NotFound({ message: `no such run: ${id}  (try 'nemia get runs')` });
+        if (one === undefined)
+          return yield* new NotFound({ details: { kind: 'Run', name: id }, message: `no such run: ${id}  (try 'nemia get runs')` });
         const run = yield* fromThrow(() =>
           keptSteps(
             home,

@@ -26,7 +26,7 @@ import {
   retriesDue,
   retryable,
   retryLines,
-  retryRefusal,
+  retryRefusal as retryRefused,
   retrySection,
   roundFiled,
   roundLines,
@@ -58,6 +58,9 @@ import type { OutputSchema, StepSpec } from '../src/workflow.ts';
 import { aRead, listing, names, namesFor, phases, run, step, STEPS } from './assessed.ts';
 import { PRECEDENCE, REPLIES_OWED } from '../src/brief/index.ts';
 import type { Verdict } from '../src/check/check.ts';
+
+/** What `retryRefusal` refuses with, as its words: null where it refuses nothing. */
+const retryRefusal = (...args: Parameters<typeof retryRefused>) => retryRefused(...args)?.message ?? null;
 
 const asked = () => true;
 const signedDone = () => ({ outcome: 'done' as const, summary: 's', artifacts: [], needs: undefined });

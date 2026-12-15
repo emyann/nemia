@@ -26,7 +26,10 @@ const proposalAt = (factory: string, name: string) =>
     const p = yield* (yield* ProposalDoor).proposals.read(factory, name);
     if (p === undefined)
       return yield* Effect.fail(
-        new NotFound({ message: `${factory} has no proposal ${name}: list them with nemia get proposals -n ${factory}.` }),
+        new NotFound({
+          message: `${factory} has no proposal ${name}: list them with nemia get proposals -n ${factory}.`,
+          details: { kind: 'Proposal', name },
+        }),
       );
     return p;
   });
@@ -37,6 +40,7 @@ const selectorOf = (fieldSelector: string | undefined) => {
   return selector === null
     ? Effect.fail(
         new Invalid({
+          details: { kind: 'Proposal', causes: [{ reason: 'FieldValueInvalid', field: 'fieldSelector' }] },
           message: `fieldSelector ${fieldSelector} is none a proposal list takes: give status.phase=<phase> (or ==, !=), a phase being one of ${PROPOSAL_PHASES.join(', ')}, or an empty one for every proposal`,
         }),
       )
@@ -111,7 +115,7 @@ export const approveProgram = Effect.fn('approveProgram')(function* (
   if (verdict.kind === 'refused')
     return yield* Effect.fail(
       new Forbidden({
-        details: { causes: [{ reason: verdict.reason }] },
+        details: { kind: 'Proposal', name, causes: [{ reason: verdict.reason }] },
         message:
           verdict.reason === 'Ungranted'
             ? `${name} is not approved by this caller (ungranted): its roles must grant create on proposals/approve and each change the proposal makes. Bind it a role that does, written with nemia apply -f or on the board's Roles page, or ask a user who holds them to approve it: nemia proposals approve ${name} -n ${factory}.`

@@ -18,6 +18,9 @@ import type { Args } from '../command/command.ts';
 /** What a writer writes: an agent, a workflow, or a skill. */
 export type YoursKind = 'agents' | 'workflows' | 'skills';
 
+/** The served kind each folder of a library holds. */
+const YOURS_KINDS = { agents: 'Agent', workflows: 'Workflow', skills: 'Skill' } as const satisfies Record<YoursKind, string>;
+
 /**
  * Your workflows, in the store `home`: where a workflow of yours is a folder.
  * @param home The store's root folder.
@@ -135,7 +138,15 @@ export function yoursOrRefused(
   target?: FactoryTarget,
 ) {
   const refused = yoursOnlyRefusal(who, kind, from, name, repo, home, target);
-  if (refused) throw new Invalid({ message: refused });
+  if (refused)
+    throw new Invalid({
+      message: refused,
+      details: {
+        kind: YOURS_KINDS[kind],
+        ...(name === null ? {} : { name }),
+        causes: [{ reason: 'FieldValueNotSupported', field: from === 'user' || from === 'factory' ? 'factory' : 'from' }],
+      },
+    });
   return from === 'factory' && target?.factory !== undefined ? yoursOf(kind, target.treeOf(target.factory)) : yoursOf(kind, home);
 }
 

@@ -90,6 +90,7 @@ export const accessSet = (factory: string, mode: AccessMode, dryRun: boolean) =>
     if (!(yield* door.factories.list()).includes(factory))
       return yield* new NotFound({
         message: `no factory ${factory}: list them with nemia get factories, then nemia access <factory> ${mode}.`,
+        details: { kind: 'Factory', name: factory },
       });
     const refused = mode === 'refuse' ? yield* refusedBy(factory) : [];
     if (!dryRun) yield* door.access.write(FactoryName.read(factory), mode);

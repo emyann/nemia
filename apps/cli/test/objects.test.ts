@@ -166,3 +166,44 @@ test("REFUSED: a refusal the daemon answers in the api's own error shape is said
   assert.equal(printed.reason, 'InternalError', '-o json prints the Status, which decodes as one');
   assert.equal(printed.details?.causes?.[0]?.reason, 'FieldValueInvalid');
 });
+
+test('a 409 exits 1 as a stale version where its reason is Conflict, and 2 where it is AlreadyExists, a name taken', async () => {
+  const conflicting = (reason: 'Conflict' | 'AlreadyExists') => {
+    const server = http.createServer((request, response) => {
+      if (request.url === '/api/health') {
+        response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true }));
+        return;
+      }
+      response.writeHead(409, { 'content-type': 'application/json' }).end(
+        JSON.stringify({
+          kind: 'Status',
+          apiVersion: 'nemia/v1',
+          status: 'Failure',
+          code: 409,
+          reason,
+          message: 'held by another',
+        }),
+      );
+    });
+    afterAll(() => {
+      server.closeAllConnections();
+      server.close();
+    });
+    return new Promise<AddressInfo>((resolve) => server.listen(0, '127.0.0.1', () => resolve(server.address() as AddressInfo)));
+  };
+  const codeOf = async (reason: 'Conflict' | 'AlreadyExists') => {
+    const { port } = await conflicting(reason);
+    const root = path.join(scratch('nemia-conflict-'), 'store');
+    fs.mkdirSync(root, { recursive: true });
+    fs.writeFileSync(path.join(root, 'daemon.json'), JSON.stringify({ url: `http://127.0.0.1:${port}` }));
+    const env: NodeJS.ProcessEnv = { WF_ROOT: root, NEMIA_DAEMON_START: 'off' };
+    const refused = await asked('doctor fix', (client) => client.readiness.fix({ payload: { need: 'mise' } }), env).then(
+      () => assert.fail('the fix answered, though the api refused it'),
+      (err: unknown) => err,
+    );
+    assert.ok(refused instanceof Refused, `a Refused, not ${String(refused)}`);
+    return refused.code;
+  };
+  assert.equal(await codeOf('Conflict'), 1);
+  assert.equal(await codeOf('AlreadyExists'), 2);
+});

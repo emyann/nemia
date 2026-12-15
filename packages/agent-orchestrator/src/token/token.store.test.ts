@@ -2,7 +2,7 @@
  * A user's standing tokens in the store's keyspace: minted once under a name and a user and answered once, kept as the row its
  * digest names and never in
  * the clear, in a keyspace readable by its owner alone in a folder only its owner opens; listed by name and date, never by digest; two
- * mints of one name at once making one token and one `Conflict`; removed by name; and a token file of before the keyspace imported.
+ * mints of one name at once making one token and one `AlreadyExists`; removed by name; and a token file of before the keyspace imported.
  * Refusals are asserted by their kind and exit code, never by their sentence. Who a request presenting one is, before and after its
  * removal, is `test/session-token.test.ts`'s. And the store's credential, as the daemon puts it in place at its start: the file
  * written 0600 holding a token the store keeps as the owner's under `local`; a live one left as it is; and a new one minted where the
@@ -16,7 +16,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { seamUses, sourcesUnder } from 'test-kit/debt';
 import { Effect } from 'effect';
-import { Conflict, Invalid, NotFound } from '../refusal/refusal.ts';
+import { AlreadyExists, Invalid, NotFound } from '../refusal/refusal.ts';
 import { SESSION_SECRET } from '../filed/filed.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { acted } from '../../test/door-walks.ts';
@@ -43,8 +43,15 @@ const ROOT = scratch('wf-person-tokens-');
 const aStore = () => fs.mkdtempSync(path.join(ROOT, 'store-'));
 
 /** Whether `act` throws the refusal `kind`, exit 2. */
-const refusedAs = (act: () => unknown, kind: typeof Conflict | typeof NotFound | typeof Invalid) =>
-  assert.throws(act, (err: unknown) => err instanceof kind && err.exitCode === 2);
+const refusedAs = (act: () => unknown, kind: typeof AlreadyExists | typeof NotFound | typeof Invalid) => {
+  try {
+    act();
+  } catch (err) {
+    assert.ok(err instanceof kind && err.exitCode === 2, String(err));
+    return err.details;
+  }
+  return assert.fail('no refusal');
+};
 
 test("a person's token is answered once, and its record holds no byte of it, in a keyspace readable by its owner alone", () => {
   const home = aStore();
@@ -63,15 +70,23 @@ test("a person's token is answered once, and its record holds no byte of it, in 
   assert.equal(standingTokenOf(home, tokenDigest('never-minted')), null, 'a digest the store holds no record of is none');
 });
 
-test('REFUSED: a name already used is a Conflict, and a name that is no name is Invalid; neither writes', () => {
+test('REFUSED: a name already used is AlreadyExists, and a name that is no name is Invalid; neither writes', () => {
   const home = aStore();
   mintStandingToken(home, 'laptop');
-  refusedAs(() => mintStandingToken(home, 'laptop'), Conflict);
-  for (const name of ['', ' ', '-x', 'a b', 'a/b', 'x'.repeat(64)]) refusedAs(() => mintStandingToken(home, name), Invalid);
+  assert.deepEqual(
+    refusedAs(() => mintStandingToken(home, 'laptop'), AlreadyExists),
+    {
+      kind: 'User',
+      name: 'owner',
+      causes: [{ reason: 'FieldValueDuplicate', field: 'tokens[laptop]' }],
+    },
+  );
+  for (const name of ['', ' ', '-x', 'a b', 'a/b', 'x'.repeat(64)])
+    assert.deepEqual(refusedAs(() => mintStandingToken(home, name), Invalid)?.causes, [{ reason: 'FieldValueInvalid', field: 'name' }]);
   assert.equal(standingTokenNames(home).length, 1, 'only the first token was written');
 });
 
-test('two mints of one name at once make one token, and the other is a Conflict', async () => {
+test('two mints of one name at once make one token, and the other is AlreadyExists', async () => {
   const home = aStore();
   const door = Effect.runSync(Effect.provide(TokenDoor, tokenDoorAt(home)));
   const both = await Promise.all([
@@ -80,7 +95,7 @@ test('two mints of one name at once make one token, and the other is a Conflict'
   ]);
   assert.deepEqual(
     both.filter((one) => typeof one !== 'string'),
-    [{ refused: 'Conflict' }],
+    [{ refused: 'AlreadyExists' }],
   );
   assert.deepEqual(
     standingTokens(home).map((t) => t.name),
@@ -156,7 +171,9 @@ test('a token removed by its name is gone; REFUSED: a name the store holds no to
   assert.equal(revokeStandingToken(home, 'laptop').name, 'laptop');
   assert.equal(standingTokenOf(home, tokenDigest(token)), null);
   assert.equal(standingTokenOf(home, tokenDigest(kept))?.name, 'phone', 'the other token stands');
-  refusedAs(() => revokeStandingToken(home, 'laptop'), NotFound);
+  assert.deepEqual(refusedAs(() => revokeStandingToken(home, 'laptop'), NotFound)?.causes, [
+    { reason: 'FieldValueNotFound', field: 'tokens[laptop]' },
+  ]);
   refusedAs(() => revokeStandingToken(aStore(), 'laptop'), NotFound);
   assert.equal(mintStandingToken(home, 'laptop').length, 43, 'a name removed may be used again');
 });

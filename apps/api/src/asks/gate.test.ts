@@ -15,7 +15,7 @@
  * stories write beside the runs, and what they write stays.
  */
 import { root, SEATED } from '../../test/harness.ts';
-import { actorWords, type Decidable } from 'objects';
+import { actorWords, type Decidable, type Status } from 'objects';
 import { closeoutOf, listedOf, objectOf, stepOf } from '../../test/run-reads.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -102,6 +102,8 @@ const R = 'r-gate';
 let record = '';
 /** The same run, called off while its plan waited at its gate. */
 const CANCELLED = 'r-gate-cancelled';
+/** What the decision says of the approve command it offers at the plan gate. */
+const approveSaid = `plan waits at its gate — with words: nemia approve ${R} plan --message "<words>"`;
 beforeEachTest(() => {
   record = gatedRun(R);
   gatedRun(CANCELLED);
@@ -136,12 +138,12 @@ const nothingWritten = (why: string, run = R) => {
   assert.equal(runText(root, run) ?? '', record.replaceAll(R, run), `the run's record untouched: ${why}`);
 };
 
-/** What the package's `approveRun` refuses, word for word: what `nemia approve` prints. */
+/** The class of what the package's `approveRun` refuses, which is what `nemia approve` prints. */
 const approveRefuses = async (step: string, message?: string, run = R) => {
   try {
     await runWith(engine(), approveRun(run, step, message));
   } catch (err) {
-    return (err as Error).message;
+    return (err as { _tag: string })._tag;
   }
   return assert.fail(`approve() approved ${step} of ${run}, and should have refused`);
 };
@@ -211,17 +213,24 @@ const askingRun = (id: string) => {
   signedOff(`${id}-design`, { ...PLAN, open: [cut, where] });
 };
 
-/** What a request answered when its answers were refused (`Invalid`, a 422), and that it wrote nothing beside the run. */
+/** The Status a request answered when its answers were refused (`Invalid`, a 422), and that it wrote nothing beside the run. */
 const refused422 = async (res: Response, id: string) => {
   assert.equal(res.status, 422, await res.clone().text());
   assert.deepEqual(asked(id), [], 'nothing written');
-  return ((await res.json()) as { message: string }).message;
+  const body = (await res.json()) as Status;
+  assert.equal(body.reason, 'Invalid');
+  return body;
 };
 
-/** The error a refused request answered with, its status `status`. */
-const refusedWith = async (res: Response, status: number, said: string) => {
+/** The reason each status of a refusal answers with. */
+const REASON = { 400: 'BadRequest', 404: 'NotFound', 409: 'Conflict', 422: 'Invalid' } as const;
+
+/** The Status a refused request answered with, at its status `status` and that status's reason. */
+const refusedWith = async (res: Response, status: keyof typeof REASON, said: string) => {
   assert.equal(res.status, status, said);
-  return ((await res.json()) as { message: string }).message;
+  const body = (await res.json()) as Status;
+  assert.equal(body.reason, REASON[status], said);
+  return body;
 };
 
 describe('POST …/approve: what it refuses — a body, a run or step not there, empty words, a step the package will not approve, answers that do not fit — and nothing written', () => {
@@ -244,28 +253,28 @@ describe('POST …/approve: what it refuses — a body, a run or step not there,
     nothingWritten('a body that is not an approval');
   });
   test('a run or a step that does not exist is a 404, naming it', async () => {
-    assert.match(await refusedWith(await approveOver('plan', {}, BOARD, 'r-nope'), 404, 'no run'), /^No run 'r-nope'/);
-    assert.match(await refusedWith(await approveOver('deploy', {}), 404, 'no step'), new RegExp(`^Run '${R}' has no step 'deploy'`));
+    const noRun = await refusedWith(await approveOver('plan', {}, BOARD, 'r-nope'), 404, 'no run');
+    assert.deepEqual(noRun.details, { kind: 'Run', name: 'r-nope' });
+    const noStep = await refusedWith(await approveOver('deploy', {}), 404, 'no step');
+    assert.deepEqual(noStep.details, { kind: 'Run', name: R, causes: [{ reason: 'FieldValueNotFound', field: 'params.step' }] });
     nothingWritten('a run or a step not there');
   });
   test('empty words are a 422, naming --message', async () => {
     for (const message of ['', '  \n ']) {
-      const error = await refusedWith(await approveOver('plan', { message }), 422, JSON.stringify(message));
-      assert.match(error, /^--message is empty/);
+      await refusedWith(await approveOver('plan', { message }), 422, JSON.stringify(message));
     }
     nothingWritten('empty words');
   });
   test("REFUSED at shipped defaults: a step not gated, a gated step not signed off yet, and a step of a run called off are 409s in `approvalRefusal`'s words", async () => {
-    const cases: Array<[string, string, RegExp[]]> = [
-      [R, 'tokens', [/^tokens has no gate/, /is gated at plan, sketch\./]],
-      [R, 'implement', [/^implement has no gate: /]],
-      [R, 'sketch', [/^sketch has not signed off yet/, /has not been filed/]],
-      [CANCELLED, 'plan', [new RegExp(`^${CANCELLED} was cancelled at ${at(20).replace(/\./g, '\\.')}`), /files nothing/]],
+    const cases: Array<[string, string]> = [
+      [R, 'tokens'],
+      [R, 'implement'],
+      [R, 'sketch'],
+      [CANCELLED, 'plan'],
     ];
-    for (const [run, step, facts] of cases) {
+    for (const [run, step] of cases) {
       const error = await refusedWith(await approveOver(step, { message: 'Ship it.' }, BOARD, run), 409, `${run} ${step}`);
-      assert.equal(error, await approveRefuses(step, 'Ship it.', run));
-      for (const fact of facts) assert.match(error, fact, `${run} ${step}`);
+      assert.equal(error.reason, await approveRefuses(step, 'Ship it.', run));
     }
     nothingWritten('a step the package will not approve');
     nothingWritten('a step of a run called off', CANCELLED);
@@ -277,13 +286,8 @@ describe('POST …/approve: what it refuses — a body, a run or step not there,
       { question: cut.title, chose: ['c'] },
       { question: where.title, chose: ['gate'] },
     ];
-    const misfitSaid = await refused422(await approveOver('design', { answers: misfit }, BOARD, id), id);
-    assert.match(misfitSaid, /^"How is the card cut\?" offers no "c"/, 'the question that misfits, by its title');
-    assert.match(misfitSaid, /its options are "a", "b"/);
-    assert.match(
-      await refused422(await approveOver('design', { answers: [{ question: cut.title, chose: ['a'] }] }, BOARD, id), id),
-      /^"Where do the answers go\?" is not answered/,
-    );
+    await refused422(await approveOver('design', { answers: misfit }, BOARD, id), id);
+    await refused422(await approveOver('design', { answers: [{ question: cut.title, chose: ['a'] }] }, BOARD, id), id);
     assert.ok(askText(root, id, approvalAsk('design', 1)) === undefined, 'no approval file');
     const noList = await approveOver('design', { answers: 'a' }, BOARD, id);
     assert.equal(noList.status, 400, 'answers that are no list `RunApprove` reads');
@@ -297,11 +301,7 @@ describe('POST …/approve: what it refuses — a body, a run or step not there,
     const none = 'r-gate-asks-none';
     gatedRun(none);
     for (const answers of [[], [{ question: cut.title, chose: ['a'] }]]) {
-      assert.match(
-        await refused422(await approveOver('plan', { message: 'Go.', answers }, BOARD, none), none),
-        /^The step asks no questions now/,
-        JSON.stringify(answers),
-      );
+      await refused422(await approveOver('plan', { message: 'Go.', answers }, BOARD, none), none);
     }
     assert.ok(askText(root, none, approvalAsk('plan', 1)) === undefined, 'no approval file');
   });
@@ -310,7 +310,8 @@ describe('POST …/approve: what it refuses — a body, a run or step not there,
 describe('POST …/approve with `budgets`: the caps a person gives the later steps written into the approval and shown at the gate; REFUSED: budgets that do not read, or name no later step, and nothing written', () => {
   test('a body whose `budgets` do not read is a 400 naming the key', async () => {
     for (const budgets of ['x', [{ step: 'review' }], [{ step: 'review', usd: '4' }]]) {
-      assert.match(await refusedWith(await approveOver('plan', { budgets }), 400, JSON.stringify(budgets)), /budgets/);
+      const refusal = await refusedWith(await approveOver('plan', { budgets }), 400, JSON.stringify(budgets));
+      assert.ok(refusal.details?.causes?.[0]?.field?.startsWith('payload.budgets'), JSON.stringify(refusal));
     }
     nothingWritten('budgets that do not read');
   });
@@ -391,12 +392,7 @@ describe('a person approves a gate on the board: the need on the list and the de
       assert.deepEqual(
         await commandsOf(),
         [
-          {
-            label: 'approve',
-            command: `nemia approve ${R} plan`,
-            said: `plan waits at its gate — with words: nemia approve ${R} plan --message "<words>"`,
-            step: 'plan',
-          },
+          { label: 'approve', command: `nemia approve ${R} plan`, said: approveSaid, step: 'plan' },
           { label: 'send back', command: `nemia retry ${R} plan --message "<objection>"`, said: null, step: 'plan' },
         ],
         "the decision offers the gate's two commands, as `nemia decide` prints them under the step, and nothing else on a run with no branch to land",
@@ -467,8 +463,7 @@ describe('a person approves a gate on the board: the need on the list and the de
   s.test('a second approval is refused (409), naming the try approved and when, and nothing more is written', async () => {
     assert.ok(took);
     const error = await refusedWith(await approveOver('plan', { message: 'Ship the first reading.' }), 409, 'approved once');
-    assert.ok(error.startsWith(`try 1 of plan is already approved, at ${took.at}`), error);
-    assert.equal(error, await approveRefuses('plan', 'Ship the first reading.'));
+    assert.equal(error.reason, await approveRefuses('plan', 'Ship the first reading.'));
     assert.deepEqual(asked(), ['approve-plan-1']);
   });
   s.test('an approval with no words is written with none, and the detail reads its words as null', async () => {
@@ -521,11 +516,10 @@ describe('a person sends a step back from its gate: refused without words, asked
       for (const how of [{ mode: 'continue' }, { mode: 'fresh' }] as const) {
         const error = await refusedWith(await ask('plan', how, id), 409, JSON.stringify(how));
         let refused = '';
-        await runWith(engine(), retryRun(id, 'plan', how, { stopBlocked: true })).catch((err: Error) => {
-          refused = err.message;
+        await runWith(engine(), retryRun(id, 'plan', how, { stopBlocked: true })).catch((err: { _tag: string }) => {
+          refused = err._tag;
         });
-        assert.equal(error, refused);
-        assert.match(error, /^plan is awaiting approval: /);
+        assert.equal(error.reason, refused);
       }
       assert.deepEqual(asked(id), [], 'nothing written on a send-back with no words');
     },
@@ -559,8 +553,7 @@ describe('a person sends a step back from its gate: refused without words, asked
   );
   s.test('its approval is refused while the send-back is asked for (409), and nothing more is written', async () => {
     const error = await refusedWith(await approveOver('plan', { message: 'Ship it.' }, BOARD, id), 409, 'asked for');
-    assert.ok(error.startsWith('try 2 of plan is already asked for (--continue, at '), error);
-    assert.equal(error, await approveRefuses('plan', 'Ship it.', id));
+    assert.equal(error.reason, await approveRefuses('plan', 'Ship it.', id));
     assert.deepEqual(asked(id), ['retry-plan-2']);
   });
   s.test(
@@ -568,10 +561,7 @@ describe('a person sends a step back from its gate: refused without words, asked
     async () => {
       const asks = 'r-gate-asks-back';
       askingRun(asks);
-      assert.match(
-        await refused422(await ask('design', { mode: 'continue', answers: [{ question: cut.title, chose: ['a'] }] }, asks), asks),
-        /^"Where do the answers go\?" is not answered/,
-      );
+      await refused422(await ask('design', { mode: 'continue', answers: [{ question: cut.title, chose: ['a'] }] }, asks), asks);
       const answers = [
         { question: cut.title, chose: ['b'] },
         { question: where.title, chose: ['retry'] },

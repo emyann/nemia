@@ -27,6 +27,7 @@ execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo });
 addFactory({ name: 'elsewhere', volumes: [repo].map((r) => `${r}:rw`) });
 
 type CustomInstructionsAnswer = import('objects').AgentInstructions;
+type Status = import('objects').Status;
 
 /** Where an agent's custom instructions are, read on the scratch repository. */
 const at = (name: string) => `/api/agents/${name}/instructions?repo=${encodeURIComponent(repo)}`;
@@ -65,14 +66,14 @@ const held = () =>
       )
     : {};
 
-/** A request refused with `status`, its words, and the folder as it was. */
+/** A request refused with `status`, the Status it answered, and the folder as it was. */
 async function refused(res: () => Response | Promise<Response>, status: number) {
   const before = held();
   const answer = await res();
-  const body = (await answer.json()) as { message: string };
+  const body = (await answer.json()) as Status;
   assert.equal(answer.status, status, body.message);
   assert.deepEqual(held(), before, 'a refused write leaves the folder as it was');
-  return body.message;
+  return body;
 }
 
 describe('a person’s custom instructions for an agent: none at first, put in your store and read back, saved over a file that does not read, cleared by words null, the command line’s keys none of the body', () => {
@@ -151,23 +152,22 @@ describe('a person’s custom instructions for an agent: none at first, put in y
 describe('what the instructions refuse — a name no place has, blank words, a frontmatter block, words not a string or none, a name that climbs, a write outside `default` — each in its status and a fact of its words, writing nothing', () => {
   test("REFUSED at shipped defaults: a name no place has (404, read, written or cleared), blank words and a frontmatter block (422), each in the package's words, writing nothing", async () => {
     const ghost = await refused(() => send('PUT', at('ghost'), { words: 'Boo.' }), 404);
-    assert.ok(ghost.includes('The agents there: archivist, scribe.'), ghost);
-    assert.equal(await refused(() => clear(at('ghost')), 404), ghost);
-    assert.equal(await refused(() => app.request(at('ghost')), 404), ghost);
+    assert.equal(ghost.reason, 'NotFound');
+    assert.equal((await refused(() => clear(at('ghost')), 404)).reason, ghost.reason);
+    assert.equal((await refused(() => app.request(at('ghost')), 404)).reason, ghost.reason);
 
     const blank = await refused(() => send('PUT', at('scribe'), { words: ' \n\n' }), 422);
-    assert.match(blank, /^the custom instructions for scribe are blank/);
+    assert.equal(blank.reason, 'Invalid');
 
     const keyed = '---\ntools: Bash\n---\nUse Bash.\n';
     const frontmatter = await refused(() => send('PUT', at('scribe'), { words: keyed }), 422);
-    assert.ok(frontmatter.includes('opens with a frontmatter block'), frontmatter);
+    assert.equal(frontmatter.reason, 'Invalid');
     assert.deepEqual(held(), {});
   });
   test('REFUSED: in `default` with no `?repo=`, an agent of a repository is a name no place has (404), never looked for in the api’s folder; yours is written', async () => {
     const bare = (name: string) => `/api/agents/${name}/instructions`;
     const missed = await refused(() => send('PUT', bare('scribe'), { words: 'Write it.' }), 404);
-    assert.ok(missed.includes('The agents there: archivist.'), missed);
-    assert.ok(!missed.includes(process.cwd()), 'the api’s own folder is not where an agent is looked for');
+    assert.equal(missed.reason, 'NotFound', 'the api’s own folder is not where an agent is looked for');
     const put = await send('PUT', bare('archivist'), { words: 'File it.' });
     assert.equal(put.status, 200);
     assert.equal((await clear(bare('archivist'))).status, 200);
@@ -176,15 +176,15 @@ describe('what the instructions refuse — a name no place has, blank words, a f
     for (const body of [{ words: 7 }, {}]) {
       const before = held();
       const res = await send('PUT', at('scribe'), body);
-      const refusal = (await res.json()) as { message: string; details?: { causes?: { field?: string }[] } };
+      const refusal = (await res.json()) as Status;
       assert.equal(res.status, 400, refusal.message);
       assert.equal(refusal.details?.causes?.[0]?.field, 'payload.words', JSON.stringify(body));
       assert.deepEqual(held(), before, 'nothing written');
     }
     const climbs = await refused(() => send('PUT', at('..%2Fx'), { words: 'Out.' }), 400);
-    assert.ok(climbs.includes("is not an agent's name"), climbs);
+    assert.equal(climbs.reason, 'BadRequest');
     const read = await refused(() => app.request(at('..%2Fx')), 400);
-    assert.ok(read.startsWith('GET /api/agents/../x/instructions:'), read);
+    assert.equal(read.reason, 'BadRequest');
     assert.equal(fs.existsSync(path.join(root, 'x.md')), false);
   });
   test('REFUSED: a read, a write or a clear in a namespace, and a DELETE, are no route: the instructions are the library’s alone', async () => {

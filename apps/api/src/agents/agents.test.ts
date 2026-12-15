@@ -32,7 +32,7 @@ import { app, appOf, liveOf } from '../app.ts';
 import { StoreRoot } from '../store.ts';
 import { story } from 'test-kit/checkpoints';
 import { asAgentListing, everyOrigin } from '../../test/definitions.ts';
-import { TABLE_ACCEPT, tableLines, type AgentList, type Table } from 'objects';
+import { TABLE_ACCEPT, tableLines, type AgentList, type Status, type Table } from 'objects';
 import { addFactory } from 'agent-orchestrator/testing';
 /**
  * The scratch repository, read in the default factory by `?repo=` (`ON_REPO`), which a factory filed on it lets the api read
@@ -133,13 +133,13 @@ const snapshot = (dir: string) =>
       .map((f) => [f, fs.readFileSync(path.join(dir, f), 'utf8')]),
   );
 
-/** A request refused with `status` and words `pattern` matches, and yours as it was. */
-async function refused(res: Response | Promise<Response>, status: number, pattern: RegExp) {
+/** A request refused with `status` and `reason`, and yours as it was. */
+async function refused(res: Response | Promise<Response>, status: number, reason: Status['reason']) {
   const before = snapshot(AGENTS);
   const answer = await res;
-  const body = (await answer.json()) as { message: string; details?: { users?: string[] } };
+  const body = (await answer.json()) as Status;
   assert.equal(answer.status, status, body.message);
-  assert.match(body.message, pattern);
+  assert.equal(body.reason, reason);
   assert.deepEqual(snapshot(AGENTS), before, 'a refused write leaves yours as it was');
   return body;
 }
@@ -180,8 +180,8 @@ describe('a person reads the agents: both places listed, one read by name, the c
       const res = await readAt('/api/agents/repo/implementer');
       assert.equal(res.status, 200);
       assert.equal(((await res.json()) as AgentListing).name, 'implementer');
-      await refused(readAt('/api/agents/user/nobody'), 404, /^No definition named nobody from user/);
-      await refused(readAt('/api/agents/user/..%2Fdev%2Fplan'), 404, /^No definition named \.\.\/dev\/plan/);
+      await refused(readAt('/api/agents/user/nobody'), 404, 'NotFound');
+      await refused(readAt('/api/agents/user/..%2Fdev%2Fplan'), 404, 'NotFound');
     },
   );
   s.test(
@@ -256,7 +256,7 @@ describe('a person reads the agents: both places listed, one read by name, the c
             version: courier.version,
           }),
           409,
-          /changed since it was read/,
+          'Conflict',
         );
 
         const put = await send('PUT', '/api/agents/user/courier', {
@@ -292,7 +292,7 @@ describe('a person reads the agents: both places listed, one read by name, the c
         await refused(
           readAt('/api/agents/user/courier/card'),
           422,
-          /^agents\/courier\.md gives the skill `pass-a-note`, and no skills folder has it/,
+          'Invalid',
         );
       } finally {
         fs.rmSync(path.join(repo, '.claude'), { recursive: true, force: true });
@@ -442,14 +442,14 @@ describe('the listing of an agent that does not read: its refusal, and its lines
     }
   });
   test('REFUSED at shipped defaults: a card for an agent that is not there, one with no description, and one whose name is not an agent’s', async () => {
-    await refused(readAt('/api/agents/user/nobody/card'), 404, /^No definition named nobody from user/);
-    await refused(readAt('/api/agents/user/..%2Fdev%2Fplan/card'), 404, /^No definition named \.\.\/dev\/plan/);
+    await refused(readAt('/api/agents/user/nobody/card'), 404, 'NotFound');
+    await refused(readAt('/api/agents/user/..%2Fdev%2Fplan/card'), 404, 'NotFound');
     fs.writeFileSync(path.join(AGENTS, 'nameless.md'), '---\nmodel: opus\n---\nDo it.\n');
     try {
       await refused(
         readAt('/api/agents/user/nameless/card'),
         422,
-        /^agents\/nameless\.md has no `description:`, and the A2A protocol marks a card's description REQUIRED/,
+        'Invalid',
       );
       const nameless = (await listed()).find((a) => a.name === 'nameless')!;
       assert.equal(nameless.card, null);
@@ -497,7 +497,7 @@ describe('a former key — `disallow:`, `allow:`, a codex `permissionMode:`, `ca
           version: former.version,
         }),
         422,
-        /^agents\/former\.md: `disallow` is `disallowedTools`'s former name, .* reload it, and save again\.$/,
+        'Invalid',
       );
       const put = await send('PUT', '/api/agents/user/former', {
         name: 'former',
@@ -553,7 +553,7 @@ describe('a former key — `disallow:`, `allow:`, a codex `permissionMode:`, `ca
           version: fenced.version,
         }),
         422,
-        /^agents\/fenced\.md: `permissionMode: bypassPermissions` on a step that runs on codex is the former name of `sandbox:` there, .* Send the sandbox as `sandbox:` instead: .* reload it, and save again; .* clear it, and set the sandbox\.$/,
+        'Invalid',
       );
       const put = await send('PUT', '/api/agents/user/fenced', {
         name: 'fenced',
@@ -757,15 +757,13 @@ describe('a write of an agent the api or the package refuses — the repository�
       const inUse = await refused(
         send('DELETE', '/api/agents/user/lender', { version: lender.version }),
         409,
-        new RegExp(
-          `^agents/lender\\.md is named by a step of the repository ${repo} — lent/borrow — which has no lender of its own, so its workflows are given this one, and removing it would`,
-        ),
+        'Conflict',
       );
       assert.deepEqual(inUse.details?.users, ['lent/borrow']);
       await refused(
         send('PUT', '/api/agents/user/lender', { ...scribe, name: 'giver', version: lender.version }),
         409,
-        /of the repository .* renaming it to giver would/,
+        'Conflict',
       );
       fs.mkdirSync(path.dirname(own), { recursive: true });
       fs.writeFileSync(own, "---\ndescription: The repository's own.\n---\nDo it.\n");

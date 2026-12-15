@@ -52,6 +52,7 @@ const refused =
     return true;
   };
 
+const PLANTED = 'pipao';
 const F = (name: string, ...causes: { reason: 'FieldValueInvalid' | 'FieldValueRequired'; field: string }[]) =>
   ({ kind: 'Factory', name, ...(causes.length ? { causes } : {}) }) as const;
 
@@ -82,13 +83,13 @@ describe('REFUSED: `nemia factory words` where the instruction is kept, the reco
       'an absolute path',
       () => setInstructionAt(ROOT, { factory: 'pipao', at: { path: '/etc/passwd' } }),
       'Invalid',
-      F('pipao', { reason: 'FieldValueInvalid', field: 'instruction' }),
+      F(PLANTED, { reason: 'FieldValueInvalid', field: 'instruction' }),
     ],
     [
       'a path that climbs out',
       () => setInstructionAt(ROOT, { factory: 'pipao', at: { path: '../x' } }),
       'Invalid',
-      F('pipao', { reason: 'FieldValueInvalid', field: 'instruction' }),
+      F(PLANTED, { reason: 'FieldValueInvalid', field: 'instruction' }),
     ],
     [
       'two places at once, by the check, before anything is read',
@@ -120,7 +121,7 @@ describe('REFUSED: `nemia factory words --instruction`, nothing written', () => 
     filed();
     await assert.rejects(
       runWith(noEngine(), FACTORY_WORDS.handler({ factory: 'pipao', instruction: 'x' })),
-      refused('Conflict', F('pipao')),
+      refused('Conflict', F(PLANTED)),
     );
     assert.ok(!fs.existsSync(storeFolder('pipao')), 'no store folder');
   });
@@ -128,7 +129,7 @@ describe('REFUSED: `nemia factory words --instruction`, nothing written', () => 
     filed({ instruction: { store: true } });
     assert.throws(
       () => writeInstructionText(ROOT, 'pipao', ' \n'),
-      refused('Invalid', F('pipao', { reason: 'FieldValueRequired', field: 'instruction' })),
+      refused('Invalid', F(PLANTED, { reason: 'FieldValueRequired', field: 'instruction' })),
     );
     assert.ok(!fs.existsSync(path.join(storeFolder('pipao'), 'NEMIA.md')));
   });
